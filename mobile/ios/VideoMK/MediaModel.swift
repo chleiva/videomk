@@ -36,6 +36,8 @@ final class MediaModel {
     private(set) var hiddenTiles: Set<String> = []        // "Already there" tiles after their 4 seconds
     /// R269: asked before anything of the person's goes into My media (photos and videos are read by AI providers there): true when they agreed. Nil in tests: nothing is asked.
     @ObservationIgnored var consent: (() async -> Bool)?
+    /// R351: the first-upload question about time and place (asked once; the upload goes on whatever the answer).
+    @ObservationIgnored var photoMeta: (() async -> Void)?
     @ObservationIgnored private var announcer = UploadAnnouncer()
     @ObservationIgnored private let localImages = NSCache<NSString, UIImage>()
     @ObservationIgnored private var toastedBatch = false
@@ -120,6 +122,7 @@ final class MediaModel {
     func addVideos(_ picked: [PhotosPickerItem]) async {
         guard !picked.isEmpty else { return }
         if let consent, !(await consent()) { return }      // Not now: nothing is read, nothing is sent
+        await photoMeta?()      // R351: ask about time and place once, BEFORE anything is read from the files
         Haptics.play(.selection)
         await raw.add(picked)
     }
@@ -329,6 +332,7 @@ final class MediaModel {
     func add(_ picked: [PhotosPickerItem]) async {
         guard !picked.isEmpty else { return }
         if let consent, !(await consent()) { return }      // Not now: nothing is read, nothing is sent
+        await photoMeta?()      // R351: ask about time and place once, BEFORE anything is read from the files
         let dates = PhotoMetaSettings.dates(), locations = PhotoMetaSettings.locations()
         preparing = 0; preparingTotal += picked.count
         let queue = self.queue

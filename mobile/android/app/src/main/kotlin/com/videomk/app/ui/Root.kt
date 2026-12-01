@@ -79,14 +79,16 @@ val LocalContainerOrNull = compositionLocalOf<AppContainer?> { null }
 fun VideoMkRoot(app: AppViewModel, composer: ComposerViewModel, container: AppContainer, onSignIn: (SignInProvider) -> Unit, social: SocialSwitches = SocialSwitches()) {
     val state by app.state.collectAsState()
     // a presentation belongs to the account that uploaded it: signing out (or a revoked session) drops it and deletes its temporary copy
-    androidx.compose.runtime.LaunchedEffect(state.phase is Phase.SignedOut) { if (state.phase is Phase.SignedOut) composer.removeDeck() }
+    androidx.compose.runtime.LaunchedEffect(state.phase is Phase.SignedOut) { if (state.phase is Phase.SignedOut) { composer.removeDeck(); container.consents.reset() } }   // R351: nothing about the account's consents stays in memory
+    // R351: signed in: load the photo/marketing consents and record the sign-in line ("you confirm you are 18 or older and accept the Terms") for a person who just passed it. No gate, no popup.
+    androidx.compose.runtime.LaunchedEffect(state.phase is Phase.SignedIn) { if (state.phase is Phase.SignedIn) { container.consents.refresh(); container.consents.flushTerms() } }
     Surface(Modifier.fillMaxSize().semantics { if (BuildConfig.DEBUG) testTagsAsResourceId = true }, color = Vmk.colors.background) {
         val deletionState = app.deletion?.state?.collectAsState()?.value
         if (deletionState is DeletionState.Accepted) {
             DeletionDoneScreen(deletionState.apple, onOpenApple = { app.deletion?.openApple() }, onDone = { app.deletion?.dismissDone() })
         } else when (val phase = state.phase) {
             Phase.Launching -> FullScreenSpinner()
-            Phase.NotConfigured, Phase.SignedOut -> SignInScreen(state, social, onSignIn)
+            Phase.NotConfigured, Phase.SignedOut -> SignInScreen(state, social) { p -> container.consents.termsLineShown(); onSignIn(p) }
             is Phase.SignedIn -> androidx.compose.runtime.CompositionLocalProvider(LocalContainer provides container, LocalContainerOrNull provides container) { SignedInNav(app, composer, container, phase.email) }
         }
     }
@@ -209,6 +211,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     reportVideo?.let { ReportSheet(container.reportApi, it, onClose = { reportVideo = null }) }
     if (consentSettings) AiConsentSheet(container.aiConsent, settings = true, onClose = { consentSettings = false })
     AiConsentHost(container.aiConsent)      // R269: the first-use sheet, over whatever screen asked (Create, the mic, adding media)
+    PhotoMetaHost(container.consents)       // R351: the question about the time and place of photos and videos, before the first upload that has them (asked once)
     val appState = app.state.collectAsState().value
     RatingHost(container, onLibrary = route == "library", creating = route == "create" || appState.pending.any { it.state == com.videomk.app.core.PendingVideo.State.Sending })
     androidx.compose.runtime.LaunchedEffect(Unit) { container.mediaUploads?.resumeIfAny(); container.rawVideos?.resume(); container.wholeVideos?.resume(); container.organize?.resumeIfAny() }   // an interrupted upload queue continues on the next launch

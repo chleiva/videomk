@@ -4,6 +4,7 @@
 // `shell={false}`: no rail or tab bar (sign-in, OAuth callback): a centred, quiet page. Packages B and C own styles/app.css; this file belongs to the shell (WP0).
 import Wordmark from "../components/Wordmark.astro";
 import ConsentToast from "../components/ConsentToast";
+import { ConsentBoot } from "../components/app/PhotoMetaConsent";
 import "../styles/global.css";
 import "../styles/shell.css";
 import "../styles/app.css";
@@ -114,6 +115,7 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 			</header>
 		)}
 		<ConsentToast client:only="react" />
+		<ConsentBoot client:only="react" />   <!-- R351: loads the photo/marketing consents and records the sign-in line; renders nothing -->
 		<main id="content" class={shell ? "app-main" : "app-main app-main-bare"}>
 			<slot />
 		</main>

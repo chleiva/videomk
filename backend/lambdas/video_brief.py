@@ -9,7 +9,7 @@ import os
 import re
 from typing import Any, Dict, Optional
 
-from common import ask_effect, first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
+from common import ai_consent, ask_effect, first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -180,6 +180,9 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         return json_response(401, {"message": i18n.t("err.unauthorized", loc)})
     if not path_user or path_user != user_id:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
+    held = ai_consent.refusal(user_id, loc)   # R351: the request text goes to an AI model here: the AI data consent is enforced on this path too (knob `ai_consent_required`, off by default; the apps ask before Create)
+    if held:
+        return held
     try:
         body = _body(event)
         prompt = intake.clean_prompt(body.get("prompt"))

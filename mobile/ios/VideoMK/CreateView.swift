@@ -191,7 +191,7 @@ struct CreateView: View {
             let seqs = create.nextSeqs(picked.count)
             let kept = Array(zip(picked, seqs).prefix(room))
             let (photos, videos) = AttachMenu.split(kept) { $0.0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
-            if !photos.isEmpty { create.photos.add(photos.map(\.0), seqs: photos.map { $0.1 }); Haptics.play(.selection) }
+            if !photos.isEmpty { Task { await model.askPhotoMetaFirstTime(); create.photos.add(photos.map(\.0), seqs: photos.map { $0.1 }); Haptics.play(.selection) } }      // R351: time and place are asked once before the first photo is read
             if !videos.isEmpty {
                 // a video the plan cannot take (off, paused, today's clips used) is answered in one plain sentence; the photos picked with it are already in
                 let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday)

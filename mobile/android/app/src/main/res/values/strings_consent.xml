@@ -50,4 +50,17 @@
     <string name="report_err_rate_limited">You have sent a lot of reports just now. Please try again a little later.</string>
     <string name="report_err_invalid">That report could not be sent. Please check it and try again.</string>
     <string name="report_err_failed">Something went wrong on our side. Try again in a moment.</string>
+    <string name="consent_photo_title">Time and place of your photos</string>
+    <string name="consent_photo_ask">It is very important for us to get the location and time of your photos and videos: do you mind sharing them so we can enrich your video properly?</string>
+    <string name="consent_photo_why">We use the time to put your photos and videos in order, and the place to name places in your story and enrich the video. Without them the video is still made, just with less detail.</string>
+    <string name="consent_photo_not">We never sell it. We keep only the time and a place rounded to about 1 km, never the exact spot. You can switch it off in Settings at any time and ask us to delete it.</string>
+    <string name="consent_photo_works">Choosing “Not now” changes nothing else: VideoMK works fully without it.</string>
+    <string name="consent_photo_allow">Allow</string>
+    <string name="settings_photo_meta">Photo time and place</string>
+    <string name="settings_photo_meta_on">Allowed. Used to order your media and name places.</string>
+    <string name="settings_photo_meta_on_since">%1$s Switch off to withdraw.</string>
+    <string name="settings_photo_meta_off">Off. We do not read or keep the time and place of your photos and videos.</string>
+    <string name="settings_marketing">News and offers by email</string>
+    <string name="settings_marketing_on">On. You get news and offers by email. Every email has an unsubscribe link, and you can switch this off here any time.</string>
+    <string name="settings_marketing_off">Off. We send no news or offers. Switch on if you want them.</string>
 </resources>

@@ -61,9 +61,9 @@
     <string name="auth_sign_in_or_create">Sign in or create account</string>
     <string name="auth_sign_in_failed">We couldn\'t sign you in. Please try again.</string>
     <string name="auth_account_link_failed">We linked your accounts but couldn\'t finish signing you in. Please tap the button once more.</string>
-    <string name="auth_legal_line">%1$s and %2$s apply.</string>
+    <string name="auth_legal_line">By continuing you confirm you are 18 or older and accept the %1$s and %2$s.</string>
     <string name="auth_terms">Terms</string>
-    <string name="auth_privacy_policy">Privacy</string>
+    <string name="auth_privacy_policy">Privacy Policy</string>
 
     <!-- settings -->
     <string name="settings_title">Settings</string>
@@ -72,10 +72,6 @@
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_confirm">Sign out of VideoMK?</string>
     <string name="settings_photos">Photos</string>
-    <string name="settings_photo_dates">Use photo dates</string>
-    <string name="settings_photo_dates_hint">Puts your photos in the order they were taken and groups them by day</string>
-    <string name="settings_photo_locations">Use photo locations</string>
-    <string name="settings_photo_locations_hint">Names the places in your story. An approximate location (about 1 km) is sent, never the exact spot, and it is not kept after your video is planned. Location is always removed from the photo files themselves.</string>
     <string name="settings_media_privacy">Your photos are private to you. Only you can see them. Nobody at VideoMK browses them. They are used to find your photos and to make the videos you ask for. Delete any photo or everything, any time.</string>
     <string name="settings_organize_title">Organize new uploads</string>
     <string name="settings_organize_hint">Ask offers after a big upload. Always groups photos by place and month, and adds later uploads to matching collections. Never leaves everything as it is.</string>

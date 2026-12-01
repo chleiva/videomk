@@ -190,6 +190,16 @@ class AppContainer(
             appVersion = BuildConfig.VERSION_NAME, user = { auth?.userId }, local = com.videomk.app.data.AiConsentPrefs(appContext),
         )
     }
+    /**
+     * R351 (docs/R351_CODE_NOTES.md): photo and video time and place (OFF until the person says yes), news and offers by email (OFF until chosen) and the Terms/age line at sign-in (proof only).
+     * Without a server (previews, fake-data runs) nothing is sent to anyone, so nothing is asked.
+     */
+    val consents: com.videomk.app.core.ConsentsController by lazy {
+        com.videomk.app.core.ConsentsController(
+            api = { if (DebugHooks.fakeBackend(appContext) != null) null else accountApi as? com.videomk.app.core.ConsentsApi },
+            appVersion = BuildConfig.VERSION_NAME, user = { auth?.userId }, local = com.videomk.app.data.ConsentsPrefs(appContext),
+        )
+    }
     /** "Report this video": the feedback route with kind `content_report`. Null when the app has no server address. */
     val reportApi: com.videomk.app.core.ReportApi? by lazy { DebugHooks.fakeReport(appContext) ?: accountApi as? com.videomk.app.core.ReportApi }
 

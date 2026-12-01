@@ -10,8 +10,6 @@ struct SettingsView: View {
     @State private var showDelete = false
     @State private var showFeedback = false
     @State private var showConsent = false
-    @AppStorage(PhotoMetaSettings.datesKey) private var useDates = true
-    @AppStorage(PhotoMetaSettings.locationsKey) private var useLocations = true
     @AppStorage(MobilePolicy.defaultsKey) private var mobilePolicy = MobilePolicy.waitForWifi.rawValue
 
     var body: some View {
@@ -47,9 +45,19 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     SectionLabel(tr("settings.photos"))
                     SettingsCard {
-                        Toggle(isOn: $useDates) { Text(tr("settings.photo_dates")).font(.role(.body)).foregroundStyle(Theme.text) }.tint(Theme.primary).padding(.horizontal, Theme.Space.l).frame(minHeight: 52).accessibilityIdentifier("usePhotoDates")
+                        // R351: ONE switch for the time and place of photos and videos, OFF until the person says yes; the server keeps the record (wording version, date, platform). The switch is the withdraw path.
+                        Toggle(isOn: Binding(get: { model.consents.photoMeta }, set: { on in Task { _ = await model.consents.setPhotoMeta(on) } })) { Text(tr("settings.photo_meta")).font(.role(.body)).foregroundStyle(Theme.text) }
+                            .tint(Theme.primary).padding(.horizontal, Theme.Space.l).frame(minHeight: 52).disabled(model.consents.phase == .working)
+                            .accessibilityHint(model.consents.photoMetaLine).accessibilityIdentifier("usePhotoMeta")
+                        Text(model.consents.photoMetaLine).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s)
+                            .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
                         SettingsDivider()
-                        Toggle(isOn: $useLocations) { Text(tr("settings.photo_locations")).font(.role(.body)).foregroundStyle(Theme.text) }.tint(Theme.primary).padding(.horizontal, Theme.Space.l).frame(minHeight: 52).accessibilityIdentifier("usePhotoLocations")
+                        // R351: news and offers by email: an unticked, separate choice with proof on the server (when, wording version, channel, IP); off until chosen; the switch is the unsubscribe path
+                        Toggle(isOn: Binding(get: { model.consents.marketing }, set: { on in Task { _ = await model.consents.setMarketing(on) } })) { Text(tr("settings.marketing")).font(.role(.body)).foregroundStyle(Theme.text) }
+                            .tint(Theme.primary).padding(.horizontal, Theme.Space.l).frame(minHeight: 52).disabled(model.consents.phase == .working)
+                            .accessibilityHint(model.consents.marketingLine).accessibilityIdentifier("marketingEmail")
+                        Text(model.consents.marketingLine).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s)
+                            .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
                         if let media = model.media {
                             SettingsDivider()
                             Menu {
@@ -122,7 +130,7 @@ struct SettingsView: View {
             if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "consent" { showConsent = true } }
         #endif
         .task { if model.media?.summary == nil { await model.media?.loadSummary() } }
-        .task { await model.refreshAIConsent() }
+        .task { await model.refreshAIConsent(); await model.consents.refresh() }
     }
 
     /// An address may break after "@" and after a dot (invisible break points), so it wraps whole, without a hyphen and without losing its middle.

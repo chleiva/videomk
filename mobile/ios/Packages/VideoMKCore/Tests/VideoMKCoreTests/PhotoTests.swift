@@ -358,10 +358,14 @@ private func taggedJPEG(exifDate: String? = nil, tiffDate: String? = nil, gps: (
         #expect(PhotoMetaReader.read(from: prepared, dates: true, locations: true) == nil)
     }
 
-    @Test func settingsDefaultToOn() {
+    @Test func timeAndPlaceDefaultToOffAndTheOldDefaultOnKeysAreNeverRead() {
         let d = UserDefaults(suiteName: "photometa-test-\(UUID().uuidString)")!
+        #expect(!PhotoMetaSettings.dates(d) && !PhotoMetaSettings.locations(d))
+        d.set(true, forKey: "usePhotoDates"); d.set(true, forKey: "usePhotoLocations")   // the old switches: not consent
+        #expect(!PhotoMetaSettings.dates(d) && !PhotoMetaSettings.locations(d))
+        PhotoMetaSettings.setGranted(true, d)
         #expect(PhotoMetaSettings.dates(d) && PhotoMetaSettings.locations(d))
-        d.set(false, forKey: PhotoMetaSettings.datesKey); d.set(false, forKey: PhotoMetaSettings.locationsKey)
+        PhotoMetaSettings.setGranted(false, d)
         #expect(!PhotoMetaSettings.dates(d) && !PhotoMetaSettings.locations(d))
     }
 

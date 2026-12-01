@@ -270,12 +270,16 @@ def valid_slot(raw: Any) -> Dict[str, Any]:
     return out
 
 
-def create_slots(user: str, items: Any, *, consume: Callable[[str], None], now: Optional[str] = None) -> Dict[str, Any]:
+def create_slots(user: str, items: Any, *, consume: Callable[[str], None], now: Optional[str] = None, allow_meta: bool = True) -> Dict[str, Any]:
     """Quota check, duplicate check, then one presigned POST per photo that fits. `consume(user)` applies the daily cap (raises usage.QuotaExceeded)."""
     check_user(user)
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_SLOTS_PER_CALL:
         raise LibraryError(400, f"'items' must be a list of 1 to {MAX_SLOTS_PER_CALL}")
     slots = [valid_slot(i) for i in items]
+    if not allow_meta:   # R351: no photo time/place consent: whatever the phone sent about when and where is dropped here, never stored
+        for s_ in slots:
+            for k in ("lat", "lon", "taken", "tsrc", "tz"):
+                s_.pop(k, None)
     lim = limits(user)
     results: List[Optional[Dict[str, Any]]] = [None] * len(slots)
     seen: Dict[str, int] = {}

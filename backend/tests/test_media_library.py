@@ -753,3 +753,10 @@ def test_auto_collections_tell_the_apps_their_dates(env):
     assert trip["date_from"] == "2026-07-14" and trip["date_to"] >= trip["date_from"]
     manual = lib.create_collection(A, "Family")
     assert "date_from" not in manual and cols
+
+
+@pytest.fixture(autouse=True)
+def _photo_meta_consent_given_r351(monkeypatch):
+    """R351: time and place are kept only for an account that gave the photo consent (tests/test_consents_r351.py covers the refusal). These tests are about what is done with the time and place."""
+    from common import consents
+    monkeypatch.setattr(consents, "photo_meta_allowed", lambda user: True)

@@ -205,9 +205,6 @@
  "settings.theme_light": "Claro",
  "settings.theme_dark": "Oscuro",
  "settings.subtitles": "Subtítulos",
- "settings.photo_dates": "Fechas de las fotos",
- "settings.photo_locations": "Lugares de las fotos",
- "settings.photos_info": "Las fechas y los lugares ayudan a contar la historia. Solo tú los ves.",
  "settings.info": "Más información",
  "settings.watermark": "Marca de agua",
  "settings.wm.none": "Ninguna",
@@ -342,5 +339,15 @@
  "watch.xref_done": "Listo. {n, plural, one {# crédito volvió} other {# créditos volvieron}} a tu saldo. Gracias por probar Animado mientras lo mejoramos.",
  "watch.xref_used": "Devolución única de Animado usada el {date}.",
  "watch.xref_error": "No se pudo completar. Inténtalo de nuevo.",
- "credits.next_free_n": "{n, plural, one {# crédito gratis} other {# créditos gratis}} el {date}"
+ "credits.next_free_n": "{n, plural, one {# crédito gratis} other {# créditos gratis}} el {date}",
+ "settings.photo_meta": "Hora y lugar de las fotos",
+ "settings.photo_meta_on": "Permitido. Se usa para ordenar tu contenido y nombrar sitios.",
+ "settings.photo_meta_on_since": "Permitido el {date}. Desactívalo para retirar el permiso.",
+ "settings.photo_meta_off": "Desactivado. No leemos ni guardamos la hora y el lugar de tus fotos y videos.",
+ "settings.photo_meta_info": "La hora y el lugar se usan solo para ordenar tu contenido, nombrar sitios en tu historia y enriquecer tu video. Guardamos la hora y un lugar redondeado a unos 1 km. Puedes desactivarlo cuando quieras. Política de privacidad, sección 3.",
+ "settings.marketing": "Novedades y ofertas por correo",
+ "settings.marketing_on": "Activado. Recibes novedades y ofertas por correo. Cada correo trae un enlace para darte de baja, y puedes desactivarlo aquí cuando quieras.",
+ "settings.marketing_off": "Desactivado. No enviamos novedades ni ofertas. Actívalo si las quieres.",
+ "settings.marketing_since": "Aceptaste el {date}.",
+ "settings.consent_failed": "No pudimos guardar tu elección. Inténtalo de nuevo."
 }

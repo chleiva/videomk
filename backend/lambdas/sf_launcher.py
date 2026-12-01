@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -298,6 +298,18 @@ def split_library_media(raw: Any) -> Tuple[Any, Dict[str, Dict[str, Any]]]:
     return ids, picks
 
 
+def drop_unconsented_meta(user_id: str, options: Dict[str, Any]) -> None:
+    """R351 (docs/R351_CODE_NOTES.md): capture time and place are used only for an account that gave the photo time/place consent (common/consents.py). Whatever a client sent (an old build with the
+    old default-on switch, a script) is dropped here; the library's stored times are not read either. Defense in depth: a client bug must not carry a place into a video."""
+    if consents.photo_meta_allowed(user_id):
+        return
+    options.pop("media_meta", None)
+    options["no_media_meta"] = True   # bring_photos reads this: no capture time or place name from the library either
+    for e in options.get("understand_media") or []:
+        for k in ("taken", "tsrc", "tz"):
+            e.pop(k, None)
+
+
 def understand_entry(item: Dict[str, Any], m: str, picks: Dict[str, Any]) -> Dict[str, Any]:
     """One entry of `understand_media` for a library video (what the understand steps read): the person's start and sound picks (what the clip path would use if the digest is not available), its length, whether its
     own sound is kept (a bare id: yes), and its capture time and where that came from (R296: a container's is UTC), which lets the story place its moments among dated photos."""
@@ -471,6 +483,7 @@ def bring_photos(user_id: str, video_id: str, options: Dict[str, Any]) -> List[s
     coordinates). Why: both used to be ONE key per (person, photo) shared by every video that used it, and the first plan step to run deleted it under the others (30 Nov: a 5-minute
     video lost all its photos to a second video made 70 s later; docs/LOST_PHOTOS_AND_LENGTH_FAILURE_2026-11-30.md). Raises PhotosNotReady (nothing is changed: the originals stay where they
     were) or ClientError (storage trouble). Returns the phone uploads whose originals are to be dropped once the video has started (`drop_originals`)."""
+    no_meta = bool(options.pop("no_media_meta", False))   # R351: the account has not agreed to the use of photo time and place
     phone = list(options.get("media") or [])
     lib = list(options.pop("library_media", None) or [])
     if not phone and not lib:
@@ -505,10 +518,10 @@ def bring_photos(user_id: str, video_id: str, options: Dict[str, Any]) -> List[s
             except ClientError:
                 pass
         raise PhotosNotReady(problems[0])
-    meta: Dict[str, Any] = {mine[m]: v for m, v in meta_in.items() if m in mine}
+    meta: Dict[str, Any] = {} if no_meta else {mine[m]: v for m, v in meta_in.items() if m in mine}
     for mid in lib:
         it = found[mid]
-        row = {k: v for k, v in (("taken", it.get("taken")), ("where", it.get("pl"))) if v}
+        row = {} if no_meta else {k: v for k, v in (("taken", it.get("taken")), ("where", it.get("pl"))) if v}
         if row:
             meta[mine[mid]] = row
     options["media"] = [mine[m] for m in phone + lib]
@@ -940,6 +953,7 @@ def handler(event: Dict[str, Any], context: Any):
         logger.warning("duplicate request from %s returned the video already started (%s)", user_id, first)
         return json_response(202, {"message": "workflow already started", "video_id": first})
 
+    drop_unconsented_meta(user_id, options)   # R351
     try:   # R255: after the duplicate claim (a double tap must still find the first request's photos, not an empty folder): the video gets ITS OWN copy of every photo
         phone_originals = bring_photos(user_id, video_id, options)
     except PhotosNotReady as e:

@@ -12,6 +12,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import kotlinx.coroutines.launch
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -66,6 +67,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,7 +105,10 @@ val PRIVACY_COPY: String get() = Txt.s(R.string.media_privacy_copy)
 fun rememberPhotoChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (List<Uri>) -> Unit): () -> Unit {
     val context = LocalContext.current
     val both = onVideos != null
-    fun deliver(uris: List<Uri>) = deliverPicked(context, uris, onVideos, onPicked)
+    val consents = LocalContainerOrNull.current?.consents
+    val askScope = rememberCoroutineScope()
+    // R351: the first pick that holds photos or videos asks about their time and place ONCE (before anything is read from the files); the pick goes on whatever the answer
+    fun deliver(uris: List<Uri>) { if (consents == null) deliverPicked(context, uris, onVideos, onPicked) else askScope.launch { consents.askFirstTime(); deliverPicked(context, uris, onVideos, onPicked) } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(100.coerceAtMost(runCatching { pickImagesMaxLimit() }.getOrDefault(100)).coerceAtLeast(2))) { if (it.isNotEmpty()) deliver(it) }
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val data = r.data

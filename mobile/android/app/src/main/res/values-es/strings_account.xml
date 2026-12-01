@@ -61,9 +61,9 @@
     <string name="auth_sign_in_or_create">Iniciar sesión o crear cuenta</string>
     <string name="auth_sign_in_failed">No pudimos iniciar sesión. Inténtalo de nuevo.</string>
     <string name="auth_account_link_failed">Vinculamos tus cuentas, pero no pudimos terminar de iniciar sesión. Toca el botón una vez más.</string>
-    <string name="auth_legal_line">Se aplican los %1$s y la %2$s.</string>
+    <string name="auth_legal_line">Al continuar confirmas que tienes 18 años o más y aceptas los %1$s y la %2$s.</string>
     <string name="auth_terms">Términos</string>
-    <string name="auth_privacy_policy">Privacidad</string>
+    <string name="auth_privacy_policy">Política de privacidad</string>
 
     <!-- settings -->
     <string name="settings_title">Ajustes</string>
@@ -72,10 +72,6 @@
     <string name="settings_sign_out">Cerrar sesión</string>
     <string name="settings_sign_out_confirm">¿Cerrar sesión en VideoMK?</string>
     <string name="settings_photos">Fotos</string>
-    <string name="settings_photo_dates">Usar fechas de las fotos</string>
-    <string name="settings_photo_dates_hint">Ordena tus fotos según cuándo se tomaron y las agrupa por día</string>
-    <string name="settings_photo_locations">Usar ubicaciones de las fotos</string>
-    <string name="settings_photo_locations_hint">Nombra los lugares en tu historia. Se envía una ubicación aproximada (a ~1 km), nunca el punto exacto, y no se guarda cuando tu video ya está planificado. La ubicación siempre se quita de los archivos de las fotos.</string>
     <string name="settings_media_privacy">Tus fotos son privadas. Solo tú puedes verlas. Nadie en VideoMK las revisa. Se usan para encontrar tus fotos y crear los videos que pides. Elimina una foto o todo cuando quieras.</string>
     <string name="settings_organize_title">Organizar nuevas subidas</string>
     <string name="settings_organize_hint">Preguntar te ofrece organizar tras una subida grande. Siempre agrupa las fotos por lugar y mes, y añade las subidas posteriores a las colecciones que coincidan. Nunca deja todo como está.</string>

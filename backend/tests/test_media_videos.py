@@ -570,3 +570,10 @@ def test_the_proposed_caps_cost_a_few_percent_of_the_plan_price_at_list_prices()
             assert month / price < 0.12                                                                            # the first month at the byte cap, the dearest storage rate: 9.2 % and 11.5 % of the price (R216)
         assert items / 1000 * 0.0025 < 0.003                                                                       # monitoring of every object at the item cap: a third of a cent
     assert plans.PLANS["max"]["library_video_bytes"] / 1e9 * first_month < 4.7
+
+
+@pytest.fixture(autouse=True)
+def _photo_meta_consent_given_r351(monkeypatch):
+    """R351: time and place are kept only for an account that gave the photo consent (tests/test_consents_r351.py covers the refusal). These tests are about what is done with the time and place."""
+    from common import consents
+    monkeypatch.setattr(consents, "photo_meta_allowed", lambda user: True)

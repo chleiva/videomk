@@ -205,9 +205,6 @@
  "settings.theme_light": "Light",
  "settings.theme_dark": "Dark",
  "settings.subtitles": "Subtitles",
- "settings.photo_dates": "Photo dates",
- "settings.photo_locations": "Photo locations",
- "settings.photos_info": "Dates and places help tell the story. Only you see them.",
  "settings.info": "More information",
  "settings.watermark": "Watermark",
  "settings.wm.none": "None",
@@ -342,5 +339,15 @@
  "watch.xref_done": "Done. {n, plural, one {# credit is} other {# credits are}} back in your balance. Thank you for trying Cartoon while we improve it.",
  "watch.xref_used": "One-time Cartoon refund used on {date}.",
  "watch.xref_error": "That did not go through. Please try again.",
- "credits.next_free_n": "{n, plural, one {# free credit} other {# free credits}} on {date}"
+ "credits.next_free_n": "{n, plural, one {# free credit} other {# free credits}} on {date}",
+ "settings.photo_meta": "Photo time and place",
+ "settings.photo_meta_on": "Allowed. Used to order your media and name places.",
+ "settings.photo_meta_on_since": "Allowed on {date}. Switch off to withdraw.",
+ "settings.photo_meta_off": "Off. We do not read or keep the time and place of your photos and videos.",
+ "settings.photo_meta_info": "Time and place are used only to order your media, name places in your story and enrich your video. We keep the time and a place rounded to about 1 km. You can switch this off any time. Privacy Policy, section 3.",
+ "settings.marketing": "News and offers by email",
+ "settings.marketing_on": "On. You get news and offers by email. Every email has an unsubscribe link, and you can switch this off here any time.",
+ "settings.marketing_off": "Off. We send no news or offers. Switch on if you want them.",
+ "settings.marketing_since": "You agreed on {date}.",
+ "settings.consent_failed": "Couldn’t save your choice. Try again."
 }

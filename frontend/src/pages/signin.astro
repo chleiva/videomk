@@ -36,7 +36,7 @@ const options = chooserOptions({ google: AUTH_GOOGLE, apple: AUTH_APPLE }).sort(
 				))}
 			</div>
 			<p id="signin-error" class="err" role="alert" hidden></p>
-			<p class="fine" id="signin-fine">By continuing you agree to the <a href="/terms" data-path="/terms">Terms</a> and <a href="/privacy" data-path="/privacy">Privacy Policy</a>.</p>
+			<p class="fine" id="signin-fine">By continuing you confirm you are 18 or older and accept the <a href="/terms" data-path="/terms">Terms</a> and <a href="/privacy" data-path="/privacy">Privacy Policy</a>.</p>
 		</div>
 	</div>
 	<script>
@@ -64,6 +64,7 @@ const options = chooserOptions({ google: AUTH_GOOGLE, apple: AUTH_APPLE }).sort(
 		document.querySelectorAll<HTMLButtonElement>("button[data-provider]").forEach((b) => {
 			b.addEventListener("click", () => {
 				const id = b.dataset.provider as "google" | "apple" | "email";
+				try { localStorage.setItem("vmk_terms_pending", "1"); } catch {}   // R351: continuing IS the acceptance of the line above (Terms and 18 or older): recorded on the server right after sign-in (lib/consents.ts flushTerms)
 				document.querySelectorAll<HTMLButtonElement>("button[data-provider]").forEach((x) => (x.disabled = true));
 				const label = b.querySelector("span[data-i18n]"); if (label) label.textContent = translate("signin.working", getLocale());
 				try { sessionStorage.removeItem("vmk_auth_retried"); } catch {}

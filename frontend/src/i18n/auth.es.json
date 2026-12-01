@@ -7,7 +7,7 @@
  "signin.error": "No pudimos iniciar sesión. Inténtalo de nuevo.",
  "signin.terms_link": "Términos",
  "signin.privacy_link": "Política de privacidad",
- "signin.fine": "Al continuar aceptas los {terms} y la {privacy}.",
+ "signin.fine": "Al continuar confirmas que tienes 18 años o más y aceptas los {terms} y la {privacy}.",
  "callback.page_title": "Iniciando sesión…",
  "callback.signing_in": "Iniciando sesión…",
  "callback.failed": "No se pudo iniciar sesión.",

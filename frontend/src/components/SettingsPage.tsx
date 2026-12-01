@@ -8,6 +8,9 @@ import { Button } from "./ui/Button";
 import { Sheet, Spinner, useToast } from "./ui";
 import { AiConsentSettings, useAiConsent } from "./app/AiConsent";
 import { aiConsent } from "../lib/aiConsentApi";
+import { consents } from "../lib/consentsApi";
+import { PhotoMetaHost, useConsents } from "./app/PhotoMetaConsent";
+import { agreedDate } from "../lib/aiConsent";
 import { getTokensIfAvailable, signOut } from "../lib/auth";
 import { SITE_URL } from "../lib/config";
 import { setLocale } from "../lib/i18n";
@@ -55,13 +58,14 @@ export default function SettingsPage() {
   const toast = useToast();
   const [email, setEmail] = useState<string | null>(null);
   const [theme, setThemeState] = useState<ThemeChoice>("auto");
-  const [prefs, setPrefs] = useState<Record<PrefId, boolean>>({ subtitles: true, photoDates: true, photoLocations: false });
+  const [prefs, setPrefs] = useState<Record<PrefId, boolean>>({ subtitles: true });
   const [infoOpen, setInfoOpen] = useState(false);
   const [wm, setWm] = useState<WmView | null>(null);
   const [wmBusy, setWmBusy] = useState(false);
   const [dlg, setDlg] = useState<Dlg>(null);
   const [aiOpen, setAiOpen] = useState(false);   // R269: the AI data use sheet
   const ai = useAiConsent();
+  const cs = useConsents();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<"" | "error" | "network">("");
@@ -72,7 +76,8 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setThemeState(savedTheme());
-    setPrefs({ subtitles: readPref("subtitles"), photoDates: readPref("photoDates"), photoLocations: readPref("photoLocations") });
+    setPrefs({ subtitles: readPref("subtitles") });
+    void consents.refresh();   // R351: photo time/place and marketing, from the server (off until given)
     getTokensIfAvailable().then((tk) => {
       try { const p = JSON.parse(atob(String(tk?.id_token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); setEmail(typeof p.email === "string" ? p.email : null); } catch { setEmail(null); }
     }).catch(() => {});
@@ -211,13 +216,16 @@ export default function SettingsPage() {
       </div>
 
       <div className="sgroup">
-        <Row icon="image" label={t("settings.photo_dates")} info={
+        <Row icon="pin" label={t("settings.photo_meta")} info={
           <span className="info-anchor">
             <button ref={infoBtn} type="button" className="icon-btn info-btn" onClick={() => setInfoOpen((v) => !v)} aria-expanded={infoOpen} aria-controls="photos-info" aria-label={t("settings.info")} title={t("settings.info")}><PIcon name="help" size={18} /></button>
-            {infoOpen && <div ref={infoRef} id="photos-info" className="popover" role="note">{t("settings.photos_info")}</div>}
+            {infoOpen && <div ref={infoRef} id="photos-info" className="popover" role="note">{t("settings.photo_meta_info")}</div>}
           </span>
-        }><Switch on={prefs.photoDates} onChange={(v) => setPref("photoDates", v)} label={t("settings.photo_dates")} /></Row>
-        <Row icon="pin" label={t("settings.photo_locations")}><Switch on={prefs.photoLocations} onChange={(v) => setPref("photoLocations", v)} label={t("settings.photo_locations")} /></Row>
+        }><Switch on={cs.photoMeta} onChange={(v) => void consents.setPhotoMeta(v)} label={t("settings.photo_meta")} /></Row>
+        <p className="shint" role="status" data-testid="photo-meta-state">{cs.photoMeta ? (agreedDate(cs.status?.photo_meta.at, locale) ? t("settings.photo_meta_on_since", { date: agreedDate(cs.status?.photo_meta.at, locale)! }) : t("settings.photo_meta_on")) : t("settings.photo_meta_off")}</p>
+        <Row icon="mail" label={t("settings.marketing")}><Switch on={cs.marketing} onChange={(v) => void consents.setMarketing(v)} label={t("settings.marketing")} /></Row>
+        <p className="shint" role="status" data-testid="marketing-state">{cs.marketing ? t("settings.marketing_on") : t("settings.marketing_off")}{cs.marketing && agreedDate(cs.status?.marketing.at, locale) ? " " + t("settings.marketing_since", { date: agreedDate(cs.status?.marketing.at, locale)! }) : ""}</p>
+        {cs.phase.kind === "failed" && <p className="shint" role="alert">{t("settings.consent_failed")}</p>}
       </div>
 
       {wm && (

@@ -5,11 +5,9 @@ import { API_BASE } from "./config";
 import { currentLocaleHeaders } from "./i18n";
 
 // ---------------------------------------------------------------- preferences of this browser
-export type PrefId = "subtitles" | "photoDates" | "photoLocations";
+export type PrefId = "subtitles";   // R351: the photo switches moved to the server-backed consent (lib/consents.ts)
 const PREF: Record<PrefId, { key: string; fallback: boolean }> = {
   subtitles: { key: "vmk_pref_subtitles", fallback: true },          // subtitles on by default (the creator can turn them off per video)
-  photoDates: { key: "vmk_pref_photo_dates", fallback: true },        // the date a photo was taken helps the story
-  photoLocations: { key: "vmk_pref_photo_locations", fallback: false }, // a place is shared only when the person chose to
 };
 
 /** The saved switch, or its default when nothing is saved (or storage is unavailable). Only "1" and "0" are read back. */

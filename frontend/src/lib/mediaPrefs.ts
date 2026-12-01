@@ -1,7 +1,7 @@
-// The two photo switches of Settings ("Use photo dates", "Use photo locations"): whether the browser reads the capture time and the position from a photo's Exif BEFORE
-// it is re-encoded. R310: ONE store for them, the Settings page's own (lib/settings.ts `readPref`: vmk_pref_photo_dates, on by default; vmk_pref_photo_locations, OFF until
-// the person turns it on). Before R310 this file read two keys nothing wrote, so the place was always sent whatever the Settings switch said.
-import { readPref } from "./settings";
+// "Use the time and place of my photos and videos": whether the browser reads the capture time and the position from a photo's Exif BEFORE it is re-encoded.
+// R351: ONE switch, OFF until the person says yes (the first-upload sheet or Settings), kept on the SERVER with the wording version (lib/consents.ts). The old Settings keys
+// (vmk_pref_photo_dates, vmk_pref_photo_locations) are never read again: a default-on switch was not consent. Unknown (not loaded, offline, an older server) is OFF.
+import { consents } from "./consentsApi";
 
-export const photoDates = (): boolean => readPref("photoDates");
-export const photoLocations = (): boolean => readPref("photoLocations");
+export const photoDates = (): boolean => consents.photoMeta;
+export const photoLocations = (): boolean => consents.photoMeta;

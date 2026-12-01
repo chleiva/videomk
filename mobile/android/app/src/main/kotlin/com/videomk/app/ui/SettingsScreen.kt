@@ -72,19 +72,17 @@ fun SettingsScreen(
             VmkGroup { LanguageSetting() }
             val context = androidx.compose.ui.platform.LocalContext.current
             val photoSettings = remember { com.videomk.app.data.PhotoSettings(context) }
-            var dates by remember { mutableStateOf(photoSettings.useDates) }
-            var places by remember { mutableStateOf(photoSettings.useLocations) }
+            val consents = com.videomk.app.ui.LocalContainerOrNull.current?.consents
             val organize = com.videomk.app.ui.LocalContainerOrNull.current?.organize
             Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                 Overline(stringResource(R.string.settings_photos), Modifier.padding(horizontal = Vmk.space.l))
                 VmkGroup {
-                    VmkRow(stringResource(R.string.settings_photo_dates), Modifier.testTag("photoDatesSwitch"), checked = dates, onCheckedChange = { dates = it; photoSettings.useDates = it })
-                    VmkRow(stringResource(R.string.settings_photo_locations), Modifier.testTag("photoLocationsSwitch"), checked = places, onCheckedChange = { places = it; photoSettings.useLocations = it })
+                    // R351: ONE switch for the time and place of photos and videos, OFF until the person says yes; the server keeps the record. The switch is the withdraw path.
+                    if (consents != null) PhotoMetaRows(consents)
                     organize?.let { OrganizeSetting(it) }
                 }
-                // one sentence in place of the (i) and its dialog
-                Text(stringResource(R.string.settings_photos_footer), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.l).testTag("mediaPrivacyCopy"))
             }
+            if (consents != null) VmkGroup { MarketingRow(consents) }   // R351: news and offers by email, off until chosen; the switch is the unsubscribe path
             // R249 (spec 3.6): the one row about uploads on mobile data: wait for Wi-Fi for big files (the default) or always upload
             val uploadGate = com.videomk.app.ui.LocalContainerOrNull.current?.uploadGate
             var waitForWifi by remember { mutableStateOf(!photoSettings.uploadsAlways) }

@@ -872,3 +872,10 @@ def test_a_clip_keeps_when_it_was_filmed_from_the_slot_else_the_container_and_th
     call("POST", cid=b4["id"], analyse=True)
     W.handler({"user": USER, "clip": b4["id"]})
     assert "created_tag" not in rec(b4["id"]) and rec(b4["id"])["status"] == V.READY
+
+
+@pytest.fixture(autouse=True)
+def _photo_meta_consent_given_r351(monkeypatch):
+    """R351: the phone's capture time is kept only for an account that gave the photo consent (tests/test_consents_r351.py covers the refusal)."""
+    from common import consents
+    monkeypatch.setattr(consents, "photo_meta_allowed", lambda user: True)

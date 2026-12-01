@@ -91,6 +91,8 @@ data class Capabilities(
     val autoLength: Boolean = false,
     /** R269: the AI data consent (`ai_consent`): the version to agree to, whether this account did, the providers and the privacy page. Null from a server without it. */
     val aiConsent: AiConsentStatus? = null,
+    /** R351: photo time and place, the Terms line and marketing e-mail (`consents`). Null from an older server: everything off. */
+    val consents: ConsentsStatus? = null,
     /** R275: the looks that carry the small "Experimental" tag (`experimental`). Null from a server that does not send it: [experimentalLooks] is then the bundled list (cartoon). */
     val experimental: ExperimentalCaps? = null,
     /**
@@ -147,6 +149,7 @@ data class Capabilities(
             looksWithMedia = o.bool("looks_with_media") ?: o.obj("looks")?.bool("looks_with_media") ?: false,   // top level, or inside `looks` where the server first put it (R246)
             quote = o.bool("quote") ?: false, pricing = PricingCaps.fromJson(o.obj("pricing")), autoLength = o.obj("lengths")?.bool("auto") ?: false,
             aiConsent = AiConsentStatus.fromJson(o.obj("ai_consent")),
+            consents = ConsentsStatus.fromJson(o.obj("consents")),
             experimental = ExperimentalCaps.fromJson(o.obj("experimental")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }

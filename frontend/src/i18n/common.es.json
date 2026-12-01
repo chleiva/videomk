@@ -93,5 +93,11 @@
  "footer.questions": "Preguntas",
  "footer.app_store": "iPhone, en el App Store",
  "footer.google_play": "Android, en Google Play",
- "footer.trademarks": "Apple y el logotipo de Apple son marcas comerciales de Apple Inc., registradas en EE. UU. y en otros países. App Store es una marca de servicio de Apple Inc. Google Play y el logotipo de Google Play son marcas comerciales de Google LLC."
+ "footer.trademarks": "Apple y el logotipo de Apple son marcas comerciales de Apple Inc., registradas en EE. UU. y en otros países. App Store es una marca de servicio de Apple Inc. Google Play y el logotipo de Google Play son marcas comerciales de Google LLC.",
+ "consent.photo_title": "Hora y lugar de tus fotos",
+ "consent.photo_ask": "Para nosotros es muy importante conocer el lugar y la hora de tus fotos y videos: ¿te importa compartirlos para que podamos enriquecer bien tu video?",
+ "consent.photo_why": "Usamos la hora para ordenar tus fotos y videos, y el lugar para nombrar sitios en tu historia y enriquecer el video. Sin ellos el video se hace igual, con menos detalle.",
+ "consent.photo_not": "Nunca lo vendemos. Guardamos solo la hora y un lugar redondeado a unos 1 km, nunca el punto exacto. Puedes desactivarlo en Ajustes cuando quieras y pedirnos que lo borremos.",
+ "consent.photo_works": "Elegir «Ahora no» no cambia nada más: VideoMK funciona completo sin esto.",
+ "consent.photo_allow": "Permitir"
 }

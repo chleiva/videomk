@@ -3,7 +3,7 @@ import json
 import logging
 from typing import Any, Dict, Optional
 
-from common import i18n
+from common import consents, i18n
 from common import library as lib
 from common import library_organize as organize
 from common import library_search as search
@@ -43,6 +43,24 @@ def _items_json(user: str, rows) -> list:
     return [lib.item_json(user, r) for r in rows]
 
 
+TIME_KEYS = ("taken", "src", "tz", "gallery", "name", "lat", "lon")
+
+
+def _without_time(b: Any) -> Any:
+    """R351: the request body without the phone's capture-time facts (also inside a bulk `items` list)."""
+    if not isinstance(b, dict):
+        return b
+    out = {k: v for k, v in b.items() if k not in TIME_KEYS}
+    if isinstance(out.get("items"), list):
+        out["items"] = [{k: v for k, v in i.items() if k not in TIME_KEYS} if isinstance(i, dict) else i for i in out["items"]]
+    return out
+
+
+def _ai_held(user: str, loc: str) -> Optional[Dict[str, Any]]:
+    from common import ai_consent
+    return ai_consent.refusal(user, loc)
+
+
 def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status, dict)
     res, method = event.get("resource") or "", event.get("httpMethod") or ""
     loc = i18n.pick_locale(event)
@@ -61,7 +79,7 @@ def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status
                 cap["n"] = lib.daily_slots(lib.limits(u)["plan"])
             usage.consume(f"libup:{u}", limit=cap["n"])
 
-        out = lib.create_slots(user, items, consume=consume)
+        out = lib.create_slots(user, items, consume=consume, allow_meta=consents.photo_meta_allowed(user))   # R351: time and place only with the photo consent
         if out["uploads"] and all(u["status"] == "no_space" for u in out["uploads"]):
             raise lib.LibraryError(402, "Your storage is full.", code="storage_full", used_bytes=out["used_bytes"], limit_bytes=out["limit_bytes"])
         return out
@@ -84,6 +102,8 @@ def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status
         return {"items": _items_json(user, r["items"]), "cursor": r["cursor"], **({"counts": counts} if counts else {})}
     if res == f"{base}/items" and method == "POST":
         b = _body(event)
+        if not consents.photo_meta_allowed(user):   # R351: no consent to the time of the media: what the phone says about when it was filmed is dropped
+            b = _without_time(b)
         if "clip_id" in b:   # keep a clip (added with the video-upload API) in My media
             return library_video.keep_clip(user, b.get("clip_id"), taken=b.get("taken"))
         def consume_add(u: str) -> None:   # a video stored as it is: the slot (docs/MEDIA_VIDEOS_RAW_2026-11-29.md); one video, or {items: [...]} for a bulk with one answer per item
@@ -155,6 +175,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     try:
         lib.check_user(user)
+        if (event or {}).get("httpMethod") == "POST" and str((event or {}).get("resource") or "").endswith(("/library/uploads", "/library/items")):   # R351: adding to My media sends the content to AI services (description, safety check, fingerprint): the AI data consent is enforced here too (knob `ai_consent_required`, off by default)
+            held = _ai_held(user, loc)
+            if held:
+                return held
         out = route(event, user)
         return json_response(*out) if isinstance(out, tuple) else json_response(200, out)
     except lib.LibraryError as e:

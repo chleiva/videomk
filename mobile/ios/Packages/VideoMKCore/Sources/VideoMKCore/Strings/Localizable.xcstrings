@@ -7572,40 +7572,6 @@
         }
       }
     },
-    "settings.photo_dates" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use photo dates"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar fechas de las fotos"
-          }
-        }
-      }
-    },
-    "settings.photo_locations" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use photo locations"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar ubicaciones de las fotos"
-          }
-        }
-      }
-    },
     "settings.photos" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7748,13 +7714,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You accept our [Terms](https://videomk.com/terms) and [Privacy](https://videomk.com/privacy)."
+            "value" : "By continuing you confirm you are 18 or older and accept the [Terms](https://videomk.com/terms) and [Privacy Policy](https://videomk.com/privacy)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aceptas los [Términos](https://videomk.com/es/terms) y la [Privacidad](https://videomk.com/es/privacy)."
+            "value" : "Al continuar confirmas que tienes 18 años o más y aceptas los [Términos](https://videomk.com/es/terms) y la [Política de privacidad](https://videomk.com/es/privacy)."
           }
         }
       }
@@ -20478,6 +20444,227 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "consent.photo.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time and place of your photos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora y lugar de tus fotos"
+          }
+        }
+      }
+    },
+    "consent.photo.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is very important for us to get the location and time of your photos and videos: do you mind sharing them so we can enrich your video properly?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para nosotros es muy importante conocer el lugar y la hora de tus fotos y videos: ¿te importa compartirlos para que podamos enriquecer bien tu video?"
+          }
+        }
+      }
+    },
+    "consent.photo.why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We use the time to put your photos and videos in order, and the place to name places in your story and enrich the video. Without them the video is still made, just with less detail."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usamos la hora para ordenar tus fotos y videos, y el lugar para nombrar sitios en tu historia y enriquecer el video. Sin ellos el video se hace igual, con menos detalle."
+          }
+        }
+      }
+    },
+    "consent.photo.not" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We never sell it. We keep only the time and a place rounded to about 1 km, never the exact spot. You can switch it off in Settings at any time and ask us to delete it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca lo vendemos. Guardamos solo la hora y un lugar redondeado a unos 1 km, nunca el punto exacto. Puedes desactivarlo en Ajustes cuando quieras y pedirnos que lo borremos."
+          }
+        }
+      }
+    },
+    "consent.photo.works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choosing “Not now” changes nothing else: VideoMK works fully without it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir «Ahora no» no cambia nada más: VideoMK funciona completo sin esto."
+          }
+        }
+      }
+    },
+    "consent.photo.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir"
+          }
+        }
+      }
+    },
+    "settings.photo_meta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo time and place"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora y lugar de las fotos"
+          }
+        }
+      }
+    },
+    "settings.photo_meta.on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allowed. Used to order your media and name places."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitido. Se usa para ordenar tu contenido y nombrar sitios."
+          }
+        }
+      }
+    },
+    "settings.photo_meta.on_since" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Switch off to withdraw."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Desactívalo para retirar el permiso."
+          }
+        }
+      }
+    },
+    "settings.photo_meta.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off. We do not read or keep the time and place of your photos and videos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado. No leemos ni guardamos la hora y el lugar de tus fotos y videos."
+          }
+        }
+      }
+    },
+    "settings.marketing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "News and offers by email"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novedades y ofertas por correo"
+          }
+        }
+      }
+    },
+    "settings.marketing.on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On. You get news and offers by email. Every email has an unsubscribe link, and you can switch this off here any time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado. Recibes novedades y ofertas por correo. Cada correo trae un enlace para darte de baja, y puedes desactivarlo aquí cuando quieras."
+          }
+        }
+      }
+    },
+    "settings.marketing.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off. We send no news or offers. Switch on if you want them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado. No enviamos novedades ni ofertas. Actívalo si las quieres."
           }
         }
       }

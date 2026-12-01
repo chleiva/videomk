@@ -3,16 +3,17 @@ package com.videomk.app.data
 import android.content.Context
 import com.videomk.app.core.PhotoMetaPolicy
 
-/** The two Photos switches in Settings (plain preferences: nothing secret in them). Both default to on. */
+/**
+ * Photo and video time and place (R351, docs/R351_CODE_NOTES.md): ONE consent, OFF until the person says yes (the first-upload sheet or the Settings switch). The server holds the record
+ * ([com.videomk.app.core.ConsentsController]); this reads the phone's mirror of it ([ConsentsPrefs.photoMetaMirror], written only after the server answered) so the upload code stays synchronous.
+ * The old keys `photo_use_dates` and `photo_use_locations` (default on) are NEVER read again: a default-on switch was not consent. Unset is off.
+ */
 class PhotoSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("videomk_settings", Context.MODE_PRIVATE)
+    private val consents = ConsentsPrefs(context)
 
-    var useDates: Boolean
-        get() = runCatching { prefs.getBoolean(DATES, true) }.getOrDefault(true)
-        set(v) { runCatching { prefs.edit().putBoolean(DATES, v).apply() } }
-    var useLocations: Boolean
-        get() = runCatching { prefs.getBoolean(LOCATIONS, true) }.getOrDefault(true)
-        set(v) { runCatching { prefs.edit().putBoolean(LOCATIONS, v).apply() } }
+    val useDates: Boolean get() = consents.photoMetaMirror
+    val useLocations: Boolean get() = consents.photoMetaMirror
 
     /** The first-visit privacy note of My media was read. */
     var mediaPrivacySeen: Boolean
@@ -36,7 +37,7 @@ class PhotoSettings(context: Context) {
         get() = runCatching { prefs.getBoolean(MEDIA_VIDEO_HINT, false) }.getOrDefault(false)
         set(v) { runCatching { prefs.edit().putBoolean(MEDIA_VIDEO_HINT, v).apply() } }
 
-    private companion object { const val MEDIA_VIDEO_HINT = "media_video_hint_seen"; const val DATES = "photo_use_dates"; const val LOCATIONS = "photo_use_locations"; const val MEDIA_PRIVACY = "media_privacy_seen"; const val MEDIA_SELECT_HINT = "media_select_hint_seen"; const val UPLOADS_ALWAYS = "uploads_mobile_always" }
+    private companion object { const val MEDIA_VIDEO_HINT = "media_video_hint_seen"; const val MEDIA_PRIVACY = "media_privacy_seen"; const val MEDIA_SELECT_HINT = "media_select_hint_seen"; const val UPLOADS_ALWAYS = "uploads_mobile_always" }
 }
 
 /** What Create remembers per person (platform, format, resolution, length, look, subtitles, language), in plain preferences. Prompt and photos never. */

@@ -50,4 +50,17 @@
     <string name="report_err_rate_limited">Has enviado muchas denuncias hace poco. Inténtalo de nuevo un poco más tarde.</string>
     <string name="report_err_invalid">No se pudo enviar la denuncia. Revísala e inténtalo de nuevo.</string>
     <string name="report_err_failed">Algo falló de nuestra parte. Inténtalo de nuevo en un momento.</string>
+    <string name="consent_photo_title">Hora y lugar de tus fotos</string>
+    <string name="consent_photo_ask">Para nosotros es muy importante conocer el lugar y la hora de tus fotos y videos: ¿te importa compartirlos para que podamos enriquecer bien tu video?</string>
+    <string name="consent_photo_why">Usamos la hora para ordenar tus fotos y videos, y el lugar para nombrar sitios en tu historia y enriquecer el video. Sin ellos el video se hace igual, con menos detalle.</string>
+    <string name="consent_photo_not">Nunca lo vendemos. Guardamos solo la hora y un lugar redondeado a unos 1 km, nunca el punto exacto. Puedes desactivarlo en Ajustes cuando quieras y pedirnos que lo borremos.</string>
+    <string name="consent_photo_works">Elegir «Ahora no» no cambia nada más: VideoMK funciona completo sin esto.</string>
+    <string name="consent_photo_allow">Permitir</string>
+    <string name="settings_photo_meta">Hora y lugar de las fotos</string>
+    <string name="settings_photo_meta_on">Permitido. Se usa para ordenar tu contenido y nombrar sitios.</string>
+    <string name="settings_photo_meta_on_since">%1$s Desactívalo para retirar el permiso.</string>
+    <string name="settings_photo_meta_off">Desactivado. No leemos ni guardamos la hora y el lugar de tus fotos y videos.</string>
+    <string name="settings_marketing">Novedades y ofertas por correo</string>
+    <string name="settings_marketing_on">Activado. Recibes novedades y ofertas por correo. Cada correo trae un enlace para darte de baja, y puedes desactivarlo aquí cuando quieras.</string>
+    <string name="settings_marketing_off">Desactivado. No enviamos novedades ni ofertas. Actívalo si las quieres.</string>
 </resources>

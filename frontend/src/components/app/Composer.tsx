@@ -28,6 +28,8 @@ import type { LibraryMediaEntry } from "../../lib/libraryClips";
 import { clipAllowance, looksLikeVideo, videoAssetsExtra, videoGate } from "../../lib/videoClips";
 import { aiConsent, aiConsentRefused, requestAiConsent } from "../../lib/aiConsentApi";
 import { AiConsentHost } from "./AiConsent";
+import { PhotoMetaHost } from "./PhotoMetaConsent";
+import { askBeforeUpload } from "../../lib/consentsApi";
 import type { ClipItem } from "../../lib/videoClips";
 import { ClipPrep } from "../../lib/clipPrep";
 import type { PrepItem } from "../../lib/clipPrep";
@@ -371,10 +373,10 @@ export default function Composer() {
   function addFiles(list: File[]) {
     if (!list.length) return;
     if (vcaps && !aiConsent.isGranted && list.some((x) => looksLikeVideo(x))) {
-      void requestAiConsent().then((ok) => addNowRef.current(ok ? list : list.filter((x) => !looksLikeVideo(x))));
+      void requestAiConsent().then((ok) => { const keep = ok ? list : list.filter((x) => !looksLikeVideo(x)); void askBeforeUpload(keep).then(() => addNowRef.current(keep)); });
       return;
     }
-    addFilesNow(list);
+    void askBeforeUpload(list).then(() => addFilesNow(list));   // R351: the first upload with time or place data asks about them (once)
   }
   function addFilesNow(list: File[]) {
     if (!list.length) return;
@@ -940,6 +942,7 @@ export default function Composer() {
       )}
       <Shortcuts />
       <AiConsentHost />
+      <PhotoMetaHost />
     </section>
   );
 }

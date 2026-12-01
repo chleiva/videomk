@@ -61,7 +61,6 @@
     <string name="wallet_plan_longest">Videos up to %1$s</string>
     <string name="wallet_plan_watermark">VideoMK watermark</string>
     <string name="wallet_bucket_plan">Plan credits</string>
-    <string name="settings_photos_footer">Dates and places put your photos in order in a video. Your photos stay private.</string>
     <string name="media_storage_short">When storage is full you can still view and delete photos; new ones wait.</string>
     <string name="player_controls">Show or hide the controls</string>
     <string name="player_play">Play</string>

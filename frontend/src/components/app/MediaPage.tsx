@@ -19,6 +19,8 @@ import { useLibrary } from "./useLibrary";
 import { useUploadQueue } from "./useUploadQueue";
 import { useRawAdder } from "./useRawAdder";
 import { AiConsentHost } from "./AiConsent";
+import { PhotoMetaHost } from "./PhotoMetaConsent";
+import { askBeforeUpload } from "../../lib/consentsApi";
 import { aiConsent, requestAiConsent } from "../../lib/aiConsentApi";
 import { addToCollection, createCollection, deleteCollection, deletePhotos, emptySelection, formatBytes, maxSelect, pendingIds, SETTLE_DELAYS_MS, storageTone } from "../../lib/library";
 import { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_SECONDS } from "../../lib/library";
@@ -108,8 +110,9 @@ export default function MediaPage() {
   const addVideosRef = useRef(addVideos); addVideosRef.current = addVideos;
   const whenAllowed = useCallback((files: File[], go: (f: File[]) => void) => {
     if (!files.length) return;
-    if (aiConsent.isGranted) { go(files); return; }
-    void requestAiConsent().then((ok) => { if (ok) go(files); });
+    const next = () => { void askBeforeUpload(files).then(() => go(files)); };   // R351: the first upload with time or place data asks about them (once); the upload goes on whatever the answer
+    if (aiConsent.isGranted) { next(); return; }
+    void requestAiConsent().then((ok) => { if (ok) next(); });
   }, []);
   const add = useCallback((files: File[]) => whenAllowed(files, (f) => addNowRef.current(f)), [whenAllowed]);
   const addVideosAsk = useCallback((files: File[]) => whenAllowed(files, (f) => addVideosRef.current(f)), [whenAllowed]);
@@ -318,6 +321,7 @@ export default function MediaPage() {
       {dragging && <div className="drop-veil" aria-hidden="true"><div className="drop-card"><Icon name="upload" size={32} /><p>{t("media.drop_here")}</p></div></div>}
       {toast.node}
       <AiConsentHost />
+      <PhotoMetaHost />
       <Shortcuts />
     </section>
   );

@@ -18,7 +18,7 @@ import boto3
 from botocore.client import Config
 from botocore.exceptions import ClientError
 
-from common import ai_consent, i18n, intake, plans, vidup as V
+from common import ai_consent, consents, i18n, intake, plans, vidup as V
 from common import library as lib
 from common import library_video_raw as raw
 from common import vidup_prepare as prepare
@@ -137,7 +137,8 @@ def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         return _resp(e.error.status, e.error.body(loc), {"Content-Language": loc, **({"Retry-After": "3600"} if e.error.status == 429 else {})})
     import uuid
     cid = uuid.uuid4().hex
-    taken = V.norm_taken(body.get("taken"))   # R254: optional, when the clip was filmed ('YYYY-MM-DDTHH:MM:SS'); anything that is not a believable time is dropped, never refused
+    taken = V.norm_taken(body.get("taken")) if consents.photo_meta_allowed(user) else ""   # R351: the phone's capture time is kept only with the photo time/place consent (an old build sends it whatever the switch)
+    # R254: optional, when the clip was filmed ('YYYY-MM-DDTHH:MM:SS'); anything that is not a believable time is dropped, never refused
     tsrc, tz = raw._time_source(body) if taken else (None, None)   # R296: where the phone's time came from and its zone ('+02:00'), kept with it (they were dropped here: the clip's time was right, its zone lost)
     V.put_record(user, cid, {"status": V.PENDING, "use_audio": use_audio, "size_bytes": size, "count_day": day, "created": int(time.time()), "plan": plan, "used_seconds": used, **({"taken": taken} if taken else {}),
                              **({"tsrc": tsrc} if tsrc else {}), **({"tz": tz} if tz else {})})   # the worker reads the length from here (it has no access to the knob)

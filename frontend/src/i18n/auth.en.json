@@ -7,7 +7,7 @@
  "signin.error": "Could not start sign-in. Please try again.",
  "signin.terms_link": "Terms",
  "signin.privacy_link": "Privacy Policy",
- "signin.fine": "By continuing you agree to the {terms} and {privacy}.",
+ "signin.fine": "By continuing you confirm you are 18 or older and accept the {terms} and {privacy}.",
  "callback.page_title": "Signing you in…",
  "callback.signing_in": "Signing you in…",
  "callback.failed": "Sign-in failed.",

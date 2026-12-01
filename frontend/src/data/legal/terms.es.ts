@@ -5,7 +5,7 @@ import { EXPERIMENTAL, FREE, PLAN, PRICE, WELCOME_DAYS, WITHDRAW_DAYS } from "./
 // Publicado el 1 de diciembre de 2026 (R310): docs/LEGAL_PUBLISHED_2026-12-01.md es el registro de cambios (misma estructura y mismas cifras que terms.ts; el inglés prevalece).
 export function esTerms(): LegalContent {
 	const glance = [
-		`VideoMK lo ofrece ${COMPANY}. Debes tener al menos ${MIN_AGE} años y contar con el permiso de tus padres si eres menor de 18.`,
+		`VideoMK lo ofrece ${COMPANY}. Debes tener al menos ${MIN_AGE} años.`,
 		"Los videos los crea la IA a partir de lo que pides. Eres responsable de lo que pides, de las fotos que adjuntas y de revisar y etiquetar el resultado antes de publicarlo.",
 		"Eres dueño de tus descripciones y fotos y, entre tú y nosotros, de tus videos. Solo usamos tu contenido para prestar el servicio, como explica la Política de privacidad.",
 		`Los créditos pagan los videos, según la lista pública de precios de la sección 5: ${PRICE.perMinute} crédito por cada minuto iniciado en 1080p y ${PRICE.k4} en 4K. El precio que se muestra antes de pulsar Crear es el precio que pagas. Si un video falla por nuestra parte, o lo cancelas mientras se está creando, sus créditos se devuelven. Los créditos no tienen valor en efectivo.`,
@@ -17,7 +17,7 @@ export function esTerms(): LegalContent {
 		{ title: "Aceptación", paras: [
 			`Estos Términos son el acuerdo entre tú y ${COMPANY} (“VideoMK”, “nosotros”)${COMPANY_ADDRESS ? `, ${COMPANY_ADDRESS}` : ""}, para nuestras apps para el teléfono y el sitio web ${SITE}. Al crear una cuenta o usar VideoMK los aceptas, así como nuestra Política de privacidad. Si no los aceptas, no uses VideoMK.`] },
 		{ title: "Quién puede usar VideoMK", paras: [
-			`Debes tener al menos ${MIN_AGE} años, o la edad superior a partir de la cual puedes usar un servicio en línea sin el consentimiento de tus padres donde vives. Si eres menor de 18 años, necesitas el permiso de uno de tus padres o de tu tutor, que será responsable de tu uso. Si usas VideoMK para una organización, confirmas que puedes obligarla.`,
+			`Debes tener al menos ${MIN_AGE} años. Al iniciar sesión o crear una cuenta confirmas que tienes ${MIN_AGE} años o más, y guardamos un registro de eso y de la versión de estos Términos que aceptaste. Si sabemos que una persona menor de ${MIN_AGE} años usa VideoMK, podemos cerrar la cuenta. Si usas VideoMK para una organización, confirmas que puedes obligarla.`,
 			"Danos información veraz. Ten una sola cuenta por persona y mantén en secreto tus datos de inicio de sesión: eres responsable de lo que ocurra con tu cuenta. Avísanos de inmediato si crees que otra persona la ha usado."] },
 		{ title: "Cuentas e inicio de sesión", paras: [
 			"Puedes registrarte con un correo y una contraseña, o con Google o Apple donde lo ofrezcamos. Si usas Google o Apple, sus términos también se aplican a ese inicio de sesión. Podemos vincular un inicio de sesión de Google o Apple a una cuenta existente que tenga el mismo correo verificado. Puedes eliminar tu cuenta en cualquier momento en nuestras apps o en el sitio web (Ajustes, Eliminar cuenta) o por correo, como se describe en /es/delete-account."] },

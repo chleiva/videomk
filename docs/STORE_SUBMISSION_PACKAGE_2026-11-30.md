@@ -109,7 +109,9 @@ Where: App Store Connect, App Information, Age Rating, Edit. Apple replaced the 
 
 **Expected result (verify in the console): 9+, possibly 13+ if realistic violence is Infrequent.** Apple's page read for the audit says "User-generated content" alone is 4+ and "Social media" is 13+ (audit A2).
 
-**Terms versus the rating.** The Terms say "at least 16, and a parent's permission if you are under 18" (`frontend/src/data/legal.ts:14` `MIN_AGE = 16`; `terms.ts:7,18`; `privacy.ts:115`). A 9+ store rating is lower than the Terms. That is allowed (content rating is about content, not about contract age), but a reviewer can ask. Options in D7: set an Age Rating Override to 16+ if the console offers it (verify wording in the console), or leave 9+ and add one line in the review notes (already in section 3). The app has no age gate, so it does **not** match the Terms by code: it relies on the Terms. Texas, Utah and Louisiana: Apple asks developers to use the Declared Age Range API (audit A2 "Age assurance laws"). The app does not call it. D7 covers the choice.
+**R351 UPDATE (1 Dec 2026, owner): the minimum age is now 18** (`MIN_AGE = 18`; see `docs/R351_CODE_NOTES.md` section 2 for the store rating answers). The paragraph below was written for 16 and is kept for history.
+
+**Terms versus the rating.** The Terms said "at least 16, and a parent's permission if you are under 18" (`frontend/src/data/legal.ts:14` `MIN_AGE = 16`; `terms.ts:7,18`; `privacy.ts:115`). A 9+ store rating is lower than the Terms. That is allowed (content rating is about content, not about contract age), but a reviewer can ask. Options in D7: set an Age Rating Override to 16+ if the console offers it (verify wording in the console), or leave 9+ and add one line in the review notes (already in section 3). The app has no age gate, so it does **not** match the Terms by code: it relies on the Terms. Texas, Utah and Louisiana: Apple asks developers to use the Declared Age Range API (audit A2 "Age assurance laws"). The app does not call it. D7 covers the choice.
 
 ---
 
@@ -145,7 +147,7 @@ ACCOUNT DELETION: tap the round profile button, scroll to the bottom, tap "Delet
 
 PERMISSIONS: Microphone and Speech Recognition only while the person holds dictation. Photos "add only" only for "Save to Photos". Notifications only when the person turns on "Tell me when it's ready". Background fetch only checks whether a requested video finished.
 
-AGE: not a Kids Category app. The Terms set a minimum age of 16.
+AGE: not a Kids Category app. The Terms set a minimum age of 18 (R351; the sign-in line says it).
 CONTACT: <support email>, <review phone>.
 ----8<----
 

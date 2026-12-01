@@ -67,7 +67,7 @@ def test_the_video_upload_stack_reads_only_the_consent_rows(tmp_path):
     stmts = [s for p in of(t, "AWS::IAM::Policy").values() for s in p["Properties"]["PolicyDocument"]["Statement"] if "aiconsent:*" in json.dumps(s)]
     assert len(stmts) == 1
     s = stmts[0]
-    assert s["Action"] == "dynamodb:GetItem" and s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["aiconsent:*"]   # read one item, only that prefix, only the API function
+    assert s["Action"] == "dynamodb:GetItem" and s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["aiconsent:*", "consent_photo:*"]   # read one item, only that prefix, only the API function
     role = fn(t, "videomk-qa-vidup-api")["Properties"]["Role"]["Fn::GetAtt"][0]
     owner = [p for p in of(t, "AWS::IAM::Policy").values() if s in p["Properties"]["PolicyDocument"]["Statement"]][0]
     assert any(r.get("Ref") == role for r in owner["Properties"]["Roles"])

@@ -93,5 +93,11 @@
  "footer.questions": "Questions",
  "footer.app_store": "iPhone, on the App Store",
  "footer.google_play": "Android, on Google Play",
- "footer.trademarks": "Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC."
+ "footer.trademarks": "Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc. Google Play and the Google Play logo are trademarks of Google LLC.",
+ "consent.photo_title": "Time and place of your photos",
+ "consent.photo_ask": "It is very important for us to get the location and time of your photos and videos: do you mind sharing them so we can enrich your video properly?",
+ "consent.photo_why": "We use the time to put your photos and videos in order, and the place to name places in your story and enrich the video. Without them the video is still made, just with less detail.",
+ "consent.photo_not": "We never sell it. We keep only the time and a place rounded to about 1 km, never the exact spot. You can switch it off in Settings at any time and ask us to delete it.",
+ "consent.photo_works": "Choosing “Not now” changes nothing else: VideoMK works fully without it.",
+ "consent.photo_allow": "Allow"
 }

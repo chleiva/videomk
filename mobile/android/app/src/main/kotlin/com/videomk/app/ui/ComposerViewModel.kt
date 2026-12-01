@@ -814,7 +814,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         c.videoUpload?.takeIf { it.wholeFile }?.let { wholeController?.setLimits(it.whole) }
         com.videomk.app.core.PhotoLimits.follow(c.maxPhotos, c.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         caps = c; capsLoaded = true
-        if (fresh && c.fromServer) { freshCaps++; container?.aiConsent?.adoptIfUnknown(c.aiConsent) }   // R269: the consent status rides along with the options: no extra call at start
+        if (fresh && c.fromServer) { freshCaps++; container?.aiConsent?.adoptIfUnknown(c.aiConsent); container?.consents?.adoptIfUnknown(c.consents) }   // R269: the consent status rides along with the options: no extra call at start
         if (c.fromServer && capsPhase != CapsPhase.Ready) capsPhase = CapsPhase.Ready   // any caller that got a server answer (Library, Media, Create) settles the line
         if (!touched) options = startOptions(c)
         else options = CreateDefaults.priced(options.copy(minutes = if (options.useSuggestedLength) options.minutes else CreateDefaults.withinPlan(options.minutes, c), style = if (c.lookPicker != null) "auto" else options.style), c)

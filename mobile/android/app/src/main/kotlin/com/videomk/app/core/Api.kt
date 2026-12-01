@@ -71,7 +71,7 @@ class ApiClient(
     private val timeZone: () -> String = { java.util.TimeZone.getDefault().id },
     /** `en` or `es`, the effective app language (docs/I18N.md): the server answers its messages, capability labels and notes in it. */
     private val locale: () -> String = { Txt.localeTag },
-) : AccountApi, FeedbackApi, DictationService, AiConsentApi, ReportApi {
+) : AccountApi, FeedbackApi, DictationService, AiConsentApi, ConsentsApi, ReportApi {
     suspend fun requestUploads(count: Int): List<UploadSlot> {
         val body = buildJsonObject { put("count", count) }
         val o = send("POST", listOf("uploads"), body = body)
@@ -236,6 +236,19 @@ class ApiClient(
     override suspend fun giveConsent(version: Int, appVersion: String): AiConsentResult = consentCall("PUT", AiConsentRules.giveBody(version, appVersion))
     override suspend fun withdrawConsent(): AiConsentResult = consentCall("DELETE")
 
+    /** R351: GET / PUT / DELETE `/users/{me}/ai-consent?kind=...` (photo time and place, the Terms line, marketing e-mail: see [ConsentsRules]). Never throws but for a cancelled coroutine. */
+    private suspend fun consentsCall(method: String, kind: String, body: JsonObject = JsonObject(emptyMap())): ConsentsResult {
+        val (code, text) = try { authed(method, listOf("ai-consent"), body, query = listOf("kind" to kind)) }
+        catch (e: CancellationException) { throw e }
+        catch (e: ApiError.Network) { return ConsentsResult.Network }
+        catch (e: AuthException) { return if (e.kind == AuthException.Kind.Network) ConsentsResult.Network else ConsentsResult.Unauthorized }
+        catch (e: Exception) { return ConsentsResult.Failed }
+        return ConsentsRules.result(code, text)
+    }
+    override suspend fun consents(): ConsentsResult = consentsCall("GET", "all")
+    override suspend fun giveConsent(kind: ConsentKind, appVersion: String): ConsentsResult = consentsCall("PUT", kind.wire, ConsentsRules.giveBody(kind, appVersion))
+    override suspend fun withdrawConsent(kind: ConsentKind): ConsentsResult = consentsCall("DELETE", kind.wire)
+
     /** R269: "Report this video": the feedback route with kind `content_report` (docs/FEEDBACK.md section 8). Never throws: every outcome is a [FeedbackResult]. */
     override suspend fun sendReport(videoId: String, reason: ReportReason, text: String): FeedbackResult {
         val body = buildJsonObject {
@@ -283,17 +296,17 @@ class ApiClient(
     }
 
     /** A call whose status the caller reads itself, with the session's token. A 401 gets one forced token refresh and one more try (see [send]). */
-    private suspend fun authed(method: String, path: List<String>, body: JsonObject = JsonObject(emptyMap()), callTimeoutSeconds: Long = 30): Pair<Int, String> {
+    private suspend fun authed(method: String, path: List<String>, body: JsonObject = JsonObject(emptyMap()), callTimeoutSeconds: Long = 30, query: List<Pair<String, String>> = emptyList()): Pair<Int, String> {
         val a = auth.authorization()
-        val first = try { raw(method, path, a.idToken, a.userId, body, callTimeoutSeconds) } catch (e: IOException) { throw ApiError.Network }
+        val first = try { raw(method, path, a.idToken, a.userId, body, callTimeoutSeconds, query) } catch (e: IOException) { throw ApiError.Network }
         if (first.first != 401) return first
         val fresh = auth.reauthorized(a) ?: return first
-        return try { raw(method, path, fresh.idToken, fresh.userId, body, callTimeoutSeconds) } catch (e: IOException) { throw ApiError.Network }
+        return try { raw(method, path, fresh.idToken, fresh.userId, body, callTimeoutSeconds, query) } catch (e: IOException) { throw ApiError.Network }
     }
 
     /** One request with the caller's token. Never logs; throws [IOException] for any network problem (including a timeout). */
-    private suspend fun raw(method: String, path: List<String>, idToken: String, sub: String, body: JsonObject, callTimeoutSeconds: Long = 30): Pair<Int, String> {
-        val url = config.apiBase.newBuilder().addPathSegment("users").addPathSegment(sub).also { b -> path.forEach { b.addPathSegment(it) } }.build()
+    private suspend fun raw(method: String, path: List<String>, idToken: String, sub: String, body: JsonObject, callTimeoutSeconds: Long = 30, query: List<Pair<String, String>> = emptyList()): Pair<Int, String> {
+        val url = config.apiBase.newBuilder().addPathSegment("users").addPathSegment(sub).also { b -> path.forEach { b.addPathSegment(it) }; query.forEach { (k, v) -> b.addQueryParameter(k, v) } }.build()
         val rb = Request.Builder().url(url)
             .header("Authorization", "Bearer $idToken")
             .header("X-Platform", "android")

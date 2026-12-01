@@ -160,3 +160,6 @@ a.srow:hover, button.srow:hover { background: var(--surface-2); }
 
 .editor-video .player-vol, .editor-video .player-volume { display: none; }
 .editor-video .player-bar { padding-inline: var(--space-2); }
+
+/* R351: the one plain line under a consent switch in Settings (what is on or off right now) */
+.settings .shint { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-body); }

@@ -1339,3 +1339,10 @@ def test_fresh_links_for_a_slot_that_is_not_waiting_for_bytes_never_start_the_wo
     assert row(A, mid)["st"] == "ready"
     code, c = lcall(A, "POST", "/items/{item_id}", {"links": True}, item_id=mid)
     assert code == 200 and c["status"] == "ready" and len(world.lam.calls) == 1                              # the answer is the status; no second analysis was invoked
+
+
+@pytest.fixture(autouse=True)
+def _photo_meta_consent_given_r351(monkeypatch):
+    """R351: time and place are kept only for an account that gave the photo consent (tests/test_consents_r351.py covers the refusal). These tests are about what is done with the time and place."""
+    from common import consents
+    monkeypatch.setattr(consents, "photo_meta_allowed", lambda user: True)

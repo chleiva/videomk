@@ -6,7 +6,7 @@ import { esTerms } from "./terms.es";
 // Published 1 December 2026 (R310): docs/LEGAL_PUBLISHED_2026-12-01.md is the changelog; docs/LEGAL_SIGNOFF_2026-11-30.md holds the evidence and the open questions for the lawyer.
 function en(): LegalContent {
 	const glance = [
-		`VideoMK is provided by ${COMPANY}. You must be at least ${MIN_AGE}, and have a parent’s permission if you are under 18.`,
+		`VideoMK is provided by ${COMPANY}. You must be at least ${MIN_AGE}.`,
 		"Videos are made by AI from what you ask for. You are responsible for what you ask for, for the photos you attach and for checking and labelling the result before you publish it.",
 		"You own your prompts and photos and, between you and us, your videos. We only use your content to run the service, as the Privacy Policy explains.",
 		`Credits pay for videos, at the public price list in section 5: ${PRICE.perMinute} credit for each started minute in 1080p and ${PRICE.k4} in 4K. The price shown before you tap Create is the price you pay. If a video fails on our side, or you cancel it while it is being made, its credits come back. Credits have no cash value.`,
@@ -18,7 +18,7 @@ function en(): LegalContent {
 		{ title: "Acceptance", paras: [
 			`These Terms are the agreement between you and ${COMPANY} (“VideoMK”, “we”, “us”)${COMPANY_ADDRESS ? `, ${COMPANY_ADDRESS}` : ""}, for our mobile apps and the website at ${SITE}. By creating an account or using VideoMK you accept them and our Privacy Policy. If you do not accept them, do not use VideoMK.`] },
 		{ title: "Who can use VideoMK", paras: [
-			`You must be at least ${MIN_AGE}, or the older age at which you can enter an online service without a parent’s consent where you live. If you are under 18, you need a parent or guardian’s permission, and they are responsible for your use. If you use VideoMK for an organisation, you confirm you can bind it.`,
+			`You must be at least ${MIN_AGE}. By signing in or creating an account you confirm that you are ${MIN_AGE} or older, and we keep a record of this and of the version of these Terms you accepted. If we learn that someone under ${MIN_AGE} is using VideoMK, we may close the account. If you use VideoMK for an organisation, you confirm you can bind it.`,
 			"Give us accurate information. Keep one account per person, and keep your sign-in details secret: you are responsible for what happens under your account. Tell us at once if you think someone else has used it."] },
 		{ title: "Accounts and sign-in", paras: [
 			"You can sign up with an email and password, or with Google or Apple where we offer it. If you use Google or Apple, their terms also apply to that sign-in. We may link a Google or Apple sign-in to an existing account that has the same verified email. You can delete your account at any time in our apps or on the website (Settings, Delete account) or by email, as described at /delete-account."] },

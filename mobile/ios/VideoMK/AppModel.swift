@@ -37,10 +37,13 @@ final class AppModel {
     @ObservationIgnored private var queueBackground: UIBackgroundTaskIdentifier = .invalid
     private(set) var media: MediaModel?
     private(set) var createModel: CreateModel                                 // the Create screen's state
-    private(set) var userID: String? { didSet { aiConsent.userID = userID } }
+    private(set) var userID: String? { didSet { aiConsent.userID = userID; consents.userID = userID } }
     /// R269: the AI data consent (docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Every entry point that would send the person's content asks `requestAIConsent()` first.
     let aiConsent = AIConsentModel(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
     @ObservationIgnored private var consentWaiters: [CheckedContinuation<Bool, Never>] = []
+    /// R351 (docs/R351_CODE_NOTES.md): photo and video time and place (OFF until the person says yes), news and offers by email (OFF until chosen), and the Terms/age line at sign-in (proof only).
+    let consents = ConsentsModel(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
+    @ObservationIgnored private var photoMetaWaiters: [CheckedContinuation<Bool, Never>] = []
     let rating = RatingPrompt(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")   // on-device rating logic (docs/FEEDBACK.md)
     var isPlayingVideo = false                             // a video is playing right now: the rating question never opens over it
     var requestCredits = false                              // "Add credits" in Create asks the home screen to show the wallet
@@ -132,6 +135,7 @@ final class AppModel {
         deletionAuth = LiveDeletionAuth(auth: a, web: web, config: config)
         api = APIClient(config: config, auth: a, appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
         aiConsent.attach(api: api)
+        consents.attach(api: api)
         media = api.map { MediaModel(api: LibraryClient(api: $0)) }
         createModel = CreateModel(api: api)
         if let api {
@@ -184,8 +188,9 @@ final class AppModel {
 
     private func wireCreate() {
         createModel.hasVideos = { [weak self] in self?.hasAnyVideo ?? true }
-        createModel.onFreshCapabilities = { [weak self] caps in self?.aiConsent.adoptIfUnknown(caps.aiConsent); self?.purchasesChanged(caps.purchases) }      // R269: the consent status rides along with the options: no extra call at start. R282: so does `purchases`
+        createModel.onFreshCapabilities = { [weak self] caps in self?.aiConsent.adoptIfUnknown(caps.aiConsent); self?.consents.adoptIfUnknown(caps.consents); self?.purchasesChanged(caps.purchases) }      // R269: the consent status rides along with the options: no extra call at start. R282: so does `purchases`
         media?.consent = { [weak self] in await self?.requestAIConsent() ?? false }
+        media?.photoMeta = { [weak self] in await self?.askPhotoMetaFirstTime() }      // R351: the first upload with time or place data asks about them (once); the upload goes on whatever the answer
     }
 
     // MARK: R269 AI data consent
@@ -203,6 +208,20 @@ final class AppModel {
                 guard let self else { return }
                 let waiting = self.consentWaiters; self.consentWaiters = []
                 waiting.forEach { $0.resume(returning: agreed) }
+            }
+        }
+    }
+
+    /// R351: asked before the first upload that holds a photo or video (they carry when and where they were taken). Asks ONCE; "Not now" is remembered and the app works fully without it.
+    func askPhotoMetaFirstTime() async {
+        guard await consents.needsFirstAsk() else { return }
+        _ = await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            photoMetaWaiters.append(c)
+            guard photoMetaWaiters.count == 1 else { return }
+            PhotoMetaPresenter.present(model: self) { [weak self] allowed in
+                guard let self else { return }
+                let waiting = self.photoMetaWaiters; self.photoMetaWaiters = []
+                waiting.forEach { $0.resume(returning: allowed) }
             }
         }
     }
@@ -317,7 +336,7 @@ final class AppModel {
         phase = await auth.isSignedIn ? .signedIn(email: await auth.email) : .signedOut
         if userID == nil { userID = (try? await auth.authorization())?.userID }
         queueOwner.set(phase == .signedOut ? nil : userID)
-        if case .signedIn = phase { Task { await media?.raw.start() }; Task { await createModel.whole?.start() }; await restoreQueue(); watchConnection() }          // videos that were on their way into My media when the app closed carry on, and so do the requests saved on the phone
+        if case .signedIn = phase { Task { await consents.refresh(); await consents.flushTerms() }; Task { await media?.raw.start() }; Task { await createModel.whole?.start() }; await restoreQueue(); watchConnection() }          // videos that were on their way into My media when the app closed carry on, and so do the requests saved on the phone
     }
 
     private static let signedOutKey = "vmk.explicitSignOut"
@@ -327,6 +346,7 @@ final class AppModel {
     func signIn(_ provider: SocialProvider? = nil) async {
         guard let auth, let config, !isSigningIn else { return }
         isSigningIn = true; signInError = nil
+        consents.termsLineShown()      // R351: continuing under the line "you confirm you are 18 or older and accept the Terms and Privacy Policy" IS the acceptance; recorded after sign-in
         signingInWith = provider.map { $0 == .apple ? .apple : .google } ?? .email
         defer { isSigningIn = false; signingInWith = nil }
         let ephemeral = SignInFlow.useEphemeralSession(afterExplicitSignOut: UserDefaults.standard.bool(forKey: Self.signedOutKey))
@@ -339,6 +359,7 @@ final class AppModel {
             phase = .signedIn(email: await auth.email)
             userID = (try? await auth.authorization())?.userID
             queueOwner.set(userID)
+            Task { await consents.refresh(); await consents.flushTerms() }
             await restoreQueue(); watchConnection()
         } catch {
             signInError = SignInFlow.message(for: error)   // nil when the person just closed the sheet
@@ -363,6 +384,7 @@ final class AppModel {
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
         aiConsent.reset()      // R269: nothing about this account's consent stays in memory
+        consents.reset()       // R351: nor the time-and-place choice (the phone's mirror is switched off)
         queueOwner.set(nil); pathMonitor?.cancel(); pathMonitor = nil      // the saved requests stay on the phone for their own account: they go on after its next sign-in
         wallet = nil; videos = []; pending = []; deckIDs = [:]; deckMinutes = [:]; deckPrompts = [:]; deckVideos = []; photoData = [:]; photoMeta = [:]; stageSince = [:]; briefs = [:]; minutes = [:]; loadState = .idle
         phase = .signedOut

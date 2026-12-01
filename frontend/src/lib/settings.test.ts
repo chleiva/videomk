@@ -6,19 +6,17 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 const token = (claims: object) => `x.${btoa(JSON.stringify(claims)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}.y`;
 
 describe("preferences", () => {
-  it("have defaults: subtitles and dates on, locations off", () => {
-    const s = mem();
-    expect(readPref("subtitles", s)).toBe(true);
-    expect(readPref("photoDates", s)).toBe(true);
-    expect(readPref("photoLocations", s)).toBe(false);
+  it("have defaults: subtitles on (the photo switches are server consents now, lib/consents.ts)", () => {
+    expect(readPref("subtitles", mem())).toBe(true);
   });
   it("round-trip and ignore garbage", () => {
     const s = mem();
-    writePref("subtitles", false, s); writePref("photoLocations", true, s);
+    writePref("subtitles", true, s);
+    expect(readPref("subtitles", s)).toBe(true);
+    writePref("subtitles", false, s);
     expect(readPref("subtitles", s)).toBe(false);
-    expect(readPref("photoLocations", s)).toBe(true);
-    s.setItem("vmk_pref_photo_dates", "maybe");
-    expect(readPref("photoDates", s)).toBe(true);
+    s.setItem("vmk_pref_subtitles", "maybe");
+    expect(readPref("subtitles", s)).toBe(true);
   });
   it("survive a storage that throws", () => {
     const bad = { getItem: () => { throw new Error("x"); }, setItem: () => { throw new Error("x"); } };

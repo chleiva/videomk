@@ -201,12 +201,15 @@ public struct PhotoMeta: Sendable, Equatable {
     }
 }
 
-/// The two Settings switches (default on).
+/// Photo and video time and place (R351, docs/R351_CODE_NOTES.md): ONE consent, OFF until the person says yes (the first-upload sheet or the Settings switch). The server holds the record
+/// (`ConsentsModel`); this is the phone's mirror of it, written only after the server answered, so the readers below stay synchronous. The old keys `usePhotoDates` and `usePhotoLocations`
+/// (default on) are NEVER read again: a default-on switch was not consent. Unset is off.
 public enum PhotoMetaSettings {
-    public static let datesKey = "usePhotoDates"
-    public static let locationsKey = "usePhotoLocations"
-    public static func dates(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: datesKey) as? Bool ?? true }
-    public static func locations(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: locationsKey) as? Bool ?? true }
+    public static let consentKey = "photoMeta.consent.v1"
+    public static func granted(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: consentKey) as? Bool ?? false }
+    public static func setGranted(_ on: Bool, _ d: UserDefaults = .standard) { d.set(on, forKey: consentKey) }
+    public static func dates(_ d: UserDefaults = .standard) -> Bool { granted(d) }
+    public static func locations(_ d: UserDefaults = .standard) -> Bool { granted(d) }
 }
 
 public enum PhotoMetaReader {
