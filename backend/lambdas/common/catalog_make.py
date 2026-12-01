@@ -8,6 +8,7 @@ import os
 from typing import Any, Dict, Tuple
 
 from common import media_policy
+from common import ai_knobs
 
 # OpenAI gpt-image-2.6-flare, image output USD 30 per 1M tokens, text input USD 5 per 1M tokens (https://developers.openai.com/api/docs/pricing, read 2026-11-26 and again 2026-11-27).
 # Measured at 2048x1152: high = 1413 output tokens (USD 0.0424), medium 1212 (0.0364).
@@ -57,7 +58,7 @@ def qa_check(jpeg: bytes, item: Dict[str, Any], complete=None) -> Tuple[bool, Di
     complete = complete or llm.complete
     model = os.environ.get("CATALOG_QA_MODEL") or llm.REVIEW_MODEL
     text, meta = complete(QA_SYSTEM, f"Brief: {item['subject']}\nThe picture is meant to be reused in many videos about different topics; no readable text, no logos, no recognisable people.", images=[_thumb(jpeg, 1024)],
-                          max_tokens=1200, temperature=0.0, model=model, effort="low")
+                          max_tokens=1200, temperature=0.0, model=model, effort="low", **ai_knobs.thinking_kw())   # R308 (F8): the quality check of a made picture; the safety look at it is media_policy.vision_check, which is not changed
     cost = float(meta.get("cost_usd", 0.0))
     ok, verdict = judge(text)
     if not verdict:

@@ -15,6 +15,7 @@ import re
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from common import catalog_privacy, media_policy
+from common import ai_knobs
 
 # words that make a search news-like, branded, about an identifiable person, or about something a camera cannot generically film
 _NEWS = re.compile(r"\b(news|breaking news|election|elections|vote|voting|president|presidente|prime minister|minister|senator|politician|parliament|congress|government|"
@@ -127,7 +128,7 @@ def generalise(query: str, alt: str, narration: str, *, complete: Optional[Calla
         complete = complete or llm.complete
         user = f"{'Footage' if media == 'clip' else 'Picture'} search: {query[:120]}\nSecond wording: {alt[:120]}\nNarration of this moment: {narration[:400]}"
         # the model's own thinking counts against the limit: at 400 the answer of one search in six was cut short (a one-word search most of all), and a cut answer reads as a refusal
-        text, meta = complete(BRIEF_SYSTEM if media == "clip" else IMAGE_BRIEF_SYSTEM, user, max_tokens=1200, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")
+        text, meta = complete(BRIEF_SYSTEM if media == "clip" else IMAGE_BRIEF_SYSTEM, user, max_tokens=1200, temperature=0.0, model=llm.REVIEW_MODEL, effort="low", **ai_knobs.thinking_kw())   # R308 (F8)
         cost = float(meta.get("cost_usd", 0.0))
         m = re.search(r"\{.*\}", text or "", flags=re.S)
         d = json.loads(m.group(0)) if m else {}

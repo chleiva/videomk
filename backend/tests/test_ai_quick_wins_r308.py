@@ -277,3 +277,92 @@ def test_the_whiteboard_score_loop_asks_in_a_request_of_its_own_and_a_second_rou
     assert one["messages"][0]["content"] == chat_old.requests[0]["messages"][-1]["content"]   # the same message: it already carried every board it asks about
     assert two["cache"] is False and two["messages"][:1] == one["messages"] and [m["role"] for m in two["messages"]] == ["user", "assistant", "user"]
     assert _no_ids(p)["beats"] == _no_ids(old_p)["beats"] and p["whiteboard"]["score"]["failed"] == old_p["whiteboard"]["score"]["failed"]   # the same answers give the same boards
+
+
+# ---------------------------------------------------------------------------------------------- 2 (F8, F24): thinking off on the Haiku pickers and describers
+class _Complete:
+    """llm.complete as the pickers call it: keeps the keyword arguments, answers what it is told to."""
+
+    def __init__(self, answer: str) -> None:
+        self.answer, self.kw = answer, []
+
+    def __call__(self, system, user, **kw):
+        self.kw.append(kw)
+        return self.answer, {"cost_usd": 0.0001, "tokens_out": 10}
+
+
+def _picker_calls():
+    """Every picker of the list, called once with a recorded-style answer: [(name, the keyword arguments llm.complete got, the result)]."""
+    from PIL import Image
+    from common import catalog_make
+    from engine import catalog_pick, clip_brief, clips, stock
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (120, 130, 140)).save(buf, "JPEG")
+    jpeg = buf.getvalue()
+    out = []
+    c = _Complete('{"choice": 1, "reason": "shows the harbour"}')
+    cands = [{"provider": "x", "id": "1", "thumb_url": "https://example.org/1.jpg"}]
+    got = stock.llm_review(cands, "The harbour wakes before the town does.", "a harbour at dawn", "harbour dawn", complete=c, fetch_bytes_fn=lambda url, **k: jpeg)
+    out.append(("stock pick", c.kw[0], got[0]))
+    c = _Complete('{"fits": true}')
+    out.append(("catalogue pick", c.kw[0] if catalog_pick.verify(jpeg, "The harbour wakes.", "a harbour", "harbour", complete=c) is not None else {}, None))
+    c = _Complete('{"query": "harbour boats dawn"}')
+    out.append(("clip reword", c.kw[0] if clips.rewrite_query("harbour", "The harbour wakes.", "a harbour", ["no boats"], complete=c) is not None else {}, None))
+    c = _Complete('{"reusable": false}')
+    clip_brief.generalise("harbour dawn", "a harbour at dawn", "The harbour wakes before the town does.", complete=c)
+    out.append(("clip brief", c.kw[0], None))
+    c = _Complete('{"shows": true, "reason": "boats in a harbour"}')
+    real = clips.extract_frames
+    clips.extract_frames = lambda mp4, times: [jpeg]
+    try:
+        clips.verify(b"mp4", "The harbour wakes.", "a harbour", "harbour", 6.0, complete=c)
+    finally:
+        clips.extract_frames = real
+    out.append(("clip check", c.kw[0], None))
+    c = _Complete("{}")
+    ok, verdict, _ = catalog_make.qa_check(jpeg, {"subject": "a harbour at dawn"}, complete=c)
+    out.append(("library QA", c.kw[0], ok))
+    return out
+
+
+def test_the_listed_pickers_send_no_thinking_field_until_the_knob_is_on_then_thinking_off():
+    for name, kw, _ in _picker_calls():
+        assert "thinking" not in kw, name                                   # knob off: the call is the call it was
+    ai_knobs.set({"ai_thinking_off": True})
+    for name, kw, _ in _picker_calls():
+        assert kw.get("thinking") == "off" and kw["effort"] == "low", name
+    assert _picker_calls()[-1][2] is False                                  # the library QA still fails closed on an answer it cannot read
+
+
+def test_thinking_off_reaches_the_request_as_disabled_for_haiku_and_changes_nothing_else(monkeypatch):
+    client = _Client()
+    monkeypatch.setattr(llm, "_bedrock", lambda: client)
+    llm.complete("s", "u", max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")
+    llm.complete("s", "u", max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="low", **{"thinking": "off"})
+    before, after = client.bodies
+    assert "thinking" not in before and after.pop("thinking") == {"type": "disabled"} and after == before
+
+
+def test_the_photo_sheets_keep_thinking_until_their_own_knob_and_the_safety_calls_are_never_touched():
+    src = open(os.path.join(os.path.dirname(__file__), "..", "lambdas", "engine", "handlers", "plan_handler.py"), encoding="utf-8").read()
+    assert 'ai_knobs.thinking_kw("ai_thinking_off_photo_sheets")' in src and plans.KNOBS["ai_thinking_off_photo_sheets"][0] is False
+    for rel in ("common/vision_policy.py", "common/media_policy.py", "common/intake.py", "engine/clip_gate.py", "engine/deck_plan.py"):
+        text = open(os.path.join(os.path.dirname(__file__), "..", "lambdas", rel), encoding="utf-8").read()
+        assert "ai_knobs" not in text, rel                                  # the safety paths need their own check on real cases first (audit F9, F10, F11, F21)
+
+
+def test_pronounce_answers_are_read_the_same_with_thinking_off(monkeypatch):
+    from engine import pronounce
+    asked = {}
+
+    def complete(system, user, **kw):
+        asked.update(kw)
+        return '{"1": "Blac Fráidei"}', {"cost_usd": 0.0002}
+    monkeypatch.setattr(llm, "complete", complete)
+    plan = {"language": "es", "tts": {"provider": "polly"}, "beats": [{"id": "a", "narration": "Por si alguien lo duda, el Black Friday llega cada noviembre."}]}
+
+    def ask_small(system, user, max_tokens=120, **kw):                      # the plan step's own closure, in short
+        return llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low", **kw)[0]
+    ai_knobs.set({"ai_thinking_off": True})
+    res = pronounce.settle(plan, lambda system, user: ask_small(system, user, 2000, **ai_knobs.thinking_kw()))
+    assert asked["thinking"] == "off" and res["respelled"] == 1 and plan["say"] == {"Black Friday": "Blac Fráidei"}

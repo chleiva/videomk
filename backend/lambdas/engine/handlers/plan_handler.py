@@ -68,7 +68,7 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
     _remember_photos(video_id, photos)        # what "Try again" needs to give this video its photos back (the originals are gone from here on)
 
     def ask_vision(system: str, user: str, images: Any) -> str:
-        text, meta = llm.complete(system, user, images=images, max_tokens=1800, model=llm.REVIEW_MODEL, effort="low")
+        text, meta = llm.complete(system, user, images=images, max_tokens=1800, model=llm.REVIEW_MODEL, effort="low", **ai_knobs.thinking_kw("ai_thinking_off_photo_sheets"))   # R308 (F24): its own knob, OFF by default: this call also gives the photo safety flag
         spent["photos"] = spent.get("photos", 0.0) + meta["cost_usd"]   # (a dict update from several threads: add-and-store of floats, a lost update is a rounding error)
         return text
 
@@ -193,8 +193,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     spent: Dict[str, float] = {}   # what was spent, by what it paid for (costs.PARTS)
     tokens: Dict[str, int] = {}    # prompt-cache tokens read and written by the script calls
 
-    def ask_small(system: str, user: str, max_tokens: int = 120) -> str:
-        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low")
+    def ask_small(system: str, user: str, max_tokens: int = 120, **kw: Any) -> str:
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low", **kw)
         spent["script"] = spent.get("script", 0.0) + meta["cost_usd"]
         return text
 
@@ -390,7 +390,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             b.pop("speaker", None)
     if plan["tts"]["provider"] == "polly":  # recorded in the plan so edits months later still use the same voice
         before_script = spent.get("script", 0.0)
-        pronounce.settle(plan, lambda system, user: ask_small(system, user, 2000))   # R297: ONE small call: a foreign name inside a line is written the way the video's language says it (plan.say); no answer, no change
+        pronounce.settle(plan, lambda system, user: ask_small(system, user, 2000, **ai_knobs.thinking_kw()))   # R297: ONE small call: a foreign name inside a line is written the way the video's language says it (plan.say); no answer, no change
         if spent.get("script", 0.0) > before_script:
             costs.add_cost(video_id, spent["script"] - before_script, part="script")
         voices.settle(plan)   # R297: the guard before any speech is made: every line of every speaker has a voice of the video's ONE language and variant (repaired and counted otherwise)

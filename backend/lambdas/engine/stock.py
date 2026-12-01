@@ -22,6 +22,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from PIL import Image
 
+from common import ai_knobs
+
 from . import assets, netsafe
 from .netsafe import FetchError, fetch_bytes, fetch_json
 
@@ -337,7 +339,7 @@ def llm_review(candidates: Sequence[Candidate], narration: str, alt: str, query:
     if not thumbs:
         raise FetchError("no thumbnails could be loaded")
     user = f"Narration for this moment: {narration[:400]}\nIntended subject: {alt or query}\nSearch query: {query}\n\nChoose the best of the {len(thumbs)} {noun}s above."
-    text, meta = complete(system, user, images=thumbs, max_tokens=800, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")
+    text, meta = complete(system, user, images=thumbs, max_tokens=800, temperature=0.0, model=llm.REVIEW_MODEL, effort="low", **ai_knobs.thinking_kw())   # R308 (F8): a pick of one number needs no thinking first (422 output tokens for a 35-token answer, live)
     cost = float(meta.get("cost_usd", 0.0))
     try:
         idx, reason = parse_review(text, len(thumbs))

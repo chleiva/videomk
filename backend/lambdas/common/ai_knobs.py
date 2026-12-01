@@ -75,3 +75,8 @@ def number(name: str) -> float:
 def thinking(default: Any = None, name: str = "ai_thinking_off") -> Any:
     """The `thinking` argument of a small call: "off" when the knob is on, else `default` (None = the request carries no thinking field, as before)."""
     return "off" if on(name) else default
+
+
+def thinking_kw(name: str = "ai_thinking_off") -> Dict[str, Any]:
+    """`**thinking_kw()` in a call to llm.complete: {"thinking": "off"} when the knob is on, nothing otherwise (the call is then exactly the call it was)."""
+    return {"thinking": "off"} if on(name) else {}
