@@ -36,7 +36,7 @@ def _boom(*a, **k):
 
 
 def test_a_failed_refund_is_not_marked_returned_is_logged_at_error_and_can_be_retried(env, monkeypatch, caplog):  # noqa: F811
-    vid = video36(env, edit_supplement=Decimal("24"))
+    vid = video36(env, edit_supplement=Decimal("24"))   # ledger credits at scale 1 (R361)
     before = wallet.balance(USER)["balance"]
     real = wallet.refund
     monkeypatch.setattr(wallet, "refund", _boom)

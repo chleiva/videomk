@@ -101,7 +101,7 @@ def test_the_cutout_line_applies_only_to_person_or_key_on_a_split_video_that_is_
 
 # ---------------------------------------------------------------------------------------------- 3. returned when it falls back
 def test_a_cutout_that_fell_back_returns_its_own_line_once_and_a_split_with_no_board_returns_both(env):  # noqa: F811
-    vid = video36(env, edit_supplement=Decimal("2"), edit_cutout=Decimal("20"))
+    vid = video36(env, edit_supplement=Decimal("2"), edit_cutout=Decimal("20"))   # ledger credits (R361)
     before = wallet.balance(USER)["balance"]
     r = edit_refund.cutout(vid)
     assert r["credits"] == 20 and not r["failed"] and wallet.balance(USER)["balance"] == before + 20 and _item(env, vid)["edit_cutout_refunded"] is True

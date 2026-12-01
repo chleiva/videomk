@@ -9,7 +9,7 @@ from tests.test_video_retry import USER, env  # noqa: F401
 
 
 def test_the_extra_scenes_come_back_once_and_a_later_failure_returns_only_the_rest(env):  # noqa: F811
-    vid = video36(env, edit_supplement=Decimal("24"))
+    vid = video36(env, edit_supplement=Decimal("24"))   # ledger credits at scale 1 (R361)
     before = wallet.balance(USER)["balance"]
     assert edit_refund.return_supplement(vid) == 24
     assert edit_refund.return_supplement(vid) == 0 and wallet.balance(USER)["balance"] == before + 24
