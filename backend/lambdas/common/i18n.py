@@ -321,6 +321,9 @@ EN: Dict[str, str] = {
     "rec.note.nothing_cut": "There was nothing to cut out, so your recording was kept whole.",
     "rec.note.photos_unused": "The video is your recording; the photos were not used.",
     "rec.note.no_speech": "No speech was found, so there are no subtitles.",
+    "rec.note.split_unavailable": "The sketchboard beside your recording needs a landscape video with speech to explain, so your recording was kept whole.",   # R337
+    "edit.price_split_added": "Your recording plays on one side and a sketchboard explains it on the other; the extra scenes add credits, returned if no board is made.",   # R337
+    "edit.price_split_free": "No sketchboard could be added, so nothing extra is charged.",   # R337
     "rec.note.not_translated": "The subtitles could not be translated, so they are in the language spoken.",
     "rec.note.no_captions": "Subtitles could not be made for this video.",
     "rec.note.fallback_story": "The recording could not be read this time, so a story video was made.",
@@ -725,6 +728,9 @@ ES: Dict[str, str] = {
     "rec.note.nothing_cut": "No había nada que cortar, así que tu grabación se conservó completa.",
     "rec.note.photos_unused": "El video es tu grabación; las fotos no se usaron.",
     "rec.note.no_speech": "No se encontró voz, así que no hay subtítulos.",
+    "rec.note.split_unavailable": "La pizarra junto a tu grabación necesita un video horizontal con voz que explicar, así que tu grabación se conservó completa.",   # R337
+    "edit.price_split_added": "Tu grabación se ve en un lado y una pizarra la explica en el otro; las escenas extra suman créditos, que se devuelven si no se hace ninguna pizarra.",   # R337
+    "edit.price_split_free": "No se pudo añadir ninguna pizarra, así que no se cobra nada extra.",   # R337
     "rec.note.not_translated": "No se pudieron traducir los subtítulos, así que están en el idioma hablado.",
     "rec.note.no_captions": "No se pudieron crear subtítulos para este video.",
     "rec.note.fallback_story": "Esta vez no se pudo leer la grabación, así que se hizo un video con historia.",

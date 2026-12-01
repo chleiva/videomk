@@ -1,0 +1,12 @@
+{
+  "note": "INVENTED, hand-written in the shape the board-content call returns (R337, 1 Dec 2026). It is NOT the output of a live call: no model was called for this work. It is used as the saved answer of the one optional board-content call (engine/recording_split.ask_boards) on the invented bread clip, so the tests and the proof renders need no model. Every `say` is a word the invented speaker says in that part; every `draw` is a plain object name.",
+  "answer": {
+    "boards": [
+      {"n": 1, "heading": "Levadura viva", "items": [{"draw": "mushroom", "say": "hongo"}, {"write": "masa", "say": "masa"}]},
+      {"n": 2, "heading": "Gas en la masa", "items": [{"write": "azúcares", "say": "azúcares"}, {"draw": "cloud", "say": "gas"}, {"write": "burbujas", "say": "burbujas"}]},
+      {"n": 3, "heading": "Red de gluten", "items": [{"write": "gluten", "say": "gluten"}, {"write": "elástica", "say": "elástica"}, {"draw": "hand", "say": "amasamos"}]},
+      {"n": 4, "heading": "Reposo templado", "items": [{"draw": "clock", "say": "hora"}, {"draw": "thermometer", "say": "calor"}, {"draw": "snowflake", "say": "frío"}]},
+      {"n": 5, "heading": "Horno y corteza", "items": [{"draw": "fire", "say": "horno"}, {"draw": "bread", "say": "pan"}, {"write": "paciencia", "say": "paciencia"}]}
+    ]
+  }
+}

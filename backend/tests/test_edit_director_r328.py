@@ -409,4 +409,5 @@ def test_nothing_in_the_live_path_imports_the_director():
         for f in files:
             if f.endswith(".py") and "edit_director" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read():
                 hits.append(os.path.join(base, f))
-    assert hits == []
+    # R337: the split layout (engine/recording_split.py) reads the director's own sentence, hook-text, skill and price rules as DATA (its board content and its credits); r333 wires the director itself
+    assert [os.path.relpath(h, root) for h in hits] == [os.path.join("engine", "recording_split.py")]

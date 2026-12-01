@@ -207,6 +207,23 @@ def _look_attribute(plan: Dict[str, Any]) -> Dict[str, Any]:
         return {}
 
 
+def _board_ask(route: Dict[str, Any], spent: Dict[str, float]):
+    """R337: the ONE optional model call of a split layout (the content of the boards), or None (the default: the keyword boards, no cost). On only with SPLIT_BOARD_MODEL=1 and only when a layout was asked;
+    its ceiling is engine/recording_split.MODEL_CEILING_USD and its answer is checked in code (recording_split.checked_board)."""
+    if not route.get("layout") or os.environ.get("SPLIT_BOARD_MODEL") != "1":
+        return None
+    from .. import recording_split as rs
+    from common import model_roles
+
+    def ask(system: str, user: str, max_tokens: int) -> str:
+        model, effort = model_roles.rec_translate_model_and_effort()
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=model, effort=effort, thinking="off", output_format=rs.BOARD_SCHEMA)
+        spent["script"] = spent.get("script", 0.0) + float(meta.get("cost_usd") or 0.0)
+        logging.warning("REC_SPLIT_BOARDS model=%s tokens_in=%s tokens_out=%s usd=%.5f", meta.get("model"), meta.get("tokens_in"), meta.get("tokens_out"), float(meta.get("cost_usd") or 0.0))
+        return text
+    return ask
+
+
 def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str, base: Dict[str, Any]) -> Dict[str, Any]:
     """R314, a recording-led video (docs/RECORDING_LED_SLICE1_PLAN.md): the plan is an edit decision list built by code (engine/recording_plan.py) from `recording.json`, which the understand step kept in the
     video's assets (the recording's facts, where the original lies, its spoken words, already screened). No script planner, no research, no photos, no stock, no narration, no music: nothing of the beat
@@ -235,7 +252,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
 
     try:
         plan, info = rp.build_many(recs, captions=route.get("captions"), aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
-                                   note=route.get("note"), default_title=i18n.t("rec.title_default", loc), trim=route.get("trim"), framing=route.get("crop"))   # R326: the typed cut and crop of the request (never a prompt)
+                                   note=route.get("note"), default_title=i18n.t("rec.title_default", loc), trim=route.get("trim"), framing=route.get("crop"),   # R326: the typed cut and crop of the request (never a prompt)
+                                   layout=route.get("layout"), orientation=route.get("orientation"), board_ask=_board_ask(route, spent))   # R337 hook: the split layout and the format wish (typed); the board-content call is off unless SPLIT_BOARD_MODEL=1
     finally:
         for part, usd in spent.items():   # what the translation cost is kept on the video even when the plan then fails
             try:

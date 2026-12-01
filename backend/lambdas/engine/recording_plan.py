@@ -436,10 +436,15 @@ def translate_cues(cues: Sequence[Dict[str, Any]], src_lang: str, dst_lang: str,
 
 
 # ------------------------------------------------------------------------------------------------ the plan
-def pick_aspect(asked: Any, w: int, h: int, ready: Sequence[str] = ASPECTS) -> str:
+def pick_aspect(asked: Any, w: int, h: int, ready: Sequence[str] = ASPECTS, layout: Any = None, orientation: Any = None) -> str:
     """The frame of a recording-led video: the shape the request names; else the recording's own (the nearest of the shapes on offer), because the recording is the video. (The apps leave `aspect` out
     when it is the default 16:9, so a request cannot say "landscape" for a portrait recording: the recording's shape wins then.)"""
     shapes = [a for a in ASPECTS if a in ready] or ["16:9"]
+    if layout or orientation:   # R337 hook: what the request SAYS about the frame (a split layout is landscape; a wish read from the words) wins over the recording's own shape (engine/recording_split.aspect_rule)
+        from . import recording_split
+        said = recording_split.aspect_rule(asked, layout, orientation, shapes)
+        if said:
+            return said
     if asked in shapes:
         return str(asked)
     if w <= 0 or h <= 0:
@@ -541,7 +546,8 @@ def _cut_parts(srcs: Sequence[Dict[str, Any]], words_by: Dict[str, List[Word]], 
 
 def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "source", aspect: Optional[str] = None, ready_aspects: Sequence[str] = ASPECTS, ask: Optional[Ask] = None,
                screen: Optional[Callable[[str], Any]] = None, prompt: str = "", locale: str = "en", note: Optional[str] = None, default_title: str = "", trim: Optional[Dict[str, Any]] = None,
-               framing: Optional[str] = None, energy: Optional[Dict[str, Sequence[float]]] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+               framing: Optional[str] = None, energy: Optional[Dict[str, Sequence[float]]] = None, layout: Optional[str] = None, orientation: Optional[str] = None,
+               board_ask: Optional[Ask] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """recording.json of each recording, in the order attached -> (the plan's own fields, info). `captions`: None (no subtitles), "source" (the language spoken) or a language of CAPTION_LANGUAGES.
     `note`: the note key Create already chose (kept unless the plan has a more important thing to say). `trim` (the typed edit intent: {mode: clean | highlights, target_s?, fillers?}): the recordings
     are CUT (engine/recording_cut.py: dead air and fillers, or the best parts) and joined; without it each is kept whole. `framing`: "fill" | "fit" | None (how a recording of another shape fills
@@ -551,7 +557,7 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
     srcs = [source_of(r, i + 1) for i, r in enumerate(recs)]
     if not srcs:
         raise RecordingUnavailable("no recording")
-    shape = pick_aspect(aspect, srcs[0]["w"], srcs[0]["h"], ready_aspects)
+    shape = pick_aspect(aspect, srcs[0]["w"], srcs[0]["h"], ready_aspects, layout, orientation)   # R337: layout and orientation are the typed edit intent's (common/edit_split)
     words_by = {s["id"]: clean_words(r.get("words"), s["duration"]) for s, r in zip(srcs, recs)}
     n_words = sum(len(w) for w in words_by.values())
     langs = {s["language"] for s in srcs if s["language"]}
@@ -615,6 +621,14 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
         plan["cut"] = cut
     if note_key:
         plan["note_key"] = note_key
+    if layout:   # R337 hook: the split layout (engine/recording_split.py): boards that explain what is said, beside the recording. A layout that cannot be made leaves the plan as it was, with one line.
+        from . import recording_split
+        rows_all: List[Dict[str, Any]] = []
+        for s in srcs:
+            rows_all += words_in_output(words_by[s["id"]], spine, s["id"])
+        rows_all.sort(key=lambda x: (x["t0"], x["t1"]))
+        info["split"] = recording_split.attach_plan(plan, rows_all, layout, ask=board_ask, screen=screen, prompt=prompt, default_title=default_title)
+        note_key = plan.get("note_key")
     info["note"] = note_key
     return plan, info
 
@@ -674,7 +688,7 @@ def validate(plan: Any) -> List[str]:
     if plan.get("beats") != []:
         errs.append("beats: a recording-led plan has none")
     layers = plan.get("layers")
-    if not isinstance(layers, dict) or set(layers) - {"captions"}:
+    if not isinstance(layers, dict) or set(layers) - {"captions", "split"}:   # R337: `split` (engine/recording_split.py)
         return errs + ["layers"]
     cap = layers.get("captions")
     if cap is not None:
@@ -686,4 +700,6 @@ def validate(plan: Any) -> List[str]:
             errs += validate_cues(cap["cues"], spine, plan.get("aspect"), cap["from"])
     if bool(plan.get("captions")) != bool(cap):
         errs.append("captions: the switch does not say what the layers hold")
+    from . import recording_split   # R337 hook
+    errs += recording_split.validate(plan)
     return errs

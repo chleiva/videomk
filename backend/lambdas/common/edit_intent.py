@@ -17,6 +17,8 @@ is asked); recordings up to 12 minutes; a longer one, or a fixed length shorter 
 import re
 from typing import Any, Dict, List, Optional
 
+from common import edit_split   # R337
+
 SPINES = ("recording", "story")
 VOICES = ("own", "narrator", "both")
 TRIM_MODES = ("clean", "highlights")
@@ -49,9 +51,10 @@ NOTE_NO_SPEECH = "no_speech"             # (plan time) nothing was said: no subt
 NOTE_NOT_TRANSLATED = "not_translated"   # (plan time) the translation failed its checks: subtitles in the spoken language
 NOTE_NO_CAPTIONS = "no_captions"         # (plan time) subtitles could not be made (a language the renderer cannot write, or cues that broke the rules)
 NOTE_NOTHING_CUT = "nothing_cut"         # (plan time) a cut was asked and there was nothing to take out (or no speech to find it by): the recording is kept whole
+NOTE_SPLIT_UNAVAILABLE = "split_unavailable"   # (plan time, R337) a split layout was asked and could not be made (not landscape, no speech, too short): the recording is kept whole
 NOTE_FALLBACK_STORY = "fallback_story"   # (understand time) the recording could not be read: today's story video
 NOTES = (NOTE_ATTACH, NOTE_FROM_LIBRARY, NOTE_ONE_ONLY, NOTE_TOO_LONG, NOTE_TOO_SHORT, NOTE_FIXED_LENGTH, NOTE_DUB_LATER, NOTE_CAPTION_LANGUAGE, NOTE_WHOLE_ONLY, NOTE_PHOTOS_UNUSED, NOTE_NO_SPEECH,
-         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_FALLBACK_STORY)
+         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_FALLBACK_STORY)
 
 
 # ------------------------------------------------------------------------------------------------ clean
@@ -98,6 +101,8 @@ def clean(raw: Any) -> Optional[Dict[str, Any]]:
         out["crop"] = raw["crop"]
     from common import edit_finish
     edit_finish.clean_into(raw, out)                 # R326: `grade` and `overlays`, present only when said
+    from common import edit_split
+    edit_split.clean_into(raw, out)                  # R337 hook: `layout` (split_left | split_right) and `orientation`, present only when said
     return out if any(v is not None for v in out.values()) else None
 
 
@@ -171,13 +176,13 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
     if lang not in (None, SOURCE) and lang not in CAPTION_LANGUAGES:
         lang = SOURCE
         notes.append(NOTE_CAPTION_LANGUAGE)
-    if e.get("illustrate") is True or e.get("music") is True or e.get("voice") in ("narrator", "both"):
+    if (e.get("illustrate") is True and not e.get("layout")) or e.get("music") is True or e.get("voice") in ("narrator", "both"):   # R337: a split layout IS the sketchboard that was asked for
         notes.append(NOTE_WHOLE_ONLY)
     if int(m.get("photos") or 0) > 0:
         notes.append(NOTE_PHOTOS_UNUSED)
     ids = [str(v.get("id") or "") for v in vids]
     return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": _layers(lang, e), "note": notes[0] if notes else None,
-            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {})}
+            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **edit_split.fields_of(e)}   # R337 hook: layout, orientation
 
 
 def _layers(lang, e):
@@ -216,6 +221,7 @@ def state_of(resolved: Dict[str, Any]) -> Dict[str, Any]:
             out["captions"] = str(cap["language"])
         from common import edit_finish   # R326
         out.update(edit_finish.layers_of(resolved.get("layers")))
+        out.update(edit_split.fields_of(resolved))   # R337 hook
     if resolved.get("note") in NOTES:
         out["note"] = resolved["note"]
     return out
@@ -243,6 +249,8 @@ def route_of(state: Any) -> Dict[str, Any]:
         out["note"] = r["note"]
     from common import edit_finish   # R326: re-cleaned on the way out, like everything else read from a stored state
     out.update(edit_finish.layers_of(r))
+    if r["route"] == ROUTE_RECORDING:
+        out.update(edit_split.fields_of(r))   # R337 hook
     return out
 
 
