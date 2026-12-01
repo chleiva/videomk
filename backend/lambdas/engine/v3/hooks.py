@@ -23,7 +23,7 @@ Ask = Callable[..., str]   # (system, user, max_tokens=...) -> text
 def whiteboard_menu() -> str:
     """The drawing ids the board pass may use, by group: v2's retrieval (only the drawings that fit this video), else the whole list."""
     from ..whiteboard import library, retrieval
-    items = library.index()["items"]
+    items = [it for it in library.index()["items"] if it.get("id") not in retrieval.CAST_FIGURES]   # R319: no presenter or cast figure is offered to a board
     menu = retrieval.menu(items)
     if menu is None:
         cats: Dict[str, List[str]] = {}

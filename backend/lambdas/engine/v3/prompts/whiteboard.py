@@ -37,13 +37,21 @@ NEW_DRAWINGS = ("- KEY OBJECTS FIRST. Before writing the items decide what the v
                 "in the whole video: the subject of the video first, then its most distinctive parts, never small extras (write the word or use the list). A famous named place or building is never drawn by name: give its generic "
                 "kind with `describe` and WRITE the name beside it. Never a new name for a person, a brand, a flag, a map, a symbol, a weapon, anything medical, or text; for an idea that is not an object, WRITE the word.")
 
+# R317 (engine/board_scenes.py): the same board step for the board scenes of a GENERAL video. Only the two paragraphs that speak of the whole video differ (there is no first board that
+# opens the video, no last one that sums it up, no final view of all boards): the items, zones, rules and the drawing list are the same text.
+ROLE_SCENES = """You draw the hand-drawn board scenes of an explainer video; its other scenes (photographs, charts, cards) are not yours. For every beat you are given its narration (final: never change, add or remove a spoken word) and its intent. You give MEANING, never coordinates: the engine lays everything out.
+Answer ONLY JSON: {"beats": [{"beat": <the number given>, "board": "new"|"same", "items": [...]}]} with exactly the beats given, in order."""
+
+BOARDS_SCENES = """BOARDS. A board is ONE finished picture, like a teacher's whiteboard: by the time it is left it holds 8 to 12 drawings and written phrases joined by arrows, with marks on the key words. Beats whose numbers follow each other share ONE board: the first has "board": "new", the next "board": "same" and goes on drawing in the zones the first left free. A beat whose number does not follow the one before it starts a new board. Plan each board as a whole before writing its beats: its title, what the first beat puts where, what the next adds. Only the first beat of a board writes a title (a written text in top-row, large): what this board explains. The camera shows a board whole and still: every board must read as a finished, composed picture."""
+
 PATCH_NOTE = ("These boards failed a check. For each beat given, write its board again so that the complaints about it are fixed, keeping everything that already works (the same ids where the item stays). "
               "The items of a beat are in the order its narration says their words.")
 
 
-def board_pass_system(aspect: str = "16:9", menu: str = "", *, new_drawings: int = 0, patch: bool = False) -> str:
-    """The system prompt of the board pass (or, with `patch`, of the repair of failing boards: the same text plus what to do with the complaints)."""
+def board_pass_system(aspect: str = "16:9", menu: str = "", *, new_drawings: int = 0, patch: bool = False, scenes: bool = False) -> str:
+    """The system prompt of the board pass (or, with `patch`, of the repair of failing boards: the same text plus what to do with the complaints). `scenes` (R317): the boards are scenes of
+    a general video, not a whiteboard video."""
     shape = SHAPE_TALL.format(aspect=aspect) if aspect in ("9:16", "4:5") else (SHAPE_WIDE if aspect == "16:9" else "")
     rule_list = RULES + "\n" + (NEW_DRAWINGS.format(n=new_drawings) if new_drawings > 0 else LIST_ONLY)
-    parts = [ROLE + (("\n" + PATCH_NOTE) if patch else ""), BOARDS, ITEMS + ("\n" + shape if shape else ""), rule_list, f"Drawing ids, by group:\n{menu}"]
+    parts = [(ROLE_SCENES if scenes else ROLE) + (("\n" + PATCH_NOTE) if patch else ""), BOARDS_SCENES if scenes else BOARDS, ITEMS + ("\n" + shape if shape else ""), rule_list, f"Drawing ids, by group:\n{menu}"]
     return "\n\n".join(p for p in parts if p)

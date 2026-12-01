@@ -91,8 +91,13 @@ def test_auto_offers_only_the_directions_the_topic_allows():
     c = lambda skills, **kw: ad.candidates(skill_ids=skills, photos=kw.get("photos"), deck=False, research_mode=kw.get("mode", "encyclopedia"), minutes=kw.get("minutes", 1.0), options=kw.get("options", {}))
     assert c(["news-explainer"]) == ["footage"] and c(["travel-places"]) == ["footage"] and c(["kids-family"], mode="web") == ["footage"] and c(["kids-family"], photos=[1]) == ["footage"]
     assert c(["explainer-education"]) == ["footage", "whiteboard"]
-    assert c(["kids-family"]) == ["footage", "whiteboard", "presenter", "conversation", "presenter_board"]
-    assert "conversation" not in c(["kids-family"], minutes=0.25) and "presenter" not in c(["kids-family"], options={"presenter": "none"}) and "presenter" not in c(["tutorial-howto"], options={"platform": "linkedin"})
+    # R319 (owner, 1 Dec 2026; it replaces R278): Auto never offers a cartoon direction, whatever the topic, the length or the options. Cartoon exists only when the person chose or asked for it.
+    assert c(["kids-family"]) == ["footage", "whiteboard"] == c(["kids-family"], minutes=3.0) and c(["funny-light"]) == ["footage"]
+    cartoon = {r for r, look in ad.LOOK_OF.items() if look == "cartoon"}
+    assert {"presenter", "conversation", "presenter_board"} <= cartoon
+    for skills in (["kids-family"], ["kids-family", "funny-light"], ["funny-light"], ["tutorial-howto"], ["explainer-education"], ["coding-tutorial"], []):
+        for kw in ({}, {"minutes": 0.25}, {"minutes": 3.0}, {"options": {"presenter": "none"}}, {"options": {"presenter": "auto"}}, {"options": {"platform": "linkedin"}}, {"options": {"auto_hold": []}}):
+            assert not cartoon & set(c(skills, **kw)), (skills, kw)
 
 
 def test_auto_commits_to_one_recipe_with_a_sentence_and_falls_back_to_footage():
@@ -107,8 +112,19 @@ def test_auto_commits_to_one_recipe_with_a_sentence_and_falls_back_to_footage():
     assert ad.decide("The history of Rome", skill_ids=["history-story"], ask=ask).recipe == "footage" and len(asked) == 1          # one candidate: no call
     bad = ad.decide("How does the water cycle work?", skill_ids=["explainer-education"], ask=lambda s, u: '{"direction": "conversation", "why": "x"}')   # not offered for this video
     assert bad.recipe == "footage" and bad.why
-    kids = ad.decide("Why do cats purr? For kids", skill_ids=["kids-family"], minutes=1.0, ask=lambda s, u: '{"direction": "conversation", "why": "Two friends make it fun."}')
-    assert kids.recipe == "conversation" and len(kids.cast) == 2 and all(c in pp.ANIMALS for c in kids.cast)
+    # R319: a kids' topic under Auto is never a cartoon, even when the model answers with a cartoon direction; the model is not told of any cartoon direction either
+    seen = []
+    kids = ad.decide("Why do cats purr? For kids", skill_ids=["kids-family"], minutes=1.0, ask=lambda s, u: seen.append((s, u)) or '{"direction": "conversation", "why": "Two friends make it fun."}')
+    assert (kids.recipe, kids.look, kids.cast, kids.by, kids.candidates) == ("footage", "real", [], "auto", ["footage", "whiteboard"]) and kids.why
+    assert all(s == ad.AUTO_SYSTEM and "Directions you may choose from: footage, whiteboard" in u for s, u in seen)
+    assert not any(w in ad.AUTO_SYSTEM for w in ("cartoon", "presenter", "conversation"))
+
+    def down(system, user):
+        raise RuntimeError("throttled")
+    failed = ad.decide("How does the water cycle work?", skill_ids=["explainer-education"], minutes=1.0, ask=down)   # the model call fails: footage, with a sentence, never an error
+    assert (failed.recipe, failed.by) == ("footage", "auto") and failed.why
+    asked_for = ad.decide("Why do cats purr? Explained by a fox and a bear talking to each other", skill_ids=["kids-family"], minutes=1.0, ask=lambda s, u: pytest.fail("a look that was asked for needs no call"))
+    assert asked_for.recipe == "conversation" and asked_for.cast == ["fox", "bear"]                                    # the same topic IS a cartoon when the words ask for it
 
 
 def test_exactly_one_of_the_older_policies_is_on_per_direction():
@@ -275,9 +291,9 @@ def test_everyone_of_a_conversation_is_in_the_picture_in_every_shape(aspect, n):
     seen = []
     orig = el._draw_character
 
-    def spy(cv, props, lt, dur, lay, fig=None):
+    def spy(cv, props, lt, dur, lay, fig=None, **kw):   # (**kw: the drawing style the scene passes on)
         seen.append((fig["character"], fig["x"], fig["toward"], lay["content"]))
-        return orig(cv, props, lt, dur, lay, fig)
+        return orig(cv, props, lt, dur, lay, fig, **kw)
     el._draw_character = spy
     try:
         a = r.frame_at(3.0)

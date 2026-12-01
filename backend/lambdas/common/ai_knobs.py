@@ -17,12 +17,15 @@ is then exactly what it was.
     ai_s1_cache_staged_only        F25: the beat-sheet prefix gets a cache checkpoint only when later sections of the same video will read it
     ai_skip_encyclopedia_personal  F23: no encyclopedia notes for a personal story made from the person's own photos and videos
     ai_describe_schema             F18: the clip description is asked for with an output schema (and thinking off), so a broken answer and its paid retry go away
+
+R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md) rides on the same road (config -> request -> plan step), with its own name:
+    board_scenes_in_any_video      a general (real-look) video may contain hand-drawn board scenes: the planner's scene menu has the board entry and the chosen beats go through the board step
 """
 import threading
 from typing import Any, Dict, Optional
 
 BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sheets", "ai_parallel_props", "ai_parallel_prep", "ai_parallel_finish", "ai_sentence_trim",
-        "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema")
+        "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video")
 NUMBER = {"ai_word_target_bias": (0.0, 0.4)}   # name -> (lowest, highest)
 
 _lock = threading.Lock()

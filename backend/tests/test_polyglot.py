@@ -108,8 +108,15 @@ def test_languages_as_a_topic_are_dropped_by_the_model_call():
 # ---------------------------------------------------------------- the look
 def test_a_polyglot_request_is_a_cartoon_conversation_of_as_many_characters_as_languages():
     p = pg.extract(fx.OWNER_REQUEST, {}, main="en")
-    o, note = pg.shape_options({"target_minutes": 2}, p, fx.OWNER_REQUEST, skill_ids=["kids-family"], language="en", minutes=2.0)
-    assert note is None and o["look"] == "cartoon" and len(o["cast"]) == 3 and o["target_minutes"] == 2
+    # R319: several languages alone never make a cartoon video. The owner's request names no look: the options come back as they were, with the note that says why
+    plain, why = pg.shape_options({"target_minutes": 2}, p, fx.OWNER_REQUEST, skill_ids=["kids-family"], language="en", minutes=2.0)
+    assert why == {"code": "needs_cartoon"} and plain == {"target_minutes": 2} and not ad.cartoon_asked(fx.OWNER_REQUEST, {})
+    for asked in ({"look": "cartoon"}, {"style": "cartoon"}):   # the same request with Cartoon chosen in the form
+        o, note = pg.shape_options({"target_minutes": 2, **asked}, p, fx.OWNER_REQUEST, skill_ids=["kids-family"], language="en", minutes=2.0)
+        assert note is None and o["look"] == "cartoon" and len(o["cast"]) == 3 and o["target_minutes"] == 2
+    words = fx.OWNER_REQUEST + ", make it a cartoon"             # ... or asked for in the request's own words
+    o, note = pg.shape_options({"target_minutes": 2}, pg.extract(words, {}, main="en"), words, skill_ids=["kids-family"], language="en", minutes=2.0)
+    assert note is None and o["look"] == "cartoon" and len(o["cast"]) == 3
     q = pg.extract(fx.SEA_REQUEST, {}, main="en")
     o, _ = pg.shape_options({}, q, fx.SEA_REQUEST, skill_ids=[], language="en", minutes=1.0)
     assert o["cast"] == ["fox", "bear", "owl"]                                                        # the characters the words name, in the order they were named

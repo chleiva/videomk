@@ -139,6 +139,8 @@ Español: "Como cortesía, devolvemos los créditos una vez por cuenta de un vid
 
 ## R278: Auto never picks an experimental look unless the request asks for it
 
+> Superseded for cartoon by R319 (1 Dec 2026, docs/BOARD_SCENES_ANY_VIDEO_R317.md): Auto NEVER picks cartoon, experimental or not, whatever `experimental_looks` holds. Cartoon exists only when the person chose it in the form or asked for it in words. The hold below still applies to any other look listed in the knob.
+
 ### The rule
 
 With the style on Auto, a look listed in `experimental_looks` (cartoon today) is offered to the planner ONLY if the person's own words ask for it. It is data, not a prompt rule: the launcher decides, writes `options["auto_hold"] = ["cartoon"]` into the video's request, and `engine/art_direction.candidates()` leaves the held looks out of the directions Auto may choose from. The planner's instructions (`AUTO_SYSTEM`) are byte for byte what they were (a test pins it); the list it is given is shorter.

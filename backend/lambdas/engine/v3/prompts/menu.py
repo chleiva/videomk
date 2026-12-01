@@ -59,6 +59,9 @@ CARTOON: Dict[str, str] = {
     "vector_scene": "a cartoon landscape for a general, atmospheric beat (a place, a mood, a transition); never a named real thing, a number or a serious moment; at most one beat in five, never the first or the last, never twice in a row",
 }
 WHITEBOARD: Dict[str, str] = {"whiteboard": "a board a marker draws and writes on while the narrator speaks; every beat"}
+# R317: the same scene as ONE entry of a general video's menu (Case.board_scenes), read like every other line. It sits with the other pictures of an idea (after diagram, chart and timeline).
+BOARD_SCENE: Dict[str, str] = {"whiteboard": "a hand-drawn board: a marker draws simple pictures, labels and arrows as the narration names them; how something works, a process, a cycle, cause and effect; two or three beats in a row share one board"}
+BOARD_SCENE_AFTER = "timeline"
 
 NEEDS_IMAGES = ("image", "gallery", "annotated_image")
 SHORT_FORM_SIMPLE = {"title", "bullets", "stat", "quote", "image", "gallery", "clip", "counter", "kinetic_text", "checklist"}   # under a minute: no timelines, diagrams, charts, maps, code, equations, long lists
@@ -80,6 +83,12 @@ def _lines(case: Case) -> Dict[str, str]:
             out["vector_scene"] = CARTOON["vector_scene"]
         return out
     out = {**PLAIN, **SPECIAL}
+    if case.board_scenes:
+        out = {}
+        for k, v in {**PLAIN, **SPECIAL}.items():
+            out[k] = v
+            if k == BOARD_SCENE_AFTER:
+                out.update(BOARD_SCENE)
     if case.photos:
         out.update(PHOTO_TYPES)
     if not case.images:   # no stock photographs: the person's own photos still need image and gallery
