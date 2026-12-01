@@ -20,6 +20,8 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from common import ai_knobs
+
 from .. import llm, quality, whiteboard_policy as wp
 from . import hooks, prompts as P, stages
 from .prompts import whiteboard as wb_prompt
@@ -69,8 +71,10 @@ def board_pass(run: stages.Run, unit: stages.Unit, sheet: Dict[str, Any], idxs: 
     rounds = 0
     wanted = list(idxs)
     last = ""
+    own_request = False
+    answered: Dict[int, Any] = {}   # beat number -> the latest row answered for it (R308: what a repair request of its own shows)
     while True:
-        reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + ".board", system, messages, schema=None, model=llm.PRIMARY_MODEL, effort="medium", max_tokens=budget)
+        reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + ".board", system, messages, schema=None, model=llm.PRIMARY_MODEL, effort="medium", max_tokens=budget, cache=not own_request)
         last = reply.text
         try:
             data = hooks.whiteboard_parse(reply.text)
@@ -83,6 +87,7 @@ def board_pass(run: stages.Run, unit: stages.Unit, sheet: Dict[str, Any], idxs: 
             k = row.get("beat", row.get("n")) if isinstance(row, dict) else None
             if isinstance(k, int) and not isinstance(k, bool):
                 rows.setdefault(k, row)
+        answered.update({n: row for n, row in rows.items() if n - 1 in wanted})
         problems = []
         for i in wanted:
             n = i + 1
@@ -100,12 +105,29 @@ def board_pass(run: stages.Run, unit: stages.Unit, sheet: Dict[str, Any], idxs: 
         rounds += 1
         run.calls.ledger.note("s2_patch_round")
         wanted = [p["beat"] - 1 for p in problems]
-        messages = messages + [{"role": "assistant", "content": reply.text},
-                               {"role": "user", "content": "These boards could not be used. Answer with ONLY the same JSON for exactly these beats " + str([i + 1 for i in wanted])
-                                + ":\n" + "\n".join(f"- beat {p['beat']}: {p['error']}" for p in problems)}]
+        own_request = ai_knobs.on("ai_repair_as_new_request")
+        if own_request:   # R308 (F1): the failing beats with the other beats of their boards, each with its row as answered; the first exchange is not sent again, nothing is written to the cache
+            messages = [{"role": "user", "content": stages.board_repair_user(run, unit, sheet, board_mates(idxs, wanted, answered), wanted, problems, answered)}]
+        else:
+            messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": stages.board_repair_ask(wanted, problems)}]
     if last.strip():
         run.board_sessions.append(BoardSession(system, messages + [{"role": "assistant", "content": last}], {i + 1: str(sheet["beats"][i].get("narration") or "") for i in idxs}, staged=unit.section is not None))
     return good, problems, rounds
+
+
+def board_mates(idxs: Sequence[int], wanted: Sequence[int], rows: Dict[int, Any]) -> List[int]:
+    """The beats (0-based, in order) of every board that has a beat in `wanted`. A board starts at a beat whose row does not say `"board": "same"` (a beat with no row starts one) and runs
+    to the beat before the next start: the beats that share one picture."""
+    groups: List[List[int]] = []
+    for i in idxs:
+        row = rows.get(i + 1)
+        same = isinstance(row, dict) and str((row.get("props") if isinstance(row.get("props"), dict) else row).get("board") or "").lower() == "same"
+        if groups and same:
+            groups[-1].append(i)
+        else:
+            groups.append([i])
+    want = set(wanted)
+    return [i for g in groups if want & set(g) for i in g]
 
 
 # ---------------------------------------------------------------------------------------------- the score loop
@@ -141,15 +163,15 @@ def _read_rows(text: str) -> Dict[int, Dict[str, Any]]:
     return rows
 
 
-def _ask_boards(calls: stages.Calls, system: str, messages: List[Dict[str, Any]], *, stage: str, budget: int) -> Tuple[Dict[int, Dict[str, Any]], str]:
+def _ask_boards(calls: stages.Calls, system: str, messages: List[Dict[str, Any]], *, stage: str, budget: int, cache: bool = True) -> Tuple[Dict[int, Dict[str, Any]], str]:
     """The model's rewrite as {beat number: row} and its raw text. An answer that is not JSON is asked for once more (what was wrong said plainly), never more: then the error is raised."""
-    reply = calls.call(stage, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort=PATCH_EFFORT, max_tokens=budget)
+    reply = calls.call(stage, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort=PATCH_EFFORT, max_tokens=budget, cache=cache)
     try:
         return _read_rows(reply.text), reply.text
     except ValueError as e:
         again = messages + [{"role": "assistant", "content": reply.text or "{}"},
                             {"role": "user", "content": f"Your last answer could not be read as JSON ({str(e)[:100]}). Answer again with ONLY the JSON object, no talk, every comma in place."}]
-        reply = calls.call(stage + ".retry", system, again, schema=None, model=llm.PRIMARY_MODEL, effort=PATCH_EFFORT, max_tokens=min(32000, int(budget * 1.5)))
+        reply = calls.call(stage + ".retry", system, again, schema=None, model=llm.PRIMARY_MODEL, effort=PATCH_EFFORT, max_tokens=min(32000, int(budget * 1.5)), cache=cache)
         return _read_rows(reply.text), reply.text
 
 
@@ -197,7 +219,8 @@ def review(plan: Dict[str, Any], policy: Any, calls: stages.Calls, language: str
         _log(1, first, complaints=[c for s in scores if not s["ok"] for c in s["complaints"]][:12])
         scores = wp._repair(plan, policy, scores, info, notes, mend_too=True)
         info["failed_before_director"] = sum(1 for s in scores if not s["ok"])
-        session = next((s for s in (sessions or []) if s.usable(plan)), None)
+        own_request = ai_knobs.on("ai_repair_as_new_request")   # R308 (F1): the rewrite is a request of its own (its message already carries every board it asks about, as it stands, with its complaints): the board pass is not sent again and no cache entry is written for a round that may never be read; a second round continues the first one's short conversation
+        session = None if own_request else next((s for s in (sessions or []) if s.usable(plan)), None)
         system = session.system if session else P.board_pass_system(policy.aspect, hooks.whiteboard_menu(), new_drawings=hooks.new_drawings_allowed())
         convo: List[Dict[str, Any]] = list(session.messages) if session else []
         why: Optional[str] = None
@@ -211,7 +234,7 @@ def review(plan: Dict[str, Any], policy: Any, calls: stages.Calls, language: str
             messages = convo + [{"role": "user", "content": _boards_message(plan, asked, rnd=rnd, why=why)}]
             try:
                 info["director_calls"] += 1
-                rows, text = _ask_boards(calls, system, messages, stage=f"s2r.board.fix{rnd}", budget=wp.director_budget(len(asked)))
+                rows, text = _ask_boards(calls, system, messages, stage=f"s2r.board.fix{rnd}", budget=wp.director_budget(len(asked)), cache=not own_request)
                 convo = messages + [{"role": "assistant", "content": text}]
                 trial, done = _apply(plan, policy, rows, want)
                 if not done:
