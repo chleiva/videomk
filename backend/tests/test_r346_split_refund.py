@@ -9,7 +9,7 @@ from tests.test_video_retry import USER, env  # noqa: F401
 
 
 def test_the_boards_extra_scenes_come_back_in_full_when_no_board_is_made_and_only_then(env, monkeypatch):  # noqa: F811
-    vid = video36(env, edit_supplement=Decimal("2"))
+    vid = video36(env, edit_supplement=Decimal("2"))   # (ledger credits; scale 1 here, the x10 case is tests/test_refund_unit_r361.py)
     before = wallet.balance(USER)["balance"]
     made = {"layers": {"split": {"boards": [1]}}, "note": ""}
     assert plan_handler._split_refund(made, {"layout": "split_left"}, vid, "en") is False and wallet.balance(USER)["balance"] == before          # a board was made: nothing returned

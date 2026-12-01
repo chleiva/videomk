@@ -247,7 +247,7 @@ def test_the_split_layouts_boards_are_quoted_as_extra_scenes_and_charged_as_quot
     code, made = create(rec, price_token=c["price_token"])
     assert code == 202, made                                                                # the credits shown after the review are the credits charged
     row = video_row(rec, sent(rec)["video_id"])
-    assert int(row["credits_charged"]) == 4 and int(row["edit_supplement"]) == 2
+    assert int(row["credits_charged"]) == 4 and int(row["edit_supplement"]) == 2 * quote_api.plans.credit_scale()   # R361: ledger credits (scale 1 here: 2)
 
 
 @pytest.mark.parametrize("seconds,total", [(60, 3), (87, 4), (180, 7)])

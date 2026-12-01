@@ -1,6 +1,6 @@
 """R333: the two returns of an edit-director video (owner decision R332: a customer is never charged for a pass-through).
 
-  return_supplement(video_id)   the extra-scenes credits (row `edit_supplement`) come back ONCE when no picture reached the finished video. It uses the partial-return record of
+  return_supplement(video_id)   the extra-scenes credits (row `edit_supplement`, LEDGER credits like `edit_cutout`: R361) come back ONCE when no picture reached the finished video. It uses the partial-return record of
                                 common/dropped_parts.py (`parts_returned_n`, `parts_returned_takes`), so a later stop or failure returns only the rest and the staged cancel sees what is still paid.
   return_all(video_id)          nothing visible was added: the whole charge comes back through `wallet.refund_video` (exactly once, safe to call twice); the video still completes.
 Never raises: money bookkeeping failing must not lose the video; the log line says what to look at."""

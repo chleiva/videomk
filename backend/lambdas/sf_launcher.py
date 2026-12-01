@@ -381,7 +381,7 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
         options["edit_route"] = state
         if quote_api.route_supplement(r):   # R333: the extra-scenes credits (shown as their own line in the quote) are charged with the video and kept on the row, so they can be returned if no picture is made (R346: or no board of a split layout)
             out["supplement"] = quote_api.route_supplement(r)
-            out["row"]["edit_supplement"] = out["supplement"]
+            out["row"]["edit_supplement"] = int(out["supplement"]) * plans.credit_scale(cfg)   # R361: LEDGER credits (whole app credits x the live scale, exactly what the charge took: quote_api.with_extra_scenes), the unit of the wallet's breakdown the return reads; at scale 1 it is the same number as before
         if quote_api.route_cutout(r):   # R360: the cut-out of the person is its own line; its credits are inside the supplement kept on the row (a split with no board returns both) and also kept apart (`edit_cutout`), so a cut-out that falls back to the plain panel returns just its own
             out["cutout_ref"] = quote_api.route_cutout(r)
             out["row"]["edit_cutout_mode"] = r.get("cutout")
