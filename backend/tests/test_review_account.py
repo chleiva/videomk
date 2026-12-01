@@ -68,7 +68,7 @@ def test_the_script_never_prints_the_password():
 # ----------------------------------------------------------------------------- wanted state and flags
 def test_wanted_state_is_a_normal_paid_customer():
     w = ra.wanted_state("qa", "google")
-    assert w["email"] == "review-google@videomk.com" and w["plan"] == "pro" and w["balance"] == 20 and w["unlimited"] is False and w["mfa"] == "none"
+    assert w["email"] == "review-google@videomk.com" and w["plan"] == "max" and w["balance"] == 20 and w["unlimited"] is False and w["mfa"] == "none"
     assert ra.wanted_state("prod", "apple")["email"] == "review-apple@videomk.com"
     with pytest.raises(SystemExit):
         ra.wanted_state("qa", "huawei")
@@ -108,10 +108,26 @@ def test_plan_check_catches_wrong_plan_state_and_store_renewal():
 
 
 def test_worst_case_figures_and_text():
-    w = ra.worst_case(plans.PLANS, "pro", 20)
+    w = ra.worst_case(plans.PLANS, "pro", 20, held=False)
     assert w["usd_now"] == 6.0 and w["usd_at_cap"] == 9.0 and w["cap"] == 30 and w["credits_per_month"] == 30 and w["no_4k"] and w["resolutions"] == ["720p", "1080p"] and w["max_seconds"] == 300
     text = "\n".join(ra.worst_case_text(w))
-    assert "no 4K" in text and "USD 9.00" in text and "5 min" in text
+    assert "no 4K" in text and "USD 9.00" in text and "5 min" in text and "NOT held" in text
+    m = ra.worst_case(plans.PLANS, "max", 20, held=False)
+    assert m["credits_per_week"] == 30 and m["usd_per_week"] == 9.0 and m["credits_per_month"] == 120 and m["usd_per_month"] == 36.0 and m["cap"] == 240 and not m["no_4k"]
+    held = "\n".join(ra.worst_case_text(ra.worst_case(plans.PLANS, "max", 20, held=True)))
+    assert "USD 6.00 in all" in held and "cannot grow" in held and "4K allowed" in held and "12 min" in held
+
+
+def test_max_rights_check():
+    limits = plans.rights("max")
+    assert ra.rights_problems(limits, "max") == []
+    tops = [{"id": "720p", "available": True, "requires_plan": None}, {"id": "2160p", "available": True, "requires_plan": None}]
+    assert ra.rights_problems(limits, "max", tops) == []
+    pro = plans.rights("pro")
+    bad = ra.rights_problems(pro, "max")
+    assert any("4K" in x for x in bad) and any("12 minutes" in x or "up to 12" in x for x in bad) and any("custom watermark" in x for x in bad) and any("premium_looks" in x for x in bad) and any("priority_queue" in x for x in bad)
+    assert any("4K" in x for x in ra.rights_problems(limits, "max", [{"id": "2160p", "available": False, "requires_plan": "max"}]))
+    assert ra.rights_problems({**limits, "watermark_forced": True}, "max")
 
 
 # ----------------------------------------------------------------------------- wallet and plan (moto)
@@ -134,8 +150,11 @@ def tables(monkeypatch):
 NOW = 1_800_000_000
 
 
-def _bucket(wallet, kind, remaining, expires, name):
-    wallet.put_item(Item={"user_id": "u1", "sk": f"B#{expires:010d}#{kind}#{name}", "kind": kind, "remaining": remaining, "granted": remaining, "expires_at": expires, "created_at": NOW})
+VALID = NOW + 86400 * 60
+
+
+def _bucket(wallet, kind, remaining, expires, name, plan="pro"):
+    wallet.put_item(Item={"user_id": "u1", "sk": f"B#{expires:010d}#{kind}#{name}", "kind": kind, "remaining": remaining, "granted": remaining, "expires_at": expires, "created_at": NOW, **({"plan": plan} if kind == "plan" else {})})
 
 
 def _total(wallet):
@@ -144,34 +163,43 @@ def _total(wallet):
 
 def test_set_balance_sets_never_adds(tables):
     w = tables
-    _bucket(w, "plan", 7, NOW + 86400 * 20, "a")
-    d = ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=NOW + 86400 * 60, now=NOW)
+    _bucket(w, "plan", 7, VALID, "a")
+    d = ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=VALID, now=NOW)
     assert d["added"] == 13 and _total(w) == 20
-    again = ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=NOW + 86400 * 60, now=NOW)   # a second run changes nothing
+    again = ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=VALID, now=NOW)   # a second run changes nothing
     assert again["added"] == 0 and again["reduced"] == 0 and again["emptied"] == 0 and _total(w) == 20
     topped = [b for b in ra.live_buckets(w, "u1", NOW) if b["sk"].endswith(f"review-{NOW}")]
-    assert len(topped) == 1 and topped[0]["kind"] == "plan", "the shortfall is a plan bucket, so the plan's cap counts it"
+    assert len(topped) == 1 and topped[0]["kind"] == "plan" and topped[0]["plan"] == "pro", "the shortfall is a plan bucket, so the plan's cap counts it"
 
 
 def test_set_balance_reduces_and_empties_other_kinds(tables):
     w = tables
-    _bucket(w, "plan", 25, NOW + 86400 * 20, "a")
-    _bucket(w, "plan", 9, NOW + 86400 * 40, "b")
+    _bucket(w, "plan", 25, VALID, "a")
+    _bucket(w, "plan", 9, VALID + 86400 * 30, "b")
     _bucket(w, "paid", 100, 9_999_999_999, "main")
     _bucket(w, "signup", 2, NOW + 86400 * 10, "s")
-    d = ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=NOW + 86400 * 60, now=NOW)
+    d = ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=VALID, now=NOW)
     assert _total(w) == 20 and d["emptied"] == 102 and d["reduced"] == 14
     assert {b["kind"] for b in ra.live_buckets(w, "u1", NOW)} == {"plan"}
-    ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=NOW + 86400 * 60, now=NOW)
+    ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=VALID, now=NOW)
     assert _total(w) == 20
+
+
+def test_set_balance_replaces_another_plans_and_short_lived_credit(tables):
+    w = tables
+    _bucket(w, "plan", 5, NOW + 86400 * 30, "short", plan="max")    # ends before the plan record does: would drop the balance by itself
+    _bucket(w, "plan", 13, VALID, "old-pro", plan="pro")           # the account was Pro before
+    d = ra.set_balance(w, "u1", 20, plan_id="max", valid_until=VALID, now=NOW)
+    assert d["emptied"] == 18 and d["added"] == 20 and _total(w) == 20
+    assert all(b["plan"] == "max" and int(b["expires_at"]) >= VALID for b in ra.live_buckets(w, "u1", NOW))
 
 
 def test_set_balance_from_nothing_and_topup_after_use(tables):
     w = tables
-    assert ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=NOW + 86400 * 60, now=NOW)["added"] == 20
+    assert ra.set_balance(w, "u1", 20, plan_id="max", valid_until=VALID, now=NOW)["added"] == 20
     only = ra.live_buckets(w, "u1", NOW)[0]
     w.update_item(Key={"user_id": "u1", "sk": only["sk"]}, UpdateExpression="SET remaining = :r", ExpressionAttributeValues={":r": 19})   # a sample video took 1 credit
-    assert ra.set_balance(w, "u1", 20, plan_id="pro", valid_until=NOW + 86400 * 60, now=NOW + 5)["added"] == 1
+    assert ra.set_balance(w, "u1", 20, plan_id="max", valid_until=VALID, now=NOW + 5)["added"] == 1
     assert sum(int(b["remaining"]) for b in ra.live_buckets(w, "u1", NOW + 5)) == 20
 
 
@@ -185,15 +213,58 @@ def test_mark_welcome_done_only_changes_a_pending_wallet(tables):
     assert w.get_item(Key={"user_id": "u1", "sk": "META"})["Item"]["welcome_state"] == "granted"
 
 
-def test_ensure_plan_sets_pro_without_store_renewal_and_keeps_it(tables):
+def test_ensure_plan_sets_max_without_store_renewal_and_keeps_it(tables):
+    assert ra.PLAN == "max"
     assert ra.ensure_plan("u1", now=NOW) == "set"
     rec = entitlements.get("u1")
-    assert rec["plan"] == "pro" and rec["state"] == "active" and rec["source"] == "admin" and not rec["renews"] and int(rec["period_end"]) == NOW + ra.PLAN_DAYS * 86400
+    assert rec["plan"] == "max" and rec["state"] == "active" and rec["source"] == "admin" and not rec["renews"] and int(rec["period_end"]) == NOW + ra.PLAN_DAYS * 86400
     assert ra.ensure_plan("u1", now=NOW + 86400) == "kept", "a second run does not start a new subscription (a new anchor)"
     assert int(entitlements.get("u1")["anchor"]) == NOW
     assert ra.ensure_plan("u1", now=NOW + (ra.PLAN_DAYS - 3) * 86400) == "set", "renewed when fewer than the margin days are left"
-    entitlements.set_plan("u1", "max", until=NOW + 90 * 86400 + 10, source="admin", now=NOW)
-    assert ra.ensure_plan("u1", now=NOW + 10) == "set" and entitlements.get("u1")["plan"] == "pro", "a wrong plan is put back"
+    entitlements.set_plan("u1", "pro", until=NOW + 90 * 86400 + 10, source="admin", now=NOW)
+    assert ra.ensure_plan("u1", now=NOW + 10) == "set" and entitlements.get("u1")["plan"] == "max", "a wrong plan is put back"
+
+
+# ----------------------------------------------------------------------------- no release is due for the life of the record
+def _wallet_rows(w):
+    from boto3.dynamodb.conditions import Key
+    return w.query(KeyConditionExpression=Key("user_id").eq("u1"), ConsistentRead=True)["Items"]
+
+
+@pytest.mark.parametrize("weekly", [True, False])
+def test_held_releases_stay_stopped_for_the_whole_record_and_a_control_grants(tables, monkeypatch, weekly):
+    from common import wallet
+
+    monkeypatch.setenv("WALLET_TABLE", "Wallet")
+    monkeypatch.setenv("PLANS_ENABLED", "1")
+    plans.set_config({"plan_weekly_release": weekly})
+    w = tables
+    ra.ensure_plan("u1", now=NOW)
+    ent = entitlements.effective("u1", now=NOW, unlimited=False)
+    # CONTROL: without the markers the grant function does release credits (so the test below proves something)
+    assert wallet.ensure_plan_grants("u1", ent, now=NOW + 8 * 86400) > 0
+    for r in _wallet_rows(w):
+        w.delete_item(Key={"user_id": "u1", "sk": r["sk"]})
+    assert len(ra.pending_releases(w, "u1", ent, "max")) == len(ra.release_refs(ent, "max")) == 3   # 90 days: cycles 0, 1, 2
+    assert ra.hold_releases(w, "u1", ent, "max", now=NOW) == 3
+    assert ra.hold_releases(w, "u1", ent, "max", now=NOW) == 0, "idempotent"
+    assert ra.pending_releases(w, "u1", ent, "max") == []
+    for day in (0, 1, 7, 8, 15, 22, 29, 31, 45, 61, 75, 89):
+        now = NOW + day * 86400 + 60
+        e = entitlements.effective("u1", now=now, unlimited=False)
+        assert e["plan"] == "max" and e["grants_credits"], "the plan is active: the grant function does run"
+        assert wallet.ensure_plan_grants("u1", e, now=now) == 0, day
+    assert [r["sk"] for r in _wallet_rows(w) if r["sk"].startswith("B#")] == [], "no credit bucket was created by any release"
+    ra.set_balance(w, "u1", 20, plan_id="max", valid_until=int(ent["period_end"]), now=NOW)
+    for day in (3, 10, 40, 80):
+        e = entitlements.effective("u1", now=NOW + day * 86400, unlimited=False)
+        wallet.ensure_plan_grants("u1", e, now=NOW + day * 86400)
+        assert sum(int(b["remaining"]) for b in ra.live_buckets(w, "u1", NOW + day * 86400)) == 20, "the balance never climbs"
+
+
+def test_release_refs_need_an_end_date(tables):
+    with pytest.raises(SystemExit):
+        ra.release_refs({"anchor": NOW, "period_end": None}, "max")
 
 
 # ----------------------------------------------------------------------------- stage not deployed

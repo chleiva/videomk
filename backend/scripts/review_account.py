@@ -10,7 +10,8 @@
 What `ensure` does, and may be run any number of times:
   * the Cognito user `review-<store>@videomk.com`: created if missing (also when a reviewer used "Delete account"), with the email marked verified, a PERMANENT password, no MFA, no
     forced password change; an existing user is put back into the same state;
-  * a NORMAL paid plan (PLAN, default Pro) and a balance SET to BALANCE (default 20) credits, held in the plan's own credit buckets so the plan's cap bounds it;
+  * a NORMAL paid plan (PLAN, default Max: every plan feature) and a balance SET to BALANCE (default 20) credits, held in the plan's own credit buckets; the plan's monthly
+    releases are marked as already given for the life of the plan record, so the balance cannot climb by itself between two runs (`status`: next release: none);
   * no staff, test or unlimited flag of any kind (`status` asserts it; `ensure` removes the two admin flags if somebody set them);
   * one real sign-in through the SAME door the apps use (Cognito hosted page, authorization code + PKCE, the mobile app client), proving the email and password work;
   * with --with-samples and only when the account has no video yet: two 30 second sample videos made through the normal customer API as that account, one at a time.
@@ -42,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lambdas"))
 
 # ----------------------------------------------------------------------------- settings (the owner's defaults, 30 Nov 2026)
-PLAN = "pro"                       # a normal paid plan; never an unlimited flag
+PLAN = "max"                       # the TOP plan, so the sign-in "gives full access to all features" (Play Console declaration); a normal paid plan, never an unlimited flag. `--plan pro|max` overrides
 BALANCE = 20                       # credits (ledger units / credit_scale): `ensure` and `topup` SET the balance to this
 PLAN_DAYS = 90                     # the plan record ends after this many days; `ensure` renews it when fewer than RENEW_MARGIN_DAYS are left
 RENEW_MARGIN_DAYS = 14
@@ -190,21 +191,96 @@ def plan_problems(ent: Dict[str, Any], wanted_plan: str) -> List[str]:
     return out
 
 
-def worst_case(plans_table: Dict[str, Any], plan: str, balance: int, per_credit: float = WORST_USD_PER_CREDIT) -> Dict[str, Any]:
-    """The most the account can cost if every credit is used at the dearest allowed setting. Credits are held in the plan's buckets: the plan's own cap bounds the balance at any moment,
-    and the plan grants its monthly credits (in four weekly parts) only up to that cap."""
+def worst_case(plans_table: Dict[str, Any], plan: str, balance: int, per_credit: float = WORST_USD_PER_CREDIT, held: bool = True) -> Dict[str, Any]:
+    """The most the account can cost if every credit is used at the dearest allowed setting. `held`: the plan's releases are marked as given for the life of the record, so the balance
+    cannot grow and the worst case is the balance itself. Not held: the plan releases `credits_per_month` in four weekly parts up to its cap, so the balance can climb to the cap and keep coming back."""
     p = plans_table[plan]
-    per_month = int(p["credits_per_month"])
-    cap = int(p["credits_cap"])
+    per_month, cap = int(p["credits_per_month"]), int(p["credits_cap"])
+    weekly = -(-per_month // 4)
     return {"plan": plan, "resolutions": list(p["resolutions"]), "max_seconds": int(p["max_seconds"]), "balance": balance, "cap": cap, "credits_per_month": per_month, "per_credit_usd": per_credit,
-            "usd_now": round(balance * per_credit, 2), "usd_at_cap": round(cap * per_credit, 2), "usd_per_month": round(per_month * per_credit, 2),
-            "no_4k": "2160p" not in p["resolutions"]}
+            "held": held, "usd_now": round(balance * per_credit, 2), "usd_at_cap": round(cap * per_credit, 2), "usd_per_month": round(per_month * per_credit, 2),
+            "credits_per_week": weekly, "usd_per_week": round(weekly * per_credit, 2), "no_4k": "2160p" not in p["resolutions"]}
 
 
 def worst_case_text(w: Dict[str, Any]) -> List[str]:
-    return [f"worst case: every credit used at the dearest allowed setting ({w['plan']}: {'/'.join(w['resolutions'])}, videos up to {w['max_seconds'] // 60} min, {'no 4K' if w['no_4k'] else '4K allowed'}), USD {w['per_credit_usd']:.2f} per credit",
-            f"  the {w['balance']} credits held now: USD {w['usd_now']:.2f}; the plan's balance can never exceed its cap of {w['cap']}: USD {w['usd_at_cap']:.2f} at a time;",
-            f"  the plan releases {w['credits_per_month']} credits a month (weekly, only up to the cap): at most USD {w['usd_per_month']:.2f} a month if every one is used (side paths with their own daily caps are small: dictation about USD 0.05 a day, clip reading up to about USD 0.30 a day)"]
+    top = (f"worst case: every credit used at the dearest allowed setting ({w['plan']}: {'/'.join(w['resolutions'])}, videos up to {w['max_seconds'] // 60} min, "
+           f"{'no 4K' if w['no_4k'] else '4K allowed'}), USD {w['per_credit_usd']:.2f} per credit (the dearest measured credit is a 1 minute 1080p video; a 4K minute costs more but takes several credits)")
+    if w["held"]:
+        return [top, f"  the {w['balance']} credits held: USD {w['usd_now']:.2f} in all; no release is due while the plan record lasts, so the balance cannot grow",
+                "  side paths with their own daily caps are small: dictation about USD 0.05 to 0.10 a day, clip reading up to about USD 0.30 to 0.75 a day"]
+    return [top, f"  the {w['balance']} credits held now: USD {w['usd_now']:.2f}; the balance can climb to the plan's cap of {w['cap']}: USD {w['usd_at_cap']:.2f} at a time;",
+            f"  releases are NOT held: {w['credits_per_week']} credits a week (USD {w['usd_per_week']:.2f}) and {w['credits_per_month']} a month (USD {w['usd_per_month']:.2f}) if every one is used"]
+
+
+def rights_problems(limits: Dict[str, Any], plan: str, resolutions_top: Optional[List[Dict[str, Any]]] = None) -> List[str]:
+    """What the plan must give: for Max every right the plan table lists (4K, 12 minute videos, premium looks, custom watermark, priority queue, nothing forced). `limits`: the plan's
+    limits as the server states them (capabilities.plan.limits) or plans.rights()."""
+    out: List[str] = []
+    want = {"max": {"resolutions": ["720p", "1080p", "2160p"], "max_seconds": 720, "premium_looks": True, "priority_queue": True, "watermark_forced": False}}.get(plan)
+    if want is None:
+        return out
+    for k in ("resolutions", "max_seconds", "premium_looks", "priority_queue", "watermark_forced"):
+        if k == "max_seconds":
+            if int(limits.get(k) or 0) < want[k]:
+                out.append(f"right missing: videos up to {want[k] // 60} minutes (limit is {limits.get(k)} s)")
+        elif k == "resolutions":
+            if "2160p" not in (limits.get(k) or []):
+                out.append("right missing: 4K (2160p) is not in the plan's resolutions")
+        elif limits.get(k) != want[k]:
+            out.append(f"right missing: {k} is {limits.get(k)}, wanted {want[k]}")
+    if "custom" not in (limits.get("watermark_modes") or []):
+        out.append("right missing: custom watermark")
+    if resolutions_top is not None:
+        k4 = next((r for r in resolutions_top if r.get("id") == "2160p"), None)
+        if not k4 or not k4.get("available") or k4.get("requires_plan"):
+            out.append("right missing: the Create screen does not offer 4K as available to this account")
+    return out
+
+
+# ----------------------------------------------------------------------------- the plan's credit releases
+def release_refs(ent: Dict[str, Any], plan: str) -> List[str]:
+    """The month markers (`PLAN#<plan>#<anchor>#<cycle>`) of every monthly cycle that starts before the plan record ends: the keys common/wallet.ensure_plan_grants uses as its once-only
+    marker. A month whose marker exists is never released again (the function skips it, whether its credits were one bundle or four weekly parts)."""
+    from common import entitlements
+
+    anchor = int(ent.get("anchor") or ent.get("period_start") or 0)
+    end = ent.get("period_end")
+    if not anchor or end is None:
+        raise Stop("the plan record has no anchor or no end date; run `ensure` to renew it")
+    refs, k = [], 0
+    while entitlements.add_months(anchor, k) < int(end):
+        refs.append(f"PLAN#{plan}#{anchor}#{k:04d}")
+        k += 1
+    return refs
+
+
+def _release_done(table: Any, sub: str, ref: str) -> bool:
+    from boto3.dynamodb.conditions import Key
+
+    done = {x["sk"] for x in table.query(KeyConditionExpression=Key("user_id").eq(sub) & Key("sk").begins_with(ref), ConsistentRead=True)["Items"]}
+    return ref in done or all(f"{ref}#w{j}" in done for j in range(4))
+
+
+def pending_releases(table: Any, sub: str, ent: Dict[str, Any], plan: str) -> List[str]:
+    """The cycles of the plan record whose credits would still be released (none when every one is marked as given)."""
+    return [r for r in release_refs(ent, plan) if not _release_done(table, sub, r)]
+
+
+def hold_releases(table: Any, sub: str, ent: Dict[str, Any], plan: str, *, now: Optional[float] = None) -> int:
+    """Mark every release up to the end of the plan record as already given: one zero-credit marker per cycle, written exactly as the grant function writes its own marker when the cap
+    leaves nothing to give (`{user_id, sk: PLAN#..., credits: 0, at}`). Only data, only this account's rows; no product code. Returns how many markers were written."""
+    from botocore.exceptions import ClientError
+
+    now = time.time() if now is None else now
+    n = 0
+    for ref in pending_releases(table, sub, ent, plan):
+        try:
+            table.put_item(Item={"user_id": sub, "sk": ref, "credits": 0, "at": int(now), "held_by": "review_account"}, ConditionExpression="attribute_not_exists(user_id)")
+            n += 1
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
+    return n
 
 
 # ----------------------------------------------------------------------------- the hosted-page sign-in (the apps' flow), by plain HTTP
@@ -414,6 +490,12 @@ def live_buckets(table: Any, sub: str, now: float) -> List[Dict[str, Any]]:
     return [b for b in sorted(items, key=lambda b: b["sk"]) if int(b["remaining"]) > 0 and int(b["expires_at"]) > now]
 
 
+def _keep(b: Dict[str, Any], plan_id: str, valid_until: int) -> bool:
+    """A bucket stays when it is this plan's credit that lasts as long as the plan record. Everything else (welcome, daily, paid, refund, another plan's credit, a credit that would end
+    before the record does) is emptied and replaced, so the balance does not fall by itself when it ends."""
+    return b.get("kind") == "plan" and b.get("plan") == plan_id and int(b["expires_at"]) >= int(valid_until) - 86400
+
+
 def set_balance(table: Any, sub: str, target: int, *, plan_id: str, valid_until: int, now: Optional[float] = None) -> Dict[str, Any]:
     """SET the balance to `target` ledger units (never adds to what is there). Every credit lives in the plan's own buckets: other kinds (welcome, daily, paid, refund) are emptied, plan buckets
     are reduced from the latest expiry, and a shortfall is one new plan bucket (with its ledger row when the ledger is on), so the plan's cap counts all of it. Returns what was done."""
@@ -424,10 +506,11 @@ def set_balance(table: Any, sub: str, target: int, *, plan_id: str, valid_until:
     done: Dict[str, Any] = {"emptied": 0, "reduced": 0, "added": 0}
     live = live_buckets(table, sub, now)
     for b in live:
-        if b.get("kind") != "plan":
+        if not _keep(b, plan_id, valid_until):
             table.update_item(Key={"user_id": sub, "sk": b["sk"]}, UpdateExpression="SET remaining = :z, adjusted_by = :w", ExpressionAttributeValues={":z": 0, ":w": "review_account"})
             done["emptied"] += int(b["remaining"])
-    plan_live = [b for b in live if b.get("kind") == "plan"]
+    live = [b for b in live if _keep(b, plan_id, valid_until)]
+    plan_live = list(live)
     have = sum(int(b["remaining"]) for b in plan_live)
     if have > target:
         extra = have - target
@@ -443,13 +526,15 @@ def set_balance(table: Any, sub: str, target: int, *, plan_id: str, valid_until:
         add = target - have
         expires = int(max(now + 3600, valid_until))
         sk = f"B#{expires:010d}#plan#review-{int(now)}"
+        while table.get_item(Key={"user_id": sub, "sk": sk}, ConsistentRead=True).get("Item"):
+            sk += "x"
         from common import plans as _plans
 
         scale = _plans.credit_scale()
         bucket = {"user_id": sub, "sk": sk, "kind": "plan", "plan": plan_id, "remaining": add, "granted": add, "expires_at": expires, "created_at": int(now), "ttl": expires + 7 * 86400, "adjusted_by": "review_account",
                   **({"credit_scale": scale} if scale != 1 else {})}
         items = [{"Put": {"TableName": table.name, "Item": bucket}}, *ledger.grant_items(sub, kind="plan", subject="admin", credits=add, sk=sk, now=now, tz=None, extra={"plan": plan_id},
-                                                                                         all_buckets=[b for b in live if b.get("kind") == "plan"])]
+                                                                                         all_buckets=list(plan_live))]
         try:
             table.meta.client.transact_write_items(TransactItems=items)
         except ClientError as e:
@@ -477,12 +562,15 @@ def apply_wallet(st: Stage, sub: str, target_credits: int) -> Dict[str, Any]:
     import boto3
     from common import entitlements, plans, wallet
 
-    wallet.balance(sub)   # the same read the apps make: creates the wallet row and releases the plan's credits that are due (no free allowance: no request context)
     table = boto3.resource("dynamodb").Table(st.tables["wallet"])
-    mark_welcome_done(table, sub)
     ent = entitlements.effective(sub, unlimited=False)
+    held = hold_releases(table, sub, ent, PLAN)   # BEFORE the first wallet read: the read releases what is due, and nothing is due once the markers exist
+    wallet.balance(sub)   # the same read the apps make: creates the wallet row (no free allowance: no request context)
+    mark_welcome_done(table, sub)
     valid_until = int(ent["period_end"]) if ent.get("period_end") else int(time.time() + PLAN_DAYS * 86400)
-    return set_balance(table, sub, target_credits * plans.credit_scale(), plan_id=PLAN, valid_until=valid_until)
+    out = set_balance(table, sub, target_credits * plans.credit_scale(), plan_id=PLAN, valid_until=valid_until)
+    out["release_markers_written"] = held
+    return out
 
 
 def remove_admin_flags(st: Stage, sub: str) -> List[str]:
@@ -535,11 +623,22 @@ def gather(st: Stage, store: str, password_path: str, sign_in: bool = True) -> D
     table = boto3.resource("dynamodb").Table(st.tables["wallet"])
     live = live_buckets(table, sub, now)
     total = sum(int(b["remaining"]) for b in live)
+    r["pending_releases"] = len(pending_releases(table, sub, ent, PLAN)) if ent.get("record_plan") == PLAN and ent.get("period_end") else None
     r["plan"] = {"id": ent["plan"], "state": ent["state"], "source": ent["source"], "ends": None if ent["period_end"] is None else time.strftime("%Y-%m-%d", time.gmtime(int(ent["period_end"]))), "renews": ent["renews"]}
     scale = plans.credit_scale()
     r["balance"] = {"credits": total / scale, "buckets": [{"kind": b["kind"], "remaining": int(b["remaining"]), "ends": None if int(b["expires_at"]) >= wallet.NEVER else time.strftime("%Y-%m-%d", time.gmtime(int(b["expires_at"])))} for b in live],
                     "cap": plans.scaled(plans.PLANS[PLAN]["credits_cap"]) / scale, "non_plan_buckets": sum(1 for b in live if b["kind"] != "plan")}
-    r["problems"] = flags_problems(flags_row, ent, unl, groups, attrs, total, wallet.UNLIMITED_DISPLAY * scale) + plan_problems(ent, PLAN)
+    if r["pending_releases"]:
+        r["problems"] = [f"{r['pending_releases']} monthly release(s) of the plan are not marked as given: the balance could grow by itself (run ensure)"]
+    elif r["pending_releases"] is None:
+        r["problems"] = ["no plan record with an end date: releases cannot be held"]
+    else:
+        r["problems"] = []
+    if ent.get("period_end") and int(ent["period_end"]) - now < RENEW_MARGIN_DAYS * 86400:
+        r["problems"].append(f"the plan record ends {r['plan']['ends']}: run ensure to renew it")
+    r["problems"] += flags_problems(flags_row, ent, unl, groups, attrs, total, wallet.UNLIMITED_DISPLAY * scale) + plan_problems(ent, PLAN)
+    if any(x["kind"] == "plan" and x.get("plan") not in (PLAN, None) for x in live):
+        r["problems"].append("credits left from another plan's bucket (run topup)")
     if r["balance"]["non_plan_buckets"]:
         r["problems"].append("credits outside the plan's buckets (their cap would not bound them): run topup")
     if total > plans.scaled(plans.PLANS[PLAN]["credits_cap"]):
@@ -548,18 +647,34 @@ def gather(st: Stage, store: str, password_path: str, sign_in: bool = True) -> D
         r["problems"].append("Cognito user is not confirmed, enabled, verified and without MFA")
     r["videos"] = video_count(st, sub)
     r["deletion_job"] = deletion_running(st, sub)
-    r["worst_case"] = worst_case(plans.PLANS, PLAN, int(r["balance"]["credits"]))
+    r["worst_case"] = worst_case(plans.PLANS, PLAN, int(r["balance"]["credits"]), held=r["pending_releases"] == 0)
     r["sign_in"] = None
+    r["rights_source"] = "the plan table in the code"
+    r["rights"] = plans.rights(ent["plan"])
+    r["rights_problems"] = rights_problems(r["rights"], PLAN)
     if sign_in:
         pw = ((load_passwords(password_path).get(st.name) or {}).get(store) or {}).get("password")
         if not pw:
             r["sign_in"] = "no password in the file"
         else:
             try:
-                hosted_sign_in(st.auth_domain, st.client_id, email, pw)
+                tok = hosted_sign_in(st.auth_domain, st.client_id, email, pw)
                 r["sign_in"] = "ok"
+                sc, caps = Api(st.api, tok["id_token"], sub).call("GET", f"/users/{sub}/capabilities")   # what the server tells the app this account may do
+                if sc == 200 and isinstance(caps.get("plan"), dict):
+                    pl = caps["plan"]
+                    r["rights_source"] = "the server's capabilities for this account"
+                    r["server_plan"] = {"id": pl.get("id"), "state": pl.get("state"), "test_account": pl.get("test_account"), "locked": len(pl.get("locked") or [])}
+                    r["rights"] = pl.get("limits") or {}
+                    r["rights_problems"] = rights_problems(r["rights"], PLAN, caps.get("resolutions"))
+                    if pl.get("id") != PLAN or pl.get("test_account"):
+                        r["rights_problems"].append(f"the server says plan {pl.get('id')}, test account {pl.get('test_account')}")
+                    r["k4_multiplier"] = next((x.get("credits_multiplier") for x in caps.get("resolutions", []) if x.get("id") == "2160p"), None)
+                else:
+                    r["rights_problems"].append(f"capabilities answered HTTP {sc}")
             except SignInFailed as e:
                 r["sign_in"] = f"FAILED: {e}"
+    r["problems"] += r["rights_problems"]
     return r
 
 
@@ -574,6 +689,13 @@ def print_report(r: Dict[str, Any]) -> None:
     p, b = r["plan"], r["balance"]
     print(f"  plan: {p['id']} ({p['state']}, source {p['source']}, ends {p['ends']}, renews by itself: {p['renews']})")
     print(f"  balance: {b['credits']:g} credits (the plan's cap is {b['cap']:g}); buckets {[(x['kind'], x['remaining'], x['ends']) for x in b['buckets']]}")
+    pr = r.get("pending_releases")
+    print(f"  next release: {'none (every monthly release until ' + str(p['ends']) + ' is marked as given, so the balance cannot grow by itself)' if pr == 0 else 'DUE (' + str(pr) + ' cycle(s) not held)'}")
+    lim = r["rights"]
+    print(f"  rights ({r['rights_source']}): resolutions {'/'.join(lim.get('resolutions') or [])}, longest video {int(lim.get('max_seconds') or 0) // 60} min, premium looks {lim.get('premium_looks')}, "
+          f"watermark modes {'/'.join(lim.get('watermark_modes') or [])}, priority queue {lim.get('priority_queue')}; " + ("all Max rights present" if not r["rights_problems"] and PLAN == "max" else "problems below" if r["rights_problems"] else "plan table matched"))
+    if r.get("k4_multiplier") is not None:
+        print(f"  4K costs {r['k4_multiplier']}x the credits of 1080p (credits_multiplier read from the server)")
     print(f"  flags: {'none applies (not unlimited, staff, test or owner; no watermark override; no group)' if not r['problems'] else 'PROBLEMS:'}")
     for x in r["problems"]:
         print(f"    - {x}")
@@ -670,7 +792,7 @@ def cmd_ensure(st: Stage, a: argparse.Namespace) -> int:
     if gone:
         print(f"flags: removed {gone} (a normal customer has none)")
     d = apply_wallet(st, sub, BALANCE)
-    print(f"balance: set to {d['balance']} (emptied {d['emptied']} outside the plan, reduced {d['reduced']}, added {d['added']})")
+    print(f"balance: set to {d['balance']} (emptied {d['emptied']} that did not belong, reduced {d['reduced']}, added {d['added']}); release markers written: {d['release_markers_written']}")
     try:
         hosted_sign_in(st.auth_domain, st.client_id, w["email"], pw)
         print("sign-in: ok, through the hosted page with code + PKCE on the mobile app client (the apps' flow)")
@@ -687,8 +809,8 @@ def cmd_ensure(st: Stage, a: argparse.Namespace) -> int:
             if any(x["status"] != "READY" for x in res) or len(res) < len(SAMPLE_PROMPTS):
                 print("samples: NOT all ready; see above. Nothing was retried.")
                 return 1
-    r = gather(st, a.store, a.password_file, sign_in=False)
-    print_report({**r, "sign_in": "ok (proved above)"})
+    r = gather(st, a.store, a.password_file)
+    print_report(r)
     return 1 if r["problems"] else 0
 
 
@@ -764,6 +886,7 @@ def cmd_delete(st: Stage, a: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    global PLAN
     ap = argparse.ArgumentParser(description="Reviewer account for a store (R299)")
     ap.add_argument("command", choices=["ensure", "status", "topup", "reset-password", "delete"])
     ap.add_argument("--stage", default="qa")
@@ -773,9 +896,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--forget-password", action="store_true", help="delete: also remove the password entry")
     ap.add_argument("--yes", action="store_true", help="prod: skip the typed confirmation")
     ap.add_argument("--password-file", default=PASSWORD_FILE)
+    ap.add_argument("--plan", choices=["pro", "max"], default=PLAN, help="the account's plan (default max: every feature the store declaration says the sign-in gives access to)")
     a = ap.parse_args(argv)
     if a.with_samples and a.command != "ensure":
         raise Stop("--with-samples belongs to ensure")
+    PLAN = a.plan
     st = Stage(a.stage)
     return {"ensure": cmd_ensure, "status": cmd_status, "topup": cmd_topup, "reset-password": cmd_reset_password, "delete": cmd_delete}[a.command](st, a)
 
