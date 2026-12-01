@@ -861,3 +861,55 @@ def test_the_plan_step_stores_the_per_call_record_on_the_video_in_numbers_only(p
     assert len(item["v3_calls"]) < 1500 and "vaccine" not in item["v3_calls"].lower()        # stage names and numbers: no word of the request or the script
     assert plan_handler._v3_attributes({"v3": {"stages": {"s1": {"calls": 1}}}}) == {"v3_stages": '{"s1":[1,0.0,0,0,0,0]}'}   # nothing to add: the row is what it was
     assert plan_handler._v3_attributes({}) == {} and plan_handler._v3_attributes({"v3": {"stages": {"s1": {"calls": 1}}, "calls": {"s" + str(i): [1.0, 10, ""] for i in range(600)}}}) == {"v3_stages": '{"s1":[1,0.0,0,0,0,0]}'}
+
+
+# ---------------------------------------------------------------------------------------------- 10 (F23): no encyclopedia notes for a personal story of the person's own media
+def test_the_rule_is_a_function_of_the_request_and_the_media_only():
+    from engine import researcher
+    personal = ("Our weekend by the sea", "Mi cumpleaños con la familia", "A video of our trip to Lisbon", "Summarize this for my friends")
+    topical = ("Explain how the lighthouse in our photos works", "The history of this castle, with my photos", "Guía de Lisboa con nuestras fotos y consejos", "How much does a rail pass cost? Our trip")
+    for text in personal:
+        assert researcher.skip_notes_reason(text, own=True) == "personal_story", text
+        assert researcher.skip_notes_reason(text, own=False) == "", text                 # no media of the person's own: a topic video, notes as always
+    for text in topical:
+        assert researcher.skip_notes_reason(text, own=True) == "", text                  # it asks for facts about something: the notes stay
+    assert researcher.skip_notes_reason("Explain how lighthouses work", own=True, own_media_only=True) == "own_media_only"   # the person asked for no outside material at all
+    assert researcher.skip_notes_reason("Explain how lighthouses work", own=False, own_media_only=True) == ""
+
+
+def _own_run(prompt, knobs):
+    fx = D.fixture("en_3min")
+    fx["request"] = {**fx["request"], "prompt": prompt}
+    gather, fetched = _gather_counter(fx["notes"])
+    ai_knobs.set(knobs)
+    fake = Fake(fx)
+    real = research.gather_notes
+    research.gather_notes = gather
+    try:
+        res = v3.direct(prompt, minutes=3.0, options=None, language="en", music_tracks=D.TRACKS, chat=fake, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}",
+                        video_assets=[{"id": "V1", "clip": "c1", "w": 1920, "h": 1080, "duration": 5.0, "audio": False, "key": "k", "summary": "two people walk on a beach"}])
+    finally:
+        research.gather_notes = real
+        ai_knobs.set(None)
+    return res, fake, fetched
+
+
+def test_a_personal_story_of_own_media_is_written_without_encyclopedia_notes_and_a_topic_request_keeps_them():
+    from engine.v3.prompts import snippets
+    res, fake, fetched = _own_run("Our weekend by the sea", None)
+    assert len(fetched) == 1 and "## Vaccine" in fake.of("s1")[0]["user"] and "notes_skipped" not in res["research"]      # knob off: fetched and sent, as before
+    res, fake, fetched = _own_run("Our weekend by the sea", {"ai_skip_encyclopedia_personal": True})
+    assert fetched == [] and res["research"]["notes_skipped"] == "personal_story" and res["plan"]["planner"] == "v3"
+    assert "## Vaccine" not in fake.of("s1")[0]["user"] and snippets.notes_snippet("") in fake.of("s1")[0]["user"]          # the writer is told there are none, in the words it always was
+    assert all("Grounding notes" not in c["user"] for c in fake.of("s2")) and not fake.of("small")                         # nothing sent again to the props call; no query call
+    assert res["plan"]["sources"] == []
+    res, fake, fetched = _own_run("Explain how tides work, with our clip from the beach", {"ai_skip_encyclopedia_personal": True})
+    assert len(fetched) == 1 and "## Vaccine" in fake.of("s1")[0]["user"] and "notes_skipped" not in res["research"]      # a request for facts keeps its notes
+
+
+def test_a_topic_video_without_own_media_is_not_touched_by_the_knob():
+    fx = D.fixture("en_3min")
+    old, fake_old = D.run(fx)
+    ai_knobs.set({"ai_skip_encyclopedia_personal": True})
+    new, fake = D.run(fx)
+    assert fake.of("s1")[0]["user"] == fake_old.of("s1")[0]["user"] and _no_ids(new["plan"]) == _no_ids(old["plan"]) and "notes_skipped" not in new["research"]

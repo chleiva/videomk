@@ -207,7 +207,11 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     staged = staged_mod.is_staged(minutes, len(photos or []))
     ask_query = small("research_queries")
     early = prefetch.notes_for(prompt, language) if prefetch is not None and info["mode"] != "web" else None
-    if info["mode"] != "web":
+    no_notes = researcher.skip_notes_reason(prompt, own=own, own_media_only=(options or {}).get("own_media_only") is True) if ai_knobs.on("ai_skip_encyclopedia_personal") and info["mode"] != "web" else ""
+    if no_notes:   # R308 (audit F23): a personal story made from the person's own photos and videos is written from them: no encyclopedia page, no query call, no fetch
+        info["notes_skipped"] = no_notes
+        logging.warning("NOTES_SKIPPED reason=%s", no_notes)
+    elif info["mode"] != "web":
         if early is not None:   # R308 (F26): the same fetch, made while the photos were read
             notes, sources = early["notes"], list(early["sources"])
             fetch_errors.extend(early["errors"])
@@ -273,6 +277,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
 
             def research_section(sec: Dict[str, Any]) -> Tuple[str, List[Dict[str, str]]]:
                 brief = f"{prompt}: {sec['title']}. {sec['goal']}"
+                if no_notes:   # R308 (F23): a personal story gets no encyclopedia page for its sections either
+                    return "", []
                 if web_provider is not None and ask_tools is not None:
                     dec = researcher.Decision(mode="web", queries=sec["queries"], topic="general", reason="research for one section of a long video")
                     r = researcher.research_web(brief, decision=dec, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
