@@ -156,7 +156,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             left_s = float(context.get_remaining_time_in_millis()) / 1000.0
         except Exception:   # noqa: BLE001 - tests and local runs have no Lambda context
             left_s = None
-        scene_posters.after_final(mp4, tl, user_id, video_id, rev, left_s)   # R260: one small and one large picture per scene for the editor's scene list, cut from this very file (unchanged scenes keep theirs); never raises
+        if tl.get("kind") != "recording":   # (R314: a recording-led video has no scenes for the editor's list: its timeline scenes are render chunks)
+            scene_posters.after_final(mp4, tl, user_id, video_id, rev, left_s)   # R260: one small and one large picture per scene for the editor's scene list, cut from this very file (unchanged scenes keep theirs); never raises
 
     covers = copy_cover(event, base, rev)
     description = "\n\n".join(x for x in (tl.get("description", ""), _chapters_text(tl.get("chapters", []), tl.get("language", "en")), assets.credits_block(tl.get("ledger", []), tl.get("sources", []), tl.get("language", "en"))) if x)

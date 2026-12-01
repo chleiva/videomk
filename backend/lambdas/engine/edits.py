@@ -58,6 +58,8 @@ def apply_ops(plan: Dict[str, Any], ops: Any, *, max_beats: int = plan_mod.MAX_B
         raise EditError("ops must be a non-empty list")
     if len(ops) > MAX_OPS:
         raise EditError(f"at most {MAX_OPS} operations per edit")
+    if plan.get("kind") == "recording":   # R314: a recording-led plan has no scenes to edit (slice 1)
+        raise EditError("this video cannot be edited")
     new = copy.deepcopy(plan)
     beats: List[Dict[str, Any]] = new["beats"]
     touched: List[str] = []

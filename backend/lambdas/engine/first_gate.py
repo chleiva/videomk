@@ -209,6 +209,17 @@ def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optiona
     """The finished video against the first-video rules. ffmpeg only (a few seconds, no model). The probes can be replaced (tests)."""
     T = THRESHOLDS
     out: List[Dict[str, Any]] = []
+    if tl and tl.get("kind") == "recording":
+        # R314: a recording-led video is the person's own recording, as long as it is: its pauses, its still picture and its length are theirs, not defects of the engine. What is still
+        # checked is what the engine made: the length of the file against the timeline (the closing card adds its seconds) and a sound track that does not clip.
+        want = float(tl.get("duration") or 0.0)
+        out.append(_check("duration", want > 0 and -0.5 <= duration - want <= T["closing_card_s"] + 0.5, f"{duration:.1f} s for a recording of {want:.1f} s"))
+        st = (audio or audio_stats)(mp4, duration)
+        if st is None:
+            out.append(_check("audio_present", False, "no audio stream"))
+        else:
+            out.append(_check("audio_peak", st["max_db"] < T["peak_db"], f"peak {st['max_db']:.1f} dB"))
+        return out
     ok_len = 0 < duration <= T["max_seconds"] and T["dur_lo"] <= duration / max(1.0, float(target_seconds)) <= T["dur_hi"]
     out.append(_check("duration", ok_len, f"{duration:.1f} s for {target_seconds:.0f} s asked"))
     st = (audio or audio_stats)(mp4, duration)
