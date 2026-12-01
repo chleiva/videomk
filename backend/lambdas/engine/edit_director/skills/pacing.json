@@ -1,0 +1,59 @@
+{
+  "id": "pacing",
+  "title": "Pacing, pause tightening and filler cuts",
+  "applies_when": "Open wish: always (conservative). Specific: when trim.mode is clean or the wish says tighten.",
+  "preconditions": [
+    "word times exist (recording.json)",
+    "cuts only inside silences between words, never inside a word"
+  ],
+  "params": {
+    "pause_cut_min_s": 0.6,
+    "pause_keep_s": 0.4,
+    "min_removed_s": 0.2,
+    "lead_keep_s": 0.4,
+    "tail_keep_s": 0.6,
+    "max_removed_share": 0.15,
+    "filler_tokens_safe": [
+      "eh",
+      "ehh",
+      "em",
+      "mm",
+      "mmm",
+      "um",
+      "uh",
+      "uhm",
+      "hmm"
+    ]
+  },
+  "hard_limits": {
+    "max_removed_share": 0.15,
+    "never_cut_inside_word": true,
+    "keep_gap_after_question_or_exclamation": true,
+    "no_cut_in_protected_window": true
+  },
+  "rule_of_thumb": {
+    "rule": "Tools default to cutting pauses over 0.5 s (fast 0.3, natural 0.8) and leave a 200 to 400 ms buffer; a dramatic pause is content. Discourse markers (pues, o sea, like, so) are NOT removed by default.",
+    "why": "Dead air loses viewers, but over-cutting makes speech robotic and removes intended beats. A jump cut is a style choice, so cuts stay small and the share removed is capped."
+  },
+  "renderer": {
+    "status": "in_branch",
+    "renderer": "pause_cut",
+    "where": "r326-cut (cut list over the spine; lv/cutlist.segment_command)",
+    "note": "Layers keep working because every time is mapped through the spine."
+  },
+  "failure_checklist": [
+    "Did a cut land inside a word (must be 0)?",
+    "Is more than 15% removed?",
+    "Did a rhetorical pause after a question disappear?",
+    "Do captions and cutaways still sit on the right words after the cut?"
+  ],
+  "director_ops": [
+    "pause_tighten",
+    "filler_cut"
+  ],
+  "sources": [
+    "S12",
+    "S17",
+    "S8"
+  ]
+}

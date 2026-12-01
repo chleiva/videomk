@@ -1,0 +1,43 @@
+{
+  "id": "sound_cleanup",
+  "title": "Sound cleanup and loudness",
+  "applies_when": "Always for loudness; denoise when the noise floor is audible (conservative).",
+  "preconditions": [
+    "one constant gain for loudness, no pumping"
+  ],
+  "params": {
+    "loudness_lufs": -14,
+    "true_peak_db": -1.5,
+    "dialogue_peak_db": -6,
+    "denoise_strength": "conservative",
+    "highpass_hz": 80
+  },
+  "hard_limits": {
+    "loudness_lufs": -14,
+    "true_peak_db_max": -1.0,
+    "never_remove_the_original_voice": true
+  },
+  "rule_of_thumb": {
+    "rule": "Integrated about -14 LUFS for YouTube (a reference, YouTube normalises playback), true peak under -1 dBTP, dialogue peaks about -6 dB. Denoise lightly: heavy AI cleanup can leave voices tinny.",
+    "why": "Consistent loudness avoids jumps; over-processing hurts the voice the owner insisted on keeping."
+  },
+  "renderer": {
+    "status": "built",
+    "renderer": "loudness",
+    "where": "engine/media.py loudnorm, engine/recording_render audio cut (built). Denoise: planned.",
+    "note": "Loudness is audible, not visible: it never counts toward the visible-ops guard."
+  },
+  "failure_checklist": [
+    "Clipping or true peak over -1?",
+    "Voice sounds thin or watery after denoise?",
+    "Level jump at chunk joins?"
+  ],
+  "director_ops": [
+    "loudness_normalize",
+    "denoise"
+  ],
+  "sources": [
+    "S7",
+    "S8"
+  ]
+}

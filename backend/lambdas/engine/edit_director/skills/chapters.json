@@ -1,0 +1,45 @@
+{
+  "id": "chapters",
+  "title": "Chapter markers and chapter titles",
+  "applies_when": "Videos of 40 s or more with at least 3 topic changes, 10 s or more apart.",
+  "preconditions": [
+    "first chapter at 0:00",
+    "at least 3 chapters",
+    "each chapter at least 10 s"
+  ],
+  "params": {
+    "min_video_s": 40,
+    "min_chapters": 3,
+    "min_chapter_s": 10,
+    "title_max_chars": 40,
+    "title_card_s": 2.0
+  },
+  "hard_limits": {
+    "first_at_zero": true,
+    "min_chapters": 3,
+    "min_chapter_s": 10
+  },
+  "rule_of_thumb": {
+    "rule": "YouTube chapters need timestamps starting at 0:00, three or more, each 10 s or longer. Cut a chapter where the topic changes (a sequence word, a long pause), and name it with the topic, not the first words.",
+    "why": "Chapters help navigation and show in search; invalid lists are silently ignored by YouTube."
+  },
+  "renderer": {
+    "status": "planned",
+    "renderer": "chapters",
+    "where": "markers go to the description/share text; on-screen chapter title uses title_overlay (r326-finish)",
+    "note": "Titles: deterministic head of the sentence, or the director's one model call can propose short titles (validated)."
+  },
+  "failure_checklist": [
+    "First timestamp not 0:00?",
+    "Fewer than 3 or any chapter under 10 s?",
+    "Title longer than 40 characters or not the topic?"
+  ],
+  "director_ops": [
+    "chapter_markers",
+    "chapter_title"
+  ],
+  "sources": [
+    "S8"
+  ],
+  "source_note": "YouTube chapter rules are from general knowledge, not fetched here; verify before shipping."
+}

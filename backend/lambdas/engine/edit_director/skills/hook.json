@@ -1,0 +1,46 @@
+{
+  "id": "hook",
+  "title": "Hook and cold open",
+  "applies_when": "Every video of 25 s or more. Open wish: always. Specific wish: only when asked.",
+  "preconditions": [
+    "a spoken sentence of 4 or more words exists in the first 20 s",
+    "never invents a claim: the hook text is words the person said"
+  ],
+  "params": {
+    "hook_window_s": 8,
+    "hook_text_max_chars": 72,
+    "title_start_s": 0.3,
+    "title_duration_s": 3.5,
+    "skip_greeting_words": 2,
+    "cold_open": false
+  },
+  "hard_limits": {
+    "no_logo_stinger_before_s": 8,
+    "no_generic_greeting_overlay": true,
+    "cold_open_max_s": 4,
+    "cold_open_requires_ask": true
+  },
+  "rule_of_thumb": {
+    "rule": "The promise must land in the first 8 to 15 s. Do not open on a greeting, a logo or theme music; open on the topic or the most curious line. Check that the opening matches the title.",
+    "why": "Viewers decide in the first seconds whether the video is what the title promised; sources disagree between 8 s and 30 s so the code uses the short end."
+  },
+  "renderer": {
+    "status": "planned",
+    "renderer": "title_overlay",
+    "where": "r326-finish (title overlays); the text comes from this director",
+    "note": "Baseline hook = an on-screen topic line over the first seconds. A cold open (replaying the best line first) repeats original audio and is never done unless asked."
+  },
+  "failure_checklist": [
+    "The first overlay text is a sentence the person said, not a slogan.",
+    "No overlay on a greeting-only first sentence.",
+    "Nothing is replayed or reordered unless asked.",
+    "Title and end of hook leave the face free (upper third on 9:16, below the corner mark)."
+  ],
+  "director_ops": [
+    "title_overlay"
+  ],
+  "sources": [
+    "S1",
+    "S2"
+  ]
+}

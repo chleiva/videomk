@@ -1,0 +1,49 @@
+{
+  "id": "cutaway_picture",
+  "title": "Cutaway to an illustrating picture",
+  "applies_when": "A sentence introduces a concrete thing, place, object or idea that is easier to see than hear. Open wish with illustrate, or asked.",
+  "preconditions": [
+    "speech continues during the cutaway (original voice never muted)",
+    "the picture can be found (stock/library/AI image) or is skipped"
+  ],
+  "params": {
+    "min_s": 2.0,
+    "max_s": 6.0,
+    "default_s": 3.5,
+    "lead_s": 0.15
+  },
+  "hard_limits": {
+    "first_allowed_s": 5.0,
+    "min_gap_start_to_start_s": 20.0,
+    "max_per_minute": 2,
+    "max_per_video": 12,
+    "max_share": 0.3,
+    "end_zone_s": 6.0,
+    "never_over_protected_moment": true,
+    "keep_original_audio": true
+  },
+  "rule_of_thumb": {
+    "rule": "Cut away 2 to 5 s (3 to 8 s performed best in one weak test), when the picture clarifies, proves or hides a cut; about every 10 to 20 s is common but the better trigger is a change of idea. Generic or decorative stock shows no benefit. Cover about 35 to 50% in edited long videos; this director stays under 30%.",
+    "why": "Relevant visuals add a few points of retention at the moment; irrelevant ones pull attention. Faces carry meaning at reactions, so the speaker returns for them."
+  },
+  "renderer": {
+    "status": "planned",
+    "renderer": "picture_cutaway",
+    "where": "new engine/recording_overlays.py (slice 3); scenes: image scene types exist (engine/scenes), stock/AI image engine exists",
+    "note": "Overlay layer over the recording spine is not built."
+  },
+  "failure_checklist": [
+    "Is the picture about the exact thing said (not generic)?",
+    "Does the original voice play through?",
+    "Start before 5 s or inside the last 6 s?",
+    "Two cutaways closer than 20 s?",
+    "Over a question, an exclamation, a long pause or a greeting?"
+  ],
+  "director_ops": [
+    "cutaway"
+  ],
+  "sources": [
+    "S3",
+    "S4"
+  ]
+}

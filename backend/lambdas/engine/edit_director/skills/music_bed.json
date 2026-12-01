@@ -1,0 +1,47 @@
+{
+  "id": "music_bed",
+  "title": "Music bed and ducking under speech",
+  "applies_when": "Open wish when music is not refused and the recording has speech. Asked: always.",
+  "preconditions": [
+    "the voice stays the loudest element",
+    "no music in the first 0 s ban; fade in under 2 s"
+  ],
+  "params": {
+    "level_under_voice_db": -22,
+    "duck_depth_db": 8,
+    "fade_in_s": 1.5,
+    "fade_out_s": 2.0,
+    "key_on": "recording_voice"
+  },
+  "hard_limits": {
+    "level_under_voice_db_range": [
+      -25,
+      -18
+    ],
+    "never_louder_than_voice": true,
+    "no_swell_under_speech": true
+  },
+  "rule_of_thumb": {
+    "rule": "Music sits about 18 to 25 dB below the voice while someone speaks (sources: -18 to -25), ducked 6 to 12 dB further by the voice, tuned by ear; no theme music in the first seconds.",
+    "why": "Speech intelligibility; a bed that rises under the person's voice (today's engine does this for narration videos) is wrong for a recording."
+  },
+  "renderer": {
+    "status": "planned",
+    "renderer": "music_bed",
+    "where": "slice 2: mix_audio with the duck keyed on the recording; engine/music.py; docs/MUSIC.md",
+    "note": "Owner decision whether a bed is in the baseline."
+  },
+  "failure_checklist": [
+    "Music audible above the voice?",
+    "Music swells on a pause?",
+    "Original audio level changed?",
+    "Track meaning fits the topic (docs/MUSIC.md)?"
+  ],
+  "director_ops": [
+    "music_bed"
+  ],
+  "sources": [
+    "S7",
+    "S11"
+  ]
+}

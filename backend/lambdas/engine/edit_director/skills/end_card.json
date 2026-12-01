@@ -1,0 +1,43 @@
+{
+  "id": "end_card",
+  "title": "End card and call to action",
+  "applies_when": "Videos of 25 s or more. Open wish: always.",
+  "preconditions": [
+    "appended after the last spoken word, never over speech",
+    "one call to action"
+  ],
+  "params": {
+    "duration_s": 5.0,
+    "cta": "subscribe_and_next",
+    "leave_area_for_end_screen_elements": true
+  },
+  "hard_limits": {
+    "min_video_s_for_youtube_end_screen": 25,
+    "duration_range_s": [
+      5,
+      20
+    ],
+    "max_elements_16x9": 4
+  },
+  "rule_of_thumb": {
+    "rule": "YouTube end screens run over the last 5 to 20 s of a video of at least 25 s, up to four elements on 16:9. Keep a clear area for them and one call to action.",
+    "why": "End screen elements are placed by the creator in YouTube Studio over the picture; a busy card hides them."
+  },
+  "renderer": {
+    "status": "built",
+    "renderer": "closing_card",
+    "where": "engine/final_stage.py closing card exists (always on); a CTA text variant is planned",
+    "note": "The director marks the end card ready when closing_card is available; the CTA text is planned."
+  },
+  "failure_checklist": [
+    "Card covers the last words?",
+    "More than one call to action?",
+    "Video under 25 s given an end screen?"
+  ],
+  "director_ops": [
+    "end_card"
+  ],
+  "sources": [
+    "S6"
+  ]
+}

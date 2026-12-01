@@ -1,0 +1,48 @@
+{
+  "id": "cutaway_sketchboard",
+  "title": "Cutaway to an animated sketchboard explainer",
+  "applies_when": "A sentence explains a process, a list, a mechanism, a cycle or a comparison.",
+  "preconditions": [
+    "at least 4 s available (a marker needs time to draw)",
+    "speech continues"
+  ],
+  "params": {
+    "min_s": 4.0,
+    "max_s": 8.0,
+    "default_s": 5.5,
+    "max_items": 5,
+    "label_max_chars": 18
+  },
+  "hard_limits": {
+    "first_allowed_s": 5.0,
+    "min_gap_start_to_start_s": 20.0,
+    "max_per_minute": 2,
+    "max_per_video": 12,
+    "max_share": 0.3,
+    "end_zone_s": 6.0,
+    "keep_original_audio": true,
+    "board_limits_ref": "engine/board_scenes.py (25% of beats, 2 per minute, 12 per video)"
+  },
+  "rule_of_thumb": {
+    "rule": "Diagrams and annotated comparisons are for abstract ideas; use them when the viewer has to follow steps or relations, 3 to 8 s, drawn in step with the words.",
+    "why": "A sequence is easier to see than hear; the hand-drawn look suits explainers. Boards cost most of the optional spend, so they are the scarcest cutaway."
+  },
+  "renderer": {
+    "status": "planned",
+    "renderer": "board_cutaway",
+    "where": "engine/whiteboard + engine/board_scenes.py exist (R317); the overlay over a recording is not built",
+    "note": "Real cost about 0.03 to 0.06 USD a board (E from R317)."
+  },
+  "failure_checklist": [
+    "Does the board show what is said, with labels in the spoken language?",
+    "At least 4 s?",
+    "Original voice kept?",
+    "Fallback to a picture when the board fails?"
+  ],
+  "director_ops": [
+    "cutaway"
+  ],
+  "sources": [
+    "S3"
+  ]
+}

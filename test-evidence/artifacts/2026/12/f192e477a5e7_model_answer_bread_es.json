@@ -1,0 +1,37 @@
+{
+ "note": "The recorded answer of the ONE live call (R328, 1 Dec 2026, Sonnet 5.5 low effort, 2692 tokens in, 197 out, USD 0.007354) on the invented bread clip. Used as a saved model output: no live call in tests.",
+ "answer": {
+  "cutaways": [
+   {
+    "s": 3,
+    "kind": "board",
+    "subject": "harina, agua, sal, levadura; levadura come azúcares",
+    "duration_s": 5.5
+   },
+   {
+    "s": 6,
+    "kind": "picture",
+    "subject": "red elástica de gluten atrapando burbujas de gas",
+    "duration_s": 4
+   }
+  ],
+  "chapter_titles": [
+   {
+    "n": 0,
+    "title": "Introducción a la masa"
+   },
+   {
+    "n": 1,
+    "title": "Levadura, gas y gluten"
+   },
+   {
+    "n": 2,
+    "title": "Reposo y fermentación"
+   },
+   {
+    "n": 3,
+    "title": "Horno y corteza"
+   }
+  ]
+ }
+}

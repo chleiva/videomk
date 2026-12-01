@@ -1,0 +1,42 @@
+{
+  "id": "reframe",
+  "title": "Reframe, punch-in and vertical crop",
+  "applies_when": "Only when the source shape differs from the target frame, or to hide a cut (asked).",
+  "preconditions": [
+    "face position known for any crop that is not centred"
+  ],
+  "params": {
+    "punch_in_scale": 1.12,
+    "punch_in_s_min": 2.0,
+    "punch_in_hold_s_min": 4.0,
+    "target": "source_shape"
+  },
+  "hard_limits": {
+    "never_crop_a_face": true,
+    "centre_crop_only_without_face_data": true,
+    "punch_in_max_scale": 1.2
+  },
+  "rule_of_thumb": {
+    "rule": "A punch-in tightens the frame on a key line or hides a jump cut; use sparingly (every 10 to 15 s something visual changes, counting cutaways and text). Vertical 9:16 keeps captions out of the bottom 300 to 670 px (sources disagree) and the right 150 to 190 px.",
+    "why": "Energy without a second camera, but zoom everywhere distracts."
+  },
+  "renderer": {
+    "status": "in_branch",
+    "renderer": "reframe",
+    "where": "centre crop in r326-cut; face-following crop not built; punch-in not built",
+    "note": "The director does not emit punch-ins by default."
+  },
+  "failure_checklist": [
+    "Face cut off?",
+    "Zoom jumps in a way that looks like an error?",
+    "Captions inside the platform's overlay zone?"
+  ],
+  "director_ops": [
+    "punch_in"
+  ],
+  "sources": [
+    "S15",
+    "S17"
+  ],
+  "emitted_by_default": false
+}

@@ -1,0 +1,41 @@
+{
+  "id": "callout_chart_timeline",
+  "title": "Chart or timeline callout",
+  "applies_when": "A sentence states two or more numbers to compare, a trend, a series of dates or durations.",
+  "preconditions": [
+    "numbers present in the words (digits or number words)",
+    "never invents a value: values come from the spoken words"
+  ],
+  "params": {
+    "min_s": 3.0,
+    "max_s": 7.0,
+    "default_s": 4.5
+  },
+  "hard_limits": {
+    "first_allowed_s": 5.0,
+    "min_gap_start_to_start_s": 20.0,
+    "keep_original_audio": true,
+    "values_from_speech_only": true
+  },
+  "rule_of_thumb": {
+    "rule": "Use a chart for a comparison or trend, a timeline for dates or phases; show it as the number is spoken, 3 to 7 s.",
+    "why": "Numbers are the hardest thing to hear; a graphic anchors them. A wrong value is worse than none, so values are only those said."
+  },
+  "renderer": {
+    "status": "planned",
+    "renderer": "chart_cutaway",
+    "where": "chart and timeline scene types exist (engine/scenes); overlay over a recording not built",
+    "note": "A single number is shown as a big stat callout (picture kind)."
+  },
+  "failure_checklist": [
+    "Value not said in the speech?",
+    "Unit or period missing?",
+    "Shown after the number was said instead of with it?"
+  ],
+  "director_ops": [
+    "cutaway"
+  ],
+  "sources": [
+    "S3"
+  ]
+}
