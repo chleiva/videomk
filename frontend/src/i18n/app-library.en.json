@@ -299,5 +299,8 @@
  "media.v_est_under_minute": "Under a minute",
  "media.v_est_min": "About {n} min on this connection",
  "media.v_est_h": "About {h} h on this connection",
- "media.v_est_hmin": "About {h} h {m} min on this connection"
+ "media.v_est_hmin": "About {h} h {m} min on this connection",
+ "gen.edit_send": "Edit and send again",
+ "gen.edit_send_hint": "Opens Create with your words.",
+ "gen.first_gate_failed": "We could not make this one good enough. Your free video is back, please try another idea."
 }

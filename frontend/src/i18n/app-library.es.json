@@ -299,5 +299,8 @@
  "media.v_est_under_minute": "Menos de un minuto",
  "media.v_est_min": "Unos {n} min con esta conexión",
  "media.v_est_h": "Unas {h} h con esta conexión",
- "media.v_est_hmin": "Unas {h} h {m} min con esta conexión"
+ "media.v_est_hmin": "Unas {h} h {m} min con esta conexión",
+ "gen.edit_send": "Editar y enviar de nuevo",
+ "gen.edit_send_hint": "Abre Crear con tus palabras.",
+ "gen.first_gate_failed": "No logramos hacer este video con la calidad que queremos. Tu video gratis volvió, prueba con otra idea."
 }
