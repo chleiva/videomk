@@ -325,9 +325,9 @@ def test_capabilities_lists_the_cast_with_labels_in_both_languages(monkeypatch):
         assert len(set(c["voices"]["en"])) == len(c["voices"]["en"]) >= 2
 
 
-def test_the_stack_switch_is_a_variable_on_existing_functions_and_qa_only():
+def test_the_stack_switch_is_a_variable_on_existing_functions_and_on_in_qa_and_prod():
     stages = json.load(open(os.path.join(os.path.dirname(__file__), "..", "stages.json")))
-    assert stages["qa"].get("presenters") is True and "presenters" not in stages["prod"]
+    assert stages["qa"].get("presenters") is True and stages["prod"].get("presenters") is True and stages["prod"].get("polyglot") is True
     import aws_cdk as cdk
     from aws_cdk.assertions import Template
     import sys

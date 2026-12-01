@@ -155,6 +155,18 @@ def measure_loudnorm(path: str, lufs: float, timeout: int = 180) -> Optional[Dic
         return None
 
 
+def peak_db(path: str, timeout: int = 120) -> Optional[float]:
+    """Highest sample level of a file in dB (ffmpeg volumedetect); -inf for digital silence, None when it cannot be read."""
+    import re
+
+    try:
+        proc = subprocess.run([ffmpeg_bin(), "-hide_banner", "-nostdin", "-i", path, "-vn", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        m = re.search(r"max_volume:\s*(-?[\d.]+|-inf) dB", proc.stderr)
+        return None if not m else (float("-inf") if m.group(1) == "-inf" else float(m.group(1)))
+    except Exception:   # noqa: BLE001
+        return None
+
+
 def mix_audio(
     narration_wav: str,
     music_wav: Optional[str],

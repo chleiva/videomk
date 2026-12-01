@@ -124,6 +124,11 @@ def make_audio(
                 clip_wav = os.path.join(tmp, "clipaudio.wav")
                 write_wav(clip_wav, build_clip_audio_track(items, duration), MIX_SR, channels=2)
         media.mix_audio(nar, music_path, sfx, out_path, duration=duration, music_volume=music_pick.music_volume_for(timeline.get("motion_style") or timeline.get("mode")) if music_volume is None else music_volume, swells=swells, loudness_lufs=TARGET_LUFS, clip_wav=clip_wav)
+        # never ship a silent mix as a success: narration went in, so the finished track must have sound (the levelling used to fall back to "anull" on a silent measurement and say nothing)
+        if any(float(np.max(np.abs(b["samples"]))) > 1e-3 for b in beats if b["samples"].size):
+            peak = media.peak_db(out_path)
+            if peak is not None and peak <= -60.0:
+                raise RuntimeError(f"audio mix is silent (peak {peak:.1f} dB) although the narration is not")
 
 
 def preview_gif(video_path: str, out_gif: str, duration: float, width: int = 320) -> bool:
