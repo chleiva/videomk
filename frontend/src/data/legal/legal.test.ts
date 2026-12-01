@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { getDelete } from "./delete";
 import { getPrivacy } from "./privacy";
+import { getRefunds } from "./refunds";
 import { getSupport } from "./support";
 import { getTerms } from "./terms";
 import type { LegalContent, Section } from "./types";
 
-const pages: Record<string, (l: "en" | "es") => LegalContent> = { privacy: getPrivacy, terms: getTerms, support: getSupport, delete: getDelete };
+const pages: Record<string, (l: "en" | "es") => LegalContent> = { privacy: getPrivacy, terms: getTerms, refunds: getRefunds, support: getSupport, delete: getDelete };
 const nums = (s: Section) => (JSON.stringify(s).match(/\d+/g) ?? []).sort().join(",");
 // the unit of a number in running text may differ ("2 días" / "2 days"), so compare the digits only
 

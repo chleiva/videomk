@@ -26,7 +26,7 @@ const columns: { title: string; links: [string, string][] }[] = [
 	{ title: "footer.col_product", links: [[anchor("gallery"), "landing.nav_gallery"], [anchor("how"), "landing.nav_how"], [anchor("pricing"), "landing.nav_pricing"]] },
 	{ title: "footer.col_apps", links: [[appUrl("/"), "footer.web_app"], ...(IOS_URL ? [[IOS_URL, "footer.app_store"] as [string, string]] : []), ...(ANDROID_URL ? [[ANDROID_URL, "footer.google_play"] as [string, string]] : [])] },
 	{ title: "footer.col_help", links: [[pathForLocale("/support", L), "footer.support"], [anchor("faq"), "footer.questions"], [pathForLocale("/delete-account", L), "footer.delete"]] },
-	{ title: "footer.col_legal", links: [[pathForLocale("/privacy", L), "footer.privacy"], [pathForLocale("/terms", L), "footer.terms"]] },
+	{ title: "footer.col_legal", links: [[pathForLocale("/privacy", L), "footer.privacy"], [pathForLocale("/terms", L), "footer.terms"], [pathForLocale("/refunds", L), "footer.refunds"]] },
 ];
 ---
 <html lang={L} class="marketing">

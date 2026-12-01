@@ -1,0 +1,7 @@
+---
+import LegalDoc from "../../components/LegalDoc.astro";
+import { getRefunds } from "../../data/legal/refunds";
+import { effective } from "../../data/legal";
+const c = getRefunds("es");
+---
+<LegalDoc locale="es" title={c.title} intro={c.intro} effective={effective("es")} glance={c.glance} sections={c.sections} />
