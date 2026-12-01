@@ -6,6 +6,7 @@ Stateless: the answers carry all state, so calling again with the same input giv
 import json
 import logging
 import os
+import re
 from typing import Any, Dict, Optional
 
 from common import first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
@@ -15,6 +16,7 @@ from common.identity import extract_cognito_sub
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
+_LIB_ID_RE = re.compile(r"^[0-9a-f]{16}$")   # common/library.ID_RE, kept here so counting what the app sent needs no table
 DAILY_CALLS = int(os.environ.get("BRIEF_DAILY_LIMIT", "400"))   # generous: a person editing a prompt ten times a day is far below this
 
 
@@ -46,22 +48,30 @@ def _look(prompt: str, options: Dict[str, Any], media_count: int, lang: str, chk
     return out
 
 
+UNREAD = {"lines": [], "summary": ""}   # a video that is attached but was not read yet (still uploading or being analysed, or a My media video under lazy analysis): it counts, it has no description
+
+
 def _clips(user_id: str, body: Dict[str, Any]) -> list:
-    """The attached video clips (`video_assets`: clip ids, as in generate) with what each shows, so the check can see the person's own pictures. Never fails the request."""
+    """The attached video clips (`video_assets`: clip ids, as in generate; the videos of `library_media`; `videos_pending`: how many more are still uploading) with what each shows, so
+    the check can see the person's own pictures. R314: a video counts from the moment it is attached, described or not: the gate must never be told "0 clips" about a video the person
+    did attach (the record of a clip that is not ready yet; when the tables cannot be read, the well-formed ids the app sent). No model is called here. Never fails the request."""
+    from common import vidup
     ids = body.get("video_assets")
-    ids = ids if isinstance(ids, list) else []
+    ids = [i for i in (ids if isinstance(ids, list) else []) if isinstance(i, str) and vidup.ID_RE.match(i)][:vidup.MAX_IDS_PER_VIDEO]
     lib_raw = body.get("library_media") if isinstance(body.get("library_media"), list) else []
     picks = {e["id"]: e for e in lib_raw if isinstance(e, dict) and isinstance(e.get("id"), str)}   # {id, start, sound}: the choices made in Create for a video of the library
     lib_ids = [e["id"] if isinstance(e, dict) else e for e in lib_raw if isinstance(e, (str, dict))]
+    pending = [dict(UNREAD) for _ in range(min(intake.clean_media_count(body.get("videos_pending")), vidup.MAX_IDS_PER_VIDEO))]   # phone videos still on their way (no id yet): optional, sent by newer apps
     if not ids and not lib_ids:
-        return []
+        return pending
     try:
-        from common import vidup
         out = []
-        for cid in [i for i in ids if isinstance(i, str) and vidup.ID_RE.match(i)][:vidup.MAX_IDS_PER_VIDEO]:
+        for cid in ids:
             rec = vidup.get_record(user_id, cid)
             if vidup.usable(rec):
                 out.append({"lines": rec.get("lines") or [], "summary": rec.get("summary") or ""})
+            elif rec and rec.get("status") in (vidup.PENDING, vidup.ANALYSING):   # this person's clip, not read yet
+                out.append(dict(UNREAD))
         if lib_ids and os.environ.get("MEDIA_TABLE"):   # videos picked from My media: what each shows is stored on the library item (no model, no clip record read)
             from common import library
             ok = [i for i in lib_ids if isinstance(i, str) and library.ID_RE.match(i)][:vidup.MAX_IDS_PER_VIDEO]
@@ -77,10 +87,15 @@ def _clips(user_id: str, body: Dict[str, Any]) -> list:
                             rec = None
                         lines, summary = (list(rec.get("lines") or []), rec.get("summary") or "") if vidup.usable(rec) else ([], "")
                     out.append({"lines": lines, "summary": summary})
-        return out
+        return (out + pending)[:vidup.MAX_IDS_PER_VIDEO]
     except Exception:   # noqa: BLE001
         logger.exception("brief clips unavailable")
-        return []
+        sent = len(ids) + sum(1 for i, e in picks.items() if library_id(i) and ("start" in e or "sound" in e))   # what the app said is attached: clip ids and My media VIDEOS (a photo is a plain id)
+        return ([dict(UNREAD) for _ in range(sent)] + pending)[:vidup.MAX_IDS_PER_VIDEO]
+
+
+def library_id(value: Any) -> bool:
+    return isinstance(value, str) and bool(_LIB_ID_RE.match(value))
 
 
 def _ok(brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -130,12 +145,15 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         return _ok(brief, _look(prompt, options, media_count, note_lang))
 
     app_lang = i18n.explicit_locale(event)
-    chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None)
-    logger.info("BRIEF_CHECK ms=%s source=%s block=%s unsupported=%s questions=%s", chk.ms, chk.source, bool(chk.block), bool(chk.unsupported), len(chk.questions))
+    chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang)
+    logger.info("BRIEF_CHECK ms=%s source=%s block=%s unsupported=%s questions=%s media=%s clips=%s unread=%s kind=%s", chk.ms, chk.source, bool(chk.block), bool(chk.unsupported), len(chk.questions),
+                media_count, len(clips), sum(1 for c in clips if not c.get("lines") and not c.get("summary")), (chk.unsupported or {}).get("kind"))   # counts and flags only, never the words (R314: what the gate was told is attached)
     if chk.block:
         return json_response(200, intake.stop(user_id, chk, prompt, lang))
     if chk.unsupported:
-        return json_response(200, {"status": "not_supported", "message": chk.unsupported["message"], "suggestion": chk.unsupported["suggestion"]})
+        # `reason` (R314, optional, only "needs_media" today): the request is about the person's own recording or photos and nothing is attached. Released apps ignore it and show `message`.
+        reason = {"reason": "needs_media"} if chk.unsupported["kind"] == "needs_media" else {}
+        return json_response(200, {"status": "not_supported", "message": chk.unsupported["message"], "suggestion": chk.unsupported["suggestion"], **reason})
     look = _look(prompt, options, media_count, note_lang, chk)
     if look.get("note"):
         logger.info("BRIEF_LOOK asked=%s adapted=%s style=%s", look["look"]["asked"], look["look"]["adapted"], look["look"]["style"])

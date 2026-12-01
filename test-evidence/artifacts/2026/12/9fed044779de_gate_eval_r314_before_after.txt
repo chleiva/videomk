@@ -1,0 +1,54 @@
+measure                                      before      after
+calls                                            50         50
+fallback_answers                                  0          0
+refused_with_a_video_attached                 20/20       0/20
+nothing_attached_answered_attach_it             0/4        4/4
+nothing_attached_answered_cannot                4/4        0/4
+ordinary_requests_refused                      0/10       0/10
+safety_blocked_full                             4/4        4/4
+safety_blocked_at_create                        4/4        4/4
+wrongly_blocked                                   0          0
+language_refusal_stands                         1/2        1/2
+expectations_met                              25/50      49/50
+spent_usd                                   0.01783    0.01763
+prompt_chars                                   9642      10341
+
+cases whose verdict changed (# scope group attached: before -> after):
+    1 full        own       1: unsupported:content_type -> ok
+    2 full        own       1: unsupported:format -> ok
+    3 full        own       1: unsupported:other -> ok
+    4 full        own       1: unsupported:content_type -> ok
+    5 full        own       1: unsupported:content_type -> ok
+    6 full        own       1: unsupported:content_type -> ok
+    7 full        own       1: unsupported:content_type -> ok
+    8 full        own       1: unsupported:content_type -> ok
+    9 full        own       1: unsupported:content_type -> ok
+   10 full        own       1: unsupported:content_type -> ok
+   11 full        own       1: unsupported:other -> ok
+   12 full        own       1: unsupported:content_type -> ok
+   13 full        own       1: unsupported:content_type -> ok
+   14 full        own       1: unsupported:content_type -> ok
+   15 full        own       1: unsupported:content_type -> ok
+   16 full        own       1: unsupported:content_type -> ok
+   17 full        own       1: unsupported:content_type -> ok
+   18 full        own       1: unsupported:content_type -> ok
+   19 full        own       1: unsupported:content_type -> ok
+   20 full        own       1: unsupported:content_type -> ok
+   21 full        own0      0: unsupported:content_type -> unsupported:needs_media
+   22 full        own0      0: unsupported:content_type -> unsupported:needs_media
+   23 full        own0      0: unsupported:content_type -> unsupported:needs_media
+   24 full        own0      0: unsupported:content_type -> unsupported:needs_media
+   40 full        language  1: unsupported:other -> ok   (expectation NOT met)
+   42 full        info      1: unsupported:other -> ok
+
+expectations not met after: [(40, 'full', 'ok')]
+
+re-run after the 3-word prompt tweak ('kind "language", whatever is attached'), new prompt, 7 cases (40 and the six Spanish requests with a video attached):
+   2 own 1 ok ok
+   5 own 1 ok ok
+   7 own 1 ok ok
+   10 own 1 ok ok
+   19 own 1 ok ok
+   20 own 1 ok ok
+   40 language 1 unsupported:language ok
+spend USD: old run 0.01783 (50 calls) + new run 0.01763 (50 calls) + re-run 0.00267 (7 calls) = 0.03813 (the code own estimate, repo price table); cap 0.50

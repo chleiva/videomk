@@ -189,7 +189,7 @@ def test_the_check_is_shown_what_the_clips_show_and_the_language_of_the_app():
 
 def test_a_clip_with_no_description_adds_no_line_about_what_it_shows():
     rows = intake.clip_context([{"summary": V.NO_DESCRIPTION, "lines": []}])
-    assert rows == ["clip 1: "]
+    assert rows == ["clip 1: " + intake.NOT_DESCRIBED] and V.NO_DESCRIPTION not in rows[0]   # R314: the clip still counts and the check is told it was not described (it was an empty "clip 1: ")
 
 
 def test_with_own_media_attached_no_question_is_asked_even_if_the_model_proposes_one():
