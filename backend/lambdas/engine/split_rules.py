@@ -30,7 +30,9 @@ def quote(duration_s: float, base_credits: int, boards_made: int = -1) -> Dict[s
     recording; the supplement is sized from the length alone (board cutaway renderer ready): 87 s -> 2 + 2 = 4, 1 min -> 1 + 2 = 3, 3 min -> 3 + 4 = 7, 5 min -> 5 + 6 = 11. Refunded in full when no board is
     made (`boards_made == 0`); nothing is added (and nothing charged) when the layout cannot be made (`boards_made == 0` at quote time is never known: that is the refund). -> {charge, base, supplement,
     refund_if_no_board, lines}; `lines` are keys of common/i18n (edit.split_*), the wording the app shows."""
-    from .edit_director import pricing
+    import importlib
+
+    pricing = importlib.import_module(f"{__package__}.edit_director.pricing")   # the director's supplement rule, read as data (not a live decision of the director)
 
     sup = pricing.supplement_credits(float(duration_s), ["board_cutaway"])
     if boards_made == 0:
