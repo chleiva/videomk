@@ -32,6 +32,7 @@ No drafting marker, lawyer question or placeholder was visible on any built page
 | 18 | Privacy 17 | Browser storage holds "a draft of the prompt" and "a note that you have seen the cookie notice" | Sign-in tokens, language, display and Create choices, Settings switches and the prompts of the videos made in this browser. No cookie notice is mentioned | `lib/prompts.ts`; the notice component is not used by any page |
 | 19 | Privacy glance, 11 | "Our production servers" | "Our servers" (Ireland) | The live stage is `qa` in eu-west-1 |
 | 20 | Privacy 3 | Consent for photo time and place "given by leaving the Settings switches on" | "given through the Settings switches" | Website default is off |
+| 22 | Privacy 5 | Withdraw "in Settings, under AI processing" | "in Settings, under AI data use" (Spanish: "Uso de datos con IA") | The row's name in the web app and both phone apps; seen in the live Settings page |
 | 21 | All | Last updated 27 November 2026 | 1 December 2026 / 1 de diciembre de 2026 | `data/legal.ts` |
 
 Also: `/refunds` and `/es/refunds` are built, in the sitemap and in the footer (Legal column); app.videomk.com redirects `/refunds` to videomk.com.
