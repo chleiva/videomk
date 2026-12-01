@@ -32,6 +32,12 @@ def revoke_item(item: Dict[str, Any], s3: Any = None, strict: bool = False) -> b
         if s3 is None:
             import boto3
             s3 = boto3.client("s3")
+        if os.environ.get("LINKS_TABLE") and item.get("user_id"):   # R349: with the links table wired in, the record is marked revoked too (the watch function also checks the video row, so this is belt and braces)
+            try:
+                import share_links  # type: ignore  # flat bundle
+            except ImportError:
+                from share import share_links
+            share_links.revoke(token, str(item["user_id"]))
         share_api._revoke(token, bucket, s3, strict)
         return True
     except Exception:   # noqa: BLE001

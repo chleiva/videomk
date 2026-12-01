@@ -1,5 +1,7 @@
 # Share previews (R170), 28 Nov 2026
 
+> **Superseded in part by R349 (1 Dec 2026): docs/SHARE_LINK_R349.md.** The share page no longer carries a public copy of the video: it streams from short-lived signed addresses, there is a links table, the owner sees and can turn off the link, and the apps have a share sheet. The cover design, the preview tags and the deletion wiring below still stand.
+
 Owner's problem (27 Nov): a video shared on LinkedIn or WhatsApp shows a white or odd preview. Cause, from the code: the first frame of our videos is often blank (a whiteboard starts empty, a character scene starts on a bare backdrop), and a watch link had no server-side tags (the web watch page is drawn by JavaScript, which link crawlers do not run). Branch `share-previews`; nothing is deployed.
 
 ## Design

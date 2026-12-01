@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Share sheet (R349, docs/SHARE_LINK_R349.md): Share link, Share video file, Download; the warning; the link on / off. -->
+    <string name="sharel_title">Share</string>
+    <string name="sharel_choose">How do you want to share?</string>
+    <string name="sharel_recommended">Recommended</string>
+    <string name="sharel_opt_link">Share link</string>
+    <string name="sharel_opt_link_hint">People watch it in their browser. They can\'t download it.</string>
+    <string name="sharel_opt_file">Share video file</string>
+    <string name="sharel_opt_file_hint">Sends the file itself. Anyone who gets it can keep it and pass it on.</string>
+    <string name="sharel_opt_download">Download</string>
+    <string name="sharel_opt_download_hint">Save the video to this phone. Only you can do this.</string>
+    <string name="sharel_notice_title">Before you share</string>
+    <string name="sharel_notice">Anyone with this link can watch this video. They can\'t download it. You can turn the link off at any time.</string>
+    <string name="sharel_checking">Checking the link…</string>
+    <string name="sharel_status_on">Link is on</string>
+    <string name="sharel_status_off">Link is off</string>
+    <string name="sharel_create">Create link</string>
+    <string name="sharel_create_new">Create new link</string>
+    <string name="sharel_creating">Creating link…</string>
+    <string name="sharel_link_label">Link to this video</string>
+    <string name="sharel_copy">Copy</string>
+    <string name="sharel_copied">Link copied</string>
+    <string name="sharel_copy_a11y">Copy the link</string>
+    <string name="sharel_share_btn">Share</string>
+    <string name="sharel_share_a11y">Share the link with another app</string>
+    <string name="sharel_turn_off">Turn off link</string>
+    <string name="sharel_turning_off">Turning off…</string>
+    <string name="sharel_confirm_title">Turn off this link?</string>
+    <string name="sharel_confirm_body">Anyone who has the link will no longer be able to watch this video. You can create a new link later.</string>
+    <string name="sharel_keep_on">Keep link on</string>
+    <string name="sharel_off_done">Link turned off. Nobody can watch with it any more.</string>
+    <string name="sharel_err_load">Couldn\'t check the link. Try again.</string>
+    <string name="sharel_err_create">Couldn\'t create the link. Try again.</string>
+    <string name="sharel_err_turnoff">Couldn\'t turn the link off. It is still on. Try again.</string>
+    <string name="sharel_err_notready">The video is not ready to share yet.</string>
+    <string name="sharel_retry">Try again</string>
+    <string name="sharel_chooser_title">Share link</string>
+</resources>

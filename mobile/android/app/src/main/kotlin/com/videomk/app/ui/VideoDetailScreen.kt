@@ -85,7 +85,7 @@ import java.io.File
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoDetailScreen(
-    app: AppViewModel, detail: VideoDetailViewModel, http: OkHttpClient, onBack: () -> Unit, onEdit: () -> Unit, onMakeAnother: () -> Unit = {}, onFeedback: () -> Unit = {}, onReport: () -> Unit = {},
+    app: AppViewModel, detail: VideoDetailViewModel, http: OkHttpClient, onBack: () -> Unit, onEdit: () -> Unit, onMakeAnother: () -> Unit = {}, onFeedback: () -> Unit = {}, onReport: () -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
     caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind) -> Unit = { _, _ -> }, onEditAndSend: ((String, com.videomk.app.core.RestoreSnapshot) -> Unit)? = null,
 ) {
     val state by app.state.collectAsState()
@@ -140,7 +140,7 @@ fun VideoDetailScreen(
                             // R196: a first video that is opened for the first time is revealed (full screen, sound, a gentle haptic); one suggested next video stands under Share
                             val reveal = remember(video.id, video.status) { FirstRun.shouldReveal(video, state.firstVideoIds, state.revealed) }
                             val second = FirstRun.secondChip(video, caps, state.firstVideoIds, state.secondStarted)
-                            PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, onReport = { detail.pause(); onReport() }, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
+                            PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, onReport = { detail.pause(); onReport() }, shareApi = shareApi, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
                                 reveal = reveal, onRevealed = { app.markRevealed(video.id) }, second = second, secondBusy = video.id in state.startingSecond, onSecond = { app.startSecond(video) { detail.pause(); onBack() } },
                                 refund = com.videomk.app.core.ExperimentalRefundRules.view(video.experimental, caps.experimentalLooks.refund, video.experimentalRefund, state.refundUsed), refundBusy = state.refundBusy, onRefund = { app.takeRefund(video) })
                         }
@@ -163,7 +163,7 @@ private fun captionOf(video: VideoItem): String? = listOfNotNull(video.durationS
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerSection(
-    video: VideoItem, detail: VideoDetailViewModel, playback: PlaybackState, http: OkHttpClient, onEdit: () -> Unit, onMakeAnother: () -> Unit, onFeedback: () -> Unit, onReport: () -> Unit = {},
+    video: VideoItem, detail: VideoDetailViewModel, playback: PlaybackState, http: OkHttpClient, onEdit: () -> Unit, onMakeAnother: () -> Unit, onFeedback: () -> Unit, onReport: () -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
     remixPrompt: String?, caps: com.videomk.app.core.Capabilities, onRemix: (String, RemixKind) -> Unit, onDelete: () -> Unit = {}, look: com.videomk.app.core.AppliedLook? = null, lookNote: String? = null,
     reveal: Boolean = false, onRevealed: () -> Unit = {}, second: FirstRun.Second? = null, secondBusy: Boolean = false, onSecond: () -> Unit = {},
     refund: com.videomk.app.core.RefundView? = null, refundBusy: Boolean = false, onRefund: () -> Unit = {},
@@ -213,6 +213,7 @@ private fun PlayerSection(
 
         val description = (playback as? PlaybackState.Ready)?.description
         var sharing by remember { mutableStateOf(false) }
+        var shareOpen by rememberSaveable { mutableStateOf(false) }
         var shareError by remember { mutableStateOf<String?>(null) }
         var saving by remember { mutableStateOf(false) }
         var saved by remember { mutableStateOf(false) }
@@ -228,13 +229,8 @@ private fun PlayerSection(
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s), itemVerticalAlignment = Alignment.CenterVertically) {
             val shareLabel = stringResource(if (sharing) R.string.share_preparing else R.string.share_action)
             PrimaryButton(shareLabel, onClick = {
-                val u = url ?: return@PrimaryButton
-                if (sharing) return@PrimaryButton
-                sharing = true; shareError = null
-                scope.launch {
-                    try { shareVideo(context, http, u, video.displayTitle); haptics.play(DesignTokens.Haptic.UploadDone) } catch (e: Exception) { shareError = shareFailedText; haptics.play(DesignTokens.Haptic.Warning) }
-                    sharing = false
-                }
+                if (url == null || sharing) return@PrimaryButton
+                shareOpen = true   // R349: the share sheet (Share link, Share video file, Download); the file share is the sheet's own choice now
             }, modifier = Modifier.testTag("shareButton"), enabled = url != null, fill = false) {
                 if (sharing) LiveRing(size = 20.dp, track = Color.White.copy(alpha = 0.3f), color = Color.White) else Icon(Sym.Share, null, Modifier.size(20.dp), tint = androidx.compose.material3.LocalContentColor.current)
                 Text(shareLabel, style = VmkType.cta, color = androidx.compose.material3.LocalContentColor.current)
@@ -266,6 +262,29 @@ private fun PlayerSection(
                 }
             }
         }
+        if (shareOpen) ShareLinkSheet(
+            api = shareApi, videoId = video.id, title = video.displayTitle, owner = video.editable, fileReady = url != null, sharingFile = sharing, saving = saving, canDownload = Build.VERSION.SDK_INT >= 29,
+            onShareFile = {
+                val u = url ?: return@ShareLinkSheet
+                if (sharing) return@ShareLinkSheet
+                sharing = true; shareError = null
+                scope.launch {
+                    try { shareVideo(context, http, u, video.displayTitle); haptics.play(DesignTokens.Haptic.UploadDone) } catch (e: Exception) { shareError = shareFailedText; haptics.play(DesignTokens.Haptic.Warning) }
+                    sharing = false
+                }
+            },
+            onDownload = {
+                val u = url ?: return@ShareLinkSheet
+                saving = true; shareError = null; saved = false
+                scope.launch {
+                    try { saveVideoToGallery(context, http, u, video.displayTitle); saved = true; haptics.play(DesignTokens.Haptic.UploadDone); android.widget.Toast.makeText(context, savedText, android.widget.Toast.LENGTH_SHORT).show() }
+                    catch (e: Exception) { shareError = saveFailedText; haptics.play(DesignTokens.Haptic.Warning) }
+                    saving = false
+                }
+            },
+            onShareLink = { link -> shareLinkText(context, link, video.displayTitle) },
+            onClose = { shareOpen = false },
+        )
         shareError?.let {
             Row(Modifier.fillMaxWidth().semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Assertive }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                 Icon(Sym.Warning, null, tint = Vmk.colors.danger, modifier = Modifier.size(18.dp))
@@ -381,6 +400,12 @@ internal suspend fun saveVideoToGallery(context: Context, http: OkHttpClient, ur
             resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
         } catch (e: Exception) { runCatching { resolver.delete(uri, null, null) }; throw e }
     }
+}
+
+/** R349: hands the LINK (text only, no file) to the system share sheet, (the page it opens says what it is). */
+internal fun shareLinkText(context: Context, link: String, title: String) {
+    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, title); putExtra(Intent.EXTRA_TEXT, link) }
+    context.startActivity(Intent.createChooser(send, Txt.s(R.string.sharel_chooser_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /** Downloads the MP4 only when the user actually shares it, then hands the file to the share sheet. */
