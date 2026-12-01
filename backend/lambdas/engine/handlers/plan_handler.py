@@ -6,7 +6,7 @@ from typing import Any, Dict, Optional
 
 from generate_video.db import get_video_item, set_attributes, update_status
 
-from common import treatment_switch
+from common import prompt_tap, treatment_switch
 from common.secrets import get_secret_param
 
 from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, pronounce, usermedia, voices, websearch
@@ -177,6 +177,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     prompt = str(event.get("prompt", ""))[:2000]
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
+    prompt_tap.arm(event.get("prompt_tap") is True, video_id=video_id, user_id=user_id, phase="plan")   # R305: only True as the launcher wrote it (an allow-listed test account); anything else switches the tap off
     voices.set_variant_lock(True if event.get("variant_lock") is True else None)   # R297: the stack knob `speech_variant_lock` (off by default) as the launcher wrote it into this video's request
     planner = v3_director.PLANNER
     direct = v3_director.direct
@@ -355,6 +356,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     own_only = event.get("own_media_only") is True and not event.get("deck")
     if own_only:   # no stock picture in this video, ever: the beat stage reads this and searches nothing (docs/OWN_MEDIA_ONLY.md); 
         plan["own_media_only"] = True
+    if prompt_tap.armed():
+        plan["prompt_tap"] = True   # R305: the beat step reads its switch from the plan (its input carries no options)
     plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
     if treatment:   # the setting is kept with the plan too (what the treatment did is in plan["treatment"], written by the director)
         plan["treatment"] = {**(plan.get("treatment") or {}), "mode": "on"}

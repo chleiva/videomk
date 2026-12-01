@@ -178,6 +178,9 @@ KNOBS: Dict[str, tuple] = {
     "experimental_refund_days": (14, "int", 1, 90),              # R277: how many days after a video finished the person can ask for the refund
     # ---- R296 (docs/TIMELINE_AND_REPEATS_2026-11-30.md): the order of the person's photos and videos in time, the moments, the repeats. Default ON (QA); False = the old order and no enforcement. No deploy
     "timeline_order_on": (True, "bool", None, None),             # R296: True: photos and videos are put in capture-time order by ONE rule (common/timeline.py), grouped into moments (one header with the date), same-moment shots collapsed to one, and the plan is repaired in code (a picture once, scenes in time order). False: the order the planner always had (the launcher tells the plan step with options.timeline_off)
+    # ---- R305 (docs/PROMPT_TAP_2026-12-01.md): the AI audit's prompt tap. BOTH must say so: the switch on AND the account on the list. Default: nobody, ever.
+    "prompt_tap_on": (False, "bool", None, None),                # True: the model requests of videos made by the accounts in `prompt_tap_users` are recorded as sent (7 days, the video's own folder). Never for anyone else
+    "prompt_tap_users": ([], "users", None, None),               # the allow list: account ids (Cognito sub) of throwaway test accounts, at most 10. Never a customer
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
@@ -283,6 +286,12 @@ def _coerce(name: str, value: Any) -> Any:
         if bad:
             raise ValueError(f"{name} must be a list of: {', '.join(LOOK_IDS)}")
         return sorted(set(ids))
+    if kind == "users":
+        if isinstance(value, str):
+            value = [x for x in value.replace(",", " ").split() if x]
+        if not isinstance(value, list) or len(value) > 10 or not all(isinstance(x, str) and 8 <= len(x) <= 80 and all(c.isalnum() or c in "-_:." for c in x) for x in value):
+            raise ValueError(f"{name} must be a list of at most 10 account ids")
+        return sorted(set(value))
     if kind == "domains":
         if isinstance(value, str):
             value = [x for x in value.replace(",", " ").split() if x]
