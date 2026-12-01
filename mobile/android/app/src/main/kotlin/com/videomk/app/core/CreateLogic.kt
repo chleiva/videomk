@@ -245,7 +245,8 @@ data class SummaryChip(val questionId: String, val label: String)
 
 /** What a sheet should say about a failure (Blocked and Paused come from the check or from generate itself). */
 sealed interface CreateStop {
-    data class NotSupported(val message: String, val suggestion: String?) : CreateStop
+    /** [needsMedia] (R315): the request is about the person's own recording or photos and nothing is attached (`reason: "needs_media"`): the sheet says "Attach your recording", not "We can't make this one". */
+    data class NotSupported(val message: String, val suggestion: String?, val needsMedia: Boolean = false) : CreateStop
     data class Blocked(val message: String) : CreateStop
     data class Paused(val message: String, val retryAfterSeconds: Int?) : CreateStop
     /** The plan does not allow this request, or free videos are not available right now. [shorterMinutes]: the one-tap fix for "too long" (the longest length the plan makes). */
@@ -255,9 +256,14 @@ sealed interface CreateStop {
 object CreateErrors {
     val DEFAULT_NOT_SUPPORTED: String get() = Txt.s(R.string.create_default_not_supported)
     val DEFAULT_BLOCKED: String get() = Txt.s(R.string.create_default_blocked)
+    /** R314: the one `reason` the request check names today. */
+    const val REASON_NEEDS_MEDIA = "needs_media"
+
+    /** The title of the sheet for a request the check did not take: "Attach your recording" when all it needs is the person's recording or photos, else "We can't make this one". */
+    fun notSupportedTitle(stop: CreateStop.NotSupported): Int = if (stop.needsMedia) R.string.stop_needs_media_title else R.string.stop_title
 
     fun fromCheck(r: IntakeResult): CreateStop? = when (r) {
-        is IntakeResult.NotSupported -> CreateStop.NotSupported(r.message?.takeIf { it.isNotBlank() } ?: DEFAULT_NOT_SUPPORTED, r.suggestion?.takeIf { it.isNotBlank() })
+        is IntakeResult.NotSupported -> CreateStop.NotSupported(r.message?.takeIf { it.isNotBlank() } ?: DEFAULT_NOT_SUPPORTED, r.suggestion?.takeIf { it.isNotBlank() }, needsMedia = r.reason == REASON_NEEDS_MEDIA)
         is IntakeResult.Blocked -> CreateStop.Blocked(r.message?.takeIf { it.isNotBlank() } ?: DEFAULT_BLOCKED)
         is IntakeResult.Paused -> CreateStop.Paused(r.message, r.retryAfterSeconds)
         else -> null

@@ -47,7 +47,7 @@ def test_the_full_prompt_no_longer_contradicts_the_product():
     assert "(listed above)" not in p                                                                  # it pointed at a list that was never there
     assert f"<={intake.OPTION_LABEL_CHARS} chars label" in p and intake.OPTION_LABEL_CHARS == 24      # one number for the prompt and for clean_questions
     assert 'Ask nothing when "block"' not in p                                                        # code does that (clean answers, early return)
-    assert len(p) < 9000                                                                              # was 9,075 to 9,632 characters
+    assert len(p) < 9400                                                                              # was 9,075 to 9,632 characters; 8,634 before R314 added what the app does with the person's own recordings (9,313)
 
 
 def test_cartoon_characters_speaking_other_languages_are_only_mentioned_where_characters_exist():
@@ -72,9 +72,11 @@ def test_the_model_roles_of_the_request_check_are_configurable_in_one_place(monk
 
 
 # ----------------------------------------------------------------------------- F18: replay the intake eval cases (no live call)
-def _canned(expected: str) -> dict:
+def _canned(expected: str, n: int = 0) -> dict:
     """What the real model is expected to answer for a case of scripts/intake_eval.py (its own expectation, as JSON)."""
     ok = {"block": None, "unsupported": None, "look": None, "questions": []}
+    if n == 16:   # R314: "Edit my existing ... video and add subtitles" with nothing attached is answered "attach it" (it was canned as a LANGUAGE refusal of an English request, which R225 drops: this test failed on main)
+        return {**ok, "unsupported": {"kind": "needs_media", "message": "VideoMK needs your video first.", "suggestion": ""}}
     return {
         "ok0": ok, "either": ok, "pass": ok,
         "ask": {**ok, "questions": [{"id": "focus", "text": "Which one do you mean?", "options": ["First meaning", "Second meaning"], "allow_other": True}]},
@@ -88,7 +90,7 @@ def test_every_intake_eval_case_replays_through_the_full_scope():
     assert len(cases) == 72
     bad = []
     for n, prompt, expected, group, extra in cases:
-        c = intake.check(prompt, options=extra.get("options", intake_eval.FORM), ask=lambda s, u, e=expected: json.dumps(_canned(e)), attempts=1)
+        c = intake.check(prompt, options=extra.get("options", intake_eval.FORM), ask=lambda s, u, e=expected, k=n: json.dumps(_canned(e, k)), attempts=1)
         if not intake_eval.passed(expected, c):
             bad.append((n, expected, intake_eval.verdict(c)))
     assert bad == []

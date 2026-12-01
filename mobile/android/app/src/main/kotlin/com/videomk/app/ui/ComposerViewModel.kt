@@ -833,7 +833,21 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
         val ids = MediaVideoRequests.briefVideoIds(library.toList()) + wholeReady.map { it.first }.filter { id -> library.none { it.id == id } }
         return IntakeRequest(text, effectiveOptions, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
-            libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) })
+            libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) }, videosPending = videosPending())
+    }
+
+    /** R315: phone videos picked a moment ago that are still being read (not a tile yet). Create holds for them and the request check counts them. */
+    private val arrivals = com.videomk.app.core.Arrivals()
+
+    /**
+     * R315: the phone videos of the draft that have no id to send yet (a whole video still uploading or being prepared, a clip still being cut or sent, a pick still being read). The request check is told
+     * how many (`videos_pending`), so it never answers "nothing attached" about a recording that is attached. The ready ones are sent by id as before.
+     */
+    private fun videosPending(): Int {
+        if (deck.ready != null) return 0
+        val sent = clipper.readyIds
+        val notSent = clips.filter { !(it.ready && it.serverId != null && it.serverId in sent) }
+        return com.videomk.app.core.CreateHold.videosPending(wholeItems.map { com.videomk.app.core.WaitMapping.ofRaw(it) } + notSent.map { com.videomk.app.core.WaitMapping.ofClip(it) }, arrivals.pending)
     }
 
     /**
@@ -849,12 +863,34 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         // R253 (C3b): phone videos never hold Create back: the request waits for them on the device ("Uploading 2 of 5"), takes them as they get ready, and a video that did not upload is offered
         // "Try again" or "Skip them" on the Videos card. Nothing vanishes silently.
         // R192: a My media video never holds Create back: it is sent as `{id, start, sound}` and the server prepares the cut after it has accepted the request
+        // R315: a video picked a moment ago that is still being read is not a tile yet: Create holds until it is one (never a send without it), then goes on by itself
+        if (com.videomk.app.core.CreateHold.holds(arrivals.pending)) { holdForArrivals(intake); return }
         if (intake == null || !caps.intake || deckState.attached || !Brief.isValid(text)) { finish(null); return }   // no words (media only) or too few: nothing to classify, the server tells the story of the media   // the request check is about a description and photos: a presentation brings its own story
         fire(E.Tap(willCheck = true))
         checkJob = viewModelScope.launch {
             // the capsule on the screen says "Checking your request" and offers Cancel for as long as this takes (the check gives up by itself after a few seconds)
             val r = IntakeCheck(intake).run(request(emptyList()))
             handle(r)
+        }
+    }
+
+    /** Whether this request is checked first: a server with the check, words enough to classify, no presentation (it brings its own story). */
+    private fun willCheck(intake: IntakeApi?): Boolean = intake != null && caps.intake && !deckState.attached && Brief.isValid(text)
+
+    /**
+     * R315: Create was tapped while a picked video was still being read. The form is locked and the capsule says "Checking your request" (Cancel gives the form back; nothing exists on the server yet);
+     * when every pick is a tile the request goes on exactly as a tap would have: the check where there is one, then the send, with the videos that are still uploading as waits of the request (R253).
+     */
+    private fun holdForArrivals(intake: IntakeApi?) {
+        fire(E.Tap(willCheck = true))
+        checkJob = viewModelScope.launch {
+            val settled = arrivals.settle(com.videomk.app.core.CreateHold.ARRIVAL_WAIT_MILLIS)
+            when (com.videomk.app.core.CreateHold.after(settled, attachedTotal > VideoCap.MAX, willCheck(intake))) {
+                com.videomk.app.core.CreateHold.After.Check -> handle(IntakeCheck(intake).run(request(emptyList())))
+                com.videomk.app.core.CreateHold.After.Send -> finish(null)
+                com.videomk.app.core.CreateHold.After.OverTotal -> { fire(E.Cancel); inlineError = VideoCap.message() }
+                com.videomk.app.core.CreateHold.After.Restore -> { fire(E.Cancel); inlineError = Txt.s(R.string.mvid_create_preparing_wait) }   // the draft is intact; a tap on Create tries again
+            }
         }
     }
 
@@ -980,7 +1016,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         // R253: where the server says `whole_file`, a phone video longer than the light threshold is NOT cut: it goes up whole (understood by the producer); a short one keeps the clip path
         if (take.isEmpty() || c?.wholeFile != true || wholeController == null) return clipper.addAll(take, order)
         val places = order?.take(take.size) ?: reserveSeqs(take.size)
-        viewModelScope.launch { routeVideos(take, places, c) }
+        arrivals.begin(take.size)   // R315: from here until each is a tile, Create holds for them
+        viewModelScope.launch { try { routeVideos(take, places, c) } finally { arrivals.end(take.size) } }
         return take.size
     }
 

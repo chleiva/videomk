@@ -136,7 +136,10 @@ def test_safety_and_real_limits_still_stop(tables, monkeypatch):
     body, _ = brief("Explique-moi pourquoi le ciel est bleu, en dessin animé", {"block": None, "questions": [], "unsupported": {"kind": "language", "message": "VideoMK makes videos in English and Spanish, not cartoons in French.", "suggestion": "Write it in English or Spanish."}})
     assert body["status"] == "not_supported"
     body, _ = brief("Edit my existing video and turn it into a cartoon", {"block": None, "questions": [], "unsupported": {"kind": "content_type", "message": "VideoMK can't edit an existing video or turn it into a cartoon.", "suggestion": "Describe the topic and VideoMK makes a new video."}})
-    assert body["status"] == "not_supported" and body["message"].startswith("VideoMK can't edit")
+    # R314: with nothing attached, "edit my video" is answered "attach it" (the fixed needs_media answer), no longer "VideoMK can't edit"; with the video attached it goes on (tests/test_request_gate_flex_r314.py)
+    assert body["status"] == "not_supported" and body["reason"] == "needs_media" and body["message"] == i18n.t("intake.needs_media", "en") and body["suggestion"] == ""
+    body, _ = brief("Stream my football match live tonight as a cartoon", {"block": None, "questions": [], "unsupported": {"kind": "format", "message": "VideoMK can't live stream a match, animated or not.", "suggestion": "Describe the match and VideoMK makes a recap."}})
+    assert body["status"] == "not_supported" and "reason" not in body and body["message"].startswith("VideoMK can't live stream")   # a live stream is still something no look can stand in for
 
 
 def test_the_refusal_copy_never_says_i(tables, monkeypatch):

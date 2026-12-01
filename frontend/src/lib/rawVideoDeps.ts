@@ -3,7 +3,7 @@
 import { isExpectedS3Url, uploadToSlot } from "./deck";
 import { libraryCall } from "./library";
 import { parseLinksAnswer, parsePoll, parseSlotAnswer, parseSlotError, rawFail } from "./rawVideos";
-import type { CompleteResult, LinksResult, PartResult, PollEntry, RawDeps, SlotsResult } from "./rawVideos";
+import type { CompleteResult, LinksResult, PartResult, PollEntry, Probed, RawDeps, SlotsResult } from "./rawVideos";
 import { parsePhoto } from "./library";
 import type { Photo } from "./library";
 import { probeVideo } from "./localVideo";
@@ -75,3 +75,12 @@ export function rawVideoDeps(onReady: (items: Photo[]) => Promise<void> | void):
     revoke(url) { try { URL.revokeObjectURL(url); } catch { /* nothing to free */ } },
   };
 }
+
+/**
+ * R315: the network behind the whole videos of Create (a RawAdder with `transient` and `keep`). The same routes and the same S3 uploads as My media; nothing is reloaded when a video is
+ * ready (it is not in My media), and the first look at the file (length, sound, poster) was already taken when it was attached: `known` hands it over, so a file is never opened twice.
+ */
+export function wholeVideoDeps(known: { get(file: File): Probed | undefined }): RawDeps {
+  return { ...rawVideoDeps(() => {}), async probe(file) { return known.get(file) ?? null; } };
+}
+

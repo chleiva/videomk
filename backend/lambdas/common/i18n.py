@@ -412,6 +412,7 @@ EN: Dict[str, str] = {
     # ---- "not supported" when the model's own sentence cannot be shown (it spoke as "I"): the product speaks
     "intake.unsupported": "VideoMK can't make this one as described.",
     "intake.unsupported_suggestion": "Try describing it as a narrated explainer video.",
+    "intake.needs_media": "For this, VideoMK needs your recording. Attach your video or photos and create again. If one is still uploading, wait until it finishes.",   # R314: the request is about the person's own material and nothing is attached: "attach it", never "we can't"
     "cap.aspect.16:9": "Landscape",
     "cap.aspect.9:16": "Vertical",
     "cap.aspect.1:1": "Square",
@@ -806,6 +807,7 @@ ES: Dict[str, str] = {
     "look.note.whiteboard_photos": "Lo hacemos con tus fotos: el estilo pizarra no se usa en los videos de tus propias fotos.",
     "intake.unsupported": "VideoMK no puede crear este video tal como está descrito.",
     "intake.unsupported_suggestion": "Prueba a describirlo como un video explicativo narrado.",
+    "intake.needs_media": "Para esto, VideoMK necesita tu grabación. Adjunta tu video o tus fotos y vuelve a crear. Si alguno se está subiendo todavía, espera a que termine.",
     "cap.aspect.16:9": "Horizontal",
     "cap.aspect.9:16": "Vertical",
     "cap.aspect.1:1": "Cuadrado",

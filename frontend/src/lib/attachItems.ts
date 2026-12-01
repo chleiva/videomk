@@ -4,6 +4,8 @@ import type { PrepItem } from "./clipPrep";
 import type { LibClip } from "./libraryClips";
 import type { UploadItem } from "./upload";
 import type { ClipItem } from "./videoClips";
+import type { KeptTile } from "./rawVideos";
+import { wholeReasonKey, wholeStatus } from "./wholeRules";
 
 /** A photo of this computer: queued is waiting its turn, preparing/uploading say so, done and duplicate are ready; a cancelled one is not an item any more. */
 export function fromPhoto(i: UploadItem, thumb?: string): AttachItem | null {
@@ -39,6 +41,14 @@ export function fromClip(i: ClipItem, id: string): AttachItem {
     case "failed": return { ...base, status: "failed", retry: i.failure?.retry === true, reason: i.failure?.kind === "plan" || i.failure?.kind === "quota" || i.failure?.kind === "paused" ? "cx.item.not_allowed" : "cx.item.up_failed" };
     default: return { ...base, status: "failed", retry: false, reason: "cx.item.unreadable" };   // rejected, cancelled
   }
+}
+
+/** R315: a video that goes up whole (the file as it is, in parts). The same four states as on Android: waiting, uploading with the real share of the bytes, ready, did not upload. */
+export function fromWhole(w: KeptTile, id: string): AttachItem {
+  const s = wholeStatus(w.stage, w.pct);
+  const base = { id, kind: "video" as const, source: "device" as const, thumb: w.poster, name: w.name, duration: w.duration, pct: s.pct };
+  if (s.status !== "failed") return { ...base, status: s.status };
+  return { ...base, status: "failed", retry: w.failure?.retry === true, reason: wholeReasonKey(w.failure) };
 }
 
 /** A My media item: a photo is ready; a video is ready once the server made it ready (`lib`), preparing until then, failed when it could not be (retry when it can be tried again). Without the video feature there is nothing to prepare. */

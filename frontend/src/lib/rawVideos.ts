@@ -27,9 +27,9 @@ export const FLUSH_MS = 400;             // videos that become ready within this
 export const DEFAULT_LINK_SECONDS = 7200;
 
 // ---------------------------------------------------------------- failures and the words for them
-export type RawFailKind = "type" | "empty" | "too_big" | "too_long" | "upload" | "processing" | "full" | "storage" | "adds" | "paused" | "plan" | "rejected" | "bad_request" | "error";
+export type RawFailKind = "type" | "empty" | "too_big" | "too_long" | "upload" | "processing" | "full" | "storage" | "adds" | "paused" | "plan" | "rejected" | "bad_request" | "transient_full" | "error";
 export interface RawFailure { kind: RawFailKind; message?: string; retry: boolean; canUpgrade?: boolean; plan?: string | null; limit?: number; /** a local too_big: this file, and the most we add (bytes) */ size?: number; max?: number }
-const RETRY: Record<RawFailKind, boolean> = { type: false, empty: false, too_big: false, too_long: false, upload: true, processing: true, full: false, storage: false, adds: false, paused: true, plan: false, rejected: false, bad_request: false, error: true };
+const RETRY: Record<RawFailKind, boolean> = { type: false, empty: false, too_big: false, too_long: false, upload: true, processing: true, full: false, storage: false, adds: false, paused: true, plan: false, rejected: false, bad_request: false, transient_full: true, error: true };
 export const rawFail = (kind: RawFailKind, message?: string, extra: Partial<RawFailure> = {}): RawFailure => ({ kind, retry: RETRY[kind], ...(message ? { message: message.slice(0, 300) } : {}), ...extra });
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
@@ -40,6 +40,7 @@ export function parseSlotError(code: unknown, status: number, body: any): RawFai
   const c = typeof code === "string" ? code : "";
   const message = str(body?.message);
   const upgrade = { canUpgrade: body?.can_upgrade === true, plan: str(body?.requires_plan) ?? null };
+  if (c === "transient_full") return rawFail("transient_full", message);   // R315: too many whole videos of Create waiting to be used (their own counter): it clears once a video made from them is done
   if (c === "unsupported_type") return rawFail("type", message);
   if (c === "too_big" || status === 413) return rawFail("too_big", message);
   if (c === "library_videos_full" || status === 402 && c !== "storage_full") return rawFail("full", message, { ...upgrade, limit: num(body?.limit_items) || undefined });
@@ -74,6 +75,7 @@ export function rawFailureWords(f: RawFailure, t: T, v: { maxBytes?: number; max
     case "paused": return t("media.v_err_paused");
     case "plan": return v.plan || f.plan ? t("media.v_err_plan_named", { plan: v.plan ?? f.plan ?? "" }) : t("media.v_err_plan");
     case "rejected": return t("media.v_err_rejected");
+    case "transient_full": return t("cx.wf.full");
     default: return t("media.v_err_generic");
   }
 }
@@ -184,12 +186,12 @@ export interface RawSnapshot {
   /** files added in this batch, and how many of those were already in My media */ added: number; already: number;
 }
 
-export interface SlotRequest { size_bytes: number; content_type: string; sha256?: string }
+export interface SlotRequest { size_bytes: number; content_type: string; sha256?: string; /** R315: a video attached to ONE Create, hidden from My media (its own counter, removed days after its last use) */ transient?: true }
 export type SlotsResult = { ok: true; answers: SlotAnswer[] } | { ok: false; failure: RawFailure };
 export type CompleteResult = { ok: true; status: "processing" } | { ok: true; status: "ready"; item: Photo | null } | { ok: false; failure: RawFailure; /** the upload itself is not whole: send it again from the slot */ reupload?: boolean };
 export type PostResult = { ok: true } | { ok: false; code: "aborted" | "failed" };
 export type PartResult = { ok: true; etag: string } | { ok: false; code: "aborted" | "failed"; /** the link expired */ expired?: boolean };
-export interface Probed { duration?: number | null; poster?: string | null; aspect?: number | null }
+export interface Probed { duration?: number | null; poster?: string | null; aspect?: number | null; hasAudio?: boolean | null }
 
 export interface RawDeps {
   /** sha256 of the exact bytes, or null when the file is too big to read into memory (then the server fingerprints it). */
@@ -215,18 +217,25 @@ export interface RawDeps {
   now(): number;
 }
 export interface RawLimits { maxBytes: number; maxSeconds: number }
+/** R315. `transient`: every slot is asked with `transient: true` (the whole videos of Create). `keep`: a video that is ready stays in the queue with its library id (`list()`), because Create
+ *  names it in its requests; without it a ready video leaves the queue (My media: it is in the grid then). */
+export interface RawOptions { transient?: boolean; keep?: boolean }
+/** One video of a `keep` queue, ready or not, in the order added. `libraryId`: the library's id once it is ready. `owned`: this queue uploaded it and the server says it is transient, so removing
+ *  it may delete the server's copy (a video that was already in My media, or already there from an earlier Create, is never ours to delete). */
+export interface KeptTile extends Omit<RawTile, "stage"> { stage: RawStage | "ready"; libraryId?: string; owned: boolean; hasAudio?: boolean }
 
 type Resume = "slot" | "upload" | "complete";
 interface Entry {
   item: RawTile; file: File; ct: string | null; ctl: AbortController; run: number;
   id?: string; sha?: string | null; hashed: boolean; slot?: Extract<SlotAnswer, { status: "upload" }>; slotAt: number; parts: Map<number, string>;
-  resume: Resume; dup: boolean; settled: boolean; photo: Photo | null;
+  resume: Resume; dup: boolean; settled: boolean; photo: Photo | null; hasAudio?: boolean;
 }
 
 export class RawAdder {
   private entries: Entry[] = [];
   private listeners = new Set<() => void>();
   private cached: RawSnapshot | null = null;
+  private cachedList: KeptTile[] | null = null;
   private seq = 0;
   private used = 0;                         // upload places held
   private waiters: Array<() => void> = [];  // files waiting for a place, in order
@@ -238,11 +247,11 @@ export class RawAdder {
   private flushing = false;
   private addedN = 0;
   private alreadyN = 0;
-  constructor(private deps: RawDeps, private limits: RawLimits = { maxBytes: DEFAULT_MAX_FILE_BYTES, maxSeconds: DEFAULT_MAX_SECONDS }) {}
+  constructor(private deps: RawDeps, private limits: RawLimits = { maxBytes: DEFAULT_MAX_FILE_BYTES, maxSeconds: DEFAULT_MAX_SECONDS }, private opts: RawOptions = {}) {}
 
   setLimits(l: RawLimits): void { this.limits = l; }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  private emit() { this.cached = null; for (const l of this.listeners) l(); }
+  private emit() { this.cached = null; this.cachedList = null; for (const l of this.listeners) l(); }
   dispose(): void { this.disposed = true; for (const e of this.entries) { e.ctl.abort(); e.run++; } this.listeners.clear(); }
 
   snapshot(): RawSnapshot {
@@ -251,6 +260,18 @@ export class RawAdder {
     return (this.cached = { tiles, active: tiles.filter((t) => t.stage !== "failed").length, failed: tiles.filter((t) => t.stage === "failed").length, added: this.addedN, already: this.alreadyN });
   }
   busy(): boolean { return this.snapshot().active > 0; }
+  /** R315 (`keep` queues): every video, ready or not, in the order added. A ready one carries its library id. The same array until something changes. */
+  list(): KeptTile[] {
+    if (this.cachedList) return this.cachedList;
+    return (this.cachedList = this.entries.map((e): KeptTile => {
+      const hasAudio = e.photo?.kind === "video" && typeof e.photo.hasAudio === "boolean" ? e.photo.hasAudio : e.hasAudio;
+      const duration = e.item.duration ?? (e.photo?.duration && e.photo.duration > 0 ? e.photo.duration : undefined);
+      const base = { ...e.item, ...(duration ? { duration } : {}), ...(typeof hasAudio === "boolean" ? { hasAudio } : {}), ...(!e.item.poster && e.photo?.thumb_url ? { poster: e.photo.thumb_url } : {}) };
+      const libraryId = e.settled ? e.photo?.id ?? e.id : undefined;
+      return e.settled && libraryId ? { ...base, stage: "ready", pct: 100, libraryId, owned: this.owned(e) } : { ...base, owned: false };
+    }));
+  }
+  private owned(e: Entry): boolean { return e.settled && !e.dup && e.photo?.transient === true; }
   /** Every id the server holds for what is on its way (ready ones excluded): handy to say how many videos will appear. */
   idsInFlight(): string[] { return this.entries.filter((e) => !e.settled && e.id && e.item.stage !== "failed").map((e) => e.id as string); }
 
@@ -289,6 +310,7 @@ export class RawAdder {
     if (p.poster) e.item.poster = p.poster;
     if (p.aspect && p.aspect > 0) e.item.aspect = p.aspect;
     if (p.duration && p.duration > 0) e.item.duration = p.duration;
+    if (typeof p.hasAudio === "boolean") e.hasAudio = p.hasAudio;
     if (p.duration && p.duration > this.limits.maxSeconds + 0.5 && !e.slot && !e.id && e.item.stage === "waiting") this.fail(e, e.run, rawFail("too_long"), "slot");
     this.emit();
   }
@@ -338,7 +360,7 @@ export class RawAdder {
     this.hashChain = p.catch(() => undefined);
     return p;
   }
-  private slotRequest(e: Entry): SlotRequest { return { size_bytes: e.file.size, content_type: e.ct ?? "video/mp4", ...(e.sha ? { sha256: e.sha } : {}) }; }
+  private slotRequest(e: Entry): SlotRequest { return { size_bytes: e.file.size, content_type: e.ct ?? "video/mp4", ...(e.sha ? { sha256: e.sha } : {}), ...(this.opts.transient ? { transient: true as const } : {}) }; }
 
   /** What the server said about one file's slot. */
   private apply(e: Entry, run: number, a: SlotAnswer | undefined): void {
@@ -455,7 +477,12 @@ export class RawAdder {
         const base = doneBytes, t0 = this.deps.now();
         const r = await this.deps.putPart(link.url, file.slice(a, b), (loaded) => { if (this.live(e, run)) { e.item.pct = Math.max(e.item.pct, Math.min(99, Math.round(((base + loaded) / file.size) * 100))); this.emit(); } }, e.ctl.signal);
         if (!this.live(e, run)) return { ok: false, failure: rawFail("upload") };
-        if (r.ok) { e.parts.set(n, r.etag); doneBytes += b - a; ok = true; if (b - a >= SPEED_MIN_BYTES) this.deps.onSpeed?.(b - a, this.deps.now() - t0); break; }
+        if (r.ok) {
+          e.parts.set(n, r.etag); doneBytes += b - a; ok = true;
+          e.item.pct = Math.max(e.item.pct, Math.min(99, Math.round((doneBytes / file.size) * 100))); this.emit();   // a part that arrived always moves the number, also where the browser reports no progress while it sends
+          if (b - a >= SPEED_MIN_BYTES) this.deps.onSpeed?.(b - a, this.deps.now() - t0);
+          break;
+        }
         if (r.code === "aborted") return { ok: false, failure: rawFail("upload") };
         if (r.expired && refreshes < MAX_REFRESHES) {   // the link ran out anyway (a long queue): fresh links, up to MAX_REFRESHES times, then carry on from the same part
           refreshes++;
@@ -546,7 +573,7 @@ export class RawAdder {
       e.settled = true;
       if (e.dup) this.alreadyN++;
       this.addedN++;
-      if (e.item.poster) this.deps.revoke?.(e.item.poster);
+      if (e.item.poster && !this.opts.keep) this.deps.revoke?.(e.item.poster);   // a kept video still shows its picture in the strip
     }
     this.emit();
   }
@@ -566,14 +593,17 @@ export class RawAdder {
   }
   /** Try again for every file that can be tried again, as one action. */
   retryAll(): void { for (const e of this.entries) if (e.item.stage === "failed" && e.item.failure?.retry) this.retry(e.item.key); }
-  /** Takes the tile away; what is in flight stops. (The server's unfinished slot is cleaned by its own sweeper.) */
-  remove(key: string): void {
+  /** Takes the tile away; what is in flight stops. (The server's unfinished slot is cleaned by its own sweeper.) Returns the library id of a ready video this queue owns (a `keep` queue: the caller
+   *  deletes that transient copy), else null. */
+  remove(key: string): { libraryId: string } | null {
     const e = this.entries.find((x) => x.item.key === key);
-    if (!e) return;
+    if (!e) return null;
+    const mine = this.owned(e) ? e.photo?.id ?? e.id : undefined;
     e.ctl.abort(); e.run++;
     this.entries = this.entries.filter((x) => x !== e);
     this.readyBatch = this.readyBatch.filter((x) => x !== e);
     if (e.item.poster) this.deps.revoke?.(e.item.poster);
     this.emit();
+    return mine ? { libraryId: mine } : null;
   }
 }

@@ -163,5 +163,5 @@ def test_intake_keeps_a_language_refusal_for_confident_text(text, monkeypatch):
 
 
 def test_intake_does_not_touch_other_kinds(monkeypatch):
-    out = intake.settle_unsupported({"kind": "format", "message": "VideoMK can't edit an existing video.", "suggestion": "Describe a new one."}, OWNER)
-    assert out and out["kind"] == "format"
+    out = intake.settle_unsupported({"kind": "format", "message": "VideoMK can't stream a live event.", "suggestion": "Describe a new one."}, OWNER)
+    assert out and out["kind"] == "format"   # (R314: the example was "can't edit an existing video", which is no longer a refusal that stands: tests/test_request_gate_flex_r314.py)
