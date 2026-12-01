@@ -71,7 +71,7 @@ struct LibraryView: View {
         try? await Task.sleep(for: .seconds(1.5))
         guard !Task.isCancelled, path.isEmpty else { return }
         let env = ProcessInfo.processInfo.environment
-        let context = RatingContext(isPlaying: model.isPlayingVideo, isCreating: showingCreate || model.pending.contains { if case .sending = $0.state { true } else if case .uploading = $0.state { true } else { false } },
+        let context = RatingContext(isPlaying: model.isPlayingVideo, isCreating: showingCreate || model.pending.contains { if case .sending = $0.state { true } else if case .uploading = $0.state { true } else if case .uploadingVideos = $0.state { true } else { false } },
                                     sheetOpen: showingSettings || showingWallet || model.createProblem != nil,
                                     suppressed: RatingPrompt.isSuppressed(environment: env))
         if model.rating.shouldPrompt(context) { model.rating.didRequest(); requestReview() }      // the system's own review request: no question first, the system decides whether to show it

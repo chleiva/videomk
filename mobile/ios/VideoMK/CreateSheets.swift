@@ -17,6 +17,7 @@ struct CreateStageSheet: View {
             case .questions(let flow): QuestionStep(create: create, flow: flow, mediaCount: mediaCount, libraryMedia: libraryMedia, onSubmit: onSubmit)
             case .summary(let flow, let brief): SummaryStep(create: create, flow: flow, brief: brief, balance: balance, onSubmit: onSubmit, onEdit: onEdit)
             case .notSupported(let m, let s): KindStep(kind: .refused, message: m ?? tr("create.unsupported_fallback"), suggestion: s, retryAfter: nil, onUse: { create.form.text = $0; create.dismissOverlay() }, onClose: { create.dismissOverlay() }, onEdit: onEdit)
+            case .needsMedia(let m): KindStep(kind: .refused, message: m ?? tr("create.unsupported_fallback"), suggestion: nil, retryAfter: nil, needsMedia: true, onUse: { _ in }, onClose: { create.dismissOverlay() }, onEdit: onEdit)
             case .blocked(let m): KindStep(kind: .refused, message: m ?? tr("create.unsupported_fallback"), suggestion: nil, retryAfter: nil, onUse: { _ in }, onClose: { create.dismissOverlay() }, onEdit: onEdit)
             case .paused(let m, let t): KindStep(kind: .paused, message: m, suggestion: nil, retryAfter: t, onUse: { _ in }, onClose: { create.dismissOverlay() }, onEdit: onEdit)
             case .form: Color.clear.frame(height: 1)
@@ -166,13 +167,15 @@ struct KindStep: View {
     let message: String?
     let suggestion: String?
     let retryAfter: Int?
+    /// R315: nothing is attached and the request needs the person's own recording: the title says what to do ("Attach your recording"), not "We can't make this one".
+    var needsMedia = false
     let onUse: (String) -> Void
     let onClose: () -> Void
     let onEdit: () -> Void
 
     private var title: String {
         switch kind {
-        case .refused: tr("create.cant_make_title")
+        case .refused: KindTitle.refused(needsMedia: needsMedia)
         case .paused: RetryText.short(retryAfter).map { tr("create.paused_title_retry", $0) } ?? tr("create.paused_title")
         }
     }

@@ -136,7 +136,10 @@ final class AppModel {
         createModel = CreateModel(api: api)
         if let api {
             let owner = queueOwner
-            runner = CreateQueueRunner(store: queueStore, transport: AppQueueTransport(api: api), owner: { owner.value }, scheduler: AppQueueScheduler(), notifier: AppQueueNotifier())
+            // R315: a request may wait for whole phone videos that are still uploading: the runner asks the whole-video queue what became of each
+            let whole = createModel.whole
+            let source = whole.map { w in RawQueueMediaSource(queue: w.queue) { Task { @MainActor in w.kick() } } }
+            runner = CreateQueueRunner(store: queueStore, transport: AppQueueTransport(api: api), owner: { owner.value }, scheduler: AppQueueScheduler(), notifier: AppQueueNotifier(), media: source)
         }
         #if DEBUG
         if ProcessInfo.processInfo.environment["VMK_DEBUG_FAKE_LIBRARY"] == "1" {
@@ -156,6 +159,7 @@ final class AppModel {
         guard let runner else { return }
         Task { await runner.setListener { [weak self] e in Task { @MainActor in self?.onQueue(e) } } }
         CreateQueueWake.register { [weak self] in Task { await self?.queueBackgroundRun() } }
+        createModel.whole?.onChange = { [weak self] in Task { await self?.runner?.resumeAll(ignoreWait: true) } }      // R315: a whole video became ready (or failed): the request that waits for it looks at once
     }
 
     /// R196: Create asks the app whether anything is making or finished (the first-run Create is for a person with nothing yet).
@@ -313,7 +317,7 @@ final class AppModel {
         phase = await auth.isSignedIn ? .signedIn(email: await auth.email) : .signedOut
         if userID == nil { userID = (try? await auth.authorization())?.userID }
         queueOwner.set(phase == .signedOut ? nil : userID)
-        if case .signedIn = phase { Task { await media?.raw.start() }; await restoreQueue(); watchConnection() }          // videos that were on their way into My media when the app closed carry on, and so do the requests saved on the phone
+        if case .signedIn = phase { Task { await media?.raw.start() }; Task { await createModel.whole?.start() }; await restoreQueue(); watchConnection() }          // videos that were on their way into My media when the app closed carry on, and so do the requests saved on the phone
     }
 
     private static let signedOutKey = "vmk.explicitSignOut"
@@ -355,6 +359,7 @@ final class AppModel {
         createModel.stopCapsLoading()      // R218: the quiet tries of this account's options stop with the session
         CapsCache().clear()      // the saved Create options are per account too
         createModel.deck.wipe()  // a presentation copy left in the temp folder
+        await createModel.whole?.wipe()      // R315: whole videos on their way for a Create of this account
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
         aiConsent.reset()      // R269: nothing about this account's consent stays in memory
@@ -431,6 +436,7 @@ final class AppModel {
     func appBecameActive() async {
         guard case .signedIn = phase else { return }
         Task { await media?.raw.start() }          // (idempotent) carries on with any video still on its way into My media
+        Task { await createModel.whole?.start() }  // R315: and with the whole videos of a Create
         Task { await plans?.syncQuiet() }          // R282: what the App Store holds, checked quietly (at most every 30 seconds): a purchase made on another device, an approval, a renewal
         endQueueBackground()
         Task { await runner?.resumeAll(ignoreWait: true) }      // R205: the person is looking: a paused request goes on now
@@ -536,7 +542,7 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil, replacing: String? = nil) -> String {
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil, replacing: String? = nil, waits: [MediaWait] = []) -> String {
         let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
@@ -551,8 +557,9 @@ final class AppModel {
         if held { heldStarts.insert(p.id) } else { submitted += 1; selectedTab = 0 }      // the new video is on the Videos tab: go and see it making
         if runner != nil {
             // R205: the request is saved on the phone at once (photos as files), then sent through the durable queue; the card is already on screen
-            let job = QueuedCreate(id: p.id, owner: queueOwner.value, brief: Brief.normalized(brief), shownTitle: title, options: options, library: libraryMedia, choices: libraryChoices, intake: intake,
+            var job = QueuedCreate(id: p.id, owner: queueOwner.value, brief: Brief.normalized(brief), shownTitle: title, options: options, library: libraryMedia, choices: libraryChoices, intake: intake,
                                    deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs, priceToken: priceToken)
+            if !waits.isEmpty { job.waits = waits }      // R315: whole phone videos of the request; generate is sent when every one of them is ready
             if photos.isEmpty { pending[0].state = .waiting }
             photoData[p.id] = nil; photoMeta[p.id] = nil; libraryIDs[p.id] = nil; self.libraryChoices[p.id] = nil; intakeBriefs[p.id] = nil; dictationIDsByStart[p.id] = nil; clipIDsByStart[p.id] = nil
             deckIDs[p.id] = nil; deckMinutes[p.id] = nil; deckPrompts[p.id] = nil
@@ -582,7 +589,7 @@ final class AppModel {
     func releaseStart(_ id: String) { heldStarts.remove(id); heldProblems[id] = nil; submitted += 1; selectedTab = 0 }
 
     /// The held start failed while Create was still open: its placeholder goes; Create still has everything (sentence, photos, options).
-    func abandonStart(_ id: String) { heldStarts.remove(id); heldProblems[id] = nil; dismissPending(id) }
+    func abandonStart(_ id: String) { heldStarts.remove(id); heldProblems[id] = nil; dismissPending(id, keepVideos: true) }      // (the draft still has its whole videos)
 
     /// "Make a video" from Media (selection bar, viewer, a collection, the round (+)): Create opens over the tab the person is on, with these photos attached.
     /// Closing Create brings them back to where they were; a selection in Media stays ticked until the video is sent.
@@ -866,8 +873,9 @@ final class AppModel {
         } catch { retryNotice = RetryNotice(title: tr("undo.not_deleted"), message: APIError.server.message) }
     }
 
-    func dismissPending(_ id: String) {
-        if let runner { BackgroundPhotoUploader.shared.cancel(jobID: id); Task { await runner.remove(id) } }      // the saved request, its photos and its transfers go
+    /// R315: `keepVideos`: the whole phone videos the request was waiting for are NOT stopped (the draft, or the edited request that replaces this one, has them now).
+    func dismissPending(_ id: String, keepVideos: Bool = false) {
+        if let runner { BackgroundPhotoUploader.shared.cancel(jobID: id); Task { await runner.remove(id, cancelWaits: !keepVideos) } }      // the saved request, its photos and its transfers go
         dismissLegacyPending(id)
     }
 
@@ -899,6 +907,7 @@ final class AppModel {
         guard !snapshot.isEmpty else { return }
         let create = createModel
         create.restoreRequest(snapshot)
+        create.whole?.adopt(snapshot.whole)      // R315: the whole videos the saved request was still waiting for are the draft's again (their uploads never stopped)
         Task {
             var gone = 0
             if !snapshot.library.isEmpty {
@@ -930,7 +939,7 @@ final class AppModel {
             if let i = pending.firstIndex(where: { $0.id == job.id }) { pending[i].state = .failed(tr("queue.not_saved")); pending[i].editable = false }
             return
         }
-        if let old = replacing, old != job.id { dismissPending(old) }      // R287: "Edit and send again": the old saved request goes only now that the new one is safely saved
+        if let old = replacing, old != job.id { dismissPending(old, keepVideos: true) }      // R287: "Edit and send again": the old saved request goes only now that the new one is safely saved
         handle(await runner.run(job.id), id: job.id)
     }
 
@@ -996,6 +1005,8 @@ final class AppModel {
             if j.status == .accepted, let v = j.videoID { briefs[v] = j.shownTitle; minutes[v] = j.options.minutes }
         }
         pending.sort { $0.createdAt > $1.createdAt }
+        // R315: whole phone videos that survived a killed app and that no saved request is waiting for are the draft's again
+        await createModel.whole?.restoreDraft(taken: await runner.waitingVideoIDs(except: createModel.replacesPending))
         if await runner.hasUnfinished() { await runner.resumeAll(ignoreWait: true) }
     }
 

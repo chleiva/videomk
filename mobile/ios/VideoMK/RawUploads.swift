@@ -212,10 +212,12 @@ final class BackgroundRawUploader: NSObject, RawUploading, URLSessionTaskDelegat
 
 /// The app woke for finished background transfers: the model that owns the queue carries on (it may not exist yet when the system wakes the app: the wake is kept until it does).
 @MainActor enum RawUploadWake {
-    private static var handler: (@MainActor () -> Void)?
-    private static var pending = false
-    static func register(_ h: @escaping @MainActor () -> Void) { handler = h; if pending { pending = false; h() } }
-    static func fire() { if let handler { handler() } else { pending = true } }
+    /// R315: two queues share the one background session (My media and the whole videos of Create): each registers, and a wake reaches both.
+    private static var handlers: [@MainActor () -> Void] = []
+    private static var firedAt: Date?
+    /// A model that starts shortly after a wake (the app was relaunched for it) still hears of it.
+    static func register(_ h: @escaping @MainActor () -> Void) { handlers.append(h); if let t = firedAt, Date().timeIntervalSince(t) < 30 { h() } }
+    static func fire() { firedAt = Date(); handlers.forEach { $0() } }
 }
 
 // MARK: the connection

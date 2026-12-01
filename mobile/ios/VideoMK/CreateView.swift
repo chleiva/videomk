@@ -52,7 +52,9 @@ struct CreateView: View {
     private var libraryVideoCount: Int { model.composerLibrary.filter(\.isVideo).count }
     private var totalPhotos: Int { create.totalPhotos(library: libraryCount) }
     /// R194: something of the person's own is attached (photos, clips, library photos or videos): "Only use my media" is on the Options sheet.
-    private var ownMediaAttached: Bool { totalPhotos > 0 || libraryVideoCount > 0 || !create.clips.isEmpty }
+    private var ownMediaAttached: Bool { totalPhotos > 0 || libraryVideoCount > 0 || !create.clips.isEmpty || wholeCount > 0 }
+    /// R315: phone videos that go up whole (and the picks still being handed over): they share the one total with everything else.
+    private var wholeCount: Int { create.whole?.counted ?? 0 }
     private var capsule: CreateCapsule { create.capsule }
     private var locked: Bool { capsule.isLocked }
     private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening, hasMedia: mediaAttached, price: price.credits) }
@@ -162,15 +164,15 @@ struct CreateView: View {
         // `.current`: no transcoding of a big video (it is cut straight from the file the system hands over).
         .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: nil, selectionBehavior: .ordered, matching: phonePickerFilter, preferredItemEncoding: .current, photoLibrary: .shared())
         .modifier(ClipAttachments(create: create))
-        .onChange(of: libraryVideoCount, initial: true) { _, n in create.clips.libraryVideos = n; create.photos.videosAttached = n + create.clips.counted }
-        .onChange(of: create.clips.counted, initial: true) { _, n in create.photos.videosAttached = libraryVideoCount + n }
+        .onChange(of: libraryVideoCount + wholeCount, initial: true) { _, n in create.clips.libraryVideos = n; create.photos.videosAttached = n + create.clips.counted }
+        .onChange(of: create.clips.counted, initial: true) { _, n in create.photos.videosAttached = libraryVideoCount + wholeCount + n }
         .onChange(of: totalPhotos, initial: true) { _, n in create.clips.photosAttached = n }
         // videos of My media: ready at once (the one Options switch decides their sound); the server prepares the cut after Create
         .onChange(of: model.composerLibrary, initial: true) { _, list in create.libraryClips.sync(list); create.noteLibrary(list.map(\.id)) }
         .sheet(isPresented: $showingGrid, onDismiss: { gridAnchor = nil }) { AttachGridSheet(create: create, board: board, cap: capNumber, scrollTo: gridAnchor) }
         .onChange(of: attachedTotal, initial: true) { _, n in create.attachedCount = n }      // R283: Auto is the default once something is attached
         .onChange(of: QuoteAsk(on: create.caps.quote, inputs: create.quoteInputs(libraryIDs: LibraryAttach.mediaIDs(model.composerLibrary))), initial: true) { _, _ in create.askQuote(libraryIDs: LibraryAttach.mediaIDs(model.composerLibrary)) }
-        .onChange(of: create.clips.createGate) { _, gate in if waitingForClips { resumeWaiting(gate) } }
+        .onChange(of: create.createDecision) { _, decision in if waitingForClips { resumeWaiting(decision) } }
         .onChange(of: phoneItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; phoneItems = []
@@ -423,7 +425,7 @@ struct CreateView: View {
     }
 
     /// Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read.
-    private var videoCount: Int { create.clips.counted + libraryVideoCount }
+    private var videoCount: Int { create.clips.counted + libraryVideoCount + wholeCount }
     /// Photos AND videos in this video: ONE total (R230).
     private var attachedTotal: Int { totalPhotos + videoCount }
     /// R203: the picker always shows photos AND videos while there is room. The plan only decides what is done with a video after the pick.
@@ -700,9 +702,9 @@ struct CreateView: View {
     private var dock: some View {
         AttachDock(items: attachItems, create: create, library: Dictionary(model.composerLibrary.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), cap: capNumber, locked: locked,
                    onOpenGrid: { id in focused = false; gridAnchor = id; showingGrid = true },
-                   onRetry: { item in if item.origin == .phonePhoto { create.photoQueue.retry(item.id) } else if item.origin == .phoneVideo { create.clips.retry(item.id) } },
+                   onRetry: { item in if item.origin == .phonePhoto { create.photoQueue.retry(item.id) } else if item.origin == .phoneVideo { create.retryVideo(item.id) } },
                    onUseMobileData: { Haptics.play(.selection); UploadCenter.shared.gate.useMobileData() },
-                   onRetryAll: { create.photoQueue.retryAll(); for e in create.clips.entries { create.clips.retry(e.id) } },
+                   onRetryAll: { create.photoQueue.retryAll(); create.retryAllVideos() },
                    menu: { photoMenuItems })
     }
 
@@ -939,9 +941,9 @@ struct CreateView: View {
     }
 
     /// Create was tapped while videos were still being prepared: when they are ready it goes by itself (nothing is asked, nothing is lost); a video that failed ends the wait and says so.
-    private func resumeWaiting(_ gate: VideoClipRules.CreateGate) {
-        switch gate {
-        case .wait: break
+    private func resumeWaiting(_ decision: CreateHold.Decision) {
+        switch decision {
+        case .hold: break
         case .go: waitingForClips = false; if let proxyTap { proxyTap() }
         case .remove: waitingForClips = false; Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create"))
         }
@@ -962,8 +964,11 @@ struct CreateView: View {
             return
         }
         if waitingForClips { waitingForClips = false; Haptics.play(.selection); return }      // a second tap while it waits for the videos: not now after all
-        switch create.clips.createGate {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits (it goes by itself when they are ready) or asks, nothing is lost
-        case .wait: Haptics.play(.selection); waitingForClips = true; return
+        // Only ready clips are sent: one that is not must never vanish from the video silently. Create waits (it goes by itself when they are ready) or asks, nothing is lost.
+        // R315: the same holds while a picked video is still being handed over by the system. A WHOLE video that is still uploading does not hold the screen: it goes with the saved request, which
+        // sends generate when the video is ready.
+        switch create.createDecision {
+        case .hold: Haptics.play(.selection); waitingForClips = true; return
         case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
         case .go: break
         }
@@ -986,17 +991,18 @@ struct CreateView: View {
         guard create.beginStart() else { return }
         UIAccessibility.post(notification: .announcement, argument: tr("create.starting_your_video"))
         board.commit(create: create)      // a removal still in its Undo window is final now
-        let uploads = !create.photos.items.isEmpty
+        let waits = create.deck.ready == nil ? (create.whole?.waits(sound: create.soundOfVideos) ?? []) : []      // R315: every whole phone video of the draft; the saved request sends generate when all are ready
+        let uploads = !create.photos.items.isEmpty || !waits.isEmpty
         // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
         let options = OptionsRules.forRequest(create.effectiveOptions, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
         let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), photoServerIDs: create.photos.items.map { create.photoQueue.readyID($0.id) }, priceToken: create.priceToken, libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
-                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary), replacing: create.replacesPending)
+                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary), replacing: create.replacesPending, waits: waits)
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
             case .accepted, .handedOff:
                 model.releaseStart(id); dictation.clearIDs()      // those clips now belong to this video
                 create.started(); create.remember()
-                create.photos.clearAfterSend(); model.composerLibrary = []; create.clips.clearAfterSend(); create.libraryClips.clear()
+                create.photos.clearAfterSend(); model.composerLibrary = []; create.clips.clearAfterSend(); create.libraryClips.clear(); create.whole?.clearAfterSend()
                 create.deck.consume(); create.form.clearDeck()
                 create.form.text = ""
                 dismiss()

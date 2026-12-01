@@ -23,10 +23,12 @@ public struct RestoreSnapshot: Sendable, Equatable {
     public var options: CreateOptions?
     public var dictationIDs: [String]
     public var pendingID: String?
+    /// R315: the whole phone videos the saved request was still waiting for (ids in the whole-video queue): they are the draft's again.
+    public var whole: [String] = []
     public init(library: [LibraryPhoto] = [], libraryChoices: [String: LibraryChoice] = [:], clips: [ClipEntry] = [], photos: [RestoredPhoto] = [], options: CreateOptions? = nil, dictationIDs: [String] = [], pendingID: String? = nil) {
         self.library = library; self.libraryChoices = libraryChoices; self.clips = clips; self.photos = photos; self.options = options; self.dictationIDs = dictationIDs; self.pendingID = pendingID
     }
-    public var isEmpty: Bool { library.isEmpty && clips.isEmpty && photos.isEmpty && options == nil && dictationIDs.isEmpty }
+    public var isEmpty: Bool { library.isEmpty && clips.isEmpty && photos.isEmpty && options == nil && dictationIDs.isEmpty && whole.isEmpty }
 }
 
 /// R287: how long "Edit and send again" may take. A request has up to 500 items and each is asked about on its own: the time grows with the number (never a fixed minute that drops the end of a big
@@ -56,7 +58,9 @@ public enum SavedRequest {
         var clipIDs: [String] = [], seenClips = Set<String>()
         for sid in job.clips + (memory?.clips ?? []).compactMap(\.serverID) where seenClips.insert(sid).inserted { clipIDs.append(sid) }
         let clips = clipIDs.map { sid in known[sid] ?? ClipEntry(id: sid, phase: .ready, serverID: sid) }
-        return RestoreSnapshot(library: library, libraryChoices: choices.filter { seen.contains($0.key) }, clips: clips, photos: photos, options: job.options, dictationIDs: job.dictation, pendingID: job.id)
+        var s = RestoreSnapshot(library: library, libraryChoices: choices.filter { seen.contains($0.key) }, clips: clips, photos: photos, options: job.options, dictationIDs: job.dictation, pendingID: job.id)
+        s.whole = (job.waits ?? []).map(\.id)
+        return s
     }
 
     /// The same for a card whose saved request cannot be read (it was not saved yet): only what this session remembers, and the options the card shows.

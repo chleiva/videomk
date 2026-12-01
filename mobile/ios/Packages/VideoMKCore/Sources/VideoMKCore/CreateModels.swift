@@ -473,8 +473,12 @@ public struct BriefRequest: Encodable, Sendable {
     public let video_assets: [String]?
     /// Library photos AND videos chosen for the video (the check reads a video's stored lines from the item); nil, so absent, when none.
     public let library_media: [LibraryMediaRequests.Entry]?
-    public init(prompt: String, options: CreateOptions, mediaCount: Int, answers: [IntakeAnswer] = [], videoAssets: [String] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:]) {
+    /// R315: the attached phone videos that have no id to send yet (still uploading, being prepared or being read), so the check is never told "nothing attached" about a recording the person did
+    /// attach. Sent only when above 0 (1 to 100: the server reads a larger number as none); nil, so absent, otherwise.
+    public let videos_pending: Int?
+    public init(prompt: String, options: CreateOptions, mediaCount: Int, answers: [IntakeAnswer] = [], videoAssets: [String] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], videosPending: Int = 0) {
         self.prompt = Brief.normalized(prompt); self.media_count = mediaCount; self.answers = answers; self.video_assets = videoAssets.isEmpty ? nil : videoAssets
+        self.videos_pending = videosPending > 0 ? min(videosPending, CreateHold.maxPending) : nil
         self.library_media = libraryMedia.isEmpty ? nil : LibraryMediaRequests.encodable(libraryMedia, choices: libraryChoices)     // a video with a choice is {id, start, sound}; a photo stays its id
         self.options = Options(platform: options.platform, aspect: options.aspect, resolution: options.resolution, captions: options.captions, language: options.language, target_minutes: options.minutes,
                                look: options.lookChoice.requestLook, cast: options.lookChoice.requestCast, extras: options.lookChoice.requestExtras)
@@ -485,16 +489,21 @@ public enum BriefResponse: Sendable, Equatable {
     case ok(brief: [String: String])
     case questions([IntakeQuestion])
     case notSupported(message: String?, suggestion: String?)
+    /// R315 (R314 on the server): `status: "not_supported"` with `reason: "needs_media"`: the request is about the person's own recording or photos and nothing is attached. The sheet says
+    /// "Attach your recording", not "We can't make this one"; there is no suggestion.
+    case needsMedia(message: String?)
     case blocked(message: String?)
     case paused(message: String?, retryAfter: Int?)
 
+    public static let reasonNeedsMedia = "needs_media"
+
     public static func decode(_ data: Data) -> BriefResponse? {
-        struct Raw: Decodable { let status: String; let brief: [String: String]?; let questions: [IntakeQuestion]?; let message: String?; let suggestion: String?; let retry_after: Int? }
+        struct Raw: Decodable { let status: String; let brief: [String: String]?; let questions: [IntakeQuestion]?; let message: String?; let suggestion: String?; let retry_after: Int?; let reason: String? }
         guard let r = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
         switch r.status {
         case "ok": return .ok(brief: r.brief ?? [:])
         case "questions": return .questions(Array((r.questions ?? []).filter { !$0.options.isEmpty }.prefix(3)))
-        case "not_supported", "unsupported": return .notSupported(message: r.message, suggestion: r.suggestion)
+        case "not_supported", "unsupported": return r.reason == reasonNeedsMedia ? .needsMedia(message: r.message) : .notSupported(message: r.message, suggestion: r.suggestion)
         case "blocked", "unsafe": return .blocked(message: r.message)
         case "paused": return .paused(message: r.message, retryAfter: r.retry_after)
         default: return nil
@@ -542,8 +551,15 @@ public enum CheckOutcome: Sendable, Equatable {
     case proceed(brief: [String: String]?)
     case questions([IntakeQuestion])
     case notSupported(message: String?, suggestion: String?)
+    /// R315: nothing is attached and the request needs the person's own recording: the sheet's title is "Attach your recording".
+    case needsMedia(message: String?)
     case blocked(String?)
     case paused(message: String?, retryAfter: Int?)
+}
+
+/// The title of the kind sheet after a request that was not taken.
+public enum KindTitle {
+    public static func refused(needsMedia: Bool) -> String { tr(needsMedia ? "create.needs_media_title" : "create.cant_make_title") }
 }
 
 /// The request check with its budgets: anything slower than `timeout`, or any failure, means "go on without a brief". `onSlow` fires once after `slowAfter`
@@ -563,6 +579,7 @@ public struct CreateChecker: Sendable {
                 case .ok(let brief): return .proceed(brief: brief.isEmpty ? nil : brief)
                 case .questions(let q): return q.isEmpty ? .proceed(brief: nil) : .questions(q)
                 case .notSupported(let m, let s): return .notSupported(message: m, suggestion: s)
+                case .needsMedia(let m): return .needsMedia(message: m)
                 case .blocked(let m): return .blocked(m)
                 case .paused(let m, let t): return .paused(message: m, retryAfter: t)
                 }
