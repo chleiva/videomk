@@ -1,0 +1,33 @@
+# Split layout for a person's own recording (R337)
+
+Status: built on branch `r337-split-layout`, not deployed. Code: `backend/lambdas/engine/recording_split.py` (plan, geometry, render), `backend/lambdas/common/edit_split.py` (typed fields), small marked hooks (`R337 hook`) in `common/edit_intent.py`, `common/intake.py`, `engine/recording_plan.py`, `engine/recording_render.py`, `engine/handlers/plan_handler.py`. Tests: `backend/tests/test_recording_split_r337.py`.
+
+## What the owner asked, and why it failed
+A vertical recording, landscape wished, recording on one side and a sketchboard explaining it on the other. Two causes: `pick_aspect` used the recording's own shape when the request left the shape out (and apps always send the form's shape, 9:16 on a phone), and there was no split layout, so landscape for a vertical recording meant black bars.
+
+## The typed request (one set of names with R338)
+`edit.layout`: `split_left` | `split_right` | `full` | null. "split" (no side said, also R338's answer "side by side") is read as `split_left`. `edit.orientation`: `landscape` | `portrait` | `square`. `edit.motion`: true/false/null (the recording panel zooms and turns a little). Cleaned in `common/edit_split.py`, called by `edit_intent.clean`; flows through `resolve` -> `state_of` -> `route_of` -> `build_many` -> plan. The request-check reading names the fields and the owner's own wordings ("a sketch next to me explaining everything", "horizontal", "my video on one side"); structure only, no rule. Live check of the reading: `backend/scripts/split_wish_eval_r337.py` (6 natural phrasings, 6/6, USD 0.0032).
+
+## The format rule (server side)
+`recording_split.aspect_rule` (called from `recording_plan.pick_aspect`): an `orientation` read from the words or an answer wins over the form's shape; a split layout is landscape (16:9) whatever the recording's shape and the form say; with neither, the form's shape stays, and a form that left it out gets the recording's own shape. A split layout with a portrait wish is not made (one line, `rec.note.split_unavailable`). What each app has to do: nothing for the rule (the override is server side). Android's generate body omits `aspect` when it is 16:9 (`GenerateBody.kt`): harmless now, because a landscape wish or a split layout sets 16:9 on the server. iOS and web always send the form's shape. Nothing else is needed in the apps.
+
+## Plan
+`segment_boards`: boards tile the video, one per idea, 8 to 25 s (one board under that), at most 40, cut at sentence starts, a pause or a topic change preferred (dynamic programming over lengths, aim 14 s). Board content: the optional ONE typed call (`ask_boards`, thin prompt over the director's `cutaway_sketchboard` skill, ceiling USD 0.10, off unless `SPLIT_BOARD_MODEL=1`, answer checked in code: `say` must be a word the speaker said, nothing sets a time or place) or the deterministic keyword board (heading, three words, drawn only when the library knows the word by its own name, joined by arrows). Headline: the director's hook text, the person's own words, no model. A layout that cannot be made (not landscape, no speech, under 6 s) leaves the plan as it was with one line.
+
+## Render
+Landscape 1920x1080 (any resolution scale). Recording panel 43 % of the width, rounded corners, soft shadow, cropped to fill with the head near the top (or the whole picture over a blurred copy when the crop would lose more than 56 %; a `face` box on the source, a later vision step, centres the crop and falls back to whole picture when the face would be cut). Board card on the other side, headline above both, captions (optional) under the panel in their own column, never over the board. The person's audio is `make_audio` unchanged (one cut along the spine, -14 LUFS). Each chunk is one ffmpeg command with the encoder arguments of every other segment (same SPS/PPS, stream-copy join): Python draws everything that is not the recording (background, shadow, headline, board with its pen, captions) as raw frames, ffmpeg cuts the panel from the original, rounds it and lays it on top. A board is a pure function of its time, so a chunk that begins mid-board is reproducible from the plan; the chunk's hash holds the geometry, the boards it needs, the panel crop and the motion. Between boards the finished board fades into the next empty sheet (0.7 s).
+
+## Reusable pieces (for the composer)
+Typed arguments, no hard-wired route: `Region` (a rectangle of the design frame), `PanelAnim` (zoom, rotation, period; a pure function of video time, ffmpeg expression of the chunk clock plus its start), `panel_crop(source size, region size, face)` (source window), `panel_graph(props, crop, region size, fps, label, anim, t0)`, `BoardTrack(boards, region, out_w)` (any list of `{t0, t1, props}` boards into any region), `keyword_board` / `checked_board` / `ask_boards` (content), `segment_boards` (timing), `geometry` and `LOOKS` (a look is colours only; the paper look is the only one). `render_chunk` is the one route that composes them for the split layout.
+
+## Credits
+Base stays one credit per started minute; the sketchboard side is "extra scenes" by the supplement rule of `engine/edit_director/pricing.py`: 87 s = 2 + 2 = 4, 1 min = 3, 3 min = 7, 5 min = 11; returned in full when no board is made; nothing added when the layout cannot be made. `recording_split.quote` gives the numbers, `edit.price_split_added` / `edit.price_split_free` the words (en, es). The charge itself is wired by the quote branch, not here.
+
+## Measured (invented clip, this Mac, no model)
+64 s: 7 chunks, 75 s to render, 1920x1080, audio correlates with the source, about -14 LUFS, SPS/PPS equal to a plain recording chunk. 169 s (3 minutes, with captions and motion): 17 chunks, 140 s sequentially (about 7 to 8 s a chunk), peak 470 MB of Python per chunk process, final file 26 MB, decodes clean, 5069 frames for 169.0 s.
+
+## Not built
+Studio, night and neon looks (the table is ready); vertical split (top and bottom); a face finder (the crop is head-biased without one); the grade and overlay text of R326 on a split chunk; the cover shows the recording as before, not the split; the quote's charge and refund wiring; the app-side wording of the questions' extra offers beyond what the engine delivers (the three layout answers are all delivered: split, full landscape, full vertical).
+
+## Only a live check can prove
+That the head stays in the panel for a real selfie (the invented clip is a test pattern); the look of real library drawings (the proof used the local packages); that the board-content call (`SPLIT_BOARD_MODEL=1`) gives good boards (the tests use a hand-written answer, not a live one); the timing on the real render function and chunk fan-out.
