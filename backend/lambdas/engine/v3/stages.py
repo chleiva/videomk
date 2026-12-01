@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from botocore.exceptions import ClientError
 
-from common import model_roles
+from common import model_roles, prompt_tap
 
 from .. import dup_beats, llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
 from ..scenes import media_slot
@@ -172,6 +172,7 @@ class Calls:
 
     def _ask(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int) -> Reply:
         """The one place `chat` is called: from the checkpoint when this exact request was answered before, else from the model (and kept)."""
+        prompt_tap.label(stage)   # R305: names the call in the audit's record (nothing happens unless the tap is armed)
         if self.checkpoint is None:
             return self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         request = [model, effort, thinking, max_tokens, system, messages, schema]
@@ -862,6 +863,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     bs = s1_prompt(run, unit)
     stage = "s1" + unit.tag
     messages: List[Dict[str, Any]] = [{"role": "user", "content": bs.user}]
+    prompt_tap.label(stage, bs.parts)   # R305: the sizes of the prompt's parts, as the builder knows them
     reply = run.calls.call(stage, bs.system, messages, schema=schema_for(run, unit), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=max_tokens_for(unit.minutes))
     try:
         sheet = parse_json(reply.text)

@@ -396,7 +396,8 @@ def _new_client(timeout: int):
     import boto3
     from botocore.config import Config
     from engine import llm
-    return boto3.client("bedrock-runtime", region_name=llm.BEDROCK_REGION, config=Config(connect_timeout=2, read_timeout=timeout, retries={"max_attempts": 1}))
+    from common import prompt_tap   # R305: recorded only while a handler armed the tap for an allow-listed test account
+    return prompt_tap.wrap(boto3.client("bedrock-runtime", region_name=llm.BEDROCK_REGION, config=Config(connect_timeout=2, read_timeout=timeout, retries={"max_attempts": 1})), llm.estimate_cost)
 
 
 def _bedrock_client(timeout: int):

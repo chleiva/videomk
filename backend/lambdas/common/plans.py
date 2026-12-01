@@ -180,6 +180,9 @@ KNOBS: Dict[str, tuple] = {
     "timeline_order_on": (True, "bool", None, None),             # R296: True: photos and videos are put in capture-time order by ONE rule (common/timeline.py), grouped into moments (one header with the date), same-moment shots collapsed to one, and the plan is repaired in code (a picture once, scenes in time order). False: the order the planner always had (the launcher tells the plan step with options.timeline_off)
     # ---- R306 (docs/CARTOON_LAYOUT_AND_MOTION_2026-12-01.md): the cartoon look's layout table and character motion. No deploy: `plans_admin.py config set cartoon_layout v2`
     "cartoon_layout": ("v1", "cartoon_layout", None, None),      # R306: 'v1' (default: every cartoon video is laid out and animated exactly as before) or 'v2' (new videos get the deterministic layout table of engine/cartoon_layout.py and the motion v2 of engine/character_gestures.py). Only 'v2' is written into a new video's plan; existing videos and their edits keep what they were made with
+    # ---- R305 (docs/PROMPT_TAP_2026-12-01.md): the AI audit's prompt tap. BOTH must say so: the switch on AND the account on the list. Default: nobody, ever.
+    "prompt_tap_on": (False, "bool", None, None),                # True: the model requests of videos made by the accounts in `prompt_tap_users` are recorded as sent (7 days, the video's own folder). Never for anyone else
+    "prompt_tap_users": ([], "users", None, None),               # the allow list: account ids (Cognito sub) of throwaway test accounts, at most 10. Never a customer
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
@@ -289,6 +292,12 @@ def _coerce(name: str, value: Any) -> Any:
         if bad:
             raise ValueError(f"{name} must be a list of: {', '.join(LOOK_IDS)}")
         return sorted(set(ids))
+    if kind == "users":
+        if isinstance(value, str):
+            value = [x for x in value.replace(",", " ").split() if x]
+        if not isinstance(value, list) or len(value) > 10 or not all(isinstance(x, str) and 8 <= len(x) <= 80 and all(c.isalnum() or c in "-_:." for c in x) for x in value):
+            raise ValueError(f"{name} must be a list of at most 10 account ids")
+        return sorted(set(value))
     if kind == "domains":
         if isinstance(value, str):
             value = [x for x in value.replace(",", " ").split() if x]

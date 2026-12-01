@@ -778,6 +778,12 @@ def handler(event: Dict[str, Any], context: Any):
         return bad_lib
     fv = first_video.decide(user_id, video_id, prompt, options, followup=followup)   # R196: a person's first video (or the one-tap second) gets its length, look and engine settings here; None = nothing changes
 
+    # R305, the audit's prompt tap (common/prompt_tap.py): never from the body. Only when the knob `prompt_tap_on` is true AND this account is in `prompt_tap_users` (both default to nobody) the
+    # requests this video sends to a model are recorded (7 days, in the video's own folder); the answer is set for every request, so a warm function never keeps the last one.
+    options.pop("prompt_tap", None)
+    from common import prompt_tap
+    if prompt_tap.arm(prompt_tap.allowed(user_id, pcfg), user_id=user_id, phase="intake"):
+        options["prompt_tap"] = True
     # Safety gate: before any charge, copy or duplicate claim. The same check as POST .../videos/brief, so skipping `brief` skips nothing.
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
