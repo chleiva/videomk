@@ -1,0 +1,7 @@
+{"check":"R337 split layout live on QA (main 541a4a2f)","result":"fail at step 1 (review credits), no video created",
+"case1_typed_edit":{"spine":"recording","voice":"own","captions":"source","illustrate":true,"grade":"none","layout":"split_left","orientation":"landscape","motion":true},"case1_questions":0,
+"case1_credits_block":{"credits":1,"base_credits":1,"extra_scenes":null,"edit_route":"story","price_token":null,"balance":null,"clips":1,"long_videos":0},
+"expected":"recording route, 2+ credits, price_token present","root_cause":["video_brief role lacks dynamodb:Query on WalletTable (QUOTE_BALANCE_FAILED AccessDenied)","DELETION_KEY_SECRET not set in video_brief (QUOTE_TOKEN_SIGN_FAILED RuntimeError)","BRIEF_CHECK media=1 clips=1 unread=1: the library video is read as a plain clip in video_brief (media table not readable), so the credits quote prices a 30 s story"],
+"case2":{"questions":["layout (side_by_side, full_landscape, full_vertical)","additions (captions_headline, quiet_music, pictures, tighten)"],"after_layout_answer_edit":"layout split_left + orientation landscape","note":"first reading of the open wording also lacked spine and carried trim 30 s, music true because the clip was misread","credits_after_answers":"1 credit story route, no token (same defect)"},
+"also":"standalone quote after the brief gives 2 credits recording route and a token, but edit_extra_scenes is null (split board extra-scene charge not quoted)",
+"spend_usd":"about 0.01 (brief model calls only)"}
