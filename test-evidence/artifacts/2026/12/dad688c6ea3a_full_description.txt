@@ -1,0 +1,31 @@
+Describe the video you want. VideoMK makes it.
+
+Type or say your idea, add your own photos and videos if you like, and VideoMK writes the script, adds a narrator's voice, picks the pictures and clips, and puts it all together as a finished video. You watch it, edit it, save it or share it.
+
+WHAT YOU CAN DO
+- Make a narrated video from a short description.
+- Use your own photos and videos. Add them from your photo library, or keep them in the Media tab so you can search them by describing what you are looking for.
+- Choose a look: Auto, Real (photos and footage), Whiteboard (drawn by hand) or Cartoon (characters explain it).
+- Choose the shape: widescreen, vertical, square or portrait.
+- Choose the length.
+- Narration and captions in English or Spanish.
+- Edit the video after it is made: change the words and the scenes.
+- Save the video to your gallery or share the file.
+- Dictate your idea instead of typing it.
+
+MADE WITH AI, AND YOU STAY IN CONTROL
+VideoMK uses AI. To make a video, the app sends what you type or say, your photos, and the pictures and sound of your videos to AI services: Amazon Web Services, OpenAI and Tavily. They write and narrate the video, understand your media and check that it is safe. The app asks your permission before it sends anything, and you can withdraw it any time in Settings. We do not use your content to train AI models.
+
+Videos are private to your account. Each finished video is labelled Made with AI. If a video is wrong, harmful or unfair to someone, use Report this video in the video menu. A person reads every report.
+
+You can delete your account and all your data inside the app: Settings, Delete account.
+
+GOOD TO KNOW
+- Cartoon is marked Experimental. Results can vary from one video to the next.
+- AI can make mistakes. Check facts before you publish a video.
+- New accounts get free credits to try VideoMK. Free videos carry a small VideoMK mark.
+- Pictures and clips from free stock libraries are credited in the video's details.
+
+Terms: https://videomk.com/terms
+Privacy: https://videomk.com/privacy
+Support: https://videomk.com/support
