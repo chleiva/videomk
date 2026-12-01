@@ -279,6 +279,7 @@ object QueueCodec {
             put("cast", JsonArray(o.lookChoice.cast.map { JsonPrimitive(it) })); put("extras", JsonArray(o.lookChoice.extras.map { JsonPrimitive(it) }))
         })
         o.ownMediaOnly?.let { put("ownMediaOnly", it) }
+        if (o.coldOpen) put("coldOpen", true)   // R333
         if (o.autoLength) put("autoLength", true)   // R283
     }
 
@@ -291,7 +292,7 @@ object QueueCodec {
             suggestedCredits = o.int("suggestedCredits"), style = o.str("style") ?: d.style, backgroundWish = o.str("backgroundWish"),
             watermarkMode = o.str("watermarkMode"), watermarkPresence = o.str("watermarkPresence"), creditsMultiplier = o.int("creditsMultiplier") ?: 1,
             lookChoice = LookChoice(lc?.str("look") ?: LookChoice.AUTO, lc?.arr("cast")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(), lc?.arr("extras")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()),
-            ownMediaOnly = o.bool("ownMediaOnly"), autoLength = o.bool("autoLength") ?: false,
+            ownMediaOnly = o.bool("ownMediaOnly"), autoLength = o.bool("autoLength") ?: false, coldOpen = o.bool("coldOpen") ?: false,
         )
     }
 }

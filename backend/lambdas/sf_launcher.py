@@ -180,6 +180,11 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         if ids and body.get("deck") is not None:
             raise BadRequest(i18n.Localized("deck.with_photos"))
         out["video_assets"] = ids
+    if body.get("cold_open") is not None:   # R333: the Create form's "Start with the best moment" switch (apps send it only when on); read by settle_edit_route, never forwarded to the engine
+        if not isinstance(body["cold_open"], bool):
+            raise BadRequest("'cold_open' must be true or false")
+        if body["cold_open"]:
+            out["cold_open"] = True
     if "captions" in body and body["captions"] is not None:
         if not isinstance(body["captions"], bool):
             raise BadRequest("'captions' must be true or false")
@@ -340,6 +345,7 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
     Recording-led: the recording goes to the understand steps, `target_minutes` becomes the recording's own length (so the price is the price of that length), and `options["edit_route"]` carries the route to
     the understand and Plan steps. Asked but not possible: today's video, and the one line that says why."""
     from common import auto_length, edit_intent, edit_memo
+    cold = options.pop("cold_open", None)   # R333: the form's switch: read by edit_route as the typed `cold_open`, never forwarded to the engine
     e = edit_memo.settle(user_id, prompt, _gate_edit.get("read") is True, _gate_edit.get("edit"))
     if e is None:
         return None
@@ -348,7 +354,7 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
         return out
     facts = facts or quote_api.collect_facts(user_id, pre, None, cfg)
     fixed = None if (auto is not None and auto.get("reason") != "asked") else (float(options["target_minutes"]) * 60.0 if options.get("target_minutes") else None)
-    r = quote_api.edit_route(e, facts, options, cfg, fixed_s=fixed, understands=understand_media.enabled(cfg) and defer, first_video=first)
+    r = quote_api.edit_route(e, facts, {**options, **({"cold_open": True} if cold else {})}, cfg, fixed_s=fixed, understands=understand_media.enabled(cfg) and defer, first_video=first)
     state = edit_intent.state_of(r)
     if r["route"] == edit_intent.ROUTE_RECORDING:
         kept = {k: (True, list(options[k])) if k in options else (False, None) for k in ("understand_media", "prepare_media", "video_assets")}
@@ -361,6 +367,11 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
             return out
         options["target_minutes"] = round(r["length_s"] / 60.0, 4)
         options["edit_route"] = state
+        if (r.get("director") or {}).get("supplement"):   # R333: the extra-scenes credits (shown as their own line in the quote) are charged with the video and kept on the row, so they can be returned if no picture is made
+            out["supplement"] = int(r["director"]["supplement"])
+            out["row"]["edit_supplement"] = out["supplement"]
+        if r.get("director"):
+            out["row"]["edit_director"] = True
         out.update(recording=True, auto=auto_length.for_recording(auto, r["length_s"]) if auto is not None else None)
     out["row"]["edit_route"] = json.loads(json.dumps(state), parse_float=Decimal)   # (R326: a cut carries `trim.target_s`, a float: DynamoDB takes Decimal only)
     if state.get("note"):
@@ -878,11 +889,13 @@ def handler(event: Dict[str, Any], context: Any):
         options["locale"] = i18n.explicit_locale(event)
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
     edit_row: Dict[str, Any] = {}
+    edit_extra = 0
     recording_led = False
     try:   # R314: a request that asks to keep the person's recording as the video (docs/RECORDING_LED_SLICE1_PLAN.md). Never a reason to stop a request: on any trouble it is today's video
         routed = settle_edit_route(user_id, prompt, options, pre_split, lib_picks, pcfg, price_facts or auto_facts, auto, bool(fv), prepare_media.wants(body))
         if routed:
             edit_row, recording_led, auto = routed["row"], routed["recording"], routed["auto"]
+            edit_extra = int(routed.get("supplement") or 0) if routed["recording"] else 0   # R333
             if routed["note"]:   # the one line about what was done differently (the 202 answer; the row keeps its key for the finished video)
                 from common import edit_intent
                 noted = {**noted, "note": edit_intent.note_text(routed["note"], i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")))}
@@ -978,7 +991,7 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -988,7 +1001,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)

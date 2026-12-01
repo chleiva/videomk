@@ -20,7 +20,7 @@ SCHEMA = "vmk.edl.v1"
 CAPTION_LANGUAGES = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "fi")   # = engine/voices.READY (the renderer's fonts)
 MIN_VISIBLE = 3                     # an open wish gives at least this many visible operations (2 when the recording has no speech and no title was given)
 MIN_VISIBLE_NO_SPEECH = 2
-VISIBLE = {"captions", "pause_tighten", "filler_cut", "title_overlay", "lower_third", "chapter_title", "cutaway", "colour_correct", "end_card", "punch_in"}
+VISIBLE = {"cold_open", "captions", "pause_tighten", "filler_cut", "title_overlay", "lower_third", "chapter_title", "cutaway", "colour_correct", "end_card", "punch_in"}
 AUDIBLE = {"loudness_normalize", "denoise", "music_bed"}
 RENDERERS_ON_MAIN = frozenset({"captions", "loudness", "closing_card"})   # what the recording-led path can render today (slice 1); the caller passes the real set
 PAUSE_CUT_MIN_S, PAUSE_KEEP_S, MIN_REMOVED_S, LEAD_KEEP_S, TAIL_KEEP_S, MAX_REMOVED_SHARE = 0.6, 0.4, 0.2, 0.4, 0.6, 0.15
@@ -32,6 +32,29 @@ MUSIC_LEVEL_DB, MUSIC_DUCK_DB = -22, 8
 LOUDNESS_LUFS, TRUE_PEAK_DB = -14, -1.5
 _TAIL_WORDS = frozenset({"y", "e", "o", "de", "del", "la", "el", "los", "las", "un", "una", "en", "a", "que", "se", "su", "con", "por", "para", "al", "and", "or", "of", "the", "a", "an", "in", "to", "that", "with", "for"})
 WISH_CLASSES = ("open", "specific", "as_is")
+COLD_MIN_S, COLD_MAX_S, COLD_PAD_S, COLD_MIN_VIDEO_S = 3.0, 9.0, 0.12, 20.0   # R333: the cold open plays ONE sentence of 3 to 9 s first, in the person's own words
+
+
+def cold_open_piece(ws: Sequence[speech.Word], sents: Sequence[Dict[str, Any]], duration: float) -> Optional[Dict[str, Any]]:
+    """The best moment to show first, in SOURCE time: the sentence of 3 to 9 s (not the first one, no question) with the most signals (concept, number, list, process...), the earliest on a tie; whole words only.
+    -> {src_start, src_end, sentence, signals} or None."""
+    sg = {c["s"]: c for c in speech.candidates(ws, sents)}
+    best = None
+    for k, st in enumerate(sents):
+        d = st["t1"] - st["t0"]
+        if k == 0 or st["mark"] == "?" or not COLD_MIN_S <= d <= COLD_MAX_S or st["n_words"] < 5 or st["t0"] < 3.0:
+            continue
+        score = sg.get(st["i"], {}).get("score", 0)
+        if best is None or score > best[0]:
+            best = (score, st)
+    if best is None:
+        return None
+    st = best[1]
+    a = max(0.0, st["t0"] - COLD_PAD_S)
+    b = min(duration, st["t1"] + COLD_PAD_S)
+    prev_end = ws[st["a"] - 1][1] if st["a"] > 0 else 0.0
+    nxt = ws[st["b"]][0] if st["b"] < len(ws) else duration
+    return {"src_start": round(max(a, (prev_end + st["t0"]) / 2.0), 3), "src_end": round(min(b, (st["t1"] + nxt) / 2.0), 3), "sentence": st["i"], "signals": sg.get(st["i"], {}).get("signals", [])}
 
 
 # ------------------------------------------------------------------------------------------------ the wish
@@ -161,7 +184,7 @@ def direct(words: Any, wish: Any, source_info: Optional[Dict[str, Any]] = None, 
     def skip(skill: str, why_: str) -> None:
         skipped.append({"skill": skill, "why": why_})
 
-    base: Dict[str, Any] = {"schema": SCHEMA, "wish": {"class": klass, "why": why, "typed": {k: w.get(k) for k in ("spine", "voice", "captions", "dub", "illustrate", "trim", "music", "polish") if w.get(k) is not None}},
+    base: Dict[str, Any] = {"schema": SCHEMA, "wish": {"class": klass, "why": why, "typed": {k: w.get(k) for k in ("spine", "voice", "captions", "dub", "illustrate", "trim", "music", "polish", "cold_open") if w.get(k) is not None}},
                             "source": {"duration": round(duration, 2), "language": str(info.get("language") or ""), "w": info.get("w"), "h": info.get("h")}}
     if klass == "as_is":
         return {**base, "spine": spine_of(duration, []), "duration_out": round(duration, 2), "duration_total": round(duration, 2), "ops": [], "skipped": [], "pass_through": True, "pass_through_reason": "asked",
@@ -311,6 +334,33 @@ def direct(words: Any, wish: Any, source_info: Optional[Dict[str, Any]] = None, 
     tr = w.get("trim")
     if isinstance(tr, dict) and tr.get("mode") == "highlights":
         add("highlights", "pacing", "highlights", 0.0, out_dur, "a shorter cut of the best parts was asked", {"target_s": tr.get("target_s")})
+
+    # ---- cold open (R333, owner decision: OFF unless the person asked; shown as a toggle in Create). It adds seconds, so it is made only when the finished video stays inside the started minutes quoted
+    if w.get("cold_open") is True:
+        piece = cold_open_piece(ws, sents, duration) if has_speech and duration > 0 else None
+        if not has_speech:
+            skip("cold_open", "no speech found")
+        elif piece is None:
+            skip("cold_open", "no sentence of 3 to 9 s with something worth showing first")
+        elif out_dur < COLD_MIN_VIDEO_S:
+            skip("cold_open", "video too short")
+        else:
+            plen = round(piece["src_end"] - piece["src_start"], 3)
+            if int((out_dur + plen) // 60 + (1 if (out_dur + plen) % 60 > 1e-6 else 0)) > int(duration // 60 + (1 if duration % 60 > 1e-6 else 0)):
+                skip("cold_open", "it would make the video longer than the minutes quoted")
+            else:
+                spine = [{"src_start": piece["src_start"], "src_end": piece["src_end"], "out_start": 0.0, "out_end": plen}] + [{**e, "out_start": round(e["out_start"] + plen, 3), "out_end": round(e["out_end"] + plen, 3)} for e in spine]
+                for o in ops:
+                    if o["t0"] > 0.0:
+                        o["t0"] = round(o["t0"] + plen, 2)
+                    o["t1"] = round(o["t1"] + plen, 2)
+                    if o["op"] == "chapter_markers":
+                        for m in o["params"]["chapters"]:
+                            if m["t"] > 0:
+                                m["t"] = round(m["t"] + plen, 2)
+                out_dur = round(out_dur + plen, 3)
+                total = round(total + plen, 3)
+                add("cold_open", "hook", "cold_open", 0.0, plen, "the best sentence first, then the video from the start (asked for)", {"src_start": piece["src_start"], "src_end": piece["src_end"], "sentence": piece["sentence"], "signals": piece["signals"], "seconds": plen})
 
     # ---- the no-op guard
     guard: List[str] = []

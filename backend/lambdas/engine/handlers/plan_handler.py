@@ -207,6 +207,73 @@ def _look_attribute(plan: Dict[str, Any]) -> Dict[str, Any]:
         return {}
 
 
+def _director_ask(system: str, user: str, max_tokens: int, spent: Dict[str, float]) -> str:
+    """R333: the director's ONE small model call (cutaway choice and chapter titles), a typed answer checked in code (edit_director/cutaways.py); its cost stays on the video."""
+    from common import model_roles
+
+    from ..edit_director import cutaways as cw
+    text, meta = llm.complete(system, user, max_tokens=max_tokens, model=model_roles.sonnet(), effort="low", thinking="off", output_format=cw.SCHEMA)
+    spent["script"] = spent.get("script", 0.0) + float(meta.get("cost_usd") or 0.0)
+    logging.warning("EDIT_DIRECTOR_CALL model=%s tokens_in=%s tokens_out=%s usd=%.5f", meta.get("model"), meta.get("tokens_in"), meta.get("tokens_out"), float(meta.get("cost_usd") or 0.0))
+    return text
+
+
+def _director_decide(recs, route, event, ask_director):
+    """R333: (director block, EDL, music catalogue) for a request the edit director makes, else (None, None, []). Any trouble: the earlier path (no director), never a failed video."""
+    block = route.get("director") if len(recs) == 1 and not route.get("trim") else None
+    if not block or event.get("edit_route", {}).get("route") != "recording":
+        return None, None, []
+    try:
+        from ..edit_director import wire
+        try:
+            catalog = library.load_catalog(awsio.get_json)
+        except Exception:   # noqa: BLE001
+            catalog = []
+        return block, wire.decide(recs[0], route, block, ask=ask_director, catalog=catalog), catalog
+    except Exception:   # noqa: BLE001
+        logging.exception("EDIT_DIRECTOR_FAILED (the video is made without it)")
+        return None, None, []
+
+
+def _director_apply(plan, edl, route, block, catalog, video_id, loc):
+    """R333: the director's layers on the checked plan, the pictures of its cutaways, and what is returned to the person. -> {summary, row} or None (the plan is then as built before)."""
+    import copy
+
+    from common import edit_note, edit_refund
+
+    from .. import stock, costs as costs_mod
+    from ..edit_director import wire
+    saved = copy.deepcopy(plan["layers"])
+
+    def fetch_picture(query, narration):
+        unsplash_key = get_secret_param("/videomk/unsplash_access_key", quiet=True)
+        openverse_key = stock.optional_secret(stock.OPENVERSE_KEY_PARAM, get_secret_param)
+        r = stock.scout_reviewed(query, narration, "", unsplash_key=unsplash_key, **({"openverse_key": openverse_key} if openverse_key else {}))
+        return {"jpeg": (r or {}).get("jpeg"), "entry": (r or {}).get("entry"), "cost_usd": float(((r or {}).get("review") or {}).get("cost_usd", 0.0))} if r else None
+    try:
+        sm = wire.apply(plan, edl, route, block, catalog=catalog, seed=video_id, fetch_picture=fetch_picture, put_bytes=lambda k, b: awsio.put_bytes(k, b, "image/jpeg"), key_prefix=awsio.prefix(video_id) + "assets/")
+    except Exception:   # noqa: BLE001
+        logging.exception("EDIT_DIRECTOR_APPLY_FAILED (the plan keeps what the request check typed)")
+        plan["layers"] = saved
+        plan.pop("edl", None)
+        return None
+    if sm["cost_usd"]:
+        try:
+            costs_mod.add_cost(video_id, sm["cost_usd"], part="stock")
+        except Exception:   # noqa: BLE001
+            logging.exception("could not record the cost of the cutaway pictures")
+    refunded = False
+    if sm["free"] == "nothing":
+        edit_refund.return_all(video_id)
+    elif sm["refund_supplement"]:
+        refunded = bool(edit_refund.return_supplement(video_id))
+    logging.warning("EDIT_DIRECTOR video=%s done=%s missing=%s cutaways=%s free=%s refund_supplement=%s", video_id, sm["done"], sm["missing"], sm["cutaways"], sm["free"], sm["refund_supplement"])
+    if not plan.get("note_key"):
+        plan["note"] = edit_note.compose(sm["done"], sm["missing"], loc, refunded_scenes=refunded, free=sm["free"])
+    row = {"edit_done": json.dumps(sm["done"]), "edit_missing": json.dumps(sm["missing"]), **({"edit_free": sm["free"]} if sm["free"] else {}), "edit_cutaways": sm["cutaways"]}
+    return {"summary": sm, "row": row}
+
+
 def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str, base: Dict[str, Any]) -> Dict[str, Any]:
     """R314, a recording-led video (docs/RECORDING_LED_SLICE1_PLAN.md): the plan is an edit decision list built by code (engine/recording_plan.py) from `recording.json`, which the understand step kept in the
     video's assets (the recording's facts, where the original lies, its spoken words, already screened). No script planner, no research, no photos, no stock, no narration, no music: nothing of the beat
@@ -233,8 +300,9 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
         logging.warning("REC_TRANSLATE model=%s tokens_in=%s tokens_out=%s usd=%.5f", meta.get("model"), meta.get("tokens_in"), meta.get("tokens_out"), float(meta.get("cost_usd") or 0.0))
         return text
 
+    block, edl, catalog = _director_decide(recs, route, event, ask_director=lambda system, user, n: _director_ask(system, user, n, spent))
     try:
-        plan, info = rp.build_many(recs, captions=route.get("captions"), aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
+        plan, info = rp.build_many(recs, captions=route.get("captions"), directed_spine=edl["spine"] if edl else None, aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
                                    note=route.get("note"), default_title=i18n.t("rec.title_default", loc), trim=route.get("trim"), framing=route.get("crop"))   # R326: the typed cut and crop of the request (never a prompt)
     finally:
         for part, usd in spent.items():   # what the translation cost is kept on the video even when the plan then fails
@@ -256,6 +324,7 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
         raise RuntimeError("the recording plan failed its own rules: " + "; ".join(errs[:5]))
     from common import edit_finish   # R326 hook: the request's grade and overlay text travel with the plan (after the plan's own rules: they are checked by edit_finish, not by recording_plan.validate)
     plan["layers"].update(edit_finish.layers_of(route))
+    directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     if info.get("cut", {}).get("mode"):
@@ -263,10 +332,10 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     logging.warning("REC_PLAN video=%s seconds=%s aspect=%s words=%s cues=%s captions=%s from=%s translated=%s translation_error=%s note=%s stats=%s", video_id, plan["duration"], plan["aspect"], info["words"], info["cues"],
                     (plan["layers"].get("captions") or {}).get("language"), (plan["layers"].get("captions") or {}).get("from"), info["translated"], info["translation_error"] or "-", info.get("note") or "-", json.dumps(info.get("stats") or {}))
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": 0, **making_progress.plan_attributes(plan), "planner": rp.PLANNER, "plan_kind": rp.KIND,
-                                                                        **({"rec_note": plan["note_key"]} if plan.get("note_key") else {})})
+                                                                        **({"rec_note": plan["note_key"]} if plan.get("note_key") else ({"rec_note": "directed", **directed["row"]} if directed else {}))})
     steps = json.dumps({"step": {"plan": round(time.monotonic() - began, 1)}}, separators=(",", ":"))
     set_attributes(video_id, {"plan_key": key, "rev": 1, "v3_calls": steps},
-                   remove=["v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage", "media_used"] + ([] if plan.get("note_key") else ["rec_note"]))
+                   remove=["v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage", "media_used"] + ([] if (plan.get("note_key") or directed) else ["rec_note"]))
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": []}
 
 

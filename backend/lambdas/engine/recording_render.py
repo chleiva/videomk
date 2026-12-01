@@ -781,7 +781,7 @@ def video_graph(props: Dict[str, Any], out_w: int, out_h: int, *, seconds: float
         pic = "graded"
     g += [f"[{pic}]tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f},setsar=0,setparams=range={tags['range']}:color_primaries={tags['color_primaries']}:color_trc={tags['color_trc']}:colorspace={tags['colorspace']}[held]"]
     cur = "held"
-    if finish is not None and finish.items:   # R326 hook: overlay text (lower third, title, callout) under the captions; its inputs follow the caption strip's
+    if finish is not None and (finish.items or finish.cutaways):   # R326 hook (R333: and the cutaway pictures): overlay text (lower third, title, callout) under the captions; its inputs follow the caption strip's
         more, cur = finish.overlay_graph(cur, 2 if strip is not None else 1)
         g += more
     if strip is not None:
@@ -959,7 +959,33 @@ def measure_loudness(wav: str, lufs: float, timeout: int = 120) -> Optional[Dict
 SILENT_LUFS = -50.0   # a cut quieter than this has no voice to level
 
 
-def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[str, Any]], str], lufs: Optional[float] = None, tmp: Optional[str] = None) -> Dict[str, Any]:
+MUSIC_RATIO, MUSIC_THRESHOLD, MUSIC_ATTACK_MS, MUSIC_RELEASE_MS = 2.5, 0.03, 20, 450   # R333: the bed ducks under the person's voice by a sidechain keyed on the voice itself (the voice is already levelled, so the depth is predictable)
+
+
+def music_graph(duration: float, gain_db: float, fade_in: float, fade_out: float) -> str:
+    """The mix of a levelled voice (input 0) and a music bed (input 1): the bed at `gain_db`, faded in and out, ducked while the voice speaks, added under the voice (never over it), peaks limited."""
+    fo = max(0.0, duration - fade_out)
+    return (f"[0:a]aresample={media.MIX_SAMPLE_RATE},aformat=channel_layouts=stereo,asplit=2[v][vk];"
+            f"[1:a]aresample={media.MIX_SAMPLE_RATE},aformat=channel_layouts=stereo,volume={gain_db:.2f}dB,apad=whole_dur={duration:.3f},atrim=0:{duration:.3f},afade=t=in:d={fade_in:.2f},afade=t=out:st={fo:.3f}:d={fade_out:.2f}[m];"
+            f"[m][vk]sidechaincompress=threshold={MUSIC_THRESHOLD}:ratio={MUSIC_RATIO}:attack={MUSIC_ATTACK_MS}:release={MUSIC_RELEASE_MS}:makeup=1[md];"
+            f"[v][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,atrim=0:{duration:.3f}[out]")
+
+
+def mix_music(voice_wav: str, music_wav: str, music: Dict[str, Any], duration: float, lufs: float, out_path: str, aac: Sequence[str]) -> Dict[str, Any]:
+    """The bed's loudness is set from the voice's: it sits `level_db` under the voice WHILE the voice speaks (the duck), and `duck_db` louder in the pauses. Skipped for a video under 8 s."""
+    level, duck = float(music.get("level_db", -22)), float(music.get("duck_db", 8))
+    idle_lufs = lufs + level + duck                     # the bed's integrated loudness before the duck (voice at `lufs`)
+    m = measure_loudness(music_wav, idle_lufs)
+    if not m or m["input_i"] <= SILENT_LUFS:
+        return {"music": "skipped_unreadable"}
+    gain = idle_lufs - m["input_i"]
+    fi, fo = min(float(music.get("fade_in_s", 1.5)), duration / 4), min(float(music.get("fade_out_s", 2.0)), duration / 4)
+    _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", voice_wav, "-i", music_wav, "-filter_complex", music_graph(duration, gain, fi, fo), "-map", "[out]", *aac, out_path], 300, "recording music mix")
+    return {"music": "mixed", "music_gain_db": round(gain, 2), "music_idle_lufs": round(idle_lufs, 1)}
+
+
+def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[str, Any]], str], lufs: Optional[float] = None, tmp: Optional[str] = None, music_wav: Optional[str] = None,
+               music: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The sound of a recording-led video -> AAC (44.1 kHz stereo, 192 kbit/s: the final mix's own format). One continuous cut of the source along the spine, then the final mix's
     levelling (same loudness target and true peak, `media.loudness_filter`) applied as ONE constant gain when the measured numbers allow it, the same limiter, and nothing else: no
     narration, no music, no ducking, no fade where two render chunks meet. A source without sound gives silence of the right length. `source_of(source)` -> where ffmpeg reads it."""
@@ -1014,6 +1040,17 @@ def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[s
         else:
             info["input_lufs"] = round(measured["input_i"], 1)
         chain.append(f"alimiter=limit=0.95,atrim=0:{duration:.3f}")
+        if music_wav and music and duration >= 8.0 and info["levelled"] != "none":   # R333: the voice is levelled first; the bed is added under it and the voice is not touched again
+            voice = os.path.join(work, "voice_levelled.wav")
+            _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", mixed, "-af", ",".join(chain), "-c:a", "pcm_s16le", voice], 240, "recording audio level")
+            try:
+                got = mix_music(voice, music_wav, music, duration, lufs, out_path, aac)
+            except RuntimeError as e:   # no bed rather than a lost video
+                log.warning("RECORDING_MUSIC_FAILED %s", redact(e)[:300])
+                got = {"music": "failed"}
+            info.update(got)
+            if got.get("music") == "mixed":
+                return info
         _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", mixed, "-af", ",".join(chain), *aac, out_path], 240, "recording audio level")
         return info
     finally:

@@ -505,8 +505,9 @@ class OverlayArt:
 class Finish:
     """What one render chunk needs from this module: a grade chain, and overlay images with the filters that lay them on."""
 
-    def __init__(self, grade: str, items: List[Dict[str, Any]], seconds: float, fps: int):
+    def __init__(self, grade: str, items: List[Dict[str, Any]], seconds: float, fps: int, cutaways: Optional[List[Dict[str, Any]]] = None):
         self.grade = grade
+        self.cutaways = cutaways or []   # R333: {path, a, b, cin, cout, w, h}: a full-frame picture shown over the recording while its own sound keeps playing (the sound is a separate track)
         self.items = items          # {png, x, y, a, b, cin, cout, dy}
         self.seconds = seconds
         self.fps = fps
@@ -516,11 +517,23 @@ class Finish:
         out: List[str] = []
         for it in self.items:
             out += ["-loop", "1", "-framerate", str(self.fps), "-t", f"{self.seconds + 1.0:.3f}", "-i", it["png"]]
+        for it in self.cutaways:
+            out += ["-loop", "1", "-framerate", str(self.fps), "-t", f"{self.seconds + 1.0:.3f}", "-i", it["path"]]
         return out
 
     def overlay_graph(self, cur: str, first_input: int) -> Tuple[List[str], str]:
         """Filter-graph pieces that lay every overlay of the chunk on `[cur]`, the new label."""
         parts: List[str] = []
+        for j, ct in enumerate(self.cutaways):   # R333: the pictures go on first (under the title text and the captions); crossfaded in and out over the speaker
+            a, b = ct["a"], ct["b"]
+            fades = ""
+            if ct["cin"]:
+                fades += f",fade=t=in:st={a:.3f}:d={CUT_FADE_S}:alpha=1"
+            if ct["cout"]:
+                fades += f",fade=t=out:st={b - CUT_FADE_S:.3f}:d={CUT_FADE_S}:alpha=1"
+            parts.append(f"[{first_input + len(self.items) + j}:v]scale={ct['w']}:{ct['h']}:force_original_aspect_ratio=increase:flags=lanczos,crop={ct['w']}:{ct['h']},setsar=1,format=yuva420p{fades}[cut{j}]")
+            parts.append(f"[{cur}][cut{j}]overlay=x=0:y=0:enable='between(t,{max(a, 0.0):.3f},{b:.3f})':format=yuv420:eof_action=repeat[cutd{j}]")
+            cur = f"cutd{j}"
         for k, it in enumerate(self.items):
             a, b = it["a"], it["b"]
             fades = ""
@@ -539,6 +552,9 @@ class Finish:
         return parts, cur
 
 
+CUT_FADE_S = 0.25
+
+
 def timeline_view(tl: Dict[str, Any], a: float, d: float, src: Optional[str]) -> Optional[Dict[str, Any]]:
     """What the chunk [a, a+d) of timeline `tl` takes from its `finish`: {grade: {look, p}, overlays: [{kind, text, a, b}]} (times local to the chunk), None when nothing."""
     fin = tl.get("finish")
@@ -553,6 +569,9 @@ def timeline_view(tl: Dict[str, Any], a: float, d: float, src: Optional[str]) ->
           if float(o["end_s"]) > a and float(o["start_s"]) < a + d]
     if ov:
         out["overlays"] = ov
+    cu = [{"key": c["key"], "a": round(float(c["start_s"]) - a, 3), "b": round(float(c["end_s"]) - a, 3)} for c in fin.get("cutaways") or [] if float(c["end_s"]) > a and float(c["start_s"]) < a + d]
+    if cu:
+        out["cutaways"] = cu   # R333
     return out or None
 
 
@@ -589,7 +608,28 @@ def chunk_finish(ct: Dict[str, Any], out_size: Tuple[int, int], fps: int, f0: in
                 path = os.path.join(tmp, f"ov{i}.png")
                 im.save(path, "PNG")
                 items.append({"png": path, "x": x, "y": y, "a": a, "b": b, "cin": a >= 0.0, "cout": b <= seconds, "dy": SLIDE * art.s})
-        yield Finish(grade, items, seconds, fps) if (grade or items) else None
+        cuts: List[Dict[str, Any]] = []
+        for i, c in enumerate(view.get("cutaways") or []):   # R333: the picture of a cutaway (only a file of THIS video's own assets), brought next to the overlay images
+            a, b = float(c["a"]) - shift, float(c["b"]) - shift
+            if b <= 0 or a >= seconds:
+                continue
+            path = os.path.join(tmp, f"cut{i}.jpg")
+            try:
+                fetch_cutaway(str(ct.get("video_id") or ""), str(c["key"]), path)
+            except Exception:   # noqa: BLE001 - a picture that cannot be read is not shown; the speaker stays on screen
+                log.warning("RECORDING_CUTAWAY_SKIPPED why=unreadable")
+                continue
+            cuts.append({"path": path, "a": a, "b": b, "cin": a >= 0.0, "cout": b <= seconds, "w": int(out_size[0]) // 2 * 2, "h": int(out_size[1]) // 2 * 2})
+        yield Finish(grade, items, seconds, fps, cuts) if (grade or items or cuts) else None
+
+
+def fetch_cutaway(video_id: str, key: str, path: str) -> None:
+    """Downloads a cutaway picture; only a file under this video's own assets folder (no `..`) is read."""
+    from . import awsio
+
+    if not video_id or ".." in key or not key.startswith(awsio.prefix(video_id) + "assets/cutaway_"):
+        raise ValueError("cutaway outside this video")
+    awsio.download(key, path)
 
 
 def attach(tl: Dict[str, Any], plan: Dict[str, Any], measure: Optional[Callable[[str, List[float], Dict[str, Any]], Optional[Dict[str, float]]]] = None) -> Dict[str, Any]:
@@ -609,6 +649,16 @@ def attach(tl: Dict[str, Any], plan: Dict[str, Any], measure: Optional[Callable[
             dropped.append({"text_len": len(o["text"]), "kind": o["kind"], "why": "glyphs"})
         else:
             keep.append({**o, "end_s": round(min(float(o["end_s"]), dur), 2)})
+    cuts = []
+    for c in layers.get("cutaways") or []:   # R333: pictures over the recording, inside the video, never overlapping, never in the last second
+        try:
+            t0, t1 = float(c["t0"]), min(float(c["t1"]), dur - 1.0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if isinstance(c.get("key"), str) and t1 - t0 >= 1.0 and t0 >= (cuts[-1]["end_s"] if cuts else 0.0):
+            cuts.append({"key": c["key"], "start_s": round(t0, 3), "end_s": round(t1, 3)})
+    if cuts:
+        fin["cutaways"] = cuts
     if keep:
         fin["overlays"] = keep
     if dropped:

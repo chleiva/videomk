@@ -217,6 +217,8 @@ public struct CreateForm: Equatable, Sendable {
     /// The chosen, enforced look of the video (Auto, Real, Whiteboard, Cartoon with its cast). Only used when the server lists `looks.look`.
     public var lookChoice = LookChoice()
     public var captions = true
+    /// R333 "Start with the best moment": off by default.
+    public var coldOpen = false
     public var language = "auto"
     /// The person changed the length by hand since the screen opened: a platform pick then keeps it (and only shows its recommendation).
     public private(set) var lengthTouched = false
@@ -264,7 +266,7 @@ public struct CreateForm: Equatable, Sendable {
     public var sendsDeckMinutes: Bool { deckPrice == nil || lengthTouched || abs(minutes - (deckPrice?.suggestedMinutes ?? minutes)) > 1e-6 }
     /// R287: "Edit and send again" puts the options of the saved request back: the format, the length (Auto stays Auto), the look, the language, the captions. What this server no longer lists is put right by `normalize`.
     public mutating func restore(options o: CreateOptions, caps: CreateCapabilities) {
-        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish
+        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; coldOpen = o.coldOpen == true; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish
         setResolution(o.resolution)
         if o.autoLength == true { minutes = o.minutes; setAuto() } else { setMinutes(o.minutes) }
         normalize(caps)
@@ -273,7 +275,7 @@ public struct CreateForm: Equatable, Sendable {
     public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false; autoPick = nil }
 
     public var creditsMultiplier: Int { multipliers[resolution] ?? 1 }
-    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish) }
+    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil) }
 
     /// The resolutions to show for the chosen shape, in the server's order (one that cannot be made in this shape is left out).
     public func resolutionChoices(_ caps: CreateCapabilities) -> [CreateCapabilities.Resolution] { caps.resolutions.filter { $0.supports(aspect: aspect) } }
@@ -397,10 +399,12 @@ public struct CreateDefaults: Codable, Sendable, Equatable {
     public var minutes = CreateOptions.defaultMinutes
     public var look: String?
     public var captions = true
+    /// R333: optional so what older versions stored still decodes.
+    public var coldOpen: Bool?
     /// The last chosen look, cast and extras (optional: absent in what older versions stored).
     public var lookChoice: LookChoice?
     public init() {}
-    public init(_ f: CreateForm) { lookChoice = f.lookChoice.isAuto ? nil : f.lookChoice; platform = f.platform; aspect = f.aspect; resolution = f.resolution; minutes = f.minutes; look = f.look?.rawValue; captions = f.captions; language = f.language }
+    public init(_ f: CreateForm) { lookChoice = f.lookChoice.isAuto ? nil : f.lookChoice; platform = f.platform; aspect = f.aspect; resolution = f.resolution; minutes = f.minutes; look = f.look?.rawValue; captions = f.captions; coldOpen = f.coldOpen ? true : nil; language = f.language }
 
     static func key(_ userID: String?) -> String { "createDefaults.\(userID ?? "anonymous")" }
 
@@ -417,7 +421,7 @@ public struct CreateDefaults: Codable, Sendable, Equatable {
         var f = CreateForm()
         f.platform = platform; f.aspect = aspect; f.resolution = caps.multiplier(resolution) > 1 ? "1080p" : resolution       // 4K is never a remembered default: always an explicit choice
         f.minutes = caps.lengthPresets.contains(minutes) ? minutes : (caps.lengthPresets.contains(CreateOptions.defaultMinutes) ? CreateOptions.defaultMinutes : (caps.lengthPresets.first ?? CreateOptions.defaultMinutes))
-        f.look = look.flatMap(VideoLook.init(rawValue:)); f.captions = captions; f.language = language
+        f.look = look.flatMap(VideoLook.init(rawValue:)); f.captions = captions; f.coldOpen = coldOpen == true; f.language = language
         f.lookChoice = lookChoice ?? LookChoice()
         f.normalize(caps)
         return f

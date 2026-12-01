@@ -26,7 +26,18 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         from .. import recording_render
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "mix.m4a")
-            pipeline.make_audio(tl, [], out, recording_source=lambda src: recording_render.source_url(src, video_id))
+            music_path = None
+            m = (tl.get("recording") or {}).get("music")
+            if isinstance(m, dict) and m.get("track"):   # R333: the music bed of the edit director: ONE track of the existing library, levelled and fitted to the video; any trouble means no music (never a failed video)
+                try:
+                    raw = os.path.join(tmp, "bed.mp3")
+                    awsio.download(library.track_key(str(m["track"])), raw)
+                    music_path = os.path.join(tmp, "bed.wav")
+                    audio.write_wav(music_path, library.segment_audio(library.decode(raw), float(tl["duration"])), audio.MIX_SR, channels=2)
+                except Exception:   # noqa: BLE001
+                    logging.warning("music bed track %s is unavailable: no music in this video", m.get("track"))
+                    music_path = None
+            pipeline.make_audio(tl, [], out, recording_source=lambda src: recording_render.source_url(src, video_id), music_path=music_path)
             key = f"{pfx}audio/mix_r{rev}_{event.get('mode', 'final')}.m4a"
             awsio.upload(out, key, "audio/mp4", working=True)
         return {"key": key}

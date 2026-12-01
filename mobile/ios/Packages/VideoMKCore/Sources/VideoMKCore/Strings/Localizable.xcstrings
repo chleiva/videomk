@@ -1303,6 +1303,40 @@
         }
       }
     },
+    "create.cold_open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start with the best moment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar con el mejor momento"
+          }
+        }
+      }
+    },
+    "create.cold_open_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays your best sentence first, then the full video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra primero tu mejor frase y después el video completo."
+          }
+        }
+      }
+    },
     "create.cost_4k" : {
       "extractionState" : "manual",
       "localizations" : {

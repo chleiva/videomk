@@ -400,13 +400,14 @@ def test_hook_point_is_off_by_default_and_changes_nothing(monkeypatch):
     assert p4 is plan
 
 
-def test_nothing_in_the_live_path_imports_the_director():
+def test_the_director_is_wired_only_through_the_plan_step_and_the_knob():
+    """R333 replaced the R328 'nothing imports it' guard: the live path reaches the package from plan_handler and nowhere else (the kill switch is the plans knob `edit_director`)."""
     root = os.path.join(os.path.dirname(__file__), "..", "lambdas")
     hits = []
     for base, _dirs, files in os.walk(root):
         if "edit_director" in base:
             continue
         for f in files:
-            if f.endswith(".py") and "edit_director" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read():
-                hits.append(os.path.join(base, f))
-    assert hits == []
+            if f.endswith(".py") and ("edit_director import" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read() or "from .. import edit_director" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read()):
+                hits.append(f)
+    assert sorted(set(hits)) == ["plan_handler.py", "quote_api.py"]

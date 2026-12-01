@@ -87,7 +87,7 @@ def make_audio(
 
         if recording_source is None:
             raise ValueError("a recording timeline needs recording_source")
-        recording_render.make_audio(timeline, out_path, source_of=recording_source, lufs=TARGET_LUFS)
+        recording_render.make_audio(timeline, out_path, source_of=recording_source, lufs=TARGET_LUFS, music_wav=music_path, music=(timeline.get("recording") or {}).get("music"))
         return
     duration = float(timeline["duration"])
     with tempfile.TemporaryDirectory() as tmp:

@@ -100,18 +100,19 @@ object CreatePlatforms {
 }
 
 /** What is remembered per person after a successful Create (prompt and photos never). */
-data class CreatePrefs(val platform: String, val aspect: String, val resolution: String, val minutes: Double, val look: String?, val captions: Boolean, val language: String, val style: String = "auto", /** The chosen look with its cast and switches ([look] is the older colour theme). */ val pick: LookChoice = LookChoice()) {
+data class CreatePrefs(val platform: String, val aspect: String, val resolution: String, val minutes: Double, val look: String?, val captions: Boolean, val language: String, val style: String = "auto", /** The chosen look with its cast and switches ([look] is the older colour theme). */ val pick: LookChoice = LookChoice(), /** R333 "Start with the best moment" (off unless the person turned it on). */ val coldOpen: Boolean = false) {
     fun toJson(): String = buildJsonObject {
         put("platform", platform); put("aspect", aspect); put("resolution", resolution); put("minutes", minutes); look?.let { put("look", it) }; put("captions", captions); put("language", language); if (style != "auto") put("style", style)
+        if (coldOpen) put("coldOpen", true)
         if (!pick.isAuto) put("pick", buildJsonObject { pick.putInto(this) })
     }.toString()
 
     companion object {
-        fun of(o: CreateOptions) = CreatePrefs(o.platform, o.aspect, o.resolution, o.minutes, o.look?.wire, o.captions, o.language, o.style, o.lookChoice)
+        fun of(o: CreateOptions) = CreatePrefs(o.platform, o.aspect, o.resolution, o.minutes, o.look?.wire, o.captions, o.language, o.style, o.lookChoice, o.coldOpen)
         fun fromJson(text: String?): CreatePrefs? = runCatching {
             val o = parseObject(text ?: return null)
             CreatePrefs(o.str("platform") ?: "other", o.str("aspect") ?: "16:9", o.str("resolution") ?: "1080p", o.num("minutes") ?: 3.0, o.str("look"), o.bool("captions") ?: true, o.str("language") ?: "auto", o.str("style") ?: "auto",
-                o.obj("pick")?.let { p -> p.str("look")?.let { l -> LookChoice(l, strings(p, "cast"), strings(p, "extras")) } } ?: LookChoice())
+                o.obj("pick")?.let { p -> p.str("look")?.let { l -> LookChoice(l, strings(p, "cast"), strings(p, "extras")) } } ?: LookChoice(), o.bool("coldOpen") ?: false)
         }.getOrNull()
         private fun strings(o: JsonObject, key: String): List<String> = o.arr(key)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList()
     }
@@ -149,7 +150,7 @@ object CreateDefaults {
             val platform = if (CreatePlatforms.chip(caps, stored.platform)?.enabled == true) stored.platform else "other"
             // with the look picker the older style wish is not offered and not sent; the remembered look stays only while the server still lists it
             val style = stored.style.takeIf { s -> caps.lookPicker == null && caps.looks?.styles?.any { it.id == s && it.available } == true } ?: "auto"
-            CreateOptions(minutes, VideoLook.entries.firstOrNull { it.wire == stored.look }, stored.captions, platform, aspect, res, lang, style = style, lookChoice = LookRules.normalized(stored.pick, caps.lookPicker).choice)
+            CreateOptions(minutes, VideoLook.entries.firstOrNull { it.wire == stored.look }, stored.captions, platform, aspect, res, lang, style = style, lookChoice = LookRules.normalized(stored.pick, caps.lookPicker).choice, coldOpen = stored.coldOpen)
         }
         return priced(o.copy(minutes = withinPlan(o.minutes, caps)), caps)
     }

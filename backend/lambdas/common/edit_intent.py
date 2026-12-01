@@ -50,8 +50,9 @@ NOTE_NOT_TRANSLATED = "not_translated"   # (plan time) the translation failed it
 NOTE_NO_CAPTIONS = "no_captions"         # (plan time) subtitles could not be made (a language the renderer cannot write, or cues that broke the rules)
 NOTE_NOTHING_CUT = "nothing_cut"         # (plan time) a cut was asked and there was nothing to take out (or no speech to find it by): the recording is kept whole
 NOTE_FALLBACK_STORY = "fallback_story"   # (understand time) the recording could not be read: today's story video
+NOTE_DIRECTED = "directed"               # (plan time, R333) the edit director made the video: the line says what was added and what is not available yet (common/edit_note.py composes it from the row)
 NOTES = (NOTE_ATTACH, NOTE_FROM_LIBRARY, NOTE_ONE_ONLY, NOTE_TOO_LONG, NOTE_TOO_SHORT, NOTE_FIXED_LENGTH, NOTE_DUB_LATER, NOTE_CAPTION_LANGUAGE, NOTE_WHOLE_ONLY, NOTE_PHOTOS_UNUSED, NOTE_NO_SPEECH,
-         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_FALLBACK_STORY)
+         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_FALLBACK_STORY, NOTE_DIRECTED)
 
 
 # ------------------------------------------------------------------------------------------------ clean
@@ -96,6 +97,8 @@ def clean(raw: Any) -> Optional[Dict[str, Any]]:
         out["trim"] = t
     if raw.get("crop") in CROPS:   # (a key only when set: an object that never spoke of it is what it was before slice 4)
         out["crop"] = raw["crop"]
+    if _flag(raw.get("cold_open")) is not None:   # R333: start with the best moment (true), or refused (false); a key only when said (structure only: the director honours it, off unless true)
+        out["cold_open"] = raw["cold_open"]
     from common import edit_finish
     edit_finish.clean_into(raw, out)                 # R326: `grade` and `overlays`, present only when said
     return out if any(v is not None for v in out.values()) else None
@@ -171,13 +174,44 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
     if lang not in (None, SOURCE) and lang not in CAPTION_LANGUAGES:
         lang = SOURCE
         notes.append(NOTE_CAPTION_LANGUAGE)
-    if e.get("illustrate") is True or e.get("music") is True or e.get("voice") in ("narrator", "both"):
+    director = director_of(e, opts, len(vids))
+    if ((e.get("illustrate") is True or e.get("music") is True) and not director) or e.get("voice") in ("narrator", "both"):
         notes.append(NOTE_WHOLE_ONLY)
     if int(m.get("photos") or 0) > 0:
         notes.append(NOTE_PHOTOS_UNUSED)
     ids = [str(v.get("id") or "") for v in vids]
     return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": _layers(lang, e), "note": notes[0] if notes else None,
-            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {})}
+            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {})}
+
+
+DIRECTOR_WISH_KEYS = ("illustrate", "music", "cold_open")
+MAX_SUPPLEMENT = 20
+
+
+def director_of(e: Dict[str, Any], opts: Dict[str, Any], n_recordings: int) -> Optional[Dict[str, Any]]:
+    """R333: does the edit director make this request? Only when the plans knob `edit_director` is on (`opts["director"]`, set by the launcher and the quote from the plans config), ONE recording is kept, no cut
+    (`trim`: the earlier cut path stays authoritative), no second voice and no narrator, and the request asks for pictures over it (`illustrate`), music, or the cold open. -> {on, cutaways, wish} or None.
+    `cutaways`: pictures may be shown over the recording (the knob `edit_director_cutaways` and the request did not refuse them). `wish`: the three typed flags the director reads."""
+    if not opts.get("director") or n_recordings != 1:
+        return None
+    if e.get("trim") or e.get("dub") or e.get("voice") in ("narrator", "both"):
+        return None
+    if not (e.get("illustrate") is True or e.get("music") is True or e.get("cold_open") is True):
+        return None
+    wish = {k: e[k] for k in DIRECTOR_WISH_KEYS if isinstance(e.get(k), bool)}
+    return {"on": True, "cutaways": bool(opts.get("director_cutaways")) and e.get("illustrate") is True, "wish": wish}
+
+
+def clean_director(raw: Any) -> Optional[Dict[str, Any]]:
+    """The director block of a stored route state, re-cleaned: {on: True, cutaways, wish: {illustrate?, music?, cold_open?}, supplement?: whole credits 0..MAX_SUPPLEMENT}. None when absent or off."""
+    if not isinstance(raw, dict) or raw.get("on") is not True:
+        return None
+    wish = raw.get("wish") if isinstance(raw.get("wish"), dict) else {}
+    out: Dict[str, Any] = {"on": True, "cutaways": raw.get("cutaways") is True, "wish": {k: wish[k] for k in DIRECTOR_WISH_KEYS if isinstance(wish.get(k), bool)}}
+    sup = raw.get("supplement")
+    if isinstance(sup, (int, float)) and not isinstance(sup, bool) and 0 < int(sup) <= MAX_SUPPLEMENT:
+        out["supplement"] = int(sup)
+    return out
 
 
 def _layers(lang, e):
@@ -211,6 +245,8 @@ def state_of(resolved: Dict[str, Any]) -> Dict[str, Any]:
             out["trim"] = clean({"trim": resolved["trim"]})["trim"]
         if resolved.get("crop") in CROPS:
             out["crop"] = resolved["crop"]
+        if clean_director(resolved.get("director")):
+            out["director"] = clean_director(resolved["director"])
         cap = (resolved.get("layers") or {}).get("captions")
         if isinstance(cap, dict) and cap.get("language"):
             out["captions"] = str(cap["language"])
@@ -237,6 +273,8 @@ def route_of(state: Any) -> Dict[str, Any]:
         out["trim"] = c["trim"]
     if c and c.get("crop"):
         out["crop"] = c["crop"]
+    if r["route"] == ROUTE_RECORDING and clean_director(r.get("director")):
+        out["director"] = clean_director(r["director"])
     if r.get("captions") == SOURCE or r.get("captions") in CAPTION_LANGUAGES:
         out["captions"] = r["captions"]
     if r.get("note") in NOTES:

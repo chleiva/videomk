@@ -32,6 +32,8 @@
  "create.beta": "Beta",
  "create.multiplier": "{n}x credits",
  "create.subtitles": "Subtitles",
+ "create.cold_open": "Start with the best moment",
+ "create.cold_open_hint": "Plays your best sentence first, then the full video.",
  "create.narration": "Narration",
  "create.same_language": "Same language as description",
  "create.credits": "{n, plural, one {# credit} other {# credits}}",

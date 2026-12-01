@@ -311,7 +311,11 @@ def note_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
     if not key or str(item.get("status") or "").upper() != "COMPLETE":
         return {}
     from common import edit_intent
-    text = edit_intent.note_text(key, locale)
+    if key == edit_intent.NOTE_DIRECTED:   # R333: composed from the row's lists of what was done and what is not available yet
+        from common import edit_note
+        text = edit_note.from_row(item, locale) or edit_intent.note_text(key, locale)
+    else:
+        text = edit_intent.note_text(key, locale)
     return {"note": text, "left_out": {"count": 1}, "left_out_line": text} if text else {}
 
 

@@ -62,6 +62,14 @@ struct CreateOptionsSheet: View {
                     Toggle(isOn: $create.form.captions) { Label(tr("create.subtitles"), systemImage: "captions.bubble").font(.role(.body)).foregroundStyle(Theme.text) }
                         .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("subtitlesToggle")
                     Divider().overlay(Theme.outline)
+                    Toggle(isOn: $create.form.coldOpen) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label(tr("create.cold_open"), systemImage: "bolt").font(.role(.body)).foregroundStyle(Theme.text)
+                            Text(tr("create.cold_open_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("coldOpenToggle")
+                    Divider().overlay(Theme.outline)
                     languageRow
                 }
                 betterDictationRow

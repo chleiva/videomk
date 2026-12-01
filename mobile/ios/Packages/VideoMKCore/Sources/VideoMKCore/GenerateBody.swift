@@ -22,6 +22,7 @@ public enum GenerateBody {
         if !meta.isEmpty { fields["media_meta"] = meta }
         if let look = options.look { fields["theme"] = look.rawValue }
         fields.merge(options.lookChoice.fields) { _, new in new }     // look, cast, extras: nothing at all for Auto
+        if options.coldOpen == true { fields["cold_open"] = true }   // R333: sent only when on, never false
         if !options.captions { fields["captions"] = false }   // on is the server default: only the choice to turn them off is sent
         fields["platform"] = options.platform; fields["aspect"] = options.aspect; fields["resolution"] = options.resolution
         if options.language != "auto" { fields["language"] = options.language }

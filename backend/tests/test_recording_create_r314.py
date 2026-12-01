@@ -31,10 +31,10 @@ def test_the_edit_object_is_in_the_return_shape_of_the_two_scopes_that_read_the_
     for p in (full, look):
         assert f'"edit": {shape}' in p[p.index("Return {"):p.index("1. SAFETY")] and intake._EDIT_READ in p and p.count(intake._EDIT_READ) == 1
     assert '"edit"' not in only and "spine" not in only
-    assert len(intake._EDIT_READ) < 1450 and len(shape) < 560                                         # one short paragraph: structure, no rule list
+    assert len(intake._EDIT_READ) < 1600 and len(shape) < 620                                         # one short paragraph: structure, no rule list (R333 widened 1450->1600, 560->620 for the typed cold_open field: structure only)
     for word in ("12 minutes", "story video", "note", "credits", "must", "never", "always"):
         assert word not in intake._EDIT_READ, word                                                    # what the engine does with the reading is code (edit_intent.resolve), not prompt
-    assert len(full) - len(look) > 5000 and len(look) < 5900
+    assert len(full) - len(look) > 5000 and len(look) < 6000
 
 
 def test_the_answer_is_parsed_through_the_typed_cleaner():

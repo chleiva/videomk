@@ -36,6 +36,8 @@
     <string name="create_look_paper">Papel</string>
     <string name="create_look_sunrise">Amanecer</string>
     <string name="create_subtitles">Subtítulos</string>
+    <string name="create_cold_open">Empezar con el mejor momento</string>
+    <string name="create_cold_open_hint">Muestra primero tu mejor frase y después el video completo.</string>
     <string name="create_language">Idioma</string>
     <string name="create_language_desc">Elegir el idioma de la narración</string>
     <string name="create_narration_language">Idioma de la narración</string>

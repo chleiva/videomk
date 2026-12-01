@@ -236,9 +236,11 @@ public struct CreateOptions: Sendable, Equatable, Codable {
     public var backgroundWish: String?
     /// R283: the length is "Auto": the request says `target_minutes: "auto"` and the server resolves it (the quote showed the number). `minutes` is then the number shown. nil = a number of minutes (optional so a request queued before this existed still decodes).
     public var autoLength: Bool?
+    /// R333 "Start with the best moment": the best sentence plays first. nil or false = off; only `true` is sent as `cold_open` (optional so a request queued before this existed still decodes).
+    public var coldOpen: Bool?
 
-    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil) {
-        self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
+    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil, coldOpen: Bool? = nil) {
+        self.coldOpen = coldOpen; self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
     }
 }
 

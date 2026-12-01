@@ -30,6 +30,7 @@ object GenerateBody {
             }
             if (media.isNotEmpty() && mediaMeta != null) put("media_meta", mediaMeta)
             options.look?.let { put("theme", it.wire) }
+            if (options.coldOpen) put("cold_open", true)   // R333: sent only when on, never false
             if (!options.captions) put("captions", false)   // on is the server default: only the choice to turn them off is sent
             // creation options: absent means today's behaviour, so only choices away from the defaults are sent
             if (options.platform != "other") put("platform", options.platform)
