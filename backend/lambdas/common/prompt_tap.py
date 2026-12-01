@@ -10,7 +10,7 @@ What one record holds (JSON, one object per call): call id, sequence number, tim
 cache checkpoint), the messages as sent (images replaced by their size and a short hash), the answer (thinking included when the API returns it), the stop reason, the usage (input, output,
 cache read, cache write), the latency, the cost estimate and the sizes of the parts.
 
-Where it goes: with a video id, `generation/v2/<video>/prompt_tap/<seq>-<step>.json` in the assets bucket, tagged `retention=working` (the bucket deletes it after 7 days; it also goes with the video).
+Where it goes: with a video id, `generation/v2/<video>/prompt_tap/<seq>-<step>.json` in the assets bucket, tagged `retention=working` where the function may tag (the bucket then deletes it after 7 days); a function that may not tag (the plan step) stores it untagged: it goes with the video or with `prompt_tap_report.py --delete`.
 Without a video id (a check before the video exists), ONE log line `PROMPT_TAP {json}` capped at LOG_CAP bytes.
 
 Rules it keeps: secrets are removed before anything is stored (`redact`); every text is capped (TEXT_CAP) and so is the record (RECORD_CAP); nothing here may fail or slow a model call
@@ -208,7 +208,13 @@ def _put(key: str, data: bytes) -> None:
     if _s3 is None:
         import boto3
         _s3 = boto3.client("s3")
-    _s3.put_object(Bucket=os.environ.get("ASSETS_BUCKET", "videomk.com"), Key=key, Body=data, ContentType="application/json", Tagging=TAG)
+    kw = dict(Bucket=os.environ.get("ASSETS_BUCKET", "videomk.com"), Key=key, Body=data, ContentType="application/json")
+    try:
+        _s3.put_object(**kw, Tagging=TAG)
+    except Exception as e:   # noqa: BLE001 - a function that may write here but may not tag (the plan step, found on QA 1 Dec): stored without the 7-day tag; it goes with the video or with `prompt_tap_report.py --delete`
+        if "AccessDenied" not in f"{type(e).__name__} {e}":
+            raise
+        _s3.put_object(**kw)
 
 
 def key_for(video_id: str, seq: int, step: str) -> str:
@@ -231,8 +237,10 @@ def store(rec: Dict[str, Any], put: Optional[Callable[[str, bytes], None]] = Non
             return key
         logging.warning("PROMPT_TAP %s", fit(rec, LOG_CAP).decode("utf-8"))
         return "log"
-    except Exception:   # noqa: BLE001 - the tap never fails a model call
+    except Exception as e:   # noqa: BLE001 - the tap never fails a model call
         _state["errors"] += 1
+        if _state["errors"] <= 3:   # said (the kind of error only, never content), so a capture that stores nothing is not silent
+            logging.warning("PROMPT_TAP_STORE_FAILED %s", type(e).__name__)
         return ""
 
 

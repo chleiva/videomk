@@ -278,3 +278,23 @@ def test_the_files_are_written_and_two_runs_can_be_compared(tmp_path):
     trimmed = [rec(1, "s1", "The scene menu: card, image, gallery.", "Topic: lighthouses\n\nNotes: " + "n" * 3000, {"input_tokens": 500, "output_tokens": 1900})]
     d = report.diff_md(RUN, trimmed)
     assert "| tokens_in | 1704 | 500 | -1204 |" in d and "## s1 (call 1)" in d and "-Rule 0: every beat carries one idea" in d
+
+
+def test_a_function_that_may_not_tag_still_stores_the_record_and_a_failed_store_is_said(monkeypatch, caplog):
+    class S3:
+        def __init__(self): self.puts = []
+        def put_object(self, **kw):
+            self.puts.append(kw)
+            if "Tagging" in kw:
+                raise RuntimeError("An error occurred (AccessDenied) when calling the PutObject operation")
+    s3 = S3()
+    monkeypatch.setattr(tap, "_s3", s3)
+    tap._put("generation/v2/vid-1/prompt_tap/x.json", b"{}")
+    assert [("Tagging" in p) for p in s3.puts] == [True, False] and s3.puts[1]["Key"].endswith("x.json")
+    def broken(key, data):
+        raise KeyError("boom with secret text")
+    tap.arm(True, video_id="vid-1")
+    tap._state["errors"] = 0
+    with caplog.at_level("WARNING"):
+        assert tap.store({"video_id": "vid-1", "step": "s1"}, put=broken) == ""
+    assert "PROMPT_TAP_STORE_FAILED KeyError" in caplog.text and "secret" not in caplog.text
