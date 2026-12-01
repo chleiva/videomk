@@ -341,3 +341,35 @@ Not measured on Lambda.
 the stage plan's line); non-cartoon scenes of a v2 9:16 video with the lower one-line captions (their own boxes are unchanged, only the caption moved). `CARTOON_V2_VERSION` is 2 and
 a v2 chunk hash now carries the platform.
 
+## 13. Real videos on QA (1 Dec 2026, after the owner approved the look; knob `cartoon_layout v2` set on QA by the lead)
+
+Two videos through the customer path (`scripts/r306_live_cartoon.py`: a throwaway user, ONE generate request each, no retry, one at a time; user, videos and rows deleted afterwards).
+Invented prompt (two or three friends explain why the sea is salty, with a list on screen), 30 seconds each, 1080p, planner v3, four presenter scenes each over the drawn beach.
+
+| Video | Cast | Platform | cost_usd | c_render | Total | Wall time | Render chunks (billed seconds, 4 GB arm64) |
+|---|---|---|---|---|---|---|---|
+| 9:16 | fox, owl | other | 0.0435 | 0.0200 | 0.0635 | 127 s | 30.9, 45.1, 54.5, 55.0, 58.8, 61.7, 64.7 = 370.7 s |
+| 16:9 | fox, owl, bear | tiktok (no effect in 16:9) | 0.0355 | 0.0164 | 0.0518 | 78 s | 29.2, 30.9, 43.9, 45.7, 48.7, 49.2, 51.9 = 299.5 s |
+
+Spend: USD 0.1153 in total (cap 1.00). Only ONE zone table was exercised by a real video (9:16 `other`): the platform changes nothing outside 9:16, so the tiktok table is covered by
+tests and local stills only.
+
+**Seen in the frames** (6 frames and a 12 second clip per video, and 12 frames across a scene change):
+* v2 is what was rendered: one-line captions at the lower place, whole figures with their feet on the sand just above the captions, the layouts of the table (9:16: card across the top,
+  the pair under it, up to about 50 % of the height while the card is short; 16:9: three at the left, the card at the right).
+* No face under content. Feet on the ground in every frame looked at.
+* The move between scenes works as designed: from the picture scene to the list scene the pair grows over about 0.4 s, no double figures.
+* Gestures are made (open palms, a count on "Reason one", a hand held out).
+* Faults, all small: (1) 9:16 `other`: the finger tips of the owl's open hand are cut by the right edge of the frame for a few frames (with no button column the figure stands 3 % from
+  the edge and an open hand reaches past it); (2) a gesturing hand passes in front of the neighbour's arm (9:16 pair, 16:9 owl's count hand over the fox's side); (3) 9:16: the owl's ear
+  tufts touch the lower edge of the card when it breathes in; (4) the characters change size between two list scenes when the card grows by a point (eased, but a change the plan did not ask for).
+  Fixes for a next pass: an edge margin of 5 % where there is no button column, a wider gap in `stack`, one figure height per run of scenes with the same kind of content.
+
+**Cost against v1.** There is no way to re-render a saved plan as v1 without changing the stage-wide knob, so this is from the local per-frame numbers (+6 to 7 % for scenes with content):
+v1 would be about USD 0.0187 (9:16) and 0.0153 (16:9) of render, about USD 0.001 less per 30 second video. The +24 % case (a talk-only portrait two-shot) did not occur: every scene
+of both videos had content.
+
+**Lambda arm64 per frame.** 927 frames each: 400 ms a frame billed for 9:16 and 323 ms for 16:9, everything included (start, drawing, encoding, the watermark steps that run on the same
+function). That is 6 to 8 times this machine, not the 3 times assumed in sections 11 and 12: the estimate for a 60 second video made only of talk-only portrait scenes becomes about
+USD 0.005 more than v1 (was 0.002 to 0.003).
+
