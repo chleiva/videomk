@@ -76,8 +76,9 @@ def understood_key(video_id: str) -> str:
     return f"generation/v2/{video_id}/assets/{UNDERSTOOD_FILE}"
 
 
-def recording_key(video_id: str) -> str:
-    return f"generation/v2/{video_id}/assets/{RECORDING_FILE}"
+def recording_key(video_id: str, n: int = 1) -> str:
+    """The recording's own file; the 2nd, 3rd ... recording of a video that joins several (R326) is `recording_2.json` ..."""
+    return f"generation/v2/{video_id}/assets/{RECORDING_FILE if n == 1 else RECORDING_FILE.replace('.json', f'_{n}.json')}"
 
 
 def enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
@@ -134,10 +135,10 @@ def _cost(r: Dict[str, Any]) -> float:
 def start_step(state: Dict[str, Any], loc: str = "en") -> Dict[str, Any]:
     user, video_id = str(state["user_id"]), str(state["video_id"])
     wanted = list(state.get("understand_media") or [])
-    rec_id = EI.route_of(state).get("source_id") if EI.is_recording(state) else None   # R314: the route Create stored (`edit_route`); None for every video of before
-    if rec_id:
-        wanted = [{**e, "rec": True} if e.get("id") == rec_id else e for e in wanted]
-        if not any(e.get("rec") for e in wanted):   # the recording is not among the videos to understand: it cannot be kept; today's story video is made
+    rec_ids = EI.source_ids(state) if EI.is_recording(state) else []   # R314: the route Create stored (`edit_route`); none for every video of before. R326: one or several recordings
+    if rec_ids:
+        wanted = [{**e, "rec": True} if e.get("id") in rec_ids else e for e in wanted]
+        if sum(1 for e in wanted if e.get("rec")) != len(set(rec_ids)):   # a recording is not among the videos to understand: it cannot be kept; today's story video is made
             state = _downgrade(state, video_id)
     results: Optional[List[Dict[str, Any]]] = None
     why = ""
@@ -208,14 +209,22 @@ def _finish_check(state: Dict[str, Any], u: Dict[str, Any], user: str, video_id:
     """Every source has ended: read the digests of the ready ones (cut to their share of the planner's budget), keep them in S3, send the fallbacks to the prepare steps."""
     entries = u["entries"]
     recording: Optional[Dict[str, Any]] = None
-    rec = next((e for e in entries if e.get("rec")), None)
-    if rec is not None and EI.is_recording(state):   # R314: the recording of a recording-led video
-        if rec["s"] == "ready":
-            recording = _keep_recording(user, video_id, rec)
-        if recording is None:   # not read, refused, or its words cannot be used (a failed transcription, a text check that did not answer): today's story video is made from it, by today's rules for this source
+    recs = [e for e in entries if e.get("rec")]
+    if recs and EI.is_recording(state):   # R314: the recording of a recording-led video (R326: every recording of a joined video, in the order attached)
+        order = EI.source_ids(state)
+        recs.sort(key=lambda e: order.index(e["id"]) if e["id"] in order else len(order))
+        kept: List[Dict[str, Any]] = []
+        for n, e in enumerate(recs, start=1):
+            got = _keep_recording(user, video_id, e, n) if e["s"] == "ready" else None
+            if got is None:
+                break
+            kept.append(got)
+        if len(kept) != len(recs):   # not read, refused, or its words cannot be used (a failed transcription, a text check that did not answer): today's story video is made from them, by today's rules for each source
             state = _downgrade(state, video_id)
         else:
-            rec["s"] = "rec"   # kept whole: it is not a source of moments and never goes to the clip path
+            recording = kept[0] if len(kept) == 1 else {**kept[0], "keys": [k["key"] for k in kept], "words": sum(k["words"] for k in kept), "has_speech": any(k["has_speech"] for k in kept)}
+            for e in recs:
+                e["s"] = "rec"   # kept whole (or cut): it is not a source of moments and never goes to the clip path
     ready = [e for e in entries if e["s"] == "ready"]
     views: Dict[str, Any] = {}
     if ready:
@@ -289,7 +298,7 @@ def _duration(e: Dict[str, Any]) -> float:
 
 
 # ----------------------------------------------------------------------------- R314: the recording of a recording-led video
-def _keep_recording(user: str, video_id: str, e: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _keep_recording(user: str, video_id: str, e: Dict[str, Any], n: int = 1) -> Optional[Dict[str, Any]]:
     """The recording's digest is ready: its spoken words are read (one `get`), checked for use (`understand.words_usable`: whole and screened), joined with the facts of the library item and kept as `recording.json` in the
     video's assets. -> {key, words, has_speech}, or None when anything is missing (the caller then makes today's story video). Never raises."""
     try:
@@ -306,9 +315,9 @@ def _keep_recording(user: str, video_id: str, e: Dict[str, Any]) -> Optional[Dic
             return None
         key = raw.original_key(user, e["id"], str(item.get("ext") or "mp4"))
         doc = U.recording_doc(e["id"], item, lib.bucket(), key, words, digest_id=e["digest"], gist=str(((row.get("digest") or {}).get("header") or {}).get("gist") or ""))
-        _put_json(recording_key(video_id), doc)
+        _put_json(recording_key(video_id, n), doc)
         logger.info("RECORDING_KEPT video=%s words=%s seconds=%s", video_id, len(doc["words"]), doc["source"]["duration"])
-        return {"key": recording_key(video_id), "words": len(doc["words"]), "has_speech": bool(doc["words"])}
+        return {"key": recording_key(video_id, n), "words": len(doc["words"]), "has_speech": bool(doc["words"])}
     except Exception:   # noqa: BLE001 - the recording never fails a video here: the story path takes over
         logger.exception("RECORDING_NOT_KEPT video=%s", video_id)
         return None

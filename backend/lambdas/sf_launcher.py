@@ -351,12 +351,18 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
     r = quote_api.edit_route(e, facts, options, cfg, fixed_s=fixed, understands=understand_media.enabled(cfg) and defer, first_video=first)
     state = edit_intent.state_of(r)
     if r["route"] == edit_intent.ROUTE_RECORDING:
-        if not send_to_understand(user_id, options, r["source_id"], picks):
+        kept = {k: (True, list(options[k])) if k in options else (False, None) for k in ("understand_media", "prepare_media", "video_assets")}
+        if not all(send_to_understand(user_id, options, sid, picks) for sid in (r.get("source_ids") or [r["source_id"]])):   # R326: several recordings are joined: ALL of them are understood, or none is
+            for k, (had, val) in kept.items():
+                if had:
+                    options[k] = val
+                else:
+                    options.pop(k, None)
             return out
         options["target_minutes"] = round(r["length_s"] / 60.0, 4)
         options["edit_route"] = state
         out.update(recording=True, auto=auto_length.for_recording(auto, r["length_s"]) if auto is not None else None)
-    out["row"]["edit_route"] = state
+    out["row"]["edit_route"] = json.loads(json.dumps(state), parse_float=Decimal)   # (R326: a cut carries `trim.target_s`, a float: DynamoDB takes Decimal only)
     if state.get("note"):
         out["row"]["rec_note"] = state["note"]
         out["note"] = state["note"]
