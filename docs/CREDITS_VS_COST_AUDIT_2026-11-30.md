@@ -25,8 +25,10 @@ The repo has no constant for the money price of a credit. It is implied by the p
 | Plan | Price | Credits | Gross per credit | **Net per credit N** | Store product today |
 |---|---|---|---|---|---|
 | Free | 0 | 2 welcome + 4 a week (knobs, QA) | 0 | 0 | none |
-| Pro monthly / yearly | 14.99 / 149.99 | 30 a month | 0.500 / 0.417 | **0.425 / 0.354** | not live (`PURCHASES_LIVE = False`) |
-| Max monthly / yearly | 39.99 / 399.99 | 120 a month, carry 1 month, cap 240 | 0.333 / 0.278 | **0.283 / 0.236** | not live |
+| Pro monthly / yearly | 20.00 / 200.00 (was 14.99 / 149.99) | 30 a month | 0.667 / 0.556 | **0.567 / 0.472** | not live (`PURCHASES_LIVE = False`) |
+| Max monthly / yearly | 100.00 / 1000.00 (was 39.99 / 399.99) | 200 a month, carry 1 month, cap 400 (was 120 / 240) | 0.500 / 0.417 | **0.425 / 0.354** | not live |
+
+Update 1 Dec 2026 (owner): Max credit price is below Pro (Max 100 / 200 = 0.50 against Pro 20 / 30 = 0.667, 25 percent lower; owner, 1 Dec 2026: Pro 20 / Max 100 with 200 credits). `net_credit_value_usd` is now 0.354 (the lowest-value paid credit, Max yearly); the 0.236 / 0.283 figures in the rest of this audit describe the earlier prices and are kept as history.
 | Packs (proposed, not in the stores) | 9.99 / 19.99 / 199.99 | 20 / 45 / 500 | 0.50 / 0.44 / 0.40 | 0.43 / 0.38 / 0.34 | none |
 
 Margin definition below: (credits x N - cost) / (credits x N). Planning reference: **N_ref = 0.283** (Max monthly, the one `lv/pricing.CREDIT_NET_USD_CHEAPEST` uses).

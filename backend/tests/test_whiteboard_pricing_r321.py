@@ -17,8 +17,8 @@ from tests.test_media_library import A
 PROMPT = "A short explainer about how black holes form"
 SKETCH_WORDS = "Explain how black holes form as a whiteboard video"
 QUOTE = "/users/{user_id}/videos/quote"
-ON = {"price_floor": "on"}
-NET = 0.236
+NET = 0.236   # a FIXED example net value of a credit (the tables below were derived from it); pinned in the config so the tests do not move when the live default of net_credit_value_usd does (0.354 since 1 Dec 2026)
+ON = {"price_floor": "on", "net_credit_value_usd": NET}
 LENGTHS = (0.5, 1, 2, 3, 5, 8, 12)
 # the table of the design doc (pricing v1, the ledger of today): today's credits and the sketch credits with the floor on
 OLD_HD, NEW_HD = (1, 1, 2, 3, 5, 8, 12), (3, 3, 5, 8, 13, 20, 30)
@@ -135,7 +135,7 @@ def test_every_sketch_price_is_at_least_twice_the_p90_cost_and_twice_todays_cred
                     assert new * NET / scale >= 2.0 * p90 * started - 1e-9, (model, scale, m, res)
                     assert new >= 2 * old, (model, scale, m, res)
     # the rule is the table's, not the look's: another class with another cost gets its floor with no code change, and a margin of 3 is 3x
-    other = cfg(price_floor="on", price_floor_table={"whiteboard": {"mult": 2.0, "hd": 0.29, "4k": 0.38}, "cartoon": {"mult": 1.0, "hd": 0.24, "4k": 0.82}})
+    other = cfg(**ON, price_floor_table={"whiteboard": {"mult": 2.0, "hd": 0.29, "4k": 0.38}, "cartoon": {"mult": 1.0, "hd": 0.24, "4k": 0.82}})
     assert p(1, "1080p", "cartoon", other)["credits"] == 3 and p(1, "2160p", "cartoon", other)["credits"] == 7 and p(1, "1080p", "real", other)["credits"] == 1
     assert p(1, "1080p", "whiteboard", cfg(price_floor_margin=3.0, **ON))["credits"] == 4                         # 3 x 0.29 / 0.236 = 3.69
 

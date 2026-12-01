@@ -109,7 +109,7 @@ def test_a_video_under_the_value_of_one_credit_pays_no_extra_read_or_write(aws, 
     reads = []
     monkeypatch.setattr(costs, "requested_minutes", lambda *a, **k: reads.append(a) or 3)
     for _ in range(10):
-        costs.add_cost("small", 0.02)   # 0.20 in all: under 0.236, what one paid credit nets
+        costs.add_cost("small", 0.02)   # 0.20 in all: under 0.354, what one paid credit nets
     assert reads == [] and "cost_alert" not in video(aws, "small")
 
 
@@ -384,7 +384,7 @@ def test_the_engine_may_leave_the_console_rows_and_nothing_else_of_the_usage_tab
 
 def test_the_new_settings_reach_the_engine_functions():
     src = open(os.path.join(os.path.dirname(__file__), "..", "backend_stack.py")).read()
-    for name, default in (("HARD_VIDEO_COST_USD", "3.00"), ("HARD_VIDEO_COST_PER_MIN_USD", "0.40"), ("HARD_VIDEO_COST_CEILING_USD", "10.00"), ("CREDIT_VALUE_USD", "0.236")):
+    for name, default in (("HARD_VIDEO_COST_USD", "3.00"), ("HARD_VIDEO_COST_PER_MIN_USD", "0.40"), ("HARD_VIDEO_COST_CEILING_USD", "10.00"), ("CREDIT_VALUE_USD", "0.354")):
         assert f'"{name}"' in src and default in src
 
 
@@ -517,7 +517,7 @@ def test_total_cost_is_the_tracked_cost_plus_the_render_and_the_parts_are_inside
 
 
 def test_revenue_is_the_paid_credits_times_the_value_of_a_credit_and_free_credits_earn_nothing():
-    assert costs.revenue_of(24, 0) == pytest.approx(24 * 0.236) and costs.revenue_of(24, 24) == 0.0 and costs.revenue_of(3, 1) == pytest.approx(2 * 0.236) and costs.revenue_of(None, None) == 0.0   # R248: the NET value of a credit (Max yearly 0.236), it was the gross 0.278
+    assert costs.revenue_of(24, 0) == pytest.approx(24 * 0.354) and costs.revenue_of(24, 24) == 0.0 and costs.revenue_of(3, 1) == pytest.approx(2 * 0.354) and costs.revenue_of(None, None) == 0.0   # R248: the NET value of a credit (Max yearly 0.354), it was the gross 0.278
     assert costs.revenue_of(10, 0, credit_value=0.5) == 5.0
 
 
@@ -539,7 +539,7 @@ def test_the_owners_video_is_stopped_by_the_next_charge_because_its_total_is_pas
     assert "$9.60" in str(e.value) and "render $13.00" in str(e.value)
     item = video(aws, "own")
     assert item["cost_hard_stop"]["cap"] == Decimal("9.6") and item["cost_hard_stop"]["render_usd_at_cross"] == Decimal("13.0") and item["cost_hard_stop"]["total_usd_at_cross"] == Decimal("14.59")
-    assert item["cost_alert"]["threshold"] == Decimal("4.8") and item["unprofitable"]["revenue_usd"] == Decimal("5.664") and item["unprofitable"]["credits_charged"] == Decimal("24")
+    assert item["cost_alert"]["threshold"] == Decimal("4.8") and item["unprofitable"]["revenue_usd"] == Decimal("8.496") and item["unprofitable"]["credits_charged"] == Decimal("24")
     assert {r["day"] for r in aws.Table("Usage").scan()["Items"]} == {"own:soft", "own:hard", "own:loss"}
 
 
@@ -549,8 +549,8 @@ def test_a_normal_4k_video_total_stays_quiet_and_the_alerts_come_at_their_thresh
     assert "cost_alert" not in video(aws, "n4k") and "unprofitable" not in video(aws, "n4k")
     costs.add_cost("n4k", 1.3, part="speech")   # 4.85: past the soft threshold 4.80 (render included), not stopped
     assert video(aws, "n4k")["cost_alert"]["total_usd_at_cross"] == Decimal("4.85") and "unprofitable" not in video(aws, "n4k")
-    costs.add_cost("n4k", 1.9, part="stock")    # 6.75: more than the 5.664 it earned: unprofitable, still not stopped
-    assert video(aws, "n4k")["unprofitable"]["total_usd_at_cross"] == Decimal("6.75") and "cost_hard_stop" not in video(aws, "n4k")
+    costs.add_cost("n4k", 4.0, part="stock")    # 8.85: more than the 8.496 it earned: unprofitable, still not stopped
+    assert video(aws, "n4k")["unprofitable"]["total_usd_at_cross"] == Decimal("8.85") and "cost_hard_stop" not in video(aws, "n4k")
 
 
 def test_a_video_made_on_free_credits_is_never_called_unprofitable_but_still_has_its_thresholds(aws):
@@ -562,7 +562,7 @@ def test_a_video_made_on_free_credits_is_never_called_unprofitable_but_still_has
 
 def test_a_short_video_that_cost_more_than_it_earned_is_flagged_even_under_the_soft_floor(aws):
     aws.Table("Videos").put_item(Item=row("tiny", 1, "1080p", credits_charged=1, free_credits=0, c_render=Decimal("0.10")))
-    costs.add_cost("tiny", 0.3, part="script")   # 0.40 in all against 0.236 earned (the render is read with the row)
+    costs.add_cost("tiny", 0.4, part="script")   # 0.50 in all against 0.354 earned (the render is read with the row)
     assert video(aws, "tiny")["unprofitable"] is not None and "cost_alert" not in video(aws, "tiny")
 
 
@@ -626,8 +626,8 @@ def test_the_console_rows_are_refreshed_with_the_total_at_the_end(aws):
 def test_the_unprofitable_marker_and_the_log_line_are_stable(aws, caplog, capsys):
     aws.Table("Videos").put_item(Item=row("loss", 1, "1080p", credits_charged=1, free_credits=0))
     with caplog.at_level("WARNING"):
-        costs.add_cost("loss", 0.3, part="script")
+        costs.add_cost("loss", 0.4, part="script")
     line = [r.getMessage() for r in caplog.records if "VIDEO_UNPROFITABLE" in r.getMessage()]
-    assert len(line) == 1 and "video=loss" in line[0] and "usd=0.3000" in line[0] and "revenue=0.24" in line[0] and "credits=1.0" in line[0]
+    assert len(line) == 1 and "video=loss" in line[0] and "usd=0.4000" in line[0] and "revenue=0.35" in line[0] and "credits=1.0" in line[0]
     emf = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
     assert any(e.get("VideoCostUnprofitable") == 1 and e["_aws"]["CloudWatchMetrics"][0]["Metrics"][0]["Name"] == "VideoCostUnprofitable" for e in emf)

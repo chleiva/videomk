@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Sequence
 from . import cutaways as cw
 
 MARGIN = 2.0                # R321: price at least 2x real cost, including retries (the P90 table already includes repair rounds)
-NET_USD_PER_CREDIT = 0.236  # the worst net value of a credit (docs/WHITEBOARD_PRICING_R321.md): Max yearly
+NET_USD_PER_CREDIT = 0.354  # the worst net value of a credit (docs/WHITEBOARD_PRICING_R321.md): Max yearly
 RETRY_FACTOR = 1.0          # the per-kind P90 costs (cutaways.USD_P90) already include one repair round (R317: 0.03 to 0.10 for a few boards with one rewrite), so no second inflation; raise it if the live measure says otherwise
 MODEL_P90_USD = 0.03        # E: a 1 to 2 minute talk is about 2 to 3 thousand input tokens and 400 out (the call is capped at cw.MODEL_CEILING_USD = 0.05); replace with the measured P90
 CUTAWAY_KINDS_READY = ("picture_cutaway", "board_cutaway", "chart_cutaway")

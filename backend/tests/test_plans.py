@@ -78,7 +78,7 @@ def plan_credits(user, now):
 def test_the_approved_ladder():
     p = plans.PLANS
     assert [(x, p[x]["credits_per_month"], p[x]["credits_cap"], p[x]["max_seconds"], p[x]["storage_bytes"] // plans.GB) for x in plans.ORDER] == [
-        ("free", 0, 0, 60, 2), ("pro", 30, 30, 300, 100), ("max", 120, 240, 720, 300)]
+        ("free", 0, 0, 60, 2), ("pro", 30, 30, 300, 100), ("max", 200, 400, 720, 300)]
     assert p["free"]["watermark_modes"] == ["videomk"] and p["free"]["watermark_forced"] and not p["free"]["commercial_use"]
     assert p["pro"]["watermark_modes"] == ["none", "videomk", "moments"] and "2160p" not in p["pro"]["resolutions"] and p["pro"]["rollover_months"] == 0
     assert p["max"]["watermark_modes"][-1] == "custom" and "2160p" in p["max"]["resolutions"] and p["max"]["rollover_months"] == 1
@@ -168,41 +168,41 @@ def test_concurrent_reads_grant_the_month_once(plans_on):
     threads = [threading.Thread(target=lambda: wallet.balance(USER, now=T0 + 5)) for _ in range(6)]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    assert plan_credits(USER, T0 + 10) == 120
+    assert plan_credits(USER, T0 + 10) == 200
 
 
-def test_max_rolls_over_one_month_and_is_capped_at_240(plans_on):
+def test_max_rolls_over_one_month_and_is_capped_at_400(plans_on):
     give_plan(USER, "max", now=T0)
     m = [entitlements.add_months(T0, k) for k in range(5)]
-    assert plan_credits(USER, m[0] + 60) == 120
-    assert plan_credits(USER, m[1] + 60) == 240                                              # month 1 unused: carried over once
-    assert plan_credits(USER, m[2] + 60) == 240                                              # month 1's credits ended, month 3's arrived: still 240, never 360
-    wallet.charge(USER, 200, now=m[2] + 120, ctx=None)                                      # soonest to expire first: all of month 2's 120, then 80 of month 3's
-    assert plan_credits(USER, m[2] + 180) == 40
-    assert plan_credits(USER, m[3] + 60) == 160                                              # 40 carried + 120 new
+    assert plan_credits(USER, m[0] + 60) == 200
+    assert plan_credits(USER, m[1] + 60) == 400                                              # month 1 unused: carried over once
+    assert plan_credits(USER, m[2] + 60) == 400                                              # month 1's credits ended, month 3's arrived: still 400, never 600
+    wallet.charge(USER, 300, now=m[2] + 120, ctx=None)                                      # soonest to expire first: all of month 2's 200, then 100 of month 3's
+    assert plan_credits(USER, m[2] + 180) == 100
+    assert plan_credits(USER, m[3] + 60) == 300                                              # 100 carried + 200 new
     kinds = [(b["remaining"], b["expires_at"]) for b in wallet.balance(USER, now=m[3] + 60)["buckets"] if b["kind"] == "plan"]
-    assert kinds == [(40, m[4]), (120, entitlements.add_months(T0, 5))]
+    assert kinds == [(100, m[4]), (200, entitlements.add_months(T0, 5))]
 
 
 def test_the_cap_holds_when_plans_change(plans_on):
     give_plan(USER, "max", now=T0)
-    assert plan_credits(USER, T0 + 60) == 120
-    assert plan_credits(USER, entitlements.add_months(T0, 1) + 60) == 240
+    assert plan_credits(USER, T0 + 60) == 200
+    assert plan_credits(USER, entitlements.add_months(T0, 1) + 60) == 400
     give_plan(USER, "max", now=entitlements.add_months(T0, 1) + 3600)                        # a new subscription (a new anchor) the same day: nothing above the cap
-    assert plan_credits(USER, entitlements.add_months(T0, 1) + 7200) == 240
+    assert plan_credits(USER, entitlements.add_months(T0, 1) + 7200) == 400
     give_plan(OTHER, "pro", now=T0)
     assert plan_credits(OTHER, T0 + 60) == 30
-    give_plan(OTHER, "max", now=T0 + DAY)                                                    # an upgrade in the middle of the month: Pro's 30 stay until their date, Max's 120 arrive
-    assert plan_credits(OTHER, T0 + DAY + 60) == 150
+    give_plan(OTHER, "max", now=T0 + DAY)                                                    # an upgrade in the middle of the month: Pro's 30 stay until their date, Max's 200 arrive
+    assert plan_credits(OTHER, T0 + DAY + 60) == 230
     give_plan(OTHER, "pro", now=T0 + 2 * DAY)                                                # down to Pro again: its cap is 30, so nothing new is added
-    assert plan_credits(OTHER, T0 + 2 * DAY + 60) == 150
+    assert plan_credits(OTHER, T0 + 2 * DAY + 60) == 230
 
 
 def test_a_wallet_that_was_not_opened_catches_up_only_on_what_is_still_valid(plans_on):
     give_plan(USER, "max", now=T0)
     give_plan(OTHER, "pro", now=T0)
     later = entitlements.add_months(T0, 3) + 60                                              # never opened in months 1 to 3
-    assert plan_credits(USER, later) == 240                                                  # Max: last month's (still valid) and this month's
+    assert plan_credits(USER, later) == 400                                                  # Max: last month's (still valid) and this month's
     assert plan_credits(OTHER, later) == 30                                                  # Pro: only this month's
 
 
@@ -221,10 +221,10 @@ def test_a_yearly_plan_gets_twelve_monthly_grants_not_one(plans_on):
 def test_grace_keeps_the_rights_but_grants_no_new_month(plans_on):
     end = entitlements.add_months(T0, 1)
     give_plan(USER, "max", until=end, now=T0)
-    assert plan_credits(USER, T0 + 60) == 120
+    assert plan_credits(USER, T0 + 60) == 200
     entitlements.set_state(USER, "grace", grace_until=end + 16 * DAY, now=end - 60)
     assert entitlements.effective(USER, now=end + DAY)["plan"] == "max"
-    assert plan_credits(USER, end + DAY) == 120                                              # last month's rollover is still there; the unpaid month gave nothing
+    assert plan_credits(USER, end + DAY) == 200                                              # last month's rollover is still there; the unpaid month gave nothing
     assert plan_credits(USER, end + 17 * DAY) == 0                                           # grace over: the plan and its credits end
 
 
@@ -234,7 +234,7 @@ def test_a_refund_removes_unused_plan_credits_and_returns_to_free_never_below_ze
     wallet.balance(USER, now=T0 + 60)
     wallet.charge(USER, 100, now=T0 + 120, ctx=None)
     entitlements.set_state(USER, "refunded", now=T0 + 3600)
-    assert wallet.revoke_plan_credits(USER, now=T0 + 3600) == 20
+    assert wallet.revoke_plan_credits(USER, now=T0 + 3600) == 100
     assert wallet.revoke_plan_credits(USER, now=T0 + 3601) == 0                              # twice: nothing more to take
     b = wallet.balance(USER, now=T0 + 3700)
     assert b["plan"]["id"] == "free" and b["plan"]["state"] == "refunded" and b["plan"]["plan_credits"] == 0
@@ -245,7 +245,7 @@ def test_a_refund_removes_unused_plan_credits_and_returns_to_free_never_below_ze
 
 def test_plan_credits_end_with_the_plan_even_without_an_explicit_revoke(plans_on):
     give_plan(USER, "max", until=int(T0 + 30 * DAY), now=T0)
-    assert plan_credits(USER, T0 + 60) == 120
+    assert plan_credits(USER, T0 + 60) == 200
     assert plan_credits(USER, T0 + 31 * DAY) == 0                                            # expired by date: the next read sweeps what was left
     with pytest.raises(wallet.InsufficientCredits):
         wallet.charge(USER, 1, now=T0 + 31 * DAY, ctx=None)
@@ -307,7 +307,7 @@ def test_length_and_resolution_per_plan(launcher, plans_on, monkeypatch, plan, m
     elif plan == "max" and resolution == "2160p":
         row = plans_on.ddb.Table("Videos").scan()["Items"][0]
         assert int(row["credits_charged"]) == 6 and row["plan"] == "max" and int(row["priority"]) == 1    # 4K costs 3x (R202): 2 minutes -> 6; Max videos are marked for the priority queue
-        assert wallet.balance(USER)["balance"] == 119   # 5 welcome + 120 plan - 6: the welcome credits end first, so they are spent first
+        assert wallet.balance(USER)["balance"] == 199   # 5 welcome + 200 plan - 6: the welcome credits end first, so they are spent first
 
 
 def test_the_free_resolution_knob(launcher, plans_on):
@@ -484,8 +484,8 @@ def test_capabilities_say_the_plan_what_is_locked_and_that_upgrading_cannot_be_b
     assert res["2160p"]["available"] is False and res["2160p"]["requires_plan"] == "max" and res["1080p"]["available"] is True and res["1080p"]["requires_plan"] is None
     assert c["lengths"]["max_minutes"] == 12 and c["lengths"]["plan_max_seconds"] == 30 and [x["requires_plan"] for x in c["lengths"]["locked"]] == ["pro", "max"]   # every length stays listed: locked ones get a badge
     assert c["max_photos"] == 500 and c["plan_max_photos"] == 30
-    assert [(p["id"], p["limits"]["credits_per_month"]) for p in c["plan"]["plans"]] == [("free", 0), ("pro", 30), ("max", 120)]
-    assert c["plan"]["plans"][2]["products"]["apple"]["monthly"] == "com.videomk.app.max.monthly" and c["plan"]["plans"][1]["price_usd"] == {"monthly": 14.99, "yearly": 149.99}
+    assert [(p["id"], p["limits"]["credits_per_month"]) for p in c["plan"]["plans"]] == [("free", 0), ("pro", 30), ("max", 200)]
+    assert c["plan"]["plans"][2]["products"]["apple"]["monthly"] == "com.videomk.app.max.monthly" and c["plan"]["plans"][1]["price_usd"] == {"monthly": 20.00, "yearly": 200.00}
     wm = {m["id"]: m for m in c["watermark"]["modes"]}
     assert c["watermark"]["forced"] and not wm["none"]["available"] and wm["none"]["requires_plan"] == "pro" and wm["custom"]["requires_plan"] == "max"
     give_plan(USER, "max", until=int(__import__("time").time()) + 30 * DAY, renews=True, source="apple")

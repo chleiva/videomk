@@ -197,7 +197,7 @@ WEEK_SECONDS = 7 * 86400
 
 
 def tranches(total: int) -> List[int]:
-    """A monthly bundle released in four weekly parts: floor(total / 4) in weeks 1 to 3 and the REST in week 4, so the parts always add up to the bundle (Pro 30 = 7 + 7 + 7 + 9, Max 120 = 4 x 30)."""
+    """A monthly bundle released in four weekly parts: floor(total / 4) in weeks 1 to 3 and the REST in week 4, so the parts always add up to the bundle (Pro 30 = 7 + 7 + 7 + 9, Max 200 = 4 x 50; at the x10 ledger scale 2000 = 4 x 500)."""
     q = total // TRANCHES
     return [q] * (TRANCHES - 1) + [total - q * (TRANCHES - 1)]
 

@@ -130,7 +130,7 @@ def test_a_v2_quote_prices_sources_and_attachments_and_create_charges_the_quote(
     assert st2 == 202, made
     it = row(launcher, made["video_id"])
     assert int(it["credits_charged"]) == 30 + 40 + 0 and it["pricing_model"] == "v2" and int(it["credit_scale"]) == 10 and int(it["quoted_credits"]) == 72 and it["price_rule"] == "changed_lower"
-    assert it["price_parts"] == "video=30.0,long_sources=40.0" and float(it["est_extra_usd"]) > 0.34 and float(it["net_credit_usd"]) == pytest.approx(0.236)
+    assert it["price_parts"] == "video=30.0,long_sources=40.0" and float(it["est_extra_usd"]) > 0.34 and float(it["net_credit_usd"]) == pytest.approx(0.354)
 
 
 def test_the_same_facts_are_charged_exactly_the_quote_and_a_knob_raised_since_cannot_raise_it(launcher, venv):  # noqa: F811

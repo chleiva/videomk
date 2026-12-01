@@ -26,7 +26,7 @@ Checked against: branch `store-submission-package`, from the tip of `ccr-3c41ecf
 | Android purchase | Built, behind a server switch that is OFF (`purchases_google_on`). Not run on a device yet | `docs/PAYMENTS_SLICE2_2026-11-30.md` status line, `common/plans.py:158` |
 | Web purchase (Stripe) | Built, switch OFF | `common/plans.py:157` |
 | Subscription products (Play) | `videomk_pro`, `videomk_max`; base plans `monthly`, `yearly`. Planned Apple ids `com.videomk.app.pro.monthly` and so on | `common/plans.py:49-56` |
-| Plan prices (US base) | Pro 14.99 monthly, 149.99 yearly. Max 39.99 monthly, 399.99 yearly. The stores are the source of truth | `common/plans.py:47` |
+| Plan prices (US base) | Pro 20.00 monthly, 200.00 yearly. Max 100.00 monthly (200 credits a month), 1000.00 yearly. Max credit price is below Pro (Max 100 / 200 = 0.50 against Pro 20 / 30 = 0.667, 25 percent lower; owner, 1 Dec 2026: Pro 20 / Max 100 with 200 credits). The stores are the source of truth | `common/plans.py:47` |
 | Account deletion | In both apps: Settings, Delete account. Web page `https://videomk.com/delete-account` | `SettingsView.swift:108`, `strings_account.xml:88` (`deletion_card_title`), `AccountDeletion.kt:111` |
 | AI consent sheet | In both apps. Server enforcement switch `ai_consent_required` is OFF by default | `AIConsentSheet.swift`, `strings_consent.xml`, `common/ai_consent.py`, `docs/AI_CONSENT_AND_REPORT_2026-11-30.md` |
 | Report this video | In both apps (video More menu) and on the public share page | `VideoDetailView.swift:229`, `ReportUi.kt`, `docs/AI_CONSENT_AND_REPORT_2026-11-30.md` section 2 |

@@ -44,7 +44,7 @@ import java.util.Locale
 class PlayBillingTest {
     private val products = listOf(
         StoreProduct(PayPlan.Pro, PayInterval.Monthly, "$14.99", 14_990_000, "USD", "off_pm"), StoreProduct(PayPlan.Pro, PayInterval.Yearly, "$149.99", 149_990_000, "USD", "off_py"),
-        StoreProduct(PayPlan.Max, PayInterval.Monthly, "$39.99", 39_990_000, "USD", "off_mm"), StoreProduct(PayPlan.Max, PayInterval.Yearly, "$399.99", 399_990_000, "USD", "off_my"),
+        StoreProduct(PayPlan.Max, PayInterval.Monthly, "$100.00", 100_000_000, "USD", "off_mm"), StoreProduct(PayPlan.Max, PayInterval.Yearly, "$1000.00", 1000_000_000, "USD", "off_my"),
     )
 
     private class FakePlay(var connects: Boolean = true, var prices: List<StoreProduct>? = null, var held: MutableList<OwnedPurchase>? = mutableListOf(), var opens: Boolean = true) : BillingGateway {
