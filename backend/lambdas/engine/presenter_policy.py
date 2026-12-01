@@ -438,7 +438,7 @@ def inherit_backdrops(scenes: List[Dict[str, Any]]) -> int:
     return n
 
 
-STAGE_KEYS = ("character", "side", "cast", "backdrop", "heading", "points", "chart", "talk", "ratio", "ratios", "photo", "photos", "user_clip", "image_query", "held", "prev_speaker", "next_speaker")   # what decides a scene's layout
+STAGE_KEYS = ("character", "side", "cast", "backdrop", "heading", "points", "chart", "talk", "ratio", "ratios", "photo", "photos", "user_clip", "image_query", "held", "prev_speaker", "next_speaker", "fit_heading", "fit_points")   # what decides a scene's layout
 
 
 def link(scenes: List[Dict[str, Any]], media_layout: Optional[str] = None, stage_v2: bool = False) -> int:
@@ -455,6 +455,29 @@ def link(scenes: List[Dict[str, Any]], media_layout: Optional[str] = None, stage
             p = sc.get("props") or {}
             if sc.get("type") == "presenter" and p.pop("backdrop_inherited", None):
                 p.pop("backdrop", None)
+    for sc in scenes:
+        if sc.get("type") == "presenter":
+            sc["props"].pop("fit_heading", None)
+            sc["props"].pop("fit_points", None)
+    if stage_v2:   # R306 scale lock: consecutive list scenes of the same cast are laid out for the LARGEST card of their run, so a card that gains a point does not resize the characters
+        def _list(s: Dict[str, Any]) -> bool:
+            q = s.get("props") or {}
+            return s.get("type") == "presenter" and bool(q.get("points")) and not any(q.get(k) for k in ("chart", "board", "image_query", "asset", "photo", "photos", "user_clip"))
+        i = 0
+        while i < len(scenes):
+            if not _list(scenes[i]):
+                i += 1
+                continue
+            j, q0 = i, scenes[i]["props"]
+            while j + 1 < len(scenes) and _list(scenes[j + 1]) and (scenes[j + 1]["props"].get("cast"), scenes[j + 1]["props"].get("cast") or scenes[j + 1]["props"].get("character")) == (q0.get("cast"), q0.get("cast") or q0.get("character")):
+                j += 1
+            if j > i:
+                run = [scenes[k]["props"] for k in range(i, j + 1)]
+                worst = max(run, key=lambda q: (len(q["points"]), sum(len(str(x)) for x in q["points"])))
+                head = max((str(q.get("heading") or "") for q in run), key=len)
+                for q in run:
+                    q["fit_points"], q["fit_heading"] = list(worst["points"]), head
+            i = j + 1
     n = 0
     prev: Optional[Dict[str, Any]] = None
     for i, sc in enumerate(scenes):

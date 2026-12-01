@@ -373,3 +373,23 @@ of both videos had content.
 function). That is 6 to 8 times this machine, not the 3 times assumed in sections 11 and 12: the estimate for a 60 second video made only of talk-only portrait scenes becomes about
 USD 0.005 more than v1 (was 0.002 to 0.003).
 
+## 14. The four faults of the first real videos, fixed (1 Dec 2026)
+
+Picture: `docs/cartoon_layout_2026-12-01/faults_before_after.jpg` (top: frames of the real QA videos; bottom: local renders after the fixes, invented scene, same casts).
+
+| Fault | Fix (deterministic) | Where |
+|---|---|---|
+| 1. Finger tips cut by the frame edge | Under v2 a hand, held or on its way, keeps 2 % of the width from the left and right edge (`HAND_EDGE`); it was allowed 15 % of a hand PAST the edge, and unlimited on its way. With too little room the existing rules apply: the gesture is folded, made by the other hand, or made in front of the body | `presenter.rooms(strict=True)` |
+| 2. A hand in front of the neighbour | The room toward a neighbour ends at the neighbour's whole measured silhouette plus 4 units (`HAND_GAP`); it was its body only (46 units), so a hand could cover its arm. In `depth` the speaker stands in front by design and is drawn last; a listener does not gesture | `presenter.rooms` |
+| 3. Ear tufts on the card's edge | A card over the characters now ends `HEAD_ROOM` (9 drawing units at the figure's scale) plus the 1.4 % gap above the measured height: the height a head reaches while the character breathes, shifts and settles | `cartoon_layout._candidate` (stack) |
+| 4. Sizes changing when a card gains a point | The link step (v2 timelines) finds each run of consecutive list scenes of the same cast and gives every scene of it the run's LARGEST card to be laid out for (`fit_points`, `fit_heading`): one figure size and one card rectangle for the whole run. The size changes only when the kind of content changes or a run's largest card needs smaller characters | `presenter_policy.link`, `presenter._layout_v2` |
+
+Tests (in `tests/test_cartoon_layout_v2.py`, 169 in all): hand tips computed from the rig over two spoken lines for every speaker in five shape and platform combinations, casts of one to
+three, with and without content: never outside the picture, never past a neighbour's body; every one of the ten characters drawn over a spoken line: its highest pixel stays under its
+measured height plus the head room, and the card ends a clear gap above it; a run of list scenes of one, two and four points: one size and one card, the move between them starts exactly
+at the size before, another cast or a chart ends the run, a v1 timeline gets nothing.
+
+Cost of fix 1 and 2: an arm with less room than its gesture needs makes it in front of the body, so characters that stand close to an edge or to each other gesture more often in front
+of the chest than with an open arm. Not confirmed on Lambda: the fixes are not deployed (the lead deploys); the one extra real video allowed for this (9:16, tiktok) was NOT made, since
+it would have rendered the old code. `CARTOON_V2_VERSION` is 3.
+
