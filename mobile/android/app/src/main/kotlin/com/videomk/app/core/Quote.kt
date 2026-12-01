@@ -77,12 +77,15 @@ data class QuoteInputs(
     val declaredPhotos: Int = 0, val declaredVideos: List<Double> = emptyList(),
     /** R283: ask for the Auto length (`target_minutes: "auto"`); [prompt] is the request text, which can name a length ("a 2 minute video"). [minutes] is then only the fallback shown until the answer is in. */
     val auto: Boolean = false, val prompt: String? = null,
+    /** R333: `cold_open: true` only when the toggle is on. */
+    val coldOpen: Boolean = false,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
         if (auto) put("target_minutes", "auto") else put("target_minutes", minutes)
         put("resolution", resolution)
         if (auto) prompt?.trim()?.takeIf { it.isNotEmpty() }?.let { put("prompt", it.take(1500)) }
         style?.let { put("style", it) }
+        if (coldOpen) put("cold_open", true)
         if (libraryIds.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryIds, libraryChoices))
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
         if (declaredPhotos > 0 || declaredVideos.isNotEmpty()) put("declared", buildJsonObject {
@@ -103,7 +106,7 @@ object QuoteRules {
         /** R253: whole phone videos still going up: declared with their REAL length (the server understands them, so the quote counts their source minutes), never cut to the used seconds. */
         pendingWholeSeconds: List<Double?> = emptyList(),
     ): QuoteInputs = QuoteInputs(
-        minutes = options.minutes, resolution = options.resolution,
+        minutes = options.minutes, resolution = options.resolution, coldOpen = options.coldOpen,
         style = options.style.takeIf { it != "auto" && options.lookChoice.isAuto },
         libraryIds = libraryIds, libraryChoices = libraryChoices.filterKeys { it in libraryIds }, clipIds = readyClipIds,
         declaredPhotos = phonePhotos, declaredVideos = pendingVideoSeconds.map { s -> minOf(s ?: usedSeconds.toDouble(), usedSeconds.toDouble()).coerceAtLeast(0.0) } + pendingWholeSeconds.map { s -> (s ?: usedSeconds.toDouble()).coerceAtLeast(0.0) },

@@ -146,7 +146,11 @@ def recording_timeline(event: Dict[str, Any], plan: Dict[str, Any]) -> Dict[str,
     except Exception:   # noqa: BLE001
         logging.exception("RECORDING_FINISH_FAILED")
         tl.pop("finish", None)
-    tl["ledger"] = []
+    lay = plan.get("layers") if isinstance(plan.get("layers"), dict) else {}
+    tl["ledger"] = [e for e in (lay.get("cutaway_credits") or []) if isinstance(e, dict)] if (tl.get("finish") or {}).get("cutaways") else []   # R333: the credit lines of the pictures that are really shown
+    tl["chapters"] = [{"start": float(c["start"]), "title": str(c["title"])} for c in (lay.get("chapters") or []) if isinstance(c, dict) and c.get("title") is not None and c.get("start") is not None]   # R333: the share text's chapter list (finalize writes it)
+    if isinstance(lay.get("music"), dict) and lay["music"].get("track"):   # R333: a quiet bed from the music library under the person's voice (the audio step mixes it)
+        tl["recording"]["music"] = {k: lay["music"][k] for k in ("track", "level_db", "duck_db", "fade_in_s", "fade_out_s") if k in lay["music"]}
     tl["sources"] = []   # the web sources of the description's credits (a beat plan's `sources`); a recording plan's `sources` are its recordings and live in tl["recording"]
     tl["description"] = plan.get("description", "")
     logging.info("RECORDING_TIMELINE video=%s seconds=%.2f chunks=%s pages=%s fit=%s hdr=%s probed=%s", video_id, tl["duration"], len(tl["scenes"]), len(tl["recording"]["captions"]["pages"]),

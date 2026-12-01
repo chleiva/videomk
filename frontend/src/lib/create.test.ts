@@ -70,6 +70,11 @@ describe("form", () => {
   it("options: everything when the server answered, only the length when it did not", () => {
     expect(buildOptions(defaultForm(caps), caps, true)).toEqual({ platform: "other", aspect: "16:9", resolution: "1080p", captions: true, language: "auto", target_minutes: 1 });
     expect(buildOptions(defaultForm(FALLBACK_CAPS), FALLBACK_CAPS, false)).toEqual({ target_minutes: 1 });
+    // cold open: off by default, key omitted when off, `cold_open: true` only when on
+    expect(defaultForm(caps).coldOpen).not.toBe(true);
+    expect("cold_open" in buildOptions(defaultForm(caps), caps, true)).toBe(false);
+    expect("cold_open" in buildOptions({ ...defaultForm(caps), coldOpen: false }, caps, true)).toBe(false);
+    expect(buildOptions({ ...defaultForm(caps), coldOpen: true }, caps, true)).toMatchObject({ cold_open: true });
   });
 });
 

@@ -227,7 +227,7 @@ def test_the_prompt_no_longer_refuses_to_edit_and_knows_the_persons_own_recordin
     assert 'is NEVER "unsupported": the app makes the closest video it can' in p
     assert 'kind "needs_media"' in p and '"language|needs_media|format|content_type|other"' in p and 'With a photo or a clip attached only kind "language" is possible.' in p
     assert "a live stream" in p and 'kind "language", whatever is attached' in p                    # what is left with nothing attached; the language rule holds with media too (live eval, case 40)
-    assert "@@" not in p and len(p) < 11000   # (R326: +170 for `fillers` and `crop`) 9,400 before the typed `edit` object and its paragraph (1,272 characters, R314 phase B)
+    assert "@@" not in p and len(p) < 11800   # (R338: +250 for the open-ended-wish question reason; R326: +170 for `fillers` and `crop`) 9,400 before the typed `edit` object and its paragraph (1,272 characters, R314 phase B)
 
 
 def test_the_kinds_the_model_may_answer():

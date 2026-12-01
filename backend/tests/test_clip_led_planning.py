@@ -192,11 +192,13 @@ def test_a_clip_with_no_description_adds_no_line_about_what_it_shows():
     assert rows == ["clip 1: " + intake.NOT_DESCRIBED] and V.NO_DESCRIPTION not in rows[0]   # R314: the clip still counts and the check is told it was not described (it was an empty "clip 1: ")
 
 
-def test_with_own_media_attached_no_question_is_asked_even_if_the_model_proposes_one():
-    ask, _ = _model([ONE])
+def test_with_own_media_attached_only_an_open_wish_is_asked_about_not_a_clear_subject():   # R338 (was: never a question with media)
+    ask, _ = _model([ONE])   # a "focus" question: no valid reason with media attached
     assert intake.check("Mattia en winter wonderland", media_count=2, clips=SEEN, ask=ask).questions == []
-    assert intake.check("Mattia en winter wonderland", media_count=2, ask=ask).questions == []   # photos only: the same
+    assert intake.check("Mattia en winter wonderland", media_count=2, ask=ask).questions == []
     assert [q["id"] for q in intake.check("Mattia en winter wonderland", ask=ask).questions] == ["focus"]   # nothing attached: the question stands
+    ask, _ = _model([])
+    assert [q["id"] for q in intake.check("hazlo mejor", media_count=2, clips=SEEN, ask=ask).questions] == ["layout", "additions"]   # an open-ended wish on a recording: the two fixed questions
 
 
 def test_one_question_per_turn_and_never_two_in_one_text():

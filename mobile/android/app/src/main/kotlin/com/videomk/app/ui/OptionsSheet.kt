@@ -129,6 +129,7 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
             // rows: subtitles, narration language, watermark
             VmkGroup(onSheet = true) {
                 VmkRow(stringResource(R.string.create_subtitles), Modifier.testTag("subtitlesRow"), icon = Sym.ClosedCaption, checked = o.captions, onCheckedChange = { composer.updateOptions(o.copy(captions = it)) })
+                VmkRow(stringResource(R.string.create_cold_open), Modifier.testTag("coldOpenRow"), icon = Sym.Bolt, subtitle = stringResource(R.string.create_cold_open_hint), checked = o.coldOpen, onCheckedChange = { composer.updateOptions(o.copy(coldOpen = it)) })
                 Box {
                     VmkRow(stringResource(R.string.create_language), Modifier.testTag("languageRow"), icon = Sym.Language, value = CreatePlatforms.languageLabel(o, caps), trailing = Sym.ExpandMore, onClick = { languageMenu = true }, onClickLabel = stringResource(R.string.create_language_desc))
                     VmkMenu(languageMenu, { languageMenu = false }) {

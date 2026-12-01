@@ -138,8 +138,10 @@ public struct QuoteInputs: Sendable, Equatable {
     /// R283: ask for the Auto length (`target_minutes: "auto"`); `prompt` is the request text, which can name a length ("a 2 minute video"). `minutes` is then only the fallback shown until the answer is in.
     public var auto = false
     public var prompt: String?
-    public init(minutes: Double, resolution: String, style: String? = nil, libraryIDs: [String] = [], libraryChoices: [String: LibraryChoice] = [:], clipIDs: [String] = [], declaredPhotos: Int = 0, declaredVideos: [Double] = [], auto: Bool = false, prompt: String? = nil) {
-        self.auto = auto; self.prompt = prompt
+    /// R333: `cold_open: true` only when the toggle is on.
+    public var coldOpen = false
+    public init(minutes: Double, resolution: String, style: String? = nil, libraryIDs: [String] = [], libraryChoices: [String: LibraryChoice] = [:], clipIDs: [String] = [], declaredPhotos: Int = 0, declaredVideos: [Double] = [], auto: Bool = false, prompt: String? = nil, coldOpen: Bool = false) {
+        self.auto = auto; self.prompt = prompt; self.coldOpen = coldOpen
         self.minutes = minutes; self.resolution = resolution; self.style = style; self.libraryIDs = libraryIDs; self.libraryChoices = libraryChoices; self.clipIDs = clipIDs; self.declaredPhotos = declaredPhotos; self.declaredVideos = declaredVideos
     }
 
@@ -147,6 +149,7 @@ public struct QuoteInputs: Sendable, Equatable {
         var o: [String: Any] = ["target_minutes": auto ? "auto" : (minutes.isFinite ? minutes : CreateOptions.defaultMinutes), "resolution": resolution]
         if auto, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(1500)) }
         if let style { o["style"] = style }
+        if coldOpen { o["cold_open"] = true }
         if !libraryIDs.isEmpty { o["library_media"] = LibraryMediaRequests.entries(libraryIDs, choices: libraryChoices) }
         if !clipIDs.isEmpty { o["video_assets"] = clipIDs }
         if declaredPhotos > 0 || !declaredVideos.isEmpty { o["declared"] = ["photos": declaredPhotos, "videos": declaredVideos.map { $0.isFinite ? ($0 * 10).rounded() / 10 : 0 }] as [String: Any] }
@@ -169,7 +172,7 @@ public enum QuoteRules {
         let look = options.lookChoice.look
         return QuoteInputs(minutes: options.minutes, resolution: options.resolution, style: look == LookChoice.auto ? nil : look,
                            libraryIDs: libraryIDs, libraryChoices: libraryChoices.filter { libraryIDs.contains($0.key) }, clipIDs: readyClipIDs,
-                           declaredPhotos: phonePhotos, declaredVideos: pendingVideoSeconds.map { max(0, min($0 ?? Double(usedSeconds), Double(usedSeconds))) } + pendingWholeSeconds.map { max(0, $0 ?? Double(usedSeconds)) })      // R315: a whole video still on its way is declared at its full length
+                           declaredPhotos: phonePhotos, declaredVideos: pendingVideoSeconds.map { max(0, min($0 ?? Double(usedSeconds), Double(usedSeconds))) } + pendingWholeSeconds.map { max(0, $0 ?? Double(usedSeconds)) }, coldOpen: options.coldOpen == true)      // R315: a whole video still on its way is declared at its full length
     }
 
     /// The server's quote is the price here: `capabilities.quote` says it exists.

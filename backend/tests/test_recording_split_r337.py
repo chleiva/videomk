@@ -72,14 +72,16 @@ def test_the_layout_and_the_orientation_are_read_cleaned_and_kept_only_when_said
     assert edit_intent.clean({"spine": "recording", "layout": "split_right", "orientation": "landscape"}) == {
         "spine": "recording", "voice": None, "captions": None, "dub": None, "illustrate": None, "trim": None, "music": None, "layout": "split_right", "orientation": "landscape"}
     assert "layout" not in edit_intent.clean({"spine": "recording"}) and "orientation" not in edit_intent.clean({"spine": "recording"})   # an object that never spoke of them is what it was
-    assert edit_intent.clean({"layout": "split"})["layout"] == "split_left"                       # a layout alone is an edit that says something
+    assert edit_intent.clean({"layout": "full"})["layout"] == "full" and edit_intent.clean({"layout": "split"})["layout"] == "split_left"                       # a layout alone is an edit that says something
     assert edit_intent.clean(edit_intent.clean({"spine": "recording", "layout": "split_right"})) == edit_intent.clean({"spine": "recording", "layout": "split_right"})   # idempotent
 
 
 def test_the_request_check_names_the_two_fields_without_adding_a_rule():
     shape = intake._EDIT_SHAPE.replace("{{", "{").replace("}}", "}")
-    assert '"layout": "split_left|split_right|split"|null' in shape and '"orientation": "landscape|portrait|square"|null' in shape
-    assert '"layout"' in intake._EDIT_READ and '"orientation"' in intake._EDIT_READ
+    assert '"layout": "split_left|split_right|split|full"|null' in shape and '"orientation": "landscape|portrait|square"|null' in shape and '"motion": true|false|null' in shape
+    assert all(f'"{k}"' in intake._EDIT_READ for k in ("layout", "orientation", "motion"))
+    for phrase in ("a sketch next to me explaining everything", "horizontal", "my video on one side"):   # the owner's own wording is in the reading (the live check on natural phrasings: scripts/split_wish_eval_r337.py)
+        assert phrase in intake._EDIT_READ
     for word in ("must", "never", "always", "credits", "12 minutes", "note"):
         assert word not in intake._EDIT_READ
 
@@ -108,7 +110,9 @@ def test_a_clear_landscape_request_wins_over_the_recordings_own_shape():
     assert rp.pick_aspect(None, 1080, 1920, shapes, None, "landscape") == "16:9"   # the words said "landscape" (the app left the shape out)
     assert rp.pick_aspect(None, 1080, 1920, shapes, "split_left", None) == "16:9"  # a split layout is a landscape layout: nothing is pillarboxed
     assert rp.pick_aspect("16:9", 1080, 1920, shapes, "split_right", None) == "16:9"
-    assert rp.pick_aspect("9:16", 1080, 1920, shapes, "split_left", "landscape") == "9:16"   # a shape chosen in the form (not the default) is the person's own choice and wins
+    assert rp.pick_aspect("9:16", 1080, 1920, shapes, "split_left", "landscape") == "16:9"   # the apps always send the form's shape (9:16 on a phone): the words' own wish overrides it, here, on the server
+    assert rp.pick_aspect("9:16", 1080, 1920, shapes, None, "landscape") == "16:9" and rp.pick_aspect("9:16", 1080, 1920, shapes, "split_right", None) == "16:9"
+    assert rp.pick_aspect("9:16", 1080, 1920, shapes, "full", None) == "9:16" and rp.pick_aspect("16:9", 1080, 1920, shapes, "full", "portrait") == "9:16"   # "full screen" says nothing about the shape by itself
     assert rp.pick_aspect(None, 1920, 1080, shapes, None, "portrait") == "9:16"    # and a wish for vertical beats a landscape recording
     assert rp.pick_aspect(None, 1920, 1080, shapes, None, "square") == "1:1"
     assert rp.pick_aspect(None, 1080, 1920, ("16:9",), None, "portrait") == "16:9"  # a shape that is not on offer is not chosen
@@ -123,7 +127,7 @@ def test_the_plan_of_a_vertical_recording_is_landscape_when_a_split_is_asked_and
     assert plain["aspect"] == "9:16" and "split" not in plain["layers"] and "layout" not in plain
     asked, _ = rp.build_many([rec()], captions="source", orientation="landscape")
     assert asked["aspect"] == "16:9" and "split" not in asked["layers"]            # landscape asked, no layout: the recording is fitted (the old placement rules), not split
-    vertical, vi = rp.build_many([rec()], captions="source", layout="split_left", aspect="9:16")
+    vertical, vi = rp.build_many([rec()], captions="source", layout="split_left", aspect="9:16", orientation="portrait")
     assert vertical["aspect"] == "9:16" and "split" not in vertical["layers"] and vertical["note_key"] == "split_unavailable" and vi["split"]["why"] == "not_landscape"
     assert rp.validate(vertical) == []
 
@@ -428,11 +432,11 @@ def test_a_chunk_that_begins_mid_board_is_reproducible_from_the_plan_alone(monke
     sv = tl["split"]
     k = next(i for i, s in enumerate(tl["scenes"]) if s["start"] > 12.0)                 # a chunk that starts inside board 2
     ct = json.loads(json.dumps(rr.chunk_timeline(tl, k, k + 1)))                          # only what travels to the render function
-    a = rs.BoardTrack(ct["split"]["boards"], ct["split"]["geo"], 960)
-    b = rs.BoardTrack(json.loads(json.dumps(sv["boards"])), sv["geo"], 960)
+    a = rs.BoardTrack(ct["split"]["boards"], ct["split"]["geo"]["board"], 960)
+    b = rs.BoardTrack(json.loads(json.dumps(sv["boards"])), sv["geo"]["board"], 960)
     t = ct["t0"] + 1.3
     assert np.array_equal(a.frame(t), b.frame(t))                                          # the same picture whether the board was built for this chunk alone or for the whole video
-    assert np.array_equal(b.frame(sv["boards"][1]["t0"] + 0.2), rs.BoardTrack(sv["boards"][:2], sv["geo"], 960).frame(sv["boards"][1]["t0"] + 0.2))
+    assert np.array_equal(b.frame(sv["boards"][1]["t0"] + 0.2), rs.BoardTrack(sv["boards"][:2], sv["geo"]["board"], 960).frame(sv["boards"][1]["t0"] + 0.2))
     assert not np.array_equal(b.frame(sv["boards"][1]["t0"] + 1.0), b.frame(sv["boards"][1]["t0"] + 6.0))   # and it does move (the pen writes as the words come)
 
 
@@ -441,7 +445,7 @@ def test_a_board_draws_up_to_its_words_and_changes_gently_between_boards(monkeyp
     p, _ = plan_of(model=True)
     tl = _timeline(p)
     sv = tl["split"]
-    tr = rs.BoardTrack(sv["boards"], sv["geo"], 960, tip=False)
+    tr = rs.BoardTrack(sv["boards"], sv["geo"]["board"], 960, tip=False)
     ink = lambda t: int((tr.frame(t).astype(int).sum(axis=2) < 300).sum())   # noqa: E731 - dark marker pixels on the paper
     b2 = sv["boards"][1]
     marks = [ink(b2["t0"] + x) for x in (rs.TRANSITION_S + 0.1, 3.0, 6.0, 9.0, b2["t1"] - b2["t0"] - 0.3)]
@@ -593,3 +597,64 @@ def test_the_boards_draw_in_step_and_the_headline_stays_clear_of_the_panel(rende
     e0 = np.frombuffer(_png(render["final"], 6.0, f"2:2:{pn['x'] + pn['w'] // 2}:{pn['y'] + 3}"), np.uint8).reshape(2, 2, 3).astype(int)
     bgc = np.array(rs.LOOKS["paper"]["bg_top"])
     assert float(np.abs(c0.mean(axis=(0, 1)) - bgc).max()) < 20 and float(np.abs(e0.mean(axis=(0, 1)) - bgc).max()) > 25
+
+
+# ================================================================================================ 10. one set of names with the questions (R338), the panel motion, the reusable pieces
+def test_the_answer_to_the_layout_question_and_the_typed_wish_are_the_same_fields():
+    from common import ask_effect
+    side = ask_effect.patch_edit(None, [{"id": "layout", "option": "side_by_side"}])
+    assert side["layout"] == "split_left" and side["orientation"] == "landscape" and side["spine"] == "recording"   # "side by side landscape": split, the recording on the left by default
+    full = ask_effect.patch_edit(None, [{"id": "layout", "option": "full_landscape"}])
+    assert full["layout"] == "full" and full["orientation"] == "landscape"
+    vert = ask_effect.patch_edit(None, [{"id": "layout", "option": "full_vertical"}])
+    assert vert["layout"] == "full" and vert["orientation"] == "portrait"
+    assert edit_intent.LAYOUTS == ("split_left", "split_right", "full") and edit_intent.ORIENTATIONS == ("landscape", "portrait", "square")
+    # an offered option is one the engine delivers: side by side -> a split plan, 16:9; full landscape -> the recording in a landscape frame; full vertical -> vertical
+    p, _ = rp.build_many([rec()], captions="source", layout=side["layout"], orientation=side["orientation"], aspect="9:16")
+    assert p["aspect"] == "16:9" and p["layers"]["split"]["side"] == "left"
+    p, _ = rp.build_many([rec()], captions="source", layout=full["layout"], orientation=full["orientation"], aspect="9:16")
+    assert p["aspect"] == "16:9" and "split" not in p["layers"] and "layout" not in p
+    p, _ = rp.build_many([rec()], captions="source", layout=vert["layout"], orientation=vert["orientation"], aspect="16:9")
+    assert p["aspect"] == "9:16" and "split" not in p["layers"]
+
+
+def test_the_panel_motion_is_typed_eased_and_a_pure_function_of_the_videos_time():
+    a = rs.PanelAnim()
+    z0, r0 = a.at(0.0)
+    zm, rm = a.at(a.period_s / 2)
+    assert abs(z0 - (1 + a.MARGIN)) < 1e-9 and abs(zm - (1 + a.MARGIN + a.zoom)) < 1e-9 and abs(r0) < 1e-9     # starts at rest, deepest zoom half a period in
+    ts = [i * 0.1 for i in range(0, 321)]
+    zs = [a.at(t)[0] for t in ts]
+    assert min(zs) >= 1 + a.MARGIN - 1e-9 and max(zs) <= a.max_scale + 1e-9                                       # never smaller than the panel plus the room a rotation needs
+    assert max(abs(zs[i + 1] - zs[i]) for i in range(len(zs) - 1)) < 0.004                                        # slow: a few thousandths of the panel per frame at 10 fps steps
+    assert max(abs(a.at(t)[1]) for t in ts) <= a.rotate_deg + 1e-9
+    corner = math.hypot(1.0, 1.0)   # the picture must cover the panel at the largest turn: a rotated panel-sized rectangle needs (cos + sin * aspect) of room
+    need = math.cos(math.radians(a.rotate_deg)) + math.sin(math.radians(a.rotate_deg)) * 1.2
+    assert 1 + a.MARGIN >= need - 1e-9 and corner > 1
+    assert rs.PanelAnim.of({"zoom": 9, "rotate_deg": -4, "period_s": 1}) == rs.PanelAnim(0.15, 0.0, 6.0) and rs.PanelAnim.of("x") is None and rs.PanelAnim.of({}) == rs.PanelAnim()
+    sc, ro = a.expr(12.5)
+    assert "t+12.500000" in sc and "cos(" in sc and "sin(" in ro      # a chunk's clock starts at 0: its place in the video is added, so cuts into chunks change nothing
+    assert "motion" not in plan_of()[0]["layers"]["split"]                                                        # asked for nothing, nothing moves
+    moving, _ = rp.build_many([rec()], captions="source", layout="split_left", motion=True)
+    assert moving["layers"]["split"]["motion"] == a.to_dict() and rp.validate(moving) == []
+    tl = _timeline(moving)
+    assert tl["split"]["motion"] == a.to_dict() and all(rr.chunk_timeline(tl, k, k + 1)["split"]["motion"] == a.to_dict() for k in range(len(tl["scenes"])))
+    assert {c["hash"] for c in rr.chunk_plan(tl)}.isdisjoint({c["hash"] for c in rr.chunk_plan(_timeline(plan_of()[0]))})   # a moving panel is another picture
+    bad = copy.deepcopy(moving)
+    bad["layers"]["split"]["motion"] = "spin"
+    assert any("motion" in e for e in rs.validate(bad))
+
+
+def test_the_pieces_take_typed_arguments_a_composer_can_call():
+    g = rs.geometry("right", False)
+    r = rs.Region.of(g["panel"])
+    assert r.scaled(0.5) == (r.x // 2 // 2 * 2 if False else int(round(r.x * 0.5)) // 2 * 2, int(round(r.y * 0.5)) // 2 * 2, int(round(r.w * 0.5)) // 2 * 2, int(round(r.h * 0.5)) // 2 * 2)
+    props = {"src_start": 0.0, "frames": 30, "fit": "fill"}
+    fill = rs.panel_graph(props, {"mode": "fill", "x": 0.0, "y": 0.08, "w": 1.0, "h": 0.5}, 826, 856, 30, "p0")
+    assert fill.startswith("[0:v]fps=30:start_time=0,crop=") and fill.endswith("[p0]") and "rotate" not in fill
+    moving = rs.panel_graph(props, {"mode": "fill", "x": 0.0, "y": 0.08, "w": 1.0, "h": 0.5}, 826, 856, 30, "p0", rs.PanelAnim(), 12.5)
+    assert "eval=frame" in moving and "rotate=a=" in moving and "crop=826:856:" in moving and "t+12.500000" in moving and moving.endswith("[p0]")
+    fit = rs.panel_graph(props, {"mode": "fit"}, 826, 856, 30, "p0", rs.PanelAnim(), 0.0)
+    assert "gblur" in fit and "rotate=a=" in fit                                                                    # the same motion on a picture shown whole over its blurred copy
+    track = rs.BoardTrack([], rs.Region(930, 168, 934, 856), 960)
+    assert (track.w, track.h) == (466, 428)                                                                         # a Region (or its dict) is all a board needs to know about where it is

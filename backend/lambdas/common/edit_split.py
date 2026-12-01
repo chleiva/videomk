@@ -9,10 +9,15 @@ A key is present only when it was said, so an edit object that never spoke of th
 """
 from typing import Any, Dict, Optional
 
-LAYOUTS = ("split_left", "split_right")
+SPLITS = ("split_left", "split_right")
+LAYOUTS = SPLITS + ("full",)                      # full = the recording fills the frame (R338's answer "full screen")
 ORIENTATIONS = ("landscape", "portrait", "square")
 DEFAULT_SIDE = "split_left"                       # a layout asked with no side: the recording on the left
 ASPECT_OF = {"landscape": "16:9", "portrait": "9:16", "square": "1:1"}
+
+
+def is_split(v: Any) -> bool:
+    return clean_layout(v) in SPLITS
 
 
 def clean_layout(v: Any) -> Optional[str]:
@@ -38,6 +43,8 @@ def clean_into(raw: Dict[str, Any], out: Dict[str, Any]) -> None:
     ori = clean_orientation(raw.get("orientation"))
     if ori:
         out["orientation"] = ori
+    if isinstance(raw.get("motion"), bool):
+        out["motion"] = raw["motion"]
 
 
 def fields_of(state: Any) -> Dict[str, Any]:

@@ -93,6 +93,7 @@ export const FALLBACK_CAPS: Capabilities = {
 
 export interface Form {
   text: string; platform: string; aspect: string; resolution: string; minutes: number; captions: boolean; language: string;
+  coldOpen?: boolean;   // "Start with the best moment": off by default; `cold_open: true` is sent only when on
   look: Look; scenes: SceneStyle; watermark: WatermarkChoice | null;   // look (the colour theme) auto and scenes auto send nothing; watermark null = the saved default applies (nothing is sent)
   pick: LookChoice;   // the video look chosen in the picker: Auto sends nothing
 }
@@ -190,6 +191,7 @@ export function buildOptions(f: Form, c: Capabilities, live: boolean, ctx?: Look
     platform: f.platform, aspect: f.aspect, resolution: f.resolution, captions: f.captions, language: f.language, target_minutes: f.minutes,
     ...(f.look !== "auto" && colorsApply(f.pick, c.looks) ? { theme: f.look } : {}),   // a look that is drawn on paper (Whiteboard) ignores Colors: a kept choice is not sent (R197)
     ...(c.looks ? lookRequest(f.pick, c.looks, ctx) : f.scenes !== "auto" ? { style: f.scenes } : {}),   // the picker replaces the older `style`: with it only look, cast, extras are sent
+    ...(f.coldOpen === true ? { cold_open: true } : {}),   // never sent as false
     ...(f.watermark && c.watermark ? { watermark: { mode: f.watermark } } : {}),   // only when the person changed it for this video: otherwise the saved default applies
   };
 }

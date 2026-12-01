@@ -9,7 +9,7 @@ import os
 import re
 from typing import Any, Dict, Optional
 
-from common import first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
+from common import ask_effect, first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -94,6 +94,19 @@ def _clips(user_id: str, body: Dict[str, Any]) -> list:
         return ([dict(UNREAD) for _ in range(sent)] + pending)[:vidup.MAX_IDS_PER_VIDEO]
 
 
+def _remember_answers(user_id: str, prompt: str, answers: list, base: Optional[Dict[str, Any]] = None) -> None:
+    """R338: the answers to the recording questions become typed fields of the kept edit reading (`orientation`, `layout`, `captions`, `trim` ...), so Create and the quote use them. Never fails the request."""
+    if not any(a.get("id") in ask_effect.IDS for a in answers):
+        return
+    try:
+        from common import edit_memo
+        if base is None:
+            base = edit_memo.get(user_id, prompt)[1]
+        edit_memo.put(user_id, prompt, ask_effect.patch_edit(base, answers), overwrite=True)
+    except Exception:   # noqa: BLE001
+        logger.exception("brief answers not kept")
+
+
 def library_id(value: Any) -> bool:
     return isinstance(value, str) and bool(_LIB_ID_RE.match(value))
 
@@ -142,6 +155,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     # Round two with only option taps (no free text) changes nothing about the request that was already checked in round one: skip the model, build the brief.
     # (generate checks the request itself again, so skipping the first call cannot bypass anything.)
     if answers and not intake.free_text(answers):
+        _remember_answers(user_id, prompt, answers)
         return _ok(brief, _look(prompt, options, media_count, note_lang))
 
     app_lang = i18n.explicit_locale(event)
@@ -150,7 +164,9 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
                 media_count, len(clips), sum(1 for c in clips if not c.get("lines") and not c.get("summary")), (chk.unsupported or {}).get("kind"))   # counts and flags only, never the words (R314: what the gate was told is attached)
     if chk.block:
         return json_response(200, intake.stop(user_id, chk, prompt, lang))
-    if chk.source == "model":   # R314: what the check read about the person's recording (typed; "nothing" too) is kept for these words for half an hour, so the quote and Create agree on the route (common/edit_memo.py)
+    if answers and chk.source == "model" and any(a.get("id") in ask_effect.IDS for a in answers):   # R338: round two with free text: the model's reading of the words plus the typed effect of the taps
+        _remember_answers(user_id, prompt, answers, base=chk.edit)
+    elif chk.source == "model":   # R314: what the check read about the person's recording (typed; "nothing" too) is kept for these words for half an hour, so the quote and Create agree on the route (common/edit_memo.py)
         from common import edit_memo
         edit_memo.put(user_id, prompt, chk.edit)
     if chk.unsupported:

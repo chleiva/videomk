@@ -18,6 +18,8 @@ import math
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from common import edit_split   # R337
+
 KIND = "recording"
 PLANNER = "recording"
 SOURCE_ID = "R1"
@@ -154,7 +156,7 @@ def clean_words(words: Any, duration: float) -> List[Word]:
     return [w for w in out if w[1] > w[0]]
 
 
-def words_in_output(words: Sequence[Word], spine: Sequence[Dict[str, Any]], src: str = SOURCE_ID) -> List[Dict[str, Any]]:
+def words_in_output(words: Sequence[Word], spine: Sequence[Dict[str, Any]], src: str = SOURCE_ID, repeats: bool = False) -> List[Dict[str, Any]]:
     """Every word that is still in the video, at OUTPUT times, tagged with its spine entry: {seg, t0, t1, text, spk}. A word belongs to the entry that holds its middle (a word a cut goes through is kept by
     one side, clipped to it, never shown on both)."""
     out: List[Dict[str, Any]] = []
@@ -166,7 +168,8 @@ def words_in_output(words: Sequence[Word], spine: Sequence[Dict[str, Any]], src:
             pieces = [p for p in spans_to_output([e], src, float(w[0]), float(w[1]))]
             if pieces:
                 out.append({"seg": i, "t0": pieces[0][1], "t1": max(pieces[0][1], pieces[0][2]), "text": w[2], "spk": w[3] if len(w) > 3 else ""})
-            break
+            if not repeats:
+                break   # (R333 `repeats`: a cold open plays one sentence twice, so a word can belong to two entries and is shown in both)
     out.sort(key=lambda x: (x["t0"], x["t1"]))
     return out
 
@@ -546,8 +549,8 @@ def _cut_parts(srcs: Sequence[Dict[str, Any]], words_by: Dict[str, List[Word]], 
 
 def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "source", aspect: Optional[str] = None, ready_aspects: Sequence[str] = ASPECTS, ask: Optional[Ask] = None,
                screen: Optional[Callable[[str], Any]] = None, prompt: str = "", locale: str = "en", note: Optional[str] = None, default_title: str = "", trim: Optional[Dict[str, Any]] = None,
-               framing: Optional[str] = None, energy: Optional[Dict[str, Sequence[float]]] = None, layout: Optional[str] = None, orientation: Optional[str] = None,
-               board_ask: Optional[Ask] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+               framing: Optional[str] = None, energy: Optional[Dict[str, Sequence[float]]] = None, directed_spine: Optional[Sequence[Dict[str, Any]]] = None, layout: Optional[str] = None,
+               orientation: Optional[str] = None, board_ask: Optional[Ask] = None, motion: Any = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """recording.json of each recording, in the order attached -> (the plan's own fields, info). `captions`: None (no subtitles), "source" (the language spoken) or a language of CAPTION_LANGUAGES.
     `note`: the note key Create already chose (kept unless the plan has a more important thing to say). `trim` (the typed edit intent: {mode: clean | highlights, target_s?, fillers?}): the recordings
     are CUT (engine/recording_cut.py: dead air and fillers, or the best parts) and joined; without it each is kept whole. `framing`: "fill" | "fit" | None (how a recording of another shape fills
@@ -563,7 +566,14 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
     langs = {s["language"] for s in srcs if s["language"]}
     spoken = next(iter(langs)) if len(langs) == 1 else ("mixed" if langs else "")   # recordings in different languages: no single "spoken language" to translate from
     trim = trim if isinstance(trim, dict) and trim.get("mode") in ("clean", "highlights") else None
-    spine, cut = _cut_parts(srcs, words_by, trim, energy)
+    if directed_spine and len(srcs) == 1:   # R333: the edit director's own cuts (pauses, fillers, a cold open): its source ranges, put on the frame grid; `trim` is not used with it (the caller never passes both)
+        from . import recording_cut as rc
+        spine = rc.spine_of([(srcs[0]["id"], [(float(e["src_start"]), float(e["src_end"])) for e in directed_spine], float(srcs[0]["duration"]))], "directed")
+        cut = {"mode": "directed", "cuts": max(0, len(spine) - 1), "fillers": 0, "removed_s": round(float(srcs[0]["duration"]) - rc.stats_of(spine)["seconds"], 3), "pieces": len(spine),
+               "source_s": round(float(srcs[0]["duration"]), 3), "seconds": rc.stats_of(spine)["seconds"]}
+    else:
+        directed_spine = None
+        spine, cut = _cut_parts(srcs, words_by, trim, energy)
     info: Dict[str, Any] = {"words": n_words, "cues": 0, "translated": False, "translation_error": "", "aspect": shape, "cut": cut, "sources": len(srcs)}
     layers: Dict[str, Any] = {}
     note_key = note
@@ -580,7 +590,7 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
     elif want:
         rows: List[Dict[str, Any]] = []
         for s in srcs:
-            rows += words_in_output(words_by[s["id"]], spine, s["id"])
+            rows += words_in_output(words_by[s["id"]], spine, s["id"], repeats=bool(directed_spine))
         rows.sort(key=lambda x: (x["t0"], x["t1"]))
         cues = build_cues(rows, spine, shape)
         errs = validate_cues(cues, spine, shape, "speech")
@@ -617,17 +627,17 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
                             "beats": [], "sources": srcs, "spine": spine, "layers": layers, "duration": spine_end(spine), "aspect": shape, "captions": bool(layers.get("captions"))}
     if framing in ("fill", "fit"):
         plan["framing"] = framing
-    if trim:
+    if trim or directed_spine:
         plan["cut"] = cut
     if note_key:
         plan["note_key"] = note_key
-    if layout:   # R337 hook: the split layout (engine/recording_split.py): boards that explain what is said, beside the recording. A layout that cannot be made leaves the plan as it was, with one line.
+    if edit_split.is_split(layout):   # R337 hook: the split layout (engine/recording_split.py): boards that explain what is said, beside the recording. A layout that cannot be made leaves the plan as it was, with one line.
         from . import recording_split
         rows_all: List[Dict[str, Any]] = []
         for s in srcs:
             rows_all += words_in_output(words_by[s["id"]], spine, s["id"])
         rows_all.sort(key=lambda x: (x["t0"], x["t1"]))
-        info["split"] = recording_split.attach_plan(plan, rows_all, layout, ask=board_ask, screen=screen, prompt=prompt, default_title=default_title)
+        info["split"] = recording_split.attach_plan(plan, rows_all, layout, motion=motion, ask=board_ask, screen=screen, prompt=prompt, default_title=default_title)
         note_key = plan.get("note_key")
     info["note"] = note_key
     return plan, info
