@@ -9,6 +9,7 @@ from PIL import Image
 
 from . import media
 from . import music as music_mod
+from . import music_pick
 from .audio import MIX_SR, SFX_KINDS, SR, build_clip_audio_track, build_narration, build_sfx_track, level_speech, write_wav
 from .renderer import Renderer
 from .timeline import GOP_SECONDS
@@ -75,7 +76,7 @@ def make_audio(
     out_path: str,
     *,
     music_path: Optional[str] = None,
-    music_volume: float = 0.2,
+    music_volume: Optional[float] = None,   # None: by mode (music_pick.music_volume_for: 0.2 calm, higher in the dynamic mode)
     track_loader: Optional[Callable[[str], Any]] = None,
     clip_audio_loader: Optional[Callable[[str], Any]] = None,
     recording_source: Optional[Callable[[Dict[str, Any]], str]] = None,
@@ -122,7 +123,7 @@ def make_audio(
             if items:
                 clip_wav = os.path.join(tmp, "clipaudio.wav")
                 write_wav(clip_wav, build_clip_audio_track(items, duration), MIX_SR, channels=2)
-        media.mix_audio(nar, music_path, sfx, out_path, duration=duration, music_volume=music_volume, swells=swells, loudness_lufs=TARGET_LUFS, clip_wav=clip_wav)
+        media.mix_audio(nar, music_path, sfx, out_path, duration=duration, music_volume=music_pick.music_volume_for(timeline.get("motion_style") or timeline.get("mode")) if music_volume is None else music_volume, swells=swells, loudness_lufs=TARGET_LUFS, clip_wav=clip_wav)
 
 
 def preview_gif(video_path: str, out_gif: str, duration: float, width: int = 320) -> bool:

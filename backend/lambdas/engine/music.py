@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, Optional, Sequence
 
 import numpy as np
 
-from . import library
+from . import library, music_pick
 
 SR = 44100
 XFADE_S = 2.6          # crossfade between two tracks
@@ -24,6 +24,8 @@ def resolve(plan_music: Optional[Dict[str, Any]], scene_starts: Sequence[float],
     if not library.ID_RE.match(track):
         return None
     segs = [{"start": 0.0, "track": track}]
+    if isinstance(pm.get("grid"), dict) and pm["grid"].get("beats"):   # R342: the track's beat grid (dynamic mode), so the audio loops on the beat
+        segs[0]["grid"] = {k: pm["grid"][k] for k in ("beats", "downbeats") if isinstance(pm["grid"].get(k), list)}
     for ch in (pm.get("changes") or [])[: MAX_SEGMENTS - 1]:
         try:
             start = float(scene_starts[int(ch["beat"]) - 1])
@@ -63,7 +65,12 @@ def render(spec: Optional[Dict[str, Any]], duration: float, track_loader: Option
         if recorded is None:
             logging.warning("music track %s is unavailable: another track of this video stands in", s["track"])
             recorded = usable[0]
-        seg = library.segment_audio(recorded, hi - lo)
+        grid = s.get("grid") if isinstance(s.get("grid"), dict) and s.get("track") in loaded and loaded.get(s["track"]) is not None else None
+        if grid and grid.get("beats"):   # R342 (dynamic mode): a track with a beat grid is looped on bar lines, so the music stays on the beat the cuts snap to
+            lay = music_pick.loop_layout({**grid, "seconds": recorded.shape[0] / SR}, hi - lo)
+            seg = music_pick.render_layout(library.level(recorded), lay, hi - lo) if lay["grid"] else library.segment_audio(recorded, hi - lo)
+        else:
+            seg = library.segment_audio(recorded, hi - lo)
         m = seg.shape[0]
         env = np.ones(m, np.float32)
         x = int(XFADE_S * SR)
