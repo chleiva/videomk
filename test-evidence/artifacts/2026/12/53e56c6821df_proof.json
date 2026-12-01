@@ -1,0 +1,78 @@
+{
+ "note": "invented figure only; USD 0 (no AWS, no model API)",
+ "machine": "this Mac (Apple silicon), LiteRT CPU, other agents may load it",
+ "person": {
+  "frames": 180,
+  "iou_mean": 0.974,
+  "iou_median": 0.974,
+  "iou_p10": 0.962,
+  "iou_min": 0.938,
+  "stats": {
+   "mode": "person",
+   "frames": 180,
+   "fps": 30.0,
+   "size": [
+    270,
+    480
+   ],
+   "model": "selfie_segmenter.tflite",
+   "warmup": 0,
+   "model_ms": 1.69,
+   "total_ms_per_frame": 4.16,
+   "total_s": 0.748
+  }
+ },
+ "key": {
+  "frames": 180,
+  "iou_mean": 0.978,
+  "iou_median": 0.978,
+  "iou_p10": 0.978,
+  "iou_min": 0.977,
+  "stats": {
+   "mode": "key",
+   "color": [
+    16,
+    189,
+    52
+   ],
+   "spread": 0.0,
+   "size": [
+    270,
+    480
+   ],
+   "total_s": 0.239
+  }
+ },
+ "throughput": {
+  "1080x1920": {
+   "frames": 180,
+   "fps": 144.9,
+   "ms_per_frame": 6.9,
+   "model_ms": 1.79,
+   "mask_size": [
+    404,
+    720
+   ]
+  },
+  "720x1280": {
+   "frames": 180,
+   "fps": 148.4,
+   "ms_per_frame": 6.74,
+   "model_ms": 1.77,
+   "mask_size": [
+    404,
+    720
+   ]
+  },
+  "1920x1080": {
+   "frames": 180,
+   "fps": 163.3,
+   "ms_per_frame": 6.12,
+   "model_ms": 1.02,
+   "mask_size": [
+    720,
+    404
+   ]
+  }
+ }
+}

@@ -67,9 +67,11 @@ CORNER = 30
 SHADOW = (26, 0.30, 14)                 # blur radius, opacity, y offset (design units)
 LOOKS: Dict[str, Dict[str, Any]] = {
     # a look is colours only; the board card keeps the whiteboard's own paper (engine/whiteboard/board.PAPER) so a later look (studio, night, neon) changes these numbers and the card paper, nothing else
+    "lightboard": {"bg_top": (0, 0, 0), "bg_bottom": (0, 0, 0), "headline": (238, 238, 238), "rule": (222, 74, 52), "shadow": (0, 0, 0)},
     "paper": {"bg_top": (240, 236, 228), "bg_bottom": (226, 221, 211), "headline": (34, 36, 42), "rule": (222, 74, 52), "shadow": (40, 34, 24)},
 }
 DEFAULT_LOOK = "paper"
+LIGHTBOARD_LOOK = "lightboard"          # R344: black ground for a cut-out person (colours only; the neon board look of R325 changes the board card, not this)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -271,7 +273,7 @@ def headline_of(rows: Sequence[Row], prompt: str = "", default: str = "") -> str
     return h if len(h) <= HEADLINE_CHARS else (h[:HEADLINE_CHARS].rsplit(" ", 1)[0] or h[:HEADLINE_CHARS]).rstrip(" ,;:-")
 
 
-def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motion: Any = None, ask: Optional[Ask] = None, screen: Optional[Callable[[str], Any]] = None, prompt: str = "", default_title: str = "",
+def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motion: Any = None, cutout: Any = None, ask: Optional[Ask] = None, screen: Optional[Callable[[str], Any]] = None, prompt: str = "", default_title: str = "",
                 drawer: Optional[Callable[[str], Optional[str]]] = None) -> Dict[str, Any]:
     """Adds `layers.split` (and `layout`) to a recording plan, in place. -> info {boards, source, model, why, joined}. On any reason the layout cannot be made (not landscape, no speech, under MIN_SPLIT_S) the plan is
     left as it was and `note_key` says so (one line). Never raises for content: a board that cannot be built is the keyword board, and a part whose board would hold fewer than MIN_ITEMS meaningful items is JOINED
@@ -339,9 +341,10 @@ def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motio
         a["t1"] = b["t0"]
     boards[-1]["t1"] = round(float(plan["duration"]), 3)
     plan["layout"] = lay
-    plan["layers"][LAYER] = {"side": "left" if lay == "split_left" else "right", "look": DEFAULT_LOOK, "headline": headline_of(rows, prompt, default_title or plan.get("title") or ""),
+    cut = edit_split.clean_cutout(cutout)   # R344: the typed `edit.cutout` (off | key | person): the person is cut out of their video's background and stands on black beside the board
+    plan["layers"][LAYER] = {"side": "left" if lay == "split_left" else "right", "look": LIGHTBOARD_LOOK if cut != "off" else DEFAULT_LOOK, "headline": headline_of(rows, prompt, default_title or plan.get("title") or ""),
                              "boards": boards, "source": "model" if from_model else "keywords", "model_usd": float(minfo.get("est_usd") or 0.0) if minfo.get("calls") else 0.0,
-                             **({"motion": PanelAnim().to_dict()} if motion is True else {})}   # the typed `edit.motion`: the recording panel zooms and turns a little (PanelAnim), only when asked
+                             **({"motion": PanelAnim().to_dict()} if motion is True else {}), **({"cutout": cut} if cut != "off" else {})}   # the typed `edit.motion`: the recording panel zooms and turns a little (PanelAnim), only when asked
     info.update(boards=len(boards), source=plan["layers"][LAYER]["source"])
     return info
 
@@ -360,6 +363,8 @@ def validate(plan: Dict[str, Any]) -> List[str]:
         errs.append("split: headline")
     if "motion" in sp and PanelAnim.of(sp["motion"]) is None:
         errs.append("split: motion")
+    if "cutout" in sp and sp["cutout"] not in ("key", "person"):
+        errs.append("split: cutout")
     bs = sp.get("boards")
     if not isinstance(bs, list) or not 1 <= len(bs) <= MAX_BOARDS:
         return errs + ["split: board count"]
@@ -550,6 +555,7 @@ def attach_timeline(plan: Dict[str, Any], sources: Dict[str, Dict[str, Any]], wi
     panels = {sid: panel_crop(int(s["w"]), int(s["h"]), pn["w"], pn["h"]) for sid, s in sources.items()}
     view = {"geo": geo, "headline": sp["headline"], "boards": [{"t0": float(b["t0"]), "t1": float(b["t1"]), "props": b["props"]} for b in sp["boards"]], "panels": panels,
             **({"motion": PanelAnim.of(sp["motion"]).to_dict()} if PanelAnim.of(sp.get("motion")) else {}),
+            **({"cutout": sp["cutout"]} if sp.get("cutout") in ("key", "person") else {}),
             **({"inserts": clean_inserts(sp["inserts"], duration)} if sp.get("inserts") else {}), **({"holds": clean_holds(sp["holds"], duration)} if sp.get("holds") else {})}
     return {"view": view, "pages": pages}
 
@@ -577,6 +583,7 @@ def timeline_view(tl: Dict[str, Any], a: float, d: float, src: Optional[str]) ->
         for b in _boards_for(v, h["t0"], 0.01):
             boards.setdefault(b["i"], b)
     return {"geo": v["geo"], "headline": v["headline"], "boards": [boards[i] for i in sorted(boards)], "panels": {src or "": v["panels"].get(src or "")}, **({"motion": v["motion"]} if v.get("motion") else {}),
+            **({"cutout": v["cutout"]} if v.get("cutout") else {}),
             **({"inserts": ins} if ins else {}), **({"holds": hol} if hol else {})}
 
 
@@ -732,18 +739,81 @@ def panel_graph(props: Dict[str, Any], crop: Dict[str, Any], pw: int, ph: int, f
     return f"[0:v]fps={fps}:start_time=0,scale={pw}:{ph}:flags=lanczos{opts}{tail}[{label}]"
 
 
+MATTE_CHOKE = 0.08   # share of alpha (0..1) pulled out of the mask's low end: the fringe where the old background still shows through a soft edge is dropped, the rest is stretched back to 1
+
+
+def matte_mask_graph(pw: int, ph: int, fps: int, seconds: float, in_label: str = "3:v", out_label: str = "mkm", choke: float = MATTE_CHOKE) -> str:
+    """The graph from the person's alpha video (a grey H.264, span-aligned) to the panel-sized mask `[out_label]`: scaled to the panel with a soft filter, the choke, held on its last frame."""
+    c = int(round(255 * max(0.0, min(0.5, choke))))
+    lut = f",lut=y='clip((val-{c})*255/{255 - c},0,255)'" if c else ""
+    return f"[{in_label}]fps={fps},scale={pw}:{ph}:flags=bicubic,format=gray{lut},tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f}[{out_label}]"
+
+
+def matte_over(bg: np.ndarray, panel: np.ndarray, alpha: np.ndarray, xy: Tuple[int, int] = (0, 0), *, choke: float = MATTE_CHOKE, feather: float = 0.0) -> np.ndarray:
+    """R344, the contract of the cut-out in pixels: lay the person's `panel` (RGB uint8 h x w x 3, the video frame at its OWN shape, never cropped) over `bg` (the board's background: black or the board look, RGB uint8) at `xy`
+    through `alpha` (uint8 h x w, the mask frame), with a soft edge (`choke` then an optional Gaussian `feather` in px). -> a new RGB uint8 frame. The ffmpeg render (segment_graph with `matte`) does the same per frame; this
+    is the reference the tests hold it to, and what any Python-side layer (a poster, a cover) calls."""
+    out = bg.copy()
+    h, w = panel.shape[:2]
+    x, y = int(xy[0]), int(xy[1])
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(out.shape[1], x + w), min(out.shape[0], y + h)
+    if x1 <= x0 or y1 <= y0:
+        return out
+    a = alpha.astype(np.float32) / 255.0
+    if choke > 0:
+        a = np.clip((a - choke) / (1.0 - choke), 0.0, 1.0)
+    if feather > 0:
+        a = np.asarray(Image.fromarray((a * 255 + 0.5).astype(np.uint8), mode="L").filter(ImageFilter.GaussianBlur(feather)), np.float32) / 255.0
+    a = a[y0 - y:y1 - y, x0 - x:x1 - x, None]
+    fg = panel[y0 - y:y1 - y, x0 - x:x1 - x].astype(np.float32)
+    out[y0:y1, x0:x1] = (out[y0:y1, x0:x1].astype(np.float32) * (1.0 - a) + fg * a + 0.5).astype(np.uint8)
+    return out
+
+
+def panel_alpha(src: str, mode: str, *, start: float = 0.0, duration: Optional[float] = None, out: Optional[str] = None) -> str:
+    """THE CONTRACT with the neon look: the person's mask for `src` -> the path of a grey H.264 video (frame-aligned with the span [start, start + duration) of `src`, working size, the picture's own shape).
+    `mode` is the typed `edit.cutout`: "person" (segmentation model) or "key" (flat backdrop keyed). The caller deletes the file. Raises matting.MattingError (the caller keeps the plain panel)."""
+    from . import matting
+
+    path = out or tempfile.mkstemp(prefix="alpha_", suffix=".mp4")[1]
+    matting.make_mask(src, path, mode, start=start, duration=duration)
+    return path
+
+
+def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp: str) -> Optional[Dict[str, Any]]:
+    """The cut-out of a split chunk: -> {"path": mask video, "despill": ffmpeg filter or "", "stats": ...} for the typed `cutout` of the view, or None when it is off or cannot be made (the plain rounded panel then)."""
+    mode = sv.get("cutout")
+    if mode not in ("key", "person"):
+        return None
+    from . import matting
+
+    path = os.path.join(tmp, "alpha.mp4")
+    try:
+        stats = matting.make_mask(source, path, mode, start=start, duration=seconds + 0.1)
+    except matting.MattingError as e:
+        log.warning("CUTOUT_UNAVAILABLE mode=%s reason=%s", mode, e)
+        return None
+    return {"path": path, "despill": matting.despill_chain(tuple(stats["color"])) if mode == "key" else "", "stats": stats}
+
+
 def segment_graph(props: Dict[str, Any], crop: Dict[str, Any], panel_xy: Tuple[int, int, int, int], *, seconds: float, fade_at: Optional[float], tags: Dict[str, str], fps: int = 30,
-                  anim: Optional[PanelAnim] = None, t0: float = 0.0, inserts: Sequence[Dict[str, Any]] = ()) -> str:
-    """The whole graph of a split chunk, ending in `[v]`. Inputs: 0 the original, 1 the raw RGB frames of everything but the recording, 2 the panel's corner mask."""
+                  anim: Optional[PanelAnim] = None, t0: float = 0.0, inserts: Sequence[Dict[str, Any]] = (), matte: Optional[Dict[str, Any]] = None) -> str:
+    """The whole graph of a split chunk, ending in `[v]`. Inputs: 0 the original, 1 the raw RGB frames of everything but the recording, 2 the panel's corner mask, and (R344, only with `matte`) 3 the person's alpha
+    video: then the panel is the person cut out (no rounded card), its alpha is that mask, over the board's ground."""
     from . import recording_render as rr
 
     px, py, pw, ph = panel_xy
-    g = [panel_graph(props, crop, pw, ph, fps, "p0"),
-         f"[p0]tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f},format=yuv420p[p1]",
-         "[p1][2:v]alphamerge[pan0]" if not inserts else
-         f"color=c=white:s=16x16:r={fps},format=gray,geq=lum='255*{panel_factor_expr(inserts, t0)}',scale={pw}:{ph}:flags=bilinear,format=gray[fac];"
-         "[2:v]format=gray[mk];[mk][fac]blend=all_expr='A*B/255':shortest=1[mk2];[p1][mk2]alphamerge[pan0]",
-         "[1:v]scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p[base]"]
+    g = [panel_graph(props, crop, pw, ph, fps, "q0" if matte else "p0")]
+    mk_in = "[2:v]"
+    if matte:
+        g.append(f"[q0]{matte['despill']}[p0]" if matte.get("despill") else "[q0]null[p0]")
+        g.append(matte_mask_graph(pw, ph, fps, seconds, "3:v", "mkm", choke=float(matte.get("choke", MATTE_CHOKE))))
+        mk_in = "[mkm]"
+    g += [f"[p0]tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f},format=yuv420p[p1]",
+          f"[p1]{mk_in}alphamerge[pan0]" if not inserts else
+          f"color=c=white:s=16x16:r={fps},format=gray,geq=lum='255*{panel_factor_expr(inserts, t0)}',scale={pw}:{ph}:flags=bilinear,format=gray[fac];"
+          f"{mk_in}format=gray[mk];[mk][fac]blend=all_expr='A*B/255':shortest=1[mk2];[p1][mk2]alphamerge[pan0]",
+          "[1:v]scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p[base]"]
     if anim and anim.zoom > 0:   # R354: the whole card (picture and rounded corners) breathes a little, centred on its place; nothing inside it is cropped
         sc = anim.expr(t0)
         g.append(f"[pan0]scale=w='trunc({pw}*{sc}/2)*2':h='trunc({ph}*{sc}/2)*2':eval=frame:flags=bicubic[pan]")
@@ -863,12 +933,14 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
     with tempfile.TemporaryDirectory() as tmp:
         mask = os.path.join(tmp, "mask.png")
         mask_png(mask, pw, ph, max(2, int(round(CORNER * s))))
+        matte = matte_for(sv, source, float(props["src_start"]), n / float(fps), tmp)   # R344: this chunk's own span of the person's alpha (None = off, or it could not be made: the plain panel)
         cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *rr.input_args(source), "-ss", f"{float(props['src_start']):.6f}", "-i", source,
                "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "pipe:0",
                "-loop", "1", "-framerate", str(fps), "-t", f"{n / float(fps) + 2.0:.3f}", "-i", mask,
+               *(["-i", matte["path"]] if matte else []),
                "-filter_complex", segment_graph(props, crop, (px, py, pw, ph), seconds=n / float(fps), fade_at=fade_at, tags=rr.reference_tags(), fps=fps, anim=PanelAnim.of(sv.get("motion")),
-                                          t0=float(ct.get("t0") or 0.0) + f0 / float(fps), inserts=sv.get("inserts") or ()),
+                                          t0=float(ct.get("t0") or 0.0) + f0 / float(fps), inserts=sv.get("inserts") or (), matte=matte),
                "-map", "[v]", "-an", "-sn", "-dn", "-frames:v", str(n),
                *media.segment_encoder_args(gop=fps * 2, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"], start_time=0.0), out_path]
         rr._run(cmd, layer_frames(ct, size, f0, f1, draft))
-    return {"frames": n, "split": True}
+    return {"frames": n, "split": True, **({"cutout": matte["stats"]["mode"]} if matte else {})}

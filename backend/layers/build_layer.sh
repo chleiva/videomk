@@ -12,8 +12,8 @@ if [ ${#layers[@]} -eq 0 ]; then layers=(engine_deps); fi
 
 ARCH="${ARCH:-x86_64}"
 case "$ARCH" in
-  x86_64) PLATFORMS=(--platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64); SUFFIX="" ;;
-  arm64|aarch64) PLATFORMS=(--platform manylinux2014_aarch64 --platform manylinux_2_28_aarch64); SUFFIX="_arm64" ;;
+  x86_64) PLATFORMS=(--platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 --platform manylinux_2_27_x86_64); SUFFIX="" ;;
+  arm64|aarch64) PLATFORMS=(--platform manylinux2014_aarch64 --platform manylinux_2_28_aarch64 --platform manylinux_2_27_aarch64); SUFFIX="_arm64" ;;
   *) echo "ARCH must be x86_64 or arm64"; exit 1 ;;
 esac
 
@@ -41,6 +41,8 @@ for src in "${layers[@]}"; do
       --target "$layer/python" \
       -r "$src/requirements-nodeps.txt"
   fi
+  # A layer that keeps only part of what it installs says so in `<layer>/prune.sh` (called with the python/ folder; matting_deps keeps the 5 modules and 2 libraries the LiteRT CPU interpreter loads).
+  if [ -f "$src/prune.sh" ]; then bash "$src/prune.sh" "$layer/python"; fi
   # Trim what Lambda never needs (the unzipped limit for function + layers is 250 MB).
   find "$layer/python" -type d \( -name __pycache__ -o -name tests -o -name test \) -prune -exec rm -rf {} + 2>/dev/null || true
   find "$layer/python" -name '*.pyi' -delete
