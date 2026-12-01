@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from common import failure_kinds
-from lv import digest as D, digest_passes as DP, digest_store as DS, jobs, s3store, stt as lvstt, stt_chunks, chunks as lvchunks, scenes as lvscenes
+from lv import digest as D, digest_passes as DP, digest_store as DS, face_pass, jobs, s3store, stt as lvstt, stt_chunks, chunks as lvchunks, scenes as lvscenes
 import lv_handlers as H
 
 logger = logging.getLogger()
@@ -252,7 +252,8 @@ def describe(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
             H.s3c().put_object(Bucket=H.bucket(), Key=key, Body=DP.jpeg(images[have[len(have) // 2]]), ContentType="image/jpeg")
         kept.append({"k": k, "n": w["n"], "start_s": w["start_s"], "end_s": w["end_s"], "seen": w["seen"], "interest": w.get("interest"), "quality": w.get("quality"), "score": w.get("score"), "speech_frac": w.get("speech_frac", 0.0),
                      "prior": w.get("prior"), "poster_key": key})
-    js.put("describe", {"light": light, "cap": cap, "pool": pool_lines, "kept": kept, "gist": gist, "degraded": degraded, "failed": failed, "pool_n": n_pool})
+    face = face_pass.face_of(images, source_wh=(w_px, h_px))   # R337c: where the speaker's head is, from the frames already grabbed (None on any trouble: the digest is then what it was)
+    js.put("describe", {"light": light, "cap": cap, "pool": pool_lines, "kept": kept, "gist": gist, "degraded": degraded, "failed": failed, "pool_n": n_pool, **({"face": face} if face else {})})
     return {"pool": n_pool, "kept": len(kept), "degraded": degraded, "failed_moments": len(failed)}
 
 
@@ -327,7 +328,7 @@ def finish(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     cost = D.cost_record(row)
     speech = {"chunks": tr.get("chunks"), "chunks_without_speech": tr.get("chunks_without_speech", 0), "gate": tr.get("gate") or []} if tr.get("chunks") is not None else None
     doc = D.build(ctx["job_id"], ctx["user_id"], ident, {"duration_s": dur, "has_audio": pr["has_audio"], "width": facts.get("width"), "height": facts.get("height")}, gist=gist, language=language, has_speech=has_speech, moments=moments,
-                  light=light, degraded=degraded, cost=cost, speech=speech, speech_s=D.speech_fraction(segs, 0.0, dur) * dur)
+                  light=light, degraded=degraded, cost=cost, speech=speech, speech_s=D.speech_fraction(segs, 0.0, dur) * dur, face=ds.get("face"))
     errs = D.validate(doc)
     if errs:
         raise RuntimeError("digest failed its own schema: " + ", ".join(errs[:5]))

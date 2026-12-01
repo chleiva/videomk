@@ -71,6 +71,9 @@ def media_bucket_name(stage: str, account: str) -> str:
     return f"videomk-{stage}-media-{account}"
 
 
+FACE_FILES = ("face_box.py", "split_rules.py", "assets/yunet/face_detection_yunet_2023mar.onnx", "assets/yunet/LICENSE-MIT.txt", "assets/yunet/README.txt")
+
+
 def bundle(out_dir: Optional[str] = None) -> str:
     """The code folder: the handler modules, the `lv` library, the shared `common` package (ffmpeg locator, i18n, failure kinds, wallet-free) and the model client. Rebuilt every time, so it always matches the working tree."""
     out = out_dir or os.path.join(HERE, "build", "lv")
@@ -83,7 +86,11 @@ def bundle(out_dir: Optional[str] = None) -> str:
     os.makedirs(os.path.join(out, "engine"), exist_ok=True)
     shutil.copyfile(os.path.join(HERE, "lambdas", "engine", "llm.py"), os.path.join(out, "engine", "llm.py"))
     with open(os.path.join(out, "engine", "__init__.py"), "w") as f:
-        f.write('"""The model client of the engine (llm.py), bundled for the long-video functions."""\n')
+        f.write('"""The model client of the engine (llm.py) and the face finder (R337c: face_box.py, split_rules.py, assets/yunet), bundled for the long-video functions."""\n')
+    for name in FACE_FILES:   # R337c: the digest finds the speaker's head once per recording (lv/face_pass.py): the detector, its pure checks and the MIT-licensed model (232 KB) with its licence
+        dst = os.path.join(out, "engine", name)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(HERE, "lambdas", "engine", name), dst)
     return out
 
 
