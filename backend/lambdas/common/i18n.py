@@ -330,6 +330,13 @@ EN: Dict[str, str] = {
     "rec.note.nothing_cut": "There was nothing to cut out, so your recording was kept whole.",
     "rec.note.photos_unused": "The video is your recording; the photos were not used.",
     "rec.note.no_speech": "No speech was found, so there are no subtitles.",
+    "rec.note.split_done": "Your recording and a sketchboard that explains it are shown side by side.",   # R337b (the full line is composed from the row: common/edit_note.split_line)
+    "rec.split.boards": "{n} hand-drawn sketchboards on the {other} explain what you say, drawn as you speak, while your recording plays on the {side}.",   # R337b: what a split video really holds
+    "rec.split.headline": "A headline at the top names the topic.",
+    "rec.split.captions": "Subtitles sit under your recording.",
+    "rec.split.motion": "Your recording moves slowly (a gentle zoom and a small turn).",
+    "rec.split.side.left": "left",
+    "rec.split.side.right": "right",
     "rec.note.split_unavailable": "The sketchboard beside your recording needs a landscape video with speech to explain, so your recording was kept whole.",   # R337
     "edit.price_split_added": "Your recording plays on one side and a sketchboard explains it on the other; the extra scenes add credits, returned if no board is made.",   # R337
     "edit.price_split_free": "No sketchboard could be added, so nothing extra is charged.",   # R337
@@ -768,6 +775,13 @@ ES: Dict[str, str] = {
     "rec.note.nothing_cut": "No había nada que cortar, así que tu grabación se conservó completa.",
     "rec.note.photos_unused": "El video es tu grabación; las fotos no se usaron.",
     "rec.note.no_speech": "No se encontró voz, así que no hay subtítulos.",
+    "rec.note.split_done": "Tu grabación y una pizarra que la explica se ven una al lado de la otra.",   # R337b
+    "rec.split.boards": "{n} pizarras dibujadas a mano en el lado {other} explican lo que dices, a medida que hablas, mientras tu grabación se ve en el lado {side}.",   # R337b
+    "rec.split.headline": "Un titular arriba nombra el tema.",
+    "rec.split.captions": "Los subtítulos van debajo de tu grabación.",
+    "rec.split.motion": "Tu grabación se mueve despacio (un zoom suave y un pequeño giro).",
+    "rec.split.side.left": "izquierdo",
+    "rec.split.side.right": "derecho",
     "rec.note.split_unavailable": "La pizarra junto a tu grabación necesita un video horizontal con voz que explicar, así que tu grabación se conservó completa.",   # R337
     "edit.price_split_added": "Tu grabación se ve en un lado y una pizarra la explica en el otro; las escenas extra suman créditos, que se devuelven si no se hace ninguna pizarra.",   # R337
     "edit.price_split_free": "No se pudo añadir ninguna pizarra, así que no se cobra nada extra.",   # R337

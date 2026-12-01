@@ -308,6 +308,21 @@ def _split_refund(plan: Dict[str, Any], route: Dict[str, Any], video_id: str, lo
     return True
 
 
+def _split_note(plan: Dict[str, Any], loc: str, directed: bool = False) -> Dict[str, Any]:
+    """R337b: a split-layout plan with boards gets its plain line (en / es), only what is really in it: the boards (number and side), the headline, the subtitles column, the panel motion. It is the plan's `note` (the
+    202 of the retry path and the editor) and `description` (the watch page), and the row keeps the counts, from which the finished video's line is composed (common/edit_note.split_from_row). {} when there is no split."""
+    sp = (plan.get("layers") or {}).get("split")
+    if not sp or not sp.get("boards"):
+        return {}
+    from common import edit_note
+    caps = bool(plan.get("captions"))
+    line = edit_note.split_line(len(sp["boards"]), sp["side"], True, caps, bool(sp.get("motion")), plan.get("note_key") or "", loc)
+    plan["note"] = line
+    plan["description"] = line
+    row = {"split_boards": len(sp["boards"]), "split_side": sp["side"], "split_headline": True, "split_captions": caps, "split_motion": bool(sp.get("motion")), "split_note": plan.get("note_key") or ""}
+    return {**row, **({} if (plan.get("note_key") or directed) else {"rec_note": "split_done"})}
+
+
 def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str, base: Dict[str, Any]) -> Dict[str, Any]:
     """R314, a recording-led video (docs/RECORDING_LED_SLICE1_PLAN.md): the plan is an edit decision list built by code (engine/recording_plan.py) from `recording.json`, which the understand step kept in the
     video's assets (the recording's facts, where the original lies, its spoken words, already screened). No script planner, no research, no photos, no stock, no narration, no music: nothing of the beat
@@ -361,6 +376,7 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     plan["layers"].update(edit_finish.layers_of(route))
     _split_refund(plan, route, video_id, loc)   # R346: the extra scenes of a split layout come back when no board was made
     directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line
+    split_row = _split_note(plan, loc, bool(directed))   # R337b: what the split layout really made, said plainly (the plan's note and description, the row's counts)
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     if info.get("cut", {}).get("mode"):
@@ -368,10 +384,10 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     logging.warning("REC_PLAN video=%s seconds=%s aspect=%s words=%s cues=%s captions=%s from=%s translated=%s translation_error=%s note=%s stats=%s", video_id, plan["duration"], plan["aspect"], info["words"], info["cues"],
                     (plan["layers"].get("captions") or {}).get("language"), (plan["layers"].get("captions") or {}).get("from"), info["translated"], info["translation_error"] or "-", info.get("note") or "-", json.dumps(info.get("stats") or {}))
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": 0, **making_progress.plan_attributes(plan), "planner": rp.PLANNER, "plan_kind": rp.KIND,
-                                                                        **({"rec_note": plan["note_key"]} if plan.get("note_key") else ({"rec_note": "directed", **directed["row"]} if directed else {}))})
+                                                                        **({"rec_note": plan["note_key"]} if plan.get("note_key") else ({"rec_note": "directed", **directed["row"]} if directed else {})), **split_row})
     steps = json.dumps({"step": {"plan": round(time.monotonic() - began, 1)}}, separators=(",", ":"))
     set_attributes(video_id, {"plan_key": key, "rev": 1, "v3_calls": steps},
-                   remove=["v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage", "media_used"] + ([] if (plan.get("note_key") or directed) else ["rec_note"]))
+                   remove=["v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage", "media_used"] + ([] if (plan.get("note_key") or directed or split_row.get("rec_note")) else ["rec_note"]))
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": []}
 
 
