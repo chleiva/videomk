@@ -1,0 +1,5 @@
+{"check":"R314 slice 1 live run 3 (QA, commit 5945f249)","video_id":"60f10d6a-ccf4-5973-9e42-f10833115e98","created":"2026-12-01T14:44:25Z","note":"video was created by the previous agent; verified, no new video created",
+"REC_PLAN":"aspect=9:16 seconds=64.12 words=165 cues=29 translated=True","chunks":"7 render chunks on v2_render_chunk_hd all succeeded, 4.1-9.5 s duration, 619-667 MB of 4096 MB; v2_audio 292 MB; v2_finalize 308 MB",
+"output":"1080x1920 h264 30fps, 64.10 s, AAC; cover 720x1280 exists","loudness":"-13.5 LUFS, peak -1.1 dBFS, LRA 2.2","voice":"waveform corr 0.991 at -4.9 ms lag, 10 ms envelope corr 0.977",
+"cues":"29 cues, every cue start equals a Spanish word start (max offset 0.00 s), no cue without speech, no gap over 1 s","closing_card":"none: timeline intro_s=0 outro_s=0 (recording route keeps the recording whole)","signed_links_in_logs":"0 lines with X-Amz or Signature in all 170 log groups from 14:44 to 14:54Z",
+"cost":{"cost_usd":0.009139,"c_script":0.008922,"c_intake":0.000217,"c_render":0.003174,"c_stt":0,"c_vidup":0,"total_about":0.0123}}
