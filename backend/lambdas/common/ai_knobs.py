@@ -11,7 +11,7 @@ is then exactly what it was.
     ai_parallel_props              F6: the props groups and the board pass of one unit run at the same time
     ai_parallel_prep               F26: s0, the encyclopedia queries and the fetch start with the photo sheets
     ai_parallel_finish             F7: background, music and pronounce run at the same time
-    ai_word_target_bias            F4: the share by which the word target GIVEN to the writer is lowered (a number; 0 = off). The checks keep the true target
+    ai_word_target_bias            F4: the share by which the word target GIVEN to the writer is lowered, for a topic video of about 1 to 1.5 minutes (a number; 0 = off). The checks keep the true target
     ai_sentence_trim               F4: a beat over the word limit is cut at a sentence end, not at word 70
     ai_schema_prose_off            F14: the beat-sheet prompt no longer spells out the JSON shape the schema already enforces
     ai_s1_cache_staged_only        F25: the beat-sheet prefix gets a cache checkpoint only when later sections of the same video will read it

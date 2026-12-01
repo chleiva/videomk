@@ -651,31 +651,43 @@ def test_the_writer_is_given_a_lower_word_count_only_when_the_knob_says_so_and_t
     assert snip.given_words(1.0) == 114 and plan_mod.expected_words(1.0) == 130
     after = snip.length_snippet(1.0)
     assert "(about 130)" in before and "(about 114)" in after and "between 104 and 119 words" in after
-    assert before.replace("130", "N").split("words (about")[1].split("across")[1][:20] == after.split("words (about")[1].split("across")[1][:20]   # the same sentence, other numbers
-    assert snip.given_words(0.5) == round(plan_mod.expected_words(0.5) * 0.88) and snip.given_words(5.0, 40, "es", 12.0, 2) == round(plan_mod.expected_words(5.0, 40, "es", 12.0, 2) * 0.88)
+    assert after.split(" across ")[1].split(" of roughly")[0] == before.split(" across ")[1].split(" of roughly")[0] == "6 to 8 beats"   # the same sentence, other numbers
+    assert snip.given_words(1.5) == round(plan_mod.expected_words(1.5) * 0.88) and plan_mod.expected_words(1.5) < snip.LOWER_UNDER_WORDS
+    for minutes in (2.0, 3.0, 5.0, 12.0):
+        assert snip.given_words(minutes) == plan_mod.expected_words(minutes) >= snip.LOWER_UNDER_WORDS   # measured 1.06 times at 3 minutes, and 0.83 when lowered: not lowered
+        assert snip.length_snippet(minutes) == _with_knobs(None, lambda: snip.length_snippet(minutes))
+    for minutes in (0.25, 0.5, 0.75):
+        assert snip.given_words(minutes) == plan_mod.expected_words(minutes)  # short-form is on target with its own calibration (measured 59 and 59 for 58)
+    assert snip.given_words(1.0, 6) == plan_mod.expected_words(1.0, 6) and snip.given_words(5.0, 40, "es", 12.0, 2) == plan_mod.expected_words(5.0, 40, "es", 12.0, 2)   # a photo story: not measured, not lowered
+    assert snip.given_words(1.0, 0, "es", 10.0, 1) == round(plan_mod.expected_words(1.0, 0, "es", 10.0, 1) * 0.88)
     ai_knobs.set({"ai_word_target_bias": 0.4})
-    assert snip.given_words(0.25) >= 2 * plan_mod.MIN_BEAT_WORDS             # never a count no beat can be written in
+    assert snip.given_words(1.0) == 78 and snip.given_words(1.0) >= 2 * plan_mod.MIN_BEAT_WORDS
+
+
+def _with_knobs(knobs, fn):
+    was = ai_knobs.current()
+    ai_knobs.set(knobs)
+    try:
+        return fn()
+    finally:
+        ai_knobs.set(was)
 
 
 def test_the_length_checks_judge_against_the_true_target_whatever_the_writer_was_given():
-    from engine.v3 import prompts as P
-    run = stages.Run(calls=None, case=P.Case(look="real"), minutes=3.0)
-    unit = stages.Unit(minutes=3.0)
-    target = plan_mod.expected_words(3.0)
-
-    def beats(words, n=18):
+    def beats(words, n):
         per = words // n
         return [{"narration": " ".join(["word"] * (per + (1 if i < words - per * n else 0))), "scene_type": "image", "intent": "x"} for i in range(n)]
     for knobs in (None, {"ai_word_target_bias": 0.12}):
         ai_knobs.set(knobs)
-        assert stages.length_problems(run, unit, beats(target)) == [] and plan_mod.long_problem({"beats": beats(target)}, 3.0) is None
-        assert plan_mod.long_problem({"beats": beats(int(target * 1.10))}, 3.0) is None and plan_mod.long_problem({"beats": beats(int(target * 1.2))}, 3.0) is not None
-        assert plan_mod.length_problem({"beats": beats(int(target * 0.95))}, 3.0) is None and plan_mod.length_problem({"beats": beats(int(target * 0.90))}, 3.0) is not None
-        assert any(p["hard"] for p in stages.length_problems(run, unit, beats(int(target * 1.7))))
-    given = snip.given_words(3.0)
-    assert given == round(target * 0.88)
-    assert plan_mod.long_problem({"beats": beats(int(given * 1.14))}, 3.0) is None and plan_mod.length_problem({"beats": beats(int(given * 1.14))}, 3.0) is None   # a writer 14 percent over what it is given lands on the length
-    assert plan_mod.long_problem({"beats": beats(int(target * 1.14))}, 3.0) is not None                                                                              # the same writer, given the true count, is sent back
+        for minutes, n in ((1.0, 6), (3.0, 18)):
+            target = plan_mod.expected_words(minutes)
+            assert plan_mod.long_problem({"beats": beats(target, n)}, minutes) is None and plan_mod.long_problem({"beats": beats(int(target * 1.10), n)}, minutes) is None
+            assert plan_mod.long_problem({"beats": beats(int(target * 1.2), n)}, minutes) is not None
+        assert plan_mod.length_problem({"beats": beats(int(390 * 0.95), 18)}, 3.0) is None and plan_mod.length_problem({"beats": beats(int(390 * 0.90), 18)}, 3.0) is not None
+        assert plan_mod.length_problem({"beats": beats(60, 6)}, 1.0) is None     # under 250 words no script is sent back as too short: the only place the count is lowered
+    from engine.v3 import prompts as P
+    run = stages.Run(calls=None, case=P.Case(look="real"), minutes=1.0)
+    assert any(p["hard"] for p in stages.length_problems(run, stages.Unit(minutes=1.0), beats(int(130 * 1.7), 8)))
 
 
 def test_the_length_budget_is_recorded_in_numbers_per_beat_sheet_stage():
@@ -686,8 +698,7 @@ def test_the_length_budget_is_recorded_in_numbers_per_beat_sheet_stage():
     assert res["research"]["v3"]["lengths"] == {"s1": [target, target, wrote, wrote]}
     ai_knobs.set({"ai_word_target_bias": 0.12})
     res2, fake = D.run(fx)
-    assert res2["research"]["v3"]["lengths"] == {"s1": [target, round(target * 0.88), wrote, wrote]}
-    assert f"(about {round(target * 0.88)})" in fake.of("s1")[0]["user"] and _no_ids(res2["plan"]) == _no_ids(res["plan"])
+    assert res2["research"]["v3"]["lengths"] == {"s1": [target, target, wrote, wrote]} and fake.of("s1")[0]["user"] == _.of("s1")[0]["user"]   # 3 minutes: the count is not lowered, the request is the same
     from engine.v3 import prompts as P
     b = stages.length_budget(stages.Run(calls=None, case=P.Case(look="real"), minutes=1.0), stages.Unit(minutes=1.0), {"beats": [{"narration": " ".join(["w"] * 160)}, {"narration": "", "pause": {"hold": 2}}]})
     assert b == {"target": 130, "given": 114, "have": 160, "over": 160 - int(130 * plan_mod.MAX_LENGTH_SHARE)}
@@ -712,6 +723,7 @@ def test_each_chapter_of_a_photo_story_carries_its_share_of_the_words_as_data_on
     ai_knobs.set({"ai_word_target_bias": 0.12})
     on = P.beat_sheet_prompt("Our weekend by the sea", "", 1.0, case, photos=PHOTOS, story=STORY)
     total = snip.given_words(1.0, plan_mod.photo_slots(PHOTOS, STORY))
+    assert total == plan_mod.expected_words(1.0, plan_mod.photo_slots(PHOTOS, STORY)) and f"(about {total})" in on.user    # the total of a photo story is the true one
     assert f"(about {round(total * 0.75)} words)" in on.user and "words): The beach." not in off.user and on.system == off.system
 
 

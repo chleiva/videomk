@@ -188,7 +188,7 @@ KNOBS: Dict[str, tuple] = {
     "ai_parallel_props": (True, "bool", None, None),             # F6: the props groups and the board pass of one unit run at the same time (at most 4 calls; a long staged video keeps its sections' own parallelism)
     "ai_parallel_prep": (True, "bool", None, None),              # F26: s0, the encyclopedia queries and the fetch start while the photo sheets are read
     "ai_parallel_finish": (True, "bool", None, None),            # F7: background, music and pronounce run at the same time
-    "ai_word_target_bias": (0.12, "float", 0.0, 0.4),            # F4: the share by which the word target GIVEN to the writer is lowered (it writes over any number it is given: QA median 1.14x). 0 = off. The length checks keep the true target
+    "ai_word_target_bias": (0.12, "float", 0.0, 0.4),            # F4: the share by which the word target GIVEN to the writer is lowered, only for a topic video of about 1 to 1.5 minutes (measured: it writes 1.38x the count there; 1.06x at 3 minutes and on target in short-form, which are not lowered; photo videos not measured, not lowered). 0 = off. The length checks keep the true target
     "ai_sentence_trim": (True, "bool", None, None),              # F4: a beat over the word limit is cut at a sentence end instead of at word 70
     "ai_schema_prose_off": (True, "bool", None, None),           # F14: the beat-sheet prompt no longer spells out the JSON shape that the output schema enforces (the meaning of each field stays)
     "ai_s1_cache_staged_only": (True, "bool", None, None),       # F25: the beat-sheet prefix is written to the prompt cache only for a video written in sections (the later sections read it); a single-call video pays no cache surcharge
