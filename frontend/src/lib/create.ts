@@ -233,11 +233,15 @@ export function saveChoices(f: Form): void {
   try { const { text: _t, ...rest } = f; localStorage.setItem(KEY, JSON.stringify(rest)); } catch { /* private mode */ }
 }
 
+import { parseReviewCredits } from "./creditConfirm";
+import type { ReviewCredits } from "./creditConfirm";
+
 // ---------------------------------------------------------------- request check (brief)
 export interface Question { id: string; text: string; options: { id: string; label: string }[]; allow_other?: boolean }
 export type Answer = { id: string; option?: string; text?: string; skip?: boolean };
 export type BriefOutcome =
-  | { status: "ok"; brief?: Record<string, string>; note?: string }   // note: a look that was adapted (optional; never a reason to stop)
+  | { status: "ok"; brief?: Record<string, string>; note?: string; /** R340: the credits of this review and the token Create takes (only when the request carried `credits_for`) */ credits?: ReviewCredits }   // note: a look that was adapted (optional; never a reason to stop)
+  | { status: "needs_credits"; needed: number; balance: number; credits?: ReviewCredits }   // R340: decided by the review, before any work
   | { status: "questions"; questions: Question[] }
   | { status: "not_supported"; message?: string; suggestion?: string; /** R314: "needs_media" = the request is about the person's own recording and nothing is attached */ reason?: string }
   | { status: "blocked"; message?: string }
@@ -257,8 +261,11 @@ export function parseBrief(httpStatus: number, body: any): BriefOutcome {
   }
   if (body?.status === "blocked") return { status: "blocked", message: body.message };
   const note = typeof body?.note === "string" && body.note.trim() ? { note: body.note.trim().slice(0, 300) } : {};
-  if (body?.status === "ok" && body.brief && typeof body.brief === "object") return { status: "ok", brief: body.brief, ...note };
-  return { status: "ok", ...(body?.status === "ok" ? note : {}) };
+  const rc = parseReviewCredits(body?.credits);
+  if (body?.status === "needs_credits" && typeof body.needed === "number") return { status: "needs_credits", needed: Math.ceil(body.needed), balance: typeof body.balance === "number" ? body.balance : 0, ...(rc ? { credits: rc } : {}) };
+  const credits = rc ? { credits: rc } : {};
+  if (body?.status === "ok" && body.brief && typeof body.brief === "object") return { status: "ok", brief: body.brief, ...note, ...credits };
+  return { status: "ok", ...(body?.status === "ok" ? { ...note, ...credits } : {}) };
 }
 
 /** The capabilities body as the form uses it. The newer parts (looks, plan limits) are read leniently: missing or malformed means "not offered", never an error. */

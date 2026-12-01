@@ -74,6 +74,29 @@ def decide(rec: Dict[str, Any], route: Dict[str, Any], block: Dict[str, Any], *,
     return edl
 
 
+def whole_text(text: Any) -> str:
+    """R339: overlay text that clean_text will not cut with an ellipsis: whole words up to the cap of a title (edit_finish.MAX_TEXT)."""
+    t = " ".join(str(text or "").split())
+    cap = edit_finish.MAX_TEXT["title"]
+    if len(t) <= cap:
+        return t
+    return (t[:cap].rsplit(" ", 1)[0] or t[:cap]).rstrip(" ,;:-")
+
+
+def title_for(text: Any, plan: Dict[str, Any]) -> str:
+    """The headline as the card at this frame shows it: whole when it fits two lines, else the longest whole-word start with no dangling little word and no ellipsis."""
+    t = whole_text(text)
+    try:
+        from .. import recording_finish as rf
+        fr = plan.get("frame") or {}
+        fit = rf.title_fit(t, plan.get("aspect") or fr.get("aspect"), fr.get("resolution"))
+        if fit and fit != t:
+            fit = director._head(fit, len(fit)) or fit
+        return fit or t
+    except Exception:   # noqa: BLE001 - the text rules alone then apply
+        return t
+
+
 def _index(spine: Sequence[Dict[str, Any]], t: float) -> int:
     for i, e in enumerate(spine):
         if t < float(e["out_end"]) - 1e-9:
@@ -119,13 +142,18 @@ def apply(plan: Dict[str, Any], edl: Dict[str, Any], route: Dict[str, Any], bloc
             if o["status"] != "ready":
                 continue
             if o["op"] == "title_overlay":
-                ov.append({"kind": "title", "text": o["params"]["text"], "start_s": remap(o["t0"]), "end_s": remap(o["t1"])})
+                ov.append({"kind": "title", "text": title_for(o["params"]["text"], plan), "start_s": remap(o["t0"]), "end_s": remap(o["t1"])})
+            elif o["op"] == "chapter_title":   # R339: the card that names a new topic. It was marked ready but never mapped to a layer, so no title was ever drawn
+                ov.append({"kind": "title", "text": title_for(o["params"]["title"], plan), "start_s": remap(o["t0"]), "end_s": remap(o["t1"])})
             elif o["op"] == "lower_third":
                 ov.append({"kind": "lower_third", "text": o["params"]["name"], "start_s": remap(o["t0"]), "end_s": remap(o["t1"])})
         ov = edit_finish.clean_overlays(ov) or []
         if ov:
             layers["overlays"] = ov
             done.append("title_overlay" if ov[0]["kind"] == "title" else "lower_third")
+            for o in ops:   # a chapter card that did not survive the overlay rules (too many, overlapping) is not a delivered card: its op says so
+                if o["op"] == "chapter_title" and o["status"] == "ready" and not any(abs(x["start_s"] - remap(o["t0"])) < 0.05 for x in ov):
+                    o["status"] = "planned"
     # chapters (the share text), first at 0:00
     for o in ops:
         if o["op"] == "chapter_markers" and o["status"] == "ready":

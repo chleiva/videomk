@@ -34,7 +34,10 @@ import type { PrepItem } from "../../lib/clipPrep";
 import { canTrimInBrowser, probeVideo, trimClip } from "../../lib/localVideo";
 import { UNDO_MS, dragHasFiles, etaWords, failedCount, fitLine, hasWords, inFlight, intake, orderItems, pastedFiles, removeBatch, roomLeft, showExamples, undoBatch, visibleItems } from "../../lib/attach";
 import type { AttachItem } from "../../lib/attach";
-import { QuoteClient, browserQuoteDeps, priceShown, quoteBody, tokenFor } from "../../lib/quote";
+import { QuoteClient, browserQuoteDeps, quoteBody, tokenFor } from "../../lib/quote";
+import { CreditConfirm, CreditShort } from "./CreditConfirm";   // R340: the credits come from the first review, then a short confirmation
+import { confirmSeconds } from "../../lib/creditConfirm";
+import type { ReviewCredits } from "../../lib/creditConfirm";
 import { autoLengthLabel, autoMinutes, autoNoteKey, autoOffered, autoPill, autoSelected } from "../../lib/autoLength";
 import { filesFromDrop } from "../../lib/droppedFiles";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
@@ -76,6 +79,8 @@ const SCENE_STYLE_ON = ["1", "true", "on"].includes(String(((import.meta as any)
 type Stage =
   | { k: "form" }
   | { k: "checking" }
+  | { k: "confirm"; credits: ReviewCredits; brief?: Record<string, string> }   // R340: reviewed, credits known: "This video will use N credits" counts down and goes on by itself
+  | { k: "short"; needed: number; balance: number }                             // R340: the review says the balance cannot pay: nothing started
   | { k: "questions"; questions: Question[]; i: number; answers: Answer[] }
   | { k: "stop"; kind: "not_supported" | "blocked" | "paused"; message?: string; suggestion?: string; /** R314: "needs_media" = attach your recording */ reason?: string };
 /** A My media item attached to this video. A video is made ready by the server with its first seconds and the sound switch as they are when it is attached (no question). */
@@ -204,7 +209,7 @@ export default function Composer() {
   const clipsReadyN = clips.items.filter((i) => i.state === "ready").length;
   const gotFresh = (x: Capabilities) => { capsRef.current = x; liveRef.current = true; setCaps(x); setLive(true); setCapsProblem(null); setCapsPhase("ready"); };   // a fresh answer from anywhere ends the options line
   useEffect(() => { if (clipsReadyN > 0) void getCapabilities().then((x) => { if (x) gotFresh(x); }); }, [clipsReadyN]);   // eslint-disable-line react-hooks/exhaustive-deps -- today's clips left changed
-  const lockedNow = sending || queued || stage.k === "checking";
+  const lockedNow = sending || queued || stage.k === "checking" || stage.k === "confirm" || stage.k === "short";
   useEffect(() => { const el = topEl.current; if (!el) return; el.toggleAttribute("inert", lockedNow); if (lockedNow) (document.activeElement as HTMLElement | null)?.blur?.(); }, [lockedNow]);
 
   useEffect(() => { if (!hint?.soft) return; const id = window.setTimeout(() => setHint(null), 6000); return () => window.clearTimeout(id); }, [hint]);
@@ -515,7 +520,6 @@ export default function Composer() {
   const baseMinutes = f ? (ready ? deckMinutes(ready, picked) : f.minutes) : 1;
   const minutes = autoMinutes(autoOn, qs.quote, baseMinutes);   // Auto: the server's number (the last good one stays while a new one is on its way)
   const localCredits = f ? (ready ? deckCredits(ready, picked, f.resolution, c) : creditsFor(minutes, f.resolution, c)) : 1;
-  const quoteRequired = c.pricing?.quoteRequired === true;
   const declaredPhotos = shown.filter((i) => i.kind === "photo" && i.status !== "ready" && i.status !== "failed").length;
   const declaredVideos = shown.filter((i) => i.kind === "video" && i.source === "device" && i.status !== "ready" && i.status !== "failed").map((i) => i.duration ?? vcaps?.usedSeconds ?? 15);
   const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
@@ -524,10 +528,10 @@ export default function Composer() {
     if (!quoteOn || !f) return;
     qc.ask(quoteBody(quoteInput()));
   }, [quoteOn, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shownPrice = priceShown(qs, localCredits, { quoteOn, required: quoteRequired });
-  const credits = shownPrice.credits ?? localCredits;
+  // R340: no number is shown or sent before the first review. `credits` below is only the DECK's own known price; a normal video gets its credits from the review (stage "confirm").
+  const credits = localCredits;
   const quote = quoteOn ? qs.quote : null;
-  const enough = quote && quote.enough != null ? quote.enough : wallet ? wallet.unlimited || wallet.balance >= credits : true;
+  const enough = ready ? (wallet ? wallet.unlimited || wallet.balance >= credits : true) : true;   // R340: the review decides for a normal video (needs_credits)
   const advice = f ? fourKAdvice(f, c) : null;
   const limit = f ? overPlatformLimit({ ...f, minutes }, c) : null;
   const platform = f ? platformOf(c, f.platform) : undefined;
@@ -565,26 +569,25 @@ export default function Composer() {
   const optionsForCheck = () => (autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
-  async function generate(brief?: Record<string, string>, attempt = 0) {
+  async function generate(brief?: Record<string, string>, attempt = 0, reviewToken: string | null = null) {
     if (!f) return;
     setSending(true); setHint(null); setStage({ k: "form" });
     settleUndo();   // what was removed is gone for good the moment Create starts
     const text = f.text.trim();
     const { target_minutes: _len, ...rest } = options();
     const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : autoOn ? { ...rest, target_minutes: "auto" } : options();   // R283: Auto is resolved by the server, with the same function as the quote the token belongs to
-    if (quoteOn) { try { await qc.flush(); } catch { /* the price is asked again below */ } }   // the tap must not use a price older than the screen
-    const token = quoteOn ? tokenFor(qc.snapshot()) : null;
+    const token = reviewToken;   // R340: only the token of the review the person just saw ("This video will use N credits"); a price from before the review is never sent
     const sent = { ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...(token ? { price_token: token } : {}) };
     const key = requestKey(text, sent, brief);
     if (req.current.key !== key) req.current = { key, id: newRequestId() };   // same request, same id: a retry cannot bill twice
     try {
       const r = await startGeneration(text, req.current.id, { ...sent, ...(brief ? { brief } : {}) });
       if (!r.ok) {
-        // 409 price_changed (R248): nothing was charged or started; the button shows the number now and the person taps Create again
+        // 409 price_changed: nothing was charged or started (and no row exists). R340: review again by itself and show the new number in the same confirmation; never an error line, never a stuck button.
         if (r.kind === "price_changed" && r.credits != null) {
-          setSending(false); qc.changed(r.credits);
-          setHint({ text: t("cx.price_changed", { n: r.credits }), calm: true });
-          qc.refresh(quoteBody(quoteInput()));
+          setSending(false);
+          if (rereviews.current < 2) { rereviews.current += 1; await rereview(); return; }
+          setHint({ text: t("gen.start_error") });
           return;
         }
         // 409 video_preparing / video_not_prepared: a My media video's cut was not ready (or was never asked for). Ask for each cut again, wait until it is ready, send the same request once more.
@@ -592,7 +595,7 @@ export default function Composer() {
           setHint({ text: t("create.lib_preparing"), soft: true });
           libShown.forEach(prepareLib);
           const fine = await lib.preparer.reprepare(libShown.filter((p) => p.kind === "video" && !p.legacy && !ridesWhole(p)).map((p) => p.id));
-          if (fine) return generate(brief, attempt + 1);
+          if (fine) return generate(brief, attempt + 1, reviewToken);
           setSending(false); setHint({ text: t("create.lib_not_ready") });
           return;
         }
@@ -641,8 +644,42 @@ export default function Composer() {
     setQueued(false); setHint({ text: line ? `${line} ${t("cx.wf.take_out")}` : t("cx.wf.failed") });
     return true;
   }
+  // ---- R340: the credits come from the first review. `credits_for` asks the review (the request check) to price the request with the same body the quote takes; the answer carries the final credits and
+  // the token Create accepts. Nothing about credits is shown or sent before this. A server that predates it answers without `credits`: Create then simply goes on, as it always could.
+  const rereviews = useRef(0);
+  const answersRef = useRef<Answer[]>([]);
+  const reviewExtra = () => ({ ...briefExtra(), ...(quoteOn ? { credits_for: quoteBody(quoteInput()) } : {}) });
+  /** Credits known (or not): show the confirmation, or go straight on when the server gave none. */
+  function goOn(brief: Record<string, string> | undefined, credits?: ReviewCredits | null) {
+    if (!credits) { void generate(brief); return; }
+    if (credits.enough === false && !credits.unlimited) { setStage({ k: "short", needed: credits.credits, balance: credits.balance ?? 0 }); return; }
+    setStage({ k: "confirm", credits, brief });
+  }
+  /** A request with no words (media only) has no request check: the credits are the quote of the moment, asked fresh at the tap. */
+  async function confirmFromQuote() {
+    if (!quoteOn) { await generate(); return; }
+    setHint(null); setStage({ k: "checking" });
+    const run = ++checkRun.current;
+    try { await qc.flush(); } catch { /* no quote: Create goes on without a token */ }
+    if (run !== checkRun.current) return;
+    const st = qc.snapshot(), q = st.quote, token = tokenFor(st);
+    if (!q || !token) { await generate(); return; }
+    goOn(undefined, { credits: q.credits, baseCredits: q.credits, extra: null, balance: q.balance, enough: q.enough, unlimited: q.unlimited, token });
+  }
+  /** After a 409 (an old or inconsistent token): review again with the same words and answers, quietly, and show the new number. */
+  async function rereview() {
+    if (!f) return;
+    const text = f.text.trim();
+    if (!live || c.intake === false || !text) { qc.refresh(quoteBody(quoteInput())); await confirmFromQuote(); return; }
+    setStage({ k: "checking" });
+    const run = ++checkRun.current;
+    const out = await checkRequest(text, optionsForCheck(), answersRef.current, reviewExtra(), photoCount());
+    if (run !== checkRun.current) return;
+    followBrief(out, answersRef.current);
+  }
   async function proceed() {
     if (!f) return;
+    rereviews.current = 0;
     const text = f.text.trim();
     if (!ready && wholeStops()) return;
     if (ready) {
@@ -650,12 +687,12 @@ export default function Composer() {
       await generate(); return;   // the prompt is optional with a deck; the deck is checked on the server
     }
     if (attachedN > 0 && readyPhotoIds.length + readyClipIds.length + libraryAll().length === 0 && !text) { setHint({ text: t("cx.up.failed", { n: failedCount(shown) }) }); return; }   // everything failed and there are no words: nothing to make from
-    if (!enough) { setHint({ text: t("create.not_enough", { needed: credits, balance: wallet?.balance ?? 0 }), credits: true }); return; }
-    if (!live || c.intake === false || !text) { await generate(); return; }
+    if (!live || c.intake === false || !text) { await confirmFromQuote(); return; }
     setHint(null); setStage({ k: "checking" });
     const run = ++checkRun.current;
     briefNote.current = undefined;
-    const out = await checkRequest(text, optionsForCheck(), [], briefExtra(), photoCount());
+    answersRef.current = [];
+    const out = await checkRequest(text, optionsForCheck(), [], reviewExtra(), photoCount());
     if (run !== checkRun.current) return;   // cancelled meanwhile: the form is already back, untouched
     followBrief(out, []);
   }
@@ -666,7 +703,8 @@ export default function Composer() {
   function followBrief(out: Awaited<ReturnType<typeof checkRequest>>, answers: Answer[]) {
     if (out.status === "ok") briefNote.current = out.note;
     if (out.status === "questions") { setOther(""); setStage({ k: "questions", questions: out.questions, i: 0, answers }); }
-    else if (out.status === "ok") void generate(out.brief);
+    else if (out.status === "ok") goOn(out.brief, out.credits);
+    else if (out.status === "needs_credits") setStage({ k: "short", needed: out.needed, balance: out.balance });
     else setStage({ k: "stop", kind: out.status, message: out.message, suggestion: out.status === "not_supported" ? out.suggestion : undefined, reason: out.status === "not_supported" ? out.reason : undefined });
   }
   async function answer(a: Answer) {
@@ -679,10 +717,11 @@ export default function Composer() {
     if (!f) return;
     setStage({ k: "checking" });
     const run = ++checkRun.current;
-    const out = await checkRequest(f.text.trim(), optionsForCheck(), answers, briefExtra(), photoCount());
+    answersRef.current = answers;
+    const out = await checkRequest(f.text.trim(), optionsForCheck(), answers, reviewExtra(), photoCount());
     if (run !== checkRun.current) return;
     if (out.status === "ok") briefNote.current = out.note;
-    if (out.status === "ok") void generate(out.brief); else if (out.status === "questions") void generate(); else followBrief(out, answers);   // asked enough: make it
+    if (out.status === "questions") void confirmFromQuote(); else followBrief(out, answers);   // asked enough: make it
   }
 
   // ---- screens
@@ -704,22 +743,21 @@ export default function Composer() {
   const pillAuto = autoPill(autoOn && !ready, qs.quote);
   const lengthItems = [
     ...(ready ? [{ id: "suggested", label: t("deck.suggested_chip", { length: lengthLabel(ready.suggested_minutes) }), checked: picked === null }] : []),
-    ...(!ready && autoOffered(c, quoteOn) ? [{ id: "auto", label: t("create.length_auto"), detail: autoOn && qs.quote?.auto ? <span className="vm-menu-price">{t("create.length_auto_menu", { length: autoLengthLabel(qs.quote.auto.minutes) })} · {t("create.credits", { n: qs.quote.credits })}</span> : undefined, checked: autoOn }] : []),
-    ...lenRows.filter((r) => !ready || r.minutes !== ready.suggested_minutes).map((r) => ({ id: String(r.minutes), label: lengthLabel(r.minutes), detail: r.locked ? <PlanTag plan={nameOfPlan(r.locked.requires)} t={t} /> : quoteRequired && !ready ? undefined : <span className="vm-menu-price">{t("create.credits", { n: ready ? deckCredits({ ...ready, suggested_minutes: r.minutes }, r.minutes, f.resolution, c) : r.credits })}</span>, checked: ready ? picked === r.minutes : !autoOn && f.minutes === r.minutes, disabled: r.over || !!r.locked })),
+    ...(!ready && autoOffered(c, quoteOn) ? [{ id: "auto", label: t("create.length_auto"), detail: autoOn && qs.quote?.auto ? <span className="vm-menu-price">{t("create.length_auto_menu", { length: autoLengthLabel(qs.quote.auto.minutes) })}</span> : undefined, checked: autoOn }] : []),
+    ...lenRows.filter((r) => !ready || r.minutes !== ready.suggested_minutes).map((r) => ({ id: String(r.minutes), label: lengthLabel(r.minutes), detail: r.locked ? <PlanTag plan={nameOfPlan(r.locked.requires)} t={t} /> : !ready ? undefined : <span className="vm-menu-price">{t("create.credits", { n: deckCredits({ ...ready, suggested_minutes: r.minutes }, r.minutes, f.resolution, c) })}</span>, checked: ready ? picked === r.minutes : !autoOn && f.minutes === r.minutes, disabled: r.over || !!r.locked })),
   ];
   const lookItems = LOOKS.map((l) => ({ id: l, label: <span className="look-item"><i className={`swatch swatch-${l}`} aria-hidden="true" />{lookLabel(l)}</span>, checked: f.look === l }));
   const wm = c.watermark;
   const quality = qualityChoices(c, f);
   const questionTitle = stage.k === "questions" ? t("create.questions_title") : stage.k === "stop" ? t(stopTitleKey(stage.kind, stage.reason)) : "";   // R314: "Attach your recording" when the check says `reason: "needs_media"`
-  const locked = sending || queued || stage.k === "checking";   // from the tap until the answer: nothing on the form can change, and it says what is happening
+  const locked = sending || queued || stage.k === "checking" || stage.k === "confirm" || stage.k === "short";   // from the tap until the answer: nothing on the form can change, and it says what is happening
   const canSend = !sending && !queued && !busyDeck && stage.k === "form" && (ready ? true : hasWords(f.text, shown));   // media is enough: with an empty prompt Create makes the video from it
   const inactive = !canSend || listening;   // Create stays tappable: the tap says what is missing (opaque fill, no glow)
   const why = listening ? "create.state_listening" : busyDeck ? "create.state_wait" : "create.state_need_text";
-  const costWords = t("create.credits", { n: credits });
   const empty = !f.text.trim() && !deckActive && attachedN === 0;
-  // the price is taught once: until this account has a finished video, "2 credits. You have 11."; afterwards the balance lives in the header chip and shows here only when low
-  const spendable = wallet && !wallet.unlimited && enough;
-  const caption = !spendable || locked || hint ? null : finished === false ? t("create.first_caption", { credits: costWords, balance: wallet!.balance }) : wallet!.balance < 2 * credits ? t("create.credits_left", { n: wallet!.balance }) : null;
+  // R340: no price before the review. The balance lives in the header chip and shows here only when it is nearly spent.
+  const spendable = wallet && !wallet.unlimited;
+  const caption = !spendable || locked || hint ? null : wallet!.balance <= 2 ? t("create.credits_left", { n: wallet!.balance }) : null;
 
   return (
     <section className="page compose">
@@ -728,7 +766,7 @@ export default function Composer() {
         <h1 className="compose-title">{t("create.heading")}</h1>
       </div>
 
-      <form className={`composer-card ${locked ? "is-locked" : ""}`} aria-busy={locked} onSubmit={submit}>
+      <form className={`composer-card ${locked ? "is-locked" : ""}`} aria-busy={locked && stage.k !== "confirm" && stage.k !== "short"} onSubmit={submit}>
         <div className="composer-top" ref={topEl}>
         <label htmlFor="create-text" className="sr-only-vmk">{t("create.prompt_label")}</label>
         <textarea id="create-text" ref={area} data-autofocus autoFocus rows={3} className={`compose-text ${inserted ? "is-inserted" : ""}`} value={f.text} readOnly={listening} maxLength={1500} placeholder={ready ? t("deck.placeholder") : t("create.placeholder")} aria-describedby="create-hint"
@@ -773,7 +811,12 @@ export default function Composer() {
         {xrefLine && <p className="look-reset" data-testid="xref-line-create">{t("create.xref_used_line")}</p>}
         </div>
 
-        {locked ? (
+        {stage.k === "confirm" ? (
+          <CreditConfirm credits={stage.credits.credits} extra={stage.credits.extra} seconds={confirmSeconds()} t={t}
+            onStart={() => void generate(stage.brief, 0, stage.credits.token)} onCancel={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }} />
+        ) : stage.k === "short" ? (
+          <CreditShort needed={stage.needed} balance={stage.balance} t={t} onEdit={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }} />
+        ) : locked ? (
           <div className="create-capsule" role="status">
             <Spinner /><span>{sending ? t("create.starting") : queued ? t("cx.queued") : t("create.checking")}</span>
             {!sending && <button type="button" className="btn btn-line btn-sm" onClick={cancelCheck}>{t("create.cancel")}</button>}
@@ -838,9 +881,9 @@ export default function Composer() {
               </div>
 
               <button type="submit" className={`btn btn-primary compose-go ${inactive ? "is-inactive" : ""}`} aria-disabled={inactive || undefined} aria-describedby="create-state" aria-label={t("create.cta_name")}>
-                <span>{t("create.cta_word")}</span>{(shownPrice.loading || shownPrice.credits != null) && <span className="go-cost"><Icon name="bolt" size={16} />{shownPrice.loading ? <span className="go-wait" aria-hidden="true">…</span> : credits}</span>}
+                <span>{t("create.cta_word")}</span>
               </button>
-              <span id="create-state" className="sr-only-vmk">{inactive ? t(why) : shownPrice.credits == null ? t("cx.price.loading") : t("create.state_ready", { credits: costWords })}</span>
+              <span id="create-state" className="sr-only-vmk">{inactive ? t(why) : t("create.confirm_ready")}</span>
             </div>
             {caption && <p className="compose-balance">{caption}</p>}
           </div>

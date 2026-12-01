@@ -115,6 +115,49 @@ def _ok(brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None) -> Dict[st
     return json_response(200, {"status": "ok", "brief": brief, **(look or {})})
 
 
+# ---- R340 hook: the credits come from this review. The app sends `credits_for` (the flat body it would send to the quote: target_minutes, resolution, media, library_media, video_assets, declared)
+# and gets the FINAL credits with a price token Create accepts. Released apps do not send it and get exactly the answers they always got.
+def _credits_event(event: Dict[str, Any], body: Dict[str, Any], prompt: str) -> Dict[str, Any]:
+    spec = {k: v for k, v in (body.get("credits_for") or {}).items() if k != "prompt"}
+    return {**event, "body": json.dumps({**spec, "prompt": prompt})}
+
+
+def review_credits(event: Dict[str, Any], body: Dict[str, Any], prompt: str) -> Optional[Dict[str, Any]]:
+    """The `credits` block of a reviewed request, or None (no `credits_for`, or the price cannot be worked out here: the app then goes on without a token, as Create always allowed).
+    {credits, base_credits, extra_scenes: {credits, base_credits}|None, lines, breakdown, minutes, balance, enough, unlimited, price_token, price_token_expires_at, issues, allowed, edit_route?, auto?}"""
+    if not isinstance(body.get("credits_for"), dict):
+        return None
+    try:
+        import quote_api
+        r = quote_api.handler(_credits_event(event, body, prompt), None)
+        if int(r.get("statusCode", 0)) != 200:
+            return None
+        q = json.loads(r["body"])
+    except Exception:   # noqa: BLE001 - never a blocker: the review itself already passed
+        logger.exception("BRIEF_CREDITS_FAILED")
+        return None
+    extra = q.get("edit_extra_scenes") or None
+    out = {"credits": int(q["credits"]), "base_credits": int(extra["base_credits"]) if extra else int(q["credits"]), "extra_scenes": extra, "lines": q.get("credits_lines"), "breakdown": q.get("breakdown"),
+           "minutes": q.get("minutes"), "balance": q.get("balance"), "enough": q.get("enough"), "unlimited": bool(q.get("unlimited")), "price_token": q.get("price_token"),
+           "price_token_expires_at": q.get("price_token_expires_at"), "issues": q.get("issues") or [], "allowed": q.get("allowed", True)}
+    for k in ("edit_route", "edit_note", "auto", "price_look"):
+        if q.get(k) is not None:
+            out[k] = q[k]
+    return out
+
+
+def _done(event: Dict[str, Any], body: Dict[str, Any], prompt: str, loc: str, brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None):
+    """The answer that lets the video go on. With the credits of the review when the app asked; `needs_credits` (nothing started, nothing charged) when the balance cannot pay them."""
+    c = review_credits(event, body, prompt)
+    if c is None:
+        return _ok(brief, look)
+    if c["enough"] is False and not c["unlimited"]:
+        balance = int(c["balance"] or 0)
+        return json_response(200, {"status": "needs_credits", "message": i18n.t("create.credits_needed", loc, needed=c["credits"], balance=balance), "needed": c["credits"], "balance": balance,
+                                   "credits": c, "brief": brief, **(look or {})})
+    return json_response(200, {"status": "ok", "brief": brief, "credits": c, **(look or {})})
+
+
 def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = None):
     path_user = ((event or {}).get("pathParameters") or {}).get("user_id")
     user_id = extract_cognito_sub(event)
@@ -148,7 +191,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         cat = safety.screen(prompt + " " + intake.free_text(answers))
         if cat:
             return json_response(200, intake.stop(user_id, intake.Check(block=cat, source="fallback"), prompt, lang))
-        return _ok(brief, _look(prompt, options, media_count, note_lang))
+        return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang))
     except Exception:
         logger.exception("brief rate limiter unavailable")
 
@@ -156,7 +199,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     # (generate checks the request itself again, so skipping the first call cannot bypass anything.)
     if answers and not intake.free_text(answers):
         _remember_answers(user_id, prompt, answers)
-        return _ok(brief, _look(prompt, options, media_count, note_lang))
+        return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang))
 
     app_lang = i18n.explicit_locale(event)
     chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang)
@@ -178,4 +221,4 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         logger.info("BRIEF_LOOK asked=%s adapted=%s style=%s", look["look"]["asked"], look["look"]["adapted"], look["look"]["style"])
     if chk.questions and not (first_video.enabled() and first_video.plain_first_request(options, media_count) and first_video.is_first(user_id)):   # R196: never a question on a person's first video (the safety check above still ran)
         return json_response(200, {"status": "questions", "questions": chk.questions, **look})
-    return _ok(brief, look)
+    return _done(event, body, prompt, loc, brief, look)

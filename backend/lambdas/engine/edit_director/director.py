@@ -263,7 +263,7 @@ def direct(words: Any, wish: Any, source_info: Optional[Dict[str, Any]] = None, 
         skip("cutaway", "no speech found: nothing to illustrate")
         cut_info.update(why="no_speech")
     elif want_cut:
-        res = cw.choose(wo, so, out_dur, prot, spoken or "source", chapters_anchor, ask, screen)
+        res = cw.choose(wo, so, out_dur, prot, spoken or "source", chapters_anchor, ask, screen, allowed=cw.ready_kinds(avail) or cw.KINDS)   # R339: only kinds whose renderer is ready are offered and accepted; with none ready the cutaways stay "planned" (said in the note as not available yet)
         cut_info = {k: res[k] for k in ("source", "why", "dropped", "model")}
         titles_from_model = res["chapter_titles"]
         sk_of = {"picture": "cutaway_picture", "board": "cutaway_sketchboard", "chart": "callout_chart_timeline", "timeline": "callout_chart_timeline"}

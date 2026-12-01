@@ -263,14 +263,17 @@ def _director_apply(plan, edl, route, block, catalog, video_id, loc):
         except Exception:   # noqa: BLE001
             logging.exception("could not record the cost of the cutaway pictures")
     refunded = False
-    if sm["free"] == "nothing":
-        edit_refund.return_all(video_id)
+    free = sm["free"]
+    if free == "nothing":
+        if edit_refund.everything(video_id)["failed"]:
+            free = None   # R339: the wallet did not give the charge back: neither the note nor the row may say the video was free (the failure is logged at ERROR and flagged on the row)
     elif sm["refund_supplement"]:
-        refunded = bool(edit_refund.return_supplement(video_id))
+        r = edit_refund.supplement(video_id)
+        refunded = bool(r["credits"]) and not r["failed"]   # the note says "returned" only when the wallet really gave them back
     logging.warning("EDIT_DIRECTOR video=%s done=%s missing=%s cutaways=%s free=%s refund_supplement=%s", video_id, sm["done"], sm["missing"], sm["cutaways"], sm["free"], sm["refund_supplement"])
     if not plan.get("note_key"):
-        plan["note"] = edit_note.compose(sm["done"], sm["missing"], loc, refunded_scenes=refunded, free=sm["free"])
-    row = {"edit_done": json.dumps(sm["done"]), "edit_missing": json.dumps(sm["missing"]), **({"edit_free": sm["free"]} if sm["free"] else {}), "edit_cutaways": sm["cutaways"]}
+        plan["note"] = edit_note.compose(sm["done"], sm["missing"], loc, refunded_scenes=refunded, free=free)
+    row = {"edit_done": json.dumps(sm["done"]), "edit_missing": json.dumps(sm["missing"]), **({"edit_free": free} if free else {}), "edit_cutaways": sm["cutaways"]}
     return {"summary": sm, "row": row}
 
 
