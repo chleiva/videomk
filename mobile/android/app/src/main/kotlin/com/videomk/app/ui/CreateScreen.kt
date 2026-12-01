@@ -397,6 +397,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         // on a short window (keyboard up at a large text size) the pills scroll with the prompt; the tool row and Create stay put, so Create and the caret always fit
         val compact = maxHeight < 270.dp || (isLargeText() && maxHeight < 620.dp)
         val chipCount = CreateDock.chipCount(maxHeight.value)
+        val mediaChipCount = CreateDock.mediaChipCount(maxHeight.value)      // R357: counted on the window minus the thumbnails row
         val starterCap = com.videomk.app.core.FirstRun.starterCount(maxHeight.value, caps.firstVideo?.starters?.size ?: 0)
         // ONE dock. Row 1: the pills (what it is for, how long, which look; Characters only for a look with a cast), each with a leading glyph.
         val pills: @Composable () -> Unit = {
@@ -581,9 +582,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         }
                     }
                     // media attached and the field empty: up to three example prompts that type themselves into the field (never send); every style is still selectable
-                    if (mediaAttached && com.videomk.app.core.CreateAttach.showMediaExamples(true, composer.text.isEmpty(), typing != null, listening, locked) && !composer.firstRun && chipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("mediaExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                    if (mediaAttached && com.videomk.app.core.CreateAttach.showMediaExamples(true, composer.text.isEmpty(), typing != null, listening, locked) && !composer.firstRun && mediaChipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("mediaExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         val use = stringResource(R.string.create_example_use)
-                        for ((i, res) in com.videomk.app.core.CreateAttach.EXAMPLES.take(chipCount).withIndex()) {
+                        for ((i, res) in com.videomk.app.core.CreateAttach.EXAMPLES.take(mediaChipCount).withIndex()) {
                             val t = stringResource(res)
                             SparkleChip(t, { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); typing = t }, Modifier.testTag("mediaExample-$i"), onClickLabel = use)
                         }

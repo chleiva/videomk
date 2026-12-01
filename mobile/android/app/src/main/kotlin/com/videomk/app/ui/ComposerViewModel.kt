@@ -145,6 +145,14 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private val wholeController: com.videomk.app.data.RawVideoController? get() = runCatching { container?.wholeVideos }.getOrNull()
     /** The ids of the whole videos of THIS draft, in the order attached (their state lives in the app's whole-video queue). */
     private val draftWhole = ArrayList<String>()
+    /** R357: the content identity of each whole video of the draft (by item id), so the same recording is never attached twice (the clips check these too). */
+    private val wholeIdentities = com.videomk.app.core.TrayIdentities()
+    private fun wholeLive(): Set<String> = draftWhole.filter { it !in wholeHidden }.toSet()
+    /** One small note under the strip: how many repeats were skipped (clips and whole videos together). */
+    private fun announceDuplicates() {
+        val n = clipper.duplicatesSkipped + wholeIdentities.skipped
+        if (n > 0) showNotice(getApplication<Application>().resources.getQuantityString(R.plurals.attach_duplicates_skipped, n, n))
+    }
     private val wholeHidden = LinkedHashSet<String>()
     /** The whole videos of the draft as the queue shows them now (not the ones waiting for their Undo window to end). */
     var wholeItems by mutableStateOf<List<com.videomk.app.core.RawItem>>(emptyList())
@@ -384,6 +392,15 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
      * R253: whole videos survive a killed app in the app's queue (their upload carries on from the last part). The ones no saved request has taken are this draft's again, in their old order (the queue keeps the
      * order they were added in); the ones a request waits for or has taken are not.
      */
+    /** R357: a whole video of the draft that has no identity yet (restored from the app's queue after a restart) gets one from its file. */
+    private fun ensureWholeIdentities() {
+        val res = getApplication<Application>().contentResolver
+        for (w in wholeItems) {
+            if (wholeIdentities.has(w.id)) continue
+            wholeIdentities.remember(w.id, com.videomk.app.core.ContentIdentity.of(w.size) { runCatching { res.openInputStream(Uri.parse(w.uri)) }.getOrNull() })
+        }
+    }
+
     private fun restoreWhole() {
         val q = wholeController?.queue?.items?.value.orEmpty()
         if (q.isEmpty()) return
@@ -599,7 +616,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
         photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend(keep = lastWaitClips); lastWaitClips = emptyList()
-        draftWhole.clear(); wholeHidden.clear(); refreshWhole()   // R253: the request has the whole videos now (it waits for the ones still going up); nothing is cancelled here
+        draftWhole.clear(); wholeHidden.clear(); wholeIdentities.reset(); refreshWhole()   // R253: the request has the whole videos now (it waits for the ones still going up); nothing is cancelled here
         photoQueue.clear()   // R249: the request has its own copies of the files (and the ids of the photos that were up): the draft's files and uploads go
         seqs.clear(); attachSeq = 0
         cleanupIfIdle()
@@ -906,7 +923,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun discardDraft() { handedFrom = null; epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; confirm = null; short = null; reviewToken = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
     /** Discarding the draft: every whole video of it stops uploading and a transient copy on the server goes. */
-    private fun discardWhole() { for (id in draftWhole.toList()) wholeController?.queue?.remove(id); draftWhole.clear(); wholeHidden.clear(); refreshWhole() }
+    private fun discardWhole() { for (id in draftWhole.toList()) wholeController?.queue?.remove(id); draftWhole.clear(); wholeHidden.clear(); wholeIdentities.reset(); refreshWhole() }
 
     private fun request(answers: List<Answer>): IntakeRequest {
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
@@ -1069,7 +1086,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** R253 (C3b): the clip pipeline lives in the app (it outlives this screen: a Create can be tapped while clips are still going up). Without an app container (previews) it is local. */
     val clipper: ClipController = (runCatching { container?.clipper }.getOrNull() ?: ClipController(viewModelScope, java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }, AndroidClipMedia(app))).also {
-        it.onState = { list -> clips = list }; it.defaultSound = { soundOfVideos }; it.network = uploadGate; it.useDates = { settings.useDates }   // R296: the Settings switch for dates covers videos too
+        it.onState = { list -> clips = list }; it.onDuplicate = { announceDuplicates() }; it.otherIdentities = { wholeIdentities.values(wholeLive()) }; it.defaultSound = { soundOfVideos }; it.network = uploadGate; it.useDates = { settings.useDates }   // R296: the Settings switch for dates covers videos too
         clips = it.visible
     }
 
@@ -1113,13 +1130,23 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val shortIdx = take.indices.filter { it !in wholeIdx }
         if (shortIdx.isNotEmpty()) clipper.addAll(shortIdx.map { take[it] }, shortIdx.map { places[it] })
         if (wholeIdx.isEmpty()) return
-        val known = wholeIdx.map { i -> com.videomk.app.data.RawVideoController.Known((take[i].handle as? Uri) ?: return@map null, probes[i]?.durationMs, probes[i]?.hasAudio != false, probes[i]?.thumb, probes[i]?.createdUtc) }
+        // R357: a recording already in the tray (a whole video of the draft, or a clip) is skipped silently, whatever URI the picker gave it; a draft video restored from the queue is read now (two chunks)
+        val keys = withContext(Dispatchers.IO) { wholeIdx.map { i -> com.videomk.app.core.ContentIdentity.of(take[i].size, take[i].open) } }
+        withContext(Dispatchers.IO) { ensureWholeIdentities() }
+        val fresh = ArrayList<Int>(); val freshKeys = ArrayList<String?>()
+        for ((n, i) in wholeIdx.withIndex()) {
+            val key = keys[n]
+            if (wholeIdentities.isRepeat(key, also = clipper.knownIdentities(), live = wholeLive()) || (key != null && key in freshKeys)) { wholeIdentities.skipOne(); announceDuplicates() }
+            else { fresh += i; freshKeys += key }
+        }
+        if (fresh.isEmpty()) return
+        val known = fresh.map { i -> com.videomk.app.data.RawVideoController.Known((take[i].handle as? Uri) ?: return@map null, probes[i]?.durationMs, probes[i]?.hasAudio != false, probes[i]?.thumb, probes[i]?.createdUtc) }
         val made = wholeController?.addKnown(known.filterNotNull()) ?: return
         var k = 0
-        for ((n, i) in wholeIdx.withIndex()) {
+        for ((n, i) in fresh.withIndex()) {
             if (known[n] == null) continue
             val item = made.getOrNull(k++) ?: continue
-            seqs[item.id] = places[i]; draftWhole += item.id
+            seqs[item.id] = places[i]; draftWhole += item.id; wholeIdentities.remember(item.id, freshKeys[n])
         }
         refreshWhole()
     }
@@ -1231,7 +1258,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         photoQueue.close()   // the files stay; the journal brings the draft back
         quote.cancel()
-        if (container?.clipper === clipper) { clipper.onState = {}; clipper.defaultSound = { true } } else clipper.release()   // R253: the app's clip pipeline keeps going
+        if (container?.clipper === clipper) { clipper.onState = {}; clipper.onDuplicate = {}; clipper.otherIdentities = { emptySet() }; clipper.defaultSound = { true } } else clipper.release()   // R253: the app's clip pipeline keeps going
         deck.release()
         cache.endSession()
         dictation.release()

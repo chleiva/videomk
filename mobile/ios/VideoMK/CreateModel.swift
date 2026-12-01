@@ -132,6 +132,7 @@ final class CreateModel {
         photoQueue.onCancelled = { id in BackgroundPhotoUploader.shared.cancel(key: "draft/\(id)") }
         photos.queue = photoQueue
         deck = DeckJourney(api: api as? any DeckServing, uploader: deckUploader ?? (fake ? FakeDeckUploader(Self.fakeScript) : DeckS3Uploader()), store: deckStore, timing: timing)
+        wireDuplicateGuard()
     }
 
     /// Fake runs: a photo "goes up" after a moment. `VMK_DEBUG_UPLOAD=slow` never ends (the bars stay on screen), `part:N` lets the first N finish and holds the rest, `fail:N` makes the first N photos fail
@@ -308,6 +309,19 @@ final class CreateModel {
     }
     /// What a tap on Create does now: go, wait on the screen (a video is still being read, or a short clip is on its way), or ask for a failed video to be removed first.
     var createDecision: CreateHold.Decision { CreateHold.decide(clips: clips.createGate, whole: whole?.states ?? [], arriving: whole?.arriving.count ?? 0) }
+    /// R357: the tray never holds the same recording twice: clips and whole videos check each other's content identity, and each repeat is skipped silently with one small note ("N duplicates skipped").
+    private func wireDuplicateGuard() {
+        let say: @MainActor (Int) -> Void = { [weak self] _ in
+            guard let self else { return }
+            let total = self.clips.duplicatesSkipped + (self.whole?.duplicatesSkipped ?? 0)
+            if let note = TrayIdentities.note(total) { self.photos.say(note); UIAccessibility.post(notification: .announcement, argument: note) }
+        }
+        clips.onDuplicateSkipped = say
+        whole?.onDuplicateSkipped = say
+        clips.otherIdentities = { [weak self] in self?.whole?.knownIdentities ?? [] }
+        whole?.otherIdentities = { [weak self] in self?.clips.knownIdentities ?? [] }
+    }
+
     func retryVideo(_ id: String) { if whole?.draft.contains(id) == true { whole?.retry(id) } else { clips.retry(id) } }
     func retryAllVideos() { for e in clips.entries { clips.retry(e.id) }; whole?.retryAll() }
 

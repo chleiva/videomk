@@ -733,7 +733,8 @@ struct CreateView: View {
     }
 
     /// Points the prompt must keep above the bar while typing: three lines at the current text size, plus the page's own padding.
-    private var promptRoom: Double { promptLine * 3 + Theme.Space.l * 2 }
+    /// R357: the suggestion chips sit under the prompt: with them on screen the room also holds one row of them, so the bar's levels drop their extras (the thumbnails row first) instead of covering the chip.
+    private var promptRoom: Double { promptLine * 3 + Theme.Space.l * 2 + ((showsExamples || showsMediaExamples) ? Theme.minTouch + Theme.Space.xs + Theme.Space.l : 0) }
     /// The most the bar may take while the keyboard is up (nil: no keyboard, no limit). Its own padding is taken off.
     private var barBudget: Double? { keyboardTopY.map { $0 - topBarBottom - promptRoom - Theme.Space.s - Theme.Space.m } }
     /// Lines the field shows before it scrolls inside itself, so the caret line is always inside the page above the bar (never fewer than three).

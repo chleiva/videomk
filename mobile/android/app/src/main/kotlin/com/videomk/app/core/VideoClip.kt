@@ -430,6 +430,16 @@ class ClipController(
     private val types = HashMap<String, String>()
     /** The untouched copy kept after a failed cut when it fits the cap: what "Upload anyway" sends. */
     private val uncut = HashMap<String, File>()
+    /** R357: the content identity of each picked ORIGINAL (before any cut): the same recording is never in the tray twice, whatever URI or name the picker gave it. */
+    private val identities = TrayIdentities()
+    /** How many repeats were skipped silently (the small note "N duplicates skipped"). */
+    val duplicatesSkipped: Int get() = identities.skipped
+    /** Identities of videos the tray holds by the other road (the whole videos): a repeat of one of those is skipped too. */
+    var otherIdentities: () -> Set<String> = { emptySet() }
+    /** Told after a repeat was skipped, with the running total. */
+    var onDuplicate: (Int) -> Unit = {}
+    /** For the whole-video road: this tray's identities (of the clips in the draft now). */
+    fun knownIdentities(): Set<String> = identities.values(visible.map { it.id }.toSet())
 
     fun attach(api: ClipApi?, uploader: ClipUploader?) { this.api = api; this.uploader = uploader }
 
@@ -534,6 +544,11 @@ class ClipController(
         scope.launch {
             for ((id, pick) in ids.zip(take)) {
                 if (entry(id) == null) continue
+                // R357: the content identity of the original, before anything is read, cut or sent: a repeat leaves silently
+                val key = try { withContext(io) { ContentIdentity.of(pick.size, pick.open) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (entry(id) == null) continue
+                if (identities.isRepeat(key, except = id, also = otherIdentities(), live = visible.map { it.id }.toSet())) { dropRepeat(id); continue }
+                identities.remember(id, key)
                 val probe = try { withContext(io) { media.probe(pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 if (entry(id) == null) continue
                 // R296: when the ORIGINAL was filmed, read now from the pick (gallery date, the container date the probe just read, the name), before the cut rewrites the creation time
@@ -550,6 +565,14 @@ class ClipController(
             }
         }
         return take.size
+    }
+
+    /** A copy of a recording already in the tray: its tile goes silently (no question, no error) and the count is told. */
+    private fun dropRepeat(id: String) {
+        jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id)
+        entries = entries.filterNot { it.id == id }; publish()
+        identities.skipOne()
+        onDuplicate(identities.skipped)
     }
 
     /**
@@ -734,7 +757,7 @@ class ClipController(
     /** Take a clip out: everything for it stops, its private copy goes, and the server is asked to delete its record (a clip used by a made video keeps its own copy). */
     fun remove(id: String) {
         val e = entry(id)
-        jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id)
+        jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id); identities.forget(id)
         uncut.remove(id)?.let { runCatching { it.delete() } }
         files.remove(id)?.let { runCatching { it.delete() } }
         hidden.remove(id); handed.remove(id)
@@ -767,7 +790,7 @@ class ClipController(
         handed += keep.filter { entry(it) != null }
         val drop = entries.map { it.id }.filter { it !in handed }
         for (id in drop) { jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id); uncut.remove(id)?.let { runCatching { it.delete() } }; files.remove(id)?.let { runCatching { it.delete() } } }
-        hidden.clear()
+        hidden.clear(); identities.reset()
         entries = entries.filter { it.id in handed }; publish()
     }
 

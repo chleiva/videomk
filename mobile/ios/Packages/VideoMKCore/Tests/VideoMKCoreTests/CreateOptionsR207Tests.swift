@@ -155,7 +155,7 @@ private final class LongMedia: ClipMediaTools, @unchecked Sendable {
 private func movie(_ ext: String = "mov") throws -> URL {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pick-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let url = dir.appendingPathComponent("\(UUID().uuidString).\(ext)"); try Data(count: 4096).write(to: url); return url
+    let url = dir.appendingPathComponent("\(UUID().uuidString).\(ext)"); try (Data(UUID().uuidString.utf8) + Data(count: 4096)).write(to: url); return url      // R357: each file is its own recording
 }
 
 @MainActor private func clips(caps: VideoUploadCapabilities? = VideoUploadCapabilities(clipsPerVideo: 6)) -> ClipsModel {

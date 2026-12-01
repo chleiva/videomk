@@ -93,6 +93,13 @@ final class WholeVideosModel {
     private var hidden: Set<String> = []
     private(set) var limits = WholeFileLimits.standard
     @ObservationIgnored private var runner: Task<Void, Never>?
+    /// R357: the content identity of each whole video of the draft (by item id): the same recording is never attached twice, whatever the picker called its copy.
+    @ObservationIgnored private var identities = TrayIdentities()
+    /// Identities of the clips the tray holds by the other road: a repeat of one of those is skipped too.
+    @ObservationIgnored var otherIdentities: (@MainActor () -> Set<String>)?
+    private(set) var duplicatesSkipped = 0
+    @ObservationIgnored var onDuplicateSkipped: (@MainActor (Int) -> Void)?
+    var knownIdentities: Set<String> { identities.values }
     @ObservationIgnored private var started = false
     @ObservationIgnored private var posters: [String: UIImage] = [:]
     @ObservationIgnored private let meter = PathMeter()
@@ -160,6 +167,18 @@ final class WholeVideosModel {
 
     // MARK: the picker
 
+    /// R357: is this recording already in the tray (as a whole video of the draft, or as a clip)? A draft video that has no identity yet (restored from an earlier session) is read now (two chunks).
+    private func isRepeat(_ key: String?) async -> Bool {
+        guard let key else { return false }
+        for id in identities.byItem.keys where !draft.contains(id) || hidden.contains(id) { identities.forget(id) }      // removed videos no longer count
+        for id in draft where identities.byItem[id] == nil {
+            guard let item = all.first(where: { $0.id == id }) else { continue }
+            let url = await queue.fileURL(item)
+            identities.remember(id, await Task.detached { ContentIdentity.of(file: url) }.value)
+        }
+        return identities.isRepeat(key, also: otherIdentities?() ?? [])
+    }
+
     /// The videos of one pick on Create, in the order chosen, where the server takes whole files. Each is a quiet tile at once; the system hands the files over one after the other (a big one
     /// takes a while, one that is only in iCloud is downloaded first) and each takes its road: whole (this queue) or, a short one, the clip road as before. Nothing is asked.
     func attach(_ picked: [PhotosPickerItem], seqs: [Int?], clips: ClipsModel, say: @MainActor (String) -> Void) async {
@@ -183,6 +202,9 @@ final class WholeVideosModel {
                 continue
             }
             guard let size = (try? movie.url.resourceValues(forKeys: [.fileSizeKey]).fileSize), size > 0 else { try? FileManager.default.removeItem(at: movie.url); unreadable += 1; continue }
+            let url = movie.url
+            let key = await Task.detached { ContentIdentity.of(file: url) }.value
+            if await isRepeat(key) { try? FileManager.default.removeItem(at: url); duplicatesSkipped += 1; onDuplicateSkipped?(duplicatesSkipped); continue }      // R357: skipped silently, counted once
             let probe = await RawProbe.read(movie.url, dates: dates, locations: PhotoMetaSettings.locations())
             var poster: String?
             if let data = probe.poster { let name = movie.url.deletingPathExtension().lastPathComponent + ".jpg"; try? data.write(to: Self.directory.appendingPathComponent(name)); poster = name }
@@ -192,6 +214,7 @@ final class WholeVideosModel {
             raw.seq = mark.seq
             whole.append(raw)
             draft.append(raw.id)
+            identities.remember(raw.id, key)
             await enqueue([raw])      // each goes up as soon as it is here: the first does not wait for the last
         }
         if noSpace { say(tr("cx.wf.no_space")) }
@@ -227,10 +250,10 @@ final class WholeVideosModel {
         Task { for id in gone { await queue.remove(id) } }
     }
     /// Discarding the draft: every whole video of it stops uploading.
-    func discard() { arriving = []; commitRemove(draft) }
+    func discard() { arriving = []; commitRemove(draft); identities.reset(); duplicatesSkipped = 0 }
 
     /// Create saved the request: it has the whole videos now (it waits for the ones still going up). Nothing is cancelled here.
-    func clearAfterSend() { draft = []; hidden = [] }
+    func clearAfterSend() { draft = []; hidden = []; identities.reset(); duplicatesSkipped = 0 }
 
     /// What the saved request takes: every whole video of the draft, ready or not (a ready one moves into the request as a library id at its first look).
     func waits(sound: Bool) -> [MediaWait] { items.map { MediaWait(id: $0.id, seconds: $0.duration, sound: sound && $0.hasAudio, bytes: $0.size) } }
