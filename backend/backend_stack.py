@@ -383,6 +383,13 @@ class BackendStack(Stack):
             launcher_fn.add_environment("GRACE_WORKFLOW", "1")
         launcher_fn.add_environment("RENDER_CONCURRENCY", str(int(self.node.try_get_context("renderConcurrency") or 32)))   # R264: the staged cancel counts a render chunk as started when it is in flight (common/stage_cancel.chunk_counts)
         active_machine = v2.state_machine
+        # R339: the edit director's returns (lambdas/common/edit_refund.py, called by the Plan step of a recording-led video) put credits back with wallet.refund / wallet.refund_video: read the buckets and the
+        # charge row, update a bucket, put a make-good bucket and the ledger rows (the transaction needs Put and Update on the same table). No Delete, no BatchWrite, no other table. The first live run
+        # found this missing (AccessDenied on UpdateItem).
+        v2.plan_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem", "dynamodb:PutItem"], resources=[wallet_table.table_arn]))
+        # R339: the cutaway pictures are found in the Plan step (engine/handlers/plan_handler._director_apply -> stock.scout_reviewed): it reads the two stock-photo keys, exactly those two (the beat function has the
+        # same right). Without them the Plan step silently had no stock provider key and made no picture.
+        v2.plan_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter/videomk/unsplash_access_key", f"arn:aws:ssm:{self.region}:{self.account}:parameter/videomk/openverse_api_key"]))
         if guard_fn is not None:   # any generate execution that ends badly: the guard checks whether its video still waits (no cost while nothing fails)
             events.Rule(self, "GenerateEndedBadly", event_pattern=events.EventPattern(
                 source=["aws.states"], detail_type=["Step Functions Execution Status Change"],

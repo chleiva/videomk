@@ -38,6 +38,20 @@ _CONTROL = re.compile("[\x00-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufe
 
 Ask = Callable[[str, str, int], str]
 
+
+def ready_kinds(renderers: Optional[Sequence[str]]) -> Tuple[str, ...]:
+    """R339: the kinds whose renderer is ready on this stack (None = all, the earlier behaviour of the pure functions). Today the wired stack makes pictures only."""
+    if renderers is None:
+        return KINDS
+    return tuple(k for k in KINDS if RENDERER_OF[k] in set(renderers))
+
+
+def effective_kind(kind: Any, allowed: Sequence[str]) -> Optional[str]:
+    """A kind that cannot be made here becomes a picture (a board or chart opportunity is drawn from the sentence); None when not even a picture can be made."""
+    if kind in allowed:
+        return str(kind)
+    return "picture" if "picture" in allowed else None
+
 SCHEMA = {"type": "object", "properties": {
     "cutaways": {"type": "array", "items": {"type": "object", "properties": {"s": {"type": "integer"}, "kind": {"type": "string", "enum": list(KINDS)}, "subject": {"type": "string"}, "duration_s": {"type": "number"}}, "required": ["s", "kind", "subject"], "additionalProperties": False}},
     "chapter_titles": {"type": "array", "items": {"type": "object", "properties": {"n": {"type": "integer"}, "title": {"type": "string"}}, "required": ["n", "title"], "additionalProperties": False}}},
@@ -104,7 +118,7 @@ def _fits(chosen: List[Dict[str, Any]], c: Dict[str, Any], duration: float, lim:
     return ""
 
 
-def pick(order: Sequence[Dict[str, Any]], sents: Sequence[Dict[str, Any]], words: Sequence[speech.Word], duration: float, prot: Sequence[Tuple[float, float, str]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
+def pick(order: Sequence[Dict[str, Any]], sents: Sequence[Dict[str, Any]], words: Sequence[speech.Word], duration: float, prot: Sequence[Tuple[float, float, str]], allowed: Sequence[str] = KINDS) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
     """Apply every limit, in the order given (best first). `order` items: {s, kind, subject?, duration_s?}. -> (cutaways sorted by time, dropped [{s, why}]). The ONE function both the model's answer and the
     deterministic choice go through."""
     lim = limits_for(duration)
@@ -112,8 +126,12 @@ def pick(order: Sequence[Dict[str, Any]], sents: Sequence[Dict[str, Any]], words
     dropped: List[Dict[str, str]] = []
     for item in order:
         s = sents[item["s"]]
+        kind = effective_kind(item["kind"], allowed)
+        if kind is None:
+            dropped.append({"s": str(item["s"]), "why": "no_renderer"})
+            continue
         sg = speech.signals(s, words)
-        pl, why = place(s, sg, item["kind"], item.get("duration_s"), duration, prot, lim)
+        pl, why = place(s, sg, kind, None if kind != item["kind"] else item.get("duration_s"), duration, prot, lim)
         if not pl:
             dropped.append({"s": str(item["s"]), "why": why})
             continue
@@ -126,21 +144,21 @@ def pick(order: Sequence[Dict[str, Any]], sents: Sequence[Dict[str, Any]], words
     return chosen, dropped
 
 
-def select(words: Sequence[speech.Word], sents: Sequence[Dict[str, Any]], duration: float, prot: Sequence[Tuple[float, float, str]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
+def select(words: Sequence[speech.Word], sents: Sequence[Dict[str, Any]], duration: float, prot: Sequence[Tuple[float, float, str]], allowed: Sequence[str] = KINDS) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
     """The deterministic choice: sentences with signals, best score first (earliest first on a tie)."""
     cands = sorted(speech.candidates(words, sents), key=lambda c: (-c["score"], c["t0"]))
     order = [{"s": c["s"], "kind": c["kind_hint"] or "picture"} for c in cands]
-    return pick(order, sents, words, duration, prot)
+    return pick(order, sents, words, duration, prot, allowed)
 
 
 # ------------------------------------------------------------------------------------------------ the model call
-def build_user(sents: Sequence[Dict[str, Any]], words: Sequence[speech.Word], duration: float, language: str, chapters: Sequence[Dict[str, Any]], only_candidates: bool = False) -> str:
+def build_user(sents: Sequence[Dict[str, Any]], words: Sequence[speech.Word], duration: float, language: str, chapters: Sequence[Dict[str, Any]], only_candidates: bool = False, allowed: Sequence[str] = KINDS) -> str:
     cands = {c["s"]: c for c in speech.candidates(words, sents)}
     rows = [{"s": s["i"], "t0": round(s["t0"], 1), "t1": round(s["t1"], 1), "text": s["text"], **({"hint": cands[s["i"]]["signals"]} if s["i"] in cands else {})}
             for s in sents if not only_candidates or s["i"] in cands]
     lim = limits_for(duration)
-    return json.dumps({"language": language, "duration_s": round(duration, 1), "max_cutaways": lim["max_count"], "limits": {"first_allowed_s": lim["first_allowed_s"], "min_start_gap_s": lim["min_start_gap_s"], "kinds": list(KINDS)},
-                       "skills": skills.for_model(["cutaway_picture", "cutaway_sketchboard", "callout_chart_timeline"]), "sentences": rows,
+    return json.dumps({"language": language, "duration_s": round(duration, 1), "max_cutaways": lim["max_count"], "limits": {"first_allowed_s": lim["first_allowed_s"], "min_start_gap_s": lim["min_start_gap_s"], "kinds": list(allowed)},
+                       "skills": skills.for_model([n for n, ks in (("cutaway_picture", ("picture",)), ("cutaway_sketchboard", ("board",)), ("callout_chart_timeline", ("chart", "timeline"))) if any(k in allowed for k in ks)]), "sentences": rows,
                        "chapters": [{"n": i, "t": c["t"], "starts_with": c["head"][:60]} for i, c in enumerate(chapters)]}, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -165,7 +183,7 @@ def parse(raw: Any) -> Optional[Dict[str, Any]]:
     return d if isinstance(d, dict) else None
 
 
-def validate_answer(d: Optional[Dict[str, Any]], n_sentences: int, n_chapters: int, max_items: int = 24) -> Tuple[List[Dict[str, Any]], Dict[int, str], List[str]]:
+def validate_answer(d: Optional[Dict[str, Any]], n_sentences: int, n_chapters: int, max_items: int = 24, allowed: Sequence[str] = KINDS) -> Tuple[List[Dict[str, Any]], Dict[int, str], List[str]]:
     """Typed answer -> (ordered items, chapter titles, problems). An item with an unknown sentence or kind is dropped; a repeated sentence keeps its first; nothing here sets a time."""
     errs: List[str] = []
     items: List[Dict[str, Any]] = []
@@ -183,7 +201,11 @@ def validate_answer(d: Optional[Dict[str, Any]], n_sentences: int, n_chapters: i
             errs.append("repeat")
             continue
         seen.add(it["s"])
-        items.append({"s": it["s"], "kind": it["kind"], "subject": clean_subject(it.get("subject")), "duration_s": it.get("duration_s")})
+        kind = effective_kind(it["kind"], allowed)   # R339: a kind with no renderer here is made as a picture
+        if kind is None:
+            errs.append("no_renderer")
+            continue
+        items.append({"s": it["s"], "kind": kind, "subject": clean_subject(it.get("subject")), "duration_s": it.get("duration_s")})
     titles: Dict[int, str] = {}
     for it in (d.get("chapter_titles") if isinstance(d.get("chapter_titles"), list) else [])[:40]:
         if isinstance(it, dict) and isinstance(it.get("n"), int) and not isinstance(it.get("n"), bool) and 0 <= it["n"] < n_chapters:
@@ -194,15 +216,15 @@ def validate_answer(d: Optional[Dict[str, Any]], n_sentences: int, n_chapters: i
 
 
 def choose(words: Sequence[speech.Word], sents: Sequence[Dict[str, Any]], duration: float, prot: Sequence[Tuple[float, float, str]], language: str, chapters: Sequence[Dict[str, Any]], ask: Optional[Ask] = None,
-           screen: Optional[Callable[[str], Any]] = None) -> Dict[str, Any]:
+           screen: Optional[Callable[[str], Any]] = None, allowed: Sequence[str] = KINDS) -> Dict[str, Any]:
     """-> {cutaways, dropped, source: "model" | "deterministic" | "fallback", why, chapter_titles, model: {calls, est_usd}}. At most ONE call to `ask`."""
-    det, det_dropped = select(words, sents, duration, prot)
+    det, det_dropped = select(words, sents, duration, prot, allowed)
     out: Dict[str, Any] = {"cutaways": det, "dropped": det_dropped, "source": "deterministic", "why": "no_model", "chapter_titles": {}, "model": {"calls": 0, "est_usd": 0.0}}
     if ask is None or limits_for(duration)["max_count"] == 0 or not sents:
         return out
-    user = build_user(sents, words, duration, language, chapters)
+    user = build_user(sents, words, duration, language, chapters, allowed=allowed)
     if len(user) > MODEL_MAX_INPUT_CHARS or estimate_usd(SYSTEM, user) > MODEL_CEILING_USD:
-        user = build_user(sents, words, duration, language, chapters, only_candidates=True)
+        user = build_user(sents, words, duration, language, chapters, only_candidates=True, allowed=allowed)
     est = estimate_usd(SYSTEM, user)
     if '"sentences":[]' in user or len(user) > MODEL_MAX_INPUT_CHARS or est > MODEL_CEILING_USD:
         out.update(source="fallback", why="over_budget")
@@ -213,7 +235,7 @@ def choose(words: Sequence[speech.Word], sents: Sequence[Dict[str, Any]], durati
     except Exception as e:  # noqa: BLE001 - any failure of the call is a fallback, never a failed video
         out.update(source="fallback", why="call_failed:" + type(e).__name__)
         return out
-    items, titles, errs = validate_answer(parse(raw), len(sents), len(chapters))
+    items, titles, errs = validate_answer(parse(raw), len(sents), len(chapters), allowed=allowed)
     if screen is not None:
         for it in items:
             try:
@@ -223,10 +245,10 @@ def choose(words: Sequence[speech.Word], sents: Sequence[Dict[str, Any]], durati
                 it["subject"] = ""
     # the model's choices first; when limits dropped some, the deterministic ones fill the free slots (never more than the limits allow)
     det_order = [{"s": c["s"], "kind": c["kind_hint"] or "picture"} for c in sorted(speech.candidates(words, sents), key=lambda c: (-c["score"], c["t0"])) if c["s"] not in {i["s"] for i in items}]
-    chosen, dropped = pick(items, sents, words, duration, prot)
+    chosen, dropped = pick(items, sents, words, duration, prot, allowed)
     topped = False
     if chosen and len(chosen) < limits_for(duration)["max_count"]:
-        chosen2, dropped2 = pick(items + det_order, sents, words, duration, prot)
+        chosen2, dropped2 = pick(items + det_order, sents, words, duration, prot, allowed)
         topped, chosen, dropped = len(chosen2) > len(chosen), chosen2, dropped2
     if not chosen and det:
         out.update(source="fallback", why="no_valid_cutaway:" + ",".join(sorted(set(errs)))[:60])

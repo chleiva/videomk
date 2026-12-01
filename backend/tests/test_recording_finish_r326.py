@@ -48,7 +48,7 @@ def test_an_intent_without_the_new_keys_is_exactly_what_it_was():
 def test_overlay_text_is_cleaned_capped_and_never_carries_controls_or_bidi_overrides():
     t = edit_finish.clean_text("  Ana‮ Pérez\x00\n\tGarden​ notes⁦ ", "lower_third")
     assert t == "Ana Pérez Garden notes"
-    assert edit_finish.clean_text("x" * 500, "title").endswith("…") and len(edit_finish.clean_text("x" * 500, "title")) == 60
+    assert edit_finish.clean_text("x" * 500, "title").endswith("…") and len(edit_finish.clean_text("x" * 500, "title")) == edit_finish.MAX_TEXT["title"] == 72   # R339: 72 = the director headline (TITLE_CHARS)
     assert len(edit_finish.clean_text("palabra " * 30, "callout")) <= 40 and edit_finish.clean_text("palabra " * 30, "callout").endswith("…")
     assert edit_finish.clean_text("‮‭", "title") == "" and edit_finish.clean_text(5, "title") == "" and edit_finish.clean_text(None, "title") == ""
     assert edit_finish.clean_text("שלום עולם", "title") == "שלום עולם" and edit_finish.clean_text("مرحبا بالعالم", "title") == "مرحبا بالعالم"
