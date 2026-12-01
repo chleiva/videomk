@@ -1,0 +1,191 @@
+{
+ "spent_usd": 0.00321,
+ "calls": 6,
+ "rows": [
+  {
+   "n": 1,
+   "prompt": "I want a video with this speaker, same audio, horizontal, with a sketch next to me explaining everything I explain",
+   "want": [
+    "split",
+    "landscape",
+    false
+   ],
+   "got": [
+    "split_left",
+    "landscape",
+    null
+   ],
+   "ok": true,
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": null,
+    "crop": "fit",
+    "grade": "none",
+    "layout": "split_left",
+    "orientation": "landscape"
+   },
+   "questions": false,
+   "cost_usd": 0.000503
+  },
+  {
+   "n": 2,
+   "prompt": "Landscape video: my video on the left, and on the right a sketchboard that explains what I say",
+   "want": [
+    "split_left",
+    "landscape",
+    false
+   ],
+   "got": [
+    "split_left",
+    "landscape",
+    null
+   ],
+   "ok": true,
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": null,
+    "grade": "none",
+    "layout": "split_left",
+    "orientation": "landscape"
+   },
+   "questions": false,
+   "cost_usd": 0.000501
+  },
+  {
+   "n": 3,
+   "prompt": "Put my video on one side with a slow zoom and a little rotation, and a whiteboard sketch explaining it on the other side, horizontal",
+   "want": [
+    "split",
+    "landscape",
+    true
+   ],
+   "got": [
+    "split_left",
+    "landscape",
+    true
+   ],
+   "ok": true,
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": null,
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null,
+    "layout": "split_left",
+    "orientation": "landscape",
+    "motion": true
+   },
+   "questions": false,
+   "cost_usd": 0.000507
+  },
+  {
+   "n": 4,
+   "prompt": "Video horizontal para YouTube, yo a la derecha y a la izquierda una pizarra que dibuje lo que explico",
+   "want": [
+    "split_right",
+    "landscape",
+    false
+   ],
+   "got": [
+    "split_right",
+    "landscape",
+    null
+   ],
+   "ok": true,
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": null,
+    "layout": "split_right",
+    "orientation": "landscape"
+   },
+   "questions": false,
+   "cost_usd": 0.000701
+  },
+  {
+   "n": 5,
+   "prompt": "Make it for YouTube, me on one side moving a bit (zoom and rotate) and a sketch explaining everything on the other",
+   "want": [
+    "split",
+    "landscape",
+    true
+   ],
+   "got": [
+    "split_left",
+    "landscape",
+    true
+   ],
+   "ok": true,
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": null,
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": null,
+    "grade": "none",
+    "layout": "split_left",
+    "orientation": "landscape",
+    "motion": true
+   },
+   "questions": false,
+   "cost_usd": 0.000499
+  },
+  {
+   "n": 6,
+   "prompt": "Keep my recording as it is, vertical, add subtitles",
+   "want": [
+    null,
+    "portrait",
+    false
+   ],
+   "got": [
+    "full",
+    "portrait",
+    false
+   ],
+   "ok": true,
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": false,
+    "cold_open": false,
+    "grade": "none",
+    "layout": "full",
+    "orientation": "portrait",
+    "motion": false
+   },
+   "questions": false,
+   "cost_usd": 0.000499
+  }
+ ]
+}
