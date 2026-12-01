@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Realized margin per price class and per plan, from the stage's videos table (R358, docs/PRICING_MARGIN_R358.md).
+
+  python scripts/margin_report.py [--profile qa] [--region eu-west-1] [--stage qa] [--since 2026-11-24] [--no-lv] [--emit-table] [--json]
+
+READ-ONLY. One scan of the videos table with a PROJECTION of numeric / structural fields only: never the prompt, title, narration, request JSON, e-mail. The user id is read only
+to decide "test account" (an entitlement with source `admin`, an AccountFlags row with `unlimited` or `test_account`, a video row whose plan is `test`, the `qa-selft` self-test users)
+and is never printed or stored: only the boolean survives.
+
+The owner's rule (R358, 1 Dec 2026): Pro USD 20 for 30 credits, Max USD 100 for 200 credits a month; after the 15 % store cut the lowest net per credit is Max monthly 85 / 200 = 0.425
+(Pro monthly 17 / 30 = 0.567). The TYPICAL margin is the target (Max about 65 %), so one credit must cover about USD 0.15 of real cost: 0.425 x (1 - 0.65) = 0.149.
+  required credits of a class = ceil(P90 real cost / 0.15)  (n >= 5),  ceil(max x SAFETY / 0.15)  (n < 5, a stated safety factor)
+Real cost of a video = `cost_usd` + `c_render` (c_render is NOT inside cost_usd; c_stt, c_vidup, c_intake, c_script, c_speech, c_research, c_photos are) + `--allowance` (default 0.02 per
+completed video: what the row does not track, the same allowance price_floor uses).
+
+The class table is per STARTED minute (what a credit pays for: a 45 s video is billed one minute), so classes of mixed length compare.
+Pure functions (`classify`, `facts`, `analyse`) take plain dicts: the tests feed fixtures, no AWS.
+"""
+import argparse
+import collections
+import json
+import math
+import sys
+from decimal import Decimal
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+
+NET_PER_CREDIT = {"free": 0.0, "pro": 17.0 / 30.0, "max": 85.0 / 200.0}   # monthly plans after the 15 % store cut; yearly is lower (see the doc)
+USD_PER_CREDIT = 0.15          # the cost one credit may cover at the Max monthly typical margin
+SAFETY = 1.3                   # n < 5: the worst row seen times this (a small sample hides its tail)
+MIN_N = 5                      # P90 needs at least this many rows
+V2_PER_MIN = {"hd": 1.0, "4k": 6.0}   # the v2 knobs at scale 10 (credits_per_output_minute 10, credits_4k_multiplier 6) in credit-minutes: the price a class would have after the flip, extras (sources, attachments) not included
+ALLOWANCE = 0.02               # USD per completed video that the row does not track
+MAX_MINUTES = 12
+OVERPRICED_RATIO = 1.5         # charged per minute above this times the need = overpriced
+PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
+              "c_stt", "c_vidup", "c_script", "c_intake", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "plan", "edit_route",
+              "refunded", "planner", "user_id"]
+LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
+
+
+def num(v: Any) -> float:
+    if isinstance(v, bool):
+        return 0.0
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def pct(xs: Sequence[float], p: float) -> float:
+    """Nearest rank, no interpolation: with a small n the P90 is a real video (usually the worst or second worst)."""
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, max(0, math.ceil(p / 100.0 * len(xs)) - 1))] if xs else float("nan")
+
+
+def median(xs: Sequence[float]) -> float:
+    xs = sorted(xs)
+    if not xs:
+        return float("nan")
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2.0
+
+
+def started_minutes(r: Dict[str, Any]) -> int:
+    asked = num(r.get("auto_minutes_resolved")) or num(r.get("duration_s")) / 60.0 or 1.0
+    return max(1, min(MAX_MINUTES, math.ceil(round(asked, 6))))
+
+
+def recording_state(r: Dict[str, Any]) -> Optional[str]:
+    """None when the video is not recording-led, else 'plain' | 'split' | 'director' (R328 director with cutaways, R346 split layout)."""
+    er = r.get("edit_route")
+    if not isinstance(er, dict) or er.get("route") != "recording":
+        return None
+    director = er.get("director") if isinstance(er.get("director"), dict) else {}
+    split = er.get("split") if isinstance(er.get("split"), dict) else {}
+    layout = str(er.get("layout") or "")
+    if split or "split" in layout.lower():
+        return "split"
+    if director.get("cutaways") or num(director.get("supplement")) > 0:
+        return "director"
+    return "plain"
+
+
+def classify(r: Dict[str, Any]) -> str:
+    """The price class of a finished video row: base class + ' 4K' at 2160p."""
+    look = r.get("look") if isinstance(r.get("look"), dict) else {}
+    applied = look.get("applied")
+    rec = recording_state(r)
+    media = num(r.get("c_photos")) > 0 or num(r.get("c_vidup")) > 0 or num(r.get("n_attach")) > 0 or bool(r.get("own_media_only"))
+    if rec:
+        base = {"plain": "recording-led plain", "split": "recording-led split layout", "director": "recording-led director extras"}[rec]
+    elif num(r.get("c_deck")) > 0:
+        base = "deck"
+    elif applied == "cartoon":
+        base = "cartoon"
+    elif applied == "whiteboard":
+        base = "whiteboard (sketch)"
+    elif media:
+        base = "photo / own-media montage"
+    elif applied == "real":
+        base = "real stock footage"
+    else:
+        base = "look not recorded"
+    return base + (" 4K" if (r.get("resolution") or "1080p") == "2160p" else "")
+
+
+def facts(r: Dict[str, Any], allowance: float = ALLOWANCE) -> Optional[Dict[str, Any]]:
+    """The numbers of one completed, not refunded row (nothing personal). None for anything else."""
+    if r.get("status") != "COMPLETE" or r.get("refunded"):
+        return None
+    scale = max(1.0, num(r.get("credit_scale")) or 1.0)
+    started = started_minutes(r)
+    cost = num(r.get("cost_usd")) + num(r.get("c_render")) + allowance
+    return {"class": classify(r), "plan": str(r.get("plan") or "?"), "started": started, "cost": cost, "per_min": cost / started, "has_render": "c_render" in r,
+            "charged": num(r.get("credits_charged")) / scale, "free": num(r.get("free_credits")) / scale,
+            "res": r.get("resolution") or "1080p", "day": str(r.get("created_at") or "")[:10], "test": bool(r.get("_test"))}
+
+
+def required_credits_per_min(costs_per_min: Sequence[float], usd_per_credit: float = USD_PER_CREDIT) -> Tuple[Optional[float], str]:
+    """(credits per started minute needed, basis). P90 for n >= MIN_N, else the worst row x SAFETY; rounded UP to 0.1 (the x10 ledger step)."""
+    if not costs_per_min:
+        return None, "no data"
+    if len(costs_per_min) >= MIN_N:
+        basis, c = "P90", pct(costs_per_min, 90)
+    else:
+        basis, c = f"max x {SAFETY:g}", max(costs_per_min) * SAFETY
+    return math.ceil(round(c / usd_per_credit * 10, 6)) / 10.0, basis
+
+
+def verdict(charged_per_min: float, required: Optional[float], median_per_min: float = 0.0) -> str:
+    """LOSES MONEY: what Max pays (charged x 0.425) is below the MEDIAN cost; UNDER TARGET: below the credits the rule needs; OVERPRICED: more than 1.5x the need; else ok."""
+    if required is None:
+        return "no data"
+    if charged_per_min * NET_PER_CREDIT["max"] + 1e-9 < median_per_min:
+        return "LOSES MONEY"
+    if charged_per_min + 1e-9 < required:
+        return "UNDER TARGET"
+    if charged_per_min > required * OVERPRICED_RATIO + 1e-9:
+        return "OVERPRICED"
+    return "ok"
+
+
+def margin(credits: float, cost: float, net: float) -> Optional[float]:
+    rev = credits * net
+    return (rev - cost) / rev if rev > 0 else None
+
+
+def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render_only: bool = False) -> Dict[str, Any]:
+    """rows: video dicts (a `_test` boolean says test account). -> classes (all completed rows: cost is account independent), realized margin per plan (real accounts), test cost."""
+    fs = [f for f in (facts(r, allowance) for r in rows) if f]
+    if render_only:   # c_render is on the row only since 28 Nov 2026 (R199): older rows lack the render, which is about half the cost, so they understate it
+        fs = [f for f in fs if f["has_render"]]
+    by_class: Dict[str, List[Dict[str, Any]]] = collections.defaultdict(list)
+    for f in fs:
+        by_class[f["class"]].append(f)
+    classes = []
+    for name, v in sorted(by_class.items()):
+        pm = [x["per_min"] for x in v]
+        req, basis = required_credits_per_min(pm)
+        v2 = V2_PER_MIN["4k" if name.endswith(" 4K") else "hd"]
+        paid = [x for x in v if x["charged"] > 0]   # credits per started minute on rows that were charged (free first videos excluded)
+        cm = sum(x["charged"] for x in paid) / max(1, sum(x["started"] for x in paid)) if paid else 0.0
+        classes.append({"class": name, "n": len(v), "n_render": sum(1 for x in v if x["has_render"]), "median": median([x["cost"] for x in v]), "p90": pct([x["cost"] for x in v], 90),
+                        "max": max(x["cost"] for x in v), "pm_median": median(pm), "pm_p90": pct(pm, 90), "pm_max": max(pm), "charged_per_min": cm, "required_per_min": req, "basis": basis,
+                        "margin_at_max_p90": margin(cm, pct(pm, 90), NET_PER_CREDIT["max"]), "margin_at_max_median": margin(cm, median(pm), NET_PER_CREDIT["max"]),
+                        "verdict": verdict(cm, req, median(pm)), "v2_per_min": v2, "verdict_v2": verdict(v2, req, median(pm)), "margin_v2_at_max_p90": margin(v2, pct(pm, 90), NET_PER_CREDIT["max"])})
+    real = [f for f in fs if not f["test"]]
+    plans: Dict[str, Dict[str, Any]] = {}
+    for f in real:
+        p = plans.setdefault(f["plan"], {"n": 0, "credits": 0.0, "cost": 0.0, "free_credits": 0.0})
+        p["n"] += 1
+        p["credits"] += f["charged"]
+        p["free_credits"] += f["free"]
+        p["cost"] += f["cost"]
+    for name, p in plans.items():
+        key = name if name in NET_PER_CREDIT else "free"
+        paid_credits = max(0.0, p["credits"] - p["free_credits"]) if key != "free" else 0.0
+        p["revenue"] = round(paid_credits * NET_PER_CREDIT[key], 4)
+        p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
+    tests = [f for f in fs if f["test"]]
+    return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}}
+
+
+def floor_table(classes: List[Dict[str, Any]]) -> Dict[str, Dict[str, float]]:
+    """The generalised price floor (R358): {class: {"mult": 1, "hd": USD per started minute at 1080p, "4k": the same at 4K}} for the knob `price_floor_table`;
+    credits of a video part = ceil(that x started minutes / 0.15). P90 for n >= MIN_N, else max x SAFETY. Classes with no data are left out (no floor)."""
+    out: Dict[str, Dict[str, float]] = {}
+    for c in classes:
+        base = c["class"][:-3] if c["class"].endswith(" 4K") else c["class"]
+        key = "4k" if c["class"].endswith(" 4K") else "hd"
+        tag = "_".join("".join(ch if ch.isalnum() else " " for ch in base.lower().replace("(sketch)", "")).split())
+        pm = c["pm_p90"] if c["n"] >= MIN_N else c["pm_max"] * SAFETY
+        out.setdefault(tag, {"mult": 1.0, "hd": 0.0, "4k": 0.0})[key] = round(pm, 3)
+    return out
+
+
+def lv_class(jobs: Iterable[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Long-video summarisation jobs: real cost = the three micro-USD counters; charged = credits - credits_refunded (job ledger unit). Per JOB (no started minute exists)."""
+    done = [j for j in jobs if str(j.get("state")).lower() in ("done", "complete", "completed", "succeeded") and not j.get("_test")]
+    if not done:
+        return None
+    costs = [(num(j.get("usd_bedrock_micros")) + num(j.get("usd_compute_micros")) + num(j.get("usd_transcribe_micros"))) / 1e6 for j in done]
+    charged = [num(j.get("credits")) - num(j.get("credits_refunded")) for j in done]
+    req, basis = required_credits_per_min(costs)
+    return {"class": "long-video summarisation (per job)", "n": len(done), "median": median(costs), "p90": pct(costs, 90), "max": max(costs), "charged_median": median(charged), "required": req, "basis": basis}
+
+
+# ------------------------------------------------------------------------------------------------ AWS (never run by the tests)
+def _plain(v: Any) -> Any:
+    if isinstance(v, Decimal):
+        return float(v)
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    return v
+
+
+def _scan(session, table: str, fields: Sequence[str]) -> List[Dict[str, Any]]:
+    names = {f"#f{i}": f for i, f in enumerate(fields)}
+    kw: Dict[str, Any] = {"ProjectionExpression": ", ".join(names), "ExpressionAttributeNames": names}
+    t, out = session.resource("dynamodb").Table(table), []
+    while True:
+        r = t.scan(**kw)
+        out += r["Items"]
+        if "LastEvaluatedKey" not in r:
+            return out
+        kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+
+
+def test_users(entitlements: Iterable[Dict[str, Any]], flags: Iterable[Dict[str, Any]]) -> Set[str]:
+    """Ids of test accounts: entitlement source `admin`, or flags `unlimited` / `test_account`. Used only for the boolean; never printed."""
+    out = {str(e.get("user_id")) for e in entitlements if e.get("source") == "admin"}
+    out |= {str(f.get("user_id")) for f in flags if f.get("unlimited") is True or f.get("test_account") is True}
+    return out
+
+
+def mark_tests(rows: List[Dict[str, Any]], tests: Set[str]) -> List[Dict[str, Any]]:
+    """Replace the user id by the `_test` boolean (the id never leaves this function)."""
+    out = []
+    for r in rows:
+        uid = str(r.pop("user_id", "") or "")
+        r["_test"] = uid in tests or uid.startswith("qa-selft") or r.get("plan") == "test"
+        out.append(r)
+    return out
+
+
+def load(profile: str, region: str, stage: str, since: str, with_lv: bool) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    import boto3
+    s = boto3.Session(profile_name=profile, region_name=region)
+    names: List[str] = []
+    kw: Dict[str, Any] = {}
+    while True:
+        r = s.client("dynamodb").list_tables(**kw)
+        names += r["TableNames"]
+        if "LastEvaluatedTableName" not in r:
+            break
+        kw = {"ExclusiveStartTableName": r["LastEvaluatedTableName"]}
+
+    def one(prefix: str) -> str:
+        m = [n for n in names if n.startswith(f"videomk-{stage}-{prefix}")]
+        if len(m) != 1:
+            sys.exit(f"expected one table {prefix} for stage {stage}, found {len(m)}")
+        return m[0]
+    tests = test_users(_plain(_scan(s, one("PlansEntitlementsTable"), ["user_id", "source"])), _plain(_scan(s, one("AccountFlagsTable"), ["user_id", "unlimited", "test_account"])))
+    rows = mark_tests([_plain(r) for r in _scan(s, one("VideosTable"), PROJECTION)], tests)
+    rows = [r for r in rows if str(r.get("created_at") or "") >= since]
+    jobs: List[Dict[str, Any]] = []
+    if with_lv:
+        jobs = mark_tests([_plain(r) for r in _scan(s, one("lv-jobs"), LV_PROJECTION)], tests)
+    return rows, jobs
+
+
+def fmt(x: Optional[float], d: int = 3) -> str:
+    return "-" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:.{d}f}"
+
+
+def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") -> str:
+    out = [f"MARGIN REPORT {note}".strip(),
+           f"completed, not refunded: {res['n']} videos; real accounts {res['real']['n']} (cost USD {res['real']['cost']:.2f}); TEST accounts {res['test']['n']} (test cost USD {res['test']['cost']:.2f}, reported only here)",
+           f"rule: net per credit Pro {NET_PER_CREDIT['pro']:.3f} / Max {NET_PER_CREDIT['max']:.3f}; a credit covers USD {USD_PER_CREDIT:.2f} of cost; P90 for n >= {MIN_N}, else max x {SAFETY:g}",
+           "", "BY CLASS (all completed rows: cost does not depend on who paid; USD per video and per started minute; credits per started minute)",
+           f"{'class':34s} {'n':>4s} {'med/vid':>8s} {'P90/vid':>8s} {'max/vid':>8s} {'med/min':>8s} {'P90/min':>8s} {'chg/min':>8s} {'v2/min':>7s} {'need/min':>9s} {'mgn@P90 Max':>11s}  verdict today | verdict v2"]
+    for c in res["classes"]:
+        mg = ("%.0f%%" % (c["margin_at_max_p90"] * 100)) if c["margin_at_max_p90"] is not None else "-"
+        out.append(f"{c['class']:34s} {c['n']:4d} {fmt(c['median']):>8s} {fmt(c['p90']):>8s} {fmt(c['max']):>8s} {fmt(c['pm_median']):>8s} {fmt(c['pm_p90']):>8s} {fmt(c['charged_per_min'], 2):>8s} {fmt(c['v2_per_min'], 1):>7s} "
+                   f"{fmt(c['required_per_min'], 1):>9s} {mg:>11s}  {c['verdict']} | {c['verdict_v2']} ({c['basis']})")
+    if lv:
+        out.append(f"{lv['class']}: n {lv['n']}, cost median {fmt(lv['median'])} / P90 {fmt(lv['p90'])} / max {fmt(lv['max'])}; charged median {fmt(lv['charged_median'], 1)} credits; need {fmt(lv['required'], 1)} ({lv['basis']})")
+    out += ["", "BY PLAN (real accounts only; revenue = paid credits x net per credit of the monthly plan)", f"{'plan':8s} {'n':>4s} {'credits':>8s} {'cost USD':>9s} {'revenue':>8s} {'margin':>9s}"]
+    for name, p in sorted(res["plans"].items()):
+        out.append(f"{name:8s} {p['n']:4d} {p['credits']:8.1f} {p['cost']:9.2f} {p['revenue']:8.2f} {('%.0f%%' % (p['margin'] * 100)) if p['margin'] is not None else 'free/none':>9s}")
+    if not res["plans"]:
+        out.append("(no real-account videos in this selection)")
+    return "\n".join(out)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--profile", default="qa")
+    ap.add_argument("--region", default="eu-west-1")
+    ap.add_argument("--stage", default="qa")
+    ap.add_argument("--since", default="")
+    ap.add_argument("--allowance", type=float, default=ALLOWANCE)
+    ap.add_argument("--all-in", action="store_true", help="only rows that carry c_render (the all-in sample); the default also counts older rows, which understate the cost")
+    ap.add_argument("--no-lv", action="store_true")
+    ap.add_argument("--emit-table", action="store_true", help="print the price_floor_table JSON (USD per started minute per class)")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    rows, jobs = load(a.profile, a.region, a.stage, a.since, not a.no_lv)
+    res = analyse(rows, a.allowance, a.all_in)
+    lv = lv_class(jobs) if jobs else None
+    if a.json:
+        print(json.dumps({**res, "lv": lv}, indent=1, default=str))
+    elif a.emit_table:
+        print(json.dumps(floor_table(res["classes"]), indent=1, sort_keys=True))
+    else:
+        print(render(res, lv, f"[{a.stage}, since {a.since or 'start'}]"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
