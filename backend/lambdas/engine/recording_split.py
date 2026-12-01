@@ -68,6 +68,9 @@ SHADOW = (26, 0.30, 14)                 # blur radius, opacity, y offset (design
 LOOKS: Dict[str, Dict[str, Any]] = {
     # a look is colours only; the board card keeps the whiteboard's own paper (engine/whiteboard/board.PAPER) so a later look (studio, night, neon) changes these numbers and the card paper, nothing else
     "paper": {"bg_top": (240, 236, 228), "bg_bottom": (226, 221, 211), "headline": (34, 36, 42), "rule": (222, 74, 52), "shadow": (40, 34, 24)},
+    # R325: night is the slate sheet the board card uses (engine/whiteboard/looks.py); neon is pure black ALL OVER the frame (panel area too) so a cut-out person (an RGBA panel) sits on the same black as the board
+    "night": {"bg_top": (22, 27, 37), "bg_bottom": (22, 27, 37), "headline": (236, 240, 246), "rule": (255, 126, 104), "shadow": (0, 0, 0)},
+    "neon": {"bg_top": (0, 0, 0), "bg_bottom": (0, 0, 0), "headline": (236, 248, 255), "rule": (255, 72, 222), "shadow": (0, 0, 0)},
 }
 DEFAULT_LOOK = "paper"
 
@@ -271,7 +274,7 @@ def headline_of(rows: Sequence[Row], prompt: str = "", default: str = "") -> str
     return h if len(h) <= HEADLINE_CHARS else (h[:HEADLINE_CHARS].rsplit(" ", 1)[0] or h[:HEADLINE_CHARS]).rstrip(" ,;:-")
 
 
-def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motion: Any = None, ask: Optional[Ask] = None, screen: Optional[Callable[[str], Any]] = None, prompt: str = "", default_title: str = "",
+def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motion: Any = None, look: Any = None, cutout: bool = False, ask: Optional[Ask] = None, screen: Optional[Callable[[str], Any]] = None, prompt: str = "", default_title: str = "",
                 drawer: Optional[Callable[[str], Optional[str]]] = None) -> Dict[str, Any]:
     """Adds `layers.split` (and `layout`) to a recording plan, in place. -> info {boards, source, model, why, joined}. On any reason the layout cannot be made (not landscape, no speech, under MIN_SPLIT_S) the plan is
     left as it was and `note_key` says so (one line). Never raises for content: a board that cannot be built is the keyword board, and a part whose board would hold fewer than MIN_ITEMS meaningful items is JOINED
@@ -339,7 +342,7 @@ def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motio
         a["t1"] = b["t0"]
     boards[-1]["t1"] = round(float(plan["duration"]), 3)
     plan["layout"] = lay
-    plan["layers"][LAYER] = {"side": "left" if lay == "split_left" else "right", "look": DEFAULT_LOOK, "headline": headline_of(rows, prompt, default_title or plan.get("title") or ""),
+    plan["layers"][LAYER] = {"side": "left" if lay == "split_left" else "right", "look": edit_split.look_default({"look": look, "cutout": cutout}, recording=True), "headline": headline_of(rows, prompt, default_title or plan.get("title") or ""),
                              "boards": boards, "source": "model" if from_model else "keywords", "model_usd": float(minfo.get("est_usd") or 0.0) if minfo.get("calls") else 0.0,
                              **({"motion": PanelAnim().to_dict()} if motion is True else {})}   # the typed `edit.motion`: the recording panel zooms and turns a little (PanelAnim), only when asked
     info.update(boards=len(boards), source=plan["layers"][LAYER]["source"])
@@ -660,9 +663,10 @@ class BoardTrack:
     """The board card's picture at any video time, as a pure function of the plan: the board in play drawn to its time, and for TRANSITION_S after a board starts the finished picture of the board before it
     fading into the new, still empty, sheet. At most two boards are in memory."""
 
-    def __init__(self, boards: Sequence[Dict[str, Any]], region: Any, out_w: int, tip: bool = True):
+    def __init__(self, boards: Sequence[Dict[str, Any]], region: Any, out_w: int, tip: bool = True, look: str = DEFAULT_LOOK):
         from .scenes.base import SceneCtx
 
+        self.look = look if look in ("night", "neon") else "paper"   # R325: the boards are drawn in this look (paper = today's, nothing added to the props)
         self.tip = tip   # the marker's tip is drawn (always, in a render; a test that counts ink may leave it out)
 
         self.boards = list(boards)
@@ -686,6 +690,8 @@ class BoardTrack:
             from .scenes.base import SceneCtx
 
             props, bk, info = split_layout.fit_board(b["props"], self.cw, self.ch)
+            if self.look != "paper":
+                props = {**props, "look": self.look}
             self.fits[k] = {"k": bk, "clean": info["clean"], "problems": info["problems"]}
             ctx = SceneCtx(frame=BoardFrame("16:9", "1080p", None, None, None, None, self.cw, self.ch, split_layout.PAD, bk), captions=False)
             board, cam, geo, _ = wbe.build(props, max(2.0, float(b["t1"]) - float(b["t0"])), ctx, self.w, self.h, fit="board")
@@ -796,10 +802,10 @@ def layer_frames(ct: Dict[str, Any], size: Tuple[int, int], f0: int, f1: int, dr
     fps = int(ct.get("fps") or rr.FPS)
     static = _static_layer(sv, size)
     bd = geo["board"]
-    track = BoardTrack(sv["boards"], geo["board"], W)
+    track = BoardTrack(sv["boards"], geo["board"], W, look=geo.get("look") or DEFAULT_LOOK)
     holds = sv.get("holds") or []
     inserts = sv.get("inserts") or []
-    ins_tracks = [BoardTrack([{"t0": x["t0"], "t1": x["t1"], "props": x["props"]}], insert_region(), W) for x in inserts]
+    ins_tracks = [BoardTrack([{"t0": x["t0"], "t1": x["t1"], "props": x["props"]}], insert_region(), W, look=geo.get("look") or DEFAULT_LOOK) for x in inserts]
     ins_corners = [_corner_masks(t.w, t.h, max(2, int(round(CORNER * s)))) for t in ins_tracks]
     ix, iy = int(round(insert_region()["x"] * s)), int(round(insert_region()["y"] * s))
     ins_static = _static_layer({"geo": {**geo, "panel": {"x": 0, "y": 0, "w": 0, "h": 0}, "board": insert_region()}, "headline": ""}, size) if inserts else None   # no headline, no panel shadow: the board has the frame

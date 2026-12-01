@@ -189,7 +189,7 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
         notes.append(NOTE_PHOTOS_UNUSED)
     ids = [str(v.get("id") or "") for v in vids]
     return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": _layers(lang, e), "note": notes[0] if notes else None,
-            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {}), **edit_split.fields_of(e)}   # R337 hook: layout, orientation, motion
+            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {}), **edit_split.fields_of(e)}   # R337 hook: layout, orientation, motion (R325: look)
 
 
 DIRECTOR_WISH_KEYS = ("illustrate", "music", "cold_open")

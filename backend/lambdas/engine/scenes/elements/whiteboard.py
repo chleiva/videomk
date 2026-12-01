@@ -190,7 +190,7 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     clean: Dict[str, Any] = {"items": out}
     if (props or {}).get("board") == "same":                  # this beat goes on drawing on the previous beat's board (engine/whiteboard_policy.compose decides if it may)
         clean["board"] = "same"
-    for f, allowed in (("hand", ("neat", "casual")), ("tool", ("pen", "marker"))):
+    for f, allowed in (("hand", ("neat", "casual")), ("tool", ("pen", "marker")), ("look", ("night", "neon"))):      # R325: `look` only when it is not today's paper (an absent key IS paper)
         if (props or {}).get(f) in allowed:
             clean[f] = props[f]
     return clean
@@ -268,7 +268,7 @@ def build(props: Dict[str, Any], dur: float, ctx: SceneCtx, w: int, h: int, *, l
         elif isinstance(it.get("at"), (int, float)):        # a mark the engine added at a fixed time of the scene (whiteboard_policy.fill_rests)
             anchors[it["id"]] = float(it["at"])
     items, done, hidden = board_items(props)
-    board, cam, report = spec.compile_board(items, anchors, dur, geo["units"], geo["scale"], load or library.load, hand=props.get("hand", "neat"), tool=props.get("tool", "marker"),
+    board, cam, report = spec.compile_board(items, anchors, dur, geo["units"], geo["scale"], load or library.load, hand=props.get("hand", "neat"), tool=props.get("tool", "marker"), look=props.get("look", "paper"),
                                             pad=geo["pad"], frame_aspect=geo["box"][2] / geo["box"][3], tail=_tail(props, dur), done=done, hidden=hidden,
                                             t_min=PAN_S + 0.1 if props.get("prev") else (0.05 if props.get("before") else 0.3), layout_only=layout_only, tidy=tidy, fit=fit,
                                             first_at=props.get("first_at") if isinstance(props.get("first_at"), (int, float)) and not props.get("before") and not props.get("prev") else None)   # only the first scene of the first board (whiteboard_policy.linked_props sets it)
@@ -289,20 +289,27 @@ def _portrait(ctx: SceneCtx) -> bool:
     return ctx.frame.H > ctx.frame.W * 1.1
 
 
+def _paper(props: Dict[str, Any]) -> Tuple[int, int, int]:
+    """The colour of the sheet around finished boards (the pan, the final wall): the look's own, today's paper by default."""
+    from ...whiteboard import board as bd, looks
+
+    return looks.paper_of(props.get("look")) if props.get("look") else bd.PAPER
+
+
 def _still(lite: Dict[str, Any], ctx: SceneCtx, w: int, h: int) -> Image.Image:
     """Another panel of the big board, finished: its items laid out exactly as its own scene lays them out (layout does not depend on timing)."""
     key = hashlib.sha1(json.dumps([lite, w, h, ctx.frame.aspect, bool(ctx.captions)], sort_keys=True, default=str).encode()).hexdigest()
     im = _STILLS.get(key)
     if im is None:
         try:
-            board, cam, geo, _ = build({"items": lite["items"], **{f: lite[f] for f in ("hand", "tool") if f in lite}}, 1e6, ctx, w, h)
+            board, cam, geo, _ = build({"items": lite["items"], **{f: lite[f] for f in ("hand", "tool", "look") if f in lite}}, 1e6, ctx, w, h)
             im = board.frame(1e6 - 1.0, full_view(cam.at(1e6), geo), (w, h), tip=False)
             del board
         except Exception as e:  # noqa: BLE001 - a neighbour that cannot be drawn is blank paper, never a failed frame
             print(f"WHITEBOARD_STILL_FAILED {type(e).__name__}: {str(e)[:200]}")
             from ...whiteboard import board as bd
 
-            im = Image.new("RGB", (w, h), bd.PAPER)
+            im = Image.new("RGB", (w, h), _paper(lite))
         if len(_STILLS) > WALL_MAX:
             _STILLS.pop(next(iter(_STILLS)))
         _STILLS[key] = im
@@ -318,7 +325,7 @@ def _pan(frame: Image.Image, props: Dict[str, Any], lt: float, ctx: SceneCtx) ->
     k, n = (list(props.get("panel") or [1, 2]) + [2])[:2]
     cols = grid(min(int(n), WALL_MAX), _portrait(ctx))[0]
     dx, dy = ((-1, 1) if cols > 1 else (0, 1)) if int(k) % cols == 0 else (1, 0)      # the next panel is to the right; after the end of a row, below and back to the left
-    out = Image.new("RGB", (w, h), bd.PAPER)
+    out = Image.new("RGB", (w, h), _paper(props))
     out.paste(_still(props["prev"], ctx, w, h), (int(round(-dx * u * w)), int(round(-dy * u * h))))
     out.paste(frame, (int(round(dx * (1 - u) * w)), int(round(dy * (1 - u) * h))))
     return out
@@ -357,7 +364,7 @@ def _wall(frame: Image.Image, props: Dict[str, Any], u: float, ctx: SceneCtx) ->
     vw = float(g ** u)                                       # zoom eased in log space, like the board's own camera
     f = (vw - 1.0) / (g - 1.0) if g > 1 else 1.0
     vx, vy = first[0] + (end[0] - first[0]) * f, first[1] + (end[1] - first[1]) * f
-    out = Image.new("RGB", (w, h), bd.PAPER)
+    out = Image.new("RGB", (w, h), _paper(props))
     k = 1.0 / vw                                             # output frames per wall unit
     ox, oy = origins[m - 1]
     lw, lh = max(1, int(round(w * k))), max(1, int(round(h * k)))
