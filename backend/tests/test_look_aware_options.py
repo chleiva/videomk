@@ -50,12 +50,12 @@ def _c(options=None, prompt="", skills=("kids-family",), **kw):
 
 
 def test_auto_without_a_choice_keeps_every_look_the_topic_allows():
-    assert _c() == ["footage", "whiteboard", "presenter", "conversation", "presenter_board"]
+    assert _c() == ["footage", "whiteboard"]            # R319: Auto never offers a cartoon direction, also for a kids' topic (it replaces R278)
     assert _c(skills=("explainer-education",)) == ["footage", "whiteboard"]
 
 
 def test_a_chosen_colors_drops_the_whiteboard_only():
-    assert _c({"theme": "sunrise"}) == ["footage", "presenter", "conversation", "presenter_board"]
+    assert _c({"theme": "sunrise"}) == ["footage"]      # R319: no cartoon direction under Auto, so footage is what is left
     assert _c({"theme": "paper"}, skills=("explainer-education",)) == ["footage"]
     assert _c({"theme": None}) == _c()
 

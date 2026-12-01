@@ -77,12 +77,14 @@ def allow_new_drawings(n: int) -> None:
 
 
 class Policy:
-    def __init__(self, allowed: bool, reason: str, *, asked: bool = False, flag: bool = True, judged: Optional[Dict[str, Any]] = None, aspect: str = "16:9"):
+    def __init__(self, allowed: bool, reason: str, *, asked: bool = False, flag: bool = True, judged: Optional[Dict[str, Any]] = None, aspect: str = "16:9", scenes: bool = False):
         self.allowed, self.reason, self.asked, self.flag, self.judged = allowed, reason, asked, flag, judged
+        self.scenes = bool(scenes) and not allowed   # R317 (engine/board_scenes.py): not a whiteboard video, but a general video whose planner may choose a board for some beats
         self.aspect = aspect if aspect in ("16:9", "9:16", "1:1", "4:5") else "16:9"
 
     def summary(self) -> Dict[str, Any]:
-        return {"decision": "whiteboard" if self.allowed else "no", "reason": self.reason, "asked": self.asked, **({"judged": self.judged} if self.judged else {})}
+        return {"decision": "whiteboard" if self.allowed else "no", "reason": self.reason, "asked": self.asked, **({"judged": self.judged} if self.judged else {}),
+                **({"board_scenes": True} if self.scenes else {})}
 
     def prompt_block(self, language: str = "en") -> str:
         """The paragraph added to the director's prompt (empty when the look is off for this video)."""
@@ -223,8 +225,8 @@ class scope:
 
 
 def allowed() -> bool:
-    """May a `whiteboard` scene stay in the plan being cleaned right now?"""
-    return _active is not None and _active.allowed
+    """May a `whiteboard` scene stay in the plan being cleaned right now? (A whiteboard video, or a general video that may have board scenes: R317.)"""
+    return _active is not None and (_active.allowed or bool(getattr(_active, "scenes", False)))
 
 
 def board_for(scene: Dict[str, Any], narration: str) -> Optional[Dict[str, Any]]:
@@ -969,8 +971,9 @@ def link(scenes: List[Dict[str, Any]]) -> int:
 
 def settle(plan: Dict[str, Any], policy: Optional[Policy]) -> List[str]:
     """The LAST step of the director, when the narration is final (shortened to the length, corrected against the sources): every board is tied again to the
-    words that are really said (`retie`) and gets emphasis marks where its pen would rest (`keep_busy`). Records the counts in plan["whiteboard"]."""
-    if policy is None or not policy.allowed:
+    words that are really said (`retie`) and gets emphasis marks where its pen would rest (`keep_busy`). Records the counts in plan["whiteboard"].
+    (R317: the same step for the board scenes of a general video, `policy.scenes`.)"""
+    if policy is None or not (policy.allowed or getattr(policy, "scenes", False)):
         return []
     tot = {"moved": 0, "retied": 0, "untied": 0, "marks_added": 0}
     boards = compose(plan.get("beats") or [], policy.aspect, bool(plan.get("captions", True)))

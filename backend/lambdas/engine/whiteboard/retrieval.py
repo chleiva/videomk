@@ -28,6 +28,10 @@ GENERICS = ["check_mark", "cross_mark", "question_mark", "exclamation", "speech_
             "face_happy", "face_sad", "face_thinking", "face_surprised",
             "sun", "water_drop", "wind", "fire", "snowflake", "clock", "calendar", "mountain", "river", "earth_globe", "two_gears",
             "calculator", "coin", "coin_stack", "banknote", "percent", "calendar_day", "stopwatch", "light_bulb", "magnifier", "gear", "globe_grid", "balance_seesaw"]
+# R319: figures that read as a presenter or a cast (someone presenting, pointing, teaching, two people talking, a friendly robot) are not offered to a board and, if named, are drawn as the
+# plain standing figure. The library has no tag that separates a character from a subject drawing, so this is a list by id. Plain people, animals and faces stay: they are subject matter.
+CAST_FIGURES = ("person_presenting", "person_pointing", "teacher", "two_talking", "robot")
+PLAIN_FIGURE = "person_standing"
 _STOP = set("""the and for with that this from how why what when does work works explain explains video about into your you are was were its their they them can will
  los las del una uno unos unas por para con que como cual cuando porque sobre entre este esta estos estas cada pero sus
  les des une dans pour avec que qui comment pourquoi sur par pas est sont

@@ -23,7 +23,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import os
 
-from .. import (art_direction, background, media_plan, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
+from .. import (art_direction, background, board_scenes, media_plan, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
                 voices, whiteboard_policy)
 from .. import language as lang_mod
 from common import ai_knobs
@@ -236,7 +236,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     # the look: one for the whole video, decided before a word is written (v2's decision, behind the hook)
     n_expected = plan_mod.expected_beats(minutes, len(photos or []))
     poly, poly_options = None, options
-    if polyglot_mod.enabled() and not photos:
+    if polyglot_mod.enabled() and not photos and art_direction.cartoon_asked(prompt, options):   # R319: the polyglot step is the cartoon conversation's: no call (its prompt speaks of characters) unless the person asked for cartoon
         poly = hooks.polyglot_extract(prompt, options, main=language, ask=calls.role("polyglot", "polyglot_extract", 400))
         if poly is not None:
             poly_options, poly_note = polyglot_mod.shape_options(options, poly, prompt, skill_ids=skill_ids, language=language, minutes=minutes)
@@ -248,7 +248,12 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if poly is not None:
         polyglot_mod.bind(poly, direction, minutes=minutes, photos=bool(photos))
     poly_notes = polyglot_mod.note_texts(poly) if poly is not None and not poly.speakers else []
-    if wpolicy.allowed:
+    # R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md): a general video may have hand-drawn board scenes. The decision is data (the knob, the look, the length, no own media): the planner then reads
+    # one more line in its scene menu, and the whiteboard policy of this video lets `whiteboard` scenes through without making it a whiteboard video (no paper theme, no board for every beat).
+    boards_ok = board_scenes.offered(look=direction.look, minutes=minutes, own=own, deck=bool((options or {}).get("deck")) or "deck-explainer" in skill_ids, speakers=bool(poly is not None and poly.speakers))
+    if boards_ok:
+        wpolicy = whiteboard_policy.Policy(False, wpolicy.reason, flag=wpolicy.flag, aspect=wpolicy.aspect, scenes=True)
+    if wpolicy.allowed or boards_ok:
         from ..whiteboard import retrieval as wb_retrieval
         wb_retrieval.set_context(prompt, notes)
     visual = hooks.visual_topic(skill_ids, s0.visual)
@@ -260,6 +265,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
                                 photos=photos, video_assets=video_assets, language=language)
     if case.short and code_topic(prompt, skill_ids):
         case = dataclasses.replace(case, keep=("code",))
+    if boards_ok:
+        case = dataclasses.replace(case, board_scenes=True)
     run = stages.Run(calls=calls, case=case, language=language, region=region, today=today if info["mode"] == "web" else None, topic=prompt, photos=photos, story=story, video_assets=video_assets,
                      options=options, skill_ids=skill_ids, rate=rate, frame={"aspect": aspect, "resolution": resolution},
                      poly_speakers=dict(poly.speakers) if poly is not None and poly.speakers else None, poly_translation=poly is None or poly.translation != "off", visual_topic=visual,
@@ -326,7 +333,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings += presenter_policy.enforce(plan, ppolicy)
     if direction.look == "cartoon":
         warnings = [w for w in warnings if "presenter twice in a row" not in w]
-    warnings += art_direction.enforce(plan, direction, backdrops=vpolicy.backdrop_ids(), aspect=vpolicy.aspect)
+    warnings += art_direction.drop_unasked_cartoon(plan, direction, calls.ledger.note)   # R319
+    warnings += art_direction.enforce(plan, direction, backdrops=vpolicy.backdrop_ids(), aspect=vpolicy.aspect, **({"boards": True} if boards_ok else {}))
     polyglot_mod.prepare(plan, poly)
     plan.pop("_rejected_scenes", None)
     if fetch_errors:
@@ -406,6 +414,9 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if wpolicy.allowed:
         warnings = [w for w in warnings if "whiteboard twice in a row" not in w] + whiteboard_policy.settle(plan, wpolicy)
         warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
+    elif boards_ok:   # R317: the board scenes of a general video: limits, layout, ties, the same score and repairs; a board that cannot be shown becomes a normal scene (never a failed video)
+        warnings = [w for w in warnings if "whiteboard twice in a row" not in w]
+        warnings += board_scenes.finish(plan, wpolicy, minutes, review=lambda: hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions))
     if photos:
         warnings += media_plan.fit_photo_sequences(plan)   # (a photo of a moment is on screen at least 1.2 s: what a scene is too short for is reported, not flashed)
     if photos:   # R246 hard guard: a request with the person's photos whose finished plan shows none of them (nor a clip) is a planning defect: repaired here, before the render, never shipped

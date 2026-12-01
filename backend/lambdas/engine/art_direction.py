@@ -143,6 +143,33 @@ def asked(prompt: str, options: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def cartoon_asked(prompt: str, options: Optional[Dict[str, Any]]) -> bool:
+    """R319: did the person ask for a cartoon video? True only for a choice in the form (look or style cartoon, a cast, a presenter character) or for words of the request that say so
+    (common/looks.wishes: cartoon, characters). Nothing else makes a cartoon video: not the topic, not the audience, not several languages."""
+    a = asked(prompt, dict(options or {}))
+    return bool(a and a["look"] == "cartoon")
+
+
+def drop_unasked_cartoon(plan: Dict[str, Any], d: Optional["Direction"], note: Optional[Callable[[str], None]] = None) -> List[str]:
+    """R319, the validator: in a video whose look is not cartoon, a cartoon or character scene that still reached the plan becomes a normal scene (`as_real`); logged as
+    CARTOON_NOT_ASKED_DROPPED. Never raises. -> warnings."""
+    if d is None or d.look == "cartoon":
+        return []
+    out: List[str] = []
+    for i, b in enumerate(plan.get("beats") or []):
+        sc = b.get("scene") or {}
+        if family(sc) in ("cartoon", "characters"):
+            try:
+                b["scene"] = as_real(sc, b)
+            except Exception:  # noqa: BLE001
+                b["scene"] = {"type": "title", "props": {"title": _card_text(str(b.get("narration") or ""))[:60], "subtitle": ""}}
+            logging.warning("CARTOON_NOT_ASKED_DROPPED beat=%d type=%s look=%s", i + 1, sc.get("type"), d.look)
+            if note is not None:
+                note("cartoon_not_asked_dropped")
+            out.append(f"beat {i}: {sc.get('type')} dropped, cartoon was not asked for (CARTOON_NOT_ASKED_DROPPED)")
+    return out
+
+
 def fill_cast(cast: List[str], n: int, prompt: str, skill_ids: List[str], language: str) -> List[str]:
     """`n` characters that suit the topic and each other: the ones named, then the topic's own character, then its usual partner. Never people with animals unless named so."""
     out = [c for c in cast if c in presenter_policy.CAST][:3]
@@ -166,10 +193,7 @@ AUTO_SYSTEM = (
     "science you can see), for adult and professional audiences, for anything where real pictures carry the story.\n"
     "- whiteboard: everything is drawn and written by a marker on a whiteboard. Right for HOW something works or WHY: a process, a mechanism, a concept, an idea with steps, causes or "
     "numbers, where real pictures would add little.\n"
-    "- presenter: one friendly cartoon character presents every scene in a cartoon world. Right for young children, playful topics and friendly tutorials.\n"
-    "- conversation: two cartoon characters talk the topic through, one asking and one explaining. Right for children's \"why\" questions and playful explainers of 30 seconds or more.\n"
-    "- presenter_board: a cartoon character explains at a hand-drawn board. Right for a lesson for children or beginners that has steps, parts or numbers worth drawing.\n"
-    "When two fit, prefer the one that shows the subject most truthfully; never pick a cartoon direction for a serious, sad or professional topic. "
+    "When two fit, prefer the one that shows the subject most truthfully. "
     'Answer with JSON only: {"direction": "<one of the listed ids>", "why": "<one plain sentence, at most 18 words, in the language asked for, saying why this look suits THIS video>"}'
 )
 WHY = {
@@ -196,13 +220,8 @@ def candidates(*, skill_ids: List[str], photos: Any, deck: bool, research_mode: 
     ids = set(skill_ids or [])
     if whiteboard_policy.enabled() and ids & whiteboard_policy.AUTO_SKILLS and not ids & whiteboard_policy.NEVER_SKILLS:
         out.append("whiteboard")
-    if (presenter_policy.enabled() and ids & presenter_policy.AUTO_SKILLS and not ids & presenter_policy.NEVER_SKILLS and options.get("presenter") != "none"
-            and options.get("platform") != "linkedin"):
-        out.append("presenter")
-        if minutes * 60.0 >= 30.0 and ids & {"kids-family", "funny-light"}:
-            out.append("conversation")
-        if whiteboard_policy.enabled():
-            out.append("presenter_board")
+    # R319 (owner, 1 Dec 2026; it replaces R278's "Auto may pick cartoon for some topics"): Auto NEVER offers a cartoon direction, whatever the topic, the knobs or `auto_hold`.
+    # A cartoon video exists only when the person chose it in the form or asked for it in words, and that is decided by `asked` before this function is reached.
     return _honouring_choices(_without_held(out, options), options, prompt)
 
 
@@ -281,6 +300,9 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
         reason = "not_available"   # the stage does not have the look: the director chooses, and the record says why
     cands = candidates(skill_ids=ids, photos=photos, deck=deck, research_mode=research_mode, minutes=minutes, options=o, prompt=prompt)
     recipe, why = choose_auto(prompt, cands, skill_ids=ids, minutes=minutes, language=language, options=o, ask=ask)
+    if LOOK_OF.get(recipe) == "cartoon":   # R319, the last gate: nothing under Auto ends as cartoon, whatever produced the recipe
+        logging.warning("CARTOON_NOT_ASKED_DROPPED recipe=%s (auto)", recipe)
+        recipe, why = "footage", _why("footage", language)
     cast = fill_cast([], 2 if recipe.startswith("conversation") else 1, prompt, ids, language) if LOOK_OF[recipe] == "cartoon" else []
     return Direction(recipe, by="auto", chosen=chosen, cast=cast, why=why, reason=reason, candidates=cands)
 
@@ -599,8 +621,8 @@ def as_real(scene: Dict[str, Any], beat: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------- measuring
-def measure(plan: Dict[str, Any], look: Optional[str] = None) -> Dict[str, Any]:
-    """How the plan's time is shared between the visual systems, and (with `look`) the share that is in the look."""
+def measure(plan: Dict[str, Any], look: Optional[str] = None, boards: bool = False) -> Dict[str, Any]:
+    """How the plan's time is shared between the visual systems, and (with `look`) the share that is in the look. `boards` (R317): the video may have board scenes, which are then in the real look."""
     beats = plan.get("beats") or []
     secs: Dict[str, float] = {}
     for b in beats:
@@ -615,7 +637,7 @@ def measure(plan: Dict[str, Any], look: Optional[str] = None) -> Dict[str, Any]:
         out["share"] = shares.get("characters", 0.0)
         out["in_world"] = round(shares.get("characters", 0.0) + shares.get("cartoon", 0.0), 3)
     elif look == "real":
-        out["share"] = round(shares.get("media", 0.0) + shares.get("graphics", 0.0), 3)
+        out["share"] = round(shares.get("media", 0.0) + shares.get("graphics", 0.0) + (shares.get("whiteboard", 0.0) if boards else 0.0), 3)
     return out
 
 
@@ -626,10 +648,10 @@ def _sanitizers() -> Tuple[Callable[[Dict[str, Any]], Dict[str, Any]], Callable[
     return ELEMENTS["whiteboard"].sanitize, ELEMENTS["presenter"].sanitize
 
 
-def _enforce_real(plan: Dict[str, Any], repairs: List[Dict[str, Any]]) -> None:
+def _enforce_real(plan: Dict[str, Any], repairs: List[Dict[str, Any]], boards: bool = False) -> None:
     for i, b in enumerate(plan.get("beats") or []):
         sc = b.get("scene") or {}
-        if family(sc) in ("cartoon", "characters", "whiteboard"):
+        if family(sc) in ("cartoon", "characters") or (family(sc) == "whiteboard" and not boards):   # R317: a board scene the planner chose in a general video stays (engine/board_scenes.py owns its limits)
             b["scene"] = as_real(sc, b)
             repairs.append({"beat": i, "from": sc.get("type"), "to": b["scene"]["type"], "why": "not in a real-footage video"})
 
@@ -859,21 +881,23 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
     return {"cast": cast, "voices": dict(plan["voices"]), "backdrop_only_s": round(only_s, 1), **({"places": tp} if tp else {})}
 
 
-def enforce(plan: Dict[str, Any], d: Optional[Direction], *, backdrops: Optional[List[str]] = None, sanitize_board: Any = None, sanitize_presenter: Any = None, aspect: str = "16:9") -> List[str]:
+def enforce(plan: Dict[str, Any], d: Optional[Direction], *, backdrops: Optional[List[str]] = None, sanitize_board: Any = None, sanitize_presenter: Any = None, aspect: str = "16:9",
+            boards: bool = False) -> List[str]:
     """After the plan is cleaned and the older policies have run: every scene fits the direction, or is converted. Records `plan["look"]` (the direction, the share of
     the time in the look before and after, every repair). Returns warnings. Never raises: a look is never a reason for a failed video."""
     if d is None:
         return []
     warnings: List[str] = []
     repairs: List[Dict[str, Any]] = []
-    before = measure(plan, d.look)
+    boards = bool(boards) and d.look == "real"
+    before = measure(plan, d.look, boards)
     extra: Dict[str, Any] = {}
     try:
         if sanitize_board is None or sanitize_presenter is None:
             sb, sp = _sanitizers()
             sanitize_board, sanitize_presenter = sanitize_board or sb, sanitize_presenter or sp
         if d.look == "real":
-            _enforce_real(plan, repairs)
+            _enforce_real(plan, repairs, boards)
         elif d.look == "whiteboard":
             _enforce_whiteboard(plan, repairs, sanitize_board)
         else:
@@ -883,7 +907,7 @@ def enforce(plan: Dict[str, Any], d: Optional[Direction], *, backdrops: Optional
     except Exception:  # noqa: BLE001 - recorded, never fatal
         logging.exception("ART_DIRECTION_ENFORCE_FAILED")
         warnings.append("look: the repair failed; the plan was left as written")
-    after = measure(plan, d.look)
+    after = measure(plan, d.look, boards)
     prior = plan.get("look") if isinstance(plan.get("look"), dict) and plan["look"].get("recipe") == d.recipe else None   # a second pass over the final plan adds to the first record
     if prior:
         repairs = list(prior.get("repairs") or []) + repairs

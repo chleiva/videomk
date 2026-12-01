@@ -29,7 +29,7 @@ from botocore.exceptions import ClientError
 
 from common import ai_knobs, model_roles, prompt_tap
 
-from .. import dup_beats, llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
+from .. import board_scenes, dup_beats, llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
 from ..scenes import media_slot
 from . import hooks, prompts as P, schemas as S
 from .prompts import snippets as snip
@@ -852,13 +852,18 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
                     out.append(_problem(i + 1, "scene_type", "too many clips: most beats need another picture (a photograph, a chart, bullets, a card); choose another type for this one"))
     # the menu's own rule: specialised types are seasoning, the plain ten (photographs, clips, bullets, diagrams, charts ...) carry the video. Judged on whole videos and on sections of 4 or more beats.
     if run.case.look == "real" and len(beats) >= 4:
-        special = [i for i, b in enumerate(beats) if b["scene_type"] not in P.menu.PLAIN and b["scene_type"] not in P.menu.PHOTO_TYPES]
+        special = [i for i, b in enumerate(beats) if b["scene_type"] not in P.menu.PLAIN and b["scene_type"] not in P.menu.PHOTO_TYPES and not (run.case.board_scenes and b["scene_type"] == board_scenes.TYPE)]   # (R317: a board has its own limits, below)
         excess = len(special) - int(SPECIAL_MAX_SHARE * len(beats) + 0.999)
         if excess > 0:
             for i in dict.fromkeys(special[int(k * len(special) / excess)] for k in range(excess)):   # spread over the video
                 if not any(p["beat"] == i + 1 and p["field"] == "scene_type" for p in out):
                     out.append(_problem(i + 1, "scene_type", f"{len(special)} of {len(beats)} beats use specialised types (the menu asks for at most about one in four): choose a plain type for this beat "
                                                              "(image, clip, gallery, bullets, diagram, chart, stat or timeline) unless its narration names exactly what the specialised type shows"))
+    # R317: board scenes of a general video have limits of their own (engine/board_scenes.py: how many, how long a run, how far apart, never beat 1): the writer chooses another type for what is over
+    if run.case.board_scenes:
+        for p in board_scenes.sheet_problems(beats, unit.minutes, unit.first):
+            if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out):
+                out.append(p)
     # the person's own pictures: ids that exist, and a photo type with its ids
     if run.media_ok:
         known = set(run.photo_ids) | set(run.asset_ids)
@@ -1024,6 +1029,13 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
         problems = sheet_problems(run, unit, sheet)
         if any(p["hard"] and p["beat"] is None and p["field"] != "length" for p in problems):
             raise V3Failure(f"{stage}: the patch broke the beat sheet")
+    if run.case.board_scenes:   # R317: what the rounds left over the board limits is settled by code: those beats get a normal scene type before any props are written
+        demoted = board_scenes.settle_sheet(sheet, unit.minutes, run.types, unit.first)
+        if demoted:
+            for _ in demoted:
+                run.calls.ledger.note("board_scene_demoted")
+            logging.warning("BOARD_SCENE_DEMOTED stage=%s beats=%s reason=limits", stage, [i + 1 for i in demoted])
+            problems = sheet_problems(run, unit, sheet)
     hard = [p for p in problems if p["hard"]]
     if hard and all(p["field"] == "length" and p["beat"] is None for p in hard):   # R255: the only hard problem is the total length
         target = plan_mod.expected_words(unit.minutes, run.slots, run.language, *run.own_sound_for(unit.minutes))
@@ -1451,7 +1463,9 @@ def write_props(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Tuple[List[Optio
     plain = [i for i in range(n) if i not in free]
     tasks: List[Callable[[], Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]]] = []
     if free:
-        if beats[free[0]]["scene_type"] == "whiteboard":
+        if beats[free[0]]["scene_type"] == "whiteboard" and run.case.board_scenes:
+            tasks.append(lambda: board_scenes_pass(run, unit, sheet, free))   # R317: the same board pass, which here may fail without failing anything else
+        elif beats[free[0]]["scene_type"] == "whiteboard":
             tasks.append(lambda: hooks.whiteboard_board_pass(run, unit, sheet, free))   # engine/v3/whiteboard.py
         else:
             tasks.append(lambda: free_props(run, unit, sheet, free, P.props_system(["presenter"], run.case, vector_candidates=run.vector_candidates), ".board"))
@@ -1467,7 +1481,45 @@ def write_props(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Tuple[List[Optio
             props[k - 1] = v
         problems += pr
         rounds += rd
+    if free and run.case.board_scenes:
+        problems, rounds = board_scenes_fallback(run, unit, sheet, free, props, problems, rounds)
     return props, problems, rounds
+
+
+def board_scenes_pass(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int]) -> Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]:
+    """R317: the board pass for the board scenes of a general video. Any failure of the step (an unreadable answer, the API, a bug) is an empty result: the beats then fall back one by one
+    (`board_scenes_fallback`), and the video goes on."""
+    try:
+        return hooks.whiteboard_board_pass(run, unit, sheet, idxs)
+    except Exception as e:   # noqa: BLE001 - a board is never the reason a video fails
+        logging.warning("BOARD_SCENE_PASS_FAILED stage=s2%s.board beats=%s %s: %s", unit.tag, [i + 1 for i in idxs], type(e).__name__, str(e)[:200])
+        run.calls.ledger.note("board_scene_pass_failed")
+        return {}, [], 0
+
+
+def board_scenes_fallback(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: Sequence[int], props: List[Optional[Dict[str, Any]]], problems: List[Dict[str, Any]],
+                          rounds: int) -> Tuple[List[Dict[str, Any]], int]:
+    """R317: every beat that chose a board and has none (the pass failed, or the sanitizer still refused its board after the rounds) becomes a normal scene type (board_scenes.demote) and gets
+    its props from ONE ordinary props request for those beats only. If that fails too the beat has no props and validate_plan gives it a card, as for any scene. -> (problems, rounds)."""
+    failed = [i for i in idxs if props[i] is None]
+    if not failed:
+        return problems, rounds
+    changed = board_scenes.demote(sheet, failed, run.types)
+    for _ in changed:
+        run.calls.ledger.note("board_scene_fallback")
+    logging.warning("BOARD_SCENE_FALLBACK stage=s2%s beats=%s to=%s", unit.tag, [i + 1 for i in changed], [sheet["beats"][i]["scene_type"] for i in changed])
+    problems = [p for p in problems if not (isinstance(p.get("beat"), int) and p["beat"] - 1 in changed)]
+    try:
+        types = list(dict.fromkeys(sheet["beats"][i]["scene_type"] for i in changed))
+        good, pr, rd = props_for_types(run, unit, sheet, changed, types, ".bfb")
+        for k, v in good.items():
+            props[k - 1] = v
+        problems += pr
+        rounds += rd
+    except Exception as e:   # noqa: BLE001
+        logging.warning("BOARD_SCENE_FALLBACK_FAILED stage=s2%s.bfb %s: %s", unit.tag, type(e).__name__, str(e)[:200])
+        problems += [_problem(i + 1, "props", "no scene for this beat") for i in changed]
+    return problems, rounds
 
 
 # ---------------------------------------------------------------------------------------------- S3: assembly
@@ -1638,7 +1690,7 @@ def write_unit(run: Run, unit: Unit) -> Tuple[Dict[str, Any], List[Optional[Dict
         return res.sheet, [], {"s1_rounds": 0}
     props, problems, rounds = write_props(run, unit, res.sheet)
     missing = [i for i, p in enumerate(props) if p is None]
-    if res.sheet["beats"] and len(missing) > HARD_SHARE * len(res.sheet["beats"]) and not any(b["scene_type"] == "whiteboard" for b in res.sheet["beats"]):
+    if res.sheet["beats"] and len(missing) > HARD_SHARE * len(res.sheet["beats"]) and not (not run.case.board_scenes and any(b["scene_type"] == "whiteboard" for b in res.sheet["beats"])):   # (R317: a general video with board scenes keeps the check: a board that failed already fell back)
         first = next((str(p.get("error") or "") for p in problems if p.get("error")), "")   # what the last round still said was wrong: the reason on the video row says WHY, not only how many
         raise V3Failure(f"s2{unit.tag}: {len(missing)} of {len(props)} scenes have no usable props after {rounds} round(s)" + (f" ({first[:90]})" if first else ""))
     return res.sheet, props, {"s1_rounds": res.rounds, "s2_rounds": rounds, "s1_left": [(p["beat"], p["field"]) for p in res.problems][:8], "s2_left": [(p["beat"], p["field"]) for p in problems][:8]}

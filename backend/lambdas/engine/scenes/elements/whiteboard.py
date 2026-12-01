@@ -52,6 +52,16 @@ def _chart_label(v: Any) -> str:
     return cut.rstrip(" ,.;:-") + "\u2026"
 
 
+_CAST_FIGURES = ("person_presenting", "person_pointing", "teacher", "two_talking", "robot")   # engine/whiteboard/retrieval.CAST_FIGURES (kept in step by a test)
+_PLAIN_FIGURE = "person_standing"
+
+
+def _board_video() -> bool:
+    """Is a plan of a whiteboard video, or of a general video with board scenes, being cleaned right now (not the board beside a cartoon character, which has its own look)?"""
+    from ... import whiteboard_policy
+    return whiteboard_policy.allowed()
+
+
 def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     """Director items -> clean items. Unknown drawings become written labels (by exact name first, then by meaning, see engine/whiteboard/library.py);
     items that point at nothing are dropped; a board with nothing on it is refused (the beat then falls back to an ordinary scene)."""
@@ -106,6 +116,8 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                     oid = hit[0]["id"] if hit else None
                     guess = hit[0]["score"] if hit else None
                 if oid is not None:
+                    if oid in _CAST_FIGURES and _board_video():   # R319: a board never shows a presenter or cast figure: the plain standing figure is drawn
+                        oid = _PLAIN_FIGURE if library.has(_PLAIN_FIGURE) else oid
                     o["draw"] = oid
                     if guess is not None and os.environ.get("CLIPS_ON_DEMAND") == "1":   # found by MEANING only (a honeycomb can come back as a cheese): remembered, so the
                         o["asked"], o["match"] = name.replace("_", " ")[:28], guess    # drawing itself can be made on demand (engine/object_ondemand.py). Nothing changes without the flag

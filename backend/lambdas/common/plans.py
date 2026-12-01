@@ -200,6 +200,8 @@ KNOBS: Dict[str, tuple] = {
     "ai_s1_cache_staged_only": (True, "bool", None, None),       # F25: the beat-sheet prefix is written to the prompt cache only for a video written in sections (the later sections read it); a single-call video pays no cache surcharge
     "ai_skip_encyclopedia_personal": (True, "bool", None, None), # F23: no encyclopedia notes for a personal story made from the person's own photos and videos (the same rule that already skips web research: engine/researcher.skip_reason)
     "ai_describe_schema": (True, "bool", None, None),            # F18: the clip description on upload is asked for with an output schema and thinking off (no broken JSON, no paid retry)
+    # ---- R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md): hand-drawn board scenes inside a general video. Travels with the `ai_*` knobs (common/ai_knobs.py). No deploy: `plans_admin.py config set board_scenes_in_any_video false`
+    "board_scenes_in_any_video": (True, "bool", None, None),     # R317: True: the scene menu of a general (real-look) video of a minute or more has the board entry; the beats that choose it go through the board step, inside deterministic limits (engine/board_scenes.py), and fall back to a normal scene when it fails. False: a board exists only in a whiteboard video, as before
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

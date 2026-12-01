@@ -76,7 +76,8 @@ def test_an_empty_knob_is_todays_behaviour_nothing_is_held():
     plans.set_config({"experimental_looks": []})
     for prompt in NOT_ASKING + CARTOON_ASKS:
         assert experimental.auto_hold(prompt, {}) == []
-    assert cands() == ["footage", "whiteboard", "presenter", "conversation", "presenter_board"]
+    assert cands() == ["footage", "whiteboard"]   # R319 (it replaces R278's "Auto may pick cartoon"): nothing is held, and Auto still offers no cartoon direction
+    assert not CARTOONISH & set(cands({"auto_hold": []}))
 
 
 def test_a_look_the_person_chose_changes_nothing():
@@ -102,8 +103,11 @@ def test_a_broken_read_of_the_knob_never_holds_anything_or_raises(monkeypatch):
 # ------------------------------------------------------------------ what the planner is offered
 def test_auto_with_the_hold_offers_no_cartoon_direction_and_otherwise_the_same_list():
     held = {"auto_hold": ["cartoon"]}
-    assert cands() == ["footage", "whiteboard", "presenter", "conversation", "presenter_board"]            # today
-    assert cands(held) == ["footage", "whiteboard"]                                                       # the kids' topic gets a whiteboard or real pictures instead
+    assert cands() == ["footage", "whiteboard"] == cands(held)                                            # R319: with or without the hold, the kids' topic gets a whiteboard or real pictures
+    for skills in (KIDS, ["funny-light"], ["kids-family", "funny-light"], ["tutorial-howto"], ["explainer-education"], ["coding-tutorial"]):
+        for options in ({}, held, {"auto_hold": []}, {"auto_hold": ["whiteboard"]}, {"presenter": "auto"}):
+            for minutes in (0.25, 1.0, 3.0):
+                assert not CARTOONISH & set(cands(options, skills=skills, minutes=minutes)), (skills, options, minutes)   # R319: no cartoon recipe under Auto for any skills, hold or length
     assert cands(held, skills=["funny-light"]) == ["footage"]                                             # (no whiteboard policy for a joke: plain footage)
     assert cands(held, skills=["tutorial-howto"]) == ["footage", "whiteboard"]
     assert cands(held, skills=["explainer-education"]) == ["footage", "whiteboard"] == cands(skills=["explainer-education"])   # a topic that never offered cartoon is untouched
@@ -111,8 +115,9 @@ def test_auto_with_the_hold_offers_no_cartoon_direction_and_otherwise_the_same_l
 
 
 def test_a_whiteboard_in_the_hold_takes_the_whiteboard_out_but_leaves_the_cartoon_ones():
-    assert cands({"auto_hold": ["whiteboard"]}) == ["footage", "presenter", "conversation", "presenter_board"]
+    assert cands({"auto_hold": ["whiteboard"]}) == ["footage"]              # the whiteboard hold still takes the whiteboard out; R319: there is no cartoon direction to leave
     assert cands({"auto_hold": ["cartoon", "whiteboard"]}) == ["footage"]
+    assert cands({"auto_hold": ["whiteboard"]}, skills=["explainer-education"]) == ["footage"] and cands(skills=["explainer-education"]) == ["footage", "whiteboard"]
 
 
 def test_the_hold_is_data_for_the_director_not_a_prompt_rule():
@@ -151,7 +156,7 @@ def test_a_cartoon_the_person_asked_for_is_still_made_even_if_a_hold_is_present(
 
 def test_a_bad_hold_value_is_ignored():
     for junk in (None, "cartoon", 7, [1, None], {"cartoon": True}):
-        assert cands({"auto_hold": junk}) == ["footage", "whiteboard", "presenter", "conversation", "presenter_board"]
+        assert cands({"auto_hold": junk}) == ["footage", "whiteboard"] == cands()   # ignored: the same list as without a hold (R319: that list has no cartoon direction)
 
 
 def test_the_hold_reaches_the_director_through_the_v3_look_step():

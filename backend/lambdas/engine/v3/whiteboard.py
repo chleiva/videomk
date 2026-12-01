@@ -53,6 +53,8 @@ class BoardSession:
 
 
 def board_system(run: stages.Run) -> str:
+    if run.case.board_scenes:   # R317: the board scenes of a general video (the two paragraphs about the whole video are the scenes' own; everything else is the same text)
+        return P.board_pass_system(run.case.aspect, hooks.whiteboard_menu(), new_drawings=hooks.new_drawings_allowed(), scenes=True)
     return P.board_pass_system(run.case.aspect, hooks.whiteboard_menu(), new_drawings=hooks.new_drawings_allowed())
 
 
@@ -205,11 +207,17 @@ def _log(tag: Any, summary: Dict[str, Any], **more: Any) -> None:
 
 
 def review(plan: Dict[str, Any], policy: Any, calls: stages.Calls, language: str = "en", sessions: Optional[Sequence[BoardSession]] = None) -> List[str]:
-    """The self-check of the finished boards with v3's patch loop (module docstring). Never fails a plan; returns the notes (warnings). Records plan["whiteboard"]["score"]."""
+    """The self-check of the finished boards with v3's patch loop (module docstring). Never fails a plan; returns the notes (warnings). Records plan["whiteboard"]["score"].
+    R317: for the board scenes of a general video (`policy.scenes`) it is the same check with the scenes' own system prompt and at most board_scenes.REVIEW_ROUNDS rewrites."""
     from ..whiteboard import score
 
-    if policy is None or not policy.allowed:
+    scenes = bool(policy is not None and not policy.allowed and getattr(policy, "scenes", False))
+    if policy is None or not (policy.allowed or scenes):
         return []
+    max_rounds = MAX_PATCH_ROUNDS
+    if scenes:
+        from .. import board_scenes
+        max_rounds = min(MAX_PATCH_ROUNDS, board_scenes.REVIEW_ROUNDS)
     notes: List[str] = []
     try:
         beats = plan.get("beats") or []
@@ -221,10 +229,10 @@ def review(plan: Dict[str, Any], policy: Any, calls: stages.Calls, language: str
         info["failed_before_director"] = sum(1 for s in scores if not s["ok"])
         own_request = ai_knobs.on("ai_repair_as_new_request")   # R308 (F1): the rewrite is a request of its own (its message already carries every board it asks about, as it stands, with its complaints): the board pass is not sent again and no cache entry is written for a round that may never be read; a second round continues the first one's short conversation
         session = None if own_request else next((s for s in (sessions or []) if s.usable(plan)), None)
-        system = session.system if session else P.board_pass_system(policy.aspect, hooks.whiteboard_menu(), new_drawings=hooks.new_drawings_allowed())
+        system = session.system if session else P.board_pass_system(policy.aspect, hooks.whiteboard_menu(), new_drawings=hooks.new_drawings_allowed(), **({"scenes": True} if scenes else {}))
         convo: List[Dict[str, Any]] = list(session.messages) if session else []
         why: Optional[str] = None
-        for rnd in range(1, MAX_PATCH_ROUNDS + 1):
+        for rnd in range(1, max_rounds + 1):
             asked = [s for s in scores if not s["ok"] and s.get("needs_director")]
             if not asked:
                 break
