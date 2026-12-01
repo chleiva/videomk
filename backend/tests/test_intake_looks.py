@@ -65,16 +65,16 @@ def test_the_owners_request_is_made_even_when_the_model_refuses_over_the_look(ta
 
 
 @pytest.mark.parametrize("prompt,asked,style,note_has", [
-    ("Explain photosynthesis with cartoon characters, make it fun", ["cartoon", "characters"], "cartoon", "illustrated cartoon scenes; talking characters are coming soon"),
+    ("Explain photosynthesis with cartoon characters, make it fun", ["cartoon", "characters"], "auto", "animated backgrounds; talking characters are coming soon"),   # R323: words never make the style cartoon
     ("How do volcanoes work, explained by animated animals for kids", ["characters"], "auto", "talking characters are coming soon"),
     ("The water cycle for children, with a presenter", ["characters"], "auto", "talking characters are coming soon"),
     ("Why the sky is blue, explained by a fox", ["characters"], "auto", "talking characters are coming soon"),
-    ("Today's news explained as a cartoon", ["cartoon"], "auto", "cartoon scenes are not used for news and real events"),
-    ("Explica el ciclo del agua con dibujos animados y personajes que hablan", ["cartoon", "characters"], "cartoon", "los personajes que hablan llegarán pronto"),
+    ("Today's news explained as a cartoon", ["cartoon"], "auto", "cartoon scenes are coming soon"),   # (this stage has no characters, so no cartoon style to choose yet)
+    ("Explica el ciclo del agua con dibujos animados y personajes que hablan", ["cartoon", "characters"], "auto", "los personajes que hablan llegarán pronto"),
     ("Las noticias de hoy explicadas con personajes animados, que sea divertido", ["characters"], "auto", "fondos animados; los personajes que hablan llegarán pronto"),
     ("Por qué el cielo es azul, explicado por un zorro", ["characters"], "auto", "los personajes que hablan llegarán pronto"),
     ("Cómo funcionan los volcanes, con animales animados para niños", ["characters"], "auto", "los personajes que hablan llegarán pronto"),
-    ("Las noticias de hoy en dibujos animados", ["cartoon"], "auto", "las escenas de dibujos no se usan en noticias"),
+    ("Las noticias de hoy en dibujos animados", ["cartoon"], "auto", "las escenas de dibujos animados llegarán pronto"),
 ])
 def test_look_wishes_in_english_and_spanish_are_never_blocked(tables, monkeypatch, prompt, asked, style, note_has):
     stage(monkeypatch, **QA)
@@ -82,22 +82,56 @@ def test_look_wishes_in_english_and_spanish_are_never_blocked(tables, monkeypatc
         body, _ = brief(prompt, answer)
         assert body["status"] == "ok", body
         assert body["look"]["asked"] == asked and body["look"]["style"] == style and note_has in body["note"], body
+        assert body["look"]["adapted"] == asked and body["look"]["presenter"] is False   # R323: a cartoon or characters wish in words is never met by words
         assert not looks.first_person(body["note"]) and "videomk" not in body["note"]
+
+
+SELECT_EN = "Made as a narrated explainer with animated backgrounds. For a cartoon video, choose the Cartoon style."
 
 
 def test_a_wish_the_stage_can_meet_has_no_note(tables, monkeypatch):
     stage(monkeypatch, **QA)
-    body, _ = brief("The water cycle for kids, make it a cartoon")
+    body, _ = brief("The water cycle for kids", options={"style": "cartoon"})   # R323: cartoon is met when it is SELECTED in the form
     assert body == {"status": "ok", "brief": {}, "look": {"style": "cartoon", "asked": ["cartoon"], "adapted": [], "presenter": False}}
     body, _ = brief("How a bill becomes law, as a whiteboard video")
     assert body["look"]["style"] == "whiteboard" and "note" not in body
     body, _ = brief("How tides work, explained simply")   # nothing asked: the answer is exactly what it was before
     assert body == {"status": "ok", "brief": {}}
     stage(monkeypatch, PRESENTERS="1", **QA)
-    body, _ = brief("Why the sky is blue, explained by a fox")
+    body, _ = brief("Why the sky is blue, explained by a fox")           # R323: characters in words are not a selection: the normal video, and no line about it
+    assert body["look"] == {"style": "auto", "asked": ["characters"], "adapted": ["characters"], "presenter": False} and "note" not in body
+    body, _ = brief("Why the sky is blue", options={"presenter": "fox"})   # the older form field that names a character IS a selection
     assert body["look"] == {"style": "auto", "asked": ["characters"], "adapted": [], "presenter": True} and "note" not in body
-    body, _ = brief("The news today explained by animated characters")   # the look exists but is not used for news: still made, and said
-    assert body["status"] == "ok" and "presenter characters are not used for news" in body["note"] and body["look"]["presenter"] is False
+    body, _ = brief("The news today explained by animated characters")   # still made: a normal video, nothing said
+    assert body["status"] == "ok" and "note" not in body and body["look"]["presenter"] is False and body["look"]["style"] == "auto"
+
+
+@pytest.mark.parametrize("prompt,asked,note", [
+    ("The water cycle for kids, make it a cartoon", ["cartoon"], SELECT_EN),
+    ("Explain photosynthesis with cartoon characters, make it fun", ["cartoon", "characters"], SELECT_EN),
+    ("Today's news explained as a cartoon", ["cartoon"], SELECT_EN),
+    ("The history of cartoons", ["cartoon"], SELECT_EN),                      # a topic that names cartoons: a normal video (the line is the same one line)
+    ("Las mareas en dibujos animados", ["cartoon"], "Lo hacemos como un video explicativo narrado con fondos animados. Para un video de dibujos animados, elige el estilo Animado."),
+    ("How to travel with a cat", ["characters"], None),                       # an animal at the end of a topic: a normal video and no line at all
+    ("Why the sky is blue, explained by a fox and a bear", ["characters"], None),
+    ("How do volcanoes work, explained by animated animals for kids", ["characters"], None),
+])
+def test_r323_words_never_select_the_cartoon_style_whatever_the_request_check_reads(tables, monkeypatch, prompt, asked, note):
+    """R323 (owner, 1 Dec 2026): on a stage that HAS the cartoon look, a cartoon or characters wish in words (or read by the request check) is a normal video: never refused, never a
+    question, style never cartoon, no presenter. One line says where the cartoon style is chosen, only when the request names a cartoon in so many words."""
+    stage(monkeypatch, PRESENTERS="1", **QA)
+    for answer in (None, REFUSAL, {"block": None, "unsupported": None, "questions": [], "look": {"wish": "cartoon", "serious": False}},
+                   {"block": None, "unsupported": None, "questions": [], "look": {"wish": "characters", "serious": False}}):
+        body, _ = brief(prompt, answer)
+        assert body["status"] == "ok" and "questions" not in body and "message" not in body, body
+        assert body["look"]["style"] == "auto" and body["look"]["presenter"] is False and set(asked) <= set(body["look"]["asked"]) and set(body["look"]["adapted"]) == set(body["look"]["asked"])
+        if (answer or {}).get("look", {}).get("wish") == "cartoon":
+            assert body["note"] in (SELECT_EN, note)
+        else:
+            assert body.get("note") == note, body
+    for chosen in ({"style": "cartoon"}, {"look": "cartoon"}):   # the same words with the style selected: the cartoon video
+        body, _ = brief(prompt, options=chosen)
+        assert body["look"]["style"] == "cartoon" and "note" not in body, body
 
 
 def test_the_note_follows_the_stage_and_the_form(tables, monkeypatch):
@@ -107,8 +141,10 @@ def test_the_note_follows_the_stage_and_the_form(tables, monkeypatch):
     body, _ = brief("Explain gravity as a cartoon")
     assert body["note"] == "Made as a narrated explainer with photos and footage; cartoon scenes are coming soon."
     stage(monkeypatch, **QA)
-    body, _ = brief("My trip to Lisbon as a cartoon", media_count=12)
-    assert body["status"] == "ok" and "note" not in body and body["look"]["style"] == "cartoon"   # R246: the person's photos no longer turn a cartoon wish into a photo video
+    body, _ = brief("My trip to Lisbon", media_count=12, options={"style": "cartoon"})
+    assert body["status"] == "ok" and "note" not in body and body["look"]["style"] == "cartoon"   # R246: the person's photos no longer turn a chosen cartoon into a photo video
+    body, _ = brief("My trip to Lisbon as a cartoon", media_count=12)                              # R323: in words it is the normal video of the photos
+    assert body["status"] == "ok" and body["look"]["style"] == "auto" and body["look"]["adapted"] == ["cartoon"]
     body, _ = brief("How tides work", options={"style": "cartoon"})   # the form's choice counts like the words
     assert body["look"]["style"] == "cartoon" and "note" not in body
     body, _ = brief("A cartoon about tides, but use real footage only")   # "real" wins, as in the engine
@@ -124,7 +160,11 @@ def test_the_models_own_reading_adds_a_wish_the_words_missed(tables, monkeypatch
     body, _ = brief("Quiero que un búho simpático cuente por qué llueve", {"block": None, "unsupported": None, "questions": [], "look": {"wish": "characters", "serious": False}})
     assert body["status"] == "ok" and body["look"]["asked"] == ["characters"] and "llegarán pronto" in body["note"]
     body, _ = brief("Make it a cartoon about the earthquake", {"block": None, "unsupported": None, "questions": [], "look": {"wish": "cartoon", "serious": True}})
-    assert body["look"]["style"] == "auto" and "not used for news and real events" in body["note"]
+    assert body["look"]["style"] == "auto" and "cartoon scenes are coming soon" in body["note"]
+    body, _ = brief("The earthquake of last night", {"block": None, "unsupported": None, "questions": [], "look": {"wish": "cartoon", "serious": False}})   # R323: the reading alone never selects cartoon
+    assert body["look"] == {"style": "auto", "asked": ["cartoon"], "adapted": ["cartoon"], "presenter": False}
+    body, _ = brief("How a bill becomes law", {"block": None, "unsupported": None, "questions": [], "look": {"wish": "whiteboard", "serious": False}})   # ... and still selects the sketchboard
+    assert body["look"]["style"] == "whiteboard" and "note" not in body
     assert looks.clean_model_look({"wish": "nonsense"}) is None and looks.clean_model_look("cartoon") is None
 
 

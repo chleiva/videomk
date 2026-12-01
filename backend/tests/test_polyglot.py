@@ -114,12 +114,14 @@ def test_a_polyglot_request_is_a_cartoon_conversation_of_as_many_characters_as_l
     for asked in ({"look": "cartoon"}, {"style": "cartoon"}):   # the same request with Cartoon chosen in the form
         o, note = pg.shape_options({"target_minutes": 2, **asked}, p, fx.OWNER_REQUEST, skill_ids=["kids-family"], language="en", minutes=2.0)
         assert note is None and o["look"] == "cartoon" and len(o["cast"]) == 3 and o["target_minutes"] == 2
-    words = fx.OWNER_REQUEST + ", make it a cartoon"             # ... or asked for in the request's own words
+    words = fx.OWNER_REQUEST + ", make it a cartoon"             # R323: ... but NOT when it is only asked for in the request's own words
     o, note = pg.shape_options({"target_minutes": 2}, pg.extract(words, {}, main="en"), words, skill_ids=["kids-family"], language="en", minutes=2.0)
-    assert note is None and o["look"] == "cartoon" and len(o["cast"]) == 3
+    assert note == {"code": "needs_cartoon"} and o == {"target_minutes": 2}
     q = pg.extract(fx.SEA_REQUEST, {}, main="en")
-    o, _ = pg.shape_options({}, q, fx.SEA_REQUEST, skill_ids=[], language="en", minutes=1.0)
-    assert o["cast"] == ["fox", "bear", "owl"]                                                        # the characters the words name, in the order they were named
+    o, note = pg.shape_options({}, q, fx.SEA_REQUEST, skill_ids=[], language="en", minutes=1.0)         # R323: characters named in words do not select the cartoon style either
+    assert note == {"code": "needs_cartoon"} and o == {}
+    o, _ = pg.shape_options({"look": "cartoon"}, q, fx.SEA_REQUEST, skill_ids=[], language="en", minutes=1.0)
+    assert o["cast"] == ["fox", "bear", "owl"]                                                        # cartoon selected: the characters the words name, in the order they were named
     form = {"look": "cartoon", "cast": ["cat", "turtle"], "cast_languages": {"cat": "fr"}}
     r, _ = pg.shape_options(form, pg.extract("Why is the sea salty?", form, main="en"), "Why is the sea salty?", skill_ids=[], language="en", minutes=1.0)
     assert r["cast"] == ["cat", "turtle"]                                                             # a cast the person chose is never changed
@@ -130,7 +132,7 @@ def test_a_whiteboard_or_real_look_that_was_chosen_stays_and_the_languages_are_d
     for chosen in ({"look": "whiteboard"}, {"look": "real"}, {"style": "whiteboard"}):
         o, note = pg.shape_options(chosen, p, fx.SEA_REQUEST, skill_ids=[], language="en", minutes=1.0)
         assert note == {"code": "needs_cartoon"} and o == chosen
-    assert pg.shape_options({}, p, fx.SEA_REQUEST, skill_ids=[], language="en", minutes=0.25)[1] == {"code": "needs_two"}   # 15 s: no conversation
+    assert pg.shape_options({"look": "cartoon"}, p, fx.SEA_REQUEST, skill_ids=[], language="en", minutes=0.25)[1] == {"code": "needs_two"}   # 15 s: no conversation
 
 
 # ---------------------------------------------------------------- who speaks what

@@ -77,7 +77,7 @@ def test_cartoon_request_is_never_second_guessed_but_the_judge_still_names_the_s
     def spy(q, aspect, k):
         seen.append(q)
         return fake_search(q, aspect, k)
-    p = decide("make it a cartoon about money", ask=lambda s, u: '{"fit": false, "kind": "other", "why": "x", "scene": "a quiet city street"}', search=spy)
+    p = decide("make it a cartoon about money", options={"style": "cartoon"}, ask=lambda s, u: '{"fit": false, "kind": "other", "why": "x", "scene": "a quiet city street"}', search=spy)
     assert p.allowed and "a quiet city street" in seen   # fit=false is ignored for a cartoon request; the setting widens the search
 
 
@@ -100,7 +100,7 @@ def test_an_empty_search_is_retried_once(on):
 def test_soft_match_floor_for_kids_and_cartoon_only(on):
     low = lambda q, a, k: [{"id": "mountain_lake", "title": "Lake", "category": "nature", "mood": "calm", "score": 0.26}]
     assert decide(search=low).allowed                                   # kids
-    assert decide("make it a cartoon", search=low).allowed              # cartoon
+    assert decide("make it a cartoon", options={"style": "cartoon"}, search=low).allowed              # cartoon
     assert decide("explain tides", skills=("explainer-education",), search=low).reason == "no_catalog_match"
 
 
@@ -132,8 +132,8 @@ def test_no_catalog_match_or_a_search_failure_means_no_menu(on):
 
 # ---------------------------------------------------------------- the person's own words
 @pytest.mark.parametrize("text,style", [
-    ("Make it a cartoon about recycling", "cartoon"), ("a video in an illustrated style about bees", "cartoon"), ("Un vídeo con dibujos animados sobre el sol", "cartoon"),
-    ("estilo ilustrado, por favor", "cartoon"), ("use real footage of bees", "real"), ("no cartoons, only real photos", "real"), ("sin dibujos ni animaciones", "real"),
+    ("Make it a cartoon about recycling", "auto"), ("a video in an illustrated style about bees", "auto"), ("Un vídeo con dibujos animados sobre el sol", "auto"),   # R323: cartoon is never asked for in words
+    ("estilo ilustrado, por favor", "auto"), ("use real footage of bees", "real"), ("no cartoons, only real photos", "real"), ("sin dibujos ni animaciones", "real"),
     ("imágenes reales de la ciudad", "real"), ("real footage and a cartoon intro", "real"), ("explain how bees make honey", "auto"), ("illustrate how a bill becomes law", "auto"),
 ])
 def test_prompt_can_ask_for_a_style(text, style):
@@ -148,12 +148,12 @@ def test_the_option_beats_the_words():
 
 
 def test_explicit_cartoon_is_offered_even_for_a_serious_guide_but_never_with_media_or_real(on):
-    p = decide("Make it a cartoon about money", skills=("finance-business",))
+    p = decide("Make it a cartoon about money", skills=("finance-business",), options={"style": "cartoon"})
     assert p.allowed and p.style == "cartoon" and p.share == vp.SHARE_CARTOON and p.first_ok
     assert len(p.candidates) == 3   # the fake catalog has three
-    assert not decide("Make it a cartoon", skills=("kids-family",), photos=[{"id": "p"}]).allowed
+    assert not decide("Make it a cartoon", skills=("kids-family",), photos=[{"id": "p"}], options={"style": "cartoon"}).allowed
     assert not decide("Make it a cartoon", options={"style": "real"}).allowed
-    assert decide("Make it a cartoon about news", research_mode="web", skills=("news-explainer",)).allowed   # the person asked; the prompt block still forbids serious beats
+    assert decide("Make it a cartoon about news", research_mode="web", skills=("news-explainer",), options={"style": "cartoon"}).allowed   # the person asked; the prompt block still forbids serious beats
 
 
 def test_cartoon_menu_is_bigger(on):
@@ -162,7 +162,7 @@ def test_cartoon_menu_is_bigger(on):
     def spy(q, aspect, k):
         seen["k"] = k
         return fake_search(q, aspect, k)
-    decide("make it a cartoon", search=spy)
+    decide("make it a cartoon", options={"style": "cartoon"}, search=spy)
     assert seen["k"] == vp.MENU_CARTOON
     decide("how plants grow", search=spy)
     assert seen["k"] == vp.MENU_AUTO
@@ -236,7 +236,7 @@ def test_enforce_share_cap_adjacency_and_first_beat(on):
 
 
 def test_enforce_never_two_in_a_row(on):
-    pol = decide("make it a cartoon", skills=("explainer-education",))
+    pol = decide("make it a cartoon", skills=("explainer-education",), options={"style": "cartoon"})
     plan = validated([text_beat(0), vs_beat("mountain_lake"), vs_beat("flower_meadow"), text_beat(3), text_beat(4)], pol)
     warns = vp.enforce(plan, pol)
     types = [b["scene"]["type"] for b in plan["beats"]]
@@ -261,7 +261,7 @@ def test_enforce_without_a_policy_removes_every_cartoon_scene(on):
 
 
 def test_enforce_same_scene_at_most_twice(on):
-    pol = decide("make it a cartoon", skills=("explainer-education",))
+    pol = decide("make it a cartoon", skills=("explainer-education",), options={"style": "cartoon"})
     beats = [text_beat(0), vs_beat("pine_forest_valley"), text_beat(2), vs_beat("pine_forest_valley"), text_beat(4), vs_beat("pine_forest_valley"), text_beat(6), text_beat(7)]
     plan = validated(beats, pol)
     vp.enforce(plan, pol)

@@ -139,7 +139,7 @@ Español: "Como cortesía, devolvemos los créditos una vez por cuenta de un vid
 
 ## R278: Auto never picks an experimental look unless the request asks for it
 
-> Superseded for cartoon by R319 (1 Dec 2026, docs/BOARD_SCENES_ANY_VIDEO_R317.md): Auto NEVER picks cartoon, experimental or not, whatever `experimental_looks` holds. Cartoon exists only when the person chose it in the form or asked for it in words. The hold below still applies to any other look listed in the knob.
+> Superseded for cartoon by R319 (1 Dec 2026, docs/BOARD_SCENES_ANY_VIDEO_R317.md): Auto NEVER picks cartoon, experimental or not, whatever `experimental_looks` holds. Cartoon exists only when the person SELECTED it in the form (R323, same day: never by words, never by the request check's reading; `common/experimental.asked_looks` no longer returns `cartoon`, so cartoon words do not lift its hold). The hold below still applies to any other look listed in the knob, and the whiteboard can still be asked for in words.
 
 ### The rule
 

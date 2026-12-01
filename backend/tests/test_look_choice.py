@@ -150,10 +150,14 @@ def test_generate_and_brief_answers_carry_the_chosen_look(monkeypatch):
     assert video_brief._look("How do volcanoes work?", {}, 0, "en") == {}
 
 
-def test_characters_and_a_board_in_words_is_the_cartoon_look_with_its_board(monkeypatch):
+def test_characters_and_a_board_in_words_is_a_whiteboard_video_and_the_cartoon_look_only_when_a_character_was_chosen(monkeypatch):
     from common import looks
     on = {"cartoon": True, "whiteboard": True, "bg_animated": True, "bg_loops": True, "presenters": True}
-    r = looks.resolve("Explain rain with animated characters who draw it on a whiteboard", f=on)
+    r = looks.resolve("Explain rain with animated characters who draw it on a whiteboard", f=on)                 # R323: words never select cartoon; the board they ask for is still theirs
+    assert r["style"] == "whiteboard" and r["presenter"] is False and r["note"] is None and r["adapted"] == ["characters"]
+    r = looks.resolve("Explain rain with animated characters who draw it on a whiteboard", f=on, presenter="fox")   # a character chosen in the form: the cartoon look with its board
     assert r["style"] == "cartoon" and r["presenter"] is True and r["note"] is None and r["adapted"] == []
-    r = looks.resolve("Explain rain with animated characters", "whiteboard", f=on)                                # the whiteboard FIELD is a whiteboard video: no characters, and the note says so
+    r = looks.resolve("Explain rain with animated characters", "whiteboard", f=on)                                # the whiteboard FIELD is a whiteboard video: no characters (R323: words never ask for them, so no line either)
+    assert r["style"] == "whiteboard" and r["presenter"] is False and r["note"] is None and r["adapted"] == ["characters"]
+    r = looks.resolve("Explain rain", "whiteboard", f=on, presenter="fox")                                        # a character chosen in the form beside the whiteboard field: the note says it is not shown
     assert r["style"] == "whiteboard" and r["presenter"] is False and r["note"]

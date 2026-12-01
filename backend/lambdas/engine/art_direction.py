@@ -2,8 +2,8 @@
 
 The owner's complaint this answers: videos felt random, "mixing too many things", and a look asked for only half happened. So:
 
-  * `decide`   the video's direction. A look the person CHOSE (`look`, `cast`, `extras`; or the old `style` / `presenter` fields and plain words such as
-               "as a whiteboard video", "explained by a fox and a bear") is taken as it is. Otherwise (`auto`) the director commits to one of the named recipes
+  * `decide`   the video's direction. A look the person CHOSE (`look`, `cast`, `extras`; or the old `style` / `presenter` fields; or, for the whiteboard and real
+               looks only, plain words such as "as a whiteboard video") is taken as it is. Cartoon is chosen in the form only (R323), never by words. Otherwise (`auto`) the director commits to one of the named recipes
                with a one-sentence reason: the topic policies say which recipes this video may have, one small model call picks among them.
   * `policies` the three older per-look policies (cartoon scenes, whiteboard, presenter) built FROM the direction, so they can no longer each add a little.
   * `prompt_block` what the writer is told for the cartoon recipes (a presenter in every scene, a conversation, a hand-drawn board beside them).
@@ -112,7 +112,9 @@ def named_cast(prompt: str) -> List[str]:
 
 def asked(prompt: str, options: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The look the person chose, in the terms of the contract: {"look", "cast": [...], "board": bool, "by": "you" (a field) | "words"}; None when nothing was chosen.
-    The `look` field wins; then the older fields (`style`, `presenter`); then plain words."""
+    The `look` field wins; then the older fields (`style`, `presenter`); then plain words, which can ask for `real` or `whiteboard` ONLY.
+    R323 (owner, 1 Dec 2026): CARTOON IS NEVER CHOSEN BY WORDS. It is the look only when the form says so (`cartoon_selected`); the words of the request are then read
+    for the details of that cartoon (which characters, a conversation, a board), never for whether the video is one."""
     from common import look_choice, looks
 
     c = look_choice.from_legacy(options)
@@ -128,26 +130,33 @@ def asked(prompt: str, options: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if "real" in wishes:
         return {"look": "real", "cast": [], "board": False, "by": "words", "n": None}
     text = " ".join(str(prompt or "").split())
-    characters = "characters" in wishes and pres != "none"
-    if characters or (options.get("style") == "cartoon" and pres != "none") or ("cartoon" in wishes and pres != "none" and "whiteboard" not in wishes):
+    if options.get("style") == "cartoon" and pres != "none":   # the older form field: the cartoon style was SELECTED; the words only say who is in it
+        characters = "characters" in wishes
         named = cast_in_words(text) if characters else []
         one = looks.presenter_wish(text)
         if not named and one in presenter_policy.CAST:
             named = [one]
         talk = bool(_CONVERSATION_RE.search(text)) or len(named) >= 2
         n = (3 if _THREE_RE.search(text) and _CONVERSATION_RE.search(text) else 2) if talk else 1
-        return {"look": "cartoon", "cast": named[:3], "board": characters and ("whiteboard" in wishes or bool(_BOARD_RE.search(text))), "by": "you" if options.get("style") == "cartoon" else "words",
+        return {"look": "cartoon", "cast": named[:3], "board": characters and ("whiteboard" in wishes or bool(_BOARD_RE.search(text))), "by": "you",
                 "n": max(n, len(named)) if talk else (len(named) or None)}
     if "whiteboard" in wishes or options.get("style") == "whiteboard":
         return {"look": "whiteboard", "cast": [], "board": False, "by": "words", "n": None}
     return None
 
 
-def cartoon_asked(prompt: str, options: Optional[Dict[str, Any]]) -> bool:
-    """R319: did the person ask for a cartoon video? True only for a choice in the form (look or style cartoon, a cast, a presenter character) or for words of the request that say so
-    (common/looks.wishes: cartoon, characters). Nothing else makes a cartoon video: not the topic, not the audience, not several languages."""
-    a = asked(prompt, dict(options or {}))
+def cartoon_selected(options: Optional[Dict[str, Any]]) -> bool:
+    """R323: did the person SELECT the cartoon style in the form? The picker's `look` cartoon (a `cast` or `extras` choice is stored as that look by the launcher), the older `style`
+    cartoon, or the older `presenter` field naming a character. Fields only: the request's words are not an argument of this function."""
+    a = asked("", dict(options or {}))
     return bool(a and a["look"] == "cartoon")
+
+
+def cartoon_asked(prompt: str, options: Optional[Dict[str, Any]]) -> bool:
+    """R319, tightened by R323: is this a cartoon video? True ONLY when the cartoon style was selected in the form (`cartoon_selected`). Nothing else makes a cartoon video: not the
+    words of the request ("as a cartoon", "explained by a fox"), not the request check's reading of a wish, not the topic, the audience or several languages. `prompt` is kept in the
+    signature for its callers and is not read."""
+    return cartoon_selected(options)
 
 
 def drop_unasked_cartoon(plan: Dict[str, Any], d: Optional["Direction"], note: Optional[Callable[[str], None]] = None) -> List[str]:
@@ -221,7 +230,7 @@ def candidates(*, skill_ids: List[str], photos: Any, deck: bool, research_mode: 
     if whiteboard_policy.enabled() and ids & whiteboard_policy.AUTO_SKILLS and not ids & whiteboard_policy.NEVER_SKILLS:
         out.append("whiteboard")
     # R319 (owner, 1 Dec 2026; it replaces R278's "Auto may pick cartoon for some topics"): Auto NEVER offers a cartoon direction, whatever the topic, the knobs or `auto_hold`.
-    # A cartoon video exists only when the person chose it in the form or asked for it in words, and that is decided by `asked` before this function is reached.
+    # A cartoon video exists only when the person selected the cartoon style in the form (R323: never by words), and that is decided by `asked` before this function is reached.
     return _honouring_choices(_without_held(out, options), options, prompt)
 
 
@@ -285,7 +294,7 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
             return Direction("footage", by=a["by"], chosen=chosen, why=_why(a["by"], language))
         if a["look"] == "whiteboard" and whiteboard_policy.enabled():
             return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(a["by"], language))
-        serious = a["by"] == "words" and (research_mode == "web" or set(ids) & (presenter_policy.NEVER_SKILLS - {"photo-memories"}))     # words alone do not put a cartoon fox into the news; the look FIELD does (R246: the photo guide the engine adds for own media is not a serious kind of video)
+        serious = a["by"] == "words" and (research_mode == "web" or set(ids) & (presenter_policy.NEVER_SKILLS - {"photo-memories"}))     # (R323: a cartoon is never "by words" any more, so this is False for it; kept for a look that could be asked in words again)
         if a["look"] == "cartoon" and presenter_policy.enabled() and not serious:
             n = a["n"] or (2 if (minutes * 60.0 >= 30.0 and set(ids) & {"kids-family", "funny-light"} and not a["cast"]) else 1)
             if n >= 2 and minutes * 60.0 < CONVERSATION_MIN_S:

@@ -287,13 +287,17 @@ def test_generate_accepts_the_presenter_option(monkeypatch):
 
 
 def test_the_look_reading_follows_the_switch_and_the_option(monkeypatch):
-    on = looks.resolve("Why the sky is blue, explained by a fox", None, "en")
-    assert on["presenter"] is True and on["note"] is None
+    words = looks.resolve("Why the sky is blue, explained by a fox", None, "en")   # R323: characters are the cartoon style's, and that is selected in the form, never by words
+    assert words["presenter"] is False and words["style"] == "auto" and words["adapted"] == ["characters"] and words["note"] is None
+    on = looks.resolve("Why the sky is blue, explained by a fox", "cartoon", "en")
+    assert on["presenter"] is True and on["adapted"] in ([], ["cartoon"])   # the cartoon style was selected: the characters come with it
     assert looks.resolve("How tides work", None, "en", presenter="fox")["presenter"] is True
     assert looks.resolve("Tides, explained by a fox", None, "en", presenter="none")["asked"] == []
-    assert "not used for news" in looks.resolve("The news today explained by a fox", None, "en")["note"]
-    assert looks.resolve("Mi viaje con un presentador", None, "es", media_count=5)["note"] is None   # R246: own media keeps the presenter wish
-    assert looks.resolve("Mi viaje con un presentador", None, "es", deck=True)["note"].startswith("Lo hacemos con tus fotos")   # a deck still decides
+    news = looks.resolve("The news today explained by a fox", None, "en")
+    assert news["presenter"] is False and news["note"] is None                                      # a normal video, nothing said
+    assert looks.resolve("Mi viaje con un presentador", None, "es", media_count=5)["note"] is None
+    assert looks.resolve("Mi viaje", None, "es", presenter="fox", media_count=5)["presenter"] is True   # R246: own media keeps the presenter that was chosen
+    assert looks.resolve("Mi viaje", None, "es", presenter="fox", deck=True)["note"].startswith("Lo hacemos con tus fotos")   # a deck still decides
     monkeypatch.setenv("PRESENTERS", "0")
     assert "coming soon" in looks.resolve("Why the sky is blue, explained by a fox", None, "en")["note"]
 

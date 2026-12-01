@@ -3,8 +3,12 @@
 One place for three users, so they can never disagree again:
   * capabilities (`lambdas/capabilities_api.looks`) lists the looks from `flags()`;
   * the request check (`common/intake.py`) tells the small model what the product can make from `prompt_block()`, so it never claims "the app cannot make cartoons";
-  * `resolve()` turns the person's wish (the create option `style`, or plain words: "animated characters", "dibujos animados", "con personajes") into the look the video
+  * `resolve()` turns the person's wish (the create option `style`, or plain words: "as a whiteboard video", "real footage only") into the look the video
     will get and, when the wish cannot be met as asked, a short friendly note that says what was adapted and why.
+
+R323 (owner, 1 Dec 2026): THE CARTOON LOOK IS SELECTED IN THE FORM, NEVER ASKED FOR IN WORDS. A cartoon or characters wish that is only written ("as a cartoon",
+"explained by a fox", "dibujos animados") or only read by the request check is still reported in `asked`, is always in `adapted`, and never makes the style `cartoon`
+or offers a presenter: the video is the normal one. Whiteboard and real wishes in words work as before.
 
 A LOOK OR STYLE WISH IS NEVER A REASON TO REFUSE A VIDEO. The video is made in the closest look this stage has and the note says so.
 Pure: the server switches are read from the environment (the same ones the engine functions get), nothing else is touched.
@@ -173,6 +177,9 @@ def resolve(prompt: Any, option: Any = None, lang: Optional[str] = None, *, mode
         director), "note": a short localized sentence when a wish was adapted, else None, "adapted": [the wishes that could not be met as asked]}
     `option` is the create option `style`; `model` the request check's reading (`clean_model_look`), which adds to the words, never removes. The engine makes the final
     decision per video (engine/vector_policy.py, engine/whiteboard_policy.py): this is the same reading of the same words and switches, made before the video starts.
+    R323: `style` is "cartoon" and `presenter` is True ONLY when the cartoon style was selected in the form (`option` cartoon, or the `presenter` option naming a character).
+    Words and the request check's reading never do it: such a wish is listed in `adapted`, and the one line `look.note.cartoon_select` ("choose the Cartoon style") is the
+    note when the request names a cartoon in so many words (the wish `cartoon`); a characters wish alone ("with a cat") gets no note, it is too often the topic.
     R246: the person's own photos or videos (`media_count`) no longer adapt a look wish (docs/MEDIA_ANY_LOOK_M0_2026-11-30.md): "cartoon friends watch my trip videos" is a cartoon video that
     shows them. Only a `deck` (its own pages are the look) still does.
     """
@@ -186,6 +193,7 @@ def resolve(prompt: Any, option: Any = None, lang: Optional[str] = None, *, mode
         asked = [w for w in asked if w != "characters"]
     elif isinstance(presenter, str) and presenter not in ("", "auto") and "characters" not in asked:
         asked.append("characters")
+    selected = option == "cartoon" or (isinstance(presenter, str) and presenter in PRESENTER_WORDS)   # R323: the form, never the words (PRESENTER_WORDS has the ten character ids)
     serious = about_news(prompt) or bool(model and model.get("serious"))
     photos = bool(deck)   # R246: was `media_count > 0`; the name stays because the notes (`*_photos`) are the deck's too
     style, adapted, note, presenter = "auto", [], None, False
@@ -195,8 +203,8 @@ def resolve(prompt: Any, option: Any = None, lang: Optional[str] = None, *, mode
 
     if "real" in asked:
         style = "real"
-    elif "whiteboard" in asked and "characters" in asked and option != "whiteboard" and f.get("presenters") and f.get("whiteboard") and not serious and not photos:
-        style = "cartoon"   # characters AND a board, in words: the cartoon look with its hand-drawn board (engine/art_direction.py), not a whiteboard video without them
+    elif selected and "whiteboard" in asked and "characters" in asked and option != "whiteboard" and f.get("presenters") and f.get("whiteboard") and not serious and not photos:
+        style = "cartoon"   # a character chosen in the form AND a board in words: the cartoon look with its hand-drawn board (engine/art_direction.py), not a whiteboard video without them
     elif "whiteboard" in asked:
         if f.get("whiteboard") and not serious and not photos:
             style = "whiteboard"
@@ -204,17 +212,24 @@ def resolve(prompt: Any, option: Any = None, lang: Optional[str] = None, *, mode
             adapted.append("whiteboard")
             note = say("whiteboard_soon" if not f.get("whiteboard") else "whiteboard_photos" if photos else "whiteboard_serious", _base(f))
     elif "cartoon" in asked:
-        if f.get("cartoon") and not serious and not photos:
+        if not selected:   # R323: written, not selected: the normal video; one line says where the cartoon style is chosen (or that this stage has none yet)
+            adapted.append("cartoon")
+            note = say("cartoon_select" if f.get("cartoon") and f.get("presenters") else "cartoon_soon", _base(f))
+        elif f.get("cartoon") and not photos:   # selected in the form: made also for a topic of news, as the engine does (art_direction.decide: a look chosen by a field)
             style = "cartoon"
         else:
             adapted.append("cartoon")
-            note = say("cartoon_soon" if not f.get("cartoon") else "cartoon_photos" if photos else "cartoon_serious", _base(f))
+            note = say("cartoon_soon" if not f.get("cartoon") else "cartoon_photos", _base(f))
     if "characters" in asked:
-        if f.get("presenters") and not serious and not photos and style != "whiteboard":
+        if not selected:   # R323: characters are the cartoon look's: never by words. No line of its own where the look exists ("with a cat" is usually the topic)
+            adapted.append("characters")
+            if not f.get("presenters"):
+                note = say("characters_soon", "whiteboard" if style == "whiteboard" else _base(f))
+        elif f.get("presenters") and not photos and style != "whiteboard":   # selected in the form (as above: also for news)
             presenter = True
         else:
             adapted.append("characters")
-            key = "characters_soon" if not f.get("presenters") else "characters_photos" if photos else "characters_whiteboard" if style == "whiteboard" else "characters_serious"
+            key = "characters_soon" if not f.get("presenters") else "characters_photos" if photos else "characters_whiteboard"
             base = "whiteboard" if style == "whiteboard" else _base(f, cartoon=style == "cartoon")
             note = say(key, base)   # the characters sentence wins: it already names the look the video gets
     return {"style": style, "asked": asked, "presenter": presenter, "note": note, "adapted": adapted}
