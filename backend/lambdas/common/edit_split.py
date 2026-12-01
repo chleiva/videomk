@@ -12,6 +12,7 @@ from typing import Any, Dict, Optional
 SPLITS = ("split_left", "split_right")
 LAYOUTS = SPLITS + ("full",)                      # full = the recording fills the frame (R338's answer "full screen")
 ORIENTATIONS = ("landscape", "portrait", "square")
+CUTOUTS = ("off", "key", "person")                # R344: `edit.cutout`: the person cut out of their own video's background and shown on black beside the board (docs/VIDEO_MATTING_R344.md)
 DEFAULT_SIDE = "split_left"                       # a layout asked with no side: the recording on the left
 LOOKS = ("paper", "night", "neon")                # R325/R331: the sketchboard's look; "paper" is today's studio paper
 DEFAULT_LOOK = "paper"
@@ -51,11 +52,18 @@ def look_default(edit: Any = None, *, recording: bool = False) -> str:
     said = clean_look(e.get("look"))
     if said:
         return said
-    return "neon" if recording and bool(e.get("cutout")) else DEFAULT_LOOK
+    return "neon" if recording and clean_cutout(e.get("cutout")) != "off" else DEFAULT_LOOK
+
+
+def clean_cutout(v: Any) -> str:
+    """The typed `edit.cutout`: "key" (a green or blue screen keyed out, no model), "person" (the person cut out of any background by a small segmentation model); anything else is "off" (the default)."""
+    s = v.strip().lower().replace("-", "_").replace(" ", "_") if isinstance(v, str) else ""
+    s = {"green_screen": "key", "chroma": "key", "chromakey": "key", "greenscreen": "key", "background_removal": "person", "remove_background": "person", "true": "person", "on": "person"}.get(s, s)
+    return s if s in CUTOUTS else "off"
 
 
 def clean_into(raw: Dict[str, Any], out: Dict[str, Any]) -> None:
-    """Adds `layout` and `orientation` to the cleaned edit intent `out` when `raw` says them."""
+    """Adds `layout`, `orientation`, `motion` and (R344) `cutout` to the cleaned edit intent `out` when `raw` says them."""
     lay = clean_layout(raw.get("layout"))
     if lay:
         out["layout"] = lay
@@ -67,6 +75,9 @@ def clean_into(raw: Dict[str, Any], out: Dict[str, Any]) -> None:
         out["look"] = lk
     if isinstance(raw.get("motion"), bool):
         out["motion"] = raw["motion"]
+    cut = clean_cutout(raw.get("cutout"))
+    if cut != "off":   # R344: present only when asked (off is the default and stays absent)
+        out["cutout"] = cut
 
 
 def fields_of(state: Any) -> Dict[str, Any]:

@@ -1,0 +1,1 @@
+# R344 cut-out (engine/matting.py): the only runtime is Google's LiteRT interpreter (Apache-2.0), installed with --no-deps from requirements-nodeps.txt (numpy is in engine_deps).

@@ -550,7 +550,7 @@ def _cut_parts(srcs: Sequence[Dict[str, Any]], words_by: Dict[str, List[Word]], 
 def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "source", aspect: Optional[str] = None, ready_aspects: Sequence[str] = ASPECTS, ask: Optional[Ask] = None,
                screen: Optional[Callable[[str], Any]] = None, prompt: str = "", locale: str = "en", note: Optional[str] = None, default_title: str = "", trim: Optional[Dict[str, Any]] = None,
                framing: Optional[str] = None, energy: Optional[Dict[str, Sequence[float]]] = None, directed_spine: Optional[Sequence[Dict[str, Any]]] = None, layout: Optional[str] = None,
-               orientation: Optional[str] = None, board_ask: Optional[Ask] = None, motion: Any = None, look: Any = None, cutout: bool = False) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+               orientation: Optional[str] = None, board_ask: Optional[Ask] = None, motion: Any = None, look: Any = None, cutout: Any = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """recording.json of each recording, in the order attached -> (the plan's own fields, info). `captions`: None (no subtitles), "source" (the language spoken) or a language of CAPTION_LANGUAGES.
     `note`: the note key Create already chose (kept unless the plan has a more important thing to say). `trim` (the typed edit intent: {mode: clean | highlights, target_s?, fillers?}): the recordings
     are CUT (engine/recording_cut.py: dead air and fillers, or the best parts) and joined; without it each is kept whole. `framing`: "fill" | "fit" | None (how a recording of another shape fills
