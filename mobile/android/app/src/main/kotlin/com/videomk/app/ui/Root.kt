@@ -160,7 +160,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             val detail: VideoDetailViewModel = viewModel(entry, key = "video-$id", factory = viewModelFactory { initializer { VideoDetailViewModel(application, container.backend, id) { container.ratingPrompt.recordCompletion(it) } } })
             // "Make another" needs to know what this server can make (a Short, the other language, a 30-second cut): the same capabilities Create uses
             androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setRecovery(it.videoRecovery); app.setPurchases(it.plans.purchases) } } }
-            VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
+            VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, shareApi = container.shareLinkApi, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
                 composer.openCreate(container.createPrefs?.load(email)); nav.navigate("create")
             }, caps = composer.caps, onRemix = { prompt, kind ->
                 composer.openCreate(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")

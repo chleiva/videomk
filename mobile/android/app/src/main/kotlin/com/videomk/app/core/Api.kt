@@ -71,7 +71,7 @@ class ApiClient(
     private val timeZone: () -> String = { java.util.TimeZone.getDefault().id },
     /** `en` or `es`, the effective app language (docs/I18N.md): the server answers its messages, capability labels and notes in it. */
     private val locale: () -> String = { Txt.localeTag },
-) : AccountApi, FeedbackApi, DictationService, AiConsentApi, ReportApi {
+) : AccountApi, FeedbackApi, DictationService, AiConsentApi, ReportApi, ShareLinkApi {
     suspend fun requestUploads(count: Int): List<UploadSlot> {
         val body = buildJsonObject { put("count", count) }
         val o = send("POST", listOf("uploads"), body = body)
@@ -283,17 +283,17 @@ class ApiClient(
     }
 
     /** A call whose status the caller reads itself, with the session's token. A 401 gets one forced token refresh and one more try (see [send]). */
-    private suspend fun authed(method: String, path: List<String>, body: JsonObject = JsonObject(emptyMap()), callTimeoutSeconds: Long = 30): Pair<Int, String> {
+    private suspend fun authed(method: String, path: List<String>, body: JsonObject = JsonObject(emptyMap()), callTimeoutSeconds: Long = 30, base: HttpUrl = config.apiBase): Pair<Int, String> {
         val a = auth.authorization()
-        val first = try { raw(method, path, a.idToken, a.userId, body, callTimeoutSeconds) } catch (e: IOException) { throw ApiError.Network }
+        val first = try { raw(method, path, a.idToken, a.userId, body, callTimeoutSeconds, base) } catch (e: IOException) { throw ApiError.Network }
         if (first.first != 401) return first
         val fresh = auth.reauthorized(a) ?: return first
-        return try { raw(method, path, fresh.idToken, fresh.userId, body, callTimeoutSeconds) } catch (e: IOException) { throw ApiError.Network }
+        return try { raw(method, path, fresh.idToken, fresh.userId, body, callTimeoutSeconds, base) } catch (e: IOException) { throw ApiError.Network }
     }
 
     /** One request with the caller's token. Never logs; throws [IOException] for any network problem (including a timeout). */
-    private suspend fun raw(method: String, path: List<String>, idToken: String, sub: String, body: JsonObject, callTimeoutSeconds: Long = 30): Pair<Int, String> {
-        val url = config.apiBase.newBuilder().addPathSegment("users").addPathSegment(sub).also { b -> path.forEach { b.addPathSegment(it) } }.build()
+    private suspend fun raw(method: String, path: List<String>, idToken: String, sub: String, body: JsonObject, callTimeoutSeconds: Long = 30, base: HttpUrl = config.apiBase): Pair<Int, String> {
+        val url = base.newBuilder().addPathSegment("users").addPathSegment(sub).also { b -> path.forEach { b.addPathSegment(it) } }.build()
         val rb = Request.Builder().url(url)
             .header("Authorization", "Bearer $idToken")
             .header("X-Platform", "android")
@@ -304,6 +304,19 @@ class ApiClient(
         val response = try { http.newBuilder().callTimeout(callTimeoutSeconds, TimeUnit.SECONDS).build().newCall(rb.build()).await() } catch (e: CancellationException) { throw e }
         return response.use { r -> r.code to r.body.string() }
     }
+
+    // share link (R349, docs/SHARE_LINK_R349.md): the share-link service is its own small API (AppConfig.shareBase), same sign-in. Never throws but for a cancelled coroutine: every outcome is typed.
+
+    private suspend fun shareCall(method: String, videoId: String, body: JsonObject = JsonObject(emptyMap())): Pair<Int, String>? {
+        val base = config.shareBase ?: return null
+        return try { authed(method, listOf("videos", videoId, "share"), body, base = base) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { null }
+    }
+
+    override suspend fun shareState(videoId: String): ShareLinkResult = shareCall("GET", videoId)?.let { ShareLinkRules.parse(it.first, it.second) } ?: ShareLinkResult.Failed(ShareLinkFailure.Network)
+    override suspend fun shareCreate(videoId: String, replace: Boolean): ShareLinkResult = shareCall("POST", videoId, ShareLinkRules.createBody(replace))?.let { ShareLinkRules.parse(it.first, it.second) } ?: ShareLinkResult.Failed(ShareLinkFailure.Network)
+    override suspend fun shareRevoke(videoId: String): ShareLinkResult = shareCall("DELETE", videoId)?.let { ShareLinkRules.parseRevoke(it.first, it.second) } ?: ShareLinkResult.Failed(ShareLinkFailure.Network)
 
     // plumbing
 

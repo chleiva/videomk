@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 /** Manual dependency injection: one place that builds the app-wide objects. */
 class AppContainer(
     val appContext: Context,
-    val config: AppConfig? = AppConfig.from(BuildConfig.API_BASE, BuildConfig.AUTH_DOMAIN, BuildConfig.CLIENT_ID, BuildConfig.AUTH_REDIRECT_URI),
+    val config: AppConfig? = AppConfig.from(BuildConfig.API_BASE, BuildConfig.AUTH_DOMAIN, BuildConfig.CLIENT_ID, BuildConfig.AUTH_REDIRECT_URI, BuildConfig.SHARE_API_BASE),
     store: TokenStore? = null,
     private val billingOverride: com.videomk.app.core.BillingGateway? = null,
 ) {
@@ -192,6 +192,9 @@ class AppContainer(
     }
     /** "Report this video": the feedback route with kind `content_report`. Null when the app has no server address. */
     val reportApi: com.videomk.app.core.ReportApi? by lazy { DebugHooks.fakeReport(appContext) ?: accountApi as? com.videomk.app.core.ReportApi }
+
+    /** R349: "Share link" (docs/SHARE_LINK_R349.md). Null when the build has no share-link service address: the sheet then offers the file and Download only. */
+    val shareLinkApi: com.videomk.app.core.ShareLinkApi? by lazy { if (config?.shareBase != null) accountApi as? com.videomk.app.core.ShareLinkApi else null }
 
     /** Feedback (docs/FEEDBACK.md). Null when the app has no server address. */
     val feedbackApi: com.videomk.app.core.FeedbackApi? by lazy { accountApi as? com.videomk.app.core.FeedbackApi }
