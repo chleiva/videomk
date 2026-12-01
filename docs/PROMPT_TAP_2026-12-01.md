@@ -51,10 +51,11 @@ It does not store: images (only their byte size and a short hash), the account i
 
 | Case | Place | Kept for |
 |---|---|---|
-| A call that belongs to a video | `s3://<assets bucket>/generation/v2/<video id>/prompt_tap/<phase>-<time>-<seq>-<step>.json`, tagged `retention=working` | 7 days (the bucket's existing lifecycle rule), or until the video is deleted |
+| A call that belongs to a video | `s3://<assets bucket>/generation/v2/<video id>/prompt_tap/<phase>-<time>-<seq>-<step>.json`, tagged `retention=working` | 7 days for beat-step records (the bucket's existing lifecycle rule); plan-step records until the video is deleted or `--delete` is run |
 | A call before the video exists (the intake check) | one CloudWatch log line `PROMPT_TAP {json}`, at most 200 kB | the log group's retention |
 
-No new AWS resource. The plan and beat functions already write to that prefix with that tag.
+No new AWS resource. The beat function may tag, so its records expire after 7 days. The plan function may write to that prefix but may NOT tag (found on the first QA capture, 1 Dec: every record was refused
+and nothing was stored): its records are now stored untagged, so they stay until the video is deleted or `--delete` is run. A store that fails logs `PROMPT_TAP_STORE_FAILED <error type>`.
 
 ## Privacy rules
 
@@ -88,7 +89,7 @@ python backend/scripts/prompt_tap_report.py --dir <run A>/records --diff <run B>
 AWS_PROFILE=qa ASSETS_BUCKET=<bucket> python backend/scripts/prompt_tap_report.py --video <video id> --delete
 ```
 
-or delete the test video (its folder goes with it), or wait 7 days. The intake log lines go with the log
+or delete the test video (its folder goes with it). Do not rely on the 7 days: plan-step records carry no tag. The intake log lines go with the log
 group's retention; filter `PROMPT_TAP` to find them.
 
 ## Not wired yet
