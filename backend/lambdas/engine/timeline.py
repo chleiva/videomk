@@ -91,6 +91,18 @@ def end_card_timeline(timeline: Dict[str, Any]) -> Dict[str, Any]:
             **({"frame": timeline["frame"]} if timeline.get("frame") else {})}
 
 
+def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: float) -> Any:
+    """The timeline's `watermark` entry: the plan's option copied through (docs/WATERMARK.md): none/absent = nothing added anywhere (None). A mark that comes and goes gets its
+    appearances fixed here, once, for the whole video (the content only: the closing card is appended after it by the final stage). Also the entry of a recording-led timeline
+    (engine/recording_render.py), which has no beats but is watermarked like every other video."""
+    wm = watermark_spec.parse(plan.get("watermark"), strict=False)
+    if wm and wm["mode"] == "none":
+        wm = None
+    if wm and wm.get("mode") == "videomk" and wm.get("presence") == "moments":
+        wm = {**wm, "windows": watermark_spec.moments(scenes, total, 0.0)}
+    return wm
+
+
 def build_timeline(
     plan: Dict[str, Any],
     beat_info: Sequence[Dict[str, Any]],
@@ -205,11 +217,7 @@ def build_timeline(
         if beat.get("chapter"):
             chapters.append({"start": round(t, 3), "title": beat["chapter"]})
         t += dur
-    wm = watermark_spec.parse(plan.get("watermark"), strict=False)   # the plan's watermark option (docs/WATERMARK.md): none/absent = nothing added anywhere
-    if wm and wm["mode"] == "none":
-        wm = None
-    if wm and wm.get("mode") == "videomk" and wm.get("presence") == "moments":   # the mark comes and goes: its appearances are fixed here, once, for the whole video
-        wm = {**wm, "windows": watermark_spec.moments(scenes, t, 0.0)}   # the content only: the closing card is appended after it by the final stage
+    wm = plan_watermark(plan, scenes, t)
     if any(sc["type"] == "whiteboard" for sc in scenes):   # the whiteboard look (docs/WHITEBOARD.md): consecutive boards are panels of one big board
         from . import whiteboard_policy
 
@@ -277,7 +285,13 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
     `max_frames` (4K only, docs/FOUR_K.md; 0 = off, the plan is then exactly what it always was): a group with more frames is rendered as several pieces of
     at most that many frames, so one long scene can never take a render function past its time limit. A piece is {"f0": first frame within the group,
     "frames": how many}; its hash is the group's hash plus its frame range, so pieces are cached and reused like whole chunks.
+
+    A recording-led timeline (`kind == "recording"`, R314) has its own chunks: one per spine scene, cut from the original by ffmpeg (engine/recording_render.py).
     """
+    if timeline.get("kind") == "recording":
+        from . import recording_render
+
+        return recording_render.chunk_plan(timeline, draft=draft)
     scenes = timeline["scenes"]
     fps = int(timeline["fps"])
     groups: List[List[int]] = []
@@ -325,6 +339,10 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
 
 def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]:
     """Self-contained timeline for scenes [lo, hi): offsets relative to the chunk start, plus the lead scene for the crossfade."""
+    if timeline.get("kind") == "recording":   # R314: a recording chunk carries its source and its caption pages instead (engine/recording_render.py)
+        from . import recording_render
+
+        return recording_render.chunk_timeline(timeline, lo, hi)
     scenes = timeline["scenes"]
     base = float(scenes[lo]["start"])
     sub = [{**sc, "start": round(float(sc["start"]) - base, 6)} for sc in scenes[lo:hi]]

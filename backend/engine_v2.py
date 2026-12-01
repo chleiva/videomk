@@ -69,6 +69,7 @@ class EngineV2(Construct):
         chunk_hd_fn = make_fn("V2RenderChunkHdFn", "v2_render_chunk_hd", f"{base}.render_chunk_handler.handler", timeout=Duration.minutes(10), memory=hd_render_memory, env=env, layers=render_layers, ephemeral_mb=1024, **render_arch) if 0 < hd_render_memory < 10240 else None
         self.chunk_fns = [f for f in (chunk_fn, chunk_hd_fn) if f is not None]   # every grant that chunk_fn has, the HD one has too
         self.chunk_fn = chunk_fn   # the cartoon scenes (backend_stack, `vectorScenes`) let it read scene packages from the catalog bucket
+        self.audio_fn, self.timeline_fn = audio_fn, timeline_fn   # R314: recording-led videos read the person's original in the media bucket (allow_recording_sources)
         self.plan_fn = plan_fn   # the deck path (deck.py) switches it on
         self.beat_fn = beat_fn   # the image catalog (catalog.py) gives it read rights when `-c imageCatalog=1`
         self.editor_get_fn = make_fn("V2EditorGetFn", "v2_editor_get", f"{base}.editor_get.handler", timeout=Duration.seconds(28), memory=1024, env=env, layers=layers)
@@ -401,3 +402,13 @@ class EngineV2(Construct):
         )
         self.edit_state_machine.grant_start_execution(self.editor_apply_fn)
         self.editor_apply_fn.add_environment("EDIT_STATE_MACHINE_ARN", self.edit_state_machine.state_machine_arn)
+
+    def allow_recording_sources(self, media_bucket: str) -> None:
+        """R314 (recording-led videos, engine/recording_render.py): the render chunk functions, the audio step and the timeline step read a person's ORIGINAL video where it lies in the
+        media bucket (`v/<user>/<id>/original.<ext>`, or a legacy kept clip `v/<user>/<id>.mp4`: a My media video or a transient one of a Create), through a signed link made with their own
+        role, by ranged requests: nothing is copied. Read only, originals only (never a poster or another object), no listing. One variable and one statement on each EXISTING role's
+        policy: no new resource (the prod stack is near the 500-resource limit), no change of memory or time limit."""
+        originals = [f"arn:aws:s3:::{media_bucket}/v/*/original.*", f"arn:aws:s3:::{media_bucket}/v/*.mp4"]
+        for fn in (*self.chunk_fns, self.audio_fn, self.timeline_fn):
+            fn.add_environment("MEDIA_BUCKET", media_bucket)
+            fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=originals))

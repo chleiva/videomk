@@ -143,4 +143,4 @@ def prep(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         raise RuntimeError("no stored plan to continue from")
     plan = awsio.get_json(plan_key)
     return {"video_id": video_id, "user_id": str(item.get("user_id") or event.get("user_id") or ""), "usage_day": item.get("usage_day") or event.get("usage_day"),
-            "plot": {"legit": True}, "plan_key": plan_key, "rev": int(item.get("rev") or 1), "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}
+            "plot": {"legit": True}, "plan_key": plan_key, "rev": int(item.get("rev") or 1), "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan.get("beats") or []]}   # (R314: a recording-led plan has no beats: nothing to voice, the tail goes on to its timeline)

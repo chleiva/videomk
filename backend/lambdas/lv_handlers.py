@@ -178,6 +178,16 @@ def _row_trim(ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return {"start_s": float(t["start_s"]), "end_s": float(t["end_s"])}
 
 
+def keep_words(ctx: Dict[str, Any]) -> bool:
+    """R314: does this run keep the spoken words (a digest asked with `words`: `words.json` beside the digest)? The event's own `keep_words` when it carries it (the stages that get the whole execution input, tests);
+    else, for a digest, the flag on its row (the chunk stages get a fixed selection of the input from the state machine, which is not changed for this: like the trim, the row is the source). Never for a long-video job."""
+    if "keep_words" in ctx:
+        return ctx.get("keep_words") is True
+    if not ctx.get("digest"):
+        return False
+    return (jobs.get(table(), ctx["job_id"]) or {}).get("words") is True
+
+
 def _plan(ctx: Dict[str, Any]) -> Dict[str, Any]:
     return lvstt.language_plan(ctx.get("language") or None, ctx.get("app_language") or None, None, bool(ctx.get("mixed_languages")))
 
@@ -315,7 +325,7 @@ def stt_parse(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     try:
         if status == "COMPLETED":
             doc = json.loads(s3c().get_object(Bucket=bucket(), Key=st["out_key"])["Body"].read().decode("utf-8"))
-            parsed = lvstt.parse_transcribe(doc)
+            parsed = lvstt.parse_transcribe(doc, word_list=keep_words(ctx))   # R314: the words themselves only for a digest asked to keep them
             res = stt_chunks.chunk_result(c, {**parsed, "billed_seconds": lvstt.billed_seconds(dur), "cost_usd": lvstt.estimate_cost(dur)})
             store.put(st["chunk_key"], res)
             led.add_transcribe("transcribe", res["billed_seconds"], res["cost_usd"], language=res.get("language"), words=res.get("words"), chunk=c["index"])

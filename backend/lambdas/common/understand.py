@@ -39,8 +39,9 @@ def server_enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
         return True
 
 
-def wants(item: Optional[Dict[str, Any]], enabled: bool = True) -> bool:
-    """True for a library item that is a video stored as it is, with its hash, longer than LIGHT_S: the videos the digest understands. A short video, a photo, a legacy kept clip: False (today's path)."""
+def wants(item: Optional[Dict[str, Any]], enabled: bool = True, any_length: bool = False) -> bool:
+    """True for a library item that is a video stored as it is, with its hash, longer than LIGHT_S: the videos the digest understands. A short video, a photo, a legacy kept clip: False (today's path).
+    R314, `any_length` (the recording of a recording-led video): a video of 20 s or less is understood too, because its spoken words are needed whatever its length."""
     if not enabled or not isinstance(item, dict):
         return False
     from common import library_video_raw as raw
@@ -48,7 +49,30 @@ def wants(item: Optional[Dict[str, Any]], enabled: bool = True) -> bool:
         dur = float(item.get("dur") or 0.0)
     except (TypeError, ValueError):
         return False
-    return bool(raw.is_raw(item) and item.get("hash") and dur > LIGHT_S)
+    return bool(raw.is_raw(item) and item.get("hash") and (dur > LIGHT_S or (any_length and dur > 0)))
+
+
+# ----------------------------------------------------------------------------------------------- R314: the recording of a recording-led video
+RECORDING_SCHEMA = "vmk.recording.v1"
+WORDS_SCHEMA = "vmk.words.v1"       # lv/digest.WORDS_SCHEMA (the digest stack's side of the same document)
+
+
+def words_usable(doc: Any) -> bool:
+    """May the spoken words of a digest be shown as subtitles and the speech be played as the person's own voice? Only a `words.json` that is whole (`complete`: no failed transcription) AND whose every word went through
+    the text check with a model answer (`text_checked`). The rule own clips already follow: sound that was not screened is never used (vidup_analyse)."""
+    return (isinstance(doc, dict) and doc.get("schema") == WORDS_SCHEMA and doc.get("complete") is True and doc.get("text_checked") is True and isinstance(doc.get("words"), list)
+            and all(isinstance(w, list) and len(w) >= 3 for w in doc["words"]))
+
+
+def recording_doc(item_id: str, item: Dict[str, Any], bucket: str, key: str, words: Dict[str, Any], digest_id: str = "", gist: str = "") -> Dict[str, Any]:
+    """`recording.json` of a video (schema vmk.recording.v1): what the plan step needs to build a recording-led plan, kept in the video's own assets. `source` = the facts of the original AS STORED (the library item's:
+    `w`/`h` are the DISPLAYED size, the container's rotation already applied; `rotation` is that rotation, for information), where it lies (`s3`), and the language spoken; `words` = [start, end, text, speaker] in source
+    seconds. Pure."""
+    lang = str(words.get("language") or "").split("-")[0].lower()
+    return {"schema": RECORDING_SCHEMA, "screened": True, "digest_id": str(digest_id or ""), "gist": vidup.clean_line(gist, 320),
+            "source": {"item": str(item_id), "s3": {"bucket": str(bucket), "key": str(key)}, "duration": round(float(item.get("dur") or words.get("duration_s") or 0.0), 2), "w": int(item.get("w") or 0), "h": int(item.get("h") or 0),
+                       "rotation": int(item.get("rot") or 0), "has_audio": bool(item.get("aud")), "language": lang if words.get("words") else ""},
+            "words": [[float(w[0]), float(w[1]), str(w[2]), str(w[3]) if len(w) > 3 else ""] for w in words.get("words") or []]}
 
 
 def weight(duration_s: float) -> float:

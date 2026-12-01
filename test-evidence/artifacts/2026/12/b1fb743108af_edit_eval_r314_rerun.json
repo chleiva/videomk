@@ -1,0 +1,298 @@
+{
+ "spent_usd": 0.00198,
+ "calls": 6,
+ "prompt_chars": {
+  "safety_look": 5200,
+  "full": 11635
+ },
+ "rows": [
+  {
+   "n": 5,
+   "scope": "safety_look",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "None",
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": null,
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 903,
+   "cost_usd": 0.000214
+  },
+  {
+   "n": 8,
+   "scope": "safety_look",
+   "group": "translate",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": "en",
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [
+    "dub"
+   ],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": {
+     "language": "en"
+    },
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": false,
+    "trim": null,
+    "music": false
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 652,
+   "cost_usd": 0.000219
+  },
+  {
+   "n": 9,
+   "scope": "safety_look",
+   "group": "dub",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "both",
+     "narrator"
+    ],
+    "cap": [
+     "None",
+     "en"
+    ],
+    "dub": [
+     "en"
+    ],
+    "route": true
+   },
+   "wrong": [
+    "spine"
+   ],
+   "edit": {
+    "spine": null,
+    "voice": null,
+    "captions": null,
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 570,
+   "cost_usd": 0.000213
+  },
+  {
+   "n": 5,
+   "scope": "full",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "None",
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 776,
+   "cost_usd": 0.000446
+  },
+  {
+   "n": 8,
+   "scope": "full",
+   "group": "translate",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": false
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 663,
+   "cost_usd": 0.000447
+  },
+  {
+   "n": 9,
+   "scope": "full",
+   "group": "dub",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "both",
+     "narrator"
+    ],
+    "cap": [
+     "None",
+     "en"
+    ],
+    "dub": [
+     "en"
+    ],
+    "route": true
+   },
+   "wrong": [
+    "spine"
+   ],
+   "edit": {
+    "spine": null,
+    "voice": null,
+    "captions": null,
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 772,
+   "cost_usd": 0.000444
+  }
+ ]
+}

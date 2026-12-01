@@ -104,6 +104,7 @@ ENGLISH_BEFORE = [
     ("edit.daily_limit", {}, "Daily edit limit reached."), ("edit.busy", {}, "An edit is already rendering. Wait for it to finish."),
     ("edit.render_failed", {}, "Couldn't start the render. Please try again."), ("edit.not_editable", {}, "This video was made with the previous engine and can't be edited."),
     ("edit.nothing", {}, "Nothing to edit"),
+    ("edit.recording", {}, "This video keeps your own recording, so it has no scenes to edit."),
     ("safety.blocked", {}, "We can't make this video. If you had something else in mind, try describing a different idea."),
     ("safety.paused", {}, "Video creation is paused on your account for now. Please try again later."),
     ("safety.hold", {}, "Video creation is on hold while we take a look at your account. If you think this is a mistake, please contact support."),
@@ -117,7 +118,7 @@ def test_english_text_is_unchanged(key, params, text):
 
 
 def test_every_english_key_is_in_the_golden_table():
-    assert {k for k, _, _ in ENGLISH_BEFORE} >= {k for k in i18n.EN if not k.startswith(("cap.", "deck.", "uploads.too_many_decks", "feedback.", "consent.", "wm.", "retry.", "making.", "plan.", "dictation.", "vidup.", "library.video", "look.", "intake.", "polyglot.", "fail.", "lv.", "eta.", "grace.", "cancel.", "receipt.", "settings.", "edit.too_long", "edit.price_", "edit.quote_", "xref."))}   # the deck, watermark, retry, Making and look-note messages are new (tests/test_deck.py, tests/test_watermark.py, tests/test_video_retry.py, tests/test_making_status.py and tests/test_intake_looks.py and tests/test_polyglot.py and tests/test_eta_r259.py check them; the R264 grace, cancel-sheet and edit-price words: tests/test_grace_r264.py, test_stage_cancel_r264.py, test_edit_pricing_r264.py)
+    assert {k for k, _, _ in ENGLISH_BEFORE} >= {k for k in i18n.EN if not k.startswith(("cap.", "deck.", "uploads.too_many_decks", "feedback.", "consent.", "wm.", "retry.", "making.", "plan.", "dictation.", "vidup.", "library.video", "look.", "intake.", "polyglot.", "fail.", "lv.", "eta.", "grace.", "cancel.", "receipt.", "settings.", "edit.too_long", "edit.price_", "edit.quote_", "xref.", "rec."))}   # the deck, watermark, retry, Making and look-note messages are new (tests/test_deck.py, tests/test_watermark.py, tests/test_video_retry.py, tests/test_making_status.py and tests/test_intake_looks.py and tests/test_polyglot.py and tests/test_eta_r259.py check them; the R264 grace, cancel-sheet and edit-price words: tests/test_grace_r264.py, test_stage_cancel_r264.py, test_edit_pricing_r264.py)
 
 
 # ---------- Spanish where a locale is sent, English where not

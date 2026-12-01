@@ -31,7 +31,10 @@ def chunk_result(c: Dict[str, Any], r: Dict[str, Any]) -> Dict[str, Any]:
     off = float(c["start"])
     segs = [{**s, "start": round(s["start"] + off, 2), "end": round(s["end"] + off, 2), "chunk": int(c["index"])} for s in r["segments"]]
     pauses = [[round(p[0] + off, 2), round(p[1] + off, 2), int(p[2])] for p in (r.get("pauses") or [])]   # R213: word-level gaps, global times (a chunk stored before R213 has none: the cut list falls back to segment edges)
-    return {"segments": segs, "pauses": pauses, "language": r.get("language"), "languages": r.get("languages"), "billed_seconds": r.get("billed_seconds", 0.0), "cost_usd": r.get("cost_usd", 0.0), "words": r.get("words", 0)}
+    out = {"segments": segs, "pauses": pauses, "language": r.get("language"), "languages": r.get("languages"), "billed_seconds": r.get("billed_seconds", 0.0), "cost_usd": r.get("cost_usd", 0.0), "words": r.get("words", 0)}
+    if r.get("word_list") is not None:   # R314: only when the parser was asked for the words (a digest that keeps `words.json`): global times, like the segments
+        out["word_list"] = [[round(float(w[0]) + off, 2), round(float(w[1]) + off, 2), w[2], w[3]] for w in r["word_list"]]
+    return out
 
 
 def probe_language(src: str, at: float, stt: Any, options: Sequence[str] = (), workdir: str = ".", seconds: float = PROBE_S, extract: Callable[..., bool] = media.extract_audio) -> Dict[str, Any]:
@@ -102,3 +105,16 @@ def assemble(chunks: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]]
             "words": sum(r.get("words", 0) for r in results), "speakers": len({(s.get("chunk"), s.get("speaker")) for s in segments if s.get("speaker")}),
             "billed_seconds": sum(r.get("billed_seconds", 0.0) for r in results), "cost_usd": round(sum(r.get("cost_usd", 0.0) for r in results), 6),
             "cost_usd_this_run": round(spent_now, 6), "billed_seconds_this_run": billed_now, "computed": list(computed), "skipped": list(skipped), "speakers_scope": "chunk"}
+
+
+def assemble_words(chunks: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]]) -> List[List[Any]]:
+    """R314: the words of the whole video from the per-chunk results that kept them (`word_list`, global times), in time order. A word belongs to the chunk that owns its middle, like a segment (the 2 s overlap holds the
+    same word twice). Pure."""
+    out: List[List[Any]] = []
+    for c, r in zip(chunks, results):
+        for w in (r.get("word_list") or []):
+            mid = (float(w[0]) + float(w[1])) / 2.0
+            if c["own_start"] - 1e-9 <= mid < c["own_end"] - 1e-9 or (c is chunks[-1] and mid >= c["own_start"] - 1e-9):
+                out.append(list(w))
+    out.sort(key=lambda w: (w[0], w[1]))
+    return out

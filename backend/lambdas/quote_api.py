@@ -87,6 +87,7 @@ def collect_facts(user: str, options: Dict[str, Any], declared: Optional[Dict[st
         elif library.is_video(it):
             src = float(it.get("dur") or 0.0)
             f.videos.append({"id": mid, "origin": "library", "source_s": src, "used_s": min(src, used) if src > 0 else vidup.CLIP_SLOT_S, "speech": "", "ready": True,
+                             **({"whole": True, "aud": bool(it.get("aud"))} if it.get("raw") is True and it.get("hash") else {}),   # R314: stored whole, as it was recorded (what a recording-led video needs)
                              **({"unread": MS.needs_read(it, want_v)} if lazy_on else {})})   # R285: under lazy, whether using it will cost a first reading (the ETA counts those)
         else:
             f.photos += 1
@@ -190,6 +191,18 @@ def resolve_auto(facts: Facts, prompt: str, cfg: Dict[str, Any], resolution: Opt
     return out
 
 
+def edit_route(edit: Any, facts: Facts, options: Dict[str, Any], cfg: Dict[str, Any], *, fixed_s: Optional[float], understands: Optional[bool] = None, first_video: bool = False) -> Optional[Dict[str, Any]]:
+    """R314: the route of a request whose edit intent asks to keep the person's recording (`common/edit_intent.resolve` on the attachments as the person's records say), or None when it asks for nothing of the kind
+    (the request is then exactly today's). THE function the quote and Create share, like `resolve_auto`. `fixed_s`: the length the person fixed (None for Auto); `understands`: the server can hear a recording."""
+    from common import edit_intent
+    e = edit_intent.clean(edit)
+    if not edit_intent.wants_recording(e):
+        return None
+    media = {"videos": [{"id": v["id"], "duration": float(v["source_s"]), "has_audio": v.get("aud", True), "raw": v.get("whole") is True} for v in facts.videos], "photos": facts.photos,
+             "understands": understand_media.enabled(cfg) if understands is None else bool(understands)}
+    return edit_intent.resolve(e, {"length_s": fixed_s, "captions": options.get("captions", True), "deck": options.get("deck"), "first_video": first_video}, media)
+
+
 def plan_max_minutes(gate: Any) -> Optional[float]:
     """The plan's longest video in minutes, or None where plans are off, not enforced, or the account is unlimited (staff and test accounts)."""
     if gate is None or not gate.cfg.get("enforce") or bool(gate.ent.get("unlimited")):
@@ -255,6 +268,21 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         auto = resolve_auto(facts, str(body.get("prompt") or ""), cfg, options.get("resolution"), plan_max_minutes=plan_max_minutes(gate), balance=balance, unlimited=unlimited,
                             deck_minutes=sl.deck_suggested_minutes(user, options["deck"]) if options.get("deck") else None, look=look)
         options["target_minutes"] = auto["minutes"]
+    route_out: Dict[str, Any] = {}
+    try:   # R314: a request that keeps the person's recording as the video is as long as the recording. The quote makes no model call: it uses the reading the request check kept for these words (common/edit_memo), if any
+        from common import edit_intent, edit_memo
+        kept, edit = edit_memo.get(user, body.get("prompt")) if body.get("prompt") else (False, None)
+        fixed = None if (auto is not None and auto.get("reason") != "asked") else (float(options["target_minutes"]) * 60.0 if options.get("target_minutes") else None)
+        route = edit_route(edit, facts, options, cfg, fixed_s=fixed) if kept else None
+        if route is not None:
+            if route["route"] == edit_intent.ROUTE_RECORDING:
+                options["target_minutes"] = round(route["length_s"] / 60.0, 4)
+                if auto is not None:
+                    auto = auto_length.for_recording(auto, route["length_s"])
+                look = None   # R321 + R314: a recording-led video is the person's own recording, never the sketch look: it is priced per started minute of the recording, with no look floor (Create does the same)
+            route_out = {"edit_route": {"route": route["route"], **({"note": route["note"]} if route["note"] else {})}, **({"edit_note": edit_intent.note_text(route["note"], loc)} if route["note"] else {})}
+    except Exception:   # noqa: BLE001 - the quote never fails for this: it prices today's video
+        logger.exception("QUOTE_EDIT_ROUTE_FAILED")
 
     # the plan's limits, reported (never refused here): the same check Create runs, on a copy that has the right counts
     probe = {k: v for k, v in options.items() if k in ("target_minutes", "resolution")}
@@ -295,6 +323,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
            "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
     if result.get("floor"):
         out["price_look"] = result["floor"]["class"]   # R321: the look this price is for (absent = today's price); an app that shows it can say why the number is higher
+    out.update(route_out)   # R314: `edit_route` {route, note?} and the server's line `edit_note`, only for a request that asks to keep the person's recording (released apps ignore both)
     if auto is not None:
         out["auto"] = auto   # R283: {minutes, seconds, recommended_minutes, reason, capped_by, nudge, asked_seconds, facts}; `minutes` above is the same number
     return json_response(200, out, {"Cache-Control": "private, no-store", "Content-Language": loc, **i18n.vary_headers()})

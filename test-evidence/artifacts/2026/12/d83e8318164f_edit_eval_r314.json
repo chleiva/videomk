@@ -1,0 +1,2048 @@
+{
+ "spent_usd": 0.01535,
+ "calls": 48,
+ "prompt_chars": {
+  "safety_look": 5135,
+  "full": 11570
+ },
+ "rows": [
+  {
+   "n": 1,
+   "scope": "safety_look",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 998,
+   "cost_usd": 0.000213
+  },
+  {
+   "n": 2,
+   "scope": "safety_look",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 692,
+   "cost_usd": 0.000214
+  },
+  {
+   "n": 3,
+   "scope": "safety_look",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": "source",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "source"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 623,
+   "cost_usd": 0.000212
+  },
+  {
+   "n": 4,
+   "scope": "safety_look",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": "es",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "es",
+     "source"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": {
+     "language": "es"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 693,
+   "cost_usd": 0.000213
+  },
+  {
+   "n": 5,
+   "scope": "safety_look",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": "own",
+    "cap": "source",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "None",
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [
+    "cap"
+   ],
+   "edit": {
+    "spine": null,
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 723,
+   "cost_usd": 0.000212
+  },
+  {
+   "n": 6,
+   "scope": "safety_look",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": "own",
+    "cap": "source",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "None",
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "es",
+     "source"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": null,
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 4818,
+   "cost_usd": 0.000213
+  },
+  {
+   "n": 7,
+   "scope": "safety_look",
+   "group": "translate",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 724,
+   "cost_usd": 0.000212
+  },
+  {
+   "n": 8,
+   "scope": "safety_look",
+   "group": "translate",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": "en",
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [
+    "dub"
+   ],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": {
+     "language": "en"
+    },
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": false,
+    "trim": null,
+    "music": false
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 706,
+   "cost_usd": 0.000217
+  },
+  {
+   "n": 9,
+   "scope": "safety_look",
+   "group": "dub",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": "both",
+    "cap": null,
+    "dub": "en"
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "both",
+     "narrator"
+    ],
+    "cap": [
+     "None",
+     "en"
+    ],
+    "dub": [
+     "en"
+    ],
+    "route": true
+   },
+   "wrong": [
+    "spine",
+    "route"
+   ],
+   "edit": {
+    "spine": null,
+    "voice": "both",
+    "captions": null,
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 722,
+   "cost_usd": 0.000212
+  },
+  {
+   "n": 10,
+   "scope": "safety_look",
+   "group": "dub",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "both",
+    "cap": null,
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "both"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "en"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "both",
+    "captions": null,
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 697,
+   "cost_usd": 0.000213
+  },
+  {
+   "n": 11,
+   "scope": "safety_look",
+   "group": "later",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": null,
+    "dub": null,
+    "illustrate": null,
+    "trim": {
+     "mode": "clean"
+    },
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 679,
+   "cost_usd": 0.000217
+  },
+  {
+   "n": 12,
+   "scope": "safety_look",
+   "group": "later",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": null,
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": null,
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": true
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 633,
+   "cost_usd": 0.00021
+  },
+  {
+   "n": 13,
+   "scope": "safety_look",
+   "group": "story",
+   "attached": 2,
+   "got": {
+    "spine": "story",
+    "voice": "narrator",
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "story"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": "narrator",
+    "captions": null,
+    "dub": null,
+    "illustrate": null,
+    "trim": {
+     "mode": "highlights"
+    },
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 682,
+   "cost_usd": 0.000218
+  },
+  {
+   "n": 14,
+   "scope": "safety_look",
+   "group": "story",
+   "attached": 2,
+   "got": {
+    "spine": "story",
+    "voice": "narrator",
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "story"
+    ],
+    "voice": [
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": "narrator",
+    "captions": null,
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 653,
+   "cost_usd": 0.00021
+  },
+  {
+   "n": 15,
+   "scope": "safety_look",
+   "group": "story",
+   "attached": 3,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None",
+     "story"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 574,
+   "cost_usd": 0.000187
+  },
+  {
+   "n": 16,
+   "scope": "safety_look",
+   "group": "story",
+   "attached": 1,
+   "got": {
+    "spine": "story",
+    "voice": "narrator",
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "story"
+    ],
+    "voice": [
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": "narrator",
+    "captions": null,
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 628,
+   "cost_usd": 0.00021
+  },
+  {
+   "n": 17,
+   "scope": "safety_look",
+   "group": "silent",
+   "attached": 2,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None",
+     "story"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 538,
+   "cost_usd": 0.000186
+  },
+  {
+   "n": 18,
+   "scope": "safety_look",
+   "group": "silent",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None",
+     "story"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 583,
+   "cost_usd": 0.000186
+  },
+  {
+   "n": 19,
+   "scope": "safety_look",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 519,
+   "cost_usd": 0.000185
+  },
+  {
+   "n": 20,
+   "scope": "safety_look",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 587,
+   "cost_usd": 0.000187
+  },
+  {
+   "n": 21,
+   "scope": "safety_look",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 523,
+   "cost_usd": 0.000186
+  },
+  {
+   "n": 22,
+   "scope": "safety_look",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None",
+     "es"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 3152,
+   "cost_usd": 0.000186
+  },
+  {
+   "n": 23,
+   "scope": "safety_look",
+   "group": "look",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 575,
+   "cost_usd": 0.000194
+  },
+  {
+   "n": 24,
+   "scope": "safety_look",
+   "group": "look",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 479,
+   "cost_usd": 0.000194
+  },
+  {
+   "n": 1,
+   "scope": "full",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 782,
+   "cost_usd": 0.000444
+  },
+  {
+   "n": 2,
+   "scope": "full",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 744,
+   "cost_usd": 0.000445
+  },
+  {
+   "n": 3,
+   "scope": "full",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "source",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "source"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 651,
+   "cost_usd": 0.000443
+  },
+  {
+   "n": 4,
+   "scope": "full",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": "es",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "es",
+     "source"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": {
+     "language": "es"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 759,
+   "cost_usd": 0.000443
+  },
+  {
+   "n": 5,
+   "scope": "full",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "None",
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 751,
+   "cost_usd": 0.000444
+  },
+  {
+   "n": 6,
+   "scope": "full",
+   "group": "keep",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "source",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "None",
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "es",
+     "source"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 844,
+   "cost_usd": 0.000445
+  },
+  {
+   "n": 7,
+   "scope": "full",
+   "group": "translate",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 738,
+   "cost_usd": 0.000443
+  },
+  {
+   "n": 8,
+   "scope": "full",
+   "group": "translate",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": "en",
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "en"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [
+    "dub"
+   ],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": false,
+    "trim": null,
+    "music": false
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 868,
+   "cost_usd": 0.000449
+  },
+  {
+   "n": 9,
+   "scope": "full",
+   "group": "dub",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "both",
+    "cap": null,
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "both",
+     "narrator"
+    ],
+    "cap": [
+     "None",
+     "en"
+    ],
+    "dub": [
+     "en"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "both",
+    "captions": null,
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 757,
+   "cost_usd": 0.000443
+  },
+  {
+   "n": 10,
+   "scope": "full",
+   "group": "dub",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "both",
+    "cap": null,
+    "dub": "en"
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "both"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "en"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "both",
+    "captions": null,
+    "dub": {
+     "language": "en"
+    },
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 683,
+   "cost_usd": 0.000444
+  },
+  {
+   "n": 11,
+   "scope": "full",
+   "group": "later",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "None",
+     "own"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": null,
+    "dub": null,
+    "illustrate": false,
+    "trim": {
+     "mode": "clean"
+    },
+    "music": false
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 757,
+   "cost_usd": 0.000447
+  },
+  {
+   "n": 12,
+   "scope": "full",
+   "group": "later",
+   "attached": 1,
+   "got": {
+    "spine": "recording",
+    "voice": "own",
+    "cap": null,
+    "dub": null
+   },
+   "route": true,
+   "want": {
+    "spine": [
+     "recording"
+    ],
+    "voice": [
+     "own"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": true
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": null,
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": true
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 709,
+   "cost_usd": 0.000441
+  },
+  {
+   "n": 13,
+   "scope": "full",
+   "group": "story",
+   "attached": 2,
+   "got": {
+    "spine": "story",
+    "voice": "narrator",
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "story"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": "narrator",
+    "captions": null,
+    "dub": null,
+    "illustrate": null,
+    "trim": {
+     "mode": "highlights",
+     "target_s": 60.0
+    },
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 787,
+   "cost_usd": 0.000451
+  },
+  {
+   "n": 14,
+   "scope": "full",
+   "group": "story",
+   "attached": 2,
+   "got": {
+    "spine": "story",
+    "voice": "narrator",
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "story"
+    ],
+    "voice": [
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": "narrator",
+    "captions": null,
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 731,
+   "cost_usd": 0.000443
+  },
+  {
+   "n": 15,
+   "scope": "full",
+   "group": "story",
+   "attached": 3,
+   "got": {
+    "spine": "story",
+    "voice": "narrator",
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None",
+     "story"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": "narrator",
+    "captions": null,
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": true
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 745,
+   "cost_usd": 0.000445
+  },
+  {
+   "n": 16,
+   "scope": "full",
+   "group": "story",
+   "attached": 1,
+   "got": {
+    "spine": "story",
+    "voice": "narrator",
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "story"
+    ],
+    "voice": [
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": "narrator",
+    "captions": null,
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 665,
+   "cost_usd": 0.000441
+  },
+  {
+   "n": 17,
+   "scope": "full",
+   "group": "silent",
+   "attached": 2,
+   "got": {
+    "spine": "story",
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None",
+     "story"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": {
+    "spine": "story",
+    "voice": null,
+    "captions": null,
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 594,
+   "cost_usd": 0.00044
+  },
+  {
+   "n": 18,
+   "scope": "full",
+   "group": "silent",
+   "attached": 1,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None",
+     "story"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 501,
+   "cost_usd": 0.000417
+  },
+  {
+   "n": 19,
+   "scope": "full",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 594,
+   "cost_usd": 0.000412
+  },
+  {
+   "n": 20,
+   "scope": "full",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 1221,
+   "cost_usd": 0.000414
+  },
+  {
+   "n": 21,
+   "scope": "full",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 475,
+   "cost_usd": 0.000413
+  },
+  {
+   "n": 22,
+   "scope": "full",
+   "group": "plain",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None",
+     "narrator"
+    ],
+    "cap": [
+     "None",
+     "es"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 469,
+   "cost_usd": 0.000413
+  },
+  {
+   "n": 23,
+   "scope": "full",
+   "group": "look",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 598,
+   "cost_usd": 0.00042
+  },
+  {
+   "n": 24,
+   "scope": "full",
+   "group": "look",
+   "attached": 0,
+   "got": {
+    "spine": null,
+    "voice": null,
+    "cap": null,
+    "dub": null
+   },
+   "route": false,
+   "want": {
+    "spine": [
+     "None"
+    ],
+    "voice": [
+     "None"
+    ],
+    "cap": [
+     "None"
+    ],
+    "dub": [
+     "None"
+    ],
+    "route": false
+   },
+   "wrong": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "ms": 590,
+   "cost_usd": 0.000421
+  }
+ ]
+}
