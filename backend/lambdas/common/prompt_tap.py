@@ -270,7 +270,7 @@ class Tapped:
             return self._client.invoke_model(**kw)
         t0 = time.monotonic()
         step, sections = getattr(_local, "step", ""), getattr(_local, "sections", None)
-        _local.sections = None
+        _local.step, _local.sections = "", None   # a label names ONE call: the next call of this thread that sets none is named by its system prompt (the first QA capture showed the pronounce call under the music stage's name)
         try:
             resp = self._client.invoke_model(**kw)
         except Exception as e:

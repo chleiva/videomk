@@ -298,3 +298,12 @@ def test_a_function_that_may_not_tag_still_stores_the_record_and_a_failed_store_
     with caplog.at_level("WARNING"):
         assert tap.store({"video_id": "vid-1", "step": "s1"}, put=broken) == ""
     assert "PROMPT_TAP_STORE_FAILED KeyError" in caplog.text and "secret" not in caplog.text
+
+
+def test_a_label_names_one_call_only():
+    t, store = capture()
+    tap.label("s4_music")
+    t.invoke_model(modelId="m", body=body())
+    t.invoke_model(modelId="m", body=body(system="You respell names."))
+    steps = sorted((json.loads(v)["seq"], json.loads(v)["step"]) for v in store.values())
+    assert steps == [(1, "s4_music"), (2, "")]
