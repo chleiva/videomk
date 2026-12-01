@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 Word = Tuple[str, float, float]
 Vec = Tuple[float, float]
 
-KINDS = ("wave", "count", "compare", "shrug", "present", "thumb", "open", "beat")      # in order of priority
+KINDS = ("wave", "count", "compare", "shrug", "present", "thumb", "chop", "open", "offer", "beat")      # in order of priority ("chop" and "offer": motion v2 only, R306)
 PRIORITY = {k: i for i, k in enumerate(KINDS)}
 
 # ----------------------------------------------------------------------------- limits (tests check them)
@@ -39,8 +39,8 @@ PRIORITY = {k: i for i, k in enumerate(KINDS)}
 # under about 300 degrees a second at its fastest (engine/arm_check.py holds the animation to 400).
 # PREP and RETRACT are the time the planner RESERVES (the longest an arm may need: a forearm folded right up beside a card). Each arm then takes only what its own
 # way asks for (arm_times): it leaves later and is home sooner when the way is short, so the stroke still lands on the word.
-PREP = {"wave": 0.94, "count": 0.90, "thumb": 0.90, "open": 0.90, "present": 0.78, "compare": 0.90, "shrug": 0.86, "beat": 0.60}
-RETRACT = {"wave": 1.30, "count": 1.25, "thumb": 1.25, "open": 1.25, "present": 1.05, "compare": 1.25, "shrug": 1.20, "beat": 0.70}
+PREP = {"chop": 0.86, "offer": 0.72, "wave": 0.94, "count": 0.90, "thumb": 0.90, "open": 0.90, "present": 0.78, "compare": 0.90, "shrug": 0.86, "beat": 0.60}
+RETRACT = {"chop": 0.95, "offer": 1.05, "wave": 1.30, "count": 1.25, "thumb": 1.25, "open": 1.25, "present": 1.05, "compare": 1.25, "shrug": 1.20, "beat": 0.70}
 PREP_S = 0.60               # the shortest preparation
 RETRACT_S = 0.92            # the shortest retraction
 LATE_MAX_S = 0.45           # the only late strokes: a gesture on the first word of a shot that fades in over another may land this much after its word
@@ -86,13 +86,15 @@ KEY: Dict[str, Tuple[Arm, Optional[Arm], str]] = {
     "wave": ((46.0, 176.0, 0.0), None, "open"),
     "thumb": ((21.0, 154.0, -6.0), None, "thumb"),
     "beat": ((9.0, 22.0, 4.0), None, "relaxed"),
+    "chop": ((16.0, 80.0, -4.0), None, "open"),            # v2: the edge of the hand comes down on the word (emphasis, a "no", a hard fact)
+    "offer": ((24.0, 86.0, 16.0), None, "open"),           # v2: one open palm held out low, turned up ("we", "our", "I": it includes the listener)
 }
 TWO_HANDED = ("open", "shrug", "compare")
 COUNT_SHAPES = ("one", "two", "three")
 HAND_REACH = 1.15           # a gesture hand is drawn about this much longer than the relaxed one (the rig measures it: Geom.reach)
 
 
-PALMS = ("open", "shrug", "compare", "present")
+PALMS = ("open", "shrug", "compare", "present", "chop", "offer")
 RAISED = ("wave", "count", "thumb")
 PATH_NEED = 56.0            # units outward of the shoulder the middle of a hand sweeps through on its way up, when the character's sizes are not known (path_need)
 SIDE_ROOM = 30.0            # with less room than this beside it a gesture folded up to fit would be "hands up": it is made in front of the body instead
@@ -101,6 +103,7 @@ SIDE_ROOM = 30.0            # with less room than this beside it a gesture folde
 FRONT: Dict[str, Tuple[float, float, float]] = {
     "open": (-112.0, -97.0, -34.0), "shrug": (-104.0, -93.0, -40.0), "compare": (-112.0, -99.0, -34.0), "present": (-100.0, -100.0, -30.0),
     "count": (-124.0, -124.0, -42.0), "thumb": (-120.0, -120.0, -40.0), "wave": (-122.0, -122.0, -34.0),
+    "chop": (-96.0, -96.0, -30.0), "offer": (-100.0, -100.0, -30.0),
 }
 
 
@@ -190,6 +193,9 @@ _AFFIRM = {"great", "perfect", "exactly", "excellent", "awesome", "genial", "per
 _STRONG = {"very", "really", "important", "key", "never", "always", "must", "every", "everything", "all", "huge", "best", "most", "essential", "remember",
            "muy", "importante", "clave", "nunca", "siempre", "todo", "todos", "mejor", "esencial", "recuerda",
            "sehr", "wichtig", "immer", "niemals", "très", "toujours", "jamais", "muito", "sempre", "molto", "mai", "heel", "altijd", "nooit", "belangrijk"}
+_SELF = {"i", "me", "my", "we", "our", "us", "yo", "mi", "nosotros", "nuestro", "nuestra", "ich", "wir", "unser", "je", "nous", "notre", "eu", "nós", "nosso", "io", "noi", "ik", "wij", "ons"}     # v2: the offered palm
+_NEG = {"no", "not", "never", "dont", "cant", "cannot", "stop", "nothing", "nunca", "jamás", "nada", "ningún", "nicht", "kein", "keine", "nie", "nichts", "pas", "jamais", "rien", "não", "non", "mai",
+        "niente", "niet", "geen", "nooit"}                                                                                                                                              # v2: the chop
 _LIST_AND = {"and", "or", "y", "o", "e", "und", "oder", "et", "ou", "en", "of"}
 _FUNCTION = {"the", "a", "an", "of", "to", "in", "on", "and", "or", "is", "are", "it", "that", "for", "with", "as", "at", "by", "i", "im", "you", "we", "so", "be", "my", "your",
              "el", "la", "los", "las", "un", "una", "de", "en", "y", "o", "es", "son", "que", "por", "con", "para", "se", "lo", "al", "del", "mi", "tu", "su"}
@@ -227,10 +233,18 @@ def _last_beat(g: Gesture) -> float:
     return max([g.stroke + (1.0 if g.kind == "wave" else 0.0)] + [s[0] for s in g.steps])
 
 
-def _fit(prev: Gesture, g: Gesture) -> bool:
+def _fit(prev: Gesture, g: Gesture, tight: bool = False) -> bool:
     """May g follow prev? Yes when prev is home BRIDGE_S or more before g starts (the hands rest in between), and yes when g starts once prev has been seen
     (its last beat plus MIN_HOLD_S): the arm then holds prev and goes straight to g, never by way of rest (Performance._link). To get there g may prepare up to a
     quarter faster. False when even that is not enough (nothing is changed then)."""
+    if tight:   # motion v2: a gesture has been seen 0.6 s after a wave's stroke and 0.3 s after any other; the next one may prepare up to 40 % faster to land on its word
+        seen = (prev.stroke + 0.6 if prev.kind == "wave" and not prev.steps else _last_beat(prev)) + 0.30
+        if g.t0 >= seen:
+            return True
+        if g.stroke - seen < 0.60 * (g.stroke - g.t0):
+            return False
+        g.t0 = seen
+        return True
     seen = _last_beat(prev) + MIN_HOLD_S
     if g.t0 >= seen:
         return True
@@ -278,7 +292,7 @@ def word_levels(words: Sequence[Word], env: Sequence[float], fps: float, t0: flo
     return out
 
 
-def _candidates(words: Sequence[Word], idx: List[int], first: bool, last: bool, level: Optional[Sequence[float]], latest: Optional[float] = None) -> List[Dict[str, Any]]:
+def _candidates(words: Sequence[Word], idx: List[int], first: bool, last: bool, level: Optional[Sequence[float]], latest: Optional[float] = None, extra: bool = False) -> List[Dict[str, Any]]:
     """Every gesture the sentence could carry: [{kind, i (the word the stroke lands on), ...}]. `latest`: a gesture that may choose its word (a question's shrug,
     emphasis) lands on a word that starts by then, when the sentence has one (the shot ends soon after: the hand must still come home)."""
     toks = [_norm(words[i][0]) for i in idx]
@@ -343,11 +357,19 @@ def _candidates(words: Sequence[Word], idx: List[int], first: bool, last: bool, 
         k_s = max(free, key=lambda j: _stress_score(words, idx[j], level))
     if k_s is not None and n >= 3:
         out.append({"kind": "open", "i": idx[k_s]})
+    if extra and n >= 3:                                          # motion v2 (R306): a "no" or a number of four or more gets the chop, "I / we / our" the offered palm
+        k_n = next((j for j, t in enumerate(toks) if t in _NEG or (t.isdigit() and int(t) >= 4)), None)
+        if k_n is not None:
+            out.append({"kind": "chop", "i": idx[k_n]})
+        k_c = next((j for j, t in enumerate(toks) if t in _SELF), None)
+        if k_c is not None:
+            out.append({"kind": "offer", "i": idx[k_c]})
     return out
 
 
 def plan_gestures(words: Sequence[Word], seed: float = 0.0, content_side: int = 0, level: Optional[Sequence[float]] = None, end: Optional[float] = None,
-                  max_per_minute: float = MAX_PER_MINUTE, max_busy: float = MAX_BUSY, home_by: Optional[float] = None) -> Tuple[List[Gesture], List[Tuple[float, str, float]]]:
+                  max_per_minute: float = MAX_PER_MINUTE, max_busy: float = MAX_BUSY, home_by: Optional[float] = None,
+                  quiet_max: float = QUIET_MAX_S, beat_gap: float = BEAT_GAP_S, beat_skip: float = 0.40, extra: bool = False) -> Tuple[List[Gesture], List[Tuple[float, str, float]]]:
     """-> (gestures, beats). words: [(word, start_s, end_s)] of ONE speaker, in order. content_side: -1 / +1 when there is content on the left / right of the speaker (0: none).
     level: optional loudness per word (word_levels). home_by: when the shot ends (hands are home by then: a gesture that may choose its word chooses an earlier one). beats: [(time, hand, strength)] small pulses on stressed words, layered on whatever the hands are doing.
     Deterministic: the same words, seed and options give the same plan."""
@@ -359,7 +381,7 @@ def plan_gestures(words: Sequence[Word], seed: float = 0.0, content_side: int = 
     last_kind = ""
     last_hand = "l" if _h01(seed, "hand") < 0.5 else "r"
     for si, idx in enumerate(sents):
-        cands = _candidates(words, idx, si == 0, si == len(sents) - 1, level, None if home_by is None else home_by - RETRACT_S - 0.70)
+        cands = _candidates(words, idx, si == 0, si == len(sents) - 1, level, None if home_by is None else home_by - RETRACT_S - 0.70, extra)
         cands.sort(key=lambda c: PRIORITY[c["kind"]])
         s_end = words[idx[-1]][2]
         for c in cands:
@@ -376,6 +398,10 @@ def plan_gestures(words: Sequence[Word], seed: float = 0.0, content_side: int = 
             t0 = max(0.0, stroke - prep)
             hand, lead, side, steps = "both", last_hand, 0, []
             hold_end = min(max(stroke + MIN_HOLD_S, s_end - 0.15), stroke + MAX_HOLD_S)
+            if kind in ("chop", "offer"):                          # one hand, in turn; the chop is short
+                hand = "l" if last_hand == "r" else "r"
+                if kind == "chop":
+                    hold_end = min(hold_end, stroke + 0.75)
             if kind == "wave":
                 hand = "r" if content_side <= 0 else "l"          # wave with the hand away from the content
                 hold_end = max(stroke + 1.05, min(s_end, stroke + 1.6))
@@ -402,13 +428,13 @@ def plan_gestures(words: Sequence[Word], seed: float = 0.0, content_side: int = 
             elif kind in ("open", "shrug"):
                 lead = "l" if last_hand == "r" else "r"
             g = Gesture(kind, t0, stroke, hold_end, hold_end + RETRACT[kind], hand, lead if hand == "both" else hand, steps, side, 0.92 + 0.16 * _h01(seed, si, "amp"), words[c["i"]][0])
-            if picked and not _fit(picked[-1], g):
+            if picked and not _fit(picked[-1], g, extra):
                 if kind == "compare" and g.steps:                 # no room for the first half: keep the "other hand" on the contrast word
                     t2 = g.steps[0][0]
                     g = Gesture(kind, t2 - prep, t2, max(t2 + MIN_HOLD_S, min(s_end - 0.1, t2 + MAX_HOLD_S)), 0.0, lead, lead, (), 0, g.amp, words[c["second"]][0])
                     g.t1 = g.hold_end + RETRACT[kind]
                     hand = lead
-                if not _fit(picked[-1], g):
+                if not _fit(picked[-1], g, extra):
                     if PRIORITY[kind] < PRIORITY[picked[-1].kind] and (len(picked) < 2 or _last_beat(picked[-2]) + MIN_HOLD_S <= g.t0):
                         picked.pop()                              # the more telling gesture wins
                     else:
@@ -439,28 +465,38 @@ def plan_gestures(words: Sequence[Word], seed: float = 0.0, content_side: int = 
     # a speaker is not a statue: where no cue asked for a gesture for QUIET_MAX_S, the most stressed word of a sentence gets ONE open hand (hands in turn)
     hand = "l" if last_hand == "r" else "r"
     for si, idx in enumerate(sents):
-        if len(idx) < 5 or len(picked) >= max(1, math.ceil(max_per_minute * total / 60.0)):
+        if len(idx) < (4 if extra else 5) or len(picked) >= max(1, math.ceil(max_per_minute * total / 60.0)):
             continue
         s0, s1 = words[idx[0]][1], words[idx[-1]][2]
-        if any(g.t0 < s1 and g.t1 > s0 for g in picked):
+        if any(g.t0 < s1 and (g.hold_end if extra else g.t1) > s0 for g in picked):   # (v2: a hand on its way home from the sentence before does not keep this one empty)
             continue
         head = [j for j in idx[: max(3, int(len(idx) * 0.7))] if home_by is None or words[j][1] <= home_by - RETRACT_S - 0.70] or idx[:3]
-        i = max(head, key=lambda j: _stress_score(words, j, level))
-        stroke = words[i][1] - STROKE_LEAD_S
-        t0 = stroke - PREP["open"]
-        hold_end = min(max(stroke + MIN_HOLD_S + 0.25, s1 - 0.15), stroke + 1.5)
-        g = Gesture("open", t0, stroke, hold_end, hold_end + RETRACT["open"], hand, hand, (), 0, 0.9, words[i][0])
-        before = [x for x in picked if x.stroke < stroke]
-        after = [x for x in picked if x.stroke > stroke]
-        if t0 < 0.0 or (before and stroke - before[-1].hold_end < QUIET_MAX_S) or (not before and stroke - words[0][1] < 0.5 * QUIET_MAX_S and si == 0 and len(sents) > 1):
-            continue
-        if after and after[0].t0 < g.t1 + GAP_S:
-            continue
-        if busy(picked + [g]) > max_busy:
-            continue
-        picked.append(g)
-        picked.sort(key=lambda x: x.t0)
-        hand = "l" if hand == "r" else "r"
+        ranked_head = sorted(head, key=lambda j: -_stress_score(words, j, level))[: (4 if extra else 1)]   # v2: when the most stressed word has no room, the next ones are tried
+        for i in ranked_head:
+            stroke = words[i][1] - STROKE_LEAD_S
+            t0 = stroke - PREP["open"]
+            hold_end = min(max(stroke + MIN_HOLD_S + 0.25, s1 - 0.15), stroke + 1.5)
+            g = Gesture("open", t0, stroke, hold_end, hold_end + RETRACT["open"], hand, hand, (), 0, 0.9, words[i][0])
+            before = [x for x in picked if x.stroke < stroke]
+            after = [x for x in picked if x.stroke > stroke]
+            if extra:                                                 # v2: the fill-in is not always the open hand: it takes a kind its neighbours do not have
+                near = {x.kind for x in (before[-1:] + after[:1])}
+                pool = [k for k in (("open", "present", "chop") if content_side else ("open", "chop", "offer")) if k not in near] or ["open"]
+                fk = pool[int(_h01(seed, si, "fill") * len(pool)) % len(pool)]
+                fh = ("r" if content_side > 0 else "l") if fk == "present" else hand
+                g = Gesture(fk, stroke - PREP[fk], stroke, min(hold_end, stroke + (0.75 if fk == "chop" else 1.5)), 0.0, fh, fh, (), content_side if fk == "present" else 0, 0.9, words[i][0])
+                g.t1 = g.hold_end + RETRACT[fk]
+                t0 = g.t0
+            if t0 < 0.0 or (before and stroke - before[-1].hold_end < quiet_max) or (not before and stroke - words[0][1] < 0.5 * quiet_max and si == 0 and len(sents) > 1):
+                continue
+            if after and after[0].t0 < g.t1 + GAP_S:
+                continue
+            if busy(picked + [g]) > max_busy:
+                continue
+            picked.append(g)
+            picked.sort(key=lambda x: x.t0)
+            hand = "l" if hand == "r" else "r"
+            break
     # beats: the most stressed word of a phrase, where the hands are free or holding (never during a preparation, a stroke or a retraction)
     beats: List[Tuple[float, str, float]] = []
     hand = "l" if last_hand == "r" else "r"
@@ -476,7 +512,7 @@ def plan_gestures(words: Sequence[Word], seed: float = 0.0, content_side: int = 
             sc = _stress_score(words, i, level)
             if sc < 0.5 or tb < 0.3:
                 continue
-            if any(abs(tb - b[0]) < BEAT_GAP_S for b in beats):
+            if any(abs(tb - b[0]) < beat_gap for b in beats):
                 continue
             ok = True
             for g in picked:
@@ -486,12 +522,28 @@ def plan_gestures(words: Sequence[Word], seed: float = 0.0, content_side: int = 
                     ok = False
             if not ok:
                 continue
-            if _h01(seed, si, i, "beat") < 0.40:              # not every stress gets a beat
+            if _h01(seed, si, i, "beat") < beat_skip:         # not every stress gets a beat
                 continue
             beats.append((tb, hand, 0.7 + 0.5 * _h01(seed, i, "bs")))
             hand = "l" if hand == "r" else "r"
             took += 1
     beats.sort()
+    if extra:                                                     # v2: never the same gesture twice in a row, whatever the passes above did (a running count is one idea)
+        swap = ("open", "chop", "offer")
+        out_g: List[Gesture] = []
+        for j, g in enumerate(picked):
+            prev = out_g[-1].kind if out_g else ""
+            if g.kind == prev and g.kind != "count":
+                nxt = picked[j + 1].kind if j + 1 < len(picked) else ""
+                alt = [k for k in swap if k not in (prev, nxt)]
+                if g.kind not in swap or not alt:
+                    continue
+                g.kind = alt[0]
+                if g.hand == "both":
+                    g.hand = g.lead
+                g.steps, g.side = (), 0
+            out_g.append(g)
+        picked = out_g
     return picked, beats
 
 
@@ -536,6 +588,118 @@ def _fall(u: float) -> float:
     return _trap(u, 0.26, 0.48)
 
 
+# ----------------------------------------------------------------------------- motion v2 (R306, docs/CARTOON_LAYOUT_AND_MOTION_2026-12-01.md): the numbers
+# Each character moves in its own way: energy (how often and how strongly it gestures and bobs), size (how far a gesture goes: a share of the key pose) and tempo (how fast it prepares, sways
+# and shifts its weight). Three characters in one picture never move alike.
+PERSONALITY: Dict[str, Tuple[float, float, float]] = {
+    "ines": (1.00, 1.00, 1.00), "david": (0.90, 0.95, 0.95), "priya": (1.00, 0.95, 1.00), "mateo": (1.15, 1.05, 1.05), "fox": (1.20, 1.04, 1.15),
+    "owl": (0.80, 0.92, 0.85), "bear": (0.90, 1.05, 0.80), "cat": (1.00, 0.94, 1.05), "parrot": (1.25, 1.05, 1.20), "turtle": (0.72, 0.90, 0.75),
+}
+V2 = {
+    "max_busy": 1.10,          # share of the talk the hands may be away from rest: no cap beyond the per-minute one (v1: 0.70; holds were cut and gestures dropped to keep it)
+    "per_minute": 22.0,        # meaningful gestures a minute at energy 1 (v1: 13)
+    "quiet_max": 0.9,          # seconds the hands rest after a gesture before a sentence with no cue of its own gets one on its most stressed word (v1: 4.0)
+    "beat_gap": 1.0, "beat_skip": 0.15, "beat_fore": 21.0,     # beats: closer, on more stresses, and a larger forearm lift (v1: 1.6 s, 0.40, 13 degrees)
+    "peak_dps": 270.0,         # degrees a second: the fastest the forearm may be at the peak of a v2 reach (the instrument's limit is 400)
+    "anticip": 0.05,           # the wind-up the other way before a stroke, a share of the gesture (v1: 0.03)
+    "overshoot": 0.07,         # the stroke goes this share past its key pose and settles (v1: 0.045)
+    "breath_sy": 0.022, "breath_shoulder": 0.7, "breath_head": 1.4,       # the chest rises 2.2 %, the shoulders 0.7 units, the head rides 1.4 units (v1: 1.3 %, 0, 1.0)
+    "sway": 1.8,               # the weight shift goes this much further than v1 (x energy): 4 to 7 units from side to side
+    "hip_lean": 0.45, "head_counter": 0.35,                               # degrees of counter-lean per unit of weight shift; the head stays upright against it
+    "accent_gap": 0.42, "accent_nod": 0.52, "accent_dy": 0.55, "accent_tilt": 1.3,   # the head and chest mark the stressed words of the speech (never closer than 0.42 s / tempo)
+    "dip": 1.5, "dip_lean": 0.6,                                          # anticipation in the body: it dips (units) and leans away (degrees) as a gesture starts
+    "land": 1.3, "land_head": 1.1, "head_lag": 0.07,                       # the stroke lands in the body (a damped spring: exp(-5 t) sin(11 t)); the head follows 70 ms later
+    "into": 0.9,               # degrees the body leans toward the side of a one-handed gesture while it is held
+    "raise_shoulder": 1.1,     # units the shoulders lift with a hand raised to the head
+    "eye_s": 0.08, "head_s": 0.38, "head_turn": 0.30,                      # a look: the eyes get there in 80 ms, the head follows in 380 ms and turns 30 % as far
+    "head_dy_min": -2.6, "lean_max": 4.0,                                 # limits: the chin never sinks further, the body never leans further
+    "mouth_min_frames": 2,     # a mouth shape is held at least two frames (no flicker)
+}
+
+
+def _minjerk(u: float) -> float:
+    """0..1 with zero speed AND zero acceleration at both ends (the minimum-jerk reach of a human arm)."""
+    u = min(1.0, max(0.0, u))
+    return u * u * u * (u * (6.0 * u - 15.0) + 10.0)
+
+
+def _rise2(u: float, anticip: float) -> float:
+    """v2 preparation into the stroke: a minimum-jerk reach with a soft wind-up the other way laid over its first 70 % (sin^2: no corner). The wind-up is wide on purpose: a short one
+    would be the jerkiest thing in the gesture (measured: a 34 % window doubled the forearm's jerk)."""
+    u = min(1.0, max(0.0, u))
+    back = math.sin(math.pi * u / 0.70) ** 2 if u < 0.70 else 0.0
+    return _minjerk(u) - anticip * back
+
+
+def _fall2(u: float) -> float:
+    """v2 retraction: minimum jerk, slowest over the last part (the arm is put down)."""
+    u = min(1.0, max(0.0, u))
+    return _minjerk(1.0 - (1.0 - u) ** 1.3)
+
+
+_MOUTH_OPEN = set("aáàâäeéèêoóòôö")
+_MOUTH_HALF = set("iíuúüy")
+_MOUTH_SHUT = set("mbp")
+
+
+def mouth_track_v2(words: Sequence[Any], dur: float, fps: int = 30) -> List[str]:
+    """Mouth shape per frame from the LETTERS of each word and its timing (the pipeline has word timings from Polly speech marks, no visemes): open vowels a e o -> wide, close vowels
+    i u -> half, m b p -> closed, every other consonant -> half; vowels take twice a consonant's time. Then hysteresis: every shape is held at least V2["mouth_min_frames"] frames (a shorter run
+    joins the one before), and the mouth closes between words only when the gap is longer than three frames. Deterministic."""
+    n = max(1, int(math.ceil(dur * fps)) + 1)
+    out = ["closed"] * n
+    last_end = -9.0
+    for w in words:
+        try:
+            text, a, b = str(w[0]).lower(), float(w[1]), float(w[2])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if b <= a:
+            continue
+        seq: List[Tuple[str, float]] = []
+        for ch in text:
+            if ch in _MOUTH_OPEN:
+                sh, wt = "wide", 2.0
+            elif ch in _MOUTH_HALF:
+                sh, wt = "half", 2.0
+            elif ch in _MOUTH_SHUT:
+                sh, wt = "closed", 1.0
+            elif ch.isalpha():
+                sh, wt = "half", 1.0
+            else:
+                continue
+            if seq and seq[-1][0] == sh:
+                seq[-1] = (sh, seq[-1][1] + wt)
+            else:
+                seq.append((sh, wt))
+        if not seq:
+            continue
+        i0, i1 = max(0, int(round(a * fps))), min(n, max(int(round(a * fps)) + 1, int(round(b * fps))))
+        if a - last_end <= 3.0 / fps:                              # a short gap: the mouth does not snap shut between two words
+            for i in range(max(0, int(round(last_end * fps))), i0):
+                out[i] = "half"
+        total = sum(wt for _, wt in seq)
+        acc, k = 0.0, 0
+        for i in range(i0, i1):
+            u = (i - i0 + 0.5) / max(1, i1 - i0) * total
+            while k < len(seq) - 1 and u > acc + seq[k][1]:
+                acc += seq[k][1]
+                k += 1
+            out[i] = seq[k][0]
+        last_end = b
+    m = int(V2["mouth_min_frames"])
+    i = 0
+    while i < n:                                                  # hysteresis: a run shorter than m frames joins the run before it
+        j = i
+        while j < n and out[j] == out[i]:
+            j += 1
+        if j - i < m and i > 0:
+            for q in range(i, j):
+                out[q] = out[i - 1]
+        i = j
+    return out
+
+
 def _soft_max(v: float, lo: float, w: float = 3.0) -> float:
     """max(v, lo) without the corner."""
     x = lo - v
@@ -570,8 +734,17 @@ class Performance:
 
     def __init__(self, seed: float = 0.0, content_side: int = 0, energy: float = 1.0, tail: bool = False, lift: float = 0.0, who: Optional[str] = None,
                  clock: float = 0.0, limit: Optional[float] = None, room: Optional[Tuple[Optional[float], Optional[float]]] = None,
-                 clear: Optional[Tuple[Optional[float], Optional[float]]] = None, fold: Tuple[bool, bool] = (False, False), quiet: float = 0.0, geom: Any = None):
+                 clear: Optional[Tuple[Optional[float], Optional[float]]] = None, fold: Tuple[bool, bool] = (False, False), quiet: float = 0.0, geom: Any = None,
+                 style: str = "v1", listener_side: float = 0.0):
         self.seed, self.content_side, self.energy, self.tail = seed, content_side, energy, tail
+        self.v2 = style == "v2"                              # R306 motion v2 (knob `cartoon_layout`): every v2 branch below is behind this; v1 is byte for byte what it was
+        self.size, self.tempo = 1.0, 1.0
+        self.listener_side = float(listener_side)            # v2: where the one this character talks or listens to stands (-1 left, +1 right, 0 nobody)
+        self.accents: List[Tuple[float, float]] = []         # v2: (time, sign) of the stressed words the head and chest mark
+        self.sent: List[float] = []                          # v2: when each sentence of the speech starts (the gaze changes there)
+        if self.v2:
+            e, self.size, self.tempo = PERSONALITY.get(who or "", (1.0, 1.0, 1.0))
+            self.energy = energy * e
         self.lift = lift                                     # waist-up framing: a beat at rest is made this much higher so that it shows above the frame's edge
         self.who, self.clock, self.limit, self.room, self.fold = who, float(clock), limit, room or (None, None), fold
         self.clear = clear or self.room
@@ -590,12 +763,18 @@ class Performance:
         self._rest: Optional[List[List[Tuple[float, int]]]] = None
         self._falls: Optional[Dict[Tuple[int, str], Tuple[float, float]]] = None
         self._keys: Dict[Any, Any] = {}
+        self._bridged: set = set()
+        self._soft: Dict[Any, Tuple[bool, bool]] = {}        # v2: per gesture and arm, may the way up / the way home use the minimum-jerk curve (inside the speed limit)?
 
     # --- script
     def speak(self, words: Sequence[Word], level: Optional[Sequence[float]] = None, end: Optional[float] = None) -> None:
         if not words:
             return
-        gs, beats = plan_gestures(words, self.seed + 0.01 * len(self.talk), self.content_side, level, end, home_by=self.limit)
+        kw: Dict[str, Any] = {}
+        if self.v2:
+            kw = {"max_per_minute": V2["per_minute"] * self.energy, "quiet_max": V2["quiet_max"] / self.energy, "beat_gap": V2["beat_gap"] / self.tempo, "beat_skip": V2["beat_skip"], "extra": True,
+                  "max_busy": V2["max_busy"]}
+        gs, beats = plan_gestures(words, self.seed + 0.01 * len(self.talk), self.content_side, level, end, home_by=self.limit, **kw)
         if self.limit is not None:                           # the shot ends: hands are home by then, or the gesture is not made
             kept = []
             for g in gs:                                     # (the time RESERVED for the way home may run past the end: the shortest way home may not)
@@ -635,6 +814,13 @@ class Performance:
             if (not self.nods or t - self.nods[-1][0] > 0.8) and _h01(self.seed, round(t, 2), "nod") < 0.72:
                 self.nods.append((t, s))
         self.nods.sort()
+        if self.v2:                                          # the stressed words the head and the chest mark, and where the sentences start
+            lastt = -9.0
+            for i, (w, a, b) in enumerate(words):
+                if _stress_score(words, i, level) >= 0.6 and a - lastt >= V2["accent_gap"] / self.tempo and a > 0.25 and (self.limit is None or a < self.limit - 0.5):
+                    self.accents.append((a, 1.0 if _h01(self.seed, i, "as") < 0.5 else -1.0))
+                    lastt = a
+            self.sent += [words[idx[0]][1] for idx in sentences(words)]
 
     def _place(self, g: Gesture) -> bool:
         """A raised one-handed gesture is given to the hand that has the room to go up beside the body (the other one when the planned hand has none)."""
@@ -693,9 +879,9 @@ class Performance:
             sd = self.life
             out, t, i, cur = [(0.0, 1.6 * (_h01(sd, "s0") - 0.5))], 2.5 + 3.0 * _h01(sd, "st"), 1, 0.0
             while t < 900.0:
-                cur = (2.2 + 1.6 * _h01(sd, i, "sa")) * (1 if cur <= 0 else -1)
+                cur = (2.2 + 1.6 * _h01(sd, i, "sa")) * (1 if cur <= 0 else -1) * (V2["sway"] * min(1.25, self.energy) if self.v2 else 1.0)
                 out.append((t, cur))
-                t += 5.0 + 5.0 * _h01(sd, i, "sd")
+                t += (5.0 + 5.0 * _h01(sd, i, "sd")) * ((0.72 / self.tempo) if self.v2 else 1.0)
                 i += 1
             self._shift = out
         return self._shift
@@ -821,7 +1007,14 @@ class Performance:
         if ck not in self._keys:
             i = 0 if s == "l" else 1
             key, shape = fit_key(g.kind, lead, self.geom or geom, self.room[i], self.clear[i])
-            self._keys[ck] = (key, shape) + arm_times(g.kind, key)
+            prep, retract = arm_times(g.kind, key)
+            if self.v2:                                      # the character's own tempo, inside what the planner reserved (the stroke still lands on its word)
+                sweep = abs(key[1] - REST_POSES[0][1]) + 10.0
+                prep = min(PREP[g.kind], max(0.42, prep / self.tempo, sweep * 1.875 / V2["peak_dps"]))        # never so short that the minimum-jerk reach would pass the speed limit
+                retract = min(RETRACT[g.kind], max(0.78, retract / self.tempo, sweep * 2.3 / V2["peak_dps"]))
+                # the minimum-jerk curves are 1.9 times as fast at their peak as on average (the v1 curve: 1.4): a long way in the reserved time (a hand raised to the head) keeps v1's
+                self._soft[(id(g), s)] = (g.kind not in RAISED and sweep * 1.875 / prep <= V2["peak_dps"], g.kind not in RAISED and sweep * 2.3 / retract <= V2["peak_dps"])
+            self._keys[ck] = (key, shape, prep, retract)
         return self._keys[ck]
 
     @staticmethod
@@ -836,6 +1029,7 @@ class Performance:
         lets go underneath it, so the arm never visits rest in between."""
         if self._falls is None:
             falls: Dict[Tuple[int, str], Tuple[float, float]] = {}
+            self._bridged = set()
             gs = self.gestures
             for a, g in enumerate(gs):
                 for s in ("l", "r"):
@@ -848,6 +1042,7 @@ class Performance:
                             st = self._arm_stroke(h, s)                        # when THIS arm of the next gesture lands (the second hand of a comparison comes later)
                             if st - PREP[h.kind] < g.t1 + BRIDGE_S:
                                 falls[(id(g), s)] = (st + 0.02, st + 0.30)
+                                self._bridged.add((id(h), s))        # (v2: this arm comes to h from another gesture's pose, not from rest)
                             break
             self._falls = falls
         return self._falls
@@ -864,6 +1059,19 @@ class Performance:
         fs, fe = self._link()[(id(g), s)]
         if fe is None:
             fe = fs + min(retract, max(0.78, g.t1 - fs))
+        if self.v2:
+            soft_up, soft_down = self._soft.get((id(g), s), (False, False))
+            if t < st:
+                u = (t - t0) / max(st - t0, 1e-6)
+                return _rise2(u, V2["anticip"]) if soft_up and st - t0 >= prep - 1e-6 and (id(g), s) not in self._bridged else _rise(u)   # (a way from another gesture's pose can be twice as long: v1's curve)
+            if t <= fs:
+                tau = t - st
+                return 1.0 + V2["overshoot"] * min(1.2, self.energy) * math.exp(-5.5 * tau) * (1.0 - math.cos(11.0 * tau))
+            if t < fe:
+                u = (t - fs) / max(fe - fs, 1e-6)
+                return 1.0 - (_fall2(u) if soft_down and fe - fs >= retract - 1e-6 else _fall(u))
+            tau = t - fe
+            return -0.022 * math.exp(-5.0 * tau) * (1.0 - math.cos(10.0 * tau)) if tau < 1.4 else 0.0
         if t < st:
             return _rise((t - t0) / max(st - t0, 1e-6))
         if t <= fs:
@@ -892,6 +1100,10 @@ class Performance:
                     shape = COUNT_SHAPES[max(0, min(2, int(v) - 1))]
                 if ts != g.stroke:
                     fo -= 6.0 * _pulse(t - ts, 0.16, 0.36)                               # a small pump as each finger comes up
+        elif g.kind == "chop":                                                           # raised first, then the hand comes DOWN on the word and rebounds
+            if fo > 0.0:
+                fo += 12.0 * (1.0 - _smoother((tau + 0.26) / 0.26)) if tau < 0.0 else 4.5 * math.exp(-8.0 * tau) * math.sin(18.0 * tau)
+            fl += -8.0 * _pulse(tau, 0.14, 0.30)
         elif g.kind == "compare" and g.hand == "both" and g.steps and lead:
             give = _smooth((t - g.steps[0][0] + 0.25) / 0.6)                              # the first hand gives way a little when the second one speaks
             fo -= 12.0 * give
@@ -916,7 +1128,11 @@ class Performance:
             key, kshape = self._key(g, s, t, geom)
             fs = self._link()[(id(g), s)][0]
             wu = self._weight(g, s, t + LEAD_S * (1.0 - 2.0 * _smooth((t - g.stroke - 0.1) / max(0.25, fs - g.stroke - 0.2))), geom)     # the upper arm starts first on the way up and arrives last on the way down
-            pose = _lerp3(pose, key, (wu, w, w))
+            if self.v2:                                         # the character's own gesture size (never past the pose by more than its overshoot allows)
+                k_sz = self.size if g.kind not in RAISED else min(1.0, self.size)
+                pose = _lerp3(pose, key, (wu * k_sz, w * k_sz, w))
+            else:
+                pose = _lerp3(pose, key, (wu, w, w))
             wc = min(1.0, max(0.0, w))
             late = g.kind in ("count", "thumb")                 # a finger or a thumb shows only when the hand is nearly up: half way it would read as pointing
             if wc > ((0.86 if late else 0.35) if t < g.stroke else (0.84 if late else 0.45)):
@@ -934,7 +1150,7 @@ class Performance:
             elif hb == s:                                         # at rest: the forearm lifts a little, elbow with it
                 k = p * (1.0 - away)
                 pose[0] += 3.5 * k
-                pose[1] += (13.0 + 30.0 * self.lift) * k
+                pose[1] += ((V2["beat_fore"] if self.v2 else 13.0) + 30.0 * self.lift) * k
                 pose[2] += 6.0 * k
             else:                                                 # the other hand answers faintly, a little later
                 p2 = _pulse(t - tb - 0.09) * sb * 0.3 * (1.0 - away)
@@ -1024,6 +1240,8 @@ class Performance:
             "head_dy": 1.0 * k - 1.7 * nod, "head_dx": 0.25 * look_x, "head_sy": 1.0 - 0.012 * nod,
             "look": (look_x, look_y - 0.5 * nod), "blink": self.blink(t), "mouth": self._mouth(t),
         }
+        if self.v2:
+            self._body_v2(pose, t, T, k, dx, geom)
         if self.tail:
             pose["tail"] = 5.0 * math.sin(2 * math.pi * T / 2.9 + sd) + 3.0 * math.sin(2 * math.pi * T / 1.3) * (1.0 if self.speaking(t) else 0.3) - 4.0 * nod
         extra = {"x": 0.0, "alpha": 1.0}
@@ -1062,6 +1280,90 @@ class Performance:
                 pose["lean"] += 0.25 * amt * math.sin(math.pi * min(1.0, u)) * 0.5
         pose["feet"] = ((feet[0][0], feet[0][1]), (feet[1][0], feet[1][1]))
         return pose, extra
+
+    # --- motion v2: the body takes part (breath, weight, the rhythm of the speech, anticipation and follow-through, where it looks)
+    def _look_v2(self, t: float) -> Tuple[float, float]:
+        """-> (eyes, head) sideways, in the units of `look` (about +-3.4 at most). A SPEAKER looks at the viewer most of the time; at the start of a sentence it may turn to the one it talks
+        to or to the content for a while. A LISTENER watches the speaker and glances at the content or the viewer now and then. The eyes arrive first, the head follows."""
+        def target(tt: float) -> float:
+            if self.talk:
+                i = bisect.bisect_right(self.sent, tt) - 1
+                if i < 0:
+                    return 0.0
+                r, since = _h01(self.seed, i, "lk"), tt - self.sent[i]
+                hold = 0.9 + 1.2 * _h01(self.seed, i, "lh")
+                if since > hold or i == 0:                      # the first sentence is said to the viewer
+                    return 0.0
+                if r < 0.34 and self.listener_side:
+                    return 3.0 * self.listener_side
+                if r < 0.52 and self.content_side:
+                    return 2.8 * self.content_side
+                return 0.0
+            if self.listening and self.listener_side:
+                T = self.clock + tt
+                slot = int(T / 3.4)
+                r, ph = _h01(self.life, slot, "gl"), T - slot * 3.4
+                if r < 0.30 and 0.5 < ph < 1.3 + 0.6 * _h01(self.life, slot, "gd"):
+                    return -1.2 * self.listener_side if not self.content_side else 2.4 * self.content_side
+            return 0.0
+        # the target is a step; the eyes and the head ease to it (a short average of the step = a smooth ramp, with no state between frames)
+        def eased(span: float) -> float:
+            n = 6
+            return sum(target(t - span * (j + 0.5) / n) * w for j, w in enumerate((0.05, 0.15, 0.30, 0.30, 0.15, 0.05)))
+        return eased(V2["eye_s"]), eased(V2["head_s"])
+
+    def _body_v2(self, pose: Dict[str, Any], t: float, T: float, k: float, dx: float, geom: Any) -> None:
+        e_, tempo = self.energy, self.tempo
+        # breath: the chest, the shoulders and the head
+        pose["torso_sy"] = 1.0 + V2["breath_sy"] * k
+        pose["shrug"] += V2["breath_shoulder"] * k
+        pose["head_dy"] += (V2["breath_head"] - 1.0) * k
+        # weight: the hips go out, the shoulders lean back over them, the head stays upright; the body dips a little while the weight travels
+        pose["lean"] += -(V2["hip_lean"] - 0.28) * dx
+        pose["head_tilt"] += (V2["head_counter"] - 0.25) * dx
+        v = (self.weight(T + 0.05) - self.weight(T - 0.05)) / 0.1
+        pose["dy"] -= min(1.0, 0.16 * abs(v))
+        # the rhythm of the speech: the head and the chest mark the stressed words
+        for ta, sg in self.accents:
+            d = t - ta
+            if -0.2 < d < 0.5:
+                p = _pulse(d + 0.03, 0.14, 0.36) * min(1.2, e_)
+                pose["head_dy"] -= 1.7 * V2["accent_nod"] * p
+                pose["dy"] -= V2["accent_dy"] * _pulse(d, 0.14, 0.40) * min(1.2, e_)
+                pose["head_tilt"] += V2["accent_tilt"] * sg * _pulse(d - 0.04, 0.18, 0.5)
+        # gestures: anticipation (a dip and a lean away as the hand leaves), the stroke landing in the body (a damped spring; the head follows), leaning into a held one-handed gesture
+        for g in self.gestures:
+            if not (g.t0 - 0.05 <= t < g.t1 + 0.6):
+                continue
+            gs = 0.0 if g.hand == "both" else (1.0 if g.hand == "r" else -1.0)
+            prep = max(g.stroke - g.t0, 1e-6)
+            u = (t - g.t0) / prep
+            if 0.0 < u < 0.6:
+                a = math.sin(math.pi * u / 0.6) ** 2 * self.size
+                pose["dy"] -= V2["dip"] * a
+                pose["lean"] -= V2["dip_lean"] * gs * a
+            tau = t - g.stroke
+            if 0.0 < tau < 1.2:
+                pose["dy"] += V2["land"] * self.size * math.exp(-5.0 * tau) * math.sin(11.0 * tau)
+            tl = tau - V2["head_lag"]
+            if 0.0 < tl < 1.2:
+                pose["head_dy"] -= V2["land_head"] * math.exp(-5.0 * tl) * math.sin(11.0 * tl)
+            if t < g.hold_end:
+                hold = _smooth((t - g.stroke + 0.15) / 0.3)
+            else:
+                hold = 1.0 - _smooth((t - g.hold_end) / max(g.t1 - g.hold_end, 1e-6))
+            pose["lean"] += V2["into"] * gs * hold
+            if g.kind in RAISED:
+                pose["shrug"] += V2["raise_shoulder"] * hold
+        # where it looks: the eyes first, the head after
+        eyes, head = self._look_v2(t)
+        lx, ly = pose["look"]
+        pose["look"] = (max(-3.6, min(3.6, lx + eyes)), ly)
+        pose["head_dx"] += V2["head_turn"] * head
+        pose["head_tilt"] += 0.45 * head
+        pose["lean"] += 0.12 * head
+        pose["head_dy"] = max(V2["head_dy_min"], pose["head_dy"])
+        pose["lean"] = max(-V2["lean_max"], min(V2["lean_max"], pose["lean"]))
 
     def _mouth(self, t: float) -> str:
         for t0, fps, tr in self.mouths:
