@@ -294,6 +294,20 @@ def _board_ask(route: Dict[str, Any], spent: Dict[str, float]):
     return ask
 
 
+def _split_refund(plan: Dict[str, Any], route: Dict[str, Any], video_id: str, loc: str) -> bool:
+    """R346: a split layout was asked and charged (its boards are the extra scenes, row `edit_supplement`), but the plan holds no board (not landscape, too short, no speech): the extra credits are returned
+    through the same machinery as the director's pictures (common/edit_refund.supplement, once, retryable) and the one line says so ONLY when the wallet really gave them back. -> True when returned."""
+    from common import edit_refund, edit_split
+    if not edit_split.is_split(route.get("layout")) or (plan.get("layers") or {}).get("split"):
+        return False
+    r = edit_refund.supplement(video_id)
+    if r["failed"] or not r["credits"]:
+        return False
+    from common import i18n
+    plan["note"] = " ".join(x for x in (plan.get("note"), i18n.t("rec.edit.no_scenes_refund", loc)) if x)
+    return True
+
+
 def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str, base: Dict[str, Any]) -> Dict[str, Any]:
     """R314, a recording-led video (docs/RECORDING_LED_SLICE1_PLAN.md): the plan is an edit decision list built by code (engine/recording_plan.py) from `recording.json`, which the understand step kept in the
     video's assets (the recording's facts, where the original lies, its spoken words, already screened). No script planner, no research, no photos, no stock, no narration, no music: nothing of the beat
@@ -345,6 +359,7 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
         raise RuntimeError("the recording plan failed its own rules: " + "; ".join(errs[:5]))
     from common import edit_finish   # R326 hook: the request's grade and overlay text travel with the plan (after the plan's own rules: they are checked by edit_finish, not by recording_plan.validate)
     plan["layers"].update(edit_finish.layers_of(route))
+    _split_refund(plan, route, video_id, loc)   # R346: the extra scenes of a split layout come back when no board was made
     directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)

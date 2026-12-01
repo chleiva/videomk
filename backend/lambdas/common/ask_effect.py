@@ -74,9 +74,15 @@ def wants_questions(prompt: str, model_questions: List[Dict[str, Any]], edit: Op
     return bool(_OPEN_RE.search(prompt or "")) or is_open_wish(edit)
 
 
+STORY_DEFAULTS = ("trim", "music", "grade", "cold_open")   # R346: fields a reading of a request that kept NO recording sets by default; dropped when the answers turn it into a recording edit
+
+
 def patch_edit(edit: Optional[Dict[str, Any]], answers: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The typed edit object with the option answers applied (newer decisions win; `spine` only when the request named none). None when nothing is typed at all."""
     e: Dict[str, Any] = dict(edit or {})
+    if e and e.get("spine") != "recording" and any(a.get("id") in IDS and a.get("option") and a.get("option") != YOU_DECIDE for a in answers or []):
+        for k in STORY_DEFAULTS:   # R346: a first reading that did not see a recording (no spine) carries the story's defaults (trim 30 s, music, a grade, a cold open): they are not the request's words
+            e.pop(k, None)
     changed = False
     for a in answers or []:
         opt = a.get("option")

@@ -129,7 +129,7 @@ def review_credits(event: Dict[str, Any], body: Dict[str, Any], prompt: str) -> 
         return None
     try:
         import quote_api
-        r = quote_api.handler(_credits_event(event, body, prompt), None)
+        r = quote_api.handler(_credits_event(event, body, prompt), None, digest_estimate=False)   # R346: no digest call (the credits do not depend on the time estimate; this role may not invoke the digest service)
         if int(r.get("statusCode", 0)) != 200:
             return None
         q = json.loads(r["body"])
@@ -146,9 +146,23 @@ def review_credits(event: Dict[str, Any], body: Dict[str, Any], prompt: str) -> 
     return out
 
 
+def _recording_led(user_id: str, prompt: str, edit: Optional[Dict[str, Any]] = None) -> bool:
+    """R346: does the reading of this request keep the person's recording as the video? (`edit` given, else the one kept for these words.) A recording-led video has no look: the look notes of the story
+    route ("made as a narrated explainer ...") are never said for it."""
+    try:
+        from common import edit_intent, edit_memo
+        if edit is None:
+            edit = edit_memo.get(user_id, prompt)[1]
+        return edit_intent.wants_recording(edit_intent.clean(edit))
+    except Exception:   # noqa: BLE001
+        return False
+
+
 def _done(event: Dict[str, Any], body: Dict[str, Any], prompt: str, loc: str, brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None):
     """The answer that lets the video go on. With the credits of the review when the app asked; `needs_credits` (nothing started, nothing charged) when the balance cannot pay them."""
     c = review_credits(event, body, prompt)
+    if c is not None and (c.get("edit_route") or {}).get("route") == "recording":
+        look = None   # R346: a recording-led route has no look and no look note
     if c is None:
         return _ok(brief, look)
     if c["enough"] is False and not c["unlimited"]:
@@ -199,7 +213,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     # (generate checks the request itself again, so skipping the first call cannot bypass anything.)
     if answers and not intake.free_text(answers):
         _remember_answers(user_id, prompt, answers)
-        return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang))
+        return _done(event, body, prompt, loc, brief, None if _recording_led(user_id, prompt) else _look(prompt, options, media_count, note_lang))
 
     app_lang = i18n.explicit_locale(event)
     chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang)
@@ -211,12 +225,13 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         _remember_answers(user_id, prompt, answers, base=chk.edit)
     elif chk.source == "model":   # R314: what the check read about the person's recording (typed; "nothing" too) is kept for these words for half an hour, so the quote and Create agree on the route (common/edit_memo.py)
         from common import edit_memo
-        edit_memo.put(user_id, prompt, chk.edit)
+        edit_memo.put(user_id, prompt, chk.edit, overwrite=True)   # R346: THIS review's reading replaces an older one for the same words (a first reading that was wrong must not survive; the credits of this review are priced from it right below)
     if chk.unsupported:
         # `reason` (R314, optional, only "needs_media" today): the request is about the person's own recording or photos and nothing is attached. Released apps ignore it and show `message`.
         reason = {"reason": "needs_media"} if chk.unsupported["kind"] == "needs_media" else {}
         return json_response(200, {"status": "not_supported", "message": chk.unsupported["message"], "suggestion": chk.unsupported["suggestion"], **reason})
-    look = _look(prompt, options, media_count, note_lang, chk)
+    rec_led = _recording_led(user_id, prompt, chk.edit) or (bool(answers) and _recording_led(user_id, prompt))
+    look = {} if rec_led else _look(prompt, options, media_count, note_lang, chk)   # R346: a recording-led request has no look and no look note
     if look.get("note"):
         logger.info("BRIEF_LOOK asked=%s adapted=%s style=%s", look["look"]["asked"], look["look"]["adapted"], look["look"]["style"])
     if chk.questions and not (first_video.enabled() and first_video.plain_first_request(options, media_count) and first_video.is_first(user_id)):   # R196: never a question on a person's first video (the safety check above still ran)

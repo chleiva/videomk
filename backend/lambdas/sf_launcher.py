@@ -367,8 +367,8 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
             return out
         options["target_minutes"] = round(r["length_s"] / 60.0, 4)
         options["edit_route"] = state
-        if (r.get("director") or {}).get("supplement"):   # R333: the extra-scenes credits (shown as their own line in the quote) are charged with the video and kept on the row, so they can be returned if no picture is made
-            out["supplement"] = int(r["director"]["supplement"])
+        if quote_api.route_supplement(r):   # R333: the extra-scenes credits (shown as their own line in the quote) are charged with the video and kept on the row, so they can be returned if no picture is made (R346: or no board of a split layout)
+            out["supplement"] = quote_api.route_supplement(r)
             out["row"]["edit_supplement"] = out["supplement"]
         if r.get("director"):
             out["row"]["edit_director"] = True

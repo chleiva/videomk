@@ -207,7 +207,7 @@ def director_of(e: Dict[str, Any], opts: Dict[str, Any], n_recordings: int) -> O
     if not ((e.get("illustrate") is True and not split) or e.get("music") is True or e.get("cold_open") is True):   # a split layout carries its own sketchboard: pictures over the recording are not added to it
         return None
     wish = {k: e[k] for k in DIRECTOR_WISH_KEYS if isinstance(e.get(k), bool)}
-    return {"on": True, "cutaways": bool(opts.get("director_cutaways")) and e.get("illustrate") is True, "wish": wish}
+    return {"on": True, "cutaways": bool(opts.get("director_cutaways")) and e.get("illustrate") is True and not split, "wish": wish}   # R346: never pictures over a split layout (its boards are the extra scenes): one supplement only
 
 
 def clean_director(raw: Any) -> Optional[Dict[str, Any]]:

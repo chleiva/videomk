@@ -42,7 +42,7 @@ def device_proof(node) -> bool:
 class Plans(Construct):
     def __init__(self, scope: Construct, cid: str, *, stage: str, is_prod: bool, make_fn: Callable[..., Any], api: apigw.RestApi, user_id_resource: apigw.IResource, cognito_auth: Dict,
                  cors_headers: List[str], assets_bucket_name: str, videos_table: Any, usage_table: Any, wallet_table: Any, flags_table: Any, launcher_fn: _lambda.Function,
-                 wallet_fn: _lambda.Function, capabilities_fn: _lambda.Function, watermark_fn: Optional[_lambda.Function], library_fns: List[_lambda.Function], deletion: Any,
+                 wallet_fn: _lambda.Function, capabilities_fn: _lambda.Function, watermark_fn: Optional[_lambda.Function], library_fns: List[_lambda.Function], deletion: Any, pricing_fns: Optional[List[_lambda.Function]] = None,
                  tombstone: bool, user_pool_arn: str, device_layer: Optional[_lambda.ILayerVersion], eta_fns: Optional[List[_lambda.Function]] = None) -> None:
         super().__init__(scope, cid)
         stack = Stack.of(self)
@@ -91,6 +91,8 @@ class Plans(Construct):
         attach(capabilities_fn, "Capabilities", [read_ent, read_cfg, read_wallet, read_flags, read_usage])
         if watermark_fn is not None:
             attach(watermark_fn, "Watermark", [read_ent, read_cfg])
+        for i, fn in enumerate(pricing_fns or []):   # R346: the request check prices a request in-process (quote_api.handler, read only: the balance, the plan, the plans knobs) and signs the price token: exactly what capabilities reads, plus the signing key
+            attach(fn, f"QuoteReader{i}", [read_ent, read_cfg, read_wallet, read_key], {**env, "DELETION_KEY_SECRET": deletion.base_env["DELETION_KEY_SECRET"]})   # (the function's own default policy: a separate policy is a new resource, and the stack is at the limit)
         for i, fn in enumerate(library_fns):   # the storage quota follows the plan: these only need to read it
             attach(fn, f"Library{i}", [read_ent, read_cfg], {"PLANS_ENABLED": "1", "ENTITLEMENTS_TABLE": entitlements.table_name, "PLANS_CONFIG_PARAM": param_name})   # R285: also the plans config (read only): the knob `media_analysis_mode` (and `vidup_global_daily_usd`, `vidup_enabled`) must be seen by the add of a video; without it the library API ran on the defaults
         attach(deletion.worker, "Deleter", [iam.PolicyStatement(actions=["dynamodb:DeleteItem"], resources=[entitlements.table_arn])], {"ENTITLEMENTS_TABLE": entitlements.table_name})

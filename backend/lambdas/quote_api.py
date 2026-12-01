@@ -20,6 +20,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
+from common import edit_split
 from common import auto_length, deletion, digest_client, entitlements, fanout, free_grants, i18n, library, media_state as MS, plans, price_floor, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -220,9 +221,11 @@ def edit_route(edit: Any, facts: Facts, options: Dict[str, Any], cfg: Dict[str, 
 def add_supplement(route: Dict[str, Any]) -> Dict[str, Any]:
     """R333: the director block of a route gets its extra-scenes supplement (whole credits, from the length alone: engine/edit_director/pricing.supplement_credits), only while pictures may be shown over the recording. THE one place the quote and Create share."""
     block = route.get("director")
+    sup = 0
+    if route.get("route") == "recording" and edit_split.is_split(route.get("layout")):   # R346: the sketchboard side of a split layout is "extra scenes": the same supplement machinery (charged at Create, returned when no board is made)
+        return {**route, "split": {"supplement": split_supplement(route)}}   # (with a director block its cutaways are off for a split layout: edit_intent.director_of)
     if route.get("route") != "recording" or not block:
         return route
-    sup = 0
     if block.get("cutaways"):
         try:
             from engine.edit_director import pricing as ed_pricing, wire
@@ -231,6 +234,24 @@ def add_supplement(route: Dict[str, Any]) -> Dict[str, Any]:
             logger.exception("EDIT_SUPPLEMENT_FAILED")
             block = {**block, "cutaways": False}
     return {**route, "director": {**block, **({"supplement": sup} if sup else {})}}
+
+
+def route_supplement(route: Dict[str, Any]) -> int:
+    """The extra-scenes credits of a resolved recording route: the director's, else the split layout's (never both: a split layout carries its own sketchboard)."""
+    return int((route.get("director") or {}).get("supplement") or (route.get("split") or {}).get("supplement") or 0)
+
+
+def split_supplement(route: Dict[str, Any]) -> int:
+    """R346: the extra-scenes credits of a split layout, from the length alone (engine/recording_split.quote: 87 s -> 2, 1 min -> 2, 3 min -> 4), and 0 when the layout cannot be made on this server (the frame would not be
+    landscape 16:9 or the recording is shorter than the layout needs): nothing is charged for a layout that will not be made."""
+    try:
+        from engine import recording_split as rs
+        if rs.aspect_rule(None, route.get("layout"), route.get("orientation"), format_options.ready_aspects()) != "16:9" or float(route["length_s"]) < rs.MIN_SPLIT_S:
+            return 0
+        return int(rs.quote(float(route["length_s"]), 0)["supplement"])
+    except Exception:   # noqa: BLE001 - a failure prices the video without the layout's extra scenes, never a wrong charge
+        logger.exception("SPLIT_SUPPLEMENT_FAILED")
+        return 0
 
 
 def plan_max_minutes(gate: Any) -> Optional[float]:
@@ -261,7 +282,8 @@ def digest_cached(user: str, longs: List[Dict[str, Any]], cfg: Dict[str, Any]) -
     return flags
 
 
-def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool = True) -> Dict[str, Any]:
+    """`digest_estimate=False` (the request check, R346): no call to the digest service for the time estimate (the credits do not depend on it; the check's role has no right to invoke it)."""
     import plan_gate
     import sf_launcher as sl   # the same validation as Create (imported here: sf_launcher routes to this module)
 
@@ -310,7 +332,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
                 options["target_minutes"] = round(route["length_s"] / 60.0, 4)
                 if auto is not None:
                     auto = auto_length.for_recording(auto, route["length_s"])
-                extra_scenes = int((route.get("director") or {}).get("supplement") or 0)   # R333: the extra-scenes line
+                extra_scenes = route_supplement(route)   # R333: the extra-scenes line (the director's pictures, or R346 the split layout's boards)
                 look = None   # R321 + R314: a recording-led video is the person's own recording, never the sketch look: it is priced per started minute of the recording, with no look floor (Create does the same)
             route_out = {"edit_route": {"route": route["route"], **({"note": route["note"]} if route["note"] else {})}, **({"edit_note": edit_intent.note_text(route["note"], loc)} if route["note"] else {})}
     except Exception:   # noqa: BLE001 - the quote never fails for this: it prices today's video
@@ -338,7 +360,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     free_s = float(cfg.get("source_free_seconds", 20))
     longs = [v for v in facts.videos if float(v["source_s"]) > free_s]
     long_minutes = [pricing.started_source_minutes(float(v["source_s"]), int(cfg.get("source_max_minutes", 240))) for v in longs]
-    cached_flags = digest_cached(user, longs, cfg)   # R254: which long sources already have a digest (their ETA term is about 0)
+    cached_flags = digest_cached(user, longs, cfg) if digest_estimate else None   # R254: which long sources already have a digest (their ETA term is about 0)
     shorts = [v for v in facts.videos if float(v["source_s"]) <= free_s]
     lazy_eta = {}
     if MS.lazy(cfg):   # R285: only the UNREAD short videos are read now, at most what the length can show times the knob (the shortlist of Create); a read or prepared one costs the analysis phase nothing, an unread one a first reading on top of the clip analysis
