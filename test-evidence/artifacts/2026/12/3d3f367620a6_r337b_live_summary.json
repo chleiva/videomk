@@ -1,0 +1,7 @@
+{"check":"R337 split layout live re-run on QA (main 03d20dcc)","video_id":"8c20b25b-a493-5dfe-a3e6-b7db2d0005bd","result":"fail (extra-scenes supplement not quoted; render itself ok)",
+"review":{"questions":0,"typed_edit":"split_left landscape motion true, no layout question","credits":2,"base":2,"extra_scenes":null,"price_token":"present","balance":100,"route":"recording","look_in_brief":"none"},
+"create":{"http":202,"no_409":true,"charged":2,"wallet":"bucket remaining 10 -> 8","look_note_in_create_response":"present: Made as a narrated explainer with animated backgrounds (whiteboard)"},
+"video":"1920x1080, 64.07 s, -13.5 LUFS LRA 2.2, voice corr 0.988; split_left, paper board, zoom 0.06 rotate 1.2 deg, headline top whole (drops 'del pan'); 5 boards origin keywords, model_usd 0",
+"defect":"SPLIT_SUPPLEMENT_FAILED ModuleNotFoundError numpy in engine/recording_split.py imported from quote_api.split_supplement (video_brief, SF launcher): extra-scenes line never quoted or charged although 5 boards were drawn",
+"logs":"5 SPLIT_SUPPLEMENT_FAILED errors; QUOTE_BALANCE_FAILED and QUOTE_TOKEN_SIGN_FAILED gone; 0 AccessDenied; 0 signed links",
+"chunks":"7 render chunks 10.7-24.5 s, 849-1195 MB","cost":{"cost_usd":0.000319,"c_intake":0.000319,"c_render":0.007027,"c_script":0,"model_boards":0,"total_about":0.0073}}
