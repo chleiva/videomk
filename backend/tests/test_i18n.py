@@ -95,7 +95,7 @@ ENGLISH_BEFORE = [
     ("create.credits_needed", {"needed": 3, "balance": 2}, "This video needs 3 credits and you have 2."), ("create.start_failed", {}, "Failed to start workflow"),
     ("uploads.too_many", {}, "Too many photos uploaded today. Try again tomorrow."), ("wallet.read_failed", {}, "Couldn't read your credits. Please try again."),
     ("account.reauth", {}, "Please sign in again to confirm."), ("account.delete_first", {}, "Delete the account first."),
-    ("account.already_deleted", {}, "The account is already deleted."), ("account.no_apple", {}, "This account has no Sign in with Apple identity."),
+    ("account.already_deleted", {}, "The account is already deleted."), ("account.export_limit", {}, "You have already downloaded your data several times today. Please try again tomorrow."), ("account.no_apple", {}, "This account has no Sign in with Apple identity."),
     ("library.name_length", {}, "the name must be 1 to 40 characters"), ("library.too_many_collections", {}, "too many collections"),
     ("library.query_empty", {}, "'query' must be a non-empty text"), ("library.query_long", {"max": 300}, "'query' is too long (at most 300 characters)"),
     ("video.not_found", {}, "Video not found"), ("video.not_ready", {}, "Video not ready"), ("video.get_failed", {}, "Failed to get video"),

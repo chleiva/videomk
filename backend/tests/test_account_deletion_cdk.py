@@ -325,3 +325,43 @@ def test_the_api_function_cannot_touch_user_data(synth):
     for s in statements(t, "account_api"):
         assert not any(a.startswith(("s3:", "s3vectors:", "states:")) for a in s["actions"]), s
         assert not (set(s["actions"]) & {"cognito-idp:AdminDeleteUser", "cognito-idp:AdminDisableUser"}), s
+
+
+# ----------------------------------------------------------------------------- R353: payments data
+def test_the_pay_table_is_not_touched_without_the_switch_and_with_it_the_rights_are_exactly_these(synth):
+    t = synth()
+    assert "PAY_TABLE" not in env(t, "account_deleter") and not [s for s in statements(t, "account_deleter") if "PayTable" in json.dumps(s["resources"])]
+    t = synth(payTable="videomk-pay-PayTable-ABC123")
+    assert env(t, "account_deleter")["PAY_TABLE"] == "videomk-pay-PayTable-ABC123"
+    on_pay = [s for s in statements(t, "account_deleter") if "PayTable" in json.dumps(s["resources"])]
+    assert len(on_pay) == 2 and all("table/videomk-pay-PayTable-ABC123" in json.dumps(s["resources"]) and "*" not in json.dumps(s["resources"]).replace("table/", "") for s in on_pay)
+    reads_deletes = next(s for s in on_pay if "dynamodb:Scan" in s["actions"])
+    assert set(reads_deletes["actions"]) == {"dynamodb:Scan", "dynamodb:GetItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"} and not reads_deletes["conditions"]
+    put = next(s for s in on_pay if "dynamodb:PutItem" in s["actions"])
+    assert put["actions"] == ["dynamodb:PutItem"] and put["conditions"] == {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TAX#*"]}}   # the worker can write ONLY the kept accounting records
+
+
+def test_the_pay_stack_table_is_declared_as_covered_and_expires_the_kept_records_by_ttl():
+    import pay_stack
+    assert pay_stack.ACCOUNT_DELETION_COVERS == {"PayTable": "common/deletion.step_payments: rows deleted, minimal TAX# accounting records kept 7 years (TTL)"}
+    assert deletion.TAX_PREFIX == "TAX#" and deletion.TAX_KEEP_DAYS == 7 * 365
+    assert "payments" in deletion.STEPS and "payments" in deletion.DATA_STEPS and deletion.STEPS.index("payments") < deletion.STEPS.index("settle")
+
+
+def test_the_export_route_is_one_cognito_get_on_the_account_resource_and_reads_with_query_only(synth):   # R353
+    t = synth()
+    res = [k for k, v in of(t, "AWS::ApiGateway::Resource").items() if v["Properties"]["PathPart"] == "account" and v["Properties"]["ParentId"] != {"Fn::GetAtt": [next(iter(of(t, "AWS::ApiGateway::RestApi"))), "RootResourceId"]}]
+    assert len(res) == 1
+    methods = [v["Properties"] for v in of(t, "AWS::ApiGateway::Method").values() if v["Properties"].get("ResourceId") == {"Ref": res[0]}]
+    get = [m for m in methods if m["HttpMethod"] == "GET"]
+    assert len(get) == 1 and get[0]["AuthorizationType"] == "COGNITO_USER_POOLS" and {m["HttpMethod"] for m in methods} == {"GET", "OPTIONS"}
+    e = env(t, "account_api")
+    assert {"VIDEOS_TABLE", "WALLET_TABLE", "USAGE_TABLE"} <= set(e)
+    for s in statements(t, "account_api"):
+        actions = set(s["actions"])
+        assert not (actions & {"dynamodb:Scan", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem", "dynamodb:PutItem"}) or "DeletionTable" in json.dumps(s["resources"]), s   # only its own deletion table is writable
+        if any(x in json.dumps(s["resources"]) for x in ("VideosTable", "WalletTable", "MediaTable")):
+            assert actions == {"dynamodb:Query"}, s
+        if "UsageTable" in json.dumps(s["resources"]):
+            assert actions == {"dynamodb:Query", "dynamodb:UpdateItem"}, s
+    assert "export:" in deletion.USAGE_PREFIXES   # the daily counter goes with the account

@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -680,10 +680,8 @@ def _register_intent(user_id: str, prompt: str, video_id: str, usage_day: str, *
     }
     if format_options.credits_multiplier(resolution) != 1:   # a 4K video: the record says why it cost more (the multiplier; other videos are recorded exactly as before)
         item.update({"resolution": resolution, "credits_multiplier": format_options.credits_multiplier(resolution)})
-    if request is not None:   # what the workflow is started with, so "Try again" can run THIS video again (docs/CREATE_API.md, lambdas/video_retry.py)
-        raw = json.dumps(request, sort_keys=True)
-        if len(raw.encode("utf-8")) <= video_retry.MAX_REQUEST_BYTES:
-            item["request_json"] = raw
+    if request is not None:   # what the workflow is started with, so "Try again" can run THIS video again (docs/CREATE_API.md, lambdas/video_retry.py); R353: also the only place the text and coordinates live (not in the execution input)
+        item.update(exec_input.request_attrs(request))
         if request["options"].get("deck"):
             item["deck"] = True   # a presentation is used up when the video starts: its video cannot be retried
     kwargs: Dict[str, Any] = {"Item": item}
@@ -1046,7 +1044,7 @@ def handler(event: Dict[str, Any], context: Any):
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast
-            input=json.dumps({"user_id": user_id, "video_id": video_id, "prompt": prompt, "usage_day": usage_day, **options, **({"grace_s": int(window["seconds"])} if window else {})}),   # R264: `grace_s` sends the workflow through its grace states first
+            input=json.dumps(exec_input.strip({"user_id": user_id, "video_id": video_id, "prompt": prompt, "usage_day": usage_day, **options, **({"grace_s": int(window["seconds"])} if window else {})})),   # R353: no request text or coordinates in the input (common/exec_input.py)   # R264: `grace_s` sends the workflow through its grace states first
         )
     except ClientError as e:
         code = e.response.get("Error", {}).get("Code")

@@ -97,7 +97,7 @@ def test_the_second_video_is_a_normal_video_and_a_failed_first_one_does_not_coun
 def test_the_policy_is_off_by_default_and_changes_nothing(plans_on, launcher, monkeypatch):
     monkeypatch.delenv("FIRST_VIDEO_POLICY", raising=False)
     assert launch(launcher, prompt=IDEA)["statusCode"] == 202
-    assert set(started(launcher)) - {"watermark", "ai"} == {"user_id", "video_id", "prompt", "usage_day", "target_minutes", "auto_hold"}   # (the forced watermark is the plans stack's own; R278: Auto may not pick the experimental look unless the request asks; R308: `ai` is the AI quick-win knobs that are on, the same for every request)
+    assert set(started(launcher)) - {"watermark", "ai"} == {"user_id", "video_id", "usage_day", "target_minutes", "auto_hold"}   # (the forced watermark is the plans stack's own; R278: Auto may not pick the experimental look unless the request asks; R308: `ai` is the AI quick-win knobs that are on, the same for every request)
     assert launch(launcher, prompt=IDEA, from_video="a" * 36)["statusCode"] == 400   # the one-tap second video exists only where the policy is on
 
 
@@ -297,7 +297,7 @@ def test_the_second_video_reuses_the_idea_in_the_other_look_and_is_idempotent(po
     r = launcher.handler(app_event(body={"from_video": src}), None)
     assert r["statusCode"] == 202 and "first_video" not in body_of(r)
     s = started(launcher)
-    assert s["prompt"] == IDEA and s["style"] == "real" and s["aspect"] == "9:16" and s["target_minutes"] == 0.5 and s["no_web_research"] is True and s["fv_followup"] == src
+    assert "prompt" not in s and item_of(launcher, s["video_id"])["prompt"] == IDEA and s["style"] == "real" and s["aspect"] == "9:16" and s["target_minutes"] == 0.5 and s["no_web_research"] is True and s["fv_followup"] == src
     assert "first_video" not in s and "treatment" not in s
     it = item_of(launcher)
     assert it["fv_second"] is True and "first_video" not in it
@@ -706,7 +706,7 @@ def test_replan_input_is_the_plan_steps_input_rebuilt_from_the_stored_request(mo
             "request_json": json.dumps({"options": {"target_minutes": 0.5, "style": "whiteboard", "planner": "v3", "first_video": True, "no_web_research": True}, "library_media": []})}
     monkeypatch.setattr(recover_handler, "get_video_item", lambda vid: item)
     out = recover_handler.prep({"video_id": "vid1", "replan": True}, None)
-    assert out == {"user_id": "u1", "video_id": "vid1", "prompt": IDEA, "usage_day": "2026-11-29", "target_minutes": 0.5, "style": "whiteboard", "planner": "v3", "first_video": True,
+    assert out == {"user_id": "u1", "video_id": "vid1", "usage_day": "2026-11-29", "target_minutes": 0.5, "style": "whiteboard", "planner": "v3", "first_video": True,
                    "no_web_research": True, "fv_attempt": 2}
     monkeypatch.setattr(recover_handler, "get_video_item", lambda vid: {**item, "request_json": ""})
     with pytest.raises(RuntimeError):

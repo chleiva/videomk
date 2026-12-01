@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional
 
 import boto3
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 from common import i18n
@@ -41,12 +41,12 @@ logger = logging.getLogger()
 USER_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 VIDEO_RE = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 
-STEPS = ["begin", "executions", "media", "videos", "vidup", "wallet", "usage", "flags", "safety", "feedback", "tombstone", "settle", "recheck", "cognito", "finish"]
-DATA_STEPS = ["media", "videos", "vidup", "wallet", "usage", "flags", "safety", "feedback"]
+STEPS = ["begin", "executions", "media", "videos", "vidup", "wallet", "payments", "usage", "flags", "safety", "feedback", "tombstone", "settle", "recheck", "cognito", "finish"]
+DATA_STEPS = ["media", "videos", "vidup", "wallet", "payments", "usage", "flags", "safety", "feedback"]
 
 # every usage-table partition a person can have (code: usage.consume(f"<prefix>:{user}") and the plain `user` of the daily video quota)
 USAGE_PREFIXES = ("", "upload:", "libup:", "libvid:", "libsearch:", "brief:", "unlimited:", "dup:", "edit:", "deck:", "deckproc:", "feedback:", "feedbackh:", "wmlogo:", "freemonth:", "devch:", "clipgen:acct:",
-                  "vidrec:", "vidup:", "vidhash:", "stt:", "sttrec:", "latecancel:", "aiconsent:", "consent_photo:", "consent_terms:", "consent_mkt:")   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): the clips, the daily count, the same-file hashes. `vidup:global` and `vidbad` hold no account; stt:/sttrec: = paid dictation seconds and records (docs/SPEECH_TO_TEXT_2026-11-28.md), found missing by the prefix scan test; latecancel: = the daily count of late cancels of the account (R248, video_retry), found missing by the same scan
+                  "vidrec:", "vidup:", "vidhash:", "stt:", "sttrec:", "latecancel:", "aiconsent:", "consent_photo:", "consent_terms:", "consent_mkt:", "export:")   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): the clips, the daily count, the same-file hashes. `vidup:global` and `vidbad` hold no account; stt:/sttrec: = paid dictation seconds and records (docs/SPEECH_TO_TEXT_2026-11-28.md), found missing by the prefix scan test; latecancel: = the daily count of late cancels of the account (R248, video_retry), found missing by the same scan
 FLAG_KEYS = ("{u}", "safety:{u}")
 ASSET_USER_PREFIXES = ("videos/{u}/", "uploads/{u}/", "watermark/{u}/")   # watermark/: the saved watermark settings and logo (docs/WATERMARK.md)
 ASSET_VIDEO_PREFIXES = ("generation/v2/{v}/", "generation/assets/{v}/")
@@ -58,6 +58,9 @@ LV_JOB_PREFIXES = ("work/{j}/", "res/{j}/", "render/{j}/")   # ... and everythin
 SHARED_PREFIXES = ("music/",)   # the shared music catalogue: belongs to nobody
 
 SAFETY_KEEP_DAYS = 90      # privacy policy: stops are kept 90 days
+TAX_KEEP_DAYS = 7 * 365    # R353 (docs/gdpr/03_RETENTION_SCHEDULE.md 2.5 and row 37): the minimal accounting record of a purchase is kept 7 years from the payment (UK company records: 6 years after the end of the accounting period, rounded up; the accountant confirms)
+TAX_PREFIX = "TAX#"        # pay table partition of the kept records: TAX#<hashed account reference>, one row per order or subscription
+TEST_ENVS = ("test", "sandbox")   # store/provider test purchases are no accounting records: deleted with the account
 JOB_KEEP_DAYS = 30         # how long a finished job record stays (then DynamoDB TTL removes it)
 MAX_FAILS = 30             # consecutive failures of one step before the job is marked stuck (about 7 hours with the backoff below)
 RECENT_AUTH_SECONDS = 600  # the sign-in must be at most this old
@@ -486,6 +489,64 @@ def step_wallet(user: str, budget: Budget) -> Dict[str, int]:
     return {"rows": _partition_delete("WALLET_TABLE", user, budget)}
 
 
+def _scan_all(table: Any, budget: Budget, **kw: Any) -> Iterator[Dict[str, Any]]:
+    last = None
+    while True:
+        budget.check()
+        res = table.scan(**kw, **({"ExclusiveStartKey": last} if last else {}))
+        yield from res.get("Items", [])
+        last = res.get("LastEvaluatedKey")
+        if not last:
+            return
+
+
+def tax_record(row: Dict[str, Any], country: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The MINIMAL accounting record kept after an account is deleted, from one order (`ORD#`) or subscription (`SUB#`) row of the pay table: what a bookkeeper needs to match a payment with the provider's
+    own invoice (provider, our sku, the provider's order or subscription id, date, amount, currency, refunds, country). NOT kept: the account id, the provider customer id, e-mail, consent proof, credits,
+    plan state, links. None for a row that is no accounting record (a provider test purchase)."""
+    if str(row.get("env") or "").lower() in TEST_ENVS:
+        return None
+    pk = str(row["pk"])
+    order = pk.startswith("ORD#")
+    paid = int(row.get("paid_at") or row.get("first_paid_at") or row.get("created_at") or 0)
+    rec: Dict[str, Any] = {"kind": "order" if order else "subscription", "channel": row.get("channel"), "provider_ref": row.get("order") if order else row.get("store_sub"), "sku": row.get("sku"),
+                           "currency": row.get("currency"), "amount_minor": row.get("amount_minor") if order else row.get("last_amount_minor"), "refunded_minor": row.get("refunded_minor"),
+                           "paid_at": paid, "country": country}
+    rec = {k: v for k, v in rec.items() if v is not None}
+    rec["ttl"] = (paid or int(time.time())) + TAX_KEEP_DAYS * 86400
+    return rec
+
+
+def step_payments(user: str, budget: Budget, now: Optional[float] = None) -> Dict[str, int]:
+    """The pay stack's table (R353): every row of the person goes (subscriptions, orders, checkout consent proofs, links to the provider customer and to the store account, refund and payment references, strikes,
+    rate counters, the profile row), EXCEPT that each real order and subscription first leaves its minimal, pseudonymised accounting record (`tax_record`) under `TAX#<hashed account reference>`, expiring
+    `TAX_KEEP_DAYS` after the payment (DynamoDB TTL). Idempotent: a second run finds no person rows and writes nothing. Skipped where the pay stack is not set up (PAY_TABLE absent).
+    The wallet and ledger rows are deleted by the `wallet` step: the pay table's order rows are the record of what was paid; the ledger is only a usage history."""
+    if not os.environ.get("PAY_TABLE"):
+        return {"skipped": 1}
+    table = ddb().Table(os.environ["PAY_TABLE"])
+    ref = f"{TAX_PREFIX}{account_ref(user)}"
+    flt = Attr("user_id").eq(user) | Attr("pk").begins_with(f"RL#{user}#")   # no index finds the checkout, refund, strike and counter rows: one filtered scan (the table is small: orders and subscriptions, event ids expire in 90 days)
+    rows = list(_scan_all(table, budget, FilterExpression=flt))
+    country = next((str(r["country"]) for r in sorted((r for r in rows if str(r["pk"]).startswith("CHK#") and r.get("country")), key=lambda r: int(r.get("at") or 0), reverse=True)), None)
+    keys: List[Dict[str, Any]] = [{"pk": r["pk"], "sk": r["sk"]} for r in rows]
+    customers = {str(r["customer"]) for r in rows if r.get("customer")}
+    link = table.get_item(Key={"pk": f"LINK#USER#{user}", "sk": "META"}).get("Item") or {}
+    if link.get("customer"):
+        customers.add(str(link["customer"]))
+    own = [{"pk": f"LINK#USER#{user}", "sk": "META"}, {"pk": f"LINK#APPLE#USER#{user.lower()}", "sk": "META"}, {"pk": f"USR#{user}", "sk": "META"}] + [{"pk": f"LINK#CUS#{c}", "sk": "META"} for c in sorted(customers)]
+    kept = 0
+    for r in rows:
+        if str(r["pk"]).startswith(("ORD#", "SUB#")):
+            rec = tax_record(r, country)
+            if rec:
+                table.put_item(Item={"pk": ref, "sk": str(r["pk"]), **rec})   # the same key on a repeat: it is the same record
+                kept += 1
+    seen = {(k["pk"], k["sk"]) for k in keys}
+    keys += [k for k in own if (k["pk"], k["sk"]) not in seen and table.get_item(Key=k).get("Item")]   # only rows that exist (a second run finds none)
+    return {"rows": _delete_keys(table, keys, budget) if keys else 0, "kept": kept}
+
+
 def step_usage(user: str, budget: Budget) -> Dict[str, int]:
     return {"rows": sum(_partition_delete("USAGE_TABLE", f"{p}{user}", budget, range_name="day") for p in USAGE_PREFIXES)}
 
@@ -593,7 +654,7 @@ def _step_fn(name: str, user: str, username: Optional[str], budget: Budget, now:
     if name == "executions":
         return step_executions(user, budget)
     if name in DATA_STEPS:
-        return {"media": step_media, "videos": step_videos, "vidup": step_vidup, "wallet": step_wallet, "usage": step_usage, "flags": step_flags, "safety": lambda u, b: step_safety(u, b, now), "feedback": step_feedback}[name](user, budget)
+        return {"media": step_media, "videos": step_videos, "vidup": step_vidup, "wallet": step_wallet, "payments": lambda u, b: step_payments(u, b, now), "usage": step_usage, "flags": step_flags, "safety": lambda u, b: step_safety(u, b, now), "feedback": step_feedback}[name](user, budget)
     if name == "tombstone":
         return step_tombstone(user, username, now)
     if name == "recheck":
@@ -670,6 +731,8 @@ def inventory(user: str, budget: Optional[Budget] = None) -> Dict[str, int]:
     out["assets_files"] = n
     for env, name in (("WALLET_TABLE", "wallet_rows"),):
         out[name] = sum(1 for _ in _query_all(ddb().Table(_env(env)), budget, KeyConditionExpression=Key("user_id").eq(user)))
+    if os.environ.get("PAY_TABLE"):   # the pay stack: rows that carry the account (the kept `TAX#` records carry none)
+        out["pay_rows"] = sum(1 for _ in _scan_all(ddb().Table(os.environ["PAY_TABLE"]), budget, FilterExpression=Attr("user_id").eq(user) | Attr("pk").begins_with(f"RL#{user}#") | Attr("pk").eq(f"USR#{user}"), ProjectionExpression="pk"))
     out["usage_rows"] = sum(1 for p in USAGE_PREFIXES for _ in _query_all(ddb().Table(_env("USAGE_TABLE")), budget, KeyConditionExpression=Key("user_id").eq(f"{p}{user}")))
     out["flags_rows"] = sum(1 for k in FLAG_KEYS if ddb().Table(_env("FLAGS_TABLE")).get_item(Key={"user_id": k.format(u=user)}).get("Item"))
     if os.environ.get("ENTITLEMENTS_TABLE"):

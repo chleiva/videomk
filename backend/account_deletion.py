@@ -44,7 +44,7 @@ class AccountDeletion(Construct):
         cognito_auth: Dict, cors_headers: List[str], common_env: Dict[str, str], videos_table: Any, usage_table: Any, wallet_table: Any, flags_table: Any, safety_table: Any, feedback_table: Optional[Any] = None,
         assets_bucket_name: str, generate_machines: List[Any], edit_machine: Optional[Any], media: Optional[Any], tombstone: bool, tombstone_days: int, domain: Optional[str],
         web_return_url: str, apple: bool, apple_layer: Optional[_lambda.ILayerVersion] = None,
-        share_bucket: Optional[str] = None, share_distribution_id: Optional[str] = None, vidup_bucket: Optional[str] = None, lvd_bucket: Optional[str] = None, lv_bucket: Optional[str] = None, lv_jobs_table: Optional[str] = None,
+        share_bucket: Optional[str] = None, share_distribution_id: Optional[str] = None, vidup_bucket: Optional[str] = None, lvd_bucket: Optional[str] = None, lv_bucket: Optional[str] = None, lv_jobs_table: Optional[str] = None, pay_table: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
         stack = Stack.of(self)
@@ -83,6 +83,16 @@ class AccountDeletion(Construct):
         queue.grant_send_messages(api_fn)
         key_secret.grant_read(api_fn)
         api_fn.add_to_role_policy(iam.PolicyStatement(actions=["cognito-idp:ListUsers", "cognito-idp:AdminGetUser"], resources=[pool_arn]))
+        # R353: GET /users/{user_id}/account = the person's own data as JSON (common/data_export.py). Read rights (Query only: a person's own partition or index) on the tables it lists, and the daily
+        # export counter in the usage table (`export:<user>`, deleted with the account). No Scan, no write to anything but that counter.
+        api_fn.add_environment("VIDEOS_TABLE", videos_table.table_name)
+        api_fn.add_environment("WALLET_TABLE", wallet_table.table_name)
+        api_fn.add_environment("USAGE_TABLE", usage_table.table_name)
+        api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query"], resources=[videos_table.table_arn, f"{videos_table.table_arn}/index/GSI_UserVideos", wallet_table.table_arn]))
+        api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query", "dynamodb:UpdateItem"], resources=[usage_table.table_arn]))
+        if media is not None:
+            api_fn.add_environment("MEDIA_TABLE", media.table.table_name)
+            api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query"], resources=[media.table.table_arn]))
 
         # ---- the worker
         worker = make_fn("AccountDeleterFn", "account_deleter", "account_deleter.handler", timeout=Duration.minutes(10), memory=1024, env=worker_env)
@@ -141,6 +151,12 @@ class AccountDeletion(Construct):
                 jobs_arn = f"arn:aws:dynamodb:{region}:{account}:table/{lv_jobs_table}"
                 worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query"], resources=[f"{jobs_arn}/index/by_user"]))
                 worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:BatchWriteItem", "dynamodb:DeleteItem"], resources=[jobs_arn]))
+        if pay_table:   # R353: the pay stack's table (pay_stack.py, its output PayTableName; `-c payTable=<name>`), by name only. The `payments` step scans it for the person's rows (Scan/GetItem), deletes them, and writes ONLY the minimal
+            # accounting records under the partition `TAX#<hashed account reference>` (PutItem, restricted to those keys). Nothing else in the table can be written.
+            pay_arn = f"arn:aws:dynamodb:{region}:{account}:table/{pay_table}"
+            worker.add_environment("PAY_TABLE", pay_table)
+            worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"], resources=[pay_arn]))
+            worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"], resources=[pay_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TAX#*"]}}))
         if lvd_bucket:   # video digest (R247, lv_digest_stack.py): the account's `dg/<user>/` (digest, posters, work files): ONE prefix. Names only, like the vidup one above
             worker.add_environment("LVD_BUCKET", lvd_bucket)
             worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[f"arn:aws:s3:::{lvd_bucket}"], conditions={"StringLike": {"s3:prefix": ["dg/*"]}}))
@@ -163,6 +179,8 @@ class AccountDeletion(Construct):
         acct_res = user_id_resource.add_resource("account")
         delete_res = acct_res.add_resource("delete")
         integration = apigw.LambdaIntegration(api_fn, proxy=True)
+        acct_res.add_method("GET", integration, **cognito_auth)   # R353: "Download my data" (the existing `account` resource: one method and its preflight, no new path)
+        acct_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["GET", "OPTIONS"], allow_headers=cors_headers)
         delete_res.add_method("POST", integration, **cognito_auth)
         delete_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["POST", "OPTIONS"], allow_headers=cors_headers)
 

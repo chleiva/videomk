@@ -38,6 +38,8 @@ LAUNCHER_FUNCTION = "VideoGenerationSFLauncher"
 HANDLERS = ("pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py", "pay_google_api.py", "pay_google_hook.py", "pay_apple_api.py", "pay_apple_hook.py")
 APPLE_LAYER = os.path.join(HERE, "layers", "apple_deps")
 NAMESPACE = "videomk/Pay"
+# R353: every table of this stack and how account deletion treats it (the main stack's deletion worker reaches it by name: `-c payTable=<PayTableName>`). tests/test_pay_cdk_r279.py fails when a table is missing here.
+ACCOUNT_DELETION_COVERS = {"PayTable": "common/deletion.step_payments: rows deleted, minimal TAX# accounting records kept 7 years (TTL)"}
 
 
 def main_stack_values(session: Any, stage: Optional[str] = None) -> Dict[str, Any]:

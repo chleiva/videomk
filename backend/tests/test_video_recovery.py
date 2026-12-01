@@ -275,7 +275,7 @@ def test_a_video_whose_plan_step_failed_can_be_resumed_from_the_planners_checkpo
     assert code == 202 and body["message"] == "resumed" and body["failed_stage"] == "planning" and body["resumes"] == 1
     sent = json.loads(env.sfn.calls[0]["input"])
     assert env.sfn.calls[0]["name"] == f"{vid}-x1" and "resume" not in sent                      # the Plan step again, NOT the tail of a stored plan
-    assert sent["video_id"] == vid and sent["user_id"] == USER and sent["prompt"] == "p" and sent["target_minutes"] == 3 and sent["style"] == "whiteboard"   # what the launcher started it with
+    assert sent["video_id"] == vid and sent["user_id"] == USER and "prompt" not in sent and _row(env, vid)["prompt"] == "p" and sent["target_minutes"] == 3 and sent["style"] == "whiteboard"   # what the launcher started it with
     row = _row(env, vid)
     assert row["status"] == "ASSETS_CREATION" and row["resumes"] == 1 and row["refunded"] is True and row["credits_charged"] == 3 and "failure_code" not in row   # never charged again
 

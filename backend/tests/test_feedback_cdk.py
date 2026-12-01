@@ -50,13 +50,13 @@ def feedback_tables(t):
     return {k: v for k, v in of(t, "AWS::DynamoDB::Table").items() if "FeedbackTable" in k}
 
 
-def test_on_by_default_table_is_kept_encrypted_and_without_ttl(synth):
+def test_on_by_default_table_is_kept_encrypted_and_expires_by_ttl(synth):
     t = synth()
     ((_, tbl),) = feedback_tables(t).items()
     p = tbl["Properties"]
     assert p["BillingMode"] == "PAY_PER_REQUEST" and p["KeySchema"] == [{"AttributeName": "feedbackId", "KeyType": "HASH"}]
     assert p["PointInTimeRecoverySpecification"]["PointInTimeRecoveryEnabled"] is True
-    assert "TimeToLiveSpecification" not in p and tbl["DeletionPolicy"] == "Retain"
+    assert p["TimeToLiveSpecification"] == {"AttributeName": "ttl", "Enabled": True} and tbl["DeletionPolicy"] == "Retain"   # R353: items expire (24 months)
     assert "SSESpecification" not in p   # default at-rest encryption (DynamoDB-owned key), like the other tables
     gsis = {g["IndexName"]: g for g in p["GlobalSecondaryIndexes"]}
     assert gsis["GSI_Pending"]["Projection"]["ProjectionType"] == "ALL" and gsis["GSI_User"]["Projection"]["ProjectionType"] == "KEYS_ONLY"

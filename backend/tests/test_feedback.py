@@ -75,6 +75,20 @@ def test_accepts_and_stores_the_item_verbatim(world):
     assert len(it["feedbackId"]) == 26 and it["createdAt"].endswith("Z")
 
 
+def test_every_item_expires_after_24_months_and_deletion_keeps_that_expiry(world, monkeypatch):   # R353: docs/gdpr/03_RETENTION_SCHEDULE.md row 20
+    deletion.reset_clients()
+    deletion.set_key(b"k" * 32)
+    monkeypatch.setenv("FEEDBACK_TABLE", "Feedback")
+    deletion.set_client("ddb", world.ddb)
+    assert feedback.RETENTION_DAYS == 730
+    fid = feedback.store(USER, {"text": "hello", "kind": "idea", "app": "web", "version": "", "locale": "", "context": ""}, now=1_800_000_000)
+    it = world.table.get_item(Key={"feedbackId": fid})["Item"]
+    assert int(it["ttl"]) == 1_800_000_000 + 730 * 86400
+    deletion.step_feedback(USER, deletion.Budget())
+    again = world.table.get_item(Key={"feedbackId": fid})["Item"]
+    assert again["userId"].startswith("deleted:") and int(again["ttl"]) == int(it["ttl"])   # the text goes at the same date as it would have
+
+
 def test_optional_fields_default(world):
     assert call({"text": "abc", "app": "web"})["statusCode"] == 202
     (it,) = world.table.scan()["Items"]

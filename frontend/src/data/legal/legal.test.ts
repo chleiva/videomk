@@ -34,3 +34,26 @@ describe.each(Object.entries(pages))("legal page %s", (_name, get) => {
 		for (const w of ["ordenador", "computadora", "móvil", "celular", "vídeo"]) expect(text).not.toContain(w);
 	});
 });
+
+// R353: the retention facts the engineering enforces (docs/gdpr/03_RETENTION_SCHEDULE.md) are stated in the policy and the delete page, in both languages.
+describe("retention facts", () => {
+	const flat = (o: unknown) => JSON.stringify(o);
+	it("privacy: inbound mail 7 days, payment and mail-forwarding logs 30 days, CloudTrail 400 days, feedback 24 months, purchase records 7 years", () => {
+		for (const l of ["en", "es"] as const) {
+			const t = flat(getPrivacy(l));
+			expect(t, l).toMatch(/\["[^"]*(support address|dirección de soporte)[^"]*","7 (days|días)"\]/);
+			expect(t, l).toMatch(/30 (days|días)[^"]*(payments|pagos)[^"]*(email forwarding|reenvío de correo)/);
+			expect(t, l).toMatch(/400 (days|días)/);
+			expect(t, l).toMatch(/24 (months|meses)/);
+			expect(t, l).toMatch(/7 (years|años) (from the payment|desde el pago)/);
+		}
+	});
+	it("delete page: logs 30 days with payments, security log 400 days, support mail 7 days", () => {
+		for (const l of ["en", "es"] as const) {
+			const t = flat(getDelete(l));
+			expect(t, l).toMatch(/30 (days|días)[^"]*(payments|pagos)/);
+			expect(t, l).toMatch(/400 (days|días)/);
+			expect(t, l).toMatch(/7 (days|días)/);
+		}
+	});
+});

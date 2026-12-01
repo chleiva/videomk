@@ -15,7 +15,7 @@ from typing import Any, Dict, List
 import boto3
 from botocore.exceptions import ClientError
 
-from common import failure_kinds, recovery
+from common import exec_input, failure_kinds, recovery
 from generate_video.db import FROZEN_STATUSES, get_video_item
 from .. import awsio
 
@@ -78,7 +78,7 @@ def decide(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     code = failure_kinds.clean_code(err.get("Error")) if err.get("Error") else ""
     if not item.get("plan_key") and not planning:
         return out
-    if planning and (item.get("plan_key") or not (item.get("request_json") or item.get("prompt"))):   # a plan that already exists (the first-video gate's second plan) or nothing to plan from
+    if planning and (item.get("plan_key") or not (item.get("request_json") or item.get("request_z") or item.get("prompt"))):   # a plan that already exists (the first-video gate's second plan) or nothing to plan from
         return out
     if failure_kinds.is_terminal_code(code):   # a failure that no new attempt can change (the hard cost cap): not even one automatic try
         logging.warning("RECOVERY_TERMINAL video=%s stage=%s", video_id, event.get("failed_state"))
@@ -122,13 +122,13 @@ def replan_input(event: Dict[str, Any]) -> Dict[str, Any]:
     `fv_attempt` tells the Plan step this is the second plan, so it never regenerates a third time. No model is called here."""
     video_id = str(event["video_id"])
     item = get_video_item(video_id)
-    req = json.loads(item.get("request_json") or "{}")
+    req = exec_input.load_request(item) or {}
     options = req.get("options") if isinstance(req.get("options"), dict) else None
     if not options:
         raise RuntimeError("no stored request to plan again from")
     again = {"video_assets_key": str(item["video_assets_key"])} if item.get("video_assets_key") and str(item["video_assets_key"]).startswith(awsio.prefix(video_id)) and not options.get("video_assets") else {}   # R251: the clips and moments the workflow made ready (they are not in the stored request)
-    return {"user_id": str(item.get("user_id") or ""), "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day"), **options, **again,
-            "fv_attempt": int(item.get("fv_attempts") or 1) + 1}
+    return exec_input.strip({"user_id": str(item.get("user_id") or ""), "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day"), **options, **again,
+                             "fv_attempt": int(item.get("fv_attempts") or 1) + 1})   # R353: the Plan step reads the text back from the record
 
 
 def prep(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:

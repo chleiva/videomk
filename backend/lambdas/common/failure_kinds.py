@@ -226,7 +226,7 @@ def resumes_left(item: Dict[str, Any]) -> int:
 
 def editable(item: Dict[str, Any]) -> bool:
     """Something the person can open in Create and send again: the stored request, or at least the words."""
-    return bool(item.get("request_json") or str(item.get("prompt") or "").strip())
+    return bool(item.get("request_json") or item.get("request_z") or str(item.get("prompt") or "").strip())
 
 
 def max_resumes() -> int:

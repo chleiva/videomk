@@ -1,4 +1,4 @@
-"""POST /users/{user_id}/account/delete and POST /users/{user_id}/account/apple-revoke (docs/ACCOUNT_DELETION.md). The caller is the verified Cognito `sub` and nothing else."""
+"""GET /users/{user_id}/account (R353: the person's own data as JSON), POST /users/{user_id}/account/delete and POST /users/{user_id}/account/apple-revoke (docs/ACCOUNT_DELETION.md). The caller is the verified Cognito `sub` and nothing else."""
 import json
 import logging
 import os
@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 
 from botocore.exceptions import ClientError
 
-from common import deletion, i18n
+from common import data_export, deletion, i18n, usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -90,12 +90,26 @@ def apple_revoke_start(event: Dict[str, Any], user: str, loc: str = "en") -> Dic
     return {"authorize_url": url, "expires_in": apple.STATE_SECONDS}
 
 
+EXPORT_PER_DAY = 5
+
+
+def export_data(event: Dict[str, Any], user: str, loc: str = "en") -> Dict[str, Any]:
+    """The caller's own data as JSON (common/data_export.py). Only the verified `sub` is ever read (the handler refused any other path user already); at most EXPORT_PER_DAY a day."""
+    try:
+        usage.consume(f"export:{user}", limit=EXPORT_PER_DAY)
+    except usage.QuotaExceeded:
+        raise deletion.DeletionError(429, i18n.Localized("account.export_limit"), retry_after=86400) from None
+    return data_export.fit(data_export.collect(user, data_export.claims_profile(event)))
+
+
 def route(event: Dict[str, Any], user: str, loc: str = "en") -> Dict[str, Any]:
     res, method = event.get("resource") or "", event.get("httpMethod") or ""
     if method == "POST" and res == "/users/{user_id}/account/delete":
         return delete_account(event, user, loc)
     if method == "POST" and res == "/users/{user_id}/account/apple-revoke":
         return apple_revoke_start(event, user, loc)
+    if method == "GET" and res == "/users/{user_id}/account":   # R353: the person's own data (Settings > Download my data)
+        return export_data(event, user, loc)
     raise deletion.DeletionError(404, "not found")
 
 
