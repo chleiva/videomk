@@ -181,6 +181,19 @@ KNOBS: Dict[str, tuple] = {
     # ---- R305 (docs/PROMPT_TAP_2026-12-01.md): the AI audit's prompt tap. BOTH must say so: the switch on AND the account on the list. Default: nobody, ever.
     "prompt_tap_on": (False, "bool", None, None),                # True: the model requests of videos made by the accounts in `prompt_tap_users` are recorded as sent (7 days, the video's own folder). Never for anyone else
     "prompt_tap_users": ([], "users", None, None),               # the allow list: account ids (Cognito sub) of throwaway test accounts, at most 10. Never a customer
+    # ---- R308 (docs/AI_QUICK_WINS_2026-12-01.md): the audit's quick wins, one switch each (common/ai_knobs.py). The launcher writes the ones that are on into each new request; false = that change is off for new videos. No deploy
+    "ai_repair_as_new_request": (True, "bool", None, None),      # F1: a beat-sheet repair and a board repair are small requests of their own: no first exchange sent again, no cache entry written
+    "ai_thinking_off": (True, "bool", None, None),               # F8: the Haiku pickers and describers answer without thinking first (stock pick, clip checks, catalogue pick, clip brief, pronounce). Not the safety calls
+    "ai_thinking_off_photo_sheets": (False, "bool", None, None), # F24: the same for the photo contact sheets. OFF: that call also gives the photo safety flag, which needs its own check on pictures first
+    "ai_parallel_props": (True, "bool", None, None),             # F6: the props groups and the board pass of one unit run at the same time (at most 4 calls; a long staged video keeps its sections' own parallelism)
+    "ai_parallel_prep": (True, "bool", None, None),              # F26: s0, the encyclopedia queries and the fetch start while the photo sheets are read
+    "ai_parallel_finish": (True, "bool", None, None),            # F7: background, music and pronounce run at the same time
+    "ai_word_target_bias": (0.12, "float", 0.0, 0.4),            # F4: the share by which the word target GIVEN to the writer is lowered (it writes over any number it is given: QA median 1.14x). 0 = off. The length checks keep the true target
+    "ai_sentence_trim": (True, "bool", None, None),              # F4: a beat over the word limit is cut at a sentence end instead of at word 70
+    "ai_schema_prose_off": (True, "bool", None, None),           # F14: the beat-sheet prompt no longer spells out the JSON shape that the output schema enforces (the meaning of each field stays)
+    "ai_s1_cache_staged_only": (True, "bool", None, None),       # F25: the beat-sheet prefix is written to the prompt cache only for a video written in sections (the later sections read it); a single-call video pays no cache surcharge
+    "ai_skip_encyclopedia_personal": (True, "bool", None, None), # F23: no encyclopedia notes for a personal story made from the person's own photos and videos (the same rule that already skips web research: engine/researcher.skip_reason)
+    "ai_describe_schema": (True, "bool", None, None),            # F18: the clip description on upload is asked for with an output schema and thinking off (no broken JSON, no paid retry)
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

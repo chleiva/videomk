@@ -784,6 +784,11 @@ def handler(event: Dict[str, Any], context: Any):
     from common import prompt_tap
     if prompt_tap.arm(prompt_tap.allowed(user_id, pcfg), user_id=user_id, phase="intake"):
         options["prompt_tap"] = True
+    options.pop("ai", None)   # R308, never from the body: the AI quick-win knobs that are on (common/ai_knobs.py, plans knobs `ai_*`); a request without the field runs exactly as before
+    from common import ai_knobs
+    ai_on = ai_knobs.from_config(pcfg)
+    if ai_on:
+        options["ai"] = ai_on
     # Safety gate: before any charge, copy or duplicate claim. The same check as POST .../videos/brief, so skipping `brief` skips nothing.
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
