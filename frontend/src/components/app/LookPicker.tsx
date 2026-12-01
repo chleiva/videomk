@@ -4,7 +4,7 @@
 // Keyboard: arrow keys move between tiles (and between faces), Space or Enter chooses, Escape closes and gives the focus back to the pill.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AIcon as Icon } from "./icons";
-import { castFull, castGroups, chooseLook, experimentalLabel, experimentalLine, isConversation, isExperimental, optionOf, pillOf, tiles, toggleCast, toggleExtra } from "../../lib/looks";
+import { castFull, castGroups, chooseLook, chooseSketchStyle, experimentalLabel, experimentalLine, ingredientsOf, isConversation, isExperimental, optionOf, pillOf, showsSketchStyle, tiles, toggleCast, toggleExtra, toggleIngredient } from "../../lib/looks";
 import type { CastMember, ExperimentalCaps, LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { useLocale } from "../../lib/useLocale";
 
@@ -57,7 +57,7 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
     const next = chooseLook(choice, id, caps, ctx);
     if (next !== choice) onChange(next);
     const o = optionOf(caps, next.look);
-    if (next.look === id && o && !o.cast && !o.extras.some((x) => x.available)) onDone();   // nothing more to decide for this look: pick and go
+    if (next.look === id && o && !o.cast && !o.extras.some((x) => x.available) && !caps.ingredients?.looks.includes(o.id)) onDone();   // nothing more to decide for this look: pick and go
   };
   return (
     <div className="look-panel">
@@ -101,6 +101,29 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
             })}
           </div>
           <p className="look-line" role="status">{castLine}</p>
+        </div>
+      )}
+      {caps.ingredients && ingredientsOf(choice, caps) && (   /* R359 TEMPORARY plain list (the one-sheet Create design replaces it): the ingredients, and the sketch style */
+        <fieldset className="look-ingredients" data-testid="ingredients">
+          <legend className="label">{caps.ingredients.title ?? "Ingredients"}</legend>
+          {caps.ingredients.options.map((o) => {
+            const now = ingredientsOf(choice, caps) ?? [], on = now.includes(o.id) || (o.lockedWithMedia && ctx.photos);
+            return (
+              <label key={o.id} className="opt-row" htmlFor={`look-ing-${o.id}`}>
+                <span><span className="look-extra-name">{o.label}</span>{o.note && <span className="look-extra-note">{o.note}</span>}</span>
+                <input id={`look-ing-${o.id}`} type="checkbox" checked={on} disabled={!o.available || (o.lockedWithMedia && ctx.photos)} onChange={() => onChange(toggleIngredient(choice, o.id, caps, ctx))} />
+              </label>
+            );
+          })}
+          {caps.ingredients.mixNote && (ingredientsOf(choice, caps) ?? []).includes("sketch") && (ingredientsOf(choice, caps) ?? []).length > 1 && <p className="look-exp-line" role="status">{caps.ingredients.mixNote}</p>}
+        </fieldset>
+      )}
+      {caps.sketchStyles && showsSketchStyle(choice, caps) && (
+        <div role="radiogroup" aria-label={caps.sketchStyles.title ?? "Sketch style"} className="look-sketch-style" data-testid="sketch-style">
+          <p className="label" aria-hidden="true">{caps.sketchStyles.title}</p>
+          {caps.sketchStyles.options.map((s) => (
+            <button key={s.id} type="button" role="radio" aria-checked={(choice.sketch_style ?? caps.sketchStyles!.default) === s.id} className="look-tile" onClick={() => onChange(chooseSketchStyle(choice, s.id, caps))}>{s.label}</button>
+          ))}
         </div>
       )}
       {extras.map((x) => (

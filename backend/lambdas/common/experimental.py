@@ -92,7 +92,7 @@ def chose(options: Optional[Dict[str, Any]]) -> bool:
     from common import look_choice
 
     o = options or {}
-    if look_choice.from_legacy(o) or o.get("style") in ("cartoon", "real", "whiteboard") or o.get("cast") or o.get("extras"):
+    if look_choice.from_legacy(o) or o.get("style") in ("cartoon", "real", "whiteboard") or o.get("cast") or o.get("extras") or o.get("ingredients"):
         return True
     return isinstance(o.get("presenter"), str) and o["presenter"] not in ("", "auto", "none")
 

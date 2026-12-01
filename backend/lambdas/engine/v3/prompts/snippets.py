@@ -250,7 +250,7 @@ def photo_budget_snippet(minutes: float, per_minute: Optional[float], case: Case
     from ... import plan as plan_mod
     if not case.images or case.look != "real" or case.photos:
         return ""
-    rate = plan_mod.DEFAULT_MAX_IMAGES_PER_MINUTE if per_minute is None else min(plan_mod.MAX_IMAGES_PER_MINUTE, max(0.0, float(per_minute)))
+    rate = plan_mod.image_rate(per_minute)
     n = plan_mod.image_budget(minutes, rate)
     return f"Stock photographs: at most {n} in all (every photograph in a gallery counts; the person's own photos never count)." if n else ""
 

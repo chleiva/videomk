@@ -22,10 +22,15 @@ export interface CastCaps {
   members: CastMember[];
 }
 /** `withMedia` (R246, `capabilities.looks_with_media`): a chosen look is kept with the person's photos and videos attached; the picker then never dims, resets or relabels a look because of them. */
-export interface LooksCaps { default: string; options: LookOption[]; cast: CastCaps | null; withMedia: boolean }
+export interface LooksCaps { default: string; options: LookOption[]; cast: CastCaps | null; withMedia: boolean; ingredients?: IngredientCaps; sketchStyles?: SketchStyleCaps }
+
+// R359 (docs/MIX_LOOK_R359.md "Contract for the UI"): the second step of Real and Whiteboard: the ingredients (several = a mix) and the sketch style. TEMPORARY plain list: the one-sheet Create design replaces it.
+export interface IngredientOption { id: string; label: string; note?: string; available: boolean; lockedWithMedia: boolean }
+export interface IngredientCaps { looks: string[]; title?: string; defaults: Record<string, string[]>; options: IngredientOption[]; mixAvailable: boolean; mixNote?: string }
+export interface SketchStyleCaps { default: string; title?: string; options: { id: string; label: string; note?: string }[] }
 
 /** What the person chose. `cast` and `extras` only mean something for a look that lists them. */
-export interface LookChoice { look: string; cast: "auto" | string[]; extras: string[] }
+export interface LookChoice { look: string; cast: "auto" | string[]; extras: string[]; ingredients?: string[]; sketch_style?: string }
 export const AUTO: LookChoice = { look: "auto", cast: "auto", extras: [] };
 
 const str = (v: unknown, max = 160): string | undefined => { const s = typeof v === "string" ? v.trim() : ""; return s ? s.slice(0, max) : undefined; };
@@ -58,8 +63,43 @@ export function parseLooks(raw: unknown, topLevelFlag = false): LooksCaps | unde
   }).slice(0, 4);   // at most four tiles
   if (!options.some((o) => o.id === "auto") || options.length < 2) return undefined;   // nothing to choose between
   const withMedia = topLevelFlag || (raw as any)?.looks_with_media === true || look.looks_with_media === true;
-  return { default: options.some((o) => o.id === look.default) ? look.default : "auto", options, cast: parseCast((raw as any)?.cast), withMedia };
+  return { default: options.some((o) => o.id === look.default) ? look.default : "auto", options, cast: parseCast((raw as any)?.cast), withMedia, ...parseSketch(raw) };
 }
+
+function parseSketch(raw: any): { ingredients?: IngredientCaps; sketchStyles?: SketchStyleCaps } {
+  const out: { ingredients?: IngredientCaps; sketchStyles?: SketchStyleCaps } = {};
+  const i = raw?.ingredients;
+  if (i && typeof i === "object" && Array.isArray(i.options)) {
+    const options = i.options.flatMap((o: any): IngredientOption[] => { const id = str(o?.id, 40), label = str(o?.label, 60); return id && label ? [{ id, label, note: str(o.note), available: o.available !== false, lockedWithMedia: o.locked_with_media === true }] : []; });
+    const defaults: Record<string, string[]> = {};
+    if (i.defaults && typeof i.defaults === "object") for (const [k, v] of Object.entries(i.defaults)) defaults[k] = ids(v) ?? [];
+    if (options.length) out.ingredients = { looks: ids(i.looks) ?? ["real", "whiteboard"], title: str(i.title, 60), defaults, options, mixAvailable: i.mix?.available !== false, mixNote: str(i.mix?.note) };
+  }
+  const s = raw?.sketch_style;
+  if (s && typeof s === "object" && Array.isArray(s.options)) {
+    const options = s.options.flatMap((o: any) => { const id = str(o?.id, 20), label = str(o?.label, 40); return id && label ? [{ id, label, note: str(o.note) }] : []; });
+    if (options.length) out.sketchStyles = { default: str(s.default, 20) ?? "paper", title: str(s.title, 60), options };
+  }
+  return out;
+}
+
+/** The ingredients ticked now: the person's, else the look's defaults. Only Real and Whiteboard have them. */
+export function ingredientsOf(choice: LookChoice, caps: LooksCaps): string[] | null {
+  const c = caps.ingredients;
+  if (!c || !c.looks.includes(choice.look)) return null;
+  return choice.ingredients ?? c.defaults[choice.look] ?? [];
+}
+/** Ticking an ingredient. The last one cannot be turned off; the person's own media is locked on while media is attached (`ctx.photos`). Sketch alone is Whiteboard, anything with a stock one Real or a mix (the server decides). */
+export function toggleIngredient(choice: LookChoice, id: string, caps: LooksCaps, ctx: LookContext = { photos: false, deck: false }): LookChoice {
+  const now = ingredientsOf(choice, caps), opt = caps.ingredients?.options.find((o) => o.id === id);
+  if (!now || !opt || !opt.available || (opt.lockedWithMedia && ctx.photos)) return choice;
+  const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+  return next.length ? { ...choice, ingredients: next } : choice;
+}
+export function chooseSketchStyle(choice: LookChoice, id: string, caps: LooksCaps): LookChoice {
+  return caps.sketchStyles?.options.some((o) => o.id === id) ? { ...choice, sketch_style: id } : choice;
+}
+export const showsSketchStyle = (choice: LookChoice, caps: LooksCaps): boolean => choice.look === "whiteboard" || !!ingredientsOf(choice, caps)?.includes("sketch");
 
 function parseCast(raw: any): CastCaps | null {
   if (!raw || typeof raw !== "object" || raw.available === false || !Array.isArray(raw.members)) return null;
@@ -141,7 +181,10 @@ export function normalizeChoice(choice: LookChoice | null | undefined, caps: Loo
     if (known.length) cast = known;
   }
   const extras = [...new Set(Array.isArray(choice.extras) ? choice.extras : [])].filter((id) => o.extras.some((e) => e.id === id && e.available));
-  return { choice: { look: o.id, cast, extras }, reset: null };
+  const ing = caps.ingredients && caps.ingredients.looks.includes(o.id) && Array.isArray(choice.ingredients)
+    ? [...new Set(choice.ingredients)].filter((id) => caps.ingredients!.options.some((x) => x.id === id && x.available)) : [];
+  const style = choice.sketch_style && caps.sketchStyles?.options.some((x) => x.id === choice.sketch_style) ? choice.sketch_style : undefined;
+  return { choice: { look: o.id, cast, extras, ...(ing.length ? { ingredients: ing } : {}), ...(style ? { sketch_style: style } : {}) }, reset: null };
 }
 
 /** Choosing a tile. Returns the same choice when the tile cannot be chosen (locked, hidden). Cast and extras start again at their defaults for another look. */
@@ -172,10 +215,11 @@ export function toggleExtra(choice: LookChoice, id: string, caps: LooksCaps): Lo
 
 // ---------------------------------------------------------------- what is sent
 /** The keys for `generate` and for `options` of `brief`: nothing at all on Auto; `look`; `cast` only as a list of ids; `extras` only when one is on. */
-export function lookRequest(choice: LookChoice | null | undefined, caps: LooksCaps | undefined, ctx: LookContext = { photos: false, deck: false }): { look?: string; cast?: string[]; extras?: string[] } {
+export function lookRequest(choice: LookChoice | null | undefined, caps: LooksCaps | undefined, ctx: LookContext = { photos: false, deck: false }): { look?: string; cast?: string[]; extras?: string[]; ingredients?: string[]; sketch_style?: string } {
   const c = normalizeChoice(choice, caps, ctx).choice;
   if (c.look === "auto") return {};
-  return { look: c.look, ...(Array.isArray(c.cast) && c.cast.length ? { cast: c.cast } : {}), ...(c.extras.length ? { extras: c.extras } : {}) };
+  const sketch = c.look === "whiteboard" || !!c.ingredients?.includes("sketch");   // R359: ingredients and the style are sent only when the person picked them
+  return { look: c.look, ...(Array.isArray(c.cast) && c.cast.length ? { cast: c.cast } : {}), ...(c.extras.length ? { extras: c.extras } : {}), ...(c.ingredients?.length ? { ingredients: c.ingredients } : {}), ...(sketch && c.sketch_style ? { sketch_style: c.sketch_style } : {}) };
 }
 
 // ---------------------------------------------------------------- what the pill and the hints say

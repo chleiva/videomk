@@ -250,7 +250,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     poly_notes = polyglot_mod.note_texts(poly) if poly is not None and not poly.speakers else []
     # R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md): a general video may have hand-drawn board scenes. The decision is data (the knob, the look, the length, no own media): the planner then reads
     # one more line in its scene menu, and the whiteboard policy of this video lets `whiteboard` scenes through without making it a whiteboard video (no paper theme, no board for every beat).
-    boards_ok = board_scenes.offered(look=direction.look, minutes=minutes, own=own, deck=bool((options or {}).get("deck")) or "deck-explainer" in skill_ids, speakers=bool(poly is not None and poly.speakers))
+    boards_ok = board_scenes.offered(look=direction.look, minutes=minutes, own=own, deck=bool((options or {}).get("deck")) or "deck-explainer" in skill_ids, speakers=bool(poly is not None and poly.speakers), mix=direction.mix)   # R359: a MIX (sketch with real ingredients) offers the board whatever the knob says, with the person's own media too
     if boards_ok:
         wpolicy = whiteboard_policy.Policy(False, wpolicy.reason, flag=wpolicy.flag, aspect=wpolicy.aspect, scenes=True)
     if wpolicy.allowed or boards_ok:
@@ -260,7 +260,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
 
     written_from = [notes]
     aspect = (options or {}).get("aspect") or "16:9"
-    rate = plan_mod.DEFAULT_MAX_IMAGES_PER_MINUTE if max_images_per_minute is None else min(plan_mod.MAX_IMAGES_PER_MINUTE, max(0.0, float(max_images_per_minute)))
+    rate = plan_mod.image_rate(max_images_per_minute)   # R359: the same number as before unless the stock_images_per_minute knob is on
     case = prompts.case_from_v2(direction=direction, vpolicy=vpolicy, options=options, minutes=minutes, allow_clips=info["mode"] != "web", max_images_per_minute=max_images_per_minute,
                                 photos=photos, video_assets=video_assets, language=language)
     if case.short and code_topic(prompt, skill_ids):
@@ -416,7 +416,12 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
     elif boards_ok:   # R317: the board scenes of a general video: limits, layout, ties, the same score and repairs; a board that cannot be shown becomes a normal scene (never a failed video)
         warnings = [w for w in warnings if "whiteboard twice in a row" not in w]
-        warnings += board_scenes.finish(plan, wpolicy, minutes, review=lambda: hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions))
+        warnings += board_scenes.finish(plan, wpolicy, minutes, review=lambda: hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions),
+                                        mix=direction.mix, open_ok=direction.mix_open)
+    if direction.sketch_style or direction.mix:   # R359: the sketch style (paper | night | neon) on every board of the video; paper is today's board, untouched
+        n_styled = art_direction.apply_sketch_style(plan, direction.sketch_style)
+        if direction.mix:
+            plan.setdefault("look", {})["mix"] = art_direction.mix_report(plan)
     if photos:
         warnings += media_plan.fit_photo_sequences(plan)   # (a photo of a moment is on screen at least 1.2 s: what a scene is too short for is reported, not flashed)
     if photos:   # R246 hard guard: a request with the person's photos whose finished plan shows none of them (nor a clip) is a planning defect: repaired here, before the render, never shipped

@@ -23,6 +23,8 @@ class Case:
     language: str = "en"
     own_only: bool = False              # own media only (R194, docs/OWN_MEDIA_ONLY.md): no stock photographs, no stock footage
     keep: Tuple[str, ...] = ()          # scene types the short-form filter must keep in the menu (WP3: `code` for a coding topic under a minute)
+    board_mix: bool = False             # R359: a MIX video (sketch + real ingredients): the board scenes have the mix limits and code promotes beats to boards (engine/board_scenes.py)
+    mix_open: bool = False              # R359: a mix video whose first scene may be a sketch (the topic is an explanation: art_direction.mix_opens_with_sketch)
     board_scenes: bool = False          # real look: a hand-drawn board is one of the scene types of the menu (R317, engine/board_scenes.py)
 
     @property
@@ -38,7 +40,11 @@ def case_from_v2(*, direction: Any = None, vpolicy: Any = None, options: Optiona
     look = getattr(direction, "look", "real") or "real"
     per_minute = 10.0 if max_images_per_minute is None else float(max_images_per_minute)
     own_only = o.get("own_media_only") is True
-    return Case(look=look, aspect=aspect, short=float(minutes) < SHORT_FORM_MINUTES - 1e-9, images=per_minute > 0 and not own_only, clips=bool(allow_clips) and not own_only, photos=bool(photos), video_clips=bool(video_assets),
+    ings = getattr(direction, "ingredients", None)   # R359: the ingredients the person picked (None = not chosen: today's behaviour); an ingredient left out is not offered in the menu
+    stock_photos = ings is None or "stock_photo" in ings
+    stock_videos = ings is None or "stock_video" in ings
+    return Case(look=look, aspect=aspect, short=float(minutes) < SHORT_FORM_MINUTES - 1e-9, images=per_minute > 0 and not own_only and stock_photos, clips=bool(allow_clips) and not own_only and stock_videos,
+                photos=bool(photos), video_clips=bool(video_assets), board_mix=bool(getattr(direction, "mix", False)), mix_open=bool(getattr(direction, "mix_open", False)),
                 own_only=own_only,
                 cartoon_scenes=bool(vpolicy is not None and getattr(vpolicy, "allowed", False) and getattr(vpolicy, "candidates", None)),
                 cast=tuple(getattr(direction, "cast", ()) or ()), conversation=bool(getattr(direction, "conversation", False)), board=bool(getattr(direction, "board", False)), language=language)
