@@ -1,0 +1,26 @@
+/* R340: the credits confirmation (components/app/CreditConfirm.tsx). Same slot, same height class and the same surface as the composer capsule: nothing around it moves.
+   Tokens only. The bar drains left to right with ease-linear; the number settles in once. Reduced motion: no bar, no settle, a number that changes once a second. */
+.credit-confirm { display: grid; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-4) var(--space-5) var(--space-3); border-radius: var(--radius-card); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--outline); animation: vmk-cc-in var(--dur-insert) var(--ease); }
+.cc-main { display: grid; gap: var(--space-1); min-width: 0; }
+.cc-title { margin: 0; font-size: var(--fs-title3); font-weight: 700; line-height: var(--lh-snug); letter-spacing: var(--track-title); color: var(--text); font-variant-numeric: tabular-nums; }
+.cc-count { display: inline-block; animation: vmk-cc-settle var(--dur-insert) var(--ease); }
+.cc-sub, .cc-extra { margin: 0; font-size: var(--fs-subhead); line-height: var(--lh-snug); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.cc-sub { min-height: 1.3em; }
+.cc-bar { height: 0.25rem; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }
+.cc-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end)); transform-origin: left center; transition: transform 120ms linear; will-change: transform; }
+.cc-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
+.cc-pause { color: var(--text-secondary); background: transparent; margin-right: auto; padding-inline: var(--space-2); font-weight: 600; }
+.cc-pause:hover { color: var(--text); }
+.credit-confirm:focus-within .cc-bar > span { opacity: 0.55; }   /* paused by focus: the bar rests */
+.credit-confirm[data-phase="paused"] .cc-bar > span { opacity: 0.55; }
+.credit-confirm.is-short { background: var(--warning-container); box-shadow: inset 0 0 0 1px var(--outline); }
+.credit-confirm.is-short .cc-title { color: var(--text); }
+.credit-confirm.is-short .cc-sub { color: var(--text); opacity: 0.8; }
+@keyframes vmk-cc-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes vmk-cc-settle { from { opacity: 0; transform: scale(0.94); } }
+@media (prefers-reduced-motion: reduce) {
+  .credit-confirm { animation: vmk-fade var(--dur-reduced) linear; }
+  .cc-count { animation: none; }
+  .cc-bar > span { transition: none; }
+}
+@media (max-width: 30rem) { .cc-actions { display: grid; grid-template-columns: 1fr 1fr; } .cc-pause { grid-column: 1 / -1; order: 3; margin: 0; } .cc-actions > .btn-primary { order: 2; } }
