@@ -44,7 +44,45 @@ def clean_catalog(raw: Any) -> List[Dict[str, Any]]:
             secs = 0.0
         out.append({"id": t["id"], "title": str(t.get("title") or t["id"])[:60], "description": " ".join(str(t["description"]).split())[:400],
                     "mood": [str(m)[:20] for m in (t.get("mood") or [])][:5], "energy": min(5, max(1, int(t.get("energy") or 3))),
-                    "bpm": int(t["bpm"]) if str(t.get("bpm", "")).isdigit() else None, "key": str(t.get("key") or "")[:12], "seconds": round(secs, 1)})
+                    "bpm": int(t["bpm"]) if str(t.get("bpm", "")).isdigit() else None, "key": str(t.get("key") or "")[:12], "seconds": round(secs, 1),
+                    **_analysis(t)})
+    return out
+
+
+def _analysis(t: Dict[str, Any]) -> Dict[str, Any]:
+    """R342: the optional offline analysis of a track (scripts/music_analyze.py): `beats` and `downbeats` (seconds in the track), `drops` ([{t, jump_db}]), `lufs`, `bpm_exact`, `good_for` tags.
+    Anything malformed is dropped (a track without analysis still works: it just has no beat grid)."""
+    out: Dict[str, Any] = {}
+
+    def times(key: str) -> Optional[List[float]]:
+        v = t.get(key)
+        if not isinstance(v, list) or not v or len(v) > 2000:
+            return None
+        try:
+            f = [round(float(x), 3) for x in v]
+        except (TypeError, ValueError):
+            return None
+        return f if all(0.0 <= a < b for a, b in zip(f, f[1:])) or len(f) == 1 else None
+
+    for k in ("beats", "downbeats"):
+        v = times(k)
+        if v:
+            out[k] = v
+    drops = []
+    for d in (t.get("drops") or [])[:12] if isinstance(t.get("drops"), list) else []:
+        try:
+            drops.append({"t": round(float(d["t"]), 2), "jump_db": round(float(d.get("jump_db", 0)), 1)})
+        except (KeyError, TypeError, ValueError):
+            continue
+    if drops:
+        out["drops"] = drops
+    for k in ("lufs", "bpm_exact"):
+        try:
+            out[k] = round(float(t[k]), 1)
+        except (KeyError, TypeError, ValueError):
+            pass
+    if isinstance(t.get("good_for"), list):
+        out["good_for"] = [str(g)[:16] for g in t["good_for"]][:6]
     return out
 
 
