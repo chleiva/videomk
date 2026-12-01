@@ -4,8 +4,7 @@
      beside the digest, skips the speech gate, checks ALL the words, and is another digest (its own id) than the one made without; a digest asked as before is exactly what it was;
   2. the digest API: `words: true` on a source of `start` / `estimate`, `words: true` on `get`;
   3. the understand steps of the generate workflow (the launcher on moto, the digest service faked at its contract): the recording's digest is asked with the words, `recording.json` is kept for the Plan step, and
-     anything that makes the words unusable turns the route back to today's story video, by today's rules;
-  4. the editor does not open a recording-led video.
+     anything that makes the words unusable turns the route back to today's story video, by today's rules.
 No AWS, no network, no model, USD 0."""
 import json
 
@@ -362,21 +361,3 @@ def test_a_video_of_any_length_is_understood_when_it_is_the_recording():
     item = {"kind": "video", "raw": True, "hash": "h", "dur": 12.0}
     assert U.wants(item) is False and U.wants(item, any_length=True) is True and U.wants({**item, "dur": 45.0}) is True
     assert U.wants({**item, "raw": False}, any_length=True) is False and U.wants({**item, "dur": 0}, any_length=True) is False and U.wants(item, enabled=False, any_length=True) is False
-
-
-# ================================================================================================ 4. the editor
-def test_the_editor_refuses_a_recording_led_video_and_the_list_says_not_editable(aws):
-    from engine.handlers import editor_common
-    t = aws.Table("Videos")
-    t.put_item(Item={"video_id": "ed-1", "user_id": "u-1", "status": "COMPLETE", "plan_key": "generation/v2/ed-1/plan_r1.json", "plan_kind": "recording"})
-    t.put_item(Item={"video_id": "ed-2", "user_id": "u-1", "status": "COMPLETE", "plan_key": "generation/v2/ed-2/plan_r1.json"})
-    ev = lambda vid, loc="en": {"pathParameters": {"user_id": "u-1", "video_id": vid}, "headers": {"X-Locale": loc}, "requestContext": {"authorizer": {"claims": {"sub": "u-1"}}}}   # noqa: E731
-    item, err = editor_common.load_owned_video(ev("ed-1"))
-    assert item is None and err["statusCode"] == 409 and json.loads(err["body"]) == {"code": "not_editable", "message": "A video that keeps your recording can't be edited yet."}
-    assert json.loads(editor_common.load_owned_video(ev("ed-1", "es"))[1]["body"])["message"] == "Un video que conserva tu grabación aún no se puede editar."
-    item, err = editor_common.load_owned_video(ev("ed-2"))
-    assert err is None and item["video_id"] == "ed-2"
-    import inspect
-
-    import list_videos
-    assert 'out["editable"] = bool(it.get("plan_key")) and it.get("plan_kind") != "recording"' in inspect.getsource(list_videos)

@@ -92,8 +92,9 @@ def _num(v: Any) -> Optional[float]:
 
 
 def wants_recording(edit: Optional[Dict[str, Any]]) -> bool:
-    """Does the request ask to keep the recording as the video? `spine: recording`; or no spine named and `voice: own` (no generated narration is only possible with the recording as the video). `spine: story` never."""
-    return bool(edit) and (edit.get("spine") == "recording" or (edit.get("spine") is None and edit.get("voice") == "own"))
+    """Does the request ask to keep the recording as the video? `spine: recording`; or no spine named and `voice: own` (no generated narration is only possible with the recording as the video) or a `dub` (a second
+    voice over what the person says is a voice over their recording; the live reading of "dub my recording" left the spine unnamed once in 24: backend/scripts/edit_intent_eval_r314.py). `spine: story` never."""
+    return bool(edit) and (edit.get("spine") == "recording" or (edit.get("spine") is None and (edit.get("voice") == "own" or bool(edit.get("dub")))))
 
 
 def _story(why: str, note: Optional[str] = None) -> Dict[str, Any]:

@@ -253,3 +253,13 @@ def for_deck(result: Dict[str, Any], deck_minutes: float, *, plan_max_minutes: O
             lower = next((c for c in steps_down(final)[1:] if not afford(c / 60.0)), None)
             final, capped = (lower if lower is not None else FLOOR_S), why
     return {**result, "reason": "deck", "minutes": round(final / 60.0, 4), "seconds": int(round(final)), "recommended_minutes": round(rec / 60.0, 4), "capped_by": capped}
+
+
+def for_recording(result: Optional[Dict[str, Any]], seconds: float) -> Dict[str, Any]:
+    """R314, a recording-led video (the request keeps the person's recording as the video: common/edit_intent.resolve): its length is the recording's own, exactly, whatever Auto would recommend for a story made
+    from it; it is never rounded, shortened to a plan or to a balance here (a recording cannot be shortened in slice 1: the plan and the balance are checked like for a length the person chose). `result`: the Auto
+    result it replaces (its facts are kept), or None."""
+    s = round(float(seconds), 2)
+    base = dict(result or {})
+    return {**base, "enabled": base.get("enabled", True), "reason": "recording", "minutes": round(s / 60.0, 4), "seconds": int(math.ceil(s - EPS)), "recommended_minutes": round(s / 60.0, 4), "capped_by": None, "nudge": None,
+            "asked_seconds": None}

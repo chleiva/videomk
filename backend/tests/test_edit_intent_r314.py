@@ -60,6 +60,14 @@ def test_own_voice_with_no_spine_named_keeps_the_recording():
     assert EI.resolve({"voice": "own"}, {}, media(VID))["route"] == "recording"
 
 
+def test_a_dub_with_no_spine_named_keeps_the_recording_and_a_story_spine_still_wins():
+    r = EI.resolve({"voice": "both", "dub": {"language": "en"}}, {}, media(VID))                                # the live reading of "dub my recording in English" (edit_intent_eval_r314.py, case 9)
+    assert r["route"] == "recording" and r["layers"] == {"captions": {"language": "en"}} and r["note"] == "dub_later"
+    assert EI.resolve({"dub": {"language": "en"}}, {}, media(VID))["route"] == "recording"
+    assert EI.resolve({"spine": "story", "dub": {"language": "en"}}, {}, media(VID))["route"] == "story"
+    assert EI.wants_recording(EI.clean({"captions": {"language": "en"}})) is False and EI.wants_recording(EI.clean({"voice": "both"})) is False
+
+
 @pytest.mark.parametrize("m,why,note", [
     (media(), "no_video", "attach"),
     (media(photos=4), "no_video", "attach"),
