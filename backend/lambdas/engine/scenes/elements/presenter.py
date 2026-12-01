@@ -362,7 +362,7 @@ QUIET_S = 0.36       # a scene that follows another one of the same character fa
 CARD_PAD = 36.0      # design units of empty margin inside a card: a hand may come over the card's edge this far, never over its text (a board or a picture: 0)
 
 
-def rooms(lay: Dict[str, Any], fig: Optional[Dict[str, Any]], geom: Any, size: float, frame_w: float, pad: float = CARD_PAD) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+def rooms(lay: Dict[str, Any], fig: Optional[Dict[str, Any]], geom: Any, size: float, frame_w: float, pad: float = CARD_PAD, strict: bool = False) -> Tuple[Tuple[float, float], Tuple[float, float]]:
     """How far each hand of a figure may go outward from its shoulder, in the rig's units -> (held, on the way), each (left, right).
     held: before the hand would cover the card's text or the board, another figure, or leave the picture. on the way: the same without the picture's edge
     (a hand may leave the picture for a few frames as it swings up). Content above the figures (the tall and square layouts) is in nobody's way."""
@@ -371,6 +371,9 @@ def rooms(lay: Dict[str, Any], fig: Optional[Dict[str, Any]], geom: Any, size: f
     ground = fig["ground"] if fig else lay["ground"]
     edge = [0.0 - 0.15 * geom.hand * u, frame_w + 0.15 * geom.hand * u]          # finger tips may touch the picture's edges
     lim = [-1e9, 1e9]
+    if strict:   # R306 motion v2 (seen in the first real videos): a hand stays INSIDE the picture, held and on its way (CL.HAND_EDGE of the width from each edge), and off a neighbour's whole
+        edge = [CL.HAND_EDGE * frame_w, frame_w - CL.HAND_EDGE * frame_w]      # silhouette (its arm at rest included), not only off its body
+        lim = list(edge)
     x0, y0, x1, y1 = lay["content"]
     if x1 > x0 and y1 > ground - 215.0 * u:                                      # the content reaches down to where hands work (beside the figure, not above it)
         if x1 <= x:
@@ -380,11 +383,14 @@ def rooms(lay: Dict[str, Any], fig: Optional[Dict[str, Any]], geom: Any, size: f
     for o in lay.get("figures") or []:
         if fig is None or o is fig:
             continue
+        if o.get("off"):
+            continue
+        keep_l, keep_r = (46.0, 46.0) if not strict else tuple((v + CL.HAND_GAP) * CAST.get(o["character"], {}).get("size", 1.0) for v in CH.SIL.get(o["character"], (58.0, 58.0)))
         if o["x"] < x:
-            lim[0] = max(lim[0], o["x"] + 46.0 * o["ppu"])
+            lim[0] = max(lim[0], o["x"] + keep_r * o["ppu"])
         else:
-            lim[1] = min(lim[1], o["x"] - 46.0 * o["ppu"])
-    sway = 5.0                                                                    # the body shifts its weight and leans: the hand goes with it
+            lim[1] = min(lim[1], o["x"] - keep_l * o["ppu"])
+    sway = 9.0 if strict else 5.0                                                                    # the body shifts its weight and leans: the hand goes with it
     sl, sr = x - geom.shoulder_x * u, x + geom.shoulder_x * u
     way = (max(8.0, (sl - lim[0]) / u - sway), max(8.0, (lim[1] - sr) / u - sway))
     held = (min(way[0], max(8.0, (sl - edge[0]) / u - sway)), min(way[1], max(8.0, (edge[1] - sr) / u - sway)))
@@ -451,7 +457,8 @@ def _layout_v2(props: Dict[str, Any], ctx: SceneCtx) -> Optional[Dict[str, Any]]
             if bd not in sz_mod.DRAWN:   # (a drawn ground is ground everywhere under its line)
                 on_ground = lambda x, y, ppu: sz_mod.feet_on_ground(bd, fr.aspect, x / fr.W, min(y / fr.H, 0.9999), sp.foot_half(ppu, fr.aspect))   # noqa: E731
     others = [c for c in (props.get("prev_speaker"), props.get("next_speaker")) if c in cast and c != props.get("character")]
-    scene = {"cast": cast, "speaker": props.get("character"), "kind": "picture" if kind == "media" else kind, "side": props.get("side"), "heading": props.get("heading"), "points": props.get("points"),
+    scene = {"cast": cast, "speaker": props.get("character"), "kind": "picture" if kind == "media" else kind, "side": props.get("side"),
+             "heading": props.get("fit_heading") or props.get("heading"), "points": props.get("fit_points") or props.get("points"),   # (the largest card of this run of list scenes: presenter_policy.link)
              "partner": others[0] if others else None}
     # The feet stand just above the captions when the backdrop's ground holds them THERE (the stage plan's line was made for the old caption place; a platform with no overlay and one-line
     # captions leave room under it); if it does not: on the stage plan's own line.
@@ -731,7 +738,7 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
     k = cv.im.width / 2.0 / cv.W
     try:
         ch = vp.load_cached(cid, round(lay["ppu"] * k, 4), CAST[cid]["size"])
-        room = rooms(lay, fig, ch.g, CAST[cid]["size"], cv.W, 0.0 if (props.get("board") or props.get("asset") or _media_on_board(props)) else CARD_PAD)
+        room = rooms(lay, fig, ch.g, CAST[cid]["size"], cv.W, 0.0 if (props.get("board") or props.get("asset") or _media_on_board(props)) else CARD_PAD, strict=style == "v2")
         perf = performance(props, dur, lay["lift"], lay["side"], cid, fig["slot"], fig["toward"], fig["content_side"], room=room, geom=ch.g, style=style) if fig else performance(props, dur, lay["lift"], lay["side"], room=room, geom=ch.g, style=style)
         pose, ex = perf.pose(lt, ch.g)
         if ex["alpha"] <= 0.003:
@@ -1072,7 +1079,10 @@ def _moving(lay: Dict[str, Any], props: Dict[str, Any], lt: float, ctx: SceneCtx
     """`lay` with its characters on the way from where they stood in the scene before (`prev_stage`, written by presenter_policy.link for layout v2). Only x, ground and the drawn size move;
     the performance, the hands' free room and the content are those of THIS scene from its first frame."""
     try:
-        old = layout(_sanitize({**props["prev_stage"], **({"talk": True} if not any(props["prev_stage"].get(k) for k in ("heading", "points", "chart", "board", "photo", "photos", "user_clip", "image_query")) else {})}), ctx)
+        ps = props["prev_stage"]
+        old_props = {**_sanitize({**ps, **({"talk": True} if not any(ps.get(k) for k in ("heading", "points", "chart", "board", "photo", "photos", "user_clip", "image_query")) else {})}),
+                     **{k: ps[k] for k in ("fit_points", "fit_heading", "prev_speaker", "next_speaker") if k in ps}}
+        old = layout(old_props, ctx)
     except (ValueError, KeyError, TypeError):
         return lay
     figs = CL.blend_figures(_as_figures(old, props["prev_stage"]), _as_figures(lay, props), CL.move_weight(lt))

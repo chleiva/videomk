@@ -426,6 +426,99 @@ def test_the_renderer_and_the_chunk_hash_know_the_platform_of_a_v2_video():
     assert r1.frame.caption["bottom"] == 1600 and r1.frame.caption["max_lines"] == 2                  # a v1 video: where its captions always were
 
 
+# ============================================================================= 3d. the four faults of the first real videos (1 Dec): hands in the frame, hands off the neighbour, head room, scale lock
+def _hand_tips(fig, home, props, fr, dur=9.0, text=LINE):
+    """x of both hand tips (design units) of a figure over a spoken line, as the presenter would draw it under v2."""
+    cid = fig["character"]
+    ch = vp.load_cached(cid, 1.0, el.CAST[cid]["size"])
+    u = fig["ppu"] * el.CAST[cid]["size"]
+    l2 = {**home, "x": fig["x"], "ppu": fig["ppu"], "ground": fig["ground"], "lift": 0.0, "side": "left" if fig.get("content_side", 1) > 0 else "right"}
+    room = el.rooms(l2, fig if home.get("figures") else None, ch.g, el.CAST[cid]["size"], fr.W, el.CARD_PAD, strict=True)
+    p = {**props, "speech": [list(w) for w in align.estimate_words(text, dur - 1.0, lead=0.4)], "enter": False, "seed": 0.3, "at": 0.0}
+    perf = el.performance(p, dur, 0.0, l2["side"], cid, fig.get("slot", 0), fig.get("toward", 0.0), fig.get("content_side", 1), room=room, geom=ch.g, style="v2")
+    reach = getattr(ch.g, "reach", ch.g.hand * 1.15)
+    out = []
+    for i in range(int(dur * 15)):
+        pose, _ = perf.pose(i / 15.0, ch.g)
+        sk = vp.solve(ch.g, pose)
+        out += [fig["x"] + (sk["wrists"][k][0] + sk["hand_dir"][k][0] * reach) * u for k in (0, 1)]
+    return out, len(perf.gestures)
+
+
+@pytest.mark.parametrize("aspect,platform", (("9:16", "other"), ("9:16", "tiktok"), ("16:9", "other"), ("1:1", "other"), ("4:5", "other")))
+def test_fault_1_and_2_a_hand_never_leaves_the_picture_and_never_reaches_over_a_neighbour(aspect, platform):
+    fr = CL.stage_frame(Frame.parse(aspect, "1080p"), platform)
+    ctx = SimpleNamespace(frame=fr, captions=True, top=fr.margin_top, bottom=fr.content_bottom(True), box=fr.box(True), cartoon_media_layout=None, cartoon_layout="v2")
+    made = 0
+    for n in (1, 2, 3):
+        for kind in ("talk", "text"):
+            for text in (LINE, LINE2):
+                for sp in CASTS[n]:
+                    props = {**_props(kind, n, sz.PROC_ID), "character": sp}
+                    lay = el.layout(props, ctx)
+                    figs = el._as_figures(lay, props)
+                    me = next(f for f in figs if f["character"] == sp)
+                    tips, g = _hand_tips(me, lay, props, fr, text=text)
+                    made += g
+                    assert min(tips) >= 0.0 and max(tips) <= fr.W, (aspect, n, kind, sp, lay["layout_id"], min(tips), max(tips))     # inside the picture, always
+                    for o in figs:
+                        if o is me or o.get("behind") or me.get("behind"):
+                            continue                                                                  # (depth: the speaker stands in front of the listener by design)
+                        body = 40.0 * o["ppu"] * el.CAST[o["character"]]["size"]
+                        if o["x"] > me["x"]:
+                            assert max(tips) <= o["x"] - body, (aspect, n, kind, sp, o["character"], max(tips), o["x"] - body)
+                        else:
+                            assert min(tips) >= o["x"] + body, (aspect, n, kind, sp, o["character"], min(tips), o["x"] + body)
+    assert made > 20
+    el.release()
+
+
+@pytest.mark.parametrize("cid", sorted(el.CAST))
+def test_fault_3_the_tallest_part_of_every_character_stays_clear_of_the_card_above_it(cid):
+    """Drawn for real over a spoken line with v2 motion: the highest pixel of the character (ear tufts, hair, a raised hand) is never above its measured height + HEAD_ROOM, which is where a
+    card over the characters ends (less GAP_Y)."""
+    from PIL import Image
+    size, ppu = el.CAST[cid]["size"], 1.5
+    pr = vp.load(cid, ppu, size)
+    perf, _ = _perf(cid, "v2")
+    top = 0.0
+    for i in range(0, 270, 4):
+        im = Image.new("RGBA", (640, 760), (0, 0, 0, 0))
+        pose, _ = perf.pose(i / 30.0, pr.g)
+        pr.draw(im, 320, 720, pose)
+        top = max(top, (720 - im.getbbox()[1]) / pr.ppu)
+    assert top <= CH.ABOVE[cid] + CL.HEAD_ROOM / size, (cid, top, CH.ABOVE[cid])
+    other = "owl" if cid != "owl" else "fox"
+    g = CL.layout_for({"cast": [cid, other], "speaker": cid, "kind": "text", "heading": HEAD, "points": POINTS}, "9:16", platform="other")
+    assert g["arrangement"] == "stack"
+    f = g["figures"][0]
+    assert g["content"][3] <= f["ground"] - top * f["ppu"] * size - CL.GAP_Y * 1920 + 1.0                # the card ends a clear gap above the highest it ever gets
+
+
+def test_fault_4_a_card_that_gains_a_point_does_not_resize_the_characters():
+    from engine import presenter_policy as pp
+    mk = lambda i, sp, extra, cast=None: {"id": f"s{i}", "type": "presenter", "start": 4.0 * i, "duration": 4.0, "words": [],  # noqa: E731
+                                           "props": E.sanitize({"character": sp, "cast": cast or CASTS[2], "backdrop": sz.PROC_ID, **extra})}
+    scenes = [mk(0, "fox", {"heading": HEAD, "image_query": "sea", "asset": "x.jpg"}), mk(1, "owl", {"heading": HEAD, "points": POINTS[:1]}), mk(2, "fox", {"heading": HEAD, "points": POINTS[:2]}),
+              mk(3, "owl", {"heading": HEAD, "points": POINTS[:4]}), mk(4, "fox", {"heading": "Rain per month", "chart": {"labels": ["a", "b"], "values": [1, 2]}}), mk(5, "owl", {"heading": HEAD, "points": POINTS[:2]})]
+    pp.link(scenes, None)
+    assert all("fit_points" not in s["props"] for s in scenes)                                       # v1: nothing
+    pp.link(scenes, None, stage_v2=True)
+    assert [s["props"].get("fit_points") for s in scenes] == [None, POINTS, POINTS, POINTS, None, None]   # one run of three list scenes; the chart ends it; a list alone is its own
+    for aspect, platform in (("9:16", "other"), ("9:16", "tiktok"), ("1:1", "other"), ("4:5", "other"), ("16:9", "other")):
+        fr = CL.stage_frame(Frame.parse(aspect, "1080p"), platform)
+        ctx = SimpleNamespace(frame=fr, captions=True, top=fr.margin_top, bottom=fr.content_bottom(True), box=fr.box(True), cartoon_media_layout=None, cartoon_layout="v2")
+        lays = [el.layout(s["props"], ctx) for s in scenes[1:4]]
+        # (in `depth` the one who speaks is larger by design: the SPEAKER's size and the listener's size are each the same in all three; elsewhere they are one size)
+        assert len({round(max(f["ppu"] for f in l["figures"]), 6) for l in lays}) == 1 and len({round(min(f["ppu"] for f in l["figures"]), 6) for l in lays}) == 1, (aspect, platform)
+        assert len({tuple(round(v, 3) for v in l["content"]) for l in lays}) == 1                        # and the card keeps its place and size
+        moved = el._moving(lays[1], scenes[2]["props"], 0.0, ctx)                                       # the scene before is rebuilt with the same lock: the move starts exactly there
+        assert all(abs(f["ppu"] * f.get("zoom", 1.0) - o["ppu"]) < 1e-6 for f in moved["figures"] for o in lays[0]["figures"] if o["character"] == f["character"])
+    other_cast = [mk(0, "fox", {"heading": HEAD, "points": POINTS[:1]}), mk(1, "bear", {"heading": HEAD, "points": POINTS}, ["bear", "cat"])]
+    pp.link(other_cast, None, stage_v2=True)
+    assert all("fit_points" not in s["props"] for s in other_cast)                                   # another cast: another run
+
+
 # ============================================================================= 4. the presenter element under v2
 def _props(kind, n, backdrop=None, side="left"):
     p = {"character": CASTS[n][0], "side": side, **({"cast": CASTS[n]} if n > 1 else {}), **({"backdrop": backdrop} if backdrop else {})}
