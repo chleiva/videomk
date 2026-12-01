@@ -7,7 +7,7 @@ Labels: **T** proved by a test here, **M** measured here on a laptop, **R** read
 ## 0. In ten lines
 
 1. A plan with `kind == "recording"` now goes through Timeline, Render chunks, Audio and Finalize. A plan without `kind` takes exactly the old path: 22 saved fixture plans give the same timelines and chunks, hash for hash (T).
-2. One render chunk is **one ffmpeg command** that reads the original in S3 through a signed link. The picture never enters Python.
+2. One render chunk is **one ffmpeg command** that reads the original: a copy in `/tmp` when it is small, else ranged S3 reads handed to ffmpeg on 127.0.0.1 (section 9.1; the first design, a signed link, failed on the arm64 functions). The picture never enters Python.
 3. A recording segment carries the **same SPS and PPS** as a segment of the Python frame renderer, at 720p, 1080p draft and 4K (T). The real join code stitches them: 660 of 660 frames, length within one frame, no decode error (T).
 4. Same encoder arguments are not enough for that. ffmpeg also writes the source's colour tags and pixel shape into the SPS. The chunk sets them to what the Python path gives, read from the running ffmpeg (section 5.4).
 5. Subtitles are drawn by `draw_captions` itself, on a band of the frame, twice (on black and on white); alpha comes from the difference. Exact to 3 levels of 255 (T).
@@ -86,7 +86,7 @@ Side finding, not fixed: `captions._pages_cache` is keyed by `id(words)`. In a w
 ### 5.1 The command
 
 ```
-ffmpeg [https only, 30 s timeout, CA file] -ss <src_start> -i <signed link>
+ffmpeg -ss <src_start> -i <local file | http://127.0.0.1:<port>/<token> (http only, 30 s timeout)>
        [-f rawvideo -pix_fmt rgba -s <band> -r 30 -i pipe:0]            # the caption strip, only when the chunk shows one
        -filter_complex <graph> -map [v] -an -frames:v <n>
        <media.segment_encoder_args(...)> out.ts
@@ -166,13 +166,30 @@ Nothing granted the engine functions the media bucket. Added `EngineV2.allow_rec
 * `s3:GetObject` on `arn:aws:s3:::<media bucket>/v/*/original.*` and `/v/*.mp4`, on the existing roles of `v2_render_chunk`, `v2_render_chunk_hd`, `v2_audio`, `v2_timeline`. Read only, no listing, no poster.
 * `MEDIA_BUCKET` on the same four.
 * Bare synth: **439 resources before, 439 after**; 43 policies before and after (M). Memory and time limits unchanged: 10,240 MB / 600 s, 4,096 / 600, 10,240 / 300 (T).
-* The signed link is made with the function's own role; ffmpeg reads by ranged requests. Presigning needs no extra right (the bucket is in the stack's region).
+* The render functions read the original with their own role (`HeadObject`, `GetObject`, both `s3:GetObject`); the audio and timeline steps make a signed link with theirs and ffmpeg reads by ranged requests. Presigning needs no extra right (the bucket is in the stack's region).
 
 ## 9. The layer's ffmpeg
 
 Read from the binaries in `backend/layers/engine_deps*/python/imageio_ffmpeg/binaries` (R): johnvansickle static build **7.0.2** for x86_64 and aarch64, `--enable-libx264 --enable-libx265 --enable-libzimg --enable-gnutls --enable-libdav1d`. The strings of `zscale`, `tonemap`, `overlay`, `gblur`, `tpad`, `loudnorm`, `colorspace` and the HEVC decoder are in both. The native HEVC decoder reads 10-bit.
 
 **Not done: running it.** Docker did not answer on this Mac, so every render here used Homebrew ffmpeg **7.1.1**. Same major version, same filters, but not the same binary. That is what `{"op": "recording_selftest"}` is for: invoke `v2_render_chunk_hd` with it after the deploy. It makes its own test source in `/tmp`, renders a recording chunk and a Python chunk, and answers `sps_equal`, `pps_equal`, the joined length, the filters and decoders present, the tags it found, ms per frame, and the same for a 10-bit HDR10 source. It costs a few seconds of one function. Passes here (T).
+
+### 9.1 The static ffmpeg cannot look a host name up on arm64 (found live, 1 Dec 2026)
+
+The first live render on QA failed: all 7 chunks on `v2_render_chunk_hd` (arm64) died in about 0.2 s with `[tcp] Failed to resolve hostname <bucket>.s3.eu-west-1.amazonaws.com: System error`. The build is linked statically against glibc, and a static glibc has no resolver of its own (it loads the system's at run time; on the arm64 runtime that fails). The x86 functions resolve the same name (the audio step read the same link in the same run). The self check did not see it because it only read a local file.
+
+**Fix (`engine/recording_source.py`): in the render functions ffmpeg never opens a host name.** Python reads the bytes with boto3, as for every other object:
+
+| Original | How | Why |
+|---|---|---|
+| up to 600 MB, and 300 MB stay free beside it | copied to `/tmp/recsrc` (one original at a time, named by a hash; found again by the cover and by a second try) | a local file is the input every test and the self check prove; the render functions have 1024 MB in `/tmp` |
+| larger (an original may be 20 GB) | `RangeServer`: an HTTP server on 127.0.0.1 inside the function; ffmpeg's ranged requests become ranged S3 reads (1 MB first, doubling to 16 MB, three tries each, `IfMatch` on the version) | ffmpeg reads only the index and the seconds of the chunk, exactly as it would from S3; a numeric address needs no lookup; nothing is written to disk |
+
+Rejected: copying every original whole (a 12 minute 4K recording is several GB, per chunk); cutting a byte range out of the container in Python (the index of a phone's file lies at its end; a wrong range decodes to garbage silently); an x86 render function (none exists with arm64 on; a new function is a new resource).
+
+The audio and timeline steps run on x86 and still read the signed link (proved live). `{"op": "recording_selftest"}` now also cuts its chunk through the window (it must give the very same segment; `ok` is false otherwise) and says `ffmpeg_dns` (information). **Invoke it on `v2_render_chunk_hd` after a deploy: it is the only proof that the arm64 ffmpeg reaches 127.0.0.1, and it costs nothing.**
+
+No error text and no log line of the recording path carries a signed link, a piece of one, or the person's id in a media path (`recording_source.redact`, applied before a text is shortened; a timeout is reported without its command).
 
 ## 10. Speed
 

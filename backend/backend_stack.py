@@ -608,6 +608,7 @@ class BackendStack(Stack):
             ready_aspects=str(self.node.try_get_context("readyAspects") or "16:9"), beta_aspects=str(self.node.try_get_context("betaAspects") or ""),
             ready_languages=str(self.node.try_get_context("readyLanguages") or "en,es"), intake_enabled=str(self.node.try_get_context("intakeEnabled") or "").lower() in ("1", "true"),
             ready_resolutions=ready_resolutions,
+            also=[v2.plan_fn],   # R314: the Plan step reads READY_ASPECTS (engine/format_options.ready_aspects) to shape a recording-led plan; without it a 9:16 recording was planned 16:9 (live check, 1 Dec 2026)
         )
         # what capabilities says about the looks of this stage (lambdas/capabilities_api.looks): the same three switches the engine functions get
         for ctx_key, env_key in (("vectorScenes", "VECTOR_SCENES"), ("bgAnimated", "BG_ANIMATED"), ("bgLoops", "BG_LOOPS"), ("whiteboard", "WHITEBOARD"), ("presenters", "PRESENTERS")):

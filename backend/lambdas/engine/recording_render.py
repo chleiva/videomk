@@ -5,7 +5,8 @@ A plan with `kind == "recording"` keeps a person's own recording as the video: t
 
   timeline   `build_timeline(plan)`: the spine (which part of which source plays when) is cut into `recording` scenes of about 10 s, one scene = one render chunk; the caption cues become
              pages (what is on screen at once) with the engine's own pagination and a two-line limit.
-  picture    `render_chunk`: ONE ffmpeg command per chunk, straight from the original in S3 (a signed link, ranged reads, nothing downloaded): seek, rotation, fit to the frame, constant
+  picture    `render_chunk`: ONE ffmpeg command per chunk, straight from the original (`source_local`: a copy in /tmp when it is small, else ranged S3 reads handed to ffmpeg over
+             127.0.0.1; the static ffmpeg of the arm64 render functions cannot look a host name up, engine/recording_source.py): seek, rotation, fit to the frame, constant
              30 fps, HDR to SDR when the source is HDR, the caption strip on top, and the encoder arguments of every other segment (`media.segment_encoder_args`), so the final stage
              joins these segments with the Python-drawn ones by stream copy. The picture is never decoded into Python and is encoded once.
   subtitles  `CaptionStrip`: transparent frames of the caption band, drawn by the engine's own caption code (`scenes/captions.draw_captions`: same font, box, safe area and word highlight),
@@ -15,7 +16,9 @@ A plan with `kind == "recording"` keeps a person's own recording as the video: t
              sample rate and bitrate as the final mix of every other video.
   cover      `cover_art`: a frame of the recording (never the "unknown scene" card the frame renderer would draw).
 
-Pure functions take everything as arguments; the functions that run ffmpeg take the place the source is read from (`source_url`: a signed https link, or a local path in tests).
+Pure functions take everything as arguments; the functions that run ffmpeg take the place the source is read from: `source_local` in the render functions (a local path or a
+127.0.0.1 address, never a host name), `source_url` (a signed https link) in the x86 audio and timeline steps, a local path in tests. No error text or log line carries a signed link
+(`recording_source.redact`).
 """
 import dataclasses
 import hashlib
@@ -34,6 +37,7 @@ import numpy as np
 from PIL import Image
 
 from . import media
+from .recording_source import excerpt, is_loopback, redact
 from .canvas import Canvas
 from .easing import ease_out_cubic, progress
 from .frame import Frame
@@ -112,6 +116,17 @@ def source_url(src: Dict[str, Any], video_id: str = "", user_id: str = "") -> st
     return awsio.presign(key, bkt=bucket, expires=SOURCE_URL_S)
 
 
+def source_local(src: Dict[str, Any], video_id: str = "", user_id: str = "") -> str:
+    """Where ffmpeg reads the checked original in a function whose ffmpeg cannot look a host name up (the arm64 render functions): a copy in /tmp when the file is small enough, else an
+    address on 127.0.0.1 behind which Python does ranged S3 reads (engine/recording_source.py). Read with the function's own role, like every other object."""
+    from . import awsio, recording_source
+
+    bucket, key = source_ref(src, video_id, user_id)
+    got = recording_source.open_source(awsio.s3(), bucket, key)
+    log.info("RECORDING_SOURCE how=%s mb=%.1f", got["how"], got["bytes"] / 1048576.0)
+    return str(got["src"])
+
+
 def is_url(src: Any) -> bool:
     return str(src).startswith("https://")
 
@@ -131,7 +146,10 @@ def _ca_file() -> Optional[str]:
 
 
 def input_args(src: str) -> List[str]:
-    """What goes in front of `-i <src>`: for a signed link, https only, a network timeout and the certificate bundle; nothing for a local file."""
+    """What goes in front of `-i <src>`: for a signed link, https only, a network timeout and the certificate bundle; for the window on 127.0.0.1 (recording_source.RangeServer), plain
+    http only and the same timeout; nothing for a local file."""
+    if is_loopback(src):
+        return ["-protocol_whitelist", "http,tcp", "-rw_timeout", "30000000"]
     if not is_url(src):
         return []
     ca = _ca_file()
@@ -176,8 +194,8 @@ def probe(src: str, timeout: int = 25) -> Optional[Dict[str, Any]]:
             return None
         return {"w": int(v["w"]), "h": int(v["h"]), "rotation": int(v.get("rotation") or 0), "fps": float(v.get("fps") or 0.0), "duration": float(facts.get("duration") or 0.0),
                 "has_audio": bool(facts.get("audio")), "color": parse_color(text)}
-    except Exception:   # noqa: BLE001
-        log.warning("RECORDING_PROBE_FAILED", exc_info=True)
+    except Exception as e:   # noqa: BLE001
+        log.warning("RECORDING_PROBE_FAILED %s: %s", type(e).__name__, redact(e)[:300])   # never the traceback: a timeout's own text holds the whole command, signed link included
         return None
 
 
@@ -784,8 +802,7 @@ def _run(cmd: Sequence[str], frames: Optional[Iterator[bytes]] = None, timeout: 
                 proc.kill()
         if rc != 0:
             err.seek(0)
-            text = err.read().decode("utf-8", "replace")
-            raise RuntimeError(f"ffmpeg {what} failed: {text[:300] + ' [...] ' + text[-400:] if len(text) > 800 else text}")
+            raise RuntimeError(f"ffmpeg {what} failed: {excerpt(err.read().decode('utf-8', 'replace'))}")
 
 
 def out_size_of(tl: Dict[str, Any], draft: bool = False) -> Tuple[int, int]:
@@ -836,9 +853,12 @@ def cover_art(tl: Dict[str, Any], source: str, timeout: int = 60) -> Image.Image
     t = cover_time(tl)
     cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *input_args(source), "-ss", f"{float(props['src_start']) + t:.3f}", "-i", source,
            "-filter_complex", picture_graph(props, w, h, int(tl.get("fps") or FPS), "pic") + ";[pic]scale=in_color_matrix=bt709:in_range=tv,format=rgb24[v]", "-map", "[v]", "-an", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]
-    proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"ffmpeg cover frame ran past {timeout} s") from None   # the timeout's own text holds the whole command
     if proc.returncode != 0 or not proc.stdout:
-        raise RuntimeError(f"ffmpeg cover frame failed: {proc.stderr[-400:].decode('utf-8', 'replace')}")
+        raise RuntimeError(f"ffmpeg cover frame failed: {excerpt(proc.stderr.decode('utf-8', 'replace'), 0, 400)}")
     return Image.open(io.BytesIO(proc.stdout)).convert("RGB")
 
 
@@ -875,10 +895,13 @@ def audio_graph(spine: Sequence[Dict[str, Any]], src_id: str, duration: float) -
 
 
 def _ff(cmd: Sequence[str], timeout: int, what: str) -> str:
-    proc = subprocess.run(list(cmd), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    try:
+        proc = subprocess.run(list(cmd), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"ffmpeg {what} ran past {timeout} s") from None   # the timeout's own text holds the whole command (a signed link in the audio step)
     text = proc.stderr.decode("utf-8", "replace")
     if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg {what} failed: {text[-600:]}")
+        raise RuntimeError(f"ffmpeg {what} failed: {excerpt(text, 0, 600)}")
     return text
 
 
@@ -894,8 +917,8 @@ def measure_loudness(wav: str, lufs: float, timeout: int = 120) -> Optional[Dict
         if not all(math.isfinite(v) for v in vals.values()):
             return None
         return vals
-    except Exception:   # noqa: BLE001
-        log.warning("RECORDING_LOUDNESS_MEASURE_FAILED", exc_info=True)
+    except Exception as e:   # noqa: BLE001
+        log.warning("RECORDING_LOUDNESS_MEASURE_FAILED %s: %s", type(e).__name__, redact(e)[:300])
         return None
 
 
@@ -970,7 +993,10 @@ def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[s
 def selftest(seconds: float = 4.0, src_size: Tuple[int, int] = (1080, 1920), out: Tuple[str, str] = ("9:16", "1080p")) -> Dict[str, Any]:
     """Proves, on the ffmpeg of THIS function, what the recording path counts on: the filters and decoders it needs, that a recording segment carries the same SPS and PPS as a segment of
     the Python frame renderer, that the two join by stream copy, and how long a frame takes. Makes its own small test source in /tmp (a test pattern and a tone, H.264 and, when the
-    build can encode it, 10-bit HEVC tagged HDR10): `{"op": "recording_selftest"}` to a render chunk function."""
+    build can encode it, 10-bit HEVC tagged HDR10): `{"op": "recording_selftest"}` to a render chunk function.
+    `window`: the same chunk read through the address on 127.0.0.1 a large original is served on (engine/recording_source.py; the test source has its index at the END of the file, so
+    ffmpeg must seek), with no S3 behind it: it must give the very same segment. `ffmpeg_dns`: whether THIS ffmpeg can look a host name up (information only: the render path no longer
+    needs it; the arm64 functions say false, which is what broke the first live render)."""
     import time
 
     ff = media.ffmpeg_bin()
@@ -996,6 +1022,8 @@ def selftest(seconds: float = 4.0, src_size: Tuple[int, int] = (1080, 1920), out
         t = time.time()
         info = render_chunk(chunk_timeline(tl, 0, 1), 0, int(tl["scenes"][0]["props"]["frames"]), seg, source=src)
         res["recording_ms_per_frame"] = round((time.time() - t) * 1000 / info["frames"], 1)
+        res["window"] = _selftest_window(tl, src, seg, tmp)
+        res["ffmpeg_dns"] = _selftest_dns()
         res["caption_states"] = info.get("caption_states", 0)
         media.encode_segment(iter([bytes(frame.width * frame.height * 3)] * 30), py, width=frame.width, height=frame.height, fps=FPS, start_time=0.0, gop=60)
         a, b = parameter_sets(seg), parameter_sets(py)
@@ -1018,8 +1046,45 @@ def selftest(seconds: float = 4.0, src_size: Tuple[int, int] = (1080, 1920), out
                 res["hdr_sps_equal"] = parameter_sets(os.path.join(tmp, "hdr.ts")).get(7) == b.get(7)
             except Exception as e:   # noqa: BLE001
                 res["hdr_error"] = str(e)[:300]
-    res["ok"] = bool(res["sps_equal"] and res["pps_equal"] and abs(res["joined_s"] - res["expected_s"]) < 0.05 and res["has"]["decode_hevc"] and res["has"]["overlay"])
+    res["ok"] = bool(res["sps_equal"] and res["pps_equal"] and abs(res["joined_s"] - res["expected_s"]) < 0.05 and res["has"]["decode_hevc"] and res["has"]["overlay"] and res["window"].get("ok"))
     return res
+
+
+def _selftest_window(tl: Dict[str, Any], src: str, seg: str, tmp: str) -> Dict[str, Any]:
+    """The chunk of the self check once more, read through the window on 127.0.0.1 (a local file behind it): {ok, same_segment, bytes read, of how many, ms}. Never raises."""
+    import time
+
+    from . import recording_source as rs
+
+    out: Dict[str, Any] = {"ok": False}
+    url = ""
+    try:
+        win = rs.window()
+        before, size = win.served, os.path.getsize(src)
+        url = win.add(rs.file_reader(src), size)
+        seg2 = os.path.join(tmp, "rec_window.ts")
+        t = time.time()
+        render_chunk(chunk_timeline(tl, 0, 1), 0, int(tl["scenes"][0]["props"]["frames"]), seg2, source=url)
+        with open(seg, "rb") as a, open(seg2, "rb") as b:
+            same = hashlib.sha256(a.read()).digest() == hashlib.sha256(b.read()).digest()
+        out.update({"ok": bool(same), "same_segment": bool(same), "bytes": win.served - before, "of": size, "ms": int((time.time() - t) * 1000), "errors": win.errors})
+    except Exception as e:   # noqa: BLE001
+        out["error"] = redact(e)[:300]
+    finally:
+        if url:
+            rs.window().remove(url)
+    return out
+
+
+def _selftest_dns(timeout: int = 8) -> Optional[bool]:
+    """Can this ffmpeg look a host name up? (The S3 endpoint of the function's own region, nothing signed, nothing read.) None when it could not be told."""
+    try:
+        host = f"s3.{os.environ.get('AWS_REGION') or 'eu-west-1'}.amazonaws.com"
+        proc = subprocess.run([media.ffmpeg_bin(), "-hide_banner", "-nostdin", "-protocol_whitelist", "https,tcp,tls,crypto", "-rw_timeout", "5000000", "-i", f"https://{host}/"],
+                              capture_output=True, timeout=timeout)
+        return b"Failed to resolve hostname" not in proc.stderr
+    except Exception:   # noqa: BLE001
+        return None
 
 
 def parameter_sets(ts_path: str) -> Dict[int, bytes]:

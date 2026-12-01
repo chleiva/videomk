@@ -45,12 +45,13 @@ def make_clip_loader(video_id: str, tmp: str):
 
 
 def make_recording_source(video_id: str):
-    """R314: where ffmpeg reads the original of a recording chunk: a signed link to the checked source (engine/recording_render.source_ref), read with ranged requests, never downloaded."""
-    def url(src: Dict[str, Any]) -> str:
+    """R314: where ffmpeg reads the original of a recording chunk (the checked source, engine/recording_render.source_ref): a copy in /tmp when it is small, else ranged S3 reads handed over
+    on 127.0.0.1 (`source_local`). Never a signed https link here: the static ffmpeg of the arm64 render functions cannot look a host name up (live check, 1 Dec 2026)."""
+    def where(src: Dict[str, Any]) -> str:
         from .. import recording_render
-        return recording_render.source_url(src, video_id)
+        return recording_render.source_local(src, video_id)
 
-    return url
+    return where
 
 
 def segment_key(video_id: str, h: str, draft: bool) -> str:
@@ -62,7 +63,7 @@ def segment_key(video_id: str, h: str, draft: bool) -> str:
 def _recording_cover(video_id: str, tl: Dict[str, Any]) -> Dict[str, Any]:
     """R314: the cover of a recording-led video is a frame of the person's recording (the frame renderer has no picture for a recording scene) under the same title design."""
     from .. import recording_render
-    return recording_render.build_cover(tl, recording_render.source_url(recording_render.scene_source(tl, tl["scenes"][0]), video_id))
+    return recording_render.build_cover(tl, recording_render.source_local(recording_render.scene_source(tl, tl["scenes"][0]), video_id))
 
 
 def ensure_cover(video_id: str, tl: Dict[str, Any]) -> Optional[Dict[str, str]]:

@@ -10,6 +10,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 MEDIA = "videomk-qa-media-123456789012"
 FUNCTIONS = ("v2_render_chunk", "v2_render_chunk_hd", "v2_audio", "v2_timeline")
+READY = "16:9,9:16,1:1,4:5"   # what QA is deployed with (-c readyAspects=...)
+LAUNCHER = "VideoGenerationSFLauncher"   # stage_names.LAUNCHER
+FORMAT_SETTINGS = ("READY_ASPECTS", "BETA_ASPECTS", "READY_LANGUAGES", "READY_RESOLUTIONS")
 
 
 @pytest.fixture(scope="module")
@@ -72,7 +75,7 @@ def template_with_video_upload():
     try:
         from backend_stack import BackendStack
         os.environ.setdefault("CDK_SKIP_LAYER_CHECK", "1")
-        app = cdk.App(context={"stage": "qa", "engine": "v2", "videoUpload": "1"}, outdir=os.path.join(os.environ.get("TMPDIR", "/tmp"), "vmk-r314-rec-vu"))
+        app = cdk.App(context={"stage": "qa", "engine": "v2", "videoUpload": "1", "readyAspects": READY, "readyResolutions": "720p,1080p"}, outdir=os.path.join(os.environ.get("TMPDIR", "/tmp"), "vmk-r314-rec-vu"))
         stack = BackendStack(app, "videomk-qa", stage="qa", stage_cfg={"account": "123456789012", "region": "eu-west-1", "domain": None, "callbackUrls": ["https://example.invalid"]},
                              env=cdk.Environment(account="123456789012", region="eu-west-1"))
         yield Template.from_stack(stack).to_json()
@@ -92,3 +95,44 @@ def test_the_launcher_may_write_the_recording_file_the_understand_step_keeps(tem
             if "s3:PutObject" in acts and "assets/recording.json" in res:
                 hits.append(v["Properties"].get("PolicyName"))
     assert hits, "no policy lets a function write generation/v2/<video>/assets/recording.json"
+
+
+def _env(t, name):
+    return _fn(t, name)["Properties"]["Environment"]["Variables"]
+
+
+def test_the_plan_step_knows_the_ready_shapes_the_launcher_and_capabilities_know(template, template_with_video_upload):
+    """The live check on QA: a 9:16 request with a 1080x1920 recording was planned 16:9, because `v2_plan` had no READY_ASPECTS (the launcher and capabilities had all four shapes), so
+    `format_options.ready_aspects()` answered 16:9 only and `recording_plan.pick_aspect` could not choose 9:16. One source for the three functions (request_options.py)."""
+    t = template_with_video_upload
+    assert _env(t, "v2_plan")["READY_ASPECTS"] == READY == _env(t, LAUNCHER)["READY_ASPECTS"] == _env(t, "capabilities_api")["READY_ASPECTS"]
+    for t in (template, template_with_video_upload):   # a stack without the switch (16:9 only) and QA's: the same values everywhere, whatever they are
+        for k in FORMAT_SETTINGS:
+            assert _env(t, "v2_plan")[k] == _env(t, LAUNCHER)[k] == _env(t, "capabilities_api")[k], k
+    assert _env(template, "v2_plan")["READY_ASPECTS"] == "16:9"
+
+
+def test_every_function_that_reads_the_ready_formats_has_them(template_with_video_upload):
+    """Which code asks `format_options` for the ready formats (read from the files, so a new reader cannot be forgotten), and that its function has the settings."""
+    import re
+    lam = os.path.join(ROOT, "lambdas")
+    readers = set()
+    for folder, _, files in os.walk(lam):
+        for f in files:
+            if f.endswith(".py") and f != "format_options.py":
+                text = open(os.path.join(folder, f), encoding="utf-8").read()
+                if re.search(r"format_options\.(ready_aspects|beta_aspects|ready_resolutions|ready_languages|capabilities)\(", text):
+                    readers.add(os.path.relpath(os.path.join(folder, f), lam))
+    owner = {"sf_launcher.py": LAUNCHER, "capabilities_api.py": "capabilities_api", os.path.join("engine", "handlers", "plan_handler.py"): "v2_plan"}
+    assert readers == set(owner), f"a new reader of the ready formats: give its function the settings (request_options.py `also`) and name it here: {sorted(readers - set(owner))}"
+    for name in owner.values():
+        assert all(k in _env(template_with_video_upload, name) for k in FORMAT_SETTINGS), name
+
+
+def test_the_render_functions_have_the_room_the_copy_of_a_small_original_counts_on(template):
+    """engine/recording_source.py copies an original of up to 600 MB to /tmp and keeps 300 MB free beside it: the render functions have 1024 MB there (a larger original is read in ranges)."""
+    sys.path.insert(0, os.path.join(ROOT, "lambdas"))
+    from engine import recording_source as rs
+    for name in ("v2_render_chunk", "v2_render_chunk_hd"):
+        fn = _fn(template, name)["Properties"]
+        assert fn["EphemeralStorage"]["Size"] == 1024 and rs.FILE_MAX_BYTES + rs.FILE_RESERVE_BYTES <= fn["EphemeralStorage"]["Size"] * rs.MB

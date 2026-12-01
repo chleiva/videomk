@@ -811,6 +811,10 @@ def cloud(monkeypatch, media_dir):
     monkeypatch.setattr(awsio, "get_bytes", lambda key: store[key])
     monkeypatch.setattr(awsio, "upload", lambda path, key, content_type, bkt=None, working=False: store.__setitem__(key, open(path, "rb").read()))
     monkeypatch.setattr(awsio, "presign", lambda key, bkt=None, expires=3600: str(media_dir / "portrait.mp4"))   # the "signed link" is the local test source
+    from tests.recording_fakes import FakeS3   # the render functions never hand ffmpeg a link (their ffmpeg cannot look a host name up): they read the original with the S3 client
+    store.s3 = FakeS3({("media-bucket", "v/user-1/0123456789abcdef/original.mp4"): str(media_dir / "portrait.mp4")})
+    monkeypatch.setattr(awsio, "s3", lambda: store.s3)
+    monkeypatch.setenv("RECORDING_CACHE_DIR", str(media_dir / "recsrc"))
     for mod, names in ((making_progress, ("render_started", "chunk_started", "chunk_done")), (edit_progress, ("chunk_done", "set_phase"))):
         for n in names:
             monkeypatch.setattr(mod, n, lambda *a, **k: None)

@@ -14,6 +14,7 @@ tests/rec_helpers.py). No model, no network, no AWS, USD 0.
      tap) Create answers the existing 409 `price_changed` once and the second tap goes through.
 """
 import json
+import os
 import re
 import subprocess
 import types
@@ -123,6 +124,13 @@ def engine(aws, monkeypatch, source):
         asked.append((bkt, key))
         return source   # the "signed link" is the local test source
     monkeypatch.setattr(awsio, "presign", presign)
+    # the render functions read the original with the S3 client (a copy in /tmp), never through a link: their ffmpeg cannot look a host name up (live check, 1 Dec 2026)
+    s3 = boto3.client("s3", region_name="us-west-2")
+    if "media-bucket" not in [b["Name"] for b in s3.list_buckets()["Buckets"]]:
+        s3.create_bucket(Bucket="media-bucket", CreateBucketConfiguration={"LocationConstraint": "us-west-2"})
+    s3.upload_file(source, "media-bucket", f"v/{USER}/{MID}/original.mp4")
+    monkeypatch.setattr(awsio, "_s3", None)
+    monkeypatch.setenv("RECORDING_CACHE_DIR", os.path.join(os.path.dirname(source), "recsrc"))
     for mod, names in ((making_progress, ("render_started", "chunk_started", "chunk_done")), (edit_progress, ("chunk_done", "set_phase"))):
         for n in names:
             monkeypatch.setattr(mod, n, lambda *a, **k: None)
