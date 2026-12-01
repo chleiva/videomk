@@ -28,13 +28,19 @@ def _mark_failed(video_id: str, what: str) -> None:
         logger.exception("EDIT_REFUND_FLAG_NOT_WRITTEN video=%s", video_id)
 
 
-def supplement(video_id: str) -> Dict[str, Any]:
+def cutout(video_id: str) -> Dict[str, Any]:
+    """R360: the person cut-out fell back to the plain panel (`CUTOUT_UNAVAILABLE`): ITS OWN line (row `edit_cutout`, ledger credits) comes back, once, with the same claim-then-wallet-then-marker order as
+    `supplement` (the partial-return record `parts_returned_*`; marker `edit_cutout_refunded`). The rest of the charge stays. -> {credits, failed}."""
+    return supplement(video_id, field="edit_cutout", marker="edit_cutout_refunded", alone=True)
+
+
+def supplement(video_id: str, field: str = "edit_supplement", marker: str = "edit_scenes_refunded", alone: bool = False) -> Dict[str, Any]:
     """-> {credits: n really put back, failed: bool}. Order: CLAIM the return on the row (one conditional write that blocks a second caller), then call the wallet, then write the marker
     (`parts_returned_*`, `edit_scenes_refunded`) ONLY when the wallet gave the credits back. A wallet that fails releases the claim, so a retry can return them; nothing says "returned" before it is true."""
     claimed = False
     try:
         item = _item(video_id)
-        n = int(item.get("edit_supplement") or 0)
+        n = int(item.get(field) or 0) + (0 if alone else int(item.get("edit_cutout") or 0))   # R360: a split with no board returns the cut-out line with the boards (no layout, no cut-out)
         user = str(item.get("user_id") or "")
         if n <= 0 or not user or not item.get("charge") or item.get("refunded") or item.get("parts_returned_n") is not None:
             return {"credits": 0, "failed": False}
@@ -52,7 +58,7 @@ def supplement(video_id: str) -> Dict[str, Any]:
         claimed = True
         ret = ledger.Return("part_dropped", video_id=video_id, attempt=int(item.get("retries") or 0), suffix="p1") if (ledger.enabled() or wallet._ledgered_charge(user, video_id, item)) else None   # noqa: SLF001
         back = int(wallet.refund(user, takes, ret=ret))   # (a ledgered return is once-only by its id: a replay gives 0 here and the marker below is still written)
-        dropped_parts._table().update_item(Key={"video_id": video_id}, UpdateExpression="SET parts_returned_n = :n, parts_returned_takes = :t, edit_scenes_refunded = :t2 REMOVE edit_refund_claim",   # noqa: SLF001
+        dropped_parts._table().update_item(Key={"video_id": video_id}, UpdateExpression="SET parts_returned_n = :n, parts_returned_takes = :t, " + marker + " = :t2 REMOVE edit_refund_claim",   # noqa: SLF001
                                            ExpressionAttributeValues={":n": n, ":t": json.dumps(takes, separators=(",", ":")), ":t2": True})
         claimed = False
         logger.info("EDIT_SUPPLEMENT_RETURNED video=%s credits=%s", video_id, back)

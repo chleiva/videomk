@@ -47,4 +47,13 @@ for src in "${layers[@]}"; do
   find "$layer/python" -type d \( -name __pycache__ -o -name tests -o -name test \) -prune -exec rm -rf {} + 2>/dev/null || true
   find "$layer/python" -name '*.pyi' -delete
   du -sh "$layer/python" | sed "s|^|    size: |"
+  # R360: the Graviton render functions' own layer is engine_deps_arm64 (attached to v2_render_chunk and v2_render_chunk_hd ONLY), and the main stack is at the 500-resource limit, so a layer that names a target in
+  # `<layer>/merge_into_arm64` (matting_deps: engine_deps) is copied INTO that target's arm64 folder instead of being a resource of its own. Build the target first: `ARCH=arm64 build_layer.sh engine_deps matting_deps`.
+  # The x86_64 copy stays a separate layer (renderArch=x86_64 only: engine_deps is shared by every x86 function, the matting runtime must not be).
+  if [ -n "$SUFFIX" ] && [ -f "$src/merge_into_arm64" ]; then
+    target="$(tr -d '[:space:]' < "$src/merge_into_arm64")$SUFFIX"
+    [ -d "$target/python" ] || { echo "build $target first (it is the layer $src merges into)"; exit 1; }
+    cp -R "$layer/python/." "$target/python/"
+    du -sh "$target/python" | sed "s|^|    merged into $target: |"
+  fi
 done

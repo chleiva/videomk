@@ -67,14 +67,13 @@ CORNER = 30
 SHADOW = (26, 0.30, 14)                 # blur radius, opacity, y offset (design units)
 LOOKS: Dict[str, Dict[str, Any]] = {
     # a look is colours only; the board card keeps the whiteboard's own paper (engine/whiteboard/board.PAPER) so a later look (studio, night, neon) changes these numbers and the card paper, nothing else
-    "lightboard": {"bg_top": (0, 0, 0), "bg_bottom": (0, 0, 0), "headline": (238, 238, 238), "rule": (222, 74, 52), "shadow": (0, 0, 0)},
     "paper": {"bg_top": (240, 236, 228), "bg_bottom": (226, 221, 211), "headline": (34, 36, 42), "rule": (222, 74, 52), "shadow": (40, 34, 24)},
     # R325: night is the slate sheet the board card uses (engine/whiteboard/looks.py); neon is pure black ALL OVER the frame (panel area too) so a cut-out person (an RGBA panel) sits on the same black as the board
     "night": {"bg_top": (22, 27, 37), "bg_bottom": (22, 27, 37), "headline": (236, 240, 246), "rule": (255, 126, 104), "shadow": (0, 0, 0)},
     "neon": {"bg_top": (0, 0, 0), "bg_bottom": (0, 0, 0), "headline": (236, 248, 255), "rule": (255, 72, 222), "shadow": (0, 0, 0)},
 }
 DEFAULT_LOOK = "paper"
-LIGHTBOARD_LOOK = "lightboard"          # R344: black ground for a cut-out person (colours only; the neon board look of R325 changes the board card, not this)
+LIGHTBOARD_ALIAS = "lightboard"         # R360: R344's own black look is the neon look now (ONE look): a stored plan that says "lightboard" is read as "neon"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -148,6 +147,7 @@ def geometry(side: str, captions: bool, look: str = DEFAULT_LOOK, src_aspect: fl
     bw = W_D - 2 * MARGIN_X - GAP - pw
     px = MARGIN_X if side == "left" else W_D - MARGIN_X - pw
     bx = W_D - MARGIN_X - bw if side == "left" else MARGIN_X
+    look = "neon" if look == LIGHTBOARD_ALIAS else look
     return {"side": side, "look": look if look in LOOKS else DEFAULT_LOOK, "aspect": round(a, 5), "scale": clean_scale(panel_scale),
             "panel": {"x": px, "y": py, "w": pw, "h": ph}, "board": {"x": bx, "y": TOP, "w": bw, "h": BOTTOM - TOP},
             "headline": {"x": bx, "y": 24, "w": bw, "h": 128},
@@ -618,7 +618,8 @@ def _static_layer(sv: Dict[str, Any], size: Tuple[int, int]) -> np.ndarray:
         m = m.filter(ImageFilter.GaussianBlur(blur * s))
         base.paste(Image.new("RGB", (W, H), tuple(look["shadow"])), (0, 0), m)
 
-    shadow(geo["panel"])
+    if sv.get("cutout") not in ("key", "person"):   # R360: a cut-out person stands straight on the black ground: no card, no shadow under them (the board's own card keeps its)
+        shadow(geo["panel"])
     shadow(geo["board"])
     # the headline: the person's own words, left aligned in the band above both cards, two lines at most, with a short rule under it
     hl, ss = geo["headline"], 2

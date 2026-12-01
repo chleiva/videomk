@@ -29,6 +29,21 @@ def looks(cfg: Optional[Dict[str, Any]] = None) -> List[str]:
         return []
 
 
+def cutouts(cfg: Optional[Dict[str, Any]] = None) -> List[str]:
+    """R360: the person cut-out modes (`edit.cutout`: key, person) that carry the Experimental label now (the knob `experimental_cutouts`, default `person`: hair is weak). Fails open to the empty list."""
+    try:
+        raw = (cfg if cfg is not None else plans.config()).get("experimental_cutouts")
+        return [x for x in (raw if isinstance(raw, list) else plans.KNOBS["experimental_cutouts"][0]) if x in ("key", "person")]
+    except Exception:   # noqa: BLE001 - a label is never a reason to fail a request
+        logger.exception("EXPERIMENTAL_CUTOUTS_READ_FAILED")
+        return []
+
+
+def cutout_is(mode: Any, cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """True when this cut-out mode carries the label (`person` by default, never `key`)."""
+    return mode in cutouts(cfg)
+
+
 def note(look: str, loc: Optional[str]) -> str:
     """The one calm line shown under the picker while `look` is selected."""
     return i18n.t("cap.experimental.note", loc, look=i18n.t(f"cap.pick.{look}", loc))
@@ -37,14 +52,18 @@ def note(look: str, loc: Optional[str]) -> str:
 def capabilities(loc: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     ids = looks(cfg)
     notes = {x: note(x, loc) for x in ids}
-    return {"looks": ids, "label": i18n.t("cap.experimental.label", loc), "notes": notes, "note": notes[ids[0]] if ids else None}
+    cuts = cutouts(cfg)
+    return {"looks": ids, "label": i18n.t("cap.experimental.label", loc), "notes": notes, "note": notes[ids[0]] if ids else None,
+            **({"cutouts": cuts, "cutout_note": i18n.t("cap.experimental.cutout_note", loc)} if cuts else {})}
 
 
 def of_item(item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """`{"experimental": True}` when the look this video got is experimental now, else {} (the field is absent, never false)."""
     lk = item.get("look") if isinstance(item, dict) else None
     applied = lk.get("applied") if isinstance(lk, dict) else None
-    return {"experimental": True} if applied and applied in looks(cfg) else {}
+    if applied and applied in looks(cfg):
+        return {"experimental": True}
+    return {"experimental": True} if isinstance(item, dict) and item.get("edit_cutout_mode") and cutout_is(item.get("edit_cutout_mode"), cfg) else {}   # R360: a video made with the person cut-out `person`
 
 
 # ----------------------------------------------------------------------------- R278: Auto never picks an experimental look unless the request asks for it

@@ -402,7 +402,7 @@ EN: Dict[str, str] = {
     "cap.pick.real": "Real", "cap.pick.real_note": "Photos and footage",
     "cap.pick.whiteboard": "Whiteboard", "cap.pick.whiteboard_note": "Drawn by hand",
     "cap.pick.cartoon": "Cartoon", "cap.pick.cartoon_note": "Characters explain it",
-    "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} is experimental. Results can vary.",   # R275: the tag on a look the owner marked experimental (common/experimental.py)
+    "cap.experimental.cutout_note": "Cutting you out of your background is experimental: hair and fine edges can vary.", "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} is experimental. Results can vary.",   # R275: the tag on a look the owner marked experimental (common/experimental.py)
     # R277 (common/experimental_refund.py): the one-time goodwill refund for an experimental video. Plain words, never blaming; nothing here limits a right the law or a store gives
     "xref.off": "Credits back for experimental styles is not available right now.",
     "xref.not_finished": "This video is not finished yet.",
@@ -844,7 +844,7 @@ ES: Dict[str, str] = {
     "cap.pick.real": "Real", "cap.pick.real_note": "Fotos y video",
     "cap.pick.whiteboard": "Pizarra", "cap.pick.whiteboard_note": "Dibujado a mano",
     "cap.pick.cartoon": "Animado", "cap.pick.cartoon_note": "Personajes lo explican",
-    "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} es experimental. Los resultados pueden variar.",
+    "cap.experimental.cutout_note": "Recortarte del fondo es experimental: el pelo y los bordes finos pueden variar.", "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} es experimental. Los resultados pueden variar.",
     "xref.off": "Ahora mismo no está disponible la devolución de créditos de los estilos experimentales.",
     "xref.not_finished": "Este video todavía no está terminado.",
     "xref.not_experimental": "Este gesto es para videos hechos en un estilo experimental.",

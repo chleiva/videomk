@@ -33,7 +33,8 @@ def test_a_bare_synth_stays_on_x86_and_adds_nothing(synth):  # noqa: F811
 
 def test_arm64_moves_only_the_two_render_functions_and_adds_one_resource(synth):  # noqa: F811
     x86, arm = synth(renderArch="x86_64"), synth(renderArch="arm64")
-    assert len(arm["Resources"]) - len(x86["Resources"]) == 1   # the arm64 LayerVersion: no function, role, policy or log group
+    # the arm64 LayerVersion replaces the x86 cut-out runtime layer (R360: on arm64 that runtime is built INTO the arm64 layer, the stack is at the 500-resource limit): same count, no function, role, policy or log group
+    assert len(arm["Resources"]) - len(x86["Resources"]) == 0
     layer_ids = [k for k, v in of(arm, "AWS::Lambda::LayerVersion").items() if v["Properties"].get("CompatibleArchitectures") == ["arm64"]]
     assert len(layer_ids) == 1
     for n in RENDER:

@@ -382,6 +382,10 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
         if quote_api.route_supplement(r):   # R333: the extra-scenes credits (shown as their own line in the quote) are charged with the video and kept on the row, so they can be returned if no picture is made (R346: or no board of a split layout)
             out["supplement"] = quote_api.route_supplement(r)
             out["row"]["edit_supplement"] = out["supplement"]
+        if quote_api.route_cutout(r):   # R360: the cut-out of the person is its own line; its credits are inside the supplement kept on the row (a split with no board returns both) and also kept apart (`edit_cutout`), so a cut-out that falls back to the plain panel returns just its own
+            out["cutout_ref"] = quote_api.route_cutout(r)
+            out["row"]["edit_cutout_mode"] = r.get("cutout")
+            out["row"]["edit_cutout"] = quote_api.cutout_ledger(out["cutout_ref"], plans.credit_scale(cfg))   # ledger credits of the line (the unit of the wallet's breakdown), for the return
         if r.get("director"):
             out["row"]["edit_director"] = True
         out.update(recording=True, auto=auto_length.for_recording(auto, r["length_s"]) if auto is not None else None)
@@ -901,12 +905,14 @@ def handler(event: Dict[str, Any], context: Any):
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
     edit_row: Dict[str, Any] = {}
     edit_extra = 0
+    edit_cutout_ref = 0
     recording_led = False
     try:   # R314: a request that asks to keep the person's recording as the video (docs/RECORDING_LED_SLICE1_PLAN.md). Never a reason to stop a request: on any trouble it is today's video
         routed = settle_edit_route(user_id, prompt, options, pre_split, lib_picks, pcfg, price_facts or auto_facts, auto, bool(fv), prepare_media.wants(body))
         if routed:
             edit_row, recording_led, auto = routed["row"], routed["recording"], routed["auto"]
             edit_extra = int(routed.get("supplement") or 0) if routed["recording"] else 0   # R333
+            edit_cutout_ref = int(routed.get("cutout_ref") or 0) if routed["recording"] else 0   # R360
             if routed["recording"]:   # R337b: a recording-led video is the person's own recording, never a story look: the 202 answer carries no `look` and no look note (a "sketchboard" wish read as the whiteboard look said "not used for news and real events" about a split layout)
                 noted = {k: v for k, v in noted.items() if k not in ("look", "note")}
             if routed["note"]:   # the one line about what was done differently (the 202 answer; the row keeps its key for the finished video)
@@ -1005,7 +1011,7 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -1015,7 +1021,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)

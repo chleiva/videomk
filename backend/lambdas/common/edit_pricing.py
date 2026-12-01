@@ -175,6 +175,12 @@ def handle(event: Dict[str, Any]) -> Dict[str, Any]:
             return quote(user, event, cfg)
         if op == "charge":
             return charge(user, event, cfg)
+        if op == "cutout_refund":   # R360: the person cut-out fell back to the plain panel: its own credits come back once (common/edit_refund.cutout); the video's own owner only
+            from common import edit_refund
+            vid = str(event.get("video_id") or "")
+            if not vid or str(edit_refund._item(vid).get("user_id") or "") != user:   # noqa: SLF001
+                return {"refunded": 0}
+            return {"refunded": int(edit_refund.cutout(vid).get("credits") or 0)}
         if op == "refund":
             return refund(user, str(event.get("video_id") or ""), str(event.get("reason") or "failed"), record=event.get("record") if isinstance(event.get("record"), dict) else None,
                           rev=int(event["rev"]) if event.get("rev") is not None else None)

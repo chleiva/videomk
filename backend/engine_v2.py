@@ -27,6 +27,7 @@ class EngineV2(Construct):
         make_fn: Callable[..., _lambda.Function],
         engine_layer: _lambda.ILayerVersion,
         engine_layer_arm: Optional[_lambda.ILayerVersion] = None,
+        matting_layer: Optional[_lambda.ILayerVersion] = None,
         videos_table,
         assets_bucket: str,
         mark_failed_fn: _lambda.IFunction,
@@ -46,7 +47,9 @@ class EngineV2(Construct):
         super().__init__(scope, construct_id)
         layers = [engine_layer]
         # R295: the render chunk functions run on arm64 with the arm64 copy of the layer when the stack made one (backend_stack `renderArch`); everything else stays on x86
-        render_layers = [engine_layer_arm] if engine_layer_arm is not None else layers
+        render_layers = [engine_layer_arm] if engine_layer_arm is not None else list(layers)
+        if matting_layer is not None:   # R360: the person cut-out's runtime (LiteRT, layers/matting_deps[_arm64]: 19 MB) rides on the two render chunk functions ONLY (the arch of `matting_layer` is the render arch's): nothing else needs it
+            render_layers = [*render_layers, matting_layer]
         render_arch = {"arm": True} if engine_layer_arm is not None else {}
         base = "engine.handlers"
         v2_objects = f"arn:aws:s3:::{assets_bucket}/generation/v2/*"
@@ -79,7 +82,7 @@ class EngineV2(Construct):
         # R264 (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): the editor asks the launcher function (which already holds the wallet, the plans and the ledger) for an edit's limits, quote, charge and refund,
         # by a direct invoke with an `edit_op` event (common/edit_pricing.py). The name is a plain string like the prepare steps': no resource depends on it. One IAM statement each on three existing roles, no new resource.
         if launcher_fn_name:
-            for fn in (self.editor_get_fn, self.editor_apply_fn, edit_failed_fn):
+            for fn in (self.editor_get_fn, self.editor_apply_fn, edit_failed_fn, finalize_fn):   # R360: finalize asks it to return a cut-out line that fell back to the plain panel (edit_op cutout_refund)
                 fn.add_environment("EDIT_PRICING_FN", launcher_fn_name)
                 fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{region}:{account}:function:{launcher_fn_name}"]))
 

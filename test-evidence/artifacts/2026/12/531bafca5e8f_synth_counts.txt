@@ -1,0 +1,4 @@
+qa 0 [WARNING] aws-cdk-lib.aws_dynamodb.TableOptions#pointInTimeRecovery is depr
+videomk-qa.template.json 500
+prod 0 [WARNING] aws-cdk-lib.aws_dynamodb.TableOptions#pointInTimeRecovery is de
+videomk-prod.template.json 496

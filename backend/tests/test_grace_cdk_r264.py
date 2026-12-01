@@ -34,7 +34,7 @@ def test_the_editor_functions_may_invoke_only_the_launcher_for_the_edit_price_an
         assert env(t, name)["EDIT_PRICING_FN"] == "VideoGenerationSFLauncher", name
         inv = [s for s in statements(t, name) if "lambda:InvokeFunction" in s["actions"]]
         assert len(inv) == 1 and inv[0]["actions"] == ["lambda:InvokeFunction"] and "function:VideoGenerationSFLauncher" in inv[0]["resources"], name
-    other = [n for n in ("v2_plan", "v2_beat", "v2_timeline", "v2_render_chunk", "v2_audio", "v2_finalize") if any("lambda:InvokeFunction" in s["actions"] and "VideoGenerationSFLauncher" in s["resources"] for s in statements(t, n))]
+    other = [n for n in ("v2_plan", "v2_beat", "v2_timeline", "v2_render_chunk", "v2_render_chunk_hd", "v2_audio") if any("lambda:InvokeFunction" in s["actions"] and "VideoGenerationSFLauncher" in s["resources"] for s in statements(t, n))]
     assert other == []   # the render path cannot call it
 
 

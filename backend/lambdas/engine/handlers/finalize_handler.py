@@ -76,6 +76,25 @@ def first_video_gate(video_id: str, tl: Dict[str, Any], mp4: str, got: float) ->
     return None
 
 
+def cutout_fell_back(tl: Dict[str, Any], segs: List[Dict[str, Any]]) -> bool:
+    """R360: True when the timeline asked for the person cut-out (`split.cutout` key or person) and a chunk that was really rendered this run came back without it (`CUTOUT_UNAVAILABLE`: the plain panel was drawn).
+    A chunk the cache returned has no render info and says nothing."""
+    asked = (tl.get("split") or {}).get("cutout") in ("key", "person")
+    return bool(asked and any(s.get("split") is True and not s.get("cutout") for s in segs if isinstance(s, dict) and not s.get("cached")))
+
+
+def _cutout_refund(video_id: str, user_id: str, tl: Dict[str, Any], segs: List[Dict[str, Any]]) -> None:
+    """R360: the cut-out's own credit line goes back, once, when it was asked and not delivered. Through the launcher (it holds the wallet: `engine/edit_gate.call`, an `edit_op` invoke), never a wallet right on this
+    function. Never raises."""
+    try:
+        if cutout_fell_back(tl, segs):
+            from .. import edit_gate
+            r = edit_gate.call({"edit_op": "cutout_refund", "user_id": user_id, "video_id": video_id})
+            logging.warning("CUTOUT_REFUND video=%s answer=%s", video_id, r)
+    except Exception:   # noqa: BLE001 - money bookkeeping never loses the video
+        logging.exception("CUTOUT_REFUND_FAILED video=%s", video_id)
+
+
 def _billed(event: Dict[str, Any]) -> List[Any]:
     """[(what, gbs)] of the compute steps of this run that report their GB-seconds and are NOT render chunks (the chunks add their own, R199): (long watermarked videos) the probe, plan and mark steps."""
     out: List[Any] = []
@@ -96,6 +115,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if rev > 1 and (not event.get("mark_fanout") or mode == "preview" or event.get("mark_failed")):   # R276: an edit with no per-segment watermark pass goes from the render straight to this step: "finishing" starts here (with the pass, the plan step said so)
         edit_progress.set_phase(video_id, "finishing")
     segs = sorted(event["render"]["segments"], key=lambda s: int(s["k"]))
+    if rev == 1 and mode != "preview":
+        _cutout_refund(video_id, user_id, tl, segs)
     if rev == 1 and mode != "preview":   # R199: the render chunks add their own compute to c_render as they finish (engine/costs, see render_chunk_handler); here the TOTAL cost is checked once more before the file is stitched and the console rows are refreshed
         costs.check_total(video_id, final=True)
         costs.add_render(video_id, sum(g for _, g in _billed(event)), token=costs.render_token(_billed(event)))   # the probe, plan and mark steps of a long watermarked video (the segments were added by their own chunks); once per result

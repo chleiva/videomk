@@ -320,6 +320,24 @@ class BackendStack(Stack):
                 compatible_architectures=[_lambda.Architecture.ARM_64],
                 description="Engine v2 render functions on Graviton: numpy, Pillow, static ffmpeg (aarch64 manylinux wheels)",
             )
+        # R360 (docs/VIDEO_MATTING_R344.md section 4, docs/LIGHTBOARD_R360.md): the person cut-out's runtime (LiteRT, 19 MB) must be on v2_render_chunk and v2_render_chunk_hd and on NO other function.
+        #   arm64 (qa, prod): the arm64 engine layer is already render-only, and this stack sits AT the 500-resource limit (QA with the prod flags: 500), so the runtime is built INTO `engine_deps_arm64`
+        #   (`ARCH=arm64 backend/layers/build_layer.sh engine_deps matting_deps`, merge_into_arm64): no new resource.
+        #   x86_64 (renderArch=x86_64 only): engine_deps is shared by every x86 function, so the runtime is its own layer (ONE resource) attached by EngineV2 to the two render functions only.
+        matting_layer = None
+        if render_arch == "arm64":
+            if os.path.isdir(os.path.join(os.path.dirname(__file__), "layers", "engine_deps_arm64", "python")) and not os.path.isdir(os.path.join(os.path.dirname(__file__), "layers", "engine_deps_arm64", "python", "ai_edge_litert")) and not os.environ.get("CDK_SKIP_LAYER_CHECK"):
+                raise ValueError("the arm64 engine layer has no cut-out runtime. Run `ARCH=arm64 backend/layers/build_layer.sh engine_deps matting_deps` (matting_deps merges into it).")
+        else:
+            if not os.path.isdir(os.path.join(os.path.dirname(__file__), "layers", "matting_deps", "python")) and not os.environ.get("CDK_SKIP_LAYER_CHECK"):
+                raise ValueError("matting layer not built. Run `backend/layers/build_layer.sh matting_deps` first (or deploy with renderArch=arm64).")
+            matting_layer = _lambda.LayerVersion(
+                self, "MattingDepsLayer",
+                code=_lambda.Code.from_asset("layers/matting_deps"),
+                compatible_runtimes=[_lambda.Runtime.PYTHON_3_12],
+                compatible_architectures=[_lambda.Architecture.X86_64],
+                description="Person cut-out runtime for the x86 render chunk functions: ai-edge-litert (LiteRT CPU interpreter), pruned",
+            )
         video_languages = str(self.node.try_get_context("videoLanguages") or stage_cfg.get("videoLanguages") or "")
         engine_env = {
             "TTS_PROVIDER": str(self.node.try_get_context("ttsProvider") or "polly"),
@@ -369,7 +387,7 @@ class BackendStack(Stack):
                 engine_env[env_key] = str(self.node.try_get_context(ctx_key))
         v2 = EngineV2(
             self, "EngineV2",
-            make_fn=make_fn, engine_layer=engine_layer, engine_layer_arm=engine_layer_arm, videos_table=videos_table, assets_bucket=ASSETS_BUCKET,
+            make_fn=make_fn, engine_layer=engine_layer, engine_layer_arm=engine_layer_arm, matting_layer=matting_layer, videos_table=videos_table, assets_bucket=ASSETS_BUCKET,
             mark_failed_fn=mark_failed_fn, mark_rejected_fn=mark_rejected_fn, usage_table=usage_table, env=engine_env,
             account=self.account, region=self.region,
             hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off

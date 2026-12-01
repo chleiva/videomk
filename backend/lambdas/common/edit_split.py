@@ -57,6 +57,8 @@ def look_default(edit: Any = None, *, recording: bool = False) -> str:
 
 def clean_cutout(v: Any) -> str:
     """The typed `edit.cutout`: "key" (a green or blue screen keyed out, no model), "person" (the person cut out of any background by a small segmentation model); anything else is "off" (the default)."""
+    if v is True:   # the bool of the first R325 hook: a cut-out
+        return "person"
     s = v.strip().lower().replace("-", "_").replace(" ", "_") if isinstance(v, str) else ""
     s = {"green_screen": "key", "chroma": "key", "chromakey": "key", "greenscreen": "key", "background_removal": "person", "remove_background": "person", "true": "person", "on": "person"}.get(s, s)
     return s if s in CUTOUTS else "off"

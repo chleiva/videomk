@@ -229,7 +229,7 @@ def _plan(cutout):
 def test_the_cutout_goes_plan_to_timeline_to_chunk_and_changes_only_that_hash():
     off, key = _plan(None), _plan("key")
     assert "cutout" not in off["layers"]["split"] and off["layers"]["split"]["look"] == "paper"
-    assert key["layers"]["split"]["cutout"] == "key" and key["layers"]["split"]["look"] == "lightboard" and rp.validate(key) == [] and rs.validate(key) == []
+    assert key["layers"]["split"]["cutout"] == "key" and key["layers"]["split"]["look"] == "neon" and rp.validate(key) == [] and rs.validate(key) == []
     toff, tkey = _timeline(off), _timeline(key)
     assert "cutout" not in toff["split"] and tkey["split"]["cutout"] == "key"
     cto, ctk = rr.chunk_timeline(toff, 0, 1), rr.chunk_timeline(tkey, 0, 1)

@@ -55,3 +55,6 @@ def labels() -> Dict[str, Dict[str, str]]:
     return {"en": dict(EN), "es": dict(ES)}
 EN.update({"credits.line.edit_scenes": "Extra scenes over your recording (returned if none are made)", "credits.unit.credit": "credit"})   # R333
 ES.update({"credits.line.edit_scenes": "Escenas extra sobre tu grabación (se devuelven si no se hace ninguna)", "credits.unit.credit": "crédito"})
+
+EN.update({"credits.line.edit_cutout": "Cut-out of you from your background (returned if it cannot be made)"})   # R360
+ES.update({"credits.line.edit_cutout": "Recorte de ti sobre el fondo (se devuelve si no se puede hacer)"})

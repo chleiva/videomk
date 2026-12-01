@@ -176,6 +176,8 @@ KNOBS: Dict[str, tuple] = {
     "refund_strikes_pause": (3, "int", 1, 100),                  # R279: at this many the account is flagged for a pause (a person applies it: no function may write the flags table)
     # ---- R275 (docs/EXPERIMENTAL_FEATURES_2026-11-30.md): the looks that carry the "Experimental" label in the apps. Label only: nothing else changes (price, planner, flow)
     "speech_variant_lock": (False, "bool", None, None),          # R297 (30 Nov 2026): OFF by default. True: a Spanish video uses ONE variant (es-ES, es-MX or es-US) for every speaker, chosen from the whole cast (engine/voices.video_locale; docs/VOICE_LANGUAGE_2026-11-30.md). Off: who gets which voice is exactly what it always was (a third speaker in Spain may take an es-US voice). The language guard (a voice of another language is always repaired) does not depend on it
+    "cutout_credits_per_minute": (10.0, "float", 0.0, 1000.0),   # R360 (owner rule R358: a paid path has its own credit line): the person cut-out (`edit.cutout` person or key) of a split video, ledger credits per STARTED output minute AT THE x10 REFERENCE SCALE (10 = 1 credit-minute); scaled with the ledger like the other knobs. Own line in the quote; returned when the cut-out falls back to the plain panel. 0 = free
+    "experimental_cutouts": (["person"], "cutouts", None, None),   # R360 (R275 mechanism): the cut-out modes (key, person) that carry the Experimental label (hair is weak with `person`; `key` is plain chroma keying). Empty ("") removes the label
     "experimental_looks": (["cartoon"], "looks", None, None),    # R275: comma list of look ids (auto, real, whiteboard, cartoon). Default cartoon. Empty ("") removes every label with no app release
     # ---- R277/R278 (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): one goodwill refund per account for an experimental video; and Auto never picks an experimental look unless the request asks for it
     "experimental_refund_on": (False, "bool", None, None),       # R277: True: a finished experimental video can be refunded ONCE per account (POST .../videos/{id}/cancel with {"action": "experimental_refund"}); the offer rides on capabilities and the video record. False (default): nothing is offered and the route answers politely
@@ -321,6 +323,12 @@ def _coerce(name: str, value: Any) -> Any:
         if bad:
             raise ValueError(f"{name} must be a list of: {', '.join(LOOK_IDS)}")
         return sorted(set(ids))
+    if kind == "cutouts":
+        if isinstance(value, str):
+            value = [x for x in value.replace(",", " ").split() if x]
+        if not isinstance(value, list) or not all(isinstance(x, str) for x in value) or any(x.strip().lower() not in ("key", "person") for x in value):
+            raise ValueError(f"{name} must be a list of: key, person")
+        return sorted(set(x.strip().lower() for x in value))
     if kind == "users":
         if isinstance(value, str):
             value = [x for x in value.replace(",", " ").split() if x]
