@@ -312,8 +312,8 @@ def _director_step(plan_step, monkeypatch, pics_ok=True, vid="d-1"):
     monkeypatch.setattr(stock, "scout_reviewed", scout)
     monkeypatch.setattr(stock, "optional_secret", lambda *a, **k: "")
     monkeypatch.setattr(plan_handler, "get_secret_param", lambda *a, **k: "")
-    monkeypatch.setattr(edit_refund, "return_supplement", lambda v: seen["sup"].append(v) or 2)
-    monkeypatch.setattr(edit_refund, "return_all", lambda v: seen["all"].append(v) or 3)
+    monkeypatch.setattr(edit_refund, "supplement", lambda v: seen["sup"].append(v) or {"credits": 2, "failed": False})
+    monkeypatch.setattr(edit_refund, "everything", lambda v: seen["all"].append(v) or {"credits": 3, "failed": False})
     rec = RH.recording(REC["words"], REC["source"]["duration"], language="es")
     route = {"route": "recording", "source_id": "ab" * 8, "captions": "source", "director": {"on": True, "cutaways": True, "wish": {"illustrate": True}, "supplement": 2}}
     return seen, plan_step.start(vid, rec, route, aspect="16:9")

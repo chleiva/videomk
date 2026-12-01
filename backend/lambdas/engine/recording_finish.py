@@ -379,19 +379,27 @@ def _wrap(font: ImageFont.FreeTypeFont, text: str, max_w: float, rtl: bool) -> L
     return lines
 
 
-def fit_text(text: str, path: str, px: float, max_w: float, max_lines: int, rtl: bool, min_share: float = 0.78) -> Tuple[List[str], ImageFont.FreeTypeFont]:
-    """Lines (at most max_lines) of `text` in at most max_w pixels: the size shrinks to min_share of px, then the text is cut with an ellipsis."""
+def fit_text(text: str, path: str, px: float, max_w: float, max_lines: int, rtl: bool, min_share: float = 0.78, ellipsis: bool = True) -> Tuple[List[str], ImageFont.FreeTypeFont]:
+    """Lines (at most max_lines) of `text` in at most max_w pixels: the size shrinks to min_share of px, then the text is cut: with an ellipsis, or (`ellipsis=False`, the title card, R339) at a word end,
+    dropping whole words from the end until it fits, with no ellipsis."""
     for share in (1.0, 0.92, 0.85, min_share):
         f = _font(path, max(8, int(round(px * share))))
         lines = _wrap(f, text, max_w, rtl)
         if len(lines) <= max_lines:
             return lines, f
     f = _font(path, max(8, int(round(px * min_share))))
+    if not ellipsis and " " in text.strip():
+        ws = text.split()
+        while len(ws) > 1:
+            ws.pop()
+            lines = _wrap(f, " ".join(ws).rstrip(" ,;:-"), max_w, rtl)
+            if len(lines) <= max_lines:
+                return lines, f
     lines = _wrap(f, text, max_w, rtl)[:max_lines]
     last = lines[-1]
     while len(last) > 1 and (f.getlength(last + "…", direction="rtl" if rtl else "ltr") if has_raqm() else f.getlength(last + "…")) > max_w:
         last = last[:-1]
-    lines[-1] = last.rstrip() + "…"
+    lines[-1] = last.rstrip() + ("…" if ellipsis else "")
     return lines, f
 
 
@@ -442,7 +450,7 @@ class OverlayArt:
         zone_w = z["x1"] - z["x0"]
         bar = 9.0 if kind == "lower_third" else 0.0
         max_text_w = min(zone_w * sp["max_share"] if kind != "title" else zone_w, zone_w) - 2 * sp["padx"] - bar
-        lines, f_ss = fit_text(text, path, sp["px"] * s * SS, max_text_w * s * SS, int(sp["lines"]), rtl)
+        lines, f_ss = fit_text(text, path, sp["px"] * s * SS, max_text_w * s * SS, int(sp["lines"]), rtl, min_share=0.7 if kind == "title" else 0.78, ellipsis=kind != "title")   # R339: a title card is never cut with an ellipsis
         direction = "rtl" if rtl else "ltr"
         widths = [(f_ss.getlength(ln, direction=direction) if has_raqm() else f_ss.getlength(ln)) for ln in lines]
         asc, desc = f_ss.getmetrics()
@@ -500,6 +508,19 @@ class OverlayArt:
             yy = z["y0"]
         px_x, px_y = int(round(x * s / 2.0)) * 2, int(round(yy * s / 2.0)) * 2
         return img, px_x, px_y, {"x": x, "y": yy, "w": dw, "h": dh}
+
+
+def title_fit(text: str, aspect: Any = None, resolution: Any = None) -> str:
+    """R339: the longest start of `text` (whole words, no ellipsis) that the title card shows in its two lines at this frame, the text itself when all of it fits. Same geometry as OverlayArt.art."""
+    t = " ".join(str(text or "").split())
+    path = font_for(t)
+    if not t or path is None:
+        return t
+    fr = Frame.parse(aspect, resolution)
+    art = OverlayArt(fr, (fr.width, fr.height), (0, 0, 0))
+    z, sp = zone(fr, "title"), art._spec("title")
+    lines, _f = fit_text(t, path, sp["px"] * art.s * SS, ((z["x1"] - z["x0"]) - 2 * sp["padx"]) * art.s * SS, int(sp["lines"]), is_rtl(t), min_share=0.7, ellipsis=False)
+    return " ".join(lines).strip()
 
 
 # ----- the ffmpeg side
