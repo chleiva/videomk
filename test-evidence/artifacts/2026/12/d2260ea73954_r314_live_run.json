@@ -1,0 +1,102 @@
+{
+ "check": "recording-led-live-r314",
+ "stage": "qa",
+ "main": "b2e11791",
+ "video_id": "ecfe8637-c615-5f3b-bfe6-1f58aabe1a57",
+ "library_item": "a08ceaf5bdf844b7",
+ "source": {
+  "seconds": 64.115,
+  "size": "1080x1920",
+  "fps": 30,
+  "audio": "aac 48 kHz mono",
+  "bytes": 5586041,
+  "speech": "AWS Polly neural es-ES Lucia, invented text about bread and yeast, 900 characters"
+ },
+ "prompt": "Please keep my recording exactly as it is, with my own voice. Do not add narration or music. Add English subtitles that translate what I say.",
+ "media_ready_s": 4.4,
+ "quote_before_request_check": {
+  "credits": 1,
+  "edit_route": null,
+  "auto_s": 30
+ },
+ "request_check": {
+  "status": "ok",
+  "brief": {}
+ },
+ "creates": [
+  {
+   "attempt": 1,
+   "http": 409,
+   "quote_credits": 1,
+   "answer": {
+    "code": "price_changed",
+    "message": "The price is now 2 credits. Please check it and try again.",
+    "credits": 2,
+    "quoted": 1,
+    "reason": "changed"
+   }
+  },
+  {
+   "attempt": 2,
+   "http": 202,
+   "quote_credits": 2,
+   "answer": {
+    "message": "workflow started",
+    "video_id": "ecfe8637-c615-5f3b-bfe6-1f58aabe1a57",
+    "startDate": "2026-12-01T13:52:43.405000+00:00",
+    "auto": {
+     "minutes": 1.0687,
+     "recommended_minutes": 1.0687,
+     "reason": "recording",
+     "capped_by": null
+    },
+    "edit_route": {
+     "route": "recording"
+    }
+   }
+  }
+ ],
+ "quote_after_409": {
+  "credits": 2,
+  "edit_route": {
+   "route": "recording"
+  }
+ },
+ "row": {
+  "status": "REJECTED",
+  "refunded": true,
+  "credits_charged": 2,
+  "wallet_after": 20,
+  "edit_route": {
+   "route": "recording",
+   "captions": "en"
+  },
+  "rec_note": "fallback_story",
+  "v3_auto_retry": "s1r",
+  "cost_usd": 0.069403,
+  "c_digest": 0.012085,
+  "c_script": 0.057101,
+  "c_intake": 0.000217,
+  "reject_reason": "This tool writes narrated beat sheets and cannot keep a recording untouched with only translated subtitles and no narration."
+ },
+ "log": [
+  "13:52:43 VideoGenerationSFLauncher UNDERSTAND_START sources=1 waiting=1",
+  "13:53:55 VideoGenerationSFLauncher ERROR RECORDING_NOT_KEPT: AccessDenied s3:PutObject generation/v2/<video>/assets/recording.json (role VideoGenerationSFLauncherServiceRole: no identity-based policy allows it)",
+  "13:53:55 RECORDING_ROUTE_DOWNGRADED",
+  "13:53:55 UNDERSTAND_DONE sources=1 moments=1 fallback=0 dropped=0 c_digest=0.012085"
+ ],
+ "iam_simulation": {
+  "launcher PutObject assets/recording.json": "implicitDeny",
+  "launcher PutObject assets/understood.json": "allowed",
+  "v2_plan/v2_render_chunk/v2_render_chunk_hd/v2_finalize GetObject assets/recording.json": "allowed",
+  "v2_audio/v2_timeline/v2_render_chunk/v2_render_chunk_hd GetObject media v/<user>/<id>/original.mp4": "allowed"
+ },
+ "cause": "backend_stack.py launcher_retry_policy lists assets/video_assets.json, assets/understood.json and plan_r1.json for s3:PutObject; assets/recording.json (written by understand_media._keep_recording) is missing",
+ "spend_usd": {
+  "video_row_cost_usd": 0.069403,
+  "polly": 0.0144,
+  "library_analyse": 0.000221,
+  "total_about": 0.085,
+  "cap": 0.4
+ }
+}

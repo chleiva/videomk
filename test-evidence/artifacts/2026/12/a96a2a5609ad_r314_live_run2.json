@@ -1,0 +1,37 @@
+{
+ "check": "recording-led-live-r314 run 2",
+ "stage": "qa",
+ "after": "89157622 (launcher grant for assets/recording.json)",
+ "video_id": "d05f13c0-9117-50d6-86f6-bd04c132cc67",
+ "library_item": "a08ceaf5bdf844b7 (reused, digest cached: UNDERSTAND_START waiting=0, c_digest 0)",
+ "create": {
+  "quote": "2 credits, edit_route recording, auto 65 s",
+  "first_create": "202 (no 409: the request check's reading for these words was already kept)"
+ },
+ "passed": {
+  "RECORDING_KEPT": "words=165 seconds=64.12; no RECORDING_NOT_KEPT, no RECORDING_ROUTE_DOWNGRADED",
+  "words_usable": "yes (recording.json written: schema vmk.recording.v1, screened true, language es, 165 words)",
+  "REC_PLAN": "seconds=64.12 words=165 cues=21 captions=en from=translation translated=True translation_error=- stats cues 21, chars 834, short 0, fast 0, max_chars 55, longest_s 3.84",
+  "REC_TRANSLATE": "claude-sonnet-5-5 tokens_in=1191 tokens_out=542 usd=0.00780",
+  "row": "plan_kind recording, planner recording, edit_route.route recording",
+  "cue_timing": "all 21 cue starts equal the start of the first Spanish word they translate (offset 0.00 s); first cue 1.26 s, last ends 61.73 s; English reads as a correct translation of the Polly script",
+  "audio_mix": "mix_r1_final.m4a 64.10 s (source 64.115), AAC 44.1 kHz stereo, integrated -13.5 LUFS, peak -1.1 dBFS, LRA 2.2; against the source: waveform correlation 0.993 at 4.9 ms lag, 10 ms RMS envelope correlation 0.986, no silence gap added"
+ },
+ "failed": {
+  "render": "every recording chunk (7 chunks of 10 s on v2_render_chunk_hd, about 0.12-0.23 s each, 173-206 MB of 4096) failed: RuntimeError ffmpeg recording segment failed: [tcp] Failed to resolve hostname videomk-qa-media-<acct>.s3.eu-west-1.amazonaws.com: System error / Error opening input. ffmpeg in the Lambda cannot resolve DNS for the signed https link of the original. One automatic recovery, same error. Row: FAILED, failed_state Render, failure_code RuntimeError, refunded true, wallet 20.",
+  "aspect": "request aspect 9:16 and a 1080x1920 recording, but plan frame is 16:9 1920x1080 (REC_PLAN aspect=16:9, scenes fit): v2_plan has no READY_ASPECTS variable (launcher and capabilities_api have 16:9,9:16,1:1,4:5), so format_options.ready_aspects() gives 16:9 only and recording_plan.pick_aspect cannot pick 9:16",
+  "log_hygiene": "the render error text puts part of the signed link (path with the user id and the tail of the signature query) into CloudWatch"
+ },
+ "not_checked": "output video duration, burned subtitles (stills), closing card, render chunk times of a good render, finalize",
+ "spend_usd": {
+  "row_cost_usd": 0.008019,
+  "c_script": 0.007802,
+  "c_intake": 0.000217,
+  "c_digest": 0,
+  "c_render": 0,
+  "polly": 0,
+  "total_run2_about": 0.01,
+  "both_runs_about": 0.095,
+  "cap": 0.4
+ }
+}
