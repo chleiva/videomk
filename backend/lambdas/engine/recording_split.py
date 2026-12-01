@@ -51,7 +51,7 @@ MAX_BOARDS = 40                         # 12 minutes at 25 s is 29 boards, at th
 TRANSITION_S = 0.7                      # the gentle change between two boards: the finished board fades into the next, still empty, sheet
 HEADING_WORDS = 4
 LABEL_CHARS = 18                        # = the sketchboard skill's label_max_chars
-HEADLINE_CHARS = 62
+HEADLINE_CHARS = 110   # the hook sentence whole (the headline band shrinks and wraps to hold it)
 NOTE_UNAVAILABLE = "split_unavailable"  # edit_intent.NOTES: the layout could not be made; the recording is kept whole with one line
 
 # ----------------------------------------------------------------------------------------------- geometry (design units of the 1920 x 1080 frame)
@@ -265,6 +265,8 @@ def headline_of(rows: Sequence[Row], prompt: str = "", default: str = "") -> str
     h = director.hook_text(sents) if sents else ""
     if not h:
         h = rp.title_of([{"text": s["text"]} for s in sents], prompt, default)
+        if h.endswith("…") and sents:   # the plan title is cut near 60 characters with an ellipsis; the headline band takes the person's whole opening sentence instead (it shrinks and wraps)
+            h = director._head(sents[0]["text"], HEADLINE_CHARS) or h
     h = h.rstrip("…. ,;:-")   # a headline is a phrase, not a cut-off sentence: no trailing ellipsis
     return h if len(h) <= HEADLINE_CHARS else (h[:HEADLINE_CHARS].rsplit(" ", 1)[0] or h[:HEADLINE_CHARS]).rstrip(" ,;:-")
 
@@ -614,7 +616,7 @@ def _static_layer(sv: Dict[str, Any], size: Tuple[int, int]) -> np.ndarray:
     path = _font_path(text) if text else None
     if path:
         big = Image.new("RGBA", (int(hl["w"] * s * ss), int(hl["h"] * s * ss)), (0, 0, 0, 0))
-        lines, f = rf.fit_text(text, path, 54 * s * ss, hl["w"] * s * ss * 0.98, 2, rf.is_rtl(text), 0.7)
+        lines, f = rf.fit_text(text, path, 54 * s * ss, hl["w"] * s * ss * 0.98, 2, rf.is_rtl(text), 0.7, ellipsis=False)
         d = ImageDraw.Draw(big)
         lh = f.size * 1.14
         rule_h, rule_gap = 5 * s * ss, 10 * s * ss

@@ -992,7 +992,15 @@ def mix_music(voice_wav: str, music_wav: str, music: Dict[str, Any], duration: f
         return {"music": "skipped_unreadable"}
     gain = idle_lufs - m["input_i"]
     fi, fo = min(float(music.get("fade_in_s", 1.5)), duration / 4), min(float(music.get("fade_out_s", 2.0)), duration / 4)
-    _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", voice_wav, "-i", music_wav, "-filter_complex", music_graph(duration, gain, fi, fo), "-map", "[out]", *aac, out_path], 300, "recording music mix")
+    stage = out_path + ".mix.wav"   # the bed adds energy to the levelled voice (about +0.5 to +1 LU): the finished mix is measured and levelled once more, so the video lands on `lufs`
+    try:
+        _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", voice_wav, "-i", music_wav, "-filter_complex", music_graph(duration, gain, fi, fo), "-map", "[out]", "-c:a", "pcm_s16le", stage], 300, "recording music mix")
+        media.level_to_target(stage, out_path, lufs)
+    finally:
+        try:
+            os.unlink(stage)
+        except OSError:
+            pass
     return {"music": "mixed", "music_gain_db": round(gain, 2), "music_idle_lufs": round(idle_lufs, 1)}
 
 

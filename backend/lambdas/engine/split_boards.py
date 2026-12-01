@@ -167,7 +167,7 @@ def exact_drawer(word: str) -> Optional[str]:
         it = next((x for x in library.index()["items"] if x["id"] == oid), None)
         own = {t for n in (oid.replace("_", " "), (it or {}).get("title") or "", (it or {}).get("title_es") or "") for t in library._norm(n).split()}
         q = library._norm(word)
-        return oid if q in own or q.rstrip("s") in own else None
+        return oid if q in own or q.rstrip("s") in own or (q.endswith("es") and q[:-2] in own) else None
     except Exception:   # noqa: BLE001 - no library is a written label
         return None
 
@@ -304,6 +304,48 @@ def _parse(raw: Any) -> Optional[Dict[str, Any]]:
     return d if isinstance(d, dict) else None
 
 
+def _stems(k: str) -> List[str]:
+    """A folded word and its singular: 'harinas' -> 'harina', 'panes' -> 'pan' (Spanish and English plurals), longest first."""
+    out = [k]
+    if k.endswith("es") and len(k) > 4:
+        out.append(k[:-2])
+    if k.endswith("s") and len(k) > 3:
+        out.append(k[:-1])
+    return out
+
+
+def spoken_key(say: str, spoken: Dict[str, float]) -> Optional[str]:
+    """The key in `spoken` (words of the board folded by `norm`, with their first time) that the model's `say` points to. Compared without accents or case ("dioxido" for "dióxido"); the word itself first;
+    else its singular or plural; else, for a phrase, the first of its words the speaker said (so 'harina de trigo' is tied to the moment 'harina' was said). None when nothing of it was said: the item is
+    dropped, as always."""
+    by_fold: Dict[str, str] = {}
+    for sp in spoken:
+        by_fold.setdefault(_fold(sp), sp)
+    k = _fold(say)
+    if k in by_fold:
+        return by_fold[k]
+
+    def hit(word: str) -> Optional[str]:
+        for st in _stems(word):
+            if st in by_fold:
+                return by_fold[st]
+            for f, sp in by_fold.items():
+                if st in _stems(f):
+                    return sp
+        return None
+    got = hit(k)
+    if got:
+        return got
+    stop = {_fold(x) for x in (_stop("") | _STOP_ANY)}
+    for tok in re.split(r"\s+", str(say).strip()):
+        t = _fold(tok)
+        if len(t) >= 4 and t not in stop:
+            got = hit(t)
+            if got:
+                return got
+    return None
+
+
 def checked_board(ans: Any, rows: Sequence[Row], t0: float, lang: str = "") -> Optional[Dict[str, Any]]:
     """One board of the model's answer -> board content (same shape as `keyword_board`), or None when it is not an explanation: fewer than MIN_ITEMS items survive. Nothing the model writes sets a time or a
     place: `say` must be a word the speaker said in this board (else the item is dropped), a label must be something a board can show (`meaningful`: no filler, no lone verb, no repeat of the title or of another
@@ -311,8 +353,10 @@ def checked_board(ans: Any, rows: Sequence[Row], t0: float, lang: str = "") -> O
     if not isinstance(ans, dict) or not isinstance(ans.get("title"), str):
         return None
     spoken: Dict[str, float] = {}
+    said_as: Dict[str, str] = {}
     for r in rows:
         spoken.setdefault(norm(r["text"]), float(r["t0"]))
+        said_as.setdefault(norm(r["text"]), str(r["text"]))
     title = _cap(re.sub(r"[\x00-\x1f\x7f]", " ", ans["title"]), HEADING_CHARS)
     if not title or not meaningful(title, lang):
         return None
@@ -325,12 +369,13 @@ def checked_board(ans: Any, rows: Sequence[Row], t0: float, lang: str = "") -> O
             continue
         say = str(it.get("say") or "").strip()
         label = _cap(re.sub(r"[\x00-\x1f\x7f]", " ", str(it.get("write") or "")))
-        if norm(say) not in spoken or norm(say) in used_say or not label or not meaningful(label, lang, steps=kind == "process") or _fold(label) in seen:
+        key = spoken_key(say, spoken)   # the word as said: also a plural, an accent or a phrase ("harinas", "harina de trigo") whose word the speaker said
+        if key is None or key in used_say or not label or not meaningful(label, lang, steps=kind == "process") or _fold(label) in seen:
             continue
         oid = _plain_name(_cap(re.sub(r"[^\w \-]", " ", str(it["draw"])), 40)) if isinstance(it.get("draw"), str) and it["draw"].strip() else None
         seen.add(_fold(label))
-        used_say.add(norm(say))
-        body.append({"label": label, "oid": oid, "say": say, "t": spoken[norm(say)]})
+        used_say.add(key)
+        body.append({"label": label, "oid": oid, "say": said_as.get(key, say), "t": spoken[key]})
     if len(body) < MIN_ITEMS:
         return None
     body = body[:MAX_ITEMS]

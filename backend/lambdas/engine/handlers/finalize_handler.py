@@ -14,6 +14,11 @@ from .. import assets, awsio, costs, edit_progress, final_stage, first_gate, mak
 OUTPUT_BUCKET = os.environ.get("ASSETS_BUCKET", "videomk.com")
 
 
+def row_language(tl: Dict[str, Any]) -> str:
+    """The video's language (two letters) as the row keeps it: the share page and its default description read it (nothing wrote it before: every share page said English)."""
+    return str(tl.get("language") or "en")[:2].lower()
+
+
 def _chapters_text(chapters: List[Dict[str, Any]], language: str = "en") -> str:
     """YouTube needs the first chapter at 0:00, 3+ chapters, each >= 10 s."""
     ch = list(chapters)
@@ -164,7 +169,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     attrs = {
         "video_uri": f"s3://{OUTPUT_BUCKET}/{vkey}", "duration_s": int(got), "final_rev": rev, "edit_state": "READY",
         "aspect": (tl.get("frame") or {}).get("aspect", "16:9"), "resolution": (tl.get("frame") or {}).get("resolution", "1080p"),
-        "youtube_description": description[:4800], "title": tl.get("title") or "Untitled", "last_rendered_at": int(time.time()),
+        "youtube_description": description[:4800], "language": row_language(tl),   # the share page and its default description read the video's language from the row "title": tl.get("title") or "Untitled", "last_rendered_at": int(time.time()),
         **({"completed_at": int(time.time())} if rev == 1 else {}),   # R277: when the video FIRST finished (an edit changes `last_rendered_at`, not this): the window of the one-time experimental refund counts from it
         **({"preview_gif_uri": f"s3://{OUTPUT_BUCKET}/{gkey}"} if have_gif else {}),
         **covers,   # the designed cover (docs/SHARE_PREVIEWS_2026-11-28.md): poster in the apps and the web, og:image of a share page

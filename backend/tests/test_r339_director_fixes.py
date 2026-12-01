@@ -186,8 +186,8 @@ def test_the_title_card_never_cuts_with_an_ellipsis_and_ends_at_a_word_end(aspec
         text = text.strip()
         fit = rf.title_fit(text, aspect, "1080p")
         lines, _f = rf.fit_text(fit, rf.font_for(fit), sp["px"] * art.s * rf.SS, (z["x1"] - z["x0"] - 2 * sp["padx"]) * art.s * rf.SS, 2, False, min_share=0.7, ellipsis=False)
-        assert len(lines) <= 2 and " ".join(lines) == fit and "…" not in fit                  # what is drawn is exactly what was fitted: no second cut inside the renderer
-        assert text.replace(",", "").startswith(fit.replace(",", ""))                          # whole words from the start of the headline
+        assert " ".join(lines) == fit == text and "…" not in fit                              # R-eng-fixes: the whole phrase is drawn (smaller, wrapped), no word is ever dropped
+        assert len(lines) <= (2 if len(text) <= len(HEAD) else 3)                               # a phrase that does not fit two lines at the smallest size takes one more line, it is not cut
     assert rf.title_fit(HEAD, "16:9", "1080p") == HEAD                                        # the live headline fits whole on a landscape card
 
 
@@ -321,3 +321,27 @@ def test_every_aws_call_of_the_director_path_is_granted_to_the_plan_role(templat
             if not ok:
                 missing.append((kind, action, part))
     assert not missing, f"the v2_plan role lacks: {missing}"
+
+
+# ------------------------------------------------------------------------------------------------ R-eng-fixes: no headline loses the end of its sentence
+LONG_SENTENCE = "Hoy quiero explicar, de forma muy sencilla, por qué la masa del pan sube tanto en el horno"   # 90 characters, invented
+
+
+def test_the_director_keeps_a_whole_90_character_sentence_as_the_headline():
+    from engine.edit_director import director
+    sents = [{"t0": 0.5, "t1": 6.0, "n_words": 17, "mark": ".", "text": LONG_SENTENCE + "."}]
+    assert director.hook_text(sents) == LONG_SENTENCE
+
+
+@pytest.mark.parametrize("aspect", ["16:9", "9:16", "1:1", "4:5"])
+def test_the_title_card_holds_a_90_character_sentence_whole_on_every_shape(aspect):
+    fit = rf.title_fit(LONG_SENTENCE, aspect, "1080p")
+    assert fit == LONG_SENTENCE
+
+
+def test_the_split_headline_is_whole_and_drawn_whole():
+    from engine import recording_split as rs
+    assert rs.HEADLINE_CHARS >= len(LONG_SENTENCE)
+    path = rf.font_for(LONG_SENTENCE)
+    lines, _f = rf.fit_text(LONG_SENTENCE, path, 54 * 2, 640, 2, False, 0.7, ellipsis=False)
+    assert " ".join(lines) == LONG_SENTENCE

@@ -379,22 +379,22 @@ def _wrap(font: ImageFont.FreeTypeFont, text: str, max_w: float, rtl: bool) -> L
     return lines
 
 
+TITLE_FLOOR_SHARE = 0.42   # the smallest a title or headline is drawn, as a share of its normal size, before it would need a third line
+
+
 def fit_text(text: str, path: str, px: float, max_w: float, max_lines: int, rtl: bool, min_share: float = 0.78, ellipsis: bool = True) -> Tuple[List[str], ImageFont.FreeTypeFont]:
-    """Lines (at most max_lines) of `text` in at most max_w pixels: the size shrinks to min_share of px, then the text is cut: with an ellipsis, or (`ellipsis=False`, the title card, R339) at a word end,
-    dropping whole words from the end until it fits, with no ellipsis."""
-    for share in (1.0, 0.92, 0.85, min_share):
+    """Lines (at most max_lines) of `text` in at most max_w pixels: the size shrinks to min_share of px, then the text is cut with an ellipsis. With `ellipsis=False` (a title or headline) NO word is ever
+    dropped: the size keeps shrinking, down to TITLE_FLOOR_SHARE of px, until the whole phrase wraps into max_lines; a phrase that still does not fit is returned whole at that smallest size (more lines)
+    rather than losing the end of the sentence (R-eng-fixes: the old rule popped words from the end)."""
+    shares = [1.0, 0.92, 0.85, min_share] + ([x for x in (0.6, 0.5, TITLE_FLOOR_SHARE) if x < min_share] if not ellipsis else [])
+    for share in shares:
         f = _font(path, max(8, int(round(px * share))))
         lines = _wrap(f, text, max_w, rtl)
         if len(lines) <= max_lines:
             return lines, f
+    if not ellipsis:
+        return lines, f
     f = _font(path, max(8, int(round(px * min_share))))
-    if not ellipsis and " " in text.strip():
-        ws = text.split()
-        while len(ws) > 1:
-            ws.pop()
-            lines = _wrap(f, " ".join(ws).rstrip(" ,;:-"), max_w, rtl)
-            if len(lines) <= max_lines:
-                return lines, f
     lines = _wrap(f, text, max_w, rtl)[:max_lines]
     last = lines[-1]
     while len(last) > 1 and (f.getlength(last + "…", direction="rtl" if rtl else "ltr") if has_raqm() else f.getlength(last + "…")) > max_w:
