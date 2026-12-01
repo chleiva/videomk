@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+import time
 from typing import Any, Dict, Optional
 
 from generate_video.db import get_video_item, set_attributes, update_status
@@ -171,13 +172,19 @@ def _settle_prefetch(video_id: str, prep: Optional[Any]) -> None:
         logging.exception("V3_PREFETCH_COST_NOT_RECORDED")
 
 
-def _v3_attributes(research: Dict[str, Any]) -> Dict[str, Any]:
+def _v3_attributes(research: Dict[str, Any], steps: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
     """What the video item keeps of the planner's calls (scripts/v3_fallback_report.py, docs/ENGINE_V3_SWITCH.md): `v3_stages`, a compact JSON string: stage -> [calls, usd, tokens in, tokens out,
-    cache read, cache write]; never returned by get_video. Since R210 there is no fallback: `v3_fallback_reason` and `v3_fallback_cost` of older rows are still readable and never written. Never raises."""
+    cache read, cache write]; never returned by get_video. Since R210 there is no fallback: `v3_fallback_reason` and `v3_fallback_cost` of older rows are still readable and never written. Never raises.
+    R308 (audit F20): `v3_calls`, a second compact JSON string, so the next audit needs no prompt tap for these: {"t": stage -> [seconds, thinking share in percent (an estimate, null when
+    unknown), stop reason when a call did not end normally], "len": beat-sheet stage -> [true word target, count given to the writer, words first written, words after repairs],
+    "step": seconds of the parts of the Plan step (photos, planner)}. Numbers and stage names only; never returned by get_video."""
     try:
         v3 = (research or {}).get("v3") or {}
         stages = {k: [int(v.get("calls", 0)), round(float(v.get("cost_usd", 0.0)), 4), int(v.get("tokens_in", 0)), int(v.get("tokens_out", 0)), int(v.get("cache_read_tokens", 0)), int(v.get("cache_write_tokens", 0))]
                   for k, v in (v3.get("stages") or {}).items()}
+        calls = {**({"t": v3["calls"]} if v3.get("calls") else {}), **({"len": v3["lengths"]} if v3.get("lengths") else {}), **({"step": {k: round(float(s), 1) for k, s in steps.items()}} if steps else {})}
+        if stages and calls and len(json.dumps(calls, separators=(",", ":"))) <= 6000:   # (a long video in sections is about 2 kB; never a row that grows without bound)
+            return {"v3_stages": json.dumps(stages, separators=(",", ":"), sort_keys=True), "v3_calls": json.dumps(calls, separators=(",", ":"), sort_keys=True)}
         return {"v3_stages": json.dumps(stages, separators=(",", ":"), sort_keys=True)} if stages else {}
     except Exception:   # noqa: BLE001 - bookkeeping never fails the plan
         logger.exception("V3_ATTRIBUTES_FAILED")
@@ -277,6 +284,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         video_assets = understand.chosen_view(clip_assets, shown, flag=False)   # the pool, each long video's header (length, sound, what it is about) on its first SHOWN moment
     provider, ask_tools = (None, None) if event.get("no_web_research") is True else _web_tools(spent)   # a first video reads the encyclopedia only (R196): no web agent, no search cost
     prep = _prefetch(event, video_id, prompt, minutes, web=provider is not None and ask_tools is not None)   # R308 (F26): S0 and the encyclopedia start while the photos are read (None: as before)
+    steps: Dict[str, float] = {}   # R308 (F20): seconds of the parts of this step, kept on the video with the planner's own per-call record
+    began = time.monotonic()
     if event.get("media"):
         try:
             photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")),
@@ -303,6 +312,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             logging.error("PHOTOS_LOST video=%s photos=%s (every photo was missing when the plan step read it)", video_id, len(skipped))   # R255: our fault, not the person's (docs/LOST_PHOTOS_AND_LENGTH_FAILURE_2026-11-30.md)
             _settle_prefetch(video_id, prep)
             raise usermedia.PhotosLost(f"all {len(skipped)} photos were missing")
+        steps["photos"] = time.monotonic() - began
         if not photos:
             _settle_prefetch(video_id, prep)
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
@@ -451,10 +461,13 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             plan["story_ids"]["moments_bound"] = story["moments_bound"]   # R256: how many moments the story had to lose for the length (counts only)
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
-    v3_attrs = _v3_attributes(r)
+    steps["plan"] = time.monotonic() - began
+    if prep is not None:
+        steps["early"] = prep.seconds
+    v3_attrs = _v3_attributes(r, steps)
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {})},
-                   remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]))   # a re-plan (Try again) leaves no stale v3 record
+                   remove=[k for k in ("v3_stages", "v3_calls", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]))   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]], **({"cut_moments": cut_ids} if cut_ids else {})}

@@ -817,3 +817,47 @@ def test_the_uncached_beat_sheet_request_is_the_same_request_without_the_checkpo
     cached, plain = client.bodies
     assert isinstance(cached["system"], list) and cached["system"][0]["cache_control"] == {"type": "ephemeral"} and isinstance(plain["system"], str)
     assert plain["system"] == "".join(b["text"] for b in cached["system"]) and {k: v for k, v in plain.items() if k != "system"} == {k: v for k, v in cached.items() if k != "system"}
+
+
+# ---------------------------------------------------------------------------------------------- 7 (F20): seconds, stop reason and thinking share per stage, on the video
+def test_the_ledger_keeps_seconds_the_thinking_share_and_unusual_stops_per_stage():
+    led = stages.Ledger()
+    led.timed("s1", 7.26, "x" * 3300, {"tokens_out": 1250, "stop_reason": "end_turn"})          # 1,000 tokens of visible answer in 1,250: a fifth was thinking
+    led.timed("s2", 2.0, "x" * 330, {"tokens_out": 100, "stop_reason": "max_tokens"})
+    led.timed("s2", 3.04, "x" * 330, {"tokens_out": 100, "stop_reason": "end_turn"})
+    led.timed("s4_music", 0.61, "x" * 400, {"tokens_out": 40})                                   # more visible text than tokens: never a negative share
+    led.timed("odd", 1.0, "", {})
+    assert led.calls_record() == {"odd": [1.0, None, ""], "s1": [7.3, 20, ""], "s2": [5.0, 0, "max_tokens"], "s4_music": [0.6, 0, ""]}
+    assert led.summary()["calls"] == led.calls_record() and "calls" not in stages.Ledger().summary()
+
+
+def test_every_model_call_of_the_planner_is_timed_once_and_an_answer_from_the_checkpoint_is_not():
+    from engine.v3 import checkpoint as cp
+
+    def chat(system, messages, **kw):
+        time.sleep(0.02)
+        return Reply('{"ok": true}', {"cost_usd": 0.01, "tokens_out": 8, "stop_reason": "end_turn"})
+    calls = stages.Calls(chat, stages.Ledger(), cp.Checkpoint("k"))
+    msgs = [{"role": "user", "content": "x"}]
+    calls.call("s1", "sys", msgs)
+    calls.call("s1", "sys", msgs)                                            # the same request again: from the checkpoint, no call, no time
+    calls.call("s1r", "sys", msgs, cache=False)
+    calls.small("research_queries")("sys", "user")
+    rec = calls.ledger.calls_record()
+    assert sorted(rec) == ["research_queries", "s1", "s1r"] and all(v[2] == "" for v in rec.values()) and all(0.015 < t["s"] < 1.0 for t in calls.ledger.timings.values())
+    assert calls.ledger.timings["s1"]["out"] == 8 and calls.ledger.stages["s1"]["calls"] == 2
+
+
+def test_the_plan_step_stores_the_per_call_record_on_the_video_in_numbers_only(plan_env, monkeypatch):
+    from engine.handlers import plan_handler
+    fx = D.fixture("en_3min")
+    monkeypatch.setattr(stages, "llm_chat", Fake(fx))
+    plan_handler.handler({**start_video(plan_env, "h-r308c"), "target_minutes": 3}, None)
+    item, plan = D._stored(plan_env, "h-r308c")
+    rec = json.loads(item["v3_calls"])
+    assert set(rec) == {"t", "len", "step"} and set(rec["t"]) == set(json.loads(item["v3_stages"]))
+    assert all(len(v) == 3 and isinstance(v[0], (int, float)) and (v[1] is None or 0 <= v[1] <= 100) and v[2] == "" for v in rec["t"].values())
+    assert rec["len"]["s1"][0] == plan_mod.expected_words(3.0) and len(rec["len"]["s1"]) == 4 and set(rec["step"]) == {"plan"} and rec["step"]["plan"] >= 0
+    assert len(item["v3_calls"]) < 1500 and "vaccine" not in item["v3_calls"].lower()        # stage names and numbers: no word of the request or the script
+    assert plan_handler._v3_attributes({"v3": {"stages": {"s1": {"calls": 1}}}}) == {"v3_stages": '{"s1":[1,0.0,0,0,0,0]}'}   # nothing to add: the row is what it was
+    assert plan_handler._v3_attributes({}) == {} and plan_handler._v3_attributes({"v3": {"stages": {"s1": {"calls": 1}}, "calls": {"s" + str(i): [1.0, 10, ""] for i in range(600)}}}) == {"v3_stages": '{"s1":[1,0.0,0,0,0,0]}'}

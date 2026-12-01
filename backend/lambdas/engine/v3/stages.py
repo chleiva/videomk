@@ -126,6 +126,10 @@ def llm_chat(system: str, messages: List[Dict[str, Any]], *, schema: Optional[Di
         raise
 
 
+NORMAL_STOPS = ("end_turn", "stop_sequence", "tool_use")
+CHARS_PER_OUT_TOKEN = 3.3   # common/prompt_tap's estimate of an output token of JSON answer text
+
+
 class Ledger:
     """What the v3 calls cost, by stage (thread safe: staged sections run in parallel). Kept when the stage fails too (the error carries it): no thrown-away cost."""
 
@@ -134,6 +138,7 @@ class Ledger:
         self.stages: Dict[str, Dict[str, Any]] = {}
         self.events: Dict[str, int] = {}
         self.lengths: Dict[str, List[int]] = {}   # R308 (F4): per beat-sheet stage [true word target, the count the writer was given, words first written, words after the repairs]
+        self.timings: Dict[str, Dict[str, Any]] = {}   # R308 (F20): per stage the seconds its calls took, the characters of their visible answers, their output tokens and how they stopped
         self.current = ""   # the stage whose model call started last (where a failure happened)
 
     def add(self, stage: str, meta: Dict[str, Any]) -> None:
@@ -152,6 +157,27 @@ class Ledger:
         with self._lock:
             self.lengths[stage] = [int(n) for n in numbers]
 
+    def timed(self, stage: str, seconds: float, text: str, meta: Dict[str, Any]) -> None:
+        """R308 (audit F20): one answered model call of `stage` (never a checkpoint hit): how long it took, how much of it was visible answer, how it stopped."""
+        with self._lock:
+            t = self.timings.setdefault(stage, {"s": 0.0, "chars": 0, "out": 0, "stops": {}})
+            t["s"] += float(seconds)
+            t["chars"] += len(text or "")
+            t["out"] += int(meta.get("tokens_out") or 0)
+            stop = str(meta.get("stop_reason") or "")
+            if stop and stop not in NORMAL_STOPS:
+                t["stops"][stop] = t["stops"].get(stop, 0) + 1
+
+    def calls_record(self) -> Dict[str, List[Any]]:
+        """stage -> [seconds, thinking share in percent (None when it cannot be told), how a call stopped when not normally ("" otherwise)]. The thinking share is an ESTIMATE: the output
+        tokens that are not the visible answer, taking CHARS_PER_OUT_TOKEN characters per token (the prompt tap's own figure): a few points high on long Sonnet answers, safe on Haiku."""
+        out: Dict[str, List[Any]] = {}
+        with self._lock:
+            for stage, t in sorted(self.timings.items()):
+                share = None if t["out"] <= 0 else int(round(100 * max(0.0, 1.0 - (t["chars"] / CHARS_PER_OUT_TOKEN) / t["out"])))
+                out[stage] = [round(t["s"], 1), share, "+".join(sorted(t["stops"]))]
+        return out
+
     @property
     def total(self) -> float:
         return sum(s["cost_usd"] for s in self.stages.values())
@@ -161,7 +187,7 @@ class Ledger:
 
     def summary(self) -> Dict[str, Any]:
         return {"cost_usd": round(self.total, 6), "stages": {k: {**v, "cost_usd": round(v["cost_usd"], 6)} for k, v in sorted(self.stages.items())}, "events": dict(self.events),
-                **({"lengths": dict(sorted(self.lengths.items()))} if self.lengths else {})}
+                **({"lengths": dict(sorted(self.lengths.items()))} if self.lengths else {}), **({"calls": self.calls_record()} if self.timings else {})}
 
 
 def _lower(effort: str) -> str:
@@ -186,28 +212,38 @@ class Calls:
         if not cache:
             return self._ask_uncached(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         if self.checkpoint is None:
-            return self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+            return self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         request = [model, effort, thinking, max_tokens, system, messages, schema]
         hit = self.checkpoint.get(stage, request)
         if hit is not None:
             text, meta = hit
             self.ledger.note("cache_hit")
             return Reply(text, {**meta, "saved_usd": meta.get("cost_usd", 0.0), "cost_usd": 0.0, "tokens_in": 0, "tokens_out": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "cached": True})
-        reply = self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        reply = self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         self.checkpoint.put(stage, request, reply.text, reply.meta)
+        return reply
+
+    def _timed(self, stage: str, system: str, messages: List[Dict[str, Any]], **kw: Any) -> Reply:
+        """R308 (audit F20): the model call itself, with its seconds, the size of its visible answer and its stop reason kept per stage (`Ledger.timed`). The arguments go to `chat` untouched."""
+        t0 = time.monotonic()
+        reply = self.chat(system, messages, **kw)
+        try:
+            self.ledger.timed(stage, time.monotonic() - t0, reply.text, reply.meta)
+        except Exception:   # noqa: BLE001 - a record never fails a call
+            pass
         return reply
 
     def _ask_uncached(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int) -> Reply:
         """R308: the same as `_ask` for a request that must write no prompt-cache entry (`chat` gets `cache=False`); the checkpoint keeps it under its own key."""
         if self.checkpoint is None:
-            return self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=False)
+            return self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=False)
         request = [model, effort, thinking, max_tokens, system, messages, schema, "no-cache"]
         hit = self.checkpoint.get(stage, request)
         if hit is not None:
             text, meta = hit
             self.ledger.note("cache_hit")
             return Reply(text, {**meta, "saved_usd": meta.get("cost_usd", 0.0), "cost_usd": 0.0, "tokens_in": 0, "tokens_out": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "cached": True})
-        reply = self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=False)
+        reply = self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=False)
         self.checkpoint.put(stage, request, reply.text, reply.meta)
         return reply
 
