@@ -139,6 +139,13 @@ def recording_timeline(event: Dict[str, Any], plan: Dict[str, Any]) -> Dict[str,
     if tl["duration"] > MAX_DURATION_S:
         raise ValueError(f"video too long ({tl['duration']:.0f}s > {MAX_DURATION_S:.0f}s)")
     tl["frame"] = frame
+    try:   # R326 hook: grade (auto by default) and overlay text (engine/recording_finish.py); a failure here never stops the video
+        from .. import media, recording_finish as rf
+        rf.attach(tl, plan, (lambda sid, times, props: rf.measure_source(rr.source_url(tl["recording"]["sources"][sid], video_id, user_id), times, props, ffmpeg=media.ffmpeg_bin(), input_args=rr.input_args))
+                  if os.environ.get("RECORDING_GRADE", "1") != "0" else None)
+    except Exception:   # noqa: BLE001
+        logging.exception("RECORDING_FINISH_FAILED")
+        tl.pop("finish", None)
     tl["ledger"] = []
     tl["sources"] = []   # the web sources of the description's credits (a beat plan's `sources`); a recording plan's `sources` are its recordings and live in tl["recording"]
     tl["description"] = plan.get("description", "")

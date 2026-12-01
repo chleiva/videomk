@@ -1,0 +1,261 @@
+{
+ "grade": {
+  "good": {
+   "params": null,
+   "before": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "after": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "same_bytes": true
+  },
+  "dark": {
+   "params": {
+    "g": 1.3,
+    "du": 0.0,
+    "dv": 0.0
+   },
+   "before": {
+    "YAVG": 50.73,
+    "YLOW": 27.0,
+    "YHIGH": 74.0,
+    "UAVG": 128.0,
+    "VAVG": 127.03,
+    "SATAVG": 0.97
+   },
+   "after": {
+    "YAVG": 67.1,
+    "YLOW": 37.0,
+    "YHIGH": 94.0,
+    "UAVG": 128.0,
+    "VAVG": 127.03,
+    "SATAVG": 0.97
+   },
+   "same_bytes": false
+  },
+  "bright": {
+   "params": {
+    "g": 0.8,
+    "du": 0.0,
+    "dv": 0.0
+   },
+   "before": {
+    "YAVG": 169.73,
+    "YLOW": 118.0,
+    "YHIGH": 223.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "after": {
+    "YAVG": 157.64,
+    "YLOW": 100.0,
+    "YHIGH": 219.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "same_bytes": false
+  },
+  "cast": {
+   "params": {
+    "g": 1.0,
+    "du": -6.0,
+    "dv": 5.0
+   },
+   "before": {
+    "YAVG": 116.53,
+    "YLOW": 64.0,
+    "YHIGH": 169.0,
+    "UAVG": 140.0,
+    "VAVG": 118.02,
+    "SATAVG": 14.99
+   },
+   "after": {
+    "YAVG": 116.53,
+    "YLOW": 64.0,
+    "YHIGH": 169.0,
+    "UAVG": 134.0,
+    "VAVG": 123.02,
+    "SATAVG": 6.99
+   },
+   "same_bytes": false
+  },
+  "blue": {
+   "params": null,
+   "before": {
+    "YAVG": 116.71,
+    "YLOW": 64.0,
+    "YHIGH": 169.0,
+    "UAVG": 162.23,
+    "VAVG": 105.43,
+    "SATAVG": 40.26
+   },
+   "after": {
+    "YAVG": 116.71,
+    "YLOW": 64.0,
+    "YHIGH": 169.0,
+    "UAVG": 162.23,
+    "VAVG": 105.43,
+    "SATAVG": 40.26
+   },
+   "same_bytes": true
+  }
+ },
+ "looks": {
+  "warm": {
+   "before": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "after": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 124.0,
+    "VAVG": 132.0,
+    "SATAVG": 5.0
+   }
+  },
+  "cool": {
+   "before": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "after": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 133.0,
+    "VAVG": 123.0,
+    "SATAVG": 7.0
+   }
+  },
+  "punchy": {
+   "before": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "after": {
+    "YAVG": 114.04,
+    "YLOW": 56.0,
+    "YHIGH": 172.0,
+    "UAVG": 128.0,
+    "VAVG": 126.0,
+    "SATAVG": 2.0
+   }
+  },
+  "faded": {
+   "before": {
+    "YAVG": 115.53,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   },
+   "after": {
+    "YAVG": 118.43,
+    "YLOW": 72.0,
+    "YHIGH": 164.5,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   }
+  }
+ },
+ "group": {
+  "stats_before": {
+   "R1": {
+    "YAVG": 50.67,
+    "YLOW": 27.0,
+    "YHIGH": 74.0,
+    "UAVG": 128.0,
+    "VAVG": 127.03,
+    "SATAVG": 0.97
+   },
+   "R2": {
+    "YAVG": 115.48,
+    "YLOW": 63.0,
+    "YHIGH": 168.0,
+    "UAVG": 128.0,
+    "VAVG": 127.0,
+    "SATAVG": 1.0
+   }
+  },
+  "params": {
+   "R1": {
+    "g": 1.15,
+    "du": 0.0,
+    "dv": 0.0
+   },
+   "R2": {
+    "g": 0.9,
+    "du": 0.0,
+    "dv": 0.0
+   }
+  },
+  "gap_before": 64.81,
+  "yavg_after": {
+   "R1": 58.92,
+   "R2": 107.59
+  },
+  "gap_after": 48.67
+ },
+ "overlay": {
+  "sps_equal": true,
+  "pps_equal": true,
+  "frames_joined": 240,
+  "frames_expected": 240,
+  "audio_pcm_identical": true,
+  "lufs_without": -13.61,
+  "lufs_with": -13.61,
+  "render_s_without": 1.81,
+  "render_s_with": 1.6,
+  "finish": {
+   "overlays": [
+    {
+     "kind": "title",
+     "text": "A quiet morning",
+     "start_s": 0.5,
+     "end_s": 3.0
+    },
+    {
+     "kind": "lower_third",
+     "text": "Ana Pérez, garden notes",
+     "start_s": 0.5,
+     "end_s": 5.5
+    },
+    {
+     "kind": "callout",
+     "text": "Day 3",
+     "start_s": 1.0,
+     "end_s": 5.0
+    }
+   ]
+  }
+ }
+}

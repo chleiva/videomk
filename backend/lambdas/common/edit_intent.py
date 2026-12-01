@@ -96,6 +96,8 @@ def clean(raw: Any) -> Optional[Dict[str, Any]]:
         out["trim"] = t
     if raw.get("crop") in CROPS:   # (a key only when set: an object that never spoke of it is what it was before slice 4)
         out["crop"] = raw["crop"]
+    from common import edit_finish
+    edit_finish.clean_into(raw, out)                 # R326: `grade` and `overlays`, present only when said
     return out if any(v is not None for v in out.values()) else None
 
 
@@ -174,8 +176,15 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
     if int(m.get("photos") or 0) > 0:
         notes.append(NOTE_PHOTOS_UNUSED)
     ids = [str(v.get("id") or "") for v in vids]
-    return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": {"captions": {"language": lang}} if lang else {}, "note": notes[0] if notes else None,
+    return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": _layers(lang, e), "note": notes[0] if notes else None,
             **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {})}
+
+
+def _layers(lang, e):
+    from common import edit_finish   # R326: the finish layers (grade, overlays) travel with the route, only when the request said them
+    layers = {"captions": {"language": lang}} if lang else {}
+    layers.update(edit_finish.layers_of(e))
+    return layers
 
 
 def highlight_length(total_s: float, target_s: Optional[float], durations: Optional[List[float]] = None) -> float:
@@ -205,6 +214,8 @@ def state_of(resolved: Dict[str, Any]) -> Dict[str, Any]:
         cap = (resolved.get("layers") or {}).get("captions")
         if isinstance(cap, dict) and cap.get("language"):
             out["captions"] = str(cap["language"])
+        from common import edit_finish   # R326
+        out.update(edit_finish.layers_of(resolved.get("layers")))
     if resolved.get("note") in NOTES:
         out["note"] = resolved["note"]
     return out
@@ -230,6 +241,8 @@ def route_of(state: Any) -> Dict[str, Any]:
         out["captions"] = r["captions"]
     if r.get("note") in NOTES:
         out["note"] = r["note"]
+    from common import edit_finish   # R326: re-cleaned on the way out, like everything else read from a stored state
+    out.update(edit_finish.layers_of(r))
     return out
 
 

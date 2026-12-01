@@ -254,6 +254,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     errs = rp.validate(plan)
     if errs:
         raise RuntimeError("the recording plan failed its own rules: " + "; ".join(errs[:5]))
+    from common import edit_finish   # R326 hook: the request's grade and overlay text travel with the plan (after the plan's own rules: they are checked by edit_finish, not by recording_plan.validate)
+    plan["layers"].update(edit_finish.layers_of(route))
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     if info.get("cut", {}).get("mode"):
