@@ -524,13 +524,21 @@ def chunk_plan(timeline: Dict[str, Any], draft: bool = False) -> List[Dict[str, 
         src = (rec.get("sources") or {}).get(sc["props"]["src"]) or {}
         over = [{"t0": round(float(p["t0"]) - a, 3), "t1": round(float(p["t1"]) - a, 3), "words": [[w[0], round(float(w[1]) - a, 3), round(float(w[2]) - a, 3)] for w in p["words"]]}
                 for p in _pages_in(pages, a, a + d)]
+        from . import recording_finish   # R326 hook: the chunk's grade and overlays are part of its identity (a key only when there is one: every other hash is unchanged)
+        fin_view = recording_finish.timeline_view(timeline, a, d, sc["props"].get("src"))
         h = hashlib.sha256(json.dumps({
-            "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
+            **({"finish": fin_view} if fin_view else {}), "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
             "frame": {k: (timeline.get("frame") or {}).get(k) for k in ("aspect", "resolution")},
             "src": src.get("s3"), "props": sc["props"], "pages": over, "outro": i == len(scenes) - 1,
         }, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
         out.append({"k": i, "lo": i, "hi": i + 1, "frames": int(sc["props"]["frames"]), "hash": h, "draft": draft})
     return out
+
+
+def _finish_view(timeline: Dict[str, Any], a: float, d: float, sc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    from . import recording_finish   # R326 hook
+
+    return recording_finish.timeline_view(timeline, a, d, sc["props"].get("src"))
 
 
 def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]:
@@ -547,6 +555,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         "t0": a, "outro": hi == len(scenes), "duration": d, "total": float(timeline["duration"]),
         "recording": {"sources": {sc["props"]["src"]: (rec.get("sources") or {}).get(sc["props"]["src"])}, "captions": {"pages": _pages_in((rec.get("captions") or {}).get("pages") or [], a, a + d)}},
         **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
+        **({"finish": fin_view} if (fin_view := _finish_view(timeline, a, d, sc)) else {}),   # R326 hook
     }
 
 
@@ -744,16 +753,23 @@ def picture_graph(props: Dict[str, Any], out_w: int, out_h: int, fps: int = FPS,
 
 
 def video_graph(props: Dict[str, Any], out_w: int, out_h: int, *, seconds: float, strip: Optional[Tuple[int, int]] = None, fade_at: Optional[float] = None,
-                tags: Optional[Dict[str, str]] = None, fps: int = FPS) -> str:
+                tags: Optional[Dict[str, str]] = None, fps: int = FPS, finish: Any = None) -> str:
     """The whole graph of a chunk, ending in `[v]`: the picture; held on its last frame if the source ends early (the chunk always has its planned frames); the colour tags and
     the pixel shape of every other segment (`reference_tags`: the picture's own values are already BT.709 limited range, only the labels change); the caption strip (`strip` = its
     (x, y) in the frame, input 1); the closing fade (`fade_at` seconds into the chunk, the last chunk only).
     The tags are set BEFORE the strip is laid on: the strip's RGB then becomes YUV exactly as the frames of the Python renderer do (same converter, same untagged target), so a caption has
     the same colours in both kinds of segment. (An explicit `scale=out_color_matrix=...` on the strip cost 13 CPU seconds per 300 frames, measured; the plain format change costs nothing.)"""
     tags = tags or reference_tags()
-    g = [picture_graph(props, out_w, out_h, fps, "pic"),
-         f"[pic]tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f},setsar=0,setparams=range={tags['range']}:color_primaries={tags['color_primaries']}:color_trc={tags['color_trc']}:colorspace={tags['colorspace']}[held]"]
+    g = [picture_graph(props, out_w, out_h, fps, "pic")]
+    pic = "pic"
+    if finish is not None and finish.grade:   # R326 hook: the grade (engine/recording_finish.py), on the fitted picture, before the colour tags are set
+        g.append(f"[pic]{finish.grade}[graded]")
+        pic = "graded"
+    g += [f"[{pic}]tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f},setsar=0,setparams=range={tags['range']}:color_primaries={tags['color_primaries']}:color_trc={tags['color_trc']}:colorspace={tags['colorspace']}[held]"]
     cur = "held"
+    if finish is not None and finish.items:   # R326 hook: overlay text (lower third, title, callout) under the captions; its inputs follow the caption strip's
+        more, cur = finish.overlay_graph(cur, 2 if strip is not None else 1)
+        g += more
     if strip is not None:
         g.append("[1:v]format=yuva420p[cap]")
         g.append(f"[{cur}][cap]overlay=x={int(strip[0])}:y={int(strip[1])}:format=yuv420:eof_action=pass[capd]")
@@ -766,7 +782,7 @@ def video_graph(props: Dict[str, Any], out_w: int, out_h: int, *, seconds: float
 
 
 def segment_command(src: str, out_path: str, props: Dict[str, Any], out_size: Tuple[int, int], *, draft: bool = False, strip: Optional[Tuple[int, int, int, int]] = None,
-                    fade_at: Optional[float] = None, tags: Optional[Dict[str, str]] = None, fps: int = FPS) -> List[str]:
+                    fade_at: Optional[float] = None, tags: Optional[Dict[str, str]] = None, fps: int = FPS, finish: Any = None) -> List[str]:
     """The ONE ffmpeg command of a recording chunk: seek in the original, `frames` frames at 30 fps through `video_graph`, encoded with `media.segment_encoder_args` (the arguments of
     every other segment, from `media.encode_settings` for this size). `strip` = (x, y, w, h) of the caption band, fed as raw RGBA frames on stdin."""
     n = int(props["frames"])
@@ -774,7 +790,9 @@ def segment_command(src: str, out_path: str, props: Dict[str, Any], out_size: Tu
     cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *([] if strip is not None else ["-nostdin"]), *input_args(src), "-ss", f"{float(props['src_start']):.6f}", "-i", src]
     if strip is not None:
         cmd += ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{int(strip[2])}x{int(strip[3])}", "-r", str(fps), "-i", "pipe:0"]
-    cmd += ["-filter_complex", video_graph(props, out_size[0], out_size[1], seconds=n / float(fps), strip=(strip[0], strip[1]) if strip else None, fade_at=fade_at, tags=tags, fps=fps),
+    if finish is not None:   # R326 hook: the overlay images are inputs after the caption strip's
+        cmd += finish.inputs
+    cmd += ["-filter_complex", video_graph(props, out_size[0], out_size[1], seconds=n / float(fps), strip=(strip[0], strip[1]) if strip else None, fade_at=fade_at, tags=tags, fps=fps, finish=finish),
             "-map", "[v]", "-an", "-sn", "-dn", "-frames:v", str(n),
             *media.segment_encoder_args(gop=fps * 2, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"], start_time=0.0), out_path]
     return cmd
@@ -834,8 +852,10 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
         fade_at = (n_all - f0) / float(fps) - OUTRO_FADE_S
         if fade_at >= (f1 - f0) / float(fps):
             fade_at = None
-    cmd = segment_command(source, out_path, props, size, draft=draft, strip=(strip.x, strip.y, strip.w, strip.h) if strip else None, fade_at=fade_at, fps=fps)
-    _run(cmd, strip.frames(f1 - f0) if strip else None)
+    from . import recording_finish   # R326 hook: grade and overlay text of this chunk (None when it has neither)
+    with recording_finish.chunk_finish(ct, size, fps, f0, f1 - f0) as fin:
+        cmd = segment_command(source, out_path, props, size, draft=draft, strip=(strip.x, strip.y, strip.w, strip.h) if strip else None, fade_at=fade_at, fps=fps, finish=fin)
+        _run(cmd, strip.frames(f1 - f0) if strip else None)
     return {"frames": f1 - f0, **({"caption_states": strip.drawn} if strip else {})}
 
 
