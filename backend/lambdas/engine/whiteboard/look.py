@@ -21,8 +21,8 @@ from . import board as bd
 
 VARIANTS: Dict[str, Dict[str, float]] = {
     "classic": {},
-    "studio": {"light": 0.050, "grain": 1.5, "density": 0.09, "tone": 1.0},
-    "night": {"light": 0.060, "grain": 1.2, "density": 0.06, "tone": 0.0, "dark": 1.0},
+    "studio": {"light": 0.105, "grain": 3.2, "density": 0.12, "tone": 1.0, "warm": 5.0},
+    "night": {"light": 0.16, "grain": 2.0, "density": 0.06, "tone": 0.0, "dark": 1.0},
 }
 INK_TONE = (20, 26, 44)          # studio ink: a blue-black (today's is the neutral (26, 26, 30))
 SLATE = (24, 30, 41)             # night paper
@@ -74,14 +74,15 @@ def apply(im: Image.Image, variant: str = "classic", seed: int = 7) -> Image.Ima
     if v.get("dark"):                                                                  # luminance turned over, hue kept
         lum = a @ _LUMA
         c = a - lum[..., None]
-        t = np.clip(lum / float(paper @ _LUMA), 0.0, 1.0)
+        t = np.clip(lum / (0.955 * float(paper @ _LUMA)), 0.0, 1.0)                    # the paper's own faint mottling must not come back as blotches on the slate
         base = float(np.array(SLATE, np.float32) @ _LUMA)
-        new = base + (CHALK_L - base) * (1.0 - t) ** 0.8
-        a = new[..., None] + c * 1.25 + (np.array(SLATE, np.float32) - base) * t[..., None]
+        chroma = a.max(axis=2) - a.min(axis=2)
+        new = base + (CHALK_L - base) * (1.0 - t) + 0.80 * chroma * t                  # a colour that was light on paper (a fill, a highlighter) stays a colour, not a dark stain
+        a = new[..., None] + c * 1.15 + (np.array(SLATE, np.float32) - base) * t[..., None]
         a = a * (1.0 - v["light"] * light.astype(np.float32))[..., None]
     else:
         a = a * (1.0 - v["light"] * light.astype(np.float32))[..., None]               # light falls off away from the key
-        a[..., 2] -= 2.0 * light.astype(np.float32)                                    # and warms a little as it does
+        a[..., 2] -= v.get("warm", 2.0) * light.astype(np.float32)                     # and warms a little as it does
     a = a + (grain.astype(np.float32) * (v.get("grain", 0.0) / 127.0))[..., None]
     return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8), "RGB")
 

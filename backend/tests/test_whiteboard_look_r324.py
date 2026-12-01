@@ -56,7 +56,7 @@ def test_studio_is_deterministic_lit_and_readable(aspect):
     x = np.asarray(a, np.float32).mean(axis=2)
     h, w = x.shape
     key, far = x[int(h * 0.05):int(h * 0.12), int(w * 0.25):int(w * 0.35)], x[int(h * 0.90):int(h * 0.97), int(w * 0.90):int(w * 0.97)]
-    assert 3.0 <= float(np.median(key) - np.median(far)) <= 18.0      # the far corner is a little darker than the paper under the light, never a dark vignette
+    assert 6.0 <= float(np.median(key) - np.median(far)) <= 30.0      # the far corner is clearly but gently darker than the paper under the light (tuned by eye, slice 0), never a dark vignette
     assert ink1[2] > ink1[0]                                          # blue-black ink
 
 

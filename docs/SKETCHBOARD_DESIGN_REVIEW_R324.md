@@ -175,3 +175,13 @@ Effort M for timeline and chart together once slice 1 exists; verification by go
 17. https://web.dev/learn/accessibility/motion
 
 Only sources 1, 3 and 7 were opened and read; 11 loaded as headline and standfirst only. All the others (2, 4 to 6, 8 to 10, 12 to 17) were read as search-result summaries, not opened, so their detail is second-hand. Vyond, Doodly, Explain Everything, Canva, Adobe Express, Descript, Synthesia and HeyGen were not researched in this pass.
+
+## Addendum, slice 0 done (same day, after disk was freed)
+
+Stills, clips, a GIF and a contact sheet now exist (script: `backend/scripts/sketchboard_look_stills.py OUT_DIR`; two invented boards, tides and compound interest; classic, studio, night; 16:9, 9:16, 1:1, 4:5). This replaces "nobody has looked at them" above. What I saw, and what I changed by eye:
+
+* **Studio, first guess: almost indistinguishable from classic.** Light fall-off raised from 5 % to 10.5 %, grain from 1.5 to 3.2 levels, ink-density variation from 9 % to 12 %, a warmer far corner. Now the sheet reads as lit from the upper left; the blue-black ink is visible. It is still a restrained change: at thumbnail size the difference is the light, not the grain.
+* **Night, first guess: wrong twice.** The paper's faint mottling came back as camouflage blotches on the slate, and light fills (the yellow moon, the highlighter) turned into brown stains. Fixed with a dead zone near paper white and a lift of light colours by their chroma. Now: clean slate, chalk line, gold moon, blue stays blue. Still weak: the highlighter behind red writing is a dull olive band with low contrast, and the marker's white barrel turns dark. Both need the baked form (slice 1), where fills and the pen are coloured directly instead of turned over.
+* **9:16 confirms gap 5:** on both boards the content sits in the middle third with empty paper above and below.
+* The clips show classic and the variant drawing in step; the variant changes nothing in timing or layout (it is a pass over the same frames).
+* Not done in slice 0: the camera drift is in code and tested but not shown in a clip; no R318 stills.
