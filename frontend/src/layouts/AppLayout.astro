@@ -97,7 +97,7 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 			</>
 		)}
 		{!shell && (
-			<div class="app-bare-tools">
+			<header class="app-bare-tools">
 				<p class="footer-row" data-lang-switch>
 					<a href="#" lang="en" hreflang="en" data-lang-option="en" aria-current="true">EN</a>
 					<span aria-hidden="true">·</span>
@@ -110,7 +110,7 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 						<button type="button" data-theme-option="dark" aria-pressed="false" data-i18n="theme.dark">{tr("theme.dark")}</button>
 					</div>
 				</div>
-			</div>
+			</header>
 		)}
 		<main id="content" class={shell ? "app-main" : "app-main app-main-bare"}>
 			<slot />

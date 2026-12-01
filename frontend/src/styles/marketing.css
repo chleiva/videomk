@@ -30,7 +30,7 @@ html.marketing main { padding-top: var(--mk-bar); }
 .mk-nav { display: none; margin-left: auto; align-items: center; gap: var(--space-1); }
 .mk-nav a { display: inline-flex; align-items: center; min-height: var(--min-touch); padding: 0 var(--space-3); color: var(--text-secondary); font-size: var(--mk-caption); text-decoration: none; }
 .mk-nav a:hover, .mk-nav .mk-nav-signin { color: var(--text); }
-.mk-cta { margin-left: auto; min-height: var(--min-touch); padding: 0 var(--space-5); font-size: var(--mk-caption); color: var(--background); background: var(--text); }
+html.marketing .mk-cta { margin-left: auto; min-height: var(--min-touch); padding: 0 var(--space-5); font-size: var(--mk-caption); color: var(--background); background: var(--text); }
 .mk-menu > summary { display: inline-flex; align-items: center; justify-content: center; width: var(--min-touch); height: var(--min-touch); margin-right: calc(var(--space-3) * -1); border-radius: var(--radius-pill); cursor: pointer; list-style: none; }
 .mk-menu > summary::-webkit-details-marker { display: none; }
 .mk-menu-icon { position: relative; width: 1.125rem; height: 0.5rem; }
@@ -47,7 +47,7 @@ html.marketing main { padding-top: var(--mk-bar); }
 .mk-sheet-lang { display: flex; align-items: center; gap: var(--space-2); margin-top: auto; font-size: var(--mk-caption); color: var(--text-secondary); }
 .mk-sheet-lang a { display: inline-flex; align-items: center; min-height: var(--min-touch); padding: 0 var(--space-1); color: inherit; }
 .mk-sheet-lang [aria-current="true"] { color: var(--text); font-weight: 600; }
-@media (min-width: 52rem) { .mk-nav { display: flex; } .mk-cta { margin-left: 0; } .mk-menu { display: none; } }
+@media (min-width: 52rem) { .mk-nav { display: flex; } html.marketing .mk-cta { margin-left: 0; } .mk-menu { display: none; } }
 @keyframes mk-sheet-in { from { opacity: 0; transform: translate3d(0, -0.5rem, 0); } }
 @keyframes mk-rise { from { opacity: 0; transform: translate3d(0, var(--mk-rise), 0); } }
 @keyframes mk-blink { 50% { opacity: 0; } }
@@ -66,7 +66,7 @@ html.marketing main { padding-top: var(--mk-bar); }
 .mk-body { margin-top: var(--space-2); color: var(--text-secondary); }
 .mk-eyebrow { font-size: var(--mk-caption); line-height: 1.3; font-weight: 600; color: var(--primary); }
 .mk-note { margin-top: var(--space-10); padding-inline: var(--mk-gutter); font-size: var(--mk-caption); color: var(--text-secondary); }
-html.marketing .btn { font-weight: 600; transition: transform var(--mk-press) var(--mk-out); }
+html.marketing .btn { font-size: var(--mk-body); font-weight: 600; transition: transform var(--mk-press) var(--mk-out); }
 html.marketing .btn:active:not(:disabled) { transform: scale(0.97); }
 .mk-btn-light { gap: var(--space-2); color: var(--background); background: var(--text); }
 .mk-card { height: 100%; padding: var(--space-8); border-radius: var(--mk-r-card); background: var(--surface); transition: transform var(--mk-hover) var(--mk-out); }
