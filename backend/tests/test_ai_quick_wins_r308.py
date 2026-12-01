@@ -788,3 +788,32 @@ def test_the_schema_of_the_call_is_the_same_with_and_without_the_shape_text():
     assert a["schema"] == b["schema"] and a["user"] == b["user"] and len(b["system"]) < len(a["system"]) and b["system"].endswith(a["system"][-200:])
     assert stages.FORMAT_NOTE in b["user"] and '- pause: a beat with "narration": ""' in b["system"]   # the format note of the user turn is not touched
     assert _no_ids(res2["plan"]) == _no_ids(res["plan"])
+
+
+# ---------------------------------------------------------------------------------------------- 6 (F25): the beat-sheet cache checkpoint only where a second reader is certain
+def test_a_video_written_in_one_call_writes_no_cache_entry_and_a_long_video_still_does():
+    fx = D.fixture("en_3min")
+    _, fake = D.run(fx, Fake(fx))
+    assert fake.of("s1")[0]["cache"] is True                                 # knob off: as before
+    ai_knobs.set({"ai_s1_cache_staged_only": True})
+    res, fake = D.run(fx, Fake(fx))
+    assert fake.of("s1")[0]["cache"] is False and res["plan"]["planner"] == "v3"
+    assert all(c["cache"] is True for c in fake.calls if c["kind"] != "s1")  # the music catalogue and every other call keep their checkpoint
+    staged = D.fixture("staged_12min")
+    res, fake = D.run(staged, Fake(staged))
+    assert len(fake.of("s1")) > 1 and all(c["cache"] is True for c in fake.of("s1"))   # the first section writes the prefix, the others read it
+
+
+def test_the_uncached_beat_sheet_request_is_the_same_request_without_the_checkpoint(monkeypatch):
+    client = _Client()
+    monkeypatch.setattr(llm, "_bedrock", lambda: client)
+    monkeypatch.setattr(llm, "PROMPT_CACHE", True)
+    monkeypatch.setattr(llm, "_cache_broken", False)
+    from engine.v3 import prompts as P
+    bs = P.beat_sheet_prompt("How lighthouses work", "## Lighthouse\nA tower with a lamp.", 1.0, P.Case(look="real"))
+    schema = stages.beat_sheet_schema(bs.scene_types)
+    stages.llm_chat(bs.system, [{"role": "user", "content": bs.user}], schema=schema, max_tokens=8600)
+    stages.llm_chat(bs.system, [{"role": "user", "content": bs.user}], schema=schema, max_tokens=8600, cache=False)
+    cached, plain = client.bodies
+    assert isinstance(cached["system"], list) and cached["system"][0]["cache_control"] == {"type": "ephemeral"} and isinstance(plain["system"], str)
+    assert plain["system"] == "".join(b["text"] for b in cached["system"]) and {k: v for k, v in plain.items() if k != "system"} == {k: v for k, v in cached.items() if k != "system"}

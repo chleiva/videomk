@@ -944,7 +944,10 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     stage = "s1" + unit.tag
     messages: List[Dict[str, Any]] = [{"role": "user", "content": bs.user}]
     prompt_tap.label(stage, bs.parts)   # R305: the sizes of the prompt's parts, as the builder knows them
-    reply = run.calls.call(stage, bs.system, messages, schema=schema_for(run, unit), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=max_tokens_for(unit.minutes))
+    # R308 (audit F25), knob `ai_s1_cache_staged_only`: the prefix is written to the prompt cache (1.25 times its input price) only when a reader is certain: the later sections of a long video.
+    # A video written in one call has none (live, 1 December: 0 of 4 prefixes written were ever read; the repair turn cannot read it, its schema is another one).
+    cache = not (ai_knobs.on("ai_s1_cache_staged_only") and unit.section is None)
+    reply = run.calls.call(stage, bs.system, messages, schema=schema_for(run, unit), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=max_tokens_for(unit.minutes), cache=cache)
     try:
         sheet = parse_json(reply.text)
     except ValueError as e:
