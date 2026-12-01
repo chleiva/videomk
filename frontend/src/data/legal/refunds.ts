@@ -1,24 +1,25 @@
 import type { LegalContent, Locale } from "./types";
 import { CONTACT_EMAIL, SITE } from "../legal";
-import { WINDOW_SECONDS, WITHDRAW_DAYS } from "./facts";
+import { EXPERIMENTAL, WITHDRAW_DAYS } from "./facts";
 import { esRefunds } from "./refunds.es";
 
-// R270 draft for the owner's sign-off. Basis: docs/PAYMENTS_DESIGN_2026-11-30.md sections 3.8 and 5.3 (recommended text; one lawyer reads it before the first live charge).
+// Published 1 December 2026 (R310, changelog docs/LEGAL_PUBLISHED_2026-12-01.md). Basis: docs/PAYMENTS_DESIGN_2026-11-30.md sections 3.8 and 5.3 (recommended text; one lawyer reads it before the first live charge).
 // This page describes the website checkout too, so do not link it from the iPhone app (docs/LEGAL_SIGNOFF_2026-11-30.md).
 function en(): LegalContent {
 	const glance = [
+		"Plans and credit packs are not on sale yet. The purchase rules on this page apply from the day they are; section 1 applies today.",
 		"Where you bought decides who refunds you. A purchase in an app store is refunded by the store. A purchase on our website is refunded by us.",
 		`On our website you can ask for a full refund of credits you have not used within ${WITHDRAW_DAYS} days of buying, in any country.`,
 		"Credits already used for videos are not refunded, except where the law says so or the service did not work.",
-		"A video that fails on our side, or that you stop in time, gets its credits back. That is separate from buying credits.",
+		"A video that fails on our side, or that you cancel while it is being made, gets its credits back. That is separate from buying credits.",
 		"Cancelling a plan stops the next renewal. The plan stays active until the end of the period you paid for.",
 	];
 	const sections = [
 		{ title: "Credits spent on videos (everywhere)", bullets: [
 			"If a video fails on our side, or our safety check stops it, the credits it used are returned.",
-			`For ${WINDOW_SECONDS} seconds after you tap Create you can cancel for free and nothing is charged.`,
-			"If you stop a video after it has started, you pay for the work already started and the credits for work not yet started are returned. The app tells you the exact number before you confirm.",
-			"If we cannot use a long video you attached, the credits for watching it are returned.",
+			"If you cancel a video while it is being made, the credits it used are returned.",
+			`Experimental features (today the Cartoon style): if you are not happy with a finished video, you can get back the credits it cost, once per account, from the video’s page and within ${EXPERIMENTAL.days} days of the video being finished. Credits that had already expired come back as credits that last ${EXPERIMENTAL.creditDays} days. After that one time, experimental videos use credits like any other video.`,
+			"Credits that come back return to where they came from. If they had already expired, a failed or cancelled video returns them as credits that last 24 hours.",
 			"The Terms (credits and the price list) explain these rules in full."] },
 		{ title: "Purchases in an app store", paras: [
 			"Apple and Google sell and charge for purchases made in their app stores, so they decide refunds under their own rules. To ask for a refund, find the purchase in your store account’s order history and request it there. We cannot refund a store purchase ourselves.",

@@ -1,16 +1,16 @@
 import type { LegalContent, Locale } from "./types";
 import { COMPANY, COMPANY_ADDRESS, CONTACT_EMAIL, GOVERNING_LAW, MIN_AGE, SITE } from "../legal";
-import { PLAN, PRICE, WELCOME_DAYS, WINDOW_SECONDS, WITHDRAW_DAYS } from "./facts";
+import { EXPERIMENTAL, FREE, PLAN, PRICE, WELCOME_DAYS, WITHDRAW_DAYS } from "./facts";
 import { esTerms } from "./terms.es";
 
-// R270 draft for the owner's sign-off: docs/LEGAL_SIGNOFF_2026-11-30.md lists what changed and the evidence for each statement.
+// Published 1 December 2026 (R310): docs/LEGAL_PUBLISHED_2026-12-01.md is the changelog; docs/LEGAL_SIGNOFF_2026-11-30.md holds the evidence and the open questions for the lawyer.
 function en(): LegalContent {
 	const glance = [
 		`VideoMK is provided by ${COMPANY}. You must be at least ${MIN_AGE}, and have a parent’s permission if you are under 18.`,
 		"Videos are made by AI from what you ask for. You are responsible for what you ask for, for the photos you attach and for checking and labelling the result before you publish it.",
 		"You own your prompts and photos and, between you and us, your videos. We only use your content to run the service, as the Privacy Policy explains.",
-		`Credits pay for videos, at the public price list in section 5: 1080p is ${PRICE.p1080} credits a minute (${PRICE.p1080Long} from minute ${PRICE.longFromMinute}) and 4K is ${PRICE.p4k}. The price shown before you tap Create is the price you pay, you have ${WINDOW_SECONDS} seconds to cancel for free, and a later cancel pays only for work already started. Credits have no cash value.`,
-		`Pro and Max are plans that renew until you cancel, in the place where you bought them. Plan credits are an allowance included in the plan (Pro ${PLAN.proCredits} a month, Max ${PLAN.maxCredits}), not credits you bought. Section 8 explains cancelling and refunds.`,
+		`Credits pay for videos, at the public price list in section 5: ${PRICE.perMinute} credit for each started minute in 1080p and ${PRICE.k4} in 4K. The price shown before you tap Create is the price you pay. If a video fails on our side, or you cancel it while it is being made, its credits come back. Credits have no cash value.`,
+		`Pro and Max are paid plans. They are not on sale yet. When they are, they renew until you cancel, in the place where you bought them, and plan credits are an allowance included in the plan (Pro ${PLAN.proCredits} a month, Max ${PLAN.maxCredits}), not credits you bought. Section 8 explains cancelling and refunds.`,
 		"Some pictures and clips come from VideoMK’s own AI-generated library, which you may use inside your videos. Stock pictures and clips come from other providers under their own licences: keep the credits we list in the video description if you post it.",
 		"No harmful, deceptive or unlawful videos, and nothing that puts words in a real person’s mouth. Section 11 lists what is not allowed. Section 12 says what we may do about it, up to closing an account, and how to appeal.",
 	];
@@ -21,33 +21,29 @@ function en(): LegalContent {
 			`You must be at least ${MIN_AGE}, or the older age at which you can enter an online service without a parent’s consent where you live. If you are under 18, you need a parent or guardian’s permission, and they are responsible for your use. If you use VideoMK for an organisation, you confirm you can bind it.`,
 			"Give us accurate information. Keep one account per person, and keep your sign-in details secret: you are responsible for what happens under your account. Tell us at once if you think someone else has used it."] },
 		{ title: "Accounts and sign-in", paras: [
-			"You can sign up with an email and password, or with Google or Apple where we offer it. If you use Google or Apple, their terms also apply to that sign-in. We may link a Google or Apple sign-in to an existing account that has the same verified email. You can delete your account at any time in the app (Settings, Delete account) or by email, as described at /delete-account."] },
+			"You can sign up with an email and password, or with Google or Apple where we offer it. If you use Google or Apple, their terms also apply to that sign-in. We may link a Google or Apple sign-in to an existing account that has the same verified email. You can delete your account at any time in our apps or on the website (Settings, Delete account) or by email, as described at /delete-account."] },
 		{ title: "What VideoMK does", paras: [
 			"You describe a video by typing or speaking, and optionally attach photos and videos or pick them from your private My media library. VideoMK checks the request, researches facts where needed, writes a script, finds pictures and clips, adds a synthetic narrator voice, background music and subtitles, and produces a video you can watch, edit and share.",
 			"VideoMK is a new service. Features, languages, lengths, limits and prices can change, and some things may not work as hoped."] },
 		{ title: "Credits and the price list", paras: [
 			"Videos are paid for with credits. This section is the public price list. The app shows the exact price before you make a video, and the price shown before you tap Create is the price you are charged. A later change to the list does not change the price of a video you have already started."],
 			table: { head: ["What you pay for", "Credits"], rows: [
-				["Video in 1080p", `${PRICE.p1080} credits for each started minute in minutes 1 to 3, then ${PRICE.p1080Long} credits for each started minute from minute ${PRICE.longFromMinute}, up to ${PRICE.maxMinutes} minutes`],
-				["Video in 4K (Max plan)", `${PRICE.p4k} credits for each started minute`],
-				["Long videos we watch", `${PRICE.sourceMinute} credit for each started minute of a video you attach that is longer than ${PRICE.sourceFreeSeconds} seconds, and at least ${PRICE.sourceMin} credits for each such video`],
-				["Photos and videos you attach", `The first ${PRICE.attachFree} are free. After that, 1 credit for each started group of ${PRICE.attachPer}`],
-				["Adding it up", `All parts are added and rounded up once to a whole credit. The least a video costs is ${PRICE.minCharge} credits`],
-				["Editing a finished video", "Charged by the same list for the part that is made again, with a minimum charge. The app shows the price before you confirm"],
-				["Free", "Browsing and searching My media, checking a price, sharing a video and trying again after we failed"],
+				["Video in 1080p", `${PRICE.perMinute} credit for each started minute, up to ${PRICE.maxMinutes} minutes`],
+				["Video in 4K (Max plan)", `${PRICE.k4} credits for each started minute`],
+				["Photos and videos you attach", "No extra credits"],
+				["Editing a finished video", "Free. A daily limit on the number of edits applies"],
+				["Also free", "Browsing and searching My media, checking a price, sharing a video and trying again after we failed"],
 			] },
-			after: ["Example: a 3 minute video in 1080p with 60 photos costs 30 credits for the video plus 6 for the photos beyond the first 20 (40 photos in 6 groups of 7), so 36 credits."] },
+			after: [`Example: a video of 2 minutes and 10 seconds counts as 3 started minutes, so it costs ${3 * PRICE.perMinute} credits in 1080p and ${3 * PRICE.k4} credits in 4K.`] },
 		{ title: "How credits work", bullets: [
 			`The length you choose is the length we make and bill. A video is at most ${PRICE.maxMinutes} minutes.`,
-			`For ${WINDOW_SECONDS} seconds after you tap Create you can cancel and nothing is charged. After that, the video starts.`,
-			"If you stop a video after it has started, you pay for the work we have already started, and the credits for work that has not started are returned. The app tells you the exact number before you confirm. Work that has started cannot be called back, because the services we use charge us for it.",
+			"If you cancel a video while it is being made, the credits it used are returned.",
 			"If a video fails on our side, or is stopped by our safety check, the credits it used are returned. If the credits you spent had already expired, we return them as credits that last 24 hours.",
-			"If we cannot use a long video you attached, for example because it cannot be read, the credits for watching it are returned.",
-			`Free credits: new accounts get welcome credits that expire after ${WELCOME_DAYS} days, and free accounts may get a small weekly allowance of free credits; unused weekly free credits end when the week ends. Free credits may differ between our apps and the website, may be changed, reduced or stopped, and we may refuse them where we see abuse, such as many accounts made to collect credits. Free credits are limited to one set per person. Free and promotional credits, including extra credits we may choose to give to some accounts, are given at our discretion, and we may change, limit or withdraw them for the future at any time. Free or promotional credits already in your balance stay until they expire, unless they were obtained by breaking these Terms.`,
+			`Free credits: today a new account gets ${FREE.welcome} welcome credits that expire after ${WELCOME_DAYS} days, and an account on the Free plan gets ${FREE.weekly} free credits a week; unused weekly free credits end when the week ends. Free credits may differ between our apps and the website, may be changed, reduced or stopped, and we may refuse them where we see abuse, such as many accounts made to collect credits. Free credits are limited to one set per person. Free and promotional credits, including extra credits we may choose to give to some accounts, are given at our discretion, and we may change, limit or withdraw them for the future at any time. Free or promotional credits already in your balance stay until they expire, unless they were obtained by breaking these Terms.`,
 			"Credits that expire soonest are used first.",
 			"Credits have no cash value and cannot be sold or transferred. They are lost if you delete your account, or if we close it for breaking these Terms (section 12), so use them first. This does not take away any refund the law gives you."] },
 		{ title: "Plans and subscriptions", paras: [
-			"VideoMK has a Free plan and two paid plans, Pro and Max. A plan gives you a monthly allowance of credits and some features. The price of a paid plan is shown in the store or at checkout before you pay, and can differ by country."],
+			"VideoMK has a Free plan and two paid plans, Pro and Max. The paid plans are not on sale yet: this section and section 8 describe how they work from the day they are. A plan gives you a monthly allowance of credits and some features. The price of a paid plan is shown in the store or at checkout before you pay, and can differ by country."],
 			bullets: [
 			"The credits in a plan are an included allowance, not credits you bought. They are released in four weekly parts each month.",
 			`On Pro, unused plan credits end when the month ends. On Max, unused plan credits carry over for one month, and your plan credits never go above ${PLAN.maxCap}; anything above that ends.`,
@@ -59,7 +55,7 @@ function en(): LegalContent {
 				["Max", `${PLAN.maxCredits} credits a month`, `${PLAN.maxMinutes} minutes`, "Yes", "Can be removed; your own logo", "Personal and commercial use"],
 			] } },
 		{ title: "Buying, renewing, cancelling and refunds", paras: [
-			"You can buy a plan or credits in our apps through the app store’s own purchase system, or on our website through our payment provider. In a store, the store’s terms also apply. The price shown by the store or at checkout, with any tax, is the price you pay.",
+			"Buying is not available yet. From the day it is, the rules in this section apply. You can buy a plan or credits in our apps through the app store’s own purchase system, or on our website through our payment provider. In a store, the store’s terms also apply. The price shown by the store or at checkout, with any tax, is the price you pay.",
 			"Subscriptions renew automatically every month or every year, as you chose, until you cancel. You are charged at the start of each period. You cancel where you bought: in your store account’s subscription settings for a store purchase, or on the Plan page of the website for a website purchase. Cancelling stops the next renewal, and your plan stays active until the end of the period you paid for. Deleting your account or the app does not cancel a subscription bought in a store: cancel it there first.",
 			"If the price of a subscription goes up, we or the store tell you before it applies, and it applies only from your next renewal after that notice. You can cancel before then. An account can have one active plan. If you buy a second one by mistake, contact us and we will help to cancel or refund the extra one.",
 			"Where we offer credit packs, credits you buy never expire. They are used after credits that expire sooner.",
@@ -103,7 +99,7 @@ function en(): LegalContent {
 			"Videos are produced by AI and may be wrong, incomplete, out of date, biased or unsuitable for your purpose, and pictures, clips and captions may not match perfectly. We do not promise a video is accurate or original, or that it will not look like someone else’s work. A video is not legal, medical, financial or other professional advice.",
 			"You are responsible for checking a video, and for what you do with it, before you publish it or rely on it. Many platforms and some laws require you to say when content is made or altered with AI: follow the rules of where you post, and label the video where they ask for it, for example the AI-content labels on YouTube, TikTok and Instagram. Where a platform or the app asks for it, we label AI-generated media as such; that never replaces your own duty to disclose."] },
 		{ title: "Experimental features", paras: [
-			"Some features are marked “Experimental” in the app and on the website, for example the Cartoon style. We label them clearly where you choose them. They are still being improved, so the results and their quality can vary from one video to the next and may not be what you expected. Experimental features use credits at the normal price. If a video fails to be made, you are not charged for it. We may change, limit or withdraw an experimental feature at any time. Nothing in this section limits any right you have under the law, including consumer protection law."] },
+			`Some features are marked “Experimental” in the app and on the website, for example the Cartoon style. We label them clearly where you choose them. They are still being improved, so the results and their quality can vary from one video to the next and may not be what you expected. Experimental features use credits at the normal price. If a video fails to be made, you are not charged for it. If you are not happy with a finished video made with an experimental feature, you can ask once per account, from the video’s page and within ${EXPERIMENTAL.days} days of the video being finished, to get back the credits it cost. After that one time, experimental videos use credits like any other video. We may change, limit or withdraw an experimental feature at any time. Nothing in this section limits any right you have under the law, including consumer protection law.`] },
 		{ title: "Who owns the video", paras: [
 			"As between you and us, you own the videos you make and may use them for personal and business purposes, subject to these Terms and to the licences of the third-party material inside them (next section). To the extent we have any rights in a video, we give them to you. AI output is not always protected by copyright, and similar videos may be made for other people. We keep our rights in the app, software, designs, branding and technology.",
 			"Videos made on the Free plan are for personal use and carry the VideoMK watermark. To use a video commercially, make it on a Pro or Max plan."] },
@@ -119,7 +115,7 @@ function en(): LegalContent {
 			"VideoMK relies on other services, such as AWS, AI model providers, search and stock libraries, payment providers and app stores. We are not responsible for their services, and they may change or stop. The Privacy Policy names them.",
 			"If you get the app from an app store, these Terms are between you and us, not the store. The store has no duty to support the app. Apple Inc. and its subsidiaries are third-party beneficiaries of these Terms for the iPhone app and may enforce them against you. For the iPhone app, Apple’s standard licensed application end user licence agreement also applies to your licence to use the app. The store’s own terms also apply."] },
 		{ title: "Reporting content and copyright complaints", paras: [
-			"To report a video made with VideoMK that seems harmful, unlawful or infringing, use Report this video in the video’s menu in our apps. We aim to review every report within 2 working days, and we remove the video if it breaks these Terms.",
+			"To report a video made with VideoMK that seems harmful, unlawful or infringing, use Report this video in the video’s menu in our apps or on the website, or the Report link on the page of a shared video. We aim to review every report within 2 working days, and we remove the video if it breaks these Terms.",
 			`You can also email ${CONTACT_EMAIL} with the subject “Notice”. If you think a video made with VideoMK infringes your copyright or other rights, or is harmful or unlawful, please give: your name and contact details; the video’s title or link; what the work is and why you say it is yours (or what is unlawful); the exact material you complain about; a statement that you believe in good faith that the use is not allowed by the owner, its agent or the law; and a statement that your notice is accurate and, for a copyright notice, that you are the owner or authorised to act for them.`,
 			"We review notices promptly, may remove material and tell the account holder, who can reply with a counter-notice. We may close the accounts of people who repeatedly infringe. Knowingly false notices can have legal consequences for the sender."] },
 		{ title: "Availability, suspension and ending", paras: [

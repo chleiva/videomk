@@ -1,36 +1,32 @@
-// R270: the numbers and places that the legal pages quote, in ONE file, so the English and Spanish pages cannot disagree and a
-// change of price list or hosting is one edit. DRAFT for the owner's sign-off (docs/LEGAL_SIGNOFF_2026-11-30.md): each value says where it comes from.
+// The numbers and places that the legal pages quote, in ONE file, so the English and Spanish pages cannot disagree. Published 1 December 2026 (R310,
+// docs/LEGAL_PUBLISHED_2026-12-01.md): the values are what the live service does on that day. Credit numbers come from the generated plan facts
+// (src/data/plan-facts.json, written by backend/scripts/gen_plan_facts.py from backend/lambdas/common/plans.py), never typed here.
+import planFacts from "../plan-facts.json";
 
-// Where the production servers run. OWNER/LEAD TO CONFIRM BEFORE PUBLISHING: docs/GO_LIVE_CHECKLIST_2026-11-30.md section 0 says production moves to a new stage in
-// the account that has AI model access (eu-west-1, Ireland); backend/stages.json still says prod = us-west-2 (Oregon). The text must match what is deployed.
+// Where the servers run: the live stage is in AWS eu-west-1 (backend/stages.json).
 export const HOSTING = { en: "Ireland (AWS Europe, Ireland)", es: "Irlanda (AWS Europa, Irlanda)" };
 // Narration is made by Amazon Polly in us-east-1 (docs/DEPLOY.md "Polly ... us-east-1": the generative voice is not offered in eu-west-1).
 export const POLLY_REGION = { en: "AWS US East (N. Virginia)", es: "AWS US East (Virginia del Norte)" };
 
-// The public price list, in credits of the finer ledger (10 credits = 1 credit of before 30 Nov 2026).
-// Source: docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md section 1, docs/GO_LIVE_CHECKLIST_2026-11-30.md section 0 ("approved") and backend/lambdas/common/pricing.py + plans.py knobs.
-// OPEN: the checklist says 4K is 60 a minute; the design and the knobs say 30 a minute (minutes 1 to 3) and 50 (minute 4 on). The owner must pick one.
+// The public price list as it is charged today (pricing model v1, ledger scale 1: backend/lambdas/common/pricing.py, wallet.py): one credit per started minute,
+// 4K times engine/format_options.MULTIPLIER_4K. Attachments, long source videos and edits cost nothing extra today. When the price list changes, change the Terms with it.
 export const PRICE = {
-	p1080: 10,           // a started minute of 1080p, minutes 1 to 3 (knob credits_per_output_minute)
-	p1080Long: 12,       // from minute 4 (knob credits_per_output_minute_long, launch value 12)
-	longFromMinute: 4,
-	p4k: 60,             // 4K a started minute (OPEN, see above)
-	maxMinutes: 12,      // the longest video that is priced (pricing.MAX_MINUTES)
-	sourceMinute: 1,     // a started minute of a long video we watch (knob source_minute_credits)
-	sourceMin: 3,        // least for one long video (knob source_min_credits)
-	sourceFreeSeconds: 20, // a video of at most this long is an attachment, not a long video (knob source_free_seconds)
-	attachFree: 20,      // photos and videos together that cost nothing (knob attachments_free)
-	attachPer: 7,        // above that, 1 credit per started block of this many (knob attachments_per_credit)
-	minCharge: 10,       // the least a video costs: one started minute at 1080p
+	perMinute: 60 / planFacts.credit_unit_seconds,   // credits for a started minute of 1080p
+	k4: planFacts.multiplier_4k,                     // credits for a started minute of 4K
+	maxMinutes: planFacts.max_minutes,               // the longest video that is priced
 };
-export const WINDOW_SECONDS = 10;   // the free cancel window after Create (docs/CREDIT_CALCULATOR_DESIGN section 3, knob grace_s)
+// Free credits (plans.py knobs welcome_credits, free_weekly_credits, welcome_valid_days)
+export const FREE = { welcome: planFacts.free.welcome_credits, weekly: planFacts.free.recurring_credits };
 
-// Plans: credits a month and the one carry-over rule (plans.PLANS: Pro 30 and Max 120 in the old unit, x10; Max rollover 1 month, cap 240 x10).
-// Storage per plan: plans.PLANS storage_bytes (Pro 100 GB, Max 300 GB).
-export const PLAN = { proCredits: 300, maxCredits: 1200, maxCap: 2400, proMinutes: 5, maxMinutes: 12, proStorageGb: 100, maxStorageGb: 300 };
+// Plans: credits a month and the one carry-over rule (plans.PLANS; Max rollover 1 month, cap 240). Storage per plan: plans.PLANS storage_bytes (Pro 100 GB, Max 300 GB).
+export const PLAN = { proCredits: planFacts.plans.pro.credits_per_month, maxCredits: planFacts.plans.max.credits_per_month, maxCap: 240,
+	proMinutes: planFacts.plans.pro.max_seconds / 60, maxMinutes: planFacts.plans.max.max_seconds / 60, proStorageGb: 100, maxStorageGb: 300 };
+
+// The one-time credits back for an experimental video (common/experimental_refund.py; knobs experimental_refund_days, refund bucket 30 days)
+export const EXPERIMENTAL = { days: 14, creditDays: 30 };
 
 export const WITHDRAW_DAYS = 14;    // the 14-day refund of unused credits on web purchases (docs/PAYMENTS_DESIGN_2026-11-30.md section 5.3)
-export const WELCOME_DAYS = 30;     // welcome credits expire after this many days (plans knob welcome_valid_days)
+export const WELCOME_DAYS = planFacts.free.welcome_valid_days;     // welcome credits expire after this many days (plans knob welcome_valid_days)
 export const KEEP = {
 	preparedClipDays: 14,   // the short working clip made from a phone or library video (backend/vidup_stack.py KEPT_DAYS)
 	transientVideoDays: 7,  // a whole phone video attached to one video only (common/library_video_raw.TRANSIENT_DAYS), counted from its last use

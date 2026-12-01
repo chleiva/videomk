@@ -1,22 +1,23 @@
 import type { LegalContent } from "./types";
 import { CONTACT_EMAIL, SITE } from "../legal";
-import { WINDOW_SECONDS, WITHDRAW_DAYS } from "./facts";
+import { EXPERIMENTAL, WITHDRAW_DAYS } from "./facts";
 
-// R270 borrador para la aprobación del propietario (misma estructura y mismas cifras que refunds.ts; el inglés prevalece).
+// Publicado el 1 de diciembre de 2026 (R310, registro de cambios en docs/LEGAL_PUBLISHED_2026-12-01.md; misma estructura y mismas cifras que refunds.ts; el inglés prevalece).
 export function esRefunds(): LegalContent {
 	const glance = [
+		"Los planes y los paquetes de créditos todavía no están a la venta. Las reglas de compra de esta página se aplican desde el día en que lo estén; la sección 1 se aplica hoy.",
 		"Dónde compraste decide quién te reembolsa. Una compra en una tienda de aplicaciones la reembolsa la tienda. Una compra en nuestro sitio web la reembolsamos nosotros.",
 		`En nuestro sitio web puedes pedir el reembolso completo de los créditos que no hayas usado en un plazo de ${WITHDRAW_DAYS} días desde la compra, en cualquier país.`,
 		"Los créditos que ya se usaron en videos no se reembolsan, salvo que lo diga la ley o que el servicio no haya funcionado.",
-		"Un video que falla por nuestra parte, o que detienes a tiempo, recupera sus créditos. Eso es aparte de la compra de créditos.",
+		"Un video que falla por nuestra parte, o que cancelas mientras se está creando, recupera sus créditos. Eso es aparte de la compra de créditos.",
 		"Cancelar un plan detiene la siguiente renovación. El plan sigue activo hasta el final del periodo que pagaste.",
 	];
 	const sections = [
 		{ title: "Créditos gastados en videos (en todas partes)", bullets: [
 			"Si un video falla por nuestra parte, o lo detiene nuestro control de seguridad, se devuelven los créditos que usó.",
-			`Durante ${WINDOW_SECONDS} segundos después de pulsar Crear puedes cancelar gratis y no se cobra nada.`,
-			"Si detienes un video después de que haya empezado, pagas el trabajo ya empezado y se devuelven los créditos del trabajo que aún no ha empezado. La app te dice el número exacto antes de que confirmes.",
-			"Si no podemos usar un video largo que adjuntaste, se devuelven los créditos de verlo.",
+			"Si cancelas un video mientras se está creando, se devuelven los créditos que usó.",
+			`Funciones experimentales (hoy, el estilo Animado): si no estás conforme con un video terminado, puedes recuperar los créditos que costó, una vez por cuenta, desde la página del video y en un plazo de ${EXPERIMENTAL.days} días desde que el video se terminó. Los créditos que ya habían caducado vuelven como créditos que duran ${EXPERIMENTAL.creditDays} días. Después de esa única vez, los videos experimentales usan créditos como cualquier otro video.`,
+			"Los créditos que se devuelven vuelven al lugar del que salieron. Si ya habían caducado, un video fallido o cancelado los devuelve como créditos que duran 24 horas.",
 			"Los Términos (créditos y lista de precios) explican estas reglas por completo."] },
 		{ title: "Compras en una tienda de aplicaciones", paras: [
 			"Apple y Google venden y cobran las compras hechas en sus tiendas de aplicaciones, así que ellos deciden los reembolsos según sus propias normas. Para pedir un reembolso, busca la compra en el historial de pedidos de tu cuenta de la tienda y pídelo allí. Nosotros no podemos reembolsar una compra de una tienda.",

@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-PAGES = ["privacy", "terms", "support", "delete-account"]
+PAGES = ["privacy", "terms", "refunds", "support", "delete-account"]
 
 pytestmark = pytest.mark.skipif(not shutil.which("npx") or not os.path.isdir(os.path.join(ROOT, "frontend", "node_modules")), reason="node and frontend dependencies needed")
 
@@ -45,7 +45,7 @@ def test_hreflang_pairs_are_reciprocal(site):
             assert f'hreflang="en" href="{en_url}"' in html and f'hreflang="es" href="{es_url}"' in html and f'hreflang="x-default" href="{en_url}"' in html
         assert f'rel="canonical" href="{en_url}"' in en and f'rel="canonical" href="{es_url}"' in es
     sm = read(site, "sitemap.xml")
-    assert sm.count("<url>") == 10 and "https://videomk.com/es/privacy/" in sm and 'hreflang="es"' in sm
+    assert sm.count("<url>") == 12 and "https://videomk.com/es/privacy/" in sm and 'hreflang="es"' in sm
 
 
 def test_spanish_pages_are_spanish_and_have_the_switcher(site):
