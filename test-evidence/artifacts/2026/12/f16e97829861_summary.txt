@@ -1,0 +1,68 @@
+== v1_signin
+PASS signin page console clean
+PASS Google button present
+PASS Google redirect reaches accounts.google.com : accounts.google.com/v3/signin/identifier
+PASS Google page is the sign-in page, not an error page : Sign in with Google Sign in to continue to videomk-qa-225438.auth.eu-west-1.amazoncognito.com Email or phone Forgot email? Before using this app, you can review
+PASS hosted page is the QA Cognito domain : videomk-qa-225438.auth.eu-west-1.amazoncognito.com
+PASS returned to the live app signed in : /generations
+PASS session stored in the browser
+PASS app console clean after sign-in
+== v3_create
+PASS Cartoon carries the Experimental label in the look picker
+PASS quote answered 200 with a price : [{"status":200,"credits":1,"keys":["credits","credits_parts","credits_lines","credits_rounding","rates_version","breakdown","minutes","resolution","model","cred
+PASS composer shows the price before Create : What’s the video about? Describe your video Takes about 5 min. You can leave the app. Video 30 s Real Options Create 1 Ready, costs 1 credit. 1 credit. You have
+PASS length 30 s and look Real chosen : What’s the video about? Describe your video Takes about 5 min. You can leave the app. Video 30 s Real Options Create 1 R
+PASS consent sheet appears before content is sent : Your content and AI To make a video, VideoMK sends what you type or say, your photos, and the pictures and sound of your videos to AI services. The services we 
+PASS generate request accepted : {"status":202,"id":"[id]","keys":["message","video_id","startDate","look"]}
+PASS video completed : elapsed 280 s; Videos New video 0:32 How a Lighthouse Works: Lamp, Lens and Why It Still Matters 4 mins ago · 16:9
+PASS no console errors during create
+== v4_watch
+PASS video plays on the live watch page : {"t":3.96,"d":32.8,"w":1920,"h":1080,"rs":4,"err":null}
+PASS share link created : d1ja1jmbep3kro.cloudfront.net /…
+PASS Report this video is in the More menu of the app
+PASS no console errors on watch
+PASS share page opens in a private window (iphone15) : 200 d1ja1jmbep3kro.cloudfront.net
+PASS shared video plays (iphone15) : {"t":3.95,"d":32.8,"w":1920,"h":1080,"rs":4,"err":null}
+PASS report link on the share page
+PASS report page reachable : /report | Report this video Tell us what is wrong. We review every report within 2 working days. What is the problem? Offensive or harmful Wrong or misleading S
+FAIL no console errors on the share page (iphone15) : Failed to load resource: the server responded with a status of 403 ()
+PASS share page opens in a private window (laptop) : 200 d1ja1jmbep3kro.cloudfront.net
+PASS shared video plays (laptop) : {"t":3.96,"d":32.8,"w":1920,"h":1080,"rs":4,"err":null}
+FAIL no console errors on the share page (laptop) : Failed to load resource: the server responded with a status of 403 ()
+== v6_delete
+FAIL AI processing row is in Settings : Settings [email] Sign out Language English Español Appearance Auto Light Dark Subtitles Photo dates Photo locations Watermark videomk Logo · Pro Included on thi
+PASS delete request accepted (202) : 202
+PASS the app says the account is deleted : Skip to content Videos Media Settings Account deleted Your data is removed within minutes and your sign-in within about two hours. To sign up again with the sam
+== lighthouse
+{"page": "home", "form": "mobile", "perf": 100, "a11y": 100, "bp": 100, "seo": 100, "lcp": "1.3\u00a0s", "cls": "0", "tbt": "0\u00a0ms", "fcp": "0.9\u00a0s", "si": "0.9\u00a0s", "kb": 2820, "req": 11}
+{"page": "home", "form": "desktop", "perf": 100, "a11y": 100, "bp": 100, "seo": 100, "lcp": "0.3\u00a0s", "cls": "0", "tbt": "0\u00a0ms", "fcp": "0.3\u00a0s", "si": "0.3\u00a0s", "kb": 3787, "req": 14}
+{"page": "es", "form": "mobile", "perf": 100, "a11y": 100, "bp": 100, "seo": 100, "lcp": "1.2\u00a0s", "cls": "0.008", "tbt": "0\u00a0ms", "fcp": "0.9\u00a0s", "si": "0.9\u00a0s", "kb": 1353, "req": 14}
+{"page": "es", "form": "desktop", "perf": 100, "a11y": 100, "bp": 100, "seo": 100, "lcp": "0.3\u00a0s", "cls": "0", "tbt": "0\u00a0ms", "fcp": "0.3\u00a0s", "si": "0.3\u00a0s", "kb": 1966, "req": 14}
+{"page": "signin", "form": "mobile", "perf": 100, "a11y": 100, "bp": 100, "seo": 54, "lcp": "0.9\u00a0s", "cls": "0", "tbt": "0\u00a0ms", "fcp": "0.9\u00a0s", "si": "1.0\u00a0s", "kb": 75, "req": 14}
+{"page": "signin", "form": "desktop", "perf": 100, "a11y": 100, "bp": 100, "seo": 54, "lcp": "0.3\u00a0s", "cls": "0.001", "tbt": "0\u00a0ms", "fcp": "0.3\u00a0s", "si": "0.4\u00a0s", "kb": 75, "req": 14}
+== pages (status, CLS, console errors, failed requests, store badges)
+home_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+home-es_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+privacy_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+terms_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+refunds_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+support_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+delete-account_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+es-terms_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+app-signin_iphone15 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+home_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+home-es_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+privacy_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+terms_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+refunds_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+support_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+delete-account_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+es-terms_desktop 200 cls=0 errs=0 bad=0 badges=0 hscroll=False
+app-signin_desktop 200 cls=0.0002 errs=0 bad=0 badges=0 hscroll=False
+== video cost
+(cost_usd + c_render + c_stt + c_vidup) USD 0.0549
+== deletion
+video record present: False
+wallet rows: 0
+deletion job: [{'status': 'waiting', 'steps': "{'begin': {'at': Decimal('1796117026'), 'n': {'user': 'disab"}]
+cognito user: exists, enabled = False

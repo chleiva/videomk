@@ -1,0 +1,98 @@
+AI agent detected
+[WARNING] aws-cdk-lib.aws_dynamodb.TableOptions#pointInTimeRecovery is deprecated, and will be removed in the next major release.
+  use `pointInTimeRecoverySpecification` instead
+[WARNING] aws-cdk-lib.aws_lambda.FunctionOptions#logRetention is deprecated, and will be removed in the next major release.
+  use `logGroup` instead
+[WARNING] aws-cdk-lib.CfnResource#addDependency is deprecated, and will be removed in the next major release.
+  Use `addResourceDependency` instead.
+[WARNING] aws-cdk-lib.aws_dynamodb.TableOptions#pointInTimeRecovery is deprecated, and will be removed in the next major release.
+  use `pointInTimeRecoverySpecification` instead
+[WARNING] aws-cdk-lib.aws_lambda.FunctionOptions#logRetention is deprecated, and will be removed in the next major release.
+  use `logGroup` instead
+[WARNING] aws-cdk-lib.CfnResource#addDependency is deprecated, and will be removed in the next major release.
+  Use `addResourceDependency` instead.
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/gallery/GET
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/ai-consent/GET
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/ai-consent/PUT
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/ai-consent/DELETE
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/plan/GET
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/dictation/POST
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/purchases/webhooks/{store}/POST
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/videos/quote/POST
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/usage/{proxy+}/GET
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/purchases/{store}/POST
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+WARNING Value 'false' for 'allowTestInvoke' in LambdaIntegration is ignored since 'scopePermissionToMethod' is 'false' (Construct Annotations)
+   videomk-qa/VideoMkApi/Default/users/{user_id}/videos/{video_id}/draft/GET
+   Acknowledge with 'Annotation::@aws-cdk/aws-apigateway:allowTestInvoke'
+
+/private/var/folders/y9/m56nxdtd1ldgfm2x7dgschrw0000gn/T/tmp0e6e_nta/lib/program.js:1:5594
+INFO Number of resources: 485 is approaching allowed maximum of 500 (Construct Annotations)
+   videomk-qa
+   Acknowledge with 'Annotation::info-annotation'
+start: Building videomk-qa Template
+success: Built videomk-qa Template
+start: Publishing videomk-qa Template (552357225438-eu-west-1-605c36c2)
+success: Published videomk-qa Template (552357225438-eu-west-1-605c36c2)
+Hold on while we create a read-only change set to get a diff with accurate replacement information (use --method=template to use a less accurate but faster template-only diff)
+
+Stack videomk-qa (aws://552357225438/eu-west-1)
+Resources
+[~] AWS::Cognito::UserPoolClient UserPool/WebClient UserPoolWebClient4C9370B0
+ ├─ [~] CallbackURLs
+ │   └─ @@ -1,3 +1,4 @@
+ │      [ ] [
+ │      [+]   "https://app.videomk.com/auth/callback",
+ │      [ ]   "http://localhost:4321/auth/callback"
+ │      [ ] ]
+ └─ [~] LogoutURLs
+     └─ @@ -1,3 +1,4 @@
+        [ ] [
+        [+]   "https://app.videomk.com/",
+        [ ]   "http://localhost:4321/"
+        [ ] ]
+
+
+
+✨  Number of stacks with differences: 1
+

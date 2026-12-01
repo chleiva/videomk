@@ -1,0 +1,31 @@
+live app config chunk /_astro/config.teipuH8n.js:
+7g62dmqrbs2prbvffqihi39b25
+backend.videomk.com
+login.videomk.com
+rj1uhfqld0.execute-api.eu-west-1.amazonaws.com/prod
+videomk-qa-225438.auth.eu-west-1.amazoncognito.com
+xolfxgozc3.execute-api.eu-west-1.amazonaws.com
+headers videomk.com/:
+content-type: text/html
+last-modified: Tue, 01 Dec 2026 09:03:33 GMT
+x-cache: Hit from cloudfront
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+strict-transport-security: max-age=31536000; includeSubDomains
+headers videomk.com sample + css:
+content-type: video/mp4
+headers app /signin:
+last-modified: Tue, 01 Dec 2026 09:06:39 GMT
+cache-control: no-cache, max-age=0, must-revalidate
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+content-security-policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://backend.videomk.com https://login.videomk.com https://videomk-qa-225438.auth.eu-west-1.amazoncognito.com https://*.execute-api.eu-west-1.amazonaws.com https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com; form-action 'self' https://login.videomk.com https://videomk-qa-225438.auth.eu-west-1.amazoncognito.com https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self' blob:
+x-content-type-options: nosniff
+strict-transport-security: max-age=31536000; includeSubDomains
+x-robots-tag: noindex, nofollow
+headers app hashed:
+content-type: text/javascript
+cache-control: public, max-age=31536000, immutable
+favicon:
+cache-control: public, max-age=3600
