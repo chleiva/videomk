@@ -32,6 +32,9 @@ struct CreateView: View {
     @State private var pendingPresentation = false      // "Presentation to video" in Options: the file picker opens when the sheet has closed
     @State private var pendingSource: PhotoSource?     // what to open once a presentation was replaced (after asking)
     @State private var keyboardUp = false
+    @State private var keyboardTopY: Double?      // R327: where the keyboard starts (screen points); nil while it is down
+    @State private var topBarBottom = 0.0
+    @ScaledMetric(relativeTo: .title) private var promptLine = 34.0      // one line of the sentence (the prompt role is the title size)
     @State private var explaining = false              // a tap on the inactive Create: the line says what is missing, for a few seconds
     enum PhotoSource { case phone, library }
     @State private var flash = false
@@ -117,12 +120,17 @@ struct CreateView: View {
                     Task { try? await Task.sleep(for: .milliseconds(60)); proxy.scrollTo("promptEnd", anchor: .bottom) }
                 }
                 .onChange(of: barTopY) { _, y in follow.endMoved(distance: endY - y, byUser: fingerOnPage) }
+                .onChange(of: keyboardTopY) { _, y in      // R327: the keyboard came up: the whole sentence field is brought into the room above the bar
+                    guard y != nil else { return }
+                    Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation(reduceMotion ? nil : Theme.Motion.select) { proxy.scrollTo("prompt", anchor: .top) } }
+                }
                 .onChange(of: create.deck.state) { _, state in
                     // a result (ready or a problem) is brought fully into view: on a small phone its buttons start under the bottom bar
                     switch state { case .ready, .failed: withAnimation(reduceMotion ? nil : Theme.Motion.spring) { proxy.scrollTo("deck", anchor: .bottom) }; default: break }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     TopBar(leading: { IconButton(symbol: "xmark", label: capsule.canCancel ? tr("common.cancel") : tr("common.close"), identifier: "createCancel") { cancel() }.disabled(capsule.phase == .starting).opacity(locked ? 0.5 : 1) })
+                        .onGeometryChange(for: Double.self) { Double($0.frame(in: .global).maxY) } action: { topBarBottom = $0 }
                         // the bar is the page colour up to the status bar, with a short fade under it: the sentence never scrolls under the X or the clock
                         .background(alignment: .top) {
                             VStack(spacing: 0) {
@@ -202,6 +210,11 @@ struct CreateView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+            let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 0
+            keyboardTopY = end.minY < screen - 1 ? Double(end.minY) : nil
+        }
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: deckContentTypes(create.caps.deck), allowsMultipleSelection: false) { result in
             switch result {
             case .success(let urls): if let url = urls.first { create.pickDeck(url); Haptics.play(.selection) }
@@ -273,7 +286,7 @@ struct CreateView: View {
     /// The prompt: a caret and "A video about…", large and borderless. Nothing else competes with it.
     private var promptField: some View {
         TextField("", text: $create.form.text, prompt: Text(form.hasDeck ? tr("deck.placeholder") : tr("create.describe_your_video_for_example")).foregroundStyle(Theme.textTertiary), axis: .vertical)
-            .focused($focused).lineLimit(1...DictationFollow.lineLimit(active: followActive)).textRole(.prompt).tint(Theme.primary)
+            .focused($focused).lineLimit(1...(followActive ? DictationFollow.lineLimit(active: true) : promptLines)).textRole(.prompt).tint(Theme.primary)
             .textInputAutocapitalization(.sentences)
             .foregroundStyle(dictation.isListening ? Theme.textSecondary : Theme.text)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
@@ -666,25 +679,7 @@ struct CreateView: View {
             if locked { waiting.transition(.opacity) }
             else if dictation.showsPanel { DictationPanelView(dictation: dictation).transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading))) }
             else {
-                VStack(spacing: Theme.Space.s) {
-                    if !attachItems.isEmpty { dock }
-                    calmLine
-                    estimateLine
-                    statusLine(s)
-                    if !(keyboardUp && typeSize.isAccessibilitySize) {      // largest text with the keyboard up: the room goes to the sentence
-                        VStack(alignment: .leading, spacing: Theme.Space.s) {
-                            if let line = create.lookNotice {      // the look was changed for the person (photos sent it back to Auto): said right above the pill it is about
-                                Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("lookNotice").transition(.opacity)
-                            }
-                            pills
-                            ExperimentalLine(look: form.lookChoice.look, looks: create.caps.looks, experimental: create.caps.experimentalLooks)      // R275: one calm line while an experimental look is chosen
-                            RefundUsedLine(look: form.lookChoice.look, experimental: create.caps.experimentalLooks, local: model.refundUsed)      // R277: after the one-time refund is used, said the first few times (never asked)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    toolRow(s, proxy)
-                    costCaption(s)
-                }
+                dockContent(s, proxy)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("createDock")
                 .transition(.opacity)
             }
@@ -695,6 +690,53 @@ struct CreateView: View {
         .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: capsule.phase)
         .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: dictation.showsPanel)
         .animation(reduceMotion ? nil : Theme.Motion.select, value: statusText(s))
+    }
+
+    /// R327: what the bar holds while the keyboard is up depends on the room. The prompt is guaranteed `promptRoom` points above the bar; the bar drops its extras from the least
+    /// important down until it fits: 1 everything, 2 no hint lines and no price caption, 3 also no pills, 4 also no attached strip. Create and the tools never go. Layout decides (ViewThatFits),
+    /// so every phone size and every text size gets the right level without a table. Without the keyboard the bar is always complete.
+    @ViewBuilder private func dockContent(_ s: ComposerStatus, _ proxy: ScrollViewProxy) -> some View {
+        if let budget = barBudget {
+            ViewThatFits(in: .vertical) {
+                ForEach(1...4, id: \.self) { level in dockLevel(level, s, proxy) }
+            }
+            .frame(maxHeight: max(budget, 0), alignment: .bottom)
+        } else {
+            dockLevel(1, s, proxy)
+        }
+    }
+
+    private func dockLevel(_ level: Int, _ s: ComposerStatus, _ proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: Theme.Space.s) {
+            if level <= 3, !attachItems.isEmpty { dock }
+            if level <= 1 { calmLine; estimateLine }
+            statusLine(s)
+            if level <= 2 {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    if level <= 1, let line = create.lookNotice {      // the look was changed for the person (photos sent it back to Auto): said right above the pill it is about
+                        Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("lookNotice").transition(.opacity)
+                    }
+                    pills
+                    if level <= 1 {
+                        ExperimentalLine(look: form.lookChoice.look, looks: create.caps.looks, experimental: create.caps.experimentalLooks)      // R275: one calm line while an experimental look is chosen
+                        RefundUsedLine(look: form.lookChoice.look, experimental: create.caps.experimentalLooks, local: model.refundUsed)      // R277: after the one-time refund is used, said the first few times (never asked)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            toolRow(s, proxy)
+            if level <= 1 { costCaption(s) }
+        }
+    }
+
+    /// Points the prompt must keep above the bar while typing: three lines at the current text size, plus the page's own padding.
+    private var promptRoom: Double { promptLine * 3 + Theme.Space.l * 2 }
+    /// The most the bar may take while the keyboard is up (nil: no keyboard, no limit). Its own padding is taken off.
+    private var barBudget: Double? { keyboardTopY.map { $0 - topBarBottom - promptRoom - Theme.Space.s - Theme.Space.m } }
+    /// Lines the field shows before it scrolls inside itself, so the caret line is always inside the page above the bar (never fewer than three).
+    private var promptLines: Int {
+        guard keyboardTopY != nil, barTopY.isFinite else { return DictationFollow.usualLines }
+        return min(DictationFollow.usualLines, max(3, Int((barTopY - topBarBottom - Theme.Space.l * 2) / promptLine)))
     }
 
     // MARK: the attached area, the one calm line and the time (R252)
