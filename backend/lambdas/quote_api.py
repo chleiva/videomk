@@ -279,6 +279,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
                 options["target_minutes"] = round(route["length_s"] / 60.0, 4)
                 if auto is not None:
                     auto = auto_length.for_recording(auto, route["length_s"])
+                look = None   # R321 + R314: a recording-led video is the person's own recording, never the sketch look: it is priced per started minute of the recording, with no look floor (Create does the same)
             route_out = {"edit_route": {"route": route["route"], **({"note": route["note"]} if route["note"] else {})}, **({"edit_note": edit_intent.note_text(route["note"], loc)} if route["note"] else {})}
     except Exception:   # noqa: BLE001 - the quote never fails for this: it prices today's video
         logger.exception("QUOTE_EDIT_ROUTE_FAILED")

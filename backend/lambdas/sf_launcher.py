@@ -890,7 +890,7 @@ def handler(event: Dict[str, Any], context: Any):
         options["timeline_off"] = True
     options.pop("auto_hold", None)   # never from the body: R278 decides it here (common/experimental.auto_hold): the experimental looks Auto may not pick unless the request asks for them
     hold = experimental.auto_hold(prompt, options, pcfg, look_read)
-    price_look = price_floor.class_for_request(prompt, options, pcfg, look_read, first_video=bool(fv))   # R321: the price class of this request (None = today's price; always None while the knob price_floor is off)
+    price_look = None if recording_led else price_floor.class_for_request(prompt, options, pcfg, look_read, first_video=bool(fv))   # (R314: a recording-led video is the person's recording, not a look: no look floor, as the quote prices it)   # R321: the price class of this request (None = today's price; always None while the knob price_floor is off)
     hold = price_floor.hold(price_look, options, pcfg, hold, first_video=bool(fv))   # R321: Auto is not offered a look with a floor that this request was not priced as
     if hold:
         options["auto_hold"] = hold
