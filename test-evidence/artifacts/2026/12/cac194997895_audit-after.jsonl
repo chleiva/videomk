@@ -1,0 +1,14 @@
+{"visit":"http://localhost:4411/","final":"http://localhost:4411/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4411/es/","final":"http://localhost:4411/es/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4411/privacy/","final":"http://localhost:4411/privacy/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4411/support/","final":"http://localhost:4411/support/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4411/terms/","final":"http://localhost:4411/terms/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4411/delete-account/","final":"http://localhost:4411/delete-account/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/signin/","final":"http://localhost:4412/signin/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/generations/","final":"http://localhost:4412/signin","ls":["vmk_post_login_redirect"],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/new/","final":"http://localhost:4412/signin","ls":["vmk_post_login_redirect"],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/media/","final":"http://localhost:4412/signin","ls":["vmk_post_login_redirect"],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/settings/","final":"http://localhost:4412/signin","ls":["vmk_post_login_redirect"],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/wallet/","final":"http://localhost:4412/signin","ls":["vmk_post_login_redirect"],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/feedback/","final":"http://localhost:4412/signin","ls":["vmk_post_login_redirect"],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
+{"visit":"http://localhost:4412/delete-account/","final":"http://localhost:4412/delete-account/","ls":[],"ss":[],"cookies":[],"docCookie":"","extReqs":[],"notice":false}
