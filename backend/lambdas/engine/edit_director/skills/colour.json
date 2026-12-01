@@ -1,0 +1,44 @@
+{
+  "id": "colour",
+  "title": "Colour correction (not a look)",
+  "applies_when": "Open wish: conservative auto correction. Specific: when asked.",
+  "preconditions": [
+    "correct, do not stylise: exposure, white balance, contrast, skin tone"
+  ],
+  "params": {
+    "mode": "auto",
+    "strength": "conservative",
+    "fix": [
+      "exposure",
+      "white_balance",
+      "contrast"
+    ],
+    "grade": false
+  },
+  "hard_limits": {
+    "max_exposure_change_stops": 0.7,
+    "no_creative_grade_unless_asked": true,
+    "skin_tone_stays_on_line": true
+  },
+  "rule_of_thumb": {
+    "rule": "Fix exposure and white balance first, then check skin tone on the vectorscope line, saturation last. Correction before grade.",
+    "why": "A wrong cast or dark face reads as amateur; a creative grade the person did not ask for changes his footage."
+  },
+  "renderer": {
+    "status": "in_branch",
+    "renderer": "colour",
+    "where": "r326-finish (colour grading)",
+    "note": "Needs a measurement pass (histogram) per recording."
+  },
+  "failure_checklist": [
+    "Skin tone shifted off natural?",
+    "Highlights clipped?",
+    "Look differs between chunks?"
+  ],
+  "director_ops": [
+    "colour_correct"
+  ],
+  "sources": [
+    "S16"
+  ]
+}

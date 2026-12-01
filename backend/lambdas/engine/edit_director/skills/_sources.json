@@ -1,0 +1,89 @@
+{
+  "sources": {
+    "S1": {
+      "title": "vidIQ, YouTube hooks and intros",
+      "url": "https://vidiq.com/blog/post/youtube-intros/",
+      "read": "snippet"
+    },
+    "S2": {
+      "title": "1of10, hook viewers in the first 30 seconds",
+      "url": "https://1of10.com/blog/how-to-hook-viewers-in-the-first-30-seconds-of-a-youtube-video",
+      "read": "snippet"
+    },
+    "S3": {
+      "title": "CapCut, B-roll pacing in educational videos",
+      "url": "https://www.capcut.com/create/b-roll-pacing-educational-videos",
+      "read": "full"
+    },
+    "S4": {
+      "title": "OpusClip, does B-roll increase watch time (one channel, vendor, weak method)",
+      "url": "https://www.opus.pro/blog/does-b-roll-increase-watch-time",
+      "read": "full"
+    },
+    "S5": {
+      "title": "Netflix Timed Text Style Guide, general requirements",
+      "url": "https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617",
+      "read": "full (min 5/6 s, max 7 s, 2 lines); 42 characters and 17 cps from the language guides, snippet"
+    },
+    "S6": {
+      "title": "YouTube Help, add end screens",
+      "url": "https://support.google.com/youtube/answer/6388789",
+      "read": "full"
+    },
+    "S7": {
+      "title": "Descript, perfect audio levels for video",
+      "url": "https://www.descript.com/blog/article/how-to-set-the-perfect-audio-levels-for-video",
+      "read": "full"
+    },
+    "S8": {
+      "title": "Descript, Underlord AI video editor primer",
+      "url": "https://www.descript.com/blog/article/underlord-ai-video-editor-primer",
+      "read": "full"
+    },
+    "S9": {
+      "title": "TechSmith, complete guide to lower thirds",
+      "url": "https://www.techsmith.com/blog/edit-videos-lower-thirds/",
+      "read": "full"
+    },
+    "S10": {
+      "title": "Lower-third timing and EBU R95 safe area (Epidemic Sound, Oakgen, search result)",
+      "url": "https://epidemicsound.com/blog/lower-thirds",
+      "read": "snippet"
+    },
+    "S11": {
+      "title": "Music under dialogue: Storyblocks, CapCut, Mubert, Adobe auto-ducking docs (search results)",
+      "url": "https://helpx.adobe.com/ro/premiere-pro/how-to/automatic-audio-ducking.html",
+      "read": "snippet"
+    },
+    "S12": {
+      "title": "Silence and filler removal: Opus, Mubert, Descript, Vizard, Clipchamp (search results)",
+      "url": "https://www.opus.pro/blog/best-ai-silence-removers",
+      "read": "snippet"
+    },
+    "S13": {
+      "title": "Opus Clip, Submagic, CapCut feature pages and comparisons (vendor claims)",
+      "url": "https://www.submagic.co/alternatives/opus-clip",
+      "read": "snippet"
+    },
+    "S14": {
+      "title": "Riverside and VEED AI editing feature pages (vendor claims)",
+      "url": "https://riverside.com/blog/best-ai-video-editor",
+      "read": "snippet"
+    },
+    "S15": {
+      "title": "Shorts safe zones: Kapwing, Reap, Google universal safe zones PDF (sources disagree, 300 to 672 px bottom)",
+      "url": "https://services.google.com/fh/files/misc/universalsafezones-youtube.pdf",
+      "read": "snippet"
+    },
+    "S16": {
+      "title": "Colour correction order and skin-tone line: Adobe, PremiumBeat, Tuts+ (search results)",
+      "url": "https://www.premiumbeat.com/blog/color-correcting-skin-tones-techniques/",
+      "read": "snippet"
+    },
+    "S17": {
+      "title": "Jump cuts and punch-ins: Vimeo, Adobe, PremiumBeat (search results)",
+      "url": "https://vimeo.com/blog/post/understanding-jump-cuts",
+      "read": "snippet"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "captions",
+  "title": "Captions in the spoken language",
+  "applies_when": "Open wish: always. Specific: when asked, in the language asked.",
+  "preconditions": [
+    "words exist",
+    "the language has a font in the renderer (engine/voices.READY)"
+  ],
+  "params": {
+    "language": "source",
+    "max_lines": 2,
+    "max_words_9x16": 7,
+    "max_words_16x9": 11,
+    "max_chars_9x16": 44,
+    "max_chars_16x9": 84,
+    "min_cue_s": 0.8,
+    "max_cue_s": 6.0,
+    "read_cps": 17
+  },
+  "hard_limits": {
+    "max_lines": 2,
+    "min_cue_s": 0.83,
+    "max_cue_s": 7.0,
+    "keep_out_of_bottom_px_9x16": "per engine/frame.py caption band"
+  },
+  "rule_of_thumb": {
+    "rule": "Two lines at most, 42 characters a line for broadcast, about 17 characters a second, at least 5/6 s and at most 7 s a cue. Short-form tools use word-by-word highlight; same style works for YouTube.",
+    "why": "Most viewers watch muted or in noise; captions raise comprehension, but cues faster than reading speed are unreadable."
+  },
+  "renderer": {
+    "status": "built",
+    "renderer": "captions",
+    "where": "engine/recording_plan.build_cues + engine/recording_render (slice 1)",
+    "note": "Translated captions are cue level, one row (owner decision)."
+  },
+  "failure_checklist": [
+    "Cue text equals the spoken words (no summary)?",
+    "More than two lines or 7 words on 9:16?",
+    "Cue on screen under 0.8 s or over 6 s?",
+    "Caption band overlaps a title or lower third?"
+  ],
+  "director_ops": [
+    "captions"
+  ],
+  "sources": [
+    "S5",
+    "S13",
+    "S15"
+  ]
+}
