@@ -150,7 +150,7 @@ def test_the_owner_s_request_five_languages_become_three_with_a_note(monkeypatch
             return json.dumps({"polyglot": True, "speakers": [], "mode": "conversation", "learning": False})
         return None
     rows = [(r[0], r[1], r[3]) for r in fx.FRIENDS]   # translations into Spanish: this plan's main language is Spanish
-    out, big = run(fx.OWNER_REQUEST, rows, ["fox", "owl", "bear"], minutes=1.0, small_ask=extra, language="es", lang_of=fx.FRIENDS_LANGS)
+    out, big = run(fx.OWNER_REQUEST, rows, ["fox", "owl", "bear"], minutes=1.0, small_ask=extra, language="es", lang_of=fx.FRIENDS_LANGS, options={"look": "cartoon"})   # R319: Cartoon is chosen in the form
     plan = out["plan"]
     assert len(asked) == 1                                                     # one small call, because the words alone did not settle it
     rec = plan["polyglot"]
@@ -166,6 +166,25 @@ def test_the_owner_s_request_five_languages_become_three_with_a_note(monkeypatch
     assert 40 <= length.estimate_total(plan) <= 90
 
 
+def test_several_languages_without_a_cartoon_wish_are_not_a_cartoon_video(monkeypatch):
+    """R319: the same multilingual request with no look chosen and no cartoon word is a normal video: no polyglot call (its prompt speaks of characters), no cast, no cartoon scene."""
+    monkeypatch.setenv("POLYGLOT", "1")
+    asked = []
+
+    def extra(system, user):
+        if system.startswith("You read a request for a children's cartoon video"):
+            asked.append(user)
+            return json.dumps({"polyglot": True, "speakers": [], "mode": "conversation", "learning": False})
+        return None
+    rows = [("narrator", r[3]) for r in fx.FRIENDS]
+    out, big = run(fx.OWNER_REQUEST, rows, ["narrator"], minutes=1.0, small_ask=extra, language="es")
+    plan = out["plan"]
+    assert asked == [] and not any("children's cartoon video" in c["system"] for c in big.seen)   # the polyglot extract step is not called
+    assert plan["look"]["recipe"] in ("footage", "whiteboard") and not plan["look"].get("cast") and plan["look"]["applied"] in ("real", "whiteboard")
+    assert "polyglot" not in plan and "polyglot" not in out["research"] and "MULTILINGUAL" not in big.text("s1")[0]
+    assert not {b["scene"]["type"] for b in plan["beats"]} & {"presenter", "vector_scene"}
+
+
 def test_the_form_wins_over_the_words(monkeypatch):
     monkeypatch.setenv("POLYGLOT", "1")
     opts = {"cast": ["fox", "bear", "owl"], "cast_languages": {"fox": "fr", "bear": "de", "owl": "it"}, "look": "cartoon"}
@@ -177,7 +196,7 @@ def test_the_form_wins_over_the_words(monkeypatch):
 def test_a_wrong_language_line_is_rewritten_once_and_voices_stay_right(monkeypatch):
     monkeypatch.setenv("POLYGLOT", "1")
     rows = [list(r) for r in fx.SEA]
-    rows[1][1] = fx.SEA[0][1]   # the bear speaks French
+    rows[1][1] = "C'est une très belle question ! La mer n'a pas toujours été salée, et son histoire est très ancienne."   # the bear speaks French (a line of its own: an exact repeat of the fox's would be dropped as a repeat, R220)
     good = "Das ist eine gute Frage! Das Meer ist nicht immer salzig gewesen, und die Geschichte ist sehr alt."
 
     def extra(system, user):
@@ -206,7 +225,11 @@ def test_a_whiteboard_request_stays_a_board_and_says_why(monkeypatch):
     monkeypatch.setenv("POLYGLOT", "1")
     out, big = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"], options={"look": "whiteboard"}, board_fixture=fixture("whiteboard_1min"))
     assert "polyglot" not in out["plan"] and "MULTILINGUAL" not in big.text("s1")[0]
-    assert any(w.startswith("polyglot:") for w in out["warnings"]) and out["research"]["polyglot"]["notes"]
+    assert out["plan"]["look"]["recipe"] == "whiteboard"
+    # R319: the polyglot step is the cartoon conversation's and is not called for a look that is not cartoon (so the director no longer gives the "polyglot:" warning here);
+    # the reason for a chosen whiteboard is still `shape_options`' note (test_polyglot.py: needs_cartoon)
+    assert not any("children's cartoon video" in c["system"] for c in big.seen) and "polyglot" not in out["research"]
+    assert pg.shape_options({"look": "whiteboard"}, pg.extract(fx.SEA_REQUEST, {}, main="en"), fx.SEA_REQUEST, skill_ids=[], language="en", minutes=1.0)[1] == {"code": "needs_cartoon"}
 
 
 def test_the_timeline_carries_the_translation_and_a_plan_of_today_gets_none(monkeypatch):

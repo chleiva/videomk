@@ -23,6 +23,7 @@ class Case:
     language: str = "en"
     own_only: bool = False              # own media only (R194, docs/OWN_MEDIA_ONLY.md): no stock photographs, no stock footage
     keep: Tuple[str, ...] = ()          # scene types the short-form filter must keep in the menu (WP3: `code` for a coding topic under a minute)
+    board_scenes: bool = False          # real look: a hand-drawn board is one of the scene types of the menu (R317, engine/board_scenes.py)
 
     @property
     def tall(self) -> bool:

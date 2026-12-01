@@ -1,0 +1,346 @@
+{
+ "request": {
+  "prompt": "How tides work",
+  "minutes": 2.0,
+  "options": {
+   "aspect": "16:9"
+  }
+ },
+ "notes": "Tides are the rise and fall of sea levels caused by the gravity of the moon and the sun and the rotation of the earth. The largest tidal range, about 16 metres, is in a bay. Spring tides happen about every 14 days, at new moon and full moon. The pull of the sun on the tides is a little less than half that of the moon.",
+ "s1": [
+  {
+   "legit": true,
+   "title": "Why the sea comes and goes",
+   "description": "How the moon and the sun move the oceans twice a day. A short explainer about tides.",
+   "mood": "calm",
+   "theme": "midnight",
+   "voices": [
+    {
+     "id": "narrator"
+    }
+   ],
+   "sources_used": [],
+   "beats": [
+    {
+     "narration": "Twice a day the sea walks away from the beach and then comes back again, and almost nobody on the sand stops to ask why.",
+     "scene_type": "image",
+     "intent": "hook: the sea leaves and comes back"
+    },
+    {
+     "narration": "In some bays the water rises and falls by sixteen metres, which is taller than a house with five floors on it.",
+     "scene_type": "stat",
+     "intent": "how big the change can be"
+    },
+    {
+     "narration": "The answer hangs above us every night, because the moon is quietly pulling on every drop of water in the ocean.",
+     "scene_type": "image",
+     "intent": "the moon is the cause"
+    },
+    {
+     "narration": "Picture the earth with its ocean, and the moon beside it. Gravity pulls the water towards the moon, so a bulge of water rises on that side.",
+     "scene_type": "whiteboard",
+     "intent": "draw how the moon pulls the water"
+    },
+    {
+     "narration": "A second bulge rises on the far side, and as the earth turns once a day, every coast passes through both bulges, high tide then low tide.",
+     "scene_type": "whiteboard",
+     "intent": "the second bulge and the turning earth"
+    },
+    {
+     "narration": "From the shore we never see the bulge itself, we only watch the water creep slowly up the harbour wall.",
+     "scene_type": "image",
+     "intent": "what a coast sees"
+    },
+    {
+     "narration": "Wave after wave, the sea keeps a rhythm that sailors have trusted for thousands of years.",
+     "scene_type": "clip",
+     "intent": "atmosphere: waves"
+    },
+    {
+     "narration": "The sun plays the same game from much further away, with a pull that is less than half as strong as the moon.",
+     "scene_type": "image",
+     "intent": "the sun also pulls"
+    },
+    {
+     "narration": "When the sun, the moon and the earth stand in one line, their pulls add up and we get spring tides, the highest of the month.",
+     "scene_type": "whiteboard",
+     "intent": "draw spring and neap tides"
+    },
+    {
+     "narration": "That line-up happens about every fourteen days, at each new moon and again at each full moon.",
+     "scene_type": "stat",
+     "intent": "how often"
+    },
+    {
+     "narration": "Fishing boats, surfers and harbour pilots all plan their day around a small printed table of tides.",
+     "scene_type": "image",
+     "intent": "people who use tides"
+    },
+    {
+     "narration": "So the next time the beach grows wider, remember that the moon is tugging at the sea, right on time.",
+     "scene_type": "image",
+     "intent": "takeaway"
+    }
+   ]
+  }
+ ],
+ "s2": [
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "wide sandy beach at low tide",
+      "alt": "A wide beach at low tide"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "stat",
+     "props": {
+      "value": "16 m",
+      "label": "The biggest tides on earth"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "image",
+     "props": {
+      "image_query": "full moon over the ocean",
+      "alt": "The moon over the sea"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "harbour wall at high tide",
+      "alt": "Water at a harbour wall"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ocean waves rolling",
+      "alt": "waves breaking on a shore"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "sun over calm sea",
+      "alt": "The sun over the sea"
+     }
+    },
+    {
+     "n": 10,
+     "scene_type": "stat",
+     "props": {
+      "value": "14 days",
+      "label": "From one spring tide to the next"
+     }
+    },
+    {
+     "n": 11,
+     "scene_type": "image",
+     "props": {
+      "image_query": "fishing boats in a harbour",
+      "alt": "Fishing boats in a harbour"
+     }
+    },
+    {
+     "n": 12,
+     "scene_type": "image",
+     "props": {
+      "image_query": "beach at sunset low tide",
+      "alt": "A beach at sunset"
+     }
+    }
+   ]
+  }
+ ],
+ "board": {
+  "beats": [
+   {
+    "beat": 4,
+    "board": "new",
+    "items": [
+     {
+      "id": "t",
+      "write": "Why tides happen",
+      "zone": "top-row",
+      "size": "l",
+      "say": "ocean"
+     },
+     {
+      "id": "earth",
+      "draw": "earth_globe",
+      "zone": "left",
+      "size": "l",
+      "say": "moon"
+     },
+     {
+      "id": "le",
+      "write": "earth",
+      "near": "earth",
+      "side": "below",
+      "size": "s",
+      "tool": "pen",
+      "say": "beside"
+     },
+     {
+      "id": "moon",
+      "draw": "moon",
+      "zone": "right",
+      "size": "l",
+      "say": "Gravity"
+     },
+     {
+      "id": "lm",
+      "write": "moon",
+      "near": "moon",
+      "side": "below",
+      "size": "s",
+      "tool": "pen",
+      "say": "pulls"
+     },
+     {
+      "id": "pull",
+      "connect": "arrow",
+      "from": "earth",
+      "to": "moon",
+      "color": "blue",
+      "say": "towards"
+     },
+     {
+      "id": "bulge",
+      "write": "bulge of water",
+      "zone": "centre",
+      "size": "m",
+      "ink": "blue",
+      "say": "bulge"
+     },
+     {
+      "id": "u",
+      "mark": "underline",
+      "on": "bulge",
+      "color": "red",
+      "say": "rises"
+     }
+    ]
+   },
+   {
+    "beat": 5,
+    "board": "same",
+    "items": [
+     {
+      "id": "far",
+      "write": "second bulge",
+      "zone": "bottom-left",
+      "size": "m",
+      "ink": "blue",
+      "say": "far"
+     },
+     {
+      "id": "turn",
+      "write": "1 turn = 1 day",
+      "zone": "bottom",
+      "size": "m",
+      "say": "day"
+     },
+     {
+      "id": "sea",
+      "draw": "sea_waves",
+      "zone": "bottom-right",
+      "size": "m",
+      "say": "coast"
+     },
+     {
+      "id": "hl",
+      "write": "high, then low",
+      "near": "sea",
+      "side": "above",
+      "size": "s",
+      "tool": "pen",
+      "say": "low"
+     },
+     {
+      "id": "c",
+      "mark": "circle",
+      "on": "turn",
+      "color": "red",
+      "say": "tide"
+     }
+    ]
+   },
+   {
+    "beat": 9,
+    "board": "new",
+    "items": [
+     {
+      "id": "t",
+      "write": "Spring tides",
+      "zone": "top-row",
+      "size": "l",
+      "say": "earth"
+     },
+     {
+      "id": "sun",
+      "draw": "sun",
+      "zone": "left",
+      "size": "l",
+      "say": "line"
+     },
+     {
+      "id": "moon",
+      "draw": "moon",
+      "zone": "centre",
+      "size": "m",
+      "say": "pulls"
+     },
+     {
+      "id": "earth",
+      "draw": "earth_globe",
+      "zone": "right",
+      "size": "l",
+      "say": "add"
+     },
+     {
+      "id": "a1",
+      "connect": "arrow",
+      "from": "sun",
+      "to": "moon",
+      "color": "orange",
+      "say": "up"
+     },
+     {
+      "id": "a2",
+      "connect": "arrow",
+      "from": "moon",
+      "to": "earth",
+      "color": "blue",
+      "say": "get"
+     },
+     {
+      "id": "hi",
+      "write": "highest tides",
+      "zone": "bottom-row",
+      "size": "l",
+      "ink": "blue",
+      "say": "highest"
+     },
+     {
+      "id": "u",
+      "mark": "double_underline",
+      "on": "hi",
+      "color": "red",
+      "say": "month"
+     }
+    ]
+   }
+  ]
+ }
+}

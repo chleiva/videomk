@@ -30,7 +30,7 @@ from . import clip_library as lib, ondemand
 MEDIA = "object"
 WOBJ = cs.P + "wobj"          # sort = object id: the dynamic part of the whiteboard index (titles, synonyms, vector)
 NAME_RE = re.compile(r"^[a-z][a-z0-9 _-]{1,40}$")
-_BANNED = re.compile(r"\b(logo|brand|flag of|map of|portrait|president|celebrity|text|word|letter|number|chart|graph|diagram)\b", re.I)
+_BANNED = re.compile(r"\b(logo|brand|flag of|map of|portrait|president|celebrity|text|word|letter|number|chart|graph|diagram|mascot|character|cartoon|talking|puppet|avatar|presenter)\b", re.I)   # (R319: no character or mascot is made as a drawing)
 
 Maker = Callable[[List[Tuple[str, str]], float], Tuple[List[Dict[str, Any]], Dict[str, Any]]]
 _maker: Optional[Maker] = None
