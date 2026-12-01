@@ -45,6 +45,8 @@
 /* ---- bare frame (sign-in, OAuth callback): centred, quiet */
 .app-bare { min-height: 100dvh; display: flex; flex-direction: column; }
 .app-bare-tools { display: flex; justify-content: flex-end; gap: var(--space-3); padding: var(--space-3) var(--screen-margin); }
+/* the theme switch is shown by the page script: until then the row keeps the height it will have (72 px), so the sign-in card never moves under the finger (R309, audit J08: CLS 0.22) */
+.app-bare-tools { min-height: 4.5rem; align-items: center; }
 .app-bare-tools a { color: var(--text-secondary); font-size: var(--fs-footnote); padding: var(--space-1); }
 .app-bare-tools [aria-current="true"] { color: var(--text); font-weight: 700; }
 .app-main-bare { flex: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 0; margin-left: 0; }

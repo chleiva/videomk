@@ -67,3 +67,12 @@ describe("contrast fixes of the audit (section 4.4)", () => {
     for (const get of [light, dark]) for (const bg of ["--surface-2", "--surface-3"]) expect(contrast(get("--text-secondary"), get(bg)), bg).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe("sign-in does not shift (audit J08: CLS 0.22 on phones, measured 0.003 after)", () => {
+  it("the tools row keeps the height it has once the theme switch is shown, and the two rewritten texts keep room for three lines", () => {
+    expect(shell).toMatch(/\.app-bare-tools \{ min-height: 4\.5rem; align-items: center; \}/);
+    const page = readFileSync(join(__dirname, "../pages/signin.astro"), "utf8");
+    expect(page).toMatch(/\.signin h1 \{ min-height: calc\(3 \* var\(--lh-tight\) \* 1em\)/);
+    expect(page).toMatch(/\.signin \.fine \{ min-height: calc\(3 \* var\(--lh-body\) \* 1em\)/);
+  });
+});
