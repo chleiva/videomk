@@ -98,3 +98,10 @@ Calls made outside the launcher, plan and beat steps are not recorded: clip anal
 (`vidup_analyse.py`), the long-video digest (`lv/`), library search (`library_api.py`), the brief questions
 (`video_brief.py`). Each needs one line (`prompt_tap.arm(prompt_tap.allowed(user_id), ...)`) at the start of
 its handler; they use the same wrapped client.
+
+## First use (QA, 1 December 2026)
+
+Four videos of one throwaway account, 42 records. Measured effect on the video: +0.6 s on a 33 s plan step with 8
+records (inside run-to-run noise). Deleting the video removed its capture (0 objects left). One thing learned: a
+label names one call only; a call that sets none is named by the first words of its system prompt (in the first
+capture the pronounce call appeared under the music stage's name; fixed in code after the capture, not yet deployed).
