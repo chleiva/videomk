@@ -303,7 +303,7 @@ def understand_entry(item: Dict[str, Any], m: str, picks: Dict[str, Any]) -> Dic
     own sound is kept (a bare id: yes), and its capture time and where that came from (R296: a container's is UTC), which lets the story place its moments among dated photos."""
     pick = picks.get(m) or {}
     return {"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(item.get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True,
-            **({"taken": str(item["taken"])[:19]} if item.get("taken") else {}), **({"tsrc": item["tsrc"]} if item.get("taken") and item.get("tsrc") else {}), **({"tz": item["tz"]} if item.get("taken") and item.get("tz") else {})}
+            **({"taken": str(item["taken"])[:19]} if item.get("taken") else {}), **({"tsrc": item["tsrc"]} if item.get("taken") and item.get("tsrc") else {}), **({"tz": item["tz"]} if item.get("taken") and item.get("tz") else {}), **({"where": str(item["pl"])[:80]} if item.get("pl") else {})}   # R352: a video's place, like a photo's
 
 
 def send_to_understand(user_id: str, options: Dict[str, Any], sid: str, picks: Dict[str, Any]) -> bool:

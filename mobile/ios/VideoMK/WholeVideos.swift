@@ -183,12 +183,12 @@ final class WholeVideosModel {
                 continue
             }
             guard let size = (try? movie.url.resourceValues(forKeys: [.fileSizeKey]).fileSize), size > 0 else { try? FileManager.default.removeItem(at: movie.url); unreadable += 1; continue }
-            let probe = await RawProbe.read(movie.url, dates: dates)
+            let probe = await RawProbe.read(movie.url, dates: dates, locations: PhotoMetaSettings.locations())
             var poster: String?
             if let data = probe.poster { let name = movie.url.deletingPathExtension().lastPathComponent + ".jpg"; try? data.write(to: Self.directory.appendingPathComponent(name)); poster = name }
             let ext = movie.url.pathExtension
             var raw = RawItem(file: movie.url.lastPathComponent, size: size, mime: RawVideoRules.contentType(mime: UTType(filenameExtension: ext)?.preferredMIMEType, ext: ext), taken: probe.filmed?.taken,
-                              duration: probe.duration ?? movie.duration, posterFile: poster, hasAudio: probe.hasAudio, src: probe.filmed?.src, tz: probe.filmed?.tz)
+                              duration: probe.duration ?? movie.duration, posterFile: poster, hasAudio: probe.hasAudio, src: probe.filmed?.src, tz: probe.filmed?.tz, lat: probe.filmed?.lat, lon: probe.filmed?.lon)
             raw.seq = mark.seq
             whole.append(raw)
             draft.append(raw.id)

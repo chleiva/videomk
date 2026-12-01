@@ -547,6 +547,7 @@ def assets_for_plan(recs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         out.append({"id": f"V{n}", "clip": rec.get("clip_id") or rec.get("id"), "w": int(rec["w"]), "h": int(rec["h"]), "duration": float(rec["duration"]), "audio": bool(rec.get("audio_used")),
                     "key": rec.get("asset_key"), "audio_key": rec.get("asset_audio_key"), "lines": lines, **({"line_at": at} if at != list(range(1, len(lines) + 1)) else {}),
                     "summary": clean_line(rec.get("summary"), 160), "speech": clean_line(rec.get("transcript"), 400) if rec.get("audio_used") else "",
+                    **({"where": str(rec["pl"])[:80]} if rec.get("pl") else {}),   # R352: the place the phone sent (named, never coordinates)
                     **_taken_fields(rec)})   # R254 / R296: when the clip was filmed (and from which source), so the story can place it among dated photos
     return out
 

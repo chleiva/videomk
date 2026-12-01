@@ -12,6 +12,8 @@ import re
 import shutil
 from typing import Any, Dict
 
+from common import video_meta as VMETA
+
 
 def ffmpeg_bin() -> str:
     env = os.environ.get("FFMPEG_BIN")
@@ -50,7 +52,7 @@ def parse_ffmpeg_text(stderr: str) -> Dict[str, Any]:
     vm = _VID.search(stderr)
     streams = len(re.findall(r"^\s*Stream #", stderr, flags=re.M))
     ct = re.search(r"^\s*creation_time\s*:\s*(\S+)", stderr, flags=re.M)
-    out: Dict[str, Any] = {"format": inp.group(1).strip() if inp else "", "duration": dur, "streams": streams, "video": None, "audio": None, "created": ct.group(1) if ct else None}
+    out: Dict[str, Any] = {"format": inp.group(1).strip() if inp else "", "duration": dur, "streams": streams, "video": None, "audio": None, "created": ct.group(1) if ct else None, "tags": VMETA.from_tags(VMETA.tags_from_text(stderr))}   # R352
     if vm and not re.search(r"attached pic", stderr):
         line = next((ln for ln in stderr.splitlines() if "Video:" in ln and "Stream #" in ln), "")
         fps = _FPS.search(line)

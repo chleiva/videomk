@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- "Tell me when it's ready": asked only when the person turns that switch on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- R352: lets the app read the place stored in a photo or video the person picks (Android hides it otherwise). Asked only when the "use photo locations" switch is on, with a plain explanation first (MediaLocationAccess). -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <!-- Videos added to My media keep uploading while the app is in the background (a data-sync foreground service with one quiet notification). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

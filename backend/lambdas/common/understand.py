@@ -147,6 +147,8 @@ def moment_assets(n: int, of: int, source_id: str, doc: Dict[str, Any], first_id
                                         **({"taken": _stamp(taken, start)} if _stamp(taken, start) else {}),
                                         **({"taken_src": (taken_meta or {}).get("src")} if _stamp(taken, start) and (taken_meta or {}).get("src") else {}),   # R296: the source of the video's time (container = UTC)
                                         **({"taken_tz": (taken_meta or {}).get("tz")} if _stamp(taken, start) and (taken_meta or {}).get("tz") else {})}}
+        if (taken_meta or {}).get("where"):
+            a["where"] = str(taken_meta["where"])[:80]   # R352: the place of the video (from its container), read by common/timeline.item_of like a photo's
         if not out:
             a["source_header"] = source_header(n, of, doc, taken)
         out.append(a)
