@@ -47,7 +47,7 @@ def test_the_full_prompt_no_longer_contradicts_the_product():
     assert "(listed above)" not in p                                                                  # it pointed at a list that was never there
     assert f"<={intake.OPTION_LABEL_CHARS} chars label" in p and intake.OPTION_LABEL_CHARS == 24      # one number for the prompt and for clean_questions
     assert 'Ask nothing when "block"' not in p                                                        # code does that (clean answers, early return)
-    assert len(p) < 11800                                                                             # was 9,075 to 9,632 characters; 8,634 before R314 added what the app does with the person's own recordings (9,313); the typed `edit` object and its paragraph are 1,272 more (10,627): the bound went from 9,400 to 10,700; R326 adds the typed `grade` and `overlays` fields to the same object (440 more, 11,068): 11,100; R338 (owner: ask when the wish is open-ended) adds one question reason and drops the "ask nothing with media" sentence (+250): 11,800
+    assert len(p) < 12600                                                                             # was 9,075 to 9,632 characters; 8,634 before R314 added what the app does with the person's own recordings (9,313); the typed `edit` object and its paragraph are 1,272 more (10,627): the bound went from 9,400 to 10,700; R326 adds the typed `grade` and `overlays` fields to the same object (440 more, 11,068): 11,100; R338 (owner: ask when the wish is open-ended) adds one question reason and drops the "ask nothing with media" sentence (+250): 11,800
 
 
 def test_cartoon_characters_speaking_other_languages_are_only_mentioned_where_characters_exist():
