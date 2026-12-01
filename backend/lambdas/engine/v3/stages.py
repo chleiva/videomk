@@ -170,6 +170,7 @@ class Calls:
         self.chat = chat or llm_chat
         self.ledger = ledger
         self.checkpoint = checkpoint   # engine/v3/checkpoint.Checkpoint: an identical request already answered (an earlier run of this video) is answered again at no cost
+        self._thread = threading.local()   # R308: the stage THIS thread asked last (calls that run side by side each know their own)
         self.split_schema = False   # set once the API turned a big schema down: the props stage then asks per group of types
 
     def _ask(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int, cache: bool = True) -> Reply:
@@ -208,6 +209,7 @@ class Calls:
              thinking: Any = None, max_tokens: int = 4000, cache: bool = True) -> Reply:
         model = model or llm.PRIMARY_MODEL
         self.ledger.current = stage
+        self._thread.stage = stage
         reply = self._ask(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=cache)
         self.ledger.add(stage, reply.meta)
         if reply.meta.get("stop_reason") == "max_tokens":
@@ -217,6 +219,10 @@ class Calls:
             reply = self._ask(stage + "+retry", system, messages, schema=schema, model=model, effort=_lower(effort), thinking=thinking, max_tokens=min(32000, int(max_tokens * 1.5)), cache=cache)
             self.ledger.add(stage + "+retry", reply.meta)
         return reply
+
+    def thread_stage(self) -> str:
+        """The stage the calling thread asked last ("" when it asked none)."""
+        return str(getattr(self._thread, "stage", "") or "")
 
     def small(self, stage: str) -> Callable[..., str]:
         """ask(system, user, max_tokens=120) -> text on Haiku 5.5 at low effort, thinking OFF (a one-word answer inside a small limit used to come back empty because the thinking ate it)."""
@@ -1345,8 +1351,36 @@ def props_for_types(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int]
         return good, problems, rounds
 
 
+PROPS_WORKERS = 4   # R308 (F6): the most props requests of one unit that run at the same time (the board pass and the groups of types; a 5-minute video has 2 or 3)
+
+
+def run_side_by_side(calls: Calls, tasks: Sequence[Callable[[], Any]], workers: int = PROPS_WORKERS) -> List[Any]:
+    """R308: independent pieces of work run at the same time, at most `workers` at once. The results come back in the order of `tasks`, whatever order they finished in. A task that raises is
+    handled as it is when they run one after another: the error of the FIRST task in order that failed goes up, with the ledger pointing at the stage that task was asking (what the checkpoint
+    forgets and the failure report names); the difference is only that the later tasks were also asked (and are in the cost record) before the error went up."""
+    if len(tasks) <= 1:
+        return [t() for t in tasks]
+
+    def guarded(task: Callable[[], Any]) -> Tuple[Any, Optional[BaseException], str]:
+        try:
+            return task(), None, ""
+        except Exception as e:   # noqa: BLE001 - carried to the caller's thread, raised there
+            return None, e, calls.thread_stage()
+
+    with ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(tasks)))) as ex:
+        done = list(ex.map(guarded, tasks))
+    for _, err, stage in done:
+        if err is not None:
+            if stage:
+                calls.ledger.current = stage
+            raise err
+    return [out for out, _, _ in done]
+
+
 def write_props(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Tuple[List[Optional[Dict[str, Any]]], List[Dict[str, Any]], int]:
-    """The props of every beat of the sheet (None where no usable ones came back: validate_plan then does what it did in v2, a card), the problems left, the patch rounds used."""
+    """The props of every beat of the sheet (None where no usable ones came back: validate_plan then does what it did in v2, a card), the problems left, the patch rounds used.
+    The board pass and each group of types are independent requests (each sees only its own beats). R308 (F6), knob `ai_parallel_props`: they run at the same time for a video written in one
+    unit; a long video keeps them one after another inside each section, because its sections already run side by side."""
     beats = sheet["beats"]
     n = len(beats)
     props: List[Optional[Dict[str, Any]]] = [None] * n
@@ -1354,25 +1388,24 @@ def write_props(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Tuple[List[Optio
     rounds = 0
     free = [i for i in range(n) if beats[i]["scene_type"] == "whiteboard" or (beats[i]["scene_type"] == "presenter" and run.case.board)]
     plain = [i for i in range(n) if i not in free]
+    tasks: List[Callable[[], Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]]] = []
     if free:
         if beats[free[0]]["scene_type"] == "whiteboard":
-            good, pr, rd = hooks.whiteboard_board_pass(run, unit, sheet, free)   # engine/v3/whiteboard.py
+            tasks.append(lambda: hooks.whiteboard_board_pass(run, unit, sheet, free))   # engine/v3/whiteboard.py
         else:
-            good, pr, rd = free_props(run, unit, sheet, free, P.props_system(["presenter"], run.case, vector_candidates=run.vector_candidates), ".board")
-        for k, v in good.items():
-            props[k - 1] = v
-        problems += pr
-        rounds += rd
+            tasks.append(lambda: free_props(run, unit, sheet, free, P.props_system(["presenter"], run.case, vector_candidates=run.vector_candidates), ".board"))
     if plain:
         types = list(dict.fromkeys(beats[i]["scene_type"] for i in plain))
         groups = type_groups(types, run.vector_ids)
         for gi, group in enumerate(groups):
             idxs = [i for i in plain if beats[i]["scene_type"] in group]
-            good, pr, rd = props_for_types(run, unit, sheet, idxs, group, f".g{gi + 1}" if len(groups) > 1 else "")
-            for k, v in good.items():
-                props[k - 1] = v
-            problems += pr
-            rounds += rd
+            tasks.append(lambda idxs=idxs, group=group, gi=gi: props_for_types(run, unit, sheet, idxs, group, f".g{gi + 1}" if len(groups) > 1 else ""))
+    together = ai_knobs.on("ai_parallel_props") and unit.section is None and len(tasks) > 1
+    for good, pr, rd in (run_side_by_side(run.calls, tasks) if together else (t() for t in tasks)):   # merged in the order of the tasks either way: the board first, then the groups
+        for k, v in good.items():
+            props[k - 1] = v
+        problems += pr
+        rounds += rd
     return props, problems, rounds
 
 

@@ -20,6 +20,7 @@ from engine.v3 import stages, whiteboard as v3w  # noqa: E402
 from engine.v3.stages import Reply  # noqa: E402
 from tests import test_v3_director as D  # noqa: E402
 from tests.test_v3_director import env as v3_env, restore_research  # noqa: E402,F401  (autouse: the look flags, research put back)
+from tests.test_engine_e2e import env as plan_env, start_video  # noqa: E402,F401  (the Plan step against moto, the model stubbed)
 
 
 @pytest.fixture(autouse=True)
@@ -366,3 +367,272 @@ def test_pronounce_answers_are_read_the_same_with_thinking_off(monkeypatch):
     ai_knobs.set({"ai_thinking_off": True})
     res = pronounce.settle(plan, lambda system, user: ask_small(system, user, 2000, **ai_knobs.thinking_kw()))
     assert asked["thinking"] == "off" and res["respelled"] == 1 and plan["say"] == {"Black Friday": "Blac Fráidei"}
+
+
+# ---------------------------------------------------------------------------------------------- 3 (F6, F7, F26): independent calls at the same time
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from engine import research  # noqa: E402
+from engine.v3 import director as v3  # noqa: E402
+
+
+def test_side_by_side_work_comes_back_in_the_order_given_and_the_first_failure_in_order_goes_up():
+    calls = stages.Calls(lambda *a, **k: Reply("{}", {"cost_usd": 0.0}), stages.Ledger())
+    order = []
+
+    def task(name, wait, fail=None):
+        def run():
+            calls._thread.stage = name
+            time.sleep(wait)
+            order.append(name)
+            if fail:
+                raise fail
+            return name
+        return run
+    assert stages.run_side_by_side(calls, [task("a", 0.05), task("b", 0.0), task("c", 0.02)]) == ["a", "b", "c"] and order == ["b", "c", "a"]
+    with pytest.raises(stages.V3Failure, match="first"):
+        stages.run_side_by_side(calls, [task("a", 0.0), task("s2.g2", 0.05, stages.V3Failure("first")), task("s2.g3", 0.0, ValueError("second"))])
+    assert calls.ledger.current == "s2.g2"                                   # the stage of the task whose error went up: what the checkpoint forgets
+    assert stages.run_side_by_side(calls, [task("only", 0.0)]) == ["only"] and stages.run_side_by_side(calls, []) == []
+
+
+def _two_group_fx():
+    """en_3min has enough scene types for the props stage to ask in more than one group."""
+    fx = D.fixture("en_3min")
+    assert len(stages.type_groups(sorted({b["scene_type"] for b in fx["s1"][0]["beats"]}))) >= 2
+    return fx
+
+
+class Meeting(Fake):
+    """Answers a kind of call only once `need` calls of that kind are waiting at the same time (the proof that they overlap); alone, a call gives up after `patience` seconds."""
+
+    def __init__(self, fx, kinds, need=2, patience=5.0, **over):
+        super().__init__(fx, **over)
+        self.kinds, self.barrier, self.patience, self.met = set(kinds), threading.Barrier(need), patience, False
+
+    def __call__(self, system, messages, **kw):
+        rec = {"system": system, "messages": messages, "thinking": kw.get("thinking")}
+        if self.kind(rec) in self.kinds:
+            try:
+                self.barrier.wait(timeout=self.patience)
+                self.met = True
+            except threading.BrokenBarrierError:
+                pass
+        return super().__call__(system, messages, **kw)
+
+
+def test_the_props_groups_of_one_unit_are_asked_at_the_same_time_and_give_the_same_plan():
+    fx = _two_group_fx()
+    old, fake_old = D.run(fx)
+    ai_knobs.set({"ai_parallel_props": True})
+    fake = Meeting(fx, {"s2"})
+    new, _ = D.run(fx, fake)
+    assert fake.met                                                          # two props requests were in flight together
+    assert _no_ids(new["plan"]) == _no_ids(old["plan"]) and new["warnings"] == old["warnings"]
+    assert new["research"]["v3"]["stages"] == old["research"]["v3"]["stages"] and new["spend"] == old["spend"]   # the same calls under the same names at the same cost
+    assert sorted(c["user"] for c in fake.of("s2")) == sorted(c["user"] for c in fake_old.of("s2"))
+
+
+def test_with_the_knob_off_the_props_groups_run_one_after_another_as_before():
+    fx = _two_group_fx()
+    fake = Meeting(fx, {"s2"}, patience=0.3)
+    D.run(fx, fake)
+    assert not fake.met
+
+
+def test_a_long_video_keeps_its_props_groups_in_line_inside_each_section():
+    ai_knobs.set({"ai_parallel_props": True})
+    seen = []
+    real = stages.run_side_by_side
+    stages.run_side_by_side = lambda calls, tasks, **kw: seen.append(len(tasks)) or real(calls, tasks, **kw)
+    try:
+        res, _ = D.run("staged_12min")
+    finally:
+        stages.run_side_by_side = real
+    assert res["plan"]["planner"] == "v3" and seen == []                    # its sections already run side by side: no second fan-out under them
+
+
+def test_a_props_group_that_fails_beside_another_fails_the_stage_as_it_did_alone():
+    fx = _two_group_fx()
+
+    def run_with(knobs):
+        ai_knobs.set(knobs)
+        with pytest.raises(Exception) as ei:
+            D.run(fx, Fake(fx, s2=lambda rec: "not json at all" if "Beat 1 |" in rec["user"] else fx["s2"][0]))
+        return ei.value
+    serial, together = run_with(None), run_with({"ai_parallel_props": True})
+    assert type(serial) is type(together) is stages.V3Failure and str(serial) == str(together) and serial.v3_stage == together.v3_stage
+
+
+def test_the_board_pass_and_the_props_run_together_for_a_cartoon_video_with_boards():
+    sheet = {"beats": [{"narration": "The sky looks blue for a simple reason that hides in sunlight.", "scene_type": "presenter", "intent": "the fox at the board"},
+                       {"narration": "Sunlight is every colour at once, mixed into white light.", "scene_type": "vector_scene", "intent": "a sunny field"}]}
+    from engine.v3 import prompts as P
+    met = threading.Barrier(2)
+    hit = []
+
+    def chat(system, messages, **kw):
+        try:
+            met.wait(timeout=5)
+            hit.append(True)
+        except threading.BrokenBarrierError:
+            pass
+        if "Beats to draw" in messages[0]["content"]:
+            return Reply(json.dumps({"beats": [{"n": 1, "board": {"items": [{"id": "t", "write": "Sky", "zone": "top", "say": "sky"}]}}]}), {"cost_usd": 0.01, "stop_reason": "end_turn"})
+        return Reply(json.dumps({"beats": [{"n": 2, "scene_type": "vector_scene", "props": {"catalog_id": "field"}}]}), {"cost_usd": 0.02, "stop_reason": "end_turn"})
+    run = stages.Run(calls=stages.Calls(chat, stages.Ledger()), case=P.Case(look="cartoon", cast=("fox",), board=True, cartoon_scenes=True), topic="Why the sky is blue",
+                     vector_candidates=[{"id": "field", "title": "a sunny field"}])
+    real = stages.sanitize_scene
+    stages.sanitize_scene = lambda stype, props: props
+    ai_knobs.set({"ai_parallel_props": True})
+    try:
+        props, problems, rounds = stages.write_props(run, stages.Unit(minutes=1.0), sheet)
+    finally:
+        stages.sanitize_scene = real
+    assert hit and props[0] == {"board": {"items": [{"id": "t", "write": "Sky", "zone": "top", "say": "sky"}]}} and props[1] == {"catalog_id": "field"} and not problems
+    assert sorted(run.calls.ledger.stages) == ["s2", "s2.board"] and round(run.calls.ledger.total, 2) == 0.03
+
+
+def _gather_counter(notes="## Vaccine\nA vaccine trains the immune system."):
+    n = []
+
+    def gather(topic, **k):
+        n.append((topic, k.get("language")))
+        return notes, [{"title": "Vaccine", "url": "https://en.wikipedia.org/wiki/Vaccine", "publisher": "Wikipedia"}]
+    return gather, n
+
+
+def test_the_early_steps_are_asked_once_with_the_same_arguments_and_the_plan_and_cost_are_the_same():
+    fx = D.fixture("en_3min")
+    req = fx["request"]
+    old, fake_old = D.run(fx)
+    fake = Fake(fx)
+    gather, fetched = _gather_counter(fx["notes"])
+    real = research.gather_notes
+    research.gather_notes = gather
+    try:
+        pre = v3.Prefetch(req["prompt"], minutes=req["minutes"], region=None, language=req.get("language"), options=req.get("options"), notes=True, chat=fake).wait()
+        assert research.gather_notes is gather                              # the checkpoint's research scope (none here) and the module are as they were
+        assert [c["kind"] for c in fake.calls] == ["s0"] and fetched == [(req["prompt"], "en")] and pre.error is None
+        res = v3.direct(req["prompt"], minutes=req["minutes"], options=req.get("options"), language=req.get("language"), music_tracks=D.TRACKS, chat=fake, prefetch=pre,
+                        ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}")
+    finally:
+        research.gather_notes = real
+    assert len(fake.of("s0")) == 1 and len(fetched) == 1                    # neither is asked a second time
+    assert fake.of("s0")[0]["user"] == fake_old.of("s0")[0]["user"] and fake.of("s0")[0]["schema"] == fake_old.of("s0")[0]["schema"]
+    assert _no_ids(res["plan"]) == _no_ids(old["plan"]) and res["spend"] == old["spend"] and res["research"]["v3"]["stages"] == old["research"]["v3"]["stages"]
+    assert fake.of("s1")[0]["user"] == fake_old.of("s1")[0]["user"]         # the writer is given the same notes
+
+
+def test_early_steps_that_fail_or_were_asked_for_something_else_are_asked_again_in_line_as_before():
+    fx = D.fixture("en_3min")
+    req = fx["request"]
+    boom = Fake(fx, s0=lambda rec: RuntimeError("throttled"))
+
+    def failing_gather(topic, **k):
+        raise OSError("no network")
+    real = research.gather_notes
+    research.gather_notes = failing_gather
+    try:
+        pre = v3.Prefetch(req["prompt"], minutes=req["minutes"], region=None, language="en", options=req.get("options"), notes=True, chat=boom).wait()
+    finally:
+        research.gather_notes = real
+    assert isinstance(pre.error, OSError) and pre.notes_for(req["prompt"], "en") is None
+    res, fake = D.run(fx, prefetch=pre)                                    # the planner asks the encyclopedia itself (D.run's recorded notes)
+    assert res["plan"]["planner"] == "v3" and fx["notes"][:40] in fake.of("s1")[0]["user"]     # the fetch that failed early is made again in line, where its failure is handled as always
+    assert len(fake.of("s0")) == 0 and pre.s0 is not None                  # a failed S0 call is never a failed video: the hook's own fallback answer stands, early or in line
+    other = v3.Prefetch("Another request entirely", minutes=req["minutes"], region=None, language="en", options=req.get("options"), notes=False, chat=Fake(fx)).wait()
+    assert other.s0_for(req["prompt"], None, req["minutes"], None) is None and other.notes_for(req["prompt"], "en") is None
+    res2, fake2 = D.run(fx, prefetch=other)
+    assert len(fake2.of("s0")) == 1 and res2["plan"]["planner"] == "v3"     # asked in line: the early answer was for another request
+    assert round(res2["spend"]["parts"]["script"] - res["spend"]["parts"]["script"], 6) == round(other.ledger.total - pre.ledger.total, 6)   # what the early step cost is in the video's cost either way
+
+
+def test_the_early_steps_use_the_checkpoint_and_leave_its_research_scope_closed():
+    from engine.v3 import checkpoint as cp
+    fx = D.fixture("en_3min")
+    req = fx["request"]
+    store: Dict[str, Any] = {}
+    ck = cp.Checkpoint("k", save=store.__setitem__)
+    gather, fetched = _gather_counter(fx["notes"])
+    real = research.gather_notes
+    research.gather_notes = gather
+    try:
+        pre = v3.Prefetch(req["prompt"], minutes=req["minutes"], region=None, language="en", options=req.get("options"), notes=True, chat=Fake(fx), checkpoint=ck).wait()
+        assert research.gather_notes is gather and len(ck.research) == 1 and len(ck.replies) == 1
+        again = v3.Prefetch(req["prompt"], minutes=req["minutes"], region=None, language="en", options=req.get("options"), notes=True, chat=Fake(fx), checkpoint=ck).wait()
+        assert len(fetched) == 1 and again.ledger.total == 0.0 and again.notes == pre.notes     # a resume: answered from the checkpoint at no cost
+    finally:
+        research.gather_notes = real
+
+
+def test_music_background_and_the_callers_last_step_run_together_and_the_plan_is_the_same(monkeypatch):
+    monkeypatch.setenv("BG_ANIMATED", "1")
+    fx = D.fixture("en_3min")
+    old, fake_old = D.run(fx)
+    assert fake_old.of("background") and old["plan"].get("background")
+    ai_knobs.set({"ai_parallel_finish": True})
+    fake = Meeting(fx, {"music", "background"}, need=3)
+    said = []
+
+    def finish(plan):
+        fake.barrier.wait(timeout=5)                                        # the third party of the meeting: it runs while the two choices are being asked
+        said.append([b["narration"] for b in plan["beats"]])
+        plan["say"] = {"Jenner": "Yener"}
+    new, _ = D.run(fx, fake, finish=finish)
+    assert fake.met and len(said) == 1 and new["plan"].pop("_finished") is True and new["plan"].pop("say") == {"Jenner": "Yener"}
+    assert said[0] == [b["narration"] for b in new["plan"]["beats"]]        # it was given the finished script
+    assert _no_ids(new["plan"]) == _no_ids(old["plan"]) and new["research"]["background"] == old["research"]["background"]
+    assert fake.of("background")[0]["user"] == fake_old.of("background")[0]["user"] and fake.of("music")[0]["user"] == fake_old.of("music")[0]["user"]   # each was shown what it always was
+    assert new["spend"] == old["spend"]
+
+
+def test_with_the_knob_off_the_last_step_is_left_to_the_caller():
+    fx = D.fixture("en_3min")
+    called = []
+    res, _ = D.run(fx, finish=lambda plan: called.append(1))
+    assert called == [] and "_finished" not in res["plan"]
+
+
+def test_through_the_plan_handler_the_knobs_of_the_request_are_set_stored_and_pronounce_runs_once(plan_env, monkeypatch):
+    from engine import pronounce
+    from engine.handlers import plan_handler
+    fx = D.fixture("en_3min")
+    monkeypatch.setattr(stages, "llm_chat", Fake(fx))
+    monkeypatch.setenv("TTS_PROVIDER", "polly")
+    settled = []
+    monkeypatch.setattr(pronounce, "settle", lambda plan, ask, emit=None: settled.append(len(plan["beats"])) or {"asked": 0})
+    state = plan_handler.handler({**start_video(plan_env, "h-r308"), "target_minutes": 3, "ai": {"ai_parallel_finish": True, "ai_parallel_props": True, "not_a_knob": True}}, None)
+    item, plan = D._stored(plan_env, "h-r308")
+    assert state["plot"]["legit"] and plan["ai"] == {"ai_parallel_finish": True, "ai_parallel_props": True}     # what the beat step reads; nothing unknown is carried
+    assert settled == [18] and "_finished" not in plan                                                       # once, inside the planner; the marker never reaches the stored plan
+    assert ai_knobs.current() == plan["ai"]
+    settled.clear()
+    plan_handler.handler({**start_video(plan_env, "h-r308b"), "target_minutes": 3}, None)
+    _, plan_b = D._stored(plan_env, "h-r308b")
+    assert settled == [18] and "ai" not in plan_b and ai_knobs.current() == {}                                # a request without the field: the step's own pronounce call, no knob, as before
+    assert _no_ids(plan_b)["beats"] == _no_ids(plan)["beats"]
+
+
+def test_the_early_steps_start_only_for_a_request_with_photos_and_fetch_notes_only_when_the_planner_surely_will(monkeypatch):
+    from engine.handlers import plan_handler
+    made = []
+
+    class Pre:
+        def __init__(self, prompt, **kw):
+            made.append({"prompt": prompt, **kw})
+    monkeypatch.setattr(plan_handler.v3_director, "Prefetch", Pre)
+    monkeypatch.setattr(plan_handler.v3_checkpoint, "Checkpoint", lambda key, load=None, save=None: "ckpt")
+    monkeypatch.setattr(plan_handler.awsio, "prefix", lambda vid: f"generation/v2/{vid}/")
+    ev = {"media": ["a", "b"], "region": "GB", "locale": "en", "language": "auto"}
+    assert plan_handler._prefetch(ev, "v1", "Our weekend by the sea", 1.0, web=True) is None                 # knob off
+    ai_knobs.set({"ai_parallel_prep": True})
+    assert plan_handler._prefetch({}, "v1", "How lighthouses work", 1.0, web=False) is None                  # no photos: nothing to run beside
+    plan_handler._prefetch(ev, "v1", "Our weekend by the sea", 1.0, web=True)                                # a personal story: no web research, the encyclopedia is certain
+    plan_handler._prefetch(ev, "v1", "Explain how the lighthouse in our photos works", 1.0, web=True)        # asks for facts: the web decision comes first, nothing is fetched early
+    plan_handler._prefetch(ev, "v1", "Explain how the lighthouse in our photos works", 1.0, web=False)       # no web tools (a first video): the encyclopedia is certain
+    ai_knobs.set({"ai_parallel_prep": True, "ai_skip_encyclopedia_personal": True})
+    plan_handler._prefetch(ev, "v1", "Our weekend by the sea", 1.0, web=True)                                # the notes are skipped for a personal story: only S0 runs early
+    assert [m["notes"] for m in made] == [True, False, True, False]
+    assert made[0]["language"] is None and made[0]["options"] == {"locale": "en"} and made[0]["region"] == "GB" and made[0]["checkpoint"] == "ckpt" and made[0]["minutes"] == 1.0

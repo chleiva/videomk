@@ -9,7 +9,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 from common import ai_knobs, prompt_tap, treatment_switch
 from common.secrets import get_secret_param
 
-from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, pronounce, usermedia, voices, websearch
+from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, pronounce, researcher, usermedia, voices, websearch
 from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
@@ -143,6 +143,34 @@ def _watermark(event: Dict[str, Any], video_id: str, user_id: str) -> Optional[D
         return {"mode": "videomk"} if os.environ.get("FORCE_WATERMARK", "0") == "1" else None
 
 
+def _prefetch(event: Dict[str, Any], video_id: str, prompt: str, minutes: float, web: bool) -> Optional[Any]:
+    """R308 (audit F26), knob `ai_parallel_prep`: for a request with photos the planner's first small steps (S0; the encyclopedia queries and fetch when no web research can run) start NOW,
+    while the photos are read, instead of after them. None when the knob is off, the request has no photos or is a deck. Never raises: without it the planner asks in line as it always did."""
+    if not ai_knobs.on("ai_parallel_prep") or not event.get("media") or (event.get("deck") and os.environ.get("DECK_TO_VIDEO") == "1"):
+        return None
+    try:
+        skip = researcher.skip_reason(prompt, own=True, own_media_only=event.get("own_media_only") is True)   # the same rule the planner applies (a request with photos is `own`)
+        notes = (not web and not skip) or (bool(skip) and not ai_knobs.on("ai_skip_encyclopedia_personal"))   # the encyclopedia is fetched early only when the planner is certain to fetch it
+        ckpt = v3_checkpoint.Checkpoint(v3_checkpoint.key_of(awsio.prefix(video_id)), load=awsio.get_json, save=awsio.put_json)
+        return v3_director.Prefetch(prompt, minutes=minutes, region=event.get("region"), language=None if event.get("language") in (None, "auto") else event.get("language"),
+                                    options={"locale": event.get("locale")}, notes=notes, checkpoint=ckpt)
+    except Exception:   # noqa: BLE001
+        logging.exception("V3_PREFETCH_NOT_STARTED")
+        return None
+
+
+def _settle_prefetch(video_id: str, prep: Optional[Any]) -> None:
+    """The Plan step ends before the planner ran (no usable photo, a failure while reading them): what the early steps cost is still recorded on the video."""
+    if prep is None:
+        return
+    try:
+        usd = prep.wait().ledger.total
+        if usd > 0:
+            costs.add_cost(video_id, usd, part="script")
+    except Exception:   # noqa: BLE001 - bookkeeping never hides the real result
+        logging.exception("V3_PREFETCH_COST_NOT_RECORDED")
+
+
 def _v3_attributes(research: Dict[str, Any]) -> Dict[str, Any]:
     """What the video item keeps of the planner's calls (scripts/v3_fallback_report.py, docs/ENGINE_V3_SWITCH.md): `v3_stages`, a compact JSON string: stage -> [calls, usd, tokens in, tokens out,
     cache read, cache write]; never returned by get_video. Since R210 there is no fallback: `v3_fallback_reason` and `v3_fallback_cost` of older rows are still readable and never written. Never raises."""
@@ -247,9 +275,15 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         shown = set(pool["clip_ids"])
         from common import understand
         video_assets = understand.chosen_view(clip_assets, shown, flag=False)   # the pool, each long video's header (length, sound, what it is about) on its first SHOWN moment
+    provider, ask_tools = (None, None) if event.get("no_web_research") is True else _web_tools(spent)   # a first video reads the encyclopedia only (R196): no web agent, no search cost
+    prep = _prefetch(event, video_id, prompt, minutes, web=provider is not None and ask_tools is not None)   # R308 (F26): S0 and the encyclopedia start while the photos are read (None: as before)
     if event.get("media"):
-        photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")),
-                                              photo_cap=capacity["photo_cap"] if capacity else None, **({"timeline_on": False} if event.get("timeline_off") else {}), **({"clips": video_assets, "pool_photos": pool["photo_pool"]} if sees else {}))
+        try:
+            photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")),
+                                                  photo_cap=capacity["photo_cap"] if capacity else None, **({"timeline_on": False} if event.get("timeline_off") else {}), **({"clips": video_assets, "pool_photos": pool["photo_pool"]} if sees else {}))
+        except Exception:
+            _settle_prefetch(video_id, prep)
+            raise
         if sees and story and story.get("clips_seen"):   # the story SAW the videos: the director is given exactly the video items it chose (each used once, the clips' own rule); what it left out is left out
             chosen = set(curate.used_clip_ids(story))
             tu = story.get("clips_topped_up") or {}
@@ -267,27 +301,36 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 video_assets = understand.chosen_view(clip_assets, set(capacity["clip_ids"]), flag=False)
         if not photos and skipped and all(x.get("reason") == "photo not found" for x in skipped):
             logging.error("PHOTOS_LOST video=%s photos=%s (every photo was missing when the plan step read it)", video_id, len(skipped))   # R255: our fault, not the person's (docs/LOST_PHOTOS_AND_LENGTH_FAILURE_2026-11-30.md)
+            _settle_prefetch(video_id, prep)
             raise usermedia.PhotosLost(f"all {len(skipped)} photos were missing")
         if not photos:
+            _settle_prefetch(video_id, prep)
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
-    provider, ask_tools = (None, None) if event.get("no_web_research") is True else _web_tools(spent)   # a first video reads the encyclopedia only (R196): no web agent, no search cost
     catalog = library.load_catalog(awsio.get_json)
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # whiteboard drawings made on demand so far are part of the library the director may draw from (docs/LIBRARY_ON_DEMAND.md part B)
         from .. import clip_ondemand, object_ondemand, whiteboard_policy
         object_ondemand.load_dynamic()
         new_names = object_ondemand.offer(clip_ondemand.context(video_id))   # may THIS video have missing drawings made? Then the director may name a few (0: the list only, as before)
         whiteboard_policy.allow_new_drawings(new_names)                      # set for every video: a warm function never keeps the last video's answer
+    polly = os.environ.get("TTS_PROVIDER", "polly") == "polly"
+
+    def say(plan: Dict[str, Any]) -> None:
+        pronounce.settle(plan, lambda system, user: ask_small(system, user, 2000, **ai_knobs.thinking_kw()))   # R297: ONE small call: a foreign name inside a line is written the way the video's language says it (plan.say); no answer, no change
+
     try:   # what a failed plan cost is kept on the video too (it was spent, and the money wasted by a failure must be visible)
         if event.get("deck") and os.environ.get("DECK_TO_VIDEO") == "1":
             planner = "deck"   # the deck path has its own planner (deck_plan)
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
+            prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
             plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
                                      options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "theme", "locale", "auto_hold")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
-                                     music_tracks=catalog, checkpoint=ckpt, **extra_kw)
-            ckpt_left = [v3_checkpoint.Checkpoint(v3_checkpoint.key_of(awsio.prefix(video_id)), load=awsio.get_json, save=awsio.put_json)]   # answers and research of an earlier run of this video (a resume)
+                                     music_tracks=catalog, checkpoint=ckpt, **extra_kw,
+                                     **({"prefetch": prep_left.pop()} if prep_left and ckpt is not None and prep_left[0].checkpoint is ckpt else {}),
+                                     **({"finish": say} if polly and ai_knobs.on("ai_parallel_finish") else {}))   # R308 (F7): pronounce runs with the music and background choices, on the finished script
+            ckpt_left = [prep.checkpoint if prep is not None else v3_checkpoint.Checkpoint(v3_checkpoint.key_of(awsio.prefix(video_id)), load=awsio.get_json, save=awsio.put_json)]   # answers and research of an earlier run of this video (a resume); the early steps read and wrote the same one
 
             try:   # from now on a failure of this step can be resumed from what the planner was answered (a timeout leaves no exception to say so)
                 set_attributes(video_id, {"plan_checkpoint": v3_checkpoint.key_of(awsio.prefix(video_id))})
@@ -361,6 +404,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         plan["prompt_tap"] = True   # R305: the beat step reads its switch from the plan (its input carries no options)
     if ai_knobs.current():
         plan["ai"] = ai_knobs.current()   # R308: the beat step reads its knobs from the plan (its input carries no options)
+    if os.environ.get("TTS_PROVIDER", "polly") != "polly":
+        plan.pop("_finished", None)
     plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
     if treatment:   # the setting is kept with the plan too (what the treatment did is in plan["treatment"], written by the director)
         plan["treatment"] = {**(plan.get("treatment") or {}), "mode": "on"}
@@ -390,7 +435,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             b.pop("speaker", None)
     if plan["tts"]["provider"] == "polly":  # recorded in the plan so edits months later still use the same voice
         before_script = spent.get("script", 0.0)
-        pronounce.settle(plan, lambda system, user: ask_small(system, user, 2000, **ai_knobs.thinking_kw()))   # R297: ONE small call: a foreign name inside a line is written the way the video's language says it (plan.say); no answer, no change
+        if plan.pop("_finished", None) is not True:   # (R308: with `ai_parallel_finish` the planner already ran it, beside the music choice, and its cost is in the planner's part above)
+            say(plan)
         if spent.get("script", 0.0) > before_script:
             costs.add_cost(video_id, spent["script"] - before_script, part="script")
         voices.settle(plan)   # R297: the guard before any speech is made: every line of every speaker has a voice of the video's ONE language and variant (repaired and counted otherwise)
