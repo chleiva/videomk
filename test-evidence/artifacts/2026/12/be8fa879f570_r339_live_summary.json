@@ -1,0 +1,7 @@
+{"check":"R339 edit director live on QA (main 7a92c0b6)","video_id":"27c0d177-b655-5a53-9fb7-1dcd6f5753c1","result":"pass",
+"row":{"rec_note":"directed","edit_done":["pause_tighten","captions","title_overlay","chapter_markers","music_bed","loudness_normalize","cutaway"],"edit_missing":[],"edit_cutaways":2,"edit_supplement":2,"credits_charged":4,"refund":"none due (supplement used)"},
+"wallet":"remaining 14 -> 10 (4 charged, no refund, none due)","video":"1080x1920, 59.5 s, -13.1 LUFS LRA 1.8, music noir-slow-jazz -22 dB, 7 pause cuts",
+"cutaways":"6.41-9.91 s Unsplash mushrooms close-up for yeast (loosely relevant); 37.38-40.87 s Unsplash dough (relevant); credits in description; voice continuous",
+"chapter_cards":"drawn at 10.64, 34.07, 45.82 s; headline whole at top without ellipsis (ends at 'sube la masa', drops 'del pan')",
+"logs":"EDIT_DIRECTOR_CALL tokens 2204/200 usd 0.00641; no scout/review log lines at default level; 0 AccessDenied/ERROR lines in 170 groups; 0 signed links",
+"cost":{"cost_usd":0.006993,"c_script":0.006408,"c_intake":0.000279,"c_stock":0.000306,"c_render":0.004383,"total_about":0.0114}}
