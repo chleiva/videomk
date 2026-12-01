@@ -40,5 +40,21 @@ PICTURE AND WORDS
 - The picture changes with every beat, and inside a long beat when it can (items appearing as they are named, a gallery, a montage). Never the same scene type more than twice in a row."""
 
 
+# R308 (audit F14): the JSON shape, spelled out in the prompt although the call carries a strict output schema (the API enforces the shape; the part of it that only restates the schema is about 90 tokens a call).
+SHAPE = """Otherwise return ONLY JSON (no markdown, no code fences):
+{"legit": true, "title", "description", "mood": "calm"|"bright"|"tense", "theme": "midnight"|"paper"|"sunrise", "voices", "sources_used": [the title of each grounding-note page you used, exactly as written after ##; [] if none],
+ "beats": [{"chapter": optional, "speaker": optional, "narration", "scene_type": one id of the menu, "intent": what the viewer sees, in one short line, "pause": optional {"hold": seconds, "why": the reason}}]}
+"""
+# What is left of it when the knob `ai_schema_prose_off` is on: the MEANING of the fields the schema cannot say, in the words the shape used. Nothing is added.
+MEANING = """Otherwise:
+- sources_used: the title of each grounding-note page you used, exactly as written after ##; [] if none.
+- scene_type: one id of the menu. intent: what the viewer sees, in one short line.
+- pause "hold": seconds, "why": the reason.
+"""
+assert CORE_PROMPT.count(SHAPE) == 1
+
+
 def core_prompt() -> str:
-    return CORE_PROMPT
+    """The core as it is sent: CORE_PROMPT, or (R308, knob `ai_schema_prose_off`) the same text without the JSON shape that the output schema already enforces."""
+    from common import ai_knobs
+    return CORE_PROMPT.replace(SHAPE, MEANING) if ai_knobs.on("ai_schema_prose_off") else CORE_PROMPT

@@ -71,6 +71,7 @@ def test_every_knob_is_in_the_plans_config_with_a_default_and_the_launcher_write
     cfg = plans.clean_config({})
     on = ai_knobs.from_config(cfg)
     assert "ai_thinking_off_photo_sheets" not in on                     # the photo sheet also gives the safety flag: off until it has its own check
+    assert "ai_schema_prose_off" not in on                              # off until an eval can tell its effect on length from noise (docs/AI_QUICK_WINS_2026-12-01.md)
     assert on["ai_repair_as_new_request"] is True and on["ai_word_target_bias"] == 0.12
     off = ai_knobs.from_config(plans.clean_config({k: False for k in ai_knobs.BOOL} | {"ai_word_target_bias": 0}))
     assert off == {}                                                    # every knob can be switched off with no deploy: the request then carries nothing
@@ -754,3 +755,36 @@ def test_a_beat_over_the_word_limit_ends_on_a_sentence_with_the_knob_and_at_word
     plan2, warns2 = plan_mod.validate_plan(copy.deepcopy(raw), language="en")
     assert plan2["beats"][0]["narration"] == first and any("truncated" in w for w in warns2)
     assert plan2["beats"][1] == {**plan["beats"][1], "id": plan2["beats"][1]["id"]}
+
+
+# ---------------------------------------------------------------------------------------------- 5 (F14): no JSON shape in prose next to the schema
+def test_the_json_shape_leaves_the_beat_sheet_prompt_only_with_the_knob_and_nothing_is_added():
+    from engine.v3 import prompts as P
+    from engine.v3.prompts import core
+    case = P.Case(look="real")
+    off = P.beat_sheet_prompt("How lighthouses work", "## Lighthouse\nA tower with a lamp.", 1.0, case)
+    assert core.core_prompt() == core.CORE_PROMPT and core.CORE_PROMPT in off.system and off.parts["core"] == len(core.CORE_PROMPT)
+    ai_knobs.set({"ai_schema_prose_off": True})
+    on = P.beat_sheet_prompt("How lighthouses work", "## Lighthouse\nA tower with a lamp.", 1.0, case)
+    assert on.user == off.user and on.scene_types == off.scene_types                       # only the core changes
+    new = core.core_prompt()
+    assert len(core.CORE_PROMPT) - len(new) == 254 and on.parts["core"] == len(new) and new in on.system
+    assert "return ONLY JSON" not in new and '{"legit": true, "title"' not in new and '"mood": "calm"|"bright"|"tense"' not in new
+    assert 'return {"legit": false, "reason": "<one short sentence>"} and nothing else' in new   # the refusal stays as it was
+    for kept in ("the title of each grounding-note page you used, exactly as written after ##; [] if none", "one id of the menu", "what the viewer sees, in one short line", '"hold": seconds, "why": the reason',
+                 "- title: specific", "- chapter: a title on the first beat", '- pause: a beat with "narration": ""'):
+        assert kept in new, kept                                                            # the meaning of every field the schema cannot say is still there
+    import re
+    assert set(re.findall(r"[A-Za-z_]+", core.MEANING)) <= set(re.findall(r"[A-Za-z_]+", core.SHAPE))   # every word of what is left was in the shape: nothing new is said
+    assert new.replace(core.MEANING, core.SHAPE) == core.CORE_PROMPT                       # and nothing else of the core is touched
+
+
+def test_the_schema_of_the_call_is_the_same_with_and_without_the_shape_text():
+    fx = D.fixture("en_3min")
+    res, fake = D.run(fx)
+    ai_knobs.set({"ai_schema_prose_off": True})
+    res2, fake2 = D.run(fx)
+    a, b = fake.of("s1")[0], fake2.of("s1")[0]
+    assert a["schema"] == b["schema"] and a["user"] == b["user"] and len(b["system"]) < len(a["system"]) and b["system"].endswith(a["system"][-200:])
+    assert stages.FORMAT_NOTE in b["user"] and '- pause: a beat with "narration": ""' in b["system"]   # the format note of the user turn is not touched
+    assert _no_ids(res2["plan"]) == _no_ids(res["plan"])

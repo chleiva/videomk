@@ -201,7 +201,7 @@ def given_words(minutes: float, slots: int = 0, language: str = "en", silent_s: 
     What was measured (replays of this call on an invented topic, 1 December 2026; docs/AI_QUICK_WINS_2026-12-01.md has every run):
       * 1 minute, true count 130: 186, 172 and 179 words (1.38 times; it writes the 8 of the "6 to 8 beats" at about 21 words each). Given 114: 141 and 166. Given 98: 158 and 161.
         Lower helps (1.38 to about 1.2 times, and no beat is sent back for length any more), lower still does not: so the default is the smaller share, 0.12 (the audit's own number).
-      * 3 minutes, true count 390: 414 words (1.06 times, no problem). Given 358: 323 words (0.83 times, sent back as too short). Not lowered.
+      * 3 minutes, true count 390: 414 and 357 words (1.06 and 0.92 times): on the length on average, so nothing to lower (and one run that was given 358 wrote 323). Not lowered.
       * 30 seconds short-form, true count 58: 59 and 59. Not lowered (its own calibration, `plan.SHORT_WORDS_CALIBRATION`, holds).
     So the count is lowered only for a video that is not short-form, not made of the person's photos (not measured; its beats are the story's moments, and too few words would leave
     pictures held in silence) and whose true count is under `LOWER_UNDER_WORDS` (the same line under which `plan.length_problem` never sends a script back as too short: about a minute and

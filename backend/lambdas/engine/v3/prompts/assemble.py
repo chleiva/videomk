@@ -15,7 +15,7 @@ from ...llm import CACHE_BREAK
 from ...scenes import media_slot
 from . import genres, menu as menu_mod, snippets
 from .case import Case
-from .core import CORE_PROMPT
+from .core import core_prompt
 
 
 @dataclass
@@ -64,7 +64,8 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
     from ... import plan as plan_mod
     menu_text = menu_mod.scene_menu(case)
     look = snippets.look_snippet(case)
-    static = "\n\n".join(p for p in (CORE_PROMPT, menu_text, look) if p)
+    core_text = core_prompt()   # (R308: without the JSON shape when the knob `ai_schema_prose_off` is on; otherwise the constant CORE_PROMPT)
+    static = "\n\n".join(p for p in (core_text, menu_text, look) if p)
     details = snippets.look_details(case, minutes)
     system = static + CACHE_BREAK + (("\n\n" + details) if details else "")
 
@@ -94,5 +95,5 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("go", "Return the JSON beat sheet now."),
     ]
     user = "\n\n".join(text for _, text in pieces if text)
-    sizes = {"core": len(CORE_PROMPT), "menu": len(menu_text), "look": len(look) + len(details), **{name: len(text) for name, text in pieces if text}}
+    sizes = {"core": len(core_text), "menu": len(menu_text), "look": len(look) + len(details), **{name: len(text) for name, text in pieces if text}}
     return BeatSheetPrompt(system=system, user=user, parts=sizes, scene_types=menu_mod.allowed_scene_types(case))
