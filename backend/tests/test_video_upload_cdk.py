@@ -89,6 +89,8 @@ def test_least_privilege_tables_only_by_key_prefix_no_wallet_no_videos(tpl):
                 if ":table/Usage" in text:
                     if s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["aiconsent:*", "consent_photo:*"]:   # R269: the API function reads the account's AI data consent row (one item, that prefix only)
                         assert suffix == "-api" and acts == ["dynamodb:GetItem"]
+                    elif s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["consent_photo:*"]:   # R351: the analysis function keeps a video's own time and place only with the photo consent: one read, that prefix only
+                        assert suffix == "-analyse" and acts == ["dynamodb:GetItem"]
                     else:
                         assert s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["vidrec:*", "vidup:*", "vidhash:*", "vidbad"]
                 if ":table/Flags" in text:
