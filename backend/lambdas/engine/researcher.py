@@ -54,6 +54,15 @@ def skip_reason(brief: str, *, own: bool, own_media_only: bool = False) -> str:
     return ""
 
 
+def skip_notes_reason(brief: str, *, own: bool, own_media_only: bool = False) -> str:
+    """R308 (audit F23): why this request gets no ENCYCLOPEDIA notes either ('' = it gets them, as today). Deterministic, no model; a function of the request and its media only.
+    The rule is the one above, applied to the notes: a video made from the person's own photos and videos whose request asks for no facts about a topic (a trip, a birthday, "our weekend
+    by the sea") is a personal story: its sources are the pictures and the person's words. Encyclopedia pages about a word of the request were 18 percent of the writer's prompt on two
+    such videos (live, 1 December 2026), were sent again to the props call, and invite facts nobody asked for about a family's photos. A request with the person's media that DOES ask
+    for facts (explain, history of, how does, compare, a guide, practical facts) keeps its notes, and so does every request without own media."""
+    return skip_reason(brief, own=own, own_media_only=own_media_only) if own else ""
+
+
 @dataclass
 class Decision:
     mode: str = "encyclopedia"             # "encyclopedia" | "web"

@@ -94,7 +94,8 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
     use_audio = sound and bool(row.get("aud"))
     V.put_record(user, cid, {"status": V.ANALYSING, "use_audio": use_audio, "size_bytes": int(row.get("size_b") or 0), **({"count_day": day} if day else {}), "created": int(time.time()), "plan": plan, "src_lib": mid,
                              "start": start_s, "tag": tag, "used_seconds": used, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time()), **({"moment": True} if moment else {}),
-                             **({"safety_v": want_v} if want_v != MS.LEGACY_V else {})})   # the worker has no access to the knob: the policy version rides on the record, as `used_seconds` does
+                             **({"safety_v": want_v} if want_v != MS.LEGACY_V else {}),   # the worker has no access to the knob: the policy version rides on the record, as `used_seconds` does
+                             **({"describe_schema": True} if cfg.get("ai_describe_schema") is True else {})})   # R308 (F18): and so does the knob `ai_describe_schema`
     if not V.claim_hash(user, tag, cid):   # another request for the same cut got there first: its clip is the answer, nothing is charged twice
         V.delete_record(user, cid)
         V.release_budget(bday, V.WORST_CASE_USD)

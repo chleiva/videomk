@@ -1,0 +1,28 @@
+[
+ {
+  "schema": false,
+  "tokens_in": 1603,
+  "tokens_out": 212,
+  "answer_chars": 581,
+  "stop": "end_turn",
+  "usd": 0.000266,
+  "s": 1.86,
+  "valid": true,
+  "lines": 5,
+  "summary_words": 24,
+  "longest_line_words": 14
+ },
+ {
+  "schema": true,
+  "tokens_in": 1831,
+  "tokens_out": 221,
+  "answer_chars": 625,
+  "stop": "end_turn",
+  "usd": 0.000294,
+  "s": 2.05,
+  "valid": true,
+  "lines": 5,
+  "summary_words": 28,
+  "longest_line_words": 16
+ }
+]

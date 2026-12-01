@@ -9,11 +9,13 @@ strings plus the size of each part (for the budget tests and for cost logs).
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from common import ai_knobs
+
 from ...llm import CACHE_BREAK
 from ...scenes import media_slot
 from . import genres, menu as menu_mod, snippets
 from .case import Case
-from .core import CORE_PROMPT
+from .core import core_prompt
 
 
 @dataclass
@@ -62,7 +64,8 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
     from ... import plan as plan_mod
     menu_text = menu_mod.scene_menu(case)
     look = snippets.look_snippet(case)
-    static = "\n\n".join(p for p in (CORE_PROMPT, menu_text, look) if p)
+    core_text = core_prompt()   # (R308: without the JSON shape when the knob `ai_schema_prose_off` is on; otherwise the constant CORE_PROMPT)
+    static = "\n\n".join(p for p in (core_text, menu_text, look) if p)
     details = snippets.look_details(case, minutes)
     system = static + CACHE_BREAK + (("\n\n" + details) if details else "")
 
@@ -83,7 +86,8 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("genre", genres.genre_guide(skill_ids, case, visual_topic=visual_topic)),
         ("vague", "" if treatment else snippets.vague_snippet(topic)),
         ("brief", snippets.brief_snippet(options)),
-        ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets), _timeline(photos, video_assets, options)) if photos else ""),
+        ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets), _timeline(photos, video_assets, options),
+                                           **({"words": snippets.given_words(minutes, slots, language, own_s, own_n)} if ai_knobs.number("ai_word_target_bias") > 0 else {})) if photos else ""),   # R308 (F4): each chapter's share of the words, as data
         ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}) if video_assets else ""),
         ("media_look", media_slot.look_note(menu_mod.allowed_scene_types(case), bool(photos), bool(video_assets)) if case.look == "cartoon" else ""),   # R246: where the person's media goes in a look without image/clip
         ("treatment", treatment),
@@ -91,5 +95,5 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("go", "Return the JSON beat sheet now."),
     ]
     user = "\n\n".join(text for _, text in pieces if text)
-    sizes = {"core": len(CORE_PROMPT), "menu": len(menu_text), "look": len(look) + len(details), **{name: len(text) for name, text in pieces if text}}
+    sizes = {"core": len(core_text), "menu": len(menu_text), "look": len(look) + len(details), **{name: len(text) for name, text in pieces if text}}
     return BeatSheetPrompt(system=system, user=user, parts=sizes, scene_types=menu_mod.allowed_scene_types(case))

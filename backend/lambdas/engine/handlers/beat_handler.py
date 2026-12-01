@@ -12,7 +12,7 @@ from common.secrets import get_secret_param
 
 from ..scenes import ELEMENTS
 from ..scenes.registry import PrepareCtx
-from common import clip_config, prompt_tap
+from common import ai_knobs, clip_config, prompt_tap
 
 from .. import align, assets, audio, awsio, catalog_pick, clip_ondemand, clips, costs, image_ondemand, format_options, making_progress, plan as plan_mod, pronounce, register, stock, timeline as timeline_mod, tts, voices
 
@@ -310,6 +310,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     began = time.time()
     cost_field = str(event.get("cost_field") or "cost_usd")
     plan = awsio.get_json(event["plan_key"])
+    ai_knobs.set(plan.get("ai"))   # R308: the AI quick-win knobs of this video, as the plan step stored them (none: everything as before)
     prompt_tap.arm(plan.get("prompt_tap") is True, video_id=video_id, phase="beat-" + beat_id[:20])   # R305: off unless the plan of an allow-listed test account says so
     beat = next((b for b in plan["beats"] if b["id"] == beat_id), None)
     if beat is None:

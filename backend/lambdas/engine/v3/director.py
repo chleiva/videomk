@@ -12,10 +12,12 @@ The plan that comes out is what the Beats, Timeline and Render steps, the editor
 still fails after the patch rounds, the API refuses a schema, any exception) the exception goes up and the Plan step fails: the video is refunded and can be resumed, and what was already paid for
 (every answer, the research) is in the checkpoint (engine/v3/checkpoint.py), so the resume asks only what was never answered. What the failed calls cost is attached to the error as `v3_spend`.
 """
+import copy
 import dataclasses
 import logging
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -24,6 +26,7 @@ import os
 from .. import (art_direction, background, media_plan, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
                 voices, whiteboard_policy)
 from .. import language as lang_mod
+from common import ai_knobs
 from ..netsafe import quality_fixes
 from . import checkpoint as checkpoint_mod, hooks, prompts, stages
 
@@ -49,6 +52,67 @@ def code_topic(prompt: str, skill_ids: List[str]) -> bool:
     return "coding-tutorial" in skill_ids or bool(_CODE_TOPIC.search(prompt or ""))
 
 
+class Prefetch:
+    """R308 (audit F26), knob `ai_parallel_prep`: the first small steps of the planner started EARLY, while the Plan step still reads the person's photos (the contact sheets and the story take
+    5 to 15 s and none of these steps needs them): the S0 call, and, when no web research can run for this request, the encyclopedia queries and the fetch.
+
+    Nothing about the calls changes: the same hook, the same arguments, the same checkpoint, and their cost goes to the ledger `direct` then uses as its own (so the video's cost record is the
+    same). `direct` waits for it before anything else and uses each result only when it is for exactly the input it would have asked with (`s0_for`, `notes_for`); otherwise, and when the early
+    work raised, it asks in line as it always did, so a failure is handled where and how it was."""
+
+    def __init__(self, prompt: str, *, minutes: float, region: Optional[str], language: Optional[str], options: Optional[Dict[str, Any]], notes: bool,
+                 chat: Optional[stages.Chat] = None, checkpoint: Optional[checkpoint_mod.Checkpoint] = None) -> None:
+        self.ledger = stages.Ledger()
+        self.calls = stages.Calls(chat, self.ledger, checkpoint)
+        self.checkpoint = checkpoint
+        self.key = (prompt, voices.clean_region(region), float(minutes), (options or {}).get("locale"))
+        self.language_asked = language
+        self.want_notes = bool(notes)
+        self.s0: Any = None
+        self.notes: Optional[Dict[str, Any]] = None
+        self.error: Optional[BaseException] = None
+        self.seconds = 0.0
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="v3-prefetch")
+        self._future = self._pool.submit(self._work)
+        self._pool.shutdown(wait=False)
+
+    def _work(self) -> None:
+        import time
+        t0 = time.monotonic()
+        try:
+            prompt, region, minutes, locale = self.key
+            self.s0 = hooks.small_decisions(prompt, region, minutes, self.calls.role_structured("s0", "s0"), fallback=locale)
+            language = self.language_asked if self.language_asked in voices.enabled() else self.s0.language
+            if self.want_notes and language in voices.enabled():
+                ask_query = self.calls.small("research_queries")
+                errors: List[Dict[str, Any]] = []
+                if self.checkpoint is not None:
+                    with self.checkpoint.research_cached():   # left before `direct` enters its own (it waits for this work first): the two never overlap
+                        notes, sources = research.gather_notes(prompt, language=language, ask=lambda s, u: ask_query(s, u, 120), errors=errors)
+                else:
+                    notes, sources = research.gather_notes(prompt, language=language, ask=lambda s, u: ask_query(s, u, 120), errors=errors)
+                self.notes = {"language": language, "notes": notes, "sources": sources, "errors": errors}
+        except BaseException as e:   # noqa: BLE001 - kept, never raised here: `direct` then asks in line, where a failure is handled as it always was
+            self.error = e
+            logging.warning("V3_PREFETCH_FAILED %s: %s", type(e).__name__, str(e)[:200])
+        finally:
+            self.seconds = round(time.monotonic() - t0, 2)
+
+    def wait(self) -> "Prefetch":
+        self._future.result()
+        return self
+
+    def s0_for(self, prompt: str, region: Optional[str], minutes: float, locale: Any) -> Any:
+        """The S0 answer when it was asked with exactly these arguments, else None."""
+        self.wait()
+        return self.s0 if self.s0 is not None and self.key == (prompt, region, float(minutes), locale) else None
+
+    def notes_for(self, prompt: str, language: str) -> Optional[Dict[str, Any]]:
+        """The encyclopedia notes when they were fetched for exactly this request and language, else None."""
+        self.wait()
+        return self.notes if self.notes is not None and self.error is None and self.key[0] == prompt and self.notes["language"] == language else None
+
+
 def _spend(ledger: stages.Ledger) -> Dict[str, Any]:
     return {"parts": {"script": round(ledger.total, 6)} if ledger.total > 0 else {}, "tokens": ledger.tokens()}
 
@@ -58,13 +122,17 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
            photos: Optional[List[Dict[str, Any]]] = None, max_images_per_minute: Optional[float] = None, music_tracks: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None,
            options: Optional[Dict[str, Any]] = None, vector_search: Optional[Callable[..., List[Dict[str, Any]]]] = None, ask_review: Optional[Callable[[str, str], str]] = None,
            video_assets: Optional[List[Dict[str, Any]]] = None, resolution: Optional[str] = None, chat: Optional[stages.Chat] = None, treatment: bool = False,
-           checkpoint: Optional[checkpoint_mod.Checkpoint] = None) -> Dict[str, Any]:
+           checkpoint: Optional[checkpoint_mod.Checkpoint] = None, prefetch: Optional[Prefetch] = None, finish: Optional[Callable[[Dict[str, Any]], Any]] = None) -> Dict[str, Any]:
     """-> {"legit": False, "reason"} or {"legit": True, "plan", "warnings", "fetched", "research", "spend"}. `result["spend"] = {"parts": {"script": usd}, "tokens": {...}}` is what the model calls cost
     (to be added to the video) and `chat` the model call (replaced by recorded answers in tests). `treatment` (docs/ENGINE_V3_TREATMENT.md): write the producer's plan before the beat sheet.
     `checkpoint`: answers and research of an earlier run of this video (engine/v3/checkpoint.py); asked again only what is not in it. A failure raises, with `v3_spend`, `v3_stage` and `v3_checkpoint`
     (the stage that was running and the checkpoint's summary) attached. `ask_small` / `ask_big` / `ask_review` are the Plan step's callables for the steps that still use them (the whiteboard
     self-check, the length extension, the background and polyglot decisions); every other small call is a role (engine/v3/small.py, common/model_roles.V3_ROLES)."""
-    ledger = stages.Ledger()
+    # R308: `prefetch` is the early work of the first small steps (`Prefetch`; its ledger becomes this run's ledger, so the cost record is one); `finish(plan)` is a last step of the caller that
+    # only needs the finished script (the Plan step's pronounce call): with the knob `ai_parallel_finish` it runs at the same time as the music and background choices.
+    if prefetch is not None:
+        prefetch.wait()   # before the checkpoint's research scope is entered below: the two scopes never overlap
+    ledger = prefetch.ledger if prefetch is not None else stages.Ledger()
     calls = stages.Calls(chat, ledger, checkpoint)
     kwargs = dict(minutes=minutes, ask_small=ask_small, ask_big=ask_big, language=language, region=region, theme=theme, web_provider=web_provider, ask_tools=ask_tools, today=today, budget=budget,
                   photos=photos, max_images_per_minute=max_images_per_minute, music_tracks=music_tracks, story=story, options=options, vector_search=vector_search, ask_review=ask_review,
@@ -72,9 +140,9 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
     try:
         if checkpoint is not None:
             with checkpoint.research_cached():
-                result = _direct_v3(prompt, calls=calls, treatment=treatment, **kwargs)
+                result = _direct_v3(prompt, calls=calls, treatment=treatment, prefetch=prefetch, finish=finish, **kwargs)
         else:
-            result = _direct_v3(prompt, calls=calls, treatment=treatment, **kwargs)
+            result = _direct_v3(prompt, calls=calls, treatment=treatment, prefetch=prefetch, finish=finish, **kwargs)
     except Exception as e:   # noqa: BLE001 - the Plan step fails (refund, resume): keep what it cost and what it learned
         reason = f"{type(e).__name__}: {str(e)[:300]}"
         logging.warning("PLANNER_V3_FAILED %s (spent $%.4f on %s call(s), stage %s)", reason, ledger.total, sum(s["calls"] for s in ledger.stages.values()), ledger.current)
@@ -96,11 +164,13 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
                web_provider: Any, ask_tools: Optional[researcher.AskTools], today: Optional[str], budget: Optional[researcher.Budget], photos: Optional[List[Dict[str, Any]]],
                max_images_per_minute: Optional[float], music_tracks: Optional[List[Dict[str, Any]]], story: Optional[Dict[str, Any]], options: Optional[Dict[str, Any]],
                vector_search: Optional[Callable[..., List[Dict[str, Any]]]], ask_review: Optional[Callable[[str, str], str]], video_assets: Optional[List[Dict[str, Any]]],
-               resolution: Optional[str], treatment: bool = False) -> Dict[str, Any]:
+               resolution: Optional[str], treatment: bool = False, prefetch: Optional[Prefetch] = None, finish: Optional[Callable[[Dict[str, Any]], Any]] = None) -> Dict[str, Any]:
     small = calls.small
     ask_tools = hooks.research_tools(ask_tools)   # v3 only: the research loop's history is cached (v2's director passes the same callable on unchanged)
     region = voices.clean_region(region)
-    s0 = hooks.small_decisions(prompt, region, minutes, calls.role_structured("s0", "s0"), fallback=(options or {}).get("locale"))   # ONE structured small call: the language, its variant, the craft guides and whether the topic is a visual one
+    s0 = prefetch.s0_for(prompt, region, minutes, (options or {}).get("locale")) if prefetch is not None else None   # R308 (F26): asked while the photos were read, with these same arguments
+    if s0 is None:
+        s0 = hooks.small_decisions(prompt, region, minutes, calls.role_structured("s0", "s0"), fallback=(options or {}).get("locale"))   # ONE structured small call: the language, its variant, the craft guides and whether the topic is a visual one
     found, variant = s0.language, s0.variant
     language = language if language in voices.enabled() else found
     if language not in voices.enabled():
@@ -136,8 +206,17 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     fetch_errors: List[Dict[str, Any]] = []
     staged = staged_mod.is_staged(minutes, len(photos or []))
     ask_query = small("research_queries")
-    if info["mode"] != "web":
-        notes, sources = research.gather_notes(prompt, language=language, ask=lambda s, u: ask_query(s, u, 120), errors=fetch_errors)
+    early = prefetch.notes_for(prompt, language) if prefetch is not None and info["mode"] != "web" else None
+    no_notes = researcher.skip_notes_reason(prompt, own=own, own_media_only=(options or {}).get("own_media_only") is True) if ai_knobs.on("ai_skip_encyclopedia_personal") and info["mode"] != "web" else ""
+    if no_notes:   # R308 (audit F23): a personal story made from the person's own photos and videos is written from them: no encyclopedia page, no query call, no fetch
+        info["notes_skipped"] = no_notes
+        logging.warning("NOTES_SKIPPED reason=%s", no_notes)
+    elif info["mode"] != "web":
+        if early is not None:   # R308 (F26): the same fetch, made while the photos were read
+            notes, sources = early["notes"], list(early["sources"])
+            fetch_errors.extend(early["errors"])
+        else:
+            notes, sources = research.gather_notes(prompt, language=language, ask=lambda s, u: ask_query(s, u, 120), errors=fetch_errors)
         if plan_mod.is_short(minutes):
             notes = notes[:SHORT_NOTES_CHARS]
         elif (quality_fixes() and web_provider is not None and ask_tools is not None and not staged and not own and not info.get("fallback")
@@ -198,6 +277,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
 
             def research_section(sec: Dict[str, Any]) -> Tuple[str, List[Dict[str, str]]]:
                 brief = f"{prompt}: {sec['title']}. {sec['goal']}"
+                if no_notes:   # R308 (F23): a personal story gets no encyclopedia page for its sections either
+                    return "", []
                 if web_provider is not None and ask_tools is not None:
                     dec = researcher.Decision(mode="web", queries=sec["queries"], topic="general", reason="research for one section of a long video")
                     r = researcher.research_web(brief, decision=dec, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
@@ -271,6 +352,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if used is not None:
         sources = [s for s in sources if s["title"] in set(used)]
     plan["skills"] = skill_ids
+    together = ai_knobs.on("ai_parallel_finish")   # R308 (F7): the background and music choices and the caller's last step run at the same time, at the end
+    late_background: Optional[Callable[[], Dict[str, Any]]] = None
     bg_wish = None if photos or wpolicy.allowed else background.request_wish(prompt)
     if bg_wish and background.enabled() and theme not in ("midnight", "paper", "sunrise") and background.wish_theme(bg_wish):
         plan["theme"] = background.wish_theme(bg_wish)
@@ -279,8 +362,13 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         if background.loops_enabled():
             from .. import bg_loops
             bg_menu = bg_loops.load_index()
-        plan["background"] = hooks.background_choice(prompt, plan, calls.role("background", "background", 300), bg_menu, bg_wish)
-        info["background"] = {k: plan["background"][k] for k in ("style", "palette", "by", "loop") if k in plan["background"]}
+        if together:   # R308 (F7): asked at the end, at the same time as the music, about the plan as it stands HERE (a copy: what is cut or lengthened below is not what the choice was ever shown)
+            snapshot = copy.deepcopy(plan)
+            ask_bg = calls.role("background", "background", 300)
+            late_background = lambda: hooks.background_choice(prompt, snapshot, ask_bg, bg_menu, bg_wish)   # noqa: E731
+        else:
+            plan["background"] = hooks.background_choice(prompt, plan, calls.role("background", "background", 300), bg_menu, bg_wish)
+            info["background"] = {k: plan["background"][k] for k in ("style", "palette", "by", "loop") if k in plan["background"]}
     elif bg_wish and background.enabled():
         info["background"] = {"by": "request", "style": "none"}
     if photos and direction.look == "real":   # (R246: a cartoon or whiteboard video that shows the person's photos starts with its character, not with music over silence)
@@ -337,7 +425,22 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
     # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue
-    music = hooks.music_choice(calls.role_structured("s4_music", "music", 400), music_tracks or [], plan, minutes, skill_ids)
+    ask_music = calls.role_structured("s4_music", "music", 400)
+    if together:   # R308 (F7): independent of each other: none reads what another writes (the background was shown the plan as it stood at its place; `finish` writes `plan.say` only)
+        tasks: List[Callable[[], Any]] = [lambda: hooks.music_choice(ask_music, music_tracks or [], plan, minutes, skill_ids)]
+        if late_background is not None:
+            tasks.append(late_background)
+        if finish is not None:
+            tasks.append(lambda: finish(plan))
+        done = stages.run_side_by_side(calls, tasks, workers=3)
+        music = done[0]
+        if late_background is not None:
+            plan["background"] = done[1]
+            info["background"] = {k: plan["background"][k] for k in ("style", "palette", "by", "loop") if k in plan["background"]}
+        if finish is not None:
+            plan["_finished"] = True   # the caller's last step ran here: it does not run it again
+    else:
+        music = hooks.music_choice(ask_music, music_tracks or [], plan, minutes, skill_ids)
     if music:
         plan["music"] = music
     return {"legit": True, "plan": plan, "warnings": warnings, "fetched": fetched, "research": info}

@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 from PIL import Image
 
 from common import catalog, catalog_style
+from common import ai_knobs
 
 from . import assets
 
@@ -39,7 +40,7 @@ def verify(thumb_jpeg: bytes, narration: str, alt: str, query: str, complete: Op
     complete = complete or llm.complete
     try:
         text, meta = complete(VERIFY_SYSTEM, f"Narration for this moment: {narration[:400]}\nIntended subject: {alt or query}\nSearch phrase: {query}\n\nDoes the picture above suit this moment?",
-                              images=[thumb_jpeg], max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")
+                              images=[thumb_jpeg], max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="low", **ai_knobs.thinking_kw())   # R308 (F8): 177 output tokens for a 4-token answer, live
         return parse_verdict(text), float(meta.get("cost_usd", 0.0))
     except Exception as e:
         logging.warning("catalog verification failed (%s): treated as no", type(e).__name__)

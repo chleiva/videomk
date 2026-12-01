@@ -99,6 +99,7 @@ def test_launcher_never_forwards_headers_or_jwt(launcher):
     r = launcher.handler(_event(), None)
     assert r["statusCode"] == 202
     sent = json.loads(launcher.fake.calls[0]["input"])
+    assert set(sent.pop("ai")) <= {k for k in __import__("common.plans", fromlist=["KNOBS"]).KNOBS if k.startswith("ai_")}   # R308: the AI quick-win knobs that are on (names from the plans config, never anything of the request)
     assert set(sent) == {"user_id", "video_id", "prompt", "usage_day", "target_minutes", "auto_hold"}  # no headers; the billed length rides along; R278: Auto may not pick the experimental look (default knob: cartoon) unless the request asks for it
     assert sent["auto_hold"] == ["cartoon"]
     assert "SECRET" not in launcher.fake.calls[0]["input"]

@@ -194,6 +194,40 @@ def notes_snippet(notes: str, *, treatment: bool = False) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------- the length and the pictures it may use
+def given_words(minutes: float, slots: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> int:
+    """The word count the writer is GIVEN for a video of this length. R308 (audit F4), knob `ai_word_target_bias`: the true count lowered by that share, where the writer is measured to write
+    far over it. This changes a NUMBER in the data, no rule: the checks after the writer (`stages.length_problems`, `length.fit_script`) keep the true count (`plan.expected_words`).
+
+    What was measured (replays of this call on an invented topic, 1 December 2026; docs/AI_QUICK_WINS_2026-12-01.md has every run):
+      * 1 minute, true count 130: 186, 172 and 179 words (1.38 times; it writes the 8 of the "6 to 8 beats" at about 21 words each). Given 114: 141 and 166. Given 98: 158 and 161.
+        Lower helps (1.38 to about 1.2 times, and no beat is sent back for length any more), lower still does not: so the default is the smaller share, 0.12 (the audit's own number).
+      * 3 minutes, true count 390: 414 and 357 words (1.06 and 0.92 times): on the length on average, so nothing to lower (and one run that was given 358 wrote 323). Not lowered.
+      * 30 seconds short-form, true count 58: 59 and 59. Not lowered (its own calibration, `plan.SHORT_WORDS_CALIBRATION`, holds).
+    So the count is lowered only for a video that is not short-form, not made of the person's photos (not measured; its beats are the story's moments, and too few words would leave
+    pictures held in silence) and whose true count is under `LOWER_UNDER_WORDS` (the same line under which `plan.length_problem` never sends a script back as too short: about a minute and
+    a half). Knob at 0: the true count everywhere, as before."""
+    from common import ai_knobs
+    from ... import plan as plan_mod
+    words = plan_mod.expected_words(minutes, slots, language, silent_s, silent_beats)
+    bias = ai_knobs.number("ai_word_target_bias")
+    if bias <= 0 or slots or plan_mod.is_short(minutes) or words >= LOWER_UNDER_WORDS:
+        return words
+    return max(2 * plan_mod.MIN_BEAT_WORDS, int(round(words * (1.0 - bias))))
+
+
+LOWER_UNDER_WORDS = 250   # R308: plan.length_problem's own line ("about a minute and a half or less: the plan lands close enough")
+
+
+def chapter_words(story: Optional[Dict[str, Any]], words: Optional[int]) -> List[int]:
+    """R308 (F4): the words of each chapter of a photo story, the total shared out by the number of moments each chapter shows (one moment is one beat). [] when there is nothing to share
+    (no count given, fewer than two chapters). Arithmetic the code does so that the writer is not left to do it."""
+    chapters = (story or {}).get("chapters") or []
+    counts = [len(ch.get("moments") or []) for ch in chapters]
+    if not words or len(chapters) < 2 or not sum(counts):
+        return []
+    return [int(round(words * n / sum(counts))) for n in counts]
+
+
 def length_snippet(minutes: float, slots: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> str:
     """The length target in words and beats. The numbers are v2's, calibrated on real videos (engine/plan.py); the script too long or too short is fitted by engine/length.py.
     R256: `silent_s` / `silent_beats` is the person's own sound that plays alone (clips and moments with speech): the words are what the rest of the video leaves, over the beats that are narrated
@@ -201,7 +235,7 @@ def length_snippet(minutes: float, slots: int = 0, language: str = "en", silent_
     from ... import plan as plan_mod
     short = plan_mod.is_short(minutes)
     beats = plan_mod.expected_beats(minutes, slots)
-    words = plan_mod.expected_words(minutes, slots, language, silent_s, silent_beats)
+    words = given_words(minutes, slots, language, silent_s, silent_beats)   # (the true count unless the knob `ai_word_target_bias` lowers what the writer is given)
     lo = int(words * (plan_mod.SHORT_ASK_LOW if short else plan_mod.TARGET_LOW))
     hi = int(words * (plan_mod.SHORT_ASK_HIGH if short else plan_mod.TARGET_HIGH))
     beats_txt = plan_mod.beats_phrase(beats, short) if not slots else f"at least {beats} beats"
@@ -232,8 +266,10 @@ PHOTOS_COMMON = ("The captions and notes are there to help you understand the ph
                  "and never invent names, places, dates or events they and the request do not state. Each beat that shows photos lists their ids in `media`.")
 
 
-def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]] = None, minutes: Optional[float] = None, span: Optional[Dict[str, Any]] = None, tl: Optional[Dict[str, Any]] = None) -> str:
-    """The person's own photos: what they are and how the video uses them. The request is the brief and decides what the narration does."""
+def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]] = None, minutes: Optional[float] = None, span: Optional[Dict[str, Any]] = None, tl: Optional[Dict[str, Any]] = None,
+                   words: Optional[int] = None) -> str:
+    """The person's own photos: what they are and how the video uses them. The request is the brief and decides what the narration does. `words` (R308, F4): the narration words of the whole
+    video; each chapter header then says its share (`chapter_words`): a number on a header, no rule."""
     from ... import plan as plan_mod
     if not story or not story.get("chapters"):
         short = minutes is not None and plan_mod.is_short(minutes)
@@ -268,8 +304,9 @@ def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]]
         gs = sorted({tl["group_of"].get(i) for i in ids_ if tl and tl["group_of"].get(i) is not None} - shown_groups)
         shown_groups.update(gs)
         return [heads[g] for g in gs if g in heads]
-    for ch in story["chapters"]:
-        out.append(f'Chapter "{ch.get("title") or "-"}"' + (f": {ch['summary']}" if ch.get("summary") else ""))
+    shares = chapter_words(story, words)
+    for k, ch in enumerate(story["chapters"]):
+        out.append(f'Chapter "{ch.get("title") or "-"}"' + (f" (about {shares[k]} words)" if shares else "") + (f": {ch['summary']}" if ch.get("summary") else ""))
         for m in ch["moments"]:
             ids = m["photos"]
             out += ["  " + hd for hd in (heads_for(list(ids) + list(m.get("clips") or [])) if tl else [])]

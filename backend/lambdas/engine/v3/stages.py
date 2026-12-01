@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from botocore.exceptions import ClientError
 
-from common import model_roles, prompt_tap
+from common import ai_knobs, model_roles, prompt_tap
 
 from .. import dup_beats, llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
 from ..scenes import media_slot
@@ -70,9 +70,9 @@ def _is_schema_rejection(e: Exception) -> bool:
     return "validationexception" in msg.replace(" ", "") and any(w in msg for w in ("schema", "optional", "too complex", "union", "output_config"))
 
 
-def _converse(system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int) -> Reply:
+def _converse(system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int, cache: bool = True) -> Reply:
     """A request with earlier turns (the patch rounds): the system prompt's CACHE_BREAK honoured and a cache checkpoint on the last block, so the whole conversation so far is a cache read.
-    The same request fields as llm.complete (WP2's helpers)."""
+    The same request fields as llm.complete (WP2's helpers). `cache=False` (R308): no checkpoint anywhere, for a turn nobody will read from the cache (a write costs 1.25 times the input)."""
     mode = llm.STRUCTURED_OUTPUT_MODE
 
     def body_for(cache: bool) -> str:
@@ -90,7 +90,7 @@ def _converse(system: str, messages: List[Dict[str, Any]], *, schema: Optional[D
         return json.dumps(body)
 
     try:
-        res = json.loads(llm._bedrock().invoke_model(modelId=model, body=body_for(llm.PROMPT_CACHE and not llm._cache_broken))["body"].read())
+        res = json.loads(llm._bedrock().invoke_model(modelId=model, body=body_for(cache and llm.PROMPT_CACHE and not llm._cache_broken))["body"].read())
     except ClientError as e:
         if e.response.get("Error", {}).get("Code", "") == "ValidationException" and "cache" in str(e).lower():
             llm._cache_broken = True
@@ -107,21 +107,27 @@ def _converse(system: str, messages: List[Dict[str, Any]], *, schema: Optional[D
 
 
 def llm_chat(system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]] = None, model: Optional[str] = None, effort: str = "medium", thinking: Any = None,
-             max_tokens: int = 4000) -> Reply:
+             max_tokens: int = 4000, cache: bool = True) -> Reply:
     """The real model call. The first turn of a conversation goes through llm.complete (its model chain and cache-rejection retry), a later turn through `_converse`. A CACHE_BREAK at the END of the
     system prompt (the beat-sheet prompt, the music catalogue) caches all of it: llm.system_blocks used to refuse a marker with nothing after it, so the first turn never wrote the cache (WP3's live run: 0 written)."""
     model = model or llm.PRIMARY_MODEL
+    if not cache:   # R308: a request nobody reads from the cache carries no checkpoint (the marker is removed, so the system prompt is sent as one plain text)
+        system = system.replace(llm.CACHE_BREAK, "")
     try:
         if len(messages) == 1 and messages[0].get("role") == "user" and isinstance(messages[0].get("content"), str):
             text, meta = llm.complete(system, messages[0]["content"], max_tokens=max_tokens, model=model, effort=effort, thinking=thinking, output_format=schema, cache_whole_system=True)
             return Reply(text, meta)
-        return _converse(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        return _converse(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=cache)
     except SchemaRejected:
         raise
     except Exception as e:   # noqa: BLE001
         if _is_schema_rejection(e):
             raise SchemaRejected(str(e)[:300]) from e
         raise
+
+
+NORMAL_STOPS = ("end_turn", "stop_sequence", "tool_use")
+CHARS_PER_OUT_TOKEN = 3.3   # common/prompt_tap's estimate of an output token of JSON answer text
 
 
 class Ledger:
@@ -131,6 +137,8 @@ class Ledger:
         self._lock = threading.Lock()
         self.stages: Dict[str, Dict[str, Any]] = {}
         self.events: Dict[str, int] = {}
+        self.lengths: Dict[str, List[int]] = {}   # R308 (F4): per beat-sheet stage [true word target, the count the writer was given, words first written, words after the repairs]
+        self.timings: Dict[str, Dict[str, Any]] = {}   # R308 (F20): per stage the seconds its calls took, the characters of their visible answers, their output tokens and how they stopped
         self.current = ""   # the stage whose model call started last (where a failure happened)
 
     def add(self, stage: str, meta: Dict[str, Any]) -> None:
@@ -145,6 +153,31 @@ class Ledger:
         with self._lock:
             self.events[event] = self.events.get(event, 0) + 1
 
+    def length(self, stage: str, numbers: Sequence[int]) -> None:
+        with self._lock:
+            self.lengths[stage] = [int(n) for n in numbers]
+
+    def timed(self, stage: str, seconds: float, text: str, meta: Dict[str, Any]) -> None:
+        """R308 (audit F20): one answered model call of `stage` (never a checkpoint hit): how long it took, how much of it was visible answer, how it stopped."""
+        with self._lock:
+            t = self.timings.setdefault(stage, {"s": 0.0, "chars": 0, "out": 0, "stops": {}})
+            t["s"] += float(seconds)
+            t["chars"] += len(text or "")
+            t["out"] += int(meta.get("tokens_out") or 0)
+            stop = str(meta.get("stop_reason") or "")
+            if stop and stop not in NORMAL_STOPS:
+                t["stops"][stop] = t["stops"].get(stop, 0) + 1
+
+    def calls_record(self) -> Dict[str, List[Any]]:
+        """stage -> [seconds, thinking share in percent (None when it cannot be told), how a call stopped when not normally ("" otherwise)]. The thinking share is an ESTIMATE: the output
+        tokens that are not the visible answer, taking CHARS_PER_OUT_TOKEN characters per token (the prompt tap's own figure): a few points high on long Sonnet answers, safe on Haiku."""
+        out: Dict[str, List[Any]] = {}
+        with self._lock:
+            for stage, t in sorted(self.timings.items()):
+                share = None if t["out"] <= 0 else int(round(100 * max(0.0, 1.0 - (t["chars"] / CHARS_PER_OUT_TOKEN) / t["out"])))
+                out[stage] = [round(t["s"], 1), share, "+".join(sorted(t["stops"]))]
+        return out
+
     @property
     def total(self) -> float:
         return sum(s["cost_usd"] for s in self.stages.values())
@@ -153,7 +186,8 @@ class Ledger:
         return {k: sum(s[k] for s in self.stages.values()) for k in ("cache_read_tokens", "cache_write_tokens") if any(s[k] for s in self.stages.values())}
 
     def summary(self) -> Dict[str, Any]:
-        return {"cost_usd": round(self.total, 6), "stages": {k: {**v, "cost_usd": round(v["cost_usd"], 6)} for k, v in sorted(self.stages.items())}, "events": dict(self.events)}
+        return {"cost_usd": round(self.total, 6), "stages": {k: {**v, "cost_usd": round(v["cost_usd"], 6)} for k, v in sorted(self.stages.items())}, "events": dict(self.events),
+                **({"lengths": dict(sorted(self.lengths.items()))} if self.lengths else {}), **({"calls": self.calls_record()} if self.timings else {})}
 
 
 def _lower(effort: str) -> str:
@@ -168,36 +202,69 @@ class Calls:
         self.chat = chat or llm_chat
         self.ledger = ledger
         self.checkpoint = checkpoint   # engine/v3/checkpoint.Checkpoint: an identical request already answered (an earlier run of this video) is answered again at no cost
+        self._thread = threading.local()   # R308: the stage THIS thread asked last (calls that run side by side each know their own)
         self.split_schema = False   # set once the API turned a big schema down: the props stage then asks per group of types
 
-    def _ask(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int) -> Reply:
-        """The one place `chat` is called: from the checkpoint when this exact request was answered before, else from the model (and kept)."""
+    def _ask(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int, cache: bool = True) -> Reply:
+        """The one place `chat` is called: from the checkpoint when this exact request was answered before, else from the model (and kept). `cache=False` (R308) reaches `chat` only when it is
+        False, so a request that caches as it always did is the same call with the same arguments as before."""
         prompt_tap.label(stage)   # R305: names the call in the audit's record (nothing happens unless the tap is armed)
+        if not cache:
+            return self._ask_uncached(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         if self.checkpoint is None:
-            return self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+            return self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         request = [model, effort, thinking, max_tokens, system, messages, schema]
         hit = self.checkpoint.get(stage, request)
         if hit is not None:
             text, meta = hit
             self.ledger.note("cache_hit")
             return Reply(text, {**meta, "saved_usd": meta.get("cost_usd", 0.0), "cost_usd": 0.0, "tokens_in": 0, "tokens_out": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "cached": True})
-        reply = self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        reply = self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        self.checkpoint.put(stage, request, reply.text, reply.meta)
+        return reply
+
+    def _timed(self, stage: str, system: str, messages: List[Dict[str, Any]], **kw: Any) -> Reply:
+        """R308 (audit F20): the model call itself, with its seconds, the size of its visible answer and its stop reason kept per stage (`Ledger.timed`). The arguments go to `chat` untouched."""
+        t0 = time.monotonic()
+        reply = self.chat(system, messages, **kw)
+        try:
+            self.ledger.timed(stage, time.monotonic() - t0, reply.text, reply.meta)
+        except Exception:   # noqa: BLE001 - a record never fails a call
+            pass
+        return reply
+
+    def _ask_uncached(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int) -> Reply:
+        """R308: the same as `_ask` for a request that must write no prompt-cache entry (`chat` gets `cache=False`); the checkpoint keeps it under its own key."""
+        if self.checkpoint is None:
+            return self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=False)
+        request = [model, effort, thinking, max_tokens, system, messages, schema, "no-cache"]
+        hit = self.checkpoint.get(stage, request)
+        if hit is not None:
+            text, meta = hit
+            self.ledger.note("cache_hit")
+            return Reply(text, {**meta, "saved_usd": meta.get("cost_usd", 0.0), "cost_usd": 0.0, "tokens_in": 0, "tokens_out": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "cached": True})
+        reply = self._timed(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=False)
         self.checkpoint.put(stage, request, reply.text, reply.meta)
         return reply
 
     def call(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]] = None, model: Optional[str] = None, effort: str = "medium",
-             thinking: Any = None, max_tokens: int = 4000) -> Reply:
+             thinking: Any = None, max_tokens: int = 4000, cache: bool = True) -> Reply:
         model = model or llm.PRIMARY_MODEL
         self.ledger.current = stage
-        reply = self._ask(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        self._thread.stage = stage
+        reply = self._ask(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens, cache=cache)
         self.ledger.add(stage, reply.meta)
         if reply.meta.get("stop_reason") == "max_tokens":
             self.ledger.note("cut")
             logging.warning("V3_CUT_OFF stage=%s tokens_out=%s", stage, reply.meta.get("tokens_out"))
             self.ledger.current = stage
-            reply = self._ask(stage + "+retry", system, messages, schema=schema, model=model, effort=_lower(effort), thinking=thinking, max_tokens=min(32000, int(max_tokens * 1.5)))
+            reply = self._ask(stage + "+retry", system, messages, schema=schema, model=model, effort=_lower(effort), thinking=thinking, max_tokens=min(32000, int(max_tokens * 1.5)), cache=cache)
             self.ledger.add(stage + "+retry", reply.meta)
         return reply
+
+    def thread_stage(self) -> str:
+        """The stage the calling thread asked last ("" when it asked none)."""
+        return str(getattr(self._thread, "stage", "") or "")
 
     def small(self, stage: str) -> Callable[..., str]:
         """ask(system, user, max_tokens=120) -> text on Haiku 5.5 at low effort, thinking OFF (a one-word answer inside a small limit used to come back empty because the thinking ate it)."""
@@ -652,6 +719,17 @@ def proportional_cuts(unit: Unit, beats: List[Dict[str, Any]], target: int, have
     return out
 
 
+def length_budget(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Dict[str, int]:
+    """R308 (audit F4): the deterministic length check of a beat sheet, in numbers: the true word target of this unit (what the length asked needs), the count the writer was given (lower when
+    the knob `ai_word_target_bias` is on), the words it wrote, and `over`: the words past the highest count that needs no repair and no cut (0 when inside it)."""
+    own_s, own_n = run.own_sound_for(unit.minutes)
+    target = plan_mod.expected_words(unit.minutes, run.slots, run.language, own_s, own_n)
+    given = snip.given_words(unit.minutes, run.slots, run.language, own_s, own_n)
+    have = sum(_words(b) for b in sheet.get("beats") or [] if isinstance(b, dict) and not b.get("pause"))
+    top = int(target * (plan_mod.SHORT_HIGH_SHARE if plan_mod.is_short(unit.minutes) else plan_mod.MAX_LENGTH_SHARE))
+    return {"target": target, "given": given, "have": have, "over": max(0, have - top)}
+
+
 def shed_narration(unit: Unit, sheet: Dict[str, Any], target: int, share: float = 0.25) -> Tuple[Dict[str, Any], Dict[str, int]]:
     """R255: a script still over its length after the repair rounds. Deterministic, never adds a word, never touches the opening or closing line:
       1. a beat of two or more sentences loses its LAST sentences (never mid-sentence, the first sentence stays, a beat keeps at least the minimum of words);
@@ -849,6 +927,44 @@ def repair_message(problems: Sequence[Dict[str, Any]], failing: Sequence[int]) -
             "\"narration\", \"scene_type\", \"intent\"}]}. Every other beat stays exactly as it is, so each rewritten beat must still follow from the one before it and lead into the next.\n" + lines)
 
 
+REPAIR_NEIGHBOURS = 2   # R308: a beat-sheet repair of its own shows the failing beats and this many beats either side of each (the story around the line that is written again)
+
+
+def _own_pictures(run: "Run", beat: Dict[str, Any]) -> str:
+    """`P3: its caption; V1: what the clip shows` for the person's own pictures a beat names ("" when it names none)."""
+    ids = [str(x).strip().upper() for x in (beat.get("media") or [])]
+    by_photo = {p["id"]: p for p in run.photos or []}
+    by_asset = {a["id"]: a for a in run.video_assets or []}
+    shown = []
+    for x in ids:
+        if x in by_photo:
+            shown.append(f"{x}: {by_photo[x].get('caption') or 'a photo'}")
+        elif x in by_asset:
+            shown.append(f"{x}: {(by_asset[x].get('summary') or 'a clip')[:100]}")
+    return "; ".join(shown)
+
+
+def beat_repair_user(run: "Run", unit: "Unit", sheet: Dict[str, Any], problems: Sequence[Dict[str, Any]], failing: Sequence[int]) -> str:
+    """R308 (audit F1): the S1r request as a request of its OWN, the pattern the props repair already has. It carries the request, the language, the failing beats with the beats next to them
+    exactly as they stand, the person's pictures those beats name, the notes that match them, and the SAME repair message as before (no rule is added: every sentence that tells the writer what
+    to do is `repair_message`'s). The first exchange (the whole request with its catalogue and notes, and the whole first answer) is not sent again, and nothing is written to the prompt cache:
+    the old turn changed the output schema, which made the cache unreadable, so it paid 1.25 times the whole conversation for an entry nobody read."""
+    beats = sheet["beats"]
+    fail = set(failing)
+    show = sorted({i for n in fail for i in range(n - 1 - REPAIR_NEIGHBOURS, n + REPAIR_NEIGHBOURS) if 0 <= i < len(beats)})
+    keys = ("chapter", "speaker", "narration", "scene_type", "intent", "pause", "media", "translation")
+    rows = [json.dumps({"n": i + 1, **{k: beats[i][k] for k in keys if k in beats[i]}}, ensure_ascii=False) for i in show]
+    own = [f"beat {i + 1}: {_own_pictures(run, beats[i])}" for i in show if i + 1 in fail and _own_pictures(run, beats[i])]
+    notes = quality.relevant_notes([unit.notes], [str(beats[n - 1].get("narration") or "") for n in sorted(fail)], limit=4000) if unit.notes else ""
+    parts = [f"Topic: {run.topic}",
+             "" if run.poly_speakers else snip.language_snippet(run.language),
+             f"The beat sheet has {len(beats)} beats. The beats that failed checks and the beats next to them, as they stand:\n" + "\n".join(rows),
+             ("The person's own pictures of the beats to write again:\n" + "\n".join(own)) if own else "",
+             snip.notes_snippet(notes) if notes else "",
+             repair_message(problems, sorted(fail))]
+    return "\n\n".join(p for p in parts if p)
+
+
 @dataclass
 class SheetResult:
     sheet: Dict[str, Any]
@@ -864,7 +980,10 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     stage = "s1" + unit.tag
     messages: List[Dict[str, Any]] = [{"role": "user", "content": bs.user}]
     prompt_tap.label(stage, bs.parts)   # R305: the sizes of the prompt's parts, as the builder knows them
-    reply = run.calls.call(stage, bs.system, messages, schema=schema_for(run, unit), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=max_tokens_for(unit.minutes))
+    # R308 (audit F25), knob `ai_s1_cache_staged_only`: the prefix is written to the prompt cache (1.25 times its input price) only when a reader is certain: the later sections of a long video.
+    # A video written in one call has none (live, 1 December: 0 of 4 prefixes written were ever read; the repair turn cannot read it, its schema is another one).
+    cache = not (ai_knobs.on("ai_s1_cache_staged_only") and unit.section is None)
+    reply = run.calls.call(stage, bs.system, messages, schema=schema_for(run, unit), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=max_tokens_for(unit.minutes), cache=cache)
     try:
         sheet = parse_json(reply.text)
     except ValueError as e:
@@ -874,6 +993,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     if sheet.get("legit") is False:   # a refusal: nothing else to check
         return SheetResult(sheet, [], 0, messages, bs.system)
     sheet = normalise(sheet)
+    first = length_budget(run, unit, sheet)   # R308 (F4): what the writer was asked for and what it wrote, before any repair (numbers only)
     problems = sheet_problems(run, unit, sheet)
     top = [p for p in problems if p["hard"] and p["beat"] is None and p["field"] != "length"]
     if top:   # the structure itself is wrong (a missing field, no beats): there is no beat to patch
@@ -885,9 +1005,13 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             break
         rounds += 1
         run.calls.ledger.note("s1_patch_round")
-        messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": repair_message(problems, failing)}]
+        own_request = ai_knobs.on("ai_repair_as_new_request")
+        if own_request:   # R308 (F1): a small request of its own, nothing written to the cache; the same system prompt (the writer's rules), the same schema, the same repair message
+            messages = [{"role": "user", "content": beat_repair_user(run, unit, sheet, problems, failing)}]
+        else:
+            messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": repair_message(problems, failing)}]
         reply = run.calls.call(f"s1r{unit.tag}", bs.system, messages, schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort="medium",
-                               max_tokens=min(32000, 1500 + 450 * len(failing)))
+                               max_tokens=min(32000, 1500 + 450 * len(failing)), cache=not own_request)
         try:
             patch = parse_json(reply.text)
         except ValueError:
@@ -923,6 +1047,10 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             run.calls.ledger.note("s1_duration_fixed")
             problems = sheet_problems(run, unit, sheet)
             hard = [p for p in problems if p["hard"]]
+    last = length_budget(run, unit, sheet)
+    run.calls.ledger.length(stage, [first["target"], first["given"], first["have"], last["have"]])
+    logging.warning("V3_LENGTH_BUDGET stage=%s target=%s given=%s wrote=%s ratio=%.2f over=%s final=%s rounds=%s", stage, first["target"], first["given"], first["have"],
+                    first["have"] / max(1, first["target"]), first["over"], last["have"], rounds)
     failing_now = {p["beat"] for p in problems if p["beat"] is not None}
     if hard or len(failing_now) > HARD_SHARE * max(1, len(sheet["beats"])):
         raise V3Failure(f"{stage}: {len(problems)} problem(s) remain after {rounds} round(s): {S.repair_request(hard or problems)[:3]}")
@@ -1194,6 +1322,26 @@ def salvage_boards(run: Run, sheet: Dict[str, Any], problems: List[Dict[str, Any
     return left
 
 
+def board_repair_ask(wanted: Sequence[int], problems: Sequence[Dict[str, Any]]) -> str:
+    """The sentence that asks for boards again (the same in the conversation of before and in the request of its own)."""
+    return ("These boards could not be used. Answer with ONLY the same JSON for exactly these beats " + str([i + 1 for i in wanted])
+            + ":\n" + "\n".join(f"- beat {p['beat']}: {p['error']}" for p in problems))
+
+
+def board_repair_user(run: Run, unit: Unit, sheet: Dict[str, Any], shown: Sequence[int], wanted: Sequence[int], problems: Sequence[Dict[str, Any]], rows: Dict[int, Any], notes_limit: int = 4000) -> str:
+    """R308 (audit F1): a board repair as a request of its OWN. `shown` are the beats (0-based) the request shows: the ones to draw again (`wanted`) and, for a whiteboard, the other beats of the
+    same board, so a beat that continues a board still sees what is on it. Each beat comes with the row that was answered for it. The asking sentence is `board_repair_ask`, unchanged."""
+    want = set(wanted)
+    blocks = []
+    for i in shown:
+        row = rows.get(i + 1)
+        was = json.dumps(row, ensure_ascii=False)[:4000] if row is not None else "(none)"
+        blocks.append(beat_info(run, sheet, i) + (f"\nYour board (could not be used): {was}" if i in want else f"\nIts board (stays as it is): {was}"))
+    notes = quality.relevant_notes([unit.notes], [str(sheet["beats"][i].get("narration") or "") for i in wanted], limit=notes_limit) if unit.notes else ""
+    return ("Beats to draw (the narration is final):\n\n" + "\n\n".join(blocks) + (f"\n\nGrounding notes (numbers and names to write on the boards):\n{notes}" if notes else "")
+            + "\n\n" + board_repair_ask(wanted, problems))
+
+
 def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], system: str, tag: str, per_beat_tokens: int = 3200) -> Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]:
     """S2 for a scene whose props are a drawn board (the whiteboard look, the cartoon look's board): the answer is JSON read tolerantly (its items are free-form, which a strict schema cannot
     say). Each row is {"beat" or "n", "board", "items"} or {"n", "props"}. Boards the sanitizer refuses are asked for again, in the same conversation, at most MAX_ROUNDS times."""
@@ -1206,8 +1354,9 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
     rounds = 0
     wanted = list(idxs)
     stype = sheet["beats"][idxs[0]]["scene_type"]
+    own_request = False
     while True:
-        reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + tag, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort="medium", max_tokens=budget)
+        reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + tag, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort="medium", max_tokens=budget, cache=not own_request)
         try:
             rows = board_rows(reply.text, [i + 1 for i in wanted])
         except ValueError:   # prose and no JSON (R210): the same as a board nobody could read: the repair rounds ask for ONLY the JSON, and what is still unusable then gets its written title
@@ -1234,8 +1383,11 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
         rounds += 1
         run.calls.ledger.note("s2_patch_round")
         wanted = [p["beat"] - 1 for p in problems]
-        messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": "These boards could not be used. Answer with ONLY the same JSON for exactly these beats " + str([i + 1 for i in wanted])
-                                                                    + ":\n" + "\n".join(f"- beat {p['beat']}: {p['error']}" for p in problems)}]
+        own_request = ai_knobs.on("ai_repair_as_new_request")
+        if own_request:   # R308 (F1): the boards that failed, each with what was answered for it and what is wrong; the first exchange is not sent again and nothing is written to the cache
+            messages = [{"role": "user", "content": board_repair_user(run, unit, sheet, wanted, wanted, problems, rows)}]
+        else:
+            messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": board_repair_ask(wanted, problems)}]
 
 
 def props_for_types(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], types: List[str], tag: str) -> Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]:
@@ -1260,8 +1412,36 @@ def props_for_types(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int]
         return good, problems, rounds
 
 
+PROPS_WORKERS = 4   # R308 (F6): the most props requests of one unit that run at the same time (the board pass and the groups of types; a 5-minute video has 2 or 3)
+
+
+def run_side_by_side(calls: Calls, tasks: Sequence[Callable[[], Any]], workers: int = PROPS_WORKERS) -> List[Any]:
+    """R308: independent pieces of work run at the same time, at most `workers` at once. The results come back in the order of `tasks`, whatever order they finished in. A task that raises is
+    handled as it is when they run one after another: the error of the FIRST task in order that failed goes up, with the ledger pointing at the stage that task was asking (what the checkpoint
+    forgets and the failure report names); the difference is only that the later tasks were also asked (and are in the cost record) before the error went up."""
+    if len(tasks) <= 1:
+        return [t() for t in tasks]
+
+    def guarded(task: Callable[[], Any]) -> Tuple[Any, Optional[BaseException], str]:
+        try:
+            return task(), None, ""
+        except Exception as e:   # noqa: BLE001 - carried to the caller's thread, raised there
+            return None, e, calls.thread_stage()
+
+    with ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(tasks)))) as ex:
+        done = list(ex.map(guarded, tasks))
+    for _, err, stage in done:
+        if err is not None:
+            if stage:
+                calls.ledger.current = stage
+            raise err
+    return [out for out, _, _ in done]
+
+
 def write_props(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Tuple[List[Optional[Dict[str, Any]]], List[Dict[str, Any]], int]:
-    """The props of every beat of the sheet (None where no usable ones came back: validate_plan then does what it did in v2, a card), the problems left, the patch rounds used."""
+    """The props of every beat of the sheet (None where no usable ones came back: validate_plan then does what it did in v2, a card), the problems left, the patch rounds used.
+    The board pass and each group of types are independent requests (each sees only its own beats). R308 (F6), knob `ai_parallel_props`: they run at the same time for a video written in one
+    unit; a long video keeps them one after another inside each section, because its sections already run side by side."""
     beats = sheet["beats"]
     n = len(beats)
     props: List[Optional[Dict[str, Any]]] = [None] * n
@@ -1269,25 +1449,24 @@ def write_props(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Tuple[List[Optio
     rounds = 0
     free = [i for i in range(n) if beats[i]["scene_type"] == "whiteboard" or (beats[i]["scene_type"] == "presenter" and run.case.board)]
     plain = [i for i in range(n) if i not in free]
+    tasks: List[Callable[[], Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]]] = []
     if free:
         if beats[free[0]]["scene_type"] == "whiteboard":
-            good, pr, rd = hooks.whiteboard_board_pass(run, unit, sheet, free)   # engine/v3/whiteboard.py
+            tasks.append(lambda: hooks.whiteboard_board_pass(run, unit, sheet, free))   # engine/v3/whiteboard.py
         else:
-            good, pr, rd = free_props(run, unit, sheet, free, P.props_system(["presenter"], run.case, vector_candidates=run.vector_candidates), ".board")
-        for k, v in good.items():
-            props[k - 1] = v
-        problems += pr
-        rounds += rd
+            tasks.append(lambda: free_props(run, unit, sheet, free, P.props_system(["presenter"], run.case, vector_candidates=run.vector_candidates), ".board"))
     if plain:
         types = list(dict.fromkeys(beats[i]["scene_type"] for i in plain))
         groups = type_groups(types, run.vector_ids)
         for gi, group in enumerate(groups):
             idxs = [i for i in plain if beats[i]["scene_type"] in group]
-            good, pr, rd = props_for_types(run, unit, sheet, idxs, group, f".g{gi + 1}" if len(groups) > 1 else "")
-            for k, v in good.items():
-                props[k - 1] = v
-            problems += pr
-            rounds += rd
+            tasks.append(lambda idxs=idxs, group=group, gi=gi: props_for_types(run, unit, sheet, idxs, group, f".g{gi + 1}" if len(groups) > 1 else ""))
+    together = ai_knobs.on("ai_parallel_props") and unit.section is None and len(tasks) > 1
+    for good, pr, rd in (run_side_by_side(run.calls, tasks) if together else (t() for t in tasks)):   # merged in the order of the tasks either way: the board first, then the groups
+        for k, v in good.items():
+            props[k - 1] = v
+        problems += pr
+        rounds += rd
     return props, problems, rounds
 
 

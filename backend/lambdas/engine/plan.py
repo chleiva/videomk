@@ -11,6 +11,7 @@ from .scenes import ELEMENTS, SCENE_TYPES
 from .scenes.style_kit import clean_icon, sanitize_style_props
 from .scenes.diagram_fit import EDGE_LABEL_MAX, NODE_LABEL_MAX, clamp_words
 from .theme import THEMES
+from common import ai_knobs as _ai_knobs
 from . import library as library_mod
 from . import pronounce
 from . import numfmt
@@ -599,7 +600,11 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
             warnings.append(f"beat {i}: narration too short, dropped")
             continue
         if nwords > MAX_BEAT_WORDS:
-            narration = " ".join(narration.split()[:MAX_BEAT_WORDS])
+            if _ai_knobs.on("ai_sentence_trim"):   # R308 (audit F4): cut at a sentence end (or a clause break), not in the middle of a thought at word 70
+                from . import length as _length
+                narration = _length.trim_to_words(narration, MAX_BEAT_WORDS)
+            else:
+                narration = " ".join(narration.split()[:MAX_BEAT_WORDS])
             warnings.append(f"beat {i}: narration truncated")
         scene_in = b.get("scene") if isinstance(b.get("scene"), dict) else {}
         stype = str(scene_in.get("type", ""))
