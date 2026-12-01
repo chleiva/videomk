@@ -1,0 +1,224 @@
+{
+ "ffmpeg": "ffmpeg version 7.1.1 Copyright (c) 2000-2025 the FFmpeg deve",
+ "clip_mb": 5.59,
+ "aspect_without_setting": "16:9",
+ "aspect_with_setting": "9:16",
+ "A_live_plan_as_it_failed_16x9_file": {
+  "frame": "16:9",
+  "size": [
+   1920,
+   1080
+  ],
+  "timeline_s": 64.1,
+  "chunks": [
+   300,
+   300,
+   300,
+   300,
+   300,
+   300,
+   123
+  ],
+  "chunk_s": [
+   2.3,
+   1.8,
+   1.8,
+   1.9,
+   2.0,
+   1.8,
+   0.8
+  ],
+  "render_s": 12.4,
+  "caption_states": [
+   31,
+   29,
+   29,
+   39,
+   38,
+   27,
+   4
+  ],
+  "cover_made": true,
+  "source_read": [
+   "download",
+   "head"
+  ],
+  "downloads": 1,
+  "window_mb": 0.0,
+  "links_made_by_render": 0,
+  "links_made_by_x86_steps": 2,
+  "final_s": 64.1,
+  "final_frames": 1922,
+  "expected_frames": 1923,
+  "decode_clean": true,
+  "video_stream": "h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x1080, 1063 kb/s, 30 fps, 30 tb",
+  "audio_stream": "aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 172 kb/s (defaul",
+  "one_sps_pps_in_all_segments": true,
+  "mix_s": 64.1,
+  "loudness_final": {
+   "I": -13.5,
+   "LRA": 2.2,
+   "peak": -1.0
+  },
+  "segments_sha": [
+   "8b58da59371d",
+   "fef81f09ddf0",
+   "250a3de9600c",
+   "41dea74877a7",
+   "6a0953acfc3b",
+   "6fe512f21cb5",
+   "90b1b99e4f4b"
+  ],
+  "final": "/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/r314fix/a_live_16x9_file/final.mp4",
+  "still": "/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/r314fix/a_live_16x9_file/still_12s.png"
+ },
+ "live_timeline_scenes_equal": true,
+ "B_9x16_file": {
+  "frame": "9:16",
+  "size": [
+   1080,
+   1920
+  ],
+  "timeline_s": 64.1,
+  "chunks": [
+   300,
+   300,
+   300,
+   300,
+   300,
+   300,
+   123
+  ],
+  "chunk_s": [
+   1.6,
+   1.4,
+   1.3,
+   1.4,
+   1.5,
+   1.3,
+   0.6
+  ],
+  "render_s": 8.9,
+  "caption_states": [
+   37,
+   47,
+   29,
+   45,
+   52,
+   39,
+   4
+  ],
+  "cover_made": true,
+  "source_read": [
+   "head"
+  ],
+  "downloads": 0,
+  "window_mb": 0.0,
+  "links_made_by_render": 0,
+  "links_made_by_x86_steps": 2,
+  "final_s": 64.1,
+  "final_frames": 1922,
+  "expected_frames": 1923,
+  "decode_clean": true,
+  "video_stream": "h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1080x1920, 1309 kb/s, 30 fps, 30 tb",
+  "audio_stream": "aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 172 kb/s (defaul",
+  "one_sps_pps_in_all_segments": true,
+  "mix_s": 64.1,
+  "loudness_final": {
+   "I": -13.5,
+   "LRA": 2.2,
+   "peak": -1.0
+  },
+  "segments_sha": [
+   "3cd637850a86",
+   "741cbff1059b",
+   "1344b5870868",
+   "eb4cab12c7ac",
+   "7f5d0592ab8a",
+   "a9c306a2b3c0",
+   "d766fc0fa808"
+  ],
+  "final": "/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/r314fix/b_9x16_file/final.mp4",
+  "still": "/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/r314fix/b_9x16_file/still_12s.png"
+ },
+ "C_9x16_window": {
+  "frame": "9:16",
+  "size": [
+   1080,
+   1920
+  ],
+  "timeline_s": 64.1,
+  "chunks": [
+   300,
+   300,
+   300,
+   300,
+   300,
+   300,
+   123
+  ],
+  "chunk_s": [
+   1.5,
+   1.4,
+   1.2,
+   1.4,
+   1.5,
+   1.3,
+   0.6
+  ],
+  "render_s": 8.8,
+  "caption_states": [
+   37,
+   47,
+   29,
+   45,
+   52,
+   39,
+   4
+  ],
+  "cover_made": true,
+  "source_read": [
+   "get",
+   "head"
+  ],
+  "downloads": 0,
+  "window_mb": 24.19,
+  "links_made_by_render": 0,
+  "links_made_by_x86_steps": 2,
+  "final_s": 64.1,
+  "final_frames": 1923,
+  "expected_frames": 1923,
+  "decode_clean": true,
+  "video_stream": "h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1080x1920, 1309 kb/s, 30 fps, 30 tb",
+  "audio_stream": "aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 172 kb/s (defaul",
+  "one_sps_pps_in_all_segments": true,
+  "mix_s": 64.1,
+  "loudness_final": {
+   "I": -13.5,
+   "LRA": 2.2,
+   "peak": -1.0
+  },
+  "segments_sha": [
+   "3cd637850a86",
+   "741cbff1059b",
+   "1344b5870868",
+   "eb4cab12c7ac",
+   "7f5d0592ab8a",
+   "a9c306a2b3c0",
+   "d766fc0fa808"
+  ],
+  "final": "/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/r314fix/c_9x16_window/final.mp4",
+  "still": "/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/r314fix/c_9x16_window/still_12s.png"
+ },
+ "window_segments_equal_file_segments": true,
+ "loudness_live_mix_x86": {
+  "I": -13.5,
+  "LRA": 2.2,
+  "peak": -1.1
+ },
+ "loudness_source": {
+  "I": -24.4,
+  "LRA": 2.2,
+  "peak": -5.1
+ }
+}
