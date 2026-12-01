@@ -6,8 +6,7 @@ ONE knob. No rule or instruction was added to a planner or writer prompt: the ch
 the order and size of what is sent, numbers in the data, and work moved to code.
 
 Branch `r308-ai-quick-wins`. Tests: `backend/tests/test_ai_quick_wins_r308.py` (46, no model, no network).
-Status: code and tests done, replays done; NOT deployed; the live proof (three videos with the prompt tap)
-waits for the deploy.
+Status: merged to main (41e04447), deployed to QA on 1 December 2026, live proof done (section "Live proof").
 
 ## How a knob reaches the code
 
@@ -198,15 +197,68 @@ Checked on a clean checkout of `origin/main` (0ff807e9): `test_plans` 2, `test_w
 `test_looks` 3; and 3 tests of `test_digest_moments_r251` that fail only when run after the video upload
 suites (they pass alone).
 
-## Spend so far
+## Live proof on QA (1 December 2026, after the deploy of 41e04447)
 
-USD 0.33, all direct Bedrock calls on invented inputs: 12 Haiku picker replays 0.0027, 15 beat-sheet replays
-0.326, 2 description replays 0.0006. No video made yet. Two beat-sheet replays (30 s with the wrong case) were
-my mistake and are discarded.
+Three videos, one at a time, one throwaway Max account, the audit's own invented prompts, pictures and clips,
+prompt tap on. All three COMPLETE. Baseline = the audit's captures of the same requests (section 12).
 
-## Live proof (after the deploy): to be filled in
+| | 1: 20 photos, 1 min | 2: 40 photos + 6 clips, Spanish, two voices | 3: whiteboard 45 s |
+|---|---|---|---|
+| Total, s (baseline) | 124 (144) | 109 (183) | 142 (159) |
+| Plan step, s (baseline) | 22.1 (33.9) | 41.7 (45.2) | 58.9 (34.7) |
+| All AI `cost_usd` (baseline) | 0.061 (0.080) | 0.104 (0.111) | 0.106 (0.083) |
+| Script part `c_script` (baseline) | 0.029 (0.035) | 0.048 (0.056) | 0.091 (0.070) |
+| Render, USD | 0.014 | 0.012 | 0.012 |
+| Model calls recorded | 8 | 10 | 9 |
+| Cache written / read, tokens (baseline written) | 4,381 / 0 (8,424) | 0 / 4,381 (4,062) | 0 / 4,381 (10,355) |
+| Beat-sheet call: plain in, cache write | 6,772, 0 | 8,233, 0 | 4,783, 0 |
+| Repair rounds | none | none | board score loop, 1 round, kept the new boards (0 failing after) |
+| Fallbacks, cut-off answers | none | none | one automatic second attempt of the board pass (see below) |
+| Words: true count, given, written | 120, 120, 116 | 109, 109, 132 | 89, 89, 82 |
 
-Three videos, one at a time, tap on, compared with the audit's captures (total 144, 183, 159 s; AI cost
-0.080, 0.111, 0.083): a 1-minute photo video, a Spanish two-speaker video with clips, a 45 s whiteboard.
-To report per video: plan seconds, total seconds, AI cost, cache read and write per call, validity of every
-parsed output, repairs, fallbacks, and `v3_calls`.
+Render time is not this work (54 to 90 s here against 92 to 126 s in the audit's runs); it is most of the
+difference in the totals. What the plan step shows:
+
+- Every parsed answer was valid: schema stages by the API, photo sheets, story, pronounce and music by their
+  parsers; every stop reason `end_turn`.
+- `ai_parallel_prep`: S0 ran while the photos were read (video 1: S0 at 0.0 to 0.7 s, sheets from 1.2 s).
+- `ai_skip_encyclopedia_personal`: videos 1 and 2 made no query call and no fetch (the audit's runs: one call
+  and about 3 s each, 4,137 and 4,753 characters of pages); `c_research` 0.
+- `ai_s1_cache_staged_only`: no cache write on any beat-sheet call (the audit's: 4,043, 4,062, 2,914 tokens).
+- `ai_parallel_finish`: pronounce and music started together (video 2: both at 40.5 s).
+- `ai_thinking_off`: pronounce 9 and 14 output tokens, thinking disabled. No stock picture was needed in
+  these three videos, so no picker ran live.
+- `ai_repair_as_new_request`: no beat-sheet repair happened, so its main saving is NOT shown live. The board
+  score loop of video 3 ran as a request of its own: 5,287 plain input tokens and no cache write, against 4
+  plain + 7,441 written in the audit's run. But it thought more (1,655 output tokens, 73 percent not visible,
+  12.2 s, against 944 and 7.3 s), so the call cost the same (USD 0.027 against 0.028). One sample.
+- `ai_parallel_props`: one props group in each video, nothing to run side by side.
+- `v3_calls` was on all three rows, about 200 bytes, for example video 1:
+  `{"len":{"s1":[120,120,116,116]},"step":{"early":1.1,"photos":10.6,"plan":22.1},"t":{"s0":[1.0,24,""],"s1":[6.6,20,""],"s2":[3.4,29,""],"s4_music":[0.9,41,""]}}`.
+  A stage answered from the checkpoint has no entry (video 3: s0 and s1 of the second attempt).
+
+What was worse, and why:
+
+- Video 3 cost USD 0.023 more than the audit's run and its plan step took 24 s longer. The board pass
+  answered with broken JSON, the stage failed and the existing automatic second attempt (R255) asked it
+  again: USD 0.025 and about 8 s. That request is not changed by this work (same system prompt, same message,
+  no schema, as before); it is the audit's finding F2. The rest of the extra time is the slower score-loop
+  call above and the model-free mending.
+- Video 2 wrote 132 words for 109 (1.21 times): a photo story does overshoot. One sample; photo stories stay
+  un-lowered until there are more (`v3_calls.len` now records every video).
+
+No knob needs to be switched off on this evidence. To watch: `ai_repair_as_new_request` on whiteboard videos
+(if the score-loop call keeps thinking this much it saves nothing there).
+
+First-video check: NOT run. A brand new Free account had 0 credits and the request ("why the sky is blue",
+45 s) was refused with 402 `insufficient_credits`; nothing was spent.
+
+Clean-up: both throwaway accounts, the three videos, uploads, clip records, wallet, plan and usage rows are
+deleted; 0 tap objects left.
+
+## Spend
+
+USD 0.64 of the USD 1.50 cap. Replays on invented inputs, direct Bedrock: USD 0.33 (12 Haiku picker replays
+0.0027, 15 beat-sheet replays 0.326, 2 description replays 0.0006; two beat-sheet replays, 30 s with the wrong
+case, were my mistake and are discarded). Three QA videos: USD 0.310 (cost_usd + c_render: 0.075, 0.117,
+0.118; of which c_vidup 0.007, c_stt 0, Polly inside cost_usd 0.058).
