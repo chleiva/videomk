@@ -1,0 +1,8 @@
+{"check":"R354 fit-panel live on QA (2fce3f4c)","video_id":"260383f9-ff0e-5eea-b400-7cde9566f760","result":"pass",
+"p1_panel":"470x834 = 0.564 (9:16), whole source frame shown; orange square, test pattern and gradient edges at the same relative positions as the source still; breathing zoom only shrinks by about 6 px each side, nothing cropped",
+"p2_board":"board spans x 576-1864 of 1920, equal 56-60 px margins, full remaining width",
+"p3_labels":"no overlap or squeeze in settled boards, headings centred; pen briefly covers a word; 2 of 5 boards keyword fallback (Harina, Gluten) are sparse; crossfade ghost of previous board at 0.5 s into a board",
+"p4_audio":"-13.5 LUFS LRA 2.2, voice corr 0.988, duration 64.07 s","p5_credits":"4 charged = quote 4 (2+2); wallet bucket 4 -> 0",
+"face":"no face field in media row or plan; nothing to ignore",
+"logs":"REC_SPLIT_BOARDS tokens 1566/752 usd 0.01065; 0 errors; 0 signed links; 7 chunks 14-35 s, 862-1143 MB",
+"cost":{"cost_usd":0.010971,"c_script":0.010652,"c_intake":0.000319,"c_render":0.008933,"total_about":0.020}}
