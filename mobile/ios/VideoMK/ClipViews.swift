@@ -95,9 +95,10 @@ struct PickerMovieSource: PickedMovieSource, @unchecked Sendable {
     guard !picked.isEmpty else { return }
     Haptics.play(.selection)
     Task {
-        await VideoPick.attach(picked.map(PickerMovieSource.init), to: create.clips, seqs: seqs) { message in
-            Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: message); create.photos.say(message)
-        }
+        let say: @MainActor (String) -> Void = { message in Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: message); create.photos.say(message) }
+        // R315: where the server takes whole files, a video longer than the light threshold is NOT cut: it goes up whole; a short one keeps the clip road (the road is chosen as each file arrives)
+        if let whole = create.whole, create.caps.videoUpload?.wholeFile == true { await whole.start(); await whole.attach(picked, seqs: seqs, clips: create.clips, say: say) }
+        else { await VideoPick.attach(picked.map(PickerMovieSource.init), to: create.clips, seqs: seqs, say: say) }
     }
 }
 

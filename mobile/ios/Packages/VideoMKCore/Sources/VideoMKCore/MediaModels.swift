@@ -24,8 +24,10 @@ public struct LibraryPhoto: Codable, Sendable, Equatable, Identifiable, Hashable
     public var original: Bool
     public var usedSeconds: Int?
     public var posterURL: URL?
+    /// R315: a phone video attached to ONE Create (`transient: true`): not in My media. Only such a copy may be deleted from the server when its attachment is removed.
+    public var transient = false
 
-    enum CodingKeys: String, CodingKey { case id, taken, added, place, w, h, bytes, thumbURL = "thumb_url", collections, url, kind, duration, hasAudio = "has_audio", sound, descriptionText = "description", lines, original, usedSeconds = "used_seconds", posterURL = "poster_url" }
+    enum CodingKeys: String, CodingKey { case id, taken, added, place, w, h, bytes, thumbURL = "thumb_url", collections, url, kind, duration, hasAudio = "has_audio", sound, descriptionText = "description", lines, original, usedSeconds = "used_seconds", posterURL = "poster_url", transient }
 
     public init(id: String, taken: String? = nil, added: String = "1970-01-01T00:00:00Z", place: String? = nil, w: Int = 0, h: Int = 0, bytes: Int = 0, thumbURL: URL? = nil, collections: [String] = [], url: URL? = nil,
                 kind: String = "photo", duration: Double? = nil, hasAudio: Bool = false, sound: Bool = false, descriptionText: String? = nil, lines: [String] = [],
@@ -58,6 +60,7 @@ public struct LibraryPhoto: Codable, Sendable, Equatable, Identifiable, Hashable
         original = (try? c.decodeIfPresent(Bool.self, forKey: .original)) ?? false
         usedSeconds = (try? c.decodeIfPresent(Int.self, forKey: .usedSeconds)).flatMap { $0 }
         posterURL = (try? c.decodeIfPresent(URL.self, forKey: .posterURL)).flatMap { $0 }
+        transient = (try? c.decodeIfPresent(Bool.self, forKey: .transient)) ?? false
     }
 }
 

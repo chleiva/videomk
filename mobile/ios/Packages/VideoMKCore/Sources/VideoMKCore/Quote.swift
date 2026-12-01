@@ -165,11 +165,11 @@ public struct QuoteView: Sendable, Equatable {
 public enum QuoteRules {
     /// The request: the quote is for the options as Create would send them (`OptionsRules.forRequest` has already removed what does not apply). `pendingVideoSeconds`: phone videos still on their way
     /// (nil length counts as `usedSeconds`); each is declared at most `usedSeconds`, because the phone cuts them to that.
-    public static func inputs(options: CreateOptions, libraryIDs: [String], libraryChoices: [String: LibraryChoice], readyClipIDs: [String], phonePhotos: Int, pendingVideoSeconds: [Double?], usedSeconds: Int) -> QuoteInputs {
+    public static func inputs(options: CreateOptions, libraryIDs: [String], libraryChoices: [String: LibraryChoice], readyClipIDs: [String], phonePhotos: Int, pendingVideoSeconds: [Double?], usedSeconds: Int, pendingWholeSeconds: [Double?] = []) -> QuoteInputs {
         let look = options.lookChoice.look
         return QuoteInputs(minutes: options.minutes, resolution: options.resolution, style: look == LookChoice.auto ? nil : look,
                            libraryIDs: libraryIDs, libraryChoices: libraryChoices.filter { libraryIDs.contains($0.key) }, clipIDs: readyClipIDs,
-                           declaredPhotos: phonePhotos, declaredVideos: pendingVideoSeconds.map { max(0, min($0 ?? Double(usedSeconds), Double(usedSeconds))) })
+                           declaredPhotos: phonePhotos, declaredVideos: pendingVideoSeconds.map { max(0, min($0 ?? Double(usedSeconds), Double(usedSeconds))) } + pendingWholeSeconds.map { max(0, $0 ?? Double(usedSeconds)) })      // R315: a whole video still on its way is declared at its full length
     }
 
     /// The server's quote is the price here: `capabilities.quote` says it exists.

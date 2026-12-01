@@ -14,11 +14,15 @@ public struct VideoUploadCapabilities: Codable, Sendable, Equatable {
     public var formats: [String]
     public var apiURL: URL?
     public var requiresPlan: String?
-    enum CodingKeys: String, CodingKey { case enabled, available, paused, clipsPerDay = "clips_per_day", clipsLeftToday = "clips_left_today", clipsPerVideo = "clips_per_video", maxBytes = "max_bytes", usedSeconds = "used_seconds", formats, apiURL = "api_url", requiresPlan = "requires_plan" }
+    /// R315 (Android R253): `whole_file` true = the server takes a phone video as it is (any length) and understands it; `whole` has its limits. False or absent (an older server, or the knob off): a phone
+    /// video is cut on the phone, as before.
+    public var wholeFile: Bool
+    public var whole: WholeFileLimits
+    enum CodingKeys: String, CodingKey { case enabled, available, paused, clipsPerDay = "clips_per_day", clipsLeftToday = "clips_left_today", clipsPerVideo = "clips_per_video", maxBytes = "max_bytes", usedSeconds = "used_seconds", formats, apiURL = "api_url", requiresPlan = "requires_plan", wholeFile = "whole_file", whole = "whole_file_limits" }
     public init(enabled: Bool = true, available: Bool = true, paused: Bool = false, clipsPerDay: Int = 3, clipsLeftToday: Int = 3, clipsPerVideo: Int = 2, maxBytes: Int = 25 * 1024 * 1024, usedSeconds: Int = VideoClipRules.defaultUsedSeconds,
-                formats: [String] = ["video/mp4", "video/quicktime", "video/webm"], apiURL: URL? = nil, requiresPlan: String? = nil) {
+                formats: [String] = ["video/mp4", "video/quicktime", "video/webm"], apiURL: URL? = nil, requiresPlan: String? = nil, wholeFile: Bool = false, whole: WholeFileLimits = .standard) {
         self.enabled = enabled; self.available = available; self.paused = paused; self.clipsPerDay = clipsPerDay; self.clipsLeftToday = clipsLeftToday; self.clipsPerVideo = max(1, clipsPerVideo)
-        self.maxBytes = maxBytes; self.usedSeconds = usedSeconds; self.formats = formats; self.apiURL = apiURL; self.requiresPlan = requiresPlan
+        self.maxBytes = maxBytes; self.usedSeconds = usedSeconds; self.formats = formats; self.apiURL = apiURL; self.requiresPlan = requiresPlan; self.wholeFile = wholeFile; self.whole = whole
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -31,6 +35,8 @@ public struct VideoUploadCapabilities: Codable, Sendable, Equatable {
         formats = f.isEmpty ? ["video/mp4", "video/quicktime", "video/webm"] : f
         apiURL = (try? c.decode(String.self, forKey: .apiURL)).flatMap { $0.isEmpty ? nil : URL(string: $0) }
         requiresPlan = (try? c.decode(String.self, forKey: .requiresPlan)).flatMap { $0.isEmpty ? nil : $0 }
+        wholeFile = (try? c.decode(Bool.self, forKey: .wholeFile)) ?? false
+        whole = (try? c.decode(WholeFileLimits.self, forKey: .whole)) ?? .standard
     }
     public var maxMB: Int { maxBytes / (1024 * 1024) }
 }

@@ -10,6 +10,10 @@ public struct PendingVideo: Sendable, Equatable, Identifiable {
         /// R205: no connection: nothing is lost, it goes on by itself when the connection is back ("Paused: no connection").
         case paused
         case uploading(done: Int, total: Int)   // photos going up before the video is requested
+        /// R315: whole phone videos of the request are still going up (or being prepared by the server): "Uploading your video, 42%". Generate is sent when they are ready.
+        case uploadingVideos(percent: Int)
+        /// R315: the videos wait for Wi-Fi (mobile data, a lot still to send). It goes on by itself.
+        case waitingWifi
         case accepted(videoID: String)
         case failed(String)
     }

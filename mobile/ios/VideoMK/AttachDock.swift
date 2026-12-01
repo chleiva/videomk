@@ -44,6 +44,9 @@ final class AttachBoard {
         for p in create.photos.items { out.append(AttachedItem(id: p.id, kind: .photo, origin: .phonePhoto, state: create.photos.up(p.id)?.itemState ?? .ready, seq: p.seq)) }
         for l in library { out.append(AttachedItem(id: l.id, kind: l.isVideo ? .video : .photo, origin: l.isVideo ? .libraryVideo : .libraryPhoto, seconds: l.isVideo ? l.duration : nil, seq: create.librarySeq[l.id])) }
         for c in create.clips.entries { out.append(AttachedItem(id: c.id, kind: .video, origin: .phoneVideo, state: c.itemState, seconds: c.duration, seq: c.seq)) }
+        // R315: whole phone videos ("Uploading 42%" is the real share of the bytes that are up), and the picks the system is still handing over (a quiet tile each)
+        for w in create.whole?.items ?? [] { out.append(AttachedItem(id: w.id, kind: .video, origin: .phoneVideo, state: WaitMapping.itemState(w), seconds: w.duration, seq: w.seq)) }
+        for a in create.whole?.arriving ?? [] { out.append(AttachedItem(id: a.id, kind: .video, origin: .phoneVideo, state: .waiting, seq: a.seq)) }
         return CreateAttach.inAttachOrder(out)
     }
 
@@ -54,7 +57,7 @@ final class AttachBoard {
         let photoIDs = items.filter { chosen.contains($0.id) && $0.origin == .phonePhoto }.map(\.id)
         let clipIDs = items.filter { chosen.contains($0.id) && $0.origin == .phoneVideo }.map(\.id)
         let libraryIDs = items.filter { chosen.contains($0.id) && ($0.origin == .libraryPhoto || $0.origin == .libraryVideo) }.map(\.id)
-        create.photos.hide(photoIDs); create.clips.hide(clipIDs)
+        create.photos.hide(photoIDs); create.clips.hide(clipIDs); create.whole?.hide(clipIDs)
         libraryStash = libraryIDs.compactMap { id in model.composerLibrary.firstIndex { $0.id == id }.map { ($0, model.composerLibrary[$0]) } }
         model.composerLibrary.removeAll { libraryIDs.contains($0.id) }
         let p = Pending(photoIDs: photoIDs, clipIDs: clipIDs, libraryIDs: libraryIDs)
@@ -68,7 +71,7 @@ final class AttachBoard {
     func undo(create: CreateModel, model: AppModel) {
         guard let p = pending else { return }
         timer?.cancel(); pending = nil
-        create.photos.unhide(p.photoIDs); create.clips.unhide(p.clipIDs)
+        create.photos.unhide(p.photoIDs); create.clips.unhide(p.clipIDs); create.whole?.unhide(p.clipIDs)
         model.composerLibrary = reinsert(model.composerLibrary, libraryStash)
         libraryStash = []
     }
@@ -77,7 +80,7 @@ final class AttachBoard {
     func commit(create: CreateModel) {
         guard let p = pending else { return }
         timer?.cancel(); pending = nil; libraryStash = []
-        create.photos.commitRemove(p.photoIDs); create.clips.commitRemove(p.clipIDs)
+        create.photos.commitRemove(p.photoIDs); create.clips.commitRemove(p.clipIDs); create.whole?.commitRemove(p.clipIDs)
     }
 }
 
@@ -166,7 +169,7 @@ struct AttachTileView: View {
     private var image: UIImage? {
         switch item.origin {
         case .phonePhoto: create.photos.items.first { $0.id == item.id }?.thumbnail
-        case .phoneVideo: create.clips.entries.first { $0.id == item.id }?.thumbnail.flatMap { ClipThumbCache.image(id: item.id, data: $0) }
+        case .phoneVideo: create.whole?.poster(for: item.id) ?? create.clips.entries.first { $0.id == item.id }?.thumbnail.flatMap { ClipThumbCache.image(id: item.id, data: $0) }
         case .libraryPhoto, .libraryVideo: libraryImage
         }
     }
@@ -388,10 +391,10 @@ struct AttachGridSheet: View {
     }
 
     private func retry(_ item: AttachedItem) {
-        switch item.origin { case .phonePhoto: create.photoQueue.retry(item.id); case .phoneVideo: create.clips.retry(item.id); default: break }
+        switch item.origin { case .phonePhoto: create.photoQueue.retry(item.id); case .phoneVideo: create.retryVideo(item.id); default: break }
     }
 
-    private func retryAll() { create.photoQueue.retryAll(); for e in create.clips.entries { create.clips.retry(e.id) } }
+    private func retryAll() { create.photoQueue.retryAll(); create.retryAllVideos() }
 
     private func remove() {
         let ids = selection.selected

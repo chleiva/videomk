@@ -13,6 +13,8 @@ final class CreateModel {
         case questions(IntakeFlow)
         case summary(IntakeFlow, brief: [String: String]?)
         case notSupported(message: String?, suggestion: String?)
+        /// R315: the request needs the person's own recording and nothing is attached: "Attach your recording".
+        case needsMedia(message: String?)
         case blocked(String?)
         case paused(message: String?, retryAfter: Int?)
     }
@@ -71,7 +73,12 @@ final class CreateModel {
     }
     /// What this request is made with, for "Edit and send again" if it is refused or fails: the library items (and the 5 seconds chosen for each video) and the ready clips.
     func restoreSnapshot(library: [LibraryPhoto]) -> RestoreSnapshot {
-        RestoreSnapshot(library: library, libraryChoices: libraryClips.choices(), clips: deck.ready == nil ? clips.entries.filter { $0.isReady && $0.serverID != nil } : [])
+        // R315: a whole phone video that is ready comes back as a library video (the server still holds its transient copy); the ones still on their way come back from the saved request (`whole`)
+        let ready: [LibraryPhoto] = deck.ready == nil ? (whole?.items ?? []).compactMap { x in
+            guard case .ready(let sid) = WaitMapping.ofRaw(x), !library.contains(where: { $0.id == sid }) else { return nil }
+            return x.item ?? LibraryPhoto(id: sid, kind: "video", duration: x.duration, hasAudio: x.hasAudio)
+        } : []
+        return RestoreSnapshot(library: library + ready, libraryChoices: libraryWithWhole([]).choices, clips: deck.ready == nil ? clips.entries.filter { $0.isReady && $0.serverID != nil } : [])
     }
     /// "Add a presentation": the deck being uploaded and read. A video is made from a deck or from photos, never both.
     let deck: DeckJourney
@@ -79,6 +86,8 @@ final class CreateModel {
     let clips: ClipsModel
     /// Videos of My media attached to the draft: once per video, which 5 seconds and whether to use the sound; the server prepares that cut (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6).
     let libraryClips = LibraryClipsModel()
+    /// R315: phone videos that go up WHOLE (where the server says `whole_file`): their queue is app scoped, so the uploads outlive this screen. Nil without a real backend (fake runs keep the clip road).
+    let whole: WholeVideosModel?
     private let api: (any CreateServing)?
     /// R196: does this person have a video making or finished (the app answers); with the server's `first_video` it decides the first-run Create.
     @ObservationIgnored var hasVideos: () -> Bool = { true }
@@ -98,6 +107,7 @@ final class CreateModel {
         if fake { timing.intervals = [(.infinity, 0.4)] }
         clips = ClipsModel(media: AVClipMedia(), directory: PickedMovie.directory)
         clips.wipe()      // an app start removes what a killed process left
+        whole = (api as? APIClient).map { WholeVideosModel(api: LibraryClient(api: $0)) }
         clips.uploadGate = UploadCenter.shared.gate
         let sender: @Sendable (String, Data) async throws -> String
         if let client = api as? APIClient { let transport = AppQueueTransport(api: client); sender = { key, data in try await transport.uploadPhoto(key: key, data: data, waiting: {}) } }
@@ -216,6 +226,7 @@ final class CreateModel {
     private func applyLoadedCaps() {
         PhotoLimits.follow(maxPhotos: caps.maxPhotos, planMaxPhotos: caps.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         clips.setCaps(caps.videoUpload)
+        if let v = caps.videoUpload, v.wholeFile { whole?.setLimits(v.whole) }
         if quoteController == nil { startQuote() }
         if !QuoteRules.on(caps) { quoteController?.ask(nil) }
         let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
@@ -260,7 +271,30 @@ final class CreateModel {
 
     func clearPhotos(library: inout [LibraryPhoto]) { photos.clear(); library = [] }
 
-    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || !clips.isEmpty }
+    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || !clips.isEmpty || !(whole?.isEmpty ?? true) }
+
+    // MARK: whole phone videos (R315)
+
+    /// The whole videos of the draft that are ready: each is a library entry `{id, start: 0, sound}` (a duplicate of a My media video uses that item's id).
+    var wholeReady: [(id: String, choice: LibraryChoice)] {
+        guard deck.ready == nil else { return [] }
+        return (whole?.items ?? []).compactMap { x in if case .ready(let sid) = WaitMapping.ofRaw(x) { (sid, LibraryChoice(start: 0, sound: soundOfVideos && x.hasAudio)) } else { nil } }
+    }
+    /// `library_media` with the ready whole videos added (no repeats), and their choices.
+    func libraryWithWhole(_ ids: [String]) -> (ids: [String], choices: [String: LibraryChoice]) {
+        var out = ids, choices = libraryClips.choices()
+        for w in wholeReady { if !out.contains(w.id) { out.append(w.id) }; choices[w.id] = w.choice }
+        return (out, choices)
+    }
+    /// `videos_pending` of the request check: the attached phone videos that have no id to send yet (still uploading, being prepared or being read).
+    var videosPending: Int {
+        guard deck.ready == nil else { return 0 }
+        return CreateHold.videosPending(whole?.states ?? [], clipsBusy: clips.entries.filter { $0.phase.isBusy }.count, arriving: whole?.arriving.count ?? 0)
+    }
+    /// What a tap on Create does now: go, wait on the screen (a video is still being read, or a short clip is on its way), or ask for a failed video to be removed first.
+    var createDecision: CreateHold.Decision { CreateHold.decide(clips: clips.createGate, whole: whole?.states ?? [], arriving: whole?.arriving.count ?? 0) }
+    func retryVideo(_ id: String) { if whole?.draft.contains(id) == true { whole?.retry(id) } else { clips.retry(id) } }
+    func retryAllVideos() { for e in clips.entries { clips.retry(e.id) }; whole?.retryAll() }
 
     // MARK: presentation
 
@@ -361,7 +395,9 @@ final class CreateModel {
     func quoteInputs(libraryIDs: [String]) -> QuoteInputs? {
         guard QuoteRules.on(caps) else { return nil }
         let pending: [Double?] = clips.entries.filter { e in switch e.phase { case .ready, .failed: false; default: true } }.map { $0.duration }
-        var inputs = QuoteRules.inputs(options: form.options, libraryIDs: libraryIDs, libraryChoices: libraryClips.choices(), readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds)
+        let lib = libraryWithWhole(libraryIDs)
+        let wholePending: [Double?] = deck.ready == nil ? (whole?.items ?? []).filter { CreateHold.pending(WaitMapping.ofRaw($0)) }.map(\.duration) : []
+        var inputs = QuoteRules.inputs(options: form.options, libraryIDs: lib.ids, libraryChoices: lib.choices, readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds, pendingWholeSeconds: wholePending)
         if autoOn { inputs.auto = true; inputs.prompt = Brief.normalized(form.text) }   // R283: the quote answers the length Auto picks (the request text can name one)
         return inputs
     }
@@ -381,7 +417,10 @@ final class CreateModel {
 
     var checker: CreateChecker? { api.map { CreateChecker(api: $0) } }
 
-    private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest { BriefRequest(prompt: form.text, options: effectiveOptions, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: libraryMedia, libraryChoices: libraryClips.choices()) }
+    private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest {
+        let lib = libraryWithWhole(libraryMedia)      // R315: a ready whole video is a library entry; the ones still on their way are counted in `videos_pending`
+        return BriefRequest(prompt: form.text, options: effectiveOptions, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: lib.ids, libraryChoices: lib.choices, videosPending: videosPending)
+    }
 
     /// Taps Create: the form locks at once and the button becomes the capsule. The request check runs (skipped when the server has none), then it ends in
     /// exactly one of: questions, a kind refusal, the start of the video (`submit`), or, on Cancel, the form as it was.
@@ -401,6 +440,7 @@ final class CreateModel {
             case .proceed(let brief): capsule.handle(.checkPassed); submit(brief)
             case .questions(let q): capsule.handle(.needsQuestions); stage = .questions(IntakeFlow(q))
             case .notSupported(let m, let s): capsule.handle(.refused); stage = .notSupported(message: m, suggestion: s)
+            case .needsMedia(let m): capsule.handle(.refused); stage = .needsMedia(message: m)
             case .blocked(let m): capsule.handle(.refused); stage = .blocked(m)
             case .paused(let m, let t): capsule.handle(.refused); stage = .paused(message: m, retryAfter: t)
             }
@@ -557,6 +597,7 @@ final class CreateModel {
         case "checkingfast": capsule.handle(.tapCreate(needsCheck: true))                         // the first moments: the form is locked, the capsule says what happens
         case "starting": capsule.handle(.tapCreate(needsCheck: false))
         case "startfailed": startError = APIError.network.message
+        case "needsmedia": stage = .needsMedia(message: "For this, VideoMK needs your recording. Attach it and tap Create again.")
         case "unsupported": stage = .notSupported(message: "This request is outside what VideoMK can make. Try describing the topic in a different way.", suggestion: "A calm story about a lighthouse keeper")
         case "blocked": stage = .blocked("We can’t make this one. Try describing something different.")
         case "paused": stage = .paused(message: "Creating videos is paused for this account for now.", retryAfter: 3600)

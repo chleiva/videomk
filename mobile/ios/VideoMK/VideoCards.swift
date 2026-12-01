@@ -267,7 +267,7 @@ struct PendingCard: View {
                     MakingCard(snapshot: MakingSnapshot(title: pending.brief, line: line, timed: false, calm: calm))
                         .accessibilityIdentifier("pendingRow")
                     // R205: waiting or paused (no connection): nothing is lost until the person says so; it goes on by itself
-                    if calm {
+                    if calm || waitsForVideos {
                         HStack { Spacer(); Button(tr("videos.remove"), action: onDismiss).font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.textSecondary).frame(minHeight: 44).accessibilityIdentifier("removeQueuedButton") }
                     }
                 }
@@ -275,12 +275,16 @@ struct PendingCard: View {
         }
     }
 
-    private var calm: Bool { pending.state == .waiting || pending.state == .paused }
+    private var calm: Bool { pending.state == .waiting || pending.state == .paused || pending.state == .waitingWifi }
+    /// R315: whole videos of the request are still going up (it can take long): the person can take the request back at any time.
+    private var waitsForVideos: Bool { if case .uploadingVideos = pending.state { true } else { false } }
 
     private var line: String {
         if case .uploading(let done, let total) = pending.state { return tr("videos.uploading_photos", max(1, done), total) }      // no number starts at zero
         if pending.state == .waiting { return tr("queue.waiting") }
         if pending.state == .paused { return tr("queue.paused") }
+        if case .uploadingVideos(let percent) = pending.state { return tr("queue.uploading_video", percent) }
+        if pending.state == .waitingWifi { return tr("mvid.raw.waiting_wifi") }
         return tr("create.starting_your_video")
     }
 }

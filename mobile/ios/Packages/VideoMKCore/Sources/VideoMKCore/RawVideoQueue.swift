@@ -41,6 +41,16 @@ public actor RawVideoQueue {
     private var batchTotal = 0, batchDone = 0, batchDuplicates = 0
     private var observer: Observer?
     private var running = false, kick = false
+    /// R315 (Android R253): the phone videos attached to ONE Create: sent with `transient: true`, and a video longer than `maxSeconds` is refused at once.
+    private let transient: Bool
+    /// R315: finished videos stay in the saved state (with their library id) until `acknowledge`d: a Create that is waiting for one finds it again after the app was killed.
+    private let keepDone: Bool
+    /// R315 (Android R294): a failure a retry can fix is not shown as failed: the video waits for its next automatic try on the growing ladder (`UploadBackoff`), keeping what already arrived.
+    private let ladder: Bool
+    private let jitter: @Sendable () -> Double
+    /// Told when a video leaves the queue by `remove` or `clear` (the app deletes a transient copy from the server then).
+    private var onDiscard: (@Sendable (RawItem) -> Void)?
+    private var sleeper: Task<Void, Never>?
 
     public init(directory: URL, api: any LibraryAPI, uploader: any RawUploading,
                 hasher: @escaping @Sendable (URL) async throws -> String = { url in try await Task.detached { try VideoClipRules.sha256(of: url) }.value },
@@ -48,8 +58,9 @@ public actor RawVideoQueue {
                 wait: @escaping @Sendable (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
                 now: @escaping @Sendable () -> Double = { Date().timeIntervalSince1970 },
                 parallel: Int = RawVideoRules.parallel, tries: Int = 3, backoff: @escaping @Sendable (Int) -> Double = { 0.5 * Double($0) }, batchSize: Int = RawVideoRules.batch,
-                network: any RawNetworkState = AlwaysUnmetered(), speed: any UploadSpeedStoring = MemorySpeedStore()) {
-        self.network = network; self.speed = speed
+                network: any RawNetworkState = AlwaysUnmetered(), speed: any UploadSpeedStoring = MemorySpeedStore(),
+                transient: Bool = false, keepDone: Bool = false, ladder: Bool = false, jitter: @escaping @Sendable () -> Double = { Double.random(in: 0...1) }) {
+        self.network = network; self.speed = speed; self.transient = transient; self.keepDone = keepDone; self.ladder = ladder; self.jitter = jitter
         self.directory = directory; self.api = api; self.uploader = uploader; self.hasher = hasher; self.hashLimit = hashLimit; self.wait = wait; self.now = now
         self.parallel = max(1, parallel); self.tries = tries; self.backoff = backoff; self.batchSize = min(batchSize, RawVideoRules.batch)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -66,6 +77,7 @@ public actor RawVideoQueue {
     }
 
     public func setObserver(_ f: Observer?) { observer = f; if f != nil { publish() } }
+    public func setOnDiscard(_ f: (@Sendable (RawItem) -> Void)?) { onDiscard = f }
     public func snapshot() -> [RawItem] { marked(items) }
     public func batch() -> RawBatch { currentBatch() }
     /// Something to do right now (a video that only waits for Wi-Fi is not work: the caller must not loop on it).
@@ -96,7 +108,7 @@ public actor RawVideoQueue {
     private func publish() { observer?(marked(items), currentBatch()) }
 
     private func save() {
-        let keep = items.filter { $0.phase != .ready && $0.phase != .duplicate }
+        let keep = keepDone ? items : items.filter { $0.phase != .ready && $0.phase != .duplicate }
         guard let data = try? JSONEncoder().encode(keep) else { return }
         try? data.write(to: directory.appendingPathComponent("raw-queue.json"), options: .atomic)
     }
@@ -115,13 +127,16 @@ public actor RawVideoQueue {
 
     /// New videos: each one is a waiting tile at once. One above `maxBytes` (the server's `max_file_bytes`, else the default 20 GB) is a failed tile at once with the plain words:
     /// nothing is asked of the server and nothing is sent. `wifiOnly`: the person chose to add them when on Wi-Fi.
-    public func enqueue(_ list: [RawItem], maxBytes: Int = RawVideoRules.defaultMaxFileBytes, wifiOnly: Bool = false) {
+    /// R315: in the queue of whole videos for Create a video longer than `maxSeconds` (`whole_file_limits.max_seconds`) fails the same way, with its own plain words.
+    public func enqueue(_ list: [RawItem], maxBytes: Int = RawVideoRules.defaultMaxFileBytes, wifiOnly: Bool = false, maxSeconds: Int = RawVideoRules.defaultMaxSeconds) {
         guard !list.isEmpty else { return }
         if !items.contains(where: { $0.phase.isActive || $0.phase == .failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }
         batchTotal += list.count
         let marked = list.map { x -> RawItem in
             var y = x
+            if transient { y.transient = true }
             if y.size > maxBytes { y.phase = .failed; y.failure = RawFailure(.tooBig, serverText: RawVideoRules.tooBigText(size: y.size, max: maxBytes)) }
+            else if transient, (y.duration ?? 0) > Double(maxSeconds) { y.phase = .failed; y.failure = RawFailure(.tooLong, serverText: WholeRules.tooLongText(seconds: y.duration ?? 0, max: maxSeconds)) }
             else if wifiOnly { y.wifiOnly = true }
             return y
         }
@@ -156,9 +171,21 @@ public actor RawVideoQueue {
     public func retry(_ id: String) {
         guard let it = get(id), it.phase == .failed, let f = it.failure, f.problem.retry else { return }
         let t = now()
-        set(id) { x in x.phase = .waiting; x.failure = nil; if let p = x.plan, t - x.slotAt >= RawVideoRules.linkFresh { _ = p; x.plan = nil }; x.processingSince = 0 }
-        kick = true
+        set(id) { x in x.phase = .waiting; x.failure = nil; if let p = x.plan, t - x.slotAt >= RawVideoRules.linkFresh { _ = p; x.plan = nil }; x.processingSince = 0; x.tries = 0; x.failSince = 0; x.retryAt = 0 }
+        kick = true; wake()
     }
+
+    /// R315 (Android R294): "Try now" (`id` nil: every video that is waiting for its next automatic try): the wait is skipped and the try starts at once. Returns how many.
+    @discardableResult public func tryNow(_ id: String? = nil) -> Int {
+        let ids = Set(items.filter { $0.backingOff && (id == nil || $0.id == id) }.map(\.id))
+        guard !ids.isEmpty else { return 0 }
+        mutate { l in for i in l.indices where ids.contains(l[i].id) { l[i].retryAt = 0 } }
+        kick = true; wake()
+        return ids.count
+    }
+
+    /// Ends the one sleep of a run that only has videos waiting for their next automatic try.
+    private func wake() { sleeper?.cancel() }
 
     /// Try again on every failed video that can be retried (`problem` nil: all of them; else only that problem). Returns how many were put back.
     @discardableResult public func retryAll(_ problem: RawProblem? = nil) -> Int {
@@ -168,12 +195,15 @@ public actor RawVideoQueue {
     }
 
     /// The connection came back: videos that failed only for want of it carry on by themselves.
-    @discardableResult public func retryOffline() -> Int { retryAll(.offline) }
+    @discardableResult public func retryOffline() -> Int { retryAll(.offline) + tryNow() }
 
     /// Takes one video out (a failed one, or one still waiting); its private copy goes with it.
     public func remove(_ id: String) {
-        if let x = get(id) { drop(files: x) }
+        let gone = get(id)
+        if let x = gone { drop(files: x) }
         mutate { $0.removeAll { $0.id == id } }
+        if let gone { onDiscard?(gone) }
+        wake()
     }
 
     /// The grid showed these (ready or already there): their tiles go.
@@ -186,8 +216,11 @@ public actor RawVideoQueue {
 
     /// Everything goes (account deletion, sign-out).
     public func clear() {
+        let all = items
         for x in items { drop(files: x) }
         mutate { $0 = [] }
+        if let onDiscard { all.forEach(onDiscard) }
+        wake()
     }
 
     private func drop(files x: RawItem) {
@@ -224,7 +257,12 @@ public actor RawVideoQueue {
         while true {
             deferred = 0
             if !(await slotPass()) { return }
-            let ready = items.filter { $0.phase == .waiting && !isHeld($0) && ($0.plan != nil || $0.uploaded) }.map(\.id)
+            let t = now()
+            let ready = items.filter { $0.phase == .waiting && !isHeld($0) && $0.retryAt <= t && ($0.plan != nil || $0.uploaded) }.map(\.id)
+            if ready.isEmpty, deferred == 0, let due = items.filter({ $0.phase == .waiting && !isHeld($0) && $0.retryAt > t }).map(\.retryAt).min() {
+                // R315 (Android R294): only videos waiting for their next automatic try are left: ONE sleep until the first is due (Try now, the connection back and Remove end it)
+                await sleepUntil(due); continue
+            }
             if ready.isEmpty {
                 // answered `batch_full` and nothing else went through: ask again (the server always lets the first of a bulk through; three passes without progress is a fault, not a queue)
                 guard deferred > 0 else { return }
@@ -237,10 +275,20 @@ public actor RawVideoQueue {
         }
     }
 
+    /// One sleep until `at`, cut short by `wake()`. Uses the injected `wait`, so tests run in virtual time.
+    private func sleepUntil(_ at: Double) async {
+        let seconds = max(0.001, at - now()), wait = self.wait
+        let t = Task { await wait(seconds) }
+        sleeper = t
+        await t.value
+        sleeper = nil
+    }
+
     /// Asks for the links of every video that has none, up to 50 at a time. False when the session is over (nothing more can be done).
     private func slotPass() async -> Bool {
         var need: [String] = []
-        for x in items.filter({ $0.phase == .waiting && $0.plan == nil && !$0.uploaded && !isHeld($0) }) {
+        let t0 = now()
+        for x in items.filter({ $0.phase == .waiting && $0.plan == nil && !$0.uploaded && !isHeld($0) && $0.retryAt <= t0 }) {
             // R216: a slot that already exists (a stale plan, expired links, a restart) gets fresh links by its id: the same space, the parts that arrived, no hash, no second slot
             guard x.serverID != nil else { need.append(x.id); continue }
             switch await refresh(x.id) {
@@ -351,7 +399,7 @@ public actor RawVideoQueue {
             guard let plan = get(id)?.plan else { return }
             let file = directory.appendingPathComponent(start.file)
             guard FileManager.default.fileExists(atPath: file.path) else { fail(id, RawFailure(.fileGone)); return }
-            set(id) { $0.phase = .uploading; $0.failure = nil }
+            set(id) { $0.phase = .uploading; $0.failure = nil; $0.retryAt = 0 }
             do {
                 switch plan {
                 case .post(let url, let fields):
@@ -370,7 +418,7 @@ public actor RawVideoQueue {
                         let t0 = now()
                         let etag = try await withNet { try await self.uploader.putPart(item: start, n: p.n, file: file, offset: offset, length: p.bytes, url: u) { sent in Task { await self.progress(id, offset + sent) } } }
                         UploadSpeed.record(bytes: p.bytes, seconds: now() - t0, into: speed)
-                        set(id) { $0.etags[p.n] = etag; $0.sent = max($0.sent, offset + p.bytes) }
+                        set(id) { $0.etags[p.n] = etag; $0.sent = max($0.sent, offset + p.bytes); $0.tries = 0; $0.failSince = 0 }      // a part arrived: the streak of failures is over
                     }
                 }
             } catch is CancellationError { set(id) { $0.phase = .waiting }; return }
@@ -378,7 +426,7 @@ public actor RawVideoQueue {
             catch is RawSourceGone { fail(id, RawFailure(.fileGone)); return }
             catch LibraryAPIError.network { fail(id, RawFailure(.offline)); return }
             catch { fail(id, RawFailure(.upload)); return }
-            set(id) { $0.uploaded = true; $0.sent = $0.size }
+            set(id) { $0.uploaded = true; $0.sent = $0.size; $0.tries = 0; $0.failSince = 0 }
         }
         await finish(id)
     }
@@ -408,7 +456,7 @@ public actor RawVideoQueue {
             if code == "unfinished" { reslot(id); return }                      // the file did not fully arrive: send it again from a fresh link
             fail(id, code == "unsupported" ? RawFailure(.rejected) : RawFailure(.of(code: code), serverText: message)); return
         }
-        catch LibraryAPIError.notFound { set(id) { $0.phase = .failed; $0.serverID = nil; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0; $0.failure = RawFailure(.other) }; return }
+        catch LibraryAPIError.notFound { set(id) { $0.serverID = nil; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0 }; fail(id, RawFailure(.other)); return }
         catch LibraryAPIError.network { fail(id, RawFailure(.offline)); return }
         catch LibraryAPIError.unauthorized { fail(id, RawFailure(.other)); return }
         catch { let f = RawFailure.of(error: error); fail(id, f.problem == .other ? RawFailure(.server) : f); return }
@@ -452,19 +500,29 @@ public actor RawVideoQueue {
         case .duplicate: finishItem(id, .duplicate, p.item)
         case .processing: set(id) { $0.processingSince = ($0.phase == .processing && $0.processingSince > 0) ? $0.processingSince : t; $0.phase = .processing; $0.uploaded = true; $0.sent = $0.size }
         case .uploading: set(id) { $0.phase = .waiting; $0.uploaded = false }                  // the server has not seen the end: ask it to finish again
-        case .failed: set(id) { $0.phase = .failed; $0.uploaded = true; $0.failure = RawFailure(.server) }
-        case .rejected: fail(id, RawFailure(.rejected, serverText: p.message))
-        case .notFound, .error: set(id) { $0.phase = .failed; $0.serverID = nil; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0; $0.failure = RawFailure(.other) }
+        case .failed: set(id) { $0.uploaded = true }; fail(id, RawFailure(.server))      // everything is there: the next try only asks the server to finish
+        case .rejected: fail(id, RawFailure(p.code == "too_long" ? .tooLong : p.code == "too_big" ? .tooBig : .rejected, serverText: p.message))
+        case .notFound, .error: set(id) { $0.serverID = nil; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0 }; fail(id, RawFailure(.other))
         }
     }
 
     private func finishItem(_ id: String, _ phase: RawPhase, _ item: LibraryPhoto?) {
         guard let before = get(id) else { return }
         if before.phase != phase { if phase == .duplicate { batchDuplicates += 1 } else { batchDone += 1 } }
-        set(id) { $0.phase = phase; $0.item = item; $0.failure = nil; $0.sent = $0.size }
+        let lib = item?.id ?? (phase == .ready ? before.serverID : nil)
+        set(id) { $0.phase = phase; $0.item = item; $0.failure = nil; $0.sent = $0.size; $0.libID = lib ?? $0.libID; $0.owned = item?.transient == true; $0.tries = 0; $0.failSince = 0; $0.retryAt = 0 }
         // the original is on the server (or was there already): the private copy is not needed any more (the poster stays until the grid has taken over the tile)
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(before.file))
     }
 
-    private func fail(_ id: String, _ f: RawFailure) { set(id) { $0.phase = .failed; $0.failure = f } }
+    /// R315 (Android R294): with the ladder on, a failure a retry can fix (the connection, a time-out or hiccup, an expired link, a refused part) is NOT shown as failed: the video waits for its next
+    /// automatic try, keeping what already arrived. Only a failure a retry cannot fix, or an hour of them in a row, becomes the person's.
+    private func fail(_ id: String, _ f: RawFailure) {
+        if ladder, let cur = get(id), case .retry(let at, let failures, let since) = UploadBackoff.decide(retryable: UploadBackoff.autoRetry(f.problem), failures: cur.tries, since: cur.failSince, now: now(), unit: jitter()) {
+            set(id) { $0.phase = .waiting; $0.failure = nil; $0.tries = failures; $0.failSince = since; $0.retryAt = at; $0.reslots = 0 }
+            kick = true
+            return
+        }
+        set(id) { $0.phase = .failed; $0.failure = f; $0.retryAt = 0 }
+    }
 }

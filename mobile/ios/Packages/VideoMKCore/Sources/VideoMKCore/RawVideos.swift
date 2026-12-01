@@ -51,8 +51,10 @@ public struct RawInit: Encodable, Sendable, Equatable {
     public let taken: String?
     public let src: String?
     public let tz: String?
-    public init(sizeBytes: Int, contentType: String, sha256: String? = nil, taken: String? = nil, src: String? = nil, tz: String? = nil) { self.sizeBytes = sizeBytes; self.contentType = contentType; self.sha256 = sha256; self.taken = taken; self.src = src; self.tz = tz }
-    enum CodingKeys: String, CodingKey { case sizeBytes = "size_bytes", contentType = "content_type", sha256, taken, src, tz }
+    /// R315 (Android R253): a phone video for ONE Create (`transient: true`): not shown in My media, its own counter on the server, removed some days after its last use. Sent only when true.
+    public let transient: Bool
+    public init(sizeBytes: Int, contentType: String, sha256: String? = nil, taken: String? = nil, src: String? = nil, tz: String? = nil, transient: Bool = false) { self.sizeBytes = sizeBytes; self.contentType = contentType; self.sha256 = sha256; self.taken = taken; self.src = src; self.tz = tz; self.transient = transient }
+    enum CodingKeys: String, CodingKey { case sizeBytes = "size_bytes", contentType = "content_type", sha256, taken, src, tz, transient }
     public func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
         try c.encode(sizeBytes, forKey: .sizeBytes); try c.encode(contentType, forKey: .contentType)
@@ -62,6 +64,7 @@ public struct RawInit: Encodable, Sendable, Equatable {
             if let src, !src.isEmpty { try c.encode(src, forKey: .src) }
             if let tz, !tz.isEmpty { try c.encode(tz, forKey: .tz) }     // a source or a zone with no time says nothing
         }
+        if transient { try c.encode(true, forKey: .transient) }
     }
 }
 
@@ -193,6 +196,7 @@ public enum RawRequests {
                 if let s = i.src, !s.isEmpty { o["src"] = s }
                 if let z = i.tz, !z.isEmpty { o["tz"] = z }
             }
+            if i.transient { o["transient"] = true }
             return o
         }]
     }
@@ -209,6 +213,10 @@ public enum RawRequests {
 /// What stopped a video from being added, in the app's calm words. `retry`: Try again can help; otherwise only Remove is offered.
 public enum RawProblem: String, Codable, Sendable, Equatable {
     case unsupported, tooBig, full, storageFull, plan, paused, daily
+    /// R315: longer than the most the server can use (`whole_file_limits.max_seconds`).
+    case tooLong
+    /// R315: too many whole videos waiting to be used (`transient_full`, the account's own counter): it clears once a video made from them is done.
+    case transientFull
     /// The connection was lost: it carries on from where it stopped.
     case offline
     /// The bytes did not get there.
@@ -221,13 +229,15 @@ public enum RawProblem: String, Codable, Sendable, Equatable {
     case fileGone
     case other
 
-    public var retry: Bool { switch self { case .unsupported, .tooBig, .plan, .rejected, .fileGone: false; default: true } }
+    public var retry: Bool { switch self { case .unsupported, .tooBig, .tooLong, .plan, .rejected, .fileGone: false; default: true } }
 
     /// The library's own `code` of a refused item.
     public static func of(code: String?) -> RawProblem {
         switch code {
         case "unsupported_type", "bad_request", "unsupported", "unfinished": .unsupported
         case "too_big": .tooBig
+        case "too_long": .tooLong
+        case "transient_full": .transientFull
         case "library_videos_full": .full
         case "storage_full": .storageFull
         case "library_video_adds": .daily
@@ -274,6 +284,8 @@ public struct RawFailure: Codable, Sendable, Equatable {
         switch problem {
         case .unsupported: server ?? tr("mvid.raw.err.unsupported")
         case .tooBig: server ?? tr("mvid.raw.err.too_big")
+        case .tooLong: server ?? tr("cx.wf.too_long_plain")
+        case .transientFull: server ?? tr("cx.wf.transient_full")
         case .full: server ?? tr("mvid.raw.err.full")
         case .storageFull: tr("lib.err.storage_full")
         case .plan: server ?? tr("mvid.err.plan")
@@ -334,8 +346,23 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
     public var wifiOnly = false
     /// Memory only, set by the queue when it publishes: this video waits for Wi-Fi right now.
     public var held = false
+    /// R315 (Android R253): a phone video for ONE Create (`transient: true`): hidden from My media.
+    public var transient = false
+    /// R315: the library item this video is, once it is ready (also for a duplicate: the item that was already there). Kept on the phone so a Create that waited for it can send it after a restart.
+    public var libID: String?
+    /// R315: the server said the item is a transient copy (`transient: true` in its JSON): only then may a removal delete it from the server. A duplicate of a My media video is never ours to delete.
+    public var owned = false
+    /// R315 (Android R294): failures in a row that the app tries again by itself, when the streak began, and when the next automatic try is due (0: none planned). Kept on the phone.
+    public var tries = 0
+    public var failSince: Double = 0
+    public var retryAt: Double = 0
+    /// R315: the place in the order attached on Create (one counter across photos, My media items and videos).
+    public var seq: Int?
 
-    enum CodingKeys: String, CodingKey { case id, file, size, mime, taken, src = "tsrc", tz, sha, duration, posterFile, hasAudio, phase, serverID, plan, slotAt, etags, uploaded, sent, reslots, processingSince, failure, wifiOnly }
+    enum CodingKeys: String, CodingKey { case id, file, size, mime, taken, src = "tsrc", tz, sha, duration, posterFile, hasAudio, phase, serverID, plan, slotAt, etags, uploaded, sent, reslots, processingSince, failure, wifiOnly, transient = "tr", libID = "lib", owned = "own", tries, failSince, retryAt, seq }
+
+    /// Waiting for its next automatic try (or for it to start): not failed, not for the person to act on.
+    public var backingOff: Bool { phase == .waiting && retryAt > 0 }
 
     public init(id: String = UUID().uuidString, file: String, size: Int, mime: String, taken: String? = nil, sha: String? = nil, duration: Double? = nil, posterFile: String? = nil, hasAudio: Bool = false, src: String? = nil, tz: String? = nil) {
         self.id = id; self.file = file; self.size = size; self.mime = mime; self.taken = taken; self.src = src; self.tz = tz; self.sha = sha; self.duration = duration; self.posterFile = posterFile; self.hasAudio = hasAudio
@@ -357,12 +384,16 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
         reslots = try c.decodeIfPresent(Int.self, forKey: .reslots) ?? 0; processingSince = try c.decodeIfPresent(Double.self, forKey: .processingSince) ?? 0
         failure = try? c.decodeIfPresent(RawFailure.self, forKey: .failure)
         wifiOnly = (try? c.decodeIfPresent(Bool.self, forKey: .wifiOnly)) ?? false
+        transient = (try? c.decodeIfPresent(Bool.self, forKey: .transient)) ?? false
+        libID = (try? c.decodeIfPresent(String.self, forKey: .libID)).flatMap { $0 }; owned = (try? c.decodeIfPresent(Bool.self, forKey: .owned)) ?? false
+        tries = (try? c.decodeIfPresent(Int.self, forKey: .tries)) ?? 0; failSince = (try? c.decodeIfPresent(Double.self, forKey: .failSince)) ?? 0; retryAt = (try? c.decodeIfPresent(Double.self, forKey: .retryAt)) ?? 0
+        seq = (try? c.decodeIfPresent(Int.self, forKey: .seq)).flatMap { $0 }
     }
 
     /// 0...100.
     public var percent: Int { size <= 0 ? 0 : min(100, max(0, Int(Double(sent) * 100 / Double(size)))) }
     public var fraction: Double { size <= 0 ? 0 : min(1, max(0, Double(sent) / Double(size))) }
-    public func toInit() -> RawInit { RawInit(sizeBytes: size, contentType: mime, sha256: sha, taken: taken, src: src, tz: tz) }
+    public func toInit() -> RawInit { RawInit(sizeBytes: size, contentType: mime, sha256: sha, taken: taken, src: src, tz: tz, transient: transient) }
 }
 
 /// What the one status line says: "Adding 25 videos, 7 done". `total` and `done` count the whole batch, even after finished tiles handed over to the grid.

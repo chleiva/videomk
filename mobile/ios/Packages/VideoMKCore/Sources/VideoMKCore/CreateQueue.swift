@@ -56,6 +56,11 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     public var videoID: String?
     public var firstVideo: Bool
     public var note: String?
+    /// R315 (Android R253): whole phone videos of the request that have no library id yet (still uploading or being prepared). The request waits on the phone and generate is sent when none is left.
+    /// Optional: an older saved request has none.
+    public var waits: [MediaWait]?
+    /// R315: what the card says while the request waits for its videos.
+    public var videoNote: VideoNote?
 
     public init(id: String = UUID().uuidString, owner: String? = nil, brief: String, shownTitle: String? = nil, options: CreateOptions, files: [QueuedFile] = [], library: [String] = [], choices: [String: LibraryChoice] = [:], intake: [String: String]? = nil,
                 deckID: String? = nil, deckPrompt: String? = nil, deckSendsMinutes: Bool = true, dictation: [String] = [], clips: [String] = [], priceToken: String? = nil, createdAt: Date = .now, status: QueueStatus = .waiting) {
@@ -65,15 +70,20 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     }
 
     public var filesDone: Int { files.filter { $0.serverID != nil }.count }
+    /// R315: the card of a request whose photos are up and whose videos are not: their share, or what holds them.
+    var videoState: PendingVideo.State? {
+        guard !(waits ?? []).isEmpty, let videoNote else { return nil }
+        switch videoNote { case .uploading(let p): return .uploadingVideos(percent: p); case .wifi: return .waitingWifi; case .offline: return .paused }
+    }
     public var filesLeft: Bool { files.contains { $0.serverID == nil } }
 
     /// What the Videos card shows for this request.
     public func toPending() -> PendingVideo {
         let state: PendingVideo.State
         switch status {
-        case .waiting: state = (!files.isEmpty && filesLeft && filesDone > 0) ? .uploading(done: filesDone, total: files.count) : .waiting
-        case .sending: state = (!files.isEmpty && filesLeft) ? .uploading(done: filesDone, total: files.count) : .sending
-        case .paused: state = .paused
+        case .waiting: state = (!files.isEmpty && filesLeft && filesDone > 0) ? .uploading(done: filesDone, total: files.count) : videoState ?? .waiting
+        case .sending: state = (!files.isEmpty && filesLeft) ? .uploading(done: filesDone, total: files.count) : videoState ?? .sending
+        case .paused: state = filesLeft ? .paused : videoState ?? .paused
         case .accepted: state = .accepted(videoID: videoID ?? "")
         case .failed: state = .failed(message ?? "")
         }
@@ -247,12 +257,16 @@ public actor CreateQueueRunner {
     private let parallelFiles: Int
     private let scheduler: (any CreateQueueScheduling)?
     private let notifier: (any CreateQueueNotifying)?
+    /// R315: the whole phone videos a request may be waiting for, and how often their state is looked at while it waits.
+    private let media: (any MediaSource)?
+    private let waitPoll: Duration
     private var listener: (@Sendable (QueueEvent) -> Void)?
     private var running: [String: Task<QueueRunResult, Never>] = [:]
 
     public init(store: any CreateQueueStore, transport: any CreateQueueTransport, owner: @escaping @Sendable () -> String?, now: @escaping @Sendable () -> Date = { .now },
                 replayDelay: Duration = .milliseconds(1500), maxTries: Int = QueueBackoff.maxTries, parallelFiles: Int = QueueBackoff.parallelFiles,
-                scheduler: (any CreateQueueScheduling)? = nil, notifier: (any CreateQueueNotifying)? = nil) {
+                scheduler: (any CreateQueueScheduling)? = nil, notifier: (any CreateQueueNotifying)? = nil, media: (any MediaSource)? = nil, waitPoll: Duration = .seconds(2)) {
+        self.media = media; self.waitPoll = waitPoll
         self.store = store; self.transport = transport; self.owner = owner; self.now = now; self.replayDelay = replayDelay; self.maxTries = maxTries; self.parallelFiles = max(1, parallelFiles)
         self.scheduler = scheduler; self.notifier = notifier
     }
@@ -293,7 +307,10 @@ public actor CreateQueueRunner {
     public func retryNow(_ id: String) async -> QueueRunResult {
         guard var j = store.load(id) else { return .gone }
         if j.status == .accepted { return .accepted(j) }
-        if j.status == .failed { j.status = .waiting; j.attempts = 0; j.networkFailures = 0; j.nextAttemptAt = nil; j.message = nil; j.editable = false; _ = try? save(j) }
+        if j.status == .failed {
+            for w in j.waits ?? [] { await media?.retry(w) }      // R315: videos that did not upload carry on from the last part that arrived
+            j.status = .waiting; j.attempts = 0; j.networkFailures = 0; j.nextAttemptAt = nil; j.message = nil; j.editable = false; _ = try? save(j)
+        }
         return await run(id)
     }
 
@@ -306,8 +323,17 @@ public actor CreateQueueRunner {
     /// True while an unfinished request exists (the app asks iOS for a later look only then).
     public func hasUnfinished() -> Bool { jobs().contains { $0.status != .accepted && $0.status != .failed } }
 
-    /// The person removed it (or edited it back into Create): everything saved for it goes.
-    public func remove(_ id: String) { running[id]?.cancel(); store.delete(id); emit(.removed(id)) }
+    /// The person removed it (or edited it back into Create): everything saved for it goes. R315: `cancelWaits`: the videos it was still waiting for stop uploading and their transient copies on the
+    /// server go; false when the request was replaced by an edited one (that one, or the draft, has the videos now).
+    public func remove(_ id: String, cancelWaits: Bool = true) async {
+        running[id]?.cancel(); watchers[id]?.cancel()
+        let waits = cancelWaits ? store.load(id)?.waits ?? [] : []
+        store.delete(id); emit(.removed(id))
+        for w in waits { await media?.cancel(w) }
+    }
+
+    /// The ids of the whole phone videos the saved requests are waiting for (the draft never shows these as its own).
+    public func waitingVideoIDs(except: String? = nil) -> Set<String> { Set(jobs().filter { $0.id != except && $0.status != .accepted }.flatMap { ($0.waits ?? []).map(\.id) }) }
 
     /// The server lists this request's video now: the saved record has done its job.
     public func forget(_ id: String) { store.delete(id) }
@@ -332,6 +358,9 @@ public actor CreateQueueRunner {
             job = try save(job)
             job = try await uploadFiles(job)
             uploading = false
+            let videos = try await takeVideos(job)
+            job = videos.job
+            if videos.waiting { watch(id); return .retry(job, after: 2) }      // R315: generate waits for the whole videos; the watcher runs the request again when one is ready
             if job.files.isEmpty, job.library.isEmpty, job.deckID == nil, job.clips.isEmpty, job.brief.isEmpty { return fail(job, message: tr("queue.nothing_left"), editable: false, error: nil) }
             let ids = job.files.map { $0.serverID ?? "" }
             var meta: [String: PhotoMeta] = [:]
@@ -351,12 +380,62 @@ public actor CreateQueueRunner {
             return .gone
         } catch is QueueGone {
             return .gone
+        } catch let b as VideosBlocked {
+            guard let current = store.load(id) else { return .gone }
+            // R315: a video did not upload and only the person can decide: nothing is sent without it. One that can be tried again: "Try again"; one that cannot: "Edit and send again" (the person removes it there).
+            return fail(current, message: MediaWaits.failedText(b.view), editable: b.view.retryable < b.view.countFailed, error: nil)
         } catch let e as APIError {
             guard let current = store.load(id) else { return .gone }
             return handle(current, e, uploading: uploading)
         } catch {
             guard let current = store.load(id) else { return .gone }
             return handle(current, .server, uploading: uploading)
+        }
+    }
+
+    private struct VideosBlocked: Error { let view: WaitView }
+    private var watchers: [String: Task<Void, Never>] = [:]
+
+    private func videoStates(_ job: QueuedCreate) async -> [WaitState] {
+        var states: [WaitState] = []
+        for w in job.waits ?? [] { states.append(await media?.state(w) ?? .lost) }
+        return states
+    }
+
+    /// R315 (Android R253): one look at the whole phone videos the request waits for. Each one that is ready moves into the request as a library id (saved at once, so a kill never loses it) and the
+    /// phone's copy is let go; the card follows the share that is up. Nil when none is left (generate can be sent); else the request as it waits. A video that failed for good ends the wait
+    /// (`VideosBlocked`): nothing is ever sent without an attached recording.
+    private func takeVideos(_ start: QueuedCreate) async throws -> (job: QueuedCreate, waiting: Bool) {
+        var job = start
+        guard !(job.waits ?? []).isEmpty else { return (job, false) }
+        let states = await videoStates(job)
+        let (next, taken) = MediaWaits.take(job, states: states)
+        if !taken.isEmpty {
+            job = try save(next)
+            for w in taken { await media?.release(w) }
+        }
+        if (job.waits ?? []).isEmpty { if job.videoNote != nil { job.videoNote = nil; job = try save(job) }; return (job, false) }
+        let view = MediaWaits.view(states.filter { if case .ready = $0 { false } else { true } })
+        if view.blocked { job.videoNote = nil; _ = try save(job); throw VideosBlocked(view: view) }
+        job.videoNote = view.note; job.status = .waiting; job.nextAttemptAt = nil
+        return (try save(job), true)
+    }
+
+    /// While a request waits for its videos, their state is looked at every `waitPoll`: the card follows the share that is up, and the moment one is ready (or failed for good) the request runs again.
+    private func watch(_ id: String) {
+        guard watchers[id] == nil else { return }
+        watchers[id] = Task { await self.watchLoop(id) }
+    }
+
+    private func watchLoop(_ id: String) async {
+        defer { watchers[id] = nil }
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: waitPoll) } catch { return }
+            guard var job = store.load(id), job.status != .accepted, job.status != .failed, !(job.waits ?? []).isEmpty, owner() != nil else { return }
+            let states = await videoStates(job)
+            let view = MediaWaits.view(states)
+            if view.ready > 0 || view.blocked { _ = await run(id); continue }
+            if job.videoNote != view.note, running[id] == nil, store.load(id) != nil { job.videoNote = view.note; try? store.save(job); emit(.changed(job)) }
         }
     }
 
