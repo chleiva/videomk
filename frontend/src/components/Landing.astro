@@ -11,19 +11,23 @@ import { HERO, galleryFor, SAMPLES } from "../data/samples";
 import { pathForLocale, translate } from "../lib/i18n";
 import type { Locale } from "../lib/i18n";
 import { APP_PATHS, appUrl, siteUrl, tryPromptUrl } from "../lib/links";
+import { PLAN_FACTS, freeOffer, marketingParams } from "../lib/planFacts";
 const { locale } = Astro.props as { locale: Locale };
-const tr = (k: string, p?: Record<string, string | number>) => translate(k, locale, p);
+// every number a string may state comes from the generated plan facts (lib/planFacts.ts): a string asks for {welcome}, {recurring}, {k4}, {minutes}, {max}, {free}, never types one
+const facts = marketingParams(locale);
+const tr = (k: string, p?: Record<string, string | number>) => translate(k, locale, { ...facts, ...p });
 const iosUrl = (import.meta.env.PUBLIC_APP_STORE_URL as string | undefined) || "";
 const androidUrl = (import.meta.env.PUBLIC_PLAY_STORE_URL as string | undefined) || "";
 const heroPrompt = HERO.prompt ?? "";
 const gallery = galleryFor(locale);
 const url = siteUrl("/", locale);
 const ld = [
-	{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "VideoMK", applicationCategory: "MultimediaApplication", operatingSystem: "Web, iOS, Android", description: tr("landing.meta_desc"), url, image: "https://videomk.com/og.jpg", inLanguage: ["en", "es"], offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: { "@type": "Organization", name: COMPANY, url: "https://videomk.com/", logo: "https://videomk.com/icon-512.png", email: CONTACT_EMAIL } },
+	{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "VideoMK", applicationCategory: "MultimediaApplication", operatingSystem: ["Web", ...(iosUrl ? ["iOS"] : []), ...(androidUrl ? ["Android"] : [])].join(", "), description: tr("landing.meta_desc"), url, image: "https://videomk.com/og.jpg", inLanguage: ["en", "es"], offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: { "@type": "Organization", name: COMPANY, url: "https://videomk.com/", logo: "https://videomk.com/icon-512.png", email: CONTACT_EMAIL } },
 	{ "@context": "https://schema.org", "@type": "VideoObject", name: HERO.title[locale], description: HERO.description[locale], thumbnailUrl: `https://videomk.com${HERO.poster}`, uploadDate: "2026-11-26", duration: `PT${HERO.seconds}S`, contentUrl: `https://videomk.com${HERO.file}` },
 ];
 const formats = [["wide", 16, 9], ["tall", 9, 16], ["square", 1, 1], ["portrait", 4, 5]] as const;
-const features = [["voice", "voice"], ["media", "media"], ["clips", "clips"], ["edit", "edit"], ["captions", "cap"], ["devices", "apps"]] as const;
+// "Web and mobile" is only said when a store link exists (the build sets PUBLIC_APP_STORE_URL / PUBLIC_PLAY_STORE_URL); otherwise the tile says what is true today: it runs in the browser
+const features = [["voice", "voice"], ["media", "media"], ["clips", "clips"], ["edit", "edit"], ["captions", "cap"], ["devices", iosUrl || androidUrl ? "apps" : "web"]] as const;
 const faq = ["own", "lang", "photos", "google", "cost"] as const;
 ---
 <MarketingLayout title={tr("landing.meta_title")} description={tr("landing.meta_desc")} locale={locale} alternates={true}>
@@ -132,7 +136,7 @@ const faq = ["own", "lang", "photos", "google", "cost"] as const;
 		<div class="mk-wrap mk-center">
 			<div class="mk-credits">
 				<h2 id="pricing-title" class="mk-h2">{tr("pricing.title")}</h2>
-				<p class="mk-sub">{tr("pricing.body")}</p>
+				<p class="mk-sub">{freeOffer(locale)}</p>
 				<a class="btn btn-primary" href={appUrl(APP_PATHS.signin)}>{tr("pricing.cta")}</a>
 			</div>
 		</div>
@@ -145,7 +149,7 @@ const faq = ["own", "lang", "photos", "google", "cost"] as const;
 				{faq.map((q) => (
 					<details>
 						<summary>{tr(`faq.q_${q}`)}</summary>
-						<p>{tr(`faq.a_${q}`)}{q === "google" && <> <a href={pathForLocale("/privacy", locale)}>{tr("footer.privacy")}</a></>}</p>
+						<p>{tr(`faq.a_${q}`)}{q === "own" && PLAN_FACTS.plans.free.watermark_forced && <> {tr("faq.a_own_mark")}</>}{q === "google" && <> <a href={pathForLocale("/privacy", locale)}>{tr("footer.privacy")}</a></>}</p>
 					</details>
 				))}
 			</div>

@@ -32,7 +32,8 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 			async function fillRail() {
 				const { getTokensIfAvailable } = await import("../lib/auth");
 				const { getWallet } = await import("../lib/api");
-				const { t } = await import("../lib/i18n");
+				const { t, getLocale } = await import("../lib/i18n");
+				const { nextFreeLine } = await import("../lib/credits");
 				const tok = await getTokensIfAvailable();
 				if (!tok) return;
 				try {
@@ -46,7 +47,7 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 					const box = document.querySelector<HTMLElement>("[data-credits]");
 					if (!w || !box) return;
 					box.querySelector("[data-credits-n]")!.textContent = w.unlimited ? t("credits.unlimited") : w.balance > 0 ? t("shell.credits_n", { n: w.balance }) : t("shell.credits_none");   // never a bare zero
-					box.querySelector("[data-credits-sub]")!.textContent = w.unlimited || !w.next_daily_at ? "" : t("shell.free_soon");
+					box.querySelector("[data-credits-sub]")!.textContent = nextFreeLine(w, t, getLocale());   // the same sentence as the Credits page (lib/credits.ts)
 					box.hidden = false;
 				};
 				void paint();

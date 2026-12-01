@@ -1,0 +1,41 @@
+{
+ "_generated": "by backend/scripts/gen_plan_facts.py from backend/lambdas/common/plans.py: do not edit by hand",
+ "credit_unit_seconds": 60,
+ "max_minutes": 12,
+ "multiplier_4k": 3,
+ "free": {
+  "welcome_credits": 2,
+  "welcome_valid_days": 30,
+  "cadence": "weekly",
+  "recurring_credits": 4
+ },
+ "plans": {
+  "free": {
+   "name": "Free",
+   "credits_per_month": 0,
+   "max_seconds": 60,
+   "max_resolution": "1080p",
+   "attachments_per_video": 30,
+   "watermark_forced": true,
+   "commercial_use": false
+  },
+  "pro": {
+   "name": "Pro",
+   "credits_per_month": 30,
+   "max_seconds": 300,
+   "max_resolution": "1080p",
+   "attachments_per_video": 200,
+   "watermark_forced": false,
+   "commercial_use": true
+  },
+  "max": {
+   "name": "Max",
+   "credits_per_month": 120,
+   "max_seconds": 720,
+   "max_resolution": "2160p",
+   "attachments_per_video": 500,
+   "watermark_forced": false,
+   "commercial_use": true
+  }
+ }
+}
