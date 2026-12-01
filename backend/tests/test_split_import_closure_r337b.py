@@ -101,7 +101,7 @@ def test_only_engine_layer_modules_import_the_render_modules():
     offenders = []
     for base, _d, files in os.walk(LAMBDAS):
         rel = os.path.relpath(base, LAMBDAS)
-        if rel.split(os.sep)[0] in ("engine", "generate_video") or "__pycache__" in base:
+        if rel.split(os.sep)[0] in ("engine", "generate_video", "lv") or "__pycache__" in base:   # (R337c: `lv` is the digest's code: its layer ships numpy, Pillow and onnxruntime, and the face finder is imported there only; tests/test_face_wiring_r337c.py proves that against the layer)
             continue
         for f in files:
             if f.endswith(".py"):
