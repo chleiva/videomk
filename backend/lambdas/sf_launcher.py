@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -765,7 +765,7 @@ def handler(event: Dict[str, Any], context: Any):
         auto_facts = price_facts or quote_api.collect_facts(user_id, options, None, pcfg)
         bal, unl = quote_api._balance(user_id, event, gate)
         auto = quote_api.resolve_auto(auto_facts, prompt, pcfg, options.get("resolution"), plan_max_minutes=quote_api.plan_max_minutes(gate), balance=bal, unlimited=unl,
-                                      deck_minutes=deck_suggested_minutes(user_id, options["deck"]) if options.get("deck") else None)   # a presentation: Auto is the deck's own length rule (deck_limits.auto_minutes), shortened to the plan and the balance; an explicit length in the request still wins
+                                      deck_minutes=deck_suggested_minutes(user_id, options["deck"]) if options.get("deck") else None, look=price_floor.class_for_request(prompt, options, pcfg))   # (R321: the same price class the quote used) a presentation: Auto is the deck's own length rule (deck_limits.auto_minutes), shortened to the plan and the balance; an explicit length in the request still wins
         if auto["reason"] in ("asked", "media", "deck"):   # nothing attached and nothing asked (or the knob is off): the length stays unset, so the server default (and the first-video rules) apply exactly as for a request without a length
             options["target_minutes"] = auto["minutes"]
 
@@ -803,6 +803,8 @@ def handler(event: Dict[str, Any], context: Any):
         options["timeline_off"] = True
     options.pop("auto_hold", None)   # never from the body: R278 decides it here (common/experimental.auto_hold): the experimental looks Auto may not pick unless the request asks for them
     hold = experimental.auto_hold(prompt, options, pcfg, look_read)
+    price_look = price_floor.class_for_request(prompt, options, pcfg, look_read, first_video=bool(fv))   # R321: the price class of this request (None = today's price; always None while the knob price_floor is off)
+    hold = price_floor.hold(price_look, options, pcfg, hold, first_video=bool(fv))   # R321: Auto is not offered a look with a floor that this request was not priced as
     if hold:
         options["auto_hold"] = hold
 
@@ -883,7 +885,7 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -893,7 +895,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)

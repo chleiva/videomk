@@ -20,7 +20,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
-from common import auto_length, deletion, digest_client, entitlements, fanout, free_grants, i18n, library, media_state as MS, plans, pricing, vidup, wallet
+from common import auto_length, deletion, digest_client, entitlements, fanout, free_grants, i18n, library, media_state as MS, plans, price_floor, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS
@@ -146,10 +146,10 @@ def _multipliers(resolution: Optional[str], cfg: Dict[str, Any]) -> Tuple[float,
     return v1, (float(cfg.get("credits_4k_multiplier", plans.KNOBS["credits_4k_multiplier"][0])) if v1 != 1 else 1.0)
 
 
-def price_of(minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], model: Optional[str] = None) -> Dict[str, Any]:
-    """THE function both the quote and Create call: the price of this video with these attachments (common/pricing.price)."""
+def price_of(minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], model: Optional[str] = None, look: Optional[str] = None) -> Dict[str, Any]:
+    """THE function both the quote and Create call: the price of this video with these attachments (common/pricing.price). R321 `look`: the request's price class (common/price_floor.class_for_request), None = today's price."""
     v1m, v2m = _multipliers(resolution, cfg)
-    return pricing.price(minutes, multiplier=v2m, v1_multiplier=v1m, n_photos=facts.photos if facts else 0, source_seconds=facts.source_seconds if facts else (), cfg=cfg, model=model)
+    return pricing.price(minutes, multiplier=v2m, v1_multiplier=v1m, n_photos=facts.photos if facts else 0, source_seconds=facts.source_seconds if facts else (), cfg=cfg, model=model, look=look)
 
 
 def _balance(user: str, event: Dict[str, Any], gate: Any) -> Tuple[Optional[int], bool]:
@@ -165,10 +165,10 @@ def _balance(user: str, event: Dict[str, Any], gate: Any) -> Tuple[Optional[int]
         return None, False
 
 
-def make_afford(facts: Facts, cfg: Dict[str, Any], resolution: Optional[str], balance: Optional[int], unlimited: bool) -> Callable[[float], Optional[str]]:
+def make_afford(facts: Facts, cfg: Dict[str, Any], resolution: Optional[str], balance: Optional[int], unlimited: bool, look: Optional[str] = None) -> Callable[[float], Optional[str]]:
     """R283: `afford(minutes)` -> None when the length can be paid, else "price_limit" (above `quote_max_credits`) or "balance". Priced with `price_of`, the function Create charges with."""
     def afford(minutes: float) -> Optional[str]:
-        r = price_of(minutes, resolution, facts, cfg)
+        r = price_of(minutes, resolution, facts, cfg, look=look)
         if r["too_big"]:
             return "price_limit"
         if not unlimited and balance is not None and balance < r["credits"]:
@@ -178,11 +178,11 @@ def make_afford(facts: Facts, cfg: Dict[str, Any], resolution: Optional[str], ba
 
 
 def resolve_auto(facts: Facts, prompt: str, cfg: Dict[str, Any], resolution: Optional[str], *, plan_max_minutes: Optional[float], balance: Optional[int], unlimited: bool,
-                 deck_minutes: Optional[float] = None) -> Dict[str, Any]:
+                 deck_minutes: Optional[float] = None, look: Optional[str] = None) -> Dict[str, Any]:
     """R283 Auto length: the recommended length for these attachments and this request (common/auto_length.recommend), priced with THE function the quote and Create share (`price_of`), so a length the balance
     cannot pay is lowered to the longest it covers (`capped_by: "balance"`). The quote and the launcher both call this, with the same facts: the number the person saw is the number Create resolves.
     `deck_minutes`: the length the deck's own rule suggests (common/deck_limits.auto_minutes), for a request with a presentation."""
-    afford = make_afford(facts, cfg, resolution, balance, unlimited)
+    afford = make_afford(facts, cfg, resolution, balance, unlimited, look)   # R321: a length the balance cannot pay AT THIS LOOK'S PRICE is lowered
     out = auto_length.recommend(photos=facts.photos, videos=facts.videos, text=str(prompt or "")[:2000], plan_max_minutes=plan_max_minutes, default_minutes=float(os.environ.get("DEFAULT_TARGET_MINUTES", "3")),
                                 cfg=cfg, understands=understand_media.enabled(cfg), afford=afford)
     if deck_minutes and out["enabled"]:
@@ -247,10 +247,13 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         return json_response(404, {"code": "attachment_not_found", "message": i18n.t("plan.quote_not_found", loc), "ids": facts.not_found[:20]})
 
     balance, unlimited = _balance(user, event, gate)
+    # R321: the price class of the request (None = today's price), from the SAME function Create asks: the chosen look (`look`, `style`) or the words of `prompt` when the app sends it. A first video is
+    # not known here; it is only ever a request with no look choice, which is priced as today on both sides.
+    look = price_floor.class_for_request(str(body.get("prompt") or ""), options, cfg)
     auto = None
     if options.pop("auto_length", False):   # R283: `target_minutes: "auto"`: the length is worked out here, from the attachments (counted, or declared while they upload) and the request text; the rest of the quote is the quote of THAT length
         auto = resolve_auto(facts, str(body.get("prompt") or ""), cfg, options.get("resolution"), plan_max_minutes=plan_max_minutes(gate), balance=balance, unlimited=unlimited,
-                            deck_minutes=sl.deck_suggested_minutes(user, options["deck"]) if options.get("deck") else None)
+                            deck_minutes=sl.deck_suggested_minutes(user, options["deck"]) if options.get("deck") else None, look=look)
         options["target_minutes"] = auto["minutes"]
 
     # the plan's limits, reported (never refused here): the same check Create runs, on a copy that has the right counts
@@ -264,7 +267,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         issues.extend(e.body(loc) for e in plans.violations(probe, gate.plan, gate.cfg, default_minutes=default_minutes, unlimited=unlimited_plan, user=user))
     minutes = float(options.get("target_minutes") or probe.get("target_minutes") or default_minutes)
     resolution = options.get("resolution") or probe.get("resolution")
-    result = price_of(minutes, resolution, facts, cfg)
+    result = price_of(minutes, resolution, facts, cfg, look=look)
     if result["too_big"]:
         return json_response(400, {"code": "quote_too_big", "message": i18n.t("plan.quote_too_big", loc), "max_credits": result["breakdown"].get("max_credits")})
     enough = True if unlimited else (None if balance is None else balance >= result["credits"])
@@ -290,6 +293,8 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
                       "photos_per_video": room, "resolutions": list(r["resolutions"]) if r is not None else None},
            "attachments": {"photos": facts.photos, "videos": len(facts.videos), "sources": len(long_minutes), **({"cached_sources": sum(1 for c in cached_flags if c)} if cached_flags is not None else {}), **({"not_ready": facts.not_ready[:20]} if facts.not_ready else {})},
            "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
+    if result.get("floor"):
+        out["price_look"] = result["floor"]["class"]   # R321: the look this price is for (absent = today's price); an app that shows it can say why the number is higher
     if auto is not None:
         out["auto"] = auto   # R283: {minutes, seconds, recommended_minutes, reason, capped_by, nudge, asked_seconds, facts}; `minutes` above is the same number
     return json_response(200, out, {"Cache-Control": "private, no-store", "Content-Language": loc, **i18n.vary_headers()})
@@ -314,15 +319,52 @@ def wants_facts(cfg: Dict[str, Any]) -> bool:
     return plans.pricing_model(cfg) == "v2"
 
 
-def price_for_create(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], token: Any, cfg: Dict[str, Any], *, now: Optional[float] = None) -> Tuple[int, Dict[str, Any]]:
+SHOWN_PREFIX = "priceshown:"   # the usage table rows of `_note_shown`: {user_id: 'priceshown:<user>', day: <fingerprint>}
+
+
+def _note_shown(user: str, result: Dict[str, Any], cfg: Dict[str, Any], now: Optional[float] = None) -> None:
+    """R321: remember that THIS person was just told THIS price for THIS request (the 409 `price_changed` carries the number and every app shows "The price is now N credits. Tap Create to go on.").
+    Kept for the life of a quote (knob quote_token_ttl_s) in the usage table. Best effort: when it cannot be written the next Create answers 409 again, never a silent charge."""
+    try:
+        from common import usage
+        t = int(time.time() if now is None else now)
+        ttl = int(cfg.get("quote_token_ttl_s", 600))
+        usage._table().put_item(Item={"user_id": SHOWN_PREFIX + user, "day": pricing.fingerprint(result), "credits": int(result["credits"]), "until": t + ttl, "ttl": t + ttl + 3600})
+    except Exception:   # noqa: BLE001
+        logger.warning("PRICE_SHOWN_NOTE_FAILED", exc_info=True)
+
+
+def _was_shown(user: str, result: Dict[str, Any], now: Optional[float] = None) -> bool:
+    """R321: did a 409 show this person at least this price for this very request (same facts, same look) within the life of a quote? Used once (the row is removed). Any problem reads as no."""
+    try:
+        from common import usage
+        key = {"user_id": SHOWN_PREFIX + user, "day": pricing.fingerprint(result)}
+        item = usage._table().get_item(Key=key).get("Item") or {}
+        ok = bool(item) and int(item.get("until") or 0) >= int(time.time() if now is None else now) and int(item.get("credits") or 0) >= int(result["credits"])
+        if ok:
+            usage._table().delete_item(Key=key)
+        return ok
+    except Exception:   # noqa: BLE001
+        logger.warning("PRICE_SHOWN_READ_FAILED", exc_info=True)
+        return False
+
+
+def price_for_create(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], token: Any, cfg: Dict[str, Any], *, now: Optional[float] = None,
+                     look: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
     """(the credits Create charges, the fields the video row keeps). Raises PriceChanged.
     The rules (docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md section 3):
       * no token: the price now (released apps; they computed it on the phone and v1 gives them the same number);
       * a valid token and the same facts: at most the quoted credits (a knob raised after the quote cannot raise it; a price that fell is charged lower);
       * a valid token and other facts, or an EXPIRED token (signature still valid): the price now when it is not above the quoted credits, else PriceChanged (nothing is charged, the app shows the new number);
-      * a token that is malformed, tampered or another account's: PriceChanged (the number the person saw cannot be trusted)."""
-    result = price_of(minutes, resolution, facts, cfg)
+      * a token that is malformed, tampered or another account's: PriceChanged (the number the person saw cannot be trusted).
+    R321 `look` (the request's price class, common/price_floor.class_for_request; None = today's price, nothing below runs): a price the FLOOR raised is only ever charged when the person saw it:
+      * the quote was for the same look (same facts): the rules above;
+      * the quote was for another look, or there is no token (the app priced it on the phone, or sent no look to the quote): 409 `price_changed` with the price (reason `changed`, or
+        `quote_required` without a token), and the price is remembered as shown (`_note_shown`); the SAME request sent again within the life of a quote is charged that price (rule `shown`).
+        Every app already answers the 409 with "The price is now N credits. Tap Create to go on." and keeps the request, so no app release is needed for the price to be honest."""
+    result = price_of(minutes, resolution, facts, cfg, look=look)
     row: Dict[str, Any] = {}
+    floored = bool(result.get("floor"))
     if token not in (None, ""):
         body, why = pricing.read_token(token, user, _mac, now=now)
         if body is None:
@@ -331,25 +373,38 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
         credits, rule = pricing.charge_for(result, body)
         if why == "expired" and rule == "quoted":   # the signature is valid, only the time has passed: a stale quote no longer pins the price, it only caps what can be charged
             credits, rule = (result["credits"], "changed_lower") if result["credits"] <= quoted else (result["credits"], "changed_higher")
+        if rule == "changed_higher" and floored and _was_shown(user, result, now):
+            credits, rule = int(result["credits"]), "shown"
         if rule == "changed_higher":
+            if floored:
+                _note_shown(user, result, cfg, now)
             raise PriceChanged(result["credits"], quoted, "expired" if why == "expired" else "changed")
         row["quoted_credits"], row["price_rule"] = quoted, rule
+    elif floored and result["credits"] > price_of(minutes, resolution, facts, cfg)["credits"]:   # no token and the floor raised the price: the phone showed today's price, so nothing is charged until the person saw this one
+        if not _was_shown(user, result, now):
+            _note_shown(user, result, cfg, now)
+            raise PriceChanged(result["credits"], None, "quote_required")
+        credits = int(result["credits"])
+        row["price_rule"] = "shown"
     else:
         credits = int(result["credits"])
-    if result["model"] == "v2" or token not in (None, "") or result["scale"] != 1:   # v1 without a token keeps its row exactly as it always was
+    if floored:
+        row.update({"price_look": result["floor"]["class"], "price_floor_by": result["floor"]["by"]})   # R321: the row says which price class it paid (compare with `look.applied`)
+    if result["model"] == "v2" or token not in (None, "") or result["scale"] != 1 or floored:   # v1 without a token keeps its row exactly as it always was
         row.update({"pricing_model": result["model"], "credit_scale": result["scale"], "net_credit_usd": float(cfg.get("net_credit_value_usd", 0.236))})
         if result["model"] == "v2":
             row["price_parts"] = ",".join(f"{p['kind']}={p['credits']}" for p in result["parts"])
     return credits, row
 
 
-def ledger_movement(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], *, video_id: str, credits: int, client_request_id: Optional[str] = None) -> Any:
+def ledger_movement(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], *, video_id: str, credits: int, client_request_id: Optional[str] = None,
+                    look: Optional[str] = None) -> Any:
     """R262: the ledger movement of a Create charge: the price lines of the SAME `price_of` the charge came from (so the receipt can say how the number was made), the video, the request id, `quoted` = the credits that
     were charged (a quoted price that fell is charged lower: the lines then add up to the price now, `committed` is what was taken). None while the ledger is off: Create is then exactly what it was."""
     from common import ledger
     if not ledger.enabled(cfg):
         return None
-    result = price_of(minutes, resolution, facts, cfg)
+    result = price_of(minutes, resolution, facts, cfg, look=look)
     mv = ledger.Movement.from_price(result, "video", video_id=video_id, client_request_id=client_request_id)
     mv.resolution = str(resolution or format_options.DEFAULT_RESOLUTION)
     return mv
@@ -366,7 +421,7 @@ def ledger_movement_retry(video_id: str, attempt: int, minutes: float, credits: 
 def retry_credits(item: Dict[str, Any], minutes: float, resolution: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> int:
     """What 'Try again' charges. v1 (and any row made under v1): the price of the length, as always. A row made under v2: what it paid, in today's ledger unit (the person accepted that price; a retry never costs more)."""
     cfg = plans.config() if cfg is None else cfg
-    if str(item.get("pricing_model") or "") == "v2" and item.get("credits_charged"):
+    if (str(item.get("pricing_model") or "") == "v2" or item.get("price_look")) and item.get("credits_charged"):   # R321: a row that paid a look's floor pays the same again, whatever the knob says now
         was = max(1, int(item.get("credit_scale") or 1))
         return max(1, int(round(float(item["credits_charged"]) * plans.credit_scale(cfg) / was)))
     return wallet.credits_for_minutes(minutes, resolution)
