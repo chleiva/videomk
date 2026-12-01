@@ -32,6 +32,7 @@ interface World {
   /** parts the library says have arrived when fresh links are asked for */ arrived?: () => number[];
   complete?: (id: string, call: number) => { status: number; body: any };
   /** milliseconds one part takes (so uploads overlap) */ slow?: number;
+  /** the browser reports no progress while a part is sent */ quiet?: boolean;
 }
 function world(w: World) {
   const log = { slots: [] as any[], puts: [] as { n: number; body: number[] }[], completes: [] as any[], links: 0, polls: 0, deletes: [] as string[][], aborted: [] as string[], urls: [] as string[] };
@@ -75,7 +76,7 @@ function world(w: World) {
         const fate = w.part ? w.part(n, attempt) : "ok";
         if (fate === "hang") return;
         this.over = true; live--;
-        this.upload.onprogress?.({ lengthComputable: true, loaded: buf.byteLength });
+        if (!w.quiet) this.upload.onprogress?.({ lengthComputable: true, loaded: buf.byteLength });
         if (fate === "drop") return this.onerror?.();
         if (fate === 403) { this.status = 403; return this.onload?.(); }
         this.status = 200; this.etag = `"e${n}"`; this.onload?.();
@@ -148,6 +149,13 @@ describe("a recording goes up whole, in parts, as a transient library video", ()
     expect(w.log.puts.map((p) => p.n)).toEqual([1, 2, 2, 3]);
     expect(w.log.slots).toHaveLength(1);
     expect(w.queue.list()[0].stage).toBe("ready");
+  });
+
+  it("the tile's number is the real share of the bytes that arrived, also where the browser reports no progress while a part is sent", async () => {
+    const w = world({ partSize: 8, quiet: true, part: (n) => (n === 3 ? "hang" : "ok") });
+    w.add(video());
+    await until(() => w.log.puts.length === 3);
+    expect(w.queue.list()[0]).toMatchObject({ stage: "uploading", pct: 80 });   // 16 of 20 bytes are there
   });
 
   it("removing a video that is going up stops its part at once and nothing is completed", async () => {

@@ -477,7 +477,12 @@ export class RawAdder {
         const base = doneBytes, t0 = this.deps.now();
         const r = await this.deps.putPart(link.url, file.slice(a, b), (loaded) => { if (this.live(e, run)) { e.item.pct = Math.max(e.item.pct, Math.min(99, Math.round(((base + loaded) / file.size) * 100))); this.emit(); } }, e.ctl.signal);
         if (!this.live(e, run)) return { ok: false, failure: rawFail("upload") };
-        if (r.ok) { e.parts.set(n, r.etag); doneBytes += b - a; ok = true; if (b - a >= SPEED_MIN_BYTES) this.deps.onSpeed?.(b - a, this.deps.now() - t0); break; }
+        if (r.ok) {
+          e.parts.set(n, r.etag); doneBytes += b - a; ok = true;
+          e.item.pct = Math.max(e.item.pct, Math.min(99, Math.round((doneBytes / file.size) * 100))); this.emit();   // a part that arrived always moves the number, also where the browser reports no progress while it sends
+          if (b - a >= SPEED_MIN_BYTES) this.deps.onSpeed?.(b - a, this.deps.now() - t0);
+          break;
+        }
         if (r.code === "aborted") return { ok: false, failure: rawFail("upload") };
         if (r.expired && refreshes < MAX_REFRESHES) {   // the link ran out anyway (a long queue): fresh links, up to MAX_REFRESHES times, then carry on from the same part
           refreshes++;
