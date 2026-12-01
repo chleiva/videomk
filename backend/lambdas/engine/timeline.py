@@ -4,6 +4,7 @@ import json
 from typing import Any, Dict, List, Sequence
 
 from . import cartoon_hero
+from . import cartoon_layout
 from . import length as length_mod
 from . import own_media
 from . import plan_langs
@@ -18,6 +19,7 @@ MIN_SCENE = 2.8
 END_HOLD = 1.4  # extra on the final scene for the outro fade
 GOP_SECONDS = 2
 RENDER_VERSION = "6"  # bump (6: the hero stage pass 2, the group centred and the guides fitted, a media scene inherits the world R274; 5: the cartoon hero stage R274 and its receded world; 4: headline motion R190, sub-pixel headline text, eased outro fade) when scene/renderer code changes: invalidates every cached segment
+CARTOON_V2_VERSION = "1"  # R306: the render version of cartoon layout + motion v2 (knob `cartoon_layout`); part of a chunk hash ONLY in a v2 timeline. Bump when v2 pixels change
 MIN_TAIL_CHUNK_S = 8.0
 
 
@@ -238,6 +240,7 @@ def build_timeline(
         "mood": plan.get("mood", "calm"),
         "captions": bool(plan.get("captions", True)),
         "language": str(plan.get("language") or "en"),   # numbers are written the way this language does (engine/numfmt.py)
+        **({"cartoon_layout": "v2"} if cartoon_layout.resolve(plan.get("cartoon_layout")) == "v2" else {}),   # R306: the cartoon layout table and motion v2 (engine/cartoon_layout.py). Written ONLY when v2, so a v1 timeline and its chunk hashes are byte for byte what they were
         "cartoon_media_layout": cartoon_hero.resolve(plan.get("cartoon_media_layout")),   # R274: how a cartoon scene stages the person's media ("hero" | "classic"): resolved ONCE here (plan knob, else CARTOON_MEDIA_LAYOUT, else hero), so a render never depends on the renderer's environment
         "sync": {"items": sync_items, "anchored": sync_anchored, "aligned_beats": sum(1 for b in beat_info if b.get("words"))},
         "duration": round(t, 4),
@@ -302,6 +305,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
             "v": RENDER_VERSION, "fps": fps, "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"),
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
+            **({"cl": "v2", "clv": CARTOON_V2_VERSION} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched
             "scenes": [_scene_fingerprint(x) for x in scenes[lo:hi]],
             "lead": _scene_fingerprint(scenes[lo - 1]) if lo > 0 else None, "outro": hi == len(scenes),
             **({"bg": timeline["background"]} if timeline.get("background") else {}),   # the animated background, when the plan has one
@@ -328,6 +332,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         "fps": timeline["fps"], "width": timeline["width"], "height": timeline["height"], "theme": timeline.get("theme", "midnight"),
         "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "scenes": sub, "lead": scenes[lo - 1] if lo > 0 else None,
         **({"cartoon_media_layout": timeline["cartoon_media_layout"]} if timeline.get("cartoon_media_layout") else {}),
+        **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
         "outro": hi == len(scenes), "duration": round(sum(float(x["duration"]) for x in sub), 6),
         **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
         **({"background": timeline["background"]} if timeline.get("background") else {}),
