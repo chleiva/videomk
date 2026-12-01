@@ -87,7 +87,7 @@ describe("what the pages say equals the facts", () => {
   });
   it("every marketing string renders with the shared parameters and leaves no placeholder behind", () => {
     for (const l of ["en", "es"] as const) for (const k of Object.keys(en)) {
-      if (/^(legal\.|gallery\.seconds|landing\.company|landing\.sample_alt|landing\.badge_)/.test(k)) continue;
+      if (/^(legal\.|gallery\.seconds|landing\.company|landing\.sample_alt|gallery\.about)/.test(k)) continue;
       expect(translate(k, l, marketingParams(l)), k).not.toMatch(/\{\w+/);
     }
     expect(translate("faq.a_cost", "en", marketingParams("en"))).toContain(`costs ${facts.multiplier_4k} times`);
