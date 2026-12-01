@@ -631,7 +631,8 @@ class BackendStack(Stack):
             # R243 spilled the planner's data about many clips to `assets/video_assets.json` (vidup.spill_assets) and R251's steps also write `assets/understood.json` and the cut moments' keys into the stored plan:
             # three exact objects, in the separate policy (a longer default policy overflows into a new resource)
             launcher_retry_policy.add_statements(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/video_assets.json", f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/understood.json",
-                                                                                                          f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/plan_r1.json"]))
+                                                                                                          f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/plan_r1.json",
+                                                                                                          f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/recording.json"]))   # R314: understand_media._keep_recording writes it (the live check found the grant missing)
             # R192 (docs/CREATE_FIRE_AND_FORGET_DESIGN.md): the launcher also runs the generate workflow's PrepareMedia steps (lambdas/prepare_media.py): it starts the analysis of a library video by the analysis
             # function's fixed NAME (the precedent of the media library) and the workflow calls the launcher by name. One variable per function and one statement, no resource. 
             analyse_name = f"videomk-{stage}-vidup-analyse"
