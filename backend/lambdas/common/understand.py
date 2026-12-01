@@ -64,15 +64,20 @@ def words_usable(doc: Any) -> bool:
             and all(isinstance(w, list) and len(w) >= 3 for w in doc["words"]))
 
 
-def recording_doc(item_id: str, item: Dict[str, Any], bucket: str, key: str, words: Dict[str, Any], digest_id: str = "", gist: str = "") -> Dict[str, Any]:
+def recording_doc(item_id: str, item: Dict[str, Any], bucket: str, key: str, words: Dict[str, Any], digest_id: str = "", gist: str = "", face: Any = None) -> Dict[str, Any]:
     """`recording.json` of a video (schema vmk.recording.v1): what the plan step needs to build a recording-led plan, kept in the video's own assets. `source` = the facts of the original AS STORED (the library item's:
     `w`/`h` are the DISPLAYED size, the container's rotation already applied; `rotation` is that rotation, for information), where it lies (`s3`), and the language spoken; `words` = [start, end, text, speaker] in source
     seconds. Pure."""
     lang = str(words.get("language") or "").split("-")[0].lower()
-    return {"schema": RECORDING_SCHEMA, "screened": True, "digest_id": str(digest_id or ""), "gist": vidup.clean_line(gist, 320),
+    from engine.split_rules import clean_face   # R337b: where the speaker's head is (found once by the digest, engine/face_box.py); a key only when there is a clean box
+    box = clean_face(face)
+    doc = {"schema": RECORDING_SCHEMA, "screened": True, "digest_id": str(digest_id or ""), "gist": vidup.clean_line(gist, 320),
             "source": {"item": str(item_id), "s3": {"bucket": str(bucket), "key": str(key)}, "duration": round(float(item.get("dur") or words.get("duration_s") or 0.0), 2), "w": int(item.get("w") or 0), "h": int(item.get("h") or 0),
                        "rotation": int(item.get("rot") or 0), "has_audio": bool(item.get("aud")), "language": lang if words.get("words") else ""},
             "words": [[float(w[0]), float(w[1]), str(w[2]), str(w[3]) if len(w) > 3 else ""] for w in words.get("words") or []]}
+    if box:
+        doc["source"]["face"] = box
+    return doc
 
 
 def weight(duration_s: float) -> float:
