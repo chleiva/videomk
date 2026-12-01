@@ -17,6 +17,10 @@ import AttachGrid from "./AttachGrid";
 import { useUploadQueue } from "./useUploadQueue";
 import { useClipUploads } from "./useClipUploads";
 import { useLibraryClips } from "./useLibraryClips";
+import { useWholeVideos } from "./useWholeVideos";
+import { wholeVideoDeps } from "../../lib/rawVideoDeps";
+import { rawContentType } from "../../lib/rawVideos";
+import { blocksCreate, libraryRidesWhole, prepareAfterCreate, routeOf, stopTitleKey, videoRoom, videosPendingExtra, wholeEntry, wholeFailureLine } from "../../lib/wholeRules";
 import { clipDeps, libraryClipDeps } from "../../lib/videoClipDeps";
 import { libraryEntry } from "../../lib/libraryClips";
 import { DEFAULT_MAX_PHOTOS, maxVideoPhotos } from "../../lib/photoLimit";
@@ -57,10 +61,10 @@ import DictationPanel from "./DictationPanel";
 import { APP_PATHS } from "../../lib/links";
 import { rememberPrompt } from "../../lib/prompts";
 import { deviceAccept } from "../../lib/upload";
-import { fromClip, fromLib, fromPhoto, fromPrep } from "../../lib/attachItems";
+import { fromClip, fromLib, fromPhoto, fromPrep, fromWhole } from "../../lib/attachItems";
 import { directDeps } from "../../lib/uploadDeps";
 import { useLocale } from "../../lib/useLocale";
-import { isVideo } from "../../lib/library";
+import { deletePhotos, isVideo } from "../../lib/library";
 import type { Photo } from "../../lib/library";
 
 const EXAMPLES = ["create.example1", "create.example2", "create.example3"];   // three (the apps show the same three); two on a short window (CSS)
@@ -73,7 +77,7 @@ type Stage =
   | { k: "form" }
   | { k: "checking" }
   | { k: "questions"; questions: Question[]; i: number; answers: Answer[] }
-  | { k: "stop"; kind: "not_supported" | "blocked" | "paused"; message?: string; suggestion?: string };
+  | { k: "stop"; kind: "not_supported" | "blocked" | "paused"; message?: string; suggestion?: string; /** R314: "needs_media" = attach your recording */ reason?: string };
 /** A My media item attached to this video. A video is made ready by the server with its first seconds and the sound switch as they are when it is attached (no question). */
 interface LibPick { id: string; thumb_url: string; kind?: "photo" | "video"; duration?: number; hasAudio?: boolean;
   /** An older 5-second copy in My media: it has nothing to prepare, so it is sent as its id, as before. */ legacy?: boolean }
@@ -179,8 +183,17 @@ export default function Composer() {
   const soundRef = useRef(true);
   const vcapsRef = useRef(vcaps); vcapsRef.current = vcaps;
   const uploaderRef = useRef(clips.uploader); uploaderRef.current = clips.uploader;
+  // R315: a video longer than the server's light threshold goes up WHOLE (a hidden "transient" My media video, in parts, never read into memory), exactly as the Android app sends it
+  const whole = useWholeVideos(vcaps?.whole, wholeVideoDeps, deletePhotos);
+  const wholeRef = useRef(whole); wholeRef.current = whole;
   const prepRef = useRef<ClipPrep | null>(null);
-  if (!prepRef.current) prepRef.current = new ClipPrep({ probe: probeVideo, trim: trimClip, canTrim: canTrimInBrowser, caps: () => vcapsRef.current!, sound: () => soundRef.current, hand: (input) => uploaderRef.current!.add(input) });
+  if (!prepRef.current) prepRef.current = new ClipPrep({
+    probe: probeVideo, trim: trimClip, canTrim: canTrimInBrowser, caps: () => vcapsRef.current!, sound: () => soundRef.current, hand: (input) => uploaderRef.current!.add(input),
+    whole: {
+      wants: (file, probe) => { const vc = vcapsRef.current; return !!vc && routeOf(vc.whole, { duration: probe.duration, typeOk: !!rawContentType(file) }, clipAllowance(vc, uploaderRef.current?.snapshot().items ?? [])) === "whole"; },
+      hand: (file, probe) => wholeRef.current.add(file, { duration: probe.duration, poster: probe.poster, aspect: probe.aspect, hasAudio: probe.hasAudio }),
+    },
+  });
   const prep = prepRef.current;
   const prepSnap = useSyncExternalStore((fn) => prep.subscribe(fn), () => prep.snapshot(), () => prep.snapshot());
   const quoteRef = useRef<QuoteClient | null>(null);
@@ -267,6 +280,9 @@ export default function Composer() {
 
   // ---- everything attached: one list, one counter, one cap (the server's number for this account, photos and videos together)
   const libChoice = (p: LibPick, on = soundOn) => ({ start: 0, sound: on && p.hasAudio !== false });
+  /** R315: a My media video longer than the light threshold is understood whole by the server (no cut is made for it here); it rides on `prepare_after_create`, as on Android. */
+  const ridesWhole = (p: LibPick) => libraryRidesWhole(vcaps ? { ...vcaps.whole, prepareAfterCreate: vcaps.prepareAfterCreate } : null, p);
+  const wholeByKey = new Map(whole.list.map((w) => [w.key, w] as const));
   const libEntry = (p: LibPick): LibraryMediaEntry => (p.kind === "video" && !p.legacy ? libraryEntry(p.id, libChoice(p), p.duration) : p.id);
   const clipByKey = new Map(clips.items.map((i) => [i.key, i] as const));
   const prepByKey = new Map(prepSnap.items.map((i: PrepItem) => [i.key, i] as const));
@@ -274,9 +290,10 @@ export default function Composer() {
   for (const i of photos.items) { const it = fromPhoto(i, previews[i.key]); if (it) byId.set(it.id, it); }
   for (const k of prep.keys()) {
     const ck = prep.clipKeyOf(k), ci: ClipItem | undefined = ck ? clipByKey.get(ck) : undefined, pi = prepByKey.get(k);
-    if (ci) byId.set(k, fromClip(ci, k)); else if (pi) byId.set(k, fromPrep(pi));
+    const wk = prep.wholeKeyOf(k), wi = wk ? wholeByKey.get(wk) : undefined;
+    if (wi) byId.set(k, fromWhole(wi, k)); else if (ci) byId.set(k, fromClip(ci, k)); else if (pi) byId.set(k, fromPrep(pi));
   }
-  for (const p of libPicks) byId.set(`l:${p.id}`, fromLib(p, lib.clips[p.id], !!vcaps));
+  for (const p of libPicks) byId.set(`l:${p.id}`, fromLib(p, lib.clips[p.id], !!vcaps && !ridesWhole(p)));
   const everything = orderItems(order, byId);
   const shown = visibleItems(everything, hidden);
   const attachedN = shown.length;
@@ -286,12 +303,16 @@ export default function Composer() {
   const libShown = libPicks.filter((p) => !hidden.has(`l:${p.id}`));
   const readyPhotoIds = photos.items.filter((i) => (i.state === "done" || i.state === "duplicate") && i.id && !hidden.has(`p:${i.key}`)).map((i) => i.id as string);
   const readyClipIds = prep.keys().flatMap((k) => { const ck = prep.clipKeyOf(k), ci = ck ? clipByKey.get(ck) : undefined; return ci && ci.state === "ready" && ci.id && !hidden.has(k) ? [ci.id] : []; });
+  // the whole videos of the draft (not the ones waiting for their Undo window to end); a ready one is a library video `{id, start: 0, sound}` in every request
+  const wholeShown = prep.keys().flatMap((k) => { const wk = prep.wholeKeyOf(k), wi = wk ? wholeByKey.get(wk) : undefined; return wi && !hidden.has(k) ? [wi] : []; });
+  const wholeEntries = wholeShown.flatMap((w) => (w.stage === "ready" && w.libraryId ? [wholeEntry(w.libraryId, soundOn, w.hasAudio)] : []));
+  const libraryAll = (): LibraryMediaEntry[] => [...libShown.map(libEntry), ...wholeEntries];
   const gateV = vcaps ? videoGate(vcaps) : null;
   const clipRoom = vcaps ? clipAllowance(vcaps, clips.items, room) : 0;
   const stripEmpty = attachedN === 0;
   const hasVideos = shown.some((i) => i.kind === "video");
   const photoCount = () => shown.length;   // the request check reads "my own pictures and videos are the brief" from the number attached
-  const briefExtra = () => (ready ? {} : { ...clipExtra(), ...(libShown.length ? { library_media: libShown.map(libEntry) } : {}) });
+  const briefExtra = () => (ready ? {} : { ...clipExtra(), ...(libraryAll().length ? { library_media: libraryAll() } : {}), ...videosPendingExtra(shown) });   // `videos_pending`: attached videos with no id yet (none while Create waits for the uploads; sent whenever the check is asked earlier)
   const totalPhotos = shown.filter((i) => i.kind === "photo").length;
   const videoCount = attachedN - totalPhotos;
   const lookCtx = useMemo(() => ({ photos: attachedN > 0, deck: deckActive }), [attachedN > 0, deckActive]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -315,7 +336,7 @@ export default function Composer() {
     for (const id of ids) {
       if (id.startsWith("p:")) removePhoto(id.slice(2));
       else if (id.startsWith("l:")) removeLib(id.slice(2));
-      else { const ck = prep.clipKeyOf(id); if (ck) clips.uploader?.remove(ck); prep.remove(id); }
+      else { const ck = prep.clipKeyOf(id), wk = prep.wholeKeyOf(id); if (ck) clips.uploader?.remove(ck); if (wk) wholeRef.current.remove(wk); prep.remove(id); }   // a whole video: its upload stops and the copy the server holds for this draft goes
     }
     setOrder((o) => o.filter((x) => !ids.includes(x)));
     setHidden((h) => { const n = new Set(h); ids.forEach((x) => n.delete(x)); return n; });
@@ -353,7 +374,7 @@ export default function Composer() {
   function addFilesNow(list: File[]) {
     if (!list.length) return;
     const r = intake(list, { room, cap: photoMax, technicalMax: DEFAULT_MAX_PHOTOS, videos: !!vcaps });
-    let vroom = vcaps && gateV?.open ? clipRoom : 0, blockedVideos = false;
+    let vroom = vcaps && gateV ? videoRoom({ wholeFile: vcaps.whole.wholeFile, gateOpen: gateV.open, gateReason: gateV.open ? undefined : gateV.reason, clipRoom, room }) : 0, blockedVideos = false;   // R315: with whole files the day's clips do not hold a video back
     const ids: string[] = [], next: Record<string, string> = {};
     let np = 0, nv = 0;
     for (const p of r.picks) {
@@ -377,7 +398,7 @@ export default function Composer() {
   function removeLib(id: string) { lib.preparer?.forget(id); setLibPicks((x) => x.filter((y) => y.id !== id)); }
   function removePhoto(key: string) { photos.queue.remove(key); const u = previews[key]; if (u) { URL.revokeObjectURL(u); setPreviews((p) => { const { [key]: _x, ...rest } = p; return rest; }); } }
   /** A picked My media video is made ready by the server at once, with its first seconds and the sound switch as it is now. */
-  function prepareLib(p: LibPick) { if (p.kind === "video" && !p.legacy) lib.preparer?.prepare(p.id, libChoice(p), p.duration); }
+  function prepareLib(p: LibPick) { if (p.kind === "video" && !p.legacy && !ridesWhole(p)) lib.preparer?.prepare(p.id, libChoice(p), p.duration); }
   function useLibrary(picked: Photo[]) {
     setPicker(false);
     const fresh = picked.filter((p) => !libPicks.some((x) => x.id === p.id)).slice(0, room);
@@ -389,12 +410,12 @@ export default function Composer() {
   function changeSound(on: boolean) {
     setSoundOn(on); soundRef.current = on;
     clips.uploader?.setSound(on);   // clips already added are sent again with the other choice
-    libPicks.forEach((p) => { if (p.kind === "video" && !p.legacy) lib.preparer?.prepare(p.id, libChoice(p, on), p.duration); });
+    libPicks.forEach((p) => { if (p.kind === "video" && !p.legacy && !ridesWhole(p)) lib.preparer?.prepare(p.id, libChoice(p, on), p.duration); });   // a whole video carries its sound choice in the request: nothing to send again
   }
   /** Try again: every item that failed and can be tried again. */
   function retryAll() {
     photos.queue.retryFailed();
-    for (const k of prep.keys()) { const ck = prep.clipKeyOf(k); if (ck) clips.uploader?.retry(ck); else prep.retry(k); }
+    for (const k of prep.keys()) { const ck = prep.clipKeyOf(k), wk = prep.wholeKeyOf(k); if (wk) whole.retry(wk); else if (ck) clips.uploader?.retry(ck); else prep.retry(k); }   // a whole video carries on from its next missing part
     libPicks.forEach((p) => lib.preparer?.retry(p.id));
   }
   useEffect(() => {   // My media videos that came from "Make a video" in My media start preparing as soon as the server's address is known
@@ -423,6 +444,17 @@ export default function Composer() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [busyTab]);
+  // R315: a whole video that cannot be used says why in ONE plain line under the prompt, once (its size or length and the most we take, or the server's own sentence); a lost connection says nothing: the tile and Try again do
+  const wholeSaid = useRef(new Set<string>());
+  useEffect(() => {
+    for (const w of wholeShown) {
+      if (w.stage !== "failed") { wholeSaid.current.delete(w.key); continue; }
+      if (wholeSaid.current.has(w.key)) continue;
+      wholeSaid.current.add(w.key);
+      const line = vcaps ? wholeFailureLine(w.failure, { bytes: w.bytes, duration: w.duration }, vcaps.whole, t) : null;
+      if (line) setHint({ text: line });
+    }
+  }, [whole.list]); // eslint-disable-line react-hooks/exhaustive-deps
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
   useEffect(() => { const up = () => setOnline(true), down = () => setOnline(false); window.addEventListener("online", up); window.addEventListener("offline", down); return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); }; }, []);
 
@@ -486,8 +518,8 @@ export default function Composer() {
   const quoteRequired = c.pricing?.quoteRequired === true;
   const declaredPhotos = shown.filter((i) => i.kind === "photo" && i.status !== "ready" && i.status !== "failed").length;
   const declaredVideos = shown.filter((i) => i.kind === "video" && i.source === "device" && i.status !== "ready" && i.status !== "failed").map((i) => i.duration ?? vcaps?.usedSeconds ?? 15);
-  const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libShown.map(libEntry), clips: readyClipIds, declaredPhotos, declaredVideos });
-  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libShown.map((p) => JSON.stringify(libEntry(p))).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(",")].join("|");
+  const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
+  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(",")].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
     qc.ask(quoteBody(quoteInput()));
@@ -542,7 +574,7 @@ export default function Composer() {
     const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : autoOn ? { ...rest, target_minutes: "auto" } : options();   // R283: Auto is resolved by the server, with the same function as the quote the token belongs to
     if (quoteOn) { try { await qc.flush(); } catch { /* the price is asked again below */ } }   // the tap must not use a price older than the screen
     const token = quoteOn ? tokenFor(qc.snapshot()) : null;
-    const sent = { ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libShown.map(libEntry), photos.queue.metaById()), ...clipExtra() }), ...dictIds.current.extra(), ...(token ? { price_token: token } : {}) };
+    const sent = { ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...(token ? { price_token: token } : {}) };
     const key = requestKey(text, sent, brief);
     if (req.current.key !== key) req.current = { key, id: newRequestId() };   // same request, same id: a retry cannot bill twice
     try {
@@ -556,10 +588,10 @@ export default function Composer() {
           return;
         }
         // 409 video_preparing / video_not_prepared: a My media video's cut was not ready (or was never asked for). Ask for each cut again, wait until it is ready, send the same request once more.
-        if (!ready && r.kind === "invalid" && (r.code === "video_preparing" || r.code === "video_not_prepared") && libShown.some((p) => p.kind === "video" && !p.legacy) && lib.preparer && attempt < 2) {
+        if (!ready && r.kind === "invalid" && (r.code === "video_preparing" || r.code === "video_not_prepared") && libShown.some((p) => p.kind === "video" && !p.legacy && !ridesWhole(p)) && lib.preparer && attempt < 2) {
           setHint({ text: t("create.lib_preparing"), soft: true });
           libShown.forEach(prepareLib);
-          const fine = await lib.preparer.reprepare(libShown.filter((p) => p.kind === "video" && !p.legacy).map((p) => p.id));
+          const fine = await lib.preparer.reprepare(libShown.filter((p) => p.kind === "video" && !p.legacy && !ridesWhole(p)).map((p) => p.id));
           if (fine) return generate(brief, attempt + 1);
           setSending(false); setHint({ text: t("create.lib_not_ready") });
           return;
@@ -596,18 +628,28 @@ export default function Composer() {
     const text = f.text.trim();
     if (!ready && !hasWords(text, shown)) { setHint({ text: t("create.need_text"), soft: true }); area.current?.focus(); return; }   // the inactive Create stays tappable: it says what is missing
     if (!ready && attachedN === 0 && text.length < 15) { setHint({ text: t("gen.more_detail") }); area.current?.focus(); return; }
+    if (!ready && wholeStops()) return;
     if (!aiConsent.isGranted && !(await askConsent())) return;   // R269: the first Create asks permission to send the request to AI services (once). Not now: nothing is sent, Create stays as it is and asks again next time
     if (flying) { setHint(null); setQueued(true); return; }
     await proceed();
   }
+  /** R315: a whole video that did not upload stops Create with one plain line: the recording is never left out silently. The person tries again or removes it. */
+  function wholeStops(): boolean {
+    if (!blocksCreate(wholeShown)) return false;
+    const bad = wholeShown.find((w) => w.stage === "failed")!;
+    const line = !bad.failure?.retry && vcaps ? wholeFailureLine(bad.failure, { bytes: bad.bytes, duration: bad.duration }, vcaps.whole, t) : null;   // one that cannot be tried again says why, then what to do
+    setQueued(false); setHint({ text: line ? `${line} ${t("cx.wf.take_out")}` : t("cx.wf.failed") });
+    return true;
+  }
   async function proceed() {
     if (!f) return;
     const text = f.text.trim();
+    if (!ready && wholeStops()) return;
     if (ready) {
       if (!enough) { setHint({ text: t("create.not_enough", { needed: credits, balance: wallet?.balance ?? 0 }), credits: true }); return; }
       await generate(); return;   // the prompt is optional with a deck; the deck is checked on the server
     }
-    if (attachedN > 0 && readyPhotoIds.length + readyClipIds.length + libShown.length === 0 && !text) { setHint({ text: t("cx.up.failed", { n: failedCount(shown) }) }); return; }   // everything failed and there are no words: nothing to make from
+    if (attachedN > 0 && readyPhotoIds.length + readyClipIds.length + libraryAll().length === 0 && !text) { setHint({ text: t("cx.up.failed", { n: failedCount(shown) }) }); return; }   // everything failed and there are no words: nothing to make from
     if (!enough) { setHint({ text: t("create.not_enough", { needed: credits, balance: wallet?.balance ?? 0 }), credits: true }); return; }
     if (!live || c.intake === false || !text) { await generate(); return; }
     setHint(null); setStage({ k: "checking" });
@@ -625,7 +667,7 @@ export default function Composer() {
     if (out.status === "ok") briefNote.current = out.note;
     if (out.status === "questions") { setOther(""); setStage({ k: "questions", questions: out.questions, i: 0, answers }); }
     else if (out.status === "ok") void generate(out.brief);
-    else setStage({ k: "stop", kind: out.status, message: out.message, suggestion: out.status === "not_supported" ? out.suggestion : undefined });
+    else setStage({ k: "stop", kind: out.status, message: out.message, suggestion: out.status === "not_supported" ? out.suggestion : undefined, reason: out.status === "not_supported" ? out.reason : undefined });
   }
   async function answer(a: Answer) {
     if (stage.k !== "questions" || !f) return;
@@ -668,7 +710,7 @@ export default function Composer() {
   const lookItems = LOOKS.map((l) => ({ id: l, label: <span className="look-item"><i className={`swatch swatch-${l}`} aria-hidden="true" />{lookLabel(l)}</span>, checked: f.look === l }));
   const wm = c.watermark;
   const quality = qualityChoices(c, f);
-  const questionTitle = stage.k === "questions" ? t("create.questions_title") : stage.k === "stop" ? (stage.kind === "paused" ? t("create.paused_title") : t("create.cant_make_title")) : "";
+  const questionTitle = stage.k === "questions" ? t("create.questions_title") : stage.k === "stop" ? t(stopTitleKey(stage.kind, stage.reason)) : "";   // R314: "Attach your recording" when the check says `reason: "needs_media"`
   const locked = sending || queued || stage.k === "checking";   // from the tap until the answer: nothing on the form can change, and it says what is happening
   const canSend = !sending && !queued && !busyDeck && stage.k === "form" && (ready ? true : hasWords(f.text, shown));   // media is enough: with an empty prompt Create makes the video from it
   const inactive = !canSend || listening;   // Create stays tappable: the tap says what is missing (opaque fill, no glow)
@@ -845,7 +887,7 @@ export default function Composer() {
           })() : (
             <div className="mt-4 space-y-4">
               <p className={`notice ${stage.kind === "paused" ? "notice-warn" : "notice-info"}`} role="alert">{stage.message || (stage.kind === "paused" ? t("create.paused_fallback") : stage.kind === "blocked" ? t("create.blocked_fallback") : t("create.unsupported_fallback"))}</p>
-              {stage.suggestion && <p className="muted">{stage.suggestion}</p>}
+              {stage.suggestion?.trim() && <p className="muted">{stage.suggestion}</p>}
               <p className="caption">{t("create.nothing_charged")}</p>
               {stage.kind !== "paused" && <button type="button" className="btn btn-primary btn-block" onClick={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }}>{t("create.edit_request")}</button>}
             </div>

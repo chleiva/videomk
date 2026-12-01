@@ -15,6 +15,8 @@ export interface Photo {
   duration?: number; hasAudio?: boolean; sound?: boolean; description?: string;
   /** Video only: stored as the person's own file, untouched (R186), and how many seconds of it a video uses. Older 5-second copies have neither. */
   original?: boolean; usedSeconds?: number;
+  /** Video only (R315): a whole video attached to ONE Create, hidden from My media (the list never returns one; the add and poll answers of its own upload do). */
+  transient?: boolean;
 }
 export type MediaItem = Photo;
 export interface KindCounts { photo: number; video: number; all: number; exact?: boolean }
@@ -54,7 +56,7 @@ export function parsePhoto(p: any): Photo | null {
   if (p.kind !== "video") return { ...base, kind: "photo" };
   const description = str(p.description)?.trim();
   const used = num(p.used_seconds);
-  return { ...base, kind: "video", duration: Math.max(0, num(p.duration)), hasAudio: p.has_audio === true, sound: p.sound === true, ...(description ? { description: description.slice(0, 300) } : {}), ...(p.original === true ? { original: true } : {}), ...(used > 0 ? { usedSeconds: used } : {}) };
+  return { ...base, kind: "video", duration: Math.max(0, num(p.duration)), hasAudio: p.has_audio === true, sound: p.sound === true, ...(description ? { description: description.slice(0, 300) } : {}), ...(p.original === true ? { original: true } : {}), ...(used > 0 ? { usedSeconds: used } : {}), ...(p.transient === true ? { transient: true } : {}) };
 }
 export const isVideo = (p: Pick<Photo, "kind">): boolean => p.kind === "video";
 

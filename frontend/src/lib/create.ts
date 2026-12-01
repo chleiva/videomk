@@ -237,7 +237,7 @@ export type Answer = { id: string; option?: string; text?: string; skip?: boolea
 export type BriefOutcome =
   | { status: "ok"; brief?: Record<string, string>; note?: string }   // note: a look that was adapted (optional; never a reason to stop)
   | { status: "questions"; questions: Question[] }
-  | { status: "not_supported"; message?: string; suggestion?: string }
+  | { status: "not_supported"; message?: string; suggestion?: string; /** R314: "needs_media" = the request is about the person's own recording and nothing is attached */ reason?: string }
   | { status: "blocked"; message?: string }
   | { status: "paused"; message?: string; retryAfter?: number };
 
@@ -249,7 +249,10 @@ export function parseBrief(httpStatus: number, body: any): BriefOutcome {
       .map((q: any) => ({ id: q.id, text: q.text, allow_other: q.allow_other === true, options: q.options.filter((o: any) => o && typeof o.id === "string" && typeof o.label === "string").slice(0, 5) }));
     if (questions.length) return { status: "questions", questions };
   }
-  if (body?.status === "not_supported") return { status: "not_supported", message: body.message, suggestion: body.suggestion };
+  if (body?.status === "not_supported") {
+    const suggestion = typeof body.suggestion === "string" && body.suggestion.trim() ? body.suggestion : undefined;   // an empty suggestion is not shown at all
+    return { status: "not_supported", message: body.message, ...(suggestion ? { suggestion } : {}), ...(body.reason === "needs_media" ? { reason: "needs_media" } : {}) };
+  }
   if (body?.status === "blocked") return { status: "blocked", message: body.message };
   const note = typeof body?.note === "string" && body.note.trim() ? { note: body.note.trim().slice(0, 300) } : {};
   if (body?.status === "ok" && body.brief && typeof body.brief === "object") return { status: "ok", brief: body.brief, ...note };

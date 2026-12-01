@@ -2,11 +2,18 @@
 // Pure parts first (caps, local pre-checks, request and answer parsing, poll schedule, wording keys), then the ClipUploader state machine whose network, hashing and clock are INJECTED
 // (ClipDeps), so the whole flow is tested without a browser or a server (videoClips.test.ts). The real network is in videoClipDeps.ts, the browser media work in localVideo.ts.
 
+import { parseWholeCaps } from "./wholeRules";
+import type { WholeCaps } from "./wholeRules";
+
 // ---------------------------------------------------------------- capabilities
 /** `capabilities.video_upload`: present only where the stack has the feature on. */
 export interface VideoUploadCaps {
   enabled: boolean; available: boolean; paused: boolean; clipsPerDay: number; clipsLeftToday: number; clipsPerVideo: number;
   maxBytes: number; usedSeconds: number; formats: string[]; apiUrl: string; requiresPlan: string | null;
+  /** R192: the server prepares a library video AFTER Create (`prepare_after_create: true` is then sent with `library_media`). */
+  prepareAfterCreate: boolean;
+  /** R315: `whole_file` and its limits: a video longer than `lightSeconds` goes up whole (lib/wholeRules.ts). */
+  whole: WholeCaps;
 }
 export const CLIP_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 export const MAX_SOURCE_SECONDS = 600;   // the video-uploads API refuses a longer file: the browser cuts the part that is used before sending, so no video is ever refused for its length
@@ -26,6 +33,7 @@ export function parseVideoUploadCaps(raw: any): VideoUploadCaps | undefined {
     enabled: true, available: raw.available === true, paused: raw.paused === true, clipsPerDay: int(raw.clips_per_day, 0), clipsLeftToday: int(raw.clips_left_today, 0),
     clipsPerVideo: int(raw.clips_per_video, 2) || 2, maxBytes: int(raw.max_bytes, 150 * 1024 * 1024) || 150 * 1024 * 1024, usedSeconds: int(raw.used_seconds, DEFAULT_USED_SECONDS) || DEFAULT_USED_SECONDS,
     formats: formats.length ? formats : [...CLIP_TYPES], apiUrl, requiresPlan: typeof raw.requires_plan === "string" && raw.requires_plan ? raw.requires_plan : null,
+    prepareAfterCreate: raw.prepare_after_create === true, whole: parseWholeCaps(raw),
   };
 }
 
