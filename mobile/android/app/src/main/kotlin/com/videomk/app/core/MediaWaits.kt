@@ -1,6 +1,7 @@
 package com.videomk.app.core
 
 import com.videomk.app.R
+import kotlinx.coroutines.flow.first
 
 /*
  * R253 (C3b): videos no longer block Create. A request can be saved while phone videos are still being cut, uploaded or prepared: each of them is a [MediaWait] of the request. The request waits on the
@@ -210,6 +211,72 @@ class AppMediaSource(
     override fun cancel(w: MediaWait) {
         when (w.kind) { MediaWait.Kind.Clip -> clips.remove(w.id); MediaWait.Kind.Whole -> raw()?.remove(w.id) }
     }
+}
+
+/**
+ * R315: a recording that is attached is never left out of the video because Create was tapped early, and the request check is never told "nothing attached" about it.
+ *  - a phone video that is still uploading or being prepared goes with the request as a [MediaWait] (R253: the saved request waits on the device and sends Create when the video is ready);
+ *  - a phone video picked a moment ago that is still being READ (its length decides between the whole upload and the clip path; it is not a tile yet, see [Arrivals]) holds Create until it is one;
+ *  - both are counted for the request check as `videos_pending`.
+ * Pure: every rule here runs in JVM tests.
+ */
+object CreateHold {
+    /** The most `videos_pending` the server takes (it reads a larger number as none, so it is capped here). */
+    const val MAX_PENDING = 100
+    /** The longest Create waits for picked videos to be read (a moment each) before the form comes back as it was, with one calm line. Only a file that never answers gets this far. */
+    const val ARRIVAL_WAIT_MILLIS = 30_000L
+
+    /**
+     * Attached and still on its way: uploading, being prepared, held by the network rule, waiting for its next automatic try, or failed in a way "Try again" can fix (it goes with the request as a wait).
+     * Not: ready (it has an id and is sent as one), failed for good, or lost.
+     */
+    fun pending(s: WaitState): Boolean = when (s) {
+        is WaitState.Busy, is WaitState.Held, is WaitState.Backoff -> true
+        is WaitState.Failed -> s.canRetry
+        is WaitState.Ready, WaitState.Lost -> false
+    }
+
+    /** `videos_pending` of the request check: the phone videos of the draft that have no id to send yet ([states]: every whole video and every clip that is not sent by id) and the picks still being read. */
+    fun videosPending(states: List<WaitState>, arriving: Int = 0): Int = (states.count { pending(it) } + arriving.coerceAtLeast(0)).coerceIn(0, MAX_PENDING)
+
+    /** Create was tapped: it holds (the form locked, "Checking your request", Cancel works) while a picked video is still being read, and goes on by itself when it is a tile. */
+    fun holds(arriving: Int): Boolean = arriving > 0
+
+    /** How a hold ends. */
+    enum class After {
+        /** The request check, then the send. */
+        Check,
+        /** No check on this server or for this request: the send. */
+        Send,
+        /** With the videos that arrived the draft is over the total of one video: the form comes back with that line. Nothing was sent. */
+        OverTotal,
+        /** A video never finished being read: the form comes back as it was with one calm line. Nothing was sent, nothing was left out. */
+        Restore,
+    }
+
+    fun after(settled: Boolean, overTotal: Boolean, willCheck: Boolean): After = when {
+        !settled -> After.Restore
+        overTotal -> After.OverTotal
+        willCheck -> After.Check
+        else -> After.Send
+    }
+}
+
+/**
+ * R315: the phone videos that were picked and are still being read: not a tile of the draft yet, so nothing else knows them. Before this, a Create tapped in that moment went out without them and the
+ * videos turned up in the NEXT draft. Counted from the pick to the moment each is a tile (or could not be read at all).
+ */
+class Arrivals {
+    private val count = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val pending: Int get() = count.value
+
+    /** [n] videos were picked: their reading starts. */
+    fun begin(n: Int) { if (n > 0) count.value += n }
+    /** The reading of [n] videos ended (always, also when it failed): each is a tile now, or was skipped. */
+    fun end(n: Int) { if (n > 0) count.value = (count.value - n).coerceAtLeast(0) }
+
+    /** Waits until nothing is being read. False when that took longer than [timeoutMillis]. */
+    suspend fun settle(timeoutMillis: Long): Boolean = pending == 0 || kotlinx.coroutines.withTimeoutOrNull(timeoutMillis) { count.first { it == 0 } } != null
 }
 
 /** R253 (C4): the server's estimate for the work after the upload, kept per video so the card can say "About 12 min left" from it (never invented: no estimate, no line). */

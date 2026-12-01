@@ -78,6 +78,7 @@
     <string name="summary_tap_hint">Tap an answer to change it.</string>
     <string name="summary_edit_request">Edit request</string>
     <string name="stop_title">We can\'t make this one</string>
+    <string name="stop_needs_media_title">Attach your recording</string>
     <string name="stop_paused_title">Creating videos is paused</string>
     <string name="stop_example">For example</string>
     <string name="stop_use_this">Use this</string>

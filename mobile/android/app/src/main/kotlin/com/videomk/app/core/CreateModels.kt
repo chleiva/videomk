@@ -169,8 +169,12 @@ sealed interface Answer {
     }
 }
 
-/** [clipIds]: the READY clips attached to the draft (same ids and cap as `generate`); `video_assets` is sent only when there are some. */
-data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList(), val clipIds: List<String> = emptyList(), val libraryVideoIds: List<String> = emptyList(), val libraryChoices: Map<String, LibraryChoice> = emptyMap()) {
+/**
+ * [clipIds]: the READY clips attached to the draft (same ids and cap as `generate`); `video_assets` is sent only when there are some.
+ * [videosPending] (R315): the attached phone videos that have no id to send yet (still uploading, being prepared or being read), so the check is never told "nothing attached" about a recording
+ * the person did attach. Sent as `videos_pending` only when there are some (0 to 100: the server reads a larger number as none).
+ */
+data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList(), val clipIds: List<String> = emptyList(), val libraryVideoIds: List<String> = emptyList(), val libraryChoices: Map<String, LibraryChoice> = emptyMap(), val videosPending: Int = 0) {
     fun toJson(): JsonObject = buildJsonObject {
         put("prompt", Brief.normalized(prompt))
         put("options", buildJsonObject {
@@ -183,6 +187,7 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
         // videos picked from My media: the server reads their stored lines (photos are only counted by media_count)
         if (libraryVideoIds.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryVideoIds, libraryChoices))
+        if (videosPending > 0) put("videos_pending", videosPending.coerceAtMost(CreateHold.MAX_PENDING))
         put("answers", JsonArray(answers.map { it.toJson() }))
     }
 }
@@ -191,7 +196,8 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
 sealed interface IntakeResult {
     data class Ok(val brief: JsonObject?) : IntakeResult
     data class Questions(val questions: List<Question>) : IntakeResult
-    data class NotSupported(val message: String?, val suggestion: String?) : IntakeResult
+    /** [reason] (R314, optional): why, when the server names it. Only `needs_media` today (the request is about the person's own recording or photos and nothing is attached); null from an older server. */
+    data class NotSupported(val message: String?, val suggestion: String?, val reason: String? = null) : IntakeResult
     data class Blocked(val message: String?) : IntakeResult
     data class Paused(val message: String, val retryAfterSeconds: Int?) : IntakeResult
 
@@ -205,7 +211,7 @@ sealed interface IntakeResult {
                     if (opts.isEmpty()) null else Question(id, q.str("text") ?: q.str("title") ?: "", opts.take(5), q.bool("allow_other") ?: true, q.str("helper"))
                 }
             }?.take(3)?.takeIf { it.isNotEmpty() }?.let { Questions(it) } ?: Ok(null)
-            "not_supported", "unsupported", "unsafe" -> NotSupported(o.str("message"), o.str("suggestion"))
+            "not_supported", "unsupported", "unsafe" -> NotSupported(o.str("message"), o.str("suggestion"), o.str("reason")?.trim()?.takeIf { it.isNotEmpty() })
             "blocked" -> Blocked(o.str("message"))
             else -> Ok(null)
         }

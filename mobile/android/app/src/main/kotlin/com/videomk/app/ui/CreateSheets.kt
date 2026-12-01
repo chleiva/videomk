@@ -247,7 +247,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SummaryBody(composer:
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.StopBody(composer: ComposerViewModel, stop: CreateStop) {
     val t = when (stop) {
-        is CreateStop.NotSupported -> StopText(stringResource(R.string.stop_title), stop.message, stop.suggestion, null)
+        is CreateStop.NotSupported -> StopText(stringResource(CreateErrors.notSupportedTitle(stop)), stop.message, stop.suggestion, null)   // R315: "Attach your recording" when that is all it needs
         is CreateStop.Blocked -> StopText(stringResource(R.string.stop_title), stop.message, null, null)
         is CreateStop.Paused -> StopText(CreateErrors.pausedTitle(stop.retryAfterSeconds), stop.message, null, null)
         is CreateStop.Plan -> StopText(
