@@ -43,6 +43,8 @@ data class PendingVideo(
         data object Paused : State
         /** R249 (spec 3.6): mobile data with a lot still to send: "Waiting for Wi-Fi", with one tap "Use mobile data". Goes on by itself on Wi-Fi. */
         data object WaitingWifi : State
+        /** R340: the review said the wallet cannot pay for it: "Needs N credits"; nothing was started and nothing was used. Not a failure. */
+        data class NeedsCredits(val needed: Int, val balance: Int) : State
         /** Photos going up before the video is requested. */
         data class Uploading(val done: Int, val total: Int) : State
         /** R253 (spec 3.15): [count] phone videos did not upload: the card offers Try again and "Skip them". */

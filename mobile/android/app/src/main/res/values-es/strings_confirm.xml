@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R340: la confirmación de créditos después de la primera revisión (docs/CREDIT_CONFIRM_R340.md sección 5). -->
+<resources>
+    <plurals name="create_confirm_title">
+        <item quantity="one">Este video usará %1$d crédito</item>
+        <item quantity="other">Este video usará %1$d créditos</item>
+    </plurals>
+    <string name="create_confirm_starts_in">Empieza en %1$d s</string>
+    <string name="create_confirm_paused">En pausa</string>
+    <string name="create_confirm_sr_hint">Empieza solo en %1$d segundos. Ve a un botón para pausar.</string>
+    <plurals name="create_confirm_announce">
+        <item quantity="one">Este video usará %1$d crédito. Empieza en %2$d segundos. Cancelar o Empezar ya.</item>
+        <item quantity="other">Este video usará %1$d créditos. Empieza en %2$d segundos. Cancelar o Empezar ya.</item>
+    </plurals>
+    <string name="create_confirm_extra">%1$d + %2$d por escenas extra.</string>
+    <string name="create_confirm_extra_refund">Se devuelven si no hacen falta.</string>
+    <string name="create_confirm_cancel">Cancelar</string>
+    <string name="create_confirm_pause">Pausa</string>
+    <string name="create_confirm_resume">Seguir</string>
+    <string name="create_confirm_start_now">Empezar ya</string>
+    <plurals name="create_confirm_short_title">
+        <item quantity="one">Necesitas %1$d crédito y tienes %2$d</item>
+        <item quantity="other">Necesitas %1$d créditos y tienes %2$d</item>
+    </plurals>
+    <string name="create_confirm_short_body">No se empezó nada ni se usó nada. Tu solicitud sigue ahí.</string>
+    <string name="create_confirm_short_edit">Editar solicitud</string>
+    <string name="create_confirm_short_get">Obtener créditos</string>
+    <string name="create_confirm_ready">Listo.</string>
+    <plurals name="queue_needs_credits">
+        <item quantity="one">Necesita %1$d crédito. No se empezó nada.</item>
+        <item quantity="other">Necesita %1$d créditos. No se empezó nada.</item>
+    </plurals>
+    <string name="queue_get_credits">Obtener créditos</string>
+</resources>

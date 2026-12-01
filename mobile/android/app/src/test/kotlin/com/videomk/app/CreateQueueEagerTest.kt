@@ -129,18 +129,16 @@ class CreateQueueEagerTest {
 
     // ---- 409 price_changed
 
-    @Test fun `a 409 price_changed ends the request for editing - nothing is charged, the new price is the error's`() = runBlocking<Unit> {
+    @Test fun `R340 a 409 price_changed is never Didn't finish - nothing is charged, the request is reviewed again later`() = runBlocking<Unit> {
         val (a) = draft("a.jpg")
         val r = runner()
         r.enqueueInputs(job(), listOf(QueueInput(file = a, serverId = "srvA")))
         backend.startError = ApiError.PriceChanged(12, 10, "changed")
-        val t = r.run("req-0001") as RunResult.Terminal
-        assertEquals(ApiError.PriceChanged(12, 10, "changed"), t.error)
+        val t = r.run("req-0001") as RunResult.Retry   // no reviewer here: one more try without a token, the price keeps moving, so it waits
         val j = r.job("req-0001")!!
-        assertEquals(QueueStatus.Failed, j.status); assertTrue("edit and send again: the request would be refused the same way", j.editable)
-        assertEquals("one try: it is not retried", 1, backend.startCalls.size)
-        val v = QueueVerdict.of(ApiError.PriceChanged(12, 10, "changed"), uploading = false) as QueueVerdict.Terminal
-        assertTrue(v.editable); assertTrue(v.message.contains("12"))
+        assertEquals(QueueStatus.Waiting, j.status); assertTrue(j.status != QueueStatus.Failed); assertFalse(j.editable)
+        assertEquals("the first try plus at most two silent ones", 3, backend.startCalls.size)
+        assertFalse(QueueVerdict.of(ApiError.PriceChanged(12, 10, "changed"), uploading = false) is QueueVerdict.Terminal)
     }
 
     @Test fun `a request without a token sends none - a released flow and a v1 server are exactly as before`() = runBlocking<Unit> {

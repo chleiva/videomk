@@ -76,7 +76,7 @@ class AppContainer(
             backend = { backend }, owner = { auth?.userId },
             scheduler = com.videomk.app.data.WorkQueueScheduler(appContext),
             notifier = com.videomk.app.data.SendNotifier(appContext, readyNotifier),
-        )
+        ).also { q -> q.repricer = { job -> com.videomk.app.core.Repricing.run(intake, job) } }   // R340: a 409 `price_changed` of a request nobody watches is reviewed again silently
     }
     /** R253 (C4): the server's time estimate of each video being made. */
     val etaStore: com.videomk.app.core.EtaStore by lazy { com.videomk.app.data.EtaPrefs(appContext) }

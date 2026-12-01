@@ -464,11 +464,11 @@ class AppViewModel(
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices, inputs)
         val reuse = intent.reuse(fingerprint)   // the same Create tapped again after a lost answer, a moved price or a lost connection keeps its request id (no second video, no second charge); R257
         val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices, restore = restore, inputs = inputs, priceToken = priceToken, waits = waits, phoneVideos = phoneVideos, etaSeconds = etaSeconds)
-        held += p.id
+        held += p.id; runner.holdForeground(p.id)   // R340: a 409 while Create waits goes back to Create (its confirmation shows the new number)
         val answer = kotlinx.coroutines.CompletableDeferred<SubmitOutcome>()
         val savedSignal = saved[p.id]
         viewModelScope.launch { answer.complete(send(p.id)) }   // this scope, not the caller's: the send does not depend on any screen
-        val outcome = try { kotlinx.coroutines.withTimeoutOrNull(holdMillis) { answer.await() } } finally { held -= p.id }   // from here on a failure ends on the card, not on Create
+        val outcome = try { kotlinx.coroutines.withTimeoutOrNull(holdMillis) { answer.await() } } finally { held -= p.id; runner.releaseForeground(p.id) }   // from here on a failure ends on the card, not on Create
         // R249: Create closes and the draft's files are deleted: never before the request has made its own copies of them (500 photos take a moment to copy)
         if (outcome == null) kotlinx.coroutines.withTimeoutOrNull(120_000) { savedSignal?.await() }
         if (outcome is SubmitOutcome.Offline || (outcome is SubmitOutcome.Stopped && outcome.error is ApiError.PriceChanged)) intent.keep(fingerprint, p.id) else intent.clear()   // R257: nothing was created in either case, so the same request keeps its id
@@ -523,8 +523,8 @@ class AppViewModel(
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
         val reuse = intent.reuse(fingerprint)
         val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices)
-        held += p.id; heldAwait += p.id
-        val outcome = try { send(p.id) } finally { held -= p.id; heldAwait -= p.id }
+        held += p.id; heldAwait += p.id; runner.holdForeground(p.id)
+        val outcome = try { send(p.id) } finally { held -= p.id; heldAwait -= p.id; runner.releaseForeground(p.id) }
         if (outcome is SubmitOutcome.Offline || (outcome is SubmitOutcome.Stopped && outcome.error is ApiError.PriceChanged)) intent.keep(fingerprint, p.id) else intent.clear()   // R257: nothing was created in either case, so the same request keeps its id
         return outcome
     }
