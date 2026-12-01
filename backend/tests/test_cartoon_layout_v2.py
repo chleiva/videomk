@@ -161,20 +161,23 @@ def test_the_stated_gains_single_presenter_with_a_list():
 def test_the_characters_shrink_before_the_text_does_and_a_short_card_gives_its_height_to_the_characters():
     long_pts = ["The sun warms the sea and the lakes every single day", "Warm water rises into the sky as invisible vapour", "High up the vapour cools and gathers into clouds",
                 "When the drops are heavy they fall down as rain"]
-    short = CL.layout_for(_scene(2, "text", points=POINTS[:2]), "9:16")
-    full = CL.layout_for(_scene(2, "text"), "9:16")
-    longer = CL.layout_for(_scene(2, "text", points=long_pts), "9:16")
-    assert short["fig_h"] > full["fig_h"] >= longer["fig_h"]                                       # fewer words: taller characters; more words: smaller ones
+    short = CL.layout_for(_scene(3, "text", points=POINTS[:2]), "9:16")
+    full = CL.layout_for(_scene(3, "text"), "9:16")
+    longer = CL.layout_for(_scene(3, "text", points=long_pts), "9:16")
+    assert short["arrangement"] == full["arrangement"] == "stack"
+    assert short["fig_h"] > full["fig_h"]                                                          # fewer words: taller characters
     assert short.get("boost") and short["text_size"] >= CL.GOOD_TEXT["text"]
-    v1_card = (57.6, 320.0, 1022.4, 0.402 * 1920)                                                 # the v1 card of this scene (stage plan: y 0.167 to 0.402 of a 9:16 frame)
-    assert longer["text_size"] >= CL.text_size(v1_card, HEAD, long_pts, 1.12) and longer["scale"] <= 1.0 and longer["fig_h"] >= V1["9:16"][2][0]
+    v1_card = (57.6, 320.0, 1022.4, 0.438 * 1920)                                                 # the v1 card of this scene (stage plan: y 0.167 to 0.438 of a 9:16 frame)
+    assert longer["text_size"] >= CL.text_size(v1_card, HEAD, long_pts, 1.12) and longer["scale"] <= 1.0 and longer["fig_h"] >= V1["9:16"][3][0]
     title = CL.layout_for(_scene(3, "title"), "9:16")
     assert title["fig_h"] >= 1.4 * V1["9:16"][3][0]                                                # a title over three characters: they take the room the title does not need
 
 
 def test_portrait_stacks_and_uses_the_height_it_is_not_a_shrunk_landscape_layout():
-    wide = CL.layout_for(_scene(2, "text"), "16:9")
-    tall = CL.layout_for(_scene(2, "text"), "9:16")
+    wide = CL.layout_for(_scene(3, "text"), "16:9")
+    tall = CL.layout_for(_scene(3, "text"), "9:16")
+    assert wide["arrangement"] == "beside" and CL.layout_for(_scene(2, "text"), "16:9")["arrangement"] == "flank"
+    wide = {**wide, "arrangement": "flank"}
     assert wide["arrangement"] == "flank" and tall["arrangement"] == "stack"
     fr = Frame.parse("9:16", "1080p")
     c = tall["content"]
@@ -225,12 +228,22 @@ def test_property_random_scenes_never_break_the_geometry_rules():
         top, feet = g["band"]
         boxes = [CL.figure_box(f) for f in g["figures"]]
         assert [f["character"] for f in g["figures"]] == cast                                      # screen order is the cast's order
+        depth = g["arrangement"] == "depth"
         for f, b in zip(g["figures"], boxes):
             assert b[0] >= CL.EDGE * fr.W - 1 and b[2] <= fr.W - max(fr.right_reserve, CL.EDGE * fr.W) + 1, (g["id"], b)
-            assert b[1] >= top - 1 and abs(f["ground"] - feet) < 1                                 # no head above the safe top, every foot on the line
-        for i in range(n):
-            for j in range(i + 1, n):
-                assert CL._overlap(boxes[i], boxes[j]) == 0.0
+            assert b[1] >= top - 1 and abs(f["ground"] - (feet - (CL.DEPTH_RISE * fr.H if f.get("behind") else 0.0))) < 1   # no head above the safe top, every foot on its line
+        if depth:                                                                                  # they overlap by design: exactly one in front, and no face behind its body
+            front = [f for f in g["figures"] if not f.get("behind")]
+            assert len(front) == 1 and front[0]["character"] == scene["speaker"]
+            so = front[0]["ppu"] * CH.SIZE[front[0]["character"]]
+            for f in g["figures"]:
+                if f.get("behind"):
+                    assert CL._overlap(CL.head_box(f), (front[0]["x"] - CL.BODY_HALF * so, 0, front[0]["x"] + CL.BODY_HALF * so, front[0]["ground"])) <= 1.0
+                    assert abs(f["ppu"] / front[0]["ppu"] - CL.LISTEN_K) < 1e-9
+        else:
+            for i in range(n):
+                for j in range(i + 1, n):
+                    assert CL._overlap(boxes[i], boxes[j]) == 0.0
         c = g["content"]
         if kind == "none":
             assert c is None
@@ -259,6 +272,80 @@ def test_a_backdrop_that_does_not_hold_the_feet_moves_the_cast_or_refuses():
     assert g is not None and g["side"] == "right" and all(f["x"] > 0.5 * fr.W for f in g["figures"])
     assert any("feet_off_ground" in r for r in g["repairs"])
     assert CL.layout_for(_scene(2, "text"), "16:9", True, 0.76 * fr.H, lambda x, y, ppu: False) is None   # no ground at all: None, the caller keeps v1 (whose stage plan knows this backdrop)
+
+
+# ============================================================================= 3b. portrait conversations with content: the speaker in front (depth), and the move between scenes
+def test_portrait_conversations_with_content_put_the_active_speaker_in_front_and_large():
+    """The second pass (lead, 1 Dec): speaker height and content area as shares of the frame, with the list of four points. 9:16 cannot reach 33 % of content with 40 % of speaker (the safe
+    band is 54 % of the height and 88 % of the width): there the speaker's 40 % is kept and the content is never under v1's."""
+    want = {("9:16", 2): (0.40, V1["9:16"][2][1]), ("4:5", 2): (0.40, 0.33), ("4:5", 3): (0.34, 0.33), ("1:1", 3): (0.34, 0.33)}
+    for (aspect, n), (fig, area) in want.items():
+        fr = Frame.parse(aspect, "1080p")
+        for sp in CASTS[n]:
+            g = CL.layout_for({**_scene(n, "text"), "speaker": sp}, aspect, True, 0.711 * 1920 if aspect == "9:16" else None)
+            assert g["arrangement"] == "depth" and g["strict"], (aspect, n, g["id"])
+            assert g["fig_h"] >= fig - 0.005 and _area(g["content"], fr) >= area - 0.002, (aspect, n, sp, g["fig_h"], _area(g["content"], fr))
+            assert g["text_size"] >= CL.MIN_TEXT
+            for f in g["figures"]:
+                assert CL._overlap(g["content"], CL.figure_box(f)) == 0.0
+
+
+def test_depth_every_character_keeps_its_slot_and_the_content_its_place_whoever_speaks():
+    for aspect, n in (("9:16", 2), ("4:5", 3)):
+        got = [CL.layout_for({**_scene(n, "text"), "speaker": sp}, aspect) for sp in CASTS[n]]
+        assert len({tuple(round(f["x"], 3) for f in g["figures"]) for g in got}) == 1                # the slots
+        assert len({tuple(round(v, 3) for v in g["content"]) for g in got}) == 1                     # the card
+        for g, sp in zip(got, CASTS[n]):
+            assert [f["character"] for f in g["figures"] if not f.get("behind")] == [sp]              # only the size changes: the one who speaks is in front
+
+
+def test_the_move_between_two_scenes_is_eased_never_a_snap():
+    assert CL.move_weight(0.0) == 0.0 == CL.move_weight(CL.MOVE_T0) and CL.move_weight(CL.MOVE_T0 + CL.MOVE_S) == 1.0
+    assert 0.25 <= CL.MOVE_S <= 0.4
+    ws = [CL.move_weight(i / 30.0) for i in range(30)]
+    assert all(b >= a for a, b in zip(ws, ws[1:])) and max(b - a for a, b in zip(ws, ws[1:])) < 0.2  # at 30 fps no frame takes more than a fifth of the way
+    a = CL.layout_for({**_scene(2, "text"), "speaker": "fox"}, "9:16")["figures"]
+    b = CL.layout_for({**_scene(2, "none"), "speaker": "owl"}, "9:16")["figures"]
+    assert [round(f["x"], 3) for f in CL.blend_figures(a, b, 0.0)] == [round(f["x"], 3) for f in a]
+    assert [round(f["ppu"] * f["zoom"], 6) for f in CL.blend_figures(a, b, 0.0)] == [round(f["ppu"], 6) for f in a]
+    assert all("zoom" not in f for f in CL.blend_figures(a, b, 1.0)) and CL.blend_figures(a, b, 1.0) == [dict(f) for f in b]
+    mid = CL.blend_figures(a, b, 0.5)
+    assert all(min(x["x"], y["x"]) <= m["x"] <= max(x["x"], y["x"]) for x, y, m in zip(a, b, mid))
+
+
+def test_link_tells_a_v2_scene_where_its_cast_stood_before_and_a_v1_timeline_nothing():
+    from engine import presenter_policy as pp
+    mk = lambda i, sp, extra: {"id": f"s{i}", "type": "presenter", "start": 4.0 * i, "duration": 4.0, "words": [],  # noqa: E731
+                                "props": E.sanitize({"character": sp, "cast": CASTS[2], **extra})}
+    scenes = [mk(0, "fox", {"talk": True}), mk(1, "owl", {"heading": HEAD, "points": POINTS}), mk(2, "fox", {"talk": True})]
+    pp.link(scenes, None)
+    assert all("prev_stage" not in s["props"] for s in scenes)
+    pp.link(scenes, None, stage_v2=True)
+    assert "prev_stage" not in scenes[0]["props"] and scenes[1]["props"]["prev_stage"]["character"] == "fox" and scenes[2]["props"]["prev_stage"]["points"] == POINTS
+    ctx = _ctx("9:16", "v2")
+    p = scenes[1]["props"]
+    old, new = el.layout(scenes[0]["props"], ctx), el.layout(p, ctx)
+    at = lambda lt: {f["character"]: (f["x"], f["ground"], f["ppu"] * f.get("zoom", 1.0)) for f in (el._moving(new, p, lt, ctx) if lt < CL.MOVE_T0 + CL.MOVE_S else new)["figures"]}   # noqa: E731
+    same = lambda u, v: all(abs(p_ - q_) < 1e-6 for c in u for p_, q_ in zip(u[c], v[c]))   # noqa: E731
+    assert same(at(0.0), {f["character"]: (f["x"], f["ground"], f["ppu"]) for f in old["figures"]})                   # the first frame: exactly where the scene before left them
+    assert same(at(0.7), {f["character"]: (f["x"], f["ground"], f["ppu"]) for f in new["figures"]})
+    steps = [at(i / 30.0) for i in range(22)]
+    fr = Frame.parse("9:16", "1080p")
+    for a, b in zip(steps, steps[1:]):
+        for c in a:
+            travel = abs(steps[0][c][0] - steps[-1][c][0])
+            assert abs(a[c][0] - b[c][0]) <= 0.2 * travel + 1.0 and abs(a[c][2] / b[c][2] - 1.0) < 0.12   # no frame takes more than a fifth of the way; no jump in size
+    el.release()
+    perfs = set()
+    for lt in (0.0, 0.25, 0.4, 0.55, 0.9):                                                                              # the performance is ONE for the whole scene, also during the move
+        lay = el._moving(new, p, lt, ctx) if lt < CL.MOVE_T0 + CL.MOVE_S else new
+        home = lay.get("home_lay") or lay
+        fig = home["figures"][0]
+        ch = vp.load_cached(fig["character"], 1.0, el.CAST[fig["character"]]["size"])
+        l2 = {**home, "x": fig["x"], "ppu": fig["ppu"], "ground": fig["ground"], "lift": 0.0, "side": "left"}
+        perfs.add(id(el.performance(p, 4.0, 0.0, "left", fig["character"], fig["slot"], fig["toward"], fig["content_side"], room=el.rooms(l2, fig, ch.g, 1.0, fr.W, el.CARD_PAD), geom=ch.g, style="v2")))
+    assert len(perfs) == 1
+    el.release()
 
 
 # ============================================================================= 4. the presenter element under v2

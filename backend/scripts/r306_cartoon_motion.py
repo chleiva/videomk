@@ -96,3 +96,52 @@ if __name__ == "__main__":
     elif a[0] == "curves":
         rows, perf = curves(a[1], a[2], a[3], n=int(a[4]) if len(a) > 4 else 1, mode=a[2])
         print(perf.gestures, perf.beats[:6], sorted(rows[0].keys()))
+
+
+# ----------------------------------------------------------------------------- a conversation of three scenes (speaker change, layout change), through the renderer's own cross-fade
+CONVO = [("fox", {"talk": True}, "Hello! Today we look at how rain is made."),
+         ("owl", {"heading": "How rain is made", "points": ["The sun warms the sea", "Water rises as vapour", "Clouds form and cool"]}, "First the sun warms the sea, then the water rises and clouds form."),
+         ("fox", {"heading": "How rain is made", "points": ["The sun warms the sea", "Water rises as vapour", "Clouds form and cool"], "held": True}, "And finally the drops fall. Isn't that great?")]
+
+
+def convo_timeline(aspect, mode, cast=("fox", "owl"), each=3.4, backdrop="ground_floor"):
+    from engine import align, presenter_policy as pp
+    from engine.frame import Frame
+    fr = Frame.parse(aspect, "1080p")
+    scenes = []
+    for i, (who, extra, text) in enumerate(CONVO):
+        props = hz.E.sanitize({"character": who, "cast": list(cast), "backdrop": backdrop, **extra})
+        scenes.append({"id": f"s{i}", "type": "presenter", "start": each * i, "duration": each, "props": props, "words": [list(w) for w in align.estimate_words(text, each - 0.7, lead=0.35)]})
+    pp.link(scenes, None, **({"stage_v2": True} if mode == "v2" else {}))
+    return fr, {"fps": 30, "width": fr.width, "height": fr.height, "frame": {"aspect": fr.aspect, "resolution": fr.resolution}, "theme": "sunrise", "captions": True, "outro": False,
+                "duration": each * len(scenes), "scenes": scenes, **({"cartoon_layout": "v2"} if mode == "v2" else {})}
+
+
+def convo_clip(aspect, mode, out, scale=0.6667, strip=None):
+    from engine.renderer import Renderer
+    fr, tl = convo_timeline(aspect, mode)
+    el.release()
+    r = Renderer(tl)
+    first = r._compose(0.0).convert("RGB")
+    w, h = first.size
+    w2, h2 = int(w * scale) // 2 * 2, int(h * scale) // 2 * 2
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", "30", "-i", "-", "-vf", f"scale={w2}:{h2}", "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    n_f = int(tl["duration"] * 30) - 1
+    t = time.time()
+    cut = []
+    for i in range(n_f):
+        im = r._compose(i / 30.0).convert("RGB")
+        p.stdin.write(im.tobytes())
+        if strip and 3.3 <= i / 30.0 < 4.15 and i % 2 == 0:
+            th = im.copy(); th.thumbnail((360, 360)); cut.append(th)
+    p.stdin.close(); p.wait()
+    print(f"{out} {n_f} frames {(time.time() - t) * 1000 / n_f:.0f} ms/frame {os.path.getsize(out) / 1e6:.2f} MB")
+    if strip and cut:
+        sh = Image.new("RGB", (len(cut) * cut[0].width, cut[0].height))
+        for k, im in enumerate(cut):
+            sh.paste(im, (k * im.width, 0))
+        sh.save(strip, quality=82)
+
+
+if __name__ == "__main__" and sys.argv[1] == "convo":
+    convo_clip(sys.argv[2], sys.argv[3], sys.argv[4], strip=sys.argv[5] if len(sys.argv) > 5 else None)

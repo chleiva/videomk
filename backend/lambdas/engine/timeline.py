@@ -217,7 +217,7 @@ def build_timeline(
     if any(sc["type"] == "presenter" for sc in scenes):   # presenter scenes (docs/PRESENTERS.md): each learns the words it speaks and when, for its gestures and mouth
         from . import presenter_policy
 
-        presenter_policy.link(scenes, cartoon_hero.resolve(plan.get("cartoon_media_layout")))   # (R274 pass 2: a media scene with no backdrop inherits the nearest one; the layout knob decides whether)
+        presenter_policy.link(scenes, cartoon_hero.resolve(plan.get("cartoon_media_layout")), **({"stage_v2": True} if cartoon_layout.resolve(plan.get("cartoon_layout")) == "v2" else {}))   # (R274 pass 2: a media scene with no backdrop inherits the nearest one; the layout knob decides whether)
     # the director's animated background (engine/background.py; only in a plan made with BG_ANIMATED on): each scene knows where in the loop it starts, so the
     # background flows on across scene changes and chunks instead of jumping
     bg = plan.get("background") if isinstance(plan.get("background"), dict) else None

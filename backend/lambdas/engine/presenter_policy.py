@@ -438,7 +438,10 @@ def inherit_backdrops(scenes: List[Dict[str, Any]]) -> int:
     return n
 
 
-def link(scenes: List[Dict[str, Any]], media_layout: Optional[str] = None) -> int:
+STAGE_KEYS = ("character", "side", "cast", "backdrop", "heading", "points", "chart", "talk", "ratio", "ratios", "photo", "photos", "user_clip", "image_query", "held")   # what decides a scene's layout
+
+
+def link(scenes: List[Dict[str, Any]], media_layout: Optional[str] = None, stage_v2: bool = False) -> int:
     """Timeline step (engine/timeline.py): every `presenter` scene learns the words it speaks and when (`speech`, scene time: its gestures and mouth come from them),
     whether the character walks in (`enter`: not when the scene before already showed it on the same side), a seed of its own, where in the video it starts (`at`:
     the characters' breathing, weight and rest pose run on the video's clock, so they do not jump at a cut) and, in a conversation, who spoke in the scene before
@@ -466,6 +469,9 @@ def link(scenes: List[Dict[str, Any]], media_layout: Optional[str] = None) -> in
                 pm = (prev or {}).get("props") or {}
                 if prev is None or (prev.get("type") == "presenter" and (pm.get("photo") or pm.get("photos") or pm.get("user_clip"))):
                     p["calm_hold"] = True
+            p.pop("prev_stage", None)
+            if stage_v2 and not p["enter"]:   # R306 layout v2: where the same character(s) stood in the scene before, as the props that decide a layout (the scene eases from there: presenter._draw)
+                p["prev_stage"] = {**{k: pp[k] for k in STAGE_KEYS if k in pp}, **({"image_query": "-", "asset": "-"} if (pp.get("board") or pp.get("asset")) and not (pp.get("photo") or pp.get("photos") or pp.get("user_clip")) else {})}   # (a board or a stock picture: the layout of a picture)
             p["seed"] = (zlib.crc32(str(sc.get("id", n)).encode("utf-8")) % 997) / 997.0
             p["at"] = round(float(sc.get("start") or 0.0), 4)
             p.pop("prev_speaker", None)

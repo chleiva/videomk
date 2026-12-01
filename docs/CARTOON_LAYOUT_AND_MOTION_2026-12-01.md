@@ -72,7 +72,7 @@ ground line). Whole figures stand on that line: nothing is cut by the frame, not
 **Arrangements.** `solo` (no content: the cast centred), `beside` (cast at one side, content takes the rest of the band), `flank` (cast at both sides, content between), `stack` (content
 across the top, cast in a row under it: portrait uses the height, it is not a shrunk landscape layout).
 
-**The table** (figure height as a share of the frame height; first entry preferred). 31 numbered layouts (`LAYOUT_NO`).
+**The table** (figure height as a share of the frame height; first entry preferred). 37 numbered layouts (`LAYOUT_NO`). `depth` was added in the second pass (section 11); the before and after table below is the FIRST pass, section 11 has the final numbers for conversations in the tall and square shapes.
 
 | Shape | Cast | No content | With content |
 |---|---|---|---|
@@ -80,14 +80,14 @@ across the top, cast in a row under it: portrait uses the height, it is not a sh
 | 16:9 | 2 | solo 0.64 | flank 0.56, beside 0.52 |
 | 16:9 | 3 | solo 0.60 | beside 0.54, flank 0.52 |
 | 9:16 | 1 | solo 0.52 | beside 0.40, stack 0.34 |
-| 9:16 | 2 | solo 0.50 | stack 0.29 |
-| 9:16 | 3 | solo 0.38 | stack 0.26 |
+| 9:16 | 2 | solo 0.50 | stack 0.29, depth 0.40 |
+| 9:16 | 3 | solo 0.38 | stack 0.26, depth 0.36 |
 | 1:1 | 1 | solo 0.60 | beside 0.58 |
 | 1:1 | 2 | solo 0.58 | flank 0.48, stack 0.36 |
-| 1:1 | 3 | solo 0.56 | beside 0.36, stack 0.32 |
+| 1:1 | 3 | solo 0.56 | beside 0.36, stack 0.32, depth 0.46 |
 | 4:5 | 1 | solo 0.62 | beside 0.58, stack 0.40 |
-| 4:5 | 2 | solo 0.58 | flank 0.44, stack 0.38 |
-| 4:5 | 3 | solo 0.52 | stack 0.34, beside 0.34 |
+| 4:5 | 2 | solo 0.58 | flank 0.44, stack 0.38, depth 0.46 |
+| 4:5 | 3 | solo 0.52 | stack 0.34, beside 0.34, depth 0.36 |
 
 **Other numbers.** Edge margin of a silhouette 3 % of the width (9:16: the 130 unit platform column stays free); gap between two characters 1.2 % (5 % when they talk with no content);
 gap between a character and the content 2 %; gap between content and heads 1.4 % of the height; the content ends 1.2 % above the feet line. Silhouettes are the MEASURED ones
@@ -131,8 +131,7 @@ No content (the cast talks): 16:9 57.5 / 49.2 / 49.1 % become 66 / 64 / 60 %; 9:
 Hero stage guides, wide picture: 16:9 47.7 / 32.2 / 34.7 % become 57.2 / 46.2 / 35.2 %; 9:16 22.4 / 21.3 / 23.0 % become 24.7 / 24.5 / 24.7 %; a tall clip in 9:16 with one guide: 31 %
 becomes 38 %. Screen areas unchanged.
 
-**Honest limit.** Portrait with two or three characters AND a full list gains only 2 to 14 %: the safe band of a 9:16 frame is 56 % of its height and a row of three is as wide as the frame
-allows. More would need a different staging (see "Not done").
+**First-pass limit.** Portrait with two or three characters AND a full list gained only 2 to 14 %. The second pass (section 11) changes that for two characters; three in 9:16 stay as they are, for the reason given there.
 
 Full tables: `measure_v1.csv`, `measure_v2.csv` (scratchpad, paths at the end).
 
@@ -213,13 +212,9 @@ Format as today: one SVG per piece, the pivot in `presenter.json`, drawn at the 
 * Lambda arm64 frame time and chunk cost: not measured (local numbers above).
 * Catalog backdrops with a hand-drawn ground mask: the ground check is unit tested with a synthetic mask and with the drawn ground; no catalog package was on this machine, so no still
   over a real catalog backdrop was looked at. A candidate whose feet leave the ground is refused and the v1 stage-plan layout is the last resort.
-* A cut between two layouts of the same cast (a talk scene, then a card scene) cross-fades two sizes of the same characters for 0.4 s, as the hero stage already does. Not judged in a real
-  video.
 * The text size check is an estimate (average letter width), not the renderer's own fit.
 * The plain stage (no backdrop at all) in 16:9 drew one character from the waist up (78 % of the height visible, legs under the captions); v2 draws the whole figure at 66 %. Every
   cartoon video has at least the drawn ground, so this is rare.
-* Not done: a "speaker shot" for portrait conversations with a full list (the speaker large, the listeners smaller behind); it would need the owner's view on characters changing size
-  between lines.
 * Motion was judged by instruments and by frame strips, not by a person watching the clips.
 
 ## 10. Where the evidence is
@@ -228,3 +223,59 @@ Scratchpad `/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b
 `contact_before_after_<shape>.jpg` (4 sheets), `pairs/` (108 before and after pairs), `before/` and `after/` (432 stills, `measure_v1.csv`, `measure_v2.csv`), `clips/` (4 scenes: v1, v2 and
 side by side, 7 s each), `motion/` (`plot_ines_v1_vs_v2.png`, `motion_stats.csv`, the per-frame curves), `tools/` (the scripts; also `backend/scripts/r306_cartoon_harness.py` and
 `r306_cartoon_motion.py`).
+
+## 11. Second pass (1 Dec, after the lead's review): conversations with content in the tall and square shapes
+
+Targets set by the lead for portrait with content: the active speaker at least 40 % of the frame height (cast of two) or 34 % (cast of three), content at least 33 % of the frame, no face
+under the content.
+
+**New arrangement `depth`.** The active speaker stands in front at the table's height; the listeners stand behind it at 75 % of that size (`LISTEN_K`), 1 % of the frame height higher
+on the ground (`DEPTH_RISE`) and partly behind its shoulder. Slots are spaced so that a speaker's body (44 units either side) never covers a listener's face (46 units either side). Every
+character keeps its SLOT whoever speaks and the content's rectangle is the same for every speaker (it is sized for the widest the group gets): between two lines only the SIZES change.
+A listener is never under 85 % of the smallest figure v1 drew for that cast. The speaker is drawn last, so its gestures are in front; the hands' free room (`presenter.rooms`) already keeps
+a gesture off a neighbour.
+
+**The move between scenes** (the cross-fade that was "not verified"). `presenter_policy.link` (v2 timelines only) writes into each scene the props that decided the layout of the scene
+before when the same cast was already standing there (`prev_stage`). The scene then starts with its characters exactly where they stood, holds them for 0.20 s (the renderer's 0.4 s
+cross-fade is past its middle: no double figures), and moves place and size over 0.38 s with a minimum-jerk ease (`cartoon_layout.MOVE_T0`, `MOVE_S`, `blend_figures`). The
+character is rasterised once at its final size and the drawn layer is scaled about the feet; the performance (gestures, hands' room) is the scene's own from its first frame. A change of
+speaker is the same move: the new speaker grows, the old one shrinks. Looked at frame by frame: `docs/cartoon_layout_2026-12-01/scene_change_9x16.jpg` (every second frame across a cut
+from a talk scene to a card scene). One thing visible there: for about 0.2 s a character still on its way stands over the card that is fading in.
+
+**Measured** (drawn ground; speaker height and content area as shares of the frame; "v2a" = the first pass, where it was measured; "-" = not kept):
+
+| Shape, cast, content | Speaker v1 | v2a | v2 now | Content v1 | v2a | v2 now | Layout | Targets |
+|---|---|---|---|---|---|---|---|---|
+| 9:16, 2, list | 25.7 % | 26.7 % | 40.0 % | 21.0 % | 24.0 % | 21.4 % | depth | speaker met, content not |
+| 9:16, 2, picture | 25.7 % | - | 36.8 % | 21.0 % | - | 23.0 % | depth | neither |
+| 9:16, 2, chart | 25.7 % | - | 29.0 % | 21.0 % | - | 21.9 % | stack (a chart needs 620 units of width) | neither |
+| 9:16, 3, list / picture / chart | 24.5 % | 26.0 % (list) | 26.0 % | 24.2 % | 24.6 % (list) | 24.6 % | stack | neither |
+| 4:5, 2, list or picture | 32.6 % | 44.0 % (list) | 46.0 % | 26.0 % | 28.6 % (list) | 35.5 % | depth | both met |
+| 4:5, 2, chart | 32.6 % | - | 38.6 % | 26.0 % | - | 32.4 % | depth | close (38.6 / 32.4) |
+| 4:5, 3, list or picture | 30.9 % | 31.3 % (list) | 33.4 % | 30.0 % | 32.8 % (list) | 33.7 % | depth | content met, speaker 33.4 of 34 |
+| 4:5, 3, chart | 30.9 % | - | 34.0 % | 30.0 % | - | 30.4 % | stack | speaker met |
+| 1:1, 2, list | 29.5 % | 40.3 % | 40.3 % | 22.9 % | 33.5 % | 33.5 % | flank | both met |
+| 1:1, 3, list | 28.0 % | 30.2 % | 35.8 % | 26.5 % | 31.6 % | 33.8 % | depth | both met |
+| 1:1, 3, picture | 28.0 % | - | 42.6 % | 26.5 % | - | 29.8 % | depth | speaker met |
+
+Faces under content: 0 in all 216 layouts. Hero stage (the person's photo or video) with two or three guides: unchanged in this pass (the picture stays the hero, R274).
+
+**Why 9:16 cannot meet both targets.** The safe band of a 9:16 frame is y 320 to 1365 over a backdrop (54 % of the height: platform header and corner mark above, captions and the
+platform's buttons below) and 918 units wide for characters (the 130 unit button column). A card of 33 % of the frame is 684 000 square units: beside a group it must be 669 wide over the
+whole band, which leaves 308 units for the group, and ONE character at 40 % of the height is already 300 to 370 units wide. Under a full-width card (982 wide) 33 % is 697 units of
+height, which leaves 348 units (18 %) for the characters. So with two characters the choice was the speaker at 40 % with the content at v1's size or larger (taken), and with three
+characters no arrangement gives 34 % without the content falling to 12 to 17 % (measured: depth 0.34 gives 14.5 %, a stacked row with the speaker at 0.34 gives 17.3 %; v1 has 24.2 %), so
+three stay stacked. What would unlock it, each an owner decision: (a) listeners from the waist up behind a drawn foreground edge (new artwork per backdrop: the rig can crop anywhere above
+the hands' rest height, but something must hide the cut, and legs behind the captions were refused before); (b) one caption line in portrait cartoon scenes (+76 units, 4 % of the height);
+(c) only the speaker and the one spoken to on screen while a list is shown (the third steps out).
+
+**Performance of the portrait two-shot with no content (+24 % a frame).** Profile of that frame (42 ms): background 13 ms, the drawn ground 6, the two characters 14 (turning and pasting their
+pieces 8, doubling and pasting the layers 5), captions 4, the 2x reduce 4. The characters' share grows with their PIXELS: they are 1.95 times as tall as in v1 (50 % against
+25.7 %), 3.8 times the area, and their cost goes from about 6 to 14 ms. Bringing it under 15 % means drawing them no taller than 42 % of the frame (a + b h2 fitted on the two
+measurements), which gives back a fifth of the gain the owner asked for; the only other lever is the renderer's 2x supersampling of the character layer, which is shared with every look.
+Not changed. Cost, from the per-frame numbers: +8 ms a frame here; if the arm64 render function is three times slower than this machine (an assumption: not measured) that is +24 ms a
+frame at 4 GB (USD 0.0000533 a second), so a 60 second video made ONLY of such scenes (1 800 frames) costs 43 more seconds of render: about USD 0.002. Scenes with content cost +6 to 7 %.
+The move between scenes adds one layer resize per moving character for 11 frames per scene.
+
+**Tests added**: the portrait targets above, the slots and the card fixed whoever speaks, the move (eased, monotone, exact at both ends, no frame over a fifth of the way, one performance
+for the whole scene), the link step (v2 only; a v1 timeline is untouched), property test extended to `depth`. 148 tests in the file.

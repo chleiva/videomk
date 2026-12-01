@@ -711,6 +711,11 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
     cid = fig["character"] if fig else props.get("character", DEFAULT_CHARACTER)
     if cid in _BROKEN:
         return
+    at = fig or lay                                # where it is drawn NOW (on its way from the scene before: x, ground, zoom)
+    home = lay.get("home_lay")                     # R306: the scene's own layout while the characters are still moving into it: the performance and the hands' room come from THERE (they must not change during the move)
+    if home is not None:
+        lay = home
+        fig = next((f for f in (home.get("figures") or []) if f["character"] == cid), None) if fig else None
     if fig:   # one of the figures of a conversation: its own place, and it speaks or listens
         lay = {**lay, "x": fig["x"], "ppu": fig["ppu"], "ground": fig["ground"], "lift": fig["lift"], "side": "left" if fig["content_side"] > 0 else "right"}
     # The finished picture is the canvas at half its pixel size (the renderer reduces 2x): the character is drawn at that size on its own layer and pasted doubled
@@ -724,7 +729,11 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
         if ex["alpha"] <= 0.003:
             return
         u = ch.ppu
-        x, ground = lay["x"] * k + ex["x"] * u, lay["ground"] * k
+        zoom = float(at.get("zoom") or 1.0)
+        x, ground = at["x"] * k + ex["x"] * u * zoom, at["ground"] * k
+        draw_x, draw_ground = x, ground
+        if abs(zoom - 1.0) > 0.004:                # drawn at its final size around a point that keeps the whole figure inside the canvas, then scaled about the feet
+            x, ground = min(max(x, 176 * u), cv.im.width / 2.0 - 176 * u) if cv.im.width / 2.0 > 352 * u else x, max(ground, min(366 * u, cv.im.height / 2.0 - 7 * u))
         bx0, bx1 = int(max(0, x - 175 * u)), int(min(cv.im.width // 2, x + 175 * u))
         by0, by1 = int(max(0, ground - 365 * u)), int(min(cv.im.height // 2, ground + 6 * u))
         if bx1 - bx0 < 4 or by1 - by0 < 4:
@@ -735,10 +744,14 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
         if box is None:
             return
         layer = layer.crop(box)
+        ox, oy = float(bx0 + box[0]), float(by0 + box[1])
+        if abs(zoom - 1.0) > 0.004:   # R306: on its way from the size it had in the scene before: the drawn layer is scaled about the feet (the character is rasterised once, at its final size)
+            layer = layer.resize((max(1, int(round(layer.width * zoom))), max(1, int(round(layer.height * zoom)))), Image.BILINEAR)
+            ox, oy = draw_x + (ox - x) * zoom, draw_ground + (oy - ground) * zoom
         if ex["alpha"] < 0.997:
             layer.putalpha(layer.getchannel("A").point(lambda v, a=ex["alpha"]: int(v * a)))
         big = layer.resize((layer.width * 2, layer.height * 2), Image.NEAREST)
-        cv.im.paste(big.convert("RGB"), ((bx0 + box[0]) * 2, (by0 + box[1]) * 2), big.getchannel("A"))
+        cv.im.paste(big.convert("RGB"), (int(round(ox)) * 2, int(round(oy)) * 2), big.getchannel("A"))
     except Exception as e:  # noqa: BLE001 - a character that cannot be drawn never fails a render: the card stays
         print(f"PRESENTER_DRAW_FAILED {cid} {type(e).__name__}: {str(e)[:160]}")
         _BROKEN[cid] = type(e).__name__
@@ -997,6 +1010,8 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
 
     fr = ctx.frame
     lay = layout(props, ctx)
+    if lay.get("layout_v") == "v2" and isinstance(props.get("prev_stage"), dict) and lt < CL.MOVE_T0 + CL.MOVE_S:
+        lay = _moving(lay, props, lt, ctx)   # R306: the same cast stood differently in the scene before: it eases from there, never a snap
     figures = lay.get("figures") or [None]
     ts = 1.0 if fr.landscape else min(1.12, fr.type_scale)
     backdrop = False
@@ -1015,12 +1030,12 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
             vse._draw(cv, {"catalog_id": props["backdrop"]}, lt, dur, th, ctx, treat=(lambda im: CH.calm(im, k_calm, im.width / float(cv.W))) if k_calm > 0.0 else None)
             backdrop = True
     for fig in figures:
-        x, ppu = (fig["x"], fig["ppu"]) if fig else (lay["x"], lay["ppu"])
+        x, ppu = (fig["x"], fig["ppu"] * float(fig.get("zoom") or 1.0)) if fig else (lay["x"], lay["ppu"] * float(lay.get("zoom") or 1.0))
         if not backdrop:   # a soft light where the character stands, so the figure is not floating on the gradient
             figure_h = 290.0 * ppu
             _glow(cv, x, lay["ground"] - figure_h * 0.52, figure_h * 0.50, figure_h * 0.62, th.accent[:3], 0.30)
         if lay.get("floor") is not None:   # the whole figure is in the picture: a contact shadow under the feet
-            _glow(cv, x, lay["floor"] + 4, 64 * ppu, 10 * ppu, (0, 0, 0), 0.55)
+            _glow(cv, x, (fig["ground"] if fig else lay["floor"]) + 4, 64 * ppu, 10 * ppu, (0, 0, 0), 0.55)
     rect = lay["content"]
     lc = 1e3 if props.get("held") else lt                  # what the scene before already showed is there, finished, from the first frame
     drawn = False
@@ -1039,6 +1054,24 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
             _draw_points(cv, p, rect, lc, dur, th, ts)
     for fig in sorted(figures, key=lambda f: (f is not None and f["toward"] == 0.0)):   # the speaker last: its gestures are in front of the listeners
         _draw_character(cv, props, lt, dur, lay, fig, style=CL.mode(ctx))
+
+
+def _as_figures(lay: Dict[str, Any], props: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return lay.get("figures") or [{"character": props.get("character", DEFAULT_CHARACTER), "x": lay["x"], "ppu": lay["ppu"], "ground": lay["ground"]}]
+
+
+def _moving(lay: Dict[str, Any], props: Dict[str, Any], lt: float, ctx: SceneCtx) -> Dict[str, Any]:
+    """`lay` with its characters on the way from where they stood in the scene before (`prev_stage`, written by presenter_policy.link for layout v2). Only x, ground and the drawn size move;
+    the performance, the hands' free room and the content are those of THIS scene from its first frame."""
+    try:
+        old = layout(_sanitize({**props["prev_stage"], **({"talk": True} if not any(props["prev_stage"].get(k) for k in ("heading", "points", "chart", "board", "photo", "photos", "user_clip", "image_query")) else {})}), ctx)
+    except (ValueError, KeyError, TypeError):
+        return lay
+    figs = CL.blend_figures(_as_figures(old, props["prev_stage"]), _as_figures(lay, props), CL.move_weight(lt))
+    if lay.get("figures"):
+        return {**lay, "figures": figs, "home_lay": lay}
+    f = figs[0]
+    return {**lay, "x": f["x"], "ground": f["ground"], "floor": f["ground"] if lay.get("floor") is not None else None, "zoom": f.get("zoom", 1.0), "home_lay": lay}
 
 
 def release() -> None:

@@ -48,12 +48,18 @@ def mode(ctx: Any = None) -> str:
 
 # ----------------------------------------------------------------------------- the numbers
 KINDS = ("none", "title", "text", "chart", "picture", "board")      # (the person's media: `hero_place`)
-ARRANGEMENTS = ("solo", "beside", "flank", "stack")
+ARRANGEMENTS = ("solo", "beside", "flank", "stack", "depth")
 LADDER = (1.0, 0.92, 0.84, 0.76)       # a candidate is tried at these shares of its figure height: the characters shrink before the text does
 EDGE = 0.03                             # a figure's silhouette keeps this share of the width from the frame edge
 FIG_GAP = 0.012                         # clear space between two silhouettes of a group (share of the width)
 TALK_GAP = 0.05                         # ... and in a `solo` conversation (they face each other with air between them)
 SIDE_GAP = 0.02                         # clear space between a silhouette and the content beside it (share of the width)
+LISTEN_K = 0.75                         # `depth`: a listener is drawn at this share of the speaker's size (it stands behind: smaller, a little higher, partly behind the speaker's shoulder)
+LISTEN_MIN = 0.85                       # ... and never under this share of the smallest figure v1 drew for the cast (MIN_FIG): the one who speaks is larger than v1, the ones behind may be a little smaller
+MOVE_T0, MOVE_S = 0.20, 0.38            # a scene whose cast stood differently in the scene before: the characters keep their old places for MOVE_T0 seconds (the renderer's own cross-fade of
+                                        # 0.4 s is then past its middle: no double figures), then move and change size over MOVE_S seconds, eased (minimum jerk). Never a snap
+DEPTH_RISE = 0.010                      # ... and its feet stand this share of the frame height above the feet line (further away on the ground)
+BODY_HALF, FACE_HALF = 44.0, 46.0       # drawing units per ppu: half a body at rest, half a head. `depth` spaces the slots so that a speaker's body never covers a listener's face
 GAP_Y = 0.014                           # clear space between the content and the heads under it (share of the height)
 CONTENT_X = {"16:9": 0.04, "9:16": 0.045, "1:1": 0.045, "4:5": 0.045}   # the content's own side margin (share of the width)
 BASE = 0.012                            # the content ends this share of the height above the feet line (it does not stand ON the ground)
@@ -77,14 +83,14 @@ TABLE: Dict[str, Dict[int, Dict[str, List[Tuple[str, float]]]]] = {
              2: {"none": [("solo", 0.64)], "content": [("flank", 0.56), ("beside", 0.52)]},
              3: {"none": [("solo", 0.60)], "content": [("beside", 0.54), ("flank", 0.52)]}},
     "9:16": {1: {"none": [("solo", 0.52)], "content": [("beside", 0.40), ("stack", 0.34)]},
-             2: {"none": [("solo", 0.50)], "content": [("stack", 0.29)]},
-             3: {"none": [("solo", 0.38)], "content": [("stack", 0.26)]}},
+             2: {"none": [("solo", 0.50)], "content": [("stack", 0.29), ("depth", 0.40)]},
+             3: {"none": [("solo", 0.38)], "content": [("stack", 0.26), ("depth", 0.36)]}},
     "1:1": {1: {"none": [("solo", 0.60)], "content": [("beside", 0.58)]},
             2: {"none": [("solo", 0.58)], "content": [("flank", 0.48), ("stack", 0.36)]},
-            3: {"none": [("solo", 0.56)], "content": [("beside", 0.36), ("stack", 0.32)]}},
+            3: {"none": [("solo", 0.56)], "content": [("beside", 0.36), ("stack", 0.32), ("depth", 0.46)]}},
     "4:5": {1: {"none": [("solo", 0.62)], "content": [("beside", 0.58), ("stack", 0.40)]},
-            2: {"none": [("solo", 0.58)], "content": [("flank", 0.44), ("stack", 0.38)]},
-            3: {"none": [("solo", 0.52)], "content": [("stack", 0.34), ("beside", 0.34)]}},
+            2: {"none": [("solo", 0.58)], "content": [("flank", 0.44), ("stack", 0.38), ("depth", 0.46)]},
+            3: {"none": [("solo", 0.52)], "content": [("stack", 0.34), ("beside", 0.34), ("depth", 0.36)]}},
 }
 LAYOUT_NO = {(a, n, k, arr): i + 1 for i, (a, n, k, arr) in enumerate(
     (a, n, k, arr) for a in ("16:9", "9:16", "1:1", "4:5") for n in (1, 2, 3) for k in ("none", "content") for arr, _ in TABLE[a][n][k])}
@@ -260,6 +266,32 @@ def _candidate(fr: Frame, arr: str, fig_h: float, cast: Sequence[str], speaker: 
         xs = xs_l + xs_r
         region = (r_edge + SIDE_GAP * W, top, hi - rw - SIDE_GAP * W, feet - BASE * H)
         sides = [1] * len(left) + [-1] * len(right_cast)
+    elif arr == "depth":
+        # The active speaker in front at the table's height, the listeners behind it at LISTEN_K of that, a little higher on the ground and partly behind its shoulder. Every character keeps
+        # its SLOT whoever speaks (only its size changes with the speaker), and the content's region is the same for every speaker (the widest the group gets), so nothing jumps between lines.
+        if n < 2:
+            return None
+        sz = [CH.SIZE.get(c, 1.0) for c in cast]
+        rel = [0.0]
+        for i in range(n - 1):
+            m = max(sz[i], sz[i + 1])
+            rel.append(rel[-1] + (BODY_HALF + FACE_HALF * LISTEN_K) * ppu * m)
+        xmin, xmax = 1e9, -1e9
+        for j in range(n):                                   # whoever speaks
+            for i, c in enumerate(cast):
+                l, r, _ = _sil(c, ppu * (1.0 if i == j else LISTEN_K))
+                xmin, xmax = min(xmin, rel[i] - l), max(xmax, rel[i] + r)
+        if xmax - xmin > hi - lo:
+            return None
+        if side == "right":
+            x0 = hi - xmax
+            region = (cm, top, hi - (xmax - xmin) - SIDE_GAP * W, feet - BASE * H)
+            sides = [-1] * n
+        else:
+            x0 = lo - xmin
+            region = (lo + (xmax - xmin) + SIDE_GAP * W, top, W - cm, feet - BASE * H)
+            sides = [1] * n
+        xs = [x0 + v for v in rel]
     elif arr == "stack":
         g = gap if n > 1 else 0.0
         rw = _row_w(cast, ppu, g)
@@ -277,6 +309,10 @@ def _candidate(fr: Frame, arr: str, fig_h: float, cast: Sequence[str], speaker: 
     sx = xs[cast.index(speaker)] if speaker in cast else xs[0]
     figures = [{"character": c, "x": x, "ppu": ppu, "ground": feet, "lift": 0.0, "content_side": sides[i], "slot": i, "toward": 0.0 if c == speaker else (1.0 if sx > x else -1.0)}
                for i, (c, x) in enumerate(zip(cast, xs))]
+    if arr == "depth":
+        for f in figures:
+            if f["character"] != speaker:
+                f["ppu"], f["ground"], f["behind"] = ppu * LISTEN_K, feet - DEPTH_RISE * H, True
     content: Optional[Rect] = None
     if region is not None and kind != "none":
         if region[2] - region[0] <= 0 or region[3] - region[1] <= 0:
@@ -302,14 +338,25 @@ def problems(fr: Frame, cand: Dict[str, Any], kind: str, text: Optional[Dict[str
             out.append(f"figure_outside_frame:{f['character']}")
         if b[1] < top - 0.5:
             out.append(f"head_above_safe_top:{f['character']}")
-        if abs(f["ground"] - feet) > 0.5:
+        if abs(f["ground"] - (feet - (DEPTH_RISE * H if f.get("behind") else 0.0))) > 0.5:
             out.append(f"feet_off_line:{f['character']}")
-        if on_ground is not None and not on_ground(f["x"], f["ground"], f["ppu"]):
+        if on_ground is not None and not on_ground(f["x"], feet, f["ppu"]):       # (a listener of `depth` stands 1 % higher: the ground line's own row is the one asked)
             out.append(f"feet_off_ground:{f['character']}")
-    for i in range(n):
-        for j in range(i + 1, n):
-            if _overlap(boxes[i], boxes[j]) > 0.0:
-                out.append("figures_overlap")
+    if cand["arrangement"] == "depth":                               # they overlap by design; a face is never behind the speaker's body, and a listener is never smaller than v1 drew it
+        front = [f for f in figs if not f.get("behind")]
+        for f in figs:
+            if f.get("behind"):
+                for o in front:
+                    s_o = o["ppu"] * CH.SIZE.get(o["character"], 1.0)
+                    if _overlap(head_box(f), (o["x"] - BODY_HALF * s_o, o["ground"] - CH.ABOVE.get(o["character"], CH.TALLEST) * s_o, o["x"] + BODY_HALF * s_o, o["ground"])) > 1.0:
+                        out.append(f"face_behind_speaker:{f['character']}")
+        if cand["fig_h"] * LISTEN_K < LISTEN_MIN * MIN_FIG[fr.aspect][min(3, n)] - 1e-6:
+            out.append("listener_too_small")
+    else:
+        for i in range(n):
+            for j in range(i + 1, n):
+                if _overlap(boxes[i], boxes[j]) > 0.0:
+                    out.append("figures_overlap")
     if cand["fig_h"] < MIN_FIG[fr.aspect][min(3, n)] - 1e-6:           # (always: a character is never smaller than v1 drew it)
         out.append("figure_too_small")
     c = cand.get("content")
@@ -329,7 +376,7 @@ def problems(fr: Frame, cand: Dict[str, Any], kind: str, text: Optional[Dict[str
             out.append("content_too_narrow")
         area = (c[2] - c[0]) * (c[3] - c[1]) / (W * H)
         r = cand["region"]
-        shaped = (c[2] - c[0]) * (c[3] - c[1]) < 0.98 * (r[2] - r[0]) * (r[3] - r[1])
+        shaped = kind == "chart" and (c[2] - c[0]) * (c[3] - c[1]) < 0.98 * (r[2] - r[0]) * (r[3] - r[1])
         sz = None
         if kind in ("text", "title") and text is not None:
             ts = 1.0 if fr.landscape else min(1.12, fr.type_scale)
@@ -386,7 +433,7 @@ def layout_for(scene: Dict[str, Any], aspect: str, captions: bool = True, ground
         order = 0
         for arr, fig_h in rows:
             boosts = tuple(b for b in BOOST if fig_h * b <= cap + 1e-9) if (strict and arr == "stack" and text is not None) else ()
-            for sd in (sides if arr in ("beside", "flank") or (arr == "stack" and len(cast) == 1) else sides[:1]):
+            for sd in (sides if arr in ("beside", "flank", "depth") or (arr == "stack" and len(cast) == 1) else sides[:1]):
                 for k in boosts + LADDER:
                     cand = _candidate(fr, arr, fig_h * k, cast, speaker, kind, sd, top, feet)
                     if cand is None:
@@ -430,3 +477,24 @@ def hero_place(fr: Any, shapes: Sequence[float], cast: Sequence[str], speaker: s
 
 def _area(r: Rect) -> float:
     return max(0.0, r[2] - r[0]) * max(0.0, r[3] - r[1])
+
+
+def move_weight(lt: float) -> float:
+    """0 (the characters stand as in the scene before) .. 1 (as in this scene) at scene time lt: held for MOVE_T0, then a minimum-jerk ease over MOVE_S."""
+    u = min(1.0, max(0.0, (lt - MOVE_T0) / MOVE_S))
+    return u * u * u * (u * (6.0 * u - 15.0) + 10.0)
+
+
+def blend_figures(prev: Sequence[Dict[str, Any]], cur: Sequence[Dict[str, Any]], w: float) -> List[Dict[str, Any]]:
+    """The figures of `cur` on their way from where the same characters stood in `prev`: x and ground between the two, and `zoom` = the size to draw at as a share of the figure's own ppu
+    (the character is rasterised ONCE at its final size and the drawn layer is scaled: no re-rasterising during a move). A character `prev` did not have is returned as it is."""
+    old = {f["character"]: f for f in prev}
+    out = []
+    for f in cur:
+        o = old.get(f["character"])
+        if o is None or w >= 1.0:
+            out.append(dict(f))
+            continue
+        ppu = o["ppu"] + (f["ppu"] - o["ppu"]) * w
+        out.append({**f, "x": o["x"] + (f["x"] - o["x"]) * w, "ground": o["ground"] + (f["ground"] - o["ground"]) * w, "zoom": ppu / f["ppu"]})
+    return out
