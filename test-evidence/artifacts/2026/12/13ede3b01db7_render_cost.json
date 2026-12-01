@@ -1,0 +1,17 @@
+{
+ "paper": {
+  "board_frames_s_per_video_s": 0.625,
+  "total_s_per_video_s": 0.796,
+  "mp4_kb": 277
+ },
+ "night": {
+  "board_frames_s_per_video_s": 0.572,
+  "total_s_per_video_s": 0.742,
+  "mp4_kb": 257
+ },
+ "neon": {
+  "board_frames_s_per_video_s": 0.735,
+  "total_s_per_video_s": 0.925,
+  "mp4_kb": 185
+ }
+}

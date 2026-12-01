@@ -34,9 +34,10 @@ def ease(u: float) -> float:
 
 
 class Board:
-    def __init__(self, W: int = 3840, H: int = 2160, scale: float = 1.0, seed: int = 7, paper: Tuple[int, int, int] = PAPER, origin: Tuple[float, float] = (0.0, 0.0)):
+    def __init__(self, W: int = 3840, H: int = 2160, scale: float = 1.0, seed: int = 7, paper: Tuple[int, int, int] = PAPER, origin: Tuple[float, float] = (0.0, 0.0), look: str = "paper"):
         """`origin`: where board unit (0, 0) sits inside the W x H sheet (a paper margin around the content, so a view may extend past the content's edge)."""
         self.W, self.H, self.s = W, H, scale
+        self.look = look if look in ("night", "neon") else "paper"      # R325: night and neon change the sheet's colours and (neon) add a bloom on the finished frame; paper is exactly what it always was
         self.ox, self.oy = origin
         self.RW, self.RH = int(round(W * scale)), int(round(H * scale))
         self.ink_rgb = np.zeros((self.RH, self.RW, 3), np.uint8)
@@ -54,7 +55,7 @@ class Board:
         r = np.random.default_rng(seed)
         low = r.normal(0, 1, (self.RH // 48 + 2, self.RW // 48 + 2)).astype(np.float32)
         tex = np.asarray(Image.fromarray(low).resize((self.RW, self.RH), Image.BICUBIC), np.float32)
-        self.paper = np.clip(np.array(paper, np.float32)[None, None, :] + tex[..., None] * 0.8 + 0.5, 0, 255).astype(np.uint8)
+        self.paper = np.clip(np.array(paper, np.float32)[None, None, :] + tex[..., None] * (0.8 if sum(paper) > 300 else 0.0) + 0.5, 0, 255).astype(np.uint8)
 
     # ------------------------------------------------------------------ placing
     def place(self, r: Dict[str, Any], x: float, y: float, colour: Tuple[int, int, int], t0: float, t1: float,
@@ -179,11 +180,20 @@ class Board:
         else:
             im = Image.fromarray(crop).resize((ow, oh), Image.BICUBIC if (fx1 - fx0) < ow * 1.3 else Image.LANCZOS,
                                               box=(max(0.0, bx0), max(0.0, by0), min(float(ix1 - ix0), fx1 - ix0), min(float(iy1 - iy0), fy1 - iy0)))
+        if self.look == "neon":
+            from . import looks
+
+            im = looks.glow(im, "neon")
         if not active and pos is None:
             self._still = (key, im.copy())
         if pos is not None:
             (bx, by), colour, alpha = pos
             k = ow / w
+            if self.look == "neon":
+                from . import looks
+
+                looks.tip_dot(im, ((bx - x0) * k, (by - y0) * k), colour, alpha, self.tip_k * min(ow, oh) / 1080.0 * self._tip_size)
+                return im
             draw_marker(im, ((bx - x0) * k, (by - y0) * k), colour, alpha, self.tip_k * min(ow, oh) / 1080.0 * self._tip_size)
         return im
 

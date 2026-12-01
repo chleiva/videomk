@@ -354,7 +354,7 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     try:
         plan, info = rp.build_many(recs, captions=route.get("captions"), directed_spine=edl["spine"] if edl else None, aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
                                    note=route.get("note"), default_title=i18n.t("rec.title_default", loc), trim=route.get("trim"), framing=route.get("crop"),   # R326: the typed cut and crop of the request (never a prompt)
-                                   layout=route.get("layout"), orientation=route.get("orientation"), motion=route.get("motion"), board_ask=_board_ask(route, spent))   # R337 hook: the split layout, the format wish and the panel motion (typed); the board-content call is off unless SPLIT_BOARD_MODEL=1
+                                   layout=route.get("layout"), orientation=route.get("orientation"), motion=route.get("motion"), look=route.get("look"), cutout=bool(route.get("cutout")), board_ask=_board_ask(route, spent))   # R337 hook: the split layout, the format wish and the panel motion (typed); the board-content call is off unless SPLIT_BOARD_MODEL=1
     finally:
         for part, usd in spent.items():   # what the translation cost is kept on the video even when the plan then fails
             try:

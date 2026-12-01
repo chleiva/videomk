@@ -23,6 +23,7 @@ from . import board as bd
 from . import chart_text as ct
 from . import core
 from . import hand as wr
+from . import looks
 from . import primitives as pr
 
 LINE = 22.0
@@ -202,7 +203,7 @@ FIRST_REST_S = 2.0   # the longest the pen may rest after a title drawn at once 
 
 
 def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur: float, size_units: Tuple[float, float], scale: float, load: Callable[[str], Dict[str, Any]], *,
-                  hand: str = "neat", tool: str = "marker", chalk: bool = False, camera: str = "auto", pad: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
+                  hand: str = "neat", tool: str = "marker", chalk: bool = False, look: str = "paper", camera: str = "auto", pad: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
                   frame_aspect: Optional[float] = None, tail: float = 0.0, done: Sequence[str] = (), hidden: Sequence[str] = (), t_min: float = 0.3,
                   layout_only: bool = False, tidy: bool = True, first_at: Optional[float] = None, fit: str = "content") -> Tuple[Optional[bd.Board], bd.Camera, Dict[str, Any]]:
     """-> (board, camera, report). Deterministic: the same items, anchor times, size and scale give the same board on any machine.
@@ -218,13 +219,16 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
     dur = max(2.0, dur - tail)
     items_in = centred(items_in)
     L = Layout(size_units[0], size_units[1], *weights(items_in, tall=size_units[1] >= TALL * size_units[0]))
-    b = None if layout_only else bd.Board(int(round(L.W + pad[0] + pad[2])), int(round(L.H + pad[1] + pad[3])), scale, paper=CHALK_PAPER if chalk else bd.PAPER, origin=(pad[0], pad[1]))
+    b = None if layout_only else bd.Board(int(round(L.W + pad[0] + pad[2])), int(round(L.H + pad[1] + pad[3])), scale, paper=(looks.paper_of(look) if look != "paper" else (CHALK_PAPER if chalk else bd.PAPER)), origin=(pad[0], pad[1]), look=look)
     hand_default, tool_default = hand, tool
+    n_drawn = [0]       # neon: the drawings of a board take the palette in turn
     warnings: List[str] = []
     out_size = (frame_aspect or (L.W / L.H), 1.0)
     done_ids, hidden_ids = set(done), set(hidden)
 
     def ink(name, default="black"):
+        if look != "paper":      # R325: night and neon show the plan's inks in their own colours (engine/whiteboard/looks.py)
+            return looks.ink_of(look, name or default, INKS)
         c = INKS.get(name or default, INKS["black"])
         if chalk:
             return (238, 238, 230) if (name or default) == "black" else tuple(int(v + (255 - v) * 0.45) for v in c)
@@ -782,14 +786,21 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
         if g["kind"] == "draw":
             pkg = g["pkg"]
             r = core.raster_package(pkg, g["k"] * scale, line_px=LINE * scale * (0.82 if (g["box"][3] - g["box"][1]) < 230 else 1.0))
-            b.place(r, g["box"][0], g["box"][1], ink(it.get("ink")), t0, t1)
-            if it.get("fill", True):
+            if look == "neon":    # outline only, one palette colour per drawing (an ink the plan named wins)
+                col0 = ink(it["ink"]) if it.get("ink") and it.get("ink") != "black" else looks.neon_for(g["id"], n_drawn[0])
+                n_drawn[0] += 1
+            else:
+                col0 = ink(it.get("ink"))
+            b.place(r, g["box"][0], g["box"][1], col0, t0, t1)
+            if it.get("fill", True) and look != "neon":
                 cols = pkg.get("fill_colours") or []
                 tf = t1 + 0.06
                 for fa, name in zip(r["fills"], cols):
                     name = (it.get("fill") if isinstance(it.get("fill"), str) else name)
                     if name in FILLS and (fa > 0.3).sum() > 40:
                         col = FILLS[name]
+                        if look == "night":
+                            col = looks.fill_for(look, col)
                         if chalk:
                             col = tuple(int(v * 0.8) for v in col)
                         area_u = float((fa > 0.3).sum()) / (scale * scale)
@@ -809,6 +820,10 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
             for (x0_, y0_, x1_, y1_) in g["bars"]:
                 fa = core.svg_alpha(f'<rect x="0" y="0" width="{x1_ - x0_:.1f}" height="{y1_ - y0_:.1f}" fill="#000"/>', x1_ - x0_, y1_ - y0_, scale)
                 col = FILLS["light_blue"]
+                if look == "neon":      # a bar is an outline in neon: its fill is a dim wash of the line colour
+                    col = tuple(int(v * 0.30) for v in ink(it.get("color"), "blue"))
+                elif look == "night":
+                    col = looks.fill_for(look, col)
                 d = 0.01 if o["done"] else 0.3
                 b.place_under(fa, x0_, y0_, col, tf, tf + d, opacity=0.6 if chalk else 0.92, tip_colour=tuple(int(v * 0.82) for v in col), tip_size=1.0)
                 tf += d + (0.0 if o["done"] else 0.04)
@@ -828,7 +843,12 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
             q = core.stroke_package(g["strokes"], it.get("width", 70.0), pressure=0.03)
             a = core.svg_alpha(q["ink"], q["w"], q["h"], scale)
             col = FILLS.get(it.get("color", "yellow"), FILLS["yellow"])
-            b.place_under(a, q["x"], q["y"], col, t0, t1, opacity=0.75, strokes=[s * scale for s in q["strokes"]], tip_colour=col, tip_size=1.1, width=it.get("width", 70.0) * scale)
+            hop = 0.75
+            if look == "neon":      # a highlighter on black is a soft neon band, not a pastel bar
+                col, hop = {"yellow": looks.NEON_COLOURS["yellow"], "green": looks.NEON_COLOURS["green"], "pink": looks.NEON_COLOURS["magenta"], "orange": looks.NEON_INKS["orange"]}.get(it.get("color", "yellow"), looks.NEON_COLOURS["yellow"]), 0.30
+            elif look == "night":
+                col = looks.fill_for(look, col)
+            b.place_under(a, q["x"], q["y"], col, t0, t1, opacity=hop, strokes=[s * scale for s in q["strokes"]], tip_colour=col, tip_size=1.1, width=it.get("width", 70.0) * scale)
         else:
             width = LINE * (it.get("width", 0.9))
             q = core.stroke_package(g["strokes"], width, seed=_seed(g["id"]))

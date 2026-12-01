@@ -829,7 +829,7 @@ def linked_props(props_list: List[Dict[str, Any]], sizes: List[int], ends: Optio
     `ends` (one per scene, with the scenes' `cues` in their props): the time each scene's pen may work until; given, the rests of the pen are filled with
     emphasis marks (`fill_rests`) BEFORE the boards are told about each other, so a mark is part of its board in every scene that shows it. Pure."""
     keep = lambda p: {**{k: v for k, v in p.items() if k not in ("prev", "wall", "panel", "before", "after")}, "items": _plain(p.get("items") or [])}      # noqa: E731
-    style = lambda p: {f: p[f] for f in ("hand", "tool") if f in p}      # noqa: E731
+    style = lambda p: {f: p[f] for f in ("hand", "tool", "look") if f in p}      # noqa: E731
     untied = lambda items: [{k: v for k, v in it.items() if k not in ("say", "at")} for it in items]      # noqa: E731
     boards: List[List[Dict[str, Any]]] = []
     k = 0
@@ -981,6 +981,8 @@ def settle(plan: Dict[str, Any], policy: Optional[Policy]) -> List[str]:
         sc = b.get("scene") or {}
         if sc.get("type") != "whiteboard" or not isinstance(sc.get("props"), dict):
             continue
+        if plan.get("look") in ("night", "neon"):      # R325: the video's look (paper = nothing set); engine/whiteboard/looks.py
+            sc["props"]["look"] = plan["look"]
         for k, v in retie(sc["props"], str(b.get("narration") or "")).items():
             tot[k] += v
         tot["marks_added"] += keep_busy(sc["props"], str(b.get("narration") or ""))
