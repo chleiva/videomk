@@ -913,3 +913,39 @@ def test_a_topic_video_without_own_media_is_not_touched_by_the_knob():
     ai_knobs.set({"ai_skip_encyclopedia_personal": True})
     new, fake = D.run(fx)
     assert fake.of("s1")[0]["user"] == fake_old.of("s1")[0]["user"] and _no_ids(new["plan"]) == _no_ids(old["plan"]) and "notes_skipped" not in new["research"]
+
+
+# ---------------------------------------------------------------------------------------------- 8 (F18): the clip description with an output schema
+def test_the_clip_description_is_asked_with_a_schema_and_no_second_try_only_when_the_record_says_so(monkeypatch):
+    import vidup_analyse as W
+    asked = []
+
+    def complete(system, user, **kw):
+        asked.append(kw)
+        return ("not json" if len(asked) % 2 else '{"seconds": ["a beach with two people walking"], "summary": "Two people walk on a beach."}'), {"cost_usd": 0.0004, "stop_reason": "end_turn", "tokens_out": 30}
+    monkeypatch.setattr(llm, "complete", complete)
+    W._JUDGE.describe_schema = False
+    d, cost = W.describe(b"jpeg", 1, [0.5])
+    assert len(asked) == 2 and all("output_format" not in k and "thinking" not in k for k in asked) and d["summary"] and cost == pytest.approx(0.0008)   # as before: a broken answer is paid for twice
+    asked.clear()
+    W._JUDGE.describe_schema = True
+    try:
+        d, cost = W.describe(b"jpeg", 1, [0.5])
+        assert len(asked) == 1 and asked[0]["output_format"] == W.DESCRIBE_SCHEMA and asked[0]["thinking"] == "off" and asked[0]["max_tokens"] == W.DESCRIBE_MAX_TOKENS and asked[0]["effort"] == "low"
+        assert d == {} and cost == pytest.approx(0.0004)                                       # an answer that still cannot be read is not asked for again
+        d, _ = W.describe(b"jpeg", 1, [0.5])
+        assert d == {"seconds": ["a beach with two people walking"], "summary": "Two people walk on a beach."}
+    finally:
+        W._JUDGE.describe_schema = False
+    assert set(W.DESCRIBE_SCHEMA["properties"]) == {"seconds", "summary"} and '{"seconds": ["<line for second 1>", ...], "summary": "<summary>"}' in W.DESCRIBE_SYSTEM   # the schema is the shape the prompt always asked for
+
+
+def test_the_knob_rides_on_the_clip_record_because_the_worker_cannot_read_it():
+    root = os.path.join(os.path.dirname(__file__), "..", "lambdas")
+    api = open(os.path.join(root, "vidup_api.py"), encoding="utf-8").read()
+    prep = open(os.path.join(root, "common", "vidup_prepare.py"), encoding="utf-8").read()
+    worker = open(os.path.join(root, "vidup_analyse.py"), encoding="utf-8").read()
+    for src in (api, prep):
+        assert '{"describe_schema": True} if cfg.get("ai_describe_schema") is True else {}' in src
+    assert '_JUDGE.describe_schema = rec.get("describe_schema") is True' in worker and "plans.config" not in worker
+    assert plans.clean_config({})["ai_describe_schema"] is True and plans.clean_config({"ai_describe_schema": False})["ai_describe_schema"] is False

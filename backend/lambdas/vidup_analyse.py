@@ -123,15 +123,27 @@ def parse_description(text: str) -> Dict[str, Any]:
     return {"seconds": lines, "summary": sm.group(1) if sm else ""} if (lines or sm) else {}
 
 
+DESCRIBE_SCHEMA = {"type": "object", "properties": {"seconds": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}, "required": ["seconds", "summary"], "additionalProperties": False}
+
+
+def describe_with_schema() -> bool:
+    """R308 (audit F18), knob `ai_describe_schema`: the description is asked for with an output schema and thinking off. The worker cannot read the knob: it rides on the clip's record
+    (`describe_schema`, written by whoever started the analysis), as `used_seconds` does, and `run` sets it for the one clip of this invocation."""
+    return getattr(_JUDGE, "describe_schema", False) is True
+
+
 def describe(sheet: bytes, seconds: int, times: Sequence[float] = ()) -> Tuple[Dict[str, Any], float]:
-    """-> (description, cost). `times` are the labels of the frames on the sheet. One more try when the answer could not be read (it is a cent-fraction call)."""
+    """-> (description, cost). `times` are the labels of the frames on the sheet. One more try when the answer could not be read (it is a cent-fraction call).
+    With `describe_with_schema()` the same request carries DESCRIBE_SCHEMA (the shape the prompt asks for, enforced) and thinking off: the answer is valid JSON, so there is no second try
+    (about one answer in ten was broken JSON and paid for twice; the thinking of a description was most of its output)."""
     from engine import llm
     total = 0.0
     picks = frame_for_each_second(seconds, times)
     user = f"The clip lasts {seconds} whole second(s)." + (" Frame to read for each second: " + "; ".join(f"second {k} = the frame labelled {t:.1f}s" for k, t in enumerate(picks, start=1)) + "." if picks else "") + " Describe it."
-    for attempt in (1, 2):
+    strict = describe_with_schema()
+    for attempt in ((1,) if strict else (1, 2)):
         text, meta = llm.complete(DESCRIBE_SYSTEM, user, images=[sheet], max_tokens=DESCRIBE_MAX_TOKENS, temperature=0.0,
-                                  model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="low")
+                                  model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="low", **({"thinking": "off", "output_format": DESCRIBE_SCHEMA} if strict else {}))
         total += float((meta or {}).get("cost_usd", 0.0))
         d = parse_description(text)
         if d.get("seconds") or d.get("summary"):
@@ -702,6 +714,7 @@ def run(user: str, cid: str) -> str:
     tm: Dict[str, int] = {}
     why: Dict[str, str] = {}   # internal reason and stage of a refusal or a failure: record and log only, never in an answer to the person
     _JUDGE.rejudge = None
+    _JUDGE.describe_schema = rec.get("describe_schema") is True   # R308: set for every clip, so a warm function never keeps the last clip's answer
     try:
         final = analyse(user, cid, rec, parts, tm)
         status = V.READY

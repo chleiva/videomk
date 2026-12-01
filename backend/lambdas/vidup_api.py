@@ -208,7 +208,8 @@ def analyse(user: str, cid: str, loc: str) -> Dict[str, Any]:
     if int(head.get("ContentLength", 0)) > allowed:
         V.release_budget(day, V.WORST_CASE_USD)
         return _err(413, "too_big", "vidup.too_big", loc, max=allowed // (1024 * 1024))
-    if not V.update_record(user, cid, {"status": V.ANALYSING, "budget_day": day, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time())}, expect=V.PENDING):
+    if not V.update_record(user, cid, {"status": V.ANALYSING, "budget_day": day, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time()),
+                                       **({"describe_schema": True} if cfg.get("ai_describe_schema") is True else {})}, expect=V.PENDING):   # R308 (F18): the knob rides on the record (the worker cannot read it)
         V.release_budget(day, V.WORST_CASE_USD)   # another request got there first
         return _resp(202, {"clip": view(V.get_record(user, cid) or rec, loc)}, {"Content-Language": loc})
     try:
