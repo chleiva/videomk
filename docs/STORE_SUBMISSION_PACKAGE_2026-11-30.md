@@ -398,7 +398,7 @@ All of the app needs a sign-in.
 2. Email address: review-google@videomk.com
 3. Password: <demo password>
 Tap "Sign in". Please do not use "Create an account" or "Forgot your password?": this account has no mailbox, and nothing is sent by email.
-This is a normal account on our top plan (Max), so every feature is unlocked: 4K, videos up to 12 minutes, premium looks, custom watermark, priority queue. It is not an unlimited account. It has 20 credits. A video of up to 1 minute costs 1 credit (4K costs 3 credits a minute). Two sample videos are already in the Videos tab.
+This is a normal account on our top plan (Max), so every feature is unlocked: 4K, videos up to 12 minutes, premium looks, custom watermark, priority queue. It is not an unlimited account. It has 100 credits, enough for many test videos. Sample videos are already in the Videos tab.
 To test: tap the round "New video" button at the bottom right, type "A short video about how rainbows form", tap "Create". The first time you are asked to agree to AI data use: tap "Agree and continue". The video appears in the Videos tab in about 4 minutes for a 30 second video.
 Report a video: open a finished video, tap the "More" button (three dots), tap "Report this video".
 Delete the account: tap the round button at the top right with the letter R (Settings), then "Delete my account...", type DELETE and tap "Delete my account". You may be asked to sign in again first, with the same email and password.
@@ -412,7 +412,7 @@ Why: sign-in `strings`, `SignInScreen.kt`. Use the same account on the Pre-launc
 Play Console, "Any other information" (500 characters at most; paste with the instructions above):
 
 ----8<----
-The sign-in is a normal customer account on our top plan (Max): it has every paid feature (4K, videos up to 12 minutes, premium looks, custom watermark, priority queue) with 20 credits, so nothing is locked. It is not an unlimited or staff account. No mailbox, 2FA, phone number or code is needed; password reset by email is not available for it. Two sample videos are already inside.
+The sign-in is a normal customer account on our top plan (Max): it has every paid feature (4K, videos up to 12 minutes, premium looks, custom watermark, priority queue) with 100 credits, so nothing is locked. It is not an unlimited or staff account. No mailbox, 2FA, phone number or code is needed; password reset by email is not available for it. Sample videos are already inside.
 ----8<----
 
 ### Foreground service declarations

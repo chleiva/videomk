@@ -13,17 +13,17 @@ Google Play (and later Apple) need a sign-in for their reviewers. This is a norm
 
 ## Where it stands (QA, 30 Nov 2026)
 
-`review-google@videomk.com` exists on QA: **Max**, 20 credits, no flag, no release due until the plan record ends (2027-03-01), sign-in proved through the hosted page. Samples made as that account: `b2181a7d-fede-5fd8-8efe-ebee34061abe` (3.9 minutes, USD 0.056) and `44a7d491-e6bd-5fdb-bfc6-b8f2621a2e68` (4.1 minutes, USD 0.046). The Apple account was not created (the owner asked for Google only for now).
+`review-google@videomk.com` exists on QA: **Max**, 100 credits (raised from 20 by the owner on 1 Dec 2026), no flag, no release due until the plan record ends (2027-03-01), sign-in proved through the hosted page. Samples made as that account: `b2181a7d-fede-5fd8-8efe-ebee34061abe` (3.9 minutes, USD 0.056) and `44a7d491-e6bd-5fdb-bfc6-b8f2621a2e68` (4.1 minutes, USD 0.046). The Apple account was not created (the owner asked for Google only for now).
 
 ## Limits and what it can cost us
 
-The balance is **set** to 20 credits by `ensure` and `topup` (set to, never added to). All of it sits in one plan credit bucket that lasts as long as the plan record.
+The balance is **set** to 100 credits by `ensure` and `topup` (set to, never added to). All of it sits in one plan credit bucket that lasts as long as the plan record.
 
 **The balance cannot grow by itself.** Max releases 120 credits a month in four weekly parts of 30, up to a cap of 240, so left alone the account would climb far above 20 (USD 9 a week, USD 36 a month at the worst price below). The grant function (`common/wallet.ensure_plan_grants`) releases a month only if its once-only marker `PLAN#max#<anchor>#<cycle>` is missing. `ensure` and `topup` write that marker, with zero credits, for every monthly cycle that starts before the plan record ends (the same row the function writes itself when the cap leaves nothing to give). Data only, this account only, no product code. `status` prints "next release: none" and reports a problem if any cycle is not marked. A unit test runs the real grant function against such a record for 90 days, in both weekly and monthly release modes, and a control run without the markers shows that it does release credits. When the plan record ends (90 days after `ensure`) the account becomes Free and its plan credits are removed, so `status` warns 14 days before and `ensure` renews it (a new record with new markers).
 
 What Max allows: 720p, 1080p and 4K, videos up to 12 minutes, up to 500 photos and clips per video, 25 clip analyses a day, 1,200 seconds of dictation a day, 300 GB of library. A video costs one credit per started minute at 720p or 1080p; **4K costs 3 credits per started minute on QA** (read from the server's `credits_multiplier`; `docs/FOUR_K.md`), so 20 credits is at most 20 minutes of HD video, or six minutes of 4K.
 
-Worst case if every credit is used at the dearest allowed setting: **USD 6.00** (20 credits at USD 0.30). The dearest credit measured is a one-minute 1080p video: cost 0.160 mean, 0.243 p90, 0.298 max (`docs/CREDITS_VS_COST_AUDIT_2026-11-30.md` row 1). A 4K minute costs more but takes 3 credits, so each credit is cheaper: a 12-minute 4K cartoon cost USD 6.50 of render on x86 and about USD 3.90 on ARM (`docs/RENDER_RIGHTSIZE_2026-11-30.md`, range 3.8 to 4.6) plus USD 1.58 of models and speech and about 0.3 of finishing, so about USD 5.8 (up to 6.5) for 36 credits, about USD 0.16 to 0.18 a credit. Credits are not the only cost: side paths have their own daily caps and are small (dictation about USD 0.05 to 0.10 a day, clip reading up to about USD 0.30 to 0.75 a day, 30 long-video jobs a day, which charge credits).
+Worst case if every credit is used at the dearest allowed setting: **USD 30.00** (100 credits at USD 0.30; accepted by the owner, 1 Dec 2026). The dearest credit measured is a one-minute 1080p video: cost 0.160 mean, 0.243 p90, 0.298 max (`docs/CREDITS_VS_COST_AUDIT_2026-11-30.md` row 1). A 4K minute costs more but takes 3 credits, so each credit is cheaper: a 12-minute 4K cartoon cost USD 6.50 of render on x86 and about USD 3.90 on ARM (`docs/RENDER_RIGHTSIZE_2026-11-30.md`, range 3.8 to 4.6) plus USD 1.58 of models and speech and about 0.3 of finishing, so about USD 5.8 (up to 6.5) for 36 credits, about USD 0.16 to 0.18 a credit. Credits are not the only cost: side paths have their own daily caps and are small (dictation about USD 0.05 to 0.10 a day, clip reading up to about USD 0.30 to 0.75 a day, 30 long-video jobs a day, which charge credits).
 
 If the markers were ever missing, the worst case would be 30 credits a week (USD 9.00) and 120 a month (USD 36.00), with the balance capped at 240 (USD 72.00 at a time). `status` says "DUE" and fails if that happens.
 
@@ -44,7 +44,7 @@ AWS_PROFILE=qa python backend/scripts/review_account.py delete          --stage 
 ## Before every store submission
 
 1. `ensure --stage <stage> --store <store>` then `status --stage <stage> --store <store>`.
-2. Read the status: no PROBLEMS, sign-in `ok`, balance 20, plan Max active with an end date more than 14 days away, next release none, all Max rights present, videos 2.
+2. Read the status: no PROBLEMS, sign-in `ok`, balance 100, plan Max active with an end date more than 14 days away, next release none, all Max rights present, videos 2.
 3. If you changed the password (`reset-password`), paste the new one from the file into the console.
 4. Use the same account on the Pre-launch report.
 

@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "lambdas"))
 
 # ----------------------------------------------------------------------------- settings (the owner's defaults, 30 Nov 2026)
 PLAN = "max"                       # the TOP plan, so the sign-in "gives full access to all features" (Play Console declaration); a normal paid plan, never an unlimited flag. `--plan pro|max` overrides
-BALANCE = 20                       # credits (ledger units / credit_scale): `ensure` and `topup` SET the balance to this
+BALANCE = 100                      # credits (owner, 1 Dec 2026: a Google test user may do whatever it wants) (ledger units / credit_scale): `ensure` and `topup` SET the balance to this
 PLAN_DAYS = 90                     # the plan record ends after this many days; `ensure` renews it when fewer than RENEW_MARGIN_DAYS are left
 RENEW_MARGIN_DAYS = 14
 EMAILS = {"google": "review-google@videomk.com", "apple": "review-apple@videomk.com"}
