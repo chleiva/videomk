@@ -1,0 +1,35 @@
+/* The share sheet (R349, docs/SHARE_LINK_R349.md). Tokens only; shared pieces (.sheet, .btn, .field, .notice) are in global.css. */
+.shr { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
+.shr-choices { display: flex; flex-direction: column; gap: var(--space-2); }
+.shr-opt { position: relative; display: flex; align-items: center; min-height: var(--min-touch); padding: var(--space-2) var(--space-4); border-radius: var(--radius-field); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.shr-opt:hover { background: var(--surface-3); }
+.shr-opt::before { content: ""; flex: none; box-sizing: border-box; width: 1.25rem; height: 1.25rem; margin: 0 var(--space-3) 0 0; border-radius: var(--radius-pill); border: 2px solid var(--text-secondary); }
+.shr-opt:has(input:checked) { background: var(--primary-container); box-shadow: inset 0 0 0 1.5px var(--primary); }
+.shr-opt:has(input:checked)::before { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 3px var(--primary-container); }
+.shr-opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.shr-opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.shr-opt-text { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.shr-opt-text strong { font-size: var(--fs-body); font-weight: 700; }
+.shr-opt-text small { font-size: var(--fs-subhead); line-height: var(--lh-body); color: var(--text-secondary); }
+.shr-rec { margin-left: var(--space-2); padding: 0.125rem var(--space-2); border-radius: var(--radius-pill); background: var(--success-container); color: var(--success); font-size: var(--fs-caption); font-style: normal; font-weight: 700; }
+.shr-link { display: flex; flex-direction: column; gap: var(--space-3); }
+.shr-notice { display: flex; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-card); background: var(--warning-container); color: var(--text); }
+.shr-notice svg { flex: none; margin-top: 0.1rem; color: var(--warning); }
+.shr-notice strong { display: block; font-size: var(--fs-subhead); font-weight: 700; }
+.shr-notice p { margin: var(--space-1) 0 0; font-size: var(--fs-body); line-height: var(--lh-body); }
+.shr-status { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--fs-body); font-weight: 700; }
+.shr-dot { width: 0.625rem; height: 0.625rem; border-radius: var(--radius-pill); background: var(--text-secondary); }
+.shr-status.is-on .shr-dot { background: var(--success); }
+.shr-status.is-on { color: var(--success); }
+.shr-status.is-off { color: var(--text-secondary); }
+.shr-url { box-sizing: border-box; width: 100%; max-width: 100%; font-size: var(--fs-subhead); }
+.shr-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.shr-row .btn { flex: 1 1 8rem; }
+.shr-confirm { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface-2); }
+.shr-confirm h3 { margin: 0; font-size: var(--fs-title2); font-weight: 700; line-height: var(--lh-snug); }
+.shr-confirm p { margin: 0; color: var(--text-secondary); font-size: var(--fs-body); line-height: var(--lh-body); }
+.shr-wait { display: flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--text-secondary); }
+.shr-line { min-height: 1.25rem; margin: 0; font-size: var(--fs-subhead); color: var(--text-secondary); }
+/* only the chosen choice explains itself: three rows with three paragraphs push the link below the fold of a phone */
+.shr-opt:not(:has(input:checked)) small { display: none; }
+.shr-opt:has(input:checked) { align-items: flex-start; padding-block: var(--space-3); }

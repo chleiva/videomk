@@ -25,6 +25,7 @@ struct VideoDetailView: View {
     @State private var watcher: PlaybackWatcher?
     @State private var showFeedback = false
     @State private var showReport = false          // R269: "Report this video"
+    @State private var showShare = false           // R349: the share sheet (Share link, Share video file, Download)
     @State private var wasMaking = false          // this screen watched the video being made: when it is ready it starts by itself (the reveal)
     @State private var firstReveal = false        // R196: the first video of the person is being revealed (full screen, sound, a gentle haptic); once
     @State private var revealCover = false
@@ -95,6 +96,12 @@ struct VideoDetailView: View {
                                                   refundBusy: model.refundBusy, onRefund: { if let v = model.video(videoID) { model.takeRefund(v) } }) }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.afterVideo)) }
         .sheet(isPresented: $showReport) { ReportSheet(composer: model.makeReport(videoID: videoID)) }
+        .sheet(isPresented: $showShare) {
+            if let video {
+                ShareSheet(model: model.makeShareLink(videoID: videoID), title: video.displayTitle, playbackURL: playbackURL, owner: video.editable, linkAvailable: model.shareLinkAvailable, saveState: save,
+                           onSave: { if let playbackURL { Task { await saveToPhotos(playbackURL, name: video.displayTitle) } } }, onFileShared: { Haptics.play(.shareDone) })
+            }
+        }
         .fullScreenCover(isPresented: $revealCover, onDismiss: { player?.pause() }) {
             if let player, let video { FirstRevealCover(player: player, portrait: video.isPortrait) }
         }
@@ -205,11 +212,9 @@ struct VideoDetailView: View {
     }
 
     @ViewBuilder private func shareButton(_ video: VideoItem, compact: Bool) -> some View {
-        if let playbackURL {
-            ShareLink(item: SharedVideo(remoteURL: playbackURL, name: video.displayTitle, onShared: { Task { @MainActor in Haptics.play(.shareDone) } }), preview: SharePreview(video.displayTitle)) {
-                PrimaryLabel(title: tr("common.share"), symbol: "square.and.arrow.up").lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            }
-            .buttonStyle(PrimaryButtonStyle(compact: compact)).accessibilityIdentifier("shareButton")
+        if playbackURL != nil {
+            Button { player?.pause(); showShare = true } label: { PrimaryLabel(title: tr("common.share"), symbol: "square.and.arrow.up").lineLimit(typeSize.isAccessibilitySize ? nil : 1) }
+                .buttonStyle(PrimaryButtonStyle(compact: compact)).accessibilityIdentifier("shareButton")
         } else {
             PrimaryLabel(title: tr("common.share"), symbol: "square.and.arrow.up").lineLimit(1).modifier(PrimaryPlaceholder(compact: compact))
         }

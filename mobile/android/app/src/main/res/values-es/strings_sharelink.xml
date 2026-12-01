@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Hoja de compartir (R349, docs/SHARE_LINK_R349.md): enlace, archivo, descarga; el aviso; enlace activo / desactivado. -->
+    <string name="sharel_title">Compartir</string>
+    <string name="sharel_choose">¿Cómo quieres compartir?</string>
+    <string name="sharel_recommended">Recomendado</string>
+    <string name="sharel_opt_link">Compartir enlace</string>
+    <string name="sharel_opt_link_hint">La gente lo ve en su navegador. No puede descargarlo.</string>
+    <string name="sharel_opt_file">Compartir archivo de video</string>
+    <string name="sharel_opt_file_hint">Envía el archivo mismo. Quien lo reciba puede quedárselo y pasarlo a otros.</string>
+    <string name="sharel_opt_download">Descargar</string>
+    <string name="sharel_opt_download_hint">Guarda el video en este teléfono. Solo puedes hacerlo tú.</string>
+    <string name="sharel_notice_title">Antes de compartir</string>
+    <string name="sharel_notice">Cualquiera con este enlace puede ver este video. No puede descargarlo. Puedes desactivar el enlace cuando quieras.</string>
+    <string name="sharel_checking">Comprobando el enlace…</string>
+    <string name="sharel_status_on">El enlace está activo</string>
+    <string name="sharel_status_off">El enlace está desactivado</string>
+    <string name="sharel_create">Crear enlace</string>
+    <string name="sharel_create_new">Crear enlace nuevo</string>
+    <string name="sharel_creating">Creando el enlace…</string>
+    <string name="sharel_link_label">Enlace a este video</string>
+    <string name="sharel_copy">Copiar</string>
+    <string name="sharel_copied">Enlace copiado</string>
+    <string name="sharel_copy_a11y">Copiar el enlace</string>
+    <string name="sharel_share_btn">Compartir</string>
+    <string name="sharel_share_a11y">Compartir el enlace con otra app</string>
+    <string name="sharel_turn_off">Desactivar enlace</string>
+    <string name="sharel_turning_off">Desactivando…</string>
+    <string name="sharel_confirm_title">¿Desactivar este enlace?</string>
+    <string name="sharel_confirm_body">Quien tenga el enlace ya no podrá ver este video. Puedes crear un enlace nuevo más tarde.</string>
+    <string name="sharel_keep_on">Mantener el enlace</string>
+    <string name="sharel_off_done">Enlace desactivado. Nadie puede ver el video con él.</string>
+    <string name="sharel_err_load">No se pudo comprobar el enlace. Inténtalo de nuevo.</string>
+    <string name="sharel_err_create">No se pudo crear el enlace. Inténtalo de nuevo.</string>
+    <string name="sharel_err_turnoff">No se pudo desactivar el enlace. Sigue activo. Inténtalo de nuevo.</string>
+    <string name="sharel_err_notready">El video aún no está listo para compartir.</string>
+    <string name="sharel_retry">Inténtalo de nuevo</string>
+    <string name="sharel_chooser_title">Compartir enlace</string>
+</resources>
