@@ -17,3 +17,10 @@
 - Record the actual spend (cost_usd + c_render + c_stt + c_vidup, plus Polly/Bedrock if called directly) in your final report and in the
   `--manual` evidence note. Weekly QA ceiling: about USD 25 in total, set by the lead.
 - If something needs more than the cap (a quality study, a model comparison), ask the lead first; the lead asks the owner.
+
+## Pricing rule: anything that costs us money is charged in credits at the plan's typical margin (owner rule R358, 1 Dec 2026)
+
+- Plans: Pro USD 20 a month (200 a year), 30 credits (300 in the app at the x10 scale); Max USD 100 a month (1,000 a year), 200 credits (2,000 in the app), rollover 1 month, cap 2x. No smaller plan (a USD 5 plan was rejected).
+- The typical margin is the target (Pro about 74 %, Max about 65 % after the 15 % store cut). At the lowest net value of a credit (Max, 0.425) that means one credit covers about USD 0.15 of real cost.
+- Every feature, model call, render, speech, storage or analysis that costs money must be priced in credits so that this typical margin holds, measured against REAL cost (P90 including retries and repair rounds), not estimates. Be strict: charge as much as needed. A new paid path ships with its credit price, a test of that price, and a line in the margin report (`backend/scripts/margin_report.py`).
+- Test and comped accounts are excluded from customer margin and ROI numbers and reported as a separate test cost.
