@@ -64,7 +64,7 @@ def test_the_launcher_learns_the_digest_function_by_name_only_with_the_flag(tpl)
 
 def test_the_capabilities_function_knows_the_names_and_may_not_invoke_anything(tpl):
     cap = [k for k, v in tpl["digest"]["Resources"].items() if v["Type"] == "AWS::Lambda::Function" and v["Properties"].get("Environment", {}).get("Variables", {}).get("UNDERSTAND_STEP") == "1"]
-    assert len(cap) == 2                                                                              # the launcher and the capabilities function, nothing else
+    assert len(cap) == 3                                                                              # the launcher, the capabilities function and (R346) the request check's in-process quote: names only, the loop below proves none but the launcher may invoke
     for k in cap:
         v = tpl["digest"]["Resources"][k]
         if v["Properties"]["Handler"] != "sf_launcher.handler":

@@ -98,4 +98,4 @@ def test_the_main_stack_wiring_is_variables_and_one_statement_only_where_video_u
     assert "if v2 is not None:" not in block and 'add_environment("ANALYSE_FUNCTION", analyse_name)' in block and 'add_environment("PREPARE_MEDIA_STEP", "1")' in block
     assert 'actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{analyse_name}"]' in block
     assert 'analyse_name = f"videomk-{stage}-vidup-analyse"' in block                                                              # the fixed name of the analysis function (vidup_stack.py `{name}-analyse`)
-    assert len(re.findall(r"PREPARE_MEDIA_STEP", SRC)) == 2                                                                         # the launcher and the capabilities function, nothing else
+    assert len(re.findall(r"PREPARE_MEDIA_STEP", SRC)) == 3                                                                         # the launcher and the capabilities function, and (R346) the name handed to the request check's in-process quote (no right with it)

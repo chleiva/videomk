@@ -630,10 +630,12 @@ class BackendStack(Stack):
 
         # Video upload (docs/VIDEO_UPLOAD_2026-11-28.md): only with `-c videoUpload=1` (default off). The feature lives in the stack videomk-<stage>-vidup (backend/vidup_stack.py);
         # here the launcher only learns the bucket's NAME and may read the kept copies of the account's clips: no resource, one variable, one statement, no cross-stack reference.
+        quote_env: Dict[str, str] = {}   # R346: the names the in-process quote of the request check reads (names only, no right): the launcher's own values, applied to the brief function below
         if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true"):
             from vidup_stack import bucket_name as vidup_bucket_name
             vidup_bucket = vidup_bucket_name(stage, self.account)
             launcher_fn.add_environment("VIDUP_BUCKET", vidup_bucket)
+            quote_env.update(VIDUP_BUCKET=vidup_bucket, PREPARE_MEDIA_STEP="1")
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{vidup_bucket}/clips/*"]))
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/uclip_*"]))   # the copy of each clip (and its sound) into the video's own assets
             # R243 spilled the planner's data about many clips to `assets/video_assets.json` (vidup.spill_assets) and R251's steps also write `assets/understood.json` and the cut moments' keys into the stored plan:
@@ -651,6 +653,7 @@ class BackendStack(Stack):
                 digest_name = f"videomk-{stage}-lvd-api"
                 launcher_fn.add_environment("DIGEST_FUNCTION", digest_name)
                 launcher_fn.add_environment("UNDERSTAND_STEP", "1")
+                quote_env.update(DIGEST_FUNCTION=digest_name, UNDERSTAND_STEP="1")   # names only: without them the in-process quote says the server cannot hear a recording (route story)
                 launcher_retry_policy.add_statements(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{digest_name}"]))
             if self.node.try_get_context("vidupApiUrl"):   # the apps learn where to send clips from GET .../capabilities (`video_upload.api_url`)
                 req_options.fn.add_environment("VIDUP_API_URL", str(self.node.try_get_context("vidupApiUrl")))
@@ -704,6 +707,10 @@ class BackendStack(Stack):
             self, "RequestIntake", account=self.account, is_prod=is_prod, make_fn=make_fn, flags_table=flags_table, usage_table=usage_table, videos_resource=videos, cognito_auth=cognito_auth,
             launcher_fn=launcher_fn, extra_env={"REVIEW_MODEL_ID": str(self.node.try_get_context("reviewModelId"))} if self.node.try_get_context("reviewModelId") else {},
         )
+        # R346: the request check prices the request in-process (R340 `credits_for`: quote_api.handler), so it needs what the quote needs and nothing more. Environment: the format settings, the plans
+        # settings (with the plans block below) and the launcher's names for the upload and understand steps. Rights: see plans_feature (read entitlements, the plans parameter, read the wallet, the signing key).
+        for k, v in {**req_options.settings, **quote_env}.items():
+            intake.brief_fn.add_environment(k, v)
         if first_video_policy:   # "is this still the person's first video?" reads the owner's rows by GSI_UserVideos (common/first_video.py): capabilities and the request check, read only. Policy statements only: no new resource
             for fn in (req_options.fn, intake.brief_fn):
                 videos_table.grant_read_data(fn)
@@ -775,7 +782,7 @@ class BackendStack(Stack):
                 self, "Plans", stage=stage, is_prod=is_prod, make_fn=make_fn, api=api, user_id_resource=user_id, cognito_auth=cognito_auth,
                 cors_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale", "X-Platform"], assets_bucket_name=ASSETS_BUCKET, videos_table=videos_table,
                 usage_table=usage_table, wallet_table=wallet_table, flags_table=flags_table, launcher_fn=launcher_fn, wallet_fn=wallet_fn, capabilities_fn=req_options.fn,
-                watermark_fn=watermark.api_fn if watermark is not None else None, library_fns=[media.api_fn, media.ingest_fn] if media is not None else [], deletion=deletion,
+                watermark_fn=watermark.api_fn if watermark is not None else None, pricing_fns=[intake.brief_fn], library_fns=[media.api_fn, media.ingest_fn] if media is not None else [], deletion=deletion,
                 tombstone=tombstone, user_pool_arn=user_pool.user_pool_arn, device_layer=device_layer, eta_fns=[list_videos_fn, get_video_fn],   # R259: the cards read the self-calibrated time knobs
             )
 
