@@ -636,3 +636,109 @@ def test_the_early_steps_start_only_for_a_request_with_photos_and_fetch_notes_on
     plan_handler._prefetch(ev, "v1", "Our weekend by the sea", 1.0, web=True)                                # the notes are skipped for a personal story: only S0 runs early
     assert [m["notes"] for m in made] == [True, False, True, False]
     assert made[0]["language"] is None and made[0]["options"] == {"locale": "en"} and made[0]["region"] == "GB" and made[0]["checkpoint"] == "ckpt" and made[0]["minutes"] == 1.0
+
+
+# ---------------------------------------------------------------------------------------------- 4 (F4): the word target the writer is given, the length check, the sentence trimmer
+from engine import length as length_mod, plan as plan_mod  # noqa: E402
+from engine.v3.prompts import snippets as snip  # noqa: E402
+
+
+def test_the_writer_is_given_a_lower_word_count_only_when_the_knob_says_so_and_the_checks_keep_the_true_one():
+    true = plan_mod.expected_words(1.0)
+    assert true == 130 and snip.given_words(1.0) == 130                      # knob off: the number it always was
+    before = snip.length_snippet(1.0)
+    ai_knobs.set({"ai_word_target_bias": 0.12})
+    assert snip.given_words(1.0) == 114 and plan_mod.expected_words(1.0) == 130
+    after = snip.length_snippet(1.0)
+    assert "(about 130)" in before and "(about 114)" in after and "between 104 and 119 words" in after
+    assert before.replace("130", "N").split("words (about")[1].split("across")[1][:20] == after.split("words (about")[1].split("across")[1][:20]   # the same sentence, other numbers
+    assert snip.given_words(0.5) == round(plan_mod.expected_words(0.5) * 0.88) and snip.given_words(5.0, 40, "es", 12.0, 2) == round(plan_mod.expected_words(5.0, 40, "es", 12.0, 2) * 0.88)
+    ai_knobs.set({"ai_word_target_bias": 0.4})
+    assert snip.given_words(0.25) >= 2 * plan_mod.MIN_BEAT_WORDS             # never a count no beat can be written in
+
+
+def test_the_length_checks_judge_against_the_true_target_whatever_the_writer_was_given():
+    from engine.v3 import prompts as P
+    run = stages.Run(calls=None, case=P.Case(look="real"), minutes=3.0)
+    unit = stages.Unit(minutes=3.0)
+    target = plan_mod.expected_words(3.0)
+
+    def beats(words, n=18):
+        per = words // n
+        return [{"narration": " ".join(["word"] * (per + (1 if i < words - per * n else 0))), "scene_type": "image", "intent": "x"} for i in range(n)]
+    for knobs in (None, {"ai_word_target_bias": 0.12}):
+        ai_knobs.set(knobs)
+        assert stages.length_problems(run, unit, beats(target)) == [] and plan_mod.long_problem({"beats": beats(target)}, 3.0) is None
+        assert plan_mod.long_problem({"beats": beats(int(target * 1.10))}, 3.0) is None and plan_mod.long_problem({"beats": beats(int(target * 1.2))}, 3.0) is not None
+        assert plan_mod.length_problem({"beats": beats(int(target * 0.95))}, 3.0) is None and plan_mod.length_problem({"beats": beats(int(target * 0.90))}, 3.0) is not None
+        assert any(p["hard"] for p in stages.length_problems(run, unit, beats(int(target * 1.7))))
+    given = snip.given_words(3.0)
+    assert given == round(target * 0.88)
+    assert plan_mod.long_problem({"beats": beats(int(given * 1.14))}, 3.0) is None and plan_mod.length_problem({"beats": beats(int(given * 1.14))}, 3.0) is None   # a writer 14 percent over what it is given lands on the length
+    assert plan_mod.long_problem({"beats": beats(int(target * 1.14))}, 3.0) is not None                                                                              # the same writer, given the true count, is sent back
+
+
+def test_the_length_budget_is_recorded_in_numbers_per_beat_sheet_stage():
+    fx = D.fixture("en_3min")
+    res, _ = D.run(fx)
+    target = plan_mod.expected_words(3.0)
+    wrote = sum(len(b["narration"].split()) for b in fx["s1"][0]["beats"] if not b.get("pause"))
+    assert res["research"]["v3"]["lengths"] == {"s1": [target, target, wrote, wrote]}
+    ai_knobs.set({"ai_word_target_bias": 0.12})
+    res2, fake = D.run(fx)
+    assert res2["research"]["v3"]["lengths"] == {"s1": [target, round(target * 0.88), wrote, wrote]}
+    assert f"(about {round(target * 0.88)})" in fake.of("s1")[0]["user"] and _no_ids(res2["plan"]) == _no_ids(res["plan"])
+    from engine.v3 import prompts as P
+    b = stages.length_budget(stages.Run(calls=None, case=P.Case(look="real"), minutes=1.0), stages.Unit(minutes=1.0), {"beats": [{"narration": " ".join(["w"] * 160)}, {"narration": "", "pause": {"hold": 2}}]})
+    assert b == {"target": 130, "given": 114, "have": 160, "over": 160 - int(130 * plan_mod.MAX_LENGTH_SHARE)}
+
+
+STORY = {"story": "A weekend by the sea.", "voice": "first_person", "chapters": [
+    {"title": "Saturday", "summary": "The beach.", "moments": [{"photos": ["P1"], "note": "arrival"}, {"photos": ["P2"], "note": "swim"}, {"photos": ["P3"], "note": "lunch"}]},
+    {"title": "Sunday", "summary": "The lighthouse.", "moments": [{"photos": ["P4"], "note": "the climb"}]}]}
+PHOTOS = [{"id": f"P{i}", "caption": f"invented picture {i}", "orientation": "landscape"} for i in range(1, 5)]
+
+
+def test_each_chapter_of_a_photo_story_carries_its_share_of_the_words_as_data_only_with_the_knob():
+    assert snip.chapter_words(STORY, 100) == [75, 25] and snip.chapter_words(STORY, None) == [] and snip.chapter_words({"chapters": STORY["chapters"][:1]}, 100) == []
+    plain = snip.photos_snippet(PHOTOS, STORY, 1.0)
+    with_words = snip.photos_snippet(PHOTOS, STORY, 1.0, words=100)
+    assert 'Chapter "Saturday": The beach.' in plain and " words)" not in plain
+    assert 'Chapter "Saturday" (about 75 words): The beach.' in with_words and 'Chapter "Sunday" (about 25 words): The lighthouse.' in with_words
+    assert with_words.replace(" (about 75 words)", "").replace(" (about 25 words)", "") == plain            # two numbers on two headers: nothing else differs, no rule is added
+    from engine.v3 import prompts as P
+    case = P.Case(look="real", photos=True)
+    off = P.beat_sheet_prompt("Our weekend by the sea", "", 1.0, case, photos=PHOTOS, story=STORY)
+    ai_knobs.set({"ai_word_target_bias": 0.12})
+    on = P.beat_sheet_prompt("Our weekend by the sea", "", 1.0, case, photos=PHOTOS, story=STORY)
+    total = snip.given_words(1.0, plan_mod.photo_slots(PHOTOS, STORY))
+    assert f"(about {round(total * 0.75)} words)" in on.user and "words): The beach." not in off.user and on.system == off.system
+
+
+def test_the_trimmer_cuts_at_a_sentence_end_then_at_a_clause_and_never_adds_a_word():
+    text = "The harbour wakes before the town does. Boats leave in the dark, one after another, and the gulls follow them out past the wall. By nine the quay smells of diesel and coffee."
+    assert length_mod.trim_to_words(text, 40) == text
+    assert length_mod.trim_to_words(text, 30) == "The harbour wakes before the town does. Boats leave in the dark, one after another, and the gulls follow them out past the wall."
+    assert length_mod.trim_to_words(text, 20) == "The harbour wakes before the town does."
+    long_one = "Boats leave in the dark, one after another, and the gulls follow them out past the wall while the town still sleeps under its grey roofs"
+    assert length_mod.trim_to_words(long_one, 12) == "Boats leave in the dark, one after another."
+    assert length_mod.trim_to_words("So. " + long_one, 12) == "So. Boats leave in the dark, one after another."        # a two-word opener is not a line on its own
+    assert length_mod.trim_to_words("one two three four five six seven eight nine ten", 5) == "one two three four five"   # no break anywhere: the cut at the word, as it always was
+    assert length_mod.trim_to_words("", 5) == "" and length_mod.trim_to_words("  spaced   out  ", 5) == "spaced out"
+    for n in range(3, 40):
+        out = length_mod.trim_to_words(text, n)
+        assert len(out.split()) <= n and all(w.strip(".,") in text for w in out.split())
+
+
+def test_a_beat_over_the_word_limit_ends_on_a_sentence_with_the_knob_and_at_word_70_without():
+    first = " ".join(["Boats"] + ["leave"] * 39) + "."
+    second = " ".join(["Gulls"] + ["follow"] * 44) + "."
+    raw = {"legit": True, "title": "Harbour", "description": "A harbour. At dawn.", "mood": "calm", "beats": [
+        {"narration": first + " " + second, "scene": {"type": "title", "props": {"title": "Harbour"}}},
+        {"narration": "The quay smells of diesel and coffee by nine in the morning.", "scene": {"type": "title", "props": {"title": "Nine"}}}]}
+    plan, warns = plan_mod.validate_plan(copy.deepcopy(raw), language="en")
+    assert len(plan["beats"][0]["narration"].split()) == 70 and not plan["beats"][0]["narration"].endswith(".") and any("truncated" in w for w in warns)
+    ai_knobs.set({"ai_sentence_trim": True})
+    plan2, warns2 = plan_mod.validate_plan(copy.deepcopy(raw), language="en")
+    assert plan2["beats"][0]["narration"] == first and any("truncated" in w for w in warns2)
+    assert plan2["beats"][1] == {**plan["beats"][1], "id": plan2["beats"][1]["id"]}

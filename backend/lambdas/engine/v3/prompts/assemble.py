@@ -9,6 +9,8 @@ strings plus the size of each part (for the budget tests and for cost logs).
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from common import ai_knobs
+
 from ...llm import CACHE_BREAK
 from ...scenes import media_slot
 from . import genres, menu as menu_mod, snippets
@@ -83,7 +85,8 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("genre", genres.genre_guide(skill_ids, case, visual_topic=visual_topic)),
         ("vague", "" if treatment else snippets.vague_snippet(topic)),
         ("brief", snippets.brief_snippet(options)),
-        ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets), _timeline(photos, video_assets, options)) if photos else ""),
+        ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets), _timeline(photos, video_assets, options),
+                                           **({"words": snippets.given_words(minutes, slots, language, own_s, own_n)} if ai_knobs.number("ai_word_target_bias") > 0 else {})) if photos else ""),   # R308 (F4): each chapter's share of the words, as data
         ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}) if video_assets else ""),
         ("media_look", media_slot.look_note(menu_mod.allowed_scene_types(case), bool(photos), bool(video_assets)) if case.look == "cartoon" else ""),   # R246: where the person's media goes in a look without image/clip
         ("treatment", treatment),

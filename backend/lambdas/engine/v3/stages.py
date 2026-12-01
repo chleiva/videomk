@@ -133,6 +133,7 @@ class Ledger:
         self._lock = threading.Lock()
         self.stages: Dict[str, Dict[str, Any]] = {}
         self.events: Dict[str, int] = {}
+        self.lengths: Dict[str, List[int]] = {}   # R308 (F4): per beat-sheet stage [true word target, the count the writer was given, words first written, words after the repairs]
         self.current = ""   # the stage whose model call started last (where a failure happened)
 
     def add(self, stage: str, meta: Dict[str, Any]) -> None:
@@ -147,6 +148,10 @@ class Ledger:
         with self._lock:
             self.events[event] = self.events.get(event, 0) + 1
 
+    def length(self, stage: str, numbers: Sequence[int]) -> None:
+        with self._lock:
+            self.lengths[stage] = [int(n) for n in numbers]
+
     @property
     def total(self) -> float:
         return sum(s["cost_usd"] for s in self.stages.values())
@@ -155,7 +160,8 @@ class Ledger:
         return {k: sum(s[k] for s in self.stages.values()) for k in ("cache_read_tokens", "cache_write_tokens") if any(s[k] for s in self.stages.values())}
 
     def summary(self) -> Dict[str, Any]:
-        return {"cost_usd": round(self.total, 6), "stages": {k: {**v, "cost_usd": round(v["cost_usd"], 6)} for k, v in sorted(self.stages.items())}, "events": dict(self.events)}
+        return {"cost_usd": round(self.total, 6), "stages": {k: {**v, "cost_usd": round(v["cost_usd"], 6)} for k, v in sorted(self.stages.items())}, "events": dict(self.events),
+                **({"lengths": dict(sorted(self.lengths.items()))} if self.lengths else {})}
 
 
 def _lower(effort: str) -> str:
@@ -677,6 +683,17 @@ def proportional_cuts(unit: Unit, beats: List[Dict[str, Any]], target: int, have
     return out
 
 
+def length_budget(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Dict[str, int]:
+    """R308 (audit F4): the deterministic length check of a beat sheet, in numbers: the true word target of this unit (what the length asked needs), the count the writer was given (lower when
+    the knob `ai_word_target_bias` is on), the words it wrote, and `over`: the words past the highest count that needs no repair and no cut (0 when inside it)."""
+    own_s, own_n = run.own_sound_for(unit.minutes)
+    target = plan_mod.expected_words(unit.minutes, run.slots, run.language, own_s, own_n)
+    given = snip.given_words(unit.minutes, run.slots, run.language, own_s, own_n)
+    have = sum(_words(b) for b in sheet.get("beats") or [] if isinstance(b, dict) and not b.get("pause"))
+    top = int(target * (plan_mod.SHORT_HIGH_SHARE if plan_mod.is_short(unit.minutes) else plan_mod.MAX_LENGTH_SHARE))
+    return {"target": target, "given": given, "have": have, "over": max(0, have - top)}
+
+
 def shed_narration(unit: Unit, sheet: Dict[str, Any], target: int, share: float = 0.25) -> Tuple[Dict[str, Any], Dict[str, int]]:
     """R255: a script still over its length after the repair rounds. Deterministic, never adds a word, never touches the opening or closing line:
       1. a beat of two or more sentences loses its LAST sentences (never mid-sentence, the first sentence stays, a beat keeps at least the minimum of words);
@@ -937,6 +954,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     if sheet.get("legit") is False:   # a refusal: nothing else to check
         return SheetResult(sheet, [], 0, messages, bs.system)
     sheet = normalise(sheet)
+    first = length_budget(run, unit, sheet)   # R308 (F4): what the writer was asked for and what it wrote, before any repair (numbers only)
     problems = sheet_problems(run, unit, sheet)
     top = [p for p in problems if p["hard"] and p["beat"] is None and p["field"] != "length"]
     if top:   # the structure itself is wrong (a missing field, no beats): there is no beat to patch
@@ -990,6 +1008,10 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             run.calls.ledger.note("s1_duration_fixed")
             problems = sheet_problems(run, unit, sheet)
             hard = [p for p in problems if p["hard"]]
+    last = length_budget(run, unit, sheet)
+    run.calls.ledger.length(stage, [first["target"], first["given"], first["have"], last["have"]])
+    logging.warning("V3_LENGTH_BUDGET stage=%s target=%s given=%s wrote=%s ratio=%.2f over=%s final=%s rounds=%s", stage, first["target"], first["given"], first["have"],
+                    first["have"] / max(1, first["target"]), first["over"], last["have"], rounds)
     failing_now = {p["beat"] for p in problems if p["beat"] is not None}
     if hard or len(failing_now) > HARD_SHARE * max(1, len(sheet["beats"])):
         raise V3Failure(f"{stage}: {len(problems)} problem(s) remain after {rounds} round(s): {S.repair_request(hard or problems)[:3]}")

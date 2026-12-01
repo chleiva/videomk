@@ -148,6 +148,35 @@ def sentences(text: str) -> List[str]:
     return out
 
 
+_CLAUSE = re.compile(r"[,;:\u2014\u2013]\s+")
+
+
+def trim_to_words(text: str, max_words: int) -> str:
+    """R308 (audit F4): `text` cut to at most `max_words` words at the last place a listener would accept. Whole sentences while they fit; when even the first sentence is too long, that
+    sentence up to its last clause break (a comma, a semicolon, a colon, a dash) inside the limit, closed with a full stop; only a text with no break at all is cut at the word, as it always
+    was. Deterministic, never adds a word, never returns more than `max_words` words; a text inside the limit comes back unchanged."""
+    words = str(text or "").split()
+    if len(words) <= max_words:
+        return " ".join(words) if words else ""
+    kept: List[str] = []
+    n = 0
+    for s in sentences(text):
+        k = len(s.split())
+        if n + k > max_words:
+            break
+        kept.append(s)
+        n += k
+    floor = max(3, max_words // 3)   # what is kept is still a line worth saying: a two-word opener before one very long sentence is not it
+    if kept and n >= floor:
+        return " ".join(kept)
+    head = " ".join(words[:max_words])
+    for at in reversed([m.start() for m in _CLAUSE.finditer(head)]):
+        part = head[:at].rstrip(" ,;:\u2014\u2013")
+        if len(part.split()) >= floor:
+            return part + "."
+    return head
+
+
 def _voice_of(plan: Dict[str, Any], beat: Dict[str, Any]) -> Optional[str]:
     voices = plan.get("voices") if isinstance(plan.get("voices"), dict) else {}
     v = voices.get(beat.get("speaker") or "narrator") or voices.get("narrator")
