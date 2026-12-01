@@ -37,7 +37,13 @@ export interface TaskItem {
   resumable?: boolean;                // FAILED: it can continue from where it stopped (POST .../resume), at no charge
   failed_stage?: FailedStage | null;
   resumes_left?: number | null;
+  // R199 / R257 (backend common/failure_kinds.py), the same contract the Android card follows (core/Recovery.kt): what a FAILED video may do next and the friendly sentence to show. Absent on older servers.
+  retry_kind?: RetryKind;
+  user_message?: string;
+  gate_failed?: boolean;              // the first-video quality gate refused the result: the free video is back
+  retry_refused?: boolean;            // the server said `can_retry: false` in so many words (absent is not a refusal: an older server says nothing)
 }
+export type RetryKind = "try_again" | "continue" | "edit" | "none";
 export type FailedStage = "planning" | "producing" | "finishing";
 
 // ---------------------------------------------------------------- the optional `making` object (docs/CREATE_API.md "Making status")
@@ -159,6 +165,10 @@ function recoveryFields(it: any): Partial<TaskItem> {
     ...(typeof it?.resumable === "boolean" ? { resumable: it.resumable } : {}),
     ...(st === "planning" || st === "producing" || st === "finishing" ? { failed_stage: st as FailedStage } : {}),
     ...(left !== undefined ? { resumes_left: left } : {}),
+    ...(it?.retry_kind === "try_again" || it?.retry_kind === "continue" || it?.retry_kind === "edit" || it?.retry_kind === "none" ? { retry_kind: it.retry_kind as RetryKind } : {}),
+    ...(line(it?.user_message, 300) ? { user_message: line(it.user_message, 300) } : {}),
+    ...(it?.gate_failed === true ? { gate_failed: true } : {}),
+    ...(it?.can_retry === false ? { retry_refused: true } : {}),
   };
 }
 
@@ -272,7 +282,7 @@ export function reuseUnchanged(prev: TaskItem[], next: TaskItem[]): TaskItem[] {
     const same = p.status === n.status && p.stage === n.stage && p.title === n.title && p.eta_seconds === n.eta_seconds && p.duration_s === n.duration_s && p.editable === n.editable
       && p.reject_reason === n.reject_reason && (p.preview_gif_url ? true : !n.preview_gif_url) && p.created_at === n.created_at && p.can_retry === n.can_retry && sameMaking(p.making, n.making)
       && !!p.cancelled === !!n.cancelled && p.title_or_preview === n.title_or_preview && p.charged === n.charged && p.requested_minutes === n.requested_minutes && p.requested_aspect === n.requested_aspect
-      && p.resumable === n.resumable && p.failed_stage === n.failed_stage && p.resumes_left === n.resumes_left && JSON.stringify(p.look ?? null) === JSON.stringify(n.look ?? null) && !!p.experimental === !!n.experimental && JSON.stringify(p.experimental_refund ?? null) === JSON.stringify(n.experimental_refund ?? null);
+      && p.resumable === n.resumable && p.retry_kind === n.retry_kind && p.user_message === n.user_message && !!p.gate_failed === !!n.gate_failed && !!p.retry_refused === !!n.retry_refused && p.failed_stage === n.failed_stage && p.resumes_left === n.resumes_left && JSON.stringify(p.look ?? null) === JSON.stringify(n.look ?? null) && !!p.experimental === !!n.experimental && JSON.stringify(p.experimental_refund ?? null) === JSON.stringify(n.experimental_refund ?? null);
     return same ? p : n;
   });
 }
@@ -374,11 +384,12 @@ export function markNotResumable(items: TaskItem[], id: string): TaskItem[] {
 
 // ---------------------------------------------------------------- the failed / in-progress card: what the video is, what stopped, what the button does
 export interface CardChip { kind: "length" | "shape" | "when"; key: string; params?: Record<string, number | string> }
-export type PrimaryKind = "resume" | "start_again" | "none";
+export type PrimaryKind = "resume" | "start_again" | "edit" | "none";
 export interface FailedCardModel {
   title: string | null;                 // null: nothing is known about the video; the card shows its own "Untitled" line
   chips: CardChip[];
-  whatStopped: string | null;           // i18n key; null for a rejected video (its own reason is shown)
+  whatStopped: string | null;           // i18n key; null for a rejected video (its own reason is shown) and when the server sent its own sentence
+  message: string | null;               // the server's friendly sentence (`user_message`), shown instead of whatStopped
   chargedLine: string | null;           // i18n key: "You weren't charged."
   primary: { kind: PrimaryKind; labelKey: string | null; hintKey: string | null };
 }
@@ -420,19 +431,46 @@ export function cardChips(v: TaskItem, now: Date = new Date()): CardChip[] {
   return chips;
 }
 
-/** Everything a failed card says, from the item alone. A server without the recovery fields gets the old wording ("We couldn't finish this video") and the old button. */
+const EDIT = { kind: "edit" as const, labelKey: "gen.edit_send", hintKey: "gen.edit_send_hint" };
+
+/** Everything a failed card says, from the item alone. The rules are the Android card's (mobile/android core/Recovery.kt `FailedCardPresentation.make`), so the two never disagree:
+ *  - a server that names `retry_kind` decides: `try_again` re-sends the SAME request as the same item (POST .../retry), `continue` resumes it at no charge, `edit` opens Create with the
+ *    person's words (the same request would fail the same way); `none` or `can_retry: false` still leave a way forward (R257, no hard stops): Edit and send again;
+ *  - a refused request (REJECTED) is never re-sent as it is: Edit and send again;
+ *  - a server without the recovery fields gets the old wording ("We couldn't finish this video") and the old button.
+ *  Remove is always there next to it (the card draws it). */
 export function failedCardModel(v: TaskItem, now: Date = new Date()): FailedCardModel {
   const rejected = v.status === "rejected";
-  const legacy = v.failed_stage == null && v.resumable === undefined && v.charged === undefined && !v.title_or_preview;
-  const whatStopped = rejected ? null
+  const legacy = v.failed_stage == null && v.resumable === undefined && v.charged === undefined && !v.title_or_preview && !v.retry_kind && !v.user_message;
+  const message = !rejected && !v.cancelled && v.user_message ? v.user_message : null;
+  const whatStopped = rejected || message ? null
     : v.cancelled ? "gen.cancelled_detail"
+    : v.gate_failed ? "gen.first_gate_failed"
     : v.failed_stage ? `gen.failed_${v.failed_stage}`
     : legacy ? "gen.error_detail"
     : "gen.failed_unknown";
   const chargedLine = !rejected && !v.cancelled && v.charged === false ? "gen.not_charged" : null;
   const failed = v.status === "error" && !v.cancelled;
-  const primary = failed && v.resumable === true ? { kind: "resume" as const, labelKey: "gen.resume", hintKey: "gen.resume_hint" }
-    : v.status === "error" && v.can_retry ? (legacy ? { kind: "start_again" as const, labelKey: "gen.retry", hintKey: null } : { kind: "start_again" as const, labelKey: "gen.start_again", hintKey: "gen.start_again_hint" })
-    : { kind: "none" as const, labelKey: null, hintKey: null };
-  return { title: cardTitle(v), chips: cardChips(v, now), whatStopped, chargedLine, primary };
+  const resume = { kind: "resume" as const, labelKey: "gen.resume", hintKey: "gen.resume_hint" };
+  const again = { kind: "start_again" as const, labelKey: "gen.retry", hintKey: null };
+  let primary: FailedCardModel["primary"];
+  if (rejected) primary = EDIT;
+  else if (failed && v.retry_kind) primary = v.retry_refused || v.retry_kind === "none" || v.retry_kind === "edit" ? EDIT : v.retry_kind === "continue" ? resume : again;
+  else if (failed && v.resumable === true) primary = resume;
+  else if (v.status === "error" && v.can_retry) primary = legacy ? again : { kind: "start_again" as const, labelKey: "gen.start_again", hintKey: "gen.start_again_hint" };
+  else if (failed && !legacy) primary = EDIT;
+  else primary = { kind: "none" as const, labelKey: null, hintKey: null };
+  return { title: cardTitle(v), chips: cardChips(v, now), whatStopped, message, chargedLine, primary };
+}
+
+/** Where "Edit and send again" goes: Create with the person's own words, shape and length filled in (the app's own page; the words are whatever the card shows). */
+export function editAndSendUrl(v: TaskItem): string {
+  const q = new URLSearchParams();
+  const words = cardTitle(v);
+  if (words) q.set("prompt", words.slice(0, 500));
+  const aspect = v.requested_aspect || v.aspect;
+  if (aspect) q.set("aspect", aspect);
+  if (v.requested_minutes) q.set("minutes", String(v.requested_minutes));
+  const s = q.toString();
+  return s ? `/new?${s}` : "/new";
 }

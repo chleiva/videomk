@@ -871,6 +871,8 @@ def handler(event: Dict[str, Any], context: Any):
 
     if pcfg.get("speech_variant_lock") is True:   # R297: the knob (off by default) that gives a Spanish video ONE variant for every speaker; only True is written, so a video made without it is exactly as before
         options["variant_lock"] = True
+    if pcfg.get("cartoon_layout") == "v2":   # R306: the knob (v1 by default) that gives NEW cartoon videos the layout table and the motion v2; only "v2" is written, so a video made without it is exactly as before
+        options["cartoon_layout"] = "v2"
 
     # Quote, then charge exactly the quote: the length that is billed is the length that is made.
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))

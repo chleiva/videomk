@@ -184,7 +184,7 @@
  "player.loading": "Loading video",
  "credits.how": "How credits work",
  "credits.row_minute": "1 min = 1 credit",
- "credits.row_4k": "4K = 2×",
+ "credits.row_4k": "4K = {n}×",
  "credits.row_free": "Free credits expire",
  "credits.row_paid": "Bought credits don’t",
  "credits.get_more": "Get more",
@@ -341,5 +341,6 @@
  "watch.xref_keep": "Keep as is",
  "watch.xref_done": "Done. {n, plural, one {# credit is} other {# credits are}} back in your balance. Thank you for trying Cartoon while we improve it.",
  "watch.xref_used": "One-time Cartoon refund used on {date}.",
- "watch.xref_error": "That did not go through. Please try again."
+ "watch.xref_error": "That did not go through. Please try again.",
+ "credits.next_free_n": "{n, plural, one {# free credit} other {# free credits}} on {date}"
 }

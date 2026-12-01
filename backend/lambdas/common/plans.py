@@ -178,6 +178,8 @@ KNOBS: Dict[str, tuple] = {
     "experimental_refund_days": (14, "int", 1, 90),              # R277: how many days after a video finished the person can ask for the refund
     # ---- R296 (docs/TIMELINE_AND_REPEATS_2026-11-30.md): the order of the person's photos and videos in time, the moments, the repeats. Default ON (QA); False = the old order and no enforcement. No deploy
     "timeline_order_on": (True, "bool", None, None),             # R296: True: photos and videos are put in capture-time order by ONE rule (common/timeline.py), grouped into moments (one header with the date), same-moment shots collapsed to one, and the plan is repaired in code (a picture once, scenes in time order). False: the order the planner always had (the launcher tells the plan step with options.timeline_off)
+    # ---- R306 (docs/CARTOON_LAYOUT_AND_MOTION_2026-12-01.md): the cartoon look's layout table and character motion. No deploy: `plans_admin.py config set cartoon_layout v2`
+    "cartoon_layout": ("v1", "cartoon_layout", None, None),      # R306: 'v1' (default: every cartoon video is laid out and animated exactly as before) or 'v2' (new videos get the deterministic layout table of engine/cartoon_layout.py and the motion v2 of engine/character_gestures.py). Only 'v2' is written into a new video's plan; existing videos and their edits keep what they were made with
     # ---- R305 (docs/PROMPT_TAP_2026-12-01.md): the AI audit's prompt tap. BOTH must say so: the switch on AND the account on the list. Default: nobody, ever.
     "prompt_tap_on": (False, "bool", None, None),                # True: the model requests of videos made by the accounts in `prompt_tap_users` are recorded as sent (7 days, the video's own folder). Never for anyone else
     "prompt_tap_users": ([], "users", None, None),               # the allow list: account ids (Cognito sub) of throwaway test accounts, at most 10. Never a customer
@@ -250,6 +252,10 @@ def _coerce(name: str, value: Any) -> Any:
     if kind == "pricing_model":
         if value not in PRICING_MODELS:
             raise ValueError(f"{name} must be one of {', '.join(PRICING_MODELS)}")
+        return value
+    if kind == "cartoon_layout":
+        if value not in ("v1", "v2"):
+            raise ValueError(f"{name} must be v1 or v2")
         return value
     if kind == "media_mode":
         if value not in ("eager", "lazy"):

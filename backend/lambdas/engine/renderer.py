@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from PIL import Image
 
-from . import cartoon_hero, numfmt
+from . import cartoon_hero, cartoon_layout, numfmt
 from .canvas import Canvas
 from .frame import Frame
 from .scenes import SCENES
@@ -92,6 +92,8 @@ class Renderer:
         self.frame = Frame.parse(fr.get("aspect"), fr.get("resolution")) if isinstance(fr, dict) and fr.get("aspect") else Frame.from_size(self.W, self.H)
         self.big = self.frame.scale_factor > 1.0   # 4K: the output is larger than the design canvas
         self.ss = 1 if draft else (SS_4K if self.big else 2)  # draft: no supersampling, half-size output (the downscale antialiases)
+        if cartoon_layout.norm(timeline.get("cartoon_layout")) == "v2":   # R306: the platform's own zones and the one-line captions of a 9:16 video (v2 timelines only)
+            self.frame = cartoon_layout.stage_frame(self.frame, (fr or {}).get("platform") if isinstance(fr, dict) else None)
         self.out_w, self.out_h = output_size(timeline, draft)
         self.fallbacks: Dict[str, Dict[str, Any]] = {}   # scene id -> framed-fallback report (scale, min_text_px, readable), for the preview tooling
         self.theme = get_theme(timeline.get("theme", "midnight"))
@@ -104,7 +106,7 @@ class Renderer:
         self.total = float(timeline.get("duration") or (float(last["start"]) + float(last["duration"])))
         self.total_frames = int(round(self.total * self.fps))
         self.ctx = SceneCtx(resolve_image=self._load_image, resolve_clip=self._load_clip, captions=bool(timeline.get("captions", True)), frame=self.frame, language=numfmt.norm_lang(timeline.get("language")),
-                             cartoon_media_layout=cartoon_hero.norm(timeline.get("cartoon_media_layout")))
+                             cartoon_media_layout=cartoon_hero.norm(timeline.get("cartoon_media_layout")), cartoon_layout=cartoon_layout.norm(timeline.get("cartoon_layout")))
         self._clip_loader = clip_loader
         self._clips: Dict[str, Any] = {}
         cv = timeline.get("cover")   # docs/SHARE_PREVIEWS_2026-11-28.md: the designed cover held over the first frames, dissolving into the real opening (first chunk of a final render only)

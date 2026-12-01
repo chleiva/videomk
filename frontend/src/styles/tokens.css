@@ -10,7 +10,7 @@
   /* colour: brand and status (each status colour has its container) */
   --primary: #4b45e0; --on-primary: #ffffff; --primary-container: #ecebff;
   --success: #127035; --success-container: #ddf3e4; --warning: #9a4a06; --warning-container: #fdf0da; --danger: #b91c1c; --danger-container: #fce4e4;
-  --gradient-start: #3b36c8; --gradient-end: #7a4be6; --headline-1: #3b36c8; --headline-2: #7a4be6; --headline-3: #1fa8c9; --making-start: #2b2f9a; --making-end: #6a3fc4; --live: #22d3ee;
+  --gradient-start: #3b36c8; --gradient-end: #7a4be6; --headline-1: #3b36c8; --headline-2: #7a4be6; --headline-3: #2a86c9; --making-start: #2b2f9a; --making-end: #6a3fc4; --live: #22d3ee;
   /* the one text colour that sits on the making gradient and on thumbnails' scrims, and the scrim itself */
   --stage: #000000; --on-making: #ffffff; --scrim: rgba(8, 9, 16, 0.6); --on-scrim: #ffffff; --overlay: rgba(6, 7, 13, 0.55);
   --glass: rgba(255, 255, 255, 0.72); --focus: var(--primary);

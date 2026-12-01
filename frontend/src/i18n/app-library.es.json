@@ -45,7 +45,7 @@
  "making.scene_counter": "Escena {index} de {total}",
  "gen.inspire_text": "Cómo hacen la miel las abejas, explicado para niños",
  "gen.empty_title": "Descríbelo. Nosotros creamos el video.",
- "gen.empty_body": "Narrado e ilustrado en minutos. Tu primer video va por nuestra cuenta.",
+ "gen.empty_body": "Narrado e ilustrado en minutos.",
  "gen.empty_cta": "Hacer mi primer video",
  "gen.group_making": "Creándose ahora",
  "gen.group_today": "Hoy",
@@ -299,5 +299,8 @@
  "media.v_est_under_minute": "Menos de un minuto",
  "media.v_est_min": "Unos {n} min con esta conexión",
  "media.v_est_h": "Unas {h} h con esta conexión",
- "media.v_est_hmin": "Unas {h} h {m} min con esta conexión"
+ "media.v_est_hmin": "Unas {h} h {m} min con esta conexión",
+ "gen.edit_send": "Editar y enviar de nuevo",
+ "gen.edit_send_hint": "Abre Crear con tus palabras.",
+ "gen.first_gate_failed": "No logramos hacer este video con la calidad que queremos. Tu video gratis volvió, prueba con otra idea."
 }

@@ -184,7 +184,7 @@
  "player.loading": "Cargando video",
  "credits.how": "Cómo funcionan los créditos",
  "credits.row_minute": "1 min = 1 crédito",
- "credits.row_4k": "4K = 2×",
+ "credits.row_4k": "4K = {n}×",
  "credits.row_free": "Los créditos gratis caducan",
  "credits.row_paid": "Los comprados no",
  "credits.get_more": "Obtener más",
@@ -341,5 +341,6 @@
  "watch.xref_keep": "Dejarlo así",
  "watch.xref_done": "Listo. {n, plural, one {# crédito volvió} other {# créditos volvieron}} a tu saldo. Gracias por probar Animado mientras lo mejoramos.",
  "watch.xref_used": "Devolución única de Animado usada el {date}.",
- "watch.xref_error": "No se pudo completar. Inténtalo de nuevo."
+ "watch.xref_error": "No se pudo completar. Inténtalo de nuevo.",
+ "credits.next_free_n": "{n, plural, one {# crédito gratis} other {# créditos gratis}} el {date}"
 }

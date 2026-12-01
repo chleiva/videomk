@@ -410,6 +410,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     own_only = event.get("own_media_only") is True and not event.get("deck")
     if own_only:   # no stock picture in this video, ever: the beat stage reads this and searches nothing (docs/OWN_MEDIA_ONLY.md); 
         plan["own_media_only"] = True
+    if event.get("cartoon_layout") == "v2":   # R306: the stack knob `cartoon_layout` as the launcher wrote it into this video's request; stored in the plan, so the timeline, every render and every edit of THIS video use it (engine/cartoon_layout.py)
+        plan["cartoon_layout"] = "v2"
     if prompt_tap.armed():
         plan["prompt_tap"] = True   # R305: the beat step reads its switch from the plan (its input carries no options)
     if ai_knobs.current():

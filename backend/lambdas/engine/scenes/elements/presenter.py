@@ -26,6 +26,7 @@ from ... import text_clean
 from ... import vector_presenter as vp
 from ... import own_media
 from ... import cartoon_hero as CH
+from ... import cartoon_layout as CL
 from ...canvas import Canvas, with_alpha
 from ...easing import ease_out_cubic, progress, reveal_times, smoothstep
 from ...theme import Theme
@@ -321,7 +322,7 @@ def _stress(words: List[Tuple[str, float, float]]) -> List[float]:
 
 
 def performance(props: Dict[str, Any], dur: float, lift: float, side: str, who: Optional[str] = None, slot: int = 0, toward: float = 0.0, content_side: Optional[int] = None,
-                room: Optional[Tuple[Tuple[float, float], Tuple[float, float]]] = None, geom: Any = None) -> cg.Performance:
+                room: Optional[Tuple[Tuple[float, float], Tuple[float, float]]] = None, geom: Any = None, style: str = "v1") -> cg.Performance:
     """Everything a character does in this scene, planned once from the words (kept for the frames that follow). `who` is the character (default: the speaker);
     a character that is not the speaker LISTENS: it looks toward the speaker (`toward`: -1 left, +1 right), nods now and then, mouth closed, hands at rest or held
     together. `room`: free space for each hand (`rooms`). The idle life runs on the video's clock (`at`: where the scene starts), and every gesture is home before
@@ -332,7 +333,7 @@ def performance(props: Dict[str, Any], dur: float, lift: float, side: str, who: 
     at = _num(props.get("at")) or 0.0
     room = ((None, None), (None, None)) if room is None else tuple(tuple(round(float(r), 1) for r in pair) for pair in room)
     key = (who, speaking, side, slot, round(toward, 2), content_side, round(lift, 3), round(dur, 3), bool(props.get("enter", True)), _seed(props), tuple(words), round(at, 3), room,
-           props.get("prev_speaker"), props.get("next_speaker"))
+           props.get("prev_speaker"), props.get("next_speaker")) + ((style,) if style != "v1" else ())
     perf = _PERF.get(key)
     if perf is not None:
         _PERF.move_to_end(key)
@@ -343,12 +344,12 @@ def performance(props: Dict[str, Any], dur: float, lift: float, side: str, who: 
     # a listener that also listened in the scene before / listens in the next one keeps its hands together across the cut
     fold = (props.get("prev_speaker") not in (None, who), props.get("next_speaker") not in (None, who)) if (props.get("cast") and not speaking) else (False, False)
     perf = cg.Performance(seed=seed, content_side=content_side, tail=bool(CAST.get(who, {}).get("tail")), lift=lift, who=who, clock=at, limit=dur, room=room[0], clear=room[1], fold=fold,
-                          quiet=0.0 if props.get("enter", True) else QUIET_S, geom=geom)
+                          quiet=0.0 if props.get("enter", True) else QUIET_S, geom=geom, **({"style": style, "listener_side": toward} if style != "v1" else {}))
     if props.get("enter", True):
         perf.enter(0.10 + 0.16 * slot, from_side=-content_side, distance=55.0)   # each steps in from its own edge of the picture, one after another
     if speaking and words:
         perf.speak(words, None, words[-1][2])
-        perf.mouth(0.0, MOUTH_FPS, mouth_track(words, dur))
+        perf.mouth(0.0, MOUTH_FPS, cg.mouth_track_v2(words, dur, MOUTH_FPS) if style != "v1" else mouth_track(words, dur))
     elif not speaking and words:
         perf.listen(max(0.0, words[0][1] - 0.25), words[-1][2] + 0.1, toward, _stress(words))
     _PERF[key] = perf
@@ -402,7 +403,9 @@ def layout(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
     figure and the board's rectangle are stored per backdrop, shape and cast size, never decided here and never by the planner (`side`, positions and any board placement the plan carries are
     ignored for a conversation over a backdrop). `unplaced` is set when the backdrop has no plan for this cast (the backdrop is then not drawn, the plain background stays).
     Without a backdrop: the plain layouts below, the card starts at CARD_TOP at the earliest."""
-    lay = _stand(props, ctx) if props.get("backdrop") else _layout_plain(props, ctx)
+    lay = _layout_v2(props, ctx) if CL.mode(ctx) == "v2" else None   # R306: the layout table of engine/cartoon_layout.py (knob `cartoon_layout`; None: no candidate passed its checks -> the v1 layout below)
+    if lay is None:
+        lay = _stand(props, ctx) if props.get("backdrop") else _layout_plain(props, ctx)
     top = CARD_TOP.get(ctx.frame.aspect)
     c = lay.get("content")
     if top is not None and c and c[1] < top and c[3] - top >= 200.0 and not lay.get("stage_mode"):
@@ -410,6 +413,64 @@ def layout(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
     if _media_on_board(props):
         lay = _media_layout(lay, props, ctx)
     return lay
+
+
+def content_kind(props: Dict[str, Any]) -> str:
+    """What a scene shows beside its characters, as engine/cartoon_layout.KINDS names it ("media": the person's own photo or video)."""
+    if _media_on_board(props):
+        return "media"
+    if props.get("board"):
+        return "board"
+    if props.get("chart"):
+        return "chart"
+    if props.get("asset") or props.get("image_query"):
+        return "picture"
+    if props.get("points"):
+        return "text"
+    return "title" if props.get("heading") else "none"
+
+
+def _layout_v2(props: Dict[str, Any], ctx: SceneCtx) -> Optional[Dict[str, Any]]:
+    """R306 layout v2: the scene described as data, laid out by the pure table of engine/cartoon_layout.py, returned in the keys the rest of this file reads. Over a backdrop the feet stand on the
+    stage plan's ground line and every figure's feet are checked against the backdrop's ground (a candidate that fails is replaced by the next one, never by a model). None: keep v1."""
+    from ... import stage_plan as sp
+    from ... import stand_zone as sz_mod
+
+    fr = ctx.frame
+    cast = [c for c in (props.get("cast") or []) if c in CAST][:MAX_CAST] if len(props.get("cast") or []) >= 2 else [props.get("character") if props.get("character") in CAST else DEFAULT_CHARACTER]
+    kind = content_kind(props)
+    ground, on_ground, extra = None, None, {}
+    bd = props.get("backdrop")
+    if bd:
+        plan = sp.plan(bd, fr.aspect, len(cast), props.get("side") if len(cast) == 1 else None)
+        if plan is None:
+            extra["unplaced"] = True
+        else:
+            ground = plan["y"] * fr.H
+            extra["stage_mode"] = "v2"
+            if bd not in sz_mod.DRAWN:   # (a drawn ground is ground everywhere under its line)
+                on_ground = lambda x, y, ppu: sz_mod.feet_on_ground(bd, fr.aspect, x / fr.W, min(y / fr.H, 0.9999), sp.foot_half(ppu, fr.aspect))   # noqa: E731
+    others = [c for c in (props.get("prev_speaker"), props.get("next_speaker")) if c in cast and c != props.get("character")]
+    scene = {"cast": cast, "speaker": props.get("character"), "kind": "picture" if kind == "media" else kind, "side": props.get("side"), "heading": props.get("heading"), "points": props.get("points"),
+             "partner": others[0] if others else None}
+    # The feet stand just above the captions when the backdrop's ground holds them THERE (the stage plan's line was made for the old caption place; a platform with no overlay and one-line
+    # captions leave room under it); if it does not: on the stage plan's own line.
+    got = CL.layout_for(scene, fr.aspect, ctx.captions, None, on_ground, frame=fr) if (ground is not None and ground < CL.feet_line(fr, ctx.captions) - 1.0) else None
+    if got is None:
+        got = CL.layout_for(scene, fr.aspect, ctx.captions, ground, on_ground, frame=fr)
+    if got is None:
+        return None
+    figs = got["figures"]
+    me = next((f for f in figs if f["character"] == props.get("character")), figs[0])
+    top, feet = got["band"]
+    if any(f.get("off") for f in figs):
+        extra["waiting"] = [f["character"] for f in figs if f.get("off")]
+    content = got["content"] or (me["x"], top, me["x"], top)
+    out: Dict[str, Any] = {"ppu": got["ppu"], "x": me["x"], "ground": feet, "content": content, "preset": "group" if len(figs) > 1 else "full", "side": "right" if me["content_side"] < 0 else "left", "lift": 0.0,
+                           "floor": feet, "layout_id": got["id"], "layout_v": "v2", "fig_h": got["fig_h"], **extra}
+    if len(figs) > 1:
+        out["figures"] = figs
+    return out
 
 
 # ----------------------------------------------------------------------------- the screen of the person's media: made for the media, inside a safe region
@@ -504,11 +565,12 @@ def _hero_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx, shap
     the classic layout."""
     cast = [x for x in (props.get("cast") or []) if x in CAST] if len(props.get("cast") or []) >= 2 else [props.get("character") if props.get("character") in CAST else DEFAULT_CHARACTER]
     speaker = props.get("character") if props.get("character") in cast else cast[0]
-    h = CH.place(ctx.frame, media_ratios(props), cast, speaker, ctx.captions, ground_hint=lay["ground"] if lay.get("stage_mode") else None)   # each picture's OWN shape (pass 2); a backdrop's stage plan: its ground line is the hint
+    h = (CL.hero_place if lay.get("layout_v") == "v2" else CH.place)(ctx.frame, media_ratios(props), cast, speaker, ctx.captions, ground_hint=lay["ground"] if lay.get("stage_mode") else None)   # each picture's OWN shape (pass 2); a backdrop's stage plan: its ground line is the hint
     if h is None:
         return None
     out: Dict[str, Any] = {"ppu": h["ppu"], "x": h["x"], "ground": h["ground"], "content": h["region"], "preset": "group" if h["figures"] else "full", "side": h["side"], "lift": 0.0,
-                           "floor": h["ground"], "screen": h["screen"], "screens": h["screens"], "media_layout": "hero", "media_mode": h["mode"], "fig_h": h["fig_h"]}
+                           "floor": h["ground"], "screen": h["screen"], "screens": h["screens"], "media_layout": "hero", "media_mode": h["mode"], "fig_h": h["fig_h"],
+                           **({"layout_v": "v2", "layout_id": f"H {ctx.frame.aspect} x{len(cast)} {h['mode']}"} if lay.get("layout_v") == "v2" else {})}
     if h["figures"]:
         out["figures"] = h["figures"]
     if lay.get("unplaced"):   # no stage plan for this backdrop and cast: the backdrop stays undrawn, as before
@@ -653,10 +715,15 @@ def _glow(cv: Canvas, cx: float, cy: float, rx: float, ry: float, color: Tuple[i
     cv.im.paste(tuple(color[:3]), (int(cx * ss) - w // 2, int(cy * ss) - h // 2), _glow_mask(w, h, int(255 * strength)))
 
 
-def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, lay: Dict[str, Any], fig: Optional[Dict[str, Any]] = None) -> None:
+def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, lay: Dict[str, Any], fig: Optional[Dict[str, Any]] = None, style: str = "v1") -> None:
     cid = fig["character"] if fig else props.get("character", DEFAULT_CHARACTER)
     if cid in _BROKEN:
         return
+    at = fig or lay                                # where it is drawn NOW (on its way from the scene before: x, ground, zoom)
+    home = lay.get("home_lay")                     # R306: the scene's own layout while the characters are still moving into it: the performance and the hands' room come from THERE (they must not change during the move)
+    if home is not None:
+        lay = home
+        fig = next((f for f in (home.get("figures") or []) if f["character"] == cid), None) if fig else None
     if fig:   # one of the figures of a conversation: its own place, and it speaks or listens
         lay = {**lay, "x": fig["x"], "ppu": fig["ppu"], "ground": fig["ground"], "lift": fig["lift"], "side": "left" if fig["content_side"] > 0 else "right"}
     # The finished picture is the canvas at half its pixel size (the renderer reduces 2x): the character is drawn at that size on its own layer and pasted doubled
@@ -665,12 +732,16 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
     try:
         ch = vp.load_cached(cid, round(lay["ppu"] * k, 4), CAST[cid]["size"])
         room = rooms(lay, fig, ch.g, CAST[cid]["size"], cv.W, 0.0 if (props.get("board") or props.get("asset") or _media_on_board(props)) else CARD_PAD)
-        perf = performance(props, dur, lay["lift"], lay["side"], cid, fig["slot"], fig["toward"], fig["content_side"], room=room, geom=ch.g) if fig else performance(props, dur, lay["lift"], lay["side"], room=room, geom=ch.g)
+        perf = performance(props, dur, lay["lift"], lay["side"], cid, fig["slot"], fig["toward"], fig["content_side"], room=room, geom=ch.g, style=style) if fig else performance(props, dur, lay["lift"], lay["side"], room=room, geom=ch.g, style=style)
         pose, ex = perf.pose(lt, ch.g)
         if ex["alpha"] <= 0.003:
             return
         u = ch.ppu
-        x, ground = lay["x"] * k + ex["x"] * u, lay["ground"] * k
+        zoom = float(at.get("zoom") or 1.0)
+        x, ground = at["x"] * k + ex["x"] * u * zoom, at["ground"] * k
+        draw_x, draw_ground = x, ground
+        if abs(zoom - 1.0) > 0.004:                # drawn at its final size around a point that keeps the whole figure inside the canvas, then scaled about the feet
+            x, ground = min(max(x, 176 * u), cv.im.width / 2.0 - 176 * u) if cv.im.width / 2.0 > 352 * u else x, max(ground, min(366 * u, cv.im.height / 2.0 - 7 * u))
         bx0, bx1 = int(max(0, x - 175 * u)), int(min(cv.im.width // 2, x + 175 * u))
         by0, by1 = int(max(0, ground - 365 * u)), int(min(cv.im.height // 2, ground + 6 * u))
         if bx1 - bx0 < 4 or by1 - by0 < 4:
@@ -681,10 +752,14 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
         if box is None:
             return
         layer = layer.crop(box)
+        ox, oy = float(bx0 + box[0]), float(by0 + box[1])
+        if abs(zoom - 1.0) > 0.004:   # R306: on its way from the size it had in the scene before: the drawn layer is scaled about the feet (the character is rasterised once, at its final size)
+            layer = layer.resize((max(1, int(round(layer.width * zoom))), max(1, int(round(layer.height * zoom)))), Image.BILINEAR)
+            ox, oy = draw_x + (ox - x) * zoom, draw_ground + (oy - ground) * zoom
         if ex["alpha"] < 0.997:
             layer.putalpha(layer.getchannel("A").point(lambda v, a=ex["alpha"]: int(v * a)))
         big = layer.resize((layer.width * 2, layer.height * 2), Image.NEAREST)
-        cv.im.paste(big.convert("RGB"), ((bx0 + box[0]) * 2, (by0 + box[1]) * 2), big.getchannel("A"))
+        cv.im.paste(big.convert("RGB"), (int(round(ox)) * 2, int(round(oy)) * 2), big.getchannel("A"))
     except Exception as e:  # noqa: BLE001 - a character that cannot be drawn never fails a render: the card stays
         print(f"PRESENTER_DRAW_FAILED {cid} {type(e).__name__}: {str(e)[:160]}")
         _BROKEN[cid] = type(e).__name__
@@ -943,6 +1018,8 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
 
     fr = ctx.frame
     lay = layout(props, ctx)
+    if lay.get("layout_v") == "v2" and isinstance(props.get("prev_stage"), dict) and lt < CL.MOVE_T0 + CL.MOVE_S:
+        lay = _moving(lay, props, lt, ctx)   # R306: the same cast stood differently in the scene before: it eases from there, never a snap
     figures = lay.get("figures") or [None]
     ts = 1.0 if fr.landscape else min(1.12, fr.type_scale)
     backdrop = False
@@ -961,12 +1038,12 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
             vse._draw(cv, {"catalog_id": props["backdrop"]}, lt, dur, th, ctx, treat=(lambda im: CH.calm(im, k_calm, im.width / float(cv.W))) if k_calm > 0.0 else None)
             backdrop = True
     for fig in figures:
-        x, ppu = (fig["x"], fig["ppu"]) if fig else (lay["x"], lay["ppu"])
+        x, ppu = (fig["x"], fig["ppu"] * float(fig.get("zoom") or 1.0)) if fig else (lay["x"], lay["ppu"] * float(lay.get("zoom") or 1.0))
         if not backdrop:   # a soft light where the character stands, so the figure is not floating on the gradient
             figure_h = 290.0 * ppu
             _glow(cv, x, lay["ground"] - figure_h * 0.52, figure_h * 0.50, figure_h * 0.62, th.accent[:3], 0.30)
         if lay.get("floor") is not None:   # the whole figure is in the picture: a contact shadow under the feet
-            _glow(cv, x, lay["floor"] + 4, 64 * ppu, 10 * ppu, (0, 0, 0), 0.55)
+            _glow(cv, x, (fig["ground"] if fig else lay["floor"]) + 4, 64 * ppu, 10 * ppu, (0, 0, 0), 0.55)
     rect = lay["content"]
     lc = 1e3 if props.get("held") else lt                  # what the scene before already showed is there, finished, from the first frame
     drawn = False
@@ -984,7 +1061,25 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
             p = props if (props.get("heading") or props.get("points")) else {**props, "heading": props.get("alt") or props.get("image_query") or next((it["write"].split("\n")[0] for it in (props.get("board") or {}).get("items", []) if it.get("write")), "")}
             _draw_points(cv, p, rect, lc, dur, th, ts)
     for fig in sorted(figures, key=lambda f: (f is not None and f["toward"] == 0.0)):   # the speaker last: its gestures are in front of the listeners
-        _draw_character(cv, props, lt, dur, lay, fig)
+        _draw_character(cv, props, lt, dur, lay, fig, style=CL.mode(ctx))
+
+
+def _as_figures(lay: Dict[str, Any], props: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return lay.get("figures") or [{"character": props.get("character", DEFAULT_CHARACTER), "x": lay["x"], "ppu": lay["ppu"], "ground": lay["ground"]}]
+
+
+def _moving(lay: Dict[str, Any], props: Dict[str, Any], lt: float, ctx: SceneCtx) -> Dict[str, Any]:
+    """`lay` with its characters on the way from where they stood in the scene before (`prev_stage`, written by presenter_policy.link for layout v2). Only x, ground and the drawn size move;
+    the performance, the hands' free room and the content are those of THIS scene from its first frame."""
+    try:
+        old = layout(_sanitize({**props["prev_stage"], **({"talk": True} if not any(props["prev_stage"].get(k) for k in ("heading", "points", "chart", "board", "photo", "photos", "user_clip", "image_query")) else {})}), ctx)
+    except (ValueError, KeyError, TypeError):
+        return lay
+    figs = CL.blend_figures(_as_figures(old, props["prev_stage"]), _as_figures(lay, props), CL.move_weight(lt))
+    if lay.get("figures"):
+        return {**lay, "figures": figs, "home_lay": lay}
+    f = figs[0]
+    return {**lay, "x": f["x"], "ground": f["ground"], "floor": f["ground"] if lay.get("floor") is not None else None, "zoom": f.get("zoom", 1.0), "home_lay": lay}
 
 
 def release() -> None:
