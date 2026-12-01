@@ -405,6 +405,7 @@ EN: Dict[str, str] = {
     "look.note.characters_photos": "Made from your photos: presenter characters are not added to videos of your own photos.",
     "look.note.characters_whiteboard": "Made as {base}: presenter characters do not appear in whiteboard videos.",
     "look.note.cartoon_soon": "Made as {base}; cartoon scenes are coming soon.",
+    "look.note.cartoon_select": "Made as {base}. For a cartoon video, choose the Cartoon style.",   # R323: cartoon is selected in the form, never asked for in words
     "look.note.cartoon_serious": "Made as {base}: cartoon scenes are not used for news and real events.",
     "look.note.cartoon_photos": "Made from your photos: cartoon scenes are not added to videos of your own photos.",
     "look.note.whiteboard_soon": "Made as {base}; the whiteboard look is coming soon.",
@@ -802,6 +803,7 @@ ES: Dict[str, str] = {
     "look.note.characters_photos": "Lo hacemos con tus fotos: los personajes presentadores no se añaden a los videos de tus propias fotos.",
     "look.note.characters_whiteboard": "Lo hacemos como {base}: los personajes presentadores no aparecen en los videos de pizarra.",
     "look.note.cartoon_soon": "Lo hacemos como {base}; las escenas de dibujos animados llegarán pronto.",
+    "look.note.cartoon_select": "Lo hacemos como {base}. Para un video de dibujos animados, elige el estilo Animado.",
     "look.note.cartoon_serious": "Lo hacemos como {base}: las escenas de dibujos no se usan en noticias ni hechos reales.",
     "look.note.cartoon_photos": "Lo hacemos con tus fotos: las escenas de dibujos no se añaden a los videos de tus propias fotos.",
     "look.note.whiteboard_soon": "Lo hacemos como {base}; el estilo pizarra llegará pronto.",

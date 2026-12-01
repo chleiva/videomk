@@ -87,6 +87,9 @@ If the planner then never picks the board: the smallest structural lever is the 
 
 # R319: cartoon only when the person asks
 
+> **Tightened by R323 (1 Dec 2026, section "R323" at the end of this part): cartoon only when the person SELECTS the cartoon style in the form. Words never do it.** Where the text
+> below says "or asks for it in the request" / "or the words", read "the form only".
+
 Owner (1 Dec 2026): cartoon appears only when the person selects the cartoon style or asks for it in the request. Otherwise the agent "should not even be aware that a cartoon mode exists". The sketchboard is different: it stays a tool. Confirmed reading: "animals and cartoons" means the cartoon mode's cast (characters that act or talk); a plain drawing of the subject on a board stays.
 This replaces R278's "Auto may pick cartoon for some topics unless the look is held" (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): the hold is no longer what keeps cartoon out.
 
@@ -106,7 +109,7 @@ This replaces R278's "Auto may pick cartoon for some topics unless the look is h
 ## The rule, in code
 
 - `art_direction.candidates`: no cartoon recipe, ever. `decide` has a last gate: any cartoon recipe under Auto becomes footage (`CARTOON_NOT_ASKED_DROPPED`).
-- `art_direction.cartoon_asked(prompt, options)`: the one fact. True for the form (look or style cartoon, a cast, a presenter character) or the words (`common/looks.wishes`: cartoon, characters).
+- `art_direction.cartoon_asked(prompt, options)`: the one fact. True for the form (look or style cartoon, a cast, a presenter character). R323: no longer for the words (`prompt` is not read; `cartoon_selected(options)` is the same fact).
 - Polyglot: `shape_options` makes a cartoon conversation only when `cartoon_asked`; the director does not call the extract step otherwise.
 - `AUTO_SYSTEM`: the cartoon lines are gone (Auto can no longer pick them).
 - Validator `art_direction.drop_unasked_cartoon`: a cartoon or character scene in a non-cartoon plan becomes a normal scene; log `CARTOON_NOT_ASKED_DROPPED`, ledger note `cartoon_not_asked_dropped`.
@@ -118,7 +121,38 @@ This replaces R278's "Auto may pick cartoon for some topics unless the look is h
 
 ## Open, for the lead
 
-- Word-cue false positives: `common/looks.py` reads some ordinary requests as a character wish ("How to travel with a cat", "Tips for talking to people at parties", "The history of cartoons"). Those still become cartoon "by words". Not changed here: tightening the patterns needs its own table of requests.
-- The typed wish of the request check (`look.wish`) is not passed to the planner: only the word cue and the form are. A request whose words the cue misses but the model reads as cartoon now gets no cartoon (before, the lifted hold let Auto pick it). To honour the typed wish, the launcher must pass it and the Plan step must forward it (`sf_launcher.py`, `plan_handler.py`: outside this change).
+- CLOSED by R323: word-cue false positives ("How to travel with a cat", "The history of cartoons") no longer matter for the look: no word makes a cartoon video.
+- CLOSED by R323: the typed wish of the request check (`look.wish` cartoon / characters) is deliberately NOT honoured: it is read, reported in `look.asked`, and ignored for the look.
 - A multilingual request without a cartoon wish is now a normal video with no note saying why the languages were not used.
 - Tests of older behaviour updated: `test_art_direction.py`, `test_look_aware_options.py`, `test_auto_hold_r278.py`, `test_polyglot.py`, `test_polyglot_path.py`. Two failures found there were older than this work (a stale test spy; a fixture line dropped as a repeat) and were repaired in the tests.
+
+## R323: cartoon only when it is SELECTED (1 Dec 2026)
+
+Owner: "The prompt will not trigger a cartoon. You have to select it." The cartoon mode (cast of characters or animals, presenter, conversation, cartoon scenes) is available if and only if
+the form selects it. "Selected" = a field of the create request, never text: `look: "cartoon"` (also its older names `presenters` / `characters`; a `cast` or `extras` choice is stored as
+that look by the launcher), the older `style: "cartoon"`, or the older `presenter: "<character id>"`. The apps send `look`.
+
+A request whose WORDS ask for a cartoon while the style is not cartoon is a normal video (the closest look): no refusal, no question. The whiteboard and real looks can still be asked for in words.
+
+| Where words could enable cartoon (before) | Now |
+|---|---|
+| `engine/art_direction.asked`: `looks.wishes` "cartoon" / "characters" ("as a cartoon", "explained by a fox", "with a cat" at the end) made the look cartoon, `by: "words"` | Words give `real` or `whiteboard` only. Cartoon comes from the fields. With the style selected, the words still say WHO is in it (named cast, a conversation, a board). |
+| `art_direction.cartoon_asked(prompt, options)` true for words: opened the polyglot step (`v3/director.py`) and `polyglot.shape_options` (a cartoon conversation with an animal cast) | Equals `cartoon_selected(options)`; the prompt is not read. A multilingual request, with or without cartoon words, is a normal video unless the style is selected. |
+| `common/looks.resolve` (the brief, the 202 of Create, the R321 price class): words or the request check's `look.wish` gave `style: "cartoon"` / `presenter: true` | `style` cartoon and `presenter` true only for the form. A cartoon or characters wish in words stays in `asked` and is always in `adapted`. A selected cartoon is no longer "adapted" for a news topic (the engine never did that for a field). |
+| `common/experimental.asked_looks` / `auto_hold` (R278): cartoon words or the request check's reading lifted the hold on cartoon | Words and the reading can lift the whiteboard's hold only. Cartoon stays held unless the form chose a look. (Auto offers no cartoon in any case: R319.) |
+| `engine/vector_policy.resolve_style`: cartoon words gave style `cartoon` (only reachable from `scripts/vector_policy_eval.py`; production passes the style as an option) | Words give `real` only. |
+| The request check prompt (`common/intake.py` `_LOOK_READ`, `looks.prompt_block`) | Unchanged, same length. It still reports a cartoon / characters wish so a look wish is never a refusal; the code ignores that wish for the look. |
+
+Not changed: `engine/presenter_policy.decide` / `wish` still read `looks.presenter_wish`, but nothing in production calls `decide` (the presenter policy is built only in `art_direction.policies` when the look is already cartoon).
+
+**The note.** The existing "closest look" line (`note` in the brief and in the 202 of Create; no new UI) is reused: when the request names a cartoon in so many words (the wish `cartoon`:
+"as a cartoon", "dibujos animados", or the request check reading it so) and the stage has the cartoon look, the note is `look.note.cartoon_select`: "Made as {base}. For a cartoon
+video, choose the Cartoon style." A characters wish alone ("explained by a fox", "with a cat") gets NO note: it is too often the topic. "The history of cartoons" does get the line (it
+names cartoons); to have no line at all, drop the `cartoon_select` branch in `looks.resolve`. On a stage without the look the older "coming soon" lines stay.
+
+Known leftovers (copy only, not behaviour): capabilities still says `cap.look.auto_note` "with cartoon scenes only where they suit the topic" (the old `style` picker) and offers
+`looks.presenter.say` "with a presenter" as words to write; both are stale since R319 / R323. `docs/CREATE_API.md` "Looks" is updated for the words.
+
+Tests: `tests/test_cartoon_only_when_asked_r319.py` (the table now has words -> never cartoon, selection -> cartoon; the pre-video readers; the whiteboard still by words), and the older
+word-triggered cases in `test_art_direction.py`, `test_auto_hold_r278.py`, `test_polyglot.py`, `test_polyglot_path.py`, `test_intake_looks.py`, `test_look_choice.py`, `test_presenters.py`,
+`test_media_any_look_m0.py`, `test_vector_policy.py`.

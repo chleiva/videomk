@@ -66,15 +66,13 @@ def clean_style(v: Any) -> str:
 
 
 def resolve_style(option: Any, prompt: str) -> str:
-    """The create option wins; with 'auto' (or none) the person's own words can still ask for one: 'real' beats 'cartoon'."""
+    """The create option wins; with 'auto' (or none) the person's own words can still ask for 'real'. R323 (owner, 1 Dec 2026): the words never ask for 'cartoon'; that
+    style is selected in the form only (the only production caller, art_direction.policies, passes it as the option once the look is cartoon)."""
     s = clean_style(option)
     if s != "auto":
         return s
-    text = prompt or ""
-    if _REAL_RE.search(text):
+    if _REAL_RE.search(prompt or ""):
         return "real"
-    if _CARTOON_RE.search(text):
-        return "cartoon"
     return "auto"
 
 

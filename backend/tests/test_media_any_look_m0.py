@@ -61,14 +61,19 @@ def test_a_chosen_look_is_kept_with_photos_with_clips_and_with_both(look, media)
 
 
 def test_the_look_the_person_wrote_in_words_is_kept_with_media_and_a_deck_still_decides():
+    """R323: the look asked for in WORDS is the whiteboard (or real) only; the cartoon look is kept with media when it was selected in the form (`style`, `look`, a character)."""
     prompt = "Cartoon friends watch my trip videos on a big screen and comment"
     d = ad.decide(prompt, photos=[{"id": "V1"}, {"id": "V2"}], skill_ids=["photo-memories"])
-    assert d.look == "cartoon" and d.by == "words" and d.reason is None
-    assert looks.resolve("My trip as a cartoon", media_count=5, f=ALL_ON)["style"] == "cartoon"
-    assert looks.resolve("My trip as a cartoon", media_count=5, f=ALL_ON)["note"] is None
+    assert (d.recipe, d.look, d.by, d.reason) == ("footage", "real", "auto", None)                       # in words: the normal video of the person's media
+    d = ad.decide(prompt, options={"style": "cartoon"}, photos=[{"id": "V1"}, {"id": "V2"}], skill_ids=["photo-memories"])
+    assert d.look == "cartoon" and d.by == "you" and d.reason is None
+    assert looks.resolve("My trip as a cartoon", media_count=5, f=ALL_ON)["style"] == "auto"
+    assert looks.resolve("My trip", "cartoon", media_count=5, f=ALL_ON)["style"] == "cartoon"
+    assert looks.resolve("My trip", "cartoon", media_count=5, f=ALL_ON)["note"] is None
     assert looks.resolve("My trip as a whiteboard video", media_count=5, f=ALL_ON)["style"] == "whiteboard"
-    assert looks.resolve("My trip explained by a fox", media_count=5, f=ALL_ON)["presenter"] is True
-    deck = looks.resolve("My slides as a cartoon", media_count=0, deck=True, f=ALL_ON)
+    assert looks.resolve("My trip explained by a fox", media_count=5, f=ALL_ON)["presenter"] is False
+    assert looks.resolve("My trip", media_count=5, f=ALL_ON, presenter="fox")["presenter"] is True
+    deck = looks.resolve("My slides", "cartoon", media_count=0, deck=True, f=ALL_ON)
     assert deck["style"] == "auto" and deck["adapted"] == ["cartoon"] and deck["note"]
     assert lc.resolve({"look": "cartoon"}, "en", deck=True, f=ALL_ON)["reason"] == "deck"
     assert ad.decide("Q3", options={"look": "cartoon", "deck": "d1"}, photos=PHOTOS).reason == "deck"
@@ -83,11 +88,13 @@ def test_auto_with_media_keeps_the_photo_story_and_a_plain_request_stays_real():
     assert ad.decide("x", options={"look": "real"}, photos=PHOTOS).recipe == "footage"
 
 
-def test_a_serious_wish_by_words_still_stays_real_but_the_photo_guide_is_not_a_serious_kind():
+def test_a_cartoon_wish_by_words_stays_real_and_a_selected_cartoon_is_kept_with_the_photo_guide():
     news = ad.decide("Today's headlines as cartoons", skill_ids=["news-explainer"], research_mode="web", photos=PHOTOS)
-    assert news.recipe == "footage" and news.reason == "serious"
+    assert news.recipe == "footage" and news.reason is None and news.by == "auto"                        # R323: nothing was selected, so nothing was adapted
     own = ad.decide("My trip as cartoons", skill_ids=["photo-memories"], research_mode="encyclopedia", photos=PHOTOS)
-    assert own.look == "cartoon" and own.reason is None
+    assert own.look == "real" and own.reason is None                                                     # R323: words alone
+    own = ad.decide("My trip", options={"style": "cartoon"}, skill_ids=["photo-memories"], research_mode="encyclopedia", photos=PHOTOS)
+    assert own.look == "cartoon" and own.reason is None                                                  # selected: kept (the photo guide is not a serious kind of video)
 
 
 def test_capabilities_say_the_looks_stay_selectable_with_media_in_one_named_flag():

@@ -189,7 +189,7 @@ def shape_options(options: Optional[Dict[str, Any]], poly: Polyglot, prompt: str
         return o, {"code": "needs_cartoon"}
     if o.get("style") in ("whiteboard", "real") and not chosen:
         return o, {"code": "needs_cartoon"}
-    if not art_direction.cartoon_asked(prompt, o):   # R319: several languages alone never make a cartoon video; the person asks for the cartoon (form or words)
+    if not art_direction.cartoon_asked(prompt, o):   # R319/R323: several languages alone never make a cartoon video; the person selects the cartoon style in the form (never by words)
         return o, {"code": "needs_cartoon"}
     cast = [c for c in (o.get("cast") or []) if isinstance(c, str)] if isinstance(o.get("cast"), list) else []
     if not cast:

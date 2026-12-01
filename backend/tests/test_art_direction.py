@@ -51,17 +51,27 @@ def test_the_older_fields_and_plain_words_are_a_chosen_look_too():
     assert ad.decide("How vaccines work", options={"style": "whiteboard"}).recipe == "whiteboard"
     assert ad.decide("How vaccines work, as a whiteboard video").by == "words"
     assert ad.decide("How vaccines work", options={"presenter": "priya"}).cast == ["priya"]
-    d = ad.decide("Why is the sky blue? Explained by a fox and a bear talking to each other", skill_ids=["kids-family"], minutes=0.75)
-    assert (d.recipe, d.cast) == ("conversation", ["fox", "bear"])
-    d = ad.decide("Explain recycling for kids with three animated characters having a conversation", skill_ids=["kids-family"], minutes=1.0)
+    # R323: the cartoon style is SELECTED (here the older `style` field); the words then only say who is in it, how many, and whether they have a board
+    sel = {"style": "cartoon"}
+    d = ad.decide("Why is the sky blue? Explained by a fox and a bear talking to each other", options=sel, skill_ids=["kids-family"], minutes=0.75)
+    assert (d.recipe, d.cast, d.by) == ("conversation", ["fox", "bear"], "you")
+    d = ad.decide("Explain recycling for kids with three animated characters having a conversation", options=sel, skill_ids=["kids-family"], minutes=1.0)
     assert d.recipe == "conversation" and len(d.cast) == 3 and all(c in pp.ANIMALS for c in d.cast) and len(set(d.cast)) == 3
     assert ad.decide("Volcanoes, real footage only, no cartoons", skill_ids=["kids-family"]).recipe == "footage"
-    assert ad.decide("Los planetas con personajes animados que dibujan en una pizarra", skill_ids=["kids-family"], language="es").recipe == "conversation_board"   # a children's video of a minute: two of them
+    assert ad.decide("Los planetas con personajes animados que dibujan en una pizarra", options=sel, skill_ids=["kids-family"], language="es").recipe == "conversation_board"   # a children's video of a minute: two of them
+    # ... and the SAME words without the selection never make a cartoon video: the normal video, or the sketchboard when the words ask for a board
+    for words in ("Why is the sky blue? Explained by a fox and a bear talking to each other", "Explain recycling for kids with three animated characters having a conversation",
+                  "Why is the sky blue, as a cartoon", "Las mareas en dibujos animados", "How to travel with a cat", "The history of cartoons"):
+        d = ad.decide(words, skill_ids=["kids-family"], minutes=1.0)
+        assert d.look != "cartoon" and not d.cast and d.by == "auto" and not ad.cartoon_asked(words, {}), words
+    assert ad.decide("Los planetas con personajes animados que dibujan en una pizarra", skill_ids=["kids-family"], language="es").look != "cartoon"
+    d = ad.decide("The planets with animated characters, as a whiteboard video", skill_ids=["kids-family"])   # characters AND a board in words: the sketchboard (still asked by words), without the characters
+    assert (d.recipe, d.by, d.cast) == ("whiteboard", "words", [])
 
 
 def test_words_alone_do_not_put_a_cartoon_into_the_news_but_the_field_does():
     words = ad.decide("Today's headlines explained by a fox", skill_ids=["news-explainer"], research_mode="web")
-    assert (words.recipe, words.reason) == ("footage", "serious")
+    assert (words.recipe, words.reason, words.by, words.chosen) == ("footage", None, "auto", "auto")   # R323: words ask for no cartoon at all, so there is nothing to adapt either
     assert ad.decide("Today's headlines", options={"look": "cartoon", "cast": ["fox"]}, skill_ids=["news-explainer"], research_mode="web").recipe == "presenter"
 
 
@@ -123,8 +133,11 @@ def test_auto_commits_to_one_recipe_with_a_sentence_and_falls_back_to_footage():
         raise RuntimeError("throttled")
     failed = ad.decide("How does the water cycle work?", skill_ids=["explainer-education"], minutes=1.0, ask=down)   # the model call fails: footage, with a sentence, never an error
     assert (failed.recipe, failed.by) == ("footage", "auto") and failed.why
-    asked_for = ad.decide("Why do cats purr? Explained by a fox and a bear talking to each other", skill_ids=["kids-family"], minutes=1.0, ask=lambda s, u: pytest.fail("a look that was asked for needs no call"))
-    assert asked_for.recipe == "conversation" and asked_for.cast == ["fox", "bear"]                                    # the same topic IS a cartoon when the words ask for it
+    asked_for = ad.decide("Why do cats purr? Explained by a fox and a bear talking to each other", options={"look": "cartoon"}, skill_ids=["kids-family"], minutes=1.0,
+                          ask=lambda s, u: pytest.fail("a look that was selected needs no call"))
+    assert asked_for.recipe == "conversation" and asked_for.cast == ["fox", "bear"]                                    # the same topic IS a cartoon when the cartoon style is selected (R323: the words name the cast, they do not choose the look)
+    by_words = ad.decide("Why do cats purr? Explained by a fox and a bear talking to each other", skill_ids=["kids-family"], minutes=1.0, ask=lambda s, u: '{"direction": "conversation", "why": "x"}')
+    assert (by_words.recipe, by_words.cast, by_words.by) == ("footage", [], "auto")                                    # R323: and is NOT one by words
 
 
 def test_exactly_one_of_the_older_policies_is_on_per_direction():

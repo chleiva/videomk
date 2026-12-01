@@ -1,5 +1,6 @@
-"""R319 (owner, 1 Dec 2026; docs/BOARD_SCENES_ANY_VIDEO_R317.md, part R319): cartoon material exists in a video only when the person chose the cartoon style in the form or asked for it in
-the words of the request. Auto never resolves to cartoon; the planner's and writer's inputs of a non-cartoon video do not say that a cartoon mode, characters, mascots or a cast exist; a
+"""R319 (owner, 1 Dec 2026; docs/BOARD_SCENES_ANY_VIDEO_R317.md, part R319), tightened the same day by R323: cartoon material exists in a video ONLY when the person SELECTED the cartoon
+style in the form. The words of the request never do it ("as a cartoon", "explained by a fox", "dibujos animados"), nor the request check's reading of them, nor a request for several
+languages. Such a request is a normal video: no refusal, no question. Auto never resolves to cartoon; the planner's and writer's inputs of a non-cartoon video do not say that a cartoon mode, characters, mascots or a cast exist; a
 cartoon scene that still reaches such a plan is dropped; a board never shows a presenter or cast figure. Deterministic: no model, no network, USD 0.00."""
 import json
 import logging
@@ -8,6 +9,7 @@ import re
 
 import pytest
 
+from common import experimental, looks
 from engine import art_direction as ad, object_ondemand, plan as plan_mod, polyglot, whiteboard_policy as wp
 from engine.scenes import ELEMENTS
 from engine.scenes.elements import whiteboard as wbe
@@ -37,18 +39,26 @@ TABLE = [
     ("How tides work", {"auto_hold": []}, "auto"), ("How tides work", {"auto_hold": "junk"}, "auto"),
     ("How tides work", {"style": "real"}, "real"), ("How tides work", {"style": "whiteboard"}, "whiteboard"), ("How tides work", {"look": "whiteboard"}, "whiteboard"),
     ("How tides work", {"style": "cartoon"}, "cartoon"), ("How tides work", {"look": "cartoon"}, "cartoon"), ("Cómo funcionan las mareas", {"look": "cartoon", "cast": ["fox"]}, "cartoon"),
-    ("How tides work, as a cartoon", {}, "cartoon"), ("Cómo funcionan las mareas, en dibujos animados", {}, "cartoon"),
-    ("How tides work, explained by a fox", {}, "cartoon"), ("Las mareas explicadas por un zorro", {}, "cartoon"),
-    ("How tides work, as a cartoon", {"style": "real"}, "real"), ("How tides work, as a cartoon", {"look": "whiteboard"}, "whiteboard"),   # the form wins over the words
+    ("How tides work", {"presenter": "fox"}, "cartoon"), ("How tides work", {"look": "presenters"}, "cartoon"),   # the older character field and the older name of the look: still fields of the form
+    # R323: words never select cartoon, whatever they say and in whatever language
+    ("How tides work, as a cartoon", {}, "auto"), ("Cómo funcionan las mareas, en dibujos animados", {}, "auto"),
+    ("How tides work, explained by a fox", {}, "auto"), ("Las mareas explicadas por un zorro", {}, "auto"),
+    ("Make it a cartoon with animated characters: a fox and a bear talk about tides", {}, "auto"), ("A cartoon video about tides, cartoon style, with a cartoon presenter", {}, "auto"),
+    ("How to travel with a cat", {}, "auto"), ("The history of cartoons", {}, "auto"), ("Why the sky is blue, with an owl", {}, "auto"),
+    ("A French fox, a German bear and an Italian owl explain why the sea is salty", {}, "auto"),
+    ("How tides work, as a cartoon", {"style": "auto"}, "auto"), ("How tides work, as a cartoon", {"look": "auto"}, "auto"), ("How tides work, explained by a fox", {"presenter": "auto"}, "auto"),
+    ("How tides work, as a cartoon", {"style": "real"}, "real"), ("How tides work, as a cartoon", {"look": "whiteboard"}, "whiteboard"),   # the form's own choice stays
+    ("How tides work, as a cartoon", {"style": "cartoon"}, "cartoon"), ("How tides work, explained by a fox", {"look": "cartoon"}, "cartoon"),   # words AND the selection: the selection makes it
 ]
 
 
 @pytest.mark.parametrize("prompt,options,want", TABLE)
-def test_cartoon_only_when_the_form_or_the_words_ask_for_it(prompt, options, want):
+def test_cartoon_only_when_the_cartoon_style_is_selected_in_the_form(prompt, options, want):
     for skills in (ALL_SKILLS[:2], ALL_SKILLS[2:4], ALL_SKILLS[4:]):
         d = ad.decide(prompt, options=options, skill_ids=skills, minutes=2.0, language="en", ask=pick_cartoon)
         asked = ad.cartoon_asked(prompt, options)
-        assert asked == (want == "cartoon")
+        assert asked == (want == "cartoon") == ad.cartoon_selected(options)
+        assert ad.cartoon_asked("anything at all, as a cartoon, explained by a fox", options) == asked   # the words are not read for this
         if want == "auto":
             assert d.look in ("real", "whiteboard") and not d.cast and d.by == "auto"
             assert not any(ad.LOOK_OF[c] == "cartoon" for c in d.candidates)
@@ -66,6 +76,37 @@ def test_auto_never_offers_a_cartoon_direction_whatever_the_topic_the_hold_or_th
                 assert c[0] == "footage" and set(c) <= {"footage", "whiteboard"}
 
 
+WORDS = ["How tides work, as a cartoon", "Cómo funcionan las mareas, en dibujos animados", "How tides work, explained by a fox and a bear", "Tides with animated characters",
+         "A video about tides with a cartoon presenter", "How to travel with a cat", "The history of cartoons"]
+READS = [None, {"wish": "cartoon", "serious": False}, {"wish": "characters", "serious": False}, {"wish": "other", "serious": False}]
+
+
+@pytest.mark.parametrize("prompt", WORDS)
+def test_r323_no_reading_of_the_words_selects_cartoon_before_the_video_starts(prompt):
+    """What Create and the brief use (common/looks.resolve, common/experimental.auto_hold): with any reading of the request check, a cartoon wish in words gives a style that is not cartoon,
+    no presenter, and leaves cartoon held. With the style selected in the form the same words are a cartoon video."""
+    on = {"cartoon": True, "whiteboard": True, "bg_animated": True, "bg_loops": True, "presenters": True}
+    for read in READS:
+        r = looks.resolve(prompt, None, "en", model=read, f=on)
+        assert r["style"] != "cartoon" and r["presenter"] is False and set(r["adapted"]) == set(r["asked"]) - {"whiteboard", "real"}, (read, r)
+        assert experimental.auto_hold(prompt, {}, {"experimental_looks": ["cartoon"]}, read) == ["cartoon"] and "cartoon" not in experimental.asked_looks(prompt, read)
+        for style in ("auto", None):
+            assert looks.resolve(prompt, style, "en", model=read, f=on)["style"] != "cartoon"
+        sel = looks.resolve(prompt, "cartoon", "en", model=read, f=on)
+        assert sel["style"] == "cartoon" and sel["note"] is None and "cartoon" not in sel["adapted"]
+    assert experimental.auto_hold(prompt, {"look": "cartoon"}, {"experimental_looks": ["cartoon"]}) == []
+
+
+def test_r323_the_whiteboard_can_still_be_asked_for_in_words():
+    on = {"cartoon": True, "whiteboard": True, "bg_animated": True, "bg_loops": True, "presenters": True}
+    for prompt in ("How tides work, as a whiteboard video", "Cómo funcionan las mareas, estilo pizarra"):
+        d = ad.decide(prompt, skill_ids=["explainer-education"], minutes=1.0)
+        assert (d.look, d.by) == ("whiteboard", "words") and looks.resolve(prompt, f=on)["style"] == "whiteboard"
+        assert "whiteboard" in experimental.asked_looks(prompt)
+    assert looks.resolve("How tides work", f=on, model={"wish": "whiteboard", "serious": False})["style"] == "whiteboard"
+    assert ad.decide("Tides, real footage only", skill_ids=["kids-family"]).by == "words"
+
+
 def test_several_languages_alone_do_not_make_a_cartoon_video():
     poly = polyglot.Polyglot.__new__(polyglot.Polyglot)
     poly.named, poly.languages = [], ["en", "fr", "de"]
@@ -74,6 +115,9 @@ def test_several_languages_alone_do_not_make_a_cartoon_video():
     assert note == {"code": "needs_cartoon"} and o.get("look") != "cartoon"
     o, note = polyglot.shape_options({"look": "cartoon"}, poly, prompt, skill_ids=["kids-family"], language="en", minutes=1.0)
     assert note is None and o["look"] == "cartoon" and len(o["cast"]) >= 2
+    for words in ("Three cartoon friends say hello, each in a different language", "A French fox and a German bear say hello as a cartoon"):   # R323: nor do the languages with a cartoon wish in words
+        o, note = polyglot.shape_options({}, poly, words, skill_ids=["kids-family"], language="en", minutes=1.0)
+        assert note == {"code": "needs_cartoon"} and o == {}
 
 
 # ---------------------------------------------------------------------------------------------- what the planner and the writer read
@@ -111,14 +155,16 @@ def test_the_other_model_inputs_of_a_non_cartoon_video_are_clean_too():
     assert leftovers(treatment.TREATMENT_PROMPT) == []
 
 
-def test_the_cartoon_look_still_reads_its_own_text_when_it_was_asked_for():
+def test_the_cartoon_look_still_reads_its_own_text_when_it_was_selected():
     case = P.Case(look="cartoon", cast=("fox",), cartoon_scenes=True)
     bs = P.beat_sheet_prompt("Why the sky is blue, explained by a fox", "notes", 2.0, case, skill_ids=["kids-family"])
     assert "presenter" in bs.scene_types and leftovers(bs.system)
     fx = json.load(open(os.path.join(HERE, "fixtures", "v3", "cartoon_2min.json"), encoding="utf-8"))["request"]
-    assert ad.cartoon_asked(fx["prompt"], fx["options"])
+    assert ad.cartoon_asked(fx["prompt"], fx["options"]) and ad.cartoon_selected(fx["options"])       # the saved cartoon request selected the style in the form: unchanged by R323
     d = ad.decide(fx["prompt"], options=fx["options"], skill_ids=["kids-family"], minutes=fx["minutes"])
     assert d.look == "cartoon" and d.cast == ["fox"] and d.by == "you"
+    words_only = ad.decide(fx["prompt"], options={k: v for k, v in fx["options"].items() if k not in ("look", "cast", "extras", "style", "presenter")}, skill_ids=["kids-family"], minutes=fx["minutes"])
+    assert words_only.look != "cartoon" and not words_only.cast                                         # the same words without the selection
 
 
 # ---------------------------------------------------------------------------------------------- the validator

@@ -1,6 +1,8 @@
 """R278 (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): when the style is Auto, a look listed in the knob `experimental_looks` is offered to the planner only if the person's own request asks for
 it (cartoon, animated characters, a presenter, a mascot, in English or Spanish). It is DATA (`options["auto_hold"]`, read by `engine/art_direction.candidates`), never a prompt rule. Choosing Cartoon in the
-picker changes nothing; an empty knob is today's behaviour. A fake request check (the model's look reading) and a fake director: no model, nothing is paid."""
+picker changes nothing; an empty knob is today's behaviour.
+R323 (owner, 1 Dec 2026) tightens this for CARTOON: words (and the request check's reading of them) never ask for cartoon, so a cartoon wish in words leaves cartoon held exactly like a
+request that says nothing. Only the selection in the form lifts the hold. The whiteboard can still be asked for in words. A fake request check (the model's look reading) and a fake director: no model, nothing is paid."""
 import json
 
 import pytest
@@ -53,9 +55,12 @@ CARTOONISH = {"presenter", "conversation", "presenter_board"}
 
 
 # ------------------------------------------------------------------ the rule (common/experimental.auto_hold)
-@pytest.mark.parametrize("prompt", CARTOON_ASKS)
-def test_a_request_that_asks_for_cartoon_is_offered_cartoon(prompt):
-    assert experimental.auto_hold(prompt, {}) == []
+@pytest.mark.parametrize("prompt", CARTOON_ASKS + ["How to travel with a cat", "The history of cartoons"])
+def test_a_request_that_asks_for_cartoon_in_words_is_not_offered_cartoon(prompt):
+    """R323: the words never lift the hold on cartoon, and the director makes no cartoon video from them."""
+    assert experimental.auto_hold(prompt, {}) == ["cartoon"] and "cartoon" not in experimental.asked_looks(prompt)
+    assert ad.decide(prompt, options={"auto_hold": ["cartoon"]}, skill_ids=KIDS, minutes=1.0).look != "cartoon" and ad.decide(prompt, skill_ids=KIDS, minutes=1.0).look != "cartoon"
+    assert experimental.auto_hold(prompt, {"look": "cartoon"}) == [] and ad.decide(prompt, options={"look": "cartoon"}, skill_ids=KIDS, minutes=1.0).look == "cartoon"   # selected: made
 
 
 @pytest.mark.parametrize("prompt", NOT_ASKING)
@@ -63,10 +68,14 @@ def test_a_request_that_does_not_ask_is_not_offered_cartoon(prompt):
     assert experimental.auto_hold(prompt, {}) == ["cartoon"]
 
 
-def test_the_request_checks_own_reading_counts_as_asking_like_the_words_do():
+def test_the_request_checks_own_reading_never_asks_for_cartoon_but_does_for_the_whiteboard():
     fake = lambda wish: {"wish": wish, "serious": False}   # the model's `look` reading (look_choice.clean_model_look)
-    assert experimental.auto_hold("A trip to the zoo for my niece", {}, read=fake("characters")) == []
-    assert experimental.auto_hold("A trip to the zoo for my niece", {}, read=fake("cartoon")) == []
+    assert experimental.auto_hold("A trip to the zoo for my niece", {}, read=fake("characters")) == ["cartoon"]   # R323
+    assert experimental.auto_hold("A trip to the zoo for my niece", {}, read=fake("cartoon")) == ["cartoon"]      # R323
+    plans.set_config({"experimental_looks": ["cartoon", "whiteboard"]})
+    assert experimental.auto_hold("A trip to the zoo for my niece", {}, read=fake("whiteboard")) == ["cartoon"]   # the whiteboard is still asked for by the reading (and by words)
+    assert set(experimental.auto_hold("A trip to the zoo for my niece", {}, read=fake("cartoon"))) == {"cartoon", "whiteboard"}
+    plans.set_config(None)
     assert experimental.auto_hold("A trip to the zoo for my niece", {}, read=fake("other")) == ["cartoon"]
     assert experimental.auto_hold("A trip to the zoo for my niece", {}, read=None) == ["cartoon"]
     assert experimental.auto_hold("Real footage only, no cartoons", {}, read=fake("cartoon")) == ["cartoon"]   # "no cartoons" wins, as everywhere else (looks.wishes)
@@ -144,14 +153,15 @@ def test_with_one_candidate_left_there_is_no_model_call_and_no_cartoon():
     assert not CARTOONISH & set(ad.candidates(skill_ids=["funny-light"], photos=None, deck=False, research_mode="encyclopedia", minutes=1.0, options={"auto_hold": ["cartoon"]}))
 
 
-def test_a_cartoon_the_person_asked_for_is_still_made_even_if_a_hold_is_present():
+def test_a_cartoon_the_person_selected_is_still_made_even_if_a_hold_is_present():
     """The launcher never sends a hold for these, but the engine must not turn a choice into a refusal if one arrives."""
     held = {"auto_hold": ["cartoon"]}
     assert ad.decide("x", options={**held, "look": "cartoon", "cast": ["owl"]}).recipe == "presenter"
     assert ad.decide("x", options={**held, "style": "cartoon"}).recipe == "presenter"
     assert ad.decide("x", options={**held, "presenter": "fox"}).cast == ["fox"]
-    assert ad.decide("Why is the sky blue? Explained by a fox and a bear", options=held, skill_ids=KIDS, minutes=0.75).recipe == "conversation"
-    assert ad.decide("Los planetas en dibujos animados", options=held, skill_ids=KIDS).look == "cartoon"   # as without a hold (a kids topic of a minute: two characters)
+    assert ad.decide("Why is the sky blue? Explained by a fox and a bear", options={**held, "style": "cartoon"}, skill_ids=KIDS, minutes=0.75).recipe == "conversation"   # selected: the words name the cast
+    assert ad.decide("Why is the sky blue? Explained by a fox and a bear", options=held, skill_ids=KIDS, minutes=0.75).look != "cartoon"   # R323: words alone, with or without a hold
+    assert ad.decide("Los planetas en dibujos animados", options=held, skill_ids=KIDS).look != "cartoon" and ad.decide("Los planetas en dibujos animados", skill_ids=KIDS).look != "cartoon"
 
 
 def test_a_bad_hold_value_is_ignored():
@@ -211,10 +221,13 @@ def test_the_launcher_sends_the_hold_when_the_request_does_not_ask(launcher, key
     assert json.loads(row["request_json"])["options"]["auto_hold"] == ["cartoon"]                       # a "Try again" runs the same request the same way
 
 
-def test_the_launcher_sends_no_hold_when_the_request_asks_for_cartoon(launcher, key_and_config):  # noqa: F811
+def test_the_launcher_keeps_the_hold_when_the_request_asks_for_cartoon_in_words(launcher, key_and_config):  # noqa: F811
+    """R323: at Create a cartoon wish in words is a normal video: 202, no refusal, the hold on cartoon stays, no cartoon style is stored."""
     funded(A, 100)
-    for prompt in ("A cartoon about a turtle who learns to swim", "Una historia de dibujos animados sobre una tortuga"):
-        assert create(launcher, A, prompt=prompt, target_minutes=1)[0] == 202 and "auto_hold" not in sent(launcher)
+    for prompt in ("A cartoon about a turtle who learns to swim", "Una historia de dibujos animados sobre una tortuga", "A turtle story explained by a fox"):
+        code, body = create(launcher, A, prompt=prompt, target_minutes=1)
+        assert code == 202 and sent(launcher)["auto_hold"] == ["cartoon"] and sent(launcher).get("look") != "cartoon" and sent(launcher).get("style") != "cartoon"
+        assert (body.get("look") or {}).get("style") != "cartoon" and not (body.get("look") or {}).get("presenter")
 
 
 def test_the_launcher_sends_no_hold_when_the_person_picked_cartoon_or_another_look(launcher, key_and_config):  # noqa: F811
@@ -232,12 +245,17 @@ def test_the_launcher_sends_no_hold_when_the_knob_is_empty(launcher, key_and_con
 
 def test_a_client_cannot_send_its_own_hold(launcher, key_and_config):  # noqa: F811
     funded(A, 100)
-    assert create(launcher, A, prompt="A cartoon about a turtle who learns to swim", target_minutes=1, auto_hold=["real"])[0] == 202 and "auto_hold" not in sent(launcher)
+    assert create(launcher, A, prompt="A turtle who learns to swim", target_minutes=1, look="cartoon", auto_hold=["real"])[0] == 202 and "auto_hold" not in sent(launcher)
+    assert create(launcher, A, prompt="A turtle who learns to swim, the long way", target_minutes=1, auto_hold=[])[0] == 202 and sent(launcher)["auto_hold"] == ["cartoon"]   # nor empty it
 
 
 def test_the_request_checks_reading_is_used_by_the_launcher(launcher, key_and_config, monkeypatch):  # noqa: F811
     funded(A, 100)
     monkeypatch.setattr(launcher, "gate_and_look", lambda *a, **k: (None, looks.clean_model_look({"wish": "characters"}), 0.0))   # a fake request check that read "animated characters" in a plain request
-    assert create(launcher, A, prompt="A trip to the zoo for my niece", target_minutes=1)[0] == 202 and "auto_hold" not in sent(launcher)
+    assert create(launcher, A, prompt="A trip to the zoo for my niece", target_minutes=1)[0] == 202 and sent(launcher)["auto_hold"] == ["cartoon"]   # R323: a characters reading asks for no cartoon
+    plans.set_config({"experimental_looks": ["cartoon", "whiteboard"]})
+    monkeypatch.setattr(launcher, "gate_and_look", lambda *a, **k: (None, looks.clean_model_look({"wish": "whiteboard"}), 0.0))
+    assert create(launcher, A, prompt="A trip to the zoo for my niece, once more", target_minutes=1)[0] == 202 and sent(launcher)["auto_hold"] == ["cartoon"]   # the reading still lifts the whiteboard's hold
+    plans.set_config(None)
     monkeypatch.setattr(launcher, "gate_and_look", lambda *a, **k: (None, None, 0.0))
     assert create(launcher, A, prompt="A trip to the zoo for my niece, again", target_minutes=1)[0] == 202 and sent(launcher)["auto_hold"] == ["cartoon"]

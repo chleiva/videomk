@@ -53,16 +53,17 @@ HOLDABLE = ("whiteboard", "cartoon")   # "auto" is not a look the planner picks 
 
 def asked_looks(prompt: Any, read: Optional[Dict[str, Any]] = None) -> List[str]:
     """The looks the person's own words ask for, from the one reading the product has (`common/looks.wishes` plus the request check's `look` reading, the same pair `looks.resolve` uses):
-    `cartoon` for cartoon wishes and for animated characters, a presenter, a mascot or animals that explain; `whiteboard`; `real`. Any supported language the two readers know (English, Spanish)."""
+    `whiteboard`; `real`. Any supported language the two readers know (English, Spanish).
+    R323 (owner, 1 Dec 2026): NEVER `cartoon`. The cartoon look is selected in the form (`chose`); a cartoon or characters wish in words or in the request check's reading asks for
+    nothing here, so it never lifts the hold on cartoon."""
     from common import looks as _looks
 
     w = _looks.wishes(prompt)
-    if read and read.get("wish") in ("cartoon", "characters", "whiteboard", "real") and "real" not in w:
+    if read and read.get("wish") in ("whiteboard", "real") and "real" not in w:
         w = w + [read["wish"]]
     out: List[str] = []
-    for x in w:
-        look = "cartoon" if x == "characters" else x
-        if look not in out:
+    for look in w:
+        if look in ("whiteboard", "real") and look not in out:
             out.append(look)
     return out
 
@@ -81,7 +82,8 @@ def auto_hold(prompt: Any, options: Optional[Dict[str, Any]] = None, cfg: Option
     """R278 (owner, 30 Nov 2026: "If the request explicitly asks for cartoon mode, yes. If not, don't auto pick it, because it is at the moment experimental"): the experimental looks the
     planner must NOT be offered for this request when the style is Auto. It is DATA for the planner (`options["auto_hold"]`, read by engine/art_direction.candidates), never a prompt rule.
     Empty when: the knob `experimental_looks` is empty (today's behaviour), the person chose a look in the picker or by name (nothing changes), or the words ask for that look. A look the words
-    ask for is offered as before; the director still decides whether it suits the topic (a serious topic keeps its real pictures)."""
+    ask for is offered as before; the director still decides whether it suits the topic (a serious topic keeps its real pictures). R323: the words can ask for the whiteboard only; cartoon
+    stays held whatever the request says (and Auto never offers it in any case: R319)."""
     try:
         if chose(options):
             return []

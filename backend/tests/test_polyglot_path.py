@@ -99,6 +99,9 @@ class Chat:
         return {"legit": True, "sources_used": [], "title": "T", "description": "d", "mood": "bright", "theme": "sunrise", "voices": [{"id": c} for c in self.cast], "beats": self.sheet}
 
 
+CARTOON = {"look": "cartoon"}   # R323: the cartoon style is selected in the form; the words of the request never make a cartoon video
+
+
 def run(prompt, rows, cast, *, minutes=1.0, options=None, small_ask=None, translation_index=2, language="en", lang_of=None, board_fixture=None):
     chat = Chat(rows, cast, translation_index, lang_of, small_ask, language, board_fixture)
     out = v3.direct(prompt, minutes=minutes, language=language, options=options, music_tracks=TRACKS, chat=chat, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}")
@@ -125,7 +128,7 @@ def check_plan(plan, speakers):
 
 def test_the_sea_request_three_characters_three_languages(monkeypatch):
     monkeypatch.setenv("POLYGLOT", "1")
-    out, big = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"])
+    out, big = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"], options=CARTOON)
     plan = out["plan"]
     assert out["research"]["polyglot"]["speakers"] == fx.SEA_LANGS and out["research"]["polyglot"]["audit_ok"] is True
     check_plan(plan, fx.SEA_LANGS)
@@ -185,6 +188,25 @@ def test_several_languages_without_a_cartoon_wish_are_not_a_cartoon_video(monkey
     assert not {b["scene"]["type"] for b in plan["beats"]} & {"presenter", "vector_scene"}
 
 
+def test_characters_and_languages_named_in_words_do_not_make_a_cartoon_video(monkeypatch):
+    """R323: "a French fox, a German bear and an Italian owl explain ..." with the cartoon style NOT selected is a normal video: no cartoon, no cast, no polyglot step, no character scene."""
+    monkeypatch.setenv("POLYGLOT", "1")
+    asked = []
+
+    def extra(system, user):
+        if system.startswith("You read a request for a children's cartoon video"):
+            asked.append(user)
+            return json.dumps({"polyglot": True, "speakers": [], "mode": "conversation", "learning": False})
+        return None
+    for options in (None, {}, {"style": "auto"}, {"look": "auto"}):
+        out, big = run(fx.SEA_REQUEST, [("narrator", r[2]) for r in fx.SEA], ["narrator"], small_ask=extra, options=options)
+        plan = out["plan"]
+        assert asked == [] and not any("children's cartoon video" in c["system"] for c in big.seen)
+        assert plan["look"]["applied"] in ("real", "whiteboard") and plan["look"]["by"] == "auto" and not plan["look"].get("cast")
+        assert "polyglot" not in plan and "polyglot" not in out["research"] and "MULTILINGUAL" not in big.text("s1")[0]
+        assert not {b["scene"]["type"] for b in plan["beats"]} & {"presenter", "vector_scene"}
+
+
 def test_the_form_wins_over_the_words(monkeypatch):
     monkeypatch.setenv("POLYGLOT", "1")
     opts = {"cast": ["fox", "bear", "owl"], "cast_languages": {"fox": "fr", "bear": "de", "owl": "it"}, "look": "cartoon"}
@@ -203,7 +225,7 @@ def test_a_wrong_language_line_is_rewritten_once_and_voices_stay_right(monkeypat
         if "WRONG LINE" in user:
             return json.dumps({"1": good})
         return None
-    out, _ = run(fx.SEA_REQUEST, rows, ["fox", "bear", "owl"], small_ask=extra)
+    out, _ = run(fx.SEA_REQUEST, rows, ["fox", "bear", "owl"], small_ask=extra, options=CARTOON)
     assert out["plan"]["beats"][1]["narration"] == good
     check_plan(out["plan"], fx.SEA_LANGS)
 
@@ -236,7 +258,7 @@ def test_the_timeline_carries_the_translation_and_a_plan_of_today_gets_none(monk
     from engine.timeline import build_timeline, _scene_fingerprint
     from engine.renderer import Renderer
     monkeypatch.setenv("POLYGLOT", "1")
-    out, _ = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"])
+    out, _ = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"], options=CARTOON)
     plan = out["plan"]
     tl = build_timeline(plan, [{"duration": 4.0} for _ in plan["beats"]], video_id="v")
     spoken = [sc for sc in tl["scenes"] if sc["id"] != "endcard"]
