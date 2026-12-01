@@ -59,7 +59,8 @@ def test_spanish_pages_are_spanish_and_have_the_switcher(site):
 
 
 def test_no_app_script_on_public_pages(site):
-    """No sign-in or app code on the public pages. The only scripts left are the home page's two inline blocks marked data-keep (JSON-LD and the video player)."""
+    """No sign-in or app code on the public pages. The only scripts left are inline blocks marked data-keep: the layout's menu (every page) and, on the home page, the motion switch
+    in the head, the JSON-LD, the hero script and the page script (videos, reveals, dictation)."""
     for root, _dirs, files in os.walk(site):
         for f in files:
             if f.endswith(".html"):
@@ -69,6 +70,7 @@ def test_no_app_script_on_public_pages(site):
                     assert "src=" not in tag and 'type="module"' not in tag
                 for body in re.findall(r"<script[^>]*data-keep[^>]*>(.*?)</script>", html, flags=re.S):
                     assert "import " not in body and "localStorage" not in body and "oauth" not in body.lower()
+                    assert "http" not in body.replace("https://schema.org", "").replace("https://videomk.com", "") or "application/ld+json" in html   # no third-party address in a script
 
 
 def test_home_page_meets_the_google_brand_checks_and_the_budget(site):
@@ -79,17 +81,22 @@ def test_home_page_meets_the_google_brand_checks_and_the_budget(site):
         assert 'rel="icon"' in html and "icon-192.png" in html          # the logo is on the page
         assert re.search(rf'href="/{prefix}privacy/?"', html) and re.search(rf'href="/{prefix}terms/?"', html)   # visible links to the policy and the terms
         assert 'property="og:image" content="https://videomk.com/og.jpg"' in html and "application/ld+json" in html and '"SoftwareApplication"' in html
-        assert len(re.findall(r"<script", html)) == 2 and html.count("data-keep") == 2     # JSON-LD + player, nothing else
+        assert len(re.findall(r"<script", html)) == 5 and html.count("data-keep") == 5     # motion switch, JSON-LD, hero, page, menu: nothing else
+        scripts = re.findall(r"<script data-keep>(.*?)</script>", html, flags=re.S)
+        assert sum(len(x.encode()) for x in scripts) < 6_500                                # all the page's script together (R309 budget: about 3 KB of motion on top of the 3 KB player)
         assert "location.replace" not in html and 'http-equiv="refresh"' not in html        # no redirect away from the home page
         assert "Agilegency Ltd" in html and "16838077" in html
         videos = re.findall(r"<video[^>]*>", html)
-        assert len(videos) >= 4
+        assert len(videos) >= 6
         for v in videos:   # poster first, nothing downloaded until it is on screen, a name for screen readers
             assert "poster=" in v and 'preload="none"' in v and "aria-label=" in v and "autoplay" not in v
-        # only the first video (the hero, the largest thing on the first screen) carries its poster in the HTML; the gallery's wait in data-poster until they are near the screen
+        # only the first video (the hero, the largest thing on the first screen) carries its poster in the HTML; the others wait in data-poster until they are near the screen
         assert ' poster="' in videos[0] and all(' poster="' not in v and 'data-poster="' in v for v in videos[1:])
         hero_poster = re.search(r' poster="([^"]+)"', videos[0]).group(1)
         assert 'rel="preload" as="image" href="' + hero_poster + '"' in html
+        # the hero is narrated in the page's language and has a 1080p file for wide screens and a 720p one for phones (audit H08, S01)
+        hero = re.search(r"<video[^>]*data-hero-video.*?</video>", html, re.S).group(0)
+        assert ("bolsa" if lang == "es" else "volcano") in hero and re.search(r'<source src="/samples/\w+-1080\.mp4"[^>]*media="\(min-width: 48rem\)"', hero) and len(re.findall(r"<source", hero)) == 2
         for src in re.findall(r'(?:src|poster)="(/samples/[^"]+)"', html):
             assert os.path.isfile(os.path.join(site, src.lstrip("/"))), src
         for img in re.findall(r"<img[^>]*>", html):
@@ -98,8 +105,56 @@ def test_home_page_meets_the_google_brand_checks_and_the_budget(site):
     # the headline is set on two lines (design bar: the second line carries the gradient), so it is read as the heading's text, not as one run of HTML
     def headline(html):
         return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S).group(1))).strip()
-    assert headline(read(site, "es/index.html")) == "Descríbelo. Recibe el video." and headline(read(site, "index.html")) == "Describe it. Get the video."
+    assert headline(read(site, "es/index.html")) == "Descríbelo. Obtén el video." and headline(read(site, "index.html")) == "Describe it. Get the video."
     assert os.path.isfile(os.path.join(site, "og.jpg")) and os.path.isdir(os.path.join(site, "samples"))
+
+
+def _text(html):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>", " ", html, flags=re.S)))
+
+
+def test_home_page_states_the_numbers_of_the_plans_and_nothing_else(site):
+    """R309, the credits-truth test on the BUILT pages: the text says what frontend/src/data/plan-facts.json (generated from the plans) says."""
+    import json
+    f = json.load(open(os.path.join(ROOT, "frontend", "src", "data", "plan-facts.json"), encoding="utf-8"))
+    w, r, k4 = f["free"]["welcome_credits"], f["free"]["recurring_credits"], f["multiplier_4k"]
+    en, es = _text(read(site, "index.html")), _text(read(site, "es/index.html"))
+    assert f"New accounts get {w} credit" in en and f"then {r} free every {'week' if f['free']['cadence'] == 'weekly' else 'day'}" in en
+    assert f"reciben {w} crédito" in es and f"{r} gratis cada {'semana' if f['free']['cadence'] == 'weekly' else 'día'}" in es
+    assert f"costs {k4} times the credits" in en and f"cuesta {k4} veces" in es
+    assert f"{f['max_minutes']} minutes long with the Max plan" in en and f"up to {f['plans']['max']['attachments_per_video']} in one video with Max" in en
+    for html in (en, es):
+        for bad in ("5 credits", "5 créditos", "every day" if f["free"]["cadence"] == "weekly" else "every week", "cada día" if f["free"]["cadence"] == "weekly" else "cada semana", "Up to 100 photos", "or a presentation", "o una presentación"):
+            assert bad not in html, bad
+        # every "N credits" on the page is one of the plan's own numbers
+        for n in re.findall(r"(\d+) (?:free )?(?:credits?|créditos?)", html):
+            assert int(n) in (w, r, 1), n
+
+
+def test_navigation_menu_footer_and_store_links(site):
+    """R309: a fixed bar with the section links and Create, a menu for phones that works without script, a site-map footer with distinct landmark names; a store is linked only when it exists."""
+    for prefix, names in (("", ("Main", "Menu", "Footer")), ("es/", ("Principal", "Menú", "Pie de página"))):
+        for page in ("index.html", "privacy/index.html"):
+            html = read(site, prefix + page)
+            labels = re.findall(r'<nav[^>]*aria-label="([^"]+)"', html)
+            assert labels == list(names), (prefix + page, labels)                      # three navigation landmarks, three different names (audit H19)
+            assert '<details class="mk-menu"' in html and "<summary aria-label=" in html
+            for anchor in ("gallery", "how", "pricing", "faq"):
+                assert re.search(rf'href="(/{prefix})?#{anchor}"', html), (page, anchor)
+            assert html.count('class="mk-foot-col"') == 4
+            assert "apps.apple.com" not in html and "play.google.com" not in html and "mk-badge" not in html and "trademarks of Apple" not in html   # no store link is set in this build
+    home = read(site, "index.html")
+    for anchor in ("gallery", "how", "pricing", "faq"):
+        assert f'id="{anchor}"' in home
+    assert "data-theme-switch" not in home   # the dead theme switch is gone from the public pages (audit H21)
+
+
+def test_privacy_tables_can_be_reached_by_keyboard(site):
+    """Audit L01: a table that scrolls sideways on a phone is a focusable, named region."""
+    for prefix in ("", "es/"):
+        html = read(site, f"{prefix}privacy/index.html")
+        boxes = re.findall(r'<div class="[^"]*overflow-x-auto[^"]*"[^>]*>', html)
+        assert boxes and all('tabindex="0"' in b and 'role="region"' in b and "aria-label=" in b for b in boxes)
 
 
 def _resolves(site, href):

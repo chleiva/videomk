@@ -1,33 +1,33 @@
 ---
 // One sample video: poster first, lazy, muted loop that the page script starts when it is on screen (and never when reduced motion or data saver is on);
-// without JavaScript the native controls stay, so the video still plays. The sound button is added by the script.
-// Posters: the hero's is in the HTML (it is the largest thing on the first screen, and preloaded); the gallery's wait in data-poster and the page script sets them shortly
-// before they scroll into view, so on a phone five pictures below the fold never compete with the hero's for the first second of a slow connection.
-// The caption is the sentence that made the video when we have the real one (never an invented one), else what the video is about.
+// without JavaScript the native controls stay, so the video still plays. The sound hint is shown by the script.
+// Posters: the hero's is in the HTML (it is the largest thing on the first screen, and preloaded); the others wait in data-poster and the page script sets them shortly
+// before they scroll into view, so on a phone the pictures below the fold never compete with the hero's for the first second of a slow connection.
+// The hero has two files: 1080p for wide screens (it grows to full bleed), 720p for phones.
+// The caption is the sentence that made the video when we have the real one (never an invented one), else what the video is about; under it, the shape and where it plays.
 import { translate } from "../lib/i18n";
 import type { Locale } from "../lib/i18n";
 import MIcon from "./MIcon.astro";
-import { ASPECT_KEY } from "../data/samples";
-const ASPECT_RATIO = { wide: "16:9", tall: "9:16", square: "1:1", portrait: "4:5" } as const;
 import type { Sample } from "../data/samples";
+const ASPECT_RATIO = { wide: "16:9", tall: "9:16", square: "1:1", portrait: "4:5" } as const;
 interface Props { sample: Sample; locale: Locale; hero?: boolean }
 const { sample: s, locale, hero = false } = Astro.props;
 const tr = (k: string, p?: Record<string, string | number>) => translate(k, locale, p);
 const title = s.title[locale];
-const style = `aspect-ratio:${s.width}/${s.height}`;
 ---
 <figure class={`mk-sample${hero ? " mk-sample-hero" : ""}`} style={`--w:${s.width};--h:${s.height}`}>
-	<div class="mk-frame" style={style}>
-		<video class="mk-video" data-sample={s.id} {...(hero ? { poster: s.poster } : { "data-poster": s.poster })} width={s.width} height={s.height} preload="none" playsinline loop controls title={tr("hero.sound")} aria-label={tr("landing.sample_alt", { title })}>
+	<div class="mk-frame" style={`aspect-ratio:${s.width}/${s.height}`}>
+		<video class="mk-video" data-sample={s.id} {...(hero ? { poster: s.poster, "data-hero-video": "" } : { "data-poster": s.poster })} width={s.width} height={s.height} preload="none" playsinline loop controls title={tr("hero.sound")} aria-label={tr("landing.sample_alt", { title })}>
+			{hero && s.file1080 && <source src={s.file1080} type="video/mp4" media="(min-width: 48rem)" />}
 			<source src={s.file} type="video/mp4" />
 			<a href={s.file}>{tr("hero.open_file")}</a>
 		</video>
-		{!hero && <span class="mk-asp" aria-hidden="true">{ASPECT_RATIO[s.aspect]}</span>}
 		<span class="mk-hint" aria-hidden="true"><MIcon name="sound" size={18} /></span>
 	</div>
 	{!hero && (
 		<figcaption class="mk-cap">
-			{s.prompt ? <q class="mk-cap-prompt" lang={s.lang}>{s.promptShort ?? s.prompt}</q> : <span class="mk-cap-title">{title}</span>}
+			{s.prompt ? <q class="mk-cap-prompt" lang={s.lang}>{s.promptShort ?? s.prompt}</q> : <span class="mk-cap-title">{tr("gallery.about", { title })}</span>}
+			<span class="mk-cap-shape"><b>{tr(`landing.fmt_${s.aspect}`)} {ASPECT_RATIO[s.aspect]}</b> · {tr(`landing.fmt_${s.aspect}_for`)}</span>
 		</figcaption>
 	)}
 </figure>

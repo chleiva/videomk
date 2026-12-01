@@ -234,7 +234,7 @@ describe("the look a video got (optional on the record)", () => {
 });
 
 // ---------------------------------------------------------------- continue from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md)
-import { agoParts, cardChips, cardTitle, failedCardModel, markNotResumable, markResuming, resumeOutcome } from "./videos";
+import { agoParts, cardChips, cardTitle, editAndSendUrl, failedCardModel, markNotResumable, markResuming, resumeOutcome } from "./videos";
 import type { FailedStage } from "./videos";
 import { parseCapabilities } from "./create";
 
@@ -317,8 +317,30 @@ describe("failedCardModel: every stage x resumable x charged", () => {
     expect(m.whatStopped).toBe("gen.failed_unknown");
     expect(m.chargedLine).toBeNull();
   });
-  it("can_retry false and not resumable: only Remove is left", () => {
-    expect(failedCardModel(normalizeItem(failedWire({ resumable: false, can_retry: false }))!, NOW).primary).toEqual({ kind: "none", labelKey: null, hintKey: null });
+  it("can_retry false and not resumable: never a dead end (R257): Edit and send again, next to Remove", () => {
+    expect(failedCardModel(normalizeItem(failedWire({ resumable: false, can_retry: false }))!, NOW).primary).toEqual({ kind: "edit", labelKey: "gen.edit_send", hintKey: "gen.edit_send_hint" });
+  });
+  // R309 (audit J01, J02): the server's verdict decides, the way the Android card reads it (core/Recovery.kt)
+  it("retry_kind try_again: Try again re-sends the same request as the same item", () => {
+    const m = failedCardModel(normalizeItem(failedWire({ resumable: false, can_retry: true, retry_kind: "try_again", user_message: "Something went wrong on our side. Try again." }))!, NOW);
+    expect(m.primary).toEqual({ kind: "start_again", labelKey: "gen.retry", hintKey: null });
+    expect(m.message).toBe("Something went wrong on our side. Try again.");
+    expect(m.whatStopped).toBeNull();
+  });
+  it("retry_kind continue: Continue from where it stopped", () => {
+    expect(failedCardModel(normalizeItem(failedWire({ resumable: true, can_retry: true, retry_kind: "continue" }))!, NOW).primary.kind).toBe("resume");
+  });
+  it("retry_kind edit (the first-video gate): Edit and send again, with the request's own words, shape and length", () => {
+    const v = normalizeItem(failedWire({ failed_stage: "planning", resumable: false, can_retry: false, retry_kind: "edit", gate_failed: true, charged: false, title_or_preview: "Why the sky is blue", requested_aspect: "16:9", requested_minutes: 0.75 }))!;
+    const m = failedCardModel(v, NOW);
+    expect(m.primary).toEqual({ kind: "edit", labelKey: "gen.edit_send", hintKey: "gen.edit_send_hint" });
+    expect(m.whatStopped).toBe("gen.first_gate_failed");
+    expect(m.chargedLine).toBe("gen.not_charged");
+    expect(editAndSendUrl(v)).toBe("/new?prompt=Why+the+sky+is+blue&aspect=16%3A9&minutes=0.75");
+  });
+  it("retry_kind none, or a named kind the server then refuses: still Edit and send again", () => {
+    expect(failedCardModel(normalizeItem(failedWire({ retry_kind: "none", can_retry: false }))!, NOW).primary.kind).toBe("edit");
+    expect(failedCardModel(normalizeItem(failedWire({ retry_kind: "try_again", can_retry: false }))!, NOW).primary.kind).toBe("edit");
   });
   it("an older server's card keeps the old words and the old button", () => {
     const m = failedCardModel(normalizeItem({ video_id: "o1", status: "FAILED", can_retry: true, title: "Fish" })!, NOW);
@@ -330,10 +352,10 @@ describe("failedCardModel: every stage x resumable x charged", () => {
     expect(m.chargedLine).toBeNull();
     expect(m.primary.kind).toBe("start_again");
   });
-  it("a rejected video shows its own reason and no button", () => {
+  it("a rejected video shows its own reason and is never re-sent as it is: Edit and send again", () => {
     const m = failedCardModel(normalizeItem({ video_id: "r1", status: "REJECTED", reject_reason: "no" })!, NOW);
     expect(m.whatStopped).toBeNull();
-    expect(m.primary.kind).toBe("none");
+    expect(m.primary.kind).toBe("edit");
   });
 });
 

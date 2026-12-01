@@ -12,6 +12,7 @@ need_prod() { [ "$(aws sts get-caller-identity --query Account --output text)" =
 # `build` touches no AWS account. SITE_OUT / SITE_ASTRO_OUT (absolute paths) let a test build into scratch folders (defaults: build/site, ../frontend/dist).
 OUT="${SITE_OUT:-build/site}"; ASTRO_OUT="${SITE_ASTRO_OUT:-$PWD/../frontend/dist}"
 build() {
+  python3 scripts/gen_plan_facts.py --check   # the numbers the home page states must be the ones the plans enforce (R309): a stale file stops the build
   (cd ../frontend && npx --yes astro build --outDir "$ASTRO_OUT" >/dev/null)
   rm -rf "$OUT" && mkdir -p "$OUT"
   # English at /, Spanish at /es/ (docs/I18N.md): both languages of every public page

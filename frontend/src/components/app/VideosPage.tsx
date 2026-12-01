@@ -11,7 +11,7 @@ import { AiConsentHost } from "./AiConsent";
 import { aiConsentRefused, requestAiConsent } from "../../lib/aiConsentApi";
 import { APP_PATHS, appUrl } from "../../lib/links";
 import FilmStrip from "./FilmStrip";
-import { agoParts, cardChips, cardTitle, failedCardModel, filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
+import { agoParts, cardChips, cardTitle, editAndSendUrl, failedCardModel, filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
 import type { CardChip, ResumeOutcome, RetryOutcome, TaskItem } from "../../lib/videos";
 import { promptFor } from "../../lib/prompts";
 import { useLocale } from "../../lib/useLocale";
@@ -87,12 +87,14 @@ function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete }: { v
         <div className="vtile-fail">
           <p className="vtile-title">{title}</p>
           <Chips chips={model!.chips} className="vtile-chips" />
-          <p className="vtile-stopped">{v.status === "rejected" ? (v.reject_reason || t("gen.rejected_default")) : t(model!.whatStopped!)}</p>
+          <p className="vtile-stopped">{v.status === "rejected" ? (v.reject_reason || t("gen.rejected_default")) : model!.message ?? t(model!.whatStopped!)}</p>
           {model!.chargedLine && <p className="muted vtile-charged">{t(model!.chargedLine)}</p>}
           <div className="vtile-actions">
             {model!.primary.kind !== "none" && (
               <div className="vtile-primary">
-                <button type="button" className="btn btn-tonal btn-sm" disabled={busy !== null} aria-busy={busy === "retry" || busy === "resume"} onClick={() => void act(model!.primary.kind === "resume" ? "resume" : "retry")}>{busy === "retry" || busy === "resume" ? <Spinner /> : <Icon name="retry" size={16} />}{t(model!.primary.labelKey!)}</button>
+                {model!.primary.kind === "edit"
+                  ? <a className="btn btn-tonal btn-sm" href={editAndSendUrl(v)} aria-disabled={busy !== null || undefined}><Icon name="edit" size={16} />{t(model!.primary.labelKey!)}</a>
+                  : <button type="button" className="btn btn-tonal btn-sm" disabled={busy !== null} aria-busy={busy === "retry" || busy === "resume"} onClick={() => void act(model!.primary.kind === "resume" ? "resume" : "retry")}>{busy === "retry" || busy === "resume" ? <Spinner /> : <Icon name="retry" size={16} />}{t(model!.primary.labelKey!)}</button>}
                 {model!.primary.hintKey && <p className="vtile-hint">{t(model!.primary.hintKey)}</p>}
               </div>
             )}

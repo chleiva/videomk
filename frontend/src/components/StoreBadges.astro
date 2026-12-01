@@ -1,0 +1,30 @@
+---
+// Store badges: only for stores that exist (lib/stores.ts) and only with the official artwork (public/badges/app-store-{en,es}.svg and google-play-{en,es}.png, downloaded by the owner from Apple and Google under their agreements: docs/WEBSITE_SPRINT1_2026-12-01.md).
+// Apple's and Google's rules (read 1 Dec 2026): App Store first and black, >= 40 px tall, a quarter of the height as clear space, artwork unchanged, localized per language,
+// Google Play at least as large. With a store link and no artwork a production build stops; PUBLIC_BADGE_PLACEHOLDERS=1 draws a marked placeholder for design review.
+import fs from "node:fs";
+import path from "node:path";
+import { translate } from "../lib/i18n";
+import type { Locale } from "../lib/i18n";
+import { ANDROID_URL, IOS_URL } from "../lib/stores";
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const DIR = path.resolve(process.cwd(), "public/badges");
+const placeholders = (import.meta.env.PUBLIC_BADGE_PLACEHOLDERS as string | undefined) === "1";
+const stores = [
+	{ id: "app-store", url: IOS_URL, file: `app-store-${locale}.svg`, alt: translate("landing.get_ios", locale), w: 120, h: 40 },
+	{ id: "google-play", url: ANDROID_URL, file: `google-play-${locale}.png`, alt: translate("landing.get_android", locale), w: 135, h: 40 },
+].filter((s) => s.url).map((s) => ({ ...s, art: fs.existsSync(path.join(DIR, s.file)) }));
+for (const s of stores) if (!s.art && !placeholders && import.meta.env.PROD) throw new Error(`Store badge artwork missing: frontend/public/badges/${s.file} (see docs/WEBSITE_SPRINT1_2026-12-01.md, "What the owner must supply"). A store link without the official badge is not published.`);
+---
+{stores.length > 0 && (
+	<ul class="mk-badges" role="list">
+		{stores.map((s) => (
+			<li>
+				<a class="mk-badge" href={s.url} data-store={s.id}>
+					{s.art ? <img src={`/badges/${s.file}`} alt={s.alt} width={s.w} height={s.h} loading="lazy" /> : <span class="mk-badge-ph" role="img" aria-label={s.alt}><b>PLACEHOLDER</b>{s.alt}</span>}
+				</a>
+			</li>
+		))}
+	</ul>
+)}

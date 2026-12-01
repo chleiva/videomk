@@ -1,0 +1,763 @@
+{
+ "before_main_0ff807e9": [
+  {
+   "tag": "before",
+   "page": "home",
+   "form": "mobile",
+   "perf": 99,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 1352,
+   "lcp": 1952,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 4125,
+   "requests": 8,
+   "jsKB": 0,
+   "cssKB": 59,
+   "mediaKB": 3968,
+   "imgKB": 70,
+   "docKB": 28,
+   "dom": 263,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  },
+  {
+   "tag": "before",
+   "page": "home",
+   "form": "desktop",
+   "perf": 100,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 322,
+   "lcp": 442,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 3997,
+   "requests": 9,
+   "jsKB": 0,
+   "cssKB": 59,
+   "mediaKB": 3840,
+   "imgKB": 70,
+   "docKB": 28,
+   "dom": 263,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  },
+  {
+   "tag": "before",
+   "page": "es",
+   "form": "mobile",
+   "perf": 99,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 1353,
+   "lcp": 1953,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 4061,
+   "requests": 8,
+   "jsKB": 0,
+   "cssKB": 59,
+   "mediaKB": 3904,
+   "imgKB": 70,
+   "docKB": 29,
+   "dom": 263,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  },
+  {
+   "tag": "before",
+   "page": "es",
+   "form": "desktop",
+   "perf": 100,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 322,
+   "lcp": 442,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 4061,
+   "requests": 8,
+   "jsKB": 0,
+   "cssKB": 59,
+   "mediaKB": 3904,
+   "imgKB": 70,
+   "docKB": 29,
+   "dom": 263,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  },
+  {
+   "tag": "before",
+   "page": "signin",
+   "form": "mobile",
+   "perf": 86,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 1955,
+   "lcp": 2255,
+   "tbt": 0,
+   "cls": 0.22,
+   "totalKB": 232,
+   "requests": 14,
+   "jsKB": 136,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 6,
+   "dom": 27,
+   "lcpEl": "main#content > div.signin > div.card > h1#signin-title"
+  },
+  {
+   "tag": "before",
+   "page": "signin",
+   "form": "desktop",
+   "perf": 95,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 424,
+   "lcp": 505,
+   "tbt": 0,
+   "cls": 0.133,
+   "totalKB": 232,
+   "requests": 14,
+   "jsKB": 136,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 6,
+   "dom": 27,
+   "lcpEl": "main#content > div.signin > div.card > h1#signin-title"
+  },
+  {
+   "tag": "before",
+   "page": "uikit",
+   "form": "mobile",
+   "perf": 84,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 2704,
+   "lcp": 3904,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 462,
+   "requests": 22,
+   "jsKB": 352,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 20,
+   "dom": 104,
+   "lcpEl": "astro-island > div.page > section > h2#k-feedback"
+  },
+  {
+   "tag": "before",
+   "page": "uikit",
+   "form": "desktop",
+   "perf": 99,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 564,
+   "lcp": 804,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 462,
+   "requests": 22,
+   "jsKB": 352,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 20,
+   "dom": 104,
+   "lcpEl": "astro-island > div.page > section > h2#k-feedback"
+  }
+ ],
+ "after_r309": [
+  {
+   "tag": "after",
+   "page": "signin",
+   "form": "mobile",
+   "perf": 96,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 1881,
+   "lcp": 2408,
+   "tbt": 0,
+   "cls": 0.003,
+   "totalKB": 236,
+   "requests": 14,
+   "jsKB": 140,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 6,
+   "dom": 27,
+   "lcpEl": "main#content > div.signin > div.card > h1#signin-title"
+  },
+  {
+   "tag": "after",
+   "page": "signin",
+   "form": "desktop",
+   "perf": 100,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 410,
+   "lcp": 533,
+   "tbt": 0,
+   "cls": 0.001,
+   "totalKB": 236,
+   "requests": 14,
+   "jsKB": 140,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 6,
+   "dom": 27,
+   "lcpEl": "main#content > div.signin > div.card > h1#signin-title"
+  },
+  {
+   "tag": "after",
+   "page": "uikit",
+   "form": "mobile",
+   "perf": 84,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 2629,
+   "lcp": 3904,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 466,
+   "requests": 22,
+   "jsKB": 357,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 20,
+   "dom": 104,
+   "lcpEl": "astro-island > div.page > section > h2#k-feedback"
+  },
+  {
+   "tag": "after",
+   "page": "uikit",
+   "form": "desktop",
+   "perf": 99,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 60,
+   "fcp": 583,
+   "lcp": 803,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 466,
+   "requests": 22,
+   "jsKB": 357,
+   "cssKB": 88,
+   "mediaKB": 0,
+   "imgKB": 1,
+   "docKB": 20,
+   "dom": 104,
+   "lcpEl": "astro-island > div.page > section > h2#k-feedback"
+  },
+  {
+   "tag": "after2",
+   "page": "home",
+   "form": "mobile",
+   "perf": 100,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 1352,
+   "lcp": 1727,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 2887,
+   "requests": 11,
+   "jsKB": 0,
+   "cssKB": 62,
+   "mediaKB": 2745,
+   "imgKB": 47,
+   "docKB": 33,
+   "dom": 319,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  },
+  {
+   "tag": "after2",
+   "page": "home",
+   "form": "desktop",
+   "perf": 100,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 323,
+   "lcp": 423,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 3662,
+   "requests": 11,
+   "jsKB": 0,
+   "cssKB": 62,
+   "mediaKB": 3520,
+   "imgKB": 47,
+   "docKB": 33,
+   "dom": 319,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  },
+  {
+   "tag": "after2",
+   "page": "es",
+   "form": "mobile",
+   "perf": 100,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 1352,
+   "lcp": 1652,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 1421,
+   "requests": 11,
+   "jsKB": 0,
+   "cssKB": 62,
+   "mediaKB": 1305,
+   "imgKB": 21,
+   "docKB": 33,
+   "dom": 319,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  },
+  {
+   "tag": "after2",
+   "page": "es",
+   "form": "desktop",
+   "perf": 100,
+   "a11y": 100,
+   "bp": 100,
+   "seo": 100,
+   "fcp": 321,
+   "lcp": 381,
+   "tbt": 0,
+   "cls": 0,
+   "totalKB": 2033,
+   "requests": 14,
+   "jsKB": 0,
+   "cssKB": 62,
+   "mediaKB": 1917,
+   "imgKB": 21,
+   "docKB": 33,
+   "dom": 319,
+   "lcpEl": "div.mk-hero-stage > figure.mk-sample > div.mk-frame > video.mk-video"
+  }
+ ],
+ "motion": [
+  {
+   "name": "before-home",
+   "dev": "laptop",
+   "reduce": false,
+   "cpu": 1,
+   "H": 5896,
+   "vh": 900,
+   "anims0": 0,
+   "frames": 408,
+   "p50": 16.7,
+   "p95": 16.7,
+   "p99": 16.8,
+   "max": 33.3,
+   "over34ms": 0,
+   "over50ms": 0,
+   "animsAtLoad": 0,
+   "animsMaxDuringScroll": 0,
+   "animsEnd": 0,
+   "transitions": 6,
+   "sticky": 0,
+   "clsDuringScroll": 0,
+   "vids": [
+    {
+     "id": "forest",
+     "paused": true,
+     "src": "forest.mp4"
+    },
+    {
+     "id": "bees",
+     "paused": true,
+     "src": "bees.mp4"
+    },
+    {
+     "id": "focus",
+     "paused": true,
+     "src": "focus.mp4"
+    },
+    {
+     "id": "jobs",
+     "paused": true,
+     "src": "jobs.mp4"
+    },
+    {
+     "id": "agents",
+     "paused": true,
+     "src": "agents.mp4"
+    },
+    {
+     "id": "pulpo",
+     "paused": true,
+     "src": "pulpo.mp4"
+    }
+   ]
+  },
+  {
+   "name": "before-home",
+   "dev": "iphone15",
+   "reduce": false,
+   "cpu": 4,
+   "H": 5762,
+   "vh": 852,
+   "anims0": 0,
+   "frames": 409,
+   "p50": 16.7,
+   "p95": 16.8,
+   "p99": 16.8,
+   "max": 33.4,
+   "over34ms": 0,
+   "over50ms": 0,
+   "animsAtLoad": 0,
+   "animsMaxDuringScroll": 0,
+   "animsEnd": 0,
+   "transitions": 6,
+   "sticky": 0,
+   "clsDuringScroll": 0,
+   "vids": [
+    {
+     "id": "forest",
+     "paused": true,
+     "src": "forest.mp4"
+    },
+    {
+     "id": "bees",
+     "paused": true,
+     "src": "bees.mp4"
+    },
+    {
+     "id": "focus",
+     "paused": true,
+     "src": "focus.mp4"
+    },
+    {
+     "id": "jobs",
+     "paused": true,
+     "src": "jobs.mp4"
+    },
+    {
+     "id": "agents",
+     "paused": true,
+     "src": "agents.mp4"
+    },
+    {
+     "id": "pulpo",
+     "paused": true,
+     "src": "pulpo.mp4"
+    }
+   ]
+  },
+  {
+   "name": "after-home",
+   "dev": "laptop",
+   "reduce": false,
+   "cpu": 4,
+   "H": 8122,
+   "vh": 900,
+   "anims0": 1,
+   "frames": 424,
+   "p50": 16.7,
+   "p95": 16.7,
+   "p99": 16.8,
+   "max": 16.8,
+   "over34ms": 0,
+   "over50ms": 0,
+   "animsAtLoad": 1,
+   "animsMaxDuringScroll": 17,
+   "animsEnd": 1,
+   "transitions": 61,
+   "sticky": 1,
+   "clsDuringScroll": 0,
+   "vids": [
+    {
+     "id": "volcano",
+     "paused": true,
+     "src": "volcano-1080.mp4"
+    },
+    {
+     "id": "bees",
+     "paused": true,
+     "src": "bees.mp4"
+    },
+    {
+     "id": "focus",
+     "paused": true,
+     "src": "focus.mp4"
+    },
+    {
+     "id": "jobs",
+     "paused": true,
+     "src": "jobs.mp4"
+    },
+    {
+     "id": "agents",
+     "paused": true,
+     "src": "agents.mp4"
+    },
+    {
+     "id": "forest",
+     "paused": true,
+     "src": "forest.mp4"
+    },
+    {
+     "id": "pulpo",
+     "paused": true,
+     "src": "pulpo.mp4"
+    }
+   ]
+  },
+  {
+   "name": "after-home",
+   "dev": "laptop",
+   "reduce": true,
+   "cpu": 1,
+   "H": 7345,
+   "vh": 900,
+   "anims0": 0,
+   "frames": 413,
+   "p50": 16.7,
+   "p95": 16.7,
+   "p99": 16.8,
+   "max": 33.4,
+   "over34ms": 0,
+   "over50ms": 0,
+   "animsAtLoad": 0,
+   "animsMaxDuringScroll": 0,
+   "animsEnd": 0,
+   "transitions": 0,
+   "sticky": 0,
+   "clsDuringScroll": 0,
+   "vids": [
+    {
+     "id": "volcano",
+     "paused": true,
+     "src": "volcano-1080.mp4"
+    },
+    {
+     "id": "bees",
+     "paused": true,
+     "src": "bees.mp4"
+    },
+    {
+     "id": "focus",
+     "paused": true,
+     "src": "focus.mp4"
+    },
+    {
+     "id": "jobs",
+     "paused": true,
+     "src": "jobs.mp4"
+    },
+    {
+     "id": "agents",
+     "paused": true,
+     "src": "agents.mp4"
+    },
+    {
+     "id": "forest",
+     "paused": true,
+     "src": "forest.mp4"
+    },
+    {
+     "id": "pulpo",
+     "paused": true,
+     "src": "pulpo.mp4"
+    }
+   ]
+  },
+  {
+   "name": "after-es",
+   "dev": "pixel8",
+   "reduce": false,
+   "cpu": 4,
+   "H": 8534,
+   "vh": 915,
+   "anims0": 1,
+   "frames": 434,
+   "p50": 16.7,
+   "p95": 16.7,
+   "p99": 16.8,
+   "max": 16.8,
+   "over34ms": 0,
+   "over50ms": 0,
+   "animsAtLoad": 1,
+   "animsMaxDuringScroll": 17,
+   "animsEnd": 1,
+   "transitions": 61,
+   "sticky": 1,
+   "clsDuringScroll": 0,
+   "vids": [
+    {
+     "id": "bolsa",
+     "paused": true,
+     "src": "bolsa.mp4"
+    },
+    {
+     "id": "pulpo",
+     "paused": true,
+     "src": "pulpo.mp4"
+    },
+    {
+     "id": "focus",
+     "paused": true,
+     "src": "focus.mp4"
+    },
+    {
+     "id": "jobs",
+     "paused": true,
+     "src": "jobs.mp4"
+    },
+    {
+     "id": "agents",
+     "paused": true,
+     "src": "agents.mp4"
+    },
+    {
+     "id": "volcano",
+     "paused": true,
+     "src": "volcano.mp4"
+    },
+    {
+     "id": "bees",
+     "paused": true,
+     "src": "bees.mp4"
+    }
+   ]
+  },
+  {
+   "name": "after-home",
+   "dev": "laptop",
+   "reduce": false,
+   "cpu": 1,
+   "H": 8122,
+   "vh": 900,
+   "anims0": 1,
+   "frames": 418,
+   "p50": 16.7,
+   "p95": 16.8,
+   "p99": 16.8,
+   "max": 16.8,
+   "over34ms": 0,
+   "over50ms": 0,
+   "animsAtLoad": 1,
+   "animsMaxDuringScroll": 17,
+   "animsEnd": 1,
+   "transitions": 61,
+   "sticky": 1,
+   "clsDuringScroll": 0,
+   "vids": [
+    {
+     "id": "volcano",
+     "paused": true,
+     "src": "volcano-1080.mp4"
+    },
+    {
+     "id": "bees",
+     "paused": true,
+     "src": "bees.mp4"
+    },
+    {
+     "id": "focus",
+     "paused": true,
+     "src": "focus.mp4"
+    },
+    {
+     "id": "jobs",
+     "paused": true,
+     "src": "jobs.mp4"
+    },
+    {
+     "id": "agents",
+     "paused": true,
+     "src": "agents.mp4"
+    },
+    {
+     "id": "forest",
+     "paused": true,
+     "src": "forest.mp4"
+    },
+    {
+     "id": "pulpo",
+     "paused": true,
+     "src": "pulpo.mp4"
+    }
+   ]
+  },
+  {
+   "name": "after-home",
+   "dev": "iphone15",
+   "reduce": false,
+   "cpu": 4,
+   "H": 8374,
+   "vh": 852,
+   "anims0": 1,
+   "frames": 428,
+   "p50": 16.7,
+   "p95": 16.7,
+   "p99": 16.8,
+   "max": 16.8,
+   "over34ms": 0,
+   "over50ms": 0,
+   "animsAtLoad": 1,
+   "animsMaxDuringScroll": 17,
+   "animsEnd": 1,
+   "transitions": 61,
+   "sticky": 1,
+   "clsDuringScroll": 0,
+   "vids": [
+    {
+     "id": "volcano",
+     "paused": true,
+     "src": "volcano.mp4"
+    },
+    {
+     "id": "bees",
+     "paused": true,
+     "src": "bees.mp4"
+    },
+    {
+     "id": "focus",
+     "paused": true,
+     "src": "focus.mp4"
+    },
+    {
+     "id": "jobs",
+     "paused": true,
+     "src": "jobs.mp4"
+    },
+    {
+     "id": "agents",
+     "paused": true,
+     "src": "agents.mp4"
+    },
+    {
+     "id": "forest",
+     "paused": true,
+     "src": "forest.mp4"
+    },
+    {
+     "id": "pulpo",
+     "paused": true,
+     "src": "pulpo.mp4"
+    }
+   ]
+  }
+ ]
+}

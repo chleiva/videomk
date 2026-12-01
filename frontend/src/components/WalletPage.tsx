@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { getWallet } from "../lib/api";
 import type { Wallet } from "../lib/api";
 import { getPlanView } from "../lib/pay";
+import { multiplier4k, nextFreeLine } from "../lib/credits";
+import { fetchCapabilities } from "../lib/create";
 import { PIcon } from "./PlayerIcons";
 import { Skeleton } from "./ui/Skeleton";
 import { useLocale } from "../lib/useLocale";
@@ -19,7 +21,8 @@ export default function WalletPage() {
 
   const pop = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => { getWallet().then(setWallet); getPlanView().then((v) => setWebBuy(v.webOn)); }, []);
+  const [k4, setK4] = useState<number | null>(null);   // the 4K multiplier the server charges (capabilities); null = the row is left out, never guessed
+  useEffect(() => { getWallet().then(setWallet); getPlanView().then((v) => setWebBuy(v.webOn)); fetchCapabilities().then((c) => setK4(multiplier4k(c))).catch(() => setK4(null)); }, []);
   useEffect(() => {
     if (!how) return;
     const away = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setHow(false); };
@@ -54,7 +57,7 @@ export default function WalletPage() {
             </p>
           )}
           {wallet.plans?.free && !wallet.plans.free.available && wallet.plans.free.message && !wallet.unlimited && <p className="credits-line" role="status">{wallet.plans.free.message}</p>}
-          {wallet.next_daily_at && !wallet.unlimited && <p className="credits-line">{t("credits.next_free", { date: day(wallet.next_daily_at) })}</p>}
+          {nextFreeLine(wallet, t, locale) && <p className="credits-line">{nextFreeLine(wallet, t, locale)}</p>}
 
           <div className="credits-actions">
             <a className="btn btn-primary" href="/new"><PIcon name="plus" size={18} />{t("credits.new_video")}</a>
@@ -67,7 +70,7 @@ export default function WalletPage() {
             <button ref={trigger} type="button" className="credits-how-btn" onClick={() => setHow((v) => !v)} aria-expanded={how} aria-controls="credits-table"><PIcon name="info" size={18} />{t("credits.how")}</button>
             {how && (
               <div ref={pop} id="credits-table" className="credits-table" role="group" aria-label={t("credits.how")}>
-                <p>{t("credits.row_minute")}</p><p>{t("credits.row_4k")}</p><p>{t("credits.row_free")}</p><p>{t("credits.row_paid")}</p>
+                <p>{t("credits.row_minute")}</p>{k4 !== null && <p>{t("credits.row_4k", { n: k4 })}</p>}<p>{t("credits.row_free")}</p><p>{t("credits.row_paid")}</p>
               </div>
             )}
           </div>

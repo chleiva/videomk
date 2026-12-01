@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""The numbers the public website may state about credits and plans, written ONCE from the code that enforces them (R309, docs/WEBSITE_SPRINT1_2026-12-01.md).
+
+  python3 backend/scripts/gen_plan_facts.py            write frontend/src/data/plan-facts.json
+  python3 backend/scripts/gen_plan_facts.py --check    exit 1 when the committed file differs (scripts/site.sh build runs this before every marketing build)
+
+Sources: backend/lambdas/common/plans.py (PLANS, the DEFAULT of each knob in KNOBS), engine/format_options.py (the 4K multiplier), common/pricing.py (the longest video).
+The knobs are runtime values (one SSM parameter per stage): when the owner changes `welcome_credits`, `free_weekly_credits`, `weekly_allowance` or `free_daily_credits` on production,
+change the default in plans.py in the same commit and run this script, or the home page will say the old number. No AWS call, no dependency beyond the standard library."""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "lambdas"))
+OUT = os.path.join(HERE, "..", "..", "frontend", "src", "data", "plan-facts.json")
+
+
+def facts() -> dict:
+    from common import plans, pricing
+    from engine import format_options
+
+    knob = {k: v[0] for k, v in plans.KNOBS.items()}
+    weekly = bool(knob["weekly_allowance"])
+    def plan(pid: str) -> dict:
+        p = plans.PLANS[pid]
+        return {"name": p["name"], "credits_per_month": p["credits_per_month"], "max_seconds": p["max_seconds"], "max_resolution": p["resolutions"][-1],
+                "attachments_per_video": int(knob[f"photos_per_video_{pid}"]), "watermark_forced": bool(p["watermark_forced"]), "commercial_use": bool(p["commercial_use"])}
+    return {
+        "_generated": "by backend/scripts/gen_plan_facts.py from backend/lambdas/common/plans.py: do not edit by hand",
+        "credit_unit_seconds": 60,
+        "max_minutes": int(pricing.MAX_MINUTES),
+        "multiplier_4k": int(format_options.MULTIPLIER_4K),
+        "free": {"welcome_credits": int(knob["welcome_credits"]), "welcome_valid_days": int(knob["welcome_valid_days"]),
+                 "cadence": "weekly" if weekly else "daily",
+                 "recurring_credits": int(knob["free_weekly_credits"] if weekly else knob["free_daily_credits"])},
+        "plans": {pid: plan(pid) for pid in plans.ORDER},
+    }
+
+
+def text() -> str:
+    return json.dumps(facts(), indent=1, ensure_ascii=False) + "\n"
+
+
+if __name__ == "__main__":
+    new = text()
+    if "--check" in sys.argv:
+        old = open(OUT, encoding="utf-8").read() if os.path.isfile(OUT) else ""
+        if old != new:
+            print("frontend/src/data/plan-facts.json is stale: run python3 backend/scripts/gen_plan_facts.py", file=sys.stderr)
+            sys.exit(1)
+        print("plan-facts.json is up to date")
+    else:
+        open(OUT, "w", encoding="utf-8").write(new)
+        print("wrote", os.path.relpath(OUT))

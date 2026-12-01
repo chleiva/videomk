@@ -88,7 +88,8 @@ const options = chooserOptions({ google: AUTH_GOOGLE, apple: AUTH_APPLE }).sort(
 	.signin .card { width: 100%; max-width: 24rem; padding: 0; background: transparent; box-shadow: none; text-align: center; }
 	@media (min-width: 40rem) { .signin .card { padding: var(--space-10) var(--space-8) var(--space-8); background: var(--surface); box-shadow: var(--elev-2); border-radius: var(--radius-sheet); } }
 	.signin .mark { width: 4.5rem; height: 4.5rem; border-radius: 1.4rem; display: block; margin: 0 auto; box-shadow: var(--elev-2); }
-	.signin h1 { margin: var(--space-6) auto var(--space-8); max-width: 14ch; font-size: var(--fs-large); line-height: var(--lh-tight); font-weight: 700; letter-spacing: var(--track-title); color: var(--text); text-wrap: balance; }
+	/* the headline and the legal line are rewritten in the person's language by the script: each keeps room for its longest form (three lines), so nothing below moves */
+	.signin h1 { min-height: calc(3 * var(--lh-tight) * 1em); margin: var(--space-6) auto var(--space-8); max-width: 14ch; font-size: var(--fs-large); line-height: var(--lh-tight); font-weight: 700; letter-spacing: var(--track-title); color: var(--text); text-wrap: balance; }
 	.signin .buttons { display: flex; flex-direction: column; gap: var(--space-3); }
 	.signin .pbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 3.5rem; padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); border: 1px solid; font-size: var(--fs-body); font-weight: 600; line-height: 1.2; cursor: pointer; transition: background-color var(--dur-select) var(--ease), transform var(--dur-press) var(--ease), filter var(--dur-select) var(--ease); }
 	.signin .pbtn:active:not(:disabled) { transform: scale(.98); }
@@ -101,6 +102,6 @@ const options = chooserOptions({ google: AUTH_GOOGLE, apple: AUTH_APPLE }).sort(
 	.signin .pbtn-email:hover:not(:disabled) { filter: brightness(1.06); }
 	.signin .ico { flex: none; }
 	.signin .err { margin: var(--space-4) 0 0; color: var(--danger); font-size: var(--fs-subhead); }
-	.signin .fine { margin: var(--space-6) auto 0; max-width: 28ch; color: var(--text-secondary); font-size: var(--fs-footnote); }
+	.signin .fine { min-height: calc(3 * var(--lh-body) * 1em); margin: var(--space-6) auto 0; max-width: 28ch; color: var(--text-secondary); font-size: var(--fs-footnote); }
 	.signin .fine a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 </style>

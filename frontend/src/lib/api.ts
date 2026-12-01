@@ -63,12 +63,12 @@ export function newRequestId(): string {
   return (globalThis.crypto?.randomUUID?.() as string) || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export interface Wallet { balance: number; unlimited: boolean; buckets: { kind: string; remaining: number; expires_at: number | null }[]; next_daily_at: number | null; plans?: PlanState }
+export interface Wallet { balance: number; unlimited: boolean; buckets: { kind: string; remaining: number; expires_at: number | null }[]; next_daily_at: number | null; next_free_credits?: number; plans?: PlanState }
 
 export function parseWallet(b: any): Wallet | null {
   if (typeof b?.balance !== "number") return null;
   const plans = parsePlanState(b);
-  return { balance: b.balance, unlimited: b.unlimited === true, buckets: Array.isArray(b.buckets) ? b.buckets : [], next_daily_at: typeof b.next_daily_at === "number" ? b.next_daily_at : null, ...(plans.plan || plans.free ? { plans } : {}) };
+  return { balance: b.balance, unlimited: b.unlimited === true, buckets: Array.isArray(b.buckets) ? b.buckets : [], next_daily_at: typeof b.next_daily_at === "number" ? b.next_daily_at : null, ...(typeof b.next_free_credits === "number" ? { next_free_credits: b.next_free_credits } : {}), ...(plans.plan || plans.free ? { plans } : {}) };
 }
 
 /** The person's credits (GET .../wallet). null when it cannot be read: callers then simply leave the balance out. */

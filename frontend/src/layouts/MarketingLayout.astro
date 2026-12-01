@@ -1,7 +1,7 @@
 ---
-// Layout of the public site (videomk.com): landing page, privacy, terms, support, delete-account. No sign-in code (the build strips every script anyway:
-// backend/scripts/site.sh), a header with one call to action into the app, and the footer with language and theme. Package A (marketing) owns the look
-// through styles/marketing.css; this file and tokens/shell/global CSS belong to the shell (WP0).
+// Layout of the public site (videomk.com): landing page, privacy, terms, support, delete-account. No sign-in code (the build strips every script but the
+// inline ones marked data-keep: backend/scripts/site.sh). R309: a fixed glass bar with the section links and the one call to action, a full-screen menu on
+// phones (a <details>, so it opens without script), and a site-map footer. The look is styles/marketing.css (its own tokens at the top of that file).
 import Wordmark from "../components/Wordmark.astro";
 import "../styles/global.css";
 import "../styles/shell.css";
@@ -9,13 +9,25 @@ import "../styles/marketing.css";
 import Head from "./Head.astro";
 import { pathForLocale, translate } from "../lib/i18n";
 import type { Locale } from "../lib/i18n";
-import { appUrl } from "../lib/links";
+import { APP_PATHS, appUrl } from "../lib/links";
+import { ANDROID_URL, HAS_STORE, IOS_URL } from "../lib/stores";
 // `locale`: marketing pages are written in one language (at / and at /es/). `alternates`: this page exists in both languages (hreflang + canonical).
 const { title = "VideoMK", description, locale = "en", alternates = true, ogImage = "/og.jpg" } = Astro.props as { title?: string; description?: string; locale?: Locale; alternates?: boolean; ogImage?: string };
 const L: Locale = locale;
 const tr = (k: string) => translate(k, L);
 const here = (Astro.url.pathname || "/").replace(/index\.html$/, "");
-const footer = [["/privacy", "footer.privacy"], ["/terms", "footer.terms"], ["/support", "footer.support"], ["/delete-account", "footer.delete"]] as const;
+const home = pathForLocale("/", L);
+const onHome = pathForLocale(here, "en") === "/";
+const anchor = (id: string) => (onHome ? `#${id}` : `${home}#${id}`);
+const sections = [["gallery", "landing.nav_gallery"], ["how", "landing.nav_how"], ["pricing", "landing.nav_pricing"]] as const;
+const createUrl = appUrl(APP_PATHS.create);
+const signinUrl = appUrl(APP_PATHS.signin);
+const columns: { title: string; links: [string, string][] }[] = [
+	{ title: "footer.col_product", links: [[anchor("gallery"), "landing.nav_gallery"], [anchor("how"), "landing.nav_how"], [anchor("pricing"), "landing.nav_pricing"]] },
+	{ title: "footer.col_apps", links: [[appUrl("/"), "footer.web_app"], ...(IOS_URL ? [[IOS_URL, "footer.app_store"] as [string, string]] : []), ...(ANDROID_URL ? [[ANDROID_URL, "footer.google_play"] as [string, string]] : [])] },
+	{ title: "footer.col_help", links: [[pathForLocale("/support", L), "footer.support"], [anchor("faq"), "footer.questions"], [pathForLocale("/delete-account", L), "footer.delete"]] },
+	{ title: "footer.col_legal", links: [[pathForLocale("/privacy", L), "footer.privacy"], [pathForLocale("/terms", L), "footer.terms"]] },
+];
 ---
 <html lang={L} class="marketing">
 	<head>
@@ -24,51 +36,69 @@ const footer = [["/privacy", "footer.privacy"], ["/terms", "footer.terms"], ["/s
 		<script define:vars={{ staticLocale: L }}>window.__vmkStaticLocale = staticLocale;</script>
 		<script>
 			import { initLocale } from "../lib/i18nDom";
-			import { initThemeSwitch } from "../lib/themeDom";
 			const w = window as unknown as { __vmkStaticLocale?: "en" | "es" };
 			initLocale(w.__vmkStaticLocale || "en");
-			initThemeSwitch();
 		</script>
 	</head>
 	<body>
 		<a href="#content" class="skip-link">{tr("shell.skip")}</a>
-		<header class="site-header">
+		<header class="site-header mk-bar">
 			<div class="site-header-in">
-				<a href={pathForLocale("/", L)} class="brand" aria-label="VideoMK">
+				<a href={home} class="brand" aria-label="VideoMK">
 					<span class="brand-mark" aria-hidden="true"><img src="/favicon.svg" alt="" width="32" height="32" /></span>
 					<Wordmark />
 				</a>
-				<slot name="nav" />
-				<a href={appUrl("/")} class="btn btn-inverse btn-sm site-cta">{tr("home.open_app")}</a>
+				<nav class="mk-nav" aria-label={tr("nav.site_main")}>
+					{sections.map(([id, key]) => <a href={anchor(id)}>{tr(key)}</a>)}
+					<a href={pathForLocale("/support", L)}>{tr("landing.nav_help")}</a>
+					<a class="mk-nav-signin" href={signinUrl}>{tr("landing.nav_signin")}</a>
+				</nav>
+				<a href={createUrl} class="btn mk-cta">{tr("hero.cta")}</a>
+				<details class="mk-menu" data-menu>
+					<summary aria-label={tr("nav.site_menu_open")}><span class="mk-menu-icon" aria-hidden="true"><i></i><i></i></span></summary>
+					<nav class="mk-sheet" aria-label={tr("nav.site_menu")}>
+						<ul role="list">
+							{sections.map(([id, key], i) => <li style={`--i:${i}`}><a href={anchor(id)}>{tr(key)}</a></li>)}
+							<li style="--i:3"><a href={pathForLocale("/support", L)}>{tr("landing.nav_help")}</a></li>
+							<li style="--i:4"><a href={signinUrl}>{tr("landing.nav_signin")}</a></li>
+						</ul>
+						<a href={createUrl} class="btn btn-primary mk-sheet-cta">{tr("hero.cta")}</a>
+						<p class="mk-sheet-lang">
+							<a href={pathForLocale(here, "en")} lang="en" hreflang="en" aria-current={L === "en" ? "true" : "false"}>English</a>
+							<span aria-hidden="true">·</span>
+							<a href={pathForLocale(here, "es")} lang="es" hreflang="es" aria-current={L === "es" ? "true" : "false"}>Español</a>
+						</p>
+					</nav>
+				</details>
 			</div>
 		</header>
 		<main id="content" class="min-h-[70vh]">
 			<slot />
 		</main>
-		<footer class="site-footer">
-			<nav class="footer-row" aria-label="VideoMK">
-				{footer.map(([path, key], i) => (
-					<>
-						{i > 0 && <span aria-hidden="true">·</span>}
-						<a href={pathForLocale(path, L)} data-path={path}>{tr(key)}</a>
-					</>
+		<footer class="site-footer mk-foot">
+			<nav class="mk-foot-cols" aria-label={tr("nav.site_footer")}>
+				{columns.map((c) => (
+					<div class="mk-foot-col">
+						<h2 class="mk-foot-h">{tr(c.title)}</h2>
+						<ul role="list">{c.links.map(([href, key]) => <li><a href={href}>{tr(key)}</a></li>)}</ul>
+					</div>
 				))}
 			</nav>
-			<p class="footer-row" data-lang-switch>
-				<span class="sr-only-vmk">{tr("footer.language")}</span>
-				<a href={pathForLocale(here, "en")} lang="en" hreflang="en" data-lang-option="en" aria-current={L === "en" ? "true" : "false"}>English</a>
-				<span aria-hidden="true">·</span>
-				<a href={pathForLocale(here, "es")} lang="es" hreflang="es" data-lang-option="es" aria-current={L === "es" ? "true" : "false"}>Español</a>
-			</p>
-			<slot name="footer-extra" />
-			<div class="footer-row" data-theme-switch hidden>
-				<span class="sr-only-vmk">{tr("theme.label")}</span>
-				<div class="theme-switch" role="group" aria-label={tr("theme.label")}>
-					<button type="button" data-theme-option="auto" aria-pressed="true">{tr("theme.auto")}</button>
-					<button type="button" data-theme-option="light" aria-pressed="false">{tr("theme.light")}</button>
-					<button type="button" data-theme-option="dark" aria-pressed="false">{tr("theme.dark")}</button>
-				</div>
+			<div class="mk-foot-base">
+				<p class="mk-foot-lang" data-lang-switch>
+					<span class="sr-only-vmk">{tr("footer.language")}</span>
+					<a href={pathForLocale(here, "en")} lang="en" hreflang="en" data-lang-option="en" aria-current={L === "en" ? "true" : "false"}>English</a>
+					<span aria-hidden="true">·</span>
+					<a href={pathForLocale(here, "es")} lang="es" hreflang="es" data-lang-option="es" aria-current={L === "es" ? "true" : "false"}>Español</a>
+				</p>
+				<slot name="footer-extra" />
+				{HAS_STORE && <p class="mk-foot-fine">{tr("footer.trademarks")}</p>}
 			</div>
 		</footer>
+		<script is:inline data-keep>(function(){var d=document,m=d.querySelector("[data-menu]");if(!m)return;var rest=[].slice.call(d.querySelectorAll("main,footer,.skip-link"));
+function sync(){rest.forEach(function(e){e.inert=m.open})}m.addEventListener("toggle",sync);
+d.addEventListener("keydown",function(e){if(e.key==="Escape"&&m.open){m.open=false;m.querySelector("summary").focus()}});
+m.addEventListener("click",function(e){if(e.target.closest("a"))m.open=false});
+matchMedia("(min-width:52rem)").addEventListener("change",function(e){if(e.matches)m.open=false})})();</script>
 	</body>
 </html>
