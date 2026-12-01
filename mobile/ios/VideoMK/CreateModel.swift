@@ -24,6 +24,21 @@ final class CreateModel {
     var stage: Stage = .form
     /// After the Create tap: the button becomes a live capsule ("Checking your request", then "Starting your video") and the form is locked.
     private(set) var capsule = CreateCapsule()
+    /// R340: the credits confirmation (docs/CREDIT_CONFIRM_R340.md): after the review, "This video will use N credits" counts down and the video starts by itself. Nil outside that moment.
+    private(set) var confirm: ConfirmSession?
+    /// R340: the review said the balance cannot pay for this video: "You need N credits and have M" with Get credits / Edit request. Nothing was started.
+    private(set) var short: ShortSession?
+    /// R340: the token of the confirmed review: Create sends it, so the number shown is the number charged (nil: Create goes on without one).
+    private(set) var reviewToken: String?
+    /// R340: silent re-reviews already made for this tap (a 409 `price_changed`): at most `ReReviewBudget.max`.
+    private(set) var reReviews = 0
+    /// R340: the credits of the review that fed the summary sheet (questions answered): the confirmation comes after its Create.
+    @ObservationIgnored private var lastSubmit: (([String: String]?) -> Void)?
+    @ObservationIgnored private var lastReview: (mediaCount: Int, libraryMedia: [String])?
+    struct ConfirmSession: Equatable { var credits: ReviewCredits; var brief: [String: String]?; var countdown: ConfirmCountdown; var assistive: Bool; var generation: Int }
+    struct ShortSession: Equatable { var needed: Int; var balance: Int }
+    @ObservationIgnored private var generation = 0
+
     /// One line under the button when the video could not be started: the form is back exactly as it was.
     var startError: String?
     /// An example chosen on the home screen: Create types it into the prompt when it opens.
@@ -252,7 +267,7 @@ final class CreateModel {
     /// A fresh Create screen with the last used choices (the prompt and the photos are never remembered).
     /// `platformChip` and `language`: "Make another" on a finished video opens the same sentence with one choice changed (a Short, another language, a shorter cut).
     func open(prefill: String? = nil, minutes: Double? = nil, platformChip: String? = nil, language: String? = nil) {
-        stage = .form; showMore = false; showLook = false; showCast = false; capsule.reset(); startError = nil; typeIn = nil; checkRun = nil
+        stage = .form; showMore = false; showLook = false; showCast = false; capsule.reset(); startError = nil; typeIn = nil; checkRun = nil; confirm = nil; short = nil; reviewToken = nil; reReviews = 0; summaryOutcome = nil
         // A draft (a sentence, photos or a presentation left when Create was closed) is kept: closing never asks and never loses anything.
         // Anything that opens Create with its own content (an example, "Make another", Try again) starts fresh.
         if prefill == nil, minutes == nil, platformChip == nil, language == nil, hasEdits { return }
@@ -374,7 +389,7 @@ final class CreateModel {
 
     /// The bottom status line: price, reason and fix (the photo hint has its own place under the lengths).
     func status(balance: Int?, dictating: Bool, hasMedia: Bool = false, price: Int? = nil) -> ComposerStatus {
-        ComposerPlan.status(text: form.text, balance: balance, options: effectiveOptions, photos: 0, dictating: dictating, sending: capsule.isLocked, lengths: caps.lengthPresets, deck: deckComposer, hasMedia: hasMedia, price: price)
+        ComposerPlan.status(text: form.text, balance: balance.flatMap { $0 <= 0 ? $0 : nil }, options: effectiveOptions, photos: 0, dictating: dictating, sending: capsule.isLocked, lengths: caps.lengthPresets, deck: deckComposer, hasMedia: hasMedia, price: price)
     }
 
     // MARK: the server quote (R252)
@@ -419,25 +434,38 @@ final class CreateModel {
 
     private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest {
         let lib = libraryWithWhole(libraryMedia)      // R315: a ready whole video is a library entry; the ones still on their way are counted in `videos_pending`
-        return BriefRequest(prompt: form.text, options: effectiveOptions, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: lib.ids, libraryChoices: lib.choices, videosPending: videosPending)
+        var req = BriefRequest(prompt: form.text, options: effectiveOptions, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: lib.ids, libraryChoices: lib.choices, videosPending: videosPending)
+        req.creditsFor = quoteInputs(libraryIDs: libraryMedia)      // R340: the review prices the request too, with the quote's own body
+        return req
     }
 
     /// Taps Create: the form locks at once and the button becomes the capsule. The request check runs (skipped when the server has none), then it ends in
     /// exactly one of: questions, a kind refusal, the start of the video (`submit`), or, on Cancel, the form as it was.
     func create(mediaCount: Int, libraryMedia: [String] = [], submit: @escaping ([String: String]?) -> Void) {
         guard stage == .form, !capsule.isLocked else { return }
-        startError = nil
+        startError = nil; short = nil; confirm = nil; reviewToken = nil; reReviews = 0
+        lastSubmit = submit; lastReview = (mediaCount, libraryMedia)
         let needsCheck = caps.intake && !form.hasDeck && checker != nil && Brief.isValid(form.text)       // a presentation skips the request check: its prompt is only a tone hint; no words (media only) means nothing to check
-        capsule.handle(.tapCreate(needsCheck: needsCheck))
-        guard needsCheck, let checker else { submit(nil); return }
-        let req = request(answers: [], mediaCount: mediaCount, libraryMedia: libraryMedia)
+        // R340 7.5: media with no words has no review; its credits are a quote asked fresh at the tap (an older server without the request check keeps the old way: no number)
+        let needsQuote = !needsCheck && caps.intake && !form.hasDeck && !Brief.isValid(form.text) && fetchQuote != nil && quoteInputs(libraryIDs: libraryMedia) != nil
+        lastAnswers = []
+        capsule.handle(.tapCreate(needsCheck: needsCheck || needsQuote))
+        if needsCheck, let checker { review(checker, answers: [], mediaCount: mediaCount, libraryMedia: libraryMedia, submit: submit) }
+        else if needsQuote { startWithoutReview(mediaCount: mediaCount, libraryMedia: libraryMedia, submit: submit) }
+        else { submit(nil) }
+    }
+
+    /// Runs the review (the request check, which also prices the request) and ends in exactly one of: questions, a kind refusal, the confirmation, the start of the video, or, on Cancel, the form as it was.
+    private func review(_ checker: CreateChecker, answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String], submit: @escaping ([String: String]?) -> Void) {
+        let req = request(answers: answers, mediaCount: mediaCount, libraryMedia: libraryMedia)
         let run = UUID(); checkRun = run                                      // a cancelled call's late answer must never start a video
         Task {
             let outcome = await checker.check(req) { Task { @MainActor in if self.checkRun == run { self.capsule.handle(.slow) } } }
             guard checkRun == run, capsule.canCancel else { return }          // cancelled meanwhile
             checkRun = nil
             switch outcome {
-            case .proceed(let brief): capsule.handle(.checkPassed); submit(brief)
+            case .proceed(let brief, let credits): offer(brief: brief, credits: credits, submit: submit)
+            case .needsCredits(let needed, let balance): showShort(needed: needed, balance: balance)
             case .questions(let q): capsule.handle(.needsQuestions); stage = .questions(IntakeFlow(q))
             case .notSupported(let m, let s): capsule.handle(.refused); stage = .notSupported(message: m, suggestion: s)
             case .needsMedia(let m): capsule.handle(.refused); stage = .needsMedia(message: m)
@@ -446,6 +474,74 @@ final class CreateModel {
             }
         }
     }
+
+    /// No request check (a presentation, or media with no words): a presentation goes on with its own known price; media alone has its credits from a quote asked fresh at the tap (R340 7.5), shown in the same confirmation.
+    private func startWithoutReview(mediaCount: Int, libraryMedia: [String], submit: @escaping ([String: String]?) -> Void) {
+        guard let ask = quoteInputs(libraryIDs: libraryMedia), let fetch = fetchQuote else { capsule.handle(.checkPassed); submit(nil); return }
+        let run = UUID(); checkRun = run
+        Task {
+            let result = try? await fetch(ask)
+            guard checkRun == run, capsule.canCancel else { return }
+            checkRun = nil
+            offer(brief: nil, credits: result.map { ReviewCredits(credits: $0.credits, balance: $0.balance, enough: $0.enough, unlimited: $0.unlimited, token: $0.priceToken) }, submit: submit)
+        }
+    }
+
+    private var fetchQuote: (@Sendable (QuoteInputs) async throws -> QuoteResult)? {
+        guard let api else { return nil }
+        let path = caps.pricing?.quotePath ?? "videos/quote"
+        return { inputs in
+            guard let client = api as? APIClient else { if let fake = api as? FakeCreateAPI { return try await fake.quote(inputs, path: path) }; throw APIError.server }
+            return try await client.quote(inputs, path: path)
+        }
+    }
+
+    /// The review is done. No credits (an older server, a slow or failed review): the video goes on without a number, as it always did. Not enough credits: the short card. Otherwise the confirmation.
+    func offer(brief: [String: String]?, credits: ReviewCredits?, submit: @escaping ([String: String]?) -> Void, assistive: Bool = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning) {
+        guard let credits else { reviewToken = nil; capsule.handle(.checkPassed); submit(brief); return }
+        if credits.isShort { showShort(needed: credits.credits, balance: credits.balance ?? 0); return }
+        generation += 1
+        reviewToken = credits.token
+        confirm = ConfirmSession(credits: credits, brief: brief, countdown: ConfirmCountdown(seconds: ConfirmCountdown.seconds(assistive: assistive)), assistive: assistive, generation: generation)
+        lastSubmit = submit
+    }
+
+    private func showShort(needed: Int, balance: Int) {
+        confirm = nil; reviewToken = nil
+        capsule.handle(.refused)      // the form is the person's again; nothing was started
+        short = ShortSession(needed: needed, balance: balance)
+    }
+
+    /// Feeds the countdown elapsed time (the screen's clock); starts the video when it ends.
+    func tickConfirm(_ dtMs: Int) { guard var c = confirm else { return }; c.countdown.tick(dtMs); confirm = c; finishConfirmIfStarted() }
+    func pauseConfirm(_ on: Bool) { guard var c = confirm else { return }; if on { c.countdown.pause() } else { c.countdown.resume() }; confirm = c }
+    func startConfirmNow() { guard var c = confirm else { return }; c.countdown.startNow(); confirm = c; finishConfirmIfStarted() }
+    /// The app went to the background (or the screen was left) while counting: the video starts right away, never lost.
+    func leftAppDuringConfirm() { guard var c = confirm else { return }; c.countdown.leftApp(); confirm = c; finishConfirmIfStarted() }
+    /// Cancel (button, swipe-back): the form is back with the words, pictures and videos as they were. Nothing was charged.
+    func cancelConfirm() { guard var c = confirm else { return }; c.countdown.cancel(); confirm = nil; reviewToken = nil; capsule.handle(.cancel) }
+    func dismissShort() { short = nil }
+
+    private func finishConfirmIfStarted() {
+        guard let c = confirm, c.countdown.phase == .started else { return }
+        confirm = nil; reviewToken = c.credits.token
+        capsule.handle(.checkPassed)
+        lastSubmit?(c.brief)
+    }
+
+    /// A 409 `price_changed` after Start: nothing was charged and no row exists. The same request is reviewed again by itself and the new number shows in the same confirmation (at most twice per tap).
+    /// Returns false when the budget is spent (the caller then says the generic line on the form).
+    @discardableResult func reReview() -> Bool {
+        guard ReReviewBudget.allows(reReviews), let checker, let submit = lastSubmit, let r = lastReview else { return false }
+        reReviews += 1; reviewToken = nil
+        capsule.handle(.tapCreate(needsCheck: true))
+        review(checker, answers: lastAnswers, mediaCount: r.mediaCount, libraryMedia: r.libraryMedia, submit: submit)
+        return true
+    }
+    @ObservationIgnored private var lastAnswers: [IntakeAnswer] = []
+
+    /// The token Create sends: the confirmed review's, or (a presentation only, which has no review) the quote's.
+    var startToken: String? { reviewToken ?? (form.hasDeck ? priceToken : nil) }
 
     /// Cancel while the request is checked: the call is dropped (a late answer starts nothing) and the form is back exactly as it was.
     func cancelCheck() { checkRun = nil; capsule.handle(.cancel) }
@@ -466,12 +562,34 @@ final class CreateModel {
 
     func answer(_ f: IntakeFlow, mediaCount: Int, libraryMedia: [String] = [], submit: @escaping ([String: String]?) -> Void) {
         guard f.isComplete else { stage = .questions(f); return }
-        guard f.needsSummary else { stage = .form; submit(nil); return }             // everything skipped: nothing to confirm
+        lastSubmit = submit; lastReview = (mediaCount, libraryMedia); lastAnswers = f.payload; reReviews = 0; summaryOutcome = nil; short = nil; confirm = nil
+        guard f.needsSummary else {            // everything skipped: nothing to confirm in the sheet; the final request is reviewed (it prices it) and the confirmation follows
+            stage = .form
+            if caps.intake, !form.hasDeck, let checker { capsule.handle(.tapCreate(needsCheck: true)); review(checker, answers: f.payload, mediaCount: mediaCount, libraryMedia: libraryMedia, submit: submit) } else { submit(nil) }
+            return
+        }
         stage = .summary(f, brief: Self.localBrief(f))
         guard caps.intake, let checker else { return }
         let req = request(answers: f.payload, mediaCount: mediaCount, libraryMedia: libraryMedia)
-        Task {                                                                         // the server's own brief (and its words for the chips)
-            if case .proceed(let brief?) = await checker.check(req), case .summary(let cur, _) = stage, cur == f { stage = .summary(f, brief: brief) }
+        Task {                                                                         // the server's own brief (and its words for the chips) and, R340, the credits of this final request
+            let outcome = await checker.check(req)
+            guard case .summary(let cur, _) = stage, cur == f else { return }
+            summaryOutcome = outcome
+            if case .proceed(let brief?, _) = outcome { stage = .summary(f, brief: brief) }
+        }
+    }
+
+    @ObservationIgnored private var summaryOutcome: CheckOutcome?
+
+    /// The summary sheet's Create: the confirmation (or the short card) comes first when the review of the final request had credits; otherwise the video goes on without a number.
+    func createFromSummary(_ brief: [String: String]?, submit: @escaping ([String: String]?) -> Void) {
+        dismissOverlay()
+        let outcome = summaryOutcome; summaryOutcome = nil
+        lastSubmit = submit
+        switch outcome {
+        case .proceed(_, let credits?)?: capsule.handle(.tapCreate(needsCheck: true)); offer(brief: brief, credits: credits, submit: submit)
+        case .needsCredits(let needed, let balance)?: capsule.handle(.tapCreate(needsCheck: true)); showShort(needed: needed, balance: balance)
+        default: submit(brief)
         }
     }
 

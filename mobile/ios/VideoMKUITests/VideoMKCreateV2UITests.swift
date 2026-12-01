@@ -96,9 +96,7 @@ final class VideoMKCreateV2UITests: XCTestCase {
         let chips = app.buttons.matching(identifier: "createExample")
         XCTAssertTrue(chips.firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue((2...3).contains(chips.count), "two or three examples: \(chips.count)")
-        let caption = el(app, "costCaption")
-        XCTAssertTrue(caption.waitForExistence(timeout: 5), "the first-video caption")
-        XCTAssertEqual(caption.label, "2 credits. You have 11.")
+        XCTAssertFalse(el(app, "costCaption").exists, "R340: no guessed number under Create; \"N credits left\" shows only when the balance is 2 or less")
         let targets = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }.count + app.textFields.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }.count
         let dock = el(app, "createDock")
         print("MEASURE first-video dock height=\(dock.frame.height) targets=\(targets) chips=\(chips.count)")
@@ -108,7 +106,7 @@ final class VideoMKCreateV2UITests: XCTestCase {
         let field = el(app, "composerField")
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in ((field.value as? String) ?? "").count > 20 }, object: nil)], timeout: 10)
         XCTAssertEqual(chips.count, 0)
-        XCTAssertTrue((el(app, "sendButton").value as? String ?? "").contains("Ready, costs 2 credits"), "credits in words: \(el(app, "sendButton").value as? String ?? "")")
+        XCTAssertEqual(el(app, "sendButton").value as? String, "Ready.", "R340: Create says Ready, never a credit number")
     }
 
     /// A tap on the inactive Create explains what is missing and puts the caret in the sentence.
@@ -141,7 +139,7 @@ final class VideoMKCreateV2UITests: XCTestCase {
         let send = ready(app)
         let field = app.textFields["composerField"]
         field.tap(); field.typeText("How bees make honey, explained for kids")
-        XCTAssertTrue((send.value as? String ?? "").contains("Ready, costs 2 credits"), "\(send.value as? String ?? "")")
+        XCTAssertEqual(send.value as? String, "Ready.", "R340: no credit number before the review")
         app.buttons["moreOptions"].tap()
         XCTAssertTrue(el(app, "subtitlesToggle").waitForExistence(timeout: 5))
         XCTAssertTrue(el(app, "subtitlesToggle").isHittable, "R207: the sheet shows its content (on iOS 26 it opened empty, the content below the screen)")

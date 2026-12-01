@@ -91,8 +91,9 @@ struct ShareSheet: View {
         .contentShape(Rectangle())
     }
 
-    private func name(_ c: ShareChoice) -> String { tr("share.opt_\(c.rawValue)") }
-    private func hint(_ c: ShareChoice) -> String { tr("share.opt_\(c.rawValue)_hint") }
+    // literal keys (the catalog check reads them; a built key could not be found)
+    private func name(_ c: ShareChoice) -> String { switch c { case .link: tr("share.opt_link"); case .file: tr("share.opt_file"); case .download: tr("share.opt_download") } }
+    private func hint(_ c: ShareChoice) -> String { switch c { case .link: tr("share.opt_link_hint"); case .file: tr("share.opt_file_hint"); case .download: tr("share.opt_download_hint") } }
 
     // MARK: link
 

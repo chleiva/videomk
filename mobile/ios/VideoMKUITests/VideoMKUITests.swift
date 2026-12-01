@@ -696,13 +696,11 @@ final class VideoMKUITests: XCTestCase {
         field.typeText("A very long documentary about the history of Rome")
         XCTAssertTrue((app.buttons["sendButton"].value as? String ?? "").contains("Ready"), "affordable at the default length")
         element(app, "lengthPill").tap(); element(app, "length-12").tap()
-        XCTAssertTrue(app.staticTexts["notEnoughCredits"].waitForExistence(timeout: 5), "12 credits is more than a test account has")
+        // R340: nothing is said about credits before the review: no "not enough" line, Create stays Ready (the review answers needs_credits -> the short card)
+        XCTAssertFalse(app.staticTexts["notEnoughCredits"].waitForExistence(timeout: 2), "no guessed number before the review")
         XCTAssertTrue(app.buttons["sendButton"].exists, "the send button never disappears")
-        XCTAssertTrue((app.buttons["sendButton"].value as? String ?? "").contains("Not ready"))
-        XCTAssertTrue(app.buttons["fixChip"].exists, "the one-tap fix is offered")
-        shot(app, "5d-not-enough-credits")
-        app.buttons["fixChip"].tap()
-        XCTAssertTrue((app.buttons["sendButton"].value as? String ?? "").contains("Ready"), "one tap on the fix makes it sendable")
+        XCTAssertTrue((app.buttons["sendButton"].value as? String ?? "").contains("Ready"))
+        shot(app, "5d-no-guess-before-review")
     }
 
     /// Edit a scene's narration, render a draft preview, then publish. Uses a real, editable video on QA (about 3 minutes).

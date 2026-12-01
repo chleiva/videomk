@@ -599,6 +599,7 @@ final class AppModel {
             // R205: the request is saved on the phone at once (photos as files), then sent through the durable queue; the card is already on screen
             var job = QueuedCreate(id: p.id, owner: queueOwner.value, brief: Brief.normalized(brief), shownTitle: title, options: options, library: libraryMedia, choices: libraryChoices, intake: intake,
                                    deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs, priceToken: priceToken)
+            if held { job.holdOnPriceChange = true }      // R340: the Create screen is open on this request: a 409 gives the new number back to its confirmation card
             if !waits.isEmpty { job.waits = waits }      // R315: whole phone videos of the request; generate is sent when every one of them is ready
             if photos.isEmpty { pending[0].state = .waiting }
             photoData[p.id] = nil; photoMeta[p.id] = nil; libraryIDs[p.id] = nil; self.libraryChoices[p.id] = nil; intakeBriefs[p.id] = nil; dictationIDsByStart[p.id] = nil; clipIDsByStart[p.id] = nil
@@ -994,7 +995,7 @@ final class AppModel {
                 case .blocked: isKind = true
                 case .paused(_, let t): isKind = true; isPaused = true; retryAfter = t
                 case .consentRequired: aiConsent.serverRefused()      // R269: the server wants the consent: the phone asks at the next Create (the line says so)
-                case .priceChanged: heldPriceChanged[id] = 1      // 409 price_changed: Create is still on screen: it shows the new price in place and the next tap goes (R252)
+                case .priceChanged: heldPriceChanged[id] = 1      // 409 price_changed (R340): Create is still on screen: it reviews again silently and shows the new number in its confirmation
                 case .firstVideoBudget: isKind = true; isPaused = true      // R196: today's first-video budget is spent: the calm "paused" sheet with the app's plain sentence
                 default: break
                 }

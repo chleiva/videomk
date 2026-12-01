@@ -250,6 +250,8 @@ struct PendingCard: View {
     let onDismiss: () -> Void
     /// "Edit and send again" (R192): the server refused the request itself; Create opens with the person's words.
     var onEdit: (() -> Void)?
+    /// R340: "Needs credits" (the review said the balance is short): the top-up path. Never a "Didn't finish" row.
+    var onGetCredits: (() -> Void)?
 
     var body: some View {
         Group {
@@ -267,6 +269,9 @@ struct PendingCard: View {
                     MakingCard(snapshot: MakingSnapshot(title: pending.brief, line: line, timed: false, calm: calm))
                         .accessibilityIdentifier("pendingRow")
                     // R205: waiting or paused (no connection): nothing is lost until the person says so; it goes on by itself
+                    if case .needsCredits = pending.state, let onGetCredits {
+                        HStack { Spacer(); Button(tr("cx.get_credits"), action: onGetCredits).font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.primary).frame(minHeight: 44).accessibilityIdentifier("getCreditsQueuedButton") }
+                    }
                     if calm || waitsForVideos {
                         HStack { Spacer(); Button(tr("videos.remove"), action: onDismiss).font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.textSecondary).frame(minHeight: 44).accessibilityIdentifier("removeQueuedButton") }
                     }
@@ -275,12 +280,13 @@ struct PendingCard: View {
         }
     }
 
-    private var calm: Bool { pending.state == .waiting || pending.state == .paused || pending.state == .waitingWifi }
+    private var calm: Bool { if case .needsCredits = pending.state { return true }; return pending.state == .waiting || pending.state == .paused || pending.state == .waitingWifi }
     /// R315: whole videos of the request are still going up (it can take long): the person can take the request back at any time.
     private var waitsForVideos: Bool { if case .uploadingVideos = pending.state { true } else { false } }
 
     private var line: String {
         if case .uploading(let done, let total) = pending.state { return tr("videos.uploading_photos", max(1, done), total) }      // no number starts at zero
+        if case .needsCredits(let needed, let balance) = pending.state { return tr("queue.needs_credits", needed, balance) }
         if pending.state == .waiting { return tr("queue.waiting") }
         if pending.state == .paused { return tr("queue.paused") }
         if case .uploadingVideos(let percent) = pending.state { return tr("queue.uploading_video", percent) }

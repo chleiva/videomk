@@ -236,11 +236,11 @@ final class VideoMKAuditUITests: XCTestCase {
     func testTheAffordableLengthIsOnTheCreateButton() {
         let app = launch(["VMK_DEBUG_CREATE": "filled", "VMK_DEBUG_BALANCE": "2", "VMK_DEBUG_DEFAULT_MINUTES": "3"])
         XCTAssertTrue(app.buttons["sendButton"].waitForExistence(timeout: 20))
-        XCTAssertEqual(app.buttons["sendButton"].label, "Create · 2 minutes")
-        XCTAssertTrue(el(app, "notEnoughCredits").exists)
-        XCTAssertFalse(app.buttons["fixChip"].exists, "the fix is on the button, not a second control")
+        // R340: no guess before the review: the button says Create (never a length or a number) and the tap goes to the review
+        XCTAssertEqual(app.buttons["sendButton"].label, "Create")
+        XCTAssertFalse(el(app, "notEnoughCredits").exists)
         app.buttons["sendButton"].tap()
-        XCTAssertTrue(el(app, "createCapsule").waitForExistence(timeout: 5) || el(app, "runningRow").waitForExistence(timeout: 20), "one tap starts the 2 minute video")
+        XCTAssertTrue(el(app, "createCapsule").waitForExistence(timeout: 5) || el(app, "creditConfirm").waitForExistence(timeout: 20) || el(app, "creditShort").waitForExistence(timeout: 20) || el(app, "runningRow").waitForExistence(timeout: 20), "the tap goes to the review")
     }
 
     /// Every format tile says its ratio, and a beta format says so in words.

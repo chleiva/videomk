@@ -40,7 +40,7 @@ public enum APIError: Error, Equatable, Sendable {
         case .tooManyVideos(let n): tr("reject.too_many_videos", n)
         case .firstVideoBudget: tr("first.err_budget")
         case .notFound: tr("first.err_gone")
-        case .priceChanged(let c): tr("cx.price.changed", c)
+        case .priceChanged: tr("create.confirm.recheck_failed")      // R340: never "The price is now N credits"
         case .consentRequired: tr("consent.err.required")
         case .network: tr("err.network")
         case .server: tr("err.server")

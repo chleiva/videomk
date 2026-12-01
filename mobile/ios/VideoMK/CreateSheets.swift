@@ -130,7 +130,7 @@ private struct SummaryStep: View {
     let onEdit: () -> Void
 
     var body: some View {
-        let status = ComposerPlan.status(text: create.form.text, balance: balance, options: create.form.options, photos: 0, lengths: create.caps.lengthPresets)
+        let status = ComposerPlan.status(text: create.form.text, balance: nil, options: create.form.options, photos: 0, lengths: create.caps.lengthPresets)      // R340: no credits before the review
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             SheetHeader(title: tr("create.ready_when_you_are"), closeID: "summaryClose", onClose: onEdit)
             Text(create.form.text).font(.role(.body)).foregroundStyle(Theme.text).lineLimit(4)
@@ -148,13 +148,11 @@ private struct SummaryStep: View {
                     if let fix = status.fix, case .useMinutes(let m, _) = fix { FixChip(title: fix.title) { create.form.setMinutes(m) } }
                 }
             }
-            Button { create.dismissOverlay(); onSubmit(brief) } label: {
-                PrimaryLabel(title: tr("create.create_video"), spread: true) {
-                    HStack(spacing: 4) { Image(systemName: "bolt.fill").font(.role(.subhead)); Text("\(create.form.options.credits)").monospacedDigit() }.accessibilityHidden(true)
-                }
+            Button { create.createFromSummary(brief, submit: onSubmit) } label: {      // R340: the confirmation (credits from the review of the final request) comes next
+                PrimaryLabel(title: tr("create.create_video"))
             }
             .buttonStyle(PrimaryButtonStyle()).disabled(!status.canSend)
-            .accessibilityLabel(tr("create.create_a11y_credits", tr("credits.count", create.form.options.credits))).accessibilityIdentifier("summaryCreate")
+            .accessibilityLabel(tr("create.create_video")).accessibilityIdentifier("summaryCreate")
         }
     }
 }

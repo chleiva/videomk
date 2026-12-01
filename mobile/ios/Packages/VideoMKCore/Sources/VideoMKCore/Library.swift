@@ -14,6 +14,8 @@ public struct PendingVideo: Sendable, Equatable, Identifiable {
         case uploadingVideos(percent: Int)
         /// R315: the videos wait for Wi-Fi (mobile data, a lot still to send). It goes on by itself.
         case waitingWifi
+        /// R340: the review said the balance cannot pay for this request: "Needs credits" with Get credits, never "Didn't finish".
+        case needsCredits(needed: Int, balance: Int)
         case accepted(videoID: String)
         case failed(String)
     }
