@@ -133,6 +133,7 @@ def merge(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     js.put("scenes", sc)
     tr: Dict[str, Any] = {"segments": [], "pauses": [], "language": None, "degraded": False}
     gated = 0
+    tres: List[Dict[str, Any]] = []
     if pr["has_audio"]:
         plan = H._plan(ctx)
         tres = [H._must(store, lvchunks.chunk_key(pr["fingerprint"], "stt", c, stt_chunks.stt_params(plan, True))) for c in chunks]
@@ -147,6 +148,8 @@ def merge(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
             if g:
                 gates.append({"chunk": c["index"], **g})
         tr["gate"] = gates[:4]
+    if H.keep_words(ctx):   # R314: the words of the whole source (none for a file with no sound), a work file until `finish` has checked them (then `words.json` beside the digest)
+        js.put("words", {"words": stt_chunks.assemble_words(chunks, tres) if pr["has_audio"] else [], "complete": not tr["degraded"]})
     js.put("transcript", tr)
     if tr["degraded"]:
         jobs.set_video(H.table(), ctx["job_id"], ctx["video_id"], degraded=True)
@@ -254,17 +257,26 @@ def describe(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------------------------ finish
-def _text_check(ctx: Dict[str, Any], segments: List[Dict[str, Any]]) -> Optional[str]:
+def _text_check(ctx: Dict[str, Any], segments: List[Dict[str, Any]], whole: bool = False, seen: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """The words said in the source through the create flow's own text check (the same one the lv safety stage uses: up to two small-model calls over evenly sampled slices of the transcript). A block is recorded against the
-    account like a stopped request. Returns the category when blocked."""
+    account like a stopped request. Returns the category when blocked.
+    R314, `whole` (a digest that keeps the words, which are then shown as subtitles and played as the person's own voice): every slice is checked (up to the stage's four calls: 32,000 characters, about half an hour of
+    speech). `seen` is filled with `checked`: True only when ALL the text was read and the model answered every call (a check that fell back on the word screen, or a text that had to be sampled, is not "checked")."""
     text = " ".join(str(s.get("text") or "").strip() for s in segments if s.get("text"))
     if not text.strip():
+        if seen is not None:
+            seen["checked"] = True
         return None
-    calls = H._slices(text)[:2]
+    calls = H._slices(text) if whole else H._slices(text)[:2]
+    sampled = len(text) > H.SAFETY_CHARS * len(calls)
+    answered = True
     for piece in calls:
         r = H._check_text(ctx, piece, "digest")
         if r["block"]:
             return str(r["block"])
+        answered = answered and r.get("source") != "fallback"
+    if seen is not None:
+        seen["checked"] = answered and not sampled
     return None
 
 
@@ -282,7 +294,9 @@ def finish(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     segs = tr["segments"]
     dur = float(pr["duration_s"])
     light = bool(ds["light"])
-    blocked = _text_check(ctx, segs) if segs else None
+    words = js.get("words") if H.keep_words(ctx) else None   # R314: only a digest asked with `words`
+    seen: Dict[str, Any] = {}
+    blocked = (_text_check(ctx, segs, whole=True, seen=seen) if words is not None else _text_check(ctx, segs)) if segs else None
     if blocked:
         raise DigestBlocked(blocked)
     has_speech = bool(segs)
@@ -319,6 +333,11 @@ def finish(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         raise RuntimeError("digest failed its own schema: " + ", ".join(errs[:5]))
     key = D.prefix(ctx["user_id"], ctx["job_id"]) + "digest.json"
     H.s3c().put_object(Bucket=H.bucket(), Key=key, Body=D.to_json(doc).encode("utf-8"), ContentType="application/json")
+    if words is not None:   # R314: the spoken words, kept beside the digest for the same 30 days and under the same prefix (a purge and account deletion remove them with it); written only after the text check passed
+        wkey = D.words_key(ctx["user_id"], ctx["job_id"])
+        wdoc = D.words_doc(ctx["job_id"], words.get("words") or [], language=str(tr.get("language") or ""), duration_s=dur, complete=bool(words.get("complete")), text_checked=bool(seen.get("checked", not segs)))
+        H.s3c().put_object(Bucket=H.bucket(), Key=wkey, Body=json.dumps(wdoc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), ContentType="application/json")
+        jobs.set_job(H.table(), ctx["job_id"], words_key=wkey)
     row = H.table().get_item(Key={"job_id": ctx["job_id"]}, ConsistentRead=True).get("Item") or row
     DS.finish_ready(H.table(), ctx["job_id"], digest_key=key, moments=len(doc["moments"]), tokens=doc["header"]["tokens"], cost=D.cost_record(row), light=light, degraded=degraded, has_speech=has_speech, language=language,
                     duration_s=dur, poster_prefix=D.prefix(ctx["user_id"], ctx["job_id"]) + "poster/")
@@ -391,7 +410,8 @@ def _sfn() -> Any:
 
 def execution_input(row: Dict[str, Any]) -> Dict[str, Any]:
     return {"job_id": row["job_id"], "user_id": row["owner"], "video_id": "v1", "key": row["key"], "credits": 0, "credit_mode": "off", "cap_usd": float(DS.num(row.get("cap_usd") or 0)), "prompt": "", "target_s": 0, "language": "",
-            "app_language": "", "mixed_languages": False, "render": False, "locale": "en", "digest": True, "speech_gate": True}
+            "app_language": "", "mixed_languages": False, "render": False, "locale": "en", "digest": True, "speech_gate": row.get("words") is not True,   # R314: a digest that keeps the words transcribes ALL the sound (no gate: it has missed speech, and the gate saves little on a recording of a person talking)
+            **({"keep_words": True} if row.get("words") is True else {})}
 
 
 def _wait_for_slot(t: Any, did: str) -> bool:

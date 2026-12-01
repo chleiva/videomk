@@ -1,6 +1,7 @@
 """Step 1: ground (Wikipedia) -> direct (LLM) -> validate -> store plan_r1.json. Rejects bad prompts here."""
 import json
 import logging
+import math
 import os
 import time
 from typing import Any, Dict, Optional
@@ -206,6 +207,65 @@ def _look_attribute(plan: Dict[str, Any]) -> Dict[str, Any]:
         return {}
 
 
+def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str, base: Dict[str, Any]) -> Dict[str, Any]:
+    """R314, a recording-led video (docs/RECORDING_LED_SLICE1_PLAN.md): the plan is an edit decision list built by code (engine/recording_plan.py) from `recording.json`, which the understand step kept in the
+    video's assets (the recording's facts, where the original lies, its spoken words, already screened). No script planner, no research, no photos, no stock, no narration, no music: nothing of the beat
+    plan's path runs. The ONE model call is the translation of the subtitle cues, when another language was asked; its answer is checked in code and a rejected one leaves the subtitles in the spoken language.
+    Returns what the Plan step returns: no beats to make (`beat_ids` is empty), the plan's key, the revision."""
+    from common import edit_intent, i18n, model_roles, safety
+
+    from .. import recording_plan as rp
+    route = edit_intent.route_of(event)
+    ref = event.get("recording") if isinstance(event.get("recording"), dict) else {}
+    began = time.monotonic()
+    if not ref.get("key"):
+        raise rp.RecordingUnavailable("the understand step kept no recording for this video")
+    rec = awsio.get_json(str(ref["key"]))
+    spent: Dict[str, float] = {}
+    loc = str(event.get("locale") or "en")
+
+    def ask(system: str, user: str, max_tokens: int) -> str:
+        model, effort = model_roles.rec_translate_model_and_effort()
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=model, effort=effort, thinking="off", output_format=rp.TRANSLATE_SCHEMA)
+        spent["script"] = spent.get("script", 0.0) + float(meta.get("cost_usd") or 0.0)
+        if meta.get("stop_reason") == "max_tokens":
+            logging.warning("REC_TRANSLATE_CUT tokens_out=%s", meta.get("tokens_out"))
+        logging.warning("REC_TRANSLATE model=%s tokens_in=%s tokens_out=%s usd=%.5f", meta.get("model"), meta.get("tokens_in"), meta.get("tokens_out"), float(meta.get("cost_usd") or 0.0))
+        return text
+
+    try:
+        plan, info = rp.build(rec, captions=route.get("captions"), aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
+                              note=route.get("note"), default_title=i18n.t("rec.title_default", loc))
+    finally:
+        for part, usd in spent.items():   # what the translation cost is kept on the video even when the plan then fails
+            try:
+                costs.add_cost(video_id, usd, part=part)
+            except Exception:   # noqa: BLE001 - bookkeeping never hides the real result
+                logging.exception("could not record the cost of a recording plan")
+    plan["frame"] = format_options.frame_dict(plan["aspect"], event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer read it back
+    plan["target_seconds"] = int(math.ceil(plan["duration"] - 1e-6))   # the length made (and billed at Create: the recording's own length)
+    if plan.get("note_key"):
+        plan["note"] = edit_intent.note_text(plan["note_key"], loc)   # one line for the person, composed here (en / es)
+    wm = _watermark(event, video_id, user_id)
+    if wm:
+        plan["watermark"] = wm
+    if prompt_tap.armed():
+        plan["prompt_tap"] = True
+    errs = rp.validate(plan)
+    if errs:
+        raise RuntimeError("the recording plan failed its own rules: " + "; ".join(errs[:5]))
+    key = awsio.prefix(video_id) + "plan_r1.json"
+    awsio.put_json(key, plan)
+    logging.warning("REC_PLAN video=%s seconds=%s aspect=%s words=%s cues=%s captions=%s from=%s translated=%s translation_error=%s note=%s stats=%s", video_id, plan["duration"], plan["aspect"], info["words"], info["cues"],
+                    (plan["layers"].get("captions") or {}).get("language"), (plan["layers"].get("captions") or {}).get("from"), info["translated"], info["translation_error"] or "-", info.get("note") or "-", json.dumps(info.get("stats") or {}))
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": 0, **making_progress.plan_attributes(plan), "planner": rp.PLANNER, "plan_kind": rp.KIND,
+                                                                        **({"rec_note": plan["note_key"]} if plan.get("note_key") else {})})
+    steps = json.dumps({"step": {"plan": round(time.monotonic() - began, 1)}}, separators=(",", ":"))
+    set_attributes(video_id, {"plan_key": key, "rev": 1, "v3_calls": steps},
+                   remove=["v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage", "media_used"] + ([] if plan.get("note_key") else ["rec_note"]))
+    return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": []}
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id = str(event["video_id"])
     user_id = str(event.get("user_id", ""))
@@ -225,6 +285,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     gate_rec: Dict[str, Any] = {}
     update_status(video_id, "PLOT_CREATION")
     making_progress.begin(video_id)   # the Making status of an earlier attempt is forgotten (docs/CREATE_API.md "Making status")
+    from common import edit_intent
+    if edit_intent.is_recording(event):   # R314: the request keeps the person's recording as the video (the route Create stored in `edit_route`): an edit decision list, not a script
+        return _recording_result(event, video_id, user_id, prompt, base)
     spent: Dict[str, float] = {}   # what was spent, by what it paid for (costs.PARTS)
     tokens: Dict[str, int] = {}    # prompt-cache tokens read and written by the script calls
 

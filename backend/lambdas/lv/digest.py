@@ -25,6 +25,10 @@ from lv import cutlist, entries as lventries, pricing, stt as lvstt
 SCHEMA = "vmk.digest.v1"
 VERSION = "dg1"                 # a change of the algorithm or of the prompts: a new version = new keys = nothing stale is ever reused
 ID_RE = re.compile(r"^dg[0-9a-f]{30}$")
+WORDS_VERSION = VERSION + "w"   # R314: a digest asked to KEEP THE SPOKEN WORDS (`words.json` beside it, the speech gate skipped) is another digest of the same source: its own id, so a digest made without the words is never
+                                # answered from the cache for it, and every id of before is unchanged
+WORDS_FILE = "words.json"
+WORDS_SCHEMA = "vmk.words.v1"
 
 
 def _env_f(name: str, default: float) -> float:
@@ -471,3 +475,18 @@ def cost_record(row: Dict[str, Any]) -> Dict[str, Any]:
 
 def to_json(d: Dict[str, Any]) -> str:
     return json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+
+
+# ------------------------------------------------------------------------------------------------ R314: the spoken words kept beside a digest
+def words_key(user_id: str, did: str) -> str:
+    return prefix(user_id, did) + WORDS_FILE
+
+
+def words_doc(did: str, words: List[List[Any]], *, language: str, duration_s: float, complete: bool, text_checked: bool, now: Optional[float] = None) -> Dict[str, Any]:
+    """`dg/<user>/<digest>/words.json` (schema vmk.words.v1): every spoken word of the source as [start, end, text, speaker] in SOURCE seconds, in time order.
+    `complete`: every chunk with sound was transcribed (false when a Transcribe job failed: part of the speech is missing). `text_checked`: ALL the words went through the create flow's text check and the model answered
+    (false when the check fell back on the word screen or the text was sampled): the caller may only show or play the speech as the person's own when both are true. `has_speech`: at least one word."""
+    import time as _t
+    t = _t.time() if now is None else now
+    return {"schema": WORDS_SCHEMA, "digest_id": did, "language": language or "", "duration_s": round(float(duration_s or 0.0), 2), "has_speech": bool(words), "complete": bool(complete), "text_checked": bool(text_checked),
+            "count": len(words), "words": words, "created_at": _iso(t), "expires_at": _iso(t + CACHE_DAYS * 86400)}

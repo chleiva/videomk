@@ -295,6 +295,27 @@ def auto_retry_view(item: Dict[str, Any], locale: str = "en") -> Dict[str, Any]:
 
 
 def used_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
+    """What a finished video says once, quietly, under its title: what it used of the person's photos and videos (`_used_view`, R243) and, when nothing was left out, the ONE line of a recording-led request that was made
+    differently from what was asked (`note_view`, R314). The R243 line wins when both exist (one line, never two)."""
+    out = _used_view(item, locale)
+    if "left_out_line" not in out:
+        out.update(note_view(item, locale))
+    return out
+
+
+def note_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
+    """R314 (docs/RECORDING_LED_SLICE1_PLAN.md): the note of a recording-led request on a FINISHED video, from the key the plan or the understand step kept on the row (`rec_note`, one of common/edit_intent.NOTES; the text
+    is composed here, en / es, never stored). It travels in the fields the apps already show after a video: `left_out_line` (with `left_out.count` 1, which is what makes iOS show the line), and as `note` for a client that
+    reads it by name. {} for any other video."""
+    key = item.get("rec_note")
+    if not key or str(item.get("status") or "").upper() != "COMPLETE":
+        return {}
+    from common import edit_intent
+    text = edit_intent.note_text(key, locale)
+    return {"note": text, "left_out": {"count": 1}, "left_out_line": text} if text else {}
+
+
+def _used_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
     """R243 (docs/ONE_FLOW_PHOTOS_VIDEOS_DESIGN_2026-11-30.md section 1, "Done"): what a FINISHED video used of the person's photos and videos. `used: {photos, clips, total}` and `left_out: {count}` always
     (when the plan recorded it), plus the server text `left_out_line` in the person's language ONLY when something was left out. Shown once, after the video; nothing before Create, nothing while it is made.
     Empty for a video that is not finished or has no record (made before this, or without photos and clips)."""

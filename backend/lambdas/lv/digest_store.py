@@ -70,7 +70,7 @@ def max_active() -> int:
 
 # ------------------------------------------------------------------------------------------------ rows
 def new_row(did: str, owner: str, ident: Dict[str, Any], key: str, *, duration_s: float, has_audio: Optional[bool], width: int = 0, height: int = 0, codec: str = "", light: Optional[bool], now: Optional[float] = None,
-            est_usd: float = 0.0) -> Dict[str, Any]:
+            est_usd: float = 0.0, words: bool = False) -> Dict[str, Any]:
     t = time.time() if now is None else now
     minutes = max(float(duration_s or 0.0), 1.0) / 60.0
     cap = D.cap_usd(max(float(duration_s or 0.0), 1.0))
@@ -82,6 +82,8 @@ def new_row(did: str, owner: str, ident: Dict[str, Any], key: str, *, duration_s
                ttl=int(t) + (D.CACHE_DAYS + 2) * 86400)
     if light is None:
         row.pop("light")
+    if words:   # R314: this digest keeps the spoken words (`words.json`) and transcribes without the speech gate; absent on every other row
+        row["words"] = True
     return row
 
 
@@ -144,7 +146,7 @@ def _restart(t: Any, cur: Dict[str, Any], n: float, was: str) -> Tuple[str, Dict
     attempts = int(cur.get("attempts") or 1)
     try:
         t.update_item(Key={"job_id": cur["job_id"]}, UpdateExpression="SET #s = :q, stage = :q, attempts = :n, last_start_at = :now, committed_micros = :z, usd_transcribe_micros = :z, usd_bedrock_micros = :z, usd_compute_micros = :z, "
-                      "vids.v1 = :v REMOVE settled, finished_at, code, reason, execution_arn, digest_key, slot, expires_at, cost, poster_prefix",
+                      "vids.v1 = :v REMOVE settled, finished_at, code, reason, execution_arn, digest_key, slot, expires_at, cost, poster_prefix, words_key",
                       ConditionExpression="#s = :was AND attempts = :old", ExpressionAttributeNames={"#s": "state"},
                       ExpressionAttributeValues={":q": "queued", ":n": attempts + 1, ":now": now_iso(n), ":z": 0, ":was": was, ":old": attempts, ":v": {"stage": "queued", "pct": 0, "status": "queued"}})
     except Exception as e:   # noqa: BLE001
@@ -207,6 +209,8 @@ def status_view(row: Dict[str, Any], *, cached: bool = False, now: Optional[floa
                    expires_at=row.get("expires_at"), degraded=bool(row.get("degraded")), cost=num(row.get("cost") or {}))
     if st in ("failed", "refused"):
         out.update(code=str(row.get("code") or ""), **({"reason": str(row.get("reason") or "")} if row.get("reason") else {}), retryable=(st == "failed" and str(row.get("code") or "") not in NON_RETRYABLE and int(num(row.get("attempts") or 1)) < MAX_ATTEMPTS))
+    if row.get("words") is True:   # R314: only on a digest asked with `words`
+        out["words"] = bool(row.get("words_key")) if st == "ready" else True
     if st in OPEN_STATES:
         out["cost_so_far_usd"] = round(float(num(row.get("committed_micros") or 0)) / 1e6, 5)
     out["cached"] = bool(cached)

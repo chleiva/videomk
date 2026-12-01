@@ -3,7 +3,7 @@ launcher). For the planner / launcher functions that understand a person's sourc
 attribute to the video row.
 
     from common import digest_client
-    r = digest_client.start(user_id, [{"ref": "V1", "library_item_id": id}, {"ref": "V2", "upload_id": up}])   # up to 500; every source answers on its own
+    r = digest_client.start(user_id, [{"ref": "V1", "library_item_id": id}, {"ref": "V2", "upload_id": up}])   # up to 500; every source answers on its own (R314: `"words": True` on a source keeps its spoken words)
     r = digest_client.status(user_id, [d["digest_id"] for d in r["results"] if "digest_id" in d])               # poll
     r = digest_client.get(user_id, ids, inline=True, max_tokens=900)                                              # the digests, cut to the planner's budget
 
@@ -57,8 +57,11 @@ def status(user_id: str, digest_ids: List[str], client: Any = None) -> Dict[str,
     return _invoke({"op": "status", "user_id": user_id, "digest_ids": digest_ids}, client)
 
 
-def get(user_id: str, digest_ids: List[str], *, inline: bool = False, max_moments: Optional[int] = None, max_tokens: Optional[int] = None, client: Any = None) -> Dict[str, Any]:
+def get(user_id: str, digest_ids: List[str], *, inline: bool = False, max_moments: Optional[int] = None, max_tokens: Optional[int] = None, words: bool = False, client: Any = None) -> Dict[str, Any]:
+    """`words` (R314, with `inline`, at most 4 ids): each ready digest that was started with `words: true` on its source also answers `words` (schema vmk.words.v1: every spoken word with its times)."""
     p: Dict[str, Any] = {"op": "get", "user_id": user_id, "digest_ids": digest_ids}
+    if words:
+        p["words"] = True
     if inline:
         p["inline"] = True
     if max_moments:

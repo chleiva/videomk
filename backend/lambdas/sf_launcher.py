@@ -293,6 +293,77 @@ def split_library_media(raw: Any) -> Tuple[Any, Dict[str, Dict[str, Any]]]:
     return ids, picks
 
 
+def understand_entry(item: Dict[str, Any], m: str, picks: Dict[str, Any]) -> Dict[str, Any]:
+    """One entry of `understand_media` for a library video (what the understand steps read): the person's start and sound picks (what the clip path would use if the digest is not available), its length, whether its
+    own sound is kept (a bare id: yes), and its capture time and where that came from (R296: a container's is UTC), which lets the story place its moments among dated photos."""
+    pick = picks.get(m) or {}
+    return {"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(item.get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True,
+            **({"taken": str(item["taken"])[:19]} if item.get("taken") else {}), **({"tsrc": item["tsrc"]} if item.get("taken") and item.get("tsrc") else {}), **({"tz": item["tz"]} if item.get("taken") and item.get("tz") else {})}
+
+
+def send_to_understand(user_id: str, options: Dict[str, Any], sid: str, picks: Dict[str, Any]) -> bool:
+    """R314: the recording of a recording-led video must be UNDERSTOOD (its digest keeps the spoken words), whatever its length. `split_library_videos` already sent a video longer than 20 s there; a shorter one went
+    to the clip path, and is moved here: out of `prepare_media` (not prepared yet) or, when its clip exists already, its clip id out of `video_assets`. False when it cannot be placed (the request then stays today's)."""
+    und = list(options.get("understand_media") or [])
+    if any(x.get("id") == sid for x in und):
+        return True
+    item = library.batch_get(user_id, [sid]).get(sid)
+    if not understand.wants(item, any_length=True):
+        return False
+    pend = [x for x in options.get("prepare_media") or [] if x.get("id") != sid]
+    if len(pend) == len(options.get("prepare_media") or []):   # it was prepared before: the clip that carries it leaves the clips
+        pick = picks.get(sid) or {}
+        cid = vidup.find_by_hash(user_id, vidup.lib_tag(str(item.get("hash") or ""), pick.get("start", 0.0), bool(pick.get("sound")) and bool(item.get("aud"))))
+        clips = [c for c in options.get("video_assets") or [] if c != cid]
+        if not cid or len(clips) == len(options.get("video_assets") or []):
+            return False
+        if clips:
+            options["video_assets"] = clips
+        else:
+            options.pop("video_assets", None)
+    elif pend:
+        options["prepare_media"] = pend
+    else:
+        options.pop("prepare_media", None)
+    options["understand_media"] = und + [understand_entry(item, sid, picks)]
+    return True
+
+
+_gate_edit: Dict[str, Any] = {}   # R314: what the LAST request check of this invocation read about the edit intent ({read: True, edit}); empty when it did not answer. The handler empties it before the gate.
+
+
+def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: Dict[str, Any], picks: Dict[str, Any], cfg: Dict[str, Any], facts: Any, auto: Optional[Dict[str, Any]], first: bool,
+                      defer: bool) -> Optional[Dict[str, Any]]:
+    """R314 (docs/RECORDING_LED_SLICE1_PLAN.md): the route of this request, decided ONCE, here, from the typed edit intent (the reading kept for these words by the question step or the quote's last Create, else this
+    Create's own gate: common/edit_memo) and the attachments as the person's records say (`pre`: the request's lists before library videos became clips). None when the request says nothing about editing.
+    -> {row: what the video row keeps (`edit`, and for a request that asks to keep the recording `edit_route` and `rec_note`), recording: bool, auto, note: a note key or None}.
+    Recording-led: the recording goes to the understand steps, `target_minutes` becomes the recording's own length (so the price is the price of that length), and `options["edit_route"]` carries the route to
+    the understand and Plan steps. Asked but not possible: today's video, and the one line that says why."""
+    from common import auto_length, edit_intent, edit_memo
+    e = edit_memo.settle(user_id, prompt, _gate_edit.get("read") is True, _gate_edit.get("edit"))
+    if e is None:
+        return None
+    out: Dict[str, Any] = {"row": {"edit": json.dumps(e, separators=(",", ":"))}, "recording": False, "auto": auto, "note": None}
+    if not edit_intent.wants_recording(e):
+        return out
+    facts = facts or quote_api.collect_facts(user_id, pre, None, cfg)
+    fixed = None if (auto is not None and auto.get("reason") != "asked") else (float(options["target_minutes"]) * 60.0 if options.get("target_minutes") else None)
+    r = quote_api.edit_route(e, facts, options, cfg, fixed_s=fixed, understands=understand_media.enabled(cfg) and defer, first_video=first)
+    state = edit_intent.state_of(r)
+    if r["route"] == edit_intent.ROUTE_RECORDING:
+        if not send_to_understand(user_id, options, r["source_id"], picks):
+            return out
+        options["target_minutes"] = round(r["length_s"] / 60.0, 4)
+        options["edit_route"] = state
+        out.update(recording=True, auto=auto_length.for_recording(auto, r["length_s"]) if auto is not None else None)
+    out["row"]["edit_route"] = state
+    if state.get("note"):
+        out["row"]["rec_note"] = state["note"]
+        out["note"] = state["note"]
+    logger.info("EDIT_ROUTE route=%s why=%s note=%s seconds=%s", r["route"], r["why"], r["note"], r["length_s"])
+    return out
+
+
 def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer: bool = False) -> Optional[Dict[str, Any]]:
     """`library_media` may name videos of the person's own library as well as photos (docs/MEDIA_VIDEOS_2026-11-28.md). The videos leave `library_media` and join `video_assets` as the clip
     ids that carry them (the clip record is kept while the library holds the video), so everything after this (plan caps, copy, planner, cost carrier) is the clip path: nothing is
@@ -318,9 +389,7 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
     cfg = plans.config() if defer else None
     for m in vids:
         if defer and understand_media.enabled(cfg) and understand.wants(found[m]):   # R251: a video longer than 20 s, stored as it is: the workflow understands it (a digest) and the producer picks its moments; a shorter one keeps the clip path below
-            pick = picks.get(m) or {}
-            understood.append({"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(found[m].get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True,
-                               **({"taken": str(found[m]["taken"])[:19]} if found[m].get("taken") else {}), **({"tsrc": found[m]["tsrc"]} if found[m].get("taken") and found[m].get("tsrc") else {}), **({"tz": found[m]["tz"]} if found[m].get("taken") and found[m].get("tz") else {})})   # the video's capture time (R296: and where it came from: a container's is UTC) (from the library item) lets the story place its moments among dated photos   # `hear`: keep the video's own sound (a bare id: yes); start and sound are what the clip path would use if the digest is not available
+            understood.append(understand_entry(found[m], m, picks))   # the video's capture time (R296: and where it came from: a container's is UTC) (from the library item) lets the story place its moments among dated photos   # `hear`: keep the video's own sound (a bare id: yes); start and sound are what the clip path would use if the digest is not available
             continue
         if library_video_raw.is_raw(found[m]):   # a video stored as it is: the clip made from it (prepared in Create, cached by hash + start + sound) is found, never made here
             pick = picks.get(m) or {}
@@ -609,6 +678,8 @@ def gate_and_look(user_id: str, prompt: str, brief: Dict[str, Any], options: Dic
     chk = intake.check(prompt + " " + intake.brief_text(brief) if brief else prompt, options={}, attempts=1, scope="safety_look")
     if chk.block:
         return json_response(400, intake.stop(user_id, chk, prompt, lang)), None, chk.cost_usd
+    if chk.source == "model":   # R314: the typed edit intent of the request, read by the same call (None: nothing about editing); kept for `settle_edit_route`
+        _gate_edit.update(read=True, edit=chk.edit)
     return None, chk.look, chk.cost_usd
 
 
@@ -760,7 +831,7 @@ def handler(event: Dict[str, Any], context: Any):
     n_attach = len(options.get("media") or []) + len(options.get("library_media") or []) + len(options.get("video_assets") or [])
     price_facts = quote_api.collect_facts(user_id, options, None, pcfg) if quote_api.wants_facts(pcfg) else None
     gate = plan_gate.begin(user_id, event)   # (read once, here: R283 Auto needs the plan's longest video before the length is settled; the checks and the charge below use the same gate)
-    auto = None
+    auto, auto_facts = None, None
     if options.pop("auto_length", False):   # R283 Auto length: resolved ONCE, here, with the quote's own function and facts (the attachments as the person's records say, before library videos become clips); from here on `target_minutes` is a plain number
         auto_facts = price_facts or quote_api.collect_facts(user_id, options, None, pcfg)
         bal, unl = quote_api._balance(user_id, event, gate)
@@ -771,6 +842,7 @@ def handler(event: Dict[str, Any], context: Any):
 
     if options.get("video_assets") and vidup.retired():   # R227: clip ids in the request (the checks of validate_options above keep their texts)
         return clips_retired_response(user_id, loc, "sf_launcher.video_assets")
+    pre_split = {k: list(options.get(k) or []) for k in ("media", "library_media", "video_assets")}   # R314: the attachments as the request names them (the route of a recording-led request is decided from these, with the quote's own function)
     lib_asked, lib_picks = list(options.get("library_media") or []), dict(options.get("library_media_opts") or {})   # R257: what the person chose from My media, kept for "Edit and send again" (the videos leave `library_media` below)
     bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body))   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:
@@ -790,12 +862,27 @@ def handler(event: Dict[str, Any], context: Any):
     if ai_on:
         options["ai"] = ai_on
     # Safety gate: before any charge, copy or duplicate claim. The same check as POST .../videos/brief, so skipping `brief` skips nothing.
+    options.pop("edit_route", None)   # R314, never from the body: the route is decided below, from the request check's typed reading
+    options.pop("edit", None)
+    _gate_edit.clear()
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
         return gated
     if i18n.explicit_locale(event) and not options.get("locale"):   # R225: the app's language reaches the plan step: the video's language when the text alone cannot tell (engine/language.settle)
         options["locale"] = i18n.explicit_locale(event)
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
+    edit_row: Dict[str, Any] = {}
+    recording_led = False
+    try:   # R314: a request that asks to keep the person's recording as the video (docs/RECORDING_LED_SLICE1_PLAN.md). Never a reason to stop a request: on any trouble it is today's video
+        routed = settle_edit_route(user_id, prompt, options, pre_split, lib_picks, pcfg, price_facts or auto_facts, auto, bool(fv), prepare_media.wants(body))
+        if routed:
+            edit_row, recording_led, auto = routed["row"], routed["recording"], routed["auto"]
+            if routed["note"]:   # the one line about what was done differently (the 202 answer; the row keeps its key for the finished video)
+                from common import edit_intent
+                noted = {**noted, "note": edit_intent.note_text(routed["note"], i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")))}
+    except Exception:   # noqa: BLE001
+        logger.exception("EDIT_ROUTE_FAILED")
+        options.pop("edit_route", None)
     if brief:
         options["brief"] = brief
     options.pop("timeline_off", None)   # never from the body: R296 decides it here (plans knob `timeline_order_on`, default on): False sends the old photo order and no enforcement to the plan step
@@ -808,7 +895,7 @@ def handler(event: Dict[str, Any], context: Any):
     if hold:
         options["auto_hold"] = hold
 
-    explicit_length = options.get("target_minutes") is not None and auto is None   # an Auto length is the server's choice: shortened to the plan, never refused
+    explicit_length = (options.get("target_minutes") is not None and auto is None) or recording_led   # an Auto length is the server's choice: shortened to the plan, never refused (R314: a recording-led video is as long as the recording: it cannot be shortened, so the plan's limit answers as for a chosen length)
     if options.get("deck"):
         bad = check_deck(user_id, options, loc)
         if bad:
@@ -920,7 +1007,7 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast
@@ -955,6 +1042,7 @@ def handler(event: Dict[str, Any], context: Any):
             **({"first_video": True} if fv and fv["kind"] == "first" else {}),
             **grace_mod.card_fields({"credits_charged": credits, "charge": json.dumps(charged or []), "pay_rules": v3_row.get("pay_rules"), **({"grace": window} if window else {})}),   # R264: pay_rules, and the window with `server_now` so every device draws the same countdown
             **({"auto": {"minutes": minutes, "recommended_minutes": auto["recommended_minutes"], "reason": auto["reason"], "capped_by": auto["capped_by"]}} if auto is not None else {}),   # R283: the length Auto made this video
+            **({"edit_route": {"route": "recording"}} if recording_led else {}),   # R314: the video keeps the person's recording (its length is the recording's own)
             **noted,   # optional `note` + `look`: a look the person asked for that was adapted (a line on the Making screen or a toast)
         },
     )

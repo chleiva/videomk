@@ -146,8 +146,10 @@ def gaps_from_words(words: Sequence[Dict[str, Any]], min_gap: float = WORD_GAP_M
     return out
 
 
-def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
+def parse_transcribe(doc: Dict[str, Any], word_list: bool = False) -> Dict[str, Any]:
     """Transcribe's output JSON -> {"segments": [...], "language": "en-US", "words": n, "speakers": n}.
+    R314: with `word_list` the result also carries `word_list`, every spoken word as [start, end, text, speaker] (seconds rounded to 10 ms, the punctuation glued to its word, speaker `S1`.. or ""): what subtitles made
+    from the speech need. Off by default: every caller of before gets exactly what it got.
     Words come from results.items (pronunciation items have start_time/end_time; punctuation items are glued to the word before). The speaker of a word is its own `speaker_label` if present, else the one the
     speaker_labels segments give for that start_time. Segments break on a change of speaker, on a pause of GAP_SPLIT_S, at a sentence end after SENTENCE_SPLIT_S, and at MAX_SEGMENT_S."""
     res = (doc or {}).get("results") or {}
@@ -198,6 +200,21 @@ def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
     if codes:
         out["languages"] = [{"code": c.get("language_code"), "seconds": round(float(c.get("duration_in_seconds") or 0.0), 2)} for c in codes]
         out["language"] = out["language"] or max(out["languages"], key=lambda c: c["seconds"])["code"]
+    if word_list:
+        out["word_list"] = word_rows(words)
+    return out
+
+
+def word_rows(words: Sequence[Dict[str, Any]]) -> List[List[Any]]:
+    """R314: the parser's words as compact rows [start, end, text, speaker] (about 30 bytes a word: a 12-minute talk is about 60 KB; kept in S3, never in a Step Functions payload or a DynamoDB row). A word with no text is
+    left out; an end before its start becomes the start. Pure."""
+    out: List[List[Any]] = []
+    for w in words:
+        text = " ".join(str(w.get("text") or "").split())
+        if not text:
+            continue
+        t0 = round(float(w["start"]), 2)
+        out.append([t0, max(t0, round(float(w["end"]), 2)), text, speaker_id(w.get("spk")) or ""])
     return out
 
 

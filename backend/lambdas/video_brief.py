@@ -150,6 +150,9 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
                 media_count, len(clips), sum(1 for c in clips if not c.get("lines") and not c.get("summary")), (chk.unsupported or {}).get("kind"))   # counts and flags only, never the words (R314: what the gate was told is attached)
     if chk.block:
         return json_response(200, intake.stop(user_id, chk, prompt, lang))
+    if chk.source == "model":   # R314: what the check read about the person's recording (typed; "nothing" too) is kept for these words for half an hour, so the quote and Create agree on the route (common/edit_memo.py)
+        from common import edit_memo
+        edit_memo.put(user_id, prompt, chk.edit)
     if chk.unsupported:
         # `reason` (R314, optional, only "needs_media" today): the request is about the person's own recording or photos and nothing is attached. Released apps ignore it and show `message`.
         reason = {"reason": "needs_media"} if chk.unsupported["kind"] == "needs_media" else {}

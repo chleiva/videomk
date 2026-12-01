@@ -4,10 +4,11 @@ account in `user_id`, exactly as the launcher's `lv_*` operations do. No custome
 
 Event: {"op": "start" | "status" | "get" | "estimate" | "purge", "user_id": <the account>, ...}
 
-  start     {sources: [{ref, library_item_id | upload_id, duration_s?}], }   up to 500 sources. Per source: ownership (a source that is not the caller's own is `not_found`, the SAME answer as a missing or deleted one: R237), the
+  start     {sources: [{ref, library_item_id | upload_id, duration_s?, words?}], }   up to 500 sources. (R314, `words: true` on a source: the spoken words are kept as `words.json` beside the digest and the speech gate is
+            skipped; it is ANOTHER digest of the source, with its own id and cache entry; `get` with `inline` and `words: true`, at most 4 ids, then answers `words` for it.) Per source: ownership (a source that is not the caller's own is `not_found`, the SAME answer as a missing or deleted one: R237), the
             identity -> digest id, then ONE of: `ready` (cache hit, charge 0), `queued`/`running` (joined an identical run, charge 0), `queued` (new). One bad source never fails the others. -> {ok, results: [...], summary}
   status    {digest_ids: [...]}                      up to 500: the state of each (another person's id is `not_found`)
-  get       {digest_ids, inline?, max_moments?, max_tokens?, posters?}   each ready digest BY REFERENCE (`digest_key`, a signed `url` valid one hour) or, with `inline: true` (up to 100), the digest itself cut to the caller's budget
+  get       {digest_ids, inline?, max_moments?, max_tokens?, posters?, words?}   each ready digest BY REFERENCE (`digest_key`, a signed `url` valid one hour) or, with `inline: true` (up to 100), the digest itself cut to the caller's budget
             (`posters: true` adds signed links to the posters of the moments shown)
   estimate  {sources: [{duration_s, has_audio?} | {library_item_id | upload_id, duration_s?}]}    what a start would cost, no side effect; each source says `cached` (R254)
   purge     {digest_ids | ref | all: true}           deletes the person's digests (the files and the rows): for "delete this video from My media" and for support
@@ -31,6 +32,7 @@ USER_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 UPLOAD_ID = re.compile(r"^[0-9a-f]{32}\.(mp4|mov|mkv|webm|m4v)$")
 REF_RE = re.compile(r"^[\w.:@-]{1,64}$")
 MAX_SOURCES, MAX_INLINE, MAX_IDS = 500, 100, 500
+MAX_WORDS_IDS = 4   # R314: `get` with `words` answers the word lists inline (about 60 KB for 12 minutes of speech, 1.5 MB for 4 hours): a few digests a call, well under the 6 MB of a function answer
 SWITCH = "stop_video_digest"
 SIGNED_SECONDS = 3600
 RESOLVE_WORKERS = 8
@@ -183,13 +185,17 @@ def start(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
             results.append({"ref": ref, "status": err.status if err else "error", **(err.extra if err else {})})
             continue
         try:
-            did = D.digest_id(user, facts["ident"])
+            words = isinstance(spec, dict) and spec.get("words") is True   # R314: keep the spoken words (its own digest id: see lv/digest.WORDS_VERSION)
+            did = D.digest_id(user, facts["ident"], D.WORDS_VERSION) if words else D.digest_id(user, facts["ident"])
             if did in seen:   # the same source twice in one call: one digest
                 results.append({**seen[did], "ref": ref})
                 continue
             est = D.estimate_cost(facts["duration_s"], facts["has_audio"])
             light = D.is_light(facts["duration_s"])
-            row = DS.new_row(did, user, facts["ident"], facts["key"], duration_s=facts["duration_s"], has_audio=facts["has_audio"], width=facts["width"], height=facts["height"], codec=facts["codec"], light=light, est_usd=est["max_usd"])
+            row = DS.new_row(did, user, facts["ident"], facts["key"], duration_s=facts["duration_s"], has_audio=facts["has_audio"], width=facts["width"], height=facts["height"], codec=facts["codec"], light=light, est_usd=est["max_usd"],
+                             **({"words": True} if words else {}))
+            if words:   # no speech gate: all the sound is transcribed, so the worst case is the expected case
+                est = {**est, "typical_usd": est["max_usd"]}
             peek = DS.get(t, did)
             blocked = None if DS.is_free(peek, time.time()) else DS.reserve_budget(t, user, est["max_usd"])
             reserved = (not DS.is_free(peek, time.time())) and not blocked
@@ -278,6 +284,9 @@ def get(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": False, "code": "bad_request" if not inline or not isinstance(event.get("digest_ids"), list) or len(event.get("digest_ids") or []) <= MAX_INLINE else "too_many_inline", "max": MAX_INLINE}
     mm = event.get("max_moments")
     mt = event.get("max_tokens")
+    want_words = event.get("words") is True   # R314: the spoken words of a digest that kept them, inline (only with `inline`, at most MAX_WORDS_IDS ids)
+    if want_words and (not inline or len(ids) > MAX_WORDS_IDS):
+        return {"ok": False, "code": "too_many_words", "max": MAX_WORDS_IDS}
     mm = int(mm) if isinstance(mm, int) and not isinstance(mm, bool) and mm > 0 else None
     mt = int(mt) if isinstance(mt, int) and not isinstance(mt, bool) and mt > 0 else None
     rows = _rows(ids)
@@ -300,6 +309,12 @@ def get(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
                     out.append({"digest_id": i, "status": "expired"})
                     continue
                 view["digest"] = D.view(doc, mm, mt)
+                wkey = str(row.get("words_key") or "")
+                if want_words and wkey.startswith(f"dg/{user}/"):   # only this person's own prefix, like the digest itself
+                    try:
+                        view["words"] = json.loads(s3c().get_object(Bucket=bucket(), Key=wkey)["Body"].read().decode("utf-8"))
+                    except Exception:   # noqa: BLE001 - the words are gone: the caller goes on without them
+                        logger.exception("DIGEST_WORDS_UNREADABLE")
                 if event.get("posters") is True:   # signed links to the posters of the moments shown (only keys under this person's own digest prefix)
                     pre = D.prefix(user, i) + "poster/"
                     view["poster_urls"] = {m["id"]: s3store.presign_get(s3c(), bucket(), m["poster_key"], SIGNED_SECONDS) for m in view["digest"]["moments"] if str(m.get("poster_key") or "").startswith(pre)}
@@ -326,7 +341,7 @@ def estimate(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
             try:
                 facts = resolve_source(user, s)
                 d, audio = facts["duration_s"], facts["has_audio"]
-                cached = DS.is_cached(DS.get(table(), D.digest_id(user, facts["ident"])), now)
+                cached = DS.is_cached(DS.get(table(), D.digest_id(user, facts["ident"], D.WORDS_VERSION) if s.get("words") is True else D.digest_id(user, facts["ident"])), now)
             except SourceError as e:
                 if not isinstance(d, (int, float)) or isinstance(d, bool) or d <= 0:
                     rows.append({"ref": ref, "status": e.status, "cached": False, **e.extra})
@@ -337,6 +352,8 @@ def estimate(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
             rows.append({"ref": ref, "status": "invalid", "cached": False})
             continue
         e = D.estimate_cost(float(d), (audio is not False))
+        if isinstance(s, dict) and s.get("words") is True:   # R314: no speech gate for a digest that keeps the words
+            e = {**e, "typical_usd": e["max_usd"]}
         charge = 0.0 if cached else e["typical_usd"]
         rows.append({"ref": ref, "light": D.is_light(float(d)), "moments_cap": D.moments_cap(float(d)), "cached": cached, "charge_usd": charge, **e})
         tot["typical_usd"] += e["typical_usd"]
