@@ -28,4 +28,6 @@ def load_owned_video(event: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], O
         return None, json_response(403, {"message": i18n.t("err.forbidden", loc)})
     if not item.get("plan_key"):
         return None, json_response(409, {"message": i18n.t("edit.not_editable", loc)})
+    if item.get("plan_kind") == "recording":   # R314: a recording-led video has no beats; the editor does not open it yet (the list also says `editable: false`)
+        return None, json_response(409, {"code": "not_editable", "message": i18n.t("rec.not_editable", loc)})
     return item, None

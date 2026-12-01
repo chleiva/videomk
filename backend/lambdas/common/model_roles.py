@@ -85,3 +85,13 @@ TREATMENT_ROLE = ("V3_TREATMENT_MODEL_ID", "sonnet", "medium")
 def treatment_model_and_effort() -> Tuple[str, str]:
     var, family, effort = TREATMENT_ROLE
     return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort
+
+
+# R314, recording-led videos (engine/recording_plan.py): the ONE model call of a recording-led plan, the translation of the subtitle cues (typed JSON in and out, thinking off, checked in code). What the person
+# reads over their own video: Sonnet, like the other calls that change words. Not in V3_ROLES (it is not a planner call); the same rules: the id by REC_TRANSLATE_MODEL_ID, the effort by REC_TRANSLATE_EFFORT.
+REC_TRANSLATE_ROLE = ("REC_TRANSLATE_MODEL_ID", "sonnet", "low")
+
+
+def rec_translate_model_and_effort() -> Tuple[str, str]:
+    var, family, effort = REC_TRANSLATE_ROLE
+    return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort

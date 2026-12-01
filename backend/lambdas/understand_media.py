@@ -28,6 +28,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import boto3
 
 from common import digest_client as DC
+from common import edit_intent as EI
 from common import fanout, media_state as MS, understand as U, vidup as V
 from common import vidup_prepare as prepare
 
@@ -40,6 +41,7 @@ CUT_WAIT_S = int(os.environ.get("CUT_MAX_WAIT_S", "600"))                       
 CUT_MAX_INFLIGHT = int(os.environ.get("CUT_MAX_INFLIGHT", "20"))                        # cuts running at once (the analysis function's reserved concurrency is 20 on QA, 5 on prod: the rest wait their turn, none is lost)
 POLL_FAILURES_MAX = 6                                                                    # polls in a row that could not reach the digest function, before the wait is given up
 UNDERSTOOD_FILE = "understood.json"
+RECORDING_FILE = "recording.json"   # R314: the recording of a recording-led video (its facts, where it lies, its spoken words): common/understand.recording_doc
 
 # reasons written on the record / skipped_media
 GONE, UNUSABLE = "gone", "unusable"
@@ -74,6 +76,10 @@ def understood_key(video_id: str) -> str:
     return f"generation/v2/{video_id}/assets/{UNDERSTOOD_FILE}"
 
 
+def recording_key(video_id: str) -> str:
+    return f"generation/v2/{video_id}/assets/{RECORDING_FILE}"
+
+
 def enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
     """The launcher can call the digest service (`DIGEST_FUNCTION`), the workflow here has the steps (`UNDERSTAND_STEP=1`, set by the stack with the digest flag) AND the runtime knob `video_understanding` is on."""
     return U.server_enabled(cfg)
@@ -95,7 +101,8 @@ def _set_phase(video_id: str, attr: str, n: int, of: int) -> None:
 
 
 def _entry(e: Dict[str, Any], **kw: Any) -> Dict[str, Any]:
-    return {"id": e["id"], "start": e.get("start", 0.0), "sound": bool(e.get("sound")), "dur": e.get("dur"), "hear": e.get("hear", True), **({"taken": e["taken"]} if e.get("taken") else {}), **({"tsrc": e["tsrc"]} if e.get("tsrc") else {}), **({"tz": e["tz"]} if e.get("tz") else {}), **kw}
+    return {"id": e["id"], "start": e.get("start", 0.0), "sound": bool(e.get("sound")), "dur": e.get("dur"), "hear": e.get("hear", True), **({"taken": e["taken"]} if e.get("taken") else {}), **({"tsrc": e["tsrc"]} if e.get("tsrc") else {}), **({"tz": e["tz"]} if e.get("tz") else {}),
+            **({"rec": True} if e.get("rec") else {}), **kw}   # R314 `rec`: the recording of a recording-led video (its digest keeps the spoken words)
 
 
 def classify(e: Dict[str, Any], r: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -127,13 +134,18 @@ def _cost(r: Dict[str, Any]) -> float:
 def start_step(state: Dict[str, Any], loc: str = "en") -> Dict[str, Any]:
     user, video_id = str(state["user_id"]), str(state["video_id"])
     wanted = list(state.get("understand_media") or [])
+    rec_id = EI.route_of(state).get("source_id") if EI.is_recording(state) else None   # R314: the route Create stored (`edit_route`); None for every video of before
+    if rec_id:
+        wanted = [{**e, "rec": True} if e.get("id") == rec_id else e for e in wanted]
+        if not any(e.get("rec") for e in wanted):   # the recording is not among the videos to understand: it cannot be kept; today's story video is made
+            state = _downgrade(state, video_id)
     results: Optional[List[Dict[str, Any]]] = None
     why = ""
     if not (os.environ.get("UNDERSTAND_STEP") == "1" and DC.enabled()):   # the knob was checked at Create; a source accepted there is read now unless the service itself is gone
         why = "off"
     else:
         try:
-            res = DC.start(user, [{"ref": e["id"], "library_item_id": e["id"]} for e in wanted])
+            res = DC.start(user, [{"ref": e["id"], "library_item_id": e["id"], **({"words": True} if e.get("rec") else {})} for e in wanted])   # R314 `words`: the recording's digest keeps its spoken words and skips the speech gate
             if res.get("ok") is True and isinstance(res.get("results"), list) and len(res["results"]) == len(wanted):
                 results = res["results"]
             else:
@@ -195,6 +207,15 @@ def check_step(state: Dict[str, Any], loc: str = "en") -> Dict[str, Any]:
 def _finish_check(state: Dict[str, Any], u: Dict[str, Any], user: str, video_id: str) -> Dict[str, Any]:
     """Every source has ended: read the digests of the ready ones (cut to their share of the planner's budget), keep them in S3, send the fallbacks to the prepare steps."""
     entries = u["entries"]
+    recording: Optional[Dict[str, Any]] = None
+    rec = next((e for e in entries if e.get("rec")), None)
+    if rec is not None and EI.is_recording(state):   # R314: the recording of a recording-led video
+        if rec["s"] == "ready":
+            recording = _keep_recording(user, video_id, rec)
+        if recording is None:   # not read, refused, or its words cannot be used (a failed transcription, a text check that did not answer): today's story video is made from it, by today's rules for this source
+            state = _downgrade(state, video_id)
+        else:
+            rec["s"] = "rec"   # kept whole: it is not a source of moments and never goes to the clip path
     ready = [e for e in entries if e["s"] == "ready"]
     views: Dict[str, Any] = {}
     if ready:
@@ -235,7 +256,9 @@ def _finish_check(state: Dict[str, Any], u: Dict[str, Any], user: str, video_id:
     pend = list(out.get("prepare_media") or []) + fallback
     if pend:
         out["prepare_media"] = pend
-    cost = round(sum(float(e.get("cost") or 0.0) for e in ready if e.get("fresh")), 6)   # THIS video pays the digests it started; a cached or joined one cost it nothing
+    cost = round(sum(float(e.get("cost") or 0.0) for e in entries if e["s"] in ("ready", "rec") and e.get("fresh")), 6)   # THIS video pays the digests it started; a cached or joined one cost it nothing
+    if recording is not None:
+        out["recording"] = recording   # R314: {key, words, has_speech}: the plan step reads `recording.json` from here
     return {**out, "understand": {"done": True, "ready": len(ready), "fallback": len(fallback), "drops": drops, "cost": cost, "key": understood_key(video_id) if ready else "", "entries": [
         {"id": e["id"], "s": e["s"], "keep_sound": bool(e.get("hear", True)), **({"taken": e["taken"]} if e.get("taken") else {}), **({"tsrc": e["tsrc"]} if e.get("tsrc") else {}), **({"tz": e["tz"]} if e.get("tz") else {})} for e in entries]}, "understand_done": True}
 
@@ -249,7 +272,7 @@ def _stamp_items(user: str, entries: List[Dict[str, Any]]) -> None:
             return
         v = MS.safety_version()
         for e in entries:
-            if e["s"] == "ready":
+            if e["s"] in ("ready", "rec"):
                 MS.record_safety(user, e["id"], MS.VERIFIED, v)
                 MS.record_analysis(user, e["id"], float(e.get("cost") or 0.0))
             elif e["s"] == "drop" and e.get("reason") == UNUSABLE:
@@ -263,6 +286,42 @@ def _duration(e: Dict[str, Any]) -> float:
         return float(e.get("dur") or 0.0)
     except (TypeError, ValueError):
         return 0.0
+
+
+# ----------------------------------------------------------------------------- R314: the recording of a recording-led video
+def _keep_recording(user: str, video_id: str, e: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The recording's digest is ready: its spoken words are read (one `get`), checked for use (`understand.words_usable`: whole and screened), joined with the facts of the library item and kept as `recording.json` in the
+    video's assets. -> {key, words, has_speech}, or None when anything is missing (the caller then makes today's story video). Never raises."""
+    try:
+        from common import library as lib, library_video_raw as raw
+        res = DC.get(user, [e["digest"]], inline=True, words=True, max_tokens=U.MIN_SOURCE_TOKENS)
+        rows = res.get("results") if res.get("ok") is True else None
+        row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+        words = row.get("words") if row.get("status") == _READY else None
+        if not U.words_usable(words):
+            logger.warning("RECORDING_WORDS_NOT_USABLE video=%s complete=%s checked=%s", video_id, (words or {}).get("complete") if isinstance(words, dict) else None, (words or {}).get("text_checked") if isinstance(words, dict) else None)
+            return None
+        item = lib.get_item(user, e["id"])
+        if not raw.is_raw(item):
+            return None
+        key = raw.original_key(user, e["id"], str(item.get("ext") or "mp4"))
+        doc = U.recording_doc(e["id"], item, lib.bucket(), key, words, digest_id=e["digest"], gist=str(((row.get("digest") or {}).get("header") or {}).get("gist") or ""))
+        _put_json(recording_key(video_id), doc)
+        logger.info("RECORDING_KEPT video=%s words=%s seconds=%s", video_id, len(doc["words"]), doc["source"]["duration"])
+        return {"key": recording_key(video_id), "words": len(doc["words"]), "has_speech": bool(doc["words"])}
+    except Exception:   # noqa: BLE001 - the recording never fails a video here: the story path takes over
+        logger.exception("RECORDING_NOT_KEPT video=%s", video_id)
+        return None
+
+
+def _downgrade(state: Dict[str, Any], video_id: str) -> Dict[str, Any]:
+    """The recording cannot be kept as the video: the route goes back to today's story video, and the row keeps the one line that says so (`rec_note`, shown once after the video: common/making.note_view)."""
+    logger.warning("RECORDING_ROUTE_DOWNGRADED video=%s", video_id)
+    try:
+        _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET rec_note = :n", ExpressionAttributeValues={":n": EI.NOTE_FALLBACK_STORY})
+    except Exception:   # noqa: BLE001
+        logger.exception("RECORDING_NOTE_NOT_WRITTEN")
+    return EI.downgraded(state)
 
 
 def _mark_fallbacks(video_id: str, rows: List[Dict[str, str]]) -> None:
@@ -302,7 +361,7 @@ def merge_step(state: Dict[str, Any], loc: str = "en") -> Dict[str, Any]:
         out["video_assets"] = opts["video_assets"]
         if opts.get("video_assets_key"):
             out["video_assets_key"] = opts["video_assets_key"]
-    elif not (state.get("media") or state.get("library_media") or state.get("deck")):
+    elif not (state.get("media") or state.get("library_media") or state.get("deck") or (EI.is_recording(state) and state.get("recording"))):   # R314: a recording kept whole is the video; it is no planner asset
         _note(video_id, drops, 0.0)
         import prepare_media as PM
         raise PM.NothingUsable(",".join(d["reason"] for d in drops) or "no videos")
@@ -558,6 +617,8 @@ def fallback_step(state: Dict[str, Any], loc: str = "en") -> Dict[str, Any]:
     video_id = str(state.get("video_id") or "")
     rows = [{"id": e["id"], "start": e.get("start", 0.0), "sound": bool(e.get("sound"))} for e in state.get("understand_media") or []]
     logger.warning("UNDERSTAND_FALLBACK_ALL video=%s sources=%s", video_id, len(rows))
+    if EI.is_recording(state):   # R314: the recording was not read: today's story video
+        state = _downgrade(state, video_id)
     _mark_fallbacks(video_id, [{"id": r["id"], "reason": "unavailable"} for r in rows])
     out = {k: v for k, v in state.items() if k not in ("understand_media", "understand", "understand_done", "understand_error", "error")}
     if rows:
