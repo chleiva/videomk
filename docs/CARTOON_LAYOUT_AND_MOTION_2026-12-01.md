@@ -393,3 +393,19 @@ Cost of fix 1 and 2: an arm with less room than its gesture needs makes it in fr
 of the chest than with an open arm. Not confirmed on Lambda: the fixes are not deployed (the lead deploys); the one extra real video allowed for this (9:16, tiktok) was NOT made, since
 it would have rendered the old code. `CARTOON_V2_VERSION` is 3.
 
+## 15. Confirmation on QA after the four fixes (1 Dec 2026, main 64cf3dee deployed, knob v2)
+
+One 9:16 video, platform `tiktok`, fox and owl, 30 seconds (a picture scene, then three list scenes of 2, 2 and 3 points), through the customer path with a throwaway user (deleted).
+cost_usd 0.0363 + c_render 0.0162 = USD 0.0525; wall time 111 s; render 301.3 billed seconds on the 4 GB arm64 function (7 invocations: 27.9 to 56.6 s), 325 ms a frame all in.
+Total real spend of R306: USD 0.168 (three videos).
+
+Seen in the frames (12 across the video, 4 kept, a 12 second clip):
+* The tiktok table: captions in one line ending at y 1600, nothing in the 320 units under them; the pair stands at the left, the card at the right (the `depth` layout: the one who speaks
+  in front and larger, the other behind, its face free).
+* Fix 1: no hand or finger tip leaves the picture. Fix 2: no hand passes in front of the neighbour (the gestures seen are made in front of the speaker's own body). Fix 4: the card keeps
+  one rectangle and each character one speaking size and one listening size across the three list scenes. Fix 3 (head room under a card) is not exercised here: in `depth` the card is
+  beside the characters, not above them; it stays covered by the test of all ten characters and the local stills.
+* Still to look at, not faults of the four: the TEXT of the card is smaller in the three-point scene than in the two-point scenes (the lock holds the characters and the card, not the
+  size of the words); with both arms short of room the speaker's gestures are all in front of the chest; the card's right edge runs into the 130 unit button column (as content always
+  did in v1).
+
