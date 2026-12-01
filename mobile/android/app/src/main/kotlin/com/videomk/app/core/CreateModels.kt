@@ -177,7 +177,9 @@ sealed interface Answer {
  * [videosPending] (R315): the attached phone videos that have no id to send yet (still uploading, being prepared or being read), so the check is never told "nothing attached" about a recording
  * the person did attach. Sent as `videos_pending` only when there are some (0 to 100: the server reads a larger number as none).
  */
-data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList(), val clipIds: List<String> = emptyList(), val libraryVideoIds: List<String> = emptyList(), val libraryChoices: Map<String, LibraryChoice> = emptyMap(), val videosPending: Int = 0) {
+data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList(), val clipIds: List<String> = emptyList(), val libraryVideoIds: List<String> = emptyList(), val libraryChoices: Map<String, LibraryChoice> = emptyMap(), val videosPending: Int = 0,
+    /** R340: the flat body the quote takes; the review then prices the request in the same call and answers with `credits` (docs/CREDIT_CONFIRM_R340.md 7.1). Null: absent from the body, an older answer shape. */
+    val creditsFor: JsonObject? = null) {
     fun toJson(): JsonObject = buildJsonObject {
         put("prompt", Brief.normalized(prompt))
         put("options", buildJsonObject {
@@ -185,6 +187,7 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
             put("captions", options.captions); put("language", options.language); put("target_minutes", options.minutes)
             if (options.style != "auto" && options.lookChoice.isAuto) put("style", options.style)
             options.lookChoice.putInto(this)   // look, cast, extras: nothing at all for Auto
+            if (options.coldOpen) put("cold_open", true)   // R340: the review prices with the same route Create will take; never sent as false
         })
         put("media_count", mediaCount)
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
@@ -192,12 +195,16 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
         if (libraryVideoIds.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryVideoIds, libraryChoices))
         if (videosPending > 0) put("videos_pending", videosPending.coerceAtMost(CreateHold.MAX_PENDING))
         put("answers", JsonArray(answers.map { it.toJson() }))
+        creditsFor?.let { put("credits_for", it) }
     }
 }
 
 /** What the request check said. Anything unexpected is [Ok] with no brief: a failed check never blocks a video. */
 sealed interface IntakeResult {
-    data class Ok(val brief: JsonObject?) : IntakeResult
+    /** [credits] (R340): the review's credits and the token Create takes; null from a server that predates it or when the price could not be worked out (the app then goes on without a number). */
+    data class Ok(val brief: JsonObject?, val credits: ReviewCredits? = null) : IntakeResult
+    /** R340: not enough credits, decided by the review before any work: nothing was started. */
+    data class NeedsCredits(val needed: Int, val balance: Int, val credits: ReviewCredits? = null) : IntakeResult
     data class Questions(val questions: List<Question>) : IntakeResult
     /** [reason] (R314, optional): why, when the server names it. Only `needs_media` today (the request is about the person's own recording or photos and nothing is attached); null from an older server. */
     data class NotSupported(val message: String?, val suggestion: String?, val reason: String? = null) : IntakeResult
@@ -206,7 +213,8 @@ sealed interface IntakeResult {
 
     companion object {
         fun fromJson(o: JsonObject): IntakeResult = when (o.str("status")) {
-            "ok" -> Ok(o.obj("brief"))
+            "ok" -> Ok(o.obj("brief"), ReviewCredits.parse(o.obj("credits")))
+            "needs_credits" -> { val c = ReviewCredits.parse(o.obj("credits")); val needed = o.int("needed") ?: c?.credits; if (needed != null) NeedsCredits(needed, o.int("balance") ?: c?.balance ?: 0, c) else Ok(o.obj("brief")) }
             "questions" -> o.arr("questions")?.mapNotNull { e ->
                 e.asObject()?.let { q ->
                     val id = q.str("id") ?: return@let null

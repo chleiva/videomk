@@ -14,6 +14,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.videomk.app.DebugHooks
 import com.videomk.app.core.VideoCap
+import com.videomk.app.core.ConfirmPhase
+import com.videomk.app.core.ConfirmState
+import com.videomk.app.core.ReviewCredits
 import com.videomk.app.core.Brief
 import com.videomk.app.core.CreateCapsule
 import com.videomk.app.core.CreateCapsule.Event as E
@@ -142,6 +145,14 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private val wholeController: com.videomk.app.data.RawVideoController? get() = runCatching { container?.wholeVideos }.getOrNull()
     /** The ids of the whole videos of THIS draft, in the order attached (their state lives in the app's whole-video queue). */
     private val draftWhole = ArrayList<String>()
+    /** R357: the content identity of each whole video of the draft (by item id), so the same recording is never attached twice (the clips check these too). */
+    private val wholeIdentities = com.videomk.app.core.TrayIdentities()
+    private fun wholeLive(): Set<String> = draftWhole.filter { it !in wholeHidden }.toSet()
+    /** One small note under the strip: how many repeats were skipped (clips and whole videos together). */
+    private fun announceDuplicates() {
+        val n = clipper.duplicatesSkipped + wholeIdentities.skipped
+        if (n > 0) showNotice(getApplication<Application>().resources.getQuantityString(R.plurals.attach_duplicates_skipped, n, n))
+    }
     private val wholeHidden = LinkedHashSet<String>()
     /** The whole videos of the draft as the queue shows them now (not the ones waiting for their Undo window to end). */
     var wholeItems by mutableStateOf<List<com.videomk.app.core.RawItem>>(emptyList())
@@ -381,6 +392,15 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
      * R253: whole videos survive a killed app in the app's queue (their upload carries on from the last part). The ones no saved request has taken are this draft's again, in their old order (the queue keeps the
      * order they were added in); the ones a request waits for or has taken are not.
      */
+    /** R357: a whole video of the draft that has no identity yet (restored from the app's queue after a restart) gets one from its file. */
+    private fun ensureWholeIdentities() {
+        val res = getApplication<Application>().contentResolver
+        for (w in wholeItems) {
+            if (wholeIdentities.has(w.id)) continue
+            wholeIdentities.remember(w.id, com.videomk.app.core.ContentIdentity.of(w.size) { runCatching { res.openInputStream(Uri.parse(w.uri)) }.getOrNull() })
+        }
+    }
+
     private fun restoreWhole() {
         val q = wholeController?.queue?.items?.value.orEmpty()
         if (q.isEmpty()) return
@@ -506,7 +526,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             etaSeconds = quoteView.result?.let { it.etaExpectedSeconds ?: it.etaHighSeconds },   // R263: the server's expected, else high as before
             // what "Edit and send again" brings back if the request is refused or fails (the words always come back; this is the rest)
             restore = com.videomk.app.core.RestoreSnapshot(library.toList() + wholeReady.mapNotNull { it.item }, libraryClipper.choices() + wholeChoices, if (ready != null) emptyList() else clipper.visible.filter { it.ready && it.serverId != null }),   // R253: a whole video that is ready comes back as a library video (the server still holds its transient copy)
-            priceToken = if (ready != null) null else quoteToken,
+            priceToken = if (ready != null) null else reviewToken,   // R340: the token of the REVIEW the person was shown (never the pre-review quote's)
             replaces = handedFrom,
         )
     }
@@ -596,13 +616,13 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
         photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend(keep = lastWaitClips); lastWaitClips = emptyList()
-        draftWhole.clear(); wholeHidden.clear(); refreshWhole()   // R253: the request has the whole videos now (it waits for the ones still going up); nothing is cancelled here
+        draftWhole.clear(); wholeHidden.clear(); wholeIdentities.reset(); refreshWhole()   // R253: the request has the whole videos now (it waits for the ones still going up); nothing is cancelled here
         photoQueue.clear()   // R249: the request has its own copies of the files (and the ids of the photos that were up): the draft's files and uploads go
         seqs.clear(); attachSeq = 0
         cleanupIfIdle()
         notice = null
         text = ""
-        priceNotice = null
+        reviewToken = null; confirm = null; short = null
     }
 
     // ---- the Create flow: options, capabilities, the request check and its sheets
@@ -653,8 +673,6 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoLength() { lengthPick = true; touched = true }
     /** The token of the price the person is looking at; null while that price is being refreshed, after a failure, or without a quote (Create then simply charges the price at that moment). */
     val quoteToken: String? get() = quoteView.takeIf { caps.quote && !deckState.attached && it.result != null && !it.loading && !it.failed }?.result?.priceToken
-    /** After a 409 `price_changed`: the price is now this (credits); one calm line says so until anything changes. */
-    var priceNotice by mutableStateOf<Int?>(null)
     private var lastQuoteInputs: com.videomk.app.core.QuoteInputs? = null
 
     /** The question the quote is asked now, or null when there is none to ask (no quote on this server, no server, a presentation has its own price). */
@@ -677,8 +695,83 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** "Try again" on the line that says the price could not be had. */
     fun retryQuote() { quote.refresh() }
 
-    /** The server said the price is now [e].credits (409): shown in place, the quote is looked at again, and the person taps Create again. Nothing was charged. */
-    private fun onPriceChanged(e: ApiError.PriceChanged) { priceNotice = e.credits; quote.refresh() }
+    // ---- R340: the credits come from the first review (docs/CREDIT_CONFIRM_R340.md). Create shows no number; when the review answers, a calm card counts 5 s and the video starts by itself.
+
+    /** The confirmation card while it shows: the review's credits, what Create sends once it ends, and the countdown (the screen feeds it real time through [confirmTick]). */
+    class ConfirmUi(val credits: ReviewCredits, val brief: kotlinx.serialization.json.JsonObject?, val state: ConfirmState, val assistive: Boolean) {
+        fun with(s: ConfirmState) = ConfirmUi(credits, brief, s, assistive)
+    }
+    /** Not enough credits, decided by the review before any work: nothing was started and nothing was used. */
+    data class ShortUi(val needed: Int, val balance: Int)
+    var confirm by mutableStateOf<ConfirmUi?>(null)
+        private set
+    var short by mutableStateOf<ShortUi?>(null)
+        private set
+    /** TalkBack or Switch Access is on (set by the screen): the countdown is at least 10 s and pauses while accessibility focus is in the card. */
+    var assistive by mutableStateOf(false)
+    /** The token of the review that is on screen: Create sends it so the number shown is the number charged. Null: no review (Create then charges the price at that moment). */
+    private var reviewToken: String? = null
+    private var lastAnswers: List<Answer> = emptyList()
+    private var reReviews = 0
+
+    private fun ensureChecking() { if (run.phase == CreateSubmit.Phase.Idle) fire(E.Tap(willCheck = true)) }
+
+    /** The review answered (or there was none): show the confirmation, the short card, or go on without a number. */
+    private fun goOn(brief: kotlinx.serialization.json.JsonObject?, credits: ReviewCredits?) {
+        when (val d = com.videomk.app.core.ConfirmRules.decide(credits)) {
+            com.videomk.app.core.ConfirmRules.Decision.GoOn -> { reviewToken = null; finish(brief) }
+            is com.videomk.app.core.ConfirmRules.Decision.Short -> showShort(d.needed, d.balance)
+            is com.videomk.app.core.ConfirmRules.Decision.Confirm -> {
+                ensureChecking()
+                reviewToken = d.credits.token
+                short = null
+                confirm = ConfirmUi(d.credits, brief, ConfirmState.start(ConfirmState.seconds(assistive)), assistive)
+            }
+        }
+    }
+
+    private fun showShort(needed: Int, balance: Int) { ensureChecking(); reviewToken = null; confirm = null; short = ShortUi(needed, balance) }
+
+    /** A request with no review (no words, or a server without the check): its credits are the quote at the tap (spec 7.5), else it goes on without a number. */
+    private fun goOnWithoutReview() {
+        val q = quoteView.result
+        if (caps.quote && !deckState.attached && quoteToken != null && q != null && !quoteView.loading && !quoteView.failed) goOn(null, ReviewCredits.fromQuote(q)) else { reviewToken = null; finish(null) }
+    }
+
+    /** Feeds the countdown real elapsed time. True when it ended by itself and the video was started. */
+    fun confirmTick(dtMs: Long): Boolean = confirmEvent(ConfirmState.Event.Tick(dtMs))
+    fun confirmPause() { confirmEvent(ConfirmState.Event.Pause) }
+    fun confirmResume() { confirmEvent(ConfirmState.Event.Resume) }
+    /** "Start now". */
+    fun confirmStartNow() { confirmEvent(ConfirmState.Event.Now) }
+    /** Cancel, the back gesture: the form returns with the words, the pictures and the videos exactly as they were. Nothing was charged. */
+    fun confirmCancel() { confirmEvent(ConfirmState.Event.Cancel) }
+    /** The app was left (ON_STOP) while it counted: the video starts right away (never lost); nothing waits for a screen nobody sees. */
+    fun confirmLeftApp() { confirmEvent(ConfirmState.Event.Left) }
+    /** "Edit request" on the short card: back to the form, the request kept. */
+    fun editAfterShort() { cancelCheck() }
+
+    private fun confirmEvent(e: ConfirmState.Event): Boolean {
+        val c = confirm ?: return false
+        val next = c.state.reduce(e)
+        if (next == c.state) return false
+        when (next.phase) {
+            ConfirmPhase.Started -> { confirm = null; finish(c.brief); return true }
+            ConfirmPhase.Cancelled -> cancelCheck()
+            else -> confirm = c.with(next)
+        }
+        return false
+    }
+
+    /** The server said the price moved (409): nothing was charged and no row exists. The request is reviewed again silently (at most twice per tap) and the new number shows in the same confirmation. */
+    private fun onPriceChanged() {
+        reviewToken = null
+        val intake = intakeApi
+        if (!com.videomk.app.core.ConfirmRules.canReReview(reReviews) || !willCheck(intake)) { inlineError = ApiError.Server.message; return }
+        reReviews++
+        fire(E.Tap(willCheck = true))
+        checkJob = viewModelScope.launch { handle(IntakeCheck(intake).run(request(lastAnswers))) }
+    }
 
     /** The one calm line about attachments that do not fit the chosen length (spec 3.10), from the server's `capacity`. */
     val fit: com.videomk.app.core.QuoteRules.Fit get() = if (!caps.quote || deckState.attached) com.videomk.app.core.QuoteRules.Fit.None else com.videomk.app.core.QuoteRules.fit(price, effectiveMinutes, null) { caps.lengthAllowed(it) }
@@ -810,7 +903,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissLookNotice() { lookNotice = null }
 
     /** Stops a running request check (nothing exists on the server yet, so this is clean). Does nothing while the send itself is in flight. */
-    private fun cancelCheck() { checkJob?.cancel(); fire(E.Cancel) }
+    private fun cancelCheck() { checkJob?.cancel(); confirm = null; short = null; reviewToken = null; fire(E.Cancel) }
 
     fun applyCapabilities(c: Capabilities, fresh: Boolean = true) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
@@ -827,16 +920,16 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Anything entered that Cancel should ask about. */
     val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty() || wholeItems.isNotEmpty()
 
-    fun discardDraft() { handedFrom = null; epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; priceNotice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
+    fun discardDraft() { handedFrom = null; epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; confirm = null; short = null; reviewToken = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
     /** Discarding the draft: every whole video of it stops uploading and a transient copy on the server goes. */
-    private fun discardWhole() { for (id in draftWhole.toList()) wholeController?.queue?.remove(id); draftWhole.clear(); wholeHidden.clear(); refreshWhole() }
+    private fun discardWhole() { for (id in draftWhole.toList()) wholeController?.queue?.remove(id); draftWhole.clear(); wholeHidden.clear(); wholeIdentities.reset(); refreshWhole() }
 
     private fun request(answers: List<Answer>): IntakeRequest {
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
         val ids = MediaVideoRequests.briefVideoIds(library.toList()) + wholeReady.map { it.first }.filter { id -> library.none { it.id == id } }
         return IntakeRequest(text, effectiveOptions, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
-            libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) }, videosPending = videosPending())
+            libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) }, videosPending = videosPending(), creditsFor = quoteInputs()?.toJson())   // R340: the review prices the request in the same call
     }
 
     /** R315: phone videos picked a moment ago that are still being read (not a tile yet). Create holds for them and the request check counts them. */
@@ -861,14 +954,14 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         if (run.phase != CreateSubmit.Phase.Idle) return
         if (restoring) return   // R257: the request is still being brought back: never a words-only send while its photos and videos arrive
         dictation.stop()
-        intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null; priceNotice = null
+        intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null; reReviews = 0; lastAnswers = emptyList(); reviewToken = null; confirm = null; short = null
         if (attachedTotal > VideoCap.MAX) { inlineError = VideoCap.message(); return }   // never reaches the server over the total
         // R253 (C3b): phone videos never hold Create back: the request waits for them on the device ("Uploading 2 of 5"), takes them as they get ready, and a video that did not upload is offered
         // "Try again" or "Skip them" on the Videos card. Nothing vanishes silently.
         // R192: a My media video never holds Create back: it is sent as `{id, start, sound}` and the server prepares the cut after it has accepted the request
         // R315: a video picked a moment ago that is still being read is not a tile yet: Create holds until it is one (never a send without it), then goes on by itself
         if (com.videomk.app.core.CreateHold.holds(arrivals.pending)) { holdForArrivals(intake); return }
-        if (intake == null || !caps.intake || deckState.attached || !Brief.isValid(text)) { finish(null); return }   // no words (media only) or too few: nothing to classify, the server tells the story of the media   // the request check is about a description and photos: a presentation brings its own story
+        if (intake == null || !caps.intake || deckState.attached || !Brief.isValid(text)) { goOnWithoutReview(); return }   // no words (media only) or too few: nothing to classify, the server tells the story of the media   // the request check is about a description and photos: a presentation brings its own story
         fire(E.Tap(willCheck = true))
         checkJob = viewModelScope.launch {
             // the capsule on the screen says "Checking your request" and offers Cancel for as long as this takes (the check gives up by itself after a few seconds)
@@ -890,7 +983,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             val settled = arrivals.settle(com.videomk.app.core.CreateHold.ARRIVAL_WAIT_MILLIS)
             when (com.videomk.app.core.CreateHold.after(settled, attachedTotal > VideoCap.MAX, willCheck(intake))) {
                 com.videomk.app.core.CreateHold.After.Check -> handle(IntakeCheck(intake).run(request(emptyList())))
-                com.videomk.app.core.CreateHold.After.Send -> finish(null)
+                com.videomk.app.core.CreateHold.After.Send -> goOnWithoutReview()
                 com.videomk.app.core.CreateHold.After.OverTotal -> { fire(E.Cancel); inlineError = VideoCap.message() }
                 com.videomk.app.core.CreateHold.After.Restore -> { fire(E.Cancel); inlineError = Txt.s(R.string.mvid_create_preparing_wait) }   // the draft is intact; a tap on Create tries again
             }
@@ -899,7 +992,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun handle(r: IntakeResult) {
         when (r) {
-            is IntakeResult.Ok -> { sheetKind = CreateSheetKind.None; finish(r.brief) }
+            is IntakeResult.Ok -> { sheetKind = CreateSheetKind.None; goOn(r.brief, r.credits) }
+            is IntakeResult.NeedsCredits -> { sheetKind = CreateSheetKind.None; showShort(r.needed, r.balance) }
             is IntakeResult.Questions -> { fire(E.CheckAsks); flow = QuestionFlow(r.questions); flowVersion++; sheetKind = CreateSheetKind.Asking }
             else -> {
                 stop = CreateErrors.fromCheck(r); sheetKind = if (stop != null) CreateSheetKind.Stop else CreateSheetKind.None
@@ -924,7 +1018,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             when (r) {
                 is SubmitOutcome.Accepted -> { fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
                 // every other end restores the form exactly as it was: the prompt, the photos and the options are untouched
-                is SubmitOutcome.Stopped -> if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged(r.error) } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
+                is SubmitOutcome.Stopped -> if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged() } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
                 is SubmitOutcome.Offline -> { fire(E.SendFailed); sheetKind = CreateSheetKind.None; inlineError = r.message }
             }
         }
@@ -939,7 +1033,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun useShorter(minutes: Double) { setLength(minutes); dismissSheet() }
 
     /** The slow-check skeleton's "Make it now": stop waiting and go on without a brief. */
-    fun skipCheck() { checkJob?.cancel(); sheetKind = CreateSheetKind.None; finish(null) }
+    fun skipCheck() { checkJob?.cancel(); sheetKind = CreateSheetKind.None; reviewToken = null; finish(null) }
 
     /** Closes whatever sheet is open; during the request check this is Cancel (the form comes back exactly as it was). */
     fun dismissSheet() { cancelCheck(); sheetKind = CreateSheetKind.None; stop = null }
@@ -959,19 +1053,22 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         flowVersion++
         val f = flow ?: return
         if (!f.inSummary) return
-        if (f.allSkipped()) { sheetKind = CreateSheetKind.None; finish(null); return }   // nothing to confirm: start at once
+        lastAnswers = f.answerList()
+        summaryCredits = null
+        if (f.allSkipped()) { sheetKind = CreateSheetKind.None; goOnWithoutReview(); return }   // nothing to confirm: start at once
         sheetKind = CreateSheetKind.Summary
         summaryBrief = null; summaryLoading = true
         checkJob?.cancel()
         checkJob = viewModelScope.launch {
             val r = IntakeCheck(intakeApi).run(request(f.answerList()))
             summaryLoading = false
-            when (r) { is IntakeResult.Ok -> summaryBrief = r.brief; else -> CreateErrors.fromCheck(r)?.let { stop = it; sheetKind = CreateSheetKind.Stop } }
+            when (r) { is IntakeResult.Ok -> { summaryBrief = r.brief; summaryCredits = r.credits }; is IntakeResult.NeedsCredits -> summaryCredits = r.credits ?: ReviewCredits(r.needed, r.needed, null, r.balance, false, false, null); else -> CreateErrors.fromCheck(r)?.let { stop = it; sheetKind = CreateSheetKind.Stop } }
         }
     }
 
     /** The summary's Create video. */
-    fun confirmSummary() { sheetKind = CreateSheetKind.None; finish(summaryBrief) }
+    fun confirmSummary() { sheetKind = CreateSheetKind.None; goOn(summaryBrief, summaryCredits) }
+    private var summaryCredits: ReviewCredits? = null
 
     // ---- a presentation (PowerPoint or PDF): only where the server lists it; a video is made from photos or from a presentation, never both
 
@@ -989,7 +1086,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** R253 (C3b): the clip pipeline lives in the app (it outlives this screen: a Create can be tapped while clips are still going up). Without an app container (previews) it is local. */
     val clipper: ClipController = (runCatching { container?.clipper }.getOrNull() ?: ClipController(viewModelScope, java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }, AndroidClipMedia(app))).also {
-        it.onState = { list -> clips = list }; it.defaultSound = { soundOfVideos }; it.network = uploadGate; it.useDates = { settings.useDates }   // R296: the Settings switch for dates covers videos too
+        it.onState = { list -> clips = list }; it.onDuplicate = { announceDuplicates() }; it.otherIdentities = { wholeIdentities.values(wholeLive()) }; it.defaultSound = { soundOfVideos }; it.network = uploadGate; it.useDates = { settings.useDates }   // R296: the Settings switch for dates covers videos too
         clips = it.visible
     }
 
@@ -1033,13 +1130,23 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val shortIdx = take.indices.filter { it !in wholeIdx }
         if (shortIdx.isNotEmpty()) clipper.addAll(shortIdx.map { take[it] }, shortIdx.map { places[it] })
         if (wholeIdx.isEmpty()) return
-        val known = wholeIdx.map { i -> com.videomk.app.data.RawVideoController.Known((take[i].handle as? Uri) ?: return@map null, probes[i]?.durationMs, probes[i]?.hasAudio != false, probes[i]?.thumb, probes[i]?.createdUtc) }
+        // R357: a recording already in the tray (a whole video of the draft, or a clip) is skipped silently, whatever URI the picker gave it; a draft video restored from the queue is read now (two chunks)
+        val keys = withContext(Dispatchers.IO) { wholeIdx.map { i -> com.videomk.app.core.ContentIdentity.of(take[i].size, take[i].open) } }
+        withContext(Dispatchers.IO) { ensureWholeIdentities() }
+        val fresh = ArrayList<Int>(); val freshKeys = ArrayList<String?>()
+        for ((n, i) in wholeIdx.withIndex()) {
+            val key = keys[n]
+            if (wholeIdentities.isRepeat(key, also = clipper.knownIdentities(), live = wholeLive()) || (key != null && key in freshKeys)) { wholeIdentities.skipOne(); announceDuplicates() }
+            else { fresh += i; freshKeys += key }
+        }
+        if (fresh.isEmpty()) return
+        val known = fresh.map { i -> com.videomk.app.data.RawVideoController.Known((take[i].handle as? Uri) ?: return@map null, probes[i]?.durationMs, probes[i]?.hasAudio != false, probes[i]?.thumb, probes[i]?.createdUtc) }
         val made = wholeController?.addKnown(known.filterNotNull()) ?: return
         var k = 0
-        for ((n, i) in wholeIdx.withIndex()) {
+        for ((n, i) in fresh.withIndex()) {
             if (known[n] == null) continue
             val item = made.getOrNull(k++) ?: continue
-            seqs[item.id] = places[i]; draftWhole += item.id
+            seqs[item.id] = places[i]; draftWhole += item.id; wholeIdentities.remember(item.id, freshKeys[n])
         }
         refreshWhole()
     }
@@ -1142,7 +1249,6 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { quoteInputs() }.collect { inputs ->
-                if (inputs != lastQuoteInputs) priceNotice = null
                 lastQuoteInputs = inputs
                 quote.ask(inputs)
             }
@@ -1152,7 +1258,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         photoQueue.close()   // the files stay; the journal brings the draft back
         quote.cancel()
-        if (container?.clipper === clipper) { clipper.onState = {}; clipper.defaultSound = { true } } else clipper.release()   // R253: the app's clip pipeline keeps going
+        if (container?.clipper === clipper) { clipper.onState = {}; clipper.onDuplicate = {}; clipper.otherIdentities = { emptySet() }; clipper.defaultSound = { true } } else clipper.release()   // R253: the app's clip pipeline keeps going
         deck.release()
         cache.endSession()
         dictation.release()

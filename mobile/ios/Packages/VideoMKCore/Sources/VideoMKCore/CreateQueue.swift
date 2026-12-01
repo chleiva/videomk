@@ -9,6 +9,21 @@ import Foundation
 
 public enum QueueStatus: String, Codable, Sendable { case waiting, sending, paused, accepted, failed }
 
+/// R340: the review of a saved request said the balance cannot pay for it. Not an error: the card says "Needs credits" with Get credits, and the request goes on by itself once credits are there.
+public struct NeedsCredits: Codable, Sendable, Equatable {
+    public var needed: Int, balance: Int
+    public init(needed: Int, balance: Int) { self.needed = needed; self.balance = balance }
+}
+
+/// R340: what the silent re-review (after a 409 `price_changed`) answered.
+public enum PriceRefresh: Sendable, Equatable {
+    /// The review priced it again: Create is sent once more with this token.
+    case token(String)
+    case needsCredits(needed: Int, balance: Int)
+    /// The review could not answer (offline, slow, an older server): Create goes on without a token, as it always allowed.
+    case unavailable
+}
+
 /// One photo of the request: where it is saved on the phone, what was read from it, and its id on the server once it is up.
 public struct QueuedFile: Codable, Sendable, Equatable {
     public var ref: String
@@ -44,6 +59,12 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     public var clips: [String]
     /// R252: the price the person was shown (`price_token` of the quote); sent with the request, so the price charged is never above it.
     public var priceToken: String?
+    /// R340: set while the review says the balance is short. Optional: an older saved request has none.
+    public var needsCredits: NeedsCredits?
+    /// R340: silent re-reviews already made after a 409 `price_changed` (at most `ReReviewBudget.max` per run of the request).
+    public var priceAttempts: Int?
+    /// R340: the Create screen is still open on this request (held start): a 409 hands the new number back to its confirmation card instead of re-sending by itself.
+    public var holdOnPriceChange: Bool?
     public var createdAt: Date
     public var status: QueueStatus
     /// Tries that failed for a reason other than the network (the server answered with a hiccup): `QueueBackoff.maxTries` of them end it.
@@ -81,6 +102,7 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     public func toPending() -> PendingVideo {
         let state: PendingVideo.State
         switch status {
+        case .waiting where needsCredits != nil: state = .needsCredits(needed: needsCredits?.needed ?? 0, balance: needsCredits?.balance ?? 0)
         case .waiting: state = (!files.isEmpty && filesLeft && filesDone > 0) ? .uploading(done: filesDone, total: files.count) : videoState ?? .waiting
         case .sending: state = (!files.isEmpty && filesLeft) ? .uploading(done: filesDone, total: files.count) : videoState ?? .sending
         case .paused: state = filesLeft ? .paused : videoState ?? .paused
@@ -110,12 +132,15 @@ public enum QueueVerdict: Equatable, Sendable {
     case signedOut
     /// Sending the same request again would be refused again (`editable`: edit it first) or needs the person (credits, a plan).
     case terminal(message: String, editable: Bool)
+    /// R340: a 409 `price_changed`: nothing was charged; review again silently (see `CreateQueueRunner`).
+    case priceChanged
 
     /// `uploading`: the error came while a photo went up (a refused photo post is a hiccup of the storage link, which a fresh link fixes).
     public static func of(_ e: APIError, uploading: Bool) -> QueueVerdict {
         switch e {
         case .network: return .network
         case .server: return .transient
+        case .priceChanged: return .priceChanged      // R340: never an error row: the request is reviewed again by itself
         case .unauthorized: return .signedOut
         case .invalid(let m): return uploading ? .transient : terminal(e, message: m)
         default: return terminal(e, message: e.message)
@@ -126,7 +151,7 @@ public enum QueueVerdict: Equatable, Sendable {
         // a refusal of the request itself (not a lost connection or a server hiccup) is read in plain words and edited, never sent again as it was
         let plain = RejectText.plain(e.message)
         var deterministic = plain.editable
-        switch e { case .blocked, .paused, .firstVideoBudget, .tooManyVideos, .priceChanged: deterministic = true; default: break }
+        switch e { case .blocked, .paused, .firstVideoBudget, .tooManyVideos: deterministic = true; default: break }
         return .terminal(message: plain.editable ? (plain.text ?? e.message) : e.message, editable: deterministic)
     }
 }
@@ -213,6 +238,12 @@ public protocol CreateQueueTransport: Sendable {
     /// `waiting` is called when the transfer is held back by a missing connection (the system keeps it and goes on by itself): the card then says "Paused: no connection".
     func uploadPhoto(key: String, data: Data, waiting: @escaping @Sendable () -> Void) async throws -> String
     func startVideo(_ job: QueuedCreate, media: [String], mediaMeta: [String: PhotoMeta]) async throws -> StartedVideo
+    /// R340: after a 409 `price_changed` (nothing was charged, no row exists): review the saved request again and answer with the new token. Default: no review available.
+    func refreshPrice(_ job: QueuedCreate, media: [String]) async -> PriceRefresh
+}
+
+public extension CreateQueueTransport {
+    func refreshPrice(_ job: QueuedCreate, media: [String]) async -> PriceRefresh { .unavailable }
 }
 
 /// What was told to the app about the queue (the Videos list listens).
@@ -365,11 +396,38 @@ public actor CreateQueueRunner {
             let ids = job.files.map { $0.serverID ?? "" }
             var meta: [String: PhotoMeta] = [:]
             for (f, id) in zip(job.files, ids) { if let m = f.meta { meta[id] = m } }
-            let snapshot = job
+            if job.needsCredits != nil { job.needsCredits = nil; job = try save(job) }
+            var snapshot = job
             // A dropped answer does not mean a dropped request: ask once more with the SAME request id (safe: the server returns the video it already started).
-            let started: StartedVideo
-            do { started = try await transport.startVideo(snapshot, media: ids, mediaMeta: meta) }
-            catch let e as APIError where e == .network { try await Task.sleep(for: replayDelay); started = try await transport.startVideo(snapshot, media: ids, mediaMeta: meta) }
+            // R340: a 409 `price_changed` is not an error row: the request is reviewed again silently and sent once more with the new token (at most `ReReviewBudget.max` times).
+            var started: StartedVideo
+            while true {
+                do {
+                    do { started = try await transport.startVideo(snapshot, media: ids, mediaMeta: meta) }
+                    catch let e as APIError where e == .network { try await Task.sleep(for: replayDelay); started = try await transport.startVideo(snapshot, media: ids, mediaMeta: meta) }
+                    break
+                } catch let e as APIError {
+                    guard case .priceChanged = e else { throw e }
+                    if job.holdOnPriceChange == true { return stopQuietly(job, e) }      // the Create screen is open: it shows the new number in its confirmation
+                    guard ReReviewBudget.allows(job.priceAttempts ?? 0) else {
+                        job.priceAttempts = 0; job.status = .waiting; job.nextAttemptAt = now().addingTimeInterval(60); job.message = nil
+                        guard let waiting = try? save(job) else { return .gone }
+                        scheduler?.schedule(after: 60)
+                        return .retry(waiting, after: 60)
+                    }
+                    job.priceAttempts = (job.priceAttempts ?? 0) + 1
+                    switch await transport.refreshPrice(job, media: ids) {
+                    case .token(let t): job.priceToken = t
+                    case .unavailable: job.priceToken = nil
+                    case .needsCredits(let needed, let balance):
+                        job.needsCredits = NeedsCredits(needed: needed, balance: balance); job.status = .waiting; job.nextAttemptAt = nil; job.message = nil; job.priceAttempts = 0
+                        guard let waiting = try? save(job) else { return .gone }
+                        return .retry(waiting, after: 3600)
+                    }
+                    job = try save(job); snapshot = job
+                }
+            }
+            job.priceAttempts = nil
             job.status = .accepted; job.videoID = started.videoID; job.firstVideo = started.firstVideo; job.note = started.note; job.message = nil; job.nextAttemptAt = nil
             let done = try save(job)
             store.deleteFiles(id)      // the server has everything: the photos on the phone are only the person's own
@@ -511,7 +569,21 @@ public actor CreateQueueRunner {
             return .signedOut
         case .terminal(let message, let editable):
             return fail(job, message: message, editable: editable, error: e)
+        case .priceChanged:
+            // R340: a 409 outside the generate call (it is handled there); wait a little and try again, never an error row
+            job.status = .waiting; job.nextAttemptAt = now().addingTimeInterval(60); job.message = nil
+            guard let waiting = try? save(job) else { return .gone }
+            scheduler?.schedule(after: 60)
+            return .retry(waiting, after: 60)
         }
+    }
+
+    /// R340: a held request whose price changed: marked so the open Create screen takes over (no notification, no message: it is not a failure to show).
+    private func stopQuietly(_ job: QueuedCreate, _ e: APIError) -> QueueRunResult {
+        var job = job
+        job.status = .failed; job.message = ""; job.editable = false; job.nextAttemptAt = nil
+        guard let stopped = try? save(job) else { return .gone }
+        return .terminal(stopped, e)
     }
 
     private func fail(_ job: QueuedCreate, message: String, editable: Bool, error: APIError?) -> QueueRunResult {

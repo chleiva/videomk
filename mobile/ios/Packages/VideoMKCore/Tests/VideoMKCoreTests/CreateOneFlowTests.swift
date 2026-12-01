@@ -440,9 +440,9 @@ extension CoreTests {
         #expect(body["price_token"] == nil, "only a real token is sent")
         StubProtocol.handler = { _ in (409, Data(#"{"code":"price_changed","credits":9,"quoted":8,"reason":"changed"}"#.utf8)) }
         await #expect(throws: APIError.priceChanged(credits: 9)) { _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r4", priceToken: "q1.abc.def") }
-        #expect(APIError.priceChanged(credits: 9).message == "The price is now 9 credits. Tap Create to go on.")
-        spanish { #expect(APIError.priceChanged(credits: 9).message == "El precio ahora es de 9 créditos. Toca Crear para seguir.") }
-        #expect(QueueVerdict.of(.priceChanged(credits: 9), uploading: false) == .terminal(message: "The price is now 9 credits. Tap Create to go on.", editable: true), "after Create let go: Edit and send again")
+        // R340: never "The price is now N credits", and never a terminal ("Didn't finish") verdict: the request is reviewed again silently
+        #expect(!APIError.priceChanged(credits: 9).message.contains("9") && !APIError.priceChanged(credits: 9).message.lowercased().contains("price"))
+        #expect(QueueVerdict.of(.priceChanged(credits: 9), uploading: false) == .priceChanged)
     }
 
     @Test func aQueuedCreateKeepsItsTokenAndTheIdsOfPhotosThatWentUpAtAttach() async throws {

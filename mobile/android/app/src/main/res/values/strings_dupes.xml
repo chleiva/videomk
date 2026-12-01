@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R357: the same recording picked twice is skipped silently; one small note under the strip -->
+    <plurals name="attach_duplicates_skipped">
+        <item quantity="one">%d duplicate skipped</item>
+        <item quantity="other">%d duplicates skipped</item>
+    </plurals>
+</resources>

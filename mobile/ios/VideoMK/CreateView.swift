@@ -570,14 +570,14 @@ struct CreateView: View {
         return Pill(value: auto ? AutoLength.pill(result) : LengthLabel.chip(form.minutes), spoken: tr("create.length"), identifier: "lengthPill", glyph: PillGlyph(symbol: "clock")) {
             if AutoLength.offered(create.caps) && !form.hasDeck {      // R283: Auto first; its price and number are known once the quote has answered
                 Button { create.form.setAuto(); Haptics.play(.selection) } label: {
-                    let title = [tr("len.auto"), auto ? AutoLength.menuDetail(result) : nil, auto ? result.map { tr("credits.count", $0.credits) } : nil].compactMap { $0 }.joined(separator: "  ·  ")
+                    let title = [tr("len.auto"), auto ? AutoLength.menuDetail(result) : nil].compactMap { $0 }.joined(separator: "  ·  ")      // R340: no credits before the review
                     if auto { Label(title, systemImage: "checkmark") } else { Text(title) }
                 }
                 .accessibilityIdentifier("length-auto")
             }
             ForEach(create.caps.lengthPresets, id: \.self) { m in
                 let local = ComposerPlan.credits(forMinutes: m, multiplier: form.creditsMultiplier)
-                let credits = QuoteRules.lengthRowCredits(caps: create.caps, localCredits: local, attached: mediaAttached)      // R252: follows the server's credit scale; none where the one price is on Create
+                let credits = form.hasDeck ? QuoteRules.lengthRowCredits(caps: create.caps, localCredits: local, attached: mediaAttached) : nil      // R340: no credits before the review (a presentation keeps its own known number)
                 let over = max.map { m > $0 + 1e-9 } ?? false
                 Button { create.form.setMinutes(m); Haptics.play(.selection) } label: {
                     let title = credits.map { "\(LengthLabel.chip(m))  ·  \(tr("credits.count", $0))" } ?? LengthLabel.chip(m)
@@ -676,7 +676,9 @@ struct CreateView: View {
     private func bottomBar(_ proxy: ScrollViewProxy) -> some View {
         let s = status
         return VStack(spacing: 0) {
-            if locked { waiting.transition(.opacity) }
+            if let session = create.confirm { CreditConfirmCard(create: create, session: session).transition(.opacity).padding(.bottom, Theme.Space.s) }      // R340: after the review, in the capsule's place
+            else if locked { waiting.transition(.opacity) }
+            else if let short = create.short { CreditShortCard(session: short, onGetCredits: { create.dismissShort(); model.requestCredits = true }, onEdit: { create.dismissShort(); focused = true }).transition(.opacity) }
             else if dictation.showsPanel { DictationPanelView(dictation: dictation).transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading))) }
             else {
                 dockContent(s, proxy)
@@ -688,6 +690,7 @@ struct CreateView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)      // the bar that is always visible stays compact; the sentence above scrolls at full size
         .background { if !locked { Theme.background.ignoresSafeArea(edges: .bottom) } }
         .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: capsule.phase)
+        .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.insert, value: create.confirm?.generation)
         .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: dictation.showsPanel)
         .animation(reduceMotion ? nil : Theme.Motion.select, value: statusText(s))
     }
@@ -730,7 +733,8 @@ struct CreateView: View {
     }
 
     /// Points the prompt must keep above the bar while typing: three lines at the current text size, plus the page's own padding.
-    private var promptRoom: Double { promptLine * 3 + Theme.Space.l * 2 }
+    /// R357: the suggestion chips sit under the prompt: with them on screen the room also holds one row of them, so the bar's levels drop their extras (the thumbnails row first) instead of covering the chip.
+    private var promptRoom: Double { promptLine * 3 + Theme.Space.l * 2 + ((showsExamples || showsMediaExamples) ? Theme.minTouch + Theme.Space.xs + Theme.Space.l : 0) }
     /// The most the bar may take while the keyboard is up (nil: no keyboard, no limit). Its own padding is taken off.
     private var barBudget: Double? { keyboardTopY.map { $0 - topBarBottom - promptRoom - Theme.Space.s - Theme.Space.m } }
     /// Lines the field shows before it scrolls inside itself, so the caret line is always inside the page above the bar (never fewer than three).
@@ -752,9 +756,7 @@ struct CreateView: View {
 
     /// ONE calm line at most, never red or yellow, never blocking Create: the price could not be had (where the server needs it), a plan limit, or "That's a lot for 2 min. Some won't make it in." with its one tap.
     @ViewBuilder private var calmLine: some View {
-        if price.needsRetry {
-            calm(tr("cx.price.failed"), id: "priceFailed", action: tr("cx.up.retry"), actionID: "priceRetry") { create.refreshQuote() }
-        } else if let text = QuoteRules.limitText(limit), limitIsPlan || !unaffordable {
+        if let text = QuoteRules.limitText(limit), limitIsPlan {      // R340: a plan limit only; "you need N credits" is never said before the review
             calm(text, id: "limitLine", action: limitCanUpgrade ? tr("cx.see_plans") : nil, actionID: "seePlans") { model.requestCredits = true }
         } else if case .tooMuch(let m, let use) = fit {
             calm(QuoteRules.fitText(forMinutes: m), id: "fitLine", action: use.map { QuoteRules.fitUseLabel($0) }, actionID: "fitUse") { if let use { create.form.setMinutes(use); Haptics.play(.selection) } }
@@ -848,40 +850,28 @@ struct CreateView: View {
     /// The ONE primary action: a compact pill, 48 pt high (52 on its own row), 112 pt wide at least, "Create", a bolt and the price as one unit.
     /// Inactive (nothing to send yet): an opaque fill, the secondary label, no shadow; it still takes the tap and says what is missing.
     private func createButton(_ s: ComposerStatus, _ proxy: ScrollViewProxy, full: Bool) -> some View {
-        // Cannot afford this length but can afford a shorter one: the fix is written on the button ("Create · 1 min · 1") and one tap makes that video.
-        let affordable = affordableFix(s)
-        let credits = affordable?.credits ?? price.credits
-        // R252 (spec 3.11): when the balance cannot pay for it, Create becomes "Get credits" (a shorter length that is affordable is offered on the button itself, as before)
-        let needsCredits = unaffordable && affordable == nil
-        let inactive = !s.canSend && affordable == nil && !needsCredits || price.blocksCreate
+        // R340: Create shows no credit number and never guesses one: the credits come from the first review (the confirmation card). Only a balance of zero turns the button into "Get credits".
+        let needsCredits = status.kind == .noCredits
+        let inactive = !s.canSend && !needsCredits
         return Button {
             if needsCredits { Haptics.play(.selection); model.requestCredits = true; return }
-            if let affordable { create.form.setMinutes(affordable.minutes); Haptics.play(.selection) }; tapCreate(status, proxy)
+            tapCreate(status, proxy)
         } label: {
             HStack(spacing: 6) {
-                Text(needsCredits ? tr("cx.get_credits") : affordable.map { tr("create.create_length", LengthLabel.chip($0.minutes)) } ?? tr("create.create_video")).lineLimit(1).fixedSize()
-                if showsPrice, !needsCredits {          // not while a presentation is still being read: its price is not known yet; "…" while the quote is on its way
-                    if waitingForClips { ProgressView().controlSize(.small).tint(Theme.onPrimary).accessibilityHidden(true) }
-                    else { HStack(spacing: 3) { Image(systemName: "bolt.fill").font(.role(.subhead)); Text(credits.map(String.init) ?? "…").monospacedDigit() }.accessibilityHidden(true) }
-                }
+                Text(needsCredits ? tr("cx.get_credits") : tr("create.create_video")).lineLimit(1).fixedSize()
+                if waitingForClips, !needsCredits { ProgressView().controlSize(.small).tint(Theme.onPrimary).accessibilityHidden(true) }
             }
         }
         .buttonStyle(PrimaryButtonStyle(fullWidth: full, looksDisabled: inactive, height: full ? 52 : 48, minWidth: full ? nil : 112, calm: true))
         .modifier(Morph(on: !reduceMotion, namespace: morph))
-        .accessibilityLabel(needsCredits ? tr("cx.get_credits") : affordable.map { tr("create.create_length", LengthLabel.spoken($0.minutes)) } ?? tr("create.create_video"))
-        .accessibilityValue(needsCredits ? tr("cx.need_credits", form.options.credits, balance ?? 0) : !inactive ? (credits.map { tr("create.ready_costs", tr("credits.count", $0)) } ?? tr("cx.price.loading")) : tr("create.not_ready", explanation(s)))
+        .accessibilityLabel(needsCredits ? tr("cx.get_credits") : tr("create.create_video"))
+        .accessibilityValue(!inactive ? tr("create.confirm.ready") : tr("create.not_ready", explanation(s)))
         .accessibilityHint(!inactive ? tr("create.starts_video") : tr("create.tells_missing"))
         .accessibilityIdentifier("sendButton")
     }
 
     /// What is missing, in words (the empty prompt has no line of its own until it is asked for).
     private func explanation(_ s: ComposerStatus) -> String { s.kind == .price ? tr("create.describe_to_continue") : s.message }
-
-    /// The length the balance can pay for, when the chosen one costs too much and the sentence is otherwise ready to send.
-    private func affordableFix(_ s: ComposerStatus) -> (minutes: Double, credits: Int)? {
-        guard s.kind == .notAffordable, case .useMinutes(let m, let c)? = s.fix, Brief.isValid(form.text) || form.hasDeck else { return nil }
-        return (m, c)
-    }
 
     /// The live capsule: what is happening in three words, a turning ring, and Cancel as the only control (while cancelling is still honest).
     private var waiting: some View {
@@ -941,7 +931,7 @@ struct CreateView: View {
                             .modifier(Shake(travel: reduceMotion ? 0 : 4, value: shake))
                             .accessibilityIdentifier(unaffordable ? "notEnoughCredits" : s.kind == .photoHint ? "photoCapacityHint" : "costLine")
                         Spacer(minLength: Theme.Space.xs)
-                        if let fix = s.fix, affordableFix(s) == nil { FixChip(title: fix.title) { applyFix(fix) }.accessibilityIdentifier("fixChip") }       // a shorter length that fits is on the button itself
+                        if let fix = s.fix { FixChip(title: fix.title) { applyFix(fix) }.accessibilityIdentifier("fixChip") }
                     }
                     .padding(.horizontal, flash ? 6 : 0).background(flash ? Theme.warningContainer : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
@@ -952,22 +942,17 @@ struct CreateView: View {
         }
     }
 
-    /// Teaches the price once: before the first video, "2 credits. You have 11." under Create. Afterwards the balance lives in the header chip, and this
-    /// line only returns when it runs low (fewer credits would be left than this video costs).
+    /// R340: a fact about the wallet, never about this video: "N credits left" only when the balance is 2 or less. (No guessed number, no first-run "2 credits. You have 11.")
     @ViewBuilder private func costCaption(_ s: ComposerStatus) -> some View {
         let calm = s.kind == .ready || s.kind == .price || (s.kind == .tooShort && !form.hasContent)
-        let cost = affordableFix(s)?.credits ?? price.credits ?? form.options.credits
-        if calm, showsPrice, let balance, balance >= cost {
-            let first = !model.hasFinishedVideo
-            if first || balance - cost < cost {
-                HStack(spacing: 3) {
-                    Image(systemName: "bolt.fill").font(.role(.caption)).accessibilityHidden(true)
-                    Text(first ? tr("create.first_cost", tr("credits.count", cost), balance) : tr("create.credits_left", balance - cost)).font(.role(.caption)).monospacedDigit()
-                }
-                .foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .trailing)
-                .accessibilityElement(children: .ignore).accessibilityLabel(first ? tr("create.first_cost", tr("credits.count", cost), balance) : tr("create.credits_left", balance - cost)).accessibilityIdentifier("costCaption")
-                .transition(.opacity)
+        if calm, let balance, balance > 0, balance <= 2 {
+            HStack(spacing: 3) {
+                Image(systemName: "bolt.fill").font(.role(.caption)).accessibilityHidden(true)
+                Text(tr("create.credits_left", balance)).font(.role(.caption)).monospacedDigit()
             }
+            .foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityElement(children: .ignore).accessibilityLabel(tr("create.credits_left", balance)).accessibilityIdentifier("costCaption")
+            .transition(.opacity)
         }
     }
 
@@ -1020,8 +1005,7 @@ struct CreateView: View {
             return
         }
         // R192: a My media video never holds Create back: it is sent as {id, start, sound} and the server prepares the cut after it has accepted the request
-        dictation.cancel(); focused = false; explaining = false
-        Haptics.play(.send)
+        dictation.cancel(); focused = false; explaining = false      // R340: the tap itself is silent; the "send" feeling comes when the work really starts
         create.create(mediaCount: totalPhotos, libraryMedia: LibraryAttach.mediaIDs(model.composerLibrary), submit: start)
         if capsule.canCancel { UIAccessibility.post(notification: .announcement, argument: tr("create.checking_your_request")) }
     }
@@ -1031,13 +1015,14 @@ struct CreateView: View {
     private func start(_ brief: [String: String]?) {
         create.stage = .form
         guard create.beginStart() else { return }
+        Haptics.play(.send)
         UIAccessibility.post(notification: .announcement, argument: tr("create.starting_your_video"))
         board.commit(create: create)      // a removal still in its Undo window is final now
         let waits = create.deck.ready == nil ? (create.whole?.waits(sound: create.soundOfVideos) ?? []) : []      // R315: every whole phone video of the draft; the saved request sends generate when all are ready
         let uploads = !create.photos.items.isEmpty || !waits.isEmpty
         // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
         let options = OptionsRules.forRequest(create.effectiveOptions, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
-        let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), photoServerIDs: create.photos.items.map { create.photoQueue.readyID($0.id) }, priceToken: create.priceToken, libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
+        let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), photoServerIDs: create.photos.items.map { create.photoQueue.readyID($0.id) }, priceToken: create.startToken, libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
                               deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary), replacing: create.replacesPending, waits: waits)
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
@@ -1049,7 +1034,14 @@ struct CreateView: View {
                 create.form.text = ""
                 dismiss()
             case .failed(let message):
-                if model.heldPriceChanged.removeValue(forKey: id) != nil { create.refreshQuote() }      // 409 price_changed: the new price is looked at at once; the line says it in place and the next tap goes
+                if model.heldPriceChanged.removeValue(forKey: id) != nil {      // 409 price_changed (R340 3.8): nothing was charged and no row exists. Review again silently; the new number shows in the same confirmation. Never an error text with the number.
+                    model.abandonStart(id)
+                    create.refreshQuote()
+                    if create.reReview() { return }
+                    create.startFailed(tr("create.confirm.recheck_failed")); Haptics.play(.warning)
+                    UIAccessibility.post(notification: .announcement, argument: tr("create.confirm.recheck_failed"))
+                    return
+                }
                 model.abandonStart(id)
                 create.startFailed(message); Haptics.play(.warning)
                 UIAccessibility.post(notification: .announcement, argument: message)

@@ -7,7 +7,9 @@ private let bigCaps = VideoUploadCapabilities()
 private func clipFile(_ name: String = "a.mp4", bytes: Int = 2048) throws -> URL {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ClipTests-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let url = dir.appendingPathComponent(name); try Data((0..<bytes).map { UInt8($0 % 251) }).write(to: url); return url
+    // R357: every file is its own recording (a unique first chunk): the tray skips a repeat of the same content
+    var d = Data((0..<bytes).map { UInt8($0 % 251) }); for (i, b) in Array(UUID().uuidString.utf8).prefix(min(36, bytes)).enumerated() { d[i] = b }
+    let url = dir.appendingPathComponent(name); try d.write(to: url); return url
 }
 private func readyInfo(_ id: String = "c1", audio: Bool = false, state: String? = nil, used: Bool? = nil) -> ClipInfo {
     ClipInfo(id: id, status: "ready", useAudio: audio, duration: 5, sourceDuration: 18, trimmed: true, hasAudio: true, audioUsed: used ?? audio, audioState: state ?? (audio ? "speech" : "off"), width: 1080, height: 1920)
@@ -500,3 +502,111 @@ final class ClipStub: URLProtocol, @unchecked Sendable {
     }
     override func stopLoading() {}
 }
+
+// MARK: R357 the tray never holds the same file twice
+
+private func bytes(_ n: Int, seed: Int = 0) -> Data { Data((0..<n).map { UInt8(($0 &* 31 &+ seed) % 251) }) }
+private func fileWith(_ data: Data, name: String) throws -> URL {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("DupTests-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let url = dir.appendingPathComponent(name); try data.write(to: url); return url
+}
+
+@Suite struct ContentIdentityTests {
+    @Test func aCopyWithAnotherNameAndFolderHasTheSameIdentity() throws {
+        let d = bytes(300_000)
+        let a = try fileWith(d, name: "IMG_0001.MOV"), b = try fileWith(d, name: "7F3A-copy.mov")
+        #expect(ContentIdentity.of(file: a) != nil && ContentIdentity.of(file: a) == ContentIdentity.of(file: b))
+    }
+    @Test func aDifferentSizeOrADifferentHeadOrTailIsAnotherFile() throws {
+        let d = bytes(300_000)
+        let base = ContentIdentity.of(file: try fileWith(d, name: "a.mov"))
+        #expect(base != ContentIdentity.of(file: try fileWith(bytes(300_001), name: "b.mov")), "another size")
+        var head = d; head[10] ^= 0xFF
+        #expect(base != ContentIdentity.of(file: try fileWith(head, name: "c.mov")), "another first chunk")
+        var tail = d; tail[tail.count - 5] ^= 0xFF
+        #expect(base != ContentIdentity.of(file: try fileWith(tail, name: "d.mov")), "another last chunk")
+    }
+    @Test func smallAndTinyFilesAreRead() throws {
+        #expect(ContentIdentity.of(file: try fileWith(bytes(10), name: "t.mov")) != nil)
+        #expect(ContentIdentity.of(file: try fileWith(bytes(ContentIdentity.chunk), name: "e.mov")) != nil)
+        #expect(ContentIdentity.of(file: try fileWith(bytes(ContentIdentity.chunk + 1), name: "f.mov")) != nil)
+    }
+    @Test func anEmptyOrMissingFileHasNoIdentityAndIsNeverARepeat() throws {
+        #expect(ContentIdentity.of(file: try fileWith(Data(), name: "z.mov")) == nil)
+        #expect(ContentIdentity.of(file: URL(fileURLWithPath: "/nonexistent/none.mov")) == nil)
+        var t = TrayIdentities(); t.remember("a", nil)
+        #expect(!t.isRepeat(nil) && !t.isRepeat(nil, except: "b"))
+    }
+    @Test func theTrayRemembersForgetsAndCounts() {
+        var t = TrayIdentities()
+        t.remember("a", "k1"); t.remember("b", "k2")
+        #expect(t.isRepeat("k1") && !t.isRepeat("k1", except: "a") && !t.isRepeat("k3") && t.isRepeat("k3", also: ["k3"]))
+        t.forget("a"); #expect(!t.isRepeat("k1"))
+        t.skipOne(); t.skipOne(); #expect(t.skipped == 2)
+        t.reset(); #expect(t.skipped == 0 && t.byItem.isEmpty)
+    }
+    @Test func theNoteIsPluralInBothLanguages() {
+        #expect(TrayIdentities.note(0) == nil)
+        #expect(TrayIdentities.note(1) == "1 duplicate skipped" && TrayIdentities.note(3) == "3 duplicates skipped")
+        Localization.$override.withValue(.es) { #expect(TrayIdentities.note(1) == "Se omitió 1 duplicado" && TrayIdentities.note(3) == "Se omitieron 3 duplicados") }
+    }
+}
+
+@MainActor @Suite struct ClipTrayDuplicateTests {
+    @Test func theSameRecordingPickedTwiceIsOneTileAndTheRepeatIsCountedQuietly() async throws {
+        let m = model(), told = Told()
+        m.onDuplicateSkipped = { told.counts.append($0) }
+        let d = bytes(50_000)
+        #expect(m.add(file: try fileWith(d, name: "IMG_1.MOV")))
+        #expect(m.add(file: try fileWith(d, name: "copy-of-IMG_1.MOV")))
+        await settle(m) { $0.duplicatesSkipped == 1 && $0.entries.count == 1 && !($0.entries.first?.phase.isBusy ?? true) }
+        #expect(m.entries.count == 1 && m.duplicatesSkipped == 1 && told.counts == [1])
+        #expect(m.entries[0].phase == .ready)
+    }
+    @Test func twoDifferentRecordingsOfTheSameSizeAreBothKept() async throws {
+        let m = model()
+        #expect(m.add(file: try fileWith(bytes(50_000, seed: 1), name: "a.mov")))
+        #expect(m.add(file: try fileWith(bytes(50_000, seed: 2), name: "b.mov")))
+        await settle(m) { $0.entries.count == 2 && $0.entries.allSatisfy { !$0.phase.isBusy } }
+        #expect(m.entries.count == 2 && m.duplicatesSkipped == 0)
+    }
+    @Test func aBatchOfThreeWithOneRepeatKeepsTwo() async throws {
+        let m = model()
+        let ids = m.reserve(3)
+        let d = bytes(40_000, seed: 3), other = bytes(40_000, seed: 4)
+        m.provide(ids[0], file: try fileWith(d, name: "1.mov")); m.provide(ids[1], file: try fileWith(other, name: "2.mov")); m.provide(ids[2], file: try fileWith(d, name: "3.mov"))
+        await settle(m) { $0.duplicatesSkipped == 1 && $0.entries.count == 2 && $0.entries.allSatisfy { !$0.phase.isBusy } }
+        #expect(m.entries.count == 2 && m.duplicatesSkipped == 1)
+    }
+    @Test func aRecordingHeldByTheOtherRoadIsAlsoARepeat() async throws {
+        let m = model()
+        let d = bytes(40_000, seed: 5)
+        m.otherIdentities = { [ContentIdentity.of(file: try! fileWith(d, name: "w.mov"))!] }
+        #expect(m.add(file: try fileWith(d, name: "again.mov")))
+        await settle(m) { $0.duplicatesSkipped == 1 }
+        #expect(m.entries.isEmpty && m.duplicatesSkipped == 1)
+    }
+    @Test func removingATileMakesThatFileAcceptableAgain() async throws {
+        let m = model()
+        let d = bytes(40_000, seed: 6)
+        #expect(m.add(file: try fileWith(d, name: "1.mov")))
+        await settle(m) { $0.entries.first?.phase == .ready }
+        m.remove(m.entries[0].id)
+        #expect(m.add(file: try fileWith(d, name: "2.mov")))
+        await settle(m) { $0.entries.count == 1 && $0.entries[0].phase == .ready }
+        #expect(m.entries.count == 1 && m.duplicatesSkipped == 0)
+    }
+    @Test func afterASendTheNextDraftStartsClean() async throws {
+        let m = model()
+        let d = bytes(40_000, seed: 7)
+        #expect(m.add(file: try fileWith(d, name: "1.mov")))
+        await settle(m) { $0.entries.first?.phase == .ready }
+        m.clearAfterSend()
+        #expect(m.duplicatesSkipped == 0 && m.knownIdentities.isEmpty)
+        #expect(m.add(file: try fileWith(d, name: "2.mov")))
+        await settle(m) { $0.entries.count == 1 && $0.entries[0].phase == .ready }
+        #expect(m.entries.count == 1)
+    }
+}
+private final class Told: @unchecked Sendable { var counts: [Int] = [] }

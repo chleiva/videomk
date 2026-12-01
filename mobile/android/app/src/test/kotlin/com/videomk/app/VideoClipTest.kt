@@ -30,7 +30,10 @@ private val CAPS = VideoUploadCaps(true, true, false, 3, 3, 2, 150L * 1024 * 102
 /** A cap of 1000 bytes, so the 2 KB test file is "over the limit" without a 150 MB array. */
 private val SMALL = CAPS.copy(maxBytes = 1000)
 private val BYTES = ByteArray(2048) { it.toByte() }
-private fun pick(size: Long? = BYTES.size.toLong(), mime: String? = "video/mp4", bytes: ByteArray = BYTES) = VideoPick("holiday.mp4", mime, size, null) { ByteArrayInputStream(bytes) }
+private var pickSeq = 0
+/** R357: every pick is its own recording (a unique head): the tray skips a repeat of the same content. */
+private fun unique(): ByteArray = BYTES.copyOf().also { pickSeq++; it[0] = pickSeq.toByte(); it[1] = (pickSeq shr 8).toByte() }
+private fun pick(size: Long? = BYTES.size.toLong(), mime: String? = "video/mp4", bytes: ByteArray = unique()) = VideoPick("holiday.mp4", mime, size, null) { ByteArrayInputStream(bytes) }
 private fun ready(id: String = "c1", useAudio: Boolean = false, audioState: String? = "off") = ClipInfo(id, "ready", useAudio, 5.0, 18.0, true, true, useAudio && audioState == "speech", audioState, 1080, 1920, null, null)
 
 private class FakeClipMedia(var probe: ClipProbe? = ClipProbe(18_000, true, 1080, 1920, byteArrayOf(1)), var trimResult: Boolean = true, var trimmedBytes: Int = 1000) : ClipMedia {
@@ -229,7 +232,7 @@ class VideoClipTest {
         var opened = 0
         val huge = VideoPick("long.mp4", "video/mp4", 6L * 1024 * 1024 * 1024, null) { opened++; ByteArrayInputStream(BYTES) }   // 30 minutes of 4K: gigabytes
         val c = ctl(this, api, up, media); addAndAnswer(c, keep = true, p = huge)
-        assertEquals(0, opened); assertEquals(0, media.trims); assertEquals(1, media.trimsFrom)   // the original was never even opened by us
+        assertTrue("only the two small chunks of the content identity are read (R357), never a copy", opened <= 2); assertEquals(0, media.trims); assertEquals(1, media.trimsFrom)   // the original is never copied by us
         assertEquals(listOf(Triple(true, 700L, "video/mp4")), up.seen)
         assertEquals(ClipPhase.Ready, c.entries.single().phase); assertTrue(c.entries.single().trimmedOnPhone); assertEquals(true, media.keptAudio)
         assertEquals(1, c.filesOnDisk()); assertTrue(root.listFiles().orEmpty().none { it.name.endsWith(".src") })   // only the small cut is on disk
@@ -483,7 +486,7 @@ class VideoClipTest {
         }
         val api = ScriptedClipApi(listOf(ready("c1")))
         val c = ctl(this, api, media = media, caps = CAPS.copy(clipsPerVideo = 6, clipsLeftToday = 6))
-        val batch = listOf("a.mp4", "silent.mp4", "b.mp4", "d.mp4").map { VideoPick(it, "video/mp4", 2048, null) { ByteArrayInputStream(BYTES) } }
+        val batch = listOf("a.mp4", "silent.mp4", "b.mp4", "d.mp4").map { val b = unique(); VideoPick(it, "video/mp4", 2048, null) { ByteArrayInputStream(b) } }
         assertEquals(4, c.addAll(batch)); advanceUntilIdle()
         assertTrue(c.entries.all { it.phase == ClipPhase.Ready })
         assertEquals(listOf(true, false, true, true), api.created.map { it.third })   // in the order chosen: sound where there is some (the switch is on), none for the silent one
@@ -510,7 +513,7 @@ class VideoClipTest {
             override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean { dst.writeBytes(ByteArray(1000)); return true }   // the cut writes ITS OWN creation time: nothing here may read it
             override fun thumbnail(file: File): ByteArray? = byteArrayOf(9)
         }
-        fun vp(name: String) = VideoPick(name, "video/mp4", 2048, null) { ByteArrayInputStream(BYTES) }
+        fun vp(name: String) = unique().let { b -> VideoPick(name, "video/mp4", 2048, null) { ByteArrayInputStream(b) } }
         val c = ctl(this, api, media = media, caps = CAPS.copy(clipsPerVideo = 6, clipsLeftToday = 6))
         assertEquals(4, c.addAll(listOf(vp("g.mp4").also { it.dateTakenMs = gallery }, vp("c.mp4"), vp("PXL_20260102_030405123.mp4"), vp("holiday.mp4")))); advanceUntilIdle()
         assertTrue(c.entries.all { it.phase == ClipPhase.Ready })

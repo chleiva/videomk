@@ -71,6 +71,8 @@ data class QueuedCreate(
     val etaSeconds: Double? = null,
     /** R253 (spec 3.6): since when the request has been waiting for Wi-Fi without a break (0: not waiting) and whether the one "waiting for Wi-Fi" notification was already shown for this wait. */
     val wifiSince: Long = 0L, val wifiNotified: Boolean = false,
+    /** R340: the review (run again after a 409 `price_changed`) said this request needs [needsCredits] credits and the wallet had [creditBalance]: the card says "Needs N credits" (never "Didn't finish"); nothing was started. 0: not in this state. */
+    val needsCredits: Int = 0, val creditBalance: Int = 0,
 ) {
     val filesDone: Int get() = files.count { it.serverId != null }
     val filesLeft: Boolean get() = files.any { it.serverId == null }
@@ -94,7 +96,7 @@ data class QueuedCreate(
                 attempts > 0 -> PendingVideo.State.Retrying(0)   // a retry is running now
                 else -> PendingVideo.State.Sending
             }
-            QueueStatus.Paused -> if (waitingWifi) PendingVideo.State.WaitingWifi else PendingVideo.State.Paused
+            QueueStatus.Paused -> if (needsCredits > 0) PendingVideo.State.NeedsCredits(needsCredits, creditBalance) else if (waitingWifi) PendingVideo.State.WaitingWifi else PendingVideo.State.Paused
             QueueStatus.Accepted -> PendingVideo.State.Accepted(videoId.orEmpty())
             QueueStatus.Failed -> PendingVideo.State.Failed(message.orEmpty(), editable)
         },
@@ -127,6 +129,8 @@ sealed interface QueueVerdict {
     /** The server had a hiccup: try again later, and give up after [QueueBackoff.MAX_TRIES]. */
     data object Transient : QueueVerdict
     data object SignedOut : QueueVerdict
+    /** R340: 409 `price_changed`: nothing was charged and no row exists. Never terminal: the request is reviewed again silently (see [CreateQueueRunner]). */
+    data object Reprice : QueueVerdict
     /** Sending the same request again would be refused again ([editable]: edit it first) or needs the person (credits, a plan). */
     data class Terminal(val message: String, val editable: Boolean) : QueueVerdict
 
@@ -136,6 +140,7 @@ sealed interface QueueVerdict {
             ApiError.Network -> Network
             ApiError.Server -> Transient
             ApiError.Unauthorized -> SignedOut
+            is ApiError.PriceChanged -> Reprice
             is ApiError.Invalid -> if (uploading) Transient else terminal(e)
             else -> terminal(e)
         }
@@ -145,7 +150,7 @@ sealed interface QueueVerdict {
             val plain = RejectText.plain(e.message)
             // R228 (owner): a request the server refused as invalid ALWAYS offers "Edit and send again" (its words and attachments come back), whatever its sentence reads like: the same request would be refused the same way.
             // A daily limit or a short balance keeps Try again (the same request works later).
-            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || e is ApiError.PriceChanged || e is ApiError.ConsentRequired || plain.editable
+            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || e is ApiError.ConsentRequired || plain.editable
             return Terminal(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic)
         }
     }
@@ -245,6 +250,7 @@ object QueueCodec {
         if (j.waits.isNotEmpty()) put("waits", JsonArray(j.waits.map { w -> buildJsonObject { put("kind", w.kind.name); put("id", w.id); w.seconds?.let { put("sec", it) }; if (w.sound) put("sound", true); if (w.bytes > 0) put("bytes", w.bytes) } }))
         if (j.phoneVideos > 0) put("phoneVideos", j.phoneVideos); j.etaSeconds?.let { put("eta", it) }
         if (j.wifiSince > 0) put("wifiSince", j.wifiSince); if (j.wifiNotified) put("wifiNotified", true)
+        if (j.needsCredits > 0) { put("needsCredits", j.needsCredits); put("creditBalance", j.creditBalance) }
     }.toString()
 
     fun decode(text: String): QueuedCreate? = try {
@@ -264,6 +270,7 @@ object QueueCodec {
             priceToken = o.str("priceToken"), waitingWifi = o.bool("wifi") ?: false,
             waits = o.arr("waits")?.mapNotNull { e -> e.asObject()?.let { w -> val k = w.str("kind")?.let { n -> MediaWait.Kind.entries.firstOrNull { it.name == n } }; val i = w.str("id"); if (k == null || i == null) null else MediaWait(k, i, w.num("sec"), w.bool("sound") ?: false, w.num("bytes")?.toLong() ?: 0L) } } ?: emptyList(),
             phoneVideos = o.int("phoneVideos") ?: 0, etaSeconds = o.num("eta"), wifiSince = o.num("wifiSince")?.toLong() ?: 0L, wifiNotified = o.bool("wifiNotified") ?: false,
+            needsCredits = o.int("needsCredits") ?: 0, creditBalance = o.int("creditBalance") ?: 0,
         )
     } catch (e: Exception) { null }
 
@@ -365,11 +372,17 @@ class CreateQueueRunner(
     private val gate: UploadGate? = null,
     /** R253 (C3b): the phone videos a request may still be waiting for. Null: no request ever waits for videos. */
     var media: MediaSource? = null,
+    /** R340: reviews a request again after a 409 `price_changed` (the brief with `credits_for`, built from the saved request). Null: the request is sent once more without a token. */
+    var repricer: (suspend (QueuedCreate) -> Reprice)? = null,
 ) {
     private val listeners = CopyOnWriteArrayList<QueueListener>()
     private val locks = ConcurrentHashMap<String, Mutex>()
     private class Gone : Exception()
-    companion object { const val SAFETY_NET_MILLIS = 20_000L; const val WIFI_LOOK_MILLIS = 15 * 60_000L; const val MEDIA_LOOK_MILLIS = 60_000L; const val MEDIA_BLOCKED_LOOK_MILLIS = 15 * 60_000L }
+    /** R340: requests the Create screen is still waiting on: a 409 there goes back to the screen (it shows the new number in its confirmation); every other request is reviewed again silently. */
+    private val foreground: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    fun holdForeground(id: String) { foreground += id }
+    fun releaseForeground(id: String) { foreground -= id }
+    companion object { const val SAFETY_NET_MILLIS = 20_000L; const val WIFI_LOOK_MILLIS = 15 * 60_000L; const val MEDIA_LOOK_MILLIS = 60_000L; const val MEDIA_BLOCKED_LOOK_MILLIS = 15 * 60_000L; const val NEEDS_CREDITS_LOOK_MILLIS = 15 * 60_000L; const val PRICE_LOOK_MILLIS = 60_000L }
 
     fun addListener(l: QueueListener) { listeners += l }
     fun removeListener(l: QueueListener) { listeners -= l }
@@ -486,7 +499,7 @@ class CreateQueueRunner(
         var uploading = job.filesLeft
         val wifiSinceBefore = job.wifiSince; val wifiNotifiedBefore = job.wifiNotified
         try {
-            job = save(job.copy(status = QueueStatus.Sending, nextAttemptAt = 0, waitingWifi = false, wifiSince = 0L, wifiNotified = false))
+            job = save(job.copy(status = QueueStatus.Sending, nextAttemptAt = 0, waitingWifi = false, wifiSince = 0L, wifiNotified = false, needsCredits = 0, creditBalance = 0))
             // R249: a lot still to send on mobile data waits for Wi-Fi (spec 3.6): saved as paused with its own flag, looked at again every few minutes and when the connection changes
             gate?.let { g ->
                 val left = job.files.filter { it.serverId == null }.sumOf { store.fileLength(it.ref) }
@@ -526,7 +539,22 @@ class CreateQueueRunner(
             com.videomk.app.DebugHooks.note("media_meta", meta?.values?.joinToString(" ") { v -> ((v as? JsonObject)?.filterKeys { it != "lat" && it != "lon" } ?: v).toString() } ?: "none")   // debug builds only: the time facts Create sends, never the place
             val start = suspend { b.startVideo(job.brief, job.id, job.options, ids, meta, job.library, job.intake, job.deck, job.dictation, job.clips, job.choices, job.priceToken) }
             // A dropped answer does not mean a dropped request: ask once more with the SAME request id (safe: the server returns the video it already started).
-            val started = try { start() } catch (e: ApiError.Network) { delay(replayDelayMillis); start() }
+            // R340: a 409 `price_changed` of a request nobody is watching is reviewed again silently (at most twice per run), never marked "Didn't finish"
+            var reprices = 0
+            var accepted: StartedVideo? = null
+            while (accepted == null) {
+                try { accepted = try { start() } catch (e: ApiError.Network) { delay(replayDelayMillis); start() } }
+                catch (e: ApiError.PriceChanged) {
+                    if (id in foreground) throw e   // the Create screen shows the new number itself
+                    if (reprices++ >= MAX_RE_REVIEWS) return waitForLater(job, viaWorker)
+                    when (val r = repricer?.invoke(job) ?: Reprice.Unavailable) {
+                        is Reprice.Token -> job = save(job.copy(priceToken = r.token))
+                        Reprice.Unavailable -> job = save(job.copy(priceToken = null))
+                        is Reprice.NeedsCredits -> return needsCredits(job, r, viaWorker)
+                    }
+                }
+            }
+            val started: StartedVideo = accepted
             val done = save(job.copy(status = QueueStatus.Accepted, videoId = started.videoId, firstVideo = started.firstVideo, note = started.note, message = null, nextAttemptAt = 0))
             store.deleteFiles(id)   // the server has everything: the photos on the phone are only the person's own
             emit(QueueEvent.Accepted(done, started))
@@ -597,7 +625,23 @@ class CreateQueueRunner(
             }
         }
         QueueVerdict.SignedOut -> { save(job.copy(status = QueueStatus.Waiting)); RunResult.SignedOut }
+        // R340: a 409 that reached here came from a request the Create screen is waiting on (the app dismisses it and re-reviews on the screen): nothing is marked failed
+        QueueVerdict.Reprice -> if (job.id in foreground) RunResult.Terminal(job, e) else waitForLater(job, viaWorker)
         is QueueVerdict.Terminal -> fail(job, v, e, viaWorker)
+    }
+
+    /** R340: the review (after a 409) says the wallet cannot pay: nothing is started, the card says "Needs N credits" (not "Didn't finish"), and the request is looked at again later (the balance may have grown). */
+    private fun needsCredits(job: QueuedCreate, r: Reprice.NeedsCredits, viaWorker: Boolean): RunResult {
+        val held = save(job.copy(status = QueueStatus.Paused, needsCredits = r.needed.coerceAtLeast(1), creditBalance = r.balance, nextAttemptAt = clock() + NEEDS_CREDITS_LOOK_MILLIS, message = null))
+        scheduler.schedule(job.id, NEEDS_CREDITS_LOOK_MILLIS, expedited = false, fromWorker = viaWorker)
+        return RunResult.Retry(held, NEEDS_CREDITS_LOOK_MILLIS)
+    }
+
+    /** R340: two silent reviews did not settle the price: the request waits as "Waiting to start" and is tried again later (next launch or the planned time); it never fails. */
+    private fun waitForLater(job: QueuedCreate, viaWorker: Boolean): RunResult {
+        val waiting = save(job.copy(status = QueueStatus.Waiting, nextAttemptAt = clock() + PRICE_LOOK_MILLIS, message = null))
+        scheduler.schedule(job.id, PRICE_LOOK_MILLIS, expedited = false, fromWorker = viaWorker)
+        return RunResult.Retry(waiting, PRICE_LOOK_MILLIS)
     }
 
     private fun fail(job: QueuedCreate, v: QueueVerdict.Terminal, e: ApiError?, viaWorker: Boolean): RunResult {

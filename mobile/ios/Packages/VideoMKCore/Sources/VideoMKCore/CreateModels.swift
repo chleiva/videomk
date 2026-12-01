@@ -471,7 +471,9 @@ public struct IntakeAnswer: Codable, Sendable, Equatable {
 public struct BriefRequest: Encodable, Sendable {
     public struct Options: Encodable, Sendable { public let platform, aspect, resolution: String; public let captions: Bool; public let language: String; public let target_minutes: Double
         /// The chosen look, exactly as in `generate`; absent (not null) for Auto, so an older server sees the request it always saw.
-        public var look: String? = nil; public var cast: [String]? = nil; public var extras: [String]? = nil }
+        public var look: String? = nil; public var cast: [String]? = nil; public var extras: [String]? = nil
+        /// R340: "Start with the best moment": `true` only when on (never false), so the review reads the same request Create sends and the credits shown are the credits charged.
+        public var cold_open: Bool? = nil }
     public let prompt: String
     public let options: Options
     public let media_count: Int
@@ -483,17 +485,23 @@ public struct BriefRequest: Encodable, Sendable {
     /// R315: the attached phone videos that have no id to send yet (still uploading, being prepared or being read), so the check is never told "nothing attached" about a recording the person did
     /// attach. Sent only when above 0 (1 to 100: the server reads a larger number as none); nil, so absent, otherwise.
     public let videos_pending: Int?
+    /// R340: ask the review to price the request too (the same body the quote takes): the answer then carries the final credits and the token Create takes. Added to the body by `APIClient.checkRequest`; nil: the review answers as it always did.
+    public var creditsFor: QuoteInputs? = nil
+    private enum CodingKeys: String, CodingKey { case prompt, options, media_count, answers, video_assets, library_media, videos_pending }
     public init(prompt: String, options: CreateOptions, mediaCount: Int, answers: [IntakeAnswer] = [], videoAssets: [String] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], videosPending: Int = 0) {
         self.prompt = Brief.normalized(prompt); self.media_count = mediaCount; self.answers = answers; self.video_assets = videoAssets.isEmpty ? nil : videoAssets
         self.videos_pending = videosPending > 0 ? min(videosPending, CreateHold.maxPending) : nil
         self.library_media = libraryMedia.isEmpty ? nil : LibraryMediaRequests.encodable(libraryMedia, choices: libraryChoices)     // a video with a choice is {id, start, sound}; a photo stays its id
         self.options = Options(platform: options.platform, aspect: options.aspect, resolution: options.resolution, captions: options.captions, language: options.language, target_minutes: options.minutes,
-                               look: options.lookChoice.requestLook, cast: options.lookChoice.requestCast, extras: options.lookChoice.requestExtras)
+                               look: options.lookChoice.requestLook, cast: options.lookChoice.requestCast, extras: options.lookChoice.requestExtras, cold_open: options.coldOpen == true ? true : nil)
     }
 }
 
 public enum BriefResponse: Sendable, Equatable {
-    case ok(brief: [String: String])
+    /// `credits`: R340, the price of the reviewed request (only when the request carried `credits_for` and the server could work it out).
+    case ok(brief: [String: String], credits: ReviewCredits? = nil)
+    /// R340: not enough credits, decided by the review before any work. `credits` has the block when the server sent it.
+    case needsCredits(needed: Int, balance: Int, credits: ReviewCredits? = nil)
     case questions([IntakeQuestion])
     case notSupported(message: String?, suggestion: String?)
     /// R315 (R314 on the server): `status: "not_supported"` with `reason: "needs_media"`: the request is about the person's own recording or photos and nothing is attached. The sheet says
@@ -507,8 +515,13 @@ public enum BriefResponse: Sendable, Equatable {
     public static func decode(_ data: Data) -> BriefResponse? {
         struct Raw: Decodable { let status: String; let brief: [String: String]?; let questions: [IntakeQuestion]?; let message: String?; let suggestion: String?; let retry_after: Int?; let reason: String? }
         guard let r = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let credits = ReviewCredits.parse(obj?["credits"])
         switch r.status {
-        case "ok": return .ok(brief: r.brief ?? [:])
+        case "ok": return .ok(brief: r.brief ?? [:], credits: credits)
+        case "needs_credits":
+            guard let needed = Quote.int(obj?["needed"]) ?? credits?.credits else { return nil }
+            return .needsCredits(needed: needed, balance: Quote.int(obj?["balance"]) ?? credits?.balance ?? 0, credits: credits)
         case "questions": return .questions(Array((r.questions ?? []).filter { !$0.options.isEmpty }.prefix(3)))
         case "not_supported", "unsupported": return r.reason == reasonNeedsMedia ? .needsMedia(message: r.message) : .notSupported(message: r.message, suggestion: r.suggestion)
         case "blocked", "unsafe": return .blocked(message: r.message)
@@ -546,7 +559,11 @@ extension APIClient: CreateServing {
     }
 
     public func checkRequest(_ request: BriefRequest) async throws -> BriefResponse {
-        let body = try JSONEncoder().encode(request)
+        var body = try JSONEncoder().encode(request)
+        if let ask = request.creditsFor, JSONSerialization.isValidJSONObject(ask.json), var o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] {
+            o["credits_for"] = ask.json      // R340: the review prices the request with the quote's own body
+            body = try JSONSerialization.data(withJSONObject: o)
+        }
         let (data, http) = try await perform("POST", ["videos", "brief"], body: body)
         if http.statusCode == 429, let r = BriefResponse.decode(data) { return r }
         guard http.statusCode == 200, let r = BriefResponse.decode(data) else { throw APIError.server }
@@ -555,7 +572,10 @@ extension APIClient: CreateServing {
 }
 
 public enum CheckOutcome: Sendable, Equatable {
-    case proceed(brief: [String: String]?)
+    /// `credits`: R340, what the review says this video will use (nil: an older server or a price that could not be worked out: Create goes on without a number).
+    case proceed(brief: [String: String]?, credits: ReviewCredits? = nil)
+    /// R340: not enough credits, decided by the review before any work.
+    case needsCredits(needed: Int, balance: Int)
     case questions([IntakeQuestion])
     case notSupported(message: String?, suggestion: String?)
     /// R315: nothing is attached and the request needs the person's own recording: the sheet's title is "Attach your recording".
@@ -583,7 +603,8 @@ public struct CreateChecker: Sendable {
             group.addTask {
                 guard let r = try? await api.checkRequest(request) else { return .proceed(brief: nil) }
                 switch r {
-                case .ok(let brief): return .proceed(brief: brief.isEmpty ? nil : brief)
+                case .ok(let brief, let credits): return .proceed(brief: brief.isEmpty ? nil : brief, credits: credits)
+                case .needsCredits(let needed, let balance, _): return .needsCredits(needed: needed, balance: balance)
                 case .questions(let q): return q.isEmpty ? .proceed(brief: nil) : .questions(q)
                 case .notSupported(let m, let s): return .notSupported(message: m, suggestion: s)
                 case .needsMedia(let m): return .needsMedia(message: m)

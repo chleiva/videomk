@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R340: the credits confirmation after the first review (docs/CREDIT_CONFIRM_R340.md section 5; keys create.confirm_* there, create_confirm_* here). All money words are "credits". -->
+<resources>
+    <plurals name="create_confirm_title">
+        <item quantity="one">This video will use %1$d credit</item>
+        <item quantity="other">This video will use %1$d credits</item>
+    </plurals>
+    <string name="create_confirm_starts_in">Starts in %1$d s</string>
+    <string name="create_confirm_paused">Paused</string>
+    <string name="create_confirm_sr_hint">It starts by itself in %1$d seconds. Move to a button to pause.</string>
+    <plurals name="create_confirm_announce">
+        <item quantity="one">This video will use %1$d credit. It starts in %2$d seconds. Cancel or Start now.</item>
+        <item quantity="other">This video will use %1$d credits. It starts in %2$d seconds. Cancel or Start now.</item>
+    </plurals>
+    <string name="create_confirm_extra">%1$d + %2$d for extra scenes.</string>
+    <string name="create_confirm_extra_refund">Refunded if none are needed.</string>
+    <string name="create_confirm_cancel">Cancel</string>
+    <string name="create_confirm_pause">Pause</string>
+    <string name="create_confirm_resume">Resume</string>
+    <string name="create_confirm_start_now">Start now</string>
+    <plurals name="create_confirm_short_title">
+        <item quantity="one">You need %1$d credit and have %2$d</item>
+        <item quantity="other">You need %1$d credits and have %2$d</item>
+    </plurals>
+    <string name="create_confirm_short_body">Nothing was started and nothing was used. Your request is kept.</string>
+    <string name="create_confirm_short_edit">Edit request</string>
+    <string name="create_confirm_short_get">Get credits</string>
+    <string name="create_confirm_ready">Ready.</string>
+    <plurals name="queue_needs_credits">
+        <item quantity="one">Needs %1$d credit. Nothing was started.</item>
+        <item quantity="other">Needs %1$d credits. Nothing was started.</item>
+    </plurals>
+    <string name="queue_get_credits">Get credits</string>
+</resources>

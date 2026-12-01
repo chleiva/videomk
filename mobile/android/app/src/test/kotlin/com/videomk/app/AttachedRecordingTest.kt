@@ -197,7 +197,7 @@ class AttachedRecordingTest {
         val create = vm.substringAfter("fun create(intake: IntakeApi?").substringBefore("private fun willCheck")
         val hold = "if (com.videomk.app.core.CreateHold.holds(arrivals.pending)) { holdForArrivals(intake); return }"
         assertTrue("the hold is there", create.contains(hold))
-        assertTrue("before the send and before the check", create.indexOf(hold) < create.indexOf("finish(null)") && create.indexOf(hold) < create.indexOf("IntakeCheck(intake)"))
+        assertTrue("before the send and before the check", create.indexOf(hold) < create.indexOf("goOnWithoutReview()") && create.indexOf(hold) < create.indexOf("IntakeCheck(intake)"))
         val held = vm.substringAfter("private fun holdForArrivals(intake: IntakeApi?) {").substringBefore("private fun handle(r: IntakeResult)")
         assertTrue("the form is locked and Cancel works (the check phase)", held.contains("fire(E.Tap(willCheck = true))") && held.contains("checkJob = viewModelScope.launch"))
         assertTrue(held.contains("arrivals.settle(com.videomk.app.core.CreateHold.ARRIVAL_WAIT_MILLIS)"))

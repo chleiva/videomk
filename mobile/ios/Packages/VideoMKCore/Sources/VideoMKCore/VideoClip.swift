@@ -471,6 +471,16 @@ public final class ClipsModel {
     @ObservationIgnored private let timing: ClipTiming
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var files: [String: URL] = [:]
+    /// R357: the content identity of each picked ORIGINAL (before any cut): the same recording is never in the tray twice, whatever the picker called its copy.
+    @ObservationIgnored private var identities = TrayIdentities()
+    /// How many repeats were skipped silently (the small note "N duplicates skipped").
+    public private(set) var duplicatesSkipped = 0
+    /// Identities of videos the tray holds by another road (the whole videos): a repeat of one of those is skipped too.
+    @ObservationIgnored public var otherIdentities: (@MainActor () -> Set<String>)?
+    /// Told after a repeat was skipped, with the running total.
+    @ObservationIgnored public var onDuplicateSkipped: (@MainActor (Int) -> Void)?
+    /// For the whole-video road: this tray's identities, so it can skip a repeat of a clip.
+    public var knownIdentities: Set<String> { identities.values }
     @ObservationIgnored private var types: [String: String] = [:]
     /// The untouched copy kept after a failed cut when it fits the cap: what "Upload anyway" sends.
     @ObservationIgnored private var uncut: [String: URL] = [:]
@@ -543,6 +553,10 @@ public final class ClipsModel {
         update(id) { $0.name = name.map { String($0.prefix(120)) }; $0.captured = filmed }
         tasks[id] = Task { [weak self] in
             guard let self else { return }
+            let key = await Task.detached { ContentIdentity.of(file: file) }.value      // R357: before anything is cut or sent
+            guard entry(id) != nil else { return }
+            if identities.isRepeat(key, except: id, also: otherIdentities?() ?? []) { dropRepeat(id); return }
+            identities.remember(id, key)
             let probe = await media.probe(file)
             guard entry(id) != nil else { return }
             let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
@@ -554,6 +568,15 @@ public final class ClipsModel {
             update(id) { $0.useAudio = sound; $0.phase = .preparing }
             await run(id)
         }
+    }
+
+    /// A copy of a recording that is already in the tray: its tile goes silently (no question, no error) and the count is told once.
+    private func dropRepeat(_ id: String) {
+        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil; clipBytes[id] = nil; reportBytes()
+        if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
+        entries.removeAll { $0.id == id }
+        duplicatesSkipped += 1
+        onDuplicateSkipped?(duplicatesSkipped)
     }
 
     /// The Options switch "Use the sound of my videos": clips from now on use it, and clips already made (or on their way) with the other choice are made again with this one.
@@ -722,7 +745,7 @@ public final class ClipsModel {
     /// Take a clip out: everything for it stops, its private copy goes, and the server is asked to delete its record (a clip a made video uses keeps its own copy).
     public func remove(_ id: String) {
         let e = entry(id)
-        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil; clipBytes[id] = nil; reportBytes()
+        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil; clipBytes[id] = nil; identities.forget(id); reportBytes()
         if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
         entries.removeAll { $0.id == id }
         if let sid = e?.serverID, let api { Task { try? await api.delete(id: sid) } }
@@ -745,13 +768,14 @@ public final class ClipsModel {
         tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil; clipBytes[id] = nil; reportBytes()
         if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
         entries.removeAll { $0.id == id }
+        identities.forget(id)
     }
 
     /// After a video was started: the clips belong to it. Local copies go; the server records stay.
     public func clearAfterSend() {
         tasks.values.forEach { $0.cancel() }; tasks = [:]; types = [:]; uncut = [:]; clipBytes = [:]; reportBytes()
         files.values.forEach { try? FileManager.default.removeItem(at: $0) }; files = [:]
-        entries = []
+        entries = []; identities.reset(); duplicatesSkipped = 0
     }
 
     /// Discard the draft: stop, delete local copies and the server records of the clips (nothing used them).

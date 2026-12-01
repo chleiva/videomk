@@ -43,6 +43,10 @@ object CreateDock {
     /** Example chips: three, two on a short window, none where not even one row fits above the dock (a small phone with the keyboard up: a clipped chip is worse than none). */
     fun chipCount(windowHeightDp: Float): Int = when { windowHeightDp < TIGHT_WINDOW_DP -> 0; windowHeightDp < SHORT_WINDOW_DP -> 2; else -> 3 }
 
+    /** R357: the thumbnails row of attached photos and videos sits in the dock too (about 110 dp). The chips that go with attached media are counted on the window minus that row, so with the keyboard up a chip is never left cut off behind it. */
+    const val STRIP_DP = 110
+    fun mediaChipCount(windowHeightDp: Float): Int = chipCount(windowHeightDp - STRIP_DP)
+
     /** Chips only while the field is empty, nothing is attached, nothing is being dictated or sent, and the account has no finished video yet. */
     fun showExamples(textEmpty: Boolean, typing: Boolean, attached: Boolean, listening: Boolean, locked: Boolean, hasFinishedVideo: Boolean): Boolean =
         textEmpty && !typing && !attached && !listening && !locked && !hasFinishedVideo

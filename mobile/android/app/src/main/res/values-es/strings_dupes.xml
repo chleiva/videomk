@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R357: la misma grabación elegida dos veces se omite sin avisar; una nota pequeña bajo la tira -->
+    <plurals name="attach_duplicates_skipped">
+        <item quantity="one">Se omitió %d duplicado</item>
+        <item quantity="many">Se omitieron %d duplicados</item>
+        <item quantity="other">Se omitieron %d duplicados</item>
+    </plurals>
+</resources>

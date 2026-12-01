@@ -328,7 +328,6 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         if (!CreateSubmit.tapAllowed(phase)) return
         if (getCredits) { haptics.play(DesignTokens.Haptic.Selection); onOpenWallet(); return }
         if (price.blocksCreate) { haptic(false); pulse++; view.announceForAccessibility(quoteFailedText); return }   // only where the server needs its quote to price a video: the honest retry line is on screen
-        if (price.pending && price.credits == null && !deckState.attached) { haptic(false); pulse++; return }       // the price is on its way (a moment): never charge a price nobody has seen
         // R269: the first Create asks permission to send the request to AI services (once; docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Not now: nothing is sent and Create stays as it is; it asks again next time.
         val consent = container?.aiConsent
         if ((status.sendReady || offer != null) && consent != null && !consent.isGranted) { scope.launch { if (consent.request()) tapCreate() }; return }
@@ -353,7 +352,17 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         composer.dictation.stop(); composer.dismissSheet()
         onClose()
     }
-    BackHandler { close() }
+    BackHandler { close() }   // R340: back while the confirmation counts = Cancel, while the short card shows = Edit request (both are the check's cancel)
+    // R340: the app left while the confirmation counts: the video starts right away (never lost, nothing waits for a screen nobody sees); TalkBack or Switch Access make the countdown 10 s
+    run {
+        val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(owner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) composer.confirmLeftApp() }
+            owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
+        }
+        val am = androidx.compose.ui.platform.LocalContext.current.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+        composer.assistive = am?.isTouchExplorationEnabled == true
+    }
 
     var forOpen by remember { mutableStateOf(false) }
     var lengthOpen by remember { mutableStateOf(false) }
@@ -388,6 +397,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         // on a short window (keyboard up at a large text size) the pills scroll with the prompt; the tool row and Create stay put, so Create and the caret always fit
         val compact = maxHeight < 270.dp || (isLargeText() && maxHeight < 620.dp)
         val chipCount = CreateDock.chipCount(maxHeight.value)
+        val mediaChipCount = CreateDock.mediaChipCount(maxHeight.value)      // R357: counted on the window minus the thumbnails row
         val starterCap = com.videomk.app.core.FirstRun.starterCount(maxHeight.value, caps.firstVideo?.starters?.size ?: 0)
         // ONE dock. Row 1: the pills (what it is for, how long, which look; Characters only for a look with a cast), each with a leading glyph.
         val pills: @Composable () -> Unit = {
@@ -416,7 +426,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         }
                         if (com.videomk.app.core.AutoLength.offered(caps) && deckState !is DeckState.Ready) {
                             val detail = com.videomk.app.core.AutoLength.menuDetail(autoResult).takeIf { autoOn }
-                            LengthMenuRow(stringResource(R.string.len_auto) + (detail?.let { " · $it" } ?: ""), autoResult?.credits?.takeIf { autoOn }, autoOn, false, true, "length-auto") { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setAutoLength() }
+                            LengthMenuRow(stringResource(R.string.len_auto) + (detail?.let { " · $it" } ?: ""), null, autoOn, false, true, "length-auto") { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setAutoLength() }
                         }
                         var anyOver = false
                         val longerPlan = caps.planName(caps.longerPlan)
@@ -425,9 +435,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             if (over) anyOver = true
                             // a length the plan does not make is shown with the plan that does and cannot be picked (the server refuses it, it does not shorten it)
                             val onPlan = caps.lengthAllowed(mi)
-                            val local = Lengths.credits(mi) * maxOf(1, options.creditsMultiplier)
-                            val price = com.videomk.app.core.QuoteRules.lengthRowCredits(caps, local, attached = composer.attachedTotal > 0)
-                            LengthMenuRow(Lengths.short(mi), price, !options.useSuggestedLength && !autoOn && Math.abs(options.minutes - mi) < 1e-9, balance != null && price != null && price > balance, !over && onPlan, "length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}", plan = longerPlan.takeIf { !onPlan }) { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setLength(mi) }
+                            LengthMenuRow(Lengths.short(mi), null, !options.useSuggestedLength && !autoOn && Math.abs(options.minutes - mi) < 1e-9, false,   // R340: no credits on the length rows; the number comes from the review
+                                 !over && onPlan, "length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}", plan = longerPlan.takeIf { !onPlan }) { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setLength(mi) }
                         }
                         if (anyOver && maxMinutes != null) Text(stringResource(R.string.create_over_max, CreatePlatforms.chip(caps, options.platform)!!.label, Lengths.clock(maxMinutes)), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.l, vertical = Vmk.space.s).widthIn(max = 240.dp))
                     }
@@ -468,9 +477,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
             val limit = composer.limit
             val fit = composer.fit
             val limitText = com.videomk.app.core.QuoteRules.limitText(limit).takeIf { limit is com.videomk.app.core.QuoteRules.Limit.PlanItems || limit is com.videomk.app.core.QuoteRules.Limit.Message }
-            val changed = composer.priceNotice
             val extra = when {
-                changed != null -> 1
                 price.needsRetry -> 2
                 limitText != null -> 3
                 fit is com.videomk.app.core.QuoteRules.Fit.TooMuch -> 4
@@ -496,7 +503,6 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     val polite = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
                     if (composer.notice != null) Text(composer.notice!!, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = polite.testTag("photosNotice"))
                     else when (extra) {
-                        1 -> CalmLine(Modifier.testTag("priceChangedLine")) { Text(pluralStringResource(R.plurals.cx_price_changed, changed!!, changed), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = polite) }
                         2 -> CalmLine(Modifier.testTag("quoteFailedLine"), action = { TextAction(stringResource(R.string.cx_up_retry), { composer.retryQuote() }, Modifier.heightIn(min = Vmk.minTouch).testTag("quoteRetry")) }) {
                             Text(stringResource(R.string.cx_quote_failed), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = polite)
                         }
@@ -518,12 +524,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         val toolRow: @Composable () -> Unit = {
             val createCredits = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else (if (deckState.attached) options.credits else price.credits ?: effective.credits)
             val priceKnown = (!deckState.attached || deckState is DeckState.Ready) && !getCredits && !(price.credits == null && !deckState.attached)     // not while a presentation is still being read, and not while a required price has not arrived
-            val pricePending = price.credits == null && !deckState.attached && price.pending && offer == null && !getCredits
+            val pricePending = false   // R340: the button never shows a number, so there is nothing to wait for
             val createState = if (getCredits) CreateDock.CreateState.Active else CreateDock.createState(status.sendReady, offer != null, creating = false)
             // "Create" alone, or with the length the balance pays for: "Create · 1 min" (one tap makes that video); "Get credits" when the balance cannot pay
             val createLabel = if (getCredits) stringResource(R.string.cx_create_get_credits) else if (offer != null) stringResource(R.string.create_with_length, Lengths.short(offer)) else stringResource(R.string.create_create_video)
-            val spokenLabel = if (offer != null || getCredits) createLabel else if (pricePending) stringResource(R.string.cx_create_price_loading) else stringResource(R.string.create_video_desc)
-            val stateText = if (getCredits) status.text else if (createState == CreateDock.CreateState.Active) pluralStringResource(R.plurals.create_state_ready, createCredits, createCredits)
+            val spokenLabel = if (offer != null || getCredits) createLabel else stringResource(R.string.create_video_desc)
+            val stateText = if (getCredits) status.text else if (createState == CreateDock.CreateState.Active) stringResource(R.string.create_confirm_ready)
                 else stringResource(if (status.fix != null) R.string.create_state_not_ready_fix else R.string.create_state_not_ready, status.text)
             DockToolRow(
                 Modifier.fillMaxWidth(),
@@ -543,7 +549,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     }
                 },
                 middle = { if (improving) Text(stringResource(R.string.better_working), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, maxLines = 1, softWrap = false, modifier = Modifier.testTag("improvingHint")) else if (listening) Text(stringResource(R.string.composer_listening), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.danger, maxLines = 1, softWrap = false, modifier = Modifier.testTag("listeningHint")) },
-                create = { CreatePill(createState, createLabel, spokenLabel, createCredits.takeIf { priceKnown }, stateText, if (createState == CreateDock.CreateState.Active) createLabel else stringResource(R.string.create_explain_not_ready), pending = pricePending, onClick = ::tapCreate) },
+                create = { CreatePill(createState, createLabel, spokenLabel, null, stateText, if (createState == CreateDock.CreateState.Active) createLabel else stringResource(R.string.create_explain_not_ready), pending = pricePending, onClick = ::tapCreate) },
             )
         }
         Column(Modifier.fillMaxSize()) {
@@ -576,9 +582,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         }
                     }
                     // media attached and the field empty: up to three example prompts that type themselves into the field (never send); every style is still selectable
-                    if (mediaAttached && com.videomk.app.core.CreateAttach.showMediaExamples(true, composer.text.isEmpty(), typing != null, listening, locked) && !composer.firstRun && chipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("mediaExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                    if (mediaAttached && com.videomk.app.core.CreateAttach.showMediaExamples(true, composer.text.isEmpty(), typing != null, listening, locked) && !composer.firstRun && mediaChipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("mediaExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         val use = stringResource(R.string.create_example_use)
-                        for ((i, res) in com.videomk.app.core.CreateAttach.EXAMPLES.take(chipCount).withIndex()) {
+                        for ((i, res) in com.videomk.app.core.CreateAttach.EXAMPLES.take(mediaChipCount).withIndex()) {
                             val t = stringResource(res)
                             SparkleChip(t, { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); typing = t }, Modifier.testTag("mediaExample-$i"), onClickLabel = use)
                         }
@@ -625,9 +631,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         Text(stringResource(R.string.create_error_retry, com.videomk.app.core.RejectText.plain(m).text ?: m), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
                     }
                 }
-                androidx.compose.animation.AnimatedContent(if (creating) 2 else if (voiceVisible) 1 else 0, transitionSpec = { androidx.compose.animation.fadeIn(tween(if (still) DesignTokens.Motion.reducedFade else 220)) togetherWith androidx.compose.animation.fadeOut(tween(DesignTokens.Motion.reducedFade)) }, label = "capsule") { mode ->
+                androidx.compose.animation.AnimatedContent(if (composer.confirm != null || composer.short != null) 3 else if (creating) 2 else if (voiceVisible) 1 else 0, transitionSpec = { androidx.compose.animation.fadeIn(tween(if (still) DesignTokens.Motion.reducedFade else 220)) togetherWith androidx.compose.animation.fadeOut(tween(DesignTokens.Motion.reducedFade)) }, label = "capsule") { mode ->
                     val live = mode == 2
-                    if (live) (capsule as? CreateCapsule.View.Live ?: CreateCapsule.View.Live(CreateCapsule.Step.Starting, false)).let { LiveCapsule(it, onCancel = { haptics.play(DesignTokens.Haptic.Selection); composer.dismissSheet() }) }
+                    if (mode == 3) {   // R340: the credits confirmation (or the short card) in the capsule's slot
+                        val c = composer.confirm; val sh = composer.short
+                        if (c != null) CreditConfirmCard(composer, c, haptics) else if (sh != null) CreditShortCard(composer, sh, haptics, onGetCredits = { composer.editAfterShort(); onOpenWallet() })
+                    } else if (live) (capsule as? CreateCapsule.View.Live ?: CreateCapsule.View.Live(CreateCapsule.Step.Starting, false)).let { LiveCapsule(it, onCancel = { haptics.play(DesignTokens.Haptic.Selection); composer.dismissSheet() }) }
                     else if (mode == 1) DictationPanel(voice, barsState, composer.better.usesClip, onStop = { composer.dictation.stop() }, onCancel = { composer.better.discard() }, onRetry = { composer.better.retry() }, onDevice = { composer.better.useDeviceDictation() })
                     else Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         // calm: nothing is wrong, so the sentence stays away and (maybe) the caption speaks
@@ -638,7 +647,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         toolRow()
                         val cost = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else (if (deckState.attached) options.credits else price.credits ?: effective.credits)
                         when (val cap = CreateDock.caption(calm, statusBalance, cost, hasFinished, priceKnown = (!deckState.attached || deckState is DeckState.Ready) && !(price.credits == null && !deckState.attached))) {
-                            is CreateDock.Caption.FirstVideo -> DockCaption(pluralStringResource(R.plurals.create_first_cost, cap.cost, cap.cost, cap.balance))
+                            is CreateDock.Caption.FirstVideo -> if (cap.balance <= 2) DockCaption(pluralStringResource(R.plurals.create_credits_left, cap.balance, cap.balance))   // R340: no price of THIS video before the review; the wallet fact only when it is low
                             is CreateDock.Caption.Low -> DockCaption(pluralStringResource(R.plurals.create_credits_left, cap.balance, cap.balance))
                             CreateDock.Caption.None -> Unit
                         }
