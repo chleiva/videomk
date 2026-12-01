@@ -398,16 +398,22 @@ All of the app needs a sign-in.
 2. Email address: review-google@videomk.com
 3. Password: <demo password>
 Tap "Sign in". Please do not use "Create an account" or "Forgot your password?": this account has no mailbox, and nothing is sent by email.
-This is a normal account (Pro plan), not an unlimited one. It has 20 credits. A video of up to 1 minute costs 1 credit. Two sample videos are already in the Videos tab.
+This is a normal account on our top plan (Max), so every feature is unlocked: 4K, videos up to 12 minutes, premium looks, custom watermark, priority queue. It is not an unlimited account. It has 20 credits. A video of up to 1 minute costs 1 credit (4K costs 3 credits a minute). Two sample videos are already in the Videos tab.
 To test: tap the round "New video" button at the bottom right, type "A short video about how rainbows form", tap "Create". The first time you are asked to agree to AI data use: tap "Agree and continue". The video appears in the Videos tab in about 4 minutes for a 30 second video.
 Report a video: open a finished video, tap the "More" button (three dots), tap "Report this video".
 Delete the account: tap the round button at the top right with the letter R (Settings), then "Delete my account...", type DELETE and tap "Delete my account". You may be asked to sign in again first, with the same email and password.
 No two-factor step, no phone number, no one-time code is needed.
 ----8<----
 
-What changed from the first draft (it did not match the app): the new-video button is a round button with a play and sparkle icon named "New video", not a plus; the account entry is the Settings button at the top right (it shows the first letter of the email), not a "profile button", and the row says "Delete my account..." and asks you to type DELETE; the sign-in page has "Email address", "Password" and "Sign in". Measured on QA, 30 Nov 2026: two 30 second sample videos took 3.9 and 4.1 minutes from Create to ready (Real look, 1080p), at USD 0.056 and 0.046 of cost.
+What changed from the first draft (it did not match the app): the new-video button is a round button with a play and sparkle icon named "New video", not a plus; the account entry is the Settings button at the top right (it shows the first letter of the email), not a "profile button", and the row says "Delete my account..." and asks you to type DELETE; the sign-in page has "Email address", "Password" and "Sign in". The account was moved from Pro to Max on 1 Dec 2026 because Google asks the owner to certify that the sign-in gives access to all features including paid content. Measured on QA, 30 Nov 2026: two 30 second sample videos took 3.9 and 4.1 minutes from Create to ready (Real look, 1080p), at USD 0.056 and 0.046 of cost.
 
 Why: sign-in `strings`, `SignInScreen.kt`. Use the same account on the Pre-launch report. Prerequisite for the production listing: the production backend and the same account on prod.
+
+Play Console, "Any other information" (500 characters at most; paste with the instructions above):
+
+----8<----
+The sign-in is a normal customer account on our top plan (Max): it has every paid feature (4K, videos up to 12 minutes, premium looks, custom watermark, priority queue) with 20 credits, so nothing is locked. It is not an unlimited or staff account. No mailbox, 2FA, phone number or code is needed; password reset by email is not available for it. Two sample videos are already inside.
+----8<----
 
 ### Foreground service declarations
 
