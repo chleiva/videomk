@@ -99,6 +99,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     plan = awsio.get_json(item["plan_key"])
     if plan.get("legit") is not True:
         return json_response(409, {"message": i18n.t("edit.nothing", i18n.pick_locale(event))})
+    if plan.get("kind") == "recording":   # R314: a recording-led video has a spine and layers, not scenes: the scene editor cannot open it (slice 1)
+        return json_response(409, {"code": "not_editable", "message": i18n.t("edit.recording", i18n.pick_locale(event))})
 
     state = item.get("edit_state")
     if state == "RENDERING" and time.time() - float(item.get("edit_started_at") or 0) > STALE_EDIT_S:

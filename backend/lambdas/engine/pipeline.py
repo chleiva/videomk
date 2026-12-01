@@ -26,11 +26,20 @@ def render_chunk(
     *,
     draft: bool = False,
     clip_loader: Optional[Callable[[str], Any]] = None,
+    recording_source: Optional[Callable[[Dict[str, Any]], str]] = None,
 ) -> Dict[str, Any]:
     """Render frames [f0, f1) of `timeline` into a TS segment whose timestamps start at 0.
 
     Every segment starts on an IDR frame (fresh encoder), so segments of any length concatenate with `-c copy`.
+    A recording chunk (R314, `timeline["kind"] == "recording"`) is cut from the original by one ffmpeg command instead of being drawn here (engine/recording_render.py):
+    `recording_source(source)` says where ffmpeg reads the original (a signed link; a local path on a laptop).
     """
+    if timeline.get("kind") == "recording":
+        from . import recording_render
+
+        if recording_source is None:
+            raise ValueError("a recording chunk needs recording_source")
+        return recording_render.render_chunk(timeline, f0, f1, out_path, source=recording_source(recording_render.scene_source(timeline, timeline["scenes"][0])), draft=draft)
     r = Renderer(timeline, image_loader, draft=draft, clip_loader=clip_loader)
     gop = r.fps * GOP_SECONDS
     enc = media.encode_settings(r.out_w, r.out_h, draft)   # 720p/1080p: CRF 20 veryfast (draft: CRF 28 ultrafast), as always; 4K: docs/FOUR_K.md
@@ -69,8 +78,17 @@ def make_audio(
     music_volume: float = 0.2,
     track_loader: Optional[Callable[[str], Any]] = None,
     clip_audio_loader: Optional[Callable[[str], Any]] = None,
+    recording_source: Optional[Callable[[Dict[str, Any]], str]] = None,
 ) -> None:
-    """Narration (placed per scene) + music (a library recording, if any) + sfx + the person's own clips' sound (ducked under the narration) -> AAC."""
+    """Narration (placed per scene) + music (a library recording, if any) + sfx + the person's own clips' sound (ducked under the narration) -> AAC.
+    A recording-led timeline (R314): the person's own sound, one continuous cut along the spine, levelled like this mix and nothing added (engine/recording_render.make_audio)."""
+    if timeline.get("kind") == "recording":
+        from . import recording_render
+
+        if recording_source is None:
+            raise ValueError("a recording timeline needs recording_source")
+        recording_render.make_audio(timeline, out_path, source_of=recording_source, lufs=TARGET_LUFS)
+        return
     duration = float(timeline["duration"])
     with tempfile.TemporaryDirectory() as tmp:
         beats = [

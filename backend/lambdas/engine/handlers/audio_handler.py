@@ -22,6 +22,14 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id, rev = str(event["video_id"]), int(event.get("rev", 1))
     pfx = awsio.prefix(video_id)
     tl = awsio.get_json(event["timeline_key"])
+    if tl.get("kind") == "recording":   # R314: the person's own sound, one continuous cut of the original along the spine (engine/recording_render.make_audio); no narration, music or effects
+        from .. import recording_render
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "mix.m4a")
+            pipeline.make_audio(tl, [], out, recording_source=lambda src: recording_render.source_url(src, video_id))
+            key = f"{pfx}audio/mix_r{rev}_{event.get('mode', 'final')}.m4a"
+            awsio.upload(out, key, "audio/mp4", working=True)
+        return {"key": key}
     prefix_audio = pfx + "audio/"
     keys = [sc.get("audio_key") for sc in tl["scenes"]]
     spoken = [k for k in keys if k is not None]   # silent beats have none

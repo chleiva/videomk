@@ -1,0 +1,1037 @@
+"""Recording-led videos, the render half (R314 slice 1). Design: docs/RECORDING_LED_EDIT_ANALYSIS_2026-12-01.md (4b, 4c); the contract this module implements and every
+decision below: docs/RECORDING_LED_SLICE1_RENDER.md.
+
+A plan with `kind == "recording"` keeps a person's own recording as the video: the whole picture, their own voice, subtitles burned in, no narration. Nothing here is used for any other plan.
+
+  timeline   `build_timeline(plan)`: the spine (which part of which source plays when) is cut into `recording` scenes of about 10 s, one scene = one render chunk; the caption cues become
+             pages (what is on screen at once) with the engine's own pagination and a two-line limit.
+  picture    `render_chunk`: ONE ffmpeg command per chunk, straight from the original in S3 (a signed link, ranged reads, nothing downloaded): seek, rotation, fit to the frame, constant
+             30 fps, HDR to SDR when the source is HDR, the caption strip on top, and the encoder arguments of every other segment (`media.segment_encoder_args`), so the final stage
+             joins these segments with the Python-drawn ones by stream copy. The picture is never decoded into Python and is encoded once.
+  subtitles  `CaptionStrip`: transparent frames of the caption band, drawn by the engine's own caption code (`scenes/captions.draw_captions`: same font, box, safe area and word highlight),
+             piped to the same ffmpeg command and laid on the picture with `overlay`. The caption code draws on an opaque canvas, so each distinct state is drawn twice (on black and on
+             white) and the alpha is worked out from the difference; only frames where the caption changes are drawn.
+  sound      `make_audio`: one continuous cut of the source that follows the spine (no fades at chunk joins, no ducking, no narration, no music), levelled to the same loudness target,
+             sample rate and bitrate as the final mix of every other video.
+  cover      `cover_art`: a frame of the recording (never the "unknown scene" card the frame renderer would draw).
+
+Pure functions take everything as arguments; the functions that run ffmpeg take the place the source is read from (`source_url`: a signed https link, or a local path in tests).
+"""
+import dataclasses
+import hashlib
+import io
+import json
+import logging
+import math
+import os
+import re
+import subprocess
+import tempfile
+from functools import lru_cache
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+
+import numpy as np
+from PIL import Image
+
+from . import media
+from .canvas import Canvas
+from .easing import ease_out_cubic, progress
+from .frame import Frame
+from .scenes import captions as cap_mod
+from .theme import get_theme
+
+log = logging.getLogger(__name__)
+
+KIND = "recording"                 # plan["kind"] and timeline["kind"]
+SCENE_TYPE = "recording"           # the type of a spine scene in the timeline (the frame renderer has no such scene: these chunks never reach it)
+RECORDING_VERSION = "1"            # bump when a recording chunk's pixels change: every cached recording segment is then made again
+FPS = 30
+CHUNK_S = float(os.environ.get("RECORDING_CHUNK_SECONDS", "10"))        # one render chunk of the spine (the fan-out renders them in parallel)
+CHUNK_S_4K = float(os.environ.get("RECORDING_CHUNK_SECONDS_4K", "6"))   # a 4K output: shorter chunks, like every other 4K video (docs/FOUR_K.md)
+MIN_TAIL_S = 4.0                   # a last piece shorter than this joins the chunk before it (no sliver chunk)
+OUTRO_FADE_S = 0.7                 # the picture leaves on the closing fade of every video (renderer.OUTRO_FADE_S; the watermark's envelope and the closing card count on it)
+SOURCE_URL_S = 3600                # how long a signed link to the original is good for (one chunk takes well under a minute)
+CHUNK_TIMEOUT_S = int(os.environ.get("RECORDING_CHUNK_TIMEOUT_S", "540"))   # under the render function's 10 minutes
+AUDIO_TIMEOUT_S = int(os.environ.get("RECORDING_AUDIO_TIMEOUT_S", "270"))   # under the audio function's 5 minutes
+
+# How the picture is fitted to the frame: the rule own clips follow today (common/vidup.placement_rule, lifted here because common/vidup imports the whole account layer).
+MAX_UPSCALE = 1.5      # never enlarged more than this
+MAX_CROP_LOSS = 0.35   # filling the frame may crop at most this share of the picture; else it is shown whole over a blurred copy of itself
+FIT_BOX = (0.90, 0.94)  # the share of the frame a picture shown whole may take (scenes/viz_scenes._contained_image)
+FIT_DARKEN = 0.45       # the blurred copy behind it is darkened to this (same place)
+
+# Captions
+APPEAR_LEAD_S = 0.08    # a caption page starts to appear this long before its first word (scenes/captions._active_page)
+PAGE_HOLD_S = 0.35      # a page stays this long after its last word when nothing follows
+PAGE_FADE_S = 0.12      # and leaves over this long (the engine's captions never had to leave: a scene change removed them)
+MIN_PAGE_S = 0.7        # a page of a cue without word times is shown at least this long when the cue allows it
+MAX_LINES = 2           # lines of a page on every shape (today's limit on 9:16; long cues are split in time)
+MIN_SHRINK = 0.8        # a page is split in time before its type would go under this share of the normal size (today's own floor is 34 design px, 59 % on 9:16)
+WRAP_SLACK = 0.97       # pages are fitted to a slightly narrower line than the drawer uses, so a draft (no supersampling) wraps the same way
+
+_LIB_KEY = re.compile(r"^v/([A-Za-z0-9-]{1,64})/(?:[0-9a-f]{16}/original\.(?:mp4|mov|webm)|[0-9a-f]{16}\.mp4)$")   # a library original (lv/library_source.KEY)
+_CTRL = re.compile(r"[\x00-\x1f\x7f​-‏ - ﻿]")
+
+
+class RecordingError(ValueError):
+    """A recording plan or timeline that cannot be rendered (bad source, empty spine)."""
+
+
+def is_recording(doc: Any) -> bool:
+    """A plan or a timeline of a recording-led video."""
+    return isinstance(doc, dict) and doc.get("kind") == KIND
+
+
+# ============================================================================= sources
+def media_bucket() -> str:
+    return os.environ.get("MEDIA_BUCKET", "")
+
+
+def source_ref(src: Dict[str, Any], video_id: str = "", user_id: str = "") -> Tuple[str, str]:
+    """(bucket, key) of a source, checked: the timeline is data we wrote, but a path is never trusted. Allowed: a library original (`v/<user>/<id>/original.<ext>` in MEDIA_BUCKET,
+    the person's own prefix when `user_id` is known) and a file under the video's own working prefix in the assets bucket."""
+    from . import awsio
+
+    s3 = src.get("s3") if isinstance(src.get("s3"), dict) else {}
+    bucket, key = str(s3.get("bucket") or ""), str(s3.get("key") or "")
+    if not bucket or not key or ".." in key or key.startswith("/"):
+        raise RecordingError("recording source without a valid place")
+    m = _LIB_KEY.match(key)
+    if media_bucket() and bucket == media_bucket() and m and (not user_id or m.group(1) == user_id):
+        return bucket, key
+    if video_id and bucket == awsio.bucket() and key.startswith(awsio.prefix(video_id)):
+        return bucket, key
+    raise RecordingError("recording source outside the allowed places")
+
+
+def source_url(src: Dict[str, Any], video_id: str = "", user_id: str = "") -> str:
+    """A signed link ffmpeg reads the original through (ranged requests; made with the function's own role)."""
+    from . import awsio
+
+    bucket, key = source_ref(src, video_id, user_id)
+    return awsio.presign(key, bkt=bucket, expires=SOURCE_URL_S)
+
+
+def is_url(src: Any) -> bool:
+    return str(src).startswith("https://")
+
+
+def _ca_file() -> Optional[str]:
+    """The layer's static ffmpeg does not know where root certificates are: the bundle that ships with botocore is handed to it (the long-video package does the same, lv/media.py)."""
+    env = os.environ.get("RECORDING_CA_FILE")
+    if env and os.path.exists(env):
+        return env
+    try:
+        import botocore
+
+        p = os.path.join(os.path.dirname(botocore.__file__), "cacert.pem")
+        return p if os.path.exists(p) else None
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def input_args(src: str) -> List[str]:
+    """What goes in front of `-i <src>`: for a signed link, https only, a network timeout and the certificate bundle; nothing for a local file."""
+    if not is_url(src):
+        return []
+    ca = _ca_file()
+    return ["-protocol_whitelist", "https,tcp,tls,crypto", "-rw_timeout", "30000000", *(["-ca_file", ca] if ca else [])]
+
+
+_STREAM = re.compile(r"Stream #\S+.*?Video:\s*[A-Za-z0-9_]+[^,]*,\s*([a-z0-9]+)\s*(?:\(([^)]*)\))?")
+_NAMES = ("bt709", "bt470bg", "smpte170m", "bt2020nc", "bt2020c", "bt2020", "smpte2084", "arib-std-b67", "smpte240m", "bt470m", "gbr", "fcc", "ycgco", "iec61966-2-1", "smpte432", "unknown")
+
+
+def parse_color(text: str) -> Dict[str, Any]:
+    """{pix_fmt, range, matrix, primaries, transfer} of the first video stream, from the text `ffmpeg -i` prints (`yuv420p10le(tv, bt2020nc/bt2020/smpte2084, progressive)`).
+    A part the text does not name is absent."""
+    line = next((ln for ln in text.splitlines() if "Video:" in ln and "Stream #" in ln), "")
+    m = _STREAM.search(line)
+    if not m:
+        return {}
+    out: Dict[str, Any] = {"pix_fmt": m.group(1)}
+    for part in [p.strip() for p in (m.group(2) or "").split(",")]:
+        if part in ("tv", "pc"):
+            out["range"] = part
+        elif "/" in part:
+            bits = part.split("/")
+            if len(bits) == 3:
+                out["matrix"], out["primaries"], out["transfer"] = bits
+        elif part in _NAMES:   # one name: the three are the same
+            out["matrix"] = out["primaries"] = out["transfer"] = part
+    return out
+
+
+def probe(src: str, timeout: int = 25) -> Optional[Dict[str, Any]]:
+    """The facts of a source ffmpeg itself reports (the layer has no ffprobe): {w, h (as shown, after rotation), rotation, fps, duration, has_audio, color: parse_color}. None when it
+    cannot be read: the caller then keeps the facts the plan carries. Never raises."""
+    try:
+        from common import ffmpeg_tools
+
+        proc = subprocess.run([media.ffmpeg_bin(), "-hide_banner", "-nostdin", *input_args(src), "-i", src], capture_output=True, timeout=timeout)
+        text = proc.stderr.decode("utf-8", "replace")
+        facts = ffmpeg_tools.parse_ffmpeg_text(text)
+        v = facts.get("video")
+        if not v or not v.get("w") or not v.get("h"):
+            return None
+        return {"w": int(v["w"]), "h": int(v["h"]), "rotation": int(v.get("rotation") or 0), "fps": float(v.get("fps") or 0.0), "duration": float(facts.get("duration") or 0.0),
+                "has_audio": bool(facts.get("audio")), "color": parse_color(text)}
+    except Exception:   # noqa: BLE001
+        log.warning("RECORDING_PROBE_FAILED", exc_info=True)
+        return None
+
+
+def color_plan(color: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What the picture needs before it is an 8-bit SDR BT.709 frame like every other segment: {"hdr": "pq" | "hlg" | None, "matrix": "bt601" | "bt2020" | None, "full": bool}.
+      hdr     HDR10 / HDR10+ (smpte2084) or HLG, also Dolby Vision 8.4 from an iPhone (arib-std-b67): tone-mapped to SDR (`_sdr_chain`);
+      matrix  an SDR picture coded with another matrix than BT.709 (many Android phones write BT.601): converted, or its colours would be read wrongly;
+      full    full-range values (`pc`): brought to the limited range every other segment has."""
+    c = color or {}
+    tr = str(c.get("transfer") or "")
+    hdr = "pq" if tr == "smpte2084" else "hlg" if tr == "arib-std-b67" else None
+    mx = str(c.get("matrix") or "")
+    matrix = None if hdr else "bt601" if mx in ("bt470bg", "smpte170m") else "bt2020" if mx.startswith("bt2020") else None
+    return {"hdr": hdr, "matrix": matrix, "full": c.get("range") == "pc" or str(c.get("pix_fmt") or "").startswith("yuvj")}
+
+
+def placement(cw: int, ch: int, fw: int, fh: int) -> str:
+    """"fill" (the picture covers the frame, cropped to its shape) or "fit" (the whole picture over a blurred copy of itself): the rule of own clips (common/vidup.placement_rule).
+    A picture too small to fill the frame within 1.5x is never blown up: it is shown whole, enlarged at most 1.5x (own clips call this case `card`; a recording has no scene behind it)."""
+    if cw <= 0 or ch <= 0:
+        return "fill"
+    cover = max(fw / cw, fh / ch)
+    loss = 1.0 - min((cw / ch) / (fw / fh), (fw / fh) / (cw / ch))
+    return "fill" if cover <= MAX_UPSCALE and loss <= MAX_CROP_LOSS else "fit"
+
+
+# ============================================================================= the spine and its time mapping
+def clean_sources(plan: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    out: Dict[str, Dict[str, Any]] = {}
+    for s in plan.get("sources") or []:
+        if not isinstance(s, dict) or not s.get("id"):
+            raise RecordingError("recording source without an id")
+        s3 = s.get("s3") if isinstance(s.get("s3"), dict) else {}
+        out[str(s["id"])] = {"id": str(s["id"]), "s3": {"bucket": str(s3.get("bucket") or ""), "key": str(s3.get("key") or "")}, "duration": float(s.get("duration") or 0.0),
+                             "w": int(s.get("w") or 0), "h": int(s.get("h") or 0), "rotation": int(s.get("rotation") or 0), "has_audio": bool(s.get("has_audio", True)),
+                             **({"language": str(s["language"])} if s.get("language") else {}), **({"color": dict(s["color"])} if isinstance(s.get("color"), dict) else {})}
+    if not out:
+        raise RecordingError("recording plan without sources")
+    return out
+
+
+def quantize_spine(spine: Sequence[Dict[str, Any]], sources: Dict[str, Dict[str, Any]], fps: int = FPS) -> List[Dict[str, Any]]:
+    """The spine on the frame grid: every entry a whole number of frames (rounded DOWN, so nothing past its end is read), output times recomputed from the frame counts, so entries
+    are contiguous and the video's frames sum exactly. An entry is clipped to its source's length. -> [{src, src_start, src_end, f0, frames, out_start, out_end}]"""
+    out: List[Dict[str, Any]] = []
+    f = 0
+    for e in spine or []:
+        sid = str(e.get("src") or "")
+        if sid not in sources:
+            raise RecordingError(f"spine entry of an unknown source {sid!r}")
+        a, b = max(0.0, float(e["src_start"])), float(e["src_end"])
+        length = float(sources[sid].get("duration") or 0.0)
+        if length > 0:
+            b = min(b, length)
+        n = int((b - a) * fps + 1e-6)
+        if n < 1:
+            continue
+        out.append({"src": sid, "src_start": round(a, 6), "src_end": round(a + n / fps, 6), "f0": f, "frames": n, "out_start": round(f / fps, 6), "out_end": round((f + n) / fps, 6)})
+        f += n
+    if not out:
+        raise RecordingError("recording plan with an empty spine")
+    return out
+
+
+def src_time(spine: Sequence[Dict[str, Any]], t_out: float) -> Tuple[str, float]:
+    """Output seconds -> (source id, seconds in that source). Before the start: the start; past the end: the end of the last entry."""
+    for e in spine:
+        if t_out < float(e["out_end"]):
+            return str(e["src"]), float(e["src_start"]) + max(0.0, t_out - float(e["out_start"]))
+    last = spine[-1]
+    return str(last["src"]), float(last["src_end"])
+
+
+def out_time(spine: Sequence[Dict[str, Any]], src: str, t_src: float) -> Optional[float]:
+    """(source id, seconds in that source) -> output seconds, or None when that moment was cut away. A moment kept more than once: its first appearance."""
+    for e in spine:
+        if str(e["src"]) == src and float(e["src_start"]) <= t_src < float(e["src_end"]):
+            return float(e["out_start"]) + (t_src - float(e["src_start"]))
+    return None
+
+
+def retime(t: float, planned: Sequence[Dict[str, Any]], spine: Sequence[Dict[str, Any]]) -> float:
+    """An output time written against the plan's own spine (`planned`: its out_start / out_end as the plan half wrote them) on the frame-quantized `spine` this module renders.
+    One entry that starts at 0 is the identity; with trims (later slices) every layer follows the cuts without knowing them."""
+    if not planned:
+        return float(t)
+    k = len(planned) - 1
+    for i, e in enumerate(planned):
+        if t < float(e.get("out_end", 0.0)):
+            k = i
+            break
+    if k >= len(spine):
+        return float(spine[-1]["out_end"])
+    off = max(0.0, float(t) - float(planned[k].get("out_start", 0.0)))
+    return min(float(spine[k]["out_start"]) + off, float(spine[k]["out_end"]) if k < len(spine) - 1 else float(spine[k]["out_end"]) + 1e9)
+
+
+# ============================================================================= caption pages
+def _clean_text(s: Any) -> str:
+    return " ".join(_CTRL.sub(" ", str(s or "")).split())
+
+
+def _measure_canvas() -> Canvas:
+    return Canvas(8, 8, ss=2)   # only measures: the size of the final render's supersampling, so pages wrap as they will be drawn
+
+
+def _layout(cv: Canvas, frame: Frame, text: str) -> Tuple[List[str], float, float]:
+    """(lines, type size, line width) exactly as `draw_captions` lays a page out (its own shrink loop included)."""
+    cap = frame.caption
+    width = (cap["max_w"] - 64 if not frame.landscape else cap["max_w"]) * WRAP_SLACK
+    size = float(cap["size"])
+    lines = cv.wrap(text, "semibold", size, width)
+    while not frame.landscape and len(lines) > cap["max_lines"] and size > 34:
+        size -= 2
+        lines = cv.wrap(text, "semibold", size, width)
+    return lines, size, width
+
+
+def page_fits(cv: Canvas, frame: Frame, words: Sequence[Sequence[Any]]) -> bool:
+    """A page fits when the drawer shows it in at most two lines, not under MIN_SHRINK of the normal size, and no line is wider than the caption box."""
+    lines, size, width = _layout(cv, frame, " ".join(str(w[0]) for w in words))
+    return len(lines) <= MAX_LINES and size >= float(frame.caption["size"]) * MIN_SHRINK and all(cv.measure(ln, "semibold", size) <= width for ln in lines)
+
+
+def _split_token(cv: Canvas, frame: Frame, tok: str) -> List[str]:
+    """A single word wider than the caption box (a link, a long compound) in pieces that fit: it can never push the box out of the safe area."""
+    cap = frame.caption
+    width = (cap["max_w"] - 64 if not frame.landscape else cap["max_w"]) * WRAP_SLACK
+    size = float(cap["size"])   # the normal size: the drawer makes type smaller only for a third line, never for a wide one
+    if cv.measure(tok, "semibold", size) <= width:
+        return [tok]
+    out, cur = [], ""
+    for ch in tok:
+        if cur and cv.measure(cur + ch, "semibold", size) > width:
+            cut = cur.rfind("-", 0, len(cur) - 1) + 1   # after a hyphen when the piece has one, else where the line is full
+            if cut > 1:
+                out.append(cur[:cut])
+                cur = cur[cut:] + ch
+            else:
+                out.append(cur)
+                cur = ch
+        else:
+            cur += ch
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _tokens(cv: Canvas, frame: Frame, words: Sequence[Sequence[Any]]) -> List[List[Any]]:
+    """Clean [text, t0, t1] tokens: no empty ones, none with a space inside (the drawer pairs tokens and times by position), none wider than the box."""
+    out: List[List[Any]] = []
+    for w in words:
+        text = _clean_text(w[0])
+        if not text:
+            continue
+        t0, t1 = float(w[1]), float(w[2])
+        bits = [p for tok in text.split() for p in _split_token(cv, frame, tok)]
+        total = sum(len(b) for b in bits) or 1
+        a = t0
+        for b in bits:
+            d = (t1 - t0) * len(b) / total
+            out.append([b, round(a, 3), round(a + d, 3)])
+            a += d
+    return out
+
+
+def _fit_pages(cv: Canvas, frame: Frame, page: List[List[Any]], max_words: int) -> List[List[List[Any]]]:
+    """`page` as pages the drawer shows whole: each fits (`page_fits`) and is one page of the engine's own pagination, so `draw_captions` never pages it again. A page that does not
+    fit is filled again word by word: each new page takes as many words as fit, so no page is left with a stray word."""
+    if not page:
+        return []
+    if page_fits(cv, frame, page) or len(page) == 1:
+        again = cap_mod.paginate(page, max_words)
+        if len(again) <= 1:
+            return [page]
+        return [q for p in again for q in _fit_pages(cv, frame, list(p), max_words)]
+    out: List[List[List[Any]]] = []
+    cur: List[List[Any]] = []
+    for w in page:
+        if cur and not page_fits(cv, frame, cur + [w]):
+            out.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        out.append(cur)
+    for i in range(len(out) - 1, 0, -1):   # a page left with one word (the end of a long one) takes the word before it, when both pages still fit: no page that flashes by
+        while len(out[i]) == 1 and len(out[i - 1]) >= 2 and page_fits(cv, frame, [out[i - 1][-1]] + out[i]):
+            out[i].insert(0, out[i - 1].pop())
+    if len(out) <= 1:   # cannot happen (a page that does not fit has two words or more and each word fits alone); never loop
+        return out
+    return [q for p in out for q in _fit_pages(cv, frame, p, max_words)]
+
+
+def caption_pages(captions: Optional[Dict[str, Any]], frame: Frame, duration: float, planned: Sequence[Dict[str, Any]] = (), spine: Sequence[Dict[str, Any]] = ()) -> List[Dict[str, Any]]:
+    """The cues of `plan["layers"]["captions"]` as the pages the strip shows: [{t0, t1, words: [[text, start, end], ...]}] in OUTPUT seconds, in order, never overlapping.
+      a cue with `words` (the spoken language): pages by the engine's own pagination, each word lit while it is spoken;
+      a cue without (a translation): its text in pages that share the cue's time by their length, every word in the plain colour (words do not map across languages).
+    A page never has more than two lines and never leaves the caption box: a long cue is split in time."""
+    cues = [c for c in ((captions or {}).get("cues") or []) if isinstance(c, dict) and _clean_text(c.get("text"))]
+    if not cues:
+        return []
+    cv = _measure_canvas()
+    max_words = int(frame.caption["words"])
+    fix = (lambda t: retime(float(t), planned, spine)) if planned and spine else (lambda t: float(t))
+    cues = sorted(cues, key=lambda c: float(c.get("t0") or 0.0))
+    raw: List[Dict[str, Any]] = []   # pages before their leaving times are settled: {t0, last (end of the last word), end (the cue's end when this is its last page), words}
+    for i, c in enumerate(cues):
+        c0, c1 = max(0.0, fix(c.get("t0") or 0.0)), min(float(duration), fix(c.get("t1") or 0.0))
+        if i + 1 < len(cues):
+            c1 = min(c1, max(c0, fix(cues[i + 1].get("t0") or 0.0)))   # cues never overlap: the next one wins
+        if c1 - c0 < 0.05 or c0 >= duration:
+            continue
+        timed = [w for w in (c.get("words") or []) if isinstance(w, (list, tuple)) and len(w) >= 3] if (captions or {}).get("from") != "translation" else []
+        if timed:
+            toks = _tokens(cv, frame, [[w[0], min(max(fix(w[1]), c0), c1), min(max(fix(w[2]), c0), c1)] for w in timed])
+            pages = [q for p in cap_mod.paginate(toks, max_words) for q in _fit_pages(cv, frame, list(p), max_words)]
+            for j, pg in enumerate(pages):
+                raw.append({"t0": float(pg[0][1]), "last": float(pg[-1][2]), "end": c1 if j == len(pages) - 1 else float(pg[-1][2]), "words": pg})
+            continue
+        toks = _tokens(cv, frame, [[t, 0.0, 0.0] for t in _clean_text(c.get("text")).split()])
+        pages = [q for p in cap_mod.paginate(toks, max_words) for q in _fit_pages(cv, frame, list(p), max_words)]
+        if not pages:
+            continue
+        weights = [sum(len(str(w[0])) + 1 for w in pg) for pg in pages]
+        span, total = c1 - c0, float(sum(weights))
+        floor = min(MIN_PAGE_S, span / len(pages))   # every page gets its minimum first; the rest of the cue is shared by length
+        a = c0
+        for pg, wt in zip(pages, weights):
+            d = floor + (span - floor * len(pages)) * wt / total
+            # a word of a page without word times is "already spoken" from the page's first frame: its end lies before its start, so the drawer gives it the plain colour at once
+            raw.append({"t0": a, "last": a + d, "end": a + d, "words": [[w[0], round(a, 3), round(a - 1.0, 3)] for w in pg], "static": True})
+            a += d
+    raw.sort(key=lambda p: p["t0"])
+    out: List[Dict[str, Any]] = []
+    for i, p in enumerate(raw):
+        nxt = raw[i + 1]["t0"] - APPEAR_LEAD_S if i + 1 < len(raw) else float("inf")
+        t1 = p["end"] if p.get("static") else max(p["last"], p["end"]) + PAGE_HOLD_S
+        t1 = min(t1, nxt, float(duration))
+        if t1 - p["t0"] < 1.0 / FPS:   # no frame to show it on (two cues on top of each other): nothing shorter is ever dropped
+            continue
+        out.append({"t0": round(p["t0"], 3), "t1": round(t1, 3), "words": p["words"]})
+    return out
+
+
+# ============================================================================= the timeline of a recording plan
+def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width: int = 1920, height: int = 1080, frame: Optional[Dict[str, Any]] = None,
+                   probe_fn: Optional[Callable[[Dict[str, Any]], Optional[Dict[str, Any]]]] = None) -> Dict[str, Any]:
+    """A recording plan -> its timeline. Same top-level keys as a beat timeline (the later stages read them), `kind: "recording"`, and `recording`: {sources, spine, captions}.
+    The scenes are the spine cut into pieces of about CHUNK_S seconds (never across a cut): one scene is one render chunk. `probe_fn(source)` (optional): what ffmpeg itself says about
+    a source (`probe`); it corrects the size, rotation and sound flag the plan carries and adds the colour facts (HDR, matrix, range) when the plan has none."""
+    from .timeline import plan_watermark
+
+    if not is_recording(plan):
+        raise RecordingError("not a recording plan")
+    if int(fps) != FPS:
+        raise RecordingError("a recording timeline is 30 fps")
+    sources = clean_sources(plan)
+    for sid, s in sources.items():
+        got = probe_fn(s) if probe_fn is not None and not s.get("color") else None
+        if got:
+            s.update({"w": got["w"], "h": got["h"], "rotation": got["rotation"], "has_audio": bool(got["has_audio"]), "color": got.get("color") or {}})
+            if got.get("duration"):
+                s["duration"] = min(s["duration"], float(got["duration"])) if s["duration"] > 0 else float(got["duration"])
+            s["probed"] = True
+    planned = [e for e in (plan.get("spine") or []) if isinstance(e, dict)]
+    spine = quantize_spine(planned, sources, fps)
+    total_frames = spine[-1]["f0"] + spine[-1]["frames"]
+    duration = total_frames / fps
+    fr = Frame.parse((frame or {}).get("aspect"), (frame or {}).get("resolution")) if isinstance(frame, dict) and frame.get("aspect") else Frame.from_size(int(width), int(height))
+    chunk_s = CHUNK_S_4K if fr.scale_factor > 1.0 else CHUNK_S
+    scenes: List[Dict[str, Any]] = []
+    for e in spine:
+        src = sources[e["src"]]
+        fit = placement(src["w"], src["h"], int(width), int(height))
+        cp = color_plan(src.get("color"))
+        step = max(1, int(round(chunk_s * fps)))
+        n = e["frames"]
+        cuts = list(range(0, n, step))
+        if len(cuts) > 1 and n - cuts[-1] < MIN_TAIL_S * fps:
+            cuts.pop()   # the last piece is short: it joins the one before
+        for j, a in enumerate(cuts):
+            b = cuts[j + 1] if j + 1 < len(cuts) else n
+            f0 = e["f0"] + a
+            scenes.append({
+                "id": f"rec{len(scenes) + 1:04d}", "type": SCENE_TYPE, "start": round(f0 / fps, 6), "duration": round((b - a) / fps, 6),
+                "props": {"src": e["src"], "src_start": round(e["src_start"] + a / fps, 6), "frames": b - a, "fit": fit, **({"hdr": cp["hdr"]} if cp["hdr"] else {}),
+                          **({"matrix": cp["matrix"]} if cp["matrix"] else {}), **({"full": True} if cp["full"] else {})},
+                "words": [], "audio_key": None, "silent": True, "narration_offset": 0.0, "cues": [], "transition": "none",
+            })
+    layers = plan.get("layers") if isinstance(plan.get("layers"), dict) else {}
+    caps = layers.get("captions") if isinstance(layers.get("captions"), dict) else None
+    pages = caption_pages(caps, fr, duration, planned, spine)
+    wm = plan_watermark(plan, scenes, duration)   # the mark is a final layer (engine/final_stage.py): the timeline only carries the option through
+    return {
+        "music": None,   # slice 1: no music under a person's own voice (plan["layers"]["music"] is for a later slice)
+        "version": 2, "kind": KIND, "video_id": video_id, "fps": fps, "width": int(width), "height": int(height),
+        "theme": plan.get("theme", "midnight"), "mood": plan.get("mood", "calm"),
+        "captions": bool(pages),
+        "language": str(plan.get("language") or (caps or {}).get("language") or "en"),
+        "sync": {"items": 0, "anchored": 0, "aligned_beats": 0},
+        "duration": round(duration, 6), "intro_s": 0.0, "outro_s": 0.0,
+        "scenes": scenes, "chapters": [], "title": plan.get("title", ""),
+        "recording": {"sources": sources, "spine": spine,
+                      "captions": {"language": str((caps or {}).get("language") or ""), "from": str((caps or {}).get("from") or ""), "pages": pages}},
+        **({"note": str(plan["note"])} if plan.get("note") else {}),
+        **({"watermark": wm} if wm else {}),
+    }
+
+
+def _pages_in(pages: Sequence[Dict[str, Any]], a: float, b: float) -> List[Dict[str, Any]]:
+    """The pages that can be visible in [a, b) (a page starts to appear APPEAR_LEAD_S before its first word)."""
+    return [p for p in pages if float(p["t0"]) - APPEAR_LEAD_S < b and float(p["t1"]) > a]
+
+
+def chunk_plan(timeline: Dict[str, Any], draft: bool = False) -> List[Dict[str, Any]]:
+    """The render chunks of a recording timeline: one per scene, in the shape `timeline.chunk_plan` gives ({k, lo, hi, frames, hash, draft}). The hash names the chunk by its content
+    (the source, where it starts, how it is fitted, the caption pages over it, the look, whether it ends the video): position in the video is not part of it."""
+    scenes = timeline["scenes"]
+    rec = timeline.get("recording") or {}
+    pages = (rec.get("captions") or {}).get("pages") or []
+    out: List[Dict[str, Any]] = []
+    for i, sc in enumerate(scenes):
+        if sc.get("type") != SCENE_TYPE:
+            raise RecordingError("a recording timeline holds recording scenes only (slice 1)")
+        a, d = float(sc["start"]), float(sc["duration"])
+        src = (rec.get("sources") or {}).get(sc["props"]["src"]) or {}
+        over = [{"t0": round(float(p["t0"]) - a, 3), "t1": round(float(p["t1"]) - a, 3), "words": [[w[0], round(float(w[1]) - a, 3), round(float(w[2]) - a, 3)] for w in p["words"]]}
+                for p in _pages_in(pages, a, a + d)]
+        h = hashlib.sha256(json.dumps({
+            "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
+            "frame": {k: (timeline.get("frame") or {}).get(k) for k in ("aspect", "resolution")},
+            "src": src.get("s3"), "props": sc["props"], "pages": over, "outro": i == len(scenes) - 1,
+        }, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
+        out.append({"k": i, "lo": i, "hi": i + 1, "frames": int(sc["props"]["frames"]), "hash": h, "draft": draft})
+    return out
+
+
+def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]:
+    """What one recording chunk needs, self-contained: the scene, its source, the caption pages over it (in video time) and where the chunk sits in the video."""
+    scenes = timeline["scenes"]
+    if hi != lo + 1:
+        raise RecordingError("a recording chunk is one scene")
+    sc = scenes[lo]
+    rec = timeline.get("recording") or {}
+    a, d = float(sc["start"]), float(sc["duration"])
+    return {
+        "kind": KIND, "video_id": timeline.get("video_id"), "fps": timeline["fps"], "width": timeline["width"], "height": timeline["height"], "theme": timeline.get("theme", "midnight"),
+        "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "scenes": [{**sc, "start": 0.0}], "lead": None,
+        "t0": a, "outro": hi == len(scenes), "duration": d, "total": float(timeline["duration"]),
+        "recording": {"sources": {sc["props"]["src"]: (rec.get("sources") or {}).get(sc["props"]["src"])}, "captions": {"pages": _pages_in((rec.get("captions") or {}).get("pages") or [], a, a + d)}},
+        **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
+    }
+
+
+def scene_source(tl: Dict[str, Any], scene: Dict[str, Any]) -> Dict[str, Any]:
+    src = ((tl.get("recording") or {}).get("sources") or {}).get((scene.get("props") or {}).get("src"))
+    if not isinstance(src, dict):
+        raise RecordingError("recording scene without its source")
+    return src
+
+
+# ============================================================================= the caption strip
+def _frame_of(tl: Dict[str, Any]) -> Frame:
+    fr = tl.get("frame")
+    return Frame.parse(fr.get("aspect"), fr.get("resolution")) if isinstance(fr, dict) and fr.get("aspect") else Frame.from_size(int(tl.get("width", 1920)), int(tl.get("height", 1080)))
+
+
+def _even(v: float) -> int:
+    return int(round(v)) // 2 * 2
+
+
+class CaptionStrip:
+    """Transparent frames of the caption band for one chunk, at the output size, drawn by `draw_captions` itself.
+
+    The band is the part of the frame a caption can touch (its box at two lines, the 14 px it rises while it appears, a margin), across the whole width. `frame_bytes(n)` is the RGBA
+    picture for frame `n` of the chunk; consecutive frames with the same caption state share one drawing (a state changes when a page appears, a word lights up, a page leaves).
+    """
+
+    def __init__(self, tl: Dict[str, Any], pages: Sequence[Dict[str, Any]], out_size: Tuple[int, int], *, t0: float = 0.0, draft: bool = False):
+        self.frame = _frame_of(tl)
+        self.fps = int(tl.get("fps") or FPS)
+        self.theme = get_theme(tl.get("theme", "midnight"))
+        self.t0 = float(t0)
+        self.pages = [p for p in pages if p.get("words")]
+        self.starts = [float(p["t0"]) for p in self.pages]
+        fr, cap = self.frame, self.frame.caption
+        pad_y = cap_mod.PAD_Y if fr.landscape else 20
+        box_h = MAX_LINES * cap["size"] * 1.32 + 2 * pad_y
+        # design rows [top, bottom): multiples of 12, so the band lands on even pixel rows at every output size (720p = 2/3, draft = 1/2, 4K = 2)
+        self.top = int(math.floor((cap["bottom"] - box_h - 6) / 12.0)) * 12
+        bottom = min(fr.H, int(math.ceil((cap["bottom"] + 14 + 4) / 12.0)) * 12)
+        self.band_h = bottom - self.top
+        self.band_frame = dataclasses.replace(fr, caption_bottom=int(cap["bottom"] - self.top))   # the same drawer, on a canvas that is only the band
+        scale = out_size[0] / float(fr.W)
+        self.w = int(out_size[0])
+        self.h = max(2, _even(self.band_h * scale))
+        self.y = max(0, min(_even(self.top * scale), int(out_size[1]) - self.h))
+        self.x = 0
+        self.ss = 1 if draft else (4 if fr.scale_factor > 1.0 else 2)   # as the frame renderer supersamples
+        self.blank = bytes(self.w * self.h * 4)
+        self._cache: Dict[Any, bytes] = {}
+        self.drawn = 0
+        cap_mod._pages_cache.clear()   # the drawer caches its pagination by the identity of the word list: lists of an earlier chunk must never answer for these
+
+    # ----- which state a time is in
+    def _page(self, t: float) -> Optional[int]:
+        chosen = None
+        for i, p in enumerate(self.pages):
+            if t >= float(p["t0"]) - APPEAR_LEAD_S:
+                chosen = i
+            else:
+                break
+        if chosen is None or t >= float(self.pages[chosen]["t1"]):
+            return None
+        return chosen
+
+    def state(self, t: float) -> Optional[Tuple[Any, ...]]:
+        """What the band shows at video time `t`: None (nothing), else (page, how far it has appeared, the state of each word, how far it has left)."""
+        i = self._page(t)
+        if i is None:
+            return None
+        p = self.pages[i]
+        appear = round(ease_out_cubic(progress(t, float(p["t0"]) - APPEAR_LEAD_S, 0.18)), 4)
+        words = tuple(2 if t >= float(w[2]) else 1 if t >= float(w[1]) else 0 for w in p["words"])
+        nxt = float(self.pages[i + 1]["t0"]) - APPEAR_LEAD_S if i + 1 < len(self.pages) else float("inf")
+        leave = 1.0 if nxt - float(p["t1"]) < 0.05 else round(max(0.0, min(1.0, (float(p["t1"]) - t) / PAGE_FADE_S)), 3)   # a page that hands over to the next one does not fade
+        if appear <= 0 or leave <= 0:
+            return None
+        return (i, appear, words, leave)
+
+    # ----- drawing
+    def _draw(self, i: int, t: float, white: bool) -> np.ndarray:
+        cv = Canvas(self.frame.W, self.band_h, ss=self.ss)
+        if white:
+            cv.im.paste((255, 255, 255), (0, 0, cv.im.width, cv.im.height))
+        cap_mod.draw_captions(cv, self.theme, self.pages[i]["words"], t, self.band_frame)
+        if self.ss == 1:
+            im = cv.im if (cv.im.width, cv.im.height) == (self.w, self.h) else cv.im.resize((self.w, self.h), Image.BILINEAR)
+        elif self.frame.scale_factor > 1.0:
+            im = cv.to_rgb((self.w, self.h))
+        else:
+            im = cv.to_rgb()
+            if im.size != (self.w, self.h):
+                im = im.resize((self.w, self.h), Image.LANCZOS)
+        return np.asarray(im, dtype=np.int16)
+
+    def rgba(self, t: float) -> Optional[np.ndarray]:
+        """The band at video time `t` as an (h, w, 4) uint8 array with straight alpha, or None when it is empty. The caption code draws on an opaque canvas, so the page is drawn on
+        black and on white: alpha = 1 - (white - black), colour = black / alpha."""
+        st = self.state(t)
+        if st is None:
+            return None
+        k, w = self._draw(st[0], t, False), self._draw(st[0], t, True)
+        self.drawn += 1
+        alpha = np.clip(255 - (w - k).mean(axis=2), 0, 255)
+        if st[3] < 1.0:
+            alpha = alpha * st[3]
+        a = np.maximum(alpha, 1.0)[..., None]
+        rgb = np.clip(k.astype(np.float32) * 255.0 / a, 0, 255)
+        out = np.empty((self.h, self.w, 4), dtype=np.uint8)
+        out[..., :3] = rgb.astype(np.uint8)
+        out[..., 3] = np.rint(alpha).astype(np.uint8)
+        return out
+
+    def frame_bytes(self, n: int) -> bytes:
+        """Frame `n` of the chunk (video time t0 + n / fps) as raw RGBA bytes."""
+        t = self.t0 + n / float(self.fps)
+        st = self.state(t)
+        if st is None:
+            return self.blank
+        got = self._cache.get(st)
+        if got is None:
+            arr = self.rgba(t)
+            got = arr.tobytes() if arr is not None else self.blank
+            if len(self._cache) > 64:
+                self._cache.clear()
+            self._cache[st] = got
+        return got
+
+    def frames(self, n_frames: int, first: int = 0) -> Iterator[bytes]:
+        for n in range(first, first + n_frames):
+            yield self.frame_bytes(n)
+
+    def any_visible(self, n_frames: int, first: int = 0) -> bool:
+        return any(self.state(self.t0 + n / float(self.fps)) is not None for n in range(first, first + n_frames))
+
+
+# ============================================================================= the ffmpeg command of one chunk
+@lru_cache(maxsize=1)
+def reference_tags() -> Dict[str, str]:
+    """The colour tags a segment of the Python frame renderer carries, read from THIS ffmpeg: two tiny frames go through `media.encode_segment` and the stream line is parsed.
+    A recording segment sets exactly these (`setparams`) before the same encoder, so both kinds carry the same SPS whatever the build's defaults are. A build that leaves the tags
+    unset (7.1 does) gives `unknown` everywhere; so does any failure here."""
+    tags = {"range": "unknown", "colorspace": "unknown", "color_primaries": "unknown", "color_trc": "unknown"}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "ref.ts")
+            media.encode_segment(iter([bytes(64 * 64 * 3)] * 2), p, width=64, height=64, fps=FPS, start_time=0.0, gop=60)
+            text = subprocess.run([media.ffmpeg_bin(), "-hide_banner", "-nostdin", "-i", p], capture_output=True, timeout=30).stderr.decode("utf-8", "replace")
+        c = parse_color(text)
+        if c.get("range"):
+            tags["range"] = c["range"]
+        for mine, theirs in (("colorspace", "matrix"), ("color_primaries", "primaries"), ("color_trc", "transfer")):
+            if c.get(theirs) and c[theirs] != "unknown":
+                tags[mine] = c[theirs]
+    except Exception:   # noqa: BLE001
+        log.warning("RECORDING_REFERENCE_TAGS_FAILED", exc_info=True)
+    return tags
+
+
+def _sdr_chain(hdr: Optional[str]) -> str:
+    """HDR -> SDR BT.709, after the picture is already at its output size (float maths on 2 million pixels, not 8): linear light, BT.709 primaries, Hable tone curve, 8-bit limited
+    range. zscale (libzimg) and tonemap are in the layer's ffmpeg (johnvansickle 7.0.2: --enable-libzimg)."""
+    trc = "smpte2084" if hdr == "pq" else "arib-std-b67"
+    # the frames are labelled first with what the plan knows (a file whose stream carries only part of its colour description would leave zscale with "no path between colorspaces")
+    return (f",setparams=color_primaries=bt2020:color_trc={trc}:colorspace=bt2020nc:range=tv,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+            "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+
+
+def _scale_opts(props: Dict[str, Any]) -> str:
+    """The colour side of a scale: full range to limited, and BT.601 / BT.2020 SDR to BT.709 (in the same pass as the resize)."""
+    if props.get("hdr"):
+        return ""
+    o = ":out_range=tv" + (":in_range=pc" if props.get("full") else "")
+    if props.get("matrix") in ("bt601", "bt2020"):
+        o += f":in_color_matrix={props['matrix']}:out_color_matrix=bt709"
+    return o
+
+
+def picture_graph(props: Dict[str, Any], out_w: int, out_h: int, fps: int = FPS, label: str = "pic", flags: str = "lanczos") -> str:
+    """The filter graph from the source ([0:v], rotation already applied by ffmpeg) to the full output frame `[label]`: constant frame rate first (a 60 fps source is halved before
+    anything is scaled), then the fit."""
+    tail = _sdr_chain(props.get("hdr")) if props.get("hdr") else ""
+    opts = _scale_opts(props)
+    head = f"[0:v]fps={fps}:start_time=0"
+    if props.get("fit") != "fit":
+        return f"{head},scale={out_w}:{out_h}:force_original_aspect_ratio=increase:flags={flags}{opts},crop={out_w}:{out_h}{tail}[{label}]"
+    bw, bh = _even(out_w / 4.0), _even(out_h / 4.0)
+    box_w, box_h = _even(out_w * FIT_BOX[0]), _even(out_h * FIT_BOX[1])
+    sigma = max(1.0, 28.0 * out_w / 1920.0 / 4.0)
+    dark = f"lutyuv=y='16+(val-16)*{FIT_DARKEN}':u='128+(val-128)*{FIT_DARKEN}':v='128+(val-128)*{FIT_DARKEN}'"
+    return (f"{head},split=2[rfg][rbg];"
+            f"[rbg]scale={bw}:{bh}:force_original_aspect_ratio=increase:flags=bilinear{opts},crop={bw}:{bh}{tail},gblur=sigma={sigma:.2f}:steps=2,scale={out_w}:{out_h}:flags=bilinear,format=yuv420p,{dark}[bg];"
+            f"[rfg]scale=w='min({box_w},iw*{MAX_UPSCALE})':h='min({box_h},ih*{MAX_UPSCALE})':force_original_aspect_ratio=decrease:force_divisible_by=2:flags={flags}{opts}{tail},format=yuv420p[fg];"
+            f"[bg][fg]overlay=x='(W-w)/2':y='(H-h)/2':format=yuv420[{label}]")
+
+
+def video_graph(props: Dict[str, Any], out_w: int, out_h: int, *, seconds: float, strip: Optional[Tuple[int, int]] = None, fade_at: Optional[float] = None,
+                tags: Optional[Dict[str, str]] = None, fps: int = FPS) -> str:
+    """The whole graph of a chunk, ending in `[v]`: the picture; held on its last frame if the source ends early (the chunk always has its planned frames); the colour tags and
+    the pixel shape of every other segment (`reference_tags`: the picture's own values are already BT.709 limited range, only the labels change); the caption strip (`strip` = its
+    (x, y) in the frame, input 1); the closing fade (`fade_at` seconds into the chunk, the last chunk only).
+    The tags are set BEFORE the strip is laid on: the strip's RGB then becomes YUV exactly as the frames of the Python renderer do (same converter, same untagged target), so a caption has
+    the same colours in both kinds of segment. (An explicit `scale=out_color_matrix=...` on the strip cost 13 CPU seconds per 300 frames, measured; the plain format change costs nothing.)"""
+    tags = tags or reference_tags()
+    g = [picture_graph(props, out_w, out_h, fps, "pic"),
+         f"[pic]tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f},setsar=0,setparams=range={tags['range']}:color_primaries={tags['color_primaries']}:color_trc={tags['color_trc']}:colorspace={tags['colorspace']}[held]"]
+    cur = "held"
+    if strip is not None:
+        g.append("[1:v]format=yuva420p[cap]")
+        g.append(f"[{cur}][cap]overlay=x={int(strip[0])}:y={int(strip[1])}:format=yuv420:eof_action=pass[capd]")
+        cur = "capd"
+    if fade_at is not None:
+        g.append(f"[{cur}]fade=t=out:st={max(0.0, fade_at):.3f}:d={OUTRO_FADE_S}[faded]")
+        cur = "faded"
+    g.append(f"[{cur}]format=yuv420p[v]")
+    return ";".join(g)
+
+
+def segment_command(src: str, out_path: str, props: Dict[str, Any], out_size: Tuple[int, int], *, draft: bool = False, strip: Optional[Tuple[int, int, int, int]] = None,
+                    fade_at: Optional[float] = None, tags: Optional[Dict[str, str]] = None, fps: int = FPS) -> List[str]:
+    """The ONE ffmpeg command of a recording chunk: seek in the original, `frames` frames at 30 fps through `video_graph`, encoded with `media.segment_encoder_args` (the arguments of
+    every other segment, from `media.encode_settings` for this size). `strip` = (x, y, w, h) of the caption band, fed as raw RGBA frames on stdin."""
+    n = int(props["frames"])
+    enc = media.encode_settings(out_size[0], out_size[1], draft)
+    cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *([] if strip is not None else ["-nostdin"]), *input_args(src), "-ss", f"{float(props['src_start']):.6f}", "-i", src]
+    if strip is not None:
+        cmd += ["-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{int(strip[2])}x{int(strip[3])}", "-r", str(fps), "-i", "pipe:0"]
+    cmd += ["-filter_complex", video_graph(props, out_size[0], out_size[1], seconds=n / float(fps), strip=(strip[0], strip[1]) if strip else None, fade_at=fade_at, tags=tags, fps=fps),
+            "-map", "[v]", "-an", "-sn", "-dn", "-frames:v", str(n),
+            *media.segment_encoder_args(gop=fps * 2, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"], start_time=0.0), out_path]
+    return cmd
+
+
+def _run(cmd: Sequence[str], frames: Optional[Iterator[bytes]] = None, timeout: int = CHUNK_TIMEOUT_S, what: str = "recording segment") -> None:
+    with tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(list(cmd), stdin=subprocess.PIPE if frames is not None else subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err)
+        try:
+            if frames is not None:
+                assert proc.stdin is not None
+                try:
+                    for fr in frames:
+                        proc.stdin.write(fr)
+                    proc.stdin.close()
+                except (BrokenPipeError, OSError):   # ffmpeg stopped reading: it has every frame it wanted, or it failed (the return code says which)
+                    pass
+            rc = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            raise RuntimeError(f"ffmpeg {what} ran past {timeout} s")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+        if rc != 0:
+            err.seek(0)
+            text = err.read().decode("utf-8", "replace")
+            raise RuntimeError(f"ffmpeg {what} failed: {text[:300] + ' [...] ' + text[-400:] if len(text) > 800 else text}")
+
+
+def out_size_of(tl: Dict[str, Any], draft: bool = False) -> Tuple[int, int]:
+    from .renderer import output_size
+
+    return output_size(tl, draft)
+
+
+def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source: str, draft: bool = False) -> Dict[str, Any]:
+    """One recording chunk (`chunk_timeline`) -> an MPEG-TS segment whose timestamps start at 0, joinable with every other segment by stream copy. `source`: where ffmpeg reads the
+    original (a signed link; a local path in tests). Frames [f0, f1) of the chunk (always the whole chunk today)."""
+    sc = ct["scenes"][0]
+    props = dict(sc["props"])
+    n_all = int(props["frames"])
+    f0, f1 = max(0, int(f0)), min(int(f1), n_all)
+    if f1 <= f0:
+        raise RecordingError("empty frame range")
+    fps = int(ct.get("fps") or FPS)
+    if (f0, f1) != (0, n_all):   # a piece of a chunk: seek further in, fewer frames
+        props.update({"src_start": float(props["src_start"]) + f0 / float(fps), "frames": f1 - f0})
+    size = out_size_of(ct, draft)
+    pages = ((ct.get("recording") or {}).get("captions") or {}).get("pages") or []
+    t0 = float(ct.get("t0") or 0.0) + f0 / float(fps)
+    strip = CaptionStrip(ct, pages, size, t0=t0, draft=draft) if pages else None
+    if strip is not None and not strip.any_visible(f1 - f0):
+        strip = None
+    fade_at = None
+    if ct.get("outro"):   # the closing fade of the video: the last OUTRO_FADE_S of the last chunk
+        fade_at = (n_all - f0) / float(fps) - OUTRO_FADE_S
+        if fade_at >= (f1 - f0) / float(fps):
+            fade_at = None
+    cmd = segment_command(source, out_path, props, size, draft=draft, strip=(strip.x, strip.y, strip.w, strip.h) if strip else None, fade_at=fade_at, fps=fps)
+    _run(cmd, strip.frames(f1 - f0) if strip else None)
+    return {"frames": f1 - f0, **({"caption_states": strip.drawn} if strip else {})}
+
+
+# ============================================================================= the cover
+def cover_time(tl: Dict[str, Any]) -> float:
+    """The moment of the recording the cover shows: a second and a half in (a phone's first frames are often the hand leaving the button), never past a quarter of a short one."""
+    return max(0.0, min(1.5, float(tl["duration"]) * 0.25))
+
+
+def cover_art(tl: Dict[str, Any], source: str, timeout: int = 60) -> Image.Image:
+    """A frame of the recording at the video's own size and fit (RGB): the art of the cover and of the share card."""
+    sc = tl["scenes"][0]
+    props = dict(sc["props"])
+    w, h = int(tl["width"]), int(tl["height"])
+    t = cover_time(tl)
+    cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *input_args(source), "-ss", f"{float(props['src_start']) + t:.3f}", "-i", source,
+           "-filter_complex", picture_graph(props, w, h, int(tl.get("fps") or FPS), "pic") + ";[pic]scale=in_color_matrix=bt709:in_range=tv,format=rgb24[v]", "-map", "[v]", "-an", "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"]
+    proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    if proc.returncode != 0 or not proc.stdout:
+        raise RuntimeError(f"ffmpeg cover frame failed: {proc.stderr[-400:].decode('utf-8', 'replace')}")
+    return Image.open(io.BytesIO(proc.stdout)).convert("RGB")
+
+
+def build_cover(tl: Dict[str, Any], source: str) -> Dict[str, Any]:
+    """The cover pictures of a recording-led video (engine/cover.py's design over a frame of the recording): {"og": jpeg, "own": jpeg, ...}."""
+    from . import cover
+
+    art = cover_art(tl, source)
+    return cover.build_from_art(art, str(tl.get("title") or ""), aspect=cover.aspect_of(tl), theme=str(tl.get("theme") or "midnight"), layout="scrim")
+
+
+# ============================================================================= the sound
+def audio_graph(spine: Sequence[Dict[str, Any]], src_id: str, duration: float) -> str:
+    """The cut of ONE source's sound along the spine, as a filter graph from [0:a] to [cut]: every entry of that source is trimmed out and placed at its output time, in one pass over
+    the source. One entry (slice 1) is one continuous piece: nothing is faded or joined inside it. Stereo, 44.1 kHz, exactly `duration` seconds."""
+    mine = [e for e in spine if str(e["src"]) == src_id]
+    fmt = f"aresample={media.MIX_SAMPLE_RATE}:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo"
+    if not mine:
+        raise RecordingError("no spine entry for this source")
+    if len(mine) == 1:
+        e = mine[0]
+        d = float(e["out_end"]) - float(e["out_start"])
+        delay = int(round(float(e["out_start"]) * 1000))
+        return (f"[0:a]{fmt},atrim=start={float(e['src_start']):.6f}:end={float(e['src_end']):.6f},asetpts=PTS-STARTPTS,apad=whole_dur={d:.6f},atrim=duration={d:.6f}"
+                + (f",adelay={delay}:all=1" if delay > 0 else "") + f",apad=whole_dur={duration:.6f},atrim=duration={duration:.6f}[cut]")
+    parts = [f"[0:a]{fmt},asplit={len(mine)}" + "".join(f"[s{i}]" for i in range(len(mine)))]
+    for i, e in enumerate(mine):
+        d = float(e["out_end"]) - float(e["out_start"])
+        f = min(0.02, d / 4)   # a cut inside speech clicks without a few milliseconds of fade (the long-video cut uses 0.1 s; the spine of slice 1 has no cut at all)
+        parts.append(f"[s{i}]atrim=start={float(e['src_start']):.6f}:end={float(e['src_end']):.6f},asetpts=PTS-STARTPTS,apad=whole_dur={d:.6f},atrim=duration={d:.6f},"
+                     f"afade=t=in:st=0:d={f:.3f},afade=t=out:st={max(0.0, d - f):.3f}:d={f:.3f},adelay={int(round(float(e['out_start']) * 1000))}:all=1[p{i}]")
+    parts.append("".join(f"[p{i}]" for i in range(len(mine))) + f"amix=inputs={len(mine)}:duration=longest:normalize=0,apad=whole_dur={duration:.6f},atrim=duration={duration:.6f}[cut]")
+    return ";".join(parts)
+
+
+def _ff(cmd: Sequence[str], timeout: int, what: str) -> str:
+    proc = subprocess.run(list(cmd), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    text = proc.stderr.decode("utf-8", "replace")
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg {what} failed: {text[-600:]}")
+    return text
+
+
+def measure_loudness(wav: str, lufs: float, timeout: int = 120) -> Optional[Dict[str, Any]]:
+    """The first pass of the levelling: what the loudness filter measures on the whole cut ({input_i, input_tp, input_lra, input_thresh, target_offset}); None when it cannot be
+    read or the cut is (nearly) silent: a recording with no voice is not turned up until its room noise is loud."""
+    try:
+        text = _ff([media.ffmpeg_bin(), "-hide_banner", "-nostdin", "-i", wav, "-af", f"loudnorm=I={lufs:g}:TP={media.LOUDNESS_TP:g}:LRA={media.LOUDNESS_LRA:g}:print_format=json", "-f", "null", "-"],
+                   timeout, "loudness measure")
+        blob = text[text.rindex("{"): text.rindex("}") + 1]
+        m = json.loads(blob)
+        vals = {k: float(m[k]) for k in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")}
+        if not all(math.isfinite(v) for v in vals.values()):
+            return None
+        return vals
+    except Exception:   # noqa: BLE001
+        log.warning("RECORDING_LOUDNESS_MEASURE_FAILED", exc_info=True)
+        return None
+
+
+SILENT_LUFS = -50.0   # a cut quieter than this has no voice to level
+
+
+def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[str, Any]], str], lufs: Optional[float] = None, tmp: Optional[str] = None) -> Dict[str, Any]:
+    """The sound of a recording-led video -> AAC (44.1 kHz stereo, 192 kbit/s: the final mix's own format). One continuous cut of the source along the spine, then the final mix's
+    levelling (same loudness target and true peak, `media.loudness_filter`) applied as ONE constant gain when the measured numbers allow it, the same limiter, and nothing else: no
+    narration, no music, no ducking, no fade where two render chunks meet. A source without sound gives silence of the right length. `source_of(source)` -> where ffmpeg reads it."""
+    from . import pipeline
+
+    lufs = pipeline.TARGET_LUFS if lufs is None else float(lufs)
+    rec = tl.get("recording") or {}
+    spine, sources = rec.get("spine") or [], rec.get("sources") or {}
+    duration = float(tl["duration"])
+    own = tmp is None
+    work = tempfile.mkdtemp(prefix="recaud_") if own else tmp
+    info: Dict[str, Any] = {"duration": duration, "sources": 0, "levelled": "none"}
+    try:
+        cuts: List[str] = []
+        for sid in dict.fromkeys(str(e["src"]) for e in spine):
+            src = sources.get(sid) or {}
+            if not src.get("has_audio", True):
+                continue
+            wav = os.path.join(work, f"cut_{len(cuts)}.wav")
+            where = source_of(src)
+            try:
+                _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *input_args(where), "-i", where, "-vn", "-sn", "-dn",
+                     "-filter_complex", audio_graph(spine, sid, duration), "-map", "[cut]", "-c:a", "pcm_s16le", wav], AUDIO_TIMEOUT_S, "recording audio cut")
+            except RuntimeError as e:
+                if "matches no streams" in str(e) or "does not contain any stream" in str(e):   # the plan said sound, the file has none: silence, not a lost video
+                    log.warning("RECORDING_AUDIO_MISSING source=%s", sid)
+                    continue
+                raise
+            cuts.append(wav)
+        info["sources"] = len(cuts)
+        aac = ["-c:a", "aac", "-b:a", media.MIX_BITRATE, "-ar", str(media.MIX_SAMPLE_RATE), "-ac", "2"]
+        if not cuts:
+            _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi", "-t", f"{duration:.6f}", "-i", f"anullsrc=r={media.MIX_SAMPLE_RATE}:cl=stereo", *aac, out_path],
+                120, "recording silence")
+            return info
+        mixed = cuts[0]
+        if len(cuts) > 1:   # several sources (later slices): their placed cuts are summed; they never overlap in time
+            mixed = os.path.join(work, "cut_all.wav")
+            _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *[x for c in cuts for x in ("-i", c)], "-filter_complex",
+                 "".join(f"[{i}:a]" for i in range(len(cuts))) + f"amix=inputs={len(cuts)}:duration=longest:normalize=0[a]", "-map", "[a]", "-c:a", "pcm_s16le", mixed], 180, "recording audio sum")
+        measured = measure_loudness(mixed, lufs)
+        chain: List[str] = []
+        edge = min(0.03, duration / 4)
+        chain.append(f"afade=t=in:st=0:d={edge:.3f},afade=t=out:st={max(0.0, duration - 0.25):.3f}:d=0.25")   # the two ends of the whole video only (no click into the closing card)
+        if measured and measured["input_i"] > SILENT_LUFS:
+            chain.append(media.loudness_filter(lufs, measured))
+            info["levelled"] = "linear"
+            info["input_lufs"] = round(measured["input_i"], 1)
+        elif measured is None:
+            chain.append(media.loudness_filter(lufs))   # no measurement: the one-pass filter of every other video
+            info["levelled"] = "one_pass"
+        else:
+            info["input_lufs"] = round(measured["input_i"], 1)
+        chain.append(f"alimiter=limit=0.95,atrim=0:{duration:.3f}")
+        _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", mixed, "-af", ",".join(chain), *aac, out_path], 240, "recording audio level")
+        return info
+    finally:
+        if own:
+            import shutil
+
+            shutil.rmtree(work, ignore_errors=True)
+
+
+# ============================================================================= a self check on the real function (no source in S3, nothing paid)
+def selftest(seconds: float = 4.0, src_size: Tuple[int, int] = (1080, 1920), out: Tuple[str, str] = ("9:16", "1080p")) -> Dict[str, Any]:
+    """Proves, on the ffmpeg of THIS function, what the recording path counts on: the filters and decoders it needs, that a recording segment carries the same SPS and PPS as a segment of
+    the Python frame renderer, that the two join by stream copy, and how long a frame takes. Makes its own small test source in /tmp (a test pattern and a tone, H.264 and, when the
+    build can encode it, 10-bit HEVC tagged HDR10): `{"op": "recording_selftest"}` to a render chunk function."""
+    import time
+
+    ff = media.ffmpeg_bin()
+    res: Dict[str, Any] = {"ffmpeg": subprocess.run([ff, "-version"], capture_output=True, text=True).stdout.splitlines()[0][:80]}
+    filters = subprocess.run([ff, "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    decoders = subprocess.run([ff, "-hide_banner", "-decoders"], capture_output=True, text=True).stdout
+    encoders = subprocess.run([ff, "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
+    res["has"] = {**{n: f" {n} " in filters for n in ("zscale", "tonemap", "overlay", "gblur", "tpad", "setparams", "loudnorm", "lutyuv", "fps")},
+                  "decode_hevc": " hevc " in decoders, "decode_h264": " h264 " in decoders, "libx264": "libx264" in encoders, "libx265": "libx265" in encoders}
+    res["tags"] = reference_tags()
+    frame = Frame.parse(*out)
+    plan = {"kind": KIND, "title": "Self test", "theme": "midnight", "frame": {"aspect": frame.aspect, "resolution": frame.resolution},
+            "sources": [{"id": "R1", "s3": {"bucket": "-", "key": "-"}, "duration": seconds, "w": src_size[0], "h": src_size[1], "rotation": 0, "has_audio": True}],
+            "spine": [{"src": "R1", "src_start": 0.0, "src_end": seconds, "out_start": 0.0, "out_end": seconds}],
+            "layers": {"captions": {"language": "en", "from": "translation", "cues": [{"t0": 0.2, "t1": seconds - 0.4, "text": "A neutral line of test words for the caption strip."}]}}}
+    with tempfile.TemporaryDirectory() as tmp:
+        src = os.path.join(tmp, "src.mp4")
+        _ff([ff, "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", f"testsrc2=s={src_size[0]}x{src_size[1]}:r=30:d={seconds}", "-f", "lavfi", "-i", f"sine=f=330:d={seconds}",
+             "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", src], 120, "selftest source")
+        tl = build_timeline(plan, video_id="selftest", width=frame.width, height=frame.height, frame=plan["frame"])
+        tl["frame"] = plan["frame"]
+        seg, py = os.path.join(tmp, "rec.ts"), os.path.join(tmp, "py.ts")
+        t = time.time()
+        info = render_chunk(chunk_timeline(tl, 0, 1), 0, int(tl["scenes"][0]["props"]["frames"]), seg, source=src)
+        res["recording_ms_per_frame"] = round((time.time() - t) * 1000 / info["frames"], 1)
+        res["caption_states"] = info.get("caption_states", 0)
+        media.encode_segment(iter([bytes(frame.width * frame.height * 3)] * 30), py, width=frame.width, height=frame.height, fps=FPS, start_time=0.0, gop=60)
+        a, b = parameter_sets(seg), parameter_sets(py)
+        res["sps_equal"], res["pps_equal"] = bool(a.get(7)) and a.get(7) == b.get(7), bool(a.get(8)) and a.get(8) == b.get(8)
+        joined = os.path.join(tmp, "joined.mp4")
+        media.mux_final([seg, py], None, joined, fps=FPS)
+        res["joined_s"] = round(media.ffprobe_duration(joined), 3)
+        res["expected_s"] = round(info["frames"] / FPS + 1.0, 3)
+        if res["has"]["libx265"] and res["has"]["zscale"]:
+            hdr = os.path.join(tmp, "hdr.mp4")
+            try:
+                _ff([ff, "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi", "-i", f"testsrc2=s={src_size[0]}x{src_size[1]}:r=30:d=1", "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
+                     "-x265-params", "log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc", "-tag:v", "hvc1", hdr], 180, "selftest hdr source")
+                got = probe(hdr) or {}
+                res["hdr_probe"] = (got.get("color") or {})
+                props = {"src_start": 0.0, "frames": 15, "fit": "fill", **{k: v for k, v in color_plan(got.get("color")).items() if v}}
+                t = time.time()
+                _run(segment_command(hdr, os.path.join(tmp, "hdr.ts"), props, (frame.width, frame.height)))
+                res["hdr_ms_per_frame"] = round((time.time() - t) * 1000 / 15, 1)
+                res["hdr_sps_equal"] = parameter_sets(os.path.join(tmp, "hdr.ts")).get(7) == b.get(7)
+            except Exception as e:   # noqa: BLE001
+                res["hdr_error"] = str(e)[:300]
+    res["ok"] = bool(res["sps_equal"] and res["pps_equal"] and abs(res["joined_s"] - res["expected_s"]) < 0.05 and res["has"]["decode_hevc"] and res["has"]["overlay"])
+    return res
+
+
+def parameter_sets(ts_path: str) -> Dict[int, bytes]:
+    """The first SPS (7) and PPS (8) of a segment's H.264 stream, as bytes: two segments join by stream copy without a decoder noticing when these are equal."""
+    raw = subprocess.run([media.ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-nostdin", "-i", ts_path, "-c:v", "copy", "-an", "-f", "h264", "-"], capture_output=True, timeout=120).stdout
+    out: Dict[int, bytes] = {}
+    for part in re.split(b"\x00\x00\x01", raw)[1:]:
+        if not part:
+            continue
+        t = part[0] & 0x1F
+        if t in (7, 8) and t not in out:
+            out[t] = part.rstrip(b"\x00")
+        if len(out) == 2:
+            break
+    return out

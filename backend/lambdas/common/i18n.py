@@ -309,6 +309,7 @@ EN: Dict[str, str] = {
     "edit.render_failed": "Couldn't start the render. Please try again.",
     "edit.not_editable": "This video was made with the previous engine and can't be edited.",
     "edit.nothing": "Nothing to edit",
+    "edit.recording": "This video keeps your own recording, so it has no scenes to edit.",
     # ---- safety stops (short, neutral, kind: never name the rule)
     "safety.blocked": "We can't make this video. If you had something else in mind, try describing a different idea.",
     "safety.paused": "Video creation is paused on your account for now. Please try again later.",
@@ -694,6 +695,7 @@ ES: Dict[str, str] = {
     "edit.render_failed": "No pudimos iniciar el procesamiento. Inténtalo de nuevo.",
     "edit.not_editable": "Este video se creó con una versión anterior y no se puede editar.",
     "edit.nothing": "No hay nada que editar.",
+    "edit.recording": "Este video conserva tu propia grabación, así que no tiene escenas que editar.",
     "safety.blocked": "No podemos crear este video. Si tenías otra idea en mente, prueba a describir una distinta.",
     "safety.paused": "La creación de videos está en pausa en tu cuenta por ahora. Inténtalo de nuevo más tarde.",
     "safety.hold": "La creación de videos está detenida mientras revisamos tu cuenta. Si crees que es un error, escribe a soporte.",

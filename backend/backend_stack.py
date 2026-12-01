@@ -678,6 +678,9 @@ class BackendStack(Stack):
             vidup_bucket_name=__import__("vidup_stack").bucket_name(stage, self.account) if vidup_flag else "", launcher_policy=launcher_retry_policy,   # videos in My media (docs/MEDIA_VIDEOS_2026-11-28.md)
         )
 
+        if media is not None:   # R314: recording-led videos are cut by ffmpeg straight from the person's original in the media bucket (render chunks, audio, timeline): one statement on existing roles, no new resource
+            v2.allow_recording_sources(media.media_bucket_name)
+
         # The watermark (docs/WATERMARK.md): saved settings and logo, and what the launcher, capabilities and the plan step need. On by default, `-c watermark=0` removes it; `-c forceWatermark=1` is the free-tier policy.
         watermark = None
         if watermark_enabled(self.node):

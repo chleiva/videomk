@@ -44,10 +44,25 @@ def make_clip_loader(video_id: str, tmp: str):
     return load
 
 
+def make_recording_source(video_id: str):
+    """R314: where ffmpeg reads the original of a recording chunk: a signed link to the checked source (engine/recording_render.source_ref), read with ranged requests, never downloaded."""
+    def url(src: Dict[str, Any]) -> str:
+        from .. import recording_render
+        return recording_render.source_url(src, video_id)
+
+    return url
+
+
 def segment_key(video_id: str, h: str, draft: bool) -> str:
     if not _HASH.match(h):
         raise ValueError("bad chunk hash")
     return f"{awsio.prefix(video_id)}segments/{'d' if draft else 'f'}_{h}.ts"
+
+
+def _recording_cover(video_id: str, tl: Dict[str, Any]) -> Dict[str, Any]:
+    """R314: the cover of a recording-led video is a frame of the person's recording (the frame renderer has no picture for a recording scene) under the same title design."""
+    from .. import recording_render
+    return recording_render.build_cover(tl, recording_render.source_url(recording_render.scene_source(tl, tl["scenes"][0]), video_id))
 
 
 def ensure_cover(video_id: str, tl: Dict[str, Any]) -> Optional[Dict[str, str]]:
@@ -57,8 +72,10 @@ def ensure_cover(video_id: str, tl: Dict[str, Any]) -> Optional[Dict[str, str]]:
         ks = cover.keys(awsio.prefix(video_id), tl)
         if awsio.head(ks["og_key"]) and awsio.head(ks["own_key"]):
             return ks
-        with tempfile.TemporaryDirectory() as tmp:
-            out = cover.build(tl, make_image_loader(video_id), make_clip_loader(video_id, tmp))
+        out = _recording_cover(video_id, tl) if tl.get("kind") == "recording" else None
+        if out is None:
+            with tempfile.TemporaryDirectory() as tmp:
+                out = cover.build(tl, make_image_loader(video_id), make_clip_loader(video_id, tmp))
         awsio.put_bytes(ks["own_key"], out["own"], "image/jpeg")
         awsio.put_bytes(ks["og_key"], out["og"], "image/jpeg")   # last: its presence says both are there
         return ks
@@ -90,6 +107,9 @@ def _chunk_started(video_id: str, k: int, draft: bool) -> None:
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    if event.get("op") == "recording_selftest":   # R314: what the recording path counts on, proved on THIS function's ffmpeg (no S3 source, nothing paid: engine/recording_render.selftest)
+        from .. import recording_render
+        return recording_render.selftest()
     if event.get("op"):   # the per-segment watermark steps run in this function too (engine/segment_mark.py): no new function in the stack
         from . import mark_ops
         return mark_ops.run(event, context)
@@ -116,7 +136,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "seg.ts")
         f0 = int(event.get("f0") or 0)   # a piece of a long chunk (4K, timeline.chunk_plan max_frames) starts part-way in; every other chunk at its first frame
-        info = pipeline.render_chunk(ct, f0, f0 + int(event["frames"]), out, make_image_loader(video_id), draft=draft, clip_loader=make_clip_loader(video_id, tmp))
+        info = pipeline.render_chunk(ct, f0, f0 + int(event["frames"]), out, make_image_loader(video_id), draft=draft, clip_loader=make_clip_loader(video_id, tmp),
+                                     recording_source=make_recording_source(video_id))
         awsio.upload(out, key, "video/mp2t", working=True)
     # GB-seconds this chunk will be billed for (wall time x the function's memory): added to the video's `c_render` just below (costs.render_cost)
     gbs = costs.priced_gbs(time.time() - t_start, context)   # R295: in x86 price units (arm64 counts 0.8)

@@ -112,10 +112,58 @@ def fit_speech(plan: Dict[str, Any], video_id: str, asked: float) -> list:
 def plan_chunks(tl: Dict[str, Any], mode: str = "final"):
     """(big, the render chunks) of a timeline: what the render step fans out over. Also how the final stage's re-export finds a video's cached segments (scripts/watermark_reexport.py)."""
     frame = tl.get("frame") or {}
+    if tl.get("kind") == "recording":   # R314: one chunk per spine scene, cut by ffmpeg (a few hundred MB of memory): the HD function, except a 4K final (4K encode)
+        return bool(format_options.is_4k(frame.get("resolution")) and mode != "preview"), chunk_plan(tl, CHUNK_SECONDS, draft=(mode == "preview"))
     big = bool(format_options.is_4k(frame.get("resolution")) and mode != "preview")   # the final render of a 4K video: the 10 GB render function; everything else may use the HD one (engine_v2.py)
     vector = any(sc.get("type") == "vector_scene" or (sc.get("type") == "presenter" and (sc.get("props") or {}).get("backdrop")) for sc in tl["scenes"])   # a character in front of a cartoon scene draws that scene too
     chunks = chunk_plan(tl, CHUNK_SECONDS_4K, draft=False, max_frames=CHUNK_MAX_FRAMES_4K) if big else chunk_plan(tl, CHUNK_SECONDS, draft=(mode == "preview"), max_frames=CHUNK_MAX_FRAMES_VECTOR if vector else 0)
     return big, chunks
+
+
+def recording_timeline(event: Dict[str, Any], plan: Dict[str, Any]) -> Dict[str, Any]:
+    """R314: the timeline step of a recording-led plan (`plan["kind"] == "recording"`, engine/recording_render.py). No beats, no narration to measure, no length fit: the video is as long
+    as the spine. The sources are checked here (the person's own library original, or a file of this video) and asked what they really are (size as shown, rotation, sound, HDR): a source
+    that cannot be asked keeps the facts the plan carries. The answer has the shape of every other timeline step's answer."""
+    from .. import recording_render as rr
+
+    video_id, rev, mode = str(event["video_id"]), int(event.get("rev", 1)), event.get("mode", "final")
+    user_id = str(event.get("user_id") or "")
+    frame = format_options.frame_of(plan)
+
+    def ask(src: Dict[str, Any]):
+        return rr.probe(rr.source_url(src, video_id, user_id))
+
+    for src in rr.clean_sources(plan).values():
+        rr.source_ref(src, video_id, user_id)   # a source outside the allowed places stops the video here, before anything is rendered
+    tl = rr.build_timeline(plan, video_id=video_id, fps=30, width=frame["width"], height=frame["height"], frame=frame, probe_fn=ask if os.environ.get("RECORDING_PROBE", "1") != "0" else None)
+    if tl["duration"] > MAX_DURATION_S:
+        raise ValueError(f"video too long ({tl['duration']:.0f}s > {MAX_DURATION_S:.0f}s)")
+    tl["frame"] = frame
+    tl["ledger"] = []
+    tl["sources"] = []   # the web sources of the description's credits (a beat plan's `sources`); a recording plan's `sources` are its recordings and live in tl["recording"]
+    tl["description"] = plan.get("description", "")
+    logging.info("RECORDING_TIMELINE video=%s seconds=%.2f chunks=%s pages=%s fit=%s hdr=%s probed=%s", video_id, tl["duration"], len(tl["scenes"]), len(tl["recording"]["captions"]["pages"]),
+                 tl["scenes"][0]["props"].get("fit"), tl["scenes"][0]["props"].get("hdr"), [bool(s.get("probed")) for s in tl["recording"]["sources"].values()])
+    key = f"{awsio.prefix(video_id)}timeline_r{rev}.json"
+    awsio.put_json(key, tl)
+    big, chunks = plan_chunks(tl, mode)
+    if rev == 1 and mode != "preview":
+        try:
+            from .. import making_progress
+            making_progress.render_started(video_id, len(chunks))
+        except Exception:   # noqa: BLE001
+            pass
+    edit = rev > 1
+    if edit:
+        new = edit_progress.count_new(video_id, chunks)
+        edit_progress.set_phase(video_id, "rendering", n=0, ct=len(chunks), cn=new, scope=edit_progress.scope_of(len(chunks), new),
+                                est=edit_progress.estimate(mode, frame.get("resolution"), tl["duration"], new, bool(tl.get("watermark"))))
+    return {
+        "video_id": video_id, "user_id": event.get("user_id"), "usage_day": event.get("usage_day"), "plan_key": event["plan_key"], "rev": rev, "mode": mode, "timeline_key": key,
+        "duration": tl["duration"],
+        "chunks": [{**c, "video_id": video_id, "timeline_key": key, "big": big, **({"edit": True} if edit else {})} for c in chunks],
+        "mark_fanout": _fanout(tl, mode),
+    }
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
@@ -124,6 +172,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     mode = event.get("mode", "final")
     pfx = awsio.prefix(video_id)
     plan = awsio.get_json(event["plan_key"])
+    if plan.get("kind") == "recording":   # R314: a recording-led plan has a spine and layers, no beats
+        return recording_timeline(event, plan)
 
     new_media = {r["id"]: r["media"] for r in event.get("beats") or []}
     for b in plan["beats"]:

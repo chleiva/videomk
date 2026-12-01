@@ -53,6 +53,19 @@ def encode_settings(width: int, height: int, draft: bool = False) -> Dict[str, A
     return {"crf": 20, "preset": "veryfast", "extra": []}
 
 
+def segment_encoder_args(*, gop: int, crf: int = 20, preset: str = "veryfast", threads: int = 0, extra: Sequence[str] = (), start_time: float = 0.0) -> List[str]:
+    """The encoder and muxer arguments of EVERY render segment, from `-c:v` to `-f mpegts` (the output path comes after). One list for the Python frame renderer (`encode_segment`) and for a
+    recording chunk that ffmpeg cuts straight from the original (engine/recording_render.py, R314): segments made with the same arguments from frames of the same size, rate and colour tags
+    carry the same SPS and PPS, which is what lets the final stage join them with `-c copy`."""
+    return [
+        "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p", *extra,
+        "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0", "-bf", "2",
+        "-x264-params", "open-gop=0", "-threads", str(threads),
+        "-output_ts_offset", f"{start_time:.6f}", "-muxdelay", "0", "-muxpreload", "0",
+        "-f", "mpegts",
+    ]
+
+
 def encode_segment(
     frames: Iterable[bytes],
     out_path: str,
@@ -71,11 +84,7 @@ def encode_segment(
     cmd = [
         ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
-        "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p", *extra,
-        "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0", "-bf", "2",
-        "-x264-params", "open-gop=0", "-threads", str(threads),
-        "-output_ts_offset", f"{start_time:.6f}", "-muxdelay", "0", "-muxpreload", "0",
-        "-f", "mpegts", out_path,
+        *segment_encoder_args(gop=gop, crf=crf, preset=preset, threads=threads, extra=extra, start_time=start_time), out_path,
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     n = 0
@@ -111,6 +120,23 @@ def mux_final(segments: Sequence[str], audio_path: Optional[str], out_path: str,
             raise RuntimeError(f"ffmpeg mux failed: {proc.stderr[-800:]}")
     finally:
         os.unlink(list_path)
+
+
+MIX_SAMPLE_RATE = 44100     # the final mix: 44.1 kHz stereo AAC at MIX_BITRATE (what `mix_audio` has always written)
+MIX_BITRATE = "192k"
+LOUDNESS_TP = -1.5          # true peak ceiling (dBTP) and loudness range of the final mix's levelling (EBU R128)
+LOUDNESS_LRA = 11
+
+
+def loudness_filter(lufs: float, measured: Optional[Dict[str, Any]] = None) -> str:
+    """The levelling of the final mix as an ffmpeg filter chain: integrated loudness `lufs`, true peak -1.5 dB, back at 44.1 kHz. Without `measured` it is the one-pass filter `mix_audio` has
+    always used (byte for byte). With `measured` (the numbers a first pass of the same filter printed: input_i, input_tp, input_lra, input_thresh, target_offset) the same target is reached with
+    ONE constant gain where that is possible (`linear=true`): nothing is compressed, which is what a person's own voice wants (engine/recording_render.py, R314)."""
+    base = f"loudnorm=I={lufs:g}:TP={LOUDNESS_TP:g}:LRA={LOUDNESS_LRA:g}"
+    if measured:
+        base += (f":measured_I={float(measured['input_i']):.2f}:measured_TP={float(measured['input_tp']):.2f}:measured_LRA={float(measured['input_lra']):.2f}"
+                 f":measured_thresh={float(measured['input_thresh']):.2f}:offset={float(measured.get('target_offset') or 0.0):.2f}:linear=true")
+    return f"{base},aresample={MIX_SAMPLE_RATE}"
 
 
 def mix_audio(
@@ -163,7 +189,7 @@ def mix_audio(
         graph.append("[clp][nar_sc2]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=300:makeup=1[clpd]")
         labels.append("[clpd]")
         idx += 1
-    level = f",loudnorm=I={loudness_lufs:g}:TP=-1.5:LRA=11,aresample=44100" if loudness_lufs is not None else ""
+    level = f",{loudness_filter(loudness_lufs)}" if loudness_lufs is not None else ""
     graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=first:normalize=0{level},alimiter=limit=0.95,atrim=0:{duration:.3f}[out]")
     cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", ";".join(graph), "-map", "[out]",
            "-c:a", "aac", "-b:a", "192k", out_path]

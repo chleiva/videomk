@@ -104,6 +104,7 @@ ENGLISH_BEFORE = [
     ("edit.daily_limit", {}, "Daily edit limit reached."), ("edit.busy", {}, "An edit is already rendering. Wait for it to finish."),
     ("edit.render_failed", {}, "Couldn't start the render. Please try again."), ("edit.not_editable", {}, "This video was made with the previous engine and can't be edited."),
     ("edit.nothing", {}, "Nothing to edit"),
+    ("edit.recording", {}, "This video keeps your own recording, so it has no scenes to edit."),
     ("safety.blocked", {}, "We can't make this video. If you had something else in mind, try describing a different idea."),
     ("safety.paused", {}, "Video creation is paused on your account for now. Please try again later."),
     ("safety.hold", {}, "Video creation is on hold while we take a look at your account. If you think this is a mistake, please contact support."),
