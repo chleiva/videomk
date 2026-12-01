@@ -300,7 +300,7 @@ def test_the_alert_address_is_read_from_ssm_at_deploy_time_not_written_in_the_re
 def test_the_main_stack_has_room_for_the_payments_agent_but_not_for_apple_revoke(world):
     """Documented in the plan: `-c appleRevoke=1` adds 14 resources (500 in all: no headroom), so it is NOT in prod's flags until something moves out of the main stack."""
     n = len(world["prod"]["videomk-prod"]["Resources"])
-    assert 480 <= n <= 490
+    assert 480 <= n <= 496   # was 490: the ARM render layer (R295) and the prompt tap (R305) took the prod main stack to 492 of CloudFormation's 500; 496 keeps four in hand. Over this, move something out of the main stack first
     assert "appleRevoke" not in STAGES["prod"]["context"]
 
 
