@@ -72,11 +72,12 @@ object RawVideoRules {
  * One video to add: the facts the slot needs. [taken] is local wall-clock "YYYY-MM-DDTHH:MM:SS" when the phone knows it (R296: from [CaptureTime.forVideo]: the gallery's date taken, else the container's
  * creation time moved to the local clock, else a date in the name); [src] (`gallery` or `name`; none for a container time) and [tz] ("+02:00") say where it came from. All optional.
  */
-data class RawInit(val sizeBytes: Long, val contentType: String, val sha256: String? = null, val taken: String? = null, val transient: Boolean = false, val src: String? = null, val tz: String? = null) {
+data class RawInit(val sizeBytes: Long, val contentType: String, val sha256: String? = null, val taken: String? = null, val transient: Boolean = false, val src: String? = null, val tz: String? = null, val lat: Double? = null, val lon: Double? = null) {
     fun toJson(): JsonObject = buildJsonObject {
         put("size_bytes", sizeBytes); put("content_type", contentType)
         if (!sha256.isNullOrBlank()) put("sha256", sha256)
         if (!taken.isNullOrBlank()) { put("taken", taken); if (!src.isNullOrBlank()) put("src", src); if (!tz.isNullOrBlank()) put("tz", tz) }   // a source or a zone with no time says nothing
+        if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }   // R352: the approximate place of the original, only when the location switch is on
         if (transient) put("transient", true)   // R253: a phone video of any length for ONE Create: hidden from My media, its own counter (docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md section 7)
     }
 }

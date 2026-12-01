@@ -295,7 +295,7 @@ public enum VideoClipRules {
     public static func createBody(size: Int, contentType: String, useAudio: Bool, sha256: String?, filmed: VideoWhen? = nil) -> [String: Any] {
         var b: [String: Any] = ["size_bytes": size, "content_type": contentType, "use_audio": useAudio]
         if let sha256, !sha256.isEmpty { b["sha256"] = sha256 }
-        if let filmed { b["taken"] = filmed.taken; if let s = filmed.src { b["src"] = s }; if let z = filmed.tz { b["tz"] = z } }      // R296: the ORIGINAL's time, never the cut's
+        if let filmed { b["taken"] = filmed.taken; if let s = filmed.src { b["src"] = s }; if let z = filmed.tz { b["tz"] = z }; if let lat = filmed.lat, let lon = filmed.lon { b["lat"] = lat; b["lon"] = lon } }      // R352: the place, when the switch allowed reading it. R296: the ORIGINAL's time, never the cut's
         return b
     }
 

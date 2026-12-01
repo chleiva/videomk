@@ -16,6 +16,7 @@ import subprocess
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from common import vidup as V
+from common import video_meta as VMETA
 from common.ffmpeg_tools import _DUR, _FPS, _INPUT, _ROT, _VID, ffmpeg_bin, ffprobe_bin, parse_ffmpeg_text   # noqa: F401 - R227: moved to common/ffmpeg_tools.py (no clip-path import), re-exported here unchanged
 
 RUN_TIMEOUT_S = 90
@@ -113,7 +114,7 @@ def parse_ffprobe(doc: Dict[str, Any]) -> Dict[str, Any]:
     video = next((s for s in streams if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")), None)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
     out: Dict[str, Any] = {"format": str(fmt.get("format_name") or ""), "duration": float(fmt.get("duration") or (video or {}).get("duration") or 0.0), "streams": len(streams), "video": None, "audio": None,
-                           "created": str((fmt.get("tags") or {}).get("creation_time") or "") or None}
+                           "created": str((fmt.get("tags") or {}).get("creation_time") or "") or None, "tags": VMETA.from_tags(fmt.get("tags"))}   # R352: place and local time of the container
     if video:
         rot = _rotation(video)
         w, h = int(video.get("width") or 0), int(video.get("height") or 0)

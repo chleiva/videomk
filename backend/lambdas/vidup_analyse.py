@@ -614,7 +614,7 @@ def _ingest(user: str, mid: str, row: Dict[str, Any], parts: Dict[str, float]) -
         if row.get("transient"):   # R251: a transient video is not in My media: no embedding (it is not searchable, and it costs nothing)
             return facts, nov
         vec = search.embed_image(M.poster(big, search.EMBED_IMAGE_PX))
-        lib.vectors().put_vectors(**lib.vector_target(), vectors=[{"key": lib.vec_key(user, mid), "data": {"float32": vec}, "metadata": search.vector_metadata(user, {**row, "taken": raw.capture_time(row, facts)})}])   # (the date filter of a search reads the capture time)
+        lib.vectors().put_vectors(**lib.vector_target(), vectors=[{"key": lib.vec_key(user, mid), "data": {"float32": vec}, "metadata": search.vector_metadata(user, {**row, "taken": raw.capture_time(row, facts), **raw.capture_place(user, row, facts)})}])   # (the date filter of a search reads the capture time)
         parts["embed"] = EMBED_USD
     except Exception:   # noqa: BLE001 - the video is added; it shows in the timeline and is found by words after first use
         logger.exception("VIDUP_LIBRARY_EMBED_FAILED")

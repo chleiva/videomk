@@ -72,16 +72,18 @@ data class RawItem(
     val tries: Int = 0, val failSince: Long = 0L, val retryAt: Long = 0L,
     /** R296: where [taken] came from (`gallery` or `name`; none for the container's time) and its zone; and whether the capture time was looked for already (it is looked for once, right before the slot is asked for). */
     val src: String? = null, val tz: String? = null, val whenChecked: Boolean = false,
+    /** R352: the approximate place read from the original (2 decimals); older saved queues have none. */
+    val lat: Double? = null, val lon: Double? = null,
 ) {
     /** Waiting for its next automatic try (or for it to start): not failed, not for the person to act on. */
     val backingOff: Boolean get() = phase == RawPhase.Waiting && retryAt > 0
     val percent: Int get() = if (size <= 0) 0 else (sent * 100 / size).toInt().coerceIn(0, 100)
-    fun toInit() = RawInit(size, mime, sha, taken, transient, src, tz)
+    fun toInit() = RawInit(size, mime, sha, taken, transient, src, tz, lat, lon)
 
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("uri", uri); put("size", size); put("mime", mime)
         taken?.let { put("taken", it) }; sha?.let { put("sha", it) }; durationMs?.let { put("dur", it) }; poster?.let { put("poster", it) }
-        src?.let { put("tsrc", it) }; tz?.let { put("tz", it) }; if (whenChecked) put("tw", true)   // R296: new optional keys; an older build ignores them
+        src?.let { put("tsrc", it) }; tz?.let { put("tz", it) }; lat?.let { put("lat", it) }; lon?.let { put("lon", it) }; if (whenChecked) put("tw", true)   // R352 lat/lon. R296: new optional keys; an older build ignores them
         if (hasAudio) put("aud", true)
         if (wifiOnly) put("wifi", true)
         if (transient) put("tr", true); libId?.let { put("lib", it) }; if (owned) put("own", true)
@@ -116,7 +118,7 @@ data class RawItem(
                 uploaded = o.bool("uploaded") ?: false, sent = o.num("sent")?.toLong() ?: 0L, reslots = o.int("reslots") ?: 0, processingSince = o.num("proc_since")?.toLong() ?: 0L,
                 failure = o.str("fail")?.let { n -> runCatching { RawProblem.valueOf(n) }.getOrNull()?.let { RawFailure(it, o.str("fail_text")) } },
                 tries = o.int("tries") ?: 0, failSince = o.num("fail_since")?.toLong() ?: 0L, retryAt = o.num("retry_at")?.toLong() ?: 0L,
-                src = o.str("tsrc"), tz = o.str("tz"), whenChecked = o.bool("tw") ?: false,
+                src = o.str("tsrc"), tz = o.str("tz"), whenChecked = o.bool("tw") ?: false, lat = o.num("lat"), lon = o.num("lon"),
             )
         }
     }
@@ -634,7 +636,7 @@ class RawVideoQueue(
     private suspend fun withFilmed(it: RawItem): RawItem {
         if (it.whenChecked || it.taken != null) return it
         val w = try { filmed(it) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        set(it.id) { x -> x.copy(taken = w?.taken ?: x.taken, src = w?.src ?: x.src, tz = w?.tz ?: x.tz, whenChecked = true) }
+        set(it.id) { x -> x.copy(taken = w?.taken ?: x.taken, src = w?.src ?: x.src, tz = w?.tz ?: x.tz, lat = w?.lat ?: x.lat, lon = w?.lon ?: x.lon, whenChecked = true) }
         return get(it.id) ?: it
     }
 

@@ -136,7 +136,7 @@ object ClipRequests {
     fun createBody(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?, filmed: VideoWhen? = null): JsonObject = buildJsonObject {
         put("size_bytes", sizeBytes); put("content_type", contentType); put("use_audio", useAudio)
         if (!sha256.isNullOrBlank()) put("sha256", sha256)
-        if (filmed != null) { put("taken", filmed.taken); filmed.src?.let { put("src", it) }; filmed.tz?.let { put("tz", it) } }   // R296: the ORIGINAL's time, never the cut's
+        if (filmed != null) { put("taken", filmed.taken); filmed.src?.let { put("src", it) }; filmed.tz?.let { put("tz", it) }; if (filmed.lat != null && filmed.lon != null) { put("lat", filmed.lat); put("lon", filmed.lon) } }   // R352: the place. R296: the ORIGINAL's time, never the cut's
     }
     /** `video_assets` of `POST /videos`: ready clips only, in the order shown, never more than the plan's clips per video. */
     fun videoAssets(entries: List<ClipEntry>, perVideo: Int): List<String> = entries.filter { it.phase is ClipPhase.Ready && it.serverId != null }.mapNotNull { it.serverId }.distinct().take(perVideo)

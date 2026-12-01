@@ -17,4 +17,8 @@
     <string name="settings_language_title">Idioma</string>
     <string name="settings_language_hint">El idioma de la app. No cambia el idioma de tus videos.</string>
     <string name="settings_language_system">Igual que mi teléfono</string>
+    <string name="media_location_title">¿Usar el lugar de tus fotos y videos?</string>
+    <string name="media_location_body">Tu teléfono oculta a las apps dónde se tomó una foto o un video. Si lo permites, VideoMK lee ese lugar solo en tu teléfono, lo redondea a unos 1 km y lo usa para nombrar lugares en tu video, como «Roma». Puedes desactivarlo cuando quieras en Ajustes.</string>
+    <string name="media_location_allow">Permitir</string>
+    <string name="media_location_not_now">Ahora no</string>
 </resources>
