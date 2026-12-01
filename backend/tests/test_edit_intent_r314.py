@@ -71,7 +71,7 @@ def test_a_dub_with_no_spine_named_keeps_the_recording_and_a_story_spine_still_w
 @pytest.mark.parametrize("m,why,note", [
     (media(), "no_video", "attach"),
     (media(photos=4), "no_video", "attach"),
-    (media(VID, {**VID, "id": "cd" * 8}), "several_videos", "one_only"),
+    (media(*[{**VID, "id": f"{i:02d}" * 8} for i in range(6)]), "too_many_videos", "one_only"),   # (R326: up to five recordings are joined)
     (media({**VID, "raw": False}), "not_whole", "from_library"),
     (media({**VID, "duration": 2.0}), "too_short", "too_short"),
     (media({**VID, "duration": 721.5}), "too_long", "too_long"),
@@ -118,7 +118,7 @@ def test_subtitles_in_a_language_the_renderer_cannot_write_fall_back_to_the_spok
     assert r["route"] == "recording" and r["layers"] == {"captions": {"language": "source"}} and r["note"] == "caption_language"
 
 
-@pytest.mark.parametrize("extra", [{"trim": {"mode": "clean"}}, {"illustrate": True}, {"music": True}, {"voice": "both"}, {"voice": "narrator"}])
+@pytest.mark.parametrize("extra", [{"illustrate": True}, {"music": True}, {"voice": "both"}, {"voice": "narrator"}])
 def test_layers_of_later_slices_keep_the_whole_recording_and_say_so(extra):
     r = EI.resolve({"spine": "recording", **extra}, {}, media(VID))
     assert r["route"] == "recording" and r["note"] == "whole_only" and r["length_s"] == 85.06

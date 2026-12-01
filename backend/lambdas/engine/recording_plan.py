@@ -470,8 +470,8 @@ def title_of(cues: Sequence[Dict[str, Any]], prompt: str = "", default: str = ""
     return (text[:1].upper() + text[1:]) if text else clean_text(default)
 
 
-def source_of(rec: Dict[str, Any]) -> Dict[str, Any]:
-    """`plan.sources[0]` from recording.json. Raises RecordingUnavailable when the facts the render needs are missing or the recording was not screened."""
+def source_of(rec: Dict[str, Any], n: int = 1) -> Dict[str, Any]:
+    """`plan.sources[n - 1]` from recording.json (id `R<n>`). Raises RecordingUnavailable when the facts the render needs are missing or the recording was not screened."""
     s = rec.get("source") if isinstance(rec, dict) else None
     s3 = (s or {}).get("s3") if isinstance(s, dict) else None
     if not (isinstance(rec, dict) and rec.get("screened") is True and isinstance(s, dict) and isinstance(s3, dict) and s3.get("bucket") and s3.get("key")):
@@ -483,43 +483,112 @@ def source_of(rec: Dict[str, Any]) -> Dict[str, Any]:
     if not (0 < dur <= MAX_DURATION_S + DURATION_SLACK_S) or w <= 0 or h <= 0:
         raise RecordingUnavailable("the recording's length or size cannot be used")
     lang = str(s.get("language") or "").split("-")[0].lower()
-    return {"id": SOURCE_ID, "s3": {"bucket": str(s3["bucket"]), "key": str(s3["key"])}, "duration": round(dur, 3), "w": w, "h": h, "rotation": int(s.get("rotation") or 0) % 360, "has_audio": bool(s.get("has_audio")),
+    return {"id": SOURCE_ID if n == 1 else f"R{n}", "s3": {"bucket": str(s3["bucket"]), "key": str(s3["key"])}, "duration": round(dur, 3), "w": w, "h": h, "rotation": int(s.get("rotation") or 0) % 360, "has_audio": bool(s.get("has_audio")),
             "language": lang if re.fullmatch(r"[a-z]{2,3}", lang) else "", "item": str(s.get("item") or "")}
 
 
-def build(rec: Dict[str, Any], *, captions: Optional[str] = "source", aspect: Optional[str] = None, ready_aspects: Sequence[str] = ASPECTS, ask: Optional[Ask] = None, screen: Optional[Callable[[str], Any]] = None,
-          prompt: str = "", locale: str = "en", note: Optional[str] = None, default_title: str = "") -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """recording.json -> (the plan's own fields, info). `captions`: None (no subtitles), "source" (the language spoken) or a language of CAPTION_LANGUAGES. `note`: the note key Create already chose (kept
-    unless the plan has a more important thing to say). `info`: {cues, words, translated, translation_error, note, stats} for the log and the row. The caller adds what every plan carries (frame resolution,
-    watermark, target_seconds) and stores it. Raises RecordingUnavailable."""
-    src = source_of(rec)
-    spine = whole_spine(src["duration"])
-    shape = pick_aspect(aspect, src["w"], src["h"], ready_aspects)
-    words = clean_words(rec.get("words"), src["duration"])
-    spoken = src["language"]
-    info: Dict[str, Any] = {"words": len(words), "cues": 0, "translated": False, "translation_error": "", "aspect": shape}
+def build(rec: Dict[str, Any], **kw: Any) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """recording.json -> (the plan's own fields, info): one recording kept whole (slice 1). The general case, with cuts and several recordings, is `build_many`."""
+    return build_many([rec], **kw)
+
+
+def _cut_parts(srcs: Sequence[Dict[str, Any]], words_by: Dict[str, List[Word]], trim: Optional[Dict[str, Any]], energy: Optional[Dict[str, Sequence[float]]]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """The spine of the sources in the order attached, cut as the typed `trim` says. -> (spine, cut stats). The target of "highlights" is shared by the recordings by their length."""
+    from . import recording_cut as rc
+    energy = energy or {}
+    mode = (trim or {}).get("mode")
+    fillers = bool((trim or {}).get("fillers"))
+    target = (trim or {}).get("target_s")
+    all_s = sum(float(s["duration"]) for s in srcs)
+    parts: List[Tuple[str, List[Tuple[float, float]], float]] = []
+    cuts, fills, removed, kept_mode = 0, 0, 0.0, mode
+    if mode == "highlights" and target and float(target) >= all_s - 1.0:
+        mode = "clean"                               # the target is the whole thing: only its dead air goes
+    if mode == "highlights":                         # the target is shared by length among the recordings that have best parts; a short one is kept whole (and its length comes off the target)
+        tg = float(target) if target else rc.default_target(all_s)
+        shorts = sum(float(s["duration"]) for s in srcs if float(s["duration"]) < rc.MIN_HIGHLIGHT_SOURCE_S)
+        longs = sum(float(s["duration"]) for s in srcs if float(s["duration"]) >= rc.MIN_HIGHLIGHT_SOURCE_S)
+        pool = max(tg - shorts, 3.0 * sum(1 for s in srcs if float(s["duration"]) >= rc.MIN_HIGHLIGHT_SOURCE_S))
+    for s in srcs:
+        dur, lang, w, db = float(s["duration"]), s.get("language") or "", words_by.get(s["id"]) or [], energy.get(s["id"]) or []
+        if mode == "highlights":
+            share = max(3.0, pool * dur / longs) if longs and dur >= rc.MIN_HIGHLIGHT_SOURCE_S else None
+            r = rc.highlight_keeps(w, dur, share, lang=lang, db=db)
+            keep = r["keep"]
+            if share and r["cuts"] == 0 and share < dur - 1.0:   # nothing to score (no speech): a length was asked and the quote counted on it, so the video opens with that much of it
+                keep, r = [(0.0, round(share, 3))], {**r, "cuts": 1}
+            if fillers and len(keep) and r["cuts"]:
+                keep = rc.intersect(keep, rc.clean_keeps(w, dur, lang=lang, fillers=True, db=db)["keep"]) or keep
+        elif mode == "clean":
+            r = rc.clean_keeps(w, dur, lang=lang, fillers=fillers, db=db)
+            keep = r["keep"]
+        else:
+            r, keep = {"cuts": 0, "fillers": 0}, [(0.0, dur)]
+        cuts += int(r.get("cuts") or 0)
+        fills += int(r.get("fillers") or 0)
+        parts.append((s["id"], keep, dur))
+    if mode is None:                                 # nothing asked: each recording whole, joined in the order attached (slice 1's own spine when there is one)
+        spine, at = [], 0.0
+        for sid, _, dur in parts:
+            e = whole_spine(dur, sid)[0]
+            spine.append({**e, "out_start": round(at, 3), "out_end": round(at + e["src_end"], 3)})
+            at = spine[-1]["out_end"]
+    else:
+        spine = rc.spine_of(parts, "cut")
+    removed = round(all_s - rc.stats_of(spine)["seconds"], 3)
+    return spine, {"mode": kept_mode, "cuts": cuts, "fillers": fills, "removed_s": removed, "pieces": len(spine), "source_s": round(all_s, 3), "seconds": rc.stats_of(spine)["seconds"]}
+
+
+def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "source", aspect: Optional[str] = None, ready_aspects: Sequence[str] = ASPECTS, ask: Optional[Ask] = None,
+               screen: Optional[Callable[[str], Any]] = None, prompt: str = "", locale: str = "en", note: Optional[str] = None, default_title: str = "", trim: Optional[Dict[str, Any]] = None,
+               framing: Optional[str] = None, energy: Optional[Dict[str, Sequence[float]]] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    """recording.json of each recording, in the order attached -> (the plan's own fields, info). `captions`: None (no subtitles), "source" (the language spoken) or a language of CAPTION_LANGUAGES.
+    `note`: the note key Create already chose (kept unless the plan has a more important thing to say). `trim` (the typed edit intent: {mode: clean | highlights, target_s?, fillers?}): the recordings
+    are CUT (engine/recording_cut.py: dead air and fillers, or the best parts) and joined; without it each is kept whole. `framing`: "fill" | "fit" | None (how a recording of another shape fills
+    the frame, see recording_render.placement). `energy`: {source id: loudness frames} when the caller has the sound (optional; the words alone decide without it).
+    `info`: {cues, words, translated, translation_error, note, stats, cut} for the log and the row. The caller adds what every plan carries (frame resolution, watermark, target_seconds) and stores
+    it. Raises RecordingUnavailable."""
+    srcs = [source_of(r, i + 1) for i, r in enumerate(recs)]
+    if not srcs:
+        raise RecordingUnavailable("no recording")
+    shape = pick_aspect(aspect, srcs[0]["w"], srcs[0]["h"], ready_aspects)
+    words_by = {s["id"]: clean_words(r.get("words"), s["duration"]) for s, r in zip(srcs, recs)}
+    n_words = sum(len(w) for w in words_by.values())
+    langs = {s["language"] for s in srcs if s["language"]}
+    spoken = next(iter(langs)) if len(langs) == 1 else ("mixed" if langs else "")   # recordings in different languages: no single "spoken language" to translate from
+    trim = trim if isinstance(trim, dict) and trim.get("mode") in ("clean", "highlights") else None
+    spine, cut = _cut_parts(srcs, words_by, trim, energy)
+    info: Dict[str, Any] = {"words": n_words, "cues": 0, "translated": False, "translation_error": "", "aspect": shape, "cut": cut, "sources": len(srcs)}
     layers: Dict[str, Any] = {}
     note_key = note
+    if trim and cut["cuts"] == 0 and not (note_key and note_key != "whole_only"):
+        note_key = "nothing_cut"                     # a cut was asked and there was nothing to take out (or no words to find it by): the recording is kept whole
     cues: List[Dict[str, Any]] = []
     want = captions if captions in CAPTION_LANGUAGES else ("source" if captions == "source" else None)
-    writable = spoken in CAPTION_LANGUAGES or not spoken   # can the spoken words be written with the fonts the renderer has? (an unknown language is taken as one it can write)
-    if want and not words:
+    writable = all(s["language"] in CAPTION_LANGUAGES or not s["language"] for s in srcs)   # can the spoken words be written with the fonts the renderer has? (an unknown language is taken as one it can write)
+    can_translate = spoken not in ("", "mixed")
+    if want and not n_words:
         note_key = "no_speech"                       # the recording is kept, with its own sound, without subtitles
     elif want and not writable and (want == "source" or ask is None):
         note_key = "no_captions"                     # spoken in a language the renderer cannot write, and no translation asked
     elif want:
-        cues = build_cues(words_in_output(words, spine), spine, shape)
+        rows: List[Dict[str, Any]] = []
+        for s in srcs:
+            rows += words_in_output(words_by[s["id"]], spine, s["id"])
+        rows.sort(key=lambda x: (x["t0"], x["t1"]))
+        cues = build_cues(rows, spine, shape)
         errs = validate_cues(cues, spine, shape, "speech")
         if errs:                                     # the builder broke its own rules: no subtitles rather than wrong ones
             info["cue_errors"] = errs[:5]
             cues, note_key = [], "no_captions"
         else:
-            lang, origin = (spoken if spoken in CAPTION_LANGUAGES else ""), "speech"
+            first = srcs[0]["language"]
+            lang, origin = (spoken if spoken in CAPTION_LANGUAGES else (first if first in CAPTION_LANGUAGES and spoken == "mixed" else "")), "speech"
             out_cues = [{"t0": c["t0"], "t1": c["t1"], "text": c["text"], "words": c["words"]} for c in cues]
             if want != "source" and want != spoken:
                 try:
-                    if ask is None:
-                        raise TranslationRejected("no_model")
+                    if ask is None or not can_translate:
+                        raise TranslationRejected("no_model" if ask is None else "mixed_languages")
                     tr = translate_cues(cues, spoken, want, ask, shape, screen)
                     terrs = validate_cues([{k: v for k, v in c.items() if k != "seg"} for c in tr], spine, shape, "translation")
                     if terrs:
@@ -536,9 +605,14 @@ def build(rec: Dict[str, Any], *, captions: Optional[str] = "source", aspect: Op
             else:
                 cues = []
     cap_lang = (layers.get("captions") or {}).get("language")
-    language = cap_lang if cap_lang in CAPTION_LANGUAGES else (spoken if spoken in CAPTION_LANGUAGES else (locale if locale in CAPTION_LANGUAGES else "en"))
-    plan: Dict[str, Any] = {"kind": KIND, "planner": PLANNER, "title": title_of(cues, prompt, default_title) or "Untitled", "description": "", "language": language, "spoken_language": spoken, "beats": [],
-                            "sources": [src], "spine": spine, "layers": layers, "duration": spine_end(spine), "aspect": shape, "captions": bool(layers.get("captions"))}
+    first_lang = srcs[0]["language"]
+    language = cap_lang if cap_lang in CAPTION_LANGUAGES else (first_lang if first_lang in CAPTION_LANGUAGES else (locale if locale in CAPTION_LANGUAGES else "en"))
+    plan: Dict[str, Any] = {"kind": KIND, "planner": PLANNER, "title": title_of(cues, prompt, default_title) or "Untitled", "description": "", "language": language, "spoken_language": spoken if spoken != "mixed" else "",
+                            "beats": [], "sources": srcs, "spine": spine, "layers": layers, "duration": spine_end(spine), "aspect": shape, "captions": bool(layers.get("captions"))}
+    if framing in ("fill", "fit"):
+        plan["framing"] = framing
+    if trim:
+        plan["cut"] = cut
     if note_key:
         plan["note_key"] = note_key
     info["note"] = note_key
@@ -595,6 +669,8 @@ def validate(plan: Any) -> List[str]:
         errs.append("aspect")
     if not isinstance(plan.get("title"), str) or not plan["title"].strip():
         errs.append("title")
+    if plan.get("framing") not in (None, "fill", "fit"):
+        errs.append("framing")
     if plan.get("beats") != []:
         errs.append("beats: a recording-led plan has none")
     layers = plan.get("layers")

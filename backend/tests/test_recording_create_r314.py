@@ -31,10 +31,10 @@ def test_the_edit_object_is_in_the_return_shape_of_the_two_scopes_that_read_the_
     for p in (full, look):
         assert f'"edit": {shape}' in p[p.index("Return {"):p.index("1. SAFETY")] and intake._EDIT_READ in p and p.count(intake._EDIT_READ) == 1
     assert '"edit"' not in only and "spine" not in only
-    assert len(intake._EDIT_READ) < 1000 and len(shape) < 320                                         # one short paragraph: structure, no rule list
+    assert len(intake._EDIT_READ) < 1250 and len(shape) < 400                                         # one short paragraph: structure, no rule list (R326 added `fillers` and `crop`: 1000 -> 1250, 320 -> 400)
     for word in ("12 minutes", "story video", "note", "credits", "must", "never", "always"):
         assert word not in intake._EDIT_READ, word                                                    # what the engine does with the reading is code (edit_intent.resolve), not prompt
-    assert len(full) - len(look) > 5000 and len(look) < 5200
+    assert len(full) - len(look) > 5000 and len(look) < 5500
 
 
 def test_the_answer_is_parsed_through_the_typed_cleaner():
@@ -98,7 +98,7 @@ def test_the_shared_route_function_reads_the_attachments_as_the_records_say():
     clip = {"id": "c" * 32, "origin": "clip", "source_s": 40.0, "used_s": 15.0, "speech": "", "ready": True}
     assert quote_api.edit_route(KEEP, facts(clip), {}, cfg, fixed_s=None, understands=True)["note"] == "from_library"
     assert quote_api.edit_route(KEEP, facts({**WHOLE, "whole": False}), {}, cfg, fixed_s=None, understands=True)["note"] == "from_library"
-    assert quote_api.edit_route(KEEP, facts(WHOLE, clip), {}, cfg, fixed_s=None, understands=True)["note"] == "one_only"
+    assert quote_api.edit_route(KEEP, facts(WHOLE, clip), {}, cfg, fixed_s=None, understands=True)["note"] == "from_library"   # (R326: several recordings are joined; a clip cut on the phone is not one)
     assert quote_api.edit_route(KEEP, facts(photos=3), {}, cfg, fixed_s=None, understands=True)["note"] == "attach"
     assert quote_api.edit_route(KEEP, facts(WHOLE), {}, cfg, fixed_s=30.0, understands=True)["note"] == "fixed_length"
     assert quote_api.edit_route(KEEP, facts(WHOLE, photos=2), {"captions": False}, cfg, fixed_s=120.0, understands=True)["note"] == "photos_unused"
@@ -194,7 +194,6 @@ def test_a_request_that_says_nothing_about_editing_is_exactly_todays_request(rec
 
 @pytest.mark.parametrize("kw,note,text", [
     ({"target_minutes": 0.5}, "fixed_length", "Choose Auto to keep the whole recording."),
-    ({"library": (REC, OTHER)}, "one_only", "Only one recording can be kept whole for now, so a story video was made."),
     ({"library": ()}, "attach", "Attach the recording to keep your own voice."),
 ])
 def test_asked_but_not_possible_is_todays_video_and_the_note_in_the_answer_and_on_the_row(rec, kw, note, text):
@@ -325,3 +324,41 @@ def test_the_list_says_a_recording_led_video_is_not_editable_and_the_editor_refu
     assert json.loads(editor_common.load_owned_video(ev("ed-1", "es"))[1]["body"])["message"] == "Un video que conserva tu grabación aún no se puede editar."
     item, err = editor_common.load_owned_video(ev("ed-2"))
     assert err is None and item["video_id"] == "ed-2"
+
+
+# ================================================================================================ R326: several recordings, a cut
+def test_several_recordings_are_all_sent_to_the_understand_steps_in_the_order_attached_and_priced_by_their_length(rec):
+    rec.read(KEEP)
+    code, body = create(rec, library=(OTHER, REC))                                                   # 40 s then 85.06 s
+    assert code == 202, body
+    st = sent(rec)
+    assert st["edit_route"] == {"route": "recording", "source_id": OTHER, "source_ids": [OTHER, REC], "captions": "en"} and EI.source_ids(st) == [OTHER, REC]
+    assert [e["id"] for e in st["understand_media"]] == [OTHER, REC] and "prepare_media" not in st and "video_assets" not in st
+    assert st["target_minutes"] == round(125.06 / 60.0, 4) and int(video_row(rec, st["video_id"])["credits_charged"]) == 3          # one credit per started minute: 2.08 -> 3
+    assert body["edit_route"] == {"route": "recording"} and "note" not in body
+
+
+def test_a_cut_request_is_priced_by_its_target_and_carries_trim_and_crop_to_the_steps(rec):
+    cut = {"spine": "recording", "voice": "own", "trim": {"mode": "highlights", "target_s": 30, "fillers": True}, "crop": "fill"}
+    rec.read(cut)
+    code, body = create(rec, library=(REC,))
+    st = sent(rec)
+    assert code == 202 and st["edit_route"] == {"route": "recording", "source_id": REC, "trim": {"mode": "highlights", "target_s": 30.0, "fillers": True}, "crop": "fill", "captions": "source"}
+    assert st["target_minutes"] == 0.5 and int(video_row(rec, st["video_id"])["credits_charged"]) == 1                                  # 30 s of an 85 s recording: 1 credit, not 2
+
+
+def test_a_clean_cut_is_counted_on_the_whole_recording_it_can_only_be_shorter(rec):
+    rec.read({"spine": "recording", "voice": "own", "trim": {"mode": "clean"}})
+    code, _ = create(rec, library=(REC,))
+    st = sent(rec)
+    assert code == 202 and st["target_minutes"] == 1.4177 and int(video_row(rec, st["video_id"])["credits_charged"]) == 2
+    assert st["edit_route"]["trim"] == {"mode": "clean"}
+
+
+def test_if_one_of_several_recordings_cannot_go_to_the_understand_steps_none_does_and_the_request_is_todays(rec, monkeypatch):
+    real = sf_launcher.send_to_understand
+    monkeypatch.setattr(sf_launcher, "send_to_understand", lambda user, options, sid, picks: False if sid == OTHER else real(user, options, sid, picks))
+    rec.read(KEEP)
+    code, body = create(rec, library=(REC, OTHER))
+    st = sent(rec)
+    assert code == 202 and "edit_route" not in st and not any(e.get("rec") for e in st.get("understand_media") or [])

@@ -7,6 +7,10 @@ The request check returns one more typed object next to its verdict (`edit`); no
                                     tells the person what was done differently. Decided at Create, from the request and from facts known at Create (the length, and so the credits, are fixed there).
   state helpers                     where the decision travels: `edit_route` in the workflow input (and on the video row), read by the understand and the plan steps.
 
+Slice 4 (R326a, docs/RECORDING_LED_SLICE4_CUT.md): the same typed object also asks for a CUT of the recording (`trim`: clean = dead air and, with `fillers`, filler sounds out; highlights = the best parts,
+to `target_s`), for SEVERAL recordings joined in the order attached, and for how a recording of another shape fills the frame (`crop`: fill = cropped, fit = whole over a blurred copy). The length, and so the
+credits, are fixed here from the sources: a cut is never longer than them (clean: the recordings' own length at most; highlights: the target, never more than the recordings).
+
 Slice 1 (lead decisions, 1 Dec 2026): the route follows the REQUEST alone (a request that says nothing about keeping the recording gets today's story video); ONE subtitle row (the language asked, the spoken language when none
 is asked); recordings up to 12 minutes; a longer one, or a fixed length shorter than the recording, gets today's story video and a note; the length (and the credits) of a recording-led video are the recording's own.
 """
@@ -22,6 +26,10 @@ MAX_RECORDING_S = 720.0                              # 12 minutes: the product's
 MIN_RECORDING_S = 3.0                                # shorter than this is not a video
 LENGTH_SLACK_S = 1.0                                 # a fixed length this close under the recording's still counts as "the whole recording" (a 60 s chip for a 60.4 s file)
 MAX_TRIM_TARGET_S = 4 * 3600.0
+CROPS = ("fill", "fit")
+MAX_RECORDINGS = 5                                   # recordings joined in one video (a render chunk per cut and per ten seconds; the digests are read in parallel)
+HIGHLIGHT_MIN_SOURCE_S = 25.0                        # a shorter recording has no "best parts" (= engine/recording_cut.MIN_HIGHLIGHT_SOURCE_S; a test keeps them equal)
+HIGHLIGHT_SHARE, HIGHLIGHT_MIN_S, HIGHLIGHT_MAX_S = 0.4, 20.0, 60.0   # no target named: 40 % of the recordings, 20 to 60 s (= engine/recording_cut.default_target; a test keeps them equal)
 ROUTE_RECORDING, ROUTE_STORY = "recording", "story"
 STATE_KEY = "edit_route"                             # the workflow input / video row field that carries the decision
 _LANG = re.compile(r"^[a-z]{2}$")
@@ -29,7 +37,7 @@ _LANG = re.compile(r"^[a-z]{2}$")
 # note keys (texts: common/i18n.py, `rec.note.<key>`, en + es). ONE note per video: the first that applies, in this order.
 NOTE_ATTACH = "attach"                   # asked to keep a recording, none attached
 NOTE_FROM_LIBRARY = "from_library"       # the video was cut on the phone (only its first seconds exist here)
-NOTE_ONE_ONLY = "one_only"               # several videos: joining them is a later slice
+NOTE_ONE_ONLY = "one_only"               # more recordings than can be joined (MAX_RECORDINGS)
 NOTE_TOO_LONG = "too_long"               # over 12 minutes
 NOTE_TOO_SHORT = "too_short"
 NOTE_FIXED_LENGTH = "fixed_length"       # a fixed length shorter than the recording
@@ -40,9 +48,10 @@ NOTE_PHOTOS_UNUSED = "photos_unused"
 NOTE_NO_SPEECH = "no_speech"             # (plan time) nothing was said: no subtitles
 NOTE_NOT_TRANSLATED = "not_translated"   # (plan time) the translation failed its checks: subtitles in the spoken language
 NOTE_NO_CAPTIONS = "no_captions"         # (plan time) subtitles could not be made (a language the renderer cannot write, or cues that broke the rules)
+NOTE_NOTHING_CUT = "nothing_cut"         # (plan time) a cut was asked and there was nothing to take out (or no speech to find it by): the recording is kept whole
 NOTE_FALLBACK_STORY = "fallback_story"   # (understand time) the recording could not be read: today's story video
 NOTES = (NOTE_ATTACH, NOTE_FROM_LIBRARY, NOTE_ONE_ONLY, NOTE_TOO_LONG, NOTE_TOO_SHORT, NOTE_FIXED_LENGTH, NOTE_DUB_LATER, NOTE_CAPTION_LANGUAGE, NOTE_WHOLE_ONLY, NOTE_PHOTOS_UNUSED, NOTE_NO_SPEECH,
-         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_FALLBACK_STORY)
+         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_FALLBACK_STORY)
 
 
 # ------------------------------------------------------------------------------------------------ clean
@@ -82,7 +91,11 @@ def clean(raw: Any) -> Optional[Dict[str, Any]]:
         ts = trim.get("target_s")
         if isinstance(ts, (int, float)) and not isinstance(ts, bool) and 1.0 <= float(ts) <= MAX_TRIM_TARGET_S:
             t["target_s"] = round(float(ts), 1)
+        if _flag(trim.get("fillers")) is True:
+            t["fillers"] = True
         out["trim"] = t
+    if raw.get("crop") in CROPS:   # (a key only when set: an object that never spoke of it is what it was before slice 4)
+        out["crop"] = raw["crop"]
     return out if any(v is not None for v in out.values()) else None
 
 
@@ -120,22 +133,28 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
     vids: List[Dict[str, Any]] = [v for v in (m.get("videos") or []) if isinstance(v, dict)]
     if not vids:
         return _story("no_video", NOTE_ATTACH)
-    if len(vids) > 1:
-        return _story("several_videos", NOTE_ONE_ONLY)
-    v = vids[0]
-    if not v.get("raw"):
+    if len(vids) > MAX_RECORDINGS:
+        return _story("too_many_videos", NOTE_ONE_ONLY)
+    if any(not v.get("raw") for v in vids):
         return _story("not_whole", NOTE_FROM_LIBRARY)
     if m.get("understands", True) is False:
         return _story("cannot_hear")
-    dur = _num(v.get("duration")) or 0.0
-    if dur < MIN_RECORDING_S:
+    durs = [_num(v.get("duration")) or 0.0 for v in vids]
+    if min(durs) < MIN_RECORDING_S:
         return _story("too_short", NOTE_TOO_SHORT)
+    dur = sum(durs)
     if dur > MAX_RECORDING_S:
         return _story("too_long", NOTE_TOO_LONG)
+    trim = e.get("trim")
     fixed = _num(opts.get("length_s"))
+    length = dur                                     # the most the video can be: what the credits are counted on (a cut is never longer; cleaning is only known once the words are)
     if fixed is not None and fixed < dur - LENGTH_SLACK_S:
-        return _story("fixed_length", NOTE_FIXED_LENGTH)
-    # ---- recording-led: the layers slice 1 can make, and the first thing it cannot
+        if not (trim and trim["mode"] == "highlights"):
+            return _story("fixed_length", NOTE_FIXED_LENGTH)
+    if trim and trim["mode"] == "highlights":
+        target = fixed if fixed is not None else trim.get("target_s")
+        length = highlight_length(dur, target, [d for d in durs])
+    # ---- recording-led: the layers this route can make, and the first thing it cannot
     notes: List[str] = []
     cap, dub = e.get("captions"), e.get("dub")
     lang: Optional[str] = None
@@ -150,11 +169,24 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
     if lang not in (None, SOURCE) and lang not in CAPTION_LANGUAGES:
         lang = SOURCE
         notes.append(NOTE_CAPTION_LANGUAGE)
-    if e.get("trim") or e.get("illustrate") is True or e.get("music") is True or e.get("voice") in ("narrator", "both"):
+    if e.get("illustrate") is True or e.get("music") is True or e.get("voice") in ("narrator", "both"):
         notes.append(NOTE_WHOLE_ONLY)
     if int(m.get("photos") or 0) > 0:
         notes.append(NOTE_PHOTOS_UNUSED)
-    return {"route": ROUTE_RECORDING, "why": "asked", "source_id": str(v.get("id") or ""), "length_s": round(dur, 2), "layers": {"captions": {"language": lang}} if lang else {}, "note": notes[0] if notes else None}
+    ids = [str(v.get("id") or "") for v in vids]
+    return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": {"captions": {"language": lang}} if lang else {}, "note": notes[0] if notes else None,
+            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {})}
+
+
+def highlight_length(total_s: float, target_s: Optional[float], durations: Optional[List[float]] = None) -> float:
+    """The length of a highlights video, at most: the target (a fixed length of the form, else the one in the request, else 40 % of the recordings, 20 to 60 s), never more than the recordings. A
+    recording shorter than HIGHLIGHT_MIN_SOURCE_S has no best parts and is kept whole inside a joined video, and every longer one keeps at least 3 s: the bound allows for both. This is the number
+    the credits are counted on; the plan never makes a video longer than it (engine/recording_plan._cut_parts)."""
+    t = float(target_s) if target_s else min(total_s, max(HIGHLIGHT_MIN_S, min(HIGHLIGHT_MAX_S, total_s * HIGHLIGHT_SHARE)))
+    ds = list(durations or [])
+    short = sum(d for d in ds if d < HIGHLIGHT_MIN_SOURCE_S)
+    longer = sum(1 for d in ds if d >= HIGHLIGHT_MIN_SOURCE_S)
+    return float(min(max(t, short + 3.0 * longer), total_s))
 
 
 # ------------------------------------------------------------------------------------------------ the decision as it travels (workflow input, video row)
@@ -163,6 +195,13 @@ def state_of(resolved: Dict[str, Any]) -> Dict[str, Any]:
     out: Dict[str, Any] = {"route": resolved.get("route") if resolved.get("route") in (ROUTE_RECORDING, ROUTE_STORY) else ROUTE_STORY}
     if out["route"] == ROUTE_RECORDING:
         out["source_id"] = str(resolved.get("source_id") or "")
+        ids = [str(x) for x in (resolved.get("source_ids") or []) if x]
+        if len(ids) > 1:
+            out["source_ids"] = ids
+        if resolved.get("trim"):
+            out["trim"] = clean({"trim": resolved["trim"]})["trim"]
+        if resolved.get("crop") in CROPS:
+            out["crop"] = resolved["crop"]
         cap = (resolved.get("layers") or {}).get("captions")
         if isinstance(cap, dict) and cap.get("language"):
             out["captions"] = str(cap["language"])
@@ -179,11 +218,25 @@ def route_of(state: Any) -> Dict[str, Any]:
     out: Dict[str, Any] = {"route": r["route"]}
     if isinstance(r.get("source_id"), str) and r["source_id"]:
         out["source_id"] = r["source_id"]
+    ids = [x for x in (r.get("source_ids") or []) if isinstance(x, str) and x] if isinstance(r.get("source_ids"), list) else []
+    if len(ids) > 1 and len(ids) <= MAX_RECORDINGS and ids[0] == out.get("source_id"):
+        out["source_ids"] = ids
+    c = clean({"trim": r.get("trim"), "crop": r.get("crop")}) if r["route"] == ROUTE_RECORDING else None
+    if c and c.get("trim"):
+        out["trim"] = c["trim"]
+    if c and c.get("crop"):
+        out["crop"] = c["crop"]
     if r.get("captions") == SOURCE or r.get("captions") in CAPTION_LANGUAGES:
         out["captions"] = r["captions"]
     if r.get("note") in NOTES:
         out["note"] = r["note"]
     return out
+
+
+def source_ids(state: Any) -> List[str]:
+    """The recordings of a recording-led state, in the order attached ([] for a story video)."""
+    r = route_of(state)
+    return list(r.get("source_ids") or ([r["source_id"]] if r.get("source_id") else []))
 
 
 def is_recording(state: Any) -> bool:
@@ -201,4 +254,4 @@ def note_text(key: Any, locale: Optional[str] = "en") -> str:
     if key not in NOTES:
         return ""
     from common import i18n
-    return i18n.t(f"rec.note.{key}", locale or "en", minutes=int(MAX_RECORDING_S // 60))
+    return i18n.t(f"rec.note.{key}", locale or "en", minutes=int(MAX_RECORDING_S // 60), recordings=MAX_RECORDINGS)

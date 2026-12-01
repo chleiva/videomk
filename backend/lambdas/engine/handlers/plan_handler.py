@@ -220,7 +220,7 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     began = time.monotonic()
     if not ref.get("key"):
         raise rp.RecordingUnavailable("the understand step kept no recording for this video")
-    rec = awsio.get_json(str(ref["key"]))
+    recs = [awsio.get_json(str(k)) for k in (ref.get("keys") if isinstance(ref.get("keys"), list) and ref.get("keys") else [ref["key"]])]   # R326: one recording.json per recording, in the order attached
     spent: Dict[str, float] = {}
     loc = str(event.get("locale") or "en")
 
@@ -234,8 +234,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
         return text
 
     try:
-        plan, info = rp.build(rec, captions=route.get("captions"), aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
-                              note=route.get("note"), default_title=i18n.t("rec.title_default", loc))
+        plan, info = rp.build_many(recs, captions=route.get("captions"), aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
+                                   note=route.get("note"), default_title=i18n.t("rec.title_default", loc), trim=route.get("trim"), framing=route.get("crop"))   # R326: the typed cut and crop of the request (never a prompt)
     finally:
         for part, usd in spent.items():   # what the translation cost is kept on the video even when the plan then fails
             try:
@@ -256,6 +256,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
         raise RuntimeError("the recording plan failed its own rules: " + "; ".join(errs[:5]))
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
+    if info.get("cut", {}).get("mode"):
+        logging.warning("REC_CUT video=%s %s", video_id, json.dumps(info["cut"], sort_keys=True))
     logging.warning("REC_PLAN video=%s seconds=%s aspect=%s words=%s cues=%s captions=%s from=%s translated=%s translation_error=%s note=%s stats=%s", video_id, plan["duration"], plan["aspect"], info["words"], info["cues"],
                     (plan["layers"].get("captions") or {}).get("language"), (plan["layers"].get("captions") or {}).get("from"), info["translated"], info["translation_error"] or "-", info.get("note") or "-", json.dumps(info.get("stats") or {}))
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": 0, **making_progress.plan_attributes(plan), "planner": rp.PLANNER, "plan_kind": rp.KIND,

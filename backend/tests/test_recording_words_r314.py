@@ -361,3 +361,36 @@ def test_a_video_of_any_length_is_understood_when_it_is_the_recording():
     item = {"kind": "video", "raw": True, "hash": "h", "dur": 12.0}
     assert U.wants(item) is False and U.wants(item, any_length=True) is True and U.wants({**item, "dur": 45.0}) is True
     assert U.wants({**item, "raw": False}, any_length=True) is False and U.wants({**item, "dur": 0}, any_length=True) is False and U.wants(item, enabled=False, any_length=True) is False
+
+
+# ================================================================================================ R326: several recordings
+REC2 = "cd" * 8
+
+
+def test_several_recordings_are_each_asked_with_words_and_each_kept_in_its_own_file_in_the_order_attached(rec):
+    rec.items[REC2] = {**ITEM, "sk": f"m#{REC2}", "dur": 30.0, "hash": "g" * 64}
+    for r_, d_ in ((REC, 22.5), (REC2, 30.0)):
+        rec.add(r_, "ready", synth_doc(duration=d_, gist="A person talks."), after=1, cost=0.05)
+        rec.words[r_] = words_doc()
+    urow(rec.wf, "r-m1")
+    route = {"route": "recording", "source_id": REC2, "source_ids": [REC2, REC], "captions": "en"}          # attached in this order
+    s = run_understand(ustate("r-m1", [ent(REC, 22.5), ent(REC2, 30.0)], edit_route=dict(route)))
+    assert sorted(x["ref"] for x in rec.started[0]) == sorted([REC, REC2]) and all(x["words"] is True for x in rec.started[0])
+    assert s["recording"]["keys"] == ["generation/v2/r-m1/assets/recording.json", "generation/v2/r-m1/assets/recording_2.json"] and s["recording"]["key"] == s["recording"]["keys"][0]
+    assert s["recording"]["words"] == 2 * N_WORDS and s["edit_route"] == route and "prepare_media" not in s
+    assert UM._get_json(s["recording"]["keys"][0])["source"]["item"] == REC2 and UM._get_json(s["recording"]["keys"][1])["source"]["item"] == REC   # the order of `source_ids`, not of the list
+    assert [(e["id"], e["s"]) for e in s["understand"]["entries"]] == [(REC, "rec"), (REC2, "rec")]
+    from engine import recording_plan as RP
+    plan, info = RP.build_many([UM._get_json(k) for k in s["recording"]["keys"]], captions="source")        # what the Plan step does with them
+    assert RP.validate(plan) == [] and [x["id"] for x in plan["sources"]] == ["R1", "R2"] and plan["sources"][0]["duration"] == 30.0
+
+
+def test_one_of_several_recordings_that_cannot_be_read_turns_the_whole_route_back(rec):
+    rec.items[REC2] = {**ITEM, "sk": f"m#{REC2}", "dur": 30.0, "hash": "g" * 64}
+    rec.add(REC, "ready", synth_doc(duration=22.5), after=1, cost=0.05)
+    rec.add(REC2, "ready", synth_doc(duration=30.0), after=1, cost=0.05)
+    rec.words[REC] = words_doc()
+    rec.words[REC2] = words_doc(text_checked=False)                                                       # the second one's words cannot be used
+    urow(rec.wf, "r-m2")
+    s = run_understand(ustate("r-m2", [ent(REC, 22.5), ent(REC2, 30.0)], edit_route={"route": "recording", "source_id": REC, "source_ids": [REC, REC2], "captions": "en"}))
+    assert s["edit_route"]["route"] == "story" and "recording" not in s and s["understand"]["ready"] == 2     # both go to today's path as sources of moments

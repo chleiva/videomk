@@ -222,6 +222,20 @@ def placement(cw: int, ch: int, fw: int, fh: int) -> str:
     return "fill" if cover <= MAX_UPSCALE and loss <= MAX_CROP_LOSS else "fit"
 
 
+MAX_FILL_UPSCALE = 2.0  # a recording the person asked to be CROPPED into the frame (framing "fill", a landscape recording in a 9:16 video) may be enlarged up to this; past it the whole picture is shown over the blurred copy
+
+
+def framing_for(framing: Optional[str], cw: int, ch: int, fw: int, fh: int) -> str:
+    """How a recording fills the frame. `framing` (the plan's, from the typed edit intent): None = the rule above (`placement`); "fit" = the whole picture over a blurred copy of itself; "fill" = a CENTRED
+    crop to the shape of the frame, whatever the share lost (the person asked for it), unless that would enlarge the picture more than MAX_FILL_UPSCALE (then it is shown whole, blurred fill)."""
+    auto = placement(cw, ch, fw, fh)
+    if framing == "fit":
+        return "fit"
+    if framing == "fill" and cw > 0 and ch > 0 and fw > 0 and fh > 0:
+        return "fill" if max(fw / cw, fh / ch) <= MAX_FILL_UPSCALE + 1e-9 else "fit"
+    return auto
+
+
 # ============================================================================= the spine and its time mapping
 def clean_sources(plan: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     out: Dict[str, Dict[str, Any]] = {}
@@ -469,7 +483,7 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
     scenes: List[Dict[str, Any]] = []
     for e in spine:
         src = sources[e["src"]]
-        fit = placement(src["w"], src["h"], int(width), int(height))
+        fit = framing_for(plan.get("framing"), src["w"], src["h"], int(width), int(height))
         cp = color_plan(src.get("color"))
         step = max(1, int(round(chunk_s * fps)))
         n = e["frames"]
@@ -883,7 +897,7 @@ def audio_graph(spine: Sequence[Dict[str, Any]], src_id: str, duration: float) -
         d = float(e["out_end"]) - float(e["out_start"])
         delay = int(round(float(e["out_start"]) * 1000))
         return (f"[0:a]{fmt},atrim=start={float(e['src_start']):.6f}:end={float(e['src_end']):.6f},asetpts=PTS-STARTPTS,apad=whole_dur={d:.6f},atrim=duration={d:.6f}"
-                + (f",adelay={delay}:all=1" if delay > 0 else "") + f",apad=whole_dur={duration:.6f},atrim=duration={duration:.6f}[cut]")
+                + (f",adelay={delay}:all=1,asetpts=N/SR/TB" if delay > 0 else "") + f",apad=whole_dur={duration:.6f},atrim=duration={duration:.6f}[cut]")   # (R326: after an adelay the timestamps are put back on the sample count: without it this ffmpeg (7.1) pads by its own clock and the piece lands at the start; a source whose only piece starts later than 0, i.e. the 2nd recording of a joined video)
     parts = [f"[0:a]{fmt},asplit={len(mine)}" + "".join(f"[s{i}]" for i in range(len(mine)))]
     for i, e in enumerate(mine):
         d = float(e["out_end"]) - float(e["out_start"])
