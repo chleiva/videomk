@@ -86,3 +86,85 @@ def drop_repeats(beats: Sequence[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]],
         else:
             drops.append({"index": second, "of": first, "similarity": round(s, 2), "words": len(tokens(b.get("narration"))), "kept": "first"})
     return [({**beats[k], "chapter": moved[k]} if k in moved else beats[k]) for k in kept], drops
+
+
+# ----------------------------------------------------------------------------------------------------------------------------------- R313: the same hand-off said twice
+# How it happened (QA video 433ca549, an 8-minute Spanish whiteboard, beats 21 and 22): a long video is written as sections IN PARALLEL, each one told only the outline. Section 2 ended with a
+# hand-off ("Pero hay un problema: si el modelo solo ve palabras, ¿cómo las entiende? ... Toca ver cómo se convierten.") and section 3 opened with the same hand-off in its own words ("Pero hay un
+# problema: una máquina no entiende palabras. Solo sabe trabajar con números. ..."), each with its own board of the same picture (a word, a row of numbers, a question mark). The viewer heard the
+# problem stated twice and saw the same board twice. `drop_repeats` did not see it: the two lines share 45% of their words, far under its 0.9.
+# The signature is not the wording as a whole (parallel lists such as "Esta es la primera regla ... Esta es la segunda regla ..." share far more) but the opening CLAUSE: the same first words up to
+# the first punctuation mark (three words or more), on two narrated beats a short distance apart, with some of the rest in common too. Parallel lists differ inside that clause.
+# Deterministic, no model call, no prompt rule: the repeat is dropped in code and logged. At a section boundary the CLOSING beat of the earlier section goes (it only points ahead; the opener
+# carries the content the next beats build on); inside a section the second one goes, as in `drop_repeats`.
+OPENER_MIN_WORDS = 3
+OPENER_WINDOW = 3          # narrated beats back from the later one
+OPENER_JACCARD = 0.2       # of the words of four letters or more, so a repeated opener over different content stays
+OPENER_MIN_CONTENT = 5     # words of four letters or more each beat needs before it is compared
+_CLAUSE_END = re.compile(r"[.:;,!?¿¡—–…\n(]")
+
+
+def opener_clause(text: Any) -> List[str]:
+    """The words before the first punctuation mark of `text` (empty when there are fewer than OPENER_MIN_WORDS of them)."""
+    first = _CLAUSE_END.split(str(text or "").strip().lstrip("¿¡"), 1)[0]
+    t = tokens(first)
+    return t if len(t) >= OPENER_MIN_WORDS else []
+
+
+def _content(text: Any) -> set:
+    return {w for w in tokens(text) if len(w) >= 4}
+
+
+def restates_opening(a: Any, b: Any) -> Optional[float]:
+    """The Jaccard of the longer words of `a` and `b` when they open with the same clause (OPENER_MIN_WORDS words or more) and share at least OPENER_JACCARD of those words, else None."""
+    ca = opener_clause(a)
+    if not ca or ca != opener_clause(b):
+        return None
+    wa, wb = _content(a), _content(b)
+    if len(wa) < OPENER_MIN_CONTENT or len(wb) < OPENER_MIN_CONTENT:
+        return None
+    j = len(wa & wb) / len(wa | wb)
+    return j if j >= OPENER_JACCARD else None
+
+
+def drop_restated_openers(beats: Sequence[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """-> (the beats without the restated hand-offs, one record per dropped beat: {"index", "of", "similarity", "words", "boundary", "kept": "first"|"second"}; indices are those of the input list).
+    A narrated beat whose opening clause matches (see `restates_opening`) one of the previous OPENER_WINDOW narrated beats that are still kept is a restatement. When it opens a section (it carries a
+    `chapter`) the earlier beat is dropped, unless that would empty the earlier section, then the later one is and the chapter title moves to the beat that remains. Two speakers talking to each
+    other are never touched. The beats that stay keep their order and ids."""
+    kept: List[int] = []
+    drops: List[Dict[str, Any]] = []
+    moved: Dict[int, str] = {}
+    for i, b in enumerate(beats):
+        hit: Optional[Tuple[int, float]] = None
+        if _narrated(b):
+            seen = 0
+            for pos in range(len(kept) - 1, -1, -1):
+                prev = beats[kept[pos]]
+                if not _narrated(prev):
+                    continue
+                seen += 1
+                if seen > OPENER_WINDOW:
+                    break
+                sa, sb = _speaker(prev), _speaker(b)
+                s = restates_opening(prev.get("narration"), b.get("narration")) if not (sa and sb and sa != sb) else None
+                if s is not None:
+                    hit = (pos, s)
+                    break
+        if hit is None:
+            kept.append(i)
+            continue
+        pos, s = hit
+        first, second = kept[pos], i
+        boundary = bool(b.get("chapter")) and second > 0
+        section_start = next((p for p in range(pos, -1, -1) if beats[kept[p]].get("chapter")), 0)
+        earlier_left = sum(1 for p in range(section_start, len(kept)) if p != pos)    # beats the earlier section keeps if `first` goes
+        if boundary and first != 0 and earlier_left >= 1 and not beats[first].get("chapter"):
+            drops.append({"index": first, "of": second, "similarity": round(s, 2), "words": len(tokens(beats[first].get("narration"))), "boundary": True, "kept": "second"})
+            del kept[pos]
+            kept.append(i)
+            continue
+        drops.append({"index": second, "of": first, "similarity": round(s, 2), "words": len(tokens(b.get("narration"))), "boundary": boundary, "kept": "first"})
+        if b.get("chapter") and not beats[first].get("chapter"):
+            moved[first] = b["chapter"]
+    return [({**beats[k], "chapter": moved[k]} if k in moved else beats[k]) for k in kept], drops

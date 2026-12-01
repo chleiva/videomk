@@ -1597,10 +1597,17 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
         ledger = getattr(getattr(run, "calls", None), "ledger", None)
         if ledger is not None:
             ledger.note("v3_dup_beat_dropped")   # counted on the video's row with the other v3 events
+    beats_raw, restated = dup_beats.drop_restated_openers(beats_raw)   # R313: the same hand-off said twice (two sections written side by side each wrote it): the section-closing one is dropped
+    for d in restated:
+        logging.warning("V3_RESTATED_BEAT_DROPPED beat=%d restates beat=%d similarity=%.2f words=%d boundary=%s kept=%s", d["index"] + 1, d["of"] + 1, d["similarity"], d["words"], d["boundary"], d["kept"])
+        ledger = getattr(getattr(run, "calls", None), "ledger", None)
+        if ledger is not None:
+            ledger.note("v3_restated_beat_dropped")
     plan, warns = plan_mod.validate_plan({"legit": True, **head, "beats": beats_raw}, language=run.language, region=run.region, photo_ids=run.photo_ids,
                                          photo_captions={p["id"]: p.get("caption") or "" for p in run.photos or []}, silence_share=0.34 if run.photos else 0.25,
                                          max_images=None if run.case.own_only else plan_mod.image_budget(minutes, rate), allow_clips=run.allow_clips, rejects=rejects)   # own media only: stock beats are kept for engine/own_media.convert, not turned into cards
     warns += [f"beat {d['index']}: repeats beat {d['of']}, dropped (V3_DUP_BEAT_DROPPED)" for d in repeats]
+    warns += [f"beat {d['index'] + 1}: opens like beat {d['of'] + 1} and says the same, dropped (V3_RESTATED_BEAT_DROPPED)" for d in restated]
     replaced = [w for w in warns if "scene replaced" in w]
     if plan.get("legit") and plan.get("beats") and len(replaced) * 2 > len(plan["beats"]):
         raise V3Failure("most scenes were refused by the sanitizer: " + "; ".join(replaced[:3]))
