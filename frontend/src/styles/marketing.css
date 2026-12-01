@@ -1,183 +1,223 @@
-/* Marketing site look (videomk.com). Owned by package A (marketing). Reads tokens.css only: no raw colours, sizes from the token scale.
-   Budget: one CSS file, <= 20 KB gzip together with the shared sheets. Apple-like: big type, one idea per band, content (video) gets the pixels. */
-html.marketing { scroll-padding-top: 4.5rem; scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html.marketing { scroll-behavior: auto; } }
+/* Marketing site look (videomk.com): the home page in both languages and the legal and support pages. ONE generation of rules (R309: the earlier file carried
+   two, the second overriding the first; audit H16). Colours come from tokens.css; type, space, shape and motion come from the marketing tokens below and from
+   nothing else: marketing.test.ts fails on a raw font size, a radius outside the two, a selector written twice or a transition of anything but transform and opacity.
+   Direction (docs/WEBSITE_AUDIT_2026-12-01.md section 8): one idea per band, the videos carry the colour, 28 px cards and 36 px media, air between bands. */
 
-/* ---- header additions (the shell owns .site-header; this adds the section links) */
+/* ---- marketing tokens */
+html.marketing {
+  /* type: hero, section title, band title, card title, lead, field, body, caption. Weights 400, 600 and (the two display sizes only) 700. */
+  --mk-hero: clamp(2.75rem, min(7.2vw, 11.5vh), 6rem); --mk-section: clamp(2rem, 4.6vw, 4rem); --mk-band: clamp(1.75rem, 1.6vw + 1.25rem, 2.5rem);
+  --mk-card: clamp(1.375rem, 0.8vw + 1.15rem, 1.75rem); --mk-lead: clamp(1.1875rem, 0.7vw + 1rem, 1.5rem); --mk-field: 1.1875rem; --mk-body: 1.0625rem; --mk-caption: 0.875rem;
+  /* space: air around a band, page gutter, content width, gap between cards, the fixed bar */
+  --mk-pad: 5.5rem; --mk-gutter: 1.375rem; --mk-width: 70rem; --mk-gap: 1.25rem; --mk-bar: 3.25rem;
+  /* shape: two radii (cards, hero media); buttons are pills (--radius-pill) */
+  --mk-r-card: 1.75rem; --mk-r-media: 2.25rem;
+  /* motion (audit 8.3): press 120 ms, hover 240 ms, menus and FAQ 320 ms, band reveal 600 ms rising 24 px with 80 ms between children */
+  --mk-press: 120ms; --mk-hover: 240ms; --mk-sheet: 320ms; --mk-reveal: 600ms; --mk-stagger: 80ms; --mk-rise: 24px;
+  --mk-out: cubic-bezier(0.2, 0.8, 0.2, 1); --mk-inout: cubic-bezier(0.4, 0, 0.2, 1);
+  scroll-padding-top: calc(var(--mk-bar) + 1rem); scroll-behavior: smooth;
+}
+@media (min-width: 48rem) { html.marketing { --mk-pad: 7rem; --mk-gutter: 2.5rem; } }
+@media (min-width: 64rem) { html.marketing { --mk-pad: 9rem; --mk-gutter: 4rem; } }
+html.marketing body { font-size: var(--mk-body); line-height: 1.47; overflow-x: clip; }
+html.marketing:has(.mk-menu[open]) { overflow: hidden; }
+
+/* ---- the bar: fixed, glass, 52 px; section links from 832 px, a menu button below */
+html.marketing .site-header { position: fixed; inset: 0 0 auto; z-index: var(--z-sticky); height: var(--mk-bar); border-bottom: 0; background: color-mix(in srgb, var(--background) 72%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+html.marketing .site-header-in { max-width: none; height: var(--mk-bar); min-height: 0; padding: 0 var(--mk-gutter); gap: var(--space-2); }
+html.marketing .brand-mark { width: 1.75rem; height: 1.75rem; border-radius: 28%; }
+html.marketing main { padding-top: var(--mk-bar); }
 .mk-nav { display: none; margin-left: auto; align-items: center; gap: var(--space-1); }
-.mk-nav a { display: inline-flex; align-items: center; min-height: var(--min-touch); padding: 0 var(--space-3); border-radius: var(--radius-pill); color: var(--text-secondary); font-weight: 600; font-size: var(--fs-subhead); text-decoration: none; }
-.mk-nav a:hover { color: var(--text); background: var(--surface-2); }
-@media (min-width: 48rem) { .mk-nav { display: flex; } .mk-nav + .site-cta { margin-left: var(--space-2); } }
+.mk-nav a { display: inline-flex; align-items: center; min-height: var(--min-touch); padding: 0 var(--space-3); color: var(--text-secondary); font-size: var(--mk-caption); text-decoration: none; }
+.mk-nav a:hover, .mk-nav .mk-nav-signin { color: var(--text); }
+.mk-cta { margin-left: auto; min-height: var(--min-touch); padding: 0 var(--space-5); font-size: var(--mk-caption); color: var(--background); background: var(--text); }
+.mk-menu > summary { display: inline-flex; align-items: center; justify-content: center; width: var(--min-touch); height: var(--min-touch); margin-right: calc(var(--space-3) * -1); border-radius: var(--radius-pill); cursor: pointer; list-style: none; }
+.mk-menu > summary::-webkit-details-marker { display: none; }
+.mk-menu-icon { position: relative; width: 1.125rem; height: 0.5rem; }
+.mk-menu-icon i { position: absolute; left: 0; right: 0; height: 1.5px; background: currentColor; transition: transform var(--mk-sheet) var(--mk-inout); }
+.mk-menu-icon i:last-child { bottom: 0; }
+.mk-menu[open] .mk-menu-icon i:first-child { transform: translateY(0.2rem) rotate(45deg); }
+.mk-menu[open] .mk-menu-icon i:last-child { transform: translateY(-0.2rem) rotate(-45deg); }
+/* the header has a backdrop filter, so it is the containing block of the sheet: the sheet hangs under it and fills the rest of the screen */
+.mk-sheet { position: absolute; top: 100%; left: 0; right: 0; height: calc(100dvh - var(--mk-bar)); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-4) var(--mk-gutter) calc(var(--space-8) + env(safe-area-inset-bottom)); background: var(--background); animation: mk-sheet-in var(--mk-sheet) var(--mk-inout) both; }
+.mk-sheet ul { list-style: none; margin: 0; padding: 0; }
+.mk-sheet li { animation: mk-rise var(--mk-reveal) var(--mk-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.mk-sheet li a { display: flex; align-items: center; min-height: 4rem; border-bottom: 1px solid var(--outline); color: var(--text); font-size: var(--mk-band); font-weight: 600; letter-spacing: -0.02em; text-decoration: none; }
+.mk-sheet-cta { align-self: flex-start; }
+.mk-sheet-lang { display: flex; align-items: center; gap: var(--space-2); margin-top: auto; font-size: var(--mk-caption); color: var(--text-secondary); }
+.mk-sheet-lang a { display: inline-flex; align-items: center; min-height: var(--min-touch); padding: 0 var(--space-1); color: inherit; }
+.mk-sheet-lang [aria-current="true"] { color: var(--text); font-weight: 600; }
+@media (min-width: 52rem) { .mk-nav { display: flex; } .mk-cta { margin-left: 0; } .mk-menu { display: none; } }
+@keyframes mk-sheet-in { from { opacity: 0; transform: translate3d(0, -0.5rem, 0); } }
+@keyframes mk-rise { from { opacity: 0; transform: translate3d(0, var(--mk-rise), 0); } }
+@keyframes mk-blink { 50% { opacity: 0; } }
 
-/* ---- layout helpers */
-.mk-wrap { max-width: var(--page-width); margin-inline: auto; padding-inline: var(--gutter); }
-.mk-narrow { max-width: 46rem; }
+/* ---- layout and type */
+.mk-wrap { max-width: calc(var(--mk-width) + 2 * var(--mk-gutter)); margin-inline: auto; padding-inline: var(--mk-gutter); }
+.mk-narrow { max-width: calc(46rem + 2 * var(--mk-gutter)); }
 .mk-center { text-align: center; }
-.mk-section { padding-block: var(--section-pad); }
-.mk-alt { background: var(--surface-2); }
-.mk-h1 { font-size: var(--fs-hero); line-height: 1.04; font-weight: 800; letter-spacing: -0.03em; word-spacing: 0.07em; text-wrap: balance; }
-.mk-h2 { font-size: var(--fs-h2); line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; word-spacing: 0.05em; text-wrap: balance; }
-.mk-h3 { font-size: var(--fs-title3); line-height: var(--lh-snug); font-weight: 700; letter-spacing: var(--track-title); }
-.mk-lead, .mk-sub { font-size: var(--fs-lead); line-height: 1.4; color: var(--text-secondary); max-width: 40rem; margin: var(--space-4) auto 0; text-wrap: pretty; }
-.mk-sub { margin-top: var(--space-3); }
-.mk-body { color: var(--text-secondary); margin-top: var(--space-2); }
-.mk-meta { font-size: var(--fs-footnote); color: var(--text-secondary); line-height: 1.35; }
-.mk-fine { margin-top: var(--space-3); font-size: var(--fs-footnote); color: var(--text-secondary); }
+.mk-section { padding-block: var(--mk-pad); }
+.mk-alt { background: var(--surface); }
+.mk-h1 { font-size: var(--mk-hero); line-height: 1.04; font-weight: 700; letter-spacing: -0.036em; text-wrap: balance; }
+.mk-grad { background: linear-gradient(100deg, var(--headline-1), var(--headline-2) 60%, var(--headline-3)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mk-h2 { font-size: var(--mk-section); line-height: 1.06; font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
+.mk-h3 { font-size: var(--mk-card); line-height: 1.14; font-weight: 600; letter-spacing: -0.015em; }
+.mk-lead, .mk-sub { max-width: 44rem; margin: var(--space-5) auto 0; font-size: var(--mk-lead); line-height: 1.38; letter-spacing: -0.012em; color: var(--text-secondary); text-wrap: balance; }
+.mk-body { margin-top: var(--space-2); color: var(--text-secondary); }
+.mk-eyebrow { font-size: var(--mk-caption); line-height: 1.3; font-weight: 600; color: var(--primary); }
+.mk-note { margin-top: var(--space-10); padding-inline: var(--mk-gutter); font-size: var(--mk-caption); color: var(--text-secondary); }
+html.marketing .btn { font-weight: 600; transition: transform var(--mk-press) var(--mk-out); }
+html.marketing .btn:active:not(:disabled) { transform: scale(0.97); }
+.mk-btn-light { gap: var(--space-2); color: var(--background); background: var(--text); }
+.mk-card { height: 100%; padding: var(--space-8); border-radius: var(--mk-r-card); background: var(--surface); transition: transform var(--mk-hover) var(--mk-out); }
+.mk-alt .mk-card { background: var(--background); }
 
-/* ---- hero */
-.mk-hero { padding: calc(var(--section-pad) * 0.7) 0 var(--section-pad); background: radial-gradient(60rem 26rem at 50% -6rem, var(--primary-container), transparent 70%); }
-.mk-ask { display: flex; align-items: center; gap: var(--space-2); max-width: 34rem; margin: var(--space-8) auto 0; padding: var(--space-1); background: var(--surface); border-radius: var(--radius-pill); box-shadow: var(--elev-2); }
-.mk-ask:focus-within { box-shadow: var(--elev-2), 0 0 0 3px var(--focus); }
-.mk-ask-input { flex: 1; min-width: 0; min-height: var(--min-touch); padding: 0 var(--space-4); font: inherit; font-size: 1.0625rem; color: var(--text); background: transparent; border: 0; border-radius: var(--radius-pill); }
+/* ---- hero, as a plain page (no script, reduced motion, data saver): the words, the field, the video, the sentence that made it */
+.mk-hero { position: relative; background: radial-gradient(60% 40rem at 50% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%); }
+.mk-hero-stick { padding: clamp(2.5rem, 7vh, 4.5rem) 0 var(--mk-pad); }
+.mk-hero-copy { padding-inline: var(--mk-gutter); text-align: center; }
+.mk-ask { display: flex; align-items: center; gap: var(--space-2); max-width: 36rem; min-height: 4rem; margin: var(--space-8) auto 0; padding: 0 var(--space-2) 0 var(--space-6); border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--elev-3); text-align: left; }
+.mk-ask:focus-within { box-shadow: var(--elev-3), 0 0 0 2px var(--focus); }
+.mk-ask-field { position: relative; display: flex; flex: 1; min-width: 0; }
+.mk-ask-input { width: 100%; min-height: var(--min-touch); padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text); font: inherit; font-size: var(--mk-field); }
 .mk-ask-input::placeholder { color: var(--text-tertiary); opacity: 1; }
 .mk-ask-input:focus-visible { outline: none; }
-.mk-ask-btn { flex: none; }
-.mk-hero-stage { margin-top: var(--space-12); }
-.mk-sample-hero { max-width: 60rem; margin-inline: auto; }
-.mk-sample-hero .mk-frame { width: 100%; }
-.mk-prompt { max-width: 44rem; margin: var(--space-8) auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
-.mk-prompt-text { margin: 0; font-size: 1.0625rem; line-height: 1.55; color: var(--text-secondary); quotes: "\201C" "\201D"; text-wrap: pretty; }
-.mk-prompt-text::before { content: open-quote; }
-.mk-prompt-text::after { content: close-quote; }
-
-/* ---- sample videos */
-.mk-frame { position: relative; overflow: hidden; border-radius: var(--radius-video); background: var(--stage); box-shadow: var(--elev-3); }
-.mk-video { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--stage); }
-/* the sound hint sits UNDER the video's own top-right credit line ("Video: …"), never on it */
-.mk-hint { display: none; position: absolute; top: max(2.25rem, 7.5%); right: var(--space-3); align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-pill); background: var(--scrim); color: var(--on-scrim); pointer-events: none; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
-.mk-js .mk-hint { display: inline-flex; }
-.mk-frame:has(video[data-sound]) .mk-hint { display: none; }
-.mk-js .mk-video { cursor: pointer; }
-.mk-cap { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-3); }
-.mk-cap-title { font-size: var(--fs-subhead); line-height: 1.3; font-weight: 700; letter-spacing: var(--track-title); }
-
-/* ---- gallery: a snap rail on phones, wrapped rows on desktop; every card is as wide as its video (the aspect decides) */
-.mk-rail { list-style: none; margin: var(--space-10) 0 0; padding: 0 var(--gutter) var(--space-4); display: flex; align-items: flex-start; gap: var(--space-5); overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
-.mk-rail::-webkit-scrollbar { display: none; }
-.mk-rail-item { flex: none; scroll-snap-align: center; }
-.mk-rail .mk-sample { width: min(calc(100vw - 3rem), calc(18rem * var(--w) / var(--h))); }
-.mk-rail .mk-frame { width: 100%; }
-.mk-own-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); width: 11rem; height: 18rem; border-radius: var(--radius-video); background: linear-gradient(135deg, var(--making-start), var(--making-end)); color: var(--on-making); text-decoration: none; text-align: center; padding: var(--space-4); box-shadow: var(--elev-2); transition: transform var(--dur-select) var(--ease); }
-.mk-own-card:hover { transform: translateY(-2px); }
-.mk-own-mark { width: 3.5rem; height: 3.5rem; border-radius: 1rem; overflow: hidden; display: inline-flex; }
-.mk-own-mark img { width: 100%; height: 100%; }
-.mk-own-go { font-size: var(--fs-title2); }
-@media (min-width: 64rem) {
-	.mk-rail { flex-wrap: wrap; justify-content: center; overflow: visible; max-width: var(--page-width); margin-inline: auto; row-gap: var(--space-8); }
-	.mk-rail .mk-sample { width: calc(19rem * var(--w) / var(--h)); }
-	.mk-own-card { height: 19rem; }
-}
-
-/* ---- formats */
-.mk-formats { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8) var(--space-8); margin: var(--space-10) 0 0; padding: 0; }
-@media (min-width: 48rem) { .mk-formats { column-gap: var(--space-12); } }
-.mk-format { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); width: calc(50% - var(--space-4)); text-align: center; }
-@media (min-width: 48rem) { .mk-format { width: 10rem; } }
-.mk-shape-box { display: flex; align-items: flex-end; justify-content: center; height: 8rem; margin-bottom: var(--space-3); }
-.mk-shape { display: block; border-radius: 0.9rem; background: linear-gradient(135deg, var(--making-start), var(--making-end)); box-shadow: var(--elev-2); }
-.mk-4k { margin-top: var(--space-8); }
-
-/* ---- steps, features */
-.mk-steps { list-style: none; display: grid; gap: var(--space-4); margin: var(--space-10) 0 0; padding: 0; }
-.mk-step { background: var(--surface); border-radius: var(--radius-video); padding: var(--space-8) var(--space-6); box-shadow: var(--elev-1); }
-.mk-step-icon { display: inline-flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 1.1rem; margin-bottom: var(--space-4); color: var(--on-making); background: linear-gradient(135deg, var(--making-start), var(--making-end)); }
-.mk-step-n { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; margin-right: var(--space-2); border-radius: 50%; font-size: var(--fs-caption); color: var(--primary); background: var(--primary-container); }
-.mk-feats { list-style: none; display: grid; gap: var(--space-8) var(--space-6); margin: var(--space-10) 0 0; padding: 0; }
-.mk-feat-icon { display: inline-flex; color: var(--primary); margin-bottom: var(--space-3); }
-@media (min-width: 40rem) { .mk-feats { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 48rem) { .mk-steps { grid-template-columns: repeat(3, 1fr); } }
-@media (min-width: 64rem) { .mk-feats { grid-template-columns: repeat(3, 1fr); } }
-
-/* ---- credits, FAQ, final call */
-.mk-credits { max-width: 40rem; margin-inline: auto; padding: var(--space-12) var(--space-6); border-radius: var(--radius-sheet); background: var(--surface); box-shadow: var(--elev-2); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
-.mk-credits .btn { margin-top: var(--space-4); }
-.mk-faq { margin-top: var(--space-8); border-top: 1px solid var(--outline); }
-.mk-faq details { border-bottom: 1px solid var(--outline); }
-.mk-faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 3.5rem; padding: var(--space-3) 0; font-weight: 600; font-size: 1.0625rem; cursor: pointer; list-style: none; }
-.mk-faq summary::-webkit-details-marker { display: none; }
-.mk-faq summary::after { content: "+"; flex: none; font-size: var(--fs-title2); line-height: 1; color: var(--text-secondary); transition: transform var(--dur-select) var(--ease); }
-.mk-faq details[open] summary::after { transform: rotate(45deg); }
-.mk-faq details p { margin: 0 0 var(--space-4); color: var(--text-secondary); max-width: 38rem; }
-.mk-final { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: var(--space-16) var(--space-6); border-radius: var(--radius-sheet); text-align: center; color: var(--on-making); background: linear-gradient(135deg, var(--making-start), var(--making-end)); }
-.mk-final-mark { width: 4.5rem; height: 4.5rem; border-radius: 1.25rem; }
-.mk-final-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
-.mk-btn-light { background: var(--on-making); color: var(--making-start); }
-.mk-btn-light:hover { filter: brightness(0.96); }
-.mk-btn-ghost { color: var(--on-making); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-making) 55%, transparent); }
-.mk-btn-ghost:hover { background: color-mix(in srgb, var(--on-making) 12%, transparent); }
-.mk-company { margin-top: var(--space-4); color: var(--text-tertiary); max-width: 36rem; margin-inline: auto; }
-
-/* ---- legal and support pages (same tokens, calmer type) */
-.legal .h1 { font-size: var(--fs-h2); letter-spacing: var(--track-display); font-weight: 800; line-height: 1.1; }
-.legal section h2 { letter-spacing: var(--track-title); }
-.legal a { text-underline-offset: 3px; }
-.legal-meta { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--fs-footnote); line-height: 1.5; color: var(--text-secondary); }
-.legal-meta li + li::before { content: "·"; margin-right: var(--space-4); color: var(--text-tertiary); }
-@media (max-width: 39.99rem) { .legal-meta { flex-direction: column; } .legal-meta li + li::before { content: none; } }
-
-@media (prefers-reduced-motion: reduce) { .mk-own-card, .mk-faq summary::after { transition: none; } .mk-own-card:hover { transform: none; } }
-
-/* ================= design bar (docs/DESIGN_BAR_2026.md, mockup docs/design_bar/mockups/web_1_home_*): later rules win over the ones above ================= */
-/* header: flat on the page, no hairline; Sign in as a text link, the app as the one inverse pill */
-html.marketing .site-header { background: transparent; border-bottom-color: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; position: absolute; left: 0; right: 0; }
-html.marketing .site-header-in { max-width: none; min-height: 4.5rem; padding-inline: var(--gutter); gap: var(--space-3); }
-html.marketing .brand { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
-html.marketing main { padding-top: 4.5rem; }
-.mk-nav { gap: var(--space-2); }
-.mk-nav a { font-weight: 500; padding: 0 var(--space-3); }
-.mk-nav a:hover { background: transparent; color: var(--text); }
-.mk-nav .mk-nav-signin { color: var(--text); }
-.btn-inverse { color: var(--background); background: var(--text); min-height: 2.5rem; padding: 0 var(--space-5); font-size: var(--fs-subhead); font-weight: 600; }
-.btn-inverse:hover { filter: brightness(0.92); }
-@media (min-width: 64rem) { html.marketing .site-header-in { padding-inline: 4rem; gap: var(--space-4); } .mk-nav { gap: var(--space-4); } }
-
-/* hero: two lines, the second in the brand gradient; one field; the video carries its prompt */
-.mk-hero { position: relative; margin-top: -4.5rem; padding: calc(4.5rem + clamp(2.5rem, 6vw, 4.75rem)) 0 var(--section-pad); background: radial-gradient(60% 47.5rem at 50% 0%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 70%); }
-.mk-h1 { font-size: clamp(2.75rem, 5.2vw + 1.2rem, 5.5rem); line-height: 1.045; font-weight: 700; letter-spacing: -0.036em; word-spacing: 0; }
-.mk-grad { background: linear-gradient(100deg, var(--headline-1), var(--headline-2) 60%, var(--headline-3)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.mk-lead { margin-top: var(--space-6); max-width: 46rem; font-size: clamp(1.125rem, 0.6vw + 1rem, 1.375rem); line-height: 1.45; letter-spacing: -0.014em; }
-.mk-ask { max-width: 40rem; min-height: 4.25rem; margin-top: var(--space-10); padding: 0 0.5625rem 0 1.75rem; gap: 0.625rem; box-shadow: var(--elev-3); }
-.mk-ask:focus-within { box-shadow: var(--elev-3), 0 0 0 2px var(--focus); }
-.mk-ask-input { padding: 0; font-size: 1.1875rem; }
+/* the typed sentence lies over the empty field and leaves the moment the person focuses or types; the field itself is never filled by the page */
+.mk-ask-typed { display: none; position: absolute; inset: 0; align-items: center; overflow: hidden; white-space: nowrap; pointer-events: none; font-size: var(--mk-field); color: var(--text); }
+.mk-ask-typed::after { content: ""; flex: none; width: 2px; height: 1.2em; margin-left: 2px; background: var(--primary); animation: mk-blink 1s steps(1) infinite; }
+.mk-typing .mk-ask-input:placeholder-shown:not(:focus)::placeholder { color: transparent; }
+.mk-typing .mk-ask-input:placeholder-shown:not(:focus) + .mk-ask-typed { display: flex; }
 .mk-ask-mic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--min-touch); height: var(--min-touch); border-radius: var(--radius-pill); color: var(--text-tertiary); }
 .mk-ask-mic[hidden] { display: none; }
 .mk-ask-mic:hover { color: var(--text); background: var(--surface-2); }
 .mk-ask-mic.is-live { color: var(--danger); background: var(--danger-container); }
-.mk-ask-btn { min-height: 3.125rem; padding: 0 1.625rem; font-size: 1.0625rem; font-weight: 600; box-shadow: 0 8px 22px rgba(75, 60, 220, 0.32); }
-@media (max-width: 26rem) { .mk-ask { padding-left: 1.25rem; gap: var(--space-1); } .mk-ask-input { font-size: 1.0625rem; } .mk-ask-btn { padding: 0 1.25rem; } }   /* the whole placeholder fits beside the mic and Create on a 390 px phone */
-.mk-fine { margin-top: var(--space-4); color: var(--text-tertiary); }
-.mk-hero-stage { position: relative; max-width: 70rem; margin: var(--space-12) auto 0; padding-inline: var(--gutter); }
-.mk-sample-hero { max-width: none; }
-.mk-sample-hero .mk-frame { border-radius: var(--radius-video); box-shadow: 0 40px 100px rgba(10, 10, 40, 0.35); }
-.mk-prompt { max-width: none; margin: var(--space-5) 0 0; flex-direction: column; align-items: flex-start; gap: var(--space-4); text-align: left; }
-.mk-prompt-label { font-size: var(--fs-caption); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-tertiary); }
-.mk-prompt-text { margin-top: 0.625rem; font-size: 1.125rem; line-height: 1.4; font-weight: 500; letter-spacing: -0.014em; color: var(--text); }
-.mk-btn-white { background: var(--text); color: var(--background); min-height: 3.125rem; padding: 0 var(--space-6); font-weight: 600; gap: var(--space-2); }
-@media (min-width: 56rem) {
-  .mk-hero-stage { margin-top: 4rem; }
-  .mk-sample-hero .mk-frame { border-radius: 2.25rem; }
-  /* the prompt sits on the video's lower edge, above the video's own caption line */
-  .mk-prompt { position: absolute; left: calc(var(--gutter) + 2.25rem); right: calc(var(--gutter) + 2.25rem); bottom: 6.5rem; margin: 0; flex-direction: row; align-items: flex-end; gap: var(--space-6); color: var(--on-scrim); pointer-events: none; }
-  .mk-prompt > * { pointer-events: auto; }
-  .mk-prompt-in { flex: 1; min-width: 0; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.55); }
-  .mk-prompt-label { color: var(--on-scrim); opacity: 0.78; }
-  .mk-prompt-text { max-width: 42.5rem; font-size: 1.375rem; line-height: 1.4; color: var(--on-scrim); }
-  .mk-btn-white { background: var(--on-scrim); color: var(--stage); }
-  .mk-sample-hero .mk-frame::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46%; pointer-events: none; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.62)); }
-  .mk-sample-hero .mk-frame:has(video[data-sound])::after { display: none; }
-  .mk-hero-stage:has(video[data-sound]) .mk-prompt { display: none; }
+.mk-ask-btn { flex: none; min-height: 3rem; padding: 0 var(--space-6); }
+/* phones: the sentence gets the whole first line, Create the second */
+@media (max-width: 29.99rem) { .mk-ask { flex-wrap: wrap; padding: var(--space-2); border-radius: var(--mk-r-card); } .mk-ask-field { flex: 1 0 100%; padding-inline: var(--space-3); } .mk-ask-typed { inset-inline: var(--space-3); } .mk-ask-btn { flex: 1; } }
+.mk-fine { margin-top: var(--space-4); font-size: var(--mk-caption); color: var(--text-secondary); }
+.mk-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+/* the padding is the badges' clear space: a quarter of their 40 px height on every side (Apple and Google badge rules) */
+.mk-badge { display: block; padding: 0.625rem; transition: transform var(--mk-hover) var(--mk-out); }
+.mk-badge img { display: block; width: auto; height: 2.5rem; }
+.mk-badge-ph { display: flex; align-items: center; gap: var(--space-2); height: 2.5rem; padding: 0 var(--space-3); border: 1px dashed var(--text-tertiary); border-radius: var(--radius-thumb); font-size: var(--mk-caption); color: var(--text-secondary); white-space: nowrap; }
+.mk-badge-ph b { font-weight: 600; color: var(--danger); }
+.mk-hero-stage { max-width: calc(var(--mk-width) + 2 * var(--mk-gutter)); margin: var(--space-12) auto 0; padding-inline: var(--mk-gutter); }
+.mk-hero-said { max-width: calc(var(--mk-width) + 2 * var(--mk-gutter)); margin: var(--space-6) auto 0; padding-inline: var(--mk-gutter); }
+.mk-said-in { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.mk-said-text { margin: 0; max-width: 36rem; font-size: var(--mk-card); line-height: 1.14; font-weight: 600; letter-spacing: -0.015em; quotes: "\201C" "\201D"; text-wrap: balance; }
+.mk-said-text::before { content: open-quote; }
+.mk-said-text::after { content: close-quote; }
+.mk-said-note { color: var(--text-secondary); }
+.mk-said-in .btn { margin-top: var(--space-2); }
+
+/* ---- hero, in motion (html.mk-motion is set in the head before the first paint): one sticky scene. The inline script after the hero writes ONLY transform and opacity:
+   the copy lifts away in the first 35 % of the scroll, the video grows from under the field to the whole screen between 10 % and 80 % (ease-out cubic), the sentence
+   appears in the last 20 %. 160 vh of scroll on wide screens, 120 vh on upright ones, where the video ends as a full-width card with the sentence under it. */
+.mk-motion .mk-hero { height: calc(100svh + 160vh); margin-top: calc(var(--mk-bar) * -1); }
+.mk-motion .mk-hero-stick { position: sticky; top: 0; height: 100svh; padding: 0; overflow: hidden; }
+.mk-motion .mk-hero-copy { position: absolute; top: calc(var(--mk-bar) + clamp(1.25rem, 6vh, 4.5rem)); left: 0; right: 0; will-change: transform, opacity; }
+.mk-motion .mk-hero-stage { position: absolute; top: 0; left: 0; width: min(var(--mk-width), calc(100vw - 2 * var(--mk-gutter))); max-width: none; margin: 0; padding: 0; transform-origin: 0 0; will-change: transform; }
+.mk-motion .mk-hero-stage:not([data-ready]) { visibility: hidden; }
+.mk-motion .mk-hero-said { position: absolute; inset: 0; max-width: none; margin: 0; padding: 0; opacity: 0; pointer-events: none; color: var(--on-scrim); }
+/* the shade under the sentence lives in the video's own frame (so it never darkens the page beside the video on very wide screens); the script fades it with the sentence */
+.mk-motion .mk-sample-hero .mk-frame::after { content: ""; position: absolute; inset: 0 0 45%; background: linear-gradient(180deg, var(--scrim), transparent); opacity: var(--shade, 0); pointer-events: none; will-change: opacity; }
+.mk-motion .mk-sample-hero .mk-frame:has(video[data-sound])::after { content: none; }
+.mk-motion .mk-said-in { position: absolute; top: var(--said-y, 5.25rem); left: max(var(--mk-gutter), calc((100vw - var(--mk-width)) / 2), calc(var(--said-x, 0px) + var(--space-8))); right: var(--mk-gutter); pointer-events: auto; text-shadow: 0 1px 12px var(--scrim); }
+.mk-motion .mk-hero-said .mk-eyebrow, .mk-motion .mk-hero-said .mk-said-note { color: inherit; opacity: 0.85; }
+.mk-motion .mk-hero-said .mk-btn-light { color: var(--stage); background: var(--on-scrim); text-shadow: none; }
+.mk-motion .mk-hero-stick:has(video[data-sound]) .mk-hero-said { display: none; }
+@media (max-aspect-ratio: 115/100) {
+  .mk-motion .mk-hero { height: calc(100svh + 120vh); }
+  .mk-motion .mk-hero-said { color: var(--text); }
+  .mk-motion .mk-said-in { top: var(--said-y, 60%); left: var(--mk-gutter); align-items: center; text-align: center; text-shadow: none; }
+  .mk-motion .mk-hero-said .mk-eyebrow { color: var(--primary); opacity: 1; }
+  .mk-motion .mk-hero-said .mk-btn-light { color: var(--background); background: var(--text); }
 }
 
-/* gallery: one row of shapes with the same height, an aspect badge on each, the title under it */
-.mk-h2 { font-size: clamp(2rem, 3vw + 1.25rem, 3.5rem); line-height: 1.1; font-weight: 700; letter-spacing: -0.032em; word-spacing: 0; }
-.mk-sub { margin-top: var(--space-4); font-size: clamp(1.0625rem, 0.5vw + 0.95rem, 1.25rem); line-height: 1.5; }
-.mk-rail { margin-top: var(--space-10); gap: var(--space-6); }
-.mk-rail .mk-frame { border-radius: 1.5rem; box-shadow: var(--elev-2); }
-.mk-rail .mk-sample { width: min(calc(100vw - 3rem), calc(20rem * var(--w) / var(--h))); }
-.mk-asp { position: absolute; left: var(--space-3); top: var(--space-3); height: 1.5rem; padding: 0 var(--space-2); border-radius: var(--radius-field); background: var(--scrim); color: var(--on-scrim); font-size: var(--fs-caption); font-weight: 600; line-height: 1.5rem; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: none; }
-.mk-rail .mk-hint { top: var(--space-3); }
-.mk-cap { margin-top: 0.875rem; }
-.mk-cap-title, .mk-cap-prompt { font-size: var(--fs-subhead); line-height: 1.45; font-weight: 400; letter-spacing: 0; color: var(--text-secondary); }
-.mk-own-card { height: 20rem; border-radius: 1.5rem; }
-@media (min-width: 64rem) { .mk-rail { max-width: 76rem; } .mk-rail .mk-sample { width: calc(20rem * var(--w) / var(--h)); } .mk-own-card { height: 20rem; } }
-.mk-alt { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+/* ---- sample videos */
+.mk-sample { margin: 0; }
+.mk-frame { position: relative; overflow: hidden; border-radius: var(--mk-r-card); background: var(--stage); box-shadow: var(--elev-3); transition: transform var(--mk-hover) var(--mk-out); }
+.mk-sample-hero .mk-frame { border-radius: var(--mk-r-media); transition: none; }
+.mk-video { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--stage); }
+.mk-js .mk-video { cursor: pointer; }
+/* the sound hint sits UNDER the video's own top-right credit line ("Video: …"), never on it */
+.mk-hint { display: none; position: absolute; top: max(2.25rem, 7.5%); right: var(--space-3); align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-pill); background: var(--scrim); color: var(--on-scrim); pointer-events: none; }
+.mk-js .mk-hint { display: inline-flex; }
+.mk-frame:has(video[data-sound]) .mk-hint { display: none; }
+.mk-cap { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-4); text-align: left; }
+.mk-cap-prompt, .mk-cap-title { font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; color: var(--text); }
+.mk-cap-shape { font-size: var(--mk-caption); line-height: 1.43; color: var(--text-secondary); }
+.mk-cap-shape b { font-weight: 600; color: var(--text); }
+
+/* ---- any shape: one real video per shape. A snap rail on phones and tablets (every card as wide as its shape), a fitted grid from 1024 px:
+   16:9 above 1:1 and 4:5 on the left, 9:16 as tall as the three on the right (306 + 306 + 467 parts make the two sides end level) */
+.mk-shapes { display: flex; align-items: flex-start; gap: var(--mk-gap); margin: var(--space-12) 0 0; padding: 0 var(--mk-gutter) var(--space-4); list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.mk-shapes::-webkit-scrollbar { display: none; }
+.mk-shape { flex: none; scroll-snap-align: center; }
+.mk-shape .mk-sample { width: min(calc(100vw - 2 * var(--mk-gutter) - 1.5rem), calc(21rem * var(--w) / var(--h))); }
+.mk-more { display: grid; gap: var(--space-8) var(--mk-gap); max-width: calc(var(--mk-width) + 2 * var(--mk-gutter)); margin: var(--space-8) auto 0; padding: 0 var(--mk-gutter); list-style: none; }
+@media (min-width: 48rem) { .mk-more { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 64rem) {
+  .mk-shapes { display: grid; grid-template-columns: 306fr 306fr 467fr; grid-template-areas: "wide wide tall" "square portrait tall"; gap: var(--space-8) var(--mk-gap); max-width: calc(var(--mk-width) + 2 * var(--mk-gutter)); margin-inline: auto; padding-bottom: 0; overflow: visible; }
+  .mk-shape .mk-sample { width: 100%; }
+  .mk-shape-wide { grid-area: wide; } .mk-shape-tall { grid-area: tall; } .mk-shape-square { grid-area: square; } .mk-shape-portrait { grid-area: portrait; }
+}
+
+/* ---- steps, features, credits */
+.mk-steps, .mk-feats, .mk-facts { display: grid; gap: var(--mk-gap); margin: var(--space-12) 0 0; padding: 0; list-style: none; text-align: left; }
+.mk-step-n { display: block; margin-bottom: var(--space-10); font-size: var(--mk-band); line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--primary); }
+.mk-feat-icon { display: inline-flex; margin-bottom: var(--space-6); color: var(--primary); }
+.mk-facts + div { margin-top: var(--space-10); }
+.mk-fact-n { display: block; margin-bottom: var(--space-2); font-size: var(--mk-section); line-height: 1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.mk-facts .mk-body { display: block; margin: 0; }
+@media (min-width: 40rem) { .mk-feats { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 48rem) { .mk-steps, .mk-facts { grid-auto-flow: column; grid-auto-columns: 1fr; } }
+@media (min-width: 64rem) { .mk-feats { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---- questions, final call */
+.mk-faq { margin-top: var(--space-10); border-top: 1px solid var(--outline); }
+.mk-faq details { border-bottom: 1px solid var(--outline); }
+.mk-faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 4rem; padding: var(--space-3) 0; font-weight: 600; cursor: pointer; list-style: none; }
+.mk-faq summary::-webkit-details-marker { display: none; }
+.mk-faq summary::after { content: "+"; flex: none; font-size: var(--mk-card); line-height: 1; font-weight: 400; color: var(--text-secondary); transition: transform var(--mk-sheet) var(--mk-inout); }
+.mk-faq details[open] summary::after { transform: rotate(45deg); }
+.mk-faq details p { max-width: 40rem; margin: 0 0 var(--space-5); color: var(--text-secondary); animation: mk-sheet-in var(--mk-sheet) var(--mk-inout); }
+.mk-last { padding-top: 0; }
+.mk-final { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: clamp(3.5rem, 8vw, 6rem) var(--space-6); border-radius: var(--mk-r-media); text-align: center; color: var(--on-making); background: linear-gradient(135deg, var(--making-start), var(--making-end)); }
+.mk-final-mark { width: 4.5rem; height: 4.5rem; border-radius: 22.5%; }
+.mk-final .mk-btn-light { color: var(--making-start); background: var(--on-making); }
+.mk-final-stores { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-4); font-size: var(--mk-caption); }
+.mk-final-stores a { display: inline-flex; align-items: center; min-height: var(--min-touch); color: inherit; }
+
+/* ---- footer: a small site map, 44 px targets */
+html.marketing .site-footer { padding: var(--space-16) var(--mk-gutter) var(--space-12); border-top: 1px solid var(--outline); text-align: left; font-size: var(--mk-caption); }
+.mk-foot-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-8) var(--mk-gap); max-width: var(--mk-width); margin: 0 auto; }
+@media (min-width: 48rem) { .mk-foot-cols { grid-template-columns: repeat(4, 1fr); } }
+.mk-foot-h { margin-bottom: var(--space-1); font-size: var(--mk-caption); font-weight: 600; color: var(--text); }
+.mk-foot-col ul { margin: 0; padding: 0; list-style: none; }
+.mk-foot-col a { display: flex; align-items: center; min-height: var(--min-touch); padding: 0; text-decoration: none; }
+.mk-foot-col a:hover { text-decoration: underline; }
+.mk-foot-base { display: flex; flex-direction: column; gap: var(--space-2); max-width: var(--mk-width); margin: var(--space-8) auto 0; padding-top: var(--space-4); border-top: 1px solid var(--outline); }
+.mk-foot-lang { display: flex; align-items: center; gap: var(--space-2); }
+.mk-foot-lang a { display: inline-flex; align-items: center; min-height: var(--min-touch); padding: 0 var(--space-1); }
+.mk-foot-fine { max-width: 46rem; color: var(--text-tertiary); }
+
+/* ---- legal and support pages (same tokens, calmer type) */
+.legal .h1 { font-size: var(--mk-band); line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.legal section h2 { letter-spacing: -0.015em; }
+.legal a { text-underline-offset: 3px; }
+.legal-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; font-size: var(--mk-caption); line-height: 1.5; color: var(--text-secondary); }
+.legal-meta li + li::before { content: "·"; margin-right: var(--space-4); color: var(--text-tertiary); }
+.legal-table:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 39.99rem) { .legal-meta { flex-direction: column; } .legal-meta li + li::before { content: none; } }
+
+/* ---- motion: every band enters once (opacity and a 24 px rise, 600 ms, children 80 ms apart) when a quarter of it is on screen; cards and media answer the pointer */
+.mk-motion [data-reveal] .mk-r { opacity: 0; transform: translate3d(0, var(--mk-rise), 0); transition: opacity var(--mk-reveal) var(--mk-out), transform var(--mk-reveal) var(--mk-out); transition-delay: calc(var(--i, 0) * var(--mk-stagger)); }
+.mk-motion [data-reveal].is-in .mk-r { opacity: 1; transform: none; }
+@media (hover: hover) { .mk-card:hover, .mk-shape .mk-frame:hover, .mk-more .mk-frame:hover { transform: scale(1.02); } .mk-badge:hover { transform: scale(1.04); } }
+/* reduced motion: the plain page. Nothing moves, nothing is sticky (the head script never sets mk-motion), nothing blinks, links jump instead of gliding. */
+@media (prefers-reduced-motion: reduce) {
+  html.marketing { scroll-behavior: auto; }
+  html.marketing *, html.marketing *::before, html.marketing *::after { animation: none !important; transition: none !important; }
+  .mk-card:hover, .mk-shape .mk-frame:hover, .mk-more .mk-frame:hover, .mk-badge:hover { transform: none; }
+}
