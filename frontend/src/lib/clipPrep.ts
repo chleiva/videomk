@@ -19,9 +19,12 @@ export interface PrepDeps {
   sound(): boolean;
   /** Hands a ready file to the uploader, which starts sending it; returns the uploader's key for it. */
   hand(input: ClipInput): string;
+  /** R315: where the server takes whole files. `wants`: this video goes up WHOLE (longer than the light threshold, or the clip path has no room left); `hand` gives the untouched file to the
+   *  whole-video queue and returns its key there. Absent: every video keeps the clip path. */
+  whole?: { wants(file: File, probe: Probe): boolean; hand(file: File, probe: Probe): string };
 }
 
-interface Entry { item: PrepItem; file: File; ctl: AbortController; run: number; clipKey?: string }
+interface Entry { item: PrepItem; file: File; ctl: AbortController; run: number; clipKey?: string; wholeKey?: string }
 
 export class ClipPrep {
   private entries: Entry[] = [];
@@ -33,9 +36,11 @@ export class ClipPrep {
 
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   private emit() { this.cached = null; for (const l of this.listeners) l(); }
-  snapshot(): { items: PrepItem[] } { return this.cached ?? (this.cached = { items: this.entries.filter((e) => !e.clipKey).map((e) => ({ ...e.item })) }); }
+  snapshot(): { items: PrepItem[] } { return this.cached ?? (this.cached = { items: this.entries.filter((e) => !e.clipKey && !e.wholeKey).map((e) => ({ ...e.item })) }); }
   /** The uploader's key for a video that was handed over, or undefined while it is still here. */
   clipKeyOf(key: string): string | undefined { return this.entries.find((e) => e.item.key === key)?.clipKey; }
+  /** R315: the whole-video queue's key for a video that went up whole, or undefined. */
+  wholeKeyOf(key: string): string | undefined { return this.entries.find((e) => e.item.key === key)?.wholeKey; }
   /** Every key this preparer ever gave and still knows (handed over or not), in the order added. */
   keys(): string[] { return this.entries.map((e) => e.item.key); }
 
@@ -51,7 +56,7 @@ export class ClipPrep {
   }
   retry(key: string): void {
     const e = this.entries.find((x) => x.item.key === key);
-    if (!e || e.clipKey || e.item.state !== "failed" || e.item.reason !== "cut") return;
+    if (!e || e.clipKey || e.wholeKey || e.item.state !== "failed" || e.item.reason !== "cut") return;
     e.ctl = new AbortController();
     e.item = { key, name: e.item.name, state: "preparing", pct: 0, poster: e.item.poster, duration: e.item.duration };
     this.emit();
@@ -76,6 +81,8 @@ export class ClipPrep {
       if (!this.live(e, run)) { if (probe.poster) URL.revokeObjectURL(probe.poster); return; }
       const caps = d.caps();
       this.patch(e, run, { poster: probe.poster ?? undefined, duration: probe.duration ?? undefined });
+      // R315: a video longer than the light threshold is not cut and not shortened: the file goes up as it is, in parts, and the server understands it whole
+      if (d.whole?.wants(f, probe)) { e.wholeKey = d.whole.hand(f, probe); this.emit(); return; }
       const plan = prepPlan({ size: f.size, type: f.type, name: f.name, duration: probe.duration }, caps, d.canTrim());
       if (plan.do === "block") { this.patch(e, run, { state: "failed", reason: plan.why }); return; }
       const useAudio = probe.hasAudio === false ? false : d.sound();
