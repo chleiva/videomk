@@ -77,5 +77,18 @@
  "shell.settings": "Idioma y apariencia",
  "shell.credits_n": "{n, plural, one {# crédito} other {# créditos}}",
  "shell.new_video": "Nuevo video",
- "shell.credits_none": "Sin créditos"
+ "shell.credits_none": "Sin créditos",
+ "nav.site_main": "Principal",
+ "nav.site_menu": "Menú",
+ "nav.site_footer": "Pie de página",
+ "nav.site_menu_open": "Menú",
+ "footer.col_product": "Producto",
+ "footer.col_apps": "Apps",
+ "footer.col_help": "Ayuda",
+ "footer.col_legal": "Legal",
+ "footer.web_app": "App web",
+ "footer.questions": "Preguntas",
+ "footer.app_store": "iPhone, en el App Store",
+ "footer.google_play": "Android, en Google Play",
+ "footer.trademarks": "Apple y el logotipo de Apple son marcas comerciales de Apple Inc., registradas en EE. UU. y en otros países. App Store es una marca de servicio de Apple Inc. Google Play y el logotipo de Google Play son marcas comerciales de Google LLC."
 }
