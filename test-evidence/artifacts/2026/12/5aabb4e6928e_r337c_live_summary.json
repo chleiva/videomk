@@ -1,0 +1,9 @@
+{"check":"R337 split layout live re-run on QA (main 7111913d)","video_id":"41304f9e-529c-564b-94a8-820ef675d8f0","result":"pass with minor defects",
+"review":{"questions":0,"typed_edit":"split_left landscape motion","credits":4,"base":2,"extra_scenes":{"credits":2,"refund_if_none":true},"price_token":"present","look_note":"none"},
+"create":{"http":202,"no_409":true,"charged":4,"wallet":"bucket remaining 8 -> 4"},
+"video":"1920x1080, 64.10 s, -13.5 LUFS, voice corr 0.988, panel left zoom 0.06 rot 1.2, headline top whole (drops 'del pan'), 5 boards: 4 model, 1 keyword fallback (Harina), icons and arrows",
+"defects":["board 1 Harina fell back to keywords (bare words, no drawings)","El reposo board: heading off-centre with 'lugar templado' crowding it","board at 47 s lags the speech (yeast dies, board shows cold)","description stays English in Spanish locale"],
+"note":"EN/ES note matches what was made (5 boards, headline, subtitles, slow motion)",
+"logs":"REC_SPLIT_BOARDS tokens 1566/750 usd 0.01063; 0 SPLIT_SUPPLEMENT_FAILED/AccessDenied/ERROR; 0 signed links",
+"library_row":"no tz/pl fields (invented clip has no location)",
+"cost":{"cost_usd":0.010951,"c_script":0.010632,"c_intake":0.000319,"c_render":0.007409,"total_about":0.0184}}
