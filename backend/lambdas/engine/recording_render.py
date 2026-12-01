@@ -959,7 +959,7 @@ def measure_loudness(wav: str, lufs: float, timeout: int = 120) -> Optional[Dict
 SILENT_LUFS = -50.0   # a cut quieter than this has no voice to level
 
 
-MUSIC_RATIO, MUSIC_THRESHOLD, MUSIC_ATTACK_MS, MUSIC_RELEASE_MS = 2.5, 0.03, 20, 450   # R333: the bed ducks under the person's voice by a sidechain keyed on the voice itself (the voice is already levelled, so the depth is predictable)
+MUSIC_RATIO, MUSIC_THRESHOLD, MUSIC_ATTACK_MS, MUSIC_RELEASE_MS = 2.0, 0.03, 20, 450   # R333: the bed ducks under the person's voice by a sidechain keyed on the voice itself (the voice is already levelled, so the depth is predictable)
 
 
 def music_graph(duration: float, gain_db: float, fade_in: float, fade_out: float) -> str:

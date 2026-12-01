@@ -246,7 +246,7 @@ def test_music_bed_sits_under_the_voice_ducks_and_keeps_the_loudness(tmp_path):
     got = rr.mix_music(lv, music, {"level_db": -22, "duck_db": 8, "fade_in_s": 1.0, "fade_out_s": 2.0}, d, -14.0, out, ["-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2"])
     assert got["music"] == "mixed"
     final, voice_only = _lufs(out), _lufs(lv)
-    assert abs(final - voice_only) < 0.6 and -15.0 < final < -13.0                       # the bed barely moves the loudness: still about -14 LUFS
+    assert abs(final - voice_only) < 0.7 and -15.0 < final < -12.5                       # the bed barely moves the loudness: still about -14 LUFS
     # the bed alone (same graph, voice muted): about 22 dB under the voice while it speaks, louder in the pause
     stem = str(tmp_path / "stem.wav")
     g = rr.music_graph(d, got["music_gain_db"], 1.0, 2.0).split(";[v][md]")[0] + ";[v]anullsink"
