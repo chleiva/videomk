@@ -502,6 +502,10 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
     layers = plan.get("layers") if isinstance(plan.get("layers"), dict) else {}
     caps = layers.get("captions") if isinstance(layers.get("captions"), dict) else None
     pages = caption_pages(caps, fr, duration, planned, spine)
+    from . import recording_split   # R337 hook: a plan with a split layout (the recording on one side, a sketchboard on the other): geometry, boards, the captions under the panel
+    split = recording_split.attach_timeline(plan, sources, int(width), int(height), duration, planned, spine, caps)
+    if split:
+        pages = split["pages"]
     wm = plan_watermark(plan, scenes, duration)   # the mark is a final layer (engine/final_stage.py): the timeline only carries the option through
     return {
         "music": None,   # slice 1: no music under a person's own voice (plan["layers"]["music"] is for a later slice)
@@ -516,6 +520,7 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
                       "captions": {"language": str((caps or {}).get("language") or ""), "from": str((caps or {}).get("from") or ""), "pages": pages}},
         **({"note": str(plan["note"])} if plan.get("note") else {}),
         **({"watermark": wm} if wm else {}),
+        **({"split": split["view"]} if split else {}),   # R337 hook
     }
 
 
@@ -540,8 +545,10 @@ def chunk_plan(timeline: Dict[str, Any], draft: bool = False) -> List[Dict[str, 
                 for p in _pages_in(pages, a, a + d)]
         from . import recording_finish   # R326 hook: the chunk's grade and overlays are part of its identity (a key only when there is one: every other hash is unchanged)
         fin_view = recording_finish.timeline_view(timeline, a, d, sc["props"].get("src"))
+        from . import recording_split   # R337 hook: the split layout (geometry, boards, panel crop) is part of the chunk's identity (a key only when there is one)
+        split_view = recording_split.timeline_view(timeline, a, d, sc["props"].get("src"))
         h = hashlib.sha256(json.dumps({
-            **({"finish": fin_view} if fin_view else {}), "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
+            **({"finish": fin_view} if fin_view else {}), **({"split": split_view} if split_view else {}), "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
             "frame": {k: (timeline.get("frame") or {}).get(k) for k in ("aspect", "resolution")},
             "src": src.get("s3"), "props": sc["props"], "pages": over, "outro": i == len(scenes) - 1,
         }, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
@@ -563,6 +570,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
     sc = scenes[lo]
     rec = timeline.get("recording") or {}
     a, d = float(sc["start"]), float(sc["duration"])
+    from . import recording_split   # R337 hook
     return {
         "kind": KIND, "video_id": timeline.get("video_id"), "fps": timeline["fps"], "width": timeline["width"], "height": timeline["height"], "theme": timeline.get("theme", "midnight"),
         "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "scenes": [{**sc, "start": 0.0}], "lead": None,
@@ -570,6 +578,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         "recording": {"sources": {sc["props"]["src"]: (rec.get("sources") or {}).get(sc["props"]["src"])}, "captions": {"pages": _pages_in((rec.get("captions") or {}).get("pages") or [], a, a + d)}},
         **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
         **({"finish": fin_view} if (fin_view := _finish_view(timeline, a, d, sc)) else {}),   # R326 hook
+        **({"split": split_view} if (split_view := recording_split.timeline_view(timeline, a, d, sc["props"].get("src"))) else {}),   # R337 hook
     }
 
 
@@ -597,8 +606,8 @@ class CaptionStrip:
     picture for frame `n` of the chunk; consecutive frames with the same caption state share one drawing (a state changes when a page appears, a word lights up, a page leaves).
     """
 
-    def __init__(self, tl: Dict[str, Any], pages: Sequence[Dict[str, Any]], out_size: Tuple[int, int], *, t0: float = 0.0, draft: bool = False):
-        self.frame = _frame_of(tl)
+    def __init__(self, tl: Dict[str, Any], pages: Sequence[Dict[str, Any]], out_size: Tuple[int, int], *, t0: float = 0.0, draft: bool = False, frame: Optional[Frame] = None):
+        self.frame = frame or _frame_of(tl)   # R337: a split layout's caption column is its own frame (engine/recording_split.caption_frame)
         self.fps = int(tl.get("fps") or FPS)
         self.theme = get_theme(tl.get("theme", "midnight"))
         self.t0 = float(t0)
@@ -846,6 +855,9 @@ def out_size_of(tl: Dict[str, Any], draft: bool = False) -> Tuple[int, int]:
 def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source: str, draft: bool = False) -> Dict[str, Any]:
     """One recording chunk (`chunk_timeline`) -> an MPEG-TS segment whose timestamps start at 0, joinable with every other segment by stream copy. `source`: where ffmpeg reads the
     original (a signed link; a local path in tests). Frames [f0, f1) of the chunk (always the whole chunk today)."""
+    if ct.get("split"):   # R337 hook: the split layout draws its own chunk (engine/recording_split.render_chunk)
+        from . import recording_split
+        return recording_split.render_chunk(ct, f0, f1, out_path, source=source, draft=draft)
     sc = ct["scenes"][0]
     props = dict(sc["props"])
     n_all = int(props["frames"])

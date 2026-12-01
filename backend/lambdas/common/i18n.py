@@ -26,6 +26,15 @@ EN: Dict[str, str] = {
     "create.prompt_required": "'prompt' is required",
     "create.prompt_min": "'prompt' must be at least {min} characters",
     "intake.default_media_prompt": "Tell the story of these photos and videos.",
+    "ask.layout": "How should the video look with your recording?",
+    "ask.additions": "What should I add to it?",
+    "ask.opt.side_by_side": "Side by side, landscape",
+    "ask.opt.full_landscape": "Full screen, landscape",
+    "ask.opt.full_vertical": "Full screen, vertical",
+    "ask.opt.captions_headline": "Headline and captions",
+    "ask.opt.quiet_music": "Quiet music",
+    "ask.opt.pictures": "Pictures over my voice",
+    "ask.opt.tighten": "Tighten pauses only",
     "create.prompt_max": "'prompt' must be at most {max} characters",
     "create.language_unavailable": "This language is not available yet",
     "create.format_unavailable": "This format is not available yet",
@@ -321,6 +330,9 @@ EN: Dict[str, str] = {
     "rec.note.nothing_cut": "There was nothing to cut out, so your recording was kept whole.",
     "rec.note.photos_unused": "The video is your recording; the photos were not used.",
     "rec.note.no_speech": "No speech was found, so there are no subtitles.",
+    "rec.note.split_unavailable": "The sketchboard beside your recording needs a landscape video with speech to explain, so your recording was kept whole.",   # R337
+    "edit.price_split_added": "Your recording plays on one side and a sketchboard explains it on the other; the extra scenes add credits, returned if no board is made.",   # R337
+    "edit.price_split_free": "No sketchboard could be added, so nothing extra is charged.",   # R337
     "rec.note.not_translated": "The subtitles could not be translated, so they are in the language spoken.",
     "rec.note.no_captions": "Subtitles could not be made for this video.",
     "rec.note.fallback_story": "The recording could not be read this time, so a story video was made.",
@@ -458,6 +470,15 @@ ES: Dict[str, str] = {
     "create.prompt_required": "Escribe una descripción para tu video.",
     "create.prompt_min": "La descripción debe tener al menos {min} caracteres.",
     "intake.default_media_prompt": "Cuenta la historia de estas fotos y videos.",
+    "ask.layout": "¿Cómo debe verse el video con tu grabación?",
+    "ask.additions": "¿Qué te gustaría que añada?",
+    "ask.opt.side_by_side": "Lado a lado, horizontal",
+    "ask.opt.full_landscape": "Completo, horizontal",
+    "ask.opt.full_vertical": "Completo, vertical",
+    "ask.opt.captions_headline": "Titular y subtítulos",
+    "ask.opt.quiet_music": "Música suave",
+    "ask.opt.pictures": "Imágenes sobre mi voz",
+    "ask.opt.tighten": "Solo recortar pausas",
     "create.prompt_max": "La descripción debe tener como máximo {max} caracteres.",
     "create.language_unavailable": "Este idioma aún no está disponible.",
     "create.format_unavailable": "Este formato aún no está disponible.",
@@ -747,6 +768,9 @@ ES: Dict[str, str] = {
     "rec.note.nothing_cut": "No había nada que cortar, así que tu grabación se conservó completa.",
     "rec.note.photos_unused": "El video es tu grabación; las fotos no se usaron.",
     "rec.note.no_speech": "No se encontró voz, así que no hay subtítulos.",
+    "rec.note.split_unavailable": "La pizarra junto a tu grabación necesita un video horizontal con voz que explicar, así que tu grabación se conservó completa.",   # R337
+    "edit.price_split_added": "Tu grabación se ve en un lado y una pizarra la explica en el otro; las escenas extra suman créditos, que se devuelven si no se hace ninguna pizarra.",   # R337
+    "edit.price_split_free": "No se pudo añadir ninguna pizarra, así que no se cobra nada extra.",   # R337
     "rec.note.not_translated": "No se pudieron traducir los subtítulos, así que están en el idioma hablado.",
     "rec.note.no_captions": "No se pudieron crear subtítulos para este video.",
     "rec.note.fallback_story": "Esta vez no se pudo leer la grabación, así que se hizo un video con historia.",

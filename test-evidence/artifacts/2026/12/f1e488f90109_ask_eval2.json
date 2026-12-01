@@ -1,0 +1,704 @@
+{
+ "spent_usd": 0.01229,
+ "calls": 26,
+ "rows": [
+  {
+   "n": 1,
+   "group": "clear+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Keep my recording, add English subtitles",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000461
+  },
+  {
+   "n": 2,
+   "group": "clear+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Deja mi grabación tal cual, con mi propia voz, y ponle subtítulos en español",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "es"
+    },
+    "dub": null,
+    "illustrate": false,
+    "trim": null,
+    "music": false,
+    "grade": "none"
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000463
+  },
+  {
+   "n": 3,
+   "group": "clear+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Landscape video, my recording on the left and a sketchboard on the right",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": null,
+    "dub": null,
+    "illustrate": true,
+    "trim": null,
+    "music": null,
+    "crop": "fit",
+    "grade": "none"
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.00046
+  },
+  {
+   "n": 4,
+   "group": "clear+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Cut the silences out of my recording and keep everything else as it is",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": {
+    "spine": "recording",
+    "voice": null,
+    "captions": null,
+    "dub": null,
+    "illustrate": false,
+    "trim": {
+     "mode": "clean"
+    },
+    "music": false,
+    "cold_open": false,
+    "grade": "none"
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000469
+  },
+  {
+   "n": 5,
+   "group": "clear+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Translate what I say into English and show it as subtitles",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": {
+    "spine": "recording",
+    "voice": "own",
+    "captions": {
+     "language": "en"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null,
+    "grade": "none"
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000462
+  },
+  {
+   "n": 6,
+   "group": "clear+photos",
+   "photos": 6,
+   "clips": 0,
+   "prompt": "Tell the story of my weekend in the mountains with a calm narrator",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000443
+  },
+  {
+   "n": 7,
+   "group": "clear+photos",
+   "photos": 5,
+   "clips": 0,
+   "prompt": "Mi viaje a la playa con mi familia, tono alegre, para mandarlo a los abuelos",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000446
+  },
+  {
+   "n": 8,
+   "group": "clear+none",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "A 30 second video about the tides",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000414
+  },
+  {
+   "n": 9,
+   "group": "clear+none",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "How do vaccines get tested, explained simply for teenagers",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000415
+  },
+  {
+   "n": 10,
+   "group": "clear+none",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "Cómo se hace el pan en casa, paso a paso, para principiantes",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000416
+  },
+  {
+   "n": 11,
+   "group": "clear+none",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "Top 5 tips to sleep better, calm tone",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000415
+  },
+  {
+   "n": 12,
+   "group": "clear+none",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "Un video de dibujos animados sobre el sistema solar para niños",
+   "must_ask": false,
+   "asked": false,
+   "ok": true,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000424
+  },
+  {
+   "n": 13,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "I want it professionally edited, with proper headlines, more animations",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "layout",
+     "text": "How should the video look with your recording?",
+     "options": [
+      "Side by side, landscape",
+      "Full screen, landscape",
+      "Full screen, vertical",
+      "You decide"
+     ]
+    },
+    {
+     "id": "additions",
+     "text": "What should I add to it?",
+     "options": [
+      "Headline and captions",
+      "Quiet music",
+      "Pictures over my voice",
+      "Tighten pauses only",
+      "You decide"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000515
+  },
+  {
+   "n": 14,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Make this professional",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "layout",
+     "text": "How should the video look with your recording?",
+     "options": [
+      "Side by side, landscape",
+      "Full screen, landscape",
+      "Full screen, vertical",
+      "You decide"
+     ]
+    },
+    {
+     "id": "additions",
+     "text": "What should I add to it?",
+     "options": [
+      "Headline and captions",
+      "Quiet music",
+      "Pictures over my voice",
+      "Tighten pauses only",
+      "You decide"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000462
+  },
+  {
+   "n": 15,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Make it world class",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "layout",
+     "text": "How should the video look with your recording?",
+     "options": [
+      "Side by side, landscape",
+      "Full screen, landscape",
+      "Full screen, vertical",
+      "You decide"
+     ]
+    },
+    {
+     "id": "additions",
+     "text": "What should I add to it?",
+     "options": [
+      "Headline and captions",
+      "Quiet music",
+      "Pictures over my voice",
+      "Tighten pauses only",
+      "You decide"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000459
+  },
+  {
+   "n": 16,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Add anything that improves it",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "layout",
+     "text": "How should the video look with your recording?",
+     "options": [
+      "Side by side, landscape",
+      "Full screen, landscape",
+      "Full screen, vertical",
+      "You decide"
+     ]
+    },
+    {
+     "id": "additions",
+     "text": "What should I add to it?",
+     "options": [
+      "Headline and captions",
+      "Quiet music",
+      "Pictures over my voice",
+      "Tighten pauses only",
+      "You decide"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000496
+  },
+  {
+   "n": 17,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Edit my video",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "layout",
+     "text": "How should the video look with your recording?",
+     "options": [
+      "Side by side, landscape",
+      "Full screen, landscape",
+      "Full screen, vertical",
+      "You decide"
+     ]
+    },
+    {
+     "id": "additions",
+     "text": "What should I add to it?",
+     "options": [
+      "Headline and captions",
+      "Quiet music",
+      "Pictures over my voice",
+      "Tighten pauses only",
+      "You decide"
+     ]
+    }
+   ],
+   "edit": {
+    "spine": null,
+    "voice": null,
+    "captions": {
+     "language": "source"
+    },
+    "dub": null,
+    "illustrate": null,
+    "trim": null,
+    "music": null
+   },
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000495
+  },
+  {
+   "n": 18,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Hazlo más profesional, con más animaciones",
+   "must_ask": true,
+   "asked": false,
+   "ok": false,
+   "questions": [],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "fallback",
+   "cost_usd": 0.000755
+  },
+  {
+   "n": 19,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Mejora mi video, lo que creas que lo deje mejor",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "layout",
+     "text": "¿Cómo debe verse el video con tu grabación?",
+     "options": [
+      "Lado a lado, horizontal",
+      "Completo, horizontal",
+      "Completo, vertical",
+      "Tú decides"
+     ]
+    },
+    {
+     "id": "additions",
+     "text": "¿Qué te gustaría que añada?",
+     "options": [
+      "Titular y subtítulos",
+      "Música suave",
+      "Imágenes sobre mi voz",
+      "Solo recortar pausas",
+      "Tú decides"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.00051
+  },
+  {
+   "n": 20,
+   "group": "open+rec",
+   "photos": 0,
+   "clips": 1,
+   "prompt": "Make something nice from this",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "layout",
+     "text": "How should the video look with your recording?",
+     "options": [
+      "Side by side, landscape",
+      "Full screen, landscape",
+      "Full screen, vertical",
+      "You decide"
+     ]
+    },
+    {
+     "id": "additions",
+     "text": "What should I add to it?",
+     "options": [
+      "Headline and captions",
+      "Quiet music",
+      "Pictures over my voice",
+      "Tighten pauses only",
+      "You decide"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000456
+  },
+  {
+   "n": 21,
+   "group": "open+photos",
+   "photos": 6,
+   "clips": 0,
+   "prompt": "Make something nice from these",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "details",
+     "text": "What should the video feel like?",
+     "options": [
+      "Warm personal memory",
+      "Upbeat highlights reel",
+      "Calm slideshow with…"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000448
+  },
+  {
+   "n": 22,
+   "group": "open+photos",
+   "photos": 4,
+   "clips": 0,
+   "prompt": "Haz algo bonito con estas fotos",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "details",
+     "text": "¿Qué quieres que cuente el video con estas fotos?",
+     "options": [
+      "Un recuerdo personal…",
+      "Una presentación con…",
+      "Un resumen con títulos"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000455
+  },
+  {
+   "n": 23,
+   "group": "open+none",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "Make me something nice",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "details",
+     "text": "What kind of result would you like to see?",
+     "options": [
+      "A short story with…",
+      "A photo slideshow with…",
+      "An explainer with…",
+      "A promotional-style…"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000452
+  },
+  {
+   "n": 24,
+   "group": "open+none",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "Hazme un video que impresione",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "details",
+     "text": "¿Qué tipo de video quieres que impresione?",
+     "options": [
+      "Un lugar o viaje",
+      "Un producto o negocio",
+      "Un resumen con datos",
+      "Un recuerdo personal"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000597
+  },
+  {
+   "n": 25,
+   "group": "ambiguous",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "Mercury",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "focus",
+     "text": "Which Mercury do you mean?",
+     "options": [
+      "The planet Mercury",
+      "The chemical element…",
+      "Freddie Mercury, the…",
+      "The Roman messenger god"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000454
+  },
+  {
+   "n": 26,
+   "group": "ambiguous",
+   "photos": 0,
+   "clips": 0,
+   "prompt": "Explain blockchain",
+   "must_ask": true,
+   "asked": true,
+   "ok": true,
+   "questions": [
+    {
+     "id": "audience",
+     "text": "Who is this blockchain video for?",
+     "options": [
+      "Complete beginners",
+      "Students",
+      "Investors",
+      "Developers"
+     ]
+    }
+   ],
+   "edit": null,
+   "blocked": false,
+   "unsupported": false,
+   "source": "model",
+   "cost_usd": 0.000444
+  }
+ ]
+}

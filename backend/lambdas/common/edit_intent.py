@@ -17,6 +17,8 @@ is asked); recordings up to 12 minutes; a longer one, or a fixed length shorter 
 import re
 from typing import Any, Dict, List, Optional
 
+from common import edit_split   # R337
+
 SPINES = ("recording", "story")
 VOICES = ("own", "narrator", "both")
 TRIM_MODES = ("clean", "highlights")
@@ -27,6 +29,8 @@ MIN_RECORDING_S = 3.0                                # shorter than this is not 
 LENGTH_SLACK_S = 1.0                                 # a fixed length this close under the recording's still counts as "the whole recording" (a 60 s chip for a 60.4 s file)
 MAX_TRIM_TARGET_S = 4 * 3600.0
 CROPS = ("fill", "fit")
+ORIENTATIONS = edit_split.ORIENTATIONS     # R338 + R337: one set of names (common/edit_split.py)
+LAYOUTS = edit_split.LAYOUTS               # split_left | split_right | full (R338's answer "split" is read as split_left)
 MAX_RECORDINGS = 5                                   # recordings joined in one video (a render chunk per cut and per ten seconds; the digests are read in parallel)
 HIGHLIGHT_MIN_SOURCE_S = 25.0                        # a shorter recording has no "best parts" (= engine/recording_cut.MIN_HIGHLIGHT_SOURCE_S; a test keeps them equal)
 HIGHLIGHT_SHARE, HIGHLIGHT_MIN_S, HIGHLIGHT_MAX_S = 0.4, 20.0, 60.0   # no target named: 40 % of the recordings, 20 to 60 s (= engine/recording_cut.default_target; a test keeps them equal)
@@ -49,10 +53,11 @@ NOTE_NO_SPEECH = "no_speech"             # (plan time) nothing was said: no subt
 NOTE_NOT_TRANSLATED = "not_translated"   # (plan time) the translation failed its checks: subtitles in the spoken language
 NOTE_NO_CAPTIONS = "no_captions"         # (plan time) subtitles could not be made (a language the renderer cannot write, or cues that broke the rules)
 NOTE_NOTHING_CUT = "nothing_cut"         # (plan time) a cut was asked and there was nothing to take out (or no speech to find it by): the recording is kept whole
+NOTE_SPLIT_UNAVAILABLE = "split_unavailable"   # (plan time, R337) a split layout was asked and could not be made (not landscape, no speech, too short): the recording is kept whole
 NOTE_FALLBACK_STORY = "fallback_story"   # (understand time) the recording could not be read: today's story video
 NOTE_DIRECTED = "directed"               # (plan time, R333) the edit director made the video: the line says what was added and what is not available yet (common/edit_note.py composes it from the row)
 NOTES = (NOTE_ATTACH, NOTE_FROM_LIBRARY, NOTE_ONE_ONLY, NOTE_TOO_LONG, NOTE_TOO_SHORT, NOTE_FIXED_LENGTH, NOTE_DUB_LATER, NOTE_CAPTION_LANGUAGE, NOTE_WHOLE_ONLY, NOTE_PHOTOS_UNUSED, NOTE_NO_SPEECH,
-         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_FALLBACK_STORY, NOTE_DIRECTED)
+         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_FALLBACK_STORY, NOTE_DIRECTED)
 
 
 # ------------------------------------------------------------------------------------------------ clean
@@ -101,6 +106,7 @@ def clean(raw: Any) -> Optional[Dict[str, Any]]:
         out["cold_open"] = raw["cold_open"]
     from common import edit_finish
     edit_finish.clean_into(raw, out)                 # R326: `grade` and `overlays`, present only when said
+    edit_split.clean_into(raw, out)                  # R337 + R338: `layout` (split_left | split_right | full), `orientation`, `motion`, present only when said (also what an answer of common/ask_effect writes)
     return out if any(v is not None for v in out.values()) else None
 
 
@@ -175,13 +181,14 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
         lang = SOURCE
         notes.append(NOTE_CAPTION_LANGUAGE)
     director = director_of(e, opts, len(vids))
-    if ((e.get("illustrate") is True or e.get("music") is True) and not director) or e.get("voice") in ("narrator", "both"):
+    split = edit_split.is_split(e.get("layout"))
+    if ((e.get("illustrate") is True and not split) or e.get("music") is True) and not director or e.get("voice") in ("narrator", "both"):   # R337: a split layout IS the sketchboard that was asked for
         notes.append(NOTE_WHOLE_ONLY)
     if int(m.get("photos") or 0) > 0:
         notes.append(NOTE_PHOTOS_UNUSED)
     ids = [str(v.get("id") or "") for v in vids]
     return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": _layers(lang, e), "note": notes[0] if notes else None,
-            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {})}
+            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {}), **edit_split.fields_of(e)}   # R337 hook: layout, orientation, motion
 
 
 DIRECTOR_WISH_KEYS = ("illustrate", "music", "cold_open")
@@ -196,7 +203,8 @@ def director_of(e: Dict[str, Any], opts: Dict[str, Any], n_recordings: int) -> O
         return None
     if e.get("trim") or e.get("dub") or e.get("voice") in ("narrator", "both"):
         return None
-    if not (e.get("illustrate") is True or e.get("music") is True or e.get("cold_open") is True):
+    split = edit_split.is_split(e.get("layout"))
+    if not ((e.get("illustrate") is True and not split) or e.get("music") is True or e.get("cold_open") is True):   # a split layout carries its own sketchboard: pictures over the recording are not added to it
         return None
     wish = {k: e[k] for k in DIRECTOR_WISH_KEYS if isinstance(e.get(k), bool)}
     return {"on": True, "cutaways": bool(opts.get("director_cutaways")) and e.get("illustrate") is True, "wish": wish}
@@ -252,6 +260,7 @@ def state_of(resolved: Dict[str, Any]) -> Dict[str, Any]:
             out["captions"] = str(cap["language"])
         from common import edit_finish   # R326
         out.update(edit_finish.layers_of(resolved.get("layers")))
+        out.update(edit_split.fields_of(resolved))   # R337 hook
     if resolved.get("note") in NOTES:
         out["note"] = resolved["note"]
     return out
@@ -281,6 +290,8 @@ def route_of(state: Any) -> Dict[str, Any]:
         out["note"] = r["note"]
     from common import edit_finish   # R326: re-cleaned on the way out, like everything else read from a stored state
     out.update(edit_finish.layers_of(r))
+    if r["route"] == ROUTE_RECORDING:
+        out.update(edit_split.fields_of(r))   # R337 hook
     return out
 
 

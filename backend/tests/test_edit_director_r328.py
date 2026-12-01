@@ -410,4 +410,4 @@ def test_the_director_is_wired_only_through_the_plan_step_and_the_knob():
         for f in files:
             if f.endswith(".py") and ("edit_director import" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read() or "from .. import edit_director" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read()):
                 hits.append(f)
-    assert sorted(set(hits)) == ["plan_handler.py", "quote_api.py"]
+    assert sorted(set(hits)) == ["plan_handler.py", "quote_api.py"]   # (R337: engine/recording_split.py reads the director's sentence, hook-text, skill and price rules as DATA through importlib, not as a live decision)
