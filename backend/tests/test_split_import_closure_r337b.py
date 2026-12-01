@@ -97,11 +97,11 @@ def test_the_pure_split_rules_have_no_heavy_import_at_all():
 def test_only_engine_layer_modules_import_the_render_modules():
     """The render modules (numpy, Pillow) are for the functions that ship the engine layer: the plan, timeline, render and audio steps (backend_stack: the `engine_deps` layer). A module of the quote, brief,
     launcher or understand functions (anything outside engine/ and generate_video/) must not import them, lazily or not."""
-    render = ("face_box", "recording_split", "recording_render", "recording_finish", "recording_plan", "recording_source", "recording_cut")
+    render = ("recording_split", "recording_render", "recording_finish", "recording_plan", "recording_source", "recording_cut")
     offenders = []
     for base, _d, files in os.walk(LAMBDAS):
         rel = os.path.relpath(base, LAMBDAS)
-        if rel.split(os.sep)[0] in ("engine", "generate_video", "lv") or "__pycache__" in base:   # (R337c: `lv` is the digest's code: its layer ships numpy, Pillow and onnxruntime, and the face finder is imported there only; tests/test_face_wiring_r337c.py proves that against the layer)
+        if rel.split(os.sep)[0] in ("engine", "generate_video", "lv") or "__pycache__" in base:   # (R337c: `lv` is the digest's code: its layer ships numpy and Pillow)
             continue
         for f in files:
             if f.endswith(".py"):

@@ -315,7 +315,7 @@ def _keep_recording(user: str, video_id: str, e: Dict[str, Any], n: int = 1) -> 
             return None
         key = raw.original_key(user, e["id"], str(item.get("ext") or "mp4"))
         header = (row.get("digest") or {}).get("header") or {}
-        doc = U.recording_doc(e["id"], item, lib.bucket(), key, words, digest_id=e["digest"], gist=str(header.get("gist") or ""), face=header.get("face"))   # R337b: the digest's face box, when it found one (a key only then)
+        doc = U.recording_doc(e["id"], item, lib.bucket(), key, words, digest_id=e["digest"], gist=str(header.get("gist") or ""))
         _put_json(recording_key(video_id, n), doc)
         logger.info("RECORDING_KEPT video=%s words=%s seconds=%s", video_id, len(doc["words"]), doc["source"]["duration"])
         return {"key": recording_key(video_id, n), "words": len(doc["words"]), "has_speech": bool(doc["words"])}

@@ -370,7 +370,7 @@ def light_window(duration: float) -> Dict[str, Any]:
 
 # ------------------------------------------------------------------------------------------------ the document
 def build(did: str, user_id: str, ident: Dict[str, Any], facts: Dict[str, Any], *, gist: str, language: str, has_speech: bool, moments: List[Dict[str, Any]], light: bool, degraded: bool = False,
-          now: Optional[float] = None, cost: Optional[Dict[str, Any]] = None, speech: Optional[Dict[str, Any]] = None, notes: Optional[List[str]] = None, speech_s: Optional[float] = None, face: Any = None) -> Dict[str, Any]:
+          now: Optional[float] = None, cost: Optional[Dict[str, Any]] = None, speech: Optional[Dict[str, Any]] = None, notes: Optional[List[str]] = None, speech_s: Optional[float] = None) -> Dict[str, Any]:
     """The digest document (schema vmk.digest.v1). The header's `tokens` is the real count of `render_text` of the stored digest."""
     import time as _t
     t = _t.time() if now is None else now
@@ -378,9 +378,6 @@ def build(did: str, user_id: str, ident: Dict[str, Any], facts: Dict[str, Any], 
            "kind": "light" if light else "full", "width": int(facts.get("width") or 0), "height": int(facts.get("height") or 0), "degraded": bool(degraded)}
     if speech_s is not None:
         hdr["speech_s"] = round(float(speech_s), 1)   # seconds of speech in the whole source: a trip video with two comments says 6, a talk says 6,000 (`has_speech` alone cannot tell them apart)
-    box = _clean_face(face)
-    if box:
-        hdr["face"] = box   # R337c: where the speaker's head is (engine/face_box.py), shares of the picture; a key only when a clean box was found (a digest without one is exactly what it was: no version change)
     ms = enforce_store_budget(hdr, moments)
     hdr.update(moments=len(ms), moments_stored=len(ms))
     d = {"schema": SCHEMA, "version": VERSION, "digest_id": did, "source": {"kind": ident["kind"], "ref": ident["ref"]}, "header": hdr, "moments": ms,
@@ -393,14 +390,6 @@ def build(did: str, user_id: str, ident: Dict[str, Any], facts: Dict[str, Any], 
         d["cost"] = cost
     d["header"]["tokens"] = digest_tokens(d)
     return d
-
-
-def _clean_face(v: Any) -> Optional[Dict[str, float]]:
-    try:
-        from engine.split_rules import clean_face
-        return clean_face(v) if v else None
-    except Exception:   # noqa: BLE001 - no checker (an older bundle): no face
-        return None
 
 
 def _iso(t: float) -> str:

@@ -39,24 +39,3 @@ def quote(duration_s: float, base_credits: int, boards_made: int = -1) -> Dict[s
         sup = 0
     lines = ["edit.price_split_added"] if sup else ["edit.price_split_free"]
     return {"charge": int(base_credits) + sup, "base": int(base_credits), "supplement": sup, "refund_if_no_board": sup, "lines": lines}
-
-
-
-
-def clean_face(v: Any) -> Optional[Dict[str, float]]:
-    """The `face` of a source as the plan trusts it: shares in 0..1, a box that lies inside the picture, else None."""
-    if not isinstance(v, dict):
-        return None
-    try:
-        cx, cy, w, h = (float(v[k]) for k in ("cx", "cy", "w", "h"))
-    except (KeyError, TypeError, ValueError):
-        return None
-    if not all(math.isfinite(x) for x in (cx, cy, w, h)) or not (0.0 < w <= 1.0 and 0.0 < h <= 1.0 and 0.0 <= cx <= 1.0 and 0.0 <= cy <= 1.0):
-        return None
-    if cx - w / 2 < -0.02 or cx + w / 2 > 1.02 or cy - h / 2 < -0.02 or cy + h / 2 > 1.02:
-        return None
-    out = {"cx": round(cx, 4), "cy": round(cy, 4), "w": round(w, 4), "h": round(h, 4)}
-    n = v.get("n")
-    if isinstance(n, int) and not isinstance(n, bool) and 0 < n <= 1000:
-        out["n"] = n
-    return out

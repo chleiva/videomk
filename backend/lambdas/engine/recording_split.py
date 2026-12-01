@@ -1,4 +1,4 @@
-"""R337, the SPLIT LAYOUT of a recording-led video (docs/RECORDING_LED_SPLIT_R337.md): a landscape frame, the person's recording as a clean panel on one side for the WHOLE video, and on the other side a
+"""R337, the SPLIT LAYOUT of a recording-led video (docs/RECORDING_LED_SPLIT_R337.md): a landscape frame, the person's recording as a clean panel on one side for the WHOLE video, shown WHOLE at its own shape (R354: never cropped, never framed on a head), and on the other side a
 sketchboard that explains what is being said, drawn as strokes in step with the words. The person's own audio runs unchanged (engine/recording_render.make_audio); nothing here touches the sound.
 
 Everything that decides is pure and needs no model (the model's board content is ONE optional typed call with a recorded answer in tests and a keyword board as the fallback):
@@ -56,10 +56,12 @@ NOTE_UNAVAILABLE = "split_unavailable"  # edit_intent.NOTES: the layout could no
 
 # ----------------------------------------------------------------------------------------------- geometry (design units of the 1920 x 1080 frame)
 MARGIN_X = 56
-GAP = 48
-TOP = 168                               # the row of the two sides starts under the headline band (the headline sits in y 20 .. 152)
-BOTTOM = 1024
-PANEL_SHARE = 0.43                      # of the frame's width ("about 40 to 45 %")
+GAP = 40
+TOP = 168                               # the board card starts under the headline (the headline sits in y 24 .. 152, over the board column only)
+PANEL_TOP = 36                          # the recording panel may use the frame's whole height from here ...
+BOTTOM = 1044                           # ... to here (1008 design units: a 9:16 recording is 567 x 1008)
+PANEL_MAX_SHARE = 0.52                  # a wide recording (16:9, 1:1) never takes more than this share of the frame's width: the board keeps the rest
+PANEL_MIN_SCALE = 0.5                   # the typed `panel_scale` (smaller panel) range: 0.5 .. 1.0 of the biggest panel that fits
 CAPTION_H = 156                         # the caption area under the panel, when captions are on (two lines of 36-unit type in the engine's caption box)
 CORNER = 30
 SHADOW = (26, 0.30, 14)                 # blur radius, opacity, y offset (design units)
@@ -89,13 +91,12 @@ class Region:
 
 @dataclasses.dataclass(frozen=True)
 class PanelAnim:
-    """The motion of a picture panel: a slow, eased zoom in and out (`zoom` = the extra size at the deepest point, a share) and a small rotation (`rotate_deg` at most, each way) over `period_s`. A pure function of
-    the VIDEO's time (`at`), so a chunk that begins in the middle of a move is drawn exactly as the whole video would. The picture is always at least `margin` larger than the panel so a rotation never shows its corners."""
-    zoom: float = 0.06
-    rotate_deg: float = 1.2
+    """The motion of a picture panel, R354: a slow, eased breath of the WHOLE panel card (`zoom` = how much smaller the card is at its smallest, a share; it never grows past its place and nothing inside it is
+    cropped: the picture is scaled with its rounded corners, not cut) over `period_s`. `rotate_deg` is kept in the typed request for old plans and ignored (a turning card is not worth a cropped picture). A
+    pure function of the VIDEO's time (`at`), so a chunk that begins in the middle of a breath is drawn exactly as the whole video would. Off unless the request asked (`edit.motion`)."""
+    zoom: float = 0.04
+    rotate_deg: float = 0.0
     period_s: float = 16.0
-
-    MARGIN = 0.035
 
     @staticmethod
     def of(d: Any) -> Optional["PanelAnim"]:
@@ -104,76 +105,58 @@ class PanelAnim:
         def num(k: str, lo: float, hi: float, default: float) -> float:
             v = d.get(k)
             return min(hi, max(lo, float(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else default
-        return PanelAnim(round(num("zoom", 0.0, 0.15, 0.06), 4), round(num("rotate_deg", 0.0, 3.0, 1.2), 3), round(num("period_s", 6.0, 60.0, 16.0), 2))
+        return PanelAnim(round(num("zoom", 0.0, 0.08, 0.04), 4), 0.0, round(num("period_s", 6.0, 60.0, 16.0), 2))
 
     def to_dict(self) -> Dict[str, float]:
-        return {"zoom": self.zoom, "rotate_deg": self.rotate_deg, "period_s": self.period_s}
+        return {"zoom": self.zoom, "rotate_deg": 0.0, "period_s": self.period_s}
 
     @property
     def max_scale(self) -> float:
-        return 1.0 + self.MARGIN + self.zoom
+        return 1.0
 
     def at(self, t: float) -> Tuple[float, float]:
-        """(scale of the picture against the panel, rotation in degrees) at video time t: zoom breathes with a raised cosine (slow at both ends), the rotation follows a sine at half the speed."""
+        """(scale of the card against its place, 0.0) at video time t: 1.0 at rest, 1 - zoom at the deepest point of the breath (raised cosine, slow at both ends)."""
         k = 0.5 * (1.0 - math.cos(2.0 * math.pi * t / self.period_s))
-        return 1.0 + self.MARGIN + self.zoom * k, self.rotate_deg * math.sin(math.pi * t / self.period_s)
+        return 1.0 - self.zoom * k, 0.0
 
-    def expr(self, t0: float) -> Tuple[str, str]:
-        """The same two functions as ffmpeg expressions of the chunk's own clock + `t0` (its place in the video): (scale, rotation in radians)."""
+    def expr(self, t0: float) -> str:
+        """The same scale as an ffmpeg expression of the chunk's own clock + `t0` (its place in the video)."""
         T = f"(t+{t0:.6f})"
-        sc = f"({1.0 + self.MARGIN:.5f}+{self.zoom:.5f}*0.5*(1-cos(2*PI*{T}/{self.period_s:.4f})))"
-        ro = f"({math.radians(self.rotate_deg):.7f}*sin(PI*{T}/{self.period_s:.4f}))"
-        return sc, ro
+        return f"(1-{self.zoom:.5f}*0.5*(1-cos(2*PI*{T}/{self.period_s:.4f})))"
 
 
-def geometry(side: str, captions: bool, look: str = DEFAULT_LOOK) -> Dict[str, Any]:
-    """Where everything sits, in design units: {panel, board, headline, captions, side}. `side` is the recording's: "left" or "right". The recording panel and the board are the same height when captions are
-    off; with captions on, the captions sit UNDER the panel and the board runs the whole height beside them."""
-    pw = int(round(W_D * PANEL_SHARE / 2.0)) * 2
+def clean_scale(v: Any) -> float:
+    """The typed `panel_scale`: 0.5 .. 1.0 of the biggest panel that fits (1.0 = the default, the biggest)."""
+    return min(1.0, max(PANEL_MIN_SCALE, float(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else 1.0
+
+
+def geometry(side: str, captions: bool, look: str = DEFAULT_LOOK, src_aspect: float = 9.0 / 16.0, panel_scale: float = 1.0) -> Dict[str, Any]:
+    """Where everything sits, in design units: {panel, board, headline, captions, side}. `side` is the recording's: "left" or "right".
+    The panel has the recording's OWN shape (`src_aspect` = width / height, the whole picture, no crop) and is as big as fits: the frame's whole height, or at most PANEL_MAX_SHARE of its width, less the caption
+    area when captions are on (they sit under the panel), times `panel_scale`. The board card is ALL the rest: from the panel to the right margin, full height under the headline; the headline sits over the board only."""
+    a = min(4.0, max(0.25, float(src_aspect or 9.0 / 16.0)))
+    area_h = (BOTTOM - PANEL_TOP) - (CAPTION_H if captions else 0)
+    ph = min(float(area_h), PANEL_MAX_SHARE * W_D / a) * clean_scale(panel_scale)
+    ph = int(round(ph / 2.0)) * 2
+    pw = int(round(ph * a / 2.0)) * 2
+    py = PANEL_TOP + int(round((area_h - ph) / 4.0)) * 2
     bw = W_D - 2 * MARGIN_X - GAP - pw
     px = MARGIN_X if side == "left" else W_D - MARGIN_X - pw
     bx = W_D - MARGIN_X - bw if side == "left" else MARGIN_X
-    ph = (BOTTOM - TOP) - (CAPTION_H if captions else 0)
-    return {"side": side, "look": look if look in LOOKS else DEFAULT_LOOK,
-            "panel": {"x": px, "y": TOP, "w": pw, "h": ph}, "board": {"x": bx, "y": TOP, "w": bw, "h": BOTTOM - TOP},
-            "headline": {"x": MARGIN_X, "y": 20, "w": W_D - 2 * MARGIN_X, "h": 132},
+    return {"side": side, "look": look if look in LOOKS else DEFAULT_LOOK, "aspect": round(a, 5), "scale": clean_scale(panel_scale),
+            "panel": {"x": px, "y": py, "w": pw, "h": ph}, "board": {"x": bx, "y": TOP, "w": bw, "h": BOTTOM - TOP},
+            "headline": {"x": bx, "y": 24, "w": bw, "h": 128},
             "captions": {"x": px, "w": pw, "bottom": BOTTOM - 14} if captions else None}
 
 
-def panel_crop(src_w: int, src_h: int, panel_w: int, panel_h: int, face: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
-    """How a recording fills its panel: {"mode": "fill", "x", "y", "w", "h"} (a crop, as shares of the picture) or {"mode": "fit"} (the whole picture over a blurred copy of itself).
-    The crop keeps the head: with a known face box (`face`: shares {cx, cy, w, h}, a later vision step) the window is centred on it and, when the face would not fit inside it, the picture is shown whole; with
-    none, the window starts near the top (a person's head is in the upper half of a selfie), and a picture that would lose more than half of itself is shown whole."""
+def panel_crop(src_w: int, src_h: int, panel_w: int, panel_h: int) -> Dict[str, Any]:
+    """How a recording fills its panel, R354: ALWAYS the whole picture, nothing cut. A source of the panel's own shape (the panel is made from it) is scaled to the panel ("fill" with the whole window); any other
+    (a second recording of another shape) is shown whole over a blurred copy of itself ("fit"). There is no face finder and no head-aware crop: the person's video is trusted as it is."""
     if min(src_w, src_h, panel_w, panel_h) <= 0:
         return {"mode": "fit"}
-    sa, pa = src_w / src_h, panel_w / panel_h
-    if abs(sa - pa) < 0.02:
+    if abs(src_w / src_h - panel_w / panel_h) < 0.02:
         return {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
-    loss = 1.0 - min(sa / pa, pa / sa)
-    if sa >= pa:   # wider than the panel: the sides are cropped, centred (the person is in the middle)
-        w = pa / sa
-        if loss > 0.35 and not face:
-            return {"mode": "fit"}
-        x = 0.5 - w / 2.0
-        if face:
-            x = min(max(face["cx"] - w / 2.0, 0.0), 1.0 - w)
-            if face["cx"] - face["w"] / 2.0 < x + 0.02 or face["cx"] + face["w"] / 2.0 > x + w - 0.02:
-                return {"mode": "fit"}
-        return {"mode": "fill", "x": round(x, 4), "y": 0.0, "w": round(w, 4), "h": 1.0}
-    h = sa / pa   # taller than the panel: the bottom is cropped, a little of the top too
-    if face:
-        y = min(max(face["cy"] - 0.42 * h, 0.0), 1.0 - h)
-        if face["cy"] - face["h"] / 2.0 < y + 0.03 or face["cy"] + face["h"] / 2.0 > y + h - 0.03:
-            return {"mode": "fit"}
-    else:
-        if loss > MAX_BLIND_LOSS:
-            return {"mode": "fit"}
-        y = min(HEAD_ROOM, 1.0 - h)
-    return {"mode": "fill", "x": 0.0, "y": round(y, 4), "w": 1.0, "h": round(h, 4)}
-
-
-MAX_BLIND_LOSS = 0.56    # without a face box a taller picture loses at most this share of itself to the crop (a 9:16 selfie into the panel with captions under it loses 52 %: kept as a crop, the head near the top)
-HEAD_ROOM = 0.08         # ... starting this far down from the top
+    return {"mode": "fit"}
 
 
 # ----------------------------------------------------------------------------------------------- the format rule
@@ -379,6 +362,12 @@ def validate(plan: Dict[str, Any]) -> List[str]:
     if not isinstance(bs, list) or not 1 <= len(bs) <= MAX_BOARDS:
         return errs + ["split: board count"]
     dur = float(plan.get("duration") or 0.0)
+    if "panel_scale" in sp and clean_scale(sp["panel_scale"]) != sp["panel_scale"]:
+        errs.append("split: panel_scale")
+    if "inserts" in sp and clean_inserts(sp["inserts"], dur) != sp["inserts"]:
+        errs.append("split: inserts")
+    if "holds" in sp and clean_holds(sp["holds"], dur) != sp["holds"]:
+        errs.append("split: holds")
     at = 0.0
     for n, b in enumerate(bs, start=1):
         try:
@@ -399,6 +388,102 @@ def validate(plan: Dict[str, Any]) -> List[str]:
     return errs
 
 
+# ----------------------------------------------------------------------------------------------- typed segments (R354 flexibility hooks): panel size, INSERT, HOLD
+INSERT_MIN_S, INSERT_MAX_S, INSERT_FADE_S, MAX_INSERTS = 1.0, 10.0, 0.25, 6
+HOLD_WHAT = ("board",)   # a board holds while the video plays. A hold of the person's VIDEO (it freezes while the board goes on) is typed in docs/RECORDING_LED_SPLIT_R337.md (R354) and not built.
+
+
+def clean_inserts(raw: Any, duration: float) -> List[Dict[str, Any]]:
+    """The typed INSERTS of a split video: a sketchboard shown FULL-FRAME for INSERT_MIN_S to INSERT_MAX_S seconds, crossfaded in and out over INSERT_FADE_S, then the split comes back. The person's own audio keeps
+    playing under it (nothing here touches the sound). `{t0, t1, kind: "board", props}` where `props` is a board's (split_boards.board_props). Validated and clamped: sorted, at most MAX_INSERTS, none overlapping
+    another, inside the video (not in its last second), a length outside the range is clamped, a bad one is dropped. A picture insert is the R333 cutaway layer (`layers.cutaways`, the same crossfade), not repeated here."""
+    out: List[Dict[str, Any]] = []
+    if not isinstance(raw, list):
+        return out
+    end = float(duration) - 1.0
+    for r in sorted((x for x in raw if isinstance(x, dict)), key=lambda x: float(x["t0"]) if isinstance(x.get("t0"), (int, float)) and not isinstance(x.get("t0"), bool) else 1e9):
+        try:
+            t0, t1 = float(r["t0"]), float(r["t1"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if r.get("kind") != "board" or not isinstance(r.get("props"), dict) or not r["props"].get("items") or not (math.isfinite(t0) and math.isfinite(t1)):
+            continue
+        t0 = max(0.0, t0)
+        t1 = min(t1, t0 + INSERT_MAX_S, end)
+        if t1 - t0 < INSERT_MIN_S - 1e-6 and min(t0 + INSERT_MIN_S, end) - t0 >= INSERT_MIN_S - 1e-6:
+            t1 = t0 + INSERT_MIN_S
+        if t1 - t0 < INSERT_MIN_S - 1e-6 or (out and t0 < out[-1]["t1"] + 0.5 - 1e-6) or len(out) >= MAX_INSERTS:
+            continue
+        out.append({"t0": round(t0, 3), "t1": round(t1, 3), "kind": "board", "props": r["props"]})
+    return out
+
+
+def clean_holds(raw: Any, duration: float) -> List[Dict[str, Any]]:
+    """The typed HOLDS: `{t0, t1, what: "board"}`: the board card keeps the picture it had at t0 until t1 while the video goes on (a pause for the viewer to read). 1 to 10 s, sorted, not overlapping, inside the video."""
+    out: List[Dict[str, Any]] = []
+    if not isinstance(raw, list):
+        return out
+    for r in sorted((x for x in raw if isinstance(x, dict)), key=lambda x: float(x["t0"]) if isinstance(x.get("t0"), (int, float)) and not isinstance(x.get("t0"), bool) else 1e9):
+        try:
+            t0, t1 = max(0.0, float(r["t0"])), float(r["t1"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        t1 = min(t1, t0 + INSERT_MAX_S, float(duration))
+        if r.get("what") not in HOLD_WHAT or not (math.isfinite(t0) and math.isfinite(t1)) or t1 - t0 < INSERT_MIN_S - 1e-6 or (out and t0 < out[-1]["t1"] - 1e-6):
+            continue
+        out.append({"t0": round(t0, 3), "t1": round(t1, 3), "what": "board"})
+    return out
+
+
+def apply_segments(plan: Dict[str, Any], *, inserts: Any = None, holds: Any = None, panel_scale: Any = None) -> Dict[str, Any]:
+    """Adds the typed segments to `layers.split` of a plan, in place, cleaned and clamped (the composer's and the director's entry). -> {inserts, holds, panel_scale} as stored. A plan without a split is untouched."""
+    sp = (plan.get("layers") or {}).get(LAYER) if isinstance(plan, dict) else None
+    if not sp:
+        return {}
+    dur = float(plan.get("duration") or 0.0)
+    got: Dict[str, Any] = {}
+    if inserts is not None:
+        ins = clean_inserts(inserts, dur)
+        sp["inserts"] = ins
+        got["inserts"] = len(ins)
+        if not ins:
+            sp.pop("inserts")
+    if holds is not None:
+        hs = clean_holds(holds, dur)
+        sp["holds"] = hs
+        got["holds"] = len(hs)
+        if not hs:
+            sp.pop("holds")
+    if panel_scale is not None:
+        sc = clean_scale(panel_scale)
+        sp["panel_scale"] = sc
+        got["panel_scale"] = sc
+        if sc == 1.0:
+            sp.pop("panel_scale")
+    return got
+
+
+def inserts_from_cutaways(cutaways: Sequence[Dict[str, Any]], rows: Sequence[Row], lang: str = "", drawer: Optional[Callable[[str], Optional[str]]] = None) -> List[Dict[str, Any]]:
+    """The edit director's cutaway ops (`{t0, t1, kind, subject}`, engine/edit_director/cutaways.py) of kind `board` as board inserts: the content is the keyword board of the words said in that window (no model).
+    Pictures stay the R333 layer. The result goes through `clean_inserts`."""
+    out: List[Dict[str, Any]] = []
+    for c in cutaways or []:
+        if not isinstance(c, dict) or c.get("kind") != "board":
+            continue
+        try:
+            t0, t1 = float(c["t0"]), float(c["t1"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        rs_ = [r for r in rows if t0 - 1e-6 <= float(r["t0"]) < t1]
+        if not rs_:
+            continue
+        content = keyword_board(rs_, t0, drawer, (), lang)
+        props = board_props(content, {"t0": t0, "t1": t1}, rs_)
+        if props:
+            out.append({"t0": t0, "t1": t1, "kind": "board", "props": props})
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- credits (wording and numbers; the charge itself is the quote's)
 # ================================================================================================ the frames the board and the captions are drawn for
 @dataclasses.dataclass(frozen=True)
@@ -407,6 +492,7 @@ class BoardFrame(Frame):
     bw: int = 934
     bh: int = 866
     pad: int = 40
+    board_k: float = 1.5      # board units per design unit (engine/split_layout.fit_board picks it: smaller = bigger writing)
 
     @property
     def design_w(self) -> int:
@@ -436,8 +522,8 @@ class _SplitCaptions(Frame):
         return c
 
 
-def caption_frame(side: str) -> Frame:
-    g = geometry(side, True)
+def caption_frame(side: str, aspect: float = 9.0 / 16.0, panel_scale: float = 1.0) -> Frame:
+    g = geometry(side, True, DEFAULT_LOOK, aspect, panel_scale)
     cls = type("SplitCaptions", (_SplitCaptions,), {"px": g["panel"]["x"], "pw": g["panel"]["w"]})
     return cls("16:9", "1080p")
 
@@ -453,13 +539,16 @@ def attach_timeline(plan: Dict[str, Any], sources: Dict[str, Dict[str, Any]], wi
 
     side = sp["side"]
     pages: List[Dict[str, Any]] = []
+    first = next(iter(sources.values()), None) if sources else None
+    aspect = (int(first["w"]) / float(int(first["h"]))) if first and int(first.get("h") or 0) > 0 and int(first.get("w") or 0) > 0 else 9.0 / 16.0
     if caps and caps.get("cues"):
-        pages = rr.caption_pages(caps, caption_frame(side), duration, planned, spine)
-    geo = geometry(side, bool(pages), sp.get("look") or DEFAULT_LOOK)
+        pages = rr.caption_pages(caps, caption_frame(side, aspect, clean_scale(sp.get("panel_scale"))), duration, planned, spine)
+    geo = geometry(side, bool(pages), sp.get("look") or DEFAULT_LOOK, aspect, clean_scale(sp.get("panel_scale")))
     pn = geo["panel"]
-    panels = {sid: panel_crop(int(s["w"]), int(s["h"]), pn["w"], pn["h"], s.get("face") if isinstance(s.get("face"), dict) else None) for sid, s in sources.items()}
+    panels = {sid: panel_crop(int(s["w"]), int(s["h"]), pn["w"], pn["h"]) for sid, s in sources.items()}
     view = {"geo": geo, "headline": sp["headline"], "boards": [{"t0": float(b["t0"]), "t1": float(b["t1"]), "props": b["props"]} for b in sp["boards"]], "panels": panels,
-            **({"motion": PanelAnim.of(sp["motion"]).to_dict()} if PanelAnim.of(sp.get("motion")) else {})}
+            **({"motion": PanelAnim.of(sp["motion"]).to_dict()} if PanelAnim.of(sp.get("motion")) else {}),
+            **({"inserts": clean_inserts(sp["inserts"], duration)} if sp.get("inserts") else {}), **({"holds": clean_holds(sp["holds"], duration)} if sp.get("holds") else {})}
     return {"view": view, "pages": pages}
 
 
@@ -478,7 +567,15 @@ def timeline_view(tl: Dict[str, Any], a: float, d: float, src: Optional[str]) ->
     v = tl.get("split")
     if not v:
         return None
-    return {"geo": v["geo"], "headline": v["headline"], "boards": _boards_for(v, a, d), "panels": {src or "": v["panels"].get(src or "")}, **({"motion": v["motion"]} if v.get("motion") else {})}
+    near = lambda x: x["t0"] < a + d + 1e-6 and x["t1"] > a - 1e-6   # noqa: E731 - only the segments that touch this chunk change its pixels
+    ins = [x for x in v.get("inserts") or [] if near(x)]
+    hol = [x for x in v.get("holds") or [] if near(x)]
+    boards = {b["i"]: b for b in _boards_for(v, a, d)}
+    for h in hol:   # a hold freezes the board as it was at the hold's start, which may be a board before this chunk's own
+        for b in _boards_for(v, h["t0"], 0.01):
+            boards.setdefault(b["i"], b)
+    return {"geo": v["geo"], "headline": v["headline"], "boards": [boards[i] for i in sorted(boards)], "panels": {src or "": v["panels"].get(src or "")}, **({"motion": v["motion"]} if v.get("motion") else {}),
+            **({"inserts": ins} if ins else {}), **({"holds": hol} if hol else {})}
 
 
 # ================================================================================================ drawing
@@ -501,6 +598,8 @@ def _static_layer(sv: Dict[str, Any], size: Tuple[int, int]) -> np.ndarray:
     base = Image.fromarray(np.broadcast_to(top + (bot - top) * ramp, (H, W, 3)).clip(0, 255).astype(np.uint8))
 
     def shadow(r: Dict[str, int]) -> None:
+        if r["w"] <= 0 or r["h"] <= 0:
+            return
         blur, op, dy = SHADOW
         m = Image.new("L", (W, H), 0)
         ImageDraw.Draw(m).rounded_rectangle([r["x"] * s, (r["y"] + dy) * s, (r["x"] + r["w"]) * s, (r["y"] + r["h"] + dy) * s], radius=CORNER * s, fill=int(255 * op))
@@ -512,7 +611,7 @@ def _static_layer(sv: Dict[str, Any], size: Tuple[int, int]) -> np.ndarray:
     # the headline: the person's own words, left aligned in the band above both cards, two lines at most, with a short rule under it
     hl, ss = geo["headline"], 2
     text = sv["headline"]
-    path = _font_path(text)
+    path = _font_path(text) if text else None
     if path:
         big = Image.new("RGBA", (int(hl["w"] * s * ss), int(hl["h"] * s * ss)), (0, 0, 0, 0))
         lines, f = rf.fit_text(text, path, 54 * s * ss, hl["w"] * s * ss * 0.98, 2, rf.is_rtl(text), 0.7)
@@ -568,8 +667,9 @@ class BoardTrack:
         bd = region if isinstance(region, dict) else dataclasses.asdict(region)   # a Region (or its dict): where the board card sits, in design units
         self.s = out_w / float(W_D)
         self.w, self.h = int(round(bd["w"] * self.s)) // 2 * 2, int(round(bd["h"] * self.s)) // 2 * 2
-        self.ctx = SceneCtx(frame=BoardFrame("16:9", "1080p", None, None, None, None, int(bd["w"]), int(bd["h"]), 40), captions=False)
+        self.cw, self.ch = int(bd["w"]), int(bd["h"])   # the card in design units: every board is laid out for THIS card (engine/split_layout.fit_board)
         self._built: Dict[int, Tuple[Any, Any, Any]] = {}
+        self.fits: Dict[int, Dict[str, Any]] = {}
         self._final: Dict[int, np.ndarray] = {}
 
     def _build(self, k: int) -> Tuple[Any, Any, Any]:
@@ -580,7 +680,13 @@ class BoardTrack:
             b = self.boards[k]
             if len(self._built) >= 2:
                 self._built.pop(next(iter(self._built)))
-            board, cam, geo, _ = wbe.build(b["props"], max(2.0, float(b["t1"]) - float(b["t0"])), self.ctx, self.w, self.h)
+            from . import split_layout
+            from .scenes.base import SceneCtx
+
+            props, bk, info = split_layout.fit_board(b["props"], self.cw, self.ch)
+            self.fits[k] = {"k": bk, "clean": info["clean"], "problems": info["problems"]}
+            ctx = SceneCtx(frame=BoardFrame("16:9", "1080p", None, None, None, None, self.cw, self.ch, split_layout.PAD, bk), captions=False)
+            board, cam, geo, _ = wbe.build(props, max(2.0, float(b["t1"]) - float(b["t0"])), ctx, self.w, self.h, fit="board")
             got = (board, cam, geo)
             self._built[k] = got
         return got
@@ -612,39 +718,37 @@ class BoardTrack:
         return cur
 
 
-def panel_graph(props: Dict[str, Any], crop: Dict[str, Any], pw: int, ph: int, fps: int, label: str = "p0", anim: Optional[PanelAnim] = None, t0: float = 0.0) -> str:
-    """The graph from a source WINDOW (`crop`: shares of the picture, or the whole picture over a blurred copy) to the panel picture `[label]` of a Region (pw x ph, BT.709 limited). With `anim` (a PanelAnim)
-    the picture is made PanelAnim.max_scale larger than the panel, and for every frame it is scaled to that moment's zoom, turned by that moment's rotation and cut back to the panel: the clock is the
-    chunk's own plus `t0` (its place in the video), so the move does not depend on where the video was cut into chunks."""
+def panel_graph(props: Dict[str, Any], crop: Dict[str, Any], pw: int, ph: int, fps: int, label: str = "p0") -> str:
+    """The graph from the source to the panel picture `[label]` of a Region (pw x ph, BT.709 limited): the WHOLE source frame scaled to the panel (R354: no crop, the panel has the recording's own shape), or, for a
+    source of another shape, the whole picture over a blurred copy of itself. Any motion is the card's (segment_graph), never a crop."""
     from . import recording_render as rr
 
-    k = anim.max_scale if anim else 1.0
-    W, H = int(math.ceil(pw * k / 2.0)) * 2, int(math.ceil(ph * k / 2.0)) * 2
     if crop.get("mode") != "fill":
-        base = rr.picture_graph({**props, "fit": "fit"}, W, H, fps, "pb")
-    else:
-        tail = rr._sdr_chain(props.get("hdr")) if props.get("hdr") else ""
-        opts = rr._scale_opts(props)
-        c = (f"crop=w=trunc(iw*{crop['w']:.5f}/2)*2:h=trunc(ih*{crop['h']:.5f}/2)*2:x=trunc(iw*{crop['x']:.5f}/2)*2:y=trunc(ih*{crop['y']:.5f}/2)*2")
-        base = f"[0:v]fps={fps}:start_time=0,{c},scale={W}:{H}:flags=lanczos{opts}{tail}[pb]"
-    if not anim:
-        return base.replace("[pb]", f"[{label}]") if W == pw and H == ph else base + f";[pb]null[{label}]"
-    sc, ro = anim.expr(t0)
-    return (base + f";[pb]scale=w='trunc({pw}*{sc}/2)*2':h='trunc({ph}*{sc}/2)*2':eval=frame:flags=bicubic,"
-            f"rotate=a='{ro}':ow=iw:oh=ih:c=black:bilinear=1,crop={pw}:{ph}:(iw-{pw})/2:(ih-{ph})/2,format=yuv420p[{label}]")
+        return rr.picture_graph({**props, "fit": "fit"}, pw, ph, fps, label)
+    tail = rr._sdr_chain(props.get("hdr")) if props.get("hdr") else ""
+    opts = rr._scale_opts(props)
+    return f"[0:v]fps={fps}:start_time=0,scale={pw}:{ph}:flags=lanczos{opts}{tail}[{label}]"
 
 
 def segment_graph(props: Dict[str, Any], crop: Dict[str, Any], panel_xy: Tuple[int, int, int, int], *, seconds: float, fade_at: Optional[float], tags: Dict[str, str], fps: int = 30,
-                  anim: Optional[PanelAnim] = None, t0: float = 0.0) -> str:
+                  anim: Optional[PanelAnim] = None, t0: float = 0.0, inserts: Sequence[Dict[str, Any]] = ()) -> str:
     """The whole graph of a split chunk, ending in `[v]`. Inputs: 0 the original, 1 the raw RGB frames of everything but the recording, 2 the panel's corner mask."""
     from . import recording_render as rr
 
     px, py, pw, ph = panel_xy
-    g = [panel_graph(props, crop, pw, ph, fps, "p0", anim, t0),
+    g = [panel_graph(props, crop, pw, ph, fps, "p0"),
          f"[p0]tpad=stop_mode=clone:stop_duration={seconds + 1.0:.3f},format=yuv420p[p1]",
-         "[p1][2:v]alphamerge[pan]",
-         "[1:v]scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p[base]",
-         f"[base][pan]overlay=x={px}:y={py}:format=yuv420:eof_action=pass[ov]"]
+         "[p1][2:v]alphamerge[pan0]" if not inserts else
+         f"color=c=white:s=16x16:r={fps},format=gray,geq=lum='255*{panel_factor_expr(inserts, t0)}',scale={pw}:{ph}:flags=bilinear,format=gray[fac];"
+         "[2:v]format=gray[mk];[mk][fac]blend=all_expr='A*B/255':shortest=1[mk2];[p1][mk2]alphamerge[pan0]",
+         "[1:v]scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p[base]"]
+    if anim and anim.zoom > 0:   # R354: the whole card (picture and rounded corners) breathes a little, centred on its place; nothing inside it is cropped
+        sc = anim.expr(t0)
+        g.append(f"[pan0]scale=w='trunc({pw}*{sc}/2)*2':h='trunc({ph}*{sc}/2)*2':eval=frame:flags=bicubic[pan]")
+        g.append(f"[base][pan]overlay=x='{px}+({pw}-overlay_w)/2':y='{py}+({ph}-overlay_h)/2':format=yuv420:eof_action=pass[ov]")
+    else:
+        g.append("[pan0]null[pan]")
+        g.append(f"[base][pan]overlay=x={px}:y={py}:format=yuv420:eof_action=pass[ov]")
     cur = "ov"
     if fade_at is not None:
         g.append(f"[{cur}]fade=t=out:st={max(0.0, fade_at):.3f}:d={rr.OUTRO_FADE_S}[faded]")
@@ -662,6 +766,23 @@ def _blend_band(buf: np.ndarray, band: bytes, y: int, w: int, h: int) -> None:
     reg[...] = (reg.astype(np.float32) * (1.0 - alpha) + a[..., :3].astype(np.float32) * alpha + 0.5).astype(np.uint8)
 
 
+def insert_region() -> Dict[str, int]:
+    """Where a full-frame insert's sketchboard card sits: the margins of the frame, the frame's usable height (the headline and the panel are gone for its seconds)."""
+    return {"x": MARGIN_X, "y": PANEL_TOP, "w": W_D - 2 * MARGIN_X, "h": BOTTOM - PANEL_TOP}
+
+
+def insert_weight(x: Dict[str, Any], t: float) -> float:
+    """How much of an insert is on screen at video time t: 0 outside, ramps up and down over INSERT_FADE_S, 1 between. The panel's opacity is 1 minus this (the crossfade)."""
+    return max(0.0, min(1.0, (t - float(x["t0"])) / INSERT_FADE_S, (float(x["t1"]) - t) / INSERT_FADE_S))
+
+
+def panel_factor_expr(inserts: Sequence[Dict[str, Any]], t0: float) -> str:
+    """The same weight as an ffmpeg expression (the variable `T` of geq is the chunk's own clock; `t0` is its place in the video), as the panel's opacity: 1 - max over the inserts."""
+    tv = f"(T+{t0:.6f})"
+    ws = [f"max(0,min(1,min(({tv}-{float(x['t0']):.4f})/{INSERT_FADE_S},({float(x['t1']):.4f}-{tv})/{INSERT_FADE_S})))" for x in inserts]
+    return f"(1-{ws[0] if len(ws) == 1 else 'max(' + ','.join(ws) + ')'})"
+
+
 def layer_frames(ct: Dict[str, Any], size: Tuple[int, int], f0: int, f1: int, draft: bool) -> Iterator[bytes]:
     """The raw RGB frames of everything that is not the recording for frames [f0, f1) of the chunk: the static layer, the board card (rounded) and the captions."""
     from . import recording_render as rr
@@ -674,6 +795,12 @@ def layer_frames(ct: Dict[str, Any], size: Tuple[int, int], f0: int, f1: int, dr
     static = _static_layer(sv, size)
     bd = geo["board"]
     track = BoardTrack(sv["boards"], geo["board"], W)
+    holds = sv.get("holds") or []
+    inserts = sv.get("inserts") or []
+    ins_tracks = [BoardTrack([{"t0": x["t0"], "t1": x["t1"], "props": x["props"]}], insert_region(), W) for x in inserts]
+    ins_corners = [_corner_masks(t.w, t.h, max(2, int(round(CORNER * s)))) for t in ins_tracks]
+    ix, iy = int(round(insert_region()["x"] * s)), int(round(insert_region()["y"] * s))
+    ins_static = _static_layer({"geo": {**geo, "panel": {"x": 0, "y": 0, "w": 0, "h": 0}, "board": insert_region()}, "headline": ""}, size) if inserts else None   # no headline, no panel shadow: the board has the frame
     bx, by = int(round(bd["x"] * s)), int(round(bd["y"] * s))
     r = max(2, int(round(CORNER * s)))
     corners = _corner_masks(track.w, track.h, r)
@@ -681,17 +808,28 @@ def layer_frames(ct: Dict[str, Any], size: Tuple[int, int], f0: int, f1: int, dr
     pages = ((ct.get("recording") or {}).get("captions") or {}).get("pages") or []
     t_base = float(ct.get("t0") or 0.0)
     if pages and geo.get("captions"):
-        strip = rr.CaptionStrip(ct, pages, size, t0=t_base + f0 / float(fps), draft=draft, frame=caption_frame(geo["side"]))
+        strip = rr.CaptionStrip(ct, pages, size, t0=t_base + f0 / float(fps), draft=draft, frame=caption_frame(geo["side"], float(geo.get("aspect") or 9.0 / 16.0), float(geo.get("scale") or 1.0)))
     for n in range(f0, f1):
         t = t_base + n / float(fps)
         buf = static.copy()
-        bim = track.frame(t).copy()
+        tb = next((float(h["t0"]) for h in holds if h["t0"] - 1e-6 <= t < h["t1"] - 1e-6), t)   # a board hold: the card keeps the picture it had when the hold began
+        bim = track.frame(tb).copy()
         for ys, xs, a in corners:
             under = buf[by + ys.start:by + ys.stop, bx + xs.start:bx + xs.stop].astype(np.float32)
             bim[ys, xs] = (under * (1.0 - a[..., None]) + bim[ys, xs].astype(np.float32) * a[..., None] + 0.5).astype(np.uint8)
         buf[by:by + track.h, bx:bx + track.w] = bim
         if strip is not None and strip.state(t) is not None:
             _blend_band(buf, strip.frame_bytes(n - f0), strip.y, strip.w, strip.h)
+        for x, tr, cm in zip(inserts, ins_tracks, ins_corners):   # an insert: the sketchboard full-frame, crossfaded over everything that is not the recording (the panel fades out in the same ramp, in the graph)
+            w = insert_weight(x, t)
+            if w > 0.0:
+                im = tr.frame(t).copy()
+                for ys, xs, a in cm:
+                    under = ins_static[iy + ys.start:iy + ys.stop, ix + xs.start:ix + xs.stop].astype(np.float32)
+                    im[ys, xs] = (under * (1.0 - a[..., None]) + im[ys, xs].astype(np.float32) * a[..., None] + 0.5).astype(np.uint8)
+                full = ins_static.copy()
+                full[iy:iy + tr.h, ix:ix + tr.w] = im
+                buf = (buf.astype(np.float32) * (1.0 - w) + full.astype(np.float32) * w + 0.5).astype(np.uint8)
         yield buf.tobytes()
 
 
@@ -727,7 +865,7 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
                "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "pipe:0",
                "-loop", "1", "-framerate", str(fps), "-t", f"{n / float(fps) + 2.0:.3f}", "-i", mask,
                "-filter_complex", segment_graph(props, crop, (px, py, pw, ph), seconds=n / float(fps), fade_at=fade_at, tags=rr.reference_tags(), fps=fps, anim=PanelAnim.of(sv.get("motion")),
-                                          t0=float(ct.get("t0") or 0.0) + f0 / float(fps)),
+                                          t0=float(ct.get("t0") or 0.0) + f0 / float(fps), inserts=sv.get("inserts") or ()),
                "-map", "[v]", "-an", "-sn", "-dn", "-frames:v", str(n),
                *media.segment_encoder_args(gop=fps * 2, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"], start_time=0.0), out_path]
         rr._run(cmd, layer_frames(ct, size, f0, f1, draft))

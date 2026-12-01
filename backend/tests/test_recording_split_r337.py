@@ -183,14 +183,16 @@ def test_a_boards_items_are_drawn_in_step_with_the_words(monkeypatch):
     from engine.scenes.elements import whiteboard as wbe
     p, _ = plan_of(model=True)
     sp = p["layers"]["split"]
+    from engine import split_layout
     geo = rs.geometry("left", False)
-    ctx = SceneCtx(frame=rs.BoardFrame("16:9", "1080p", None, None, None, None, geo["board"]["w"], geo["board"]["h"], 40), captions=False)
     spoken = [(w[0], w[2].strip(".,").lower()) for w in REC["words"]]
     checked = 0
     late = []
     for b in sp["boards"]:
         props = b["props"]
-        board, cam, g, rep = wbe.build(props, b["t1"] - b["t0"], ctx, 467, 433)
+        props, bk, _info = split_layout.fit_board(props, geo["board"]["w"], geo["board"]["h"])      # R354: laid out for the real card
+        ctx = SceneCtx(frame=rs.BoardFrame("16:9", "1080p", None, None, None, None, geo["board"]["w"], geo["board"]["h"], split_layout.PAD, bk), captions=False)
+        board, cam, g, rep = wbe.build(props, b["t1"] - b["t0"], ctx, 600, 438, fit="board")
         said = [it for it in props["items"] if it.get("say")]
         assert len(said) == len(props["cues"])
         for it, cue in zip(said, props["cues"]):
@@ -224,17 +226,33 @@ def test_the_headline_is_clear_of_the_panel_and_the_captions_sit_under_the_panel
     def overlap(a, b):
         return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
     assert not overlap(box(hl), box(pn)) and not overlap(box(hl), box(bd)) and not overlap(box(pn), box(bd))
-    assert hl["y"] + hl["h"] <= pn["y"] - 8                            # a clear band between the headline and both cards
+    assert hl["y"] + hl["h"] <= bd["y"] - 8                            # a clear band between the headline and the board card
+    assert hl["x"] == bd["x"] and hl["w"] == bd["w"]                   # the headline sits over the board only: the panel uses the frame's whole height
     assert all(0 <= v <= (1920 if i % 2 == 0 else 1080) for r in (pn, bd, hl) for i, v in enumerate(box(r)))
-    assert 0.40 <= pn["w"] / 1920 <= 0.45                              # "about 40 to 45 % of the width"
     assert (pn["x"] < bd["x"]) == (side == "left")                     # the recording is on the asked side
+    assert rs.MARGIN_X == (pn["x"] if side == "left" else 1920 - pn["x"] - pn["w"]) and abs((bd["x"] + bd["w"] if side == "left" else bd["x"]) - (1920 - rs.MARGIN_X if side == "left" else rs.MARGIN_X)) == 0   # the board reaches the right margin
+    assert bd["w"] == 1920 - 2 * rs.MARGIN_X - rs.GAP - pn["w"]        # ALL the rest of the width is the board
     if captions:
         c = g["captions"]
         cap_box = (c["x"], pn["y"] + pn["h"], c["x"] + c["w"], c["bottom"])
         assert cap_box[1] >= pn["y"] + pn["h"] and not overlap(cap_box, box(bd)) and c["x"] == pn["x"] and c["w"] == pn["w"]
-        assert pn["h"] + 156 == bd["h"]                                # the board runs the whole height beside the panel and its captions
+        assert pn["h"] <= rs.BOTTOM - rs.PANEL_TOP - rs.CAPTION_H      # the captions sit under the panel
     else:
-        assert g["captions"] is None and pn["h"] == bd["h"]
+        assert g["captions"] is None and pn["h"] == rs.BOTTOM - rs.PANEL_TOP   # a 9:16 recording uses the whole usable height
+        assert (pn["w"], pn["h"]) == (568, 1008)
+
+
+@pytest.mark.parametrize("aspect,expect", [(9 / 16, (568, 1008)), (4 / 5, (806, 1008)), (1.0, (998, 998)), (16 / 9, (1000, 562))])
+def test_the_panel_has_the_recordings_own_shape_and_the_board_gets_all_the_rest(aspect, expect):
+    g = rs.geometry("left", False, "paper", aspect)
+    pn, bd = g["panel"], g["board"]
+    assert abs(pn["w"] / pn["h"] - aspect) < 0.004 and (pn["w"], pn["h"]) == expect
+    assert pn["w"] % 2 == 0 and pn["h"] % 2 == 0 and pn["w"] <= rs.PANEL_MAX_SHARE * 1920 + 2.5
+    assert bd["w"] == 1920 - 2 * rs.MARGIN_X - rs.GAP - pn["w"] and bd["h"] == rs.BOTTOM - rs.TOP and bd["w"] >= 700
+    assert rs.PANEL_TOP <= pn["y"] and pn["y"] + pn["h"] <= rs.BOTTOM
+    small = rs.geometry("left", False, "paper", aspect, 0.6)["panel"]                  # the typed smaller panel: same shape, the board grows
+    assert abs(small["w"] / small["h"] - aspect) < 0.006 and small["w"] < pn["w"] and rs.geometry("left", False, "paper", aspect, 0.6)["board"]["w"] > bd["w"]
+    assert rs.clean_scale(9) == 1.0 and rs.clean_scale(0.1) == rs.PANEL_MIN_SCALE and rs.clean_scale("x") == 1.0 and rs.clean_scale(True) == 1.0
 
 
 def test_the_caption_frame_is_the_column_under_the_panel():
@@ -247,19 +265,12 @@ def test_the_caption_frame_is_the_column_under_the_panel():
         assert dataclasses.replace(f, caption_bottom=77).caption["bottom"] == 77        # the strip's own band frame (recording_render.CaptionStrip)
 
 
-def test_the_panel_is_filled_with_the_head_kept_or_shown_whole():
-    full = rs.panel_crop(1080, 1920, 826, 856)                         # a vertical selfie, panel without captions
-    assert full["mode"] == "fill" and full["x"] == 0.0 and 0.0 <= full["y"] <= 0.1 and abs(full["h"] - (1080 / 1920) / (826 / 856)) < 1e-3
-    assert full["y"] + full["h"] <= 1.0 + 1e-9
-    assert rs.panel_crop(1080, 1920, 826, 700)["mode"] == "fill"       # with captions under it: still a crop (52 % of the picture), head near the top
-    assert rs.panel_crop(1080, 1920, 826, 420)["mode"] == "fit"        # too much would be lost: shown whole over a blurred copy
-    wide = rs.panel_crop(1920, 1080, 826, 858)
-    assert wide["mode"] == "fit"                                       # a landscape recording would lose 70 % of itself to a near-square panel
-    same = rs.panel_crop(826, 858, 826, 858)
-    assert same == {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
-    face_ok = rs.panel_crop(1080, 1920, 826, 858, {"cx": 0.5, "cy": 0.3, "w": 0.3, "h": 0.2})
-    assert face_ok["mode"] == "fill" and face_ok["y"] <= 0.3 - 0.1 - 0.03 and face_ok["y"] + face_ok["h"] >= 0.3 + 0.1 + 0.03   # the whole face is inside the window
-    assert rs.panel_crop(1080, 1920, 826, 858, {"cx": 0.5, "cy": 0.3, "w": 0.6, "h": 0.55})["mode"] == "fit"        # a face the window would cut: the picture is shown whole
+def test_the_panel_always_shows_the_whole_picture_never_a_crop_never_a_head_box():
+    import inspect
+    assert list(inspect.signature(rs.panel_crop).parameters) == ["src_w", "src_h", "panel_w", "panel_h"]   # no face argument: we never detect or frame on heads
+    assert rs.panel_crop(1080, 1920, 568, 1008) == {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}   # a vertical selfie in its own-shape panel: the whole window
+    assert rs.panel_crop(826, 858, 826, 858) == {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
+    assert rs.panel_crop(1920, 1080, 568, 1008) == {"mode": "fit"}     # a second recording of another shape: shown whole over a blurred copy, not cut
     assert rs.panel_crop(0, 1920, 826, 858) == {"mode": "fit"}
 
 
@@ -473,7 +484,7 @@ def test_the_split_timeline_carries_geometry_boards_and_the_caption_column_and_e
     p, _ = plan_of(model=True)
     tl = _timeline(p)
     sv = tl["split"]
-    assert sv["geo"]["captions"] is not None and sv["geo"]["panel"]["h"] == (rs.BOTTOM - rs.TOP) - rs.CAPTION_H and tl["captions"] is True
+    assert sv["geo"]["captions"] is not None and sv["geo"]["panel"]["h"] <= (rs.BOTTOM - rs.PANEL_TOP) - rs.CAPTION_H and tl["captions"] is True
     assert sv["panels"]["R1"]["mode"] == "fill"
     pages = tl["recording"]["captions"]["pages"]
     assert pages and all(len(p_["words"]) <= 8 for p_ in pages)         # the column under a panel holds six words a page (the engine's pagination may add a short tail of two), not eleven
@@ -518,7 +529,7 @@ def test_a_board_draws_up_to_its_words_and_changes_gently_between_boards(monkeyp
     ink = lambda t: int((tr.frame(t).astype(int).sum(axis=2) < 300).sum())   # noqa: E731 - dark marker pixels on the paper
     b2 = sv["boards"][1]
     marks = [ink(b2["t0"] + x) for x in (rs.TRANSITION_S + 0.1, 3.0, 6.0, 9.0, b2["t1"] - b2["t0"] - 0.3)]
-    assert marks == sorted(marks) and marks[-1] > marks[0] * 1.5 and marks[-1] > 1500   # more is drawn as the words come, never less
+    assert marks == sorted(marks) and marks[-1] > marks[0] * 1.25 and marks[-1] > 1500   # more is drawn as the words come, never less
     mid = [tr.frame(b2["t0"] + u * rs.TRANSITION_S) for u in (0.0, 0.5, 1.0)]
     d01, d12 = [float(np.abs(mid[i].astype(int) - mid[i + 1].astype(int)).mean()) for i in (0, 1)]
     assert d01 > 0 and d12 > 0 and max(d01, d12) < 40                                     # a fade, not a cut
@@ -635,7 +646,7 @@ def test_the_panel_shows_the_source_frame_at_the_mapped_time(render):
     crop = render["tl"]["split"]["panels"]["R1"]
     assert crop["mode"] == "fill"
     px, py, pw, ph = g["x"] + 40, g["y"] + 40, g["w"] - 80, g["h"] - 80                  # inside the rounded corners
-    ref = f"crop=iw:trunc(ih*{crop['h']}/2)*2:0:trunc(ih*{crop['y']}/2)*2,scale={g['w']}:{g['h']}:flags=lanczos,crop={pw}:{ph}:40:40"
+    ref = f"scale={g['w']}:{g['h']}:flags=lanczos,crop={pw}:{ph}:40:40"                    # the WHOLE source frame scaled to the panel: no crop
     for t in (2.0, 7.0, 13.4):
         got = _gray(render["final"], t, f"crop={pw}:{ph}:{px}:{py}")
         d_same = min(float(np.abs(got - _gray(CLIP, t + e, ref)).mean()) for e in (-1 / 30, 0.0, 1 / 30))
@@ -657,10 +668,11 @@ def test_the_boards_draw_in_step_and_the_headline_stays_clear_of_the_panel(rende
         share.append(float((np.abs(im - paper).max(axis=2) > 40).mean()))                   # the share of the card that is not paper: ink and the pen's own tip
     assert share[0] < 0.03 and share[-1] > share[0] + 0.01                                   # an empty sheet when the board opens, drawn on by the time the words are said (the pure test counts ink without the tip, frame by frame)
     assert share[-1] > share[1] - 0.01
-    # the headline band holds only headline and background: no panel pixel above the panel's first row
-    band = np.frombuffer(_png(render["final"], 6.0, f"{pn['w']}:12:{pn['x']}:{pn['y'] - 14}"), np.uint8).reshape(12, pn["w"], 3).astype(int)
-    assert float(band.std(axis=(0, 1)).max()) < 12.0                                        # a flat band of background between the headline and the panel
-    assert hl["y"] + hl["h"] < pn["y"]
+    # the headline sits over the board column only: the band between its last row and the board card is flat background, and no headline ink is over the panel
+    band = np.frombuffer(_png(render["final"], 6.0, f"{bw}:6:{bx}:{by - 14}"), np.uint8).reshape(6, bw, 3).astype(int)
+    assert float(band.std(axis=(0, 1)).max()) < 12.0
+    assert hl["y"] + hl["h"] < by and hl["x"] == bx
+    assert not (hl["x"] < pn["x"] + pn["w"] and pn["x"] < hl["x"] + hl["w"])
     # the panel's corners are rounded: the corner pixel is the background, the middle of the edge is the picture
     c0 = np.frombuffer(_png(render["final"], 6.0, f"2:2:{pn['x']}:{pn['y']}"), np.uint8).reshape(2, 2, 3).astype(int)
     e0 = np.frombuffer(_png(render["final"], 6.0, f"2:2:{pn['x'] + pn['w'] // 2}:{pn['y'] + 3}"), np.uint8).reshape(2, 2, 3).astype(int)
@@ -687,22 +699,18 @@ def test_the_answer_to_the_layout_question_and_the_typed_wish_are_the_same_field
     assert p["aspect"] == "9:16" and "split" not in p["layers"]
 
 
-def test_the_panel_motion_is_typed_eased_and_a_pure_function_of_the_videos_time():
+def test_the_panel_motion_is_typed_eased_a_pure_function_of_the_videos_time_and_never_crops():
     a = rs.PanelAnim()
     z0, r0 = a.at(0.0)
     zm, rm = a.at(a.period_s / 2)
-    assert abs(z0 - (1 + a.MARGIN)) < 1e-9 and abs(zm - (1 + a.MARGIN + a.zoom)) < 1e-9 and abs(r0) < 1e-9     # starts at rest, deepest zoom half a period in
+    assert abs(z0 - 1.0) < 1e-9 and abs(zm - (1.0 - a.zoom)) < 1e-9 and r0 == 0.0 and rm == 0.0          # starts at rest, the card smallest half a period in
     ts = [i * 0.1 for i in range(0, 321)]
     zs = [a.at(t)[0] for t in ts]
-    assert min(zs) >= 1 + a.MARGIN - 1e-9 and max(zs) <= a.max_scale + 1e-9                                       # never smaller than the panel plus the room a rotation needs
-    assert max(abs(zs[i + 1] - zs[i]) for i in range(len(zs) - 1)) < 0.004                                        # slow: a few thousandths of the panel per frame at 10 fps steps
-    assert max(abs(a.at(t)[1]) for t in ts) <= a.rotate_deg + 1e-9
-    corner = math.hypot(1.0, 1.0)   # the picture must cover the panel at the largest turn: a rotated panel-sized rectangle needs (cos + sin * aspect) of room
-    need = math.cos(math.radians(a.rotate_deg)) + math.sin(math.radians(a.rotate_deg)) * 1.2
-    assert 1 + a.MARGIN >= need - 1e-9 and corner > 1
-    assert rs.PanelAnim.of({"zoom": 9, "rotate_deg": -4, "period_s": 1}) == rs.PanelAnim(0.15, 0.0, 6.0) and rs.PanelAnim.of("x") is None and rs.PanelAnim.of({}) == rs.PanelAnim()
-    sc, ro = a.expr(12.5)
-    assert "t+12.500000" in sc and "cos(" in sc and "sin(" in ro      # a chunk's clock starts at 0: its place in the video is added, so cuts into chunks change nothing
+    assert max(zs) <= 1.0 + 1e-9 and min(zs) >= 1.0 - a.zoom - 1e-9 and a.max_scale == 1.0                  # the card never grows past its place and is never cut: only the whole card is scaled
+    assert max(abs(zs[i + 1] - zs[i]) for i in range(len(zs) - 1)) < 0.004                                  # slow
+    assert rs.PanelAnim.of({"zoom": 9, "rotate_deg": -4, "period_s": 1}) == rs.PanelAnim(0.08, 0.0, 6.0) and rs.PanelAnim.of("x") is None and rs.PanelAnim.of({}) == rs.PanelAnim()
+    sc = a.expr(12.5)
+    assert "t+12.500000" in sc and "cos(" in sc      # a chunk's clock starts at 0: its place in the video is added, so cuts into chunks change nothing
     assert "motion" not in plan_of()[0]["layers"]["split"]                                                        # asked for nothing, nothing moves
     moving, _ = rp.build_many([rec()], captions="source", layout="split_left", motion=True)
     assert moving["layers"]["split"]["motion"] == a.to_dict() and rp.validate(moving) == []
@@ -717,13 +725,16 @@ def test_the_panel_motion_is_typed_eased_and_a_pure_function_of_the_videos_time(
 def test_the_pieces_take_typed_arguments_a_composer_can_call():
     g = rs.geometry("right", False)
     r = rs.Region.of(g["panel"])
-    assert r.scaled(0.5) == (r.x // 2 // 2 * 2 if False else int(round(r.x * 0.5)) // 2 * 2, int(round(r.y * 0.5)) // 2 * 2, int(round(r.w * 0.5)) // 2 * 2, int(round(r.h * 0.5)) // 2 * 2)
+    assert r.scaled(0.5) == (int(round(r.x * 0.5)) // 2 * 2, int(round(r.y * 0.5)) // 2 * 2, int(round(r.w * 0.5)) // 2 * 2, int(round(r.h * 0.5)) // 2 * 2)
     props = {"src_start": 0.0, "frames": 30, "fit": "fill"}
-    fill = rs.panel_graph(props, {"mode": "fill", "x": 0.0, "y": 0.08, "w": 1.0, "h": 0.5}, 826, 856, 30, "p0")
-    assert fill.startswith("[0:v]fps=30:start_time=0,crop=") and fill.endswith("[p0]") and "rotate" not in fill
-    moving = rs.panel_graph(props, {"mode": "fill", "x": 0.0, "y": 0.08, "w": 1.0, "h": 0.5}, 826, 856, 30, "p0", rs.PanelAnim(), 12.5)
-    assert "eval=frame" in moving and "rotate=a=" in moving and "crop=826:856:" in moving and "t+12.500000" in moving and moving.endswith("[p0]")
-    fit = rs.panel_graph(props, {"mode": "fit"}, 826, 856, 30, "p0", rs.PanelAnim(), 0.0)
-    assert "gblur" in fit and "rotate=a=" in fit                                                                    # the same motion on a picture shown whole over its blurred copy
+    fill = rs.panel_graph(props, {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}, 568, 1008, 30, "p0")
+    assert fill == "[0:v]fps=30:start_time=0,scale=568:1008:flags=lanczos[p0]" or (fill.startswith("[0:v]fps=30:start_time=0,scale=568:1008:flags=lanczos") and fill.endswith("[p0]"))
+    assert "crop" not in fill and "rotate" not in fill                                                         # the whole picture: no crop filter at all
+    fit = rs.panel_graph(props, {"mode": "fit"}, 826, 856, 30, "p0")
+    assert "gblur" in fit and "crop=" not in fit.split("gblur")[0].split(";")[0]                               # a picture of another shape: whole, over its blurred copy
+    moving = rs.segment_graph(props, {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}, (56, 36, 568, 1008), seconds=2.0, fade_at=None, tags={"range": "tv", "color_primaries": "bt709", "color_trc": "bt709", "colorspace": "bt709"}, anim=rs.PanelAnim(), t0=12.5)
+    still = rs.segment_graph(props, {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}, (56, 36, 568, 1008), seconds=2.0, fade_at=None, tags={"range": "tv", "color_primaries": "bt709", "color_trc": "bt709", "colorspace": "bt709"})
+    assert "eval=frame" in moving and "overlay_w" in moving and "t+12.500000" in moving and "crop=" not in moving and "rotate" not in moving
+    assert "eval=frame" not in still and "overlay=x=56:y=36" in still
     track = rs.BoardTrack([], rs.Region(930, 168, 934, 856), 960)
     assert (track.w, track.h) == (466, 428)                                                                         # a Region (or its dict) is all a board needs to know about where it is

@@ -204,7 +204,7 @@ FIRST_REST_S = 2.0   # the longest the pen may rest after a title drawn at once 
 def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur: float, size_units: Tuple[float, float], scale: float, load: Callable[[str], Dict[str, Any]], *,
                   hand: str = "neat", tool: str = "marker", chalk: bool = False, camera: str = "auto", pad: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
                   frame_aspect: Optional[float] = None, tail: float = 0.0, done: Sequence[str] = (), hidden: Sequence[str] = (), t_min: float = 0.3,
-                  layout_only: bool = False, tidy: bool = True, first_at: Optional[float] = None) -> Tuple[Optional[bd.Board], bd.Camera, Dict[str, Any]]:
+                  layout_only: bool = False, tidy: bool = True, first_at: Optional[float] = None, fit: str = "content") -> Tuple[Optional[bd.Board], bd.Camera, Dict[str, Any]]:
     """-> (board, camera, report). Deterministic: the same items, anchor times, size and scale give the same board on any machine.
     `anchors`: item id -> scene-local time its narration word starts (items without one are drawn right after the previous item). `size_units`: the board's
     width and height in board units (the content box). `scale`: raster pixels per unit. `pad`: paper around the content (left, top, right, bottom, units). `tail`: seconds at the end of the
@@ -840,7 +840,7 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
     content = None
     for g in geo:
         content = g["box"] if content is None else _union(content, g["box"])
-    final_view = _fit_view(content, L, out_size)
+    final_view = _fit_view(content, L, out_size) if fit != "board" else (0.0, 0.0, float(L.W))   # R354 "board": the WHOLE card is the picture (a split layout's board card: the grid is symmetric about the card, so the heading is centred; nothing is cropped or re-centred on the ink)
     cam = bd.Camera(final_view)
 
     merged: List[List[float]] = []

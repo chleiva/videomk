@@ -245,8 +245,7 @@ def clean_sources(plan: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         s3 = s.get("s3") if isinstance(s.get("s3"), dict) else {}
         out[str(s["id"])] = {"id": str(s["id"]), "s3": {"bucket": str(s3.get("bucket") or ""), "key": str(s3.get("key") or "")}, "duration": float(s.get("duration") or 0.0),
                              "w": int(s.get("w") or 0), "h": int(s.get("h") or 0), "rotation": int(s.get("rotation") or 0), "has_audio": bool(s.get("has_audio", True)),
-                             **({"language": str(s["language"])} if s.get("language") else {}), **({"color": dict(s["color"])} if isinstance(s.get("color"), dict) else {}),
-                             **({"face": dict(s["face"])} if isinstance(s.get("face"), dict) else {})}   # R337b: the speaker's head (engine/face_box.py), for the split layout's crop
+                             **({"language": str(s["language"])} if s.get("language") else {}), **({"color": dict(s["color"])} if isinstance(s.get("color"), dict) else {})}   # (an old recording.json or plan may carry a `face` key: R354 never reads it, we do not detect or frame on heads)
     if not out:
         raise RecordingError("recording plan without sources")
     return out
