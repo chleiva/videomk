@@ -526,7 +526,7 @@ class BackendStack(Stack):
         _ses_ctx = self.node.try_get_context("userPoolSesFrom")
         ses_from = str(_ses_ctx if _ses_ctx is not None else (stage_cfg.get("userPoolSesFrom") or "")).strip()
         if ses_from:
-            pool_extra["email"] = cognito.UserPoolEmail.with_ses(from_email=ses_from, from_name="VideoMK", reply_to=str(stage_cfg.get("userPoolReplyTo") or "hello@videomk.com"),
+            pool_extra["email"] = cognito.UserPoolEmail.with_ses(from_email=ses_from, from_name="VideoMK", reply_to=str(stage_cfg.get("userPoolReplyTo") or "hello@videomk.com"), ses_verified_domain=ses_from.split("@", 1)[1],
                                                                   ses_region=str(self.node.try_get_context("userPoolSesRegion") or self.region))
         user_pool = cognito.UserPool(
             self, "UserPool",
