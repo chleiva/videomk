@@ -45,6 +45,18 @@ DEFAULT_MAX_IMAGES_PER_MINUTE = 10.0
 MAX_IMAGES_PER_MINUTE = 10.0
 
 
+def image_rate(per_minute: Optional[float]) -> float:
+    """Stock photographs per minute the video may use. A request that asks for the standard rate (or none) gets `stock_images_per_minute` (R359 knob, 10 to 16) when it is on; a request that asked
+    for fewer, or for none, keeps its own number. Off: exactly min(MAX_IMAGES_PER_MINUTE, per_minute) as before."""
+    from common import ai_knobs
+
+    top = ai_knobs.stock_images_per_minute(MAX_IMAGES_PER_MINUTE)
+    if per_minute is None:
+        return top if top > DEFAULT_MAX_IMAGES_PER_MINUTE else DEFAULT_MAX_IMAGES_PER_MINUTE
+    v = max(0.0, float(per_minute))
+    return top if (v >= DEFAULT_MAX_IMAGES_PER_MINUTE and top > DEFAULT_MAX_IMAGES_PER_MINUTE) else min(MAX_IMAGES_PER_MINUTE, v)
+
+
 def image_budget(minutes: float, per_minute: float) -> int:
     """The most stock photographs a video of this length may carry (user photos never count)."""
     budget = max(0, int(float(per_minute) * float(minutes) + 1e-9))

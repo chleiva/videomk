@@ -114,6 +114,8 @@ def class_for_request(prompt: Any, options: Optional[Dict[str, Any]], cfg: Optio
         chosen = look_choice.from_legacy(o)
         if chosen:
             look = chosen["look"] if look_choice.available(chosen["look"]) else None
+            if look == "real" and look_choice.is_mix(chosen.get("ingredients")) and look_choice.available("whiteboard"):
+                look = "whiteboard"   # R359: a mix draws boards (the dearer step): it is priced as the sketch class, never under it
         else:
             look = looks.resolve(prompt, o.get("style"), model=read, presenter=o.get("presenter"), deck=False)["style"]
     except Exception:   # noqa: BLE001 - a reading problem never stops a quote or a video: today's price, and `hold` then keeps the look away

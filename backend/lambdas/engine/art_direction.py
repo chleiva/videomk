@@ -21,8 +21,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import background, presenter_policy, stage_plan, stand_zone, vector_policy, whiteboard_policy
 
-RECIPES = ("footage", "whiteboard", "presenter", "conversation", "presenter_board", "conversation_board")
-LOOK_OF = {"footage": "real", "whiteboard": "whiteboard", "presenter": "cartoon", "conversation": "cartoon", "presenter_board": "cartoon", "conversation_board": "cartoon"}
+RECIPES = ("footage", "whiteboard", "presenter", "conversation", "presenter_board", "conversation_board", "mix")
+LOOK_OF = {"mix": "real", "footage": "real", "whiteboard": "whiteboard", "presenter": "cartoon", "conversation": "cartoon", "presenter_board": "cartoon", "conversation_board": "cartoon"}
 MIN_SHARE = {"whiteboard": 0.80, "cartoon": 0.80, "real": 1.0}     # the share of the video's time that must be in the look (cartoon: with a character on screen)
 PICTURE_EVERY_S = 30.0          # whiteboard: one real picture per this many seconds at most
 BACKDROP_ONLY_SHARE = 0.20      # cartoon: full-screen cartoon scenes without the character, at most this share of the time
@@ -48,18 +48,24 @@ class Direction:
     """The decision for one video."""
 
     def __init__(self, recipe: str, *, by: str = "auto", chosen: str = "auto", cast: Optional[List[str]] = None, why: str = "", reason: Optional[str] = None,
-                 candidates: Optional[List[str]] = None):
+                 candidates: Optional[List[str]] = None, ingredients: Optional[List[str]] = None, sketch_style: Optional[str] = None, mix_open: bool = False):
         self.recipe = recipe if recipe in RECIPES else "footage"
         self.look = LOOK_OF[self.recipe]
         self.by, self.chosen, self.cast, self.why, self.reason = by, chosen, list(cast or []), why, reason
         self.candidates = list(candidates or [])
         self.board = self.recipe.endswith("_board")
         self.conversation = self.recipe.startswith("conversation")
+        # R359: the ingredients the person picked (None = not chosen), whether this is a MIX of sketch and real scenes, and the sketch style (paper | night | neon) the boards are drawn in
+        self.ingredients = list(ingredients) if ingredients is not None else None
+        self.mix = self.recipe == "mix"
+        self.mix_open = bool(mix_open) and self.mix
+        self.sketch_style = sketch_style
 
     def summary(self) -> Dict[str, Any]:
-        return {"chosen": self.chosen, "applied": self.look, "recipe": self.recipe, "by": self.by, "why": self.why, "reason": self.reason,
+        return {"chosen": self.chosen, "applied": "mix" if self.mix else self.look, "recipe": self.recipe, "by": self.by, "why": self.why, "reason": self.reason,
                 "cast": list(self.cast) if self.look == "cartoon" else [], "extras": ["board"] if self.board else [],
-                **({"candidates": self.candidates} if self.candidates else {})}
+                **({"candidates": self.candidates} if self.candidates else {}),
+                **({"ingredients": self.ingredients} if self.ingredients is not None else {}), **({"sketch_style": self.sketch_style} if self.sketch_style else {}), **({"mix_open": True} if self.mix_open else {})}
 
 
 def beat_seconds(b: Dict[str, Any]) -> float:
@@ -122,7 +128,8 @@ def asked(prompt: str, options: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         cast = list(c.get("cast") or [])
         if c["look"] == "cartoon" and not cast and options.get("presenter") != "none":   # the look was chosen but not the cast ("auto"): characters the words name still win
             cast = named_cast(prompt)
-        return {"look": c["look"], "cast": cast, "board": "board" in (c.get("extras") or []), "by": "you", "n": len(cast) or None}
+        return {"look": c["look"], "cast": cast, "board": "board" in (c.get("extras") or []), "by": "you", "n": len(cast) or None,
+                **({"ingredients": list(c["ingredients"])} if c.get("ingredients") else {}), **({"sketch_style": c["sketch_style"]} if c.get("sketch_style") else {})}
     pres = options.get("presenter") if isinstance(options.get("presenter"), str) else None
     if pres in presenter_policy.CAST:
         return {"look": "cartoon", "cast": [pres], "board": False, "by": "you", "n": 1}
@@ -209,11 +216,11 @@ WHY = {
     "en": {"you": "You chose this look.", "words": "You asked for this look in your request.", "own_photos": "Made from your own photos.", "deck": "Made from your slides.",
            "footage": "Real pictures tell this topic best.", "whiteboard": "A process like this is clearest drawn step by step.", "presenter": "A friendly character suits this audience.",
            "conversation": "Two characters make the questions and answers lively.", "presenter_board": "A character at a board makes the steps easy to follow.",
-           "current": "A topic about real events is shown with real pictures."},
+           "current": "A topic about real events is shown with real pictures.", "mix": "Real pictures for what you can see, sketches for how it works."},
     "es": {"you": "Elegiste este estilo.", "words": "Pediste este estilo en tu solicitud.", "own_photos": "Hecho con tus propias fotos.", "deck": "Hecho con tus diapositivas.",
            "footage": "Las imágenes reales cuentan mejor este tema.", "whiteboard": "Un proceso así se entiende mejor dibujado paso a paso.", "presenter": "Un personaje cercano encaja con este público.",
            "conversation": "Dos personajes hacen más vivas las preguntas y respuestas.", "presenter_board": "Un personaje junto a una pizarra hace fáciles los pasos.",
-           "current": "Un tema sobre hechos reales se muestra con imágenes reales."},
+           "current": "Un tema sobre hechos reales se muestra con imágenes reales.", "mix": "Imágenes reales para lo que se ve, bocetos para cómo funciona."},
 }
 
 
@@ -273,6 +280,43 @@ def choose_auto(prompt: str, cands: List[str], *, skill_ids: List[str], minutes:
     return "footage", _why("footage", language)
 
 
+def sketch_style_of(a: Optional[Dict[str, Any]], hint: Any = None) -> str:
+    """R359: the style the sketch boards are drawn in. The person's explicit choice (`sketch_style`) always wins; else the director's or the request's typed hint (`edit.look`: paper | night | neon); else
+    CODE's default, paper. Pure."""
+    from common import look_choice
+
+    return look_choice.sketch_style_default((a or {}).get("sketch_style"), hint)
+
+
+def mix_opens_with_sketch(skill_ids: Sequence[str]) -> bool:
+    """R359: does a mix video OPEN with a sketch? By topic, by code: an explanatory kind of video (the whiteboard policy's own auto kinds) opens drawn; anything else opens on a real picture."""
+    ids = set(skill_ids or [])
+    return bool(ids & whiteboard_policy.AUTO_SKILLS and not ids & whiteboard_policy.NEVER_SKILLS)
+
+
+def _by_ingredients(a: Dict[str, Any], prompt: str, ids: List[str], own: bool, minutes: float, language: str, chosen: str) -> Optional["Direction"]:
+    """R359: a look with INGREDIENTS picked (real or whiteboard tile, second step). Sketch only = the whiteboard look; no sketch = the real look with the stock ingredients picked; sketch with a stock or own
+    ingredient = a MIX (`mix` recipe: one timeline of real and sketch scenes, scene by scene by code: board_scenes.promote_sheet). The person's own media is on whenever it is attached (locked).
+    None when the choice leaves nothing to make (the plain look then decides, as before)."""
+    from common import look_choice
+
+    ings = look_choice.canonical_ingredients(a.get("ingredients"), own=own)
+    style = sketch_style_of(a)
+    sketch = "sketch" in (ings or [])
+    others = [i for i in (ings or []) if i != "sketch"]
+    if not ings:
+        return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(a["by"], language), sketch_style=style) if a["look"] == "whiteboard" and whiteboard_policy.enabled() else None
+    if sketch and not whiteboard_policy.enabled():
+        return None   # this stage has no sketchboard: the plain look decides and records not_available
+    if sketch and not others:
+        return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(a["by"], language), ingredients=ings, sketch_style=style)
+    if sketch and minutes < 1.0 - 1e-9:   # a mix needs a minute (the short-form menu has no board entry): the real ingredients alone, and the record says why
+        return Direction("footage", by=a["by"], chosen=chosen, why=_why(a["by"], language), reason="too_short", ingredients=others)
+    if sketch:
+        return Direction("mix", by=a["by"], chosen=chosen, why=_why("mix", language), ingredients=ings, sketch_style=style, mix_open=mix_opens_with_sketch(ids))
+    return Direction("footage", by=a["by"], chosen=chosen, why=_why(a["by"], language), ingredients=ings)
+
+
 def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: Optional[List[str]] = None, photos: Optional[List[Any]] = None, research_mode: str = "encyclopedia",
            minutes: float = 1.0, language: str = "en", ask: Optional[Callable[[str, str], str]] = None) -> Direction:
     """The one direction of this video. What still overrides a chosen look: the person's own deck (its pages ARE the look) and a look this stage does not have.
@@ -286,14 +330,18 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
     if deck:
         return Direction("footage", by="auto" if not a or a["look"] == "real" else a["by"], chosen=chosen, why=_why("deck", language),
                          reason="deck" if a and a["look"] != "real" else None)
-    if photos and (not a or a["look"] == "real"):   # own media and no other look asked: the photo story, exactly as before
+    if photos and (not a or a["look"] == "real") and not (a and "sketch" in (a.get("ingredients") or [])):   # own media and no other look asked: the photo story, exactly as before
         return Direction("footage", by="auto", chosen=chosen, why=_why("own_photos", language), reason=None)
     reason = None
     if a:
+        if a["look"] in ("real", "whiteboard") and (a.get("ingredients") or a.get("sketch_style")):
+            d = _by_ingredients(a, prompt, ids, bool(photos), minutes, language, chosen)
+            if d is not None:
+                return d
         if a["look"] == "real":
             return Direction("footage", by=a["by"], chosen=chosen, why=_why(a["by"], language))
         if a["look"] == "whiteboard" and whiteboard_policy.enabled():
-            return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(a["by"], language))
+            return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(a["by"], language), sketch_style=sketch_style_of(a))
         serious = a["by"] == "words" and (research_mode == "web" or set(ids) & (presenter_policy.NEVER_SKILLS - {"photo-memories"}))     # (R323: a cartoon is never "by words" any more, so this is False for it; kept for a look that could be asked in words again)
         if a["look"] == "cartoon" and presenter_policy.enabled() and not serious:
             n = a["n"] or (2 if (minutes * 60.0 >= 30.0 and set(ids) & {"kids-family", "funny-light"} and not a["cast"]) else 1)
@@ -966,3 +1014,41 @@ def settle_boards(plan: Dict[str, Any]) -> int:
         elif p.get("board"):
             held = p["board"]
     return n
+
+
+# ----------------------------------------------------------------------------- R359: the sketch style and the mix report
+def apply_sketch_style(plan: Dict[str, Any], style: Optional[str]) -> int:
+    """R359: draws every board scene of the plan in `style` (paper | night | neon: engine/whiteboard/looks.py, the board element's own `look` prop). `paper` is today's board and sets nothing (an absent
+    key IS paper), so a video that does not choose a style is byte-identical to before. A style that is not one of the three is paper. -> the number of boards styled. Never raises."""
+    from .whiteboard import looks
+
+    n = 0
+    try:
+        st = looks.clean(style)
+        for b in plan.get("beats") or []:
+            sc = b.get("scene") or {}
+            p = sc.get("props")
+            if sc.get("type") == "whiteboard" and isinstance(p, dict):
+                if st in ("night", "neon"):
+                    p["look"] = st
+                    n += 1
+                else:
+                    p.pop("look", None)
+    except Exception:  # noqa: BLE001 - a style is never the reason a video fails
+        logging.exception("SKETCH_STYLE_FAILED")
+    return n
+
+
+def mix_report(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """R359: what a mix video really became (recorded in `plan["look"]["mix"]`): the share of the time that is sketch, the number of boards and real scenes, the longest run of boards."""
+    beats = plan.get("beats") or []
+    kinds = ["sketch" if (b.get("scene") or {}).get("type") == "whiteboard" else "real" for b in beats]
+    secs = {"sketch": 0.0, "real": 0.0}
+    for k, b in zip(kinds, beats):
+        secs[k] += beat_seconds(b)
+    total = sum(secs.values()) or 1.0
+    run = longest = 0
+    for k in kinds:
+        run = run + 1 if k == "sketch" else 0
+        longest = max(longest, run)
+    return {"sketch_share": round(secs["sketch"] / total, 3), "sketch_beats": kinds.count("sketch"), "real_beats": kinds.count("real"), "longest_sketch_run": longest, "opens_with": kinds[0] if kinds else None}

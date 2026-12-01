@@ -861,7 +861,7 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
                                                              "(image, clip, gallery, bullets, diagram, chart, stat or timeline) unless its narration names exactly what the specialised type shows"))
     # R317: board scenes of a general video have limits of their own (engine/board_scenes.py: how many, how long a run, how far apart, never beat 1): the writer chooses another type for what is over
     if run.case.board_scenes:
-        for p in board_scenes.sheet_problems(beats, unit.minutes, unit.first):
+        for p in board_scenes.sheet_problems(beats, unit.minutes, unit.first, run.case.board_mix, run.case.mix_open):
             if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out):
                 out.append(p)
     # the person's own pictures: ids that exist, and a photo type with its ids
@@ -1030,7 +1030,14 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
         if any(p["hard"] and p["beat"] is None and p["field"] != "length" for p in problems):
             raise V3Failure(f"{stage}: the patch broke the beat sheet")
     if run.case.board_scenes:   # R317: what the rounds left over the board limits is settled by code: those beats get a normal scene type before any props are written
-        demoted = board_scenes.settle_sheet(sheet, unit.minutes, run.types, unit.first)
+        demoted = board_scenes.settle_sheet(sheet, unit.minutes, run.types, unit.first, run.case.board_mix, run.case.mix_open)
+        if run.case.board_mix:   # R359: the mix policy, by code: abstract and explanatory beats become boards, concrete pictures stay real (before any props are written)
+            promoted = board_scenes.promote_sheet(sheet, unit.minutes, run.types, unit.first, run.case.mix_open)
+            if promoted:
+                for _ in promoted:
+                    run.calls.ledger.note("mix_board_promoted")
+                logging.warning("MIX_BOARD_PROMOTED stage=%s beats=%s", stage, [i + 1 for i in promoted])
+                problems = sheet_problems(run, unit, sheet)
         if demoted:
             for _ in demoted:
                 run.calls.ledger.note("board_scene_demoted")
@@ -1642,7 +1649,7 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
     """The raw plan -> v2's `validate_plan` (the same function, so the same plan comes out: ids, clean props, voices cast, silence, element and image budgets, photos and clips checked) ->
     (plan, warnings, rejected scenes). Raises V3Failure when most scenes were refused."""
     rejects: List[Dict[str, Any]] = []
-    rate = min(plan_mod.MAX_IMAGES_PER_MINUTE, max(0.0, float(run.rate)))
+    rate = plan_mod.image_rate(run.rate)   # (R359: the stock_images_per_minute knob)
     beats_raw, repeats = dup_beats.drop_repeats(beats_raw)   # R220: a line said twice in a row (a patch that wrote the next beat's text) is said once
     for d in repeats:
         logging.warning("V3_DUP_BEAT_DROPPED beat=%d repeats beat=%d similarity=%.2f words=%d kept=%s", d["index"] + 1, d["of"] + 1, d["similarity"], d["words"], d["kept"])

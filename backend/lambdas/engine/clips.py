@@ -374,10 +374,11 @@ def query_variants(query: str, alt: str = "") -> List[str]:
     return out[:3]
 
 
-def merge_pools(pools: Sequence[Sequence[Candidate]], limit: int = MAX_CANDIDATES) -> List[Candidate]:
+def merge_pools(pools: Sequence[Sequence[Candidate]], limit: Optional[int] = None) -> List[Candidate]:
     """Round-robin over the variants' results, each one's best first, without duplicates (the same file found by two wordings)."""
     seen: set = set()
     out: List[Candidate] = []
+    limit = ai_knobs.stock_clip_pool(MAX_CANDIDATES) if limit is None else limit   # R359: the pool is a runtime knob (stock_clip_pool); off = MAX_CANDIDATES
     for i in range(max(map(len, pools), default=0)):
         for p in pools:
             if i < len(p) and len(out) < limit and candidate_key(p[i]) not in seen:
@@ -386,8 +387,9 @@ def merge_pools(pools: Sequence[Sequence[Candidate]], limit: int = MAX_CANDIDATE
     return out
 
 
-def gather(query: str, *, pexels_key: str = "", pixabay_key: str = "", fetch: Callable[..., Any] = fetch_json, limit: int = MAX_CANDIDATES, orientation: str = "landscape", hd: bool = False) -> List[Candidate]:
+def gather(query: str, *, pexels_key: str = "", pixabay_key: str = "", fetch: Callable[..., Any] = fetch_json, limit: Optional[int] = None, orientation: str = "landscape", hd: bool = False) -> List[Candidate]:
     """Pexels and Pixabay first (better footage), then NASA and Commons to fill; one provider failing never blocks the others. Only usable footage survives."""
+    limit = ai_knobs.stock_clip_pool(MAX_CANDIDATES) if limit is None else limit   # R359
     pools: List[List[Candidate]] = []
     o = {} if orientation == "landscape" else {"orientation": orientation}   # landscape keeps the exact old calls
     if hd:
@@ -543,7 +545,7 @@ def verify(mp4: bytes, narration: str, alt: str, query: str, seconds: float, *, 
             if data["ok"]:
                 return False, "verification unreadable (no score)", cost   # fail closed: an "ok" without the score it was asked for is not a pass (it used to count as 10)
             score = 0.0   # a "no" needs no score
-        ok = data["ok"] and score >= VERIFY_MIN_SCORE
+        ok = data["ok"] and score >= ai_knobs.stock_verify_min_score(VERIFY_MIN_SCORE)   # R359: 7 unless the knob lowers it
         return ok, f"{score:g}/10: {str(data.get('reason', ''))[:180]}", cost
     except Exception as e:
         logging.warning("clip verification failed (clip discarded): %s: %s", type(e).__name__, e)
@@ -677,7 +679,7 @@ def scout_clip(
             paid = float(getattr(e, "cost_usd", 0.0) or 0.0)   # an unreadable answer was still paid for
             notes["cost"] += paid
             info = {"source": "fallback", "reason": f"review failed: {type(e).__name__}", "cost_usd": paid}   # the footage itself is still verified below (fails closed)
-    for i in order[:3]:  # a few tries: a file can be gone, huge, or undecodable
+    for i in order[:ai_knobs.stock_clip_tries(3)]:  # a few tries (R359: stock_clip_tries): a file can be gone, huge, or undecodable
         c = cands[i]
         try:
             raw = fetch_bytes_fn(c["video_url"], max_bytes=MAX_SOURCE_BYTES, timeout=60)

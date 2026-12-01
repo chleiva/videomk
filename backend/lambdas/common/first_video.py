@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 FIRST_MINUTES = 0.5   # 30 seconds
 FIRST_MAX_MINUTES = 0.75   # 45 s, the Free first-video cap (plans.FREE_POLICY_MAX_SECONDS): a longer chosen length is a normal video, not a first-video case
-CHOICE_KEYS = ("look", "cast", "extras")   # the chosen video look (look_choice.parse): choosing it is choosing a normal video (R214; docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md)
+CHOICE_KEYS = ("look", "cast", "extras", "ingredients", "sketch_style")   # the chosen video look (look_choice.parse): choosing it is choosing a normal video (R214; docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md)
 FIRST_LOOK = "whiteboard"
 OTHER_LOOK = "real"
 COUNTS = ("COMPLETE", "STARTED_PROCESSING", "PLOT_CREATION", "ASSETS_CREATION")   # a video in one of these states makes the next one "not first" (the same states recovery.MAKING + COMPLETE)

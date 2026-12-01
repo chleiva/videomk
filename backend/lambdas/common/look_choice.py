@@ -43,7 +43,44 @@ TRANSLATIONS = ("auto", "on", "off")
 CAP_FLAG_LOOKS_WITH_MEDIA = "looks_with_media"
 LANGUAGE_MIN_SECONDS = {2: 20, 3: 30}                # six seconds a line: three languages need 30 s, two need 20 s (design doc 2.9)
 WOMEN_ONLY = ("nl", "pl", "fi")                      # the voice catalogue has no man's voice in these (docs/LANGUAGES.md)
-RECIPES = ("footage", "whiteboard", "presenter", "conversation", "presenter_board", "conversation_board")
+RECIPES = ("footage", "whiteboard", "presenter", "conversation", "presenter_board", "conversation_board", "mix")
+# R359 (docs/MIX_LOOK_R359.md): the second step of Real and Whiteboard. INGREDIENTS the video is made from (several = a mix) and the STYLE of the sketch. Cartoon is never an ingredient.
+INGREDIENTS = ("stock_video", "stock_photo", "own_media", "sketch")
+STOCK_INGREDIENTS = ("stock_video", "stock_photo")
+SKETCH_STYLES = ("paper", "night", "neon")           # = engine/whiteboard/looks.LOOK_NAMES = common/edit_split.LOOKS (a test pins the three together)
+DEFAULT_SKETCH_STYLE = "paper"                       # the style CODE picks; the person's choice, then the director's or request's typed hint, win
+DEFAULT_INGREDIENTS = {"real": ("stock_video", "stock_photo", "own_media"), "whiteboard": ("sketch",)}   # who is on by default in the second step of each tile
+MIX_MIN_SECONDS = 60                                 # a mix needs a minute (the short-form scene menu has no board entry)
+
+
+def canonical_ingredients(raw: Any, *, own: bool = False) -> Optional[List[str]]:
+    """The ingredients in the contract's order, without repeats, or None when none was chosen. `own_media` is ON and locked whenever the person attached media (`own`), and is dropped when
+    nothing is attached (there is nothing to use). A choice that is left with nothing but the missing media is no choice (None)."""
+    if not isinstance(raw, (list, tuple)):
+        return None
+    picked = {x for x in raw if x in INGREDIENTS}
+    if own and picked:
+        picked.add("own_media")
+    if not own:
+        picked.discard("own_media")
+    out = [i for i in INGREDIENTS if i in picked]
+    return out or None
+
+
+def sketch_style_default(chosen: Any = None, hint: Any = None) -> str:
+    """The style of the sketch boards. The person's explicit choice always wins, then the typed hint of the director or the request check (`edit.look`), then CODE's default (paper)."""
+    for v in (chosen, hint):
+        s = v.strip().lower() if isinstance(v, str) else None
+        s = {"dark": "night", "slate": "night", "lightboard": "neon", "glass": "neon", "white": "paper"}.get(s or "", s)
+        if s in SKETCH_STYLES:
+            return s
+    return DEFAULT_SKETCH_STYLE
+
+
+def is_mix(ingredients: Any) -> bool:
+    """Sketch together with at least one real ingredient (stock footage, stock photos or the person's own media)."""
+    ings = set(ingredients or [])
+    return "sketch" in ings and bool(ings - {"sketch"})
 
 
 class Invalid(ValueError):
@@ -118,6 +155,26 @@ def parse(body: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(raw, list) or any(not isinstance(e, str) or e not in known for e in raw):
             raise Invalid("'extras' must be a list of: " + ", ".join(known))
         extras = sorted(set(raw))
+    ingredients: List[str] = []
+    if body.get("ingredients") is not None:
+        raw = body["ingredients"]
+        if not isinstance(raw, list) or any(not isinstance(x, str) or x not in INGREDIENTS for x in raw) or len(raw) > len(INGREDIENTS):
+            raise Invalid("'ingredients' must be a list of: " + ", ".join(INGREDIENTS))
+        ingredients = [i for i in INGREDIENTS if i in raw]
+    style = body.get("sketch_style")
+    if style is not None and style != "auto" and (not isinstance(style, str) or style not in SKETCH_STYLES):
+        raise Invalid("'sketch_style' must be one of: " + ", ".join(SKETCH_STYLES))
+    style = style if style in SKETCH_STYLES else None
+    if ingredients and look in (None, "auto"):   # choosing ingredients IS choosing the look: sketch alone is the whiteboard look, anything else (a mix included) starts from the real look
+        look = "whiteboard" if ingredients == ["sketch"] else "real"
+    if ingredients and look not in ("real", "whiteboard"):
+        raise Invalid("'ingredients' are only for the looks 'real' and 'whiteboard'")
+    if ingredients and look == "real" and ingredients == ["sketch"]:
+        look = "whiteboard"
+    if ingredients and look == "whiteboard" and set(ingredients) - {"sketch"}:
+        look = "real"                                   # a mix is the real look with a sketch ingredient
+    if style and not (look == "whiteboard" or "sketch" in ingredients):
+        raise Invalid("'sketch_style' is only for the whiteboard look or a look with the 'sketch' ingredient")
     if (cast or extras) and look in (None, "auto"):   # choosing characters, or their board, IS choosing the look
         look = "cartoon"
     if cast and look != "cartoon":
@@ -132,6 +189,10 @@ def parse(body: Dict[str, Any]) -> Dict[str, Any]:
                 out["cast_languages"] = cast_languages
         if extras:
             out["extras"] = extras
+        if ingredients:
+            out["ingredients"] = ingredients
+        if style:
+            out["sketch_style"] = style
     return out
 
 
@@ -139,7 +200,7 @@ def from_legacy(options: Dict[str, Any]) -> Dict[str, Any]:
     """The chosen look of a request: its own `look`, else the old `style` field where it always meant the whole video (`real`, `whiteboard`).
     `style: "cartoon"` and `presenter: "<id>"` keep their old, softer meaning (docs/CREATE_API.md "Looks")."""
     if clean_look(options.get("look")) not in (None, "auto"):
-        return {k: options[k] for k in ("look", "cast", "extras", "cast_languages") if options.get(k)} | {"look": clean_look(options["look"])}
+        return {k: options[k] for k in ("look", "cast", "extras", "cast_languages", "ingredients", "sketch_style") if options.get(k)} | {"look": clean_look(options["look"])}
     if options.get("style") in ("real", "whiteboard"):
         return {"look": options["style"]}
     return {}
@@ -185,9 +246,27 @@ def resolve(options: Dict[str, Any], lang: Optional[str] = None, *, media_count:
         cast, reason = cast[:1], "too_short"
     if applied == "cartoon" and "board" in extras and not f.get("whiteboard"):
         extras, reason = [e for e in extras if e != "board"], "not_available"
-    out = {"chosen": look, "applied": applied, "enforced": applied == look, "recipe": recipe(applied, cast, extras) if applied == look else None,
+    # R359: the ingredients of a real or whiteboard look. Sketch with a real ingredient is a MIX (applied "mix"); sketch where this stage has no sketchboard, or a mix under a minute, is the real ingredients alone.
+    ings = canonical_ingredients(c.get("ingredients"), own=media_count > 0) if applied in ("real", "whiteboard") else None
+    mixed = False
+    if ings:
+        if "sketch" in ings and not f.get("whiteboard"):
+            ings, reason = [i for i in ings if i != "sketch"] or None, reason or "not_available"
+        elif is_mix(ings) and 0 < seconds < MIX_MIN_SECONDS:
+            ings, reason = [i for i in ings if i != "sketch"] or None, "mix_too_short"
+        mixed = is_mix(ings)
+        if ings and not mixed and applied == "real" and ings == ["sketch"]:
+            applied = "whiteboard"
+        elif ings and applied == "whiteboard" and not mixed and "sketch" not in ings:
+            applied = "real"
+    shown = "mix" if mixed else applied
+    out = {"chosen": look, "applied": shown, "enforced": applied == look or mixed, "recipe": "mix" if mixed else (recipe(applied, cast, extras) if applied == look or applied in ("real", "whiteboard") and look in ("real", "whiteboard") else None),
            "extras": extras if applied == "cartoon" else [], "reason": reason,
            "note": i18n.t(f"look.choice.{reason}", lang, look=i18n.t(f"cap.pick.{look}", lang)) if reason else None}
+    if ings:
+        out["ingredients"] = ings
+    if ings and "sketch" in ings:
+        out["sketch_style"] = sketch_style_default(c.get("sketch_style"))
     if applied == "cartoon":
         out["cast"] = cast or "auto"
     asked_languages = {k: v for k, v in (c.get("cast_languages") or {}).items() if k in (c.get("cast") or [])}
@@ -227,7 +306,7 @@ def answer(options: Dict[str, Any], lang: Optional[str] = None, **kw: Any) -> Di
         return {}
     note = r.pop("note")
     asked = ["cartoon", "characters"] if r["chosen"] == "cartoon" else [r["chosen"]]
-    old = {"style": r["applied"], "asked": asked, "adapted": [] if r["enforced"] else asked, "presenter": r["applied"] == "cartoon"}
+    old = {"style": "real" if r["applied"] == "mix" else r["applied"], "asked": asked, "adapted": [] if r["enforced"] else asked, "presenter": r["applied"] == "cartoon"}
     return {"look": {**old, **r}, **({"note": note} if note else {})}
 
 
@@ -276,11 +355,14 @@ def capabilities(loc: str, cast: List[Dict[str, Any]], *, f: Optional[Dict[str, 
             "with_photos": True, "with_deck": lid in ("auto", "real"),   # R246: every look takes the person's photos and videos (always true now); false: do not offer the tile when the request has a deck
             "min_seconds": MIN_SECONDS[lid], "aspects": shapes, "best_aspects": [a for a in BEST_ASPECTS[lid] if a in shapes],
             "cast": lid == "cartoon",                          # true: show the cast picker under the tile
+            "ingredients": lid in ("real", "whiteboard"),      # R359: true: show the ingredients step (capabilities.looks.ingredients) under the tile
             "honours": HONOURS[lid],                           # R197: the Options sections this look can show ("colors", "background"); absent (older server): show both
             "extras": [{"id": e, "label": i18n.t(f"cap.pick.extra.{e}", loc), "note": i18n.t(f"cap.pick.extra.{e}_note", loc), "available": on and bool(f.get("whiteboard"))}
                        for e in EXTRAS.get(lid, ())]})
     return {
         "look": {"param": "look", "default": "auto", "enforced": True, "options": options},
+        "ingredients": ingredients_capabilities(loc, f, plan_max_seconds),
+        "sketch_style": sketch_style_capabilities(loc),
         CAP_FLAG_LOOKS_WITH_MEDIA: True,   # R246: the look tiles stay selectable when photos or videos are attached; the person's media is placed inside the chosen look
         "cast": {"param": "cast", "default": "auto", "min": 1, "max": MAX_CAST, "available": available("cartoon", f),
                  "auto": {"id": "auto", "label": i18n.t("cap.cast.auto", loc), "note": i18n.t("cap.cast.auto_note", loc)},
@@ -289,6 +371,28 @@ def capabilities(loc: str, cast: List[Dict[str, Any]], *, f: Optional[Dict[str, 
                               "languages": member_languages(m["id"], loc)} for m in cast if m["id"] in CAST_IDS],
                  "languages": language_options(loc, f)},
     }
+
+
+def ingredients_capabilities(loc: str, f: Optional[Dict[str, bool]] = None, plan_max_seconds: Optional[float] = None) -> Dict[str, Any]:
+    """R359: `capabilities.looks.ingredients`, the second step of the Real and Whiteboard tiles (like the cast of Cartoon). The apps show it ONLY under those two looks (`looks` lists them), as a multi-select.
+    `defaults` says who is on when the person opens the step ("auto" = nothing sent); `locked` ingredients cannot be turned off (own_media when media is attached: `locked_with_media`); `requires` the server
+    switch an ingredient needs (`available` is false without it). Two or more ingredients with `sketch` among them is a MIX (`mix`: experimental, needs `min_seconds`). Cartoon has no ingredients."""
+    f = looks.flags() if f is None else f
+    sketch_on = bool(f.get("whiteboard"))
+    mix_ok = sketch_on and (plan_max_seconds is None or plan_max_seconds >= MIX_MIN_SECONDS)
+    return {"param": "ingredients", "default": "auto", "looks": ["real", "whiteboard"], "title": i18n.t("cap.ing.title", loc), "note": i18n.t("cap.ing.note", loc),
+            "defaults": {k: list(v) for k, v in DEFAULT_INGREDIENTS.items()}, "min": 1,
+            "options": [{"id": i, "label": i18n.t(f"cap.ing.{i}", loc), "note": i18n.t(f"cap.ing.{i}_note", loc),
+                         "available": sketch_on if i == "sketch" else True, "requires": "whiteboard" if i == "sketch" else None,
+                         "locked_with_media": i == "own_media", "needs_media": i == "own_media", "style_param": "sketch_style" if i == "sketch" else None} for i in INGREDIENTS],
+            "mix": {"available": mix_ok, "experimental": True, "min_seconds": MIX_MIN_SECONDS, "note": i18n.t("cap.ing.mix_note", loc), "needs": "sketch plus at least one of stock_video, stock_photo, own_media"}}
+
+
+def sketch_style_capabilities(loc: str) -> Dict[str, Any]:
+    """R359: `capabilities.looks.sketch_style`: the style of the sketch boards, shown under the Whiteboard tile and whenever `sketch` is an ingredient. `default` is chosen by code (paper); the person's
+    choice always wins. The apps send `sketch_style` only when the person picked one."""
+    return {"param": "sketch_style", "default": DEFAULT_SKETCH_STYLE, "title": i18n.t("cap.sketch.title", loc), "shown_when": {"looks": ["whiteboard"], "ingredients": ["sketch"]},
+            "options": [{"id": i, "label": i18n.t(f"cap.sketch.{i}", loc), "note": i18n.t(f"cap.sketch.{i}_note", loc)} for i in SKETCH_STYLES]}
 
 
 def _voice_table() -> List[Dict[str, Any]]:

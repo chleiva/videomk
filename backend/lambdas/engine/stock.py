@@ -240,11 +240,12 @@ def is_last_resort(c: Candidate) -> bool:
     return c.get("provider") in LAST_RESORT
 
 
-def gather(query: str, *, unsplash_key: str = "", fetch: Callable[..., Any] = fetch_json, limit: int = MAX_REVIEW_CANDIDATES, big: bool = False,
+def gather(query: str, *, unsplash_key: str = "", fetch: Callable[..., Any] = fetch_json, limit: Optional[int] = None, big: bool = False,
            openverse_key: str = "") -> List[Candidate]:
     """The other sources first (up to twice `limit`, in their own relevance order: the reviewer is shown the first `limit` whose thumbnails load), then the last-resort
     source (up to `limit`); failures of one provider never block the other. scout_reviewed() shows the reviewer the first group alone, and the second only when nothing
     in the first is suitable."""
+    limit = ai_knobs.stock_photo_pool(MAX_REVIEW_CANDIDATES) if limit is None else limit   # R359: the photo pool is a runtime knob (stock_photo_pool)
     pools: List[List[Candidate]] = []
     for fn in (lambda: openverse_search(query, fetch, **({"key": openverse_key} if openverse_key else {})),
                lambda: unsplash_search(query, unsplash_key, fetch, **({"big": True} if big else {}))):
@@ -350,7 +351,7 @@ def llm_review(candidates: Sequence[Candidate], narration: str, alt: str, query:
 
 def review_photos(candidates: Sequence[Candidate], narration: str, alt: str, query: str, **kw: Any) -> Tuple[Optional[int], str, float, List[int]]:
     """The photo reviewer of scout_reviewed(): the first MAX_REVIEW_CANDIDATES candidates that can be shown."""
-    return llm_review(candidates, narration, alt, query, max_shown=MAX_REVIEW_CANDIDATES, **kw)
+    return llm_review(candidates, narration, alt, query, max_shown=ai_knobs.stock_photo_pool(MAX_REVIEW_CANDIDATES), **kw)
 
 
 # ----------------------------------------------------------------------------- fetch + track + ledger

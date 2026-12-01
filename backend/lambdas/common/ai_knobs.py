@@ -26,7 +26,9 @@ from typing import Any, Dict, Optional
 
 BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sheets", "ai_parallel_props", "ai_parallel_prep", "ai_parallel_finish", "ai_sentence_trim",
         "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video")
-NUMBER = {"ai_word_target_bias": (0.0, 0.4)}   # name -> (lowest, highest)
+NUMBER = {"ai_word_target_bias": (0.0, 0.4),
+          # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
+          "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0)}   # name -> (lowest, highest)
 
 _lock = threading.Lock()
 _state: Dict[str, Any] = {}
@@ -83,3 +85,34 @@ def thinking(default: Any = None, name: str = "ai_thinking_off") -> Any:
 def thinking_kw(name: str = "ai_thinking_off") -> Dict[str, Any]:
     """`**thinking_kw()` in a call to llm.complete: {"thinking": "off"} when the knob is on, nothing otherwise (the call is then exactly the call it was)."""
     return {"thinking": "off"} if on(name) else {}
+
+
+# ---- R359: the generosity knobs. Each returns today's number while its knob is off, so a run without the knobs is exactly what it was.
+def stock_clip_pool(default: int = 12) -> int:
+    """Footage candidates the reviewer sees (default 12): 12 to 24 when the knob is on."""
+    n = int(number("stock_clip_pool"))
+    return n if n >= default else default
+
+
+def stock_clip_tries(default: int = 3) -> int:
+    """Downloads and strict checks tried, best first, for one scene before it falls back to a photo (default 3): up to 6."""
+    n = int(number("stock_clip_tries"))
+    return n if n >= default else default
+
+
+def stock_verify_min_score(default: int = 7) -> int:
+    """The score (0-10) the strict footage check must give: 7 today; the knob may lower it to 5, 6 (never raises it, never below 5)."""
+    n = int(number("stock_verify_min_score"))
+    return n if 5 <= n < default else default
+
+
+def stock_photo_pool(default: int = 6) -> int:
+    """Photo candidates the reviewer is shown (default 6): up to 10."""
+    n = int(number("stock_photo_pool"))
+    return n if n >= default else default
+
+
+def stock_images_per_minute(default: float = 10.0) -> float:
+    """Stock photographs per video minute the planner may use (default 10): up to 16."""
+    n = number("stock_images_per_minute")
+    return n if n >= default else default

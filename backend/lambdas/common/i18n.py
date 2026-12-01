@@ -401,6 +401,16 @@ EN: Dict[str, str] = {
     "cap.pick.auto": "Auto", "cap.pick.auto_note": "Picked for your topic",
     "cap.pick.real": "Real", "cap.pick.real_note": "Photos and footage",
     "cap.pick.whiteboard": "Whiteboard", "cap.pick.whiteboard_note": "Drawn by hand",
+    # ---- R359 (docs/MIX_LOOK_R359.md): the second step of Real and Whiteboard: the ingredients, and the sketch style
+    "cap.ing.title": "What goes in your video", "cap.ing.note": "Pick one or more. Sketch with real footage or photos makes a mix.",
+    "cap.ing.stock_video": "Stock videos", "cap.ing.stock_video_note": "Real footage from our library",
+    "cap.ing.stock_photo": "Stock photos", "cap.ing.stock_photo_note": "Real photographs from our library",
+    "cap.ing.own_media": "Your photos and videos", "cap.ing.own_media_note": "On when you attach media",
+    "cap.ing.sketch": "Sketchboard", "cap.ing.sketch_note": "Drawn by hand as it is explained",
+    "cap.ing.mix_note": "Mix is experimental: real pictures for what you can see, sketches for how it works.",
+    "cap.sketch.title": "Sketch style", "cap.sketch.paper": "Paper", "cap.sketch.paper_note": "Marker on white paper",
+    "cap.sketch.night": "Night", "cap.sketch.night_note": "Light ink on a dark board", "cap.sketch.neon": "Neon", "cap.sketch.neon_note": "Glowing lines on black",
+    "look.choice.mix_too_short": "A mix of sketches and real pictures needs 60 s or more, so this video uses the real pictures only.",
     "cap.pick.cartoon": "Cartoon", "cap.pick.cartoon_note": "Characters explain it",
     "cap.experimental.cutout_note": "Cutting you out of your background is experimental: hair and fine edges can vary.", "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} is experimental. Results can vary.",   # R275: the tag on a look the owner marked experimental (common/experimental.py)
     # R277 (common/experimental_refund.py): the one-time goodwill refund for an experimental video. Plain words, never blaming; nothing here limits a right the law or a store gives
@@ -843,6 +853,16 @@ ES: Dict[str, str] = {
     "cap.pick.auto": "Auto", "cap.pick.auto_note": "Elegido según tu tema",
     "cap.pick.real": "Real", "cap.pick.real_note": "Fotos y video",
     "cap.pick.whiteboard": "Pizarra", "cap.pick.whiteboard_note": "Dibujado a mano",
+    # ---- R359 (docs/MIX_LOOK_R359.md): segundo paso de Real y Pizarra: los ingredientes y el estilo del boceto
+    "cap.ing.title": "Qué lleva tu video", "cap.ing.note": "Elige uno o más. Boceto con video o fotos reales hace una mezcla.",
+    "cap.ing.stock_video": "Videos de archivo", "cap.ing.stock_video_note": "Video real de nuestra biblioteca",
+    "cap.ing.stock_photo": "Fotos de archivo", "cap.ing.stock_photo_note": "Fotografías reales de nuestra biblioteca",
+    "cap.ing.own_media": "Tus fotos y videos", "cap.ing.own_media_note": "Activo si adjuntas archivos",
+    "cap.ing.sketch": "Pizarra de bocetos", "cap.ing.sketch_note": "Dibujada a mano mientras se explica",
+    "cap.ing.mix_note": "La mezcla es experimental: imágenes reales para lo que se ve, bocetos para cómo funciona.",
+    "cap.sketch.title": "Estilo del boceto", "cap.sketch.paper": "Papel", "cap.sketch.paper_note": "Marcador sobre papel blanco",
+    "cap.sketch.night": "Noche", "cap.sketch.night_note": "Tinta clara sobre pizarra oscura", "cap.sketch.neon": "Neón", "cap.sketch.neon_note": "Líneas brillantes sobre negro",
+    "look.choice.mix_too_short": "Una mezcla de bocetos e imágenes reales necesita 60 s o más, así que este video usa solo imágenes reales.",
     "cap.pick.cartoon": "Animado", "cap.pick.cartoon_note": "Personajes lo explican",
     "cap.experimental.cutout_note": "Recortarte del fondo es experimental: el pelo y los bordes finos pueden variar.", "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} es experimental. Los resultados pueden variar.",
     "xref.off": "Ahora mismo no está disponible la devolución de créditos de los estilos experimentales.",
