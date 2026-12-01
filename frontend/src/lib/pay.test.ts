@@ -6,7 +6,7 @@ const BASE = "https://pay.example.com";
 const PLANS = [
   { id: "free", name: "Free", limits: { credits_per_month: 0 } },
   { id: "pro", name: "Pro", limits: { credits_per_month: 300, max_seconds: 300 }, price_usd: { monthly: 14.99, yearly: 149.99 }, products: { web: { monthly: "pro_monthly", yearly: "pro_yearly" } } },
-  { id: "max", name: "Max", limits: { credits_per_month: 1200, max_seconds: 720 }, price_usd: { monthly: 39.99, yearly: 399.99 }, products: { web: { monthly: "max_monthly", yearly: "max_yearly" } } },
+  { id: "max", name: "Max", limits: { credits_per_month: 2000, max_seconds: 720 }, price_usd: { monthly: 100.00, yearly: 1000.00 }, products: { web: { monthly: "max_monthly", yearly: "max_yearly" } } },
 ];
 const ON = { purchases: { apple: false, google: false, web: true, api_base: BASE }, plan: { id: "free", name: "Free", state: "active" }, plans: PLANS };
 

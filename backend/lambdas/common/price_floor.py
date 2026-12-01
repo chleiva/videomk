@@ -8,7 +8,7 @@ ONE rule for every kind of video, ONE table that feeds it. Pure, no I/O, nothing
 
   * `margin`                       knob `price_floor_margin` (2.0)
   * the table                      knob `price_floor_table`: {price class: {"mult": min_multiplier, "hd": P90 USD per started minute up to 1080p, "4k": the same at 4K}}
-  * net USD of one credit          knob `net_credit_value_usd` (0.236, the worst paid credit), divided by the ledger scale
+  * net USD of one credit          knob `net_credit_value_usd` (0.354, the worst paid credit), divided by the ledger scale
   * the switch                     knob `price_floor`: 'off' (default, DARK: nothing below runs and every price is exactly what it was) or 'on'
 
 A PRICE CLASS is what the cost was measured for. Today the only class is the look `whiteboard` (the sketch look): P90 of cost_usd + c_render per started minute on QA, retries, repair rounds

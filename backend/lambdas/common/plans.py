@@ -37,14 +37,14 @@ PLANS: Dict[str, Dict[str, Any]] = {
             "priority_queue": False, "premium_looks": False, "commercial_use": True, "stt_premium": True, "stt_seconds_per_day": 600,
             "video_upload": True, "video_clips_per_day": 10, "video_clips_per_video": 200,
             "library_videos": 500, "library_video_bytes": 60 * GB},   # R216: was 20 GB (three 6 GB phone videos); the library total stays 100 GB
-    "max": {"id": "max", "name": "Max", "rank": 2, "credits_per_month": 120, "rollover_months": 1, "credits_cap": 240, "max_seconds": 720,
+    "max": {"id": "max", "name": "Max", "rank": 2, "credits_per_month": 200, "rollover_months": 1, "credits_cap": 400, "max_seconds": 720,
             "resolutions": ["720p", "1080p", "2160p"], "watermark_modes": ["none", "videomk", "moments", "custom"], "watermark_forced": False, "storage_bytes": 300 * GB, "photos_per_video": TECHNICAL_MAX_PHOTOS,
             "priority_queue": True, "premium_looks": True, "commercial_use": True, "stt_premium": True, "stt_seconds_per_day": 1200,
             "video_upload": True, "video_clips_per_day": 25, "video_clips_per_video": TECHNICAL_MAX_PHOTOS,
             "library_videos": 1000, "library_video_bytes": 200 * GB},   # R216: was 50 GB; the library total stays 300 GB
 }
 # What the apps need to show a paywall later (docs/PLANS_PROPOSAL_2026-11-27.md section 5.6). Prices are the US base; the stores are the source of truth once products exist.
-PRICES_USD = {"pro": {"monthly": 14.99, "yearly": 149.99}, "max": {"monthly": 39.99, "yearly": 399.99}}
+PRICES_USD = {"pro": {"monthly": 20.00, "yearly": 200.00}, "max": {"monthly": 100.00, "yearly": 1000.00}}
 PRODUCTS = {
     "pro": {"apple": {"monthly": "com.videomk.app.pro.monthly", "yearly": "com.videomk.app.pro.yearly"}, "google": {"subscription": "videomk_pro", "monthly": "monthly", "yearly": "yearly"},
             "web": {"monthly": "pro_monthly", "yearly": "pro_yearly"}},
@@ -126,7 +126,7 @@ KNOBS: Dict[str, tuple] = {
     "quote_max_credits": (1000.0, "float", 1.0, 1000000.0),       # v2: a price above this (reference units) is refused with a plain message. R262: 600 -> 800; 30 Nov 2026: 800 -> 1000 because a 12 minute 4K video is now 720 before extras
     "quote_token_ttl_s": (600, "int", 30, 86400),                # how long a price token is valid
     "quote_analysis_concurrency": (5, "int", 1, 500),            # the ETA model: analysis workers that run at once (QA 20, prod 5: keep in step with vidupConcurrency)
-    "net_credit_value_usd": (0.236, "float", 0.0, 100.0),        # what a PAID credit of scale 1 nets after the store fee (Max yearly 0.236, monthly 0.283, Pro 0.425): the R199 'unprofitable' check. Was the gross 0.278
+    "net_credit_value_usd": (0.354, "float", 0.0, 100.0),        # what a PAID credit of scale 1 nets after the store fee (the lowest paid credit: Max yearly 1000/12/200 x 0.85 = 0.354; Pro yearly 200/12/30 x 0.85 = 0.472; Max credit price is 25 percent below Pro, owner 1 Dec 2026): the R199 'unprofitable' check. Was the gross 0.278
     # ---- R321 (docs/WHITEBOARD_PRICING_R321.md, common/price_floor.py): no video is sold under `price_floor_margin` x what its kind really costs. DARK by default: 'off' prices everything exactly as before
     "price_floor": ("off", "price_floor", None, None),             # 'off' (default) | 'on': the floor of every price class in `price_floor_table` applies to the quote and to Create, and Auto is not offered a look that has a floor unless the request was priced as it
     "price_floor_margin": (2.0, "float", 1.0, 10.0),             # the owner's rule (1 Dec 2026): price >= this x the P90 real cost (retries and repair rounds included)

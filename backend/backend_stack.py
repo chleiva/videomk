@@ -330,7 +330,7 @@ class BackendStack(Stack):
             "HARD_VIDEO_COST_USD": str(self.node.try_get_context("hardVideoCostUsd") or "3.00"),
             "HARD_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("hardVideoCostPerMinUsd") or "0.40"),   # 12 minutes: 4.80
             "HARD_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("hardVideoCostCeilingUsd") or "10.00"),
-            "CREDIT_VALUE_USD": str(self.node.try_get_context("creditValueUsd") or "0.236"),   # R248: what a paid credit NETS at worst after the store fee (Max yearly; it was the gross 0.278): a video whose total cost passes paid credits x this is flagged unprofitable. The row's own `net_credit_usd` (runtime knob net_credit_value_usd) wins when the launcher wrote one
+            "CREDIT_VALUE_USD": str(self.node.try_get_context("creditValueUsd") or "0.354"),   # R248: what a paid credit NETS at worst after the store fee (Max yearly; it was the gross 0.278): a video whose total cost passes paid credits x this is flagged unprofitable. The row's own `net_credit_usd` (runtime knob net_credit_value_usd) wins when the launcher wrote one
             "DEFAULT_TARGET_MINUTES": str(self.node.try_get_context("defaultMinutes") or "3"),
             "CHUNK_SECONDS": str(self.node.try_get_context("chunkSeconds") or 10),   # about one scene per chunk: the render takes as long as its slowest chunk, so small chunks run in parallel
         }

@@ -16,7 +16,7 @@ Status marks: `[x]` done, `[~]` in progress, `[ ]` not started. Who: **O** = own
 - [x] Payments by channel: web = Stripe, Android = Google Play Billing, iPhone = Apple in-app purchase. Stripe is never offered inside the mobile apps.
 - [x] One Create flow, one video; long videos are understood internally (never called "summary" to the person).
 - [x] Credit model approved: finer credits (10 = 1 old), public price list (1080p 10 per minute, 12 from minute 4; 4K 60 per minute; long videos watched 1 per minute; first 20 attachments free then 1 per 7), 10-second window after Create, cancel pays for work started.
-- [x] Launch plan prices (to confirm, section 3): Pro USD 14.99 / 149.99, Max USD 39.99 / 399.99.
+- [x] Launch plan prices (to confirm, section 3): Pro USD 20.00 / 200.00, Max USD 100.00 / 1000.00 (200 credits a month). Max credit price is below Pro (Max 100 / 200 = 0.50 against Pro 20 / 30 = 0.667, 25 percent lower; owner, 1 Dec 2026: Pro 20 / Max 100 with 200 credits).
 
 ---
 
@@ -61,7 +61,7 @@ Design done (R266, `docs/PAYMENTS_DESIGN_2026-11-30.md`); nothing built yet. One
 **What exists today:** plans, weekly plan credits, paid-credit grants and the ledger on the server. **What does not:** any store code in the apps, web checkout, payment secrets, refund claw-back.
 
 **Launch catalogue (lead's decisions, say if you disagree):**
-- Plans: Pro USD 14.99 a month / 149.99 a year (300 credits a month); Max USD 39.99 / 399.99 (1,200 credits a month). UK and EU prices set by hand (Pro GBP 12.99 / EUR 14.99, Max GBP 34.99 / EUR 39.99), other countries converted by each store.
+- Plans: Pro USD 20.00 a month / 200.00 a year (300 credits a month); Max USD 100.00 / 1000.00 (2,000 credits a month). UK and EU prices set by hand (Pro GBP 17.99 / EUR 20, Max GBP 86.99 / EUR 100), other countries converted by each store.
 - No free trial at launch; the free plan is the trial.
 - Credit packs not in the first release; one step later on all three channels together (200 credits USD 9.99, 450 credits USD 19.99, never expire).
 - Order: web and Android first, iPhone when its part is done and review passes.

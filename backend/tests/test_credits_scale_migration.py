@@ -173,7 +173,7 @@ def test_clips_config_is_scaled_only_when_asked(world):
 # ======================================================================== what the code does at scale 10
 def test_the_plan_table_and_the_weekly_release_follow_the_scale(plans_on):   # noqa: F811
     plans.set_config({**OPEN, "credit_scale": 10})
-    assert plans.rights("pro")["credits_per_month"] == 300 and plans.rights("max")["credits_per_month"] == 1200 and plans.rights("max")["credits_cap"] == 2400 and plans.rights("free")["credits_per_month"] == 0
+    assert plans.rights("pro")["credits_per_month"] == 300 and plans.rights("max")["credits_per_month"] == 2000 and plans.rights("max")["credits_cap"] == 4000 and plans.rights("free")["credits_per_month"] == 0
     assert wallet.tranches(plans.scaled(30)) == [75, 75, 75, 75] and plans.public_limits(plans.rights("pro"))["credits_per_month"] == 300
     give_plan(USER, "pro", now=T0)
     plan_credits = sum(b["remaining"] for b in wallet.balance(USER, now=T0)["buckets"] if b["kind"] == "plan")

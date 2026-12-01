@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """R322: what every paid thing costs against what it is charged, measured on a stage's own tables. READ-ONLY.
 
-  python scripts/cost_audit_r322.py [--profile qa] [--region eu-west-1] [--net 0.236] [--cache DIR] [--render-factor 0.65 --render-before 2026-12-01] [--overhead 0.04]
+  python scripts/cost_audit_r322.py [--profile qa] [--region eu-west-1] [--net 0.354] [--cache DIR] [--render-factor 0.65 --render-before 2026-12-01] [--overhead 0.04]
 
 Scans (DynamoDB Scan/list only, nothing is written): the videos table, the long-video jobs, the digest jobs, the usage table (clip analyses, dictation) and the media table (upload analysis).
 Prints AGGREGATES only: numbers, looks, buckets. Never a title, a prompt, an email, a user id or a video id. No model, speech, Transcribe or render call; no Cost Explorer call.
 
 The yardstick (owner, 1 Dec 2026): credits x net value of a credit >= 2 x the real cost, at the P90 of the measured cost, retries and repairs included.
-`--net` is what ONE credit nets after the store fee on the worst channel (the knob net_credit_value_usd, 0.236 = Max yearly at a 15 % fee).
+`--net` is what ONE credit nets after the store fee on the worst channel (the knob net_credit_value_usd, 0.354 = Max yearly at a 15 % fee).
 `--render-factor F --render-before DAY` multiplies the render of rows made before DAY by F: the render functions moved to arm64 on 30 Nov 2026 (R295, measured 30 to 42 % cheaper), so older rows overstate
 today's render. `--overhead USD` adds a fixed amount per video for what no row carries (plan, beat, audio and timeline compute, chunk re-runs, tables, state transitions).
 The last column of each table is the credits per started minute that would give 2x at the P90 (`need cr/min`).
@@ -124,7 +124,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--profile", default="qa")
     ap.add_argument("--region", default="eu-west-1")
-    ap.add_argument("--net", type=float, default=0.236)
+    ap.add_argument("--net", type=float, default=0.354)
     ap.add_argument("--cache", default="")
     ap.add_argument("--render-factor", type=float, default=1.0)
     ap.add_argument("--render-before", default="")

@@ -20,7 +20,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "399.99",
+          "displayPrice": "1000.00",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6700000100",
@@ -42,7 +42,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "39.99",
+          "displayPrice": "100.00",
           "familyShareable": false,
           "groupNumber": 2,
           "internalID": "6700000101",
@@ -64,7 +64,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "149.99",
+          "displayPrice": "200.00",
           "familyShareable": false,
           "groupNumber": 3,
           "internalID": "6700000102",
@@ -86,7 +86,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "14.99",
+          "displayPrice": "20.00",
           "familyShareable": false,
           "groupNumber": 4,
           "internalID": "6700000103",

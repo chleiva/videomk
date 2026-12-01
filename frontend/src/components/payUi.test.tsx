@@ -13,7 +13,7 @@ const es = (k: string, p?: Record<string, string | number>) => translate(k, "es"
 const PLANS = [
   { id: "free", name: "Free", limits: {} },
   { id: "pro", name: "Pro", limits: { credits_per_month: 300 }, price_usd: { monthly: 14.99, yearly: 149.99 }, products: { web: { monthly: "pro_monthly", yearly: "pro_yearly" } } },
-  { id: "max", name: "Max", limits: { credits_per_month: 1200 }, price_usd: { monthly: 39.99, yearly: 399.99 }, products: { web: { monthly: "max_monthly", yearly: "max_yearly" } } },
+  { id: "max", name: "Max", limits: { credits_per_month: 2000 }, price_usd: { monthly: 100.00, yearly: 1000.00 }, products: { web: { monthly: "max_monthly", yearly: "max_yearly" } } },
 ];
 const view = (plan: object = { id: "free", name: "Free", state: "active" }) => parsePlanView({ purchases: { web: true, api_base: "https://pay.example.com" }, plan, plans: PLANS });
 const OPTIONS: PayOptions = { consent: { version: "v1", boxes: ["I want it to start now.", "I lose my right to cancel for what I use."], refundPolicy: "Web purchases: a full refund of unused credits within 14 days." }, managedBy: null, canManage: false,
@@ -24,7 +24,7 @@ const base = (o: Partial<ViewProps> = {}): ViewProps => ({ t: en, locale: "en", 
 describe("the plans page", () => {
   it("shows the two paid plans with credits and price, nothing ticked, and the pay button off", () => {
     const m = html(<PlansView {...base()} />);
-    expect(m).toContain("Pro"); expect(m).toContain("Max"); expect(m).toContain("300 credits a month"); expect(m).toContain("$14.99 a month"); expect(m).toContain("1200 credits a month");
+    expect(m).toContain("Pro"); expect(m).toContain("Max"); expect(m).toContain("300 credits a month"); expect(m).toContain("$14.99 a month"); expect(m).toContain("2000 credits a month");
     expect(m).toContain("I want it to start now."); expect(m).toContain("I lose my right to cancel for what I use.");
     expect(m).not.toMatch(/<input type="checkbox"[^>]*checked/);                      // never pre-ticked
     expect(m).toMatch(/<button type="button" class="btn btn-primary" disabled=""[^>]*>Continue to payment<\/button>/);

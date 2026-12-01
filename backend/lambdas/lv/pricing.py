@@ -23,8 +23,8 @@ JOB_CAP_FIXED_USD, JOB_CAP_USD_PER_MIN = 0.05, 0.025
 LIMIT_TOLERANCE_S = lv_plan.LIMIT_TOLERANCE_S
 LIMIT_TOLERANCE_FRAC = lv_plan.LIMIT_TOLERANCE_FRAC
 MAX_FILE_BYTES = 20 * 1024 ** 3                                   # D3: 20 GB per file
-# what a credit is worth to us (design section 7): Pro 14.99 / 30 = 0.50, Max 39.99 / 120 = 0.333, packs 0.40 to 0.50; after a 15 % store fee the CHEAPEST credit nets 0.283
-CREDIT_NET_USD_CHEAPEST = 0.283
+# what a credit is worth to us (design section 7): Pro 20.00 / 30 = 0.667, Max 100.00 / 200 = 0.500 (25 percent below Pro, owner 1 Dec 2026), after a 15 % store fee the CHEAPEST credit (Max yearly 1000 / 12 / 200) nets 0.354
+CREDIT_NET_USD_CHEAPEST = 0.354
 CREDIT_NET_USD_PRO = 0.50 * 0.85
 
 SONNET_IN_USD_PER_TOKEN = 2.0 / 1e6      # llm.DEFAULT_PRICES, Sonnet 5.5 (L)

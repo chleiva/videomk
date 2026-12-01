@@ -565,7 +565,7 @@ def test_the_proposed_caps_cost_a_few_percent_of_the_plan_price_at_list_prices()
         gb = nbytes / 1e9
         month, rest, cold = (gb * rate for rate in (first_month, at_rest, old))
         assert [round(x, 3) for x in (month, rest, cold)] == pytest.approx(expect[plan], abs=0.006)
-        price = {"free": None, "pro": 14.99, "max": 39.99}[plan]
+        price = {"free": None, "pro": 20.00, "max": 100.00}[plan]
         if price:
             assert month / price < 0.12                                                                            # the first month at the byte cap, the dearest storage rate: 9.2 % and 11.5 % of the price (R216)
         assert items / 1000 * 0.0025 < 0.003                                                                       # monitoring of every object at the item cap: a third of a cent

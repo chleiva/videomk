@@ -8,8 +8,8 @@ Switch: plans are on by default in the stack (`backend/plans_feature.py`); `-c p
 
 | | Free | Pro | Max |
 |---|---|---|---|
-| Price (US base; the stores decide once products exist) | 0 | $14.99 a month, $149.99 a year | $39.99 a month, $399.99 a year |
-| Plan credits | none | 30 at each monthly date, unused ones end | 120 at each monthly date, unused ones carry over one month, plan balance never above 240 |
+| Price (US base; the stores decide once products exist) | 0 | $20.00 a month, $200.00 a year | $100.00 a month, $1000.00 a year |
+| Plan credits | none | 30 at each monthly date, unused ones end | 200 at each monthly date, unused ones carry over one month, plan balance never above 400 |
 | Free credits | see section 3 (default: 2 welcome credits, once, from the mobile app; no daily credit) | | |
 | Longest video | plan ceiling 1 minute; **active cap = the knob `free_max_seconds`, default 30 s** | 5 minutes | 12 minutes |
 | Resolution | 720p, 1080p (knob `free_max_resolution`) | 720p, 1080p | 720p, 1080p, 4K (4K costs 3x the credits, R202) |
@@ -41,7 +41,7 @@ One item per account in the entitlements table (`ENTITLEMENTS_TABLE`, key `user_
 | Billing grace (16 days by default, the stores' setting) | kept | none for the unpaid month; Max's carried month stays |
 | Expired (date passed, or `plan free` by an admin) | Free | unused plan credits removed at the next read |
 | Refunded | Free | unused plan credits removed (`wallet.revoke_plan_credits`); a balance never goes below zero; credits already spent are not clawed back |
-| Upgrade Pro to Max mid-month | Max at once (a new `anchor`) | Pro's remaining credits keep their own date, Max's 120 arrive; plan balance capped at 240 |
+| Upgrade Pro to Max mid-month | Max at once (a new `anchor`) | Pro's remaining credits keep their own date, Max's 200 arrive; plan balance capped at 400 |
 | Downgrade Max to Pro | Pro | what is left keeps its own date; nothing new is added while the balance is at or above Pro's 30 |
 
 **Plan credits** are a wallet bucket kind `plan`. A grant is keyed by plan, anchor and month (`PLAN#<plan>#<anchor>#<k>`), written in the same transaction as the bucket, so it happens once under any concurrency. Grants are made when the wallet is read or a video is started (no daily job): a wallet not opened for months catches up only on what is still valid. Spending order is unchanged: soonest to expire first (so a paying account's leftover welcome credits go before its plan credits).
@@ -85,7 +85,7 @@ python backend/scripts/plans_admin.py gallery-only on|off                       
 | `claim_retention_days` | 730 | How long a free-allowance claim (a salted hash) is kept. |
 | `enforce` | true | false: plan limits are reported but not enforced at the launcher (an emergency switch). |
 | `pricing_model`, `credit_scale`, `credits_per_output_minute`, `credits_4k_multiplier`, `source_free_seconds`, `source_minute_credits`, `source_min_credits`, `source_max_minutes`, `attachments_free`, `attachments_per_credit`, `quote_max_credits`, `quote_token_ttl_s`, `quote_analysis_concurrency` | v1, 1, 10, 3, 20, 1, 3, 240, 20, 7, 600, 600, 5 | R248, **dark**: the price of a video, the quote (`POST .../videos/quote`) and the x10 ledger. v1 charges exactly what it always did; `credit_scale` is the ledger unit and also scales the plan table (Pro 30 -> 300). docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md. |
-| `net_credit_value_usd`, `cost_alarm_counts_extras` | 0.236, true | R248: what a paid credit nets (the R199 `unprofitable` check; it was the gross 0.278) and whether the R199 thresholds see attachments and source minutes. |
+| `net_credit_value_usd`, `cost_alarm_counts_extras` | 0.354, true | R248: what a paid credit nets (the R199 `unprofitable` check; it was the gross 0.278) and whether the R199 thresholds see attachments and source minutes. |
 | `late_cancel_policy`, `late_cancel_free_per_day`, `late_cancel_keep_share` | false, 3, 0.5 | R248: a cancel after the render started refunds in full for N a day, then keeps back the share. Off = full refund. |
 
 **Three states of the Free plan, all supported end to end** (`free_creation` in the wallet, capabilities and `GET .../plan`):
@@ -287,3 +287,7 @@ Decisions made while building, for the owner:
 8. **Claims are kept 2 years** (`claim_retention_days`); the privacy text must say so before production.
 9. **`require_device_proof` true in production** means no free creation there until attestation is live.
 10. The stack is near CloudFormation's limit: 421 resources before plans, **454 with plans, 465 with the device routes**, of 500. The next sizeable feature needs a second stack or nested stacks.
+
+## Price per credit (owner, 1 Dec 2026)
+
+Max credit price is below Pro (Max 100 / 200 = 0.50 against Pro 20 / 30 = 0.667, 25 percent lower; owner, 1 Dec 2026: Pro 20 / Max 100 with 200 credits). Pro 30 credits for USD 20 (UK GBP 17.99, EU EUR 20; yearly 200 / 179.99 / 200), Max 200 credits for USD 100 (UK GBP 86.99, EU EUR 100; yearly 1000 / 869.99 / 1000), rollover one month, Max cap 400 (4,000 at the x10 ledger scale), weekly release 4 x 50 (4 x 500 at x10). Max limits are unchanged. `net_credit_value_usd` default 0.354 = Max yearly 1000 / 12 / 200 x 0.85, the lowest-value paid credit (Pro yearly nets 0.472). Test: `backend/tests/test_plan_price_per_credit.py`.

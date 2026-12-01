@@ -172,7 +172,7 @@ One parameter, written by `python backend/scripts/plans_admin.py config set <kno
 | `free_daily_budget_credits` | `150` | 15 | all free credits of all accounts in a UTC day: 15 minutes of video, about USD 2.25 a day worst case |
 | `first_video_daily_budget` | `300` | 100 | 30 first videos a day, about USD 4.50 worst case; raise when marketing starts |
 | `cost_per_credit_usd` | `0.015` | 0.15 | the dollar shown and the free-spend alarm use it per LEDGER credit |
-| `net_credit_value_usd` | `0.236` (default) | default | it is per scale-1 credit and is scaled by the code |
+| `net_credit_value_usd` | `0.354` (default) | default | it is per scale-1 credit and is scaled by the code |
 | `free_web` | `true` | true | web may grant free credits; the global budgets above are the cap |
 | `require_device_proof` | `false` (D2) | stage default | no client sends a proof yet; flip to `true` the day the attest clients ship |
 | `block_disposable_email`, `claims_per_ip_day` 3, `claims_per_ip_block_day` 10, `signups_per_ip_hour` 5 | defaults | defaults | keep them; they are the abuse control while the device proof is off |

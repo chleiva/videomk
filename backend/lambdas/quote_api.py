@@ -476,7 +476,7 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
     if floored:
         row.update({"price_look": result["floor"]["class"], "price_floor_by": result["floor"]["by"]})   # R321: the row says which price class it paid (compare with `look.applied`)
     if result["model"] == "v2" or token not in (None, "") or result["scale"] != 1 or floored:   # v1 without a token keeps its row exactly as it always was
-        row.update({"pricing_model": result["model"], "credit_scale": result["scale"], "net_credit_usd": float(cfg.get("net_credit_value_usd", 0.236))})
+        row.update({"pricing_model": result["model"], "credit_scale": result["scale"], "net_credit_usd": float(cfg.get("net_credit_value_usd", 0.354))})
         if result["model"] == "v2":
             row["price_parts"] = ",".join(f"{p['kind']}={p['credits']}" for p in result["parts"])
     return credits, row

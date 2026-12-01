@@ -16,7 +16,7 @@ final class FakeStoreGateway: StoreGateway, @unchecked Sendable {
     private var continuation: AsyncStream<StoreTransaction>.Continuation?
 
     static func product(_ plan: PayPlan, _ interval: PayInterval, price: Decimal? = nil) -> StoreProduct {
-        let p = price ?? (interval == .monthly ? (plan == .pro ? 14.99 : 39.99) : (plan == .pro ? 149.99 : 399.99))
+        let p = price ?? (interval == .monthly ? (plan == .pro ? 14.99 : 100.00) : (plan == .pro ? 149.99 : 1000.00))
         return StoreProduct(id: PaySkus.productID(plan, interval), displayPrice: "$\(p)", price: p, currencyCode: "USD", periodUnit: interval == .monthly ? .month : .year, periodCount: 1, formatPerMonth: { "$\(($0 as NSDecimalNumber).doubleValue.formatted(.number.precision(.fractionLength(2))))" })!
     }
     static var catalog: [StoreProduct] { PayPlan.allCases.flatMap { p in PayInterval.allCases.map { product(p, $0) } } }

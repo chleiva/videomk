@@ -57,7 +57,7 @@ class PlayBillingGatewayTest {
     private fun product(id: String, vararg offers: PlayOffer) = PlayProductInfo(id, offers.toList())
     private val catalogue = listOf(
         product("videomk_pro", offer("monthly", phases = arrayOf(phase("$14.99", 14_990_000))), offer("yearly", phases = arrayOf(phase("$149.99", 149_990_000, period = "P1Y")))),
-        product("videomk_max", offer("monthly", phases = arrayOf(phase("$39.99", 39_990_000))), offer("yearly", phases = arrayOf(phase("$399.99", 399_990_000, period = "P1Y")))),
+        product("videomk_max", offer("monthly", phases = arrayOf(phase("$100.00", 100_000_000))), offer("yearly", phases = arrayOf(phase("$1000.00", 1000_000_000, period = "P1Y")))),
     )
 
     private fun bought(token: String = "tkn-1", product: String = "videomk_pro", state: Int = PurchaseState.PURCHASED, suspended: Boolean = false) = PlayPurchaseInfo(token, listOf(product), state, suspended)
@@ -68,7 +68,7 @@ class PlayBillingGatewayTest {
         val p = PlayMapping.products(catalogue)
         assertEquals(listOf(PayPlan.Pro to PayInterval.Monthly, PayPlan.Pro to PayInterval.Yearly, PayPlan.Max to PayInterval.Monthly, PayPlan.Max to PayInterval.Yearly), p.map { it.plan to it.interval })
         assertEquals(StoreProduct(PayPlan.Pro, PayInterval.Yearly, "$149.99", 149_990_000, "USD", "tok_yearly"), p[1])
-        assertEquals("$399.99", p[3].formattedPrice)
+        assertEquals("$1000.00", p[3].formattedPrice)
     }
 
     @Test fun `the currency and the formatted price are Plays, not ours`() {
@@ -230,7 +230,7 @@ class PlayBillingGatewayTest {
     }
 
     private val proMonthly = StoreProduct(PayPlan.Pro, PayInterval.Monthly, "$14.99", 14_990_000, "USD", "tok_monthly")
-    private val maxYearly = StoreProduct(PayPlan.Max, PayInterval.Yearly, "$399.99", 399_990_000, "USD", "tok_yearly")
+    private val maxYearly = StoreProduct(PayPlan.Max, PayInterval.Yearly, "$1000.00", 1000_000_000, "USD", "tok_yearly")
 
     @Test fun `connect opens one client, reuses it while ready and reconnects when it is not`() = runBlocking {
         val r = Rig()

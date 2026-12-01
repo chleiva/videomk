@@ -200,9 +200,9 @@ def test_eta_is_low_to_high_labels_its_constants_and_excludes_the_upload():
 
 # ======================================================================== the R199 alarm
 def test_the_default_value_of_a_credit_is_the_net_one_not_the_gross():
-    assert costs.CREDIT_VALUE_USD == pytest.approx(0.236) and plans.KNOBS["net_credit_value_usd"][0] == pytest.approx(0.236)
-    assert pricing.net_credit_value_usd(1, plans.clean_config({})) == pytest.approx(0.236) and pricing.net_credit_value_usd(10, plans.clean_config({})) == pytest.approx(0.0236)
-    assert costs.revenue_of(10, 0) == pytest.approx(2.36) and costs.revenue_of(10, 0, credit_value=0.0236) == pytest.approx(0.236)
+    assert costs.CREDIT_VALUE_USD == pytest.approx(0.354) and plans.KNOBS["net_credit_value_usd"][0] == pytest.approx(0.354)
+    assert pricing.net_credit_value_usd(1, plans.clean_config({})) == pytest.approx(0.354) and pricing.net_credit_value_usd(10, plans.clean_config({})) == pytest.approx(0.0354)
+    assert costs.revenue_of(10, 0) == pytest.approx(3.54) and costs.revenue_of(10, 0, credit_value=0.0354) == pytest.approx(0.354)
 
 
 def test_attachments_and_sources_give_the_thresholds_room_and_a_plain_video_none():
@@ -219,12 +219,12 @@ def test_attachments_and_sources_give_the_thresholds_room_and_a_plain_video_none
 def test_the_alarm_reads_the_row_scale_value_and_extras(aws):
     from decimal import Decimal
     t = aws.Table("Videos")
-    t.put_item(Item={"video_id": "x10", "request_json": '{"options": {"target_minutes": 5}}', "credits_charged": 170, "free_credits": 0, "credit_scale": 10, "net_credit_usd": Decimal("0.236"), "est_extra_usd": Decimal("1.1134")})
+    t.put_item(Item={"video_id": "x10", "request_json": '{"options": {"target_minutes": 5}}', "credits_charged": 170, "free_credits": 0, "credit_scale": 10, "net_credit_usd": Decimal("0.354"), "est_extra_usd": Decimal("1.1134")})
     t.put_item(Item={"video_id": "old", "request_json": '{"options": {"target_minutes": 5}}', "credits_charged": 5, "free_credits": 0})
     costs._BASIS.clear()
     costs._LENGTHS.clear()
     new, old = costs.limits("x10"), costs.limits("old")
-    assert new["revenue"] == pytest.approx(170 * 0.0236) and new["credit_value"] == pytest.approx(0.0236) and new["hard"] == pytest.approx(3.0 + 3 * 1.1134)
-    assert old["revenue"] == pytest.approx(5 * 0.236) and old["hard"] == 3.0 and old["soft"] == 1.5 and old["extra_usd"] == 0.0   # a row without the new fields: only the corrected constant differs
+    assert new["revenue"] == pytest.approx(170 * 0.0354) and new["credit_value"] == pytest.approx(0.0354) and new["hard"] == pytest.approx(3.0 + 3 * 1.1134)
+    assert old["revenue"] == pytest.approx(5 * 0.354) and old["hard"] == 3.0 and old["soft"] == 1.5 and old["extra_usd"] == 0.0   # a row without the new fields: only the corrected constant differs
     t.put_item(Item={"video_id": "knob", "request_json": '{"options": {"target_minutes": 1}}', "credits_charged": 1, "net_credit_usd": Decimal("0.30")})
     assert costs.limits("knob")["revenue"] == pytest.approx(0.30)                                                                       # the runtime knob, as stamped at Create
