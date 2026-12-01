@@ -139,6 +139,22 @@ def loudness_filter(lufs: float, measured: Optional[Dict[str, Any]] = None) -> s
     return f"{base},aresample={MIX_SAMPLE_RATE}"
 
 
+def measure_loudnorm(path: str, lufs: float, timeout: int = 180) -> Optional[Dict[str, float]]:
+    """First pass of the two-pass levelling: what loudnorm measures on the whole file (input_i, input_tp, input_lra, input_thresh, target_offset), or None when it cannot be read."""
+    import json
+    import math
+
+    try:
+        proc = subprocess.run([ffmpeg_bin(), "-hide_banner", "-nostdin", "-i", path, "-af", f"loudnorm=I={lufs:g}:TP={LOUDNESS_TP:g}:LRA={LOUDNESS_LRA:g}:print_format=json", "-f", "null", "-"],
+                              capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        text = proc.stderr
+        m = json.loads(text[text.rindex("{"): text.rindex("}") + 1])
+        vals = {k: float(m[k]) for k in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")}
+        return vals if proc.returncode == 0 and all(math.isfinite(v) for v in vals.values()) else None
+    except Exception:   # noqa: BLE001
+        return None
+
+
 def mix_audio(
     narration_wav: str,
     music_wav: Optional[str],
@@ -189,13 +205,55 @@ def mix_audio(
         graph.append("[clp][nar_sc2]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=300:makeup=1[clpd]")
         labels.append("[clpd]")
         idx += 1
-    level = f",{loudness_filter(loudness_lufs)}" if loudness_lufs is not None else ""
-    graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=first:normalize=0{level},alimiter=limit=0.95,atrim=0:{duration:.3f}[out]")
-    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", ";".join(graph), "-map", "[out]",
-           "-c:a", "aac", "-b:a", "192k", out_path]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg audio mix failed: {proc.stderr[-800:]}")
+    two_pass = loudness_lufs is not None
+    # Levelling is TWO-pass on the finished mix (R-eng-fixes): the one-pass loudnorm measured the narration alone window by window and, with the bed and clip sound added after it
+    # was fitted, left the integrated loudness about 0.5 to 1 LU above target. Now: mix at unity (limiter only) -> measure the whole mix -> one constant gain (linear loudnorm) -> AAC.
+    graph.append(f"{''.join(labels)}amix=inputs={len(labels)}:duration=first:normalize=0,alimiter=limit=0.95,atrim=0:{duration:.3f}[out]")
+    final = out_path
+    if two_pass:
+        stage = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+        stage.close()
+        final = stage.name
+    enc = ["-c:a", "pcm_s16le"] if two_pass else ["-c:a", "aac", "-b:a", "192k"]
+    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *inputs, "-filter_complex", ";".join(graph), "-map", "[out]", *enc, final]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"ffmpeg audio mix failed: {proc.stderr[-800:]}")
+        if two_pass:
+            level_to_target(final, out_path, float(loudness_lufs))
+    finally:
+        if two_pass:
+            try:
+                os.unlink(final)
+            except OSError:
+                pass
+    return
+
+
+def level_to_target(src: str, out_path: str, lufs: float) -> None:
+    """src (a PCM mix) -> AAC at `lufs` integrated: measure, apply ONE constant gain (linear loudnorm, true peak ceiling kept), encode; then check the ENCODED file and, if the
+    codec or limiter moved it by more than 0.15 LU, re-encode with the difference added (one correction at most)."""
+    m = measure_loudnorm(src, lufs)
+    aac = ["-c:a", "aac", "-b:a", MIX_BITRATE, "-ar", str(MIX_SAMPLE_RATE), "-ac", "2"]
+
+    def run(af: str) -> None:
+        proc = subprocess.run([ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", src, "-af", af, *aac, out_path], capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"ffmpeg audio mix failed: {proc.stderr[-800:]}")
+
+    if not m or m["input_i"] <= -50.0:
+        run(loudness_filter(lufs) if not m else "anull")
+        return
+    chain = loudness_filter(lufs, m)
+    run(chain)
+    got = measure_loudnorm(out_path, lufs)
+    if got and abs(got["input_i"] - lufs) > 0.15:
+        gain = lufs - got["input_i"]
+        room = LOUDNESS_TP - got["input_tp"]          # never push the true peak over the ceiling
+        gain = min(gain, room) if gain > 0 else gain
+        if abs(gain) > 0.02:
+            run(f"{chain},volume={gain:.3f}dB")
 
 
 def extract_frame(video_path: str, t: float, out_png: str) -> None:

@@ -82,7 +82,7 @@ def test_golden_cutaways_and_chapters_are_stable():
     assert all(c["params"]["keep_original_audio"] and c["params"]["return_to_speaker"] for c in cuts)
     assert 10.5 < cuts[0]["t0"] < 11.2 and 4.0 <= cuts[0]["t1"] - cuts[0]["t0"] <= 8.0
     ch = ops_of(e, "chapter_markers")[0]["params"]["chapters"]
-    assert ch[0] == {"t": 0.0, "title": "Intro"} and len(ch) >= 3
+    assert ch[0] == {"t": 0.0, "title": "Introducción"} and len(ch) >= 3   # the fixture is Spanish: the first chapter is named in the video's language
     assert all(b["t"] - a["t"] >= 10 for a, b in zip(ch, ch[1:]))
     assert ops_of(e, "title_overlay")[0]["params"]["text"].startswith("Hoy quiero explicar")   # the person's own words, not a greeting
     assert direct(WORDS, OWNER_WISH, INFO, ALL) == e                                # deterministic
@@ -411,3 +411,17 @@ def test_the_director_is_wired_only_through_the_plan_step_and_the_knob():
             if f.endswith(".py") and ("edit_director import" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read() or "from .. import edit_director" in open(os.path.join(base, f), encoding="utf-8", errors="ignore").read()):
                 hits.append(f)
     assert sorted(set(hits)) == ["plan_handler.py", "quote_api.py"]   # (R337: engine/recording_split.py reads the director's sentence, hook-text, skill and price rules as DATA through importlib, not as a live decision)
+
+
+def test_first_chapter_follows_the_spoken_language_never_a_fixed_english_intro():
+    es = ops_of(direct(WORDS, OWNER_WISH, INFO, ALL), "chapter_markers")[0]["params"]["chapters"][0]["title"]
+    en = ops_of(direct(WORDS, OWNER_WISH, {**INFO, "language": "en"}, ALL), "chapter_markers")[0]["params"]["chapters"][0]["title"]
+    assert (es, en) == ("Introducción", "Intro")
+
+
+def test_the_row_keeps_the_videos_language_so_the_share_page_is_not_english_by_default():
+    from engine.handlers import finalize_handler
+    from share import share_page
+    assert finalize_handler.row_language({"language": "es"}) == "es" and finalize_handler.row_language({"language": "pt-BR"}) == "pt" and finalize_handler.row_language({}) == "en"
+    page = share_page.render(host="h.example", token=share_page.new_token(), title="Pan", description="", language=finalize_handler.row_language({"language": "es"}))
+    assert "Hecho con VideoMK" in page and "A short narrated explainer" not in page

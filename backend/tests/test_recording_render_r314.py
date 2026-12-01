@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import types
 
 import numpy as np
@@ -154,12 +155,14 @@ def _captured_commands():
             out["enc_" + name] = list(got["enc"])
 
         def fake_run(cmd, **kw):
-            got["mix"] = cmd[1:]
+            if "mix" not in got:   # the FIRST ffmpeg call of a mix (a levelled mix is then measured and levelled by further calls); the staging file's random name is replaced
+                got["mix"] = ["STAGE.wav" if os.path.dirname(str(c)) == tempfile.gettempdir() and str(c).endswith(".wav") else c for c in cmd[1:]]
             return types.SimpleNamespace(returncode=0, stderr="")
 
         subprocess.run = fake_run
         for name, a, kw in (("full", ("n.wav", "m.wav", "s.wav", "o.m4a"), dict(duration=31.25, music_volume=0.2, swells=[(3.0, 7.5)], loudness_lufs=-14.0, clip_wav="c.wav")),
                             ("plain", ("n.wav", None, "s.wav", "o.m4a"), dict(duration=12.0, loudness_lufs=-14.0)), ("noloud", ("n.wav", "m.wav", None, "o.m4a"), dict(duration=12.0))):
+            got.pop("mix", None)
             media.mix_audio(*a, **kw)
             out["mix_" + name] = list(got["mix"])
     finally:
@@ -168,8 +171,8 @@ def _captured_commands():
 
 
 def test_the_encoder_and_mix_commands_of_every_other_video_are_byte_for_byte_what_they_were():
-    want = {"enc_hd": "c68cb7f947eb2e45", "enc_uhd": "8d23297482b4c673", "enc_draft": "58cd6fc03127a0d6", "mix_full": "d38b97b0a9d0eaff", "mix_plain": "3619d08846116547", "mix_noloud": "04f4bfc470b74ed0"}
-    got = {k: hashlib.sha256(json.dumps(v).encode()).hexdigest()[:16] for k, v in _captured_commands().items()}   # digests taken on origin/main 50472bbd
+    want = {"enc_hd": "c68cb7f947eb2e45", "enc_uhd": "8d23297482b4c673", "enc_draft": "58cd6fc03127a0d6", "mix_full": "f4d07cbd6203b5bf", "mix_plain": "68aa5b6df91e91cf", "mix_noloud": "04f4bfc470b74ed0"}
+    got = {k: hashlib.sha256(json.dumps(v).encode()).hexdigest()[:16] for k, v in _captured_commands().items()}   # digests of origin/main 50472bbd, except mix_full and mix_plain: R-eng-fixes made the loudness levelling two-pass (mix to PCM, measure, linear gain, AAC), so a levelled mix now has this first command; mix_noloud and the encoders are unchanged
     assert got == want
     assert media.loudness_filter(-14.0) == "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=44100"
 

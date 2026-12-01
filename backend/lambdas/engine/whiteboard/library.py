@@ -75,7 +75,7 @@ def by_name(phrase: str) -> Optional[str]:
             for name in list(it.get("synonyms_en") or []) + list(it.get("synonyms_es") or []):
                 table.setdefault(_norm(name), it["id"])
         by_name._t = table      # type: ignore[attr-defined]
-    return table.get(q) or table.get(q.rstrip("s"))
+    return table.get(q) or table.get(q.rstrip("s")) or (table.get(q[:-2]) if q.endswith("es") and len(q) > 4 else None)   # "panes" -> pan, "harinas" -> harina
 
 
 def keywords(oid: str) -> List[str]:

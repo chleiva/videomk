@@ -25,11 +25,17 @@ AUDIBLE = {"loudness_normalize", "denoise", "music_bed"}
 RENDERERS_ON_MAIN = frozenset({"captions", "loudness", "closing_card"})   # what the recording-led path can render today (slice 1); the caller passes the real set
 PAUSE_CUT_MIN_S, PAUSE_KEEP_S, MIN_REMOVED_S, LEAD_KEEP_S, TAIL_KEEP_S, MAX_REMOVED_SHARE = 0.6, 0.4, 0.2, 0.4, 0.6, 0.15
 FILLERS = frozenset(skills.params("pacing")["filler_tokens_safe"])
-TITLE_START_S, TITLE_S, TITLE_CHARS = 0.3, 3.5, 72
+TITLE_START_S, TITLE_S, TITLE_CHARS = 0.3, 3.5, 110   # 110: a whole sentence of the person (the card shrinks and wraps to hold it; it never drops words)
 CHAPTER_MIN_VIDEO_S, CHAPTER_MIN_COUNT, CHAPTER_MIN_S, CHAPTER_CARD_S = 40.0, 3, 10.0, 2.0
 END_CARD_S, END_CARD_MIN_VIDEO_S = 5.0, 10.0
 MUSIC_LEVEL_DB, MUSIC_DUCK_DB = -22, 8
 LOUDNESS_LUFS, TRUE_PEAK_DB = -14, -1.5
+
+
+def _intro_word(language: Any) -> str:
+    """The first chapter's name in the video's own language (it lands in the share/YouTube description): 'Introducción' for Spanish, never a fixed English 'Intro'."""
+    from .. import assets
+    return assets.labels(language or "en")["intro"]
 _TAIL_WORDS = frozenset({"y", "e", "o", "de", "del", "la", "el", "los", "las", "un", "una", "en", "a", "que", "se", "su", "con", "por", "para", "al", "and", "or", "of", "the", "a", "an", "in", "to", "that", "with", "for"})
 WISH_CLASSES = ("open", "specific", "as_is")
 COLD_MIN_S, COLD_MAX_S, COLD_PAD_S, COLD_MIN_VIDEO_S = 3.0, 9.0, 0.12, 20.0   # R333: the cold open plays ONE sentence of 3 to 9 s first, in the person's own words
@@ -298,7 +304,7 @@ def direct(words: Any, wish: Any, source_info: Optional[Dict[str, Any]] = None, 
         else:
             marks = []
             for i, a in enumerate(chapters_anchor):
-                title = titles_from_model.get(i) or ("Intro" if i == 0 else _head(a["head"], 40, 6))
+                title = titles_from_model.get(i) or (_intro_word(spoken) if i == 0 else _head(a["head"], 40, 6))
                 marks.append({"t": a["t"], "title": title})
             add("chapter_markers", "chapters", "chapters", 0.0, out_dur, f"{len(marks)} chapters, first at 0:00, each 10 s or more, for the description and the progress bar", {"chapters": marks, "title_source": "model" if titles_from_model else "deterministic"})
             busy = [(o["t0"], o["t1"]) for o in ops if o["op"] in ("cutaway", "title_overlay", "lower_third")]
