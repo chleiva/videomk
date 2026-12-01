@@ -86,18 +86,21 @@ def knobs(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     from common import plans
     cfg = plans.config() if cfg is None else cfg
     names = ("pricing_model", "credit_scale", "credits_per_output_minute", "credits_per_output_minute_long", "credits_4k_per_minute_long", "credits_4k_multiplier", "source_free_seconds", "source_minute_credits", "source_min_credits", "source_max_minutes",
-             "attachments_free", "attachments_per_credit", "quote_max_credits", "quote_token_ttl_s", "quote_analysis_concurrency", "net_credit_value_usd")
+             "attachments_free", "attachments_per_credit", "quote_max_credits", "quote_token_ttl_s", "quote_analysis_concurrency", "net_credit_value_usd",
+             "price_floor", "price_floor_margin", "price_floor_table")
     return {n: cfg.get(n, plans.KNOBS[n][0]) for n in names}
 
 
 # ------------------------------------------------------------------------------------------------ the price
 def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_seconds: Sequence[float] = (), cfg: Optional[Dict[str, Any]] = None, model: Optional[str] = None,
-          v1_multiplier: Optional[float] = None) -> Dict[str, Any]:
+          v1_multiplier: Optional[float] = None, look: Optional[str] = None) -> Dict[str, Any]:
     """The credits of ONE video and how they add up.
 
     `minutes` the length asked; `multiplier` the resolution's multiplier of the OUTPUT part (4K); `n_photos` photos; `source_seconds` the duration in seconds of EVERY attached video
     (a video of at most `source_free_seconds` is an attachment only, a longer one is a source); `v1_multiplier` the multiplier v1 uses (engine.format_options.credits_multiplier; defaults to
-    `multiplier`). `model` forces 'v1' or 'v2' (default: the knob). Returns:
+    `multiplier`). `model` forces 'v1' or 'v2' (default: the knob). R321 `look`: the PRICE CLASS of the request (common/price_floor.class_for_request; today only 'whiteboard'): while the knob
+    `price_floor` is on and the class has a row, the video part is never under the floor (common/price_floor.py: min multiplier of today's credits, and margin x P90 cost); the result then carries
+    `floor` and a line `look_<class>` with the credits the floor added. None, the knob off or a class without a row: exactly today's price, today's fingerprint. Returns:
       {"model", "scale", "credits": int, "too_big": bool, "parts": [{"kind", "credits"}], "breakdown": {...}, "inputs": {...}}
     `parts` are in ledger credits (floats, 2 decimals) and add up to the unrounded total; `credits` is that total rounded up. `breakdown` is for the server and the admin console, never for an app."""
     k = knobs(cfg)
@@ -107,13 +110,25 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
     videos = [max(0.0, float(s or 0.0)) for s in source_seconds]
     n_att = max(0, int(n_photos)) + len(videos)
     inputs = {"minutes": mins, "multiplier": float(multiplier), "attachments": n_att}
+    from common import price_floor
+    floor_rule = price_floor.rule(look, k) if look else None   # R321: None = no floor for this request (the knob is off, no class, or a class without a row)
+    net = float(k["net_credit_value_usd"]) / scale
     if model == "v1":
         v1m = float(multiplier if v1_multiplier is None else v1_multiplier)
         credits = int(mins * v1m * scale)   # the wallet's rule, times the ledger scale
         line = _line("video_4k" if v1m != 1 else "video", mins, "minute", 1, v1m * scale, credits)
-        return {"model": "v1", "scale": scale, "credits": credits, "too_big": False, "parts": [{"kind": "video", "credits": float(credits)}], "lines": [line], "rounding": 0.0, "total": credits,
-                "rates_version": rates_version(k),
-                "breakdown": {"minutes": mins, "multiplier": v1m, "scale": scale}, "inputs": {"minutes": mins, "multiplier": v1m}}
+        out = {"model": "v1", "scale": scale, "credits": credits, "too_big": False, "parts": [{"kind": "video", "credits": float(credits)}], "lines": [line], "rounding": 0.0, "total": credits,
+               "rates_version": rates_version(k),
+               "breakdown": {"minutes": mins, "multiplier": v1m, "scale": scale}, "inputs": {"minutes": mins, "multiplier": v1m}}
+        if floor_rule:
+            fl = price_floor.floor_credits(credits, mins, v1m != 1, floor_rule, net)
+            total = max(credits, _ceil(fl["credits"]))
+            extra = fl["credits"] - credits
+            out.update({"credits": total, "total": total, "parts": [{"kind": "video", "credits": float(credits)}, {"kind": f"look_{look}", "credits": round(extra, 2)}],
+                        "lines": [line, _line(f"look_{look}", mins, "minute", 1, extra / mins, extra, detail={"by": fl["by"]})], "rounding": round(total - fl["credits"], 4),
+                        "floor": {"class": look, "base_credits": credits, **{x: fl[x] for x in ("by", "need", "p90_usd_per_min", "min_multiplier", "margin", "net_credit_usd")}}})
+            out["breakdown"]["look"], out["inputs"]["look"] = look, look
+        return out
     four_k = float(multiplier) != 1.0
     base = _f(k, "credits_per_output_minute")
     r1 = base * float(multiplier)                                           # reference credits per started minute, minutes 1 to LONG_FROM_MINUTE - 1
@@ -121,6 +136,12 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
     r2 = r_long_knob if r_long_knob > 0 else r1                             # minutes LONG_FROM_MINUTE and up (0 = same as the first rate)
     n1, n2 = min(mins, LONG_FROM_MINUTE - 1), max(0, mins - (LONG_FROM_MINUTE - 1))
     out_units = n1 * r1 + n2 * r2 if r2 != r1 else mins * r1
+    factor = scale / float(REFERENCE_SCALE)
+    floor_info, floor_units = None, 0.0
+    if floor_rule:   # R321: the video part is lifted to the floor; sources and attachments are priced as always and added on top
+        fl = price_floor.floor_credits(out_units * factor, mins, four_k, floor_rule, net)
+        floor_units = max(0.0, fl["credits"] / factor - out_units)
+        floor_info = {"class": look, "base_credits": round(out_units * factor, 4), **{x: fl[x] for x in ("by", "need", "p90_usd_per_min", "min_multiplier", "margin", "net_credit_usd")}}
     free_s, per_min, floor, cap_min = _f(k, "source_free_seconds"), _f(k, "source_minute_credits"), _f(k, "source_min_credits"), int(_f(k, "source_max_minutes"))
     sources: List[Dict[str, Any]] = []
     for s in videos:
@@ -131,10 +152,12 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
     free_n, per_credit = int(_f(k, "attachments_free")), _f(k, "attachments_per_credit")
     billed = max(0, n_att - free_n)
     att_units = float(_ceil(billed / per_credit)) if billed and per_credit > 0 else 0.0
-    raw = out_units + src_units + att_units
-    factor = scale / float(REFERENCE_SCALE)
+    raw = out_units + floor_units + src_units + att_units
     credits = max(1, _ceil(raw * factor))
     parts = [{"kind": "video", "credits": round(out_units * factor, 2)}]
+    if floor_info:
+        parts.append({"kind": f"look_{look}", "credits": round(floor_units * factor, 2)})
+        inputs["look"] = look
     if src_units:
         parts.append({"kind": "long_sources", "credits": round(src_units * factor, 2)})
     if att_units:
@@ -146,6 +169,8 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
     lines: List[Dict[str, Any]] = [_line(kind, n1, "minute", 1, r1 * factor, n1 * r1 * factor, detail={"from_minute": 1, "to_minute": min(mins, LONG_FROM_MINUTE - 1)})]
     if n2:
         lines.append(_line(kind + "_long", n2, "minute", 1, r2 * factor, n2 * r2 * factor, detail={"from_minute": LONG_FROM_MINUTE, "to_minute": mins}))
+    if floor_info:
+        lines.append(_line(f"look_{look}", mins, "minute", 1, floor_units * factor / mins, floor_units * factor, detail={"by": floor_info["by"]}))
     if sources:
         src_minutes = sum(x["minutes"] for x in sources)
         floored = sum(1 for x in sources if x["units"] > x["minutes"] * per_min + EPS)
@@ -155,9 +180,10 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
         lines.append(_line("items", billed, "attachment", per_credit, 1.0 * factor, att_units * factor, detail={"attachments": n_att, "free": free_n}))
     rounding = round(credits - sum(x["credits"] for x in lines), 4)
     return {"model": "v2", "scale": scale, "credits": credits, "too_big": credits > ceiling + EPS, "parts": parts, "lines": lines, "rounding": rounding, "total": credits, "rates_version": rates_version(k),
+            **({"floor": floor_info} if floor_info else {}),
             "breakdown": {"minutes": mins, "multiplier": float(multiplier), "output_units": round(out_units, 4), "sources": sources, "source_units": round(src_units, 4), "attachments": n_att,
                           "attachments_billed": billed, "attachment_units": att_units, "raw_units": round(raw, 4), "scale": scale, "rounded_up_by": round(credits - raw * factor, 4),
-                          "max_credits": round(ceiling, 2)},
+                          "max_credits": round(ceiling, 2), **({"look": look, "floor_units": round(floor_units, 4)} if floor_info else {})},
             "inputs": inputs}
 
 
@@ -171,7 +197,8 @@ def rates_version(k: Dict[str, Any]) -> str:
     """A short fingerprint of every number the v2 price depends on: a receipt that stores it can say which price list it was made under."""
     names = ("credit_scale", "credits_per_output_minute", "credits_per_output_minute_long", "credits_4k_per_minute_long", "credits_4k_multiplier", "source_free_seconds", "source_minute_credits",
              "source_min_credits", "source_max_minutes", "attachments_free", "attachments_per_credit")
-    raw = json.dumps([float(k.get(n) or 0) for n in names], separators=(",", ":"))
+    from common import price_floor
+    raw = json.dumps([float(k.get(n) or 0) for n in names] + price_floor.version_part(k), separators=(",", ":"))   # R321: the floor's numbers are part of the list only while the floor is on
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
 
 

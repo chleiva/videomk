@@ -127,6 +127,10 @@ KNOBS: Dict[str, tuple] = {
     "quote_token_ttl_s": (600, "int", 30, 86400),                # how long a price token is valid
     "quote_analysis_concurrency": (5, "int", 1, 500),            # the ETA model: analysis workers that run at once (QA 20, prod 5: keep in step with vidupConcurrency)
     "net_credit_value_usd": (0.236, "float", 0.0, 100.0),        # what a PAID credit of scale 1 nets after the store fee (Max yearly 0.236, monthly 0.283, Pro 0.425): the R199 'unprofitable' check. Was the gross 0.278
+    # ---- R321 (docs/WHITEBOARD_PRICING_R321.md, common/price_floor.py): no video is sold under `price_floor_margin` x what its kind really costs. DARK by default: 'off' prices everything exactly as before
+    "price_floor": ("off", "price_floor", None, None),             # 'off' (default) | 'on': the floor of every price class in `price_floor_table` applies to the quote and to Create, and Auto is not offered a look that has a floor unless the request was priced as it
+    "price_floor_margin": (2.0, "float", 1.0, 10.0),             # the owner's rule (1 Dec 2026): price >= this x the P90 real cost (retries and repair rounds included)
+    "price_floor_table": ({"whiteboard": {"mult": 2.0, "hd": 0.29, "4k": 0.38}}, "price_floor_table", None, None),   # {price class: {mult: at least this x today's credits, hd / 4k: P90 USD per started minute}}; JSON; a class without a row keeps today's price. The cost audit (R322) adds rows
     "cost_alarm_counts_extras": (True, "bool", None, None),      # R199 thresholds also see the video's attachments and source minutes (recorded on the row at Create); False = length only, as before
     "late_cancel_policy": (False, "bool", None, None),           # OFF by default: a cancel after the render started refunds in full. True: only `late_cancel_free_per_day` such cancels a day refund in full, the next ones keep back `late_cancel_keep_share` of the credits
     "late_cancel_free_per_day": (3, "int", 0, 1000),
@@ -253,6 +257,13 @@ def _coerce(name: str, value: Any) -> Any:
         if value not in PRICING_MODELS:
             raise ValueError(f"{name} must be one of {', '.join(PRICING_MODELS)}")
         return value
+    if kind == "price_floor":
+        if value not in ("off", "on"):
+            raise ValueError(f"{name} must be off or on")
+        return value
+    if kind == "price_floor_table":
+        from common import price_floor
+        return price_floor.clean_table(value)
     if kind == "cartoon_layout":
         if value not in ("v1", "v2"):
             raise ValueError(f"{name} must be v1 or v2")

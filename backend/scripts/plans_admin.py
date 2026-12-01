@@ -37,6 +37,8 @@ HERE = os.path.dirname(__file__)
 LIST_URL = "https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf"
 COMMIT_URL = "https://api.github.com/repos/disposable-email-domains/disposable-email-domains/commits?per_page=1"
 NOTES = {
+    "price_floor": "R321: off | on: no video under price_floor_margin x its kind's P90 cost (common/price_floor.py)", "price_floor_margin": "R321: the margin of the floor (2 = price >= 2x cost)",
+    "price_floor_table": "R321: JSON {class: {mult, hd, 4k}}: at least mult x today's credits; hd / 4k = P90 USD per started minute",
     "enforce": "plan limits at the launcher (off: reported, not enforced)", "free_max_seconds": "longest Free video, seconds", "free_max_resolution": "highest Free resolution",
     "welcome_credits": "one-time welcome credits (0 = none)", "welcome_valid_days": "days the welcome credits last", "free_daily_credits": "recurring free credit (0 = off)",
     "free_credit_cadence": "daily, or weekly = at most free_credits_per_week claim days a week", "free_credits_per_week": "claim days a week when the cadence is weekly",

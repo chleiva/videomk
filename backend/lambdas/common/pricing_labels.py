@@ -46,5 +46,10 @@ ES.update({"credits.line.edit_scenes": "Escenas rehechas", "credits.line.edit_vo
            "credits.kept.title": "Trabajo ya empezado"})
 
 
+# R321: the line a price floor adds (common/price_floor.py): one per price class, `credits.line.look_<class>`
+EN.update({"credits.line.look_whiteboard": "Sketch look"})
+ES.update({"credits.line.look_whiteboard": "Estilo dibujado"})
+
+
 def labels() -> Dict[str, Dict[str, str]]:
     return {"en": dict(EN), "es": dict(ES)}
