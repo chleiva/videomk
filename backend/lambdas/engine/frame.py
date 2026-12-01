@@ -6,7 +6,7 @@ Dependency-free on purpose: the options plumbing, the director prompt and the re
 The contract for scenes and elements is in docs/RESPONSIVE_LAYOUT.md.
 """
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from typing import Optional, Dict, Tuple
 
 ASPECTS = ("16:9", "9:16", "1:1", "4:5")
 RESOLUTIONS = ("720p", "1080p", "2160p")
@@ -40,6 +40,12 @@ MIN_READABLE_PX = 22   # design px at 1080 short side: smaller drawn text (after
 class Frame:
     aspect: str = DEFAULT_ASPECT
     resolution: str = DEFAULT_RESOLUTION
+    # R306 (cartoon layout v2 only, engine/cartoon_layout.stage_frame; None everywhere else = the tables below, exactly as before): where the captions end, how many lines and words a page
+    # of them has, and the platform's button column, for the platform the video is made for
+    caption_bottom: Optional[int] = None
+    caption_lines: Optional[int] = None
+    caption_words: Optional[int] = None
+    reserve_right: Optional[int] = None
 
     # ----- pixel size
     @property
@@ -122,12 +128,21 @@ class Frame:
 
     @property
     def right_reserve(self) -> int:
+        if self.reserve_right is not None:
+            return self.reserve_right
         return _RIGHT_RESERVE[self.aspect]
 
     @property
     def caption(self) -> Dict[str, float]:
         """Caption placement in design units: bottom (y of the box's bottom edge), size (font), max_w (text width), x0/x1 (the span the box is centred in), words (per page)."""
-        return dict(_CAPTION[self.aspect], max_lines=2)
+        c = dict(_CAPTION[self.aspect], max_lines=2)
+        if self.caption_bottom is not None:
+            c["bottom"] = self.caption_bottom
+        if self.caption_lines is not None:
+            c["max_lines"] = self.caption_lines
+        if self.caption_words is not None:
+            c["words"] = self.caption_words
+        return c
 
     def content_bottom(self, captions: bool = True) -> int:
         return (_CONTENT_BOTTOM_CAP if captions else _CONTENT_BOTTOM_NOCAP)[self.aspect]

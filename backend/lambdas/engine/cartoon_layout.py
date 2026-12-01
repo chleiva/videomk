@@ -18,6 +18,7 @@ The system
   * The content rectangle hugs the shape its kind reads best in (RATIO): a chart is never a tall sliver, a list never a flat strip.
 The person's own photo or video keeps the hero stage (engine/cartoon_hero.py, R274) with larger guides (`HERO_V2`); the screen is never smaller than the v1 screen (`hero_place`).
 """
+import dataclasses
 import os
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -48,8 +49,8 @@ def mode(ctx: Any = None) -> str:
 
 # ----------------------------------------------------------------------------- the numbers
 KINDS = ("none", "title", "text", "chart", "picture", "board")      # (the person's media: `hero_place`)
-ARRANGEMENTS = ("solo", "beside", "flank", "stack", "depth")
-LADDER = (1.0, 0.92, 0.84, 0.76)       # a candidate is tried at these shares of its figure height: the characters shrink before the text does
+ARRANGEMENTS = ("solo", "beside", "flank", "stack", "depth", "duo")
+LADDER = (1.0, 0.96, 0.92, 0.88, 0.84, 0.80, 0.76)       # a candidate is tried at these shares of its figure height: the characters shrink before the text does
 EDGE = 0.03                             # a figure's silhouette keeps this share of the width from the frame edge
 FIG_GAP = 0.012                         # clear space between two silhouettes of a group (share of the width)
 TALK_GAP = 0.05                         # ... and in a `solo` conversation (they face each other with air between them)
@@ -84,7 +85,7 @@ TABLE: Dict[str, Dict[int, Dict[str, List[Tuple[str, float]]]]] = {
              3: {"none": [("solo", 0.60)], "content": [("beside", 0.54), ("flank", 0.52)]}},
     "9:16": {1: {"none": [("solo", 0.52)], "content": [("beside", 0.40), ("stack", 0.34)]},
              2: {"none": [("solo", 0.50)], "content": [("stack", 0.29), ("depth", 0.40)]},
-             3: {"none": [("solo", 0.38)], "content": [("stack", 0.26), ("depth", 0.36)]}},
+             3: {"none": [("solo", 0.38)], "content": [("stack", 0.26), ("depth", 0.36)]}},   # (`duo`, two on stage and the third waiting off stage, was built and looked at on 1 Dec: not used, see the doc; TRY_DUO)
     "1:1": {1: {"none": [("solo", 0.60)], "content": [("beside", 0.58)]},
             2: {"none": [("solo", 0.58)], "content": [("flank", 0.48), ("stack", 0.36)]},
             3: {"none": [("solo", 0.56)], "content": [("beside", 0.36), ("stack", 0.32), ("depth", 0.46)]}},
@@ -94,6 +95,7 @@ TABLE: Dict[str, Dict[int, Dict[str, List[Tuple[str, float]]]]] = {
 }
 LAYOUT_NO = {(a, n, k, arr): i + 1 for i, (a, n, k, arr) in enumerate(
     (a, n, k, arr) for a in ("16:9", "9:16", "1:1", "4:5") for n in (1, 2, 3) for k in ("none", "content") for arr, _ in TABLE[a][n][k])}
+LAYOUT_NO[("9:16", 3, "content", "duo")] = 99
 
 # The hero stage (the person's photo or video) with larger guides: the rows of cartoon_hero.LAYOUT with a higher narrator (the screen still comes first: `hero_place`).
 HERO_FIG = {"9:16": {"beside": 0.38, "below": 0.27}, "16:9": {"beside": 0.60}, "1:1": {"beside": 0.40, "below": 0.24}, "4:5": {"beside": 0.40, "below": 0.28}}
@@ -102,9 +104,33 @@ HERO_V2 = {a: {o: (row[0], row[1], row[2], HERO_FIG[a].get(row[0], row[3]), row[
 HERO_LADDER = (1.0, 0.92, 0.84, 0.76)
 
 
+# ----------------------------------------------------------------------------- the platform's own zones (9:16) and the one-line captions
+# 9:16 only: design units (1080 x 1920) kept free at the BOTTOM for the platform's caption and buttons, and at the RIGHT for its button column. Captions end at 1920 - bottom.
+# tiktok / reels / shorts: what the product reserved for every vertical video until now (320 and 130). The platforms' own published figures are for ADS and are larger (read 1 Dec 2026:
+# YouTube "Universal video ad safe zones" 288 top / 672 bottom / 192 right; Meta Ads Guide for Reels 14 % top / 35 % bottom / 6 % sides; TikTok publishes template files only): the doc lists
+# them; they are NOT applied (captions at 35 % from the bottom would sit in the middle of the picture). Every other target (other, youtube, linkedin, x, instagram_feed) plays the file with
+# no overlay: only a thin edge margin. The TOP is not in this table: the corner mark of the product sits at y 200 to 308 of every 9:16 video, whatever the platform (frame.py _MARGIN).
+PLATFORM_ZONE: Dict[str, Tuple[int, int]] = {"tiktok": (320, 130), "reels": (320, 130), "shorts": (320, 130)}
+PLAIN_ZONE = (80, 0)
+REF_BAND = {"9:16": 1045.0}             # design units: the height of the safe band the TABLE's 9:16 figure heights were set for (captions in two lines above a 320 unit zone, a backdrop's
+                                        # ground line at 0.711). A taller band (one-line captions, a platform with no overlay) makes every figure height of the table taller by the same share
+TRY_DUO = ("duo", 0.40)                 # the candidate `duo` would add to 9:16 with three characters and content (kept for a later look; not in the TABLE)
+ONE_LINE_WORDS = 4                      # 9:16: a caption page of at most four words fits ONE line at the caption size (58): one line instead of two gives 77 units of height back to the stage
+
+
+def stage_frame(fr: Frame, platform: Any = None) -> Frame:
+    """The frame of a v2 render: the same frame, with the captions of a 9:16 video in one line and ending where the platform's own zone begins (PLATFORM_ZONE; unknown or none: `other`).
+    Every other shape: `fr` itself (their captions already sit a thin margin above the bottom edge)."""
+    if fr.aspect != "9:16":
+        return fr
+    bottom, right = PLATFORM_ZONE.get(str(platform or "").strip().lower(), PLAIN_ZONE)
+    return dataclasses.replace(fr, caption_bottom=int(fr.design_h - bottom), caption_lines=1, caption_words=ONE_LINE_WORDS, reserve_right=right)
+
+
 # ----------------------------------------------------------------------------- geometry
-def _frame(aspect: str) -> Frame:
-    return Frame.parse(aspect, "1080p")
+def _frame(aspect: str, platform: Any = "tiktok", frame: Optional[Frame] = None) -> Frame:
+    """`frame` when the caller has one (the renderer's); else the 1080p frame of the shape as v2 renders it for `platform` (default: the largest zones)."""
+    return frame if frame is not None else stage_frame(Frame.parse(aspect, "1080p"), platform)
 
 
 def feet_line(fr: Frame, captions: bool = True) -> float:
@@ -227,7 +253,7 @@ def text_size(rect: Rect, heading: str, points: Sequence[str], ts: float = 1.0) 
 
 
 # ----------------------------------------------------------------------------- one candidate
-def _candidate(fr: Frame, arr: str, fig_h: float, cast: Sequence[str], speaker: str, kind: str, side: str, top: float, feet: float) -> Optional[Dict[str, Any]]:
+def _candidate(fr: Frame, arr: str, fig_h: float, cast: Sequence[str], speaker: str, kind: str, side: str, top: float, feet: float, partner: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """The rectangles of one arrangement at one figure height; None when it cannot be built at all (the cast does not fit the width)."""
     W, H = float(fr.W), float(fr.H)
     n = len(cast)
@@ -266,6 +292,23 @@ def _candidate(fr: Frame, arr: str, fig_h: float, cast: Sequence[str], speaker: 
         xs = xs_l + xs_r
         region = (r_edge + SIDE_GAP * W, top, hi - rw - SIDE_GAP * W, feet - BASE * H)
         sides = [1] * len(left) + [-1] * len(right_cast)
+    elif arr == "duo":
+        # Three characters and content in a tall frame: only the SPEAKER and the one it talks to (`partner`: who spoke before, else who speaks next, else the next of the cast) stand on
+        # stage, as a `depth` pair; the third waits off stage, just outside the frame's edge on the group's side, and comes in (the eased move between scenes) when its turn comes.
+        if n != 3:
+            return None
+        other = partner if partner in cast and partner != speaker else next(c for c in cast if c != speaker)
+        pair = [c for c in cast if c in (speaker, other)]
+        sub = _candidate(fr, "depth", fig_h, pair, speaker, kind, side, top, feet)
+        if sub is None:
+            return None
+        by = {f["character"]: f for f in sub["figures"]}
+        third = next(c for c in cast if c not in pair)
+        l3, r3, _ = _sil(third, ppu * LISTEN_K)
+        off = {"character": third, "x": (-r3 - 0.02 * W) if side != "right" else (W + l3 + 0.02 * W), "ppu": ppu * LISTEN_K, "ground": feet - DEPTH_RISE * H, "lift": 0.0,
+               "content_side": 1 if side != "right" else -1, "slot": cast.index(third), "toward": 1.0 if side != "right" else -1.0, "behind": True, "off": True}
+        figs = [({**by[c], "slot": i} if c in by else off) for i, c in enumerate(cast)]
+        return {**sub, "arrangement": "duo", "figures": figs}
     elif arr == "depth":
         # The active speaker in front at the table's height, the listeners behind it at LISTEN_K of that, a little higher on the ground and partly behind its shoulder. Every character keeps
         # its SLOT whoever speaks (only its size changes with the speaker), and the content's region is the same for every speaker (the widest the group gets), so nothing jumps between lines.
@@ -328,8 +371,8 @@ def problems(fr: Frame, cand: Dict[str, Any], kind: str, text: Optional[Dict[str
     """THE QUALITY CHECKS of a layout (the geometry rules as assertions); [] = it may be drawn. `strict` off: without the size minimums (the last resort before v1)."""
     W, H = float(fr.W), float(fr.H)
     out: List[str] = []
-    figs = cand["figures"]
-    n = len(figs)
+    n = len(cand["figures"])
+    figs = [f for f in cand["figures"] if not f.get("off")]            # (one waiting off stage is in nobody's way and under no rule)
     top, feet = cand["band"]
     lo, hi = EDGE * W - 0.5, W - max(float(fr.right_reserve), EDGE * W) + 0.5
     boxes = [figure_box(f) for f in figs]
@@ -342,7 +385,7 @@ def problems(fr: Frame, cand: Dict[str, Any], kind: str, text: Optional[Dict[str
             out.append(f"feet_off_line:{f['character']}")
         if on_ground is not None and not on_ground(f["x"], feet, f["ppu"]):       # (a listener of `depth` stands 1 % higher: the ground line's own row is the one asked)
             out.append(f"feet_off_ground:{f['character']}")
-    if cand["arrangement"] == "depth":                               # they overlap by design; a face is never behind the speaker's body, and a listener is never smaller than v1 drew it
+    if cand["arrangement"] in ("depth", "duo"):                               # they overlap by design; a face is never behind the speaker's body, and a listener is never smaller than v1 drew it
         front = [f for f in figs if not f.get("behind")]
         for f in figs:
             if f.get("behind"):
@@ -393,7 +436,7 @@ def problems(fr: Frame, cand: Dict[str, Any], kind: str, text: Optional[Dict[str
 
 
 def layout_for(scene: Dict[str, Any], aspect: str, captions: bool = True, ground: Optional[float] = None,
-               on_ground: Optional[Callable[[float, float, float], bool]] = None) -> Optional[Dict[str, Any]]:
+               on_ground: Optional[Callable[[float, float, float], bool]] = None, platform: Any = "tiktok", frame: Optional[Frame] = None) -> Optional[Dict[str, Any]]:
     """THE layout of one cartoon scene, a pure function of what the plan says about it.
     scene: {"cast": [character ids in screen order, 1 to 3], "speaker": id, "kind": one of KINDS, "side": "left" | "right" (where a single character or a group stands),
             "heading": str, "points": [str]}  (heading / points only matter for "text" and "title": the characters shrink before the text does)
@@ -401,7 +444,7 @@ def layout_for(scene: Dict[str, Any], aspect: str, captions: bool = True, ground
     -> {"id": "L<no> <shape> <cast> <arrangement>", "no", "arrangement", "scale" (the rung of LADDER used), "figures": [{character, x, ppu, ground, lift, content_side, slot, toward}],
         "content": (x0, y0, x1, y1) | None, "region", "fig_h" (share of H), "band": (top, feet), "repairs": [what was refused on the way], "text_size"}; None when no candidate passes
     (the caller keeps the v1 layout). Every arrangement of the table row is tried; among those that pass every check the best SCORE wins (`score`), so the choice is a pure function of the scene."""
-    fr = _frame(aspect)
+    fr = _frame(aspect, platform, frame)
     cast = [c for c in (scene.get("cast") or []) if c in CH.SIZE][:3]
     if not cast or aspect not in TABLE:
         return None
@@ -409,11 +452,14 @@ def layout_for(scene: Dict[str, Any], aspect: str, captions: bool = True, ground
     speaker = scene.get("speaker") if scene.get("speaker") in cast else cast[0]
     side = "right" if scene.get("side") == "right" else "left"
     top, feet = band(fr, captions, ground)
-    rows = TABLE[aspect][len(cast)]["none" if kind == "none" else "content"]
+    grow = max(1.0, (feet - top) / REF_BAND[aspect]) if aspect in REF_BAND else 1.0
+    rows = [(arr, h * grow) for arr, h in TABLE[aspect][len(cast)]["none" if kind == "none" else "content"]]
+    if scene.get("try_duo") and aspect == "9:16" and len(cast) == 3 and kind != "none":
+        rows.append((TRY_DUO[0], TRY_DUO[1] * grow))
     text = {"heading": scene.get("heading"), "points": scene.get("points")} if kind in ("text", "title") else None
     repairs: List[str] = []
     sides = (side,) if kind == "none" else (side, "left" if side == "right" else "right")       # a backdrop whose ground does not hold the cast at this side: the other side
-    cap = TABLE[aspect][len(cast)]["none"][0][1]
+    cap = TABLE[aspect][len(cast)]["none"][0][1] * grow
     W, H = float(fr.W), float(fr.H)
 
     def score(c: Dict[str, Any], order: int) -> float:
@@ -433,9 +479,9 @@ def layout_for(scene: Dict[str, Any], aspect: str, captions: bool = True, ground
         order = 0
         for arr, fig_h in rows:
             boosts = tuple(b for b in BOOST if fig_h * b <= cap + 1e-9) if (strict and arr == "stack" and text is not None) else ()
-            for sd in (sides if arr in ("beside", "flank", "depth") or (arr == "stack" and len(cast) == 1) else sides[:1]):
+            for sd in (sides if arr in ("beside", "flank", "depth", "duo") or (arr == "stack" and len(cast) == 1) else sides[:1]):
                 for k in boosts + LADDER:
-                    cand = _candidate(fr, arr, fig_h * k, cast, speaker, kind, sd, top, feet)
+                    cand = _candidate(fr, arr, fig_h * k, cast, speaker, kind, sd, top, feet, scene.get("partner"))
                     if cand is None:
                         repairs.append(f"{arr}@{k}:does_not_fit")
                         continue

@@ -448,15 +448,23 @@ def _layout_v2(props: Dict[str, Any], ctx: SceneCtx) -> Optional[Dict[str, Any]]
         else:
             ground = plan["y"] * fr.H
             extra["stage_mode"] = "v2"
-            if bd not in sz_mod.DRAWN:   # (a drawn ground is ground everywhere on its line)
+            if bd not in sz_mod.DRAWN:   # (a drawn ground is ground everywhere under its line)
                 on_ground = lambda x, y, ppu: sz_mod.feet_on_ground(bd, fr.aspect, x / fr.W, min(y / fr.H, 0.9999), sp.foot_half(ppu, fr.aspect))   # noqa: E731
-    scene = {"cast": cast, "speaker": props.get("character"), "kind": "picture" if kind == "media" else kind, "side": props.get("side"), "heading": props.get("heading"), "points": props.get("points")}
-    got = CL.layout_for(scene, fr.aspect, ctx.captions, ground, on_ground)
+    others = [c for c in (props.get("prev_speaker"), props.get("next_speaker")) if c in cast and c != props.get("character")]
+    scene = {"cast": cast, "speaker": props.get("character"), "kind": "picture" if kind == "media" else kind, "side": props.get("side"), "heading": props.get("heading"), "points": props.get("points"),
+             "partner": others[0] if others else None}
+    # The feet stand just above the captions when the backdrop's ground holds them THERE (the stage plan's line was made for the old caption place; a platform with no overlay and one-line
+    # captions leave room under it); if it does not: on the stage plan's own line.
+    got = CL.layout_for(scene, fr.aspect, ctx.captions, None, on_ground, frame=fr) if (ground is not None and ground < CL.feet_line(fr, ctx.captions) - 1.0) else None
+    if got is None:
+        got = CL.layout_for(scene, fr.aspect, ctx.captions, ground, on_ground, frame=fr)
     if got is None:
         return None
     figs = got["figures"]
     me = next((f for f in figs if f["character"] == props.get("character")), figs[0])
     top, feet = got["band"]
+    if any(f.get("off") for f in figs):
+        extra["waiting"] = [f["character"] for f in figs if f.get("off")]
     content = got["content"] or (me["x"], top, me["x"], top)
     out: Dict[str, Any] = {"ppu": got["ppu"], "x": me["x"], "ground": feet, "content": content, "preset": "group" if len(figs) > 1 else "full", "side": "right" if me["content_side"] < 0 else "left", "lift": 0.0,
                            "floor": feet, "layout_id": got["id"], "layout_v": "v2", "fig_h": got["fig_h"], **extra}

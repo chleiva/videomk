@@ -279,3 +279,65 @@ The move between scenes adds one layer resize per moving character for 11 frames
 
 **Tests added**: the portrait targets above, the slots and the card fixed whoever speaks, the move (eased, monotone, exact at both ends, no frame over a fifth of the way, one performance
 for the whole scene), the link step (v2 only; a v1 timeline is untouched), property test extended to `depth`. 148 tests in the file.
+
+## 12. Third pass (1 Dec): the platform's own zones, one-line captions, the third character off stage
+
+**What the platforms publish** (read on 1 Dec 2026 with the fetch tool; all three are guidance for ADS, none publishes numbers for ordinary posts):
+
+| Platform | Source | Top | Bottom | Sides |
+|---|---|---|---|---|
+| YouTube Shorts | Google, "Universal video ad safe zones" (services.google.com/fh/files/misc/universalsafezones-youtube.pdf), official | 288 | 672 | left 48, right 192 |
+| Instagram Reels | Meta Ads Guide (facebook.com/business/ads-guide/update/video/instagram-reels), official | 14 % (269) | 35 % (672) | 6 % (65) each |
+| TikTok | ads.tiktok.com help: "downloadable safe zone files" only, no numbers on the page. Secondary, not official (manypixels.co, measured from TikTok's template): | 240 | 660 | 120 each, 180 button column |
+
+These are LARGER than what the product reserves (bottom 320, right 130, top 310). They are not applied: captions that end 672 units above the bottom would sit in the middle of the
+picture and the stage would lose a fifth of the frame. The assumption "Shorts needs less than TikTok" is not what Google publishes. A decision for the lead; the table is one line of code.
+
+**In code** (`cartoon_layout.PLATFORM_ZONE`, `stage_frame`; v2 timelines only, 9:16 only; every other shape already has its captions a thin margin above the edge):
+
+| Platform of the request | Bottom zone | Right column | Captions end at | Safe band (y) | Band height |
+|---|---|---|---|---|---|
+| tiktok, reels, shorts | 320 | 130 | 1600 | 320 to 1485 | 60.7 % |
+| other (the default), youtube, linkedin, x, instagram_feed | 80 | 0 | 1840 | 320 to 1725 | 73.2 % |
+| v1 (any platform), for comparison | 320 | 130 | 1600 | 320 to 1365 over a backdrop | 54.4 % |
+
+The TOP stays at 320 on every platform: the product's own corner mark sits at y 200 to 308 of every 9:16 video (a final layer, the same for every account). Risk to know: `other` is
+the DEFAULT platform, so a person who chooses nothing and posts to TikTok gets captions under TikTok's own caption. Over a backdrop the feet stand just above the captions when the
+backdrop's ground holds them there, else on the stage plan's line. The table's 9:16 figure heights grow with the band (`REF_BAND`).
+
+**One-line captions** (9:16, v2): a caption page has at most 4 words (it was 7 in two lines), which fits one line at the caption size 58 (the existing shrink-to-fit still guards a rare
+long page). One line gives 77 units back. This changes the captions of the whole v2 9:16 video (shorter pages, changing more often), not only of its cartoon scenes.
+
+**Measured, 9:16, drawn ground** (speaker height / content area, shares of the frame; v1 is the same on every platform):
+
+| Cast, content | v1 | v2 tiktok / reels / shorts | v2 other |
+|---|---|---|---|
+| 1, none | 29.8 % / - | 58.0 % / - | 69.9 % / - |
+| 2, none | 25.7 % / - | 51.3 % / - | 56.5 % / - |
+| 3, none | 24.5 % / - | 33.9 % / - | 38.8 % / - |
+| 1, list | 29.8 % / 18.4 % | 44.6 % / 35.2 % | 53.8 % / 31.3 % |
+| 2, list | 25.7 % / 21.0 % | 39.3 % / 22.3 % (depth) | 39.0 % / 29.8 % (stack) |
+| 3, list | 24.5 % / 24.2 % | 29.0 % / 27.6 % | 40.2 % / 28.7 % |
+| 1, chart | 29.8 % / 18.4 % | 44.6 % / 23.2 % | 45.2 % / 22.8 % |
+| 2, chart | 25.7 % / 21.0 % | 32.3 % / 24.5 % | 39.0 % / 29.8 % |
+| 3, chart | 24.5 % / 24.2 % | 29.0 % / 27.6 % | 35.0 % / 33.5 % |
+| 2, picture | 25.7 % / 21.0 % | 37.5 % / 22.2 % (depth) | 39.0 % / 29.8 % |
+| 3, picture | 24.5 % / 24.2 % | 29.0 % / 27.6 % | 35.0 % / 33.5 % |
+| 1 / 2 / 3, the person's wide photo | 22.4 / 21.3 / 23.0 % / 26.8 % | 24.7 / 24.5 / 24.7 % / 26.8 % | the same (the hero stage's table does not follow the band yet) |
+
+Against the targets (speaker 40 % for two, 34 % for three, content 33 %): on `other` the speaker is met for three and within one point for two, the content reaches 29 to 33.5 %;
+on the three platforms with overlays two characters reach 39 % with content at v1's size, and three stay under (29 %).
+
+**The third character off stage (`duo`): built, looked at, NOT used.** Two on stage as a depth pair, the third waiting wholly outside the frame and coming in with the eased move when
+its turn comes. On the stills and the clip (`docs/cartoon_layout_2026-12-01/duo_rejected_9x16.jpg`) the speaker reaches 37 % with content 25 %, but the one who leaves crosses behind the
+other two on its way out, a member of the conversation is gone from the picture for a whole line, and every change of speaker moves two characters at once. That reads worse than the
+stacked row (29 % / 27.6 % with everyone present), so the row stays. The arrangement is kept in the code behind `try_duo` (not reachable from a plan) with its test.
+
+**Performance, recorded:** unchanged decision: the larger characters cost +24 % a frame in the talk-only portrait two-shot (larger still on `other`, where they are 56 % of the height);
+estimate about USD 0.002 to 0.003 per 60 second video made only of such scenes on the 4 GB arm64 render function, under the assumption that it is three times slower than this machine.
+Not measured on Lambda.
+
+**Not verified in this pass:** captions and characters under a real platform's interface; a catalog backdrop whose ground ends above the new feet line (unit rule only: it falls back to
+the stage plan's line); non-cartoon scenes of a v2 9:16 video with the lower one-line captions (their own boxes are unchanged, only the caption moved). `CARTOON_V2_VERSION` is 2 and
+a v2 chunk hash now carries the platform.
+

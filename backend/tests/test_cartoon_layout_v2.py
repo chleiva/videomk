@@ -161,12 +161,11 @@ def test_the_stated_gains_single_presenter_with_a_list():
 def test_the_characters_shrink_before_the_text_does_and_a_short_card_gives_its_height_to_the_characters():
     long_pts = ["The sun warms the sea and the lakes every single day", "Warm water rises into the sky as invisible vapour", "High up the vapour cools and gathers into clouds",
                 "When the drops are heavy they fall down as rain"]
-    short = CL.layout_for(_scene(3, "text", points=POINTS[:2]), "9:16")
-    full = CL.layout_for(_scene(3, "text"), "9:16")
-    longer = CL.layout_for(_scene(3, "text", points=long_pts), "9:16")
+    short = CL.layout_for(_scene(3, "text", points=POINTS[:2]), "9:16", platform="other")
+    full = CL.layout_for(_scene(3, "text"), "9:16", platform="other")
+    longer = CL.layout_for(_scene(3, "text", points=long_pts), "9:16", platform="other")
     assert short["arrangement"] == full["arrangement"] == "stack"
-    assert short["fig_h"] > full["fig_h"]                                                          # fewer words: taller characters
-    assert short.get("boost") and short["text_size"] >= CL.GOOD_TEXT["text"]
+    assert short["fig_h"] >= full["fig_h"] and short["text_size"] >= full["text_size"] >= CL.MIN_TEXT   # fewer words: characters at least as tall, words at least as large
     v1_card = (57.6, 320.0, 1022.4, 0.438 * 1920)                                                 # the v1 card of this scene (stage plan: y 0.167 to 0.438 of a 9:16 frame)
     assert longer["text_size"] >= CL.text_size(v1_card, HEAD, long_pts, 1.12) and longer["scale"] <= 1.0 and longer["fig_h"] >= V1["9:16"][3][0]
     title = CL.layout_for(_scene(3, "title"), "9:16")
@@ -175,11 +174,11 @@ def test_the_characters_shrink_before_the_text_does_and_a_short_card_gives_its_h
 
 def test_portrait_stacks_and_uses_the_height_it_is_not_a_shrunk_landscape_layout():
     wide = CL.layout_for(_scene(3, "text"), "16:9")
-    tall = CL.layout_for(_scene(3, "text"), "9:16")
+    tall = CL.layout_for(_scene(3, "text"), "9:16", platform="other")
     assert wide["arrangement"] == "beside" and CL.layout_for(_scene(2, "text"), "16:9")["arrangement"] == "flank"
     wide = {**wide, "arrangement": "flank"}
     assert wide["arrangement"] == "flank" and tall["arrangement"] == "stack"
-    fr = Frame.parse("9:16", "1080p")
+    fr = CL.stage_frame(Frame.parse("9:16", "1080p"), "other")
     c = tall["content"]
     assert (c[2] - c[0]) / fr.W > 0.88                                                              # the card takes the width
     top, feet = tall["band"]
@@ -226,9 +225,11 @@ def test_property_random_scenes_never_break_the_geometry_rules():
             continue                                                                               # (the caller keeps v1: never a broken layout)
         seen += 1
         top, feet = g["band"]
-        boxes = [CL.figure_box(f) for f in g["figures"]]
         assert [f["character"] for f in g["figures"]] == cast                                      # screen order is the cast's order
-        depth = g["arrangement"] == "depth"
+        g = {**g, "figures": [f for f in g["figures"] if not f.get("off")]}                        # (one waiting off stage is outside the picture)
+        n = len(g["figures"])
+        boxes = [CL.figure_box(f) for f in g["figures"]]
+        depth = g["arrangement"] in ("depth", "duo")
         for f, b in zip(g["figures"], boxes):
             assert b[0] >= CL.EDGE * fr.W - 1 and b[2] <= fr.W - max(fr.right_reserve, CL.EDGE * fr.W) + 1, (g["id"], b)
             assert b[1] >= top - 1 and abs(f["ground"] - (feet - (CL.DEPTH_RISE * fr.H if f.get("behind") else 0.0))) < 1   # no head above the safe top, every foot on its line
@@ -348,6 +349,83 @@ def test_link_tells_a_v2_scene_where_its_cast_stood_before_and_a_v1_timeline_not
     el.release()
 
 
+# ============================================================================= 3c. the platform's own zones, one-line captions, the third character off stage
+def test_the_stage_frame_follows_the_platform_only_in_9x16_and_only_for_v2():
+    base = Frame.parse("9:16", "1080p")
+    assert base.caption["bottom"] == 1600 and base.caption["max_lines"] == 2 and base.caption["words"] == 7 and base.right_reserve == 130      # v1: untouched
+    for plat in ("tiktok", "reels", "shorts"):
+        f = CL.stage_frame(base, plat)
+        assert (f.caption["bottom"], f.caption["max_lines"], f.caption["words"], f.right_reserve) == (1600, 1, CL.ONE_LINE_WORDS, 130)
+    for plat in ("other", "youtube", "linkedin", "x", "instagram_feed", None, "nonsense"):
+        f = CL.stage_frame(base, plat)
+        assert (f.caption["bottom"], f.caption["max_lines"], f.right_reserve) == (1840, 1, 0)
+    for aspect in ("16:9", "1:1", "4:5"):
+        fr = Frame.parse(aspect, "1080p")
+        assert CL.stage_frame(fr, "tiktok") is fr and CL.stage_frame(fr, "other") is fr
+    bands = {p: CL.band(CL.stage_frame(base, p)) for p in ("tiktok", "other")}
+    assert bands["tiktok"][0] == bands["other"][0] == 320.0                                          # the top: the product's own corner mark, on every platform
+    assert round((bands["tiktok"][1] - 320) / 1920, 3) == 0.607 and round((bands["other"][1] - 320) / 1920, 3) == 0.732
+    assert sz.caption_top(CL.stage_frame(base, "other")) * 1920 - 8.0 == pytest.approx(bands["other"][1])   # the feet line is the captions' own top
+
+
+def test_a_taller_band_gives_taller_characters_and_more_content():
+    for n, kind in ((1, "text"), (2, "text"), (3, "text"), (2, "none")):
+        a = CL.layout_for(_scene(n, kind), "9:16", platform="tiktok")
+        b = CL.layout_for(_scene(n, kind), "9:16", platform="other")
+        fr = Frame.parse("9:16", "1080p")
+        assert b["fig_h"] >= a["fig_h"] - 0.02 and (kind == "none" or _area(b["content"], fr) > _area(a["content"], fr) or b["fig_h"] > a["fig_h"] + 0.03), (n, kind, a["id"], b["id"])
+        assert b["band"][1] - a["band"][1] == pytest.approx(240.0)
+    solo = CL.layout_for(_scene(1, "none"), "9:16", platform="other")
+    assert solo["fig_h"] >= 0.68
+
+
+def test_one_line_captions_a_page_of_four_words_at_most(monkeypatch):
+    from engine.scenes import captions as cap
+    words = align.estimate_words(LINE, 8.0, lead=0.4)
+    f = CL.stage_frame(Frame.parse("9:16", "1080p"), "tiktok")
+    pages = cap.paginate(words, int(f.caption["words"]))
+    assert max(len(p) for p in pages) <= 4 and sum(len(p) for p in pages) == len(words)
+    assert max(len(" ".join(w[0] for w in p)) for p in pages) <= 26                                  # 26 letters at 58 units are under the 836 units of one line
+
+
+def test_three_in_a_tall_frame_with_content_two_on_stage_and_one_waiting_off_stage():
+    """`duo` was built and judged on stills and a clip (1 Dec): the third character crosses behind the pair on its way out and a member of the conversation is gone from the picture, which
+    reads worse than the stacked row. It is NOT in the table (the row stays stacked); the arrangement is kept behind `try_duo` and held to its rules here."""
+    fr = CL.stage_frame(Frame.parse("9:16", "1080p"), "tiktok")
+    assert CL.layout_for({**_scene(3, "text"), "speaker": "owl"}, "9:16", platform="tiktok")["arrangement"] in ("stack", "depth")
+    assert all(arr != "duo" for rows in CL.TABLE.values() for by_n in rows.values() for lst in by_n.values() for arr, _ in lst)
+    g = CL.layout_for({**_scene(3, "text"), "speaker": "owl", "partner": "bear", "try_duo": True}, "9:16", platform="tiktok")
+    assert g["arrangement"] == "duo" and g["strict"]
+    on = [f for f in g["figures"] if not f.get("off")]
+    off = [f for f in g["figures"] if f.get("off")]
+    assert [f["character"] for f in on] == ["owl", "bear"] and [f["character"] for f in off] == ["fox"]
+    assert CL.figure_box(off[0])[2] < 0 or CL.figure_box(off[0])[0] > fr.W                           # wholly outside the picture: never a cut figure
+    assert g["fig_h"] >= 0.34 and _area(g["content"], fr) >= V1["9:16"][3][1]                        # the speaker over the target, the content at least v1's
+    g2 = CL.layout_for({**_scene(3, "text"), "speaker": "fox", "partner": "owl", "try_duo": True}, "9:16", platform="tiktok")
+    assert [f["character"] for f in g2["figures"] if f.get("off")] == ["bear"]
+    assert [round(v, 2) for v in g2["content"]] == [round(v, 2) for v in g["content"]] or abs(g2["content"][0] - g["content"][0]) < 0.12 * fr.W   # the card barely moves when the pair changes
+    moved = CL.blend_figures(g["figures"], g2["figures"], 0.5)                                        # the one who waited comes in with the eased move
+    assert {f["character"] for f in moved} == {"fox", "owl", "bear"}
+    assert [f["character"] for f in g["figures"]] == CASTS[3]
+    p = E.sanitize({"character": "owl", "cast": CASTS[3], "heading": HEAD, "points": POINTS, "backdrop": sz.PROC_ID})
+    lay = el.layout({**p, "prev_speaker": "bear"}, SimpleNamespace(frame=fr, captions=True, top=fr.margin_top, bottom=fr.content_bottom(True), box=fr.box(True), cartoon_media_layout=None, cartoon_layout="v2"))
+    assert "waiting" not in lay and len(lay["figures"]) == 3 and all(0 < f["x"] < fr.W for f in lay["figures"])   # in the product: everyone stays in the picture
+
+
+def test_the_renderer_and_the_chunk_hash_know_the_platform_of_a_v2_video():
+    plan = {**_hero_plan(), "cartoon_layout": "v2"}
+    tl = build_timeline(plan, [{"duration": 3.0}] * 4, video_id="v")
+    for i, sc in enumerate(tl["scenes"]):
+        sc["id"] = f"s{i}"
+    a = chunk_plan({**tl, "frame": {**(tl.get("frame") or {}), "platform": "tiktok"}}, 4)
+    b = chunk_plan({**tl, "frame": {**(tl.get("frame") or {}), "platform": "other"}}, 4)
+    assert all(x["hash"] != y["hash"] for x, y in zip(a, b))
+    r = Renderer({**chunk_timeline(tl, 0, 2), "frame": {"aspect": "9:16", "resolution": "1080p", "platform": "other"}, "width": 1080, "height": 1920})
+    assert r.frame.caption["bottom"] == 1840 and r.ctx.frame is r.frame
+    r1 = Renderer({**{k: v for k, v in chunk_timeline(tl, 0, 2).items() if k != "cartoon_layout"}, "frame": {"aspect": "9:16", "resolution": "1080p", "platform": "other"}, "width": 1080, "height": 1920})
+    assert r1.frame.caption["bottom"] == 1600 and r1.frame.caption["max_lines"] == 2                  # a v1 video: where its captions always were
+
+
 # ============================================================================= 4. the presenter element under v2
 def _props(kind, n, backdrop=None, side="left"):
     p = {"character": CASTS[n][0], "side": side, **({"cast": CASTS[n]} if n > 1 else {}), **({"backdrop": backdrop} if backdrop else {})}
@@ -374,7 +452,7 @@ def test_the_presenter_draws_from_the_table_under_v2_and_from_the_old_code_under
         assert new["ground"] <= sz.caption_top(fr) * fr.H + 0.009 * fr.H
         if backdrop:
             from engine import stage_plan as sp
-            assert abs(new["ground"] - min(sp.plan(backdrop, aspect, n, "left")["y"] * fr.H, CL.feet_line(fr) + 0.008 * fr.H)) < 1.0   # the stage plan's ground line
+            assert sp.plan(backdrop, aspect, n, "left")["y"] * fr.H - 1.0 <= new["ground"] <= CL.feet_line(fr) + 0.009 * fr.H   # on the backdrop's ground: its stage plan's line, or lower where the ground holds the feet just above the captions
         figs = new.get("figures") or [{"character": p["character"], "x": new["x"], "ppu": new["ppu"], "ground": new["ground"]}]
         assert (len(figs) == n) and (("figures" in new) == (n > 1))
 

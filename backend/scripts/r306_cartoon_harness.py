@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """R306 local harness: REAL-engine stills and measurements of every cartoon layout (no model, no network, USD 0).
-Invented content only. usage: backend/scripts/r306_cartoon_harness.py stills|measure  v1|v2  OUTDIR [backdrops]"""
+Invented content only. usage: harness.py stills|measure  v1|v2  OUTDIR"""
 import csv
 import os
 import sys
@@ -22,7 +22,8 @@ from engine.scenes.elements import presenter as el  # noqa: E402
 from cartoon_media_stills import kitchen  # noqa: E402
 
 E = ELEMENTS["presenter"]
-ASPECTS = ("16:9", "9:16", "1:1", "4:5")
+ASPECTS = tuple(os.environ.get("R306_ASPECTS", "16:9,9:16,1:1,4:5").split(","))
+PLATFORM = os.environ.get("R306_PLATFORM", "other")
 TEXT = "Hello! Today we look at how rain is made. First the sun warms the sea, then clouds form, and finally the drops fall. Isn't that great?"
 CASTS = {1: None, 2: ["fox", "owl"], 3: ["fox", "owl", "bear"]}
 BOARD = {"items": [{"id": "a", "kind": "text", "write": "Sun", "say": "sun"}, {"id": "b", "kind": "text", "write": "Cloud", "say": "clouds"},
@@ -74,7 +75,7 @@ def timeline(aspect: str, kind: str, n: int, backdrop: Optional[str], mode: str,
     sc = {"id": "s1", "type": "presenter", "start": 0.0, "duration": dur, "props": props_for(kind, n, backdrop), "words": words}
     scenes = [sc]
     pp.link(scenes, None)
-    tl = {"fps": 30, "width": fr.width, "height": fr.height, "frame": {"aspect": fr.aspect, "resolution": fr.resolution}, "theme": "sunrise", "captions": True, "outro": False,
+    tl = {"fps": 30, "width": fr.width, "height": fr.height, "frame": {"aspect": fr.aspect, "resolution": fr.resolution, "platform": PLATFORM}, "theme": "sunrise", "captions": True, "outro": False,
           "duration": dur, "scenes": scenes, "cartoon_layout": mode}
     return fr, tl, sc
 
@@ -94,6 +95,9 @@ def still(aspect: str, kind: str, n: int, backdrop: Optional[str], mode: str, lt
 
 
 def ctx_for(fr, mode):
+    if mode == "v2":
+        from engine import cartoon_layout as CL
+        fr = CL.stage_frame(fr, PLATFORM)
     kw = {"captions": True, "frame": fr}
     try:
         return SceneCtx(cartoon_layout=mode, **kw)
@@ -105,9 +109,10 @@ def measure(aspect: str, kind: str, n: int, backdrop: Optional[str], mode: str) 
     """Geometry of one layout from the layout function itself (design units -> shares of the frame)."""
     fr = Frame.parse(aspect, "1080p")
     props = props_for(kind, n, backdrop)
+    fr = ctx_for(fr, mode).frame
     lay = el.layout(props, ctx_for(fr, mode))
     W, H = float(fr.W), float(fr.H)
-    figs = lay.get("figures") or [{"character": props["character"], "x": lay["x"], "ppu": lay["ppu"], "ground": lay["ground"]}]
+    figs = [f for f in (lay.get("figures") or [{"character": props["character"], "x": lay["x"], "ppu": lay["ppu"], "ground": lay["ground"]}]) if not f.get("off")]
     cap = (fr.caption["bottom"] - 2 * fr.caption["size"] * 1.32 - 30.0)
     boxes = []
     for f in figs:

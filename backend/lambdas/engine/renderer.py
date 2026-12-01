@@ -92,6 +92,8 @@ class Renderer:
         self.frame = Frame.parse(fr.get("aspect"), fr.get("resolution")) if isinstance(fr, dict) and fr.get("aspect") else Frame.from_size(self.W, self.H)
         self.big = self.frame.scale_factor > 1.0   # 4K: the output is larger than the design canvas
         self.ss = 1 if draft else (SS_4K if self.big else 2)  # draft: no supersampling, half-size output (the downscale antialiases)
+        if cartoon_layout.norm(timeline.get("cartoon_layout")) == "v2":   # R306: the platform's own zones and the one-line captions of a 9:16 video (v2 timelines only)
+            self.frame = cartoon_layout.stage_frame(self.frame, (fr or {}).get("platform") if isinstance(fr, dict) else None)
         self.out_w, self.out_h = output_size(timeline, draft)
         self.fallbacks: Dict[str, Dict[str, Any]] = {}   # scene id -> framed-fallback report (scale, min_text_px, readable), for the preview tooling
         self.theme = get_theme(timeline.get("theme", "midnight"))

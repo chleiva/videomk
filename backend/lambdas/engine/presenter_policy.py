@@ -438,7 +438,7 @@ def inherit_backdrops(scenes: List[Dict[str, Any]]) -> int:
     return n
 
 
-STAGE_KEYS = ("character", "side", "cast", "backdrop", "heading", "points", "chart", "talk", "ratio", "ratios", "photo", "photos", "user_clip", "image_query", "held")   # what decides a scene's layout
+STAGE_KEYS = ("character", "side", "cast", "backdrop", "heading", "points", "chart", "talk", "ratio", "ratios", "photo", "photos", "user_clip", "image_query", "held", "prev_speaker", "next_speaker")   # what decides a scene's layout
 
 
 def link(scenes: List[Dict[str, Any]], media_layout: Optional[str] = None, stage_v2: bool = False) -> int:

@@ -104,7 +104,7 @@ CONVO = [("fox", {"talk": True}, "Hello! Today we look at how rain is made."),
          ("fox", {"heading": "How rain is made", "points": ["The sun warms the sea", "Water rises as vapour", "Clouds form and cool"], "held": True}, "And finally the drops fall. Isn't that great?")]
 
 
-def convo_timeline(aspect, mode, cast=("fox", "owl"), each=3.4, backdrop="ground_floor"):
+def convo_timeline(aspect, mode, cast=("fox", "owl"), each=3.4, backdrop="ground_floor", platform="other"):
     from engine import align, presenter_policy as pp
     from engine.frame import Frame
     fr = Frame.parse(aspect, "1080p")
@@ -113,13 +113,13 @@ def convo_timeline(aspect, mode, cast=("fox", "owl"), each=3.4, backdrop="ground
         props = hz.E.sanitize({"character": who, "cast": list(cast), "backdrop": backdrop, **extra})
         scenes.append({"id": f"s{i}", "type": "presenter", "start": each * i, "duration": each, "props": props, "words": [list(w) for w in align.estimate_words(text, each - 0.7, lead=0.35)]})
     pp.link(scenes, None, **({"stage_v2": True} if mode == "v2" else {}))
-    return fr, {"fps": 30, "width": fr.width, "height": fr.height, "frame": {"aspect": fr.aspect, "resolution": fr.resolution}, "theme": "sunrise", "captions": True, "outro": False,
+    return fr, {"fps": 30, "width": fr.width, "height": fr.height, "frame": {"aspect": fr.aspect, "resolution": fr.resolution, "platform": platform}, "theme": "sunrise", "captions": True, "outro": False,
                 "duration": each * len(scenes), "scenes": scenes, **({"cartoon_layout": "v2"} if mode == "v2" else {})}
 
 
-def convo_clip(aspect, mode, out, scale=0.6667, strip=None):
+def convo_clip(aspect, mode, out, scale=0.6667, strip=None, cast=("fox", "owl"), platform="other"):
     from engine.renderer import Renderer
-    fr, tl = convo_timeline(aspect, mode)
+    fr, tl = convo_timeline(aspect, mode, cast=cast, platform=platform)
     el.release()
     r = Renderer(tl)
     first = r._compose(0.0).convert("RGB")
@@ -144,4 +144,4 @@ def convo_clip(aspect, mode, out, scale=0.6667, strip=None):
 
 
 if __name__ == "__main__" and sys.argv[1] == "convo":
-    convo_clip(sys.argv[2], sys.argv[3], sys.argv[4], strip=sys.argv[5] if len(sys.argv) > 5 else None)
+    convo_clip(sys.argv[2], sys.argv[3], sys.argv[4], strip=(sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] != "-" else None), cast=tuple(sys.argv[6].split(",")) if len(sys.argv) > 6 else ("fox", "owl"), platform=sys.argv[7] if len(sys.argv) > 7 else "other")
