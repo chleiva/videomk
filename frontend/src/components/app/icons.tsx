@@ -31,6 +31,7 @@ const EXTRA: Record<string, ReactNode> = {
   volume: <path {...P} d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />,
   volumeoff: <path {...P} d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" />,
   videoadd: <path {...P} d="M13 6H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zM15 11l5-3v8l-5-3M8 10l3 2-3 2z" />,
+  library: <path {...P} d="M4 8h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM7 5h13a1 1 0 0 1 1 1v11M3 17l4-4 3.5 3.5 2.5-2.5L17 18M8.5 11.5h.01" />,
   upload: <path {...P} d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />,
 };
 export function AIcon({ name, size = 20, className }: { name: string; size?: number; className?: string }) {

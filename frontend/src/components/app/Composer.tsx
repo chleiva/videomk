@@ -926,10 +926,10 @@ export default function Composer() {
             <div className="composer-tools" ref={toolRow}>
               <div className="tool-cluster">
                 {!deckActive && (
-                  <Menu label={t("cx.attach.a11y")} className="tool" triggerClass="icon-btn tool-btn" disabled={listening} trigger={<Icon name="addphoto" size={22} />} align="start"
+                  <Menu variant="attach" label={t("cx.attach.a11y")} className="tool" triggerClass="icon-btn tool-btn" disabled={listening} trigger={<Icon name="addphoto" size={22} />} align="start"
                     items={[
-                      { id: "device", label: t(vcaps ? "cx.menu.computer" : "cx.menu.computer_photos"), disabled: room === 0, detail: room === 0 ? <small>{t("cx.menu.full", { n: attachedN, max: photoMax })}</small> : undefined },
-                      { id: "media", label: t("cx.menu.library"), disabled: room === 0 || !online, detail: room === 0 ? <small>{t("cx.menu.full", { n: attachedN, max: photoMax })}</small> : !online ? <small>{t("cx.menu.offline")}</small> : undefined },
+                      { id: "device", icon: "upload", label: t("cx.menu.upload"), disabled: room === 0, detail: room === 0 ? t("cx.menu.full", { n: attachedN, max: photoMax }) : t(vcaps ? "cx.menu.upload_sub" : "cx.menu.upload_sub_photos") },
+                      { id: "media", icon: "library", label: t("cx.menu.library"), disabled: room === 0 || !online, detail: room === 0 ? t("cx.menu.full", { n: attachedN, max: photoMax }) : !online ? t("cx.menu.offline") : t("cx.menu.library_sub") },
                     ]}
                     onPick={(id) => { if (id === "device") files.current?.click(); else setPicker(true); }} />
                 )}

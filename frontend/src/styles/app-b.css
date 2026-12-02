@@ -368,3 +368,22 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mpend-name { font-weight: 700; overflow-wrap: anywhere; }
 .mpend-why { font-weight: 600; }
 .mpend-count { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
+
+/* R376b: the attach menu (the photo button in Create): two icon rows, a title and one quiet line each. It opens above its button; on a phone it is a bottom sheet (same pattern as .vm-pop). */
+.vm-menu-attach .vm-menu-list { top: auto; bottom: calc(100% + var(--space-2)); width: max-content; min-width: 17rem; max-width: min(22rem, 92vw); padding: var(--space-2); border-radius: var(--radius-card); box-shadow: var(--elev-3); outline: none; }
+.vm-menu-attach .vm-menu-item { display: flex; align-items: center; gap: var(--space-3); min-height: var(--min-touch); padding: var(--space-2) var(--space-3); border-radius: var(--radius-field); outline: none; }
+.vm-menu-attach .vm-menu-item:hover { background: var(--surface-2); }
+.vm-menu-attach .vm-menu-item:focus-visible { background: var(--surface-2); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--focus) 55%, transparent); }
+.vm-menu-attach .vm-menu-item.is-dim .vm-menu-label { color: var(--text-tertiary); }
+.vm-menu-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-field); background: var(--primary-container); color: var(--primary); }
+.vm-menu-attach .vm-menu-item.is-dim .vm-menu-icon { background: var(--surface-2); color: var(--text-tertiary); }
+.vm-menu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
+.vm-menu-attach .vm-menu-label { flex: none; font-weight: 600; line-height: 1.25; }
+.vm-menu-attach .vm-menu-detail { line-height: 1.3; color: var(--text-secondary); }
+.vm-menu-scrim { display: none; }
+@media (max-width: 40rem) {
+  .vm-menu-attach .vm-menu-scrim { display: block; position: fixed; inset: 0; z-index: calc(var(--z-sheet) - 1); background: var(--overlay); }
+  .vm-menu-attach .vm-menu-list { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; min-width: 0; padding: var(--space-3) var(--space-3) calc(var(--space-4) + env(safe-area-inset-bottom)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; animation: vmk-rise var(--dur-sheet) var(--ease); }
+  .vm-menu-attach .vm-menu-list::before { content: ""; display: block; width: 2.25rem; height: 0.25rem; margin: 0 auto var(--space-2); border-radius: var(--radius-pill); background: var(--surface-3); }
+  .vm-menu-attach .vm-menu-item { min-height: 3.5rem; }
+}

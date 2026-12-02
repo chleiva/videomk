@@ -3,11 +3,13 @@ import { renderToStaticMarkup as html } from "react-dom/server";
 import FilmStrip from "./FilmStrip";
 import MediaGrid, { photoLabel } from "./MediaGrid";
 import { parseMaking, stripTiles } from "../../lib/videos";
-import { Menu, Segmented } from "./Menu";
+import { Menu, Segmented, menuTarget } from "./Menu";
 import UploadBanner from "./UploadBanner";
 import { UploadQueue } from "../../lib/upload";
 import type { QueueSummary } from "../../lib/upload";
 import { translate } from "../../lib/i18n";
+import en from "../../i18n/app-create.en.json";
+import es from "../../i18n/app-create.es.json";
 import { lengthLabel } from "../../lib/create";
 import type { Photo } from "../../lib/library";
 
@@ -116,5 +118,32 @@ describe("the film strip of a video being made", () => {
       expect(translate("create.credits_left", l, { n: 1 })).toMatch(/^1 /);
       expect(translate("shell.credits_none", l)).not.toMatch(/0/);   // never a bare zero in the rail
     }
+  });
+});
+
+describe("attach menu (R376b)", () => {
+  const items = [{ id: "device", icon: "upload", label: "Upload", detail: "Photos, videos, presentations" }, { id: "media", icon: "library", label: "VideoMK library", detail: "Your saved media" }];
+  const open = () => html(<Menu defaultOpen variant="attach" label="Add photos, videos or a presentation" trigger={<span>+</span>} items={items} onPick={noop} />);
+  it("is a menu of two menuitems, each with an icon, a short title and one line of text", () => {
+    const m = open();
+    expect(m).toContain('role="menu"'); expect((m.match(/role="menuitem"/g) ?? []).length).toBe(2);
+    expect(m).toContain('aria-haspopup="menu"'); expect(m).toContain('aria-expanded="true"');
+    expect((m.match(/vm-menu-icon/g) ?? []).length).toBe(2);
+    expect(m).toContain("Upload"); expect(m).toContain("Photos, videos, presentations"); expect(m).toContain("Your saved media");
+    expect(m).toContain("vm-menu-scrim");   // phone: bottom sheet
+  });
+  it("arrow keys wrap, Home and End jump, other keys are left alone", () => {
+    expect(menuTarget("ArrowDown", 0, 2)).toBe(1); expect(menuTarget("ArrowDown", 1, 2)).toBe(0);
+    expect(menuTarget("ArrowUp", 0, 2)).toBe(1); expect(menuTarget("Home", 1, 2)).toBe(0); expect(menuTarget("End", 0, 2)).toBe(1);
+    expect(menuTarget("a", 0, 2)).toBeNull(); expect(menuTarget("ArrowDown", 0, 0)).toBeNull();
+  });
+  it("labels are short, one line each, in English and Spanish, and the old long labels are gone", () => {
+    for (const cat of [en, es] as Record<string, string>[]) {
+      for (const k of ["cx.menu.upload", "cx.menu.upload_sub", "cx.menu.upload_sub_photos", "cx.menu.library", "cx.menu.library_sub"]) expect(cat[k], k).toBeTruthy();
+      expect(cat["cx.menu.upload"].length).toBeLessThanOrEqual(12); expect(cat["cx.menu.library"].length).toBeLessThanOrEqual(24);
+      expect(cat["cx.menu.upload_sub"].length).toBeLessThanOrEqual(34);
+      expect(cat["cx.menu.computer"]).toBeUndefined(); expect(cat["cx.menu.computer_photos"]).toBeUndefined();
+    }
+    expect(en["cx.menu.upload"]).toBe("Upload"); expect(en["cx.menu.library"]).toBe("VideoMK library");
   });
 });

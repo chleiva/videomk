@@ -4,7 +4,17 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { AIcon as Icon } from "./icons";
 
-export interface MenuItem { id: string; label: ReactNode; detail?: ReactNode; checked?: boolean; disabled?: boolean; href?: string; danger?: boolean }
+export interface MenuItem { id: string; label: ReactNode; detail?: ReactNode; checked?: boolean; disabled?: boolean; href?: string; danger?: boolean; /** a glyph name (attach variant: shown in a tile before the two text lines) */ icon?: string }
+
+/** Which row an arrow key moves to (wraps round); null for any other key. Pure, so the keyboard rules are testable. */
+export function menuTarget(key: string, current: number, count: number): number | null {
+  if (count <= 0) return null;
+  if (key === "ArrowDown") return (current + 1) % count;
+  if (key === "ArrowUp") return (current - 1 + count) % count;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}
 
 function useDismiss(open: boolean, close: () => void, root: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -16,32 +26,36 @@ function useDismiss(open: boolean, close: () => void, root: React.RefObject<HTML
   }, [open, close, root]);
 }
 
-export function Menu({ label, trigger, items, onPick, align = "start", className = "", triggerClass = "", disabled = false }: { label: string; trigger: ReactNode; items: MenuItem[]; onPick: (id: string) => void; align?: "start" | "end"; className?: string; triggerClass?: string; disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function Menu({ label, trigger, items, onPick, align = "start", className = "", triggerClass = "", disabled = false, variant, defaultOpen = false }: { label: string; trigger: ReactNode; items: MenuItem[]; onPick: (id: string) => void; align?: "start" | "end"; className?: string; triggerClass?: string; disabled?: boolean; /** "attach": icon rows with a title and one line of text; opens above its button, a bottom sheet on a phone */ variant?: "attach"; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const viaKey = useRef(false);   // opened with the keyboard: focus the first row; with a pointer: no row is highlighted
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
   const close = useCallback(() => { setOpen(false); btn.current?.focus(); }, []);
   useDismiss(open, close, root);
-  useEffect(() => { if (open) (list.current?.querySelector<HTMLElement>('[aria-checked="true"]:not([disabled]),[role^="menuitem"]:not([disabled])'))?.focus(); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    if (variant === "attach" && !viaKey.current) { list.current?.focus(); return; }
+    (list.current?.querySelector<HTMLElement>('[aria-checked="true"]:not([disabled]),[role^="menuitem"]:not([disabled])'))?.focus();
+  }, [open, variant]);
   const move = (e: React.KeyboardEvent) => {
     const els = Array.from(list.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])') ?? []);
     const i = els.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "ArrowDown") { e.preventDefault(); els[(i + 1) % els.length]?.focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); els[(i - 1 + els.length) % els.length]?.focus(); }
-    else if (e.key === "Home") { e.preventDefault(); els[0]?.focus(); }
-    else if (e.key === "End") { e.preventDefault(); els[els.length - 1]?.focus(); }
+    const to = menuTarget(e.key, i, els.length);
+    if (to !== null) { e.preventDefault(); els[to]?.focus(); }
     else if (e.key === "Tab") setOpen(false);
   };
   const radio = items.some((i) => i.checked !== undefined);
   return (
-    <div className={`vm-menu ${className}`} ref={root}>
-      <button ref={btn} type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} disabled={disabled} onClick={() => setOpen((v) => !v)}>{trigger}</button>
+    <div className={`vm-menu ${variant ? `vm-menu-${variant}` : ""} ${className}`} ref={root}>
+      <button ref={btn} type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} disabled={disabled} onClick={(e) => { viaKey.current = e.detail === 0; setOpen((v) => !v); }}>{trigger}</button>
+      {open && variant === "attach" && <div className="vm-menu-scrim" aria-hidden="true" onClick={() => setOpen(false)} />}
       {open && (
-        <div id={id} ref={list} role="menu" aria-label={label} className={`vm-menu-list vm-menu-${align}`} onKeyDown={move}>
+        <div id={id} ref={list} role="menu" aria-label={label} tabIndex={variant === "attach" ? -1 : undefined} className={`vm-menu-list vm-menu-${align}`} onKeyDown={move}>
           {items.map((it) => {
-            const body = <>{radio && <span className="vm-menu-check" aria-hidden="true">{it.checked ? <Icon name="check" size={16} /> : null}</span>}<span className="vm-menu-label">{it.label}</span>{it.detail != null && <span className="vm-menu-detail">{it.detail}</span>}</>;
+            const body = <>{it.icon && <span className="vm-menu-icon" aria-hidden="true"><Icon name={it.icon} size={20} /></span>}{radio && <span className="vm-menu-check" aria-hidden="true">{it.checked ? <Icon name="check" size={16} /> : null}</span>}<span className="vm-menu-text"><span className="vm-menu-label">{it.label}</span>{variant === "attach" && it.detail != null && <span className="vm-menu-detail">{it.detail}</span>}</span>{variant !== "attach" && it.detail != null && <span className="vm-menu-detail">{it.detail}</span>}</>;
             const cls = `vm-menu-item ${it.disabled ? "is-dim" : ""} ${it.danger ? "is-danger" : ""}`;
             return it.href && !it.disabled
               ? <a key={it.id} role="menuitem" href={it.href} className={cls} onClick={() => setOpen(false)}>{body}</a>
