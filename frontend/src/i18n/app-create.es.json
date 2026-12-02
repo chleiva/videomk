@@ -152,6 +152,8 @@
  "create.try_prompt_added": "Tu idea está lista.",
  "create.lang_auto": "Automático",
  "create.starting": "Iniciando tu video…",
+ "create.start_slow": "Esto tarda más de lo normal. Puede que tu video ya haya empezado.",
+ "create.check_videos": "Ver mis videos",
  "create.cancel": "Cancelar",
  "create.pill_for_k": "Para",
  "create.pill_look_k": "Estilo",

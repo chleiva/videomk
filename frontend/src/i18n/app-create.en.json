@@ -152,6 +152,8 @@
  "create.try_prompt_added": "Your prompt is ready.",
  "create.lang_auto": "Auto",
  "create.starting": "Starting your video…",
+ "create.start_slow": "This is taking longer than usual. Your video may already have started.",
+ "create.check_videos": "Check my videos",
  "create.cancel": "Cancel",
  "create.pill_for_k": "For",
  "create.pill_look_k": "Look",

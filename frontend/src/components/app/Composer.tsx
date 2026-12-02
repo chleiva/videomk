@@ -1,6 +1,7 @@
 // Create (docs/WEB_REDESIGN_2026.md 6.3): "What should we make?", ONE composer card: prompt, photo / presentation / voice buttons, three pills (made for, length, look), an Options
 // popover for everything else, Create with its price. Everything the server offers comes from capabilities (docs/CREATE_API.md); the AI decides voice, music and pace.
 // Same flow as the apps: request check (kind questions, or a polite "we can't make this") then generate; a retry can never bill twice (same request id).
+import { addLeaveGuard, allowLeave } from "../../lib/leaveGuard";
 import "../../styles/app-b.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { Sheet, Spinner } from "../ui";
@@ -109,6 +110,9 @@ function PlanTag({ plan, t }: { plan: string | null; t: (k: string, p?: Record<s
 }
 /** "Landscape": a shape in the server's words. */
 const shapeName = (id: string, c: Capabilities): string => c.aspects.find((a) => a.id === id)?.label ?? id;
+
+/** How long "Starting your video…" may stay before the page says the video may already be on its way. */
+export const START_SLOW_MS = 45000;
 
 export default function Composer() {
   const { t, locale } = useLocale();
@@ -465,11 +469,16 @@ export default function Composer() {
 
   // the tab asks before it closes only while something is going up or a Create is in flight (never otherwise, and never a question about uploading itself)
   const busyTab = flying || queued || sending;
+  // R368: the server may have started the video even when this page did not move on: after 45 s of "Starting…" say so and offer the list
+  const [slowStart, setSlowStart] = useState(false);
+  useEffect(() => {
+    if (!sending) { setSlowStart(false); return; }
+    const h = setTimeout(() => setSlowStart(true), START_SLOW_MS);
+    return () => clearTimeout(h);
+  }, [sending]);
   useEffect(() => {
     if (!busyTab) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return addLeaveGuard();
   }, [busyTab]);
   // R315: a whole video that cannot be used says why in ONE plain line under the prompt, once (its size or length and the most we take, or the server's own sentence); a lost connection says nothing: the tile and Try again do
   const wholeSaid = useRef(new Set<string>());
@@ -634,6 +643,7 @@ export default function Composer() {
       if (!ready) saveChoices(f);
       rememberPrompt(r.videoId, text);   // the video page shows the sentence that made it
             try { sessionStorage.removeItem(MEDIA_SELECTION); } catch { /* private mode */ }   // the photos were used: My media starts clean
+      allowLeave();   // R368: the video is started; no "Leave site?" guard may stand in the way of this move (a Cancel there left the card on "Starting your video…" for good)
       location.assign(`${APP_PATHS.videos}?started=1`);
     } catch (e) {
       console.error(e);
@@ -859,6 +869,7 @@ export default function Composer() {
           <div className="create-capsule" role="status">
             <Spinner /><span>{sending ? t("create.starting") : queued ? t("cx.queued") : t("create.checking")}</span>
             {!sending && <button type="button" className="btn btn-line btn-sm" onClick={cancelCheck}>{t("create.cancel")}</button>}
+            {sending && slowStart && <span data-testid="start-slow"> {t("create.start_slow")} <a href={APP_PATHS.videos} onClick={() => allowLeave()}>{t("create.check_videos")}</a></span>}
           </div>
         ) : voiceVisible ? (
           <DictationPanel phase={fb.phase as "recording" | "transcribing" | "failed"} engine={voice} meter={meter.current} elapsedS={elapsedS(fb)} remainingS={warningFor(fb).remainingS} warning={warningFor(fb).level} slow={waitState(fb) !== "normal"} t={t}

@@ -1,4 +1,5 @@
 // React binding for lib/videoClips.ts: one uploader per composer, a snapshot the strip renders, a warning before the page closes while a clip is still going up.
+import { addLeaveGuard } from "../../lib/leaveGuard";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { ClipUploader } from "../../lib/videoClips";
 import type { ClipDeps, ClipItem } from "../../lib/videoClips";
@@ -11,9 +12,7 @@ export function useClipUploads(deps: ClipDeps | null): { uploader: ClipUploader 
   const busy = snap.items.some((i) => i.state === "queued" || i.state === "hashing" || i.state === "uploading");
   useEffect(() => {
     if (!busy) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return addLeaveGuard();
   }, [busy]);
   return useMemo(() => ({ uploader: u, items: snap.items }), [u, snap]);
 }

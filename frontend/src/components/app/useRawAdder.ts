@@ -1,4 +1,5 @@
 // React binding for lib/rawVideos.ts: ONE adder per page, a snapshot the tiles render, and a warning before the page closes while files are still going up.
+import { addLeaveGuard } from "../../lib/leaveGuard";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { RawAdder } from "../../lib/rawVideos";
 import type { RawLimits, RawSnapshot } from "../../lib/rawVideos";
@@ -17,9 +18,7 @@ export function useRawAdder(onReady: (items: Photo[]) => Promise<void> | void, l
   const sending = snap.active > 0;
   useEffect(() => {
     if (!sending) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return addLeaveGuard();
   }, [sending]);
   return useMemo(() => ({ adder, snap }), [adder, snap]);
 }

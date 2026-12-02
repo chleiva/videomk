@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { addLeaveGuard } from "../lib/leaveGuard";
 import SceneForm from "./SceneForm";
 import Player from "./Player";
 import { PIcon } from "./PlayerIcons";
@@ -89,9 +90,7 @@ export default function Editor() {
   const hasChanges = ops.length > 0;
   useEffect(() => {
     dirtyRef.current = hasChanges;
-    const warn = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ""; } };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return addLeaveGuard(() => dirtyRef.current);
   }, [hasChanges]);
 
   const errors = useMemo(() => {
