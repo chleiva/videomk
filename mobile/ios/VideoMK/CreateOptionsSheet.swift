@@ -7,9 +7,7 @@ import VideoMKCore
 /// Formats the account cannot use are hidden, not dimmed.
 struct CreateOptionsSheet: View {
     @Bindable var create: CreateModel
-    /// "Presentation to video": a presentation is not a row of the attach menu (that is two words), it is here. Nil where the server does not offer it or one is attached.
-    var onPresentation: (() -> Void)?
-    /// R194: something of the person's own (photos, clips, library items) is attached: "Only use my media" is shown, and the presentation row is not (they exclude each other).
+    /// R194: something of the person's own (photos, clips, library items) is attached: "Only use my media" is shown.
     var ownMediaAttached = false
     /// What is attached decides the sections (the person's own pictures or slides keep a still background, so there is no Background with them).
     var attached = LookRules.Attached.nothing
@@ -30,21 +28,6 @@ struct CreateOptionsSheet: View {
                             .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("ownMediaToggle")
                         Text(tr(ownMediaOnly ? "create.own_media_on" : "create.own_media_off")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
                     }
-                    Divider().overlay(Theme.outline)
-                } else if let onPresentation {
-                    Button(action: onPresentation) {
-                        HStack(spacing: Theme.Space.m) {
-                            Image(systemName: "rectangle.on.rectangle").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tr("create.presentation_row")).font(.role(.body)).foregroundStyle(Theme.text)
-                                Text(tr("create.presentation_row_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.role(.footnote)).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
-                        }
-                        .frame(minHeight: Theme.minTouch).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("deckButton")
                     Divider().overlay(Theme.outline)
                 }
                 if videosAttached {

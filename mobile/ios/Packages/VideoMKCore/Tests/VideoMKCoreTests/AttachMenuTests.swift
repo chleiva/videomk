@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VideoMKCore
 
-// R191/R252: the attach menu on Create is two rows, the phone first; photos and videos from the phone and from the VideoMK library share ONE total (the server's number, 500 at most);
+// R191/R252: the attach menu on Create is three rows (phone, Files, VideoMK library), the phone first; photos and videos from the phone and from the VideoMK library share ONE total (the server's number, 500 at most);
 // a refused request never shows the server's own validation text.
 
 private func spanish<T>(_ body: () throws -> T) rethrows -> T { try Localization.$override.withValue(.es, operation: body) }
@@ -14,9 +14,12 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
 }
 
 @Suite struct AttachMenuTests {
-    @Test func theMenuHasExactlyTwoRowsThePhoneFirst() {
-        #expect(AttachMenu.items == [.fromPhone, .fromVideoMK])
-        #expect(Set(AttachMenu.items.map(\.identifier)).count == 2)
+    @Test func theMenuHasExactlyThreeRowsThePhoneFirstAndFilesIsTheDoorForAPresentation() {
+        #expect(AttachMenu.items == [.fromPhone, .fromFiles, .fromVideoMK])
+        #expect(Set(AttachMenu.items.map(\.identifier)).count == 3)
+        #expect(AttachMenu.Item.fromFiles.identifier == "filesMenuItem")
+        #expect(tr("cx.menu.files") == "Files (photos, videos, presentations)" || Localization.shared.language == .es)
+        spanish { #expect(tr("cx.menu.files") == "Archivos (fotos, videos, presentaciones)") }
     }
 
     @Test func theTwoRowsReadTheSameInEnglishAndSpanish() {

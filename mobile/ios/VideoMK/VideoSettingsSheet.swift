@@ -75,10 +75,8 @@ struct V2SummaryChip: View {
 struct VideoSettingsSheet: View {
     @Bindable var create: CreateModel
     let attached: LookRules.Attached
-    /// Photos or videos of the person's own are attached ("Only use my media" and the presentation row).
+    /// Photos or videos of the person's own are attached ("Only use my media").
     let ownMediaAttached: Bool
-    /// "Presentation to video": nil where the server does not offer it or one is attached.
-    var onPresentation: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -547,21 +545,6 @@ struct VideoSettingsSheet: View {
                             .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("ownMediaToggle")
                         Text(tr(ownMediaOnly ? "create.own_media_on" : "create.own_media_off")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
                     }
-                } else if let onPresentation {
-                    Divider().overlay(Theme.outline)
-                    Button(action: onPresentation) {
-                        HStack(spacing: Theme.Space.m) {
-                            Image(systemName: "rectangle.on.rectangle").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tr("create.presentation_row")).font(.role(.body)).foregroundStyle(Theme.text)
-                                Text(tr("create.presentation_row_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.role(.footnote)).foregroundStyle(Theme.textSecondary).flipsForRightToLeftLayoutDirection(true).accessibilityHidden(true)
-                        }
-                        .frame(minHeight: Theme.minTouch).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("deckButton")
                 }
             }
             // Quality: the server's list; a higher one says "uses more credits" and never a number (R340)

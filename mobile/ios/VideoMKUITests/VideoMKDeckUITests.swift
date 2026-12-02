@@ -40,11 +40,11 @@ final class VideoMKDeckUITests: XCTestCase {
         return launch(spanish: spanish, large: large, env)
     }
 
-    /// R191: a presentation is not in the attach menu (two rows); it is the "Presentation to video" row of the Options sheet, where presentations are on.
+    /// R371: a presentation has no entry of its own anywhere: it is chosen in the attach menu's "Files (photos, videos, presentations)" row (id `filesMenuItem`), together with photos and videos.
     @discardableResult private func openDeckMenu(_ app: XCUIApplication) -> Bool {
-        guard el(app, "moreOptions").waitForExistence(timeout: 15) else { return false }
-        el(app, "moreOptions").tap()
-        return el(app, "deckButton").waitForExistence(timeout: 5)
+        guard el(app, "photoButton").waitForExistence(timeout: 15) else { return false }
+        el(app, "photoButton").tap()
+        return el(app, "filesMenuItem").waitForExistence(timeout: 5)
     }
 
     /// Scrolls (either way) until the element can be tapped: at large text the Create form is several screens tall and the deck card scrolls itself into view.
@@ -90,15 +90,15 @@ final class VideoMKDeckUITests: XCTestCase {
     func testNoPresentationRowWhenTheServerDoesNotSendIt() {
         let app = launch(["VMK_DEBUG_CREATE": "empty"])
         XCTAssertTrue(el(app, "photoButton").waitForExistence(timeout: 15))
-        XCTAssertFalse(el(app, "deckButton").exists, "capabilities.deck is absent: nothing about presentations is shown")
+        XCTAssertFalse(el(app, "deckButton").exists, "R371: there is no separate presentation entry, with or without capabilities.deck")
     }
 
     func testRowAppearsWhenEnabledAndOffersTheFilesPicker() {
         let app = create("ok", file: nil)
-        XCTAssertTrue(openDeckMenu(app), "Options offers a presentation")
-        XCTAssertTrue(el(app, "deckButton").label.hasPrefix("Presentation to video"))
+        XCTAssertTrue(openDeckMenu(app), "the attach menu offers Files, which takes a presentation")
+        XCTAssertTrue(el(app, "filesMenuItem").label.hasPrefix("Files (photos, videos, presentations)"))
         shot(app, "deck-01-row")
-        el(app, "deckButton").tap()
+        el(app, "filesMenuItem").tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), "the Files picker opens")
     }
 
@@ -227,18 +227,9 @@ final class VideoMKDeckUITests: XCTestCase {
         XCTAssertFalse(el(app, "deckVerticalWarning").exists)
     }
 
-    func testChoosingADeckRemovesPhotosAfterAskingAndKeepingThemIsPossible() {
-        var app = create("ok", file: nil, state: "photos")
-        XCTAssertTrue(el(app, "attachCounter").waitForExistence(timeout: 15))
-        XCTAssertTrue(openDeckMenu(app))
-        el(app, "deckButton").tap()
-        XCTAssertTrue(app.alerts["Use a presentation instead?"].waitForExistence(timeout: 5))
-        shot(app, "deck-08-replace-photos")
-        XCTAssertTrue(app.alerts.buttons["Use presentation"].exists, "the destructive choice is offered")
-        app.alerts.buttons["Keep photos"].tap()        // the photos stay
-        XCTAssertTrue(el(app, "attachCounter").exists, "photos stay when the person keeps them")
-        app.terminate()
-        app = create("ok", state: "photos")      // the file is picked: photos are dropped
+    /// R371: choosing a presentation while photos are attached is blocked in plain words (routing is tested in AttachRouteTests; the system Files picker cannot be driven here).
+    func testAPickedDeckRemovesPhotosAndThePhotoPickerAsksBeforeRemovingTheDeck() {
+        let app = create("ok", state: "photos")      // the file is picked: photos are dropped
         XCTAssertTrue(el(app, "deckSummary").waitForExistence(timeout: 30))
         XCTAssertFalse(el(app, "attachCounter").exists, "choosing a deck removed the photos")
         XCTAssertFalse(el(app, "attachedTile").exists)
@@ -276,7 +267,7 @@ final class VideoMKDeckUITests: XCTestCase {
         shot(app, "es-deck-err-deck_encrypted")
         app.terminate()
         app = create("ok", file: nil, spanish: true)
-        XCTAssertTrue(openDeckMenu(app)); XCTAssertTrue(el(app, "deckButton").label.hasPrefix("Presentación a video"))
+        XCTAssertTrue(openDeckMenu(app)); XCTAssertTrue(el(app, "filesMenuItem").label.hasPrefix("Archivos (fotos, videos, presentaciones)"))
         shot(app, "es-deck-01-row")
         app.terminate()
         app = create("uploading", spanish: true); XCTAssertTrue(el(app, "deckUploading").waitForExistence(timeout: 15)); shot(app, "es-deck-03-uploading"); app.terminate()

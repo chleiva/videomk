@@ -16778,40 +16778,6 @@
         }
       }
     },
-    "create.presentation_row" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Presentation to video"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Presentación a video"
-          }
-        }
-      }
-    },
-    "create.presentation_row_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From a PowerPoint or PDF on your phone"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De un PowerPoint o PDF de tu teléfono"
-          }
-        }
-      }
-    },
     "reject.too_many_videos" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22760,6 +22726,176 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sugerida"
+          }
+        }
+      }
+    },
+    "cx.menu.files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files (photos, videos, presentations)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos (fotos, videos, presentaciones)"
+          }
+        }
+      }
+    },
+    "cx.menu.files_hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a PowerPoint or PDF too"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige también un PowerPoint o PDF"
+          }
+        }
+      }
+    },
+    "create.add_any" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add photos, videos or a presentation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar fotos, videos o una presentación"
+          }
+        }
+      }
+    },
+    "deck.one_recognised_a11y" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentation %@ recognised. It becomes its own video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentación %@ reconocida. Será su propio video."
+          }
+        }
+      }
+    },
+    "deck.one_replaced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replaced your presentation with %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reemplazó tu presentación por %@."
+          }
+        }
+      }
+    },
+    "deck.one_mixed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A presentation is its own video. You picked it together with photos or videos: which should we use?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una presentación es su propio video. La elegiste junto con fotos o videos: ¿cuál usamos?"
+          }
+        }
+      }
+    },
+    "deck.one_use_deck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the presentation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar la presentación"
+          }
+        }
+      }
+    },
+    "deck.one_use_media" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the photos and videos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar las fotos y videos"
+          }
+        }
+      }
+    },
+    "deck.one_needs_empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove your photos and videos first, or add the presentation on its own."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quita primero tus fotos y videos, o agrega la presentación sola."
+          }
+        }
+      }
+    },
+    "deck.one_media_with_deck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A presentation is its own video, so photos and videos were not added. Remove the presentation to use them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una presentación es su propio video, así que no se agregaron fotos ni videos. Quita la presentación para usarlos."
           }
         }
       }

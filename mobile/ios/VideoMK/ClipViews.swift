@@ -88,6 +88,18 @@ struct PickerMovieSource: PickedMovieSource, @unchecked Sendable {
     }
 }
 
+/// R371: a video chosen in Files, as the clip road needs it: copied to a private file first, then read and cut exactly like a picked one; the copy is removed.
+struct FileMovieSource: PickedMovieSource, @unchecked Sendable {
+    let url: URL
+    func loadMovie() async throws -> URL { try await loadMovieWithTime().url }
+    func loadMovieWithTime() async throws -> (url: URL, filmed: VideoWhen?) {
+        let staged = try FileMovieStage.copy(url)
+        defer { try? FileManager.default.removeItem(at: staged) }
+        let movie = try await PickedMovie.ingest(staged)
+        return (movie.url, movie.filmed)
+    }
+}
+
 /// The videos of one "From your phone" pick (the picker returns photos and videos together; the photos go the photo way): the tiles appear at once; the picker copies the files one
 /// after the other, each is cut to the server's first seconds and goes up by itself, with no question. Clips and VideoMK library videos share the one total, enforced by `allowance`.
 /// R207: whatever does not go in is said in one plain sentence under the strip (never only to VoiceOver, never nothing).
@@ -99,6 +111,17 @@ struct PickerMovieSource: PickedMovieSource, @unchecked Sendable {
         // R315: where the server takes whole files, a video longer than the light threshold is NOT cut: it goes up whole; a short one keeps the clip road (the road is chosen as each file arrives)
         if let whole = create.whole, create.caps.videoUpload?.wholeFile == true { await whole.start(); await whole.attach(picked, seqs: seqs, clips: create.clips, say: say) }
         else { await VideoPick.attach(picked.map(PickerMovieSource.init), to: create.clips, seqs: seqs, say: say) }
+    }
+}
+
+/// R371: the same for videos chosen in Files (same road choice: whole or clip, same R357 de-duplication, same messages).
+@MainActor func attachFileVideos(_ files: [URL], to create: CreateModel, seqs: [Int?] = []) {
+    guard !files.isEmpty else { return }
+    Haptics.play(.selection)
+    Task {
+        let say: @MainActor (String) -> Void = { message in Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: message); create.photos.say(message) }
+        if let whole = create.whole, create.caps.videoUpload?.wholeFile == true { await whole.start(); await whole.attach(files: files, seqs: seqs, clips: create.clips, say: say) }
+        else { await VideoPick.attach(files.map(FileMovieSource.init), to: create.clips, seqs: seqs, say: say) }
     }
 }
 

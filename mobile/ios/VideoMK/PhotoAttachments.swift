@@ -72,6 +72,29 @@ final class PhotoAttachments {
         if !running { Task { await drain() } }
     }
 
+    /// R371: pictures chosen in Files (not the photo picker): read while the file is open to us, prepared exactly like a picked photo (same JPEG, same metadata rules). What does not fit the one total is left out.
+    func add(files urls: [URL], seqs: [Int?] = []) {
+        let fit = PhotoLimits.fit(selected: urls.count, attached: items.count + libraryCount + videosAttached)
+        let batch = Array(urls.prefix(fit.keep))
+        guard !batch.isEmpty else { return }
+        batchTotal += batch.count; loading += batch.count
+        Task {
+            var unreadable = 0
+            for (i, url) in batch.enumerated() {
+                let raw: Data? = await Task.detached {
+                    let scoped = url.startAccessingSecurityScopedResource(); defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    return try? Data(contentsOf: url)
+                }.value
+                var photo: AttachedPhoto?
+                if let raw { photo = await Self.prepare(raw); photo?.seq = i < seqs.count ? seqs[i] : nil }
+                loading -= 1
+                if let photo, items.count < PhotoLimits.maxPhotos { append(photo) } else if photo == nil { unreadable += 1 }
+            }
+            if loading == 0 { batchTotal = 0 }
+            if unreadable > 0 { photoNotice = [photoNotice, tr("attach.unreadable", unreadable)].compactMap { $0 }.joined(separator: " ") }
+        }
+    }
+
     var remaining: Int { ComposerPhotos.room(phone: items.count + loading + waiting.count, library: libraryCount + videosAttached) }
     var isEmpty: Bool { items.isEmpty && loading == 0 }
     var preparingText: String? { loading > 0 ? tr("attach.preparing", batchTotal - loading + 1, batchTotal) : nil }

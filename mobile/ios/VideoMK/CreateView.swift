@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 import VideoMKCore
 
 /// Create is one sentence (docs/DESIGN_BAR_2026.md, signatures 1 and 2): a caret and "A video about…", examples that type themselves in (until the first
@@ -29,7 +30,8 @@ struct CreateView: View {
     @State private var fingerTask: Task<Void, Never>?
     @State private var waitingForClips = false         // Create was tapped while videos were still being prepared: it goes by itself when they are ready
     @State private var phoneItems: [PhotosPickerItem] = []
-    @State private var pendingPresentation = false      // "Presentation to video" in Options: the file picker opens when the sheet has closed
+    @State private var importerAny = false             // R371: the Files picker of the attach menu (pictures, videos, presentations) rather than the deck-only one ("Choose a different file")
+    @State private var mixedPick: MixedPick?           // R371: a presentation was picked together with photos or videos: which should we use?
     @State private var pendingSource: PhotoSource?     // what to open once a presentation was replaced (after asking)
     @State private var keyboardUp = false
     @State private var keyboardTopY: Double?      // R327: where the keyboard starts (screen points); nil while it is down
@@ -37,6 +39,7 @@ struct CreateView: View {
     @ScaledMetric(relativeTo: .title) private var promptLine = 34.0      // one line of the sentence (the prompt role is the title size)
     @State private var explaining = false              // a tap on the inactive Create: the line says what is missing, for a few seconds
     enum PhotoSource { case phone, library }
+    struct MixedPick: Equatable { let deck: URL; let media: [URL] }
     @State private var flash = false
     @State private var shake: CGFloat = 0
     @State private var showingImporter = false
@@ -223,12 +226,9 @@ struct CreateView: View {
             let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 0
             keyboardTopY = end.minY < screen - 1 ? Double(end.minY) : nil
         }
-        .fileImporter(isPresented: $showingImporter, allowedContentTypes: deckContentTypes(create.caps.deck), allowsMultipleSelection: false) { result in
-            switch result {
-            case .success(let urls): if let url = urls.first { create.pickDeck(url); Haptics.play(.selection) }
-            case .failure(let e): if (e as? CocoaError)?.code != .userCancelled { create.rejectDeck(name: "", problem: .corrupt) }
-            }
-        }
+        .modifier(FilesDoor(showing: $showingImporter, any: $importerAny, mixed: $mixedPick, types: importerAny ? filesContentTypes : deckContentTypes(create.caps.deck),
+                            onFiles: filesPicked, onDeck: { create.pickDeck($0); Haptics.play(.selection) }, onFailure: { any in if any { create.photos.say(tr("attach.unreadable", 1)) } else { create.rejectDeck(name: "", problem: .corrupt) } },
+                            useDeck: { useDeck($0, replaced: create.deck.isActive) }, useMedia: attachFiles))
         .alert(tr("deck.replace_photos.title"), isPresented: $confirmDeckReplace) {      // an alert, not a dialog: on iOS 26 a dialog opened from a sheet showed no way to say no
             Button(tr("deck.replace_photos.confirm"), role: .destructive) { clearAttachedPhotos(); showingImporter = true }
             Button(tr("deck.replace_photos.keep"), role: .cancel) {}
@@ -238,11 +238,10 @@ struct CreateView: View {
             Button(tr("deck.replace_deck.keep"), role: .cancel) {}
         } message: { Text(tr("deck.replace_deck.message")) }
         .onChange(of: create.deck.state, initial: true) { _, _ in create.syncDeck() }
-        .sheet(isPresented: $create.showMore, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
-            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil, ownMediaAttached: ownMediaAttached, attached: attached, videosAttached: videoCount > 0)
+        .sheet(isPresented: $create.showMore) {
+            CreateOptionsSheet(create: create, ownMediaAttached: ownMediaAttached, attached: attached, videosAttached: videoCount > 0)
         }
-        .modifier(V2Hooks(create: create, attached: attached, ownMediaAttached: ownMediaAttached, env: V2Env(own: mediaAttached, video: videoCount > 0), duplicates: duplicatesTotal,
-                          pendingPresentation: $pendingPresentation, startDeckPick: startDeckPick, showDuplicates: showDuplicates))
+        .modifier(V2Hooks(create: create, attached: attached, ownMediaAttached: ownMediaAttached, env: V2Env(own: mediaAttached, video: videoCount > 0), duplicates: duplicatesTotal, showDuplicates: showDuplicates))
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
         .onChange(of: attached, initial: true) { _, a in create.syncLook(attached: a) }
@@ -421,11 +420,11 @@ struct CreateView: View {
 
     /// One attach icon ("Add photos or videos"). It is a native menu of exactly two rows (spec 3.3), in plain words: "From your phone" opens the system picker (photos and videos together),
     /// "From VideoMK library" opens the person's library (photos and videos together). Offline the library row says "Needs a connection"; at the total both rows say "Full: 500 of 500". A row is never hidden.
-    /// A presentation is in Options ("Presentation to video"). No explainer in between.
+    /// R371: the middle row, "Files (photos, videos, presentations)", is the one door for a presentation (no separate entry in Options). No explainer in between.
     private var photoButton: some View {
         Menu { photoMenuItems } label: { IconButtonFace(symbol: "photo.badge.plus") }
             .menuOrder(.fixed)
-            .accessibilityLabel(tr("media.add_photos")).accessibilityValue(CreateAttach.counterText(CreateAttach.counts(attachItems)) ?? "").accessibilityIdentifier("photoButton")
+            .accessibilityLabel(tr("create.add_any")).accessibilityValue(CreateAttach.counterText(CreateAttach.counts(attachItems)) ?? "").accessibilityIdentifier("photoButton")
     }
 
     @ViewBuilder private var photoMenuItems: some View {
@@ -437,6 +436,12 @@ struct CreateView: View {
                     if let why = phoneReason { Text(why) }
                 }
                 .disabled(phoneKinds == .nothing).accessibilityIdentifier(item.identifier)
+            case .fromFiles:
+                Button { openFiles() } label: {
+                    Label(tr(item.titleKey), systemImage: "folder")
+                    if create.deckAvailable { Text(tr("cx.menu.files_hint")) }
+                }
+                .accessibilityIdentifier(item.identifier)
             case .fromVideoMK:
                 Button { open(.library) } label: {
                     Label(tr(item.titleKey), systemImage: "photo.stack")
@@ -480,6 +485,63 @@ struct CreateView: View {
     private func open(_ source: PhotoSource) {
         focused = false
         if AttachRule.photos(deckActive: create.deck.isActive) == .confirm { pendingSource = source; confirmPhotosReplace = true } else { present(source) }
+    }
+
+    // R371: Files (photos, videos, presentations)
+
+    /// Pictures, videos and, where the server offers them, the presentation types (pptx, pdf).
+    private var filesContentTypes: [UTType] { [.image, .movie] + (create.deckAvailable ? deckContentTypes(create.caps.deck) : []) }
+
+    private func openFiles() { focused = false; create.photos.clearNotice(); importerAny = true; showingImporter = true }
+
+    private func isMovie(_ url: URL) -> Bool { UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true }
+
+    /// Each picked file goes where its TYPE says (`AttachRoute.plan`, the same rules as web and Android). Never silent: every refusal is one plain line, shown and announced.
+    private func filesPicked(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let plan = AttachRoute.plan(urls, caps: create.deckAvailable ? create.caps.deck : nil, attached: attachedTotal + create.photos.loading, deckActive: create.deck.isActive,
+                                    name: { $0.lastPathComponent }, mime: { UTType(filenameExtension: $0.pathExtension)?.preferredMIMEType })
+        switch plan {
+        case .media(let files): attachFiles(files)
+        case .deck(let url, let replaced): useDeck(url, replaced: replaced)
+        case .ask(let url, let media): mixedPick = MixedPick(deck: url, media: media)
+        case .blockedByMedia: tell(tr("deck.one_needs_empty"))
+        case .deckBlocksMedia: tell(tr("deck.one_media_with_deck"))
+        }
+    }
+
+    private func tell(_ line: String) { Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: line); create.photos.sayBriefly(line) }
+
+    /// A presentation from Files: the deck flow as before (`pickDeck`), a second one replaces the first.
+    private func useDeck(_ url: URL, replaced: Bool) {
+        create.pickDeck(url); Haptics.play(.selection)
+        let name = DeckFileCheck.displayName(url.lastPathComponent)
+        UIAccessibility.post(notification: .announcement, argument: tr("deck.one_recognised_a11y", name))
+        if replaced { create.photos.sayBriefly(tr("deck.one_replaced", name)) }
+    }
+
+    /// Pictures and videos chosen in Files take the SAME intake as the photo picker: one total (what does not fit is left out, said once), pictures prepared like photos, videos by the whole or clip road
+    /// with the R357 de-duplication, the same plan rules and consents.
+    private func attachFiles(_ files: [URL]) {
+        let room = VideoCap.room(attached: attachedTotal)
+        let seqs = create.nextSeqs(files.count)
+        let kept = Array(zip(files, seqs).prefix(room))
+        let (photos, videos) = AttachMenu.split(kept) { isMovie($0.0) }
+        if !photos.isEmpty { Task { await model.askPhotoMetaFirstTime(); create.photos.add(files: photos.map(\.0), seqs: photos.map { $0.1 }); Haptics.play(.selection) } }
+        if !videos.isEmpty {
+            let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday)
+            if entry != .enabled || create.deck.isActive { let m = VideoClipRules.refusal(entry); Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: m); create.photos.say(m) }
+            else {
+                let clips = videos.map(\.0), places = videos.map { $0.1 }
+                Task { await model.askPhotoMetaFirstTime(); if await model.requestAIConsent() { attachFileVideos(clips, to: create, seqs: places) } }
+            }
+        }
+        if let note = CreateAttach.pickNote(picked: files.count, room: room, platformMax: 0, cap: capNumber, planName: capNumber < PhotoLimits.defaultMaxPhotos ? create.quoteView.result?.limits?.plan : nil) {
+            create.photos.sayBriefly(note); UIAccessibility.post(notification: .announcement, argument: note)
+        } else if !kept.isEmpty {
+            let words = [photos.isEmpty ? nil : tr("cx.count.photos", photos.count), videos.isEmpty ? nil : tr("cx.count.videos", videos.count)].compactMap { $0 }.joined(separator: ", ")
+            UIAccessibility.post(notification: .announcement, argument: tr("cx.announce.added", words))
+        }
     }
 
     private func present(_ source: PhotoSource) { switch source { case .phone: showingPhonePicker = true; case .library: showingLibrary = true } }
@@ -1160,14 +1222,12 @@ private struct V2Hooks: ViewModifier {
     let ownMediaAttached: Bool
     let env: V2Env
     let duplicates: Int
-    @Binding var pendingPresentation: Bool
-    let startDeckPick: () -> Void
     let showDuplicates: (Bool) -> Void
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $create.showSettings, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
-                VideoSettingsSheet(create: create, attached: attached, ownMediaAttached: ownMediaAttached, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showSettings = false } : nil)
+            .sheet(isPresented: $create.showSettings) {
+                VideoSettingsSheet(create: create, attached: attached, ownMediaAttached: ownMediaAttached)
             }
             .onChange(of: env, initial: true) { _, e in create.v2Env = CreateModel.V2Env(ownAttached: e.own, video: e.video) }
             .onChange(of: duplicates) { old, new in showDuplicates(new > old) }
@@ -1202,5 +1262,35 @@ private struct Morph: ViewModifier {
     let namespace: Namespace.ID
     func body(content: Content) -> some View {
         if on { content.matchedGeometryEffect(id: "cta", in: namespace) } else { content }
+    }
+}
+
+
+/// R371: the ONE Files picker of Create and the "which should we use?" question. ONE `.fileImporter` for both doors (two on one view clash): "Files (photos, videos, presentations)" of the attach menu takes
+/// pictures, videos and the presentation types and routes each file BY TYPE (`AttachRoute`); "Choose a different file" on the presentation card takes presentations only.
+private struct FilesDoor: ViewModifier {
+    @Binding var showing: Bool
+    @Binding var any: Bool
+    @Binding var mixed: CreateView.MixedPick?
+    let types: [UTType]
+    let onFiles: ([URL]) -> Void
+    let onDeck: (URL) -> Void
+    let onFailure: (Bool) -> Void
+    let useDeck: (URL) -> Void
+    let useMedia: ([URL]) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .fileImporter(isPresented: $showing, allowedContentTypes: types, allowsMultipleSelection: any) { result in
+                let wasAny = any; any = false
+                switch result {
+                case .success(let urls): if wasAny { onFiles(urls) } else if let url = urls.first { onDeck(url) }
+                case .failure(let e): if (e as? CocoaError)?.code != .userCancelled { onFailure(wasAny) }
+                }
+            }
+            .alert(tr("deck.one_mixed"), isPresented: Binding(get: { mixed != nil }, set: { if !$0 { mixed = nil } })) {      // an alert, not a dialog: two plain choices
+                Button(tr("deck.one_use_deck")) { if let m = mixed { mixed = nil; useDeck(m.deck) } }
+                Button(tr("deck.one_use_media")) { if let m = mixed { mixed = nil; useMedia(m.media) } }
+            }
     }
 }

@@ -28,6 +28,19 @@ final class WholeRoute: @unchecked Sendable {
     }
 }
 
+/// R371: a video chosen in Files is copied (while the file is open to us) into our own temporary folder before it is read, cut or moved.
+enum FileMovieStage {
+    static func copy(_ url: URL) throws -> URL {
+        let scoped = url.startAccessingSecurityScopedResource(); defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("VMKFileStage", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased()
+        let dest = dir.appendingPathComponent("\(UUID().uuidString).\(ext)")
+        try FileManager.default.copyItem(at: url, to: dest)
+        return dest
+    }
+}
+
 /// The phone is too full to take a whole video in.
 struct WholeNoSpace: Error {}
 
@@ -182,6 +195,15 @@ final class WholeVideosModel {
     /// The videos of one pick on Create, in the order chosen, where the server takes whole files. Each is a quiet tile at once; the system hands the files over one after the other (a big one
     /// takes a while, one that is only in iCloud is downloaded first) and each takes its road: whole (this queue) or, a short one, the clip road as before. Nothing is asked.
     func attach(_ picked: [PhotosPickerItem], seqs: [Int?], clips: ClipsModel, say: @MainActor (String) -> Void) async {
+        await attach(loaders: picked.map { item in { try await item.loadTransferable(type: PickedCreateMovie.self) } }, seqs: seqs, clips: clips, say: say)
+    }
+
+    /// R371: the same intake for videos chosen in Files. The file is COPIED to a private temporary file first (the whole road moves its file, and the person's original is never ours to move).
+    func attach(files: [URL], seqs: [Int?], clips: ClipsModel, say: @MainActor (String) -> Void) async {
+        await attach(loaders: files.map { url in { try await Task.detached { try await PickedCreateMovie.ingest(try FileMovieStage.copy(url)) }.value } }, seqs: seqs, clips: clips, say: say)
+    }
+
+    private func attach(loaders picked: [@MainActor () async throws -> PickedCreateMovie?], seqs: [Int?], clips: ClipsModel, say: @MainActor (String) -> Void) async {
         guard !picked.isEmpty else { return }
         WholeRoute.shared.set(caps: clips.caps, clipRoom: clips.allowance)
         let marks = picked.indices.map { Arrival(id: "arriving-" + UUID().uuidString, seq: $0 < seqs.count ? seqs[$0] : nil) }
@@ -189,10 +211,10 @@ final class WholeVideosModel {
         let dates = PhotoMetaSettings.dates()
         var unreadable = 0, noSpace = false
         var whole: [RawItem] = []
-        for (item, mark) in zip(picked, marks) {
+        for (load, mark) in zip(picked, marks) {
             defer { arriving.removeAll { $0.id == mark.id } }
             let movie: PickedCreateMovie
-            do { guard let m = try await item.loadTransferable(type: PickedCreateMovie.self) else { unreadable += 1; continue }; movie = m }
+            do { guard let m = try await load() else { unreadable += 1; continue }; movie = m }
             catch is WholeNoSpace { noSpace = true; continue }
             catch let e as PickedMovieError { let line = ClipFailure(e.problem).body(); say(line); continue }
             catch { if !WholeRules.hasRoom(freeBytes: WholeDisk.free()) { noSpace = true } else { unreadable += 1 }; continue }
