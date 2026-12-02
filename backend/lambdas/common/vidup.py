@@ -539,14 +539,25 @@ def _taken_fields(rec: Dict[str, Any]) -> Dict[str, Any]:
     return {"taken": st["at"], "taken_src": st["src"], **({"taken_tz": st["tz"]} if st["tz"] else {}), **({"taken_prec": st["prec"]} if st["prec"] != "second" else {}), **({"taken_utc": True} if st["utc"] else {})}
 
 
-def assets_for_plan(recs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _hinted(text: str, prompt: str) -> str:
+    """R380: a clip's transcript (OpenAI gpt-transcribe text, made when the file was added, before any request existed) corrected against the term hints of THIS video's typed request. Free, deterministic, never raises."""
+    if not prompt or not text:
+        return text
+    try:
+        from lv import stt_hints
+        return stt_hints.fix_text(text, prompt)[0]
+    except Exception:   # noqa: BLE001
+        return text
+
+
+def assets_for_plan(recs: List[Dict[str, Any]], prompt: str = "") -> List[Dict[str, Any]]:
     """What the launcher passes the planning step for each clip (small: ids, the key in the video's own folder, metadata, the description). `V1`, `V2`, ... in order."""
     out = []
     for n, rec in enumerate(recs, start=1):
         lines, at = sample_lines([clean_line(x, 110) for x in (rec.get("lines") or [])])
         out.append({"id": f"V{n}", "clip": rec.get("clip_id") or rec.get("id"), "w": int(rec["w"]), "h": int(rec["h"]), "duration": float(rec["duration"]), "audio": bool(rec.get("audio_used")),
                     "key": rec.get("asset_key"), "audio_key": rec.get("asset_audio_key"), "lines": lines, **({"line_at": at} if at != list(range(1, len(lines) + 1)) else {}),
-                    "summary": clean_line(rec.get("summary"), 160), "speech": clean_line(rec.get("transcript"), 400) if rec.get("audio_used") else "",
+                    "summary": clean_line(rec.get("summary"), 160), "speech": _hinted(clean_line(rec.get("transcript"), 400), prompt) if rec.get("audio_used") else "",
                     **({"where": str(rec["pl"])[:80]} if rec.get("pl") else {}),   # R352: the place the phone sent (named, never coordinates)
                     **_taken_fields(rec)})   # R254 / R296: when the clip was filmed (and from which source), so the story can place it among dated photos
     return out

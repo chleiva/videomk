@@ -574,7 +574,7 @@ def r_taken_known(recs: List[Dict[str, Any]]) -> bool:
     return all(r.get("taken") for r in recs if r.get("src_lib"))
 
 
-def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc: str, prompt: str = "") -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     """(an error response or None, the cost fields for the video record). Every id must be a READY clip of THIS account; its normalised copy (and sound, when it is used) is copied
     into the video's own assets, so the engine reads only its own bucket. `options['video_assets']` becomes what the planner is given (ids V1.., size, length, description). The
     clips' analysis cost (c_vidup) is charged to the first video that uses each clip."""
@@ -621,7 +621,7 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
     for rec, won in zip(recs, claimed):
         if won:
             usd += vidup.clip_cost(rec)
-    options["video_assets"] = vidup.assets_for_plan(recs)
+    options["video_assets"] = vidup.assets_for_plan(recs, prompt)   # R380: the clip transcripts are corrected against the typed request here (the earliest step where clip and request meet)
     vidup.spill_assets(options, f"{pfx}video_assets.json", lambda key, text: _s3.put_object(Bucket=os.environ["ASSETS_BUCKET"], Key=key, Body=text.encode("utf-8"), ContentType="application/json"))   # many clips: the planner's data waits in S3 (workflow input and stored request stay small)
     return None, {"c_vidup": Decimal(str(round(usd, 6))), "vidup_ids": ids, "cost_usd": Decimal(str(round(usd, 6)))}
 
@@ -996,7 +996,7 @@ def handler(event: Dict[str, Any], context: Any):
         usage.release_recent(user_id, fingerprint)
         return json_response(500, {"message": i18n.t("create.photo_prepare", loc)})
 
-    bad_clip, vid_extra = bring_video_clips(user_id, video_id, options, loc)   # after the duplicate claim: the copies' keys name this video
+    bad_clip, vid_extra = bring_video_clips(user_id, video_id, options, loc, prompt)   # after the duplicate claim: the copies' keys name this video
     if bad_clip:
         plans.log_clip_refusal("sf_launcher.bring_video_clips", _body_code(bad_clip), user=user_id, status=bad_clip.get("statusCode"))
         usage.release_recent(user_id, fingerprint)
