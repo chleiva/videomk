@@ -242,6 +242,8 @@ struct TemplateNoteLine: View {
 /// Everything the Create dock shows about templates except the gallery: the strip, the dashed slot tiles, what is missing, the server's note, a refusal and the one suggestion (600 ms after typing stops).
 /// `offeredLink`: the quiet "Start from a template" link may be drawn (not while the screen is locked or a deck is being read).
 struct TemplateDock: View {
+    /// The dock level (1 everything ... 4 the least): the strip, what is missing and a refusal stay at every level; the dashed tiles go at 4.
+    let level: Int
     @Bindable var create: CreateModel
     let offeredLink: Bool
     let uploading: Bool
@@ -256,7 +258,7 @@ struct TemplateDock: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 if let item {
                     TemplateStrip(item: item, experimental: ExperimentalRules.label(create.caps.experimentalLooks), onChange: onChange, onRemove: { Haptics.play(.selection); create.removeTemplate() })
-                    TemplateSlotTiles(slots: create.templateEmptySlots, onAdd: onAdd)
+                    if level <= 3 { TemplateSlotTiles(slots: create.templateEmptySlots, onAdd: onAdd) }
                     if let b = create.templateBlock { TemplateNoteLine(text: TemplateWords.blockLine(b), id: "tplBlock") }
                     if let note = create.quoteView.result?.template?.line ?? create.templateNote { TemplateNoteLine(text: note, id: "tplNote") }
                 }

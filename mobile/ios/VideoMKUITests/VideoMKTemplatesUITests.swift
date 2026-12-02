@@ -89,7 +89,7 @@ final class VideoMKTemplatesUITests: XCTestCase {
         XCTAssertTrue(chg.exists)
         // Change this opens the one settings sheet
         let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tplChg-'")).firstMatch
-        if first.exists { first.tap(); XCTAssertTrue(el(app, "videoSettingsSheet").waitForExistence(timeout: 5)); XCTAssertTrue(el(app, "tplTop").waitForExistence(timeout: 5), "Started from … on top of the sheet"); el(app, "videoSettingsDone").tap() }
+        if first.exists { first.tap(); XCTAssertTrue(el(app, "videoSettingsSheet").waitForExistence(timeout: 5)); XCTAssertTrue(el(app, "tplTop").waitForExistence(timeout: 5), "Started from … on top of the sheet"); app.buttons["Done"].firstMatch.tap() }
         el(app, "tplRemove").tap()
         XCTAssertFalse(el(app, "tplStrip").waitForExistence(timeout: 2))
         XCTAssertTrue(el(app, "tplStart").waitForExistence(timeout: 5), "the link is back")
@@ -99,8 +99,8 @@ final class VideoMKTemplatesUITests: XCTestCase {
         let app = launch()
         ready(app)
         chooseFromGallery(app, "lightboard")
-        XCTAssertTrue(el(app, "tplSlot-video").waitForExistence(timeout: 5), "A video of you talking")
-        XCTAssertTrue(el(app, "tplBlock").exists, "what is missing, with no charge")
+        XCTAssertTrue(el(app, "tplBlock").waitForExistence(timeout: 5), "what is missing, with no charge")
+        XCTAssertTrue(el(app, "tplBlock").label.contains("A video of you talking") || el(app, "tplBlock").label.contains("Un vídeo tuyo"), "it says which: \(el(app, "tplBlock").label)")
         el(app, "sendButton").tap()
         XCTAssertTrue(el(app, "tplStrip").exists, "Create did not start anything")
         XCTAssertFalse(el(app, "checkingCancel").isHittable)
@@ -110,14 +110,14 @@ final class VideoMKTemplatesUITests: XCTestCase {
 
     func testPolishTrimAndSoftenAreOffExperimentalAndOnlyWithARecording() {
         // no recording: the rows are not there
-        let none = launch(templates: false)
+        let none = launch(templates: true)
         ready(none)
         el(none, "summaryChip").tap()
         XCTAssertTrue(el(none, "videoSettingsSheet").waitForExistence(timeout: 5))
         XCTAssertFalse(el(none, "v2Polish").exists); XCTAssertFalse(el(none, "v2Soften").exists)
         none.terminate()
 
-        let app = launch(templates: false, video: true)
+        let app = launch(templates: true, video: true)
         ready(app)
         el(app, "summaryChip").tap()
         let polish = el(app, "v2Polish")

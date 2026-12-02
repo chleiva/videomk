@@ -794,7 +794,7 @@ struct CreateView: View {
                 Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("duplicatesNote").transition(.opacity)
             }
             if level <= 3, showsSuggestionRow { suggestionRow }
-            if level <= 3 { TemplateDock(create: create, offeredLink: !locked && !form.hasDeck && !create.deck.isActive, uploading: attachBusy, onAdd: addForSlot, onChange: changeThis) }      // Templates (R387): nothing is drawn unless the server lists them
+            TemplateDock(level: level, create: create, offeredLink: !locked && !form.hasDeck && !create.deck.isActive, uploading: attachBusy, onAdd: addForSlot, onChange: changeThis)      // Templates (R387): nothing is drawn unless the server lists them; the strip and what is missing stay at every level
             if level <= 1 { calmLine; estimateLine }
             statusLine(s)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
