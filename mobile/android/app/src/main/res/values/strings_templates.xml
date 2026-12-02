@@ -75,7 +75,7 @@
     <string name="tpl_val_off">Off</string>
     <string name="tpl_val_on">On</string>
     <string name="tpl_val_polished">Your own, polished</string>
-    <string name="tpl_optional"> (optional)</string>
+    <string name="tpl_slot_optional">%1$s (optional)</string>
     <string name="tpl_row_a11y">%1$s: %2$s</string>
     <string name="tpl_name_exp_a11y">%1$s, %2$s</string>
     <string name="v2_polish_title">Polish my voice</string>

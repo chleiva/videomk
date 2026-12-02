@@ -479,10 +479,10 @@ private fun RecordingSection(composer: ComposerViewModel, own: Boolean) {
         }
         composer.quoteView.result?.editNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2EditNote")) }   // R364: the server's plain line (e.g. the cut-out needs the split layout)
         VmkGroup(onSheet = true) { VmkRow(caps.v2.splitLabel() ?: stringResource(R.string.v2_split), Modifier.testTag("v2Split"), icon = Sym.Movie, checked = o.v2.split, onCheckedChange = { composer.setV2(o.v2.copy(split = it)) }) }
-        // R392: "Soften skin" (Experimental, free, default off): only with the person's own recording and where the server lists it
-        if (composer.softenShown) VmkGroup(onSheet = true) {
-            ExperimentalSwitchRow(stringResource(R.string.v2_soften_title), stringResource(R.string.v2_soften_hint), o.v2.soften, { composer.setSoften(it) }, "v2Soften", experimental = ExperimentalRules.label(caps.experimentalLooks), icon = Sym.AutoAwesome)
-        }
+    }
+    // R392: "Soften skin" (Experimental, free, default off): with the person's own recording, whatever the look, where the server lists it
+    if (composer.softenShown) VmkGroup(onSheet = true) {
+        ExperimentalSwitchRow(stringResource(R.string.v2_soften_title), stringResource(R.string.v2_soften_hint), o.v2.soften, { composer.setSoften(it) }, "v2Soften", experimental = ExperimentalRules.label(caps.experimentalLooks), icon = Sym.AutoAwesome)
     }
 }
 

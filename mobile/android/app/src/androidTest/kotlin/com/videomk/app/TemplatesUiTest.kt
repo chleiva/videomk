@@ -45,7 +45,12 @@ class TemplatesUiTest {
     }
     @After fun tearDown() { flag("fake_templates", null); flag("fake_looks", null); Ui.context.getSharedPreferences("videomk_dev", 0).edit().putBoolean("create_settings_v2", false).commit() }
 
-    private fun open() { Ui.launch(signedIn = true, tokens = fakeToken() to "", createV2 = true); Ui.openCreate(); Ui.require("sendButton"); Thread.sleep(800) }
+    private fun open() {
+        File(files, "create_draft").deleteRecursively()   // a recording a test attached is a draft: never carried into the next test
+        Ui.launch(signedIn = true, tokens = fakeToken() to "", createV2 = true); Ui.openCreate(); Ui.require("sendButton"); Thread.sleep(800)
+        Ui.find("draftStartNew", 1_500)?.click()   // a draft left earlier is offered: start new
+        Thread.sleep(500)
+    }
     private fun composer(): ComposerViewModel {
         var vm: ComposerViewModel? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -56,32 +61,41 @@ class TemplatesUiTest {
     }
     /** The person attached a recording of themselves (a video from My media): the rows that need one appear. */
     private fun attachRecording() {
+        val vm = composer()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            composer().library.add(MediaPhoto(id = "v1", taken = null, added = "2026-12-02", place = null, w = 1920, h = 1080, bytes = 1_000_000, thumbUrl = null, kind = MediaKind.Video, duration = 45.0, hasAudio = true, sound = true))
+            vm.library.add(MediaPhoto(id = "v1", taken = null, added = "2026-12-02", place = null, w = 1920, h = 1080, bytes = 1_000_000, thumbUrl = null, kind = MediaKind.Video, duration = 45.0, hasAudio = true, sound = true))
         }
         Thread.sleep(600)
+    }
+    /** The dock reflows while the keyboard comes up, so a tap can land a moment early: tap again until [then] appears. */
+    private fun tap(tag: String, then: String) {
+        repeat(4) {
+            Ui.find(tag, if (it == 0) 15_000 else 1_500)?.click()
+            if (Ui.find(then, 8_000) != null) { Thread.sleep(1_000); return }   // a sheet is still sliding in: a tap now would land on its scrim
+        }
+        shot("FAIL-" + tag); Ui.require(then)
     }
     private fun text(tag: String) = Ui.require(tag).let { listOf(it) + it.children }.firstNotNullOfOrNull { it.text?.takeIf { t -> t.isNotEmpty() } }.orEmpty()
 
     @Test fun theGalleryOpensFromTheQuietLinkChoosesATemplateAndRemovingItGivesBackAPlainCreate() {
         open()
-        Ui.require("tplStart").click(); Ui.require("tplSheet"); Ui.require("tplCard-lightboard"); Ui.require("tplCard-family_trip"); Ui.require("tplCard-slides"); Ui.require("tplCard-explainer")
+        tap("tplStart", "tplSheet"); Ui.require("tplCard-lightboard"); if (Ui.context.resources.configuration.fontScale < 1.5f) { Ui.require("tplCard-family_trip"); Ui.require("tplCard-slides"); Ui.require("tplCard-explainer") }   // at the largest text the cards are one column and scroll
         assertFalse("gated templates stay hidden", Ui.has("tplCard-quick_tips") || Ui.has("tplCard-promo"))
         shot("01-gallery")
-        Ui.require("tplCard-lightboard").click(); Ui.require("tplDetail"); Ui.require("tplNeeds"); Ui.require("tplSets"); shot("02-detail")
-        Ui.require("tplUse").click(); Ui.waitGone("tplSheet", 5_000)
-        Ui.require("tplStrip"); Ui.require("tplSlot-video"); Ui.require("tplChg-sketch_style"); Ui.require("tplChg-cutout")
-        assertTrue(text("summaryText").startsWith("Talking head on black"))
+        tap("tplCard-lightboard", "tplDetail"); Ui.require("tplNeeds"); Ui.require("tplSets"); shot("02-detail")
+        tap("tplUse", "tplStrip")
+        Ui.require("tplStrip"); shot("03-chosen"); Ui.require("tplSlot-video"); Ui.require("tplChg-sketch_style"); Ui.require("tplChg-cutout")
+        assertEquals("lightboard", composer().templateItem?.id)
         assertEquals("lightboard", composer().options.template?.id); assertEquals(emptyList<String>(), composer().options.template?.touched)
         shot("03-chosen")
-        Ui.require("tplRemove").click(); Thread.sleep(500)
-        assertFalse(Ui.has("tplStrip")); assertEquals(null, composer().options.template); assertTrue(Ui.has("tplStart"))
+        Ui.require("tplRemove").click(); Thread.sleep(500); shot("03b-removed")
+        assertTrue("the strip is gone", Ui.waitGone("tplStrip", 4_000)); assertEquals(null, composer().options.template); assertNotNull("the quiet link is back", Ui.find("tplStart", 4_000))
     }
 
     @Test fun changeThisOpensTheSheetAtItsRowAndWhatThePersonChangesIsTheOnlyThingSent() {
         open(); attachRecording()
-        Ui.require("tplStart").click(); Ui.require("tplCard-lightboard").click(); Ui.require("tplUse").click(); Ui.waitGone("tplSheet", 5_000)
-        Ui.require("tplChg-cutout").click(); Ui.require("videoSettingsSheet"); Ui.require("tplTop")
+        tap("tplStart", "tplSheet"); tap("tplCard-lightboard", "tplDetail"); tap("tplUse", "tplStrip")
+        tap("tplChg-cutout", "videoSettingsSheet"); Ui.require("tplTop")
         Thread.sleep(900); Ui.require("v2Cutout-key").click(); Thread.sleep(400)
         assertEquals(listOf("cutout"), composer().options.template?.touched)
         shot("04-change-this")
@@ -91,11 +105,11 @@ class TemplatesUiTest {
 
     @Test fun polishWithItsSubSwitchAndSoftenAreOffByDefaultExperimentalAndOnlyWithARecording() {
         open()
-        Ui.require("summaryChip").click(); Ui.require("videoSettingsSheet")
+        tap("summaryChip", "videoSettingsSheet")
         assertFalse("no polish and no soften without a recording", Ui.has("v2Polish") || Ui.has("v2Soften"))
         Ui.require("videoSettingsDone").click(); Ui.waitGone("videoSettingsSheet", 4_000)
         attachRecording()
-        Ui.require("summaryChip").click(); Ui.require("videoSettingsSheet")
+        tap("summaryChip", "videoSettingsSheet")
         Ui.require("jump-sound").click(); Thread.sleep(700)
         val polish = Ui.require("v2Polish"); assertTrue(polish.visibleBounds.height() >= 48 * Ui.context.resources.displayMetrics.density - 2)
         assertFalse("off by default", composer().options.v2.polish); assertFalse("the sub-switch only while polish is on", Ui.has("v2Tighten"))
@@ -104,7 +118,7 @@ class TemplatesUiTest {
         Ui.require("v2Tighten"); shot("05-polish-on")
         Ui.require("v2Tighten").click(); Thread.sleep(300); assertTrue(composer().options.v2.tighten)
         Ui.require("v2Polish").click(); Thread.sleep(400); assertFalse(Ui.has("v2Tighten")); assertFalse("turning polish off turns trim off", composer().options.v2.tighten)
-        Ui.require("jump-recording").click(); Thread.sleep(700)
+        Ui.require("jump-recording").click(); Thread.sleep(900); shot("05b-recording-section")
         assertFalse("soften is off by default", composer().options.v2.soften); Ui.require("v2Soften").click(); Thread.sleep(300)
         assertTrue(composer().options.v2.soften); shot("06-soften-on")
     }

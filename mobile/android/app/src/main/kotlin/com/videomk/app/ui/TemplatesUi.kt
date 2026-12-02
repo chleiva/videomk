@@ -175,21 +175,20 @@ internal fun TemplateStrip(item: TplItem, experimental: String, onChange: (Strin
     Column(modifier.fillMaxWidth().clip(shape).background(Vmk.colors.surface).padding(horizontal = Vmk.space.l, vertical = Vmk.space.s).testTag("tplStrip"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             Sparkle(size = 16.dp)
-            Row(Modifier.weight(1f).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-                Text(stringResource(R.string.tpl_started_from, item.name), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, modifier = Modifier.weight(1f, fill = false))
+            FlowRow(Modifier.weight(1f).semantics(mergeDescendants = true) { }, itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                Text(stringResource(R.string.tpl_started_from, item.name), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
                 if (item.experimental) ExperimentalTag(experimental)
             }
-            TextAction(stringResource(R.string.tpl_remove), onRemove, Modifier.testTag("tplRemove"))
         }
-        if (item.changeable.isNotEmpty()) {
-            val change = stringResource(R.string.tpl_change_this)
-            FlowRow(Modifier.fillMaxWidth().testTag("tplChange"), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-                Text(change, style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textSecondary)
-                for (f in item.changeable) {
-                    val label = templateFieldLabel(f)
-                    FixChip(label, stringResource(R.string.tpl_change_row_a11y, label), Modifier.testTag("tplChg-$f")) { onChange(f) }
-                }
+        // "Change this" with at most three rows, then the way out: nothing squeezes the name above, a row wraps at large text
+        val change = stringResource(R.string.tpl_change_this)
+        FlowRow(Modifier.fillMaxWidth().testTag("tplChange"), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+            if (item.changeable.isNotEmpty()) Text(change, style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textSecondary)
+            for (f in item.changeable) {
+                val label = templateFieldLabel(f)
+                FixChip(label, stringResource(R.string.tpl_change_row_a11y, label), Modifier.testTag("tplChg-$f")) { onChange(f) }
             }
+            TextAction(stringResource(R.string.tpl_remove), onRemove, Modifier.testTag("tplRemove"))
         }
     }
 }
@@ -303,8 +302,8 @@ private fun TemplateCard(item: TplItem, experimental: String, modifier: Modifier
     ) {
         TemplateArt(item, Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(Vmk.radii.thumb)))
         Column(Modifier.clearAndSetSemantics { }.padding(horizontal = Vmk.space.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-                Text(item.name, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(item.name, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
                 if (item.experimental) ExperimentalTag(experimental)
             }
             Text(item.promise, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -328,9 +327,10 @@ private fun TemplateDetail(item: TplItem, experimental: String, aspectName: (Str
             Text(item.promise, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, modifier = Modifier.weight(1f, fill = false))
             if (item.experimental) ExperimentalTag(experimental)
         }
+        PrimaryButton(stringResource(R.string.tpl_use), onUse, Modifier.testTag("tplUse"))
         Overline(stringResource(R.string.tpl_you_need))
         Column(Modifier.testTag("tplNeeds"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
-            for (s in item.slots.filter { it.kind != "number" }) Text("• " + s.label + if (s.required) "" else stringResource(R.string.tpl_optional), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
+            for (s in item.slots.filter { it.kind != "number" }) Text("• " + if (s.required) s.label else stringResource(R.string.tpl_slot_optional, s.label), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
         }
         if (rows.isNotEmpty()) {
             Overline(stringResource(R.string.tpl_it_sets))
@@ -349,7 +349,6 @@ private fun TemplateDetail(item: TplItem, experimental: String, aspectName: (Str
             Overline(stringResource(R.string.tpl_example))
             Text("“${item.scaffold}”", style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("tplExample"))
         }
-        PrimaryButton(stringResource(R.string.tpl_use), onUse, Modifier.testTag("tplUse"))
         TonalButton(stringResource(R.string.tpl_cancel), onCancel, Modifier.fillMaxWidth().testTag("tplCancel"), fill = true)
     }
 }

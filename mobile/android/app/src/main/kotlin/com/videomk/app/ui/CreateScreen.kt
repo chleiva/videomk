@@ -692,7 +692,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             attachedArea()
                             // templates: only where the server lists them (then this is empty and nothing is drawn): the strip, the dashed slot tiles, what is missing, the one suggestion, the quiet link
                             if (composer.templatesCaps != null) TemplateDock(
-                                composer, offeredLink = !imeOpen && !deckState.attached, onOpenGallery = { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); templateSheet = true },
+                                composer, offeredLink = !deckState.attached, onOpenGallery = { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); templateSheet = true },
                                 onAddMedia = { photoMenu = true }, onChange = { f -> composer.templateJump = com.videomk.app.core.TemplateRules.sectionOf(f); focusManager.clearFocus(); v2Sheet = true },
                                 modifier = Modifier.then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier),
                             )
