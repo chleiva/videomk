@@ -188,3 +188,21 @@ describe("settings sheet: Polish my voice (R378)", () => {
     expect(m).toContain("Mejorar mi voz"); expect(m).toContain("Sonido más limpio, parejo y de nivel profesional");
   });
 });
+
+describe("settings sheet: Experimental label and Trim pauses and fillers (R388)", () => {
+  const snd = (m: string) => m.slice(m.indexOf('id="vs-sec-sound"'), m.indexOf('id="vs-sec-extras"'));
+  it("labels Polish my voice Experimental (EN and ES)", () => {
+    const en = snd(sheet({ hasVideo: true, polishOffered: true }));
+    expect(en).toMatch(/Polish my voice<small class="vs-exp">Experimental<\/small>/);
+    expect(snd(sheet({ t: es, hasVideo: true, polishOffered: true }))).toMatch(/Mejorar mi voz<small class="vs-exp">Experimental<\/small>/);
+  });
+  it("shows the tighten sub-switch only when tightenOffered, with one honest line", () => {
+    expect(snd(sheet({ hasVideo: true, polishOffered: true }))).not.toContain("tighten-row");
+    const m = snd(sheet({ hasVideo: true, polishOffered: true, tightenOffered: true }));
+    expect(m).toContain('data-testid="tighten-row"'); expect(m).toContain("Trim pauses and fillers"); expect(m).toContain("Cuts long pauses and words like um and eh");
+    expect(m).toMatch(/id="vs-tighten"[^>]*role="switch"/); expect(m.indexOf("polish-row")).toBeLessThan(m.indexOf("tighten-row"));
+    const e = snd(sheet({ t: es, hasVideo: true, polishOffered: true, tightenOffered: true }));
+    expect(e).toContain("Recortar pausas y muletillas"); expect(e).toContain("Corta pausas largas y palabras como um y eh");
+    expect(snd(sheet({ hasVideo: true, polishOffered: true, tightenOffered: true, extra: { ...DEFAULT_EXTRA, tighten: true } }))).toMatch(/id="vs-tighten"[^>]*checked=""/);
+  });
+});

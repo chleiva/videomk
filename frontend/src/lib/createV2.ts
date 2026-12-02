@@ -36,14 +36,20 @@ export const EDIT_FIELDS_ON = true;
 
 export type Music = "auto" | "off";
 export type Cutout = "off" | "key" | "person";
-export interface SettingsExtra { music: Music; cutout: Cutout; split: boolean; polish?: boolean }
-export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false, polish: false };
+export interface SettingsExtra { music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean }
+export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false, polish: false, tighten: false };
 
 /** R378: "Polish my voice" (typed top-level `voice_polish`, free: no credits, no price change). Offered only when the video includes the person's own recording WITH its sound and the server lists it
  * (`capabilities.voice_polish.available`); only `on` is ever sent (Off sends nothing). The same in the current Create and in the v2 sheet. */
 export const polishShown = (o: { hasVideo: boolean; soundOn: boolean; available: boolean }): boolean => o.hasVideo && o.soundOn && o.available;
 export function polishRequest(on: boolean, o: { hasVideo: boolean; soundOn: boolean; available: boolean }): { voice_polish?: "on" } {
   return on && polishShown(o) ? { voice_polish: "on" } : {};
+}
+/** R388: "Trim pauses and fillers", the sub-switch under "Polish my voice" (typed top-level `voice_polish_tighten`, free, same price token rule). Shown only while Polish is on AND offered, and only when
+ * `capabilities.voice_polish.tighten.available`; only `on` is ever sent, never without `voice_polish: on`. */
+export const tightenShown = (polishOn: boolean, o: { hasVideo: boolean; soundOn: boolean; available: boolean; tightenAvailable?: boolean }): boolean => polishOn && polishShown(o) && o.tightenAvailable === true;
+export function tightenRequest(polishOn: boolean, tightenOn: boolean, o: { hasVideo: boolean; soundOn: boolean; available: boolean; tightenAvailable?: boolean }): { voice_polish_tighten?: "on" } {
+  return tightenOn && tightenShown(polishOn, o) ? { voice_polish_tighten: "on" } : {};
 }
 
 /** The extra request keys. `music: "off"` only when the person turned it off; `cutout` (key | person) and `layout: "split"` only for a video with a sketchboard, and only what was changed (Off / Auto send nothing). */
