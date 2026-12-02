@@ -176,6 +176,15 @@ WB_REVIEW_EFFORT = os.environ.get("WB_REVIEW_EFFORT", "") or None   # None = the
 # Research decides what the video says (owner, 2026-11-25: at least Sonnet 5.5 at medium effort): it follows the script model unless RESEARCH_MODEL_ID overrides it.
 RESEARCH_MODEL = os.environ.get("RESEARCH_MODEL_ID", "") or PRIMARY_MODEL
 RESEARCH_EFFORT = os.environ.get("RESEARCH_EFFORT", "medium")
+SCRIPT_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
+def script_effort() -> str:
+    """R404: the effort of the PRIMARY script calls of planner v3 (the beat sheet `s1`, its repair `s1r`, the section writer `s2`/`s2r` and the outline `s1o`). Default medium (owner decision 2026-11-25).
+    Set the environment variable SCRIPT_EFFORT (low, medium, high, xhigh, max) on the plan step's function, or the CDK context `scriptEffort`: read when each call is made, no code change. A value that is
+    not one of these is ignored (medium). A cut-off answer is asked again one level lower (`stages._lower`), so `high` retries at medium."""
+    v = (os.environ.get("SCRIPT_EFFORT") or "").strip().lower()
+    return v if v in SCRIPT_EFFORTS else "medium"
 
 
 def complete_tools(

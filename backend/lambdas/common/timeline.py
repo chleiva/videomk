@@ -356,6 +356,43 @@ def clusters(items: Sequence[Dict[str, Any]]) -> List[List[str]]:
     return out
 
 
+_STOP = frozenset("a an the of in on at to and with while is are as its his her their it by from up down into over near beside then".split())
+
+
+def _words(text: Any) -> set:
+    return {w[:5] for w in re.findall(r"[a-zà-ÿ]{3,}", str(text or "").lower()) if w not in _STOP}   # (first five letters: washes / washed, frowns / frowning)
+
+
+def video_clusters(items: Sequence[Dict[str, Any]], *, near_s: float = NEAR_S, jaccard: float = 0.3) -> List[List[str]]:
+    """R404 (the same bath twice): two short video clips that show the SAME moment although they are two files: filmed at most `near_s` seconds apart and described with overlapping words (a share of
+    at least `jaccard` of the content words they use together). The moments of ONE long video are never each other's repeats (they are cut from one file), and an item with no time or no description
+    is never matched (no evidence). Each cluster is [ids] in time order; only used to keep a plan from showing the same moment twice, never to hide a clip from the writer."""
+    cands = [i for i in items if i.get("kind") == "video" and not i.get("moment") and i.get("at") and _words(i.get("desc"))]
+    parent = {i["id"]: i["id"] for i in cands}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for n, a in enumerate(cands):
+        ta, wa = _dt(a["at"]), _words(a["desc"])
+        for b in cands[n + 1:]:
+            tb = _dt(b["at"])
+            if ta is None or tb is None or abs((ta - tb).total_seconds()) > near_s:
+                continue
+            wb = _words(b["desc"])
+            if len(wa & wb) / float(len(wa | wb)) >= jaccard:
+                ra, rb = find(a["id"]), find(b["id"])
+                if ra != rb:
+                    parent[max(ra, rb)] = min(ra, rb)
+    by: Dict[str, List[Dict[str, Any]]] = {}
+    for i in cands:
+        by.setdefault(find(i["id"]), []).append(i)
+    out = [[m["id"] for m in sorted(ms, key=lambda m: (m["at"], int(m.get("idx") or 0), str(m["id"])))] for ms in by.values() if len(ms) > 1]
+    return sorted(out)
+
+
 QUALITY_RANK = {"good": 2, "ok": 1, "poor": 0}
 
 
@@ -376,7 +413,7 @@ def item_of(a: Dict[str, Any], *, kind: str, idx: int) -> Dict[str, Any]:
     return {"id": a["id"], "kind": kind, "at": str(at)[:19] if at and _dt(at) else None, "idx": idx, "where": a.get("where"), "prec": a.get("taken_prec") or "second", "src": src, "tz": tz,
             "utc": bool(a.get("taken_utc")) or (src == "container" and not tz),
             "ph": int(a["ph"], 16) if isinstance(a.get("ph"), str) and a.get("ph") else None, "hash": a.get("hash") if kind == "video" else None, "quality": a.get("quality"), "reviewed": a.get("reviewed"),
-            "dur": a.get("duration"), "moment": bool(moment), "src_video": (moment or {}).get("src")}
+            "dur": a.get("duration"), "moment": bool(moment), "src_video": (moment or {}).get("src"), "desc": (a.get("summary") or "") if kind == "video" else ""}
 
 
 def build(photos: Sequence[Dict[str, Any]], clips: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -419,7 +456,8 @@ def build(photos: Sequence[Dict[str, Any]], clips: Optional[Sequence[Dict[str, A
     by_id = {i["id"]: i for i in items if not i.get("members")}
     by_id.update({m["id"]: m for ms in moments.values() for m in ms})
     cl = clusters([i for i in by_id.values() if not i.get("moment")])
+    vcl = video_clusters(list(by_id.values()))
     dated = sum(1 for i in items if i.get("at"))
     main = [i for i in items if i.get("kind") == "photo"] or items   # the share of the photos that have a time (of the videos, for a request of videos only): undated videos do not make a dated trip undated
     return {"order": [m for i in ids for m in (head[i].get("members") or [i])], "groups": gs, "by_id": by_id, "group_of": group_of, "dated_share": (sum(1 for i in main if i.get("at")) / len(main)) if main else 0.0,
-            "n_dated": dated, "n_items": len(items), "clusters": cl}
+            "n_dated": dated, "n_items": len(items), "clusters": cl, "video_clusters": vcl}
