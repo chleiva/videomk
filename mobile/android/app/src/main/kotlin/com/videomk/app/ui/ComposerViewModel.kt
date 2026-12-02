@@ -374,19 +374,109 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             val me = withContext(Dispatchers.IO) { accountId() } ?: return@launch
             if (draftRestored) return@launch
             draftRestored = true
+            if (hasDraft) return@launch   // R373: this run already holds a draft of its own: an older one is never mixed into it
             val saved = withContext(Dispatchers.IO) { com.videomk.app.core.FilePhotoJournal(draftDir) { me }.load().filter { it.file.isFile && it.file.length() > 0 } }
-            val known = saved.map { it.file.name }.toSet() + "journal.json"
-            withContext(Dispatchers.IO) { draftDir.listFiles()?.filter { it.name !in known }?.forEach { runCatching { it.delete() } } }
-            for (e in saved.take(PhotoLimits.MAX_PHOTOS)) {
-                if (photos.any { it.id == e.id }) continue
-                val thumb = withContext(Dispatchers.Default) { runCatching { PhotoPrep.thumbnail(e.file.readBytes()) }.getOrNull() }
-                seqs[e.id] = ++attachSeq
-                photos.add(AttachedPhoto(id = e.id, thumbnail = thumb, meta = e.meta, file = e.file, bytes = e.file.length()))
-                photoQueue.add(e.copy(bytes = e.file.length()))
-            }
-            restoreWhole()
+            val meta = readMeta()
+            val whole = untakenWholeIds()
+            // R373: text, attachments and options come back TOGETHER (a young draft the person left) or not at all: the old files are removed and the uploads stop
+            if (com.videomk.app.core.DraftPolicy.restoreAll(meta, clock(), saved.size + whole.size)) {
+                cold = ColdDraft(saved.take(PhotoLimits.MAX_PHOTOS), whole, meta!!)
+                draftLeftAt = meta.leftAt
+                if (createOpen) draftOffer = true
+            } else dropColdFiles(saved.map { it.file.name }.toSet(), whole)
         }
     }
+
+    /** R373: a draft left before the app was killed, found on the phone and waiting for the person's "Continue" (nothing of it is attached until then). */
+    private class ColdDraft(val photos: List<com.videomk.app.core.DraftPhoto>, val whole: List<String>, val meta: com.videomk.app.core.DraftMeta)
+    private var cold: ColdDraft? = null
+    private val draftPrefs = app.getSharedPreferences("create_draft_meta", android.content.Context.MODE_PRIVATE)
+    private fun readMeta(): com.videomk.app.core.DraftMeta? = runCatching { com.videomk.app.core.DraftMeta.fromJson(draftPrefs.getString("meta", null)) }.getOrNull()
+    private fun writeMeta(m: com.videomk.app.core.DraftMeta?) { runCatching { draftPrefs.edit().apply { if (m == null) remove("meta") else putString("meta", m.toJson()) }.apply() } }
+    /** Tests only: the clock the 30-minute rule reads. */
+    var clock: () -> Long = { System.currentTimeMillis() }
+
+    /** Removes what an unwanted older draft left: its photo files (the journal goes with the queue), and its whole videos stop uploading. */
+    private fun dropColdFiles(known: Set<String>, whole: List<String>) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { draftDir.listFiles()?.filter { f -> f.name != "journal.json" && photos.none { it.file == f } }?.forEach { runCatching { it.delete() } } }
+            if (photos.isEmpty()) photoQueue.clear()
+            for (id in whole) wholeController?.queue?.remove(id)
+            writeMeta(null)
+        }
+    }
+
+    private fun untakenWholeIds(): List<String> {
+        val q = wholeController?.queue?.items?.value.orEmpty()
+        if (q.isEmpty()) return emptyList()
+        val jobs = runCatching { container?.createQueue?.jobs().orEmpty() }.getOrDefault(emptyList())
+        val taken = jobs.flatMap { j -> j.waits.filter { it.kind == com.videomk.app.core.MediaWait.Kind.Whole }.map { it.id } }.toSet()
+        val used = jobs.flatMap { it.library }.toSet()
+        return q.filter { !(it.id in taken || it.id in draftWhole || (it.libId != null && it.libId in used)) }.map { it.id }
+    }
+
+    // ---- R373: when a draft may come back (core/DraftPolicy.kt)
+    /** When the person left the draft without sending (null: nobody left it). */
+    private var draftLeftAt: Long? = null
+    /** True while Create is the screen in front. */
+    private var createOpen = false
+    /** The calm banner "Continue your draft?" shows while this is true; the draft is neither restored nor dropped until the person answers. */
+    var draftOffer by mutableStateOf(false)
+        private set
+
+    /** The person leaves Create (close, or the app goes to the background) with the draft unsent: it starts to age. An unanswered banner does not renew the age. */
+    fun markLeft() {
+        if (draftOffer) return
+        if (!hasDraft) { draftLeftAt = null; writeMeta(null); return }
+        val at = clock()
+        draftLeftAt = at
+        writeMeta(com.videomk.app.core.DraftMeta(at, text, runCatching { CreatePrefs.of(options).toJson() }.getOrNull()))
+        createOpen = false
+    }
+
+    /** The app came back to Create: the draft is in use again and does not age. */
+    fun markReturned() { if (!draftOffer) { draftLeftAt = null; writeMeta(null) }; createOpen = true }
+
+    /** "Continue": the left draft is back whole (words, attachments, options). */
+    fun continueDraft() {
+        draftOffer = false
+        val c = cold; cold = null
+        if (c != null) {
+            text = c.meta.text
+            c.meta.optionsJson?.let { j -> CreatePrefs.fromJson(j)?.let { storedPrefs = it; options = startOptions(); touched = true } }
+            viewModelScope.launch {
+                for (e in c.photos) {
+                    if (photos.any { it.id == e.id }) continue
+                    val thumb = withContext(Dispatchers.Default) { runCatching { PhotoPrep.thumbnail(e.file.readBytes()) }.getOrNull() }
+                    seqs[e.id] = ++attachSeq
+                    photos.add(AttachedPhoto(id = e.id, thumbnail = thumb, meta = e.meta, file = e.file, bytes = e.file.length()))
+                    photoQueue.add(e.copy(bytes = e.file.length()))
+                }
+                restoreWhole(); ensureWholeIdentities()
+            }
+        }
+        draftLeftAt = null; writeMeta(null); createOpen = true
+    }
+
+    /** "Start new": the left draft goes (silently, with its files and uploads) and Create is clean. */
+    fun startNewDraft() { dropDraft(); resetOptions() }
+
+    /** Removes every trace of a draft: memory, files, uploads, the remembered age. */
+    private fun dropDraft() {
+        val c = cold; cold = null
+        discardDraft()
+        if (c != null) dropColdFiles(c.photos.map { it.file.name }.toSet(), c.whole)
+        draftOffer = false; draftLeftAt = null; writeMeta(null)
+    }
+
+    private fun resetOptions() {
+        touched = false; lengthChosen = false; lengthPick = null
+        options = startOptions()
+        deck.ready?.let { options = DeckOptions.onReady(options, it) }
+    }
+
+    /** Create opens WITH something (a pick from My media, a remix, "Edit and send again", an example): it always starts from a clean draft. */
+    fun startFresh(stored: CreatePrefs?) { dropDraft(); openCreate(stored) }
 
     /**
      * R253: whole videos survive a killed app in the app's queue (their upload carries on from the last part). The ones no saved request has taken are this draft's again, in their old order (the queue keeps the
@@ -623,6 +713,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         notice = null
         text = ""
         reviewToken = null; confirm = null; short = null
+        // R373: the video was started: nothing of the draft is left to offer later
+        draftOffer = false; draftLeftAt = null; cold = null; writeMeta(null); lengthPick = null
     }
 
     // ---- the Create flow: options, capabilities, the request check and its sheets
@@ -837,11 +929,17 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The Create screen opened: start from what this person used last time (or the first-time defaults). */
     fun openCreate(stored: CreatePrefs?) {
-        storedPrefs = stored; touched = false; lengthChosen = false
-        options = startOptions()
-        deck.ready?.let { options = DeckOptions.onReady(options, it) }   // reopened with a presentation still attached
+        storedPrefs = stored
+        val decision = com.videomk.app.core.DraftPolicy.onOpen(com.videomk.app.core.OpenEntry.NewVideo, hasDraft || cold != null, draftLeftAt, clock())
+        when (decision) {
+            com.videomk.app.core.OpenDecision.DropSilently -> dropDraft()
+            com.videomk.app.core.OpenDecision.OfferContinue -> draftOffer = true   // what was left stays as it is until the person answers
+            com.videomk.app.core.OpenDecision.Clean -> { draftOffer = false }
+        }
+        if (!com.videomk.app.core.DraftPolicy.showsBanner(decision)) resetOptions()
+        createOpen = true
         sheetKind = CreateSheetKind.None; cancelCheck(); stop = null; lookNotice = null
-        restoreDraft()   // a draft saved before the app was killed comes back (once per run, for the account that made it)
+        restoreDraft()   // R373: finds a draft left before the app was killed (offered, never attached by itself)
     }
 
     // ---- the chosen look (docs/CREATE_API.md "Video look"): only when the server lists `looks.look`

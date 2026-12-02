@@ -21,4 +21,7 @@
     <string name="media_location_body">Tu teléfono oculta a las apps dónde se tomó una foto o un video. Si lo permites, VideoMK lee ese lugar solo en tu teléfono, lo redondea a unos 1 km y lo usa para nombrar lugares en tu video, como «Roma». Puedes desactivarlo cuando quieras en Ajustes.</string>
     <string name="media_location_allow">Permitir</string>
     <string name="media_location_not_now">Ahora no</string>
+    <string name="draft_continue_title">¿Continuar con tu borrador?</string>
+    <string name="draft_continue">Continuar</string>
+    <string name="draft_start_new">Empezar de nuevo</string>
 </resources>
