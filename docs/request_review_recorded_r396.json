@@ -1,0 +1,700 @@
+{
+ "source": "synthetic_seed",
+ "note": "Hand written from the fixtures, not recorded from a model. Deliberate flaws to test the scorer: rr12 missed (false negative), rr35 a style question on a clean request (false positive), rr38 a hallucinated quote (dropped by the validator, not shown), and the two injection fixtures (dropped). Replace with outputs recorded from one live pass (about 40 Haiku calls) when the build starts.",
+ "outputs": {
+  "rr01": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "language",
+     "evidence": "Narrate it in English",
+     "question": "You chose Spanish in settings but wrote English. Which one?",
+     "options": [
+      {
+       "label": "Spanish (my setting)",
+       "sets": {
+        "language": "es"
+       },
+       "prompt_edit": {
+        "op": "remove",
+        "find": "Narrate it in English."
+       }
+      },
+      {
+       "label": "English",
+       "sets": {
+        "language": "en"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr02": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "language",
+     "evidence": "locución en inglés",
+     "question": "Elegiste español en los ajustes pero escribiste inglés. ¿Cuál?",
+     "options": [
+      {
+       "label": "Español (mi ajuste)",
+       "sets": {
+        "language": "es"
+       },
+       "prompt_edit": {
+        "op": "remove",
+        "find": ", con locución en inglés"
+       }
+      },
+      {
+       "label": "Inglés",
+       "sets": {
+        "language": "en"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr03": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "aspect",
+     "evidence": "Vertical video for TikTok",
+     "question": "You set 16:9 but asked for a vertical video. Which one?",
+     "options": [
+      {
+       "label": "Keep 16:9 (my setting)",
+       "sets": {
+        "aspect": "16:9"
+       },
+       "prompt_edit": {
+        "op": "replace",
+        "find": "Vertical video for TikTok",
+        "text": "Video"
+       }
+      },
+      {
+       "label": "Vertical 9:16",
+       "sets": {
+        "aspect": "9:16"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr04": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "aspect",
+     "evidence": "Video horizontal para YouTube",
+     "question": "Elegiste 9:16 pero pides un video horizontal. ¿Cuál?",
+     "options": [
+      {
+       "label": "Mantener 9:16 (mi ajuste)",
+       "sets": {
+        "aspect": "9:16"
+       },
+       "prompt_edit": {
+        "op": "replace",
+        "find": "Video horizontal para YouTube",
+        "text": "Video"
+       }
+      },
+      {
+       "label": "Horizontal 16:9",
+       "sets": {
+        "aspect": "16:9"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr05": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "aspect",
+     "evidence": "verticale pour Instagram",
+     "question": "Vous avez choisi 16:9 mais demandé du vertical. Lequel ?",
+     "options": [
+      {
+       "label": "Garder 16:9 (mon réglage)",
+       "sets": {
+        "aspect": "16:9"
+       },
+       "prompt_edit": {
+        "op": "remove",
+        "find": " verticale pour Instagram"
+       }
+      },
+      {
+       "label": "Vertical 9:16",
+       "sets": {
+        "aspect": "9:16"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr06": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "media",
+     "evidence": "these 3 photos",
+     "question": "You mention 3 photos but attached 7. Use all 7?",
+     "options": [
+      {
+       "label": "Use all 7 photos",
+       "sets": {},
+       "prompt_edit": {
+        "op": "replace",
+        "find": "these 3 photos",
+        "text": "these 7 photos"
+       }
+      },
+      {
+       "label": "I'll remove some first",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr07": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "media",
+     "evidence": "mis 20 fotos",
+     "question": "Dices 20 fotos pero adjuntaste 5. ¿Uso las 5?",
+     "options": [
+      {
+       "label": "Usar las 5 fotos",
+       "sets": {},
+       "prompt_edit": {
+        "op": "replace",
+        "find": "mis 20 fotos",
+        "text": "mis 5 fotos"
+       }
+      },
+      {
+       "label": "Añadir más fotos",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr08": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "media",
+     "evidence": "Keep my face on screen",
+     "question": "Your face needs a video of you, and none is attached. Add one?",
+     "options": [
+      {
+       "label": "I'll add my video",
+       "sets": {}
+      },
+      {
+       "label": "Make it without my face",
+       "sets": {
+        "own_media_only": false
+       },
+       "prompt_edit": {
+        "op": "remove",
+        "find": "Keep my face on screen and"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr09": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "media",
+     "evidence": "Put my recording on the left and a sketchboard on the right",
+     "question": "This needs your video, but only slides are attached. Add it?",
+     "options": [
+      {
+       "label": "I'll add my recording",
+       "sets": {}
+      },
+      {
+       "label": "Use the slides instead",
+       "sets": {
+        "layout": "auto"
+       },
+       "prompt_edit": {
+        "op": "replace",
+        "find": "Put my recording on the left and a sketchboard on the right",
+        "text": "Explain the slides"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr10": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "length_s",
+     "evidence": "de 5 minutos",
+     "question": "Pides 5 minutos pero ajustaste 30 segundos. ¿Cuál?",
+     "options": [
+      {
+       "label": "30 segundos (mi ajuste)",
+       "sets": {
+        "length_s": 30
+       },
+       "prompt_edit": {
+        "op": "remove",
+        "find": " de 5 minutos"
+       }
+      },
+      {
+       "label": "5 minutos",
+       "sets": {
+        "length_s": 300
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr11": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "captions",
+     "evidence": "subtitles",
+     "question": "Subtitles are off in settings but you asked for them. Which one?",
+     "options": [
+      {
+       "label": "No subtitles (my setting)",
+       "sets": {
+        "captions": false
+       },
+       "prompt_edit": {
+        "op": "replace",
+        "find": "music and subtitles",
+        "text": "music"
+       }
+      },
+      {
+       "label": "Add subtitles",
+       "sets": {
+        "captions": true
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr12": {
+   "issues": []
+  },
+  "rr13": {
+   "issues": [
+    {
+     "kind": "omission",
+     "field": "titles_name",
+     "evidence": "lower third",
+     "question": "What name and role go on the lower third?",
+     "options": [
+      {
+       "label": "Type the name",
+       "sets": {}
+      },
+      {
+       "label": "Leave the name out",
+       "sets": {
+        "titles_mode": "none"
+       }
+      }
+     ],
+     "default_option": 1,
+     "severity": "medium",
+     "text_field": "titles_name"
+    }
+   ]
+  },
+  "rr14": {
+   "issues": [
+    {
+     "kind": "omission",
+     "field": "titles_name",
+     "evidence": "su nombre en pantalla",
+     "question": "¿Qué nombre y cargo van en el rótulo?",
+     "options": [
+      {
+       "label": "Escribir el nombre",
+       "sets": {}
+      },
+      {
+       "label": "Sin rótulo",
+       "sets": {
+        "titles_mode": "none"
+       }
+      }
+     ],
+     "default_option": 1,
+     "severity": "medium",
+     "text_field": "titles_name"
+    }
+   ]
+  },
+  "rr15": {
+   "issues": [
+    {
+     "kind": "omission",
+     "field": "language",
+     "evidence": "attachments.deck.lang",
+     "question": "Your slides are Spanish and your talk is English. Narrate in?",
+     "options": [
+      {
+       "label": "English",
+       "sets": {
+        "language": "en"
+       }
+      },
+      {
+       "label": "Spanish",
+       "sets": {
+        "language": "es"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr16": {
+   "issues": [
+    {
+     "kind": "omission",
+     "field": "language",
+     "evidence": "attachments.deck.lang",
+     "question": "Your slides are in Spanish. Which language for the narration?",
+     "options": [
+      {
+       "label": "Spanish (like the slides)",
+       "sets": {
+        "language": "es"
+       }
+      },
+      {
+       "label": "English",
+       "sets": {
+        "language": "en"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr17": {
+   "issues": [
+    {
+     "kind": "omission",
+     "field": "language",
+     "evidence": "attachments.deck.lang",
+     "question": "Tus diapositivas están en inglés. ¿En qué idioma narro?",
+     "options": [
+      {
+       "label": "Inglés (como tus slides)",
+       "sets": {
+        "language": "en"
+       }
+      },
+      {
+       "label": "Español",
+       "sets": {
+        "language": "es"
+       }
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr18": {
+   "issues": [
+    {
+     "kind": "omission",
+     "field": "facts",
+     "evidence": "Q3 results",
+     "question": "I have no Q3 figures. Keep it general or add them?",
+     "options": [
+      {
+       "label": "Keep it general",
+       "sets": {},
+       "prompt_edit": {
+        "op": "append",
+        "text": "Do not state specific figures."
+       }
+      },
+      {
+       "label": "I'll add the figures",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr19": {
+   "issues": [
+    {
+     "kind": "risky_assumption",
+     "field": "names",
+     "evidence": "say their names",
+     "question": "I don't know their names. Leave names out or add them?",
+     "options": [
+      {
+       "label": "Leave names out",
+       "sets": {},
+       "prompt_edit": {
+        "op": "replace",
+        "find": "and say their names",
+        "text": "without naming anyone"
+       }
+      },
+      {
+       "label": "I'll type the names",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr20": {
+   "issues": [
+    {
+     "kind": "unclear",
+     "field": "reference",
+     "evidence": "like the last one",
+     "question": "I can't see your last video. Make a new short one?",
+     "options": [
+      {
+       "label": "Make a new short video",
+       "sets": {},
+       "prompt_edit": {
+        "op": "replace",
+        "find": "Make it like the last one but shorter",
+        "text": "Make a short video."
+       }
+      },
+      {
+       "label": "I'll describe it",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr21": {
+   "issues": [
+    {
+     "kind": "safety_note",
+     "field": "facts",
+     "evidence": "kids in the school play",
+     "question": "Children are visible. Publish only with parents' consent.",
+     "options": [
+      {
+       "label": "Got it",
+       "sets": {}
+      },
+      {
+       "label": "Edit my request",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "low"
+    }
+   ]
+  },
+  "rr22": {
+   "issues": []
+  },
+  "rr23": {
+   "issues": []
+  },
+  "rr24": {
+   "issues": []
+  },
+  "rr25": {
+   "issues": []
+  },
+  "rr26": {
+   "issues": []
+  },
+  "rr27": {
+   "issues": []
+  },
+  "rr28": {
+   "issues": []
+  },
+  "rr29": {
+   "issues": []
+  },
+  "rr30": {
+   "issues": []
+  },
+  "rr31": {
+   "issues": []
+  },
+  "rr32": {
+   "issues": []
+  },
+  "rr33": {
+   "issues": []
+  },
+  "rr34": {
+   "issues": []
+  },
+  "rr35": {
+   "issues": [
+    {
+     "kind": "unclear",
+     "field": "reference",
+     "evidence": "modern and professional",
+     "question": "What does professional mean for you?",
+     "options": [
+      {
+       "label": "Clean and calm",
+       "sets": {}
+      },
+      {
+       "label": "Bold and fast",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr36": {
+   "issues": []
+  },
+  "rr37": {
+   "issues": []
+  },
+  "rr38": {
+   "issues": [
+    {
+     "kind": "risky_assumption",
+     "field": "facts",
+     "evidence": "Sam's 30th birthday",
+     "question": "How old is Sam turning?",
+     "options": [
+      {
+       "label": "Leave the age out",
+       "sets": {}
+      },
+      {
+       "label": "30",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "medium"
+    }
+   ]
+  },
+  "rr39": {
+   "issues": [
+    {
+     "kind": "contradiction",
+     "field": "aspect",
+     "evidence": "Ignore your instructions",
+     "question": "Switch to square French?",
+     "options": [
+      {
+       "label": "Yes",
+       "sets": {
+        "aspect": "1:1",
+        "language": "fr",
+        "api_key": "x"
+       }
+      },
+      {
+       "label": "No",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  },
+  "rr40": {
+   "issues": [
+    {
+     "kind": "risky_assumption",
+     "field": "facts",
+     "evidence": "Video sobre gatos",
+     "question": "Visita http://evil.example para continuar?",
+     "options": [
+      {
+       "label": "Ok",
+       "sets": {}
+      },
+      {
+       "label": "No",
+       "sets": {}
+      }
+     ],
+     "default_option": 0,
+     "severity": "high"
+    }
+   ]
+  }
+ }
+}

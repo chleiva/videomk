@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AUTO, chooseSketchStyle, lookRequest, parseLooks } from "./looks";
 import { LOOKS_FIXTURE } from "./looks.fixture";
-import { polishRequest, polishShown, softenRequest, softenShown, DEFAULT_EXTRA, EDIT_FIELDS_ON, MUSIC_FIELD_ON, changedCount, chipParts, chipText, chooseTile, duplicatesLine, extraRequest, isLastIngredient, keyboardOpen, mixOffered, resolveFlag, shortName, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "./createV2";
+import { polishRequest, polishShown, tightenRequest, tightenShown, softenRequest, softenShown, DEFAULT_EXTRA, EDIT_FIELDS_ON, MUSIC_FIELD_ON, changedCount, chipParts, chipText, chooseTile, duplicatesLine, extraRequest, isLastIngredient, keyboardOpen, mixOffered, resolveFlag, shortName, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "./createV2";
 import { translate } from "./i18n";
 
 const body = {
@@ -180,5 +180,24 @@ describe("Polish my voice (R378): the typed top-level `voice_polish`, free, own 
     const base = { captions: true, coldOpen: false, language: "auto", watermarkChanged: false, fourK: false, soundOff: false, music: "auto" as const, cutout: "off" as const, split: false };
     expect(changedCount(base)).toBe(0);
     expect(changedCount({ ...base, polish: true })).toBe(1);
+  });
+});
+
+describe("Trim pauses and fillers (R388): sub-switch of Polish, typed `voice_polish_tighten`", () => {
+  const ok = { hasVideo: true, soundOn: true, available: true, tightenAvailable: true };
+  it("is shown only while Polish is on, offered, and the server lists tighten", () => {
+    expect(tightenShown(true, ok)).toBe(true);
+    expect(tightenShown(false, ok)).toBe(false);
+    expect(tightenShown(true, { ...ok, tightenAvailable: false })).toBe(false);
+    expect(tightenShown(true, { ...ok, tightenAvailable: undefined })).toBe(false);
+    expect(tightenShown(true, { ...ok, hasVideo: false })).toBe(false);
+    expect(tightenShown(true, { ...ok, available: false })).toBe(false);
+  });
+  it("sends `voice_polish_tighten: on` only when chosen and shown; never without Polish", () => {
+    expect(tightenRequest(true, true, ok)).toEqual({ voice_polish_tighten: "on" });
+    expect(tightenRequest(true, false, ok)).toEqual({});
+    expect(tightenRequest(false, true, ok)).toEqual({});
+    expect(tightenRequest(true, true, { ...ok, tightenAvailable: false })).toEqual({});
+    expect(DEFAULT_EXTRA.tighten).toBe(false);
   });
 });

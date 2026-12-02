@@ -79,7 +79,7 @@ def test_the_route_carries_polish_only_when_the_stage_knob_is_on_and_it_is_free(
     assert "polish" not in edit_intent.route_of({"edit_route": {"route": "story"}}) and "polish" not in edit_intent.state_of(quote_api.edit_route({"spine": "recording"}, facts(WHOLE), {}, cfg, fixed_s=None, understands=True))
     off = plans.clean_config({"voice_polish_enabled": False})
     assert "polish" not in quote_api.edit_route(e, facts(WHOLE), {}, off, fixed_s=None, understands=True)
-    assert plans.KNOBS["voice_polish_enabled"][0] is True and plans.KNOBS["voice_polish_tighten_enabled"][0] is False   # the polish is on by default; the content-changing slice is off
+    assert plans.KNOBS["voice_polish_enabled"][0] is True and plans.KNOBS["voice_polish_tighten_enabled"][0] is True   # R388: the knob is on by default; the per-video choice stays off
     assert quote_api.route_supplement(r) == 0 and quote_api.route_cutout(r) == 0 and quote_api.route_dub(r) == 0       # no line of the price
 
 
@@ -148,7 +148,14 @@ def test_the_knob_off_accepts_the_field_and_ignores_it(rec):
 # ------------------------------------------------------------------------------------------ slice 2: tighten
 def test_tighten_is_the_existing_clean_cut_with_fillers_and_off_by_default():
     e, _ = edit_fields.overlay({"spine": "recording"}, {"voice_polish_tighten": "on"}, True)
-    assert not (e or {}).get("trim")                                                                                   # the stage knob is off: nothing changes
+    plans.set_config({"voice_polish_tighten_enabled": False})
+    try:
+        e, _ = edit_fields.overlay({"spine": "recording"}, {"voice_polish_tighten": "on"}, True)
+        assert not (e or {}).get("trim")                                                                               # knob off: nothing changes
+    finally:
+        plans.set_config(None)
+    e, _ = edit_fields.overlay({"spine": "recording"}, {}, True)
+    assert not (e or {}).get("trim")                                                                                   # R388: per-video default stays off: no choice, no cut
     plans.set_config({"voice_polish_tighten_enabled": True})
     try:
         e, _ = edit_fields.overlay({"spine": "recording"}, {"voice_polish_tighten": "on"}, True)
@@ -186,7 +193,7 @@ def test_capabilities_in_english_and_spanish():
     en, es = edit_fields.capabilities("en")["voice_polish"], edit_fields.capabilities("es")["voice_polish"]
     for c in (en, es):
         assert c["param"] == "voice_polish" and c["default"] == "off" and c["needs_recording"] is True and c["free"] is True and c["available"] is True and c["options"] == ["off", "on"]
-        assert c["tighten"]["param"] == "voice_polish_tighten" and c["tighten"]["available"] is False and c["tighten"]["default"] == "off"
+        assert c["tighten"]["param"] == "voice_polish_tighten" and c["tighten"]["available"] is True and c["tighten"]["default"] == "off"
     assert en["title"] == "Polish my voice" and en["note"] == "Cleaner, even, broadcast-level sound"
     assert es["title"] == "Mejorar mi voz" and es["note"] and es["title"] != en["title"]
     assert i18n.t("cap.voice_polish.tighten_title", "es") != i18n.t("cap.voice_polish.tighten_title", "en")
@@ -398,3 +405,20 @@ def test_the_plan_timeline_and_audio_steps_carry_the_polish_and_the_video_row_sa
     finalize_handler._polish_row("vid-pol", {"render": {"audio": audio}})
     row = engine.Table("Videos").get_item(Key={"video_id": "vid-pol"})["Item"]
     assert (row.get("voice_polish") == "applied") is polish
+
+
+# ------------------------------------------------------------------------------------------ R388: tighten as a toggle
+def test_r388_tighten_capability_follows_the_knob_and_the_choice_binds_the_price_token():
+    assert edit_fields.capabilities("en")["voice_polish"]["tighten"]["available"] is True                              # knob default on
+    plans.set_config({"voice_polish_tighten_enabled": False})
+    try:
+        assert edit_fields.capabilities("en")["voice_polish"]["tighten"]["available"] is False
+        assert edit_fields.capabilities("es")["voice_polish"]["available"] is True                                     # polish itself untouched
+    finally:
+        plans.set_config(None)
+    cfg = plans.clean_config({})
+    r = quote_api.edit_route({"spine": "recording", "trim": {"mode": "clean", "fillers": True}}, facts(WHOLE), {}, cfg, fixed_s=None, understands=True)
+    assert edit_fields.price_key({"voice_polish_tighten": "on"}, r) == "voice_polish_tighten=on"
+    assert edit_fields.price_key({}, r) != edit_fields.price_key({"voice_polish_tighten": "on"}, r)                  # a changed choice at the same price is asked again
+    r2 = quote_api.edit_route({"spine": "story"}, facts(WHOLE), {}, cfg, fixed_s=None, understands=True)
+    assert "voice_polish_tighten" not in (edit_fields.price_key({"voice_polish_tighten": "on"}, r2) or "")           # not made (story video): not bound

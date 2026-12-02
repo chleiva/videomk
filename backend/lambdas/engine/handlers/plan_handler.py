@@ -11,7 +11,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 from common import ai_knobs, drawing_misses, exec_input, prompt_tap, treatment_switch
 from common.secrets import get_secret_param
 
-from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, pronounce, researcher, usermedia, voices, websearch
+from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, narration_language, pronounce, researcher, usermedia, voices, websearch
 from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
@@ -117,7 +117,7 @@ def _deck_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str
     set_attributes(video_id, {"stage": "deck_writing"})
     result = deck_plan.direct_deck(deck, images, prompt=prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_vision=ask_vision, asset_for=asset_for,
                                    language=None if event.get("language") in (None, "auto") else event.get("language"), region=event.get("region"),
-                                   options={k: event.get(k) for k in ("platform", "aspect", "brief")}, music_tracks=catalog, theme=event.get("theme"))
+                                   options={k: event.get(k) for k in ("platform", "aspect", "brief", "locale")}, music_tracks=catalog, theme=event.get("theme"))
     if not result["legit"]:
         result["reason"] = i18n.t("deck.unusable", loc) if result.get("reason") in ("unsuitable", "no_story", "empty") else result.get("reason", "")
     logging.warning("deck: %s slides, %s beats, %s flagged, cost so far $%.4f", len(deck["slides"]), len((result.get("plan") or {}).get("beats", [])), len(result.get("flagged") or []), sum(spent.values()))
@@ -154,7 +154,7 @@ def _prefetch(event: Dict[str, Any], video_id: str, prompt: str, minutes: float,
         skip = researcher.skip_reason(prompt, own=True, own_media_only=event.get("own_media_only") is True)   # the same rule the planner applies (a request with photos is `own`)
         notes = (not web and not skip) or (bool(skip) and not ai_knobs.on("ai_skip_encyclopedia_personal"))   # the encyclopedia is fetched early only when the planner is certain to fetch it
         ckpt = v3_checkpoint.Checkpoint(v3_checkpoint.key_of(awsio.prefix(video_id)), load=awsio.get_json, save=awsio.put_json)
-        return v3_director.Prefetch(prompt, minutes=minutes, region=event.get("region"), language=None if event.get("language") in (None, "auto") else event.get("language"),
+        return v3_director.Prefetch(prompt, minutes=minutes, region=event.get("region"), language=narration_language.requested(event.get("language"), prompt),
                                     options={"locale": event.get("locale")}, notes=notes, checkpoint=ckpt)
     except Exception:   # noqa: BLE001
         logging.exception("V3_PREFETCH_NOT_STARTED")
@@ -546,7 +546,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
             prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
-            plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
+            plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=narration_language.requested(event.get("language"), prompt),   # auto: detected from the description
                                      options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
@@ -618,7 +618,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         logging.warning("plan warnings: %s", result["warnings"][:10])  # WARNING level: Lambda drops INFO by default
     if not result["legit"]:
         return {**base, "plot": {"legit": False, "reason": result.get("reason", "")}}
-    plan, language, region = result["plan"], result["plan"]["language"], result["plan"].get("region")
+    plan, region = result["plan"], result["plan"].get("region")
+    mismatch = narration_language.guard(plan)   # R394: the guard before any speech: the language the script is written in is the video's language (voices, subtitles and the row follow it)
+    if mismatch:
+        logging.warning("SCRIPT_LANGUAGE_GUARD video=%s from=%s to=%s", video_id, mismatch["from"], mismatch["to"])
+    language = plan["language"]
     planner = plan.get("planner") if plan.get("planner") in ("v3", "deck") else planner
     own_only = event.get("own_media_only") is True and not event.get("deck")
     if own_only:   # no stock picture in this video, ever: the beat stage reads this and searches nothing (docs/OWN_MEDIA_ONLY.md); 
