@@ -176,6 +176,7 @@ class LongVideoStack(Stack):
             allow(f, ["s3:GetObject", "s3:PutObject"], [work])        # chunk results, transcript, timeline, selection, cut list
         allow(self.stt_start_fn, ["s3:PutObject", "s3:GetObject"], [scratch])   # the audio of the chunk (and what Transcribe reads, with this role's rights)
         allow(self.stt_start_fn, ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob", "transcribe:DeleteTranscriptionJob"], ["*"])   # Transcribe jobs have no useful ARN condition: the adapter only names jobs `lv-<chunk key>`
+        allow(self.stt_start_fn, ["transcribe:GetVocabulary"], [f"arn:aws:transcribe:{self.region}:{self.account}:vocabulary/vmk-*"])   # R370: the static vocabulary of a fixed language is looked up by name (vmk-<language>-<hash>) and used only when READY; resource-scoped, read only
         allow(self.stt_parse_fn, ["s3:GetObject", "s3:DeleteObject"], [scratch])
         allow(self.stt_parse_fn, ["transcribe:GetTranscriptionJob", "transcribe:DeleteTranscriptionJob"], ["*"])
         allow(self.timeline_fn, ["bedrock:InvokeModel"], bedrock)

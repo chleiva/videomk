@@ -149,6 +149,7 @@ class VideoDigestStack(Stack):
         allow(self.stt_start_fn, ["s3:PutObject", "s3:GetObject"], [scratch])
         allow(self.stt_parse_fn, ["s3:GetObject", "s3:DeleteObject"], [scratch])
         allow(self.stt_start_fn, ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob", "transcribe:DeleteTranscriptionJob"], ["*"])   # Transcribe jobs have no useful ARN condition: the adapter only names jobs `lv-<chunk key>`
+        allow(self.stt_start_fn, ["transcribe:GetVocabulary"], [f"arn:aws:transcribe:{self.region}:{self.account}:vocabulary/vmk-*"])   # R370: the static vocabulary of a fixed language is looked up by name (vmk-<language>-<hash>) and used only when READY; resource-scoped, read only
         allow(self.stt_parse_fn, ["transcribe:GetTranscriptionJob", "transcribe:DeleteTranscriptionJob"], ["*"])
         bedrock = ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", arn("bedrock", "inference-profile/*")]
         for f in (self.screen_fn, self.describe_fn, self.light_fn):   # the safety reading, the sheets, the gist and the text check

@@ -344,3 +344,10 @@ def test_library_bucket_name_follows_the_main_stacks_value_when_given():
         os.chdir(cwd)
     text = json.dumps(t)
     assert "videomk-qa-media-999999999999/v/*/original.*" in text and "videomk-qa-media-123456789012" not in text
+
+
+def test_r370_get_vocabulary_is_scoped_to_vmk_vocabularies_and_only_for_the_job_starter(tpl):
+    got = {(n, a): json.dumps(flat(s["Resource"])) for n in functions(tpl) for s in statements_of(tpl, n) for a in acts(s) if a == "transcribe:GetVocabulary"}
+    assert set(got) == {("videomk-qa-lv-sttstart", "transcribe:GetVocabulary")}
+    assert "arn:aws:transcribe:eu-west-1:123456789012:vocabulary/vmk-*" in list(got.values())[0] and "*\"" not in list(got.values())[0].replace("vmk-*", "")
+    assert not any("transcribe:CreateVocabulary" in acts(s) or "transcribe:UpdateVocabulary" in acts(s) for n in functions(tpl) for s in statements_of(tpl, n))

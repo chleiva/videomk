@@ -20,7 +20,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from common import failure_kinds, lv_plan
-from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, library_source as lvlib, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, speech_gate, stt as lvstt, stt_chunks, trim as lvtrim
+from lv import stt_vocab, chunks as lvchunks, cutlist, entries as lventries, frames, jobs, library_source as lvlib, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, speech_gate, stt as lvstt, stt_chunks, trim as lvtrim
 from lv.jobs import CostHardCapExceeded, RowLedger
 
 logger = logging.getLogger()
@@ -305,7 +305,14 @@ def stt_start(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     args: Dict[str, Any] = {"TranscriptionJobName": name, "Media": {"MediaFileUri": f"s3://{bucket()}/{in_key}"}, "MediaFormat": "flac", "OutputBucketName": bucket(), "OutputKey": out_key,
                             "Settings": {"ShowSpeakerLabels": True, "MaxSpeakerLabels": lvstt.MAX_SPEAKERS}, **lvstt.language_args(plan)}
     try:
-        tc.start_transcription_job(**args)
+        if stt_vocab.with_vocabulary(args, tc):   # R370: the static vocabulary of a fixed language, only when READY (free); a refusal over it retries without it
+            try:
+                tc.start_transcription_job(**args)
+            except Exception:   # noqa: BLE001
+                logger.warning("STT_VOCAB_REFUSED job=%s: started without the vocabulary", name)
+                tc.start_transcription_job(**stt_vocab.without_vocabulary(args))
+        else:
+            tc.start_transcription_job(**args)
     except Exception:
         led.release("transcribe")
         raise
