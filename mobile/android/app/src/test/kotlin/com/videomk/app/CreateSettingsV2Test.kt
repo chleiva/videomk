@@ -61,6 +61,10 @@ class CreateSettingsV2Test {
         assertTrue(CreateSettingsFlag.enabled(debugBuild = true, override = null))
         assertTrue(CreateSettingsFlag.enabled(debugBuild = false, override = true))
         assertFalse(CreateSettingsFlag.enabled(debugBuild = true, override = false))
+        // the build default (-PvmkCreateV2=true) turns it on in a release build; the person's switch still wins; absent property = today's behaviour
+        assertTrue(CreateSettingsFlag.enabled(debugBuild = false, override = null, buildDefault = true))
+        assertFalse(CreateSettingsFlag.enabled(debugBuild = false, override = false, buildDefault = true))
+        assertFalse(CreateSettingsFlag.enabled(debugBuild = false, override = null, buildDefault = false))
     }
 
     @Test fun `seven taps flip the flag and start counting again`() {

@@ -25,7 +25,8 @@ object CreateSettingsFlag {
     const val TAPS = 7
 
     /** [override] is the person's explicit switch (null: never touched). */
-    fun enabled(debugBuild: Boolean, override: Boolean?): Boolean = override ?: debugBuild
+    /** [buildDefault] is the build's own default (Gradle `-PvmkCreateV2=true`, BuildConfig.CREATE_V2_DEFAULT; false when the property is absent). */
+    fun enabled(debugBuild: Boolean, override: Boolean?, buildDefault: Boolean = false): Boolean = override ?: (debugBuild || buildDefault)
 
     /** What the hidden setting does on a tap: counts to [TAPS], then flips the effective value. Returns the new count (0 after a flip) and the new override, if it changed. */
     data class Tap(val count: Int, val flipTo: Boolean?)

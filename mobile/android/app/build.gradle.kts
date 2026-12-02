@@ -48,6 +48,8 @@ android {
         manifestPlaceholders["authScheme"] = "com.videomk.app"
         manifestPlaceholders["authHost"] = "auth"
         manifestPlaceholders["authPath"] = "/callback"
+        // -PvmkCreateV2=true turns the redesigned Create on by default in this build (default false: a release build without it is unchanged)
+        buildConfigField("boolean", "CREATE_V2_DEFAULT", (providers.gradleProperty("vmkCreateV2").orNull == "true").toString())
         buildConfigField("boolean", "VMK_AUTH_GOOGLE", authGoogle.toString())
         buildConfigField("boolean", "VMK_AUTH_APPLE", authApple.toString())
         buildConfigField("String", "AUTH_REDIRECT_URI", "\"com.videomk.app://auth/callback\"")

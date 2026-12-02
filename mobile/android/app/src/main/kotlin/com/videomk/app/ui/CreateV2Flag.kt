@@ -12,7 +12,7 @@ object CreateV2Flag {
     private fun prefs(c: Context) = c.getSharedPreferences(CreateSettingsFlag.PREFS, Context.MODE_PRIVATE)
 
     fun override(c: Context): Boolean? = runCatching { prefs(c).takeIf { it.contains(CreateSettingsFlag.KEY) }?.getBoolean(CreateSettingsFlag.KEY, false) }.getOrNull()
-    fun enabled(c: Context): Boolean = CreateSettingsFlag.enabled(BuildConfig.DEBUG, override(c))
+    fun enabled(c: Context): Boolean = CreateSettingsFlag.enabled(BuildConfig.DEBUG, override(c), BuildConfig.CREATE_V2_DEFAULT)
     fun set(c: Context, on: Boolean) { runCatching { prefs(c).edit().putBoolean(CreateSettingsFlag.KEY, on).apply() } }
 
     fun coachSeen(c: Context): Boolean = runCatching { prefs(c).getBoolean("v2_coach_seen", false) }.getOrDefault(false)

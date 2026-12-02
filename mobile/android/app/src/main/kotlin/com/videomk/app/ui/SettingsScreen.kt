@@ -114,7 +114,7 @@ fun SettingsScreen(
                 VmkRow(stringResource(R.string.settings_about), Modifier.testTag("aboutRow"), icon = Sym.Info, value = BuildConfig.VERSION_NAME, onClick = {
                     val t = com.videomk.app.core.CreateSettingsFlag.tap(aboutTaps, v2On)
                     aboutTaps = t.count
-                    t.flipTo?.let { on -> CreateV2Flag.set(context, on); v2On = on; devView.announceForAccessibility(if (on) devOn else devOff) }
+                    t.flipTo?.let { on -> CreateV2Flag.set(context, on); v2On = on; val msg = if (on) devOn else devOff; devView.announceForAccessibility(msg); android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show() }
                 })
             }
             // the confirmation sheet lists what is lost, so the row is just the words
