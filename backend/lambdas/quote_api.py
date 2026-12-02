@@ -26,7 +26,7 @@ from common import auto_length, deletion, digest_client, entitlements, experimen
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS
-from engine import format_options
+from engine import format_options, narration_language
 
 logger = logging.getLogger()
 MAX_DECLARED = TECHNICAL_MAX_PHOTOS
@@ -464,6 +464,8 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
            "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
     if result.get("floor"):
         out["price_look"] = result["floor"]["class"]   # R321: the look this price is for (absent = today's price); an app that shows it can say why the number is higher
+    if options.get("deck"):   # R394: free, no credit change: the language the narration will be in and, when it differs from the slides', one quiet typed line (EN/ES); the slides are never translated
+        out["narration"] = narration_language.quote_view(options.get("language"), str(body.get("prompt") or ""), sl.deck_language(user, options["deck"]), loc)
     if cutout_ref:   # R360: the cut-out of the person, its own line (returned when it falls back to the plain panel)
         cr = cutout_ledger(cutout_ref, int(result["scale"]))
         out["edit_cutout"] = {"credits": cr, "mode": route.get("cutout"), "per_minute_reference": float(cfg.get("cutout_credits_per_minute", plans.KNOBS["cutout_credits_per_minute"][0])), "refund_if_unavailable": True,

@@ -637,6 +637,20 @@ def deck_suggested_minutes(user_id: str, deck_id: str) -> Optional[float]:
         return None
 
 
+def deck_language(user_id: str, deck_id: str) -> Optional[str]:
+    """R394: the language of a READY deck's own words by the free word-count heuristic (the same sample the planner reads: titles and first blocks of the first six slides); None when decks
+    are off, the deck is not this person's, unreadable or the heuristic is unsure. Never raises. Used only to tell the person that the narration will differ from their slides."""
+    if os.environ.get("DECKS_ENABLED") != "1":
+        return None
+    try:
+        from engine import deckio, narration_language
+        deck = json.loads(_s3.get_object(Bucket=os.environ["ASSETS_BUCKET"], Key=deckio.deck_dir(user_id, deck_id) + "deck.json")["Body"].read().decode("utf-8"))
+        sample = " ".join(str(s.get("title") or "")[:80] + " " + " ".join(str(b.get("t") or "") for b in (s.get("blocks") or [])[:3]) for s in deck["slides"][:6])[:3000]
+        return narration_language.material_language(sample)
+    except Exception:   # noqa: BLE001 - a quote never fails for a note
+        return None
+
+
 def check_deck(user_id: str, options: Dict[str, Any], loc: str) -> Optional[Dict[str, Any]]:
     """None when the deck is ready and the length is set (the deck's suggested length unless the person chose one); else the 400 response. Only a deck under the
     caller's own prefix can be found, so another user's id is simply 'missing'."""
