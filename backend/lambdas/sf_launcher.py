@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -228,6 +228,10 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         out.update(look_choice.parse(body))
     except look_choice.Invalid as e:
         raise BadRequest(str(e)) from e
+    try:   # R363: the background music, `auto` (nothing stored: today's behaviour) or `off` (docs/MUSIC_FLAG_R363.md)
+        out.update(music_choice.parse(body))
+    except music_choice.Invalid as e:
+        raise BadRequest(str(e)) from e
     if "treatment" in body and body["treatment"] is not None:   # whether planner v3 writes a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md): "on" or "off"; who may choose it is decided in the handler
         if not isinstance(body["treatment"], str) or body["treatment"] not in treatment_switch.VALUES:
             raise BadRequest("'treatment' must be one of: " + ", ".join(treatment_switch.VALUES))
@@ -361,6 +365,8 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
     e = edit_memo.settle(user_id, prompt, _gate_edit.get("read") is True, _gate_edit.get("edit"))
     if e is None:
         return None
+    if music_choice.is_off(options.get("music")):   # R363: the typed Music = Off is a refusal of the music bed for a recording-led video too (edit.music False; the director reads it as a constraint)
+        e = {**e, "music": False}
     out: Dict[str, Any] = {"row": {"edit": json.dumps(e, separators=(",", ":"))}, "recording": False, "auto": auto, "note": None}
     if not edit_intent.wants_recording(e):
         return out

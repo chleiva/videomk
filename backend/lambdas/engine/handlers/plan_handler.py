@@ -377,6 +377,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     plan["layers"].update(edit_finish.layers_of(route))
     _split_refund(plan, route, video_id, loc)   # R346: the extra scenes of a split layout come back when no board was made
     directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line
+    if event.get("music") == "off":   # R363: Music = Off wins over any bed the director added (the typed edit.music False already stops it; this is the backstop)
+        (plan.get("layers") or {}).pop("music", None)
     split_row = _split_note(plan, loc, bool(directed))   # R337b: what the split layout really made, said plainly (the plan's note and description, the row's counts)
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
@@ -507,7 +509,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if not photos:
             _settle_prefetch(video_id, prep)
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
-    catalog = library.load_catalog(awsio.get_json)
+    music_off = event.get("music") == "off"   # R363: typed Music = Off: no catalogue is shown to the planner (no music call is made) and the plan carries no music
+    catalog = [] if music_off else library.load_catalog(awsio.get_json)
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # whiteboard drawings made on demand so far are part of the library the director may draw from (docs/LIBRARY_ON_DEMAND.md part B)
         from .. import clip_ondemand, object_ondemand, whiteboard_policy
         object_ondemand.load_dynamic()
@@ -525,7 +528,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
             plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "theme", "locale", "auto_hold")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, checkpoint=ckpt, **extra_kw,
@@ -624,6 +627,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     plan.pop("music", None)
     if chosen:
         plan["music"] = chosen
+    if music_off:   # stored with the plan: the timeline, every render and every later edit of THIS video keep it off (engine/timeline.py)
+        plan.pop("music", None)
+        plan["music_mode"] = "off"
     plan["target_seconds"] = round(minutes * 60)   # the length asked and billed: the timeline never comes out shorter
     plan["frame"] = format_options.frame_dict(event.get("aspect"), event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer and every edit read it back
     plan["captions"] = bool(event.get("captions", True))   # the creator's choice: subtitles on (default) or off

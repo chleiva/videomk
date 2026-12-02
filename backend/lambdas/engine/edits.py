@@ -177,6 +177,7 @@ def apply_ops(plan: Dict[str, Any], ops: Any, *, max_beats: int = plan_mod.MAX_B
             new.pop("music", None)
             if music:
                 new["music"] = music
+                new.pop("music_mode", None)   # R363: the person picking a track in the editor turns the bed back on
         elif kind == "set_sfx":
             i = F(op.get("id"))
             sfx = plan_mod.sanitize_sfx(op.get("sfx"))

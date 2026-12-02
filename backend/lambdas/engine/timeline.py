@@ -238,7 +238,7 @@ def build_timeline(
     from . import music as music_mod
 
     return {
-        "music": music_mod.resolve(plan.get("music"), [s["start"] for s in scenes], t),
+        "music": None if plan.get("music_mode") == "off" else music_mod.resolve(plan.get("music"), [s["start"] for s in scenes], t),   # R363: Music = Off
         "version": 2,
         "video_id": video_id,
         "fps": fps,

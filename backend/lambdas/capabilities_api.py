@@ -8,7 +8,7 @@ from typing import Any, Dict
 import logging
 import time
 
-from common import ai_consent, consents, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
+from common import ai_consent, consents, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, music_choice, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -155,6 +155,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         body[look_choice.CAP_FLAG_LOOKS_WITH_MEDIA] = bool(body["looks"].get(look_choice.CAP_FLAG_LOOKS_WITH_MEDIA))   # also at the top level, where the Android client (R245) reads it
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_LOOK_PICKER_FAILED")
+    body.update(music_choice.capabilities(loc))   # R363: `music` {auto|off} and `voice` {chosen_for_you} for the Create settings sheet (docs/MUSIC_FLAG_R363.md)
     if first_video.enabled():   # R196: the five starter ideas, the first-video policy and whether THIS account is still eligible (only where the stack switches it on); a read failure never stops the creation options
         try:
             ctx = free_grants.context(event)
