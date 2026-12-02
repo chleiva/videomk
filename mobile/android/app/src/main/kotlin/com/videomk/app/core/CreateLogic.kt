@@ -179,6 +179,7 @@ class IntakeCheck(private val api: IntakeApi?, private val slowAfterMs: Long = 2
             } catch (e: CancellationException) { throw e
             } catch (e: ApiError.Paused) { IntakeResult.Paused(e.text, e.retryAfterSeconds)
             } catch (e: ApiError.Blocked) { IntakeResult.Blocked(e.text)
+            } catch (e: ApiError.Template) { IntakeResult.TemplateError(e.code, e.text)
             } catch (e: Exception) { IntakeResult.Ok(null)
             } finally { slow.cancel() }
         }

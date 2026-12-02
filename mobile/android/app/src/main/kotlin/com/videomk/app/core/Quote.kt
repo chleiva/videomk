@@ -46,6 +46,8 @@ data class QuoteResult(
     val auto: AutoQuote? = null,
     /** R364: the server's plain line when a cut-out or split choice could not apply (`edit_note`, with `edit_fields_ignored` naming why); null otherwise. */
     val editNote: String? = null, val editFieldsIgnored: String? = null,
+    /** Templates: the server's notes about the template (`template.notes`, e.g. `template_hard_kept`) and its one suggestion (`template_suggestion`: {template, rule, line}); null when there is none. */
+    val template: TemplateRules.Answer? = null, val templateSuggestion: TemplateRules.Suggestion? = null,
 ) {
     companion object {
         /** Null when the answer has no usable `credits` (the caller then falls back to the phone's own price). */
@@ -65,6 +67,7 @@ data class QuoteResult(
                 allowed = o.bool("allowed") ?: issues.isEmpty(), issues = issues, notReady = o.obj("attachments")?.arr("not_ready")?.size ?: 0,
                 priceToken = o.str("price_token")?.takeIf { it.isNotBlank() }, creditScale = (o.int("credit_scale") ?: 1).coerceAtLeast(1), model = o.str("model"), minutes = o.num("minutes"), auto = AutoQuote.fromJson(o.obj("auto")),
                 editNote = (o.str("edit_note") ?: o.str("note"))?.trim()?.takeIf { it.isNotEmpty() }, editFieldsIgnored = o.str("edit_fields_ignored")?.takeIf { it.isNotBlank() },
+                template = TemplateRules.answer(o.obj("template")), templateSuggestion = TemplateRules.suggestion(o.obj("template_suggestion")),
             )
         }
     }
@@ -84,14 +87,21 @@ data class QuoteInputs(
     val coldOpen: Boolean = false,
     /** R364: the person's cut-out (key|person; off sends nothing) and the split layout, top-level, so the price and the token bind to the choice. */
     val cutout: String = "off", val split: Boolean = false,
+    /** R378 / R388 / R392: "Polish my voice", "Trim pauses and fillers" and "Soften skin": `"on"` only when chosen (free: no price line, but the price token binds to the choice). */
+    val polish: Boolean = false, val tighten: Boolean = false, val soften: Boolean = false,
+    /** Templates: the template and the governed fields as the options hold them; the body keeps the touched ones and adds `template`, so the quote expands exactly as Create will (same price token). */
+    val template: TemplateChoice? = null, val templateFields: JsonObject = JsonObject(emptyMap()),
 ) {
-    fun toJson(): JsonObject = buildJsonObject {
+    fun toJson(): JsonObject = TemplateRules.shape(plainJson(), template, templateFields)
+
+    private fun plainJson(): JsonObject = buildJsonObject {
         if (auto) put("target_minutes", "auto") else put("target_minutes", minutes)
         put("resolution", resolution)
         if (auto) prompt?.trim()?.takeIf { it.isNotEmpty() }?.let { put("prompt", it.take(1500)) }
         style?.let { put("style", it) }
         if (coldOpen) put("cold_open", true)
         V2Rules.putEditFields(this, cutout, split)
+        V2Rules.putFlags(this, polish, tighten, soften)
         if (libraryIds.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryIds, libraryChoices))
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
         if (declaredPhotos > 0 || declaredVideos.isNotEmpty()) put("declared", buildJsonObject {
@@ -113,6 +123,7 @@ object QuoteRules {
         pendingWholeSeconds: List<Double?> = emptyList(),
     ): QuoteInputs = QuoteInputs(
         minutes = options.minutes, resolution = options.resolution, coldOpen = options.coldOpen, cutout = options.v2.cutout, split = options.v2.split,
+        polish = options.v2.polish, tighten = options.v2.tighten, soften = options.v2.soften, template = options.template, templateFields = if (options.template != null) TemplateRules.fieldsOf(options) else JsonObject(emptyMap()),
         style = options.style.takeIf { it != "auto" && options.lookChoice.isAuto },
         libraryIds = libraryIds, libraryChoices = libraryChoices.filterKeys { it in libraryIds }, clipIds = readyClipIds,
         declaredPhotos = phonePhotos, declaredVideos = pendingVideoSeconds.map { s -> minOf(s ?: usedSeconds.toDouble(), usedSeconds.toDouble()).coerceAtLeast(0.0) } + pendingWholeSeconds.map { s -> (s ?: usedSeconds.toDouble()).coerceAtLeast(0.0) },

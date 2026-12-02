@@ -172,6 +172,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val v2On = remember { CreateV2Flag.enabled(context) }
     val imeOpen = WindowInsets.isImeVisible
     var v2Sheet by rememberSaveable { mutableStateOf(false) }
+    var templateSheet by rememberSaveable { mutableStateOf(false) }
     var coachSeen by remember { mutableStateOf(CreateV2Flag.coachSeen(context)) }
     LaunchedEffect(Unit) { composer.refreshBetterDictation() }   // Better dictation moved to Settings: pick up a change made there
 
@@ -346,7 +347,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     /** Hands the request to the app (R192, fire and forget): the card is on Videos at once and the send goes on there, whatever happens to this screen. */
     suspend fun send(brief: kotlinx.serialization.json.JsonObject?): com.videomk.app.core.SubmitOutcome {
         // R197 / R194: the request carries only what applies to the chosen look and what is attached (a hidden choice is kept on the screen, never sent)
-        val o = OptionsRules.forRequest(composer.effectiveOptions, composer.caps, composer.attached, composer.ownMediaOnly, composer.videoCount > 0)
+        val o = OptionsRules.forRequest(composer.effectiveOptions, composer.caps, composer.attached, composer.ownMediaOnly, composer.videoCount > 0, composer.soundOfVideos)
         val out = composer.peekForSend()
         return app.submitStart(out.brief, o, emptyList(), emptyList(), out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices, out.restore, inputs = out.photos, priceToken = out.priceToken, waits = out.waits, phoneVideos = out.phoneVideos, etaSeconds = out.etaSeconds, replaces = out.replaces)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
     }
@@ -361,6 +362,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     // R249 (spec 3.11): not enough credits: Create becomes "Get credits" and opens the wallet
     val getCredits = (status.kind == StatusKind.NotAffordable || status.kind == StatusKind.NoCredits) && status.fix?.addCredits == true && offer == null
     val quoteFailedText = stringResource(R.string.cx_quote_failed)
+    val templateBlockText = composer.templateBlock?.let { templateBlockLine(it) }
     fun tapCreate() {
         if (!CreateSubmit.tapAllowed(phase)) return
         if (getCredits) { haptics.play(DesignTokens.Haptic.Selection); onOpenWallet(); return }
@@ -368,6 +370,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         // R269: the first Create asks permission to send the request to AI services (once; docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Not now: nothing is sent and Create stays as it is; it asks again next time.
         val consent = container?.aiConsent
         if ((status.sendReady || offer != null) && consent != null && !consent.isGranted) { scope.launch { if (consent.request()) tapCreate() }; return }
+        // templates: a required recording, photos, deck or text that is not there yet, or an unreplaced [placeholder], stops Create with one inline line (never a modal, nothing is charged)
+        if (composer.templateBlock != null) { haptic(false); pulse++; view.announceForAccessibility(templateBlockText ?: ""); return }
         if (status.sendReady) { haptics.play(DesignTokens.Haptic.Send); composer.create(container?.intake, ::send, ::accepted) }
         else if (offer != null) { haptics.play(DesignTokens.Haptic.Send); composer.setLength(offer); composer.create(container?.intake, ::send, ::accepted) }
         else {
@@ -686,6 +690,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         if (v2On) {
                             // R362 layout rule: tray, then suggestions, then the chip, then the tools, all in one column above the keyboard (nothing overlays anything; the prompt shrinks first)
                             attachedArea()
+                            // templates: only where the server lists them (then this is empty and nothing is drawn): the strip, the dashed slot tiles, what is missing, the one suggestion, the quiet link
+                            if (composer.templatesCaps != null) TemplateDock(
+                                composer, offeredLink = !imeOpen && !deckState.attached, onOpenGallery = { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); templateSheet = true },
+                                onAddMedia = { photoMenu = true }, onChange = { f -> composer.templateJump = com.videomk.app.core.TemplateRules.sectionOf(f); focusManager.clearFocus(); v2Sheet = true },
+                                modifier = Modifier.then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier),
+                            )
                             val suggestions: List<Triple<String, String, () -> Unit>> = when {
                                 !com.videomk.app.core.V2Layout.showSuggestions(composer.text.isEmpty(), typing != null, listening, locked) -> emptyList()
                                 showStarters -> (caps.firstVideo?.starters.orEmpty()).take(5).map { st -> Triple("starter-${st.id}", st.title, { typing = st.prompt }) }
@@ -737,6 +747,13 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     }
     if (lookSheet) LookSheet(composer) { lookSheet = false }
     if (castSheet) CharactersSheet(composer) { castSheet = false }
+    if (templateSheet && v2On) composer.templatesCaps?.let { tcaps ->
+        val chosenText = stringResource(R.string.tpl_chosen_a11y, "%s")
+        TemplateGallerySheet(
+            tcaps.items, com.videomk.app.core.ExperimentalRules.label(caps.experimentalLooks), aspectName = { id -> caps.aspect(id)?.label?.takeIf { it.isNotBlank() } ?: id },
+            onUse = { item -> haptics.play(DesignTokens.Haptic.Selection); composer.chooseTemplate(item); view.announceForAccessibility(chosenText.format(item.name)) }, onDismiss = { templateSheet = false },
+        )
+    }
     if (v2Sheet) VideoSettingsSheet(composer, onOpenCast = { castSheet = true }, onDismiss = { v2Sheet = false; composer.dismissLookNotice() })
     if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
 
@@ -904,7 +921,7 @@ private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: 
         cursorBrush = SolidColor(Vmk.colors.primary), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(focus).bringIntoViewRequester(requester).onGloballyPositioned { coords = it }.background(tint, RoundedCornerShape(8.dp)).padding(top = Vmk.space.s).testTag("composerField"),
         decorationBox = { inner ->
-            Box { if (composer.text.isEmpty()) Text(stringResource(if (deck) R.string.deck_prompt_hint else R.string.create_prompt_hint), style = VmkType.prompt, color = Vmk.colors.textTertiary); inner() }
+            Box { if (composer.text.isEmpty()) Text(composer.templateItem?.scaffold?.takeIf { it.isNotBlank() && !deck } ?: stringResource(if (deck) R.string.deck_prompt_hint else R.string.create_prompt_hint), style = VmkType.prompt, color = Vmk.colors.textTertiary); inner() }
         },
     )
 }

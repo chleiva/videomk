@@ -110,6 +110,8 @@ object Repricing {
             minutes = job.options.minutes, resolution = job.options.resolution, libraryIds = job.library, libraryChoices = job.choices, clipIds = job.clips, declaredPhotos = job.files.size,
             auto = job.options.autoLength, prompt = if (job.options.autoLength) Brief.normalized(job.brief) else null, coldOpen = job.options.coldOpen,
             cutout = job.options.v2.cutout, split = job.options.v2.split,   // R364: the re-review binds to the same choice
+            polish = job.options.v2.polish, tighten = job.options.v2.tighten, soften = job.options.v2.soften, template = job.options.template,
+            templateFields = if (job.options.template != null) TemplateRules.fieldsOf(job.options) else JsonObject(emptyMap()),
         ).toJson(),
     )
 

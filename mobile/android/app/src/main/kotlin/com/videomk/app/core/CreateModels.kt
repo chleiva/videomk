@@ -97,6 +97,8 @@ data class Capabilities(
     val experimental: ExperimentalCaps? = null,
     /** R362/R363: ingredients, sketch style, music, voice and the cut-out labels for the Video settings sheet (core/CreateSettingsV2.kt). Everything optional: a missing part hides its row. */
     val v2: V2Caps = V2Caps.NONE,
+    /** `capabilities.templates`: the gallery, from the server. Null where the server does not list templates (knob off, no items, an older server): everything about templates stays hidden. */
+    val templates: TemplatesCaps? = null,
     /**
      * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
@@ -154,6 +156,7 @@ data class Capabilities(
             consents = ConsentsStatus.fromJson(o.obj("consents")),
             experimental = ExperimentalCaps.fromJson(o.obj("experimental")),
             v2 = V2Caps.fromJson(o),
+            templates = TemplateParse.fromJson(o.obj("templates")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }
@@ -185,14 +188,15 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
     val creditsFor: JsonObject? = null) {
     fun toJson(): JsonObject = buildJsonObject {
         put("prompt", Brief.normalized(prompt))
-        put("options", buildJsonObject {
+        val opts = buildJsonObject {
             put("platform", options.platform); put("aspect", options.aspect); put("resolution", options.resolution)
             put("captions", options.captions); put("language", options.language); put("target_minutes", options.minutes)
             if (options.style != "auto" && options.lookChoice.isAuto) put("style", options.style)
             options.lookChoice.putInto(this)   // look, cast, extras: nothing at all for Auto
             V2Rules.putInto(this, options.v2)   // R363: ingredients, sketch_style, music off, typed edit: only what the person chose (the caller made the choice send-ready)
             if (options.coldOpen) put("cold_open", true)   // R340: the review prices with the same route Create will take; never sent as false
-        })
+        }
+        put("options", TemplateRules.shape(opts, options.template, withTemplate = false))   // templates: only what the person changed; the template itself rides at the top level of the body
         put("media_count", mediaCount)
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
         // videos picked from My media: the server reads their stored lines (photos are only counted by media_count)
@@ -200,13 +204,16 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
         if (videosPending > 0) put("videos_pending", videosPending.coerceAtMost(CreateHold.MAX_PENDING))
         put("answers", JsonArray(answers.map { it.toJson() }))
         creditsFor?.let { put("credits_for", it) }
+        options.template?.let { put("template", it.toJson()) }
     }
 }
 
 /** What the request check said. Anything unexpected is [Ok] with no brief: a failed check never blocks a video. */
 sealed interface IntakeResult {
     /** [credits] (R340): the review's credits and the token Create takes; null from a server that predates it or when the price could not be worked out (the app then goes on without a number). */
-    data class Ok(val brief: JsonObject?, val credits: ReviewCredits? = null) : IntakeResult
+    data class Ok(val brief: JsonObject?, val credits: ReviewCredits? = null, val template: TemplateRules.Answer? = null) : IntakeResult
+    /** Templates: the request check refused the template (400 `template_*`, before any model call and before any charge). */
+    data class TemplateError(val code: String, val message: String) : IntakeResult
     /** R340: not enough credits, decided by the review before any work: nothing was started. */
     data class NeedsCredits(val needed: Int, val balance: Int, val credits: ReviewCredits? = null) : IntakeResult
     data class Questions(val questions: List<Question>) : IntakeResult
@@ -217,7 +224,7 @@ sealed interface IntakeResult {
 
     companion object {
         fun fromJson(o: JsonObject): IntakeResult = when (o.str("status")) {
-            "ok" -> Ok(o.obj("brief"), ReviewCredits.parse(o.obj("credits")))
+            "ok" -> Ok(o.obj("brief"), ReviewCredits.parse(o.obj("credits")), TemplateRules.answer(o.obj("template")))
             "needs_credits" -> { val c = ReviewCredits.parse(o.obj("credits")); val needed = o.int("needed") ?: c?.credits; if (needed != null) NeedsCredits(needed, o.int("balance") ?: c?.balance ?: 0, c) else Ok(o.obj("brief")) }
             "questions" -> o.arr("questions")?.mapNotNull { e ->
                 e.asObject()?.let { q ->

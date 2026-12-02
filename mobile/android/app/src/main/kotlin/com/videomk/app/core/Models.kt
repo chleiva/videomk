@@ -239,6 +239,8 @@ data class CreateOptions(
     val coldOpen: Boolean = false,
     /** R362/R363 Video settings sheet: ingredients, sketch style, cut-out, split layout, dubbing, music Off. Default = nothing sent. */
     val v2: V2Choice = V2Choice(),
+    /** Templates: the template this Create started from, with the settings the PERSON changed since (HARD). Null: no template, and every request is exactly what it always was (core/Templates.kt). */
+    val template: TemplateChoice? = null,
 ) {
     /** 1 credit per started minute, at least 1, at most 12 (matches the server; the server's number is the one that is charged). A presentation at its suggested length shows the server's price. */
     val credits: Int get() = suggestedCredits ?: (Lengths.credits(minutes) * maxOf(1, creditsMultiplier))

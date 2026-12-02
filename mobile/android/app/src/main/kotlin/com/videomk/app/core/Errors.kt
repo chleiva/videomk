@@ -41,6 +41,8 @@ sealed class ApiError : Exception() {
      * not available or used up for today ([resumesAt]). Nothing was charged. [text] is the server's localized sentence, shown as received.
      */
     data class Plan(val code: String, val text: String, val requiresPlan: String? = null, val resumesAt: java.time.Instant? = null, val maxSeconds: Int? = null) : ApiError() { override val message: String get() = text }
+    /** A template the server refused (HTTP 400 `template_*`: unknown, old, untouched value, a slot not met...). [text] is the server's sentence in the person's language; nothing was charged. See [TemplateRules.clearsTemplate]. */
+    data class Template(val code: String, val text: String) : ApiError() { override val message: String get() = text }
     data object Network : ApiError() { override val message: String get() = Txt.s(R.string.err_network) }
     data object Server : ApiError() { override val message: String get() = Txt.s(R.string.err_server) }
     data class InsufficientCredits(val balance: Int, val needed: Int) : ApiError() {

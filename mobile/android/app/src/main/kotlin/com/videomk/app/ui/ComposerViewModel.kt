@@ -111,7 +111,11 @@ private const val RESTORE_SLACK_MILLIS = 30_000L
 
 class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     var text by mutableStateOf("")
-    var options by mutableStateOf(CreateOptions())
+    private var optionsState by mutableStateOf(CreateOptions())
+    /** What Create will send. While a template is chosen, a change of a setting the template governs is remembered as the PERSON's (HARD) choice: see [com.videomk.app.core.TemplateRules.changed]. */
+    var options: CreateOptions
+        get() = optionsState
+        set(v) { optionsState = trackTemplate(optionsState, v) }
     val photos: SnapshotStateList<AttachedPhoto> = mutableStateListOf()
     /** R249: where the prepared JPEGs of the draft live (files, not memory) and where the queue saves what it knows, so a killed app finds its draft photos and the ids the server gave them. */
     private val draftDir = File(app.filesDir, "create_draft")
@@ -179,7 +183,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private val ownMediaPrefs = app.getSharedPreferences("own_media_only", android.content.Context.MODE_PRIVATE)
     var ownMediaOnly by mutableStateOf(runCatching { ownMediaPrefs.getBoolean(OWN_MEDIA_KEY, true) }.getOrDefault(true))
         private set
-    fun chooseOwnMediaOnly(on: Boolean) { ownMediaOnly = on; runCatching { ownMediaPrefs.edit().putBoolean(OWN_MEDIA_KEY, on).apply() } }
+    fun chooseOwnMediaOnly(on: Boolean) { ownMediaOnly = on; touchTemplate("own_media_only"); runCatching { ownMediaPrefs.edit().putBoolean(OWN_MEDIA_KEY, on).apply() } }
     /** The real call (null in a build without a server): without it the mic is the phone's own. */
     fun attachDictationService(service: DictationService?) { dictationService = service }
 
@@ -748,7 +752,10 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private var quoteApi by mutableStateOf<IntakeApi?>(null)   // state: the quote is asked as soon as the server calls are handed over
     /** The Create screen hands over the server calls when it opens (null in a build without a server). */
     fun attachQuoteApi(api: IntakeApi?) { quoteApi = api }
-    val quote = com.videomk.app.core.QuoteController(viewModelScope, fetch = { inputs -> (quoteApi ?: throw ApiError.NotFound).quote(inputs, caps.pricing?.quotePath ?: "videos/quote") }, onChange = { quoteView = it })
+    val quote = com.videomk.app.core.QuoteController(viewModelScope, fetch = { inputs ->
+        try { (quoteApi ?: throw ApiError.NotFound).quote(inputs, caps.pricing?.quotePath ?: "videos/quote") }
+        catch (e: ApiError.Template) { templateRefused(e.code, e.text); throw e }   // templates: the quote refused the template; one plain line, and the price falls back as for any failed quote
+    }, onChange = { quoteView = it })
     /** The ONE price on the Create button: the server's number, or the phone's own (see [com.videomk.app.core.QuoteRules.price]). */
     val price: com.videomk.app.core.QuoteRules.Price get() = com.videomk.app.core.QuoteRules.price(caps, quoteView, effectiveOptions.credits)
 
@@ -762,7 +769,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen. */
     val effectiveOptions: CreateOptions get() = com.videomk.app.core.AutoLength.forRequest(options, autoOn, effectiveMinutes)
     /** The person picked "Auto" in the Length menu. */
-    fun setAutoLength() { lengthPick = true; touched = true }
+    fun setAutoLength() { lengthPick = true; touched = true; touchTemplate("length") }
     /** The token of the price the person is looking at; null while that price is being refreshed, after a failure, or without a quote (Create then simply charges the price at that moment). */
     val quoteToken: String? get() = quoteView.takeIf { caps.quote && !deckState.attached && it.result != null && !it.loading && !it.failed }?.result?.priceToken
     private var lastQuoteInputs: com.videomk.app.core.QuoteInputs? = null
@@ -770,7 +777,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The question the quote is asked now, or null when there is none to ask (no quote on this server, no server, a presentation has its own price). */
     private fun quoteInputs(): com.videomk.app.core.QuoteInputs? {
         if (!caps.quote || quoteApi == null || deckState.attached) return null
-        val o = com.videomk.app.core.OptionsRules.forRequest(options, caps, attached, ownMediaOnly, videoCount > 0)
+        if (templateBlock is com.videomk.app.core.TemplateRules.Block.Slot) return null   // a template still missing its recording or photos asks nothing yet ("Nothing is charged until then")
+        val o = com.videomk.app.core.OptionsRules.forRequest(options, caps, attached, ownMediaOnly, videoCount > 0, soundOfVideos)
         val readyIds = if (deck.ready != null) emptyList() else clipper.readyIds
         val pending = clips.filter { it.phase !is ClipPhase.Failed && !(it.ready && it.serverId != null && it.serverId in readyIds) }
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
@@ -900,7 +908,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun updateOptions(o: CreateOptions) { options = CreateDefaults.priced(o, caps); touched = true }
 
     /** The length chip (or a one-tap fix): from now on a platform pick keeps this length and only shows its recommendation. */
-    fun setLength(minutes: Double) { options = CreateDefaults.priced(DeckOptions.chooseLength(options, minutes), caps); touched = true; lengthChosen = true; lengthPick = false }
+    fun setLength(minutes: Double) { options = CreateDefaults.priced(DeckOptions.chooseLength(options, minutes), caps); touched = true; lengthChosen = true; lengthPick = false; touchTemplate("length") }
     var lengthChosen = false
         private set
 
@@ -999,6 +1007,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Reset to suggested": the look, ingredients, style, cut-out, sound and extras go back to what the app suggests (Auto look, subtitles on, 1080p, same language, no changed watermark). Format and length stay. */
     fun resetSettings() {
+        if (options.template != null) { resetToTemplate(); return }   // with a template the way back is the template's own values
         lookNotice = null
         val res = com.videomk.app.core.CreatePlatforms.chip(caps, options.platform)?.resolution ?: "1080p"
         options = CreateDefaults.priced(options.copy(
@@ -1009,7 +1018,130 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** What the next request carries from the sheet (hidden choices dropped). */
-    fun v2Ready(): com.videomk.app.core.V2Choice = com.videomk.app.core.V2Rules.sendReady(options.v2, options.lookChoice, caps.v2, ownAttached, videoCount > 0)
+    fun v2Ready(): com.videomk.app.core.V2Choice = com.videomk.app.core.V2Rules.sendReady(options.v2, options.lookChoice, caps.v2, ownAttached, videoCount > 0, soundOfVideos)
+
+    // ---- Polish my voice, Trim pauses and fillers, Soften skin (R378, R388, R392): free, Experimental, default OFF, only with the person's own recording
+
+    /** The Polish switch is drawn: the person's own recording with its sound kept, and the server lists it. */
+    val polishShown: Boolean get() = com.videomk.app.core.V2Rules.polishShown(caps.v2, videoCount > 0, soundOfVideos)
+    /** The sub-switch "Trim pauses and fillers": only while Polish is on and offered. */
+    val tightenShown: Boolean get() = com.videomk.app.core.V2Rules.tightenShown(caps.v2, videoCount > 0, soundOfVideos, options.v2.polish)
+    val softenShown: Boolean get() = com.videomk.app.core.V2Rules.softenShown(caps.v2, videoCount > 0)
+    /** Polish is the voice setting of a template ("Your own, polished"): a change here is the person's choice. Turning Polish off turns its sub-switch off (it is never sent without it). */
+    fun setPolish(on: Boolean) { setV2(options.v2.copy(polish = on, tighten = if (on) options.v2.tighten else false)) }
+    fun setTighten(on: Boolean) { setV2(options.v2.copy(tighten = on)) }
+    fun setSoften(on: Boolean) { setV2(options.v2.copy(soften = on)) }
+
+    // ---- Templates (docs/TEMPLATES_R387.md; core/Templates.kt): the gallery is drawn from `capabilities.templates`, a template's values become the Create state (SOFT), what the person changes afterwards is HARD
+
+    /** The server lists templates (knob on, at least one usable item). The screen also needs the Create v2 sheet ("Change this" opens it). */
+    val templatesCaps: com.videomk.app.core.TemplatesCaps? get() = caps.templates
+    /** The chosen template's catalog entry, or null (none chosen, or the server withdrew it). */
+    val templateItem: com.videomk.app.core.TplItem? get() = options.template?.let { caps.templates?.find(it.id) }
+    private class TplPrev(val lookChoice: com.videomk.app.core.LookChoice, val v2: com.videomk.app.core.V2Choice, val platform: String, val aspect: String, val captions: Boolean, val own: Boolean)
+    private var tplPrev: TplPrev? = null
+    private var tplInserted: String? = null
+    /** "No thanks": a template the person turned down is not suggested again until the app is closed (memory only; never the server). */
+    private val tplDismissed = mutableStateListOf<String>()
+    /** The server's one plain line about the template (the brief's notes), or what Create needs; shown under the prompt. */
+    var templateNote by mutableStateOf<String?>(null)
+        private set
+    /** A refusal the server gave about the template, as one inline line (the draft is intact). */
+    var templateError by mutableStateOf<String?>(null)
+        private set
+    /** "Change this" opens the settings sheet at this section. */
+    var templateJump by mutableStateOf<String?>(null)
+
+    private fun trackTemplate(old: CreateOptions, new: CreateOptions): CreateOptions {
+        val ot = old.template; val nt = new.template
+        if (ot == null || nt == null || ot.id != nt.id) return new
+        val names = com.videomk.app.core.TemplateRules.changed(old, new)
+        return if (names.isEmpty()) new else new.copy(template = nt.touch(names))
+    }
+
+    /** A setting the person changed on purpose (a length pick, My media only): remembered as HARD. Nothing without a template. */
+    private fun touchTemplate(vararg names: String) {
+        val t = optionsState.template ?: return
+        optionsState = optionsState.copy(template = t.touch(names.toList()))
+    }
+
+    /** The first unmet required slot or unreplaced [placeholder] of the chosen template (blocks Create with one inline line); null without a template or when nothing is missing. */
+    val templateBlock: com.videomk.app.core.TemplateRules.Block? get() = templateItem?.let { com.videomk.app.core.TemplateRules.block(it, templateCounts()) }
+    private fun templateCounts() = com.videomk.app.core.TemplateRules.AttachCounts(photos = attachedTotal - videoCount, videos = videoCount, total = attachedTotal, deck = deckState.attached, text = text)
+    /** The dashed "add" tiles: what the template needs and is not attached yet. */
+    val templateEmptySlots: List<com.videomk.app.core.TplSlot> get() = templateItem?.let { com.videomk.app.core.TemplateRules.emptySlots(it, templateCounts()) }.orEmpty()
+
+    /** Choosing a template lays its values into the Create state; the scaffold fills an EMPTY prompt (never overwrites what was typed). */
+    fun chooseTemplate(item: com.videomk.app.core.TplItem) {
+        val prev = tplPrev ?:   // switching template keeps the very first "before" snapshot
+ TplPrev(options.lookChoice, options.v2, options.platform, options.aspect, options.captions, ownMediaOnly)
+        val sc = com.videomk.app.core.TemplateRules.scaffoldInsert(text, item.scaffold, tplInserted)
+        optionsState = com.videomk.app.core.TemplateRules.apply(item, optionsState.copy(template = null), caps.lookPicker, caps.v2).copy(template = com.videomk.app.core.TemplateChoice.of(item))   // the template's own application is never "touched"
+        item.flag("own_media_only")?.let { ownMediaOnly = it }
+        touched = true; lookNotice = null; templateNote = null; templateError = null
+        if (sc.text != text) text = sc.text
+        tplInserted = sc.inserted; tplPrev = prev
+    }
+
+    /** Removing a template takes the values it laid in back to what was there, and the scaffold it inserted out of the prompt (only while untouched). */
+    fun removeTemplate(keepText: Boolean = false) {
+        if (optionsState.template == null) return
+        val p = tplPrev
+        optionsState = if (p != null) optionsState.copy(template = null, lookChoice = p.lookChoice, v2 = p.v2, platform = p.platform, aspect = p.aspect, captions = p.captions) else optionsState.copy(template = null)
+        p?.let { ownMediaOnly = it.own }
+        if (!keepText) text = com.videomk.app.core.TemplateRules.scaffoldRemove(text, tplInserted)
+        tplInserted = null; tplPrev = null; templateNote = null; templateJump = null; lookNotice = null
+    }
+
+    /** "Reset to the template": its values again, nothing the person's. */
+    fun resetToTemplate() {
+        val item = templateItem ?: return
+        val t = optionsState.template ?: return
+        optionsState = com.videomk.app.core.TemplateRules.apply(item, optionsState, caps.lookPicker, caps.v2).copy(template = t.untouched())
+        item.flag("own_media_only")?.let { ownMediaOnly = it }
+        lookNotice = null; templateError = null
+    }
+
+    fun dismissTemplateSuggestion(id: String) { if (id !in tplDismissed) tplDismissed += id }
+    fun clearTemplateError() { templateError = null }
+    private fun templateRefused(code: String, text: String?) = templateFailed(code, text) { c -> com.videomk.app.core.Txt.s(templateErrorRes(c)) }
+    private fun templateErrorRes(code: String): Int = when (code) {
+        "template_unknown" -> R.string.tpl_err_unknown
+        "template_version_old" -> R.string.tpl_err_version_old
+        "template_touched_invalid" -> R.string.tpl_err_touched_invalid
+        "template_untouched_value" -> R.string.tpl_err_untouched_value
+        "template_slot_missing" -> R.string.tpl_err_slot_missing
+        "template_slot_too_many" -> R.string.tpl_err_slot_too_many
+        "template_slot_kind" -> R.string.tpl_err_slot_kind
+        else -> R.string.tpl_err_invalid
+    }
+
+    /**
+     * The one quiet suggestion (a template id and its line, or null): the server's from the quote, else the app's own pure rules over what is attached and typed ([com.videomk.app.core.TemplateRules.suggest], the same vectors as the server).
+     * Never while a template is chosen, a setting was changed, or an upload is going; "No thanks" holds for the session. [typedText] is the prompt as it was 600 ms after the last key.
+     */
+    fun templateSuggestion(typedText: String, changedCount: Int, uploading: Boolean, line: (rule: String, name: String) -> String): Pair<String, String>? {
+        val caps = caps.templates ?: return null
+        if (options.template != null || changedCount > 0 || uploading) return null
+        val ids = caps.items.map { it.id }
+        val sv = if (!quoteView.loading && !quoteView.failed) quoteView.result?.templateSuggestion else null
+        if (sv != null && sv.template in ids && sv.template !in tplDismissed) return sv.template to sv.line
+        val videos = clips.filter { it.phase !is com.videomk.app.core.ClipPhase.Failed }.map { com.videomk.app.core.TemplateRules.Video((it.durationMs ?: 0L) / 1000.0, null) } +
+            library.filter { it.isVideo }.map { com.videomk.app.core.TemplateRules.Video(it.duration ?: 0.0, null) } + wholeItems.map { com.videomk.app.core.TemplateRules.Video((it.durationMs ?: 0L) / 1000.0, null) }
+        val facts = com.videomk.app.core.TemplateRules.Facts(photos = maxOf(0, attachedTotal - videos.size), decks = if (deckState.attached) 1 else 0, videos = videos)
+        val local = com.videomk.app.core.TemplateRules.suggest(facts, typedText, caps.items, com.videomk.app.core.TemplateRules.SuggestOpts(available = ids, dismissed = tplDismissed.toList())) ?: return null
+        val name = caps.find(local.template)?.name ?: local.template
+        return local.template to line(local.rule, name)
+    }
+
+    /** A `template_*` refusal (quote, request check or Create): one plain line, the draft intact; a choice that cannot be used as it is is dropped (the text stays) so the person starts again from the gallery. */
+    fun templateFailed(code: String, serverText: String?, fallback: (String) -> String) {
+        templateError = serverText?.trim()?.takeIf { it.isNotEmpty() } ?: fallback(code)
+        if (com.videomk.app.core.TemplateRules.clearsTemplate(code)) {
+            removeTemplate(keepText = true)
+            if (code == "template_version_old" || code == "template_unknown") container?.intake?.let { api -> viewModelScope.launch { runCatching { applyCapabilities(api.capabilities()) } } }   // read the fresh list once
+        }
+    }
 
     /** The Better dictation switch moved to Settings: Create re-reads it on arrival so a change made there is used. */
     fun refreshBetterDictation() { betterDictationOn = runCatching { betterPrefs.getBoolean(BetterDictationRules.PREFERENCE_KEY, true) }.getOrDefault(true) }
@@ -1051,6 +1183,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         caps = c; capsLoaded = true
         if (fresh && c.fromServer) { freshCaps++; container?.aiConsent?.adoptIfUnknown(c.aiConsent); container?.consents?.adoptIfUnknown(c.consents) }   // R269: the consent status rides along with the options: no extra call at start
         if (c.fromServer && capsPhase != CapsPhase.Ready) capsPhase = CapsPhase.Ready   // any caller that got a server answer (Library, Media, Create) settles the line
+        if (optionsState.template != null && c.fromServer && c.templates?.find(optionsState.template!!.id) == null) removeTemplate(keepText = true)   // the server withdrew it (knob off, id gone): back to a plain Create
         if (!touched) options = startOptions(c)
         else options = CreateDefaults.priced(options.copy(minutes = if (options.useSuggestedLength) options.minutes else CreateDefaults.withinPlan(options.minutes, c), style = if (c.lookPicker != null) "auto" else options.style), c)
         waitingDeck?.let { if (c.deck != null) { waitingDeck = null; addDeck(it, true) } }
@@ -1131,8 +1264,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun handle(r: IntakeResult) {
         when (r) {
-            is IntakeResult.Ok -> { sheetKind = CreateSheetKind.None; goOn(r.brief, r.credits) }
+            is IntakeResult.Ok -> { sheetKind = CreateSheetKind.None; templateNote = r.template?.line; goOn(r.brief, r.credits) }
             is IntakeResult.NeedsCredits -> { sheetKind = CreateSheetKind.None; showShort(r.needed, r.balance) }
+            is IntakeResult.TemplateError -> { sheetKind = CreateSheetKind.None; fire(E.Cancel); templateRefused(r.code, r.message) }
             is IntakeResult.Questions -> { fire(E.CheckAsks); flow = QuestionFlow(r.questions); flowVersion++; sheetKind = CreateSheetKind.Asking }
             else -> {
                 stop = CreateErrors.fromCheck(r); sheetKind = if (stop != null) CreateSheetKind.Stop else CreateSheetKind.None
@@ -1157,7 +1291,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             when (r) {
                 is SubmitOutcome.Accepted -> { fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
                 // every other end restores the form exactly as it was: the prompt, the photos and the options are untouched
-                is SubmitOutcome.Stopped -> if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged() } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
+                is SubmitOutcome.Stopped -> if (r.error is ApiError.Template) { fire(E.SendFailed); templateRefused(r.error.code, r.error.text) } else if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged() } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
                 is SubmitOutcome.Offline -> { fire(E.SendFailed); sheetKind = CreateSheetKind.None; inlineError = r.message }
             }
         }
@@ -1363,7 +1497,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private var waitingDeck: DeckPick? = null
     fun addDeckWhenReady(pick: DeckPick) { if (caps.deck != null) addDeck(pick, true) else waitingDeck = pick }
 
-    fun useSuggestedLength() { deck.ready?.let { options = DeckOptions.useSuggestion(options, it); touched = true } }
+    fun useSuggestedLength() { deck.ready?.let { options = DeckOptions.useSuggestion(options, it); touched = true; touchTemplate("length") } }
 
     fun useLandscape() { options = DeckOptions.landscape(options, caps); touched = true }
 

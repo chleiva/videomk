@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 object GenerateBody {
     fun build(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: JsonObject?, libraryMedia: List<String>, brief: JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, LibraryChoice>, priceToken: String? = null): JsonObject {
         val ownAttached = media.isNotEmpty() || libraryMedia.isNotEmpty() || clipIds.isNotEmpty()
-        return buildJsonObject {
+        val body = buildJsonObject {
             // a presentation needs no description: an empty one is simply not sent (the server then uses its short default)
             // a background wish is asked for in words: the server's own phrase goes at the end of the description (docs/CREATE_API.md "Looks")
             val text = Brief.normalized(listOfNotNull(prompt, options.backgroundWish?.takeIf { deck == null && !ownAttached }).joinToString(" ")).take(Brief.MAX_LENGTH)
@@ -51,5 +51,7 @@ object GenerateBody {
             if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
             if (dictationIds.isNotEmpty()) put("dictation_ids", JsonArray(dictationIds.take(DictationIds.MAXIMUM).map { JsonPrimitive(it) }))
         }
+        // templates: the settings the person did not change are left to the server (sending one is a 400 `template_untouched_value`); the template object is added. No template: the very same body.
+        return TemplateRules.shape(body, options.template)
     }
 }

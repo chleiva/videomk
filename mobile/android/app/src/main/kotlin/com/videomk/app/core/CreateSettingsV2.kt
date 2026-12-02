@@ -56,6 +56,13 @@ data class EditCaps(val title: String? = null, val note: String? = null, val opt
     fun option(id: String): EditOption? = options.firstOrNull { it.id == id }
 }
 data class VoiceCaps(val chosenForYou: Boolean = true, val title: String? = null, val note: String? = null)
+/**
+ * R378 / R388: `capabilities.voice_polish` ("Polish my voice", Experimental, free) and its sub-toggle `tighten` ("Trim pauses and fillers"). [available] follows the server's knob; the switch is shown only with the person's own
+ * recording and its sound kept. The titles and notes are the server's, in the app language.
+ */
+data class PolishCaps(val available: Boolean = false, val title: String? = null, val note: String? = null, val tightenAvailable: Boolean = false, val tightenTitle: String? = null, val tightenNote: String? = null)
+/** R392: `capabilities.soften` ("Soften skin", Experimental, free). Shown only with the person's own recording. */
+data class SoftenCaps(val available: Boolean = false, val title: String? = null, val note: String? = null)
 
 /** What the Video settings sheet reads from the server; every part is optional and a missing part simply hides its row (an older server shows the sheet it can). */
 data class V2Caps(
@@ -64,6 +71,8 @@ data class V2Caps(
     val experimentalCutouts: Set<String> = setOf("person"), val cutoutNote: String? = null,
     /** R364: `capabilities.cutout` and `capabilities.layout`; null from an older server (the bundled labels and the Person-only tag are used). */
     val cutout: EditCaps? = null, val layout: EditCaps? = null,
+    /** R378 / R388 / R392: "Polish my voice" (with "Trim pauses and fillers") and "Soften skin"; null from an older server (the rows are not drawn). */
+    val polish: PolishCaps? = null, val soften: SoftenCaps? = null,
 ) {
     /** The Experimental tag on a cut-out mode: the server's per-option flag, else the `experimental.cutouts` list, else Person only. */
     fun cutoutExperimental(id: String): Boolean = cutout?.option(id)?.experimental ?: (id in experimentalCutouts)
@@ -104,7 +113,12 @@ data class V2Caps(
                 val opts = c.arr("options")?.mapNotNull { e -> e.asObject()?.let { x -> x.str("id")?.let { id -> EditOption(id, line(x, "label") ?: id, line(x, "note"), x.bool("experimental")) } } } ?: emptyList()
                 if (opts.isEmpty()) null else EditCaps(line(c, "title"), line(c, "note"), opts)
             }
-            return V2Caps(ing, style, music, voice, cut ?: setOf("person"), root.obj("experimental")?.let { line(it, "cutout_note") }, edit("cutout"), edit("layout"))
+            val polish = root.obj("voice_polish")?.let { p ->
+                val t = p.obj("tighten")
+                PolishCaps(p.bool("available") ?: false, line(p, "title"), line(p, "note"), t?.bool("available") ?: false, t?.let { line(it, "title") }, t?.let { line(it, "note") })
+            }
+            val soften = root.obj("soften")?.let { p -> SoftenCaps(p.bool("available") ?: false, line(p, "title"), line(p, "note")) }
+            return V2Caps(ing, style, music, voice, cut ?: setOf("person"), root.obj("experimental")?.let { line(it, "cutout_note") }, edit("cutout"), edit("layout"), polish, soften)
         }
     }
 }
@@ -112,9 +126,11 @@ data class V2Caps(
 /**
  * What the person chose in the sheet beyond the look tile (which lives in [LookChoice]). Null / off / false = untouched = nothing is sent.
  * [ingredients]: the picked set (null: the look's defaults). [cutout]: off | key | person. [split]: the video beside the board. [dub]: a two-letter language to dub the recording into.
+ * [polish] "Polish my voice", [tighten] "Trim pauses and fillers" (only meaningful with polish), [soften] "Soften skin": all default OFF; `"on"` is sent only when chosen (R378, R388, R392).
  */
 data class V2Choice(
     val ingredients: List<String>? = null, val sketchStyle: String? = null, val cutout: String = "off", val split: Boolean = false, val musicOff: Boolean = false, val dub: String? = null,
+    val polish: Boolean = false, val tighten: Boolean = false, val soften: Boolean = false,
 ) {
     val isDefault: Boolean get() = this == V2Choice()
 }
@@ -195,6 +211,15 @@ object V2Rules {
     /** The person cut-out and the split layout are for a recording shown beside the sketchboard: a video is attached and the sketchboard is on. */
     fun showsCutout(choice: LookChoice, v2: V2Choice, caps: V2Caps, ownAttached: Boolean, video: Boolean): Boolean = video && showsStyle(choice, v2, caps, ownAttached)
 
+    /** R378: "Polish my voice" is offered only with the person's own recording WITH its sound kept, and only where the server lists it (`capabilities.voice_polish.available`). */
+    fun polishShown(caps: V2Caps, video: Boolean, soundKept: Boolean): Boolean = video && soundKept && caps.polish?.available == true
+
+    /** R388: the sub-toggle "Trim pauses and fillers" shows only while Polish is on and offered, and only where `capabilities.voice_polish.tighten.available`. */
+    fun tightenShown(caps: V2Caps, video: Boolean, soundKept: Boolean, polishOn: Boolean): Boolean = polishOn && polishShown(caps, video, soundKept) && caps.polish?.tightenAvailable == true
+
+    /** R392: "Soften skin" is offered only with the person's own recording, and only where the server lists it (`capabilities.soften.available`). */
+    fun softenShown(caps: V2Caps, video: Boolean): Boolean = video && caps.soften?.available == true
+
     /** Cut-out modes the person may pick (the Experimental tag goes on the ones the server lists). */
     val CUTOUTS = listOf("off", "key", "person")
 
@@ -202,7 +227,7 @@ object V2Rules {
      * What may go on the wire: a hidden choice is dropped, a value equal to the default is dropped. Returns a copy of [v2] holding only what is sent
      * (ingredients when picked and different from the look's defaults, style when the sketchboard is on, cut-out and split only with a recording and the sketchboard, dub only with a recording).
      */
-    fun sendReady(v2: V2Choice, choice: LookChoice, caps: V2Caps, ownAttached: Boolean, video: Boolean): V2Choice {
+    fun sendReady(v2: V2Choice, choice: LookChoice, caps: V2Caps, ownAttached: Boolean, video: Boolean, soundKept: Boolean = true): V2Choice {
         val look = choice.look
         val picked = v2.ingredients?.takeIf { look == "real" || look == "whiteboard" }
         val eff = effective(choice, v2, caps, ownAttached)
@@ -211,9 +236,11 @@ object V2Rules {
         val ingredients = if (picked == null || sameAsDefault) null else eff
         val style = v2.sketchStyle?.takeIf { SKETCH in eff || look == "whiteboard" }
         val cut = showsCutout(choice, v2, caps, ownAttached, video)
+        val polish = v2.polish && polishShown(caps, video, soundKept)
         return V2Choice(
             ingredients = ingredients, sketchStyle = style, cutout = if (cut) v2.cutout else "off", split = cut && v2.split,
             musicOff = v2.musicOff && caps.music != null, dub = v2.dub?.takeIf { video },
+            polish = polish, tighten = polish && v2.tighten && caps.polish?.tightenAvailable == true, soften = v2.soften && softenShown(caps, video),
         )
     }
 
@@ -229,18 +256,26 @@ object V2Rules {
         if (split) b.put("layout", "split")
     }
 
-    /** The request fields of a send-ready [v2] (see [sendReady]): `ingredients`, `sketch_style`, `music: off`, top-level `cutout` / `layout`, and `edit.dub`. Nothing at all for a default. */
+    /** R378 / R388 / R392: the typed top-level `voice_polish`, `voice_polish_tighten` (only with polish) and `soften`: `"on"` only when chosen, never anything else, never inside `edit`. */
+    fun putFlags(b: JsonObjectBuilder, polish: Boolean, tighten: Boolean, soften: Boolean) {
+        if (polish) b.put("voice_polish", "on")
+        if (polish && tighten) b.put("voice_polish_tighten", "on")
+        if (soften) b.put("soften", "on")
+    }
+
+    /** The request fields of a send-ready [v2] (see [sendReady]): `ingredients`, `sketch_style`, `music: off`, top-level `cutout` / `layout` / `voice_polish` / `voice_polish_tighten` / `soften`, and `edit.dub`. Nothing at all for a default. */
     fun putInto(b: JsonObjectBuilder, v2: V2Choice) {
         v2.ingredients?.let { b.put("ingredients", JsonArray(it.map { id -> JsonPrimitive(id) })) }
         v2.sketchStyle?.let { b.put("sketch_style", it) }
         if (v2.musicOff) b.put("music", "off")
         putEditFields(b, v2.cutout, v2.split)
+        putFlags(b, v2.polish, v2.tighten, v2.soften)
         editObject(v2)?.let { b.put("edit", it) }
     }
 
     /** How many choices of the sheet are away from their defaults ("2 changed" on the chip): Extras, Sound and the recording rows. The look and the length are said on the chip itself. */
     fun changedCount(o: CreateOptions, sendReady: V2Choice, defaultResolution: String = "1080p"): Int =
-        listOf(!o.captions, o.coldOpen, o.resolution != defaultResolution, o.language != "auto", o.watermarkMode != null, sendReady.musicOff, sendReady.cutout != "off", sendReady.split, sendReady.dub != null).count { it }
+        listOf(!o.captions, o.coldOpen, o.resolution != defaultResolution, o.language != "auto", o.watermarkMode != null, sendReady.musicOff, sendReady.cutout != "off", sendReady.split, sendReady.dub != null, sendReady.polish, sendReady.soften).count { it }
 
     // ---- the one summary line of the dock chip
 

@@ -862,7 +862,7 @@ class AppViewModel(
                 val e = result.error
                 if (e is ApiError.InsufficientCredits) refreshWallet()
                 if (e is ApiError.ConsentRequired) consent?.serverRefused()   // R269: the server wants the consent: the next Create asks (the line on Create says so)
-                if (id in held && (e is ApiError.ConsentRequired || e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget || e is ApiError.PriceChanged)) { dismissPending(id, keepWaits = true); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
+                if (id in held && (e is ApiError.ConsentRequired || e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget || e is ApiError.PriceChanged || e is ApiError.Template)) { dismissPending(id, keepWaits = true); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
                 else SubmitOutcome.Accepted
             }
         }

@@ -99,7 +99,7 @@ private val RingGap = 4.dp
 /** The head of a sheet stays; only what is under it scrolls (and only when it has to: large text, a small phone). */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun PickerSheet(title: String, tag: String, closeTag: String, onDismiss: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
+internal fun PickerSheet(title: String, tag: String, closeTag: String, onDismiss: () -> Unit, content: @Composable (close: () -> Unit) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     // closing from inside (a pick, the close icon) slides the sheet away like a swipe does, then tells Create

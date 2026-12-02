@@ -150,7 +150,7 @@ sealed interface QueueVerdict {
             val plain = RejectText.plain(e.message)
             // R228 (owner): a request the server refused as invalid ALWAYS offers "Edit and send again" (its words and attachments come back), whatever its sentence reads like: the same request would be refused the same way.
             // A daily limit or a short balance keeps Try again (the same request works later).
-            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || e is ApiError.ConsentRequired || plain.editable
+            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || e is ApiError.Template || e is ApiError.ConsentRequired || plain.editable
             return Terminal(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic)
         }
     }
@@ -295,7 +295,11 @@ object QueueCodec {
             if (o.v2.split) put("split", true)
             if (o.v2.musicOff) put("musicOff", true)
             o.v2.dub?.let { put("dub", it) }
+            if (o.v2.polish) put("polish", true)
+            if (o.v2.polish && o.v2.tighten) put("tighten", true)
+            if (o.v2.soften) put("soften", true)
         })
+        o.template?.let { t -> put("template", buildJsonObject { put("id", t.id); put("version", t.version); put("touched", JsonArray(t.touched.map { JsonPrimitive(it) })); put("governs", JsonArray(t.governs.map { JsonPrimitive(it) })) }) }   // templates: saved with the request, so a later send carries the same template
     }
 
     private fun options(o: JsonObject): CreateOptions {
@@ -308,7 +312,8 @@ object QueueCodec {
             watermarkMode = o.str("watermarkMode"), watermarkPresence = o.str("watermarkPresence"), creditsMultiplier = o.int("creditsMultiplier") ?: 1,
             lookChoice = LookChoice(lc?.str("look") ?: LookChoice.AUTO, lc?.arr("cast")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(), lc?.arr("extras")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()),
             ownMediaOnly = o.bool("ownMediaOnly"), autoLength = o.bool("autoLength") ?: false, coldOpen = o.bool("coldOpen") ?: false,
-            v2 = o.obj("v2")?.let { v -> V2Choice(v.arr("ingredients")?.mapNotNull { (it as? JsonPrimitive)?.content }, v.str("sketchStyle"), v.str("cutout") ?: "off", v.bool("split") ?: false, v.bool("musicOff") ?: false, v.str("dub")) } ?: V2Choice(),
+            v2 = o.obj("v2")?.let { v -> V2Choice(v.arr("ingredients")?.mapNotNull { (it as? JsonPrimitive)?.content }, v.str("sketchStyle"), v.str("cutout") ?: "off", v.bool("split") ?: false, v.bool("musicOff") ?: false, v.str("dub"), v.bool("polish") ?: false, v.bool("tighten") ?: false, v.bool("soften") ?: false) } ?: V2Choice(),
+            template = o.obj("template")?.let { t -> t.str("id")?.let { id -> TemplateChoice(id, t.int("version") ?: 1, t.arr("touched")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(), t.arr("governs")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()) } },
         )
     }
 }

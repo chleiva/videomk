@@ -31,6 +31,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +77,7 @@ import com.videomk.app.core.ExperimentalRules
 import com.videomk.app.core.LookOption
 import com.videomk.app.core.LookRules
 import com.videomk.app.core.OptionsRules
+import com.videomk.app.core.TemplateRules
 import com.videomk.app.core.V2Choice
 import com.videomk.app.core.V2Rules
 import com.videomk.app.core.VideoLook
@@ -102,6 +104,12 @@ internal fun v2SummaryText(composer: ComposerViewModel): String {
     }
     val own = composer.attached.photos
     val tile = composer.tile
+    // a template is chosen: "Talking head on black · about 30 s · 2 changed" (the length stays the template's until the person picks one; "N changed" counts what the PERSON changed)
+    composer.templateItem?.let { item ->
+        val touchedN = o.template?.touched?.size ?: 0
+        val len = if (o.template?.touched?.contains("length") == true) length else templateLengthText(TemplateRules.length(item.text("length")))
+        return V2Rules.summary(item.name, len, null, if (touchedN > 0) pluralStringResource(R.plurals.v2_chip_changed, touchedN, touchedN) else null)
+    }
     val styleLabel = o.v2.sketchStyle?.let { id -> caps.v2.sketchStyle?.options?.firstOrNull { it.id == id }?.label ?: styleFallback(id) }
     val look = V2Rules.lookPart(tile, tileLabel(tile), styleLabel.takeIf { V2Rules.showsStyle(o.lookChoice, o.v2, caps.v2, own) })
     val ready = composer.v2Ready()
@@ -173,6 +181,11 @@ fun VideoSettingsSheet(composer: ComposerViewModel, onOpenCast: () -> Unit, onDi
     val tile = composer.tile
     val summary = v2SummaryText(composer)
     val showRecording = video
+    // "Change this" of a template opens the sheet at the section of that setting (once the sections are laid out)
+    val jump = composer.templateJump
+    LaunchedEffect(jump) {
+        if (jump != null) { kotlinx.coroutines.delay(300); offsets[jump]?.let { y -> if (still) scroll.scrollTo(y) else scroll.animateScrollTo(y) }; composer.templateJump = null }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = state,
         shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface,
@@ -193,6 +206,7 @@ fun VideoSettingsSheet(composer: ComposerViewModel, onOpenCast: () -> Unit, onDi
                     scope.launch { if (still) scroll.scrollTo(y) else scroll.animateScrollTo(y) }
                 }
             }
+            composer.templateItem?.let { item -> TemplateSheetTop(item, onReset = { composer.resetToTemplate(); view.announceForAccessibility(com.videomk.app.core.Txt.s(R.string.tpl_reset)) }, modifier = Modifier.padding(horizontal = Vmk.space.sheet)) }
             Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = Vmk.space.sheet).padding(top = Vmk.space.m, bottom = Vmk.space.xxl), verticalArrangement = Arrangement.spacedBy(Vmk.space.xl)) {
                 // ---- Look
                 Column(Modifier.onGloballyPositioned { offsets["look"] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) { LookSection(composer, tile, own, onOpenCast) }
@@ -465,6 +479,10 @@ private fun RecordingSection(composer: ComposerViewModel, own: Boolean) {
         }
         composer.quoteView.result?.editNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2EditNote")) }   // R364: the server's plain line (e.g. the cut-out needs the split layout)
         VmkGroup(onSheet = true) { VmkRow(caps.v2.splitLabel() ?: stringResource(R.string.v2_split), Modifier.testTag("v2Split"), icon = Sym.Movie, checked = o.v2.split, onCheckedChange = { composer.setV2(o.v2.copy(split = it)) }) }
+        // R392: "Soften skin" (Experimental, free, default off): only with the person's own recording and where the server lists it
+        if (composer.softenShown) VmkGroup(onSheet = true) {
+            ExperimentalSwitchRow(stringResource(R.string.v2_soften_title), stringResource(R.string.v2_soften_hint), o.v2.soften, { composer.setSoften(it) }, "v2Soften", experimental = ExperimentalRules.label(caps.experimentalLooks), icon = Sym.AutoAwesome)
+        }
     }
 }
 
@@ -556,6 +574,11 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean) {
         }
         // Voice: chosen for you (read only; nothing to send until voices can be picked)
         caps.v2.voice?.let { v -> VmkRow(v.title ?: stringResource(R.string.v2_voice_title), Modifier.testTag("v2Voice"), icon = Sym.GraphicEq, value = stringResource(R.string.v2_voice_chosen), subtitle = v.note) }
+    }
+    // R378 / R388: "Polish my voice" (Experimental, free, default off) with the sub-switch "Trim pauses and fillers" (off per video): only with the person's own recording and its sound kept
+    if (composer.polishShown) VmkGroup(onSheet = true) {
+        ExperimentalSwitchRow(stringResource(R.string.v2_polish_title), stringResource(R.string.v2_polish_hint), o.v2.polish, { composer.setPolish(it) }, "v2Polish", experimental = ExperimentalRules.label(caps.experimentalLooks), icon = Sym.GraphicEq)
+        if (composer.tightenShown) ExperimentalSwitchRow(stringResource(R.string.v2_tighten_title), stringResource(R.string.v2_tighten_hint), o.v2.tighten, { composer.setTighten(it) }, "v2Tighten", nested = true)
     }
     // Music: Auto or Off (`music: off` is sent only when Off)
     caps.v2.music?.let { m ->

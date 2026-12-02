@@ -55,9 +55,9 @@ object OptionsRules {
      * The options of the request: only what applies. `theme` goes only when Colors applies and is not Auto, the Background phrase only when Background applies, is not Auto and nothing of the
      * person's own is attached; `own_media_only` is sent explicitly (true or false) when the toggle was shown, and left out when nothing is attached. An older server without the picker is untouched.
      */
-    fun forRequest(o: CreateOptions, caps: Capabilities, attached: LookRules.Attached, ownMediaOnly: Boolean, video: Boolean = false): CreateOptions {
+    fun forRequest(o: CreateOptions, caps: Capabilities, attached: LookRules.Attached, ownMediaOnly: Boolean, video: Boolean = false, soundKept: Boolean = true): CreateOptions {
         val own = if (ownMediaShown(attached)) ownMediaOnly else null
-        val v2 = V2Rules.sendReady(o.v2, o.lookChoice, caps.v2, attached.photos, video)   // R363: a choice of the Video settings sheet that does not apply is never sent
+        val v2 = V2Rules.sendReady(o.v2, o.lookChoice, caps.v2, attached.photos, video, soundKept)   // R363: a choice of the Video settings sheet that does not apply is never sent
         if (caps.lookPicker == null) return o.copy(ownMediaOnly = own, v2 = v2)
         val s = sections(o.lookChoice, caps, attached)
         return o.copy(look = o.look.takeIf { s.colors }, backgroundWish = o.backgroundWish.takeIf { s.background }, ownMediaOnly = own, v2 = v2)
