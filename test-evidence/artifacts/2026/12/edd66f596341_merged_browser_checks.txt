@@ -1,0 +1,79 @@
+ok   A: the Start from a template link is on the empty Create
+ok   A: six cards in the grid
+ok   A: cards are at least 44 px
+ok   A: Experimental tag on Talking head
+ok   A: the scaffold fills the empty prompt
+ok   A: the first [placeholder] is selected, typing replaces it
+ok   A: the chip shows the template and its length
+ok   A: the video slot is a dashed attach tile
+ok   A: one inline line says what is missing
+ok   A: Create is inactive
+ok   A: tapping Create says what is missing, inline, no modal
+ok   A: no modal
+ok   A: nothing was sent to the server
+ok   A: no quote is asked while the recording is missing
+ok   A: Tab walks the blanks
+ok   A: Remove template clears the state and the untouched scaffold
+ok   B: the unreplaced placeholder blocks, with one inline line
+ok   B: 'Fill in [topic], then create.'
+ok   B: replaced, nothing blocks
+ok   B: the quote carries template and NO untouched setting: {"resolution":"1080p","template":{"id":"explainer","version":1,"touched":[]}}
+ok   B: the sheet starts with Started from X and Reset
+   live: Now: Sketchboard explainer · about 1 min · 1 changed
+ok   B: after changing Subtitles only captions is touched and sent: {"captions":false,"resolution":"1080p","template":{"id":"explainer","version":1,"touched":["captions"]}}
+ok   B: the request check carries template, touched options and credits_for: {"t":{"id":"explainer","version":1,"touched":["captions"]},"opts":{"platform":"other","resolution":"1080p","captions":false,"language":"auto"},"cf":{"captions":false,"resolution":"1080p","template":{"id":"explainer","version":1,"touched":["captions"]}}}
+ok   B: the server's note is one quiet line
+ok   B: Create carries template + touched only + the token: {"platform":"other","resolution":"1080p","captions":false,"language":"auto","price_token":"tokB","template":{"id":"explainer","version":1,"touched":["captions"]},"prompt":"Explain tides to kids in one minute.","client_request_id":"3a18101e-b9a0-4b1d-bc83-f37514dc02a4"}
+ok   C: the line from quote.template_suggestion
+ok   C: nothing was applied
+ok   C: at most one line
+ok   C: No thanks hides it
+ok   C: remembered in sessionStorage
+ok   C: still gone after a reload in the same session
+ok   C: the page's own lexical suggestion (T1)
+ok   C: Use applies the template and never overwrites the typed prompt
+ok   C: no suggestion while a template is chosen
+ok   D: template_version_old shows the server's sentence inline
+ok   D: the template is dropped, the words stay
+all ok
+en_off IDENTICAL 3 requests: quote, brief, generate
+en_disabled IDENTICAL 3 requests: quote, brief, generate
+en_knoboff IDENTICAL 3 requests: quote, brief, generate
+en light off       closed  IDENTICAL 4049 4049
+en light off       typed   IDENTICAL 2795 2795
+en light off       sheet   IDENTICAL 16645 16645
+en light disabled  closed  IDENTICAL 4049 4049
+en light disabled  typed   IDENTICAL 2795 2795
+en light disabled  sheet   IDENTICAL 16645 16645
+en light knoboff   closed  IDENTICAL 4049 4049
+en light knoboff   typed   IDENTICAL 2795 2795
+en light knoboff   sheet   IDENTICAL 16645 16645
+en dark  off       closed  IDENTICAL 4049 4049
+en dark  off       typed   IDENTICAL 2795 2795
+en dark  off       sheet   IDENTICAL 16645 16645
+en dark  disabled  closed  IDENTICAL 4049 4049
+en dark  disabled  typed   IDENTICAL 2795 2795
+en dark  disabled  sheet   IDENTICAL 16645 16645
+en dark  knoboff   closed  IDENTICAL 4049 4049
+en dark  knoboff   typed   IDENTICAL 2795 2795
+en dark  knoboff   sheet   IDENTICAL 16645 16645
+es light off       closed  IDENTICAL 4066 4066
+es light off       typed   IDENTICAL 2788 2788
+es light off       sheet   IDENTICAL 16750 16750
+es light disabled  closed  IDENTICAL 4066 4066
+es light disabled  typed   IDENTICAL 2788 2788
+es light disabled  sheet   IDENTICAL 16750 16750
+es light knoboff   closed  IDENTICAL 4066 4066
+es light knoboff   typed   IDENTICAL 2788 2788
+es light knoboff   sheet   IDENTICAL 16750 16750
+es dark  off       closed  IDENTICAL 4066 4066
+es dark  off       typed   IDENTICAL 2788 2788
+es dark  off       sheet   IDENTICAL 16750 16750
+es dark  disabled  closed  IDENTICAL 4066 4066
+es dark  disabled  typed   IDENTICAL 2788 2788
+es dark  disabled  sheet   IDENTICAL 16750 16750
+es dark  knoboff   closed  IDENTICAL 4066 4066
+es dark  knoboff   typed   IDENTICAL 2788 2788
+es dark  knoboff   sheet   IDENTICAL 16750 16750
+36 comparisons, 0 different
+END
