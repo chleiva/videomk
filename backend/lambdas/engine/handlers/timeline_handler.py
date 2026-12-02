@@ -130,8 +130,22 @@ def recording_timeline(event: Dict[str, Any], plan: Dict[str, Any]) -> Dict[str,
     user_id = str(event.get("user_id") or "")
     frame = format_options.frame_of(plan)
 
+    split = bool(((plan.get("layers") or {}).get("split")))   # R383: only a split layout shows the recording in a panel of its own shape
+
     def ask(src: Dict[str, Any]):
-        return rr.probe(rr.source_url(src, video_id, user_id))
+        url = rr.source_url(src, video_id, user_id)
+        got = rr.probe(url)
+        if got and split and os.environ.get("RECORDING_PADDING", "1") != "0":
+            try:   # R383: flat static padding around the live picture (a branded card): fail-soft, None = the whole picture
+                from .. import media, padding
+
+                rect = padding.content_rect(padding.sample_frames(media.ffmpeg_bin(), url, got["duration"], rr.input_args(url)))
+                if rect:
+                    got["content"] = rect
+                    logging.warning("PADDING_CROP source=%s rect=%s", src.get("id"), rect)
+            except Exception as e:   # noqa: BLE001
+                logging.warning("PADDING_CROP_SKIPPED %s", type(e).__name__)
+        return got
 
     for src in rr.clean_sources(plan).values():
         rr.source_ref(src, video_id, user_id)   # a source outside the allowed places stops the video here, before anything is rendered

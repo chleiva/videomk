@@ -471,6 +471,8 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
         got = probe_fn(s) if probe_fn is not None and not s.get("color") else None
         if got:
             s.update({"w": got["w"], "h": got["h"], "rotation": got["rotation"], "has_audio": bool(got["has_audio"]), "color": got.get("color") or {}})
+            if got.get("content"):   # R383: the live rectangle of a clip with flat static padding (engine/padding.py); absent = the whole picture
+                s["content"] = got["content"]
             if got.get("duration"):
                 s["duration"] = min(s["duration"], float(got["duration"])) if s["duration"] > 0 else float(got["duration"])
             s["probed"] = True
