@@ -54,6 +54,12 @@ def mut(fn):
     return templates.validate_catalog(cat)
 
 
+def mut_strict(fn):
+    cat = copy.deepcopy(templates.bundled())
+    fn(cat)
+    return templates.validate_catalog(cat, strict_previews=True)
+
+
 def test_validation_refuses_plain_mistakes():
     assert any("planned ones go under" in e for e in mut(lambda c: c["templates"][0]["settings"].update(structure="hook_first")))
     assert any("'look' must be one of" in e for e in mut(lambda c: c["templates"][0]["settings"].update(look="neon")))
@@ -70,7 +76,8 @@ def test_validation_refuses_plain_mistakes():
     assert any("aspect" in e for e in mut(lambda c: c["templates"][0]["settings"].update(aspect="3:2")))
     assert any("video_own" in e for e in mut(lambda c: c["templates"][2]["settings"].update(layout="split")))
     assert any("schema" in e for e in templates.validate_catalog({}))
-    assert any("preview is still a placeholder" in e for e in templates.validate_catalog(templates.bundled(), strict_previews=True))
+    assert any("preview is still a placeholder" in e for e in mut_strict(lambda c: c["templates"][0]["preview"].update(image=None, loop=None, placeholder=True)))
+    assert templates.validate_catalog(templates.bundled(), strict_previews=True) == []   # the golden previews are real (templates-golden, 2 Dec 2026)
 
 
 def test_version_must_go_up_when_settings_or_slots_change_but_not_for_strings():
@@ -159,7 +166,7 @@ def test_capabilities_shape_in_both_languages_and_planned_fields_are_not_active(
         assert a["id"] == b["id"] and a["version"] == b["version"] and a["name"] != b["name"] and a["promise"] != b["promise"]
         assert set(a) >= {"id", "version", "name", "promise", "slots", "settings", "changeable", "planned", "scaffold", "preview", "gated", "order", "request"}
         assert not (set(a["settings"]) & set(templates.PLANNED)) and a["planned_active"] is False and a["planned"]["structure"]
-        assert a["preview"]["placeholder"] is True and a["preview"]["image"] is None
+        assert a["preview"]["placeholder"] is False
         assert all(s["label"] for s in a["slots"])
     assert [i["order"] for i in en["items"]] == sorted(i["order"] for i in en["items"])
     assert next(i for i in en["items"] if i["id"] == "lightboard")["experimental"] is True

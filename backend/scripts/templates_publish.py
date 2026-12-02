@@ -128,7 +128,7 @@ def main(argv: Optional[List[str]] = None, store: Optional[Store] = None) -> int
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", choices=sorted(STAGES), default="qa")
     ap.add_argument("--file", default=templates.BUNDLED, help="the catalog JSON to publish (default: the copy bundled in the code)")
-    ap.add_argument("--previews-dir", default=None, help="a folder holding the preview files named by the catalog keys")
+    ap.add_argument("--previews-dir", default=os.path.join(HERE, "template_previews"), help="a folder holding the preview files named by the catalog keys (default: backend/scripts/template_previews, committed with the repo)")
     ap.add_argument("--strict", action="store_true", help="refuse placeholder previews (use for prod)")
     ap.add_argument("--apply", action="store_true", help="really upload / roll back (default is a dry run)")
     ap.add_argument("--rollback", action="store_true", help="put the previous published version back")
