@@ -211,7 +211,7 @@ def finish(state: Dict[str, Any], entries: List[Dict[str, Any]], user: str, vide
     opts: Dict[str, Any] = {"video_assets": ids}
     extra: Dict[str, Any] = {}
     if ids:
-        bad, extra = sl.bring_video_clips(user, video_id, opts, loc)
+        bad, extra = sl.bring_video_clips(user, video_id, opts, loc, str(state.get("prompt") or ""))
         if bad:
             raise RuntimeError("could not bring the clips into the video")
     elif not (state.get("media") or state.get("library_media") or state.get("deck") or int((state.get("understand") or {}).get("ready") or 0)):   # R251: understood videos are something to make a video from

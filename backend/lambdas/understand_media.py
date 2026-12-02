@@ -215,7 +215,7 @@ def _finish_check(state: Dict[str, Any], u: Dict[str, Any], user: str, video_id:
         recs.sort(key=lambda e: order.index(e["id"]) if e["id"] in order else len(order))
         kept: List[Dict[str, Any]] = []
         for n, e in enumerate(recs, start=1):
-            got = _keep_recording(user, video_id, e, n, _prompt_of(state, video_id)) if e["s"] == "ready" else None
+            got = _keep_recording(user, video_id, e, n, _prompt_of(state, video_id), _hint_sources(state, video_id)) if e["s"] == "ready" else None
             if got is None:
                 break
             kept.append(got)
@@ -298,7 +298,7 @@ def _duration(e: Dict[str, Any]) -> float:
 
 
 # ----------------------------------------------------------------------------- R314: the recording of a recording-led video
-def _keep_recording(user: str, video_id: str, e: Dict[str, Any], n: int = 1, prompt: str = "") -> Optional[Dict[str, Any]]:
+def _keep_recording(user: str, video_id: str, e: Dict[str, Any], n: int = 1, prompt: str = "", hint_sources: Any = ()) -> Optional[Dict[str, Any]]:
     """The recording's digest is ready: its spoken words are read (one `get`), checked for use (`understand.words_usable`: whole and screened), joined with the facts of the library item and kept as `recording.json` in the
     video's assets. -> {key, words, has_speech}, or None when anything is missing (the caller then makes today's story video). Never raises."""
     try:
@@ -315,8 +315,10 @@ def _keep_recording(user: str, video_id: str, e: Dict[str, Any], n: int = 1, pro
             return None
         key = raw.original_key(user, e["id"], str(item.get("ext") or "mp4"))
         header = (row.get("digest") or {}).get("header") or {}
-        words, _fixes = glossary_words(words, prompt)   # R370: near-homophones of a brand word the person wrote (Cloud for Claude): free, deterministic; the board's `say` words follow the corrected word
+        words, fixes = glossary_words(words, prompt, hint_sources)   # R380: plus per-video hints (typed prompt/title/saved terms), every correction logged in recording.json `stt_fixes`.  R370: near-homophones of a brand word the person wrote (Cloud for Claude): free, deterministic; the board's `say` words follow the corrected word
         doc = U.recording_doc(e["id"], item, lib.bucket(), key, words, digest_id=e["digest"], gist=str(header.get("gist") or ""))
+        if fixes:
+            doc["stt_fixes"] = fixes[:200]   # R380: [{i, t, original, replacement, reason}] so the change can be shown and undone (the original word is kept here)
         _put_json(recording_key(video_id, n), doc)
         logger.info("RECORDING_KEPT video=%s words=%s seconds=%s", video_id, len(doc["words"]), doc["source"]["duration"])
         return {"key": recording_key(video_id, n), "words": len(doc["words"]), "has_speech": bool(doc["words"])}
@@ -325,14 +327,29 @@ def _keep_recording(user: str, video_id: str, e: Dict[str, Any], n: int = 1, pro
         return None
 
 
-def glossary_words(words: Any, prompt: str) -> Tuple[Any, list]:
-    """R370: `words` (a words.json document) with the glossary post-fix applied to its rows; the document itself is returned unchanged when nothing is fixed. Never raises."""
+def glossary_words(words: Any, prompt: str, hint_sources: Any = ()) -> Tuple[Any, list]:
+    """R370 + R380: `words` (a words.json document) with the glossary post-fix and then the per-video hints applied to its rows; the document itself is returned unchanged when nothing is fixed. `hint_sources`: [(kind, text)]
+    (kind prompt|title|doc|saved; the prompt itself is always a source). Returns (words, corrections) with corrections = [{i, t, original, replacement, reason}]. Never raises."""
     try:
-        from lv import stt_glossary
-        rows, fixes = stt_glossary.glossary_fix(words.get("words") or [], prompt)
+        from lv import stt_glossary, stt_hints
+        orig = words.get("words") or []
+        rows, _pairs = stt_glossary.glossary_fix(orig, prompt)
+        fixes = [{"i": i, "t": r[0], "original": str(o[2]), "replacement": str(r[2]), "reason": "glossary"} for i, (o, r) in enumerate(zip(orig, rows)) if str(o[2]) != str(r[2])]
+        srcs = [("prompt", prompt)] + [(k, t) for k, t in (hint_sources or []) if t]
+        rows, more = stt_hints.hint_fix(rows, stt_hints.extract_hints(srcs), str(words.get("language") or "en"))
+        fixes += more
         return ({**words, "words": rows} if fixes else words), fixes
     except Exception:   # noqa: BLE001
         return words, []
+
+
+def _hint_sources(state: Dict[str, Any], video_id: str) -> list:
+    """R380: the other text the person gave for this video (title; a document's text is not available at this step, saved terms have no store yet). Never raises."""
+    try:
+        t = state.get("title")
+        return [("title", str(t))] if t else []
+    except Exception:   # noqa: BLE001
+        return []
 
 
 def _prompt_of(state: Dict[str, Any], video_id: str) -> str:
