@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="55.5 55.5 449.0 439.0">
+<g id="fills"><path data-fill="red" d="M104 100 H456 C475 100 490 115 490 134 V214 H70 V134 C70 115 85 100 104 100 Z"/></g>
+<g id="ink" fill="none" stroke="#000" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+<rect x="70" y="100" width="420" height="380" rx="34"/>
+<path d="M170 70 V135"/>
+<path d="M390 70 V135"/>
+<path d="M70 214 H490"/>
+<path d="M70 278 H490"/>
+<path d="M70 342 H490"/>
+<path d="M70 406 H490"/>
+<path d="M175 214 V480"/>
+<path d="M280 214 V480"/>
+<path d="M385 214 V480"/>
+</g></svg>
