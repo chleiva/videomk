@@ -141,8 +141,8 @@ def test_prepare_is_fail_soft_and_needs_the_flag(tmp_path):
     assert soften.prepare(ct, props, "x.mp4", 30, 30, str(tmp_path), draft=True) is None        # a preview is not softened
     r = soften.prepare(ct, props, str(tmp_path / "missing.mp4"), 30, 30, str(tmp_path))
     assert r["source"] is None and r["info"]["soften"] == "unavailable" and r["info"]["soften_reason"]
-    hdr = soften.prepare(ct, {**props, "hdr": "pq"}, "x.mp4", 30, 30, str(tmp_path))
-    assert hdr["info"]["soften_reason"] == "SOFTEN_HDR_SOURCE"
+    hdr = soften.prepare(ct, {**props, "hdr": "pq"}, str(tmp_path / "missing.mp4"), 30, 30, str(tmp_path))   # R400: HDR is no longer skipped (it is tone-mapped first); a missing file still fails soft
+    assert hdr["source"] is None and hdr["info"]["soften"] == "unavailable"
 
 
 def test_a_plan_with_the_layer_changes_the_chunk_hash_only_when_on():
@@ -281,3 +281,82 @@ def test_capabilities_in_english_and_spanish_and_the_endpoint():
         assert json.loads(capabilities_api.handler(cap_event(), None)["body"])["soften"]["available"] is False
     finally:
         plans.set_config(None)
+
+
+# ------------------------------------------------------------------------------------------ R400: 4K sources, HDR sources, stubble
+def _clip(tmp_path, name, w, h, n=8, extra=(), pix="yuv420p", noise=3):
+    import shutil
+    import subprocess
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        pytest.skip("no ffmpeg")
+    base = face(noise=noise, size=(240, 240))[0]
+    big = np.asarray(__import__("PIL.Image", fromlist=["Image"]).fromarray(base).resize((h, h)))
+    frame = np.zeros((h, w, 3), np.uint8) + 20
+    x0 = (w - h) // 2
+    frame[:, x0:x0 + h] = big
+    out = str(tmp_path / name)
+    p = subprocess.Popen([ff, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", "30", "-i", "-", *extra, "-c:v", "libx264", "-crf", "16", "-pix_fmt", pix, out], stdin=subprocess.PIPE)
+    for _ in range(n):
+        p.stdin.write(frame.tobytes())
+    p.stdin.close()
+    p.wait()
+    return out
+
+
+def test_remap_crop_scales_the_box_in_source_pixels_and_keeps_the_fractions():
+    crop = {"mode": "fill", "x": 0.1, "y": 0.0, "w": 0.8, "h": 1.0, "box": [384, 0, 3072, 2160]}
+    r = soften.remap_crop(crop, (3840, 2160), (1920, 1080))
+    assert r["box"] == [192, 0, 1536, 1080] and (r["x"], r["y"], r["w"], r["h"]) == (0.1, 0.0, 0.8, 1.0) and crop["box"] == [384, 0, 3072, 2160]   # the input is not changed
+    assert soften.remap_crop(crop, (1920, 1080), (1920, 1080)) is crop and soften.remap_crop({"mode": "fit"}, (3840, 2160), (1920, 1080)) == {"mode": "fit"} and soften.remap_crop(None, (2, 2), (1, 1)) is None
+    odd = soften.remap_crop({"mode": "fill", "box": [101, 33, 1000, 777]}, (2000, 1500), (1000, 750))["box"]
+    assert all(v % 2 == 0 for v in odd) and odd[0] + odd[2] <= 1000 and odd[1] + odd[3] <= 750   # even numbers, inside the copy
+
+
+def test_a_4k_source_is_scaled_down_for_the_copy_and_the_crop_follows(tmp_path):
+    src = _clip(tmp_path, "uhd.mp4", 3840, 2160, n=4)
+    ct = {"recording": {"soften": {"on": True, "strength": "natural"}}}
+    crop = {"mode": "fill", "x": 0.0, "y": 0.0, "w": 0.5, "h": 1.0, "box": [0, 0, 1920, 2160]}
+    r = soften.prepare(ct, {"src_start": 0.0, "frames": 3}, src, 3, 30, str(tmp_path), None, False, crop)
+    assert r["info"]["soften"] == "applied" and r["crop"]["box"] == [0, 0, 960, 1080] and r["crop"]["w"] == 0.5
+    import subprocess
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-i", r["source"]], capture_output=True, text=True).stderr
+    assert "1920x1080" in err
+
+
+def test_an_hdr_source_is_tone_mapped_first_and_the_copy_is_plain_sdr(tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which("ffmpeg") or "zscale" not in subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout:
+        pytest.skip("this ffmpeg has no zscale (libzimg): the HDR chain cannot run here")
+    src = _clip(tmp_path, "hdr.mp4", 480, 270, n=6, pix="yuv420p10le", extra=("-vf", "scale=out_range=tv,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv"))
+    ct = {"recording": {"soften": {"on": True, "strength": "natural"}}}
+    r = soften.prepare(ct, {"src_start": 0.0, "frames": 4, "hdr": "pq"}, src, 4, 30, str(tmp_path))
+    assert r["info"]["soften"] == "applied" and r["info"]["soften_hdr"] == "tonemapped" and "hdr" not in r["props"]
+    # the copy is what the render graph's own tone-map makes of the source, within a few levels (soften only touches skin)
+    rr_graph = lambda f, props: subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-filter_complex", rr.picture_graph(props, 480, 270, 30), "-map", "[pic]", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout   # noqa: E731
+    a = np.frombuffer(rr_graph(src, {"hdr": "pq", "fit": "fill"}), np.uint8).astype(int)
+    b = np.frombuffer(rr_graph(r["source"], {"fit": "fill"}), np.uint8).astype(int)
+    assert a.size == b.size and np.abs(a - b).mean() < 6.0
+
+
+def _stubble(noise=0.0, seed=3):
+    """A skin patch with dense small dark specks (stubble) beside a clean noisy skin patch."""
+    h, w = 120, 240
+    img = np.zeros((h, w, 3), np.float32) + np.array(SKIN, np.float32)
+    rng = np.random.default_rng(seed)
+    specks = (rng.random((h, w // 2)) < 0.09).astype(np.float32)
+    specks = soften._box(specks, 1) * 9.0                      # ~3 px specks
+    img[:, : w // 2] -= np.clip(specks, 0, 1)[..., None] * 70.0
+    if noise:
+        img[:, w // 2:] += rng.normal(0, noise, (h, w // 2, 3))
+    return np.clip(img + 0.5, 0, 255).astype(np.uint8)
+
+
+def test_stubble_keeps_its_texture_while_noisy_skin_next_to_it_is_smoothed():
+    img = _stubble(noise=4)
+    hp = lambda a, sl: float((a.astype(np.float32).mean(2) - soften._box(a.astype(np.float32).mean(2), 2))[sl].std())   # noqa: E731
+    out = soften.Softener(0.5)(img, None, 0)
+    left, right = (slice(20, 100), slice(15, 105)), (slice(20, 100), slice(135, 225))
+    assert hp(out, left) > 0.88 * hp(img, left)       # stubble: at most about 12 percent of its high-frequency energy goes (8 percent on the owner's frame)
+    assert hp(out, right) < 0.85 * hp(img, right)     # the noisy skin beside it is smoothed

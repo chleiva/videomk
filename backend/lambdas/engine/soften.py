@@ -28,7 +28,7 @@ STRENGTHS = {"off": 0.0, "soft": 0.35, "natural": 0.5}
 DEFAULT_STRENGTH = 0.5
 MAX_STRENGTH = 0.6            # the cap: above it skin starts to look plastic (measured on the owner's frames, docs/SOFTEN_R392.md)
 WORK_SIDE = 720               # long side of the working size
-MAX_OUT_SIDE = 1920           # the softened video's long side (bigger sources are scaled down for the panel anyway)
+MAX_OUT_SIDE = 1920           # the softened copy's long side: a bigger source (4K) is scaled down (R400; the panel is never bigger than the output frame)
 WARMUP = 8
 BLOB_EVERY = 10               # frames between two labellings of the skin blobs (no matte)
 BLOB_KEEP = 0.25              # a blob is kept when its area is at least this share of the largest one ...
@@ -39,6 +39,9 @@ GRAD_LO, GRAD_HI = 9.0, 26.0  # luma levels per px (working size): below it skin
 GUIDE_R = 4                   # px (working size) of the smoothing window
 GUIDE_EPS = 0.004             # edge-preservation of the guided filter, (0..1 range)^2: ~ 16 levels
 TEXTURE = 0.12                # share of the fine detail put back after smoothing
+BEARD_LO, BEARD_HI = 0.25, 0.6   # R400: density of small dark specks (stubble, pores in shadow) at which the texture is put back more (a zone, not a pixel: the map is blurred)
+BEARD_TEXTURE = 0.92          # share of the fine detail kept where specks are dense: stubble loses only a few percent of its high-frequency energy
+PIXEL_AMOUNT = 0.6            # R400: share of the pixel-scale detail (a 3x3 box) removed at the FULL size where the weight is high: the delta of the working size cannot reach noise finer than its own pixels
 TONE_R = 0.045                # radius of the "local skin mean" as a share of the working height
 TONE_AMOUNT = 0.5
 TONE_CLAMP = 7.0
@@ -65,6 +68,15 @@ def _box(a: np.ndarray, r: int) -> np.ndarray:
     """Box mean of radius r, edge-replicated, float32, over the first two axes (running sums)."""
     k = 2 * r + 1
     out = a.astype(np.float32, copy=False)
+    if r == 1:   # the common small case: three shifted slices per axis (faster than running sums)
+        for ax in (0, 1):
+            pad = [(0, 0)] * out.ndim
+            pad[ax] = (1, 1)
+            p = np.pad(out, pad, mode="edge")
+            ln = out.shape[ax]
+            sl = lambda i: tuple(slice(i, i + ln) if d == ax else slice(None) for d in range(p.ndim))   # noqa: E731
+            out = (p[sl(0)] + p[sl(1)] + p[sl(2)]) * np.float32(1.0 / 3.0)
+        return out
     for ax in (0, 1):
         pad = [(0, 0)] * out.ndim
         pad[ax] = (r + 1, r)
@@ -205,6 +217,7 @@ class Softener:
         self.strength = strength_of(strength)
         self.k, self.thr, self.side = float(smooth), float(motion_thr), int(side)
         self.prev_w: Optional[np.ndarray] = None
+        self.prev_b: Optional[np.ndarray] = None
         self.prev_g: Optional[np.ndarray] = None
         self.blob: Optional[np.ndarray] = None
         self.last: Dict[str, float] = {}
@@ -238,19 +251,24 @@ class Softener:
         ww, wh = work_size(w, h, self.side)
         small = np.asarray(Image.fromarray(frame).resize((ww, wh), Image.BILINEAR), dtype=np.float32) if (ww, wh) != (w, h) else frame.astype(np.float32)
         wt = self.weights(small, matte, index)
-        g = ycc(small)[0]
+        y, cb, cr = ycc(small)
+        g = y
+        # R400: stubble zones (dense small dark specks): their texture is put back more. The blur of 1 px first, so sensor noise does not read as specks
+        band = _box(y, 1) - _box(y, 5)
+        beard = _box(_smooth01(_box(np.clip(-band - 3.0, 0.0, None), 6), BEARD_LO, BEARD_HI), 4)
         if self.prev_w is None or self.k <= 0 or self.prev_w.shape != wt.shape:
-            self.prev_w, self.prev_g = wt, g
+            self.prev_w, self.prev_g, self.prev_b = wt, g, beard
         else:   # motion-adaptive: where the picture holds still the weight keeps (up to k of) the last frame's: no flicker
             diff = _gauss(np.abs(g - self.prev_g), 2.0)
             kk = self.k * np.clip(1.0 - diff / self.thr, 0.0, 1.0)
             wt = kk * self.prev_w + (1.0 - kk) * wt
-            self.prev_w, self.prev_g = wt, g
-        y, cb, cr = ycc(small)
+            beard = kk * self.prev_b + (1.0 - kk) * beard
+            self.prev_w, self.prev_g, self.prev_b = wt, g, beard
         # smoothing, texture partly kept
         s01 = small / 255.0
         low = guided(s01, (y / 255.0).astype(np.float32))
-        sm = low + TEXTURE * (s01 - low)
+        tex = (TEXTURE + (BEARD_TEXTURE - TEXTURE) * beard)[..., None]
+        sm = low + tex * (s01 - low)
         delta = (sm - s01) * 255.0
         # even tone: chroma towards the local skin-only mean
         rad = max(3, int(round(TONE_R * wh)))
@@ -266,9 +284,12 @@ class Softener:
         lift = SHADOW_LIFT * np.clip(1.0 - y / 130.0, 0.0, 1.0) ** 2 * (40.0 / 40.0)
         delta += lift[..., None]
         delta *= (self.strength * wt)[..., None]
+        full = frame.astype(np.float32)
         if (ww, wh) != (w, h):
             delta = _resize(delta, (w, h), Image.BILINEAR)
-        out = np.clip(frame.astype(np.float32) + delta + 0.5, 0, 255).astype(np.uint8)
+            wf = _resize(self.strength * wt * (1.0 - beard), (w, h), Image.BILINEAR)[..., None]   # (the working size's own noise filtering is already in `delta`; this is the part it cannot reach)
+            delta += PIXEL_AMOUNT * wf * (1.0 - TEXTURE) * (_box(full, 1) - full)
+        out = np.clip(full + delta + 0.5, 0, 255).astype(np.uint8)
         self.last = {"ms": (time.perf_counter() - t0) * 1000.0, "coverage": float((wt > 0.05).mean())}
         return out
 
@@ -279,11 +300,16 @@ def _ffmpeg() -> str:
     return media.ffmpeg_bin()
 
 
-def _decode(src: str, start: float, duration: Optional[float], size: Tuple[int, int], fps: float, full: bool = False, matrix: Optional[str] = None) -> subprocess.Popen:
+def _decode(src: str, start: float, duration: Optional[float], size: Tuple[int, int], fps: float, full: bool = False, matrix: Optional[str] = None, hdr: Optional[str] = None) -> subprocess.Popen:
     cmd = [_ffmpeg(), "-v", "error", "-ss", f"{max(0.0, start):.4f}", "-i", src]
     if duration is not None:
         cmd += ["-t", f"{duration:.4f}"]
-    return subprocess.Popen(cmd + ["-vf", f"fps={fps:g},scale={size[0]}:{size[1]}:flags=bilinear" + (":in_range=pc" if full else "") + (f":in_color_matrix={matrix}" if matrix in ("bt601", "bt2020") else "") + ":out_range=pc", "-an", "-sn", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if hdr:   # R400: the same HDR -> SDR BT.709 chain the render graph uses (recording_render._sdr_chain), applied here at the copy's size; the softened copy is then plain SDR and the graph skips its own tone-map
+        from . import recording_render as rr
+        vf = f"fps={fps:g},scale={size[0]}:{size[1]}:flags=bilinear" + rr._sdr_chain(hdr) + ",scale=in_range=tv:in_color_matrix=bt709:out_range=pc"
+    else:
+        vf = f"fps={fps:g},scale={size[0]}:{size[1]}:flags=bilinear" + (":in_range=pc" if full else "") + (f":in_color_matrix={matrix}" if matrix in ("bt601", "bt2020") else "") + ":out_range=pc"
+    return subprocess.Popen(cmd + ["-vf", vf, "-an", "-sn", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
 
 def _frames(proc: subprocess.Popen, size: Tuple[int, int], channels: int = 3) -> Iterator[np.ndarray]:
@@ -302,18 +328,15 @@ def soften_video(src_path: str, out_path: str, *, start: float = 0.0, duration: 
     for the SAME span, frame aligned) the person's matte is the region; without it the skin blobs are. -> stats. Raises SoftenError."""
     from . import matting
 
-    if hdr:
-        raise SoftenError("SOFTEN_HDR_SOURCE")   # the HDR tone-map belongs to the render graph; an SDR copy would be wrong
     info = probe or matting.probe(src_path)
     fps = float(fps or info["fps"] or 30.0)
-    if max(info["w"], info["h"]) > MAX_OUT_SIDE:
-        raise SoftenError(f"SOFTEN_SOURCE_TOO_LARGE {info['w']}x{info['h']}")   # the panel's crop uses the source's own pixel size: the copy must keep it
-    size = (info["w"] // 2 * 2, info["h"] // 2 * 2)
+    size = work_size(info["w"], info["h"], MAX_OUT_SIDE)   # R400: a bigger source (4K) is scaled down for the copy; the caller remaps the panel's crop box (`remap_crop`)
+    size = (max(2, size[0] // 2 * 2), max(2, size[1] // 2 * 2))
     pre = min(float(warmup) / fps, max(0.0, start))
     n_warm = int(round(pre * fps))
     want = int(round(duration * fps)) if duration is not None else None
     index0 = int(round(start * fps)) - n_warm
-    dec = _decode(src_path, start - pre, None if duration is None else duration + pre, size, fps, full, matrix)
+    dec = _decode(src_path, start - pre, None if duration is None else duration + pre, size, fps, full, matrix, hdr)
     adec = None
     a_iter = None
     cur = None
@@ -360,12 +383,25 @@ def soften_video(src_path: str, out_path: str, *, start: float = 0.0, duration: 
         enc.wait()
     if kept == 0:
         raise SoftenError("no frames")
-    return {"frames": kept, "fps": fps, "size": list(size), "strength": sf.strength, "region": "matte" if alpha_path else "blob", "warmup": n_warm, "soften_ms": round(ms / kept, 2),
+    return {"frames": kept, "fps": fps, "size": list(size), "source_size": [info["w"], info["h"]], "hdr": bool(hdr), "strength": sf.strength, "region": "matte" if alpha_path else "blob", "warmup": n_warm, "soften_ms": round(ms / kept, 2),
             "coverage": round(cov / kept, 4), "total_ms_per_frame": round((time.perf_counter() - t0) / max(i, 1) * 1000.0, 2), "total_s": round(time.perf_counter() - t0, 3)}
 
 
 def reason_of(e: BaseException) -> str:
     return (str(e).split("\n")[0] or type(e).__name__)[:60] if isinstance(e, SoftenError) else f"{type(e).__name__}: {str(e).split(chr(10))[0]}"[:60]
+
+
+def remap_crop(crop: Optional[Dict[str, Any]], src_size: Tuple[int, int], new_size: Tuple[int, int]) -> Optional[Dict[str, Any]]:
+    """R400: the panel's crop for the scaled copy. The crop is computed in SOURCE pixels (`box` = [x, y, w, h], engine/padding.crop_box); the copy is `new_size`, so the literal box is scaled (even numbers, inside the copy) and the
+    fractions (x, y, w, h of 0..1) are untouched. No box: the crop is returned as it is."""
+    if not crop or not isinstance(crop.get("box"), (list, tuple)) or len(crop["box"]) != 4 or tuple(src_size) == tuple(new_size):
+        return crop
+    kx, ky = new_size[0] / float(src_size[0]), new_size[1] / float(src_size[1])
+    x, y, w, h = crop["box"]
+    ev = lambda v: int(round(v / 2.0)) * 2   # noqa: E731
+    nx, ny = min(ev(x * kx), new_size[0] - 2), min(ev(y * ky), new_size[1] - 2)
+    nw, nh = max(2, min(ev(w * kx), new_size[0] - nx)), max(2, min(ev(h * ky), new_size[1] - ny))
+    return {**crop, "box": [nx, ny, nw, nh]}
 
 
 def wanted(ct: Dict[str, Any], draft: bool = False) -> Optional[float]:
@@ -376,7 +412,7 @@ def wanted(ct: Dict[str, Any], draft: bool = False) -> Optional[float]:
     return strength_of(s.get("strength", DEFAULT_STRENGTH))
 
 
-def prepare(ct: Dict[str, Any], props: Dict[str, Any], source: str, n_frames: int, fps: int, tmp: str, alpha_path: Optional[str] = None, draft: bool = False) -> Optional[Dict[str, Any]]:
+def prepare(ct: Dict[str, Any], props: Dict[str, Any], source: str, n_frames: int, fps: int, tmp: str, alpha_path: Optional[str] = None, draft: bool = False, crop: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """The softened copy of this chunk's span -> {"source": path, "props": the props to render it with (starts at 0, SDR BT.709 limited), "info": {...}} or None (not asked). FAIL-SOFT: any failure returns
     {"source": None, "info": {"soften": "unavailable", "soften_reason": ...}} and the caller renders the plain video (logged SOFTEN_UNAVAILABLE)."""
     strength = wanted(ct, draft)
@@ -392,4 +428,5 @@ def prepare(ct: Dict[str, Any], props: Dict[str, Any], source: str, n_frames: in
         return {"source": None, "info": {"soften": "unavailable", "soften_reason": reason_of(e)}}
     new = {**props, "src_start": 0.0, "full": False, "matrix": None}
     new.pop("hdr", None)
-    return {"source": out, "props": new, "info": {"soften": "applied", "soften_region": st["region"], "soften_ms": st["soften_ms"]}}
+    return {"source": out, "props": new, "crop": remap_crop(crop, tuple(st["source_size"]), tuple(st["size"])),
+            "info": {"soften": "applied", "soften_region": st["region"], "soften_ms": st["soften_ms"], **({"soften_hdr": "tonemapped"} if st["hdr"] else {})}}
