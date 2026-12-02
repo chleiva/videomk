@@ -8,6 +8,8 @@ import com.videomk.app.core.IntakeRequest
 import com.videomk.app.core.LookChoice
 import com.videomk.app.core.LookRules
 import com.videomk.app.core.OptionsRules
+import com.videomk.app.core.QuoteRules
+import com.videomk.app.core.QuoteResult
 import com.videomk.app.core.V2Caps
 import com.videomk.app.core.V2Choice
 import com.videomk.app.core.V2Layout
@@ -191,21 +193,57 @@ class CreateSettingsV2Test {
     }
 
     // ---- Your recording
-    @Test fun `cut-out, split and dubbing are sent only with a recording, and cut-out and split only with the sketchboard on`() {
+    @Test fun `cut-out and split are top-level fields, never inside edit, and only with a recording and the sketchboard`() {
         val v = V2Choice(cutout = "person", split = true, dub = "es")
         val sketch = CreateOptions(lookChoice = LookChoice("whiteboard"), v2 = v)
-        val edit = body(sketch, media, video = true)["edit"]!!.jsonObject
-        assertEquals("person", edit["cutout"]!!.jsonPrimitive.content); assertEquals("split_left", edit["layout"]!!.jsonPrimitive.content)
-        assertEquals("es", edit["dub"]!!.jsonObject["language"]!!.jsonPrimitive.content)
-        assertFalse("edit" in keys(body(sketch, none, video = false)))                                  // no recording attached: nothing
-        val real = body(CreateOptions(lookChoice = LookChoice("real"), v2 = v), media, video = true)["edit"]!!.jsonObject
-        assertFalse("cutout" in real.keys); assertFalse("layout" in real.keys); assertEquals("es", real["dub"]!!.jsonObject["language"]!!.jsonPrimitive.content)   // dubbing needs no board
+        val b = body(sketch, media, video = true)
+        assertEquals("person", b["cutout"]!!.jsonPrimitive.content); assertEquals("split", b["layout"]!!.jsonPrimitive.content)
+        val edit = b["edit"]!!.jsonObject
+        assertFalse("cutout" in edit.keys); assertFalse("layout" in edit.keys)
+        assertEquals("es", edit["dub"]!!.jsonObject["language"]!!.jsonPrimitive.content)   // dubbing has no typed field: stays in edit.dub
+        val none0 = body(sketch, none, video = false)
+        assertFalse("edit" in keys(none0)); assertFalse("cutout" in keys(none0)); assertFalse("layout" in keys(none0))
+        val real = body(CreateOptions(lookChoice = LookChoice("real"), v2 = v), media, video = true)
+        assertFalse("cutout" in real.keys); assertFalse("layout" in real.keys); assertEquals("es", real["edit"]!!.jsonObject["dub"]!!.jsonObject["language"]!!.jsonPrimitive.content)
     }
 
     @Test fun `cut-out off sends nothing and key is a plain cut-out`() {
-        val k = body(CreateOptions(lookChoice = LookChoice("whiteboard"), v2 = V2Choice(cutout = "key")), media, video = true)["edit"]!!.jsonObject
-        assertEquals("key", k["cutout"]!!.jsonPrimitive.content); assertFalse("layout" in k.keys)
-        assertFalse("edit" in keys(body(CreateOptions(lookChoice = LookChoice("whiteboard"), v2 = V2Choice(cutout = "off")), media, video = true)))
+        val k = body(CreateOptions(lookChoice = LookChoice("whiteboard"), v2 = V2Choice(cutout = "key")), media, video = true)
+        assertEquals("key", k["cutout"]!!.jsonPrimitive.content); assertFalse("layout" in k.keys); assertFalse("edit" in k.keys)
+        val off = body(CreateOptions(lookChoice = LookChoice("whiteboard"), v2 = V2Choice(cutout = "off")), media, video = true)
+        assertFalse("edit" in keys(off)); assertFalse("cutout" in keys(off)); assertFalse("layout" in keys(off))
+    }
+
+    @Test fun `the review options and the quote body carry the same top-level fields, and the token inputs differ per choice`() {
+        val o = OptionsRules.forRequest(CreateOptions(lookChoice = LookChoice("whiteboard"), v2 = V2Choice(cutout = "person", split = true)), caps, media, true, true)
+        val review = IntakeRequest("make it", o, 1).toJson()["options"]!!.jsonObject
+        assertEquals("person", review["cutout"]!!.jsonPrimitive.content); assertEquals("split", review["layout"]!!.jsonPrimitive.content); assertFalse("edit" in review.keys)
+        val q = QuoteRules.inputs(o, emptyList(), emptyMap(), emptyList(), 1, pendingVideoSeconds = listOf(30.0), usedSeconds = 60)
+        val qb = q.toJson()
+        assertEquals("person", qb["cutout"]!!.jsonPrimitive.content); assertEquals("split", qb["layout"]!!.jsonPrimitive.content)
+        assertEquals("key", q.copy(cutout = "key").toJson()["cutout"]!!.jsonPrimitive.content)   // a different choice is a different question (re-review)
+        assertTrue(q != q.copy(cutout = "key"))
+        val plain = q.copy(cutout = "off", split = false).toJson()
+        assertFalse("cutout" in plain.keys); assertFalse("layout" in plain.keys)
+        val credits = IntakeRequest("make it", o, 1, creditsFor = qb).toJson()["credits_for"]!!.jsonObject
+        assertEquals("person", credits["cutout"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `capabilities cutout and layout give the labels, the order and the experimental flags`() {
+        val c = V2Caps.fromJson(Json.parseToJsonElement("""{"cutout":{"param":"cutout","options":[{"id":"key","label":"Chroma","experimental":false},{"id":"person","label":"Person cut","experimental":true},{"id":"off","label":"Off","experimental":false}]},
+            "layout":{"options":[{"id":"auto","label":"Auto"},{"id":"split","label":"Video beside the sketchboard"}]},"experimental":{"cutouts":["key"]}}""").jsonObject)
+        assertEquals(listOf("key", "person", "off"), c.cutoutModes()); assertEquals("Chroma", c.cutoutLabel("key"))
+        assertFalse(c.cutoutExperimental("key")); assertTrue(c.cutoutExperimental("person"))   // the per-option flag beats the older list
+        assertEquals("Off", c.cutoutLabel("off")); assertEquals("Video beside the sketchboard", c.splitLabel())
+        val old = V2Caps.fromJson(Json.parseToJsonElement("""{}""").jsonObject)
+        assertEquals(V2Rules.CUTOUTS, old.cutoutModes()); assertTrue(old.cutoutExperimental("person")); assertFalse(old.cutoutExperimental("key")); assertNull(old.splitLabel())
+    }
+
+    @Test fun `the quote answer's plain note and ignored key are read`() {
+        val r = QuoteResult.fromJson(Json.parseToJsonElement("""{"credits":10,"edit_note":"The cut-out and the side-by-side layout need your own video, so they were not used.","edit_fields_ignored":"fields_no_recording"}""").jsonObject)!!
+        assertEquals("fields_no_recording", r.editFieldsIgnored); assertTrue(r.editNote!!.startsWith("The cut-out"))
+        val plain = QuoteResult.fromJson(Json.parseToJsonElement("""{"credits":10}""").jsonObject)!!
+        assertNull(plain.editNote); assertNull(plain.editFieldsIgnored)
     }
 
     // ---- Sound

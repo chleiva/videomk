@@ -453,17 +453,18 @@ private fun RecordingSection(composer: ComposerViewModel, own: Boolean) {
         Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             Text(stringResource(R.string.v2_cutout_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
             FlowRow(Modifier.fillMaxWidth().selectableGroup().testTag("v2Cutout"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-                for (c in V2Rules.CUTOUTS) {
-                    val label = stringResource(when (c) { "key" -> R.string.v2_cutout_key; "person" -> R.string.v2_cutout_person; else -> R.string.v2_cutout_off })
-                    V2Chip(label, o.v2.cutout == c, Role.RadioButton, tag = "v2Cutout-$c", trailing = if (c in caps.v2.experimentalCutouts) ExperimentalRules.label(caps.experimentalLooks) else null) { composer.setV2(o.v2.copy(cutout = c)) }
+                for (c in caps.v2.cutoutModes()) {
+                    val label = caps.v2.cutoutLabel(c) ?: stringResource(when (c) { "key" -> R.string.v2_cutout_key; "person" -> R.string.v2_cutout_person; else -> R.string.v2_cutout_off })
+                    V2Chip(label, o.v2.cutout == c, Role.RadioButton, tag = "v2Cutout-$c", trailing = if (caps.v2.cutoutExperimental(c)) ExperimentalRules.label(caps.experimentalLooks) else null) { composer.setV2(o.v2.copy(cutout = c)) }
                 }
             }
             if (o.v2.cutout != "off") {
                 Text(stringResource(R.string.v2_cutout_more), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2CutoutMore"))
-                if (o.v2.cutout in caps.v2.experimentalCutouts) caps.v2.cutoutNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("v2CutoutNote")) }
+                if (caps.v2.cutoutExperimental(o.v2.cutout)) caps.v2.cutoutNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("v2CutoutNote")) }
             }
         }
-        VmkGroup(onSheet = true) { VmkRow(stringResource(R.string.v2_split), Modifier.testTag("v2Split"), icon = Sym.Movie, checked = o.v2.split, onCheckedChange = { composer.setV2(o.v2.copy(split = it)) }) }
+        composer.quoteView.result?.editNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2EditNote")) }   // R364: the server's plain line (e.g. the cut-out needs the split layout)
+        VmkGroup(onSheet = true) { VmkRow(caps.v2.splitLabel() ?: stringResource(R.string.v2_split), Modifier.testTag("v2Split"), icon = Sym.Movie, checked = o.v2.split, onCheckedChange = { composer.setV2(o.v2.copy(split = it)) }) }
     }
 }
 

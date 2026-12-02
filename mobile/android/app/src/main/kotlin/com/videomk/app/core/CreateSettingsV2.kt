@@ -14,8 +14,8 @@ import kotlinx.serialization.json.put
  * Rules that matter:
  *  - nothing is sent until the person changes a default (a request that chooses nothing is byte for byte today's request);
  *  - a hidden choice is kept but never sent ([V2Rules.sendReady]);
- *  - `ingredients` and `sketch_style` and `music` are the typed fields of the server contract; cut-out, split layout and dubbing travel in the typed `edit` object (`edit.cutout`,
- *    `edit.layout`, `edit.dub`), sent only when the person chose them with a recording attached.
+ *  - `ingredients` and `sketch_style` and `music` are the typed fields of the server contract; cut-out and split layout are the typed TOP-LEVEL fields `cutout` (key|person) and `layout: "split"` (R364, docs/EDIT_FIELDS_R364.md;
+ *    never inside `edit`, which the server drops), sent only when chosen with a recording attached; dubbing has no typed field yet and stays in `edit.dub`.
  */
 
 /** The flag behind the whole redesign: OFF in release builds, ON in debug builds, and switchable from a hidden developer setting (seven taps on the version row of Settings). */
@@ -49,6 +49,12 @@ data class ChoiceOption(val id: String, val label: String, val note: String? = n
 /** `capabilities.music`: shown as a two-way choice; `music` is sent only when the person picks `off`. */
 data class MusicCaps(val title: String? = null, val default: String = "auto", val options: List<ChoiceOption> = emptyList())
 /** `capabilities.voice`: [chosenForYou] with no options is a read-only line. */
+/** One choice of `capabilities.cutout.options` / `capabilities.layout.options`; [experimental] is the server's flag (null: not said). */
+data class EditOption(val id: String, val label: String, val note: String? = null, val experimental: Boolean? = null)
+/** `capabilities.cutout` and `capabilities.layout` (R364). */
+data class EditCaps(val title: String? = null, val note: String? = null, val options: List<EditOption> = emptyList()) {
+    fun option(id: String): EditOption? = options.firstOrNull { it.id == id }
+}
 data class VoiceCaps(val chosenForYou: Boolean = true, val title: String? = null, val note: String? = null)
 
 /** What the Video settings sheet reads from the server; every part is optional and a missing part simply hides its row (an older server shows the sheet it can). */
@@ -56,7 +62,17 @@ data class V2Caps(
     val ingredients: IngredientCaps? = null, val sketchStyle: SketchStyleCaps? = null, val music: MusicCaps? = null, val voice: VoiceCaps? = null,
     /** `experimental.cutouts` (key, person): the cut-out modes that carry the Experimental tag, and the server's line. */
     val experimentalCutouts: Set<String> = setOf("person"), val cutoutNote: String? = null,
+    /** R364: `capabilities.cutout` and `capabilities.layout`; null from an older server (the bundled labels and the Person-only tag are used). */
+    val cutout: EditCaps? = null, val layout: EditCaps? = null,
 ) {
+    /** The Experimental tag on a cut-out mode: the server's per-option flag, else the `experimental.cutouts` list, else Person only. */
+    fun cutoutExperimental(id: String): Boolean = cutout?.option(id)?.experimental ?: (id in experimentalCutouts)
+    /** The server's label for a cut-out mode, or null (the app's own words are used). */
+    fun cutoutLabel(id: String): String? = cutout?.option(id)?.label?.takeIf { it != id }
+    /** The modes to show, in the server's order when it lists them (Off kept), else Off, Key, Person. */
+    fun cutoutModes(): List<String> = cutout?.options?.map { it.id }?.filter { it in V2Rules.CUTOUTS }?.takeIf { it.isNotEmpty() } ?: V2Rules.CUTOUTS
+    fun splitLabel(): String? = layout?.option("split")?.label?.takeIf { it != "split" }
+
     companion object {
         val NONE = V2Caps()
 
@@ -84,7 +100,11 @@ data class V2Caps(
             }
             val voice = root.obj("voice")?.let { v -> VoiceCaps(v.bool("chosen_for_you") ?: false, line(v, "title"), line(v, "note")) }?.takeIf { it.chosenForYou }
             val cut = root.obj("experimental")?.let { e -> if (e["cutouts"] is JsonArray) words(e.arr("cutouts")).toSet() else null }
-            return V2Caps(ing, style, music, voice, cut ?: setOf("person"), root.obj("experimental")?.let { line(it, "cutout_note") })
+            fun edit(k: String) = root.obj(k)?.let { c ->
+                val opts = c.arr("options")?.mapNotNull { e -> e.asObject()?.let { x -> x.str("id")?.let { id -> EditOption(id, line(x, "label") ?: id, line(x, "note"), x.bool("experimental")) } } } ?: emptyList()
+                if (opts.isEmpty()) null else EditCaps(line(c, "title"), line(c, "note"), opts)
+            }
+            return V2Caps(ing, style, music, voice, cut ?: setOf("person"), root.obj("experimental")?.let { line(it, "cutout_note") }, edit("cutout"), edit("layout"))
         }
     }
 }
@@ -197,21 +217,24 @@ object V2Rules {
         )
     }
 
-    /** The typed `edit` object: only what was chosen. Null when nothing is. */
+    /** The `edit` object now carries dubbing only (the server has no typed dub field; cut-out and layout are top-level, see [putInto]). Null when no dub is chosen. */
     fun editObject(v2: V2Choice): JsonObject? {
-        if (v2.cutout == "off" && !v2.split && v2.dub == null) return null
-        return buildJsonObject {
-            if (v2.cutout != "off") put("cutout", v2.cutout)
-            if (v2.split) put("layout", "split_left")
-            v2.dub?.let { put("dub", buildJsonObject { put("language", it) }) }
-        }
+        val dub = v2.dub ?: return null
+        return buildJsonObject { put("dub", buildJsonObject { put("language", dub) }) }
     }
 
-    /** The request fields of a send-ready [v2] (see [sendReady]): `ingredients`, `sketch_style`, `music: off`, and the typed `edit`. Nothing at all for a default. */
+    /** R364: the typed top-level `cutout` (key|person only) and `layout: "split"` (only when on). Shared by Create, the review options and the quote body. */
+    fun putEditFields(b: JsonObjectBuilder, cutout: String, split: Boolean) {
+        if (cutout == "key" || cutout == "person") b.put("cutout", cutout)
+        if (split) b.put("layout", "split")
+    }
+
+    /** The request fields of a send-ready [v2] (see [sendReady]): `ingredients`, `sketch_style`, `music: off`, top-level `cutout` / `layout`, and `edit.dub`. Nothing at all for a default. */
     fun putInto(b: JsonObjectBuilder, v2: V2Choice) {
         v2.ingredients?.let { b.put("ingredients", JsonArray(it.map { id -> JsonPrimitive(id) })) }
         v2.sketchStyle?.let { b.put("sketch_style", it) }
         if (v2.musicOff) b.put("music", "off")
+        putEditFields(b, v2.cutout, v2.split)
         editObject(v2)?.let { b.put("edit", it) }
     }
 
