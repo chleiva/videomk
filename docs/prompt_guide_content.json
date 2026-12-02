@@ -1,0 +1,182 @@
+{
+  "rules": [
+    {"t": "Say who it is for and what it should achieve", "d": "\"For first-time home bakers\" and \"so they stop being afraid of yeast\" change the whole video. The more specific the audience and goal, the better the script."},
+    {"t": "Give the length and the format you want", "d": "Pick the format chip (YouTube, Shorts, Instagram...) and a length, or write it in the prompt: \"about 45 seconds, vertical\". Auto picks a sensible length when you don't."},
+    {"t": "Add your own photos and videos whenever you have them", "d": "Real material makes a video yours. Up to 500 photos and videos per video. Say what each is if it is not obvious: \"the first photo is the finished cake\"."},
+    {"t": "Let it ask you", "d": "If your wish is open-ended (\"make something nice\"), VideoMK asks a few short questions instead of guessing. Answer them; it is faster than redoing a video."},
+    {"t": "Check the review, then start", "d": "Before work starts you see the price and a short countdown. You can cancel, pause, or start now. If nothing can be made, you are not charged."}
+  ],
+  "formula": "Topic + audience + goal + length + look + language. Example: \"How yeast makes bread rise, for beginners, so they trust the dough. About 60 seconds, sketchboard in neon, in English.\"",
+  "features": [
+    {
+      "id": "sketch",
+      "name": "Explainer on a sketchboard",
+      "badge": "",
+      "what": "A narrated video where drawings and words appear on a board as the voice explains. Best for ideas, processes and how-things-work.",
+      "upload": "Nothing is needed. Optional: a logo or a photo you want shown.",
+      "steps": ["Open Create and choose the Sketch look.", "Describe the topic, the audience and the goal.", "Choose the style: paper (default), night slate, or neon on black.", "Review the price, let the countdown run, and watch."],
+      "prompts": [
+        {"label": "Beginner explainer", "text": "Explain how a heat pump works to homeowners who have never thought about it. Start with a simple question, use one everyday comparison, and end with the one thing they should check before buying. About 60 seconds."},
+        {"label": "Process with steps", "text": "Show the four steps of making sourdough starter for complete beginners, one drawing per step, friendly and encouraging tone. 45 seconds, vertical."},
+        {"label": "En español", "text": "Explica cómo funciona una vacuna para familias, con un ejemplo cotidiano y sin tecnicismos. Unos 60 segundos, en español."}
+      ],
+      "tips": ["Name the steps or ideas you want; each usually becomes one board.", "Short, concrete words draw better than abstract ones.", "Neon looks best on a dark, modern topic; paper is the friendliest for everyday subjects."]
+    },
+    {
+      "id": "real",
+      "name": "Video with real footage and photos",
+      "badge": "",
+      "what": "Stock video and photos matched to each line of the script. Best for travel, food, places, products and stories you can show.",
+      "upload": "Optional: your own clips and photos to use first. Tick \"Only use my media\" to keep everything yours.",
+      "steps": ["Choose the Real look.", "Describe the story and the mood.", "Attach any of your own media, up to 500.", "Optionally pick which ingredients to use: stock video, stock photos, your own media."],
+      "prompts": [
+        {"label": "Travel story", "text": "A 40-second vertical video about a quiet autumn weekend in a mountain village: slow mornings, woodsmoke, a bakery, a walk to the lake. Warm, calm voice."},
+        {"label": "Product teaser", "text": "A 30-second teaser for a handmade ceramic coffee cup: the clay, the wheel, the glaze, the first sip. Confident but gentle."},
+        {"label": "Use my media only", "text": "Make a 1-minute recap of my weekend using only the attached photos and videos, in the order I took them. Light, happy tone."}
+      ],
+      "tips": ["Describe what should be visible, not just the topic.", "Name the mood: calm, energetic, nostalgic.", "More of your own photos and clips means fewer stock shots."]
+    },
+    {
+      "id": "photos",
+      "name": "A video from your photos and clips",
+      "badge": "",
+      "what": "Turns a pile of photos and short videos into one edited story with music and a voice.",
+      "upload": "5 to 500 photos and videos. Same orientation works best; duplicates are skipped automatically.",
+      "steps": ["Attach your media in Create.", "Write one or two sentences about what it is and who it is for.", "Pick a length, or leave Auto.", "Review and start."],
+      "prompts": [
+        {"label": "Family recap", "text": "These are photos and clips from our summer trip. Make a warm 90-second recap for the family, starting with the arrival and ending with the sunset photo."},
+        {"label": "Event highlights", "text": "Make a 45-second highlight video of our school fair from these clips. Fast and cheerful, with the biggest moments first."}
+      ],
+      "tips": ["Say which photo should open or close the video.", "If a photo is not obvious, add a hint: \"the third photo is the finished garden\".", "Place and time are kept in the video when you allowed them on your first upload."]
+    },
+    {
+      "id": "recording",
+      "name": "Your own recording, cleaned up",
+      "badge": "",
+      "what": "You talk to the camera; VideoMK keeps your video whole and your own voice, and tidies it: removes long pauses and filler words, adds subtitles, titles and a cleaner look.",
+      "upload": "One or more recordings of you speaking. Vertical or horizontal; a steady, clear voice is the best input.",
+      "steps": ["Attach the recording.", "Say what to do with it: tighten, subtitle, add a title.", "Review: the app shows which extras it will add and any price.", "Watch the result; your video is never cropped or reframed."],
+      "prompts": [
+        {"label": "Tighten and subtitle", "text": "This is my recording. Remove the long pauses and the ums, add subtitles, and keep it under 60 seconds."},
+        {"label": "Name on screen", "text": "Keep my video as it is, subtitle it, and show my name \"Ana Pérez\" and my title \"Pastry chef\" under me at the start."},
+        {"label": "Professional pass", "text": "Make this look professional: tighten the pauses, add subtitles, a clean title at the start with the words \"Five tips for better bread\", and a light colour polish."}
+      ],
+      "tips": ["Put any text you want shown inside quotes; unquoted wording is never drawn on screen.", "You decide what changes: ask only for what you want.", "A quiet room and a close microphone make the biggest difference."]
+    },
+    {
+      "id": "subtitles",
+      "name": "Subtitles and translated subtitles",
+      "badge": "",
+      "what": "Accurate subtitles for your recording, in your language or translated.",
+      "upload": "A recording with speech.",
+      "steps": ["Attach the recording.", "Ask for subtitles in the language you want.", "Review and start."],
+      "prompts": [
+        {"label": "Same language", "text": "Add subtitles to my recording."},
+        {"label": "Translated", "text": "Keep my Spanish voice and add English subtitles."}
+      ],
+      "tips": ["Subtitles are on by default for recordings; switch them off in Extras.", "Nine languages are supported: English, Spanish, French, German, Italian, Portuguese, Dutch, Polish and Finnish."]
+    },
+    {
+      "id": "split",
+      "name": "You beside a sketchboard",
+      "badge": "",
+      "what": "Your recording plays whole on one side while a sketchboard explains what you are saying on the rest of the screen. Great for teaching.",
+      "upload": "A recording of you explaining something. The video keeps its own shape; the board takes all the remaining space.",
+      "steps": ["Attach your recording.", "In Settings, choose Your recording, then Video beside the board; or ask for it in the prompt.", "Optionally pick the sketch style.", "Review and start."],
+      "prompts": [
+        {"label": "Teach with a board", "text": "I explain how to read a nutrition label in my recording. Put my video on one side and a sketchboard on the other that draws each thing I mention."},
+        {"label": "Neon board", "text": "Put my video next to a neon sketchboard that draws the key words as I say them."}
+      ],
+      "tips": ["Say the important words clearly; the board draws what you actually say.", "Short sentences give the board time to draw.", "Landscape output gives the board the most room."]
+    },
+    {
+      "id": "lightboard",
+      "name": "Neon lightboard with you cut out",
+      "badge": "Experimental",
+      "what": "You are cut out from your background and stand on black next to neon drawings, like a lightboard studio. Person mode uses a segmentation model; green-screen mode keys out a flat green backdrop.",
+      "upload": "A recording of you. For the cleanest result, film in front of a flat green or blue backdrop and use green-screen mode.",
+      "steps": ["Attach your recording.", "Open Settings, then Your recording, then Cut-out: choose Cut out (green screen) or Person.", "The split layout is used automatically; the look becomes neon.", "Review: the cut-out is its own line in the price, and is returned if it cannot be made."],
+      "prompts": [
+        {"label": "Lightboard lesson", "text": "Use my recording as a lightboard lesson: cut me out on a black background and draw neon diagrams beside me for each idea I explain."}
+      ],
+      "tips": ["Even lighting and a plain backdrop help; hair and fast hands are the hardest parts in Person mode.", "Wear a colour that differs from the backdrop.", "If the cut-out cannot be made, your video falls back to a plain panel and the cut-out charge is returned."]
+    },
+    {
+      "id": "mix",
+      "name": "Mix of real footage and sketches",
+      "badge": "Experimental",
+      "what": "Some scenes are real footage, others are sketchboards. Abstract points are sketched, concrete things are shown for real.",
+      "upload": "Optional: your own clips and photos.",
+      "steps": ["Choose Mix in the Look section, or tick both stock footage and sketchboard.", "Pick the sketch style.", "Describe an explanatory topic."],
+      "prompts": [
+        {"label": "Explain and show", "text": "How a bean becomes a cup of coffee: show the real farm and roasting scenes, and sketch the chemistry of roasting. About 90 seconds, neon sketches."}
+      ],
+      "tips": ["A mix needs at least 60 seconds; shorter videos use real footage only.", "Explanatory topics work best: they give the sketches something to say."]
+    },
+    {
+      "id": "cartoon",
+      "name": "Characters explain it (cartoon)",
+      "badge": "Experimental",
+      "what": "Cartoon characters you choose talk through the topic. Only used when you select Cartoon.",
+      "upload": "Nothing. You choose the characters in a second step.",
+      "steps": ["Choose Cartoon.", "Pick the characters.", "Describe the topic and tone."],
+      "prompts": [
+        {"label": "Kids", "text": "Two friends explain why the sky is blue to a seven-year-old. Playful, short sentences, one funny moment. 45 seconds."}
+      ],
+      "tips": ["Ask for one clear idea per video.", "Give the audience age; it changes the words."]
+    },
+    {
+      "id": "deck",
+      "name": "A presentation turned into a video",
+      "badge": "",
+      "what": "Slides become a narrated video.",
+      "upload": "A slide deck.",
+      "steps": ["From the attach menu choose Presentation to video.", "Upload the deck.", "Say the audience and the tone."],
+      "prompts": [
+        {"label": "Pitch", "text": "Turn this deck into a 2-minute narrated video for investors: calm, confident, one key number per slide."}
+      ],
+      "tips": ["Short slides with one idea each narrate best."]
+    },
+    {
+      "id": "music",
+      "name": "Music, length and format",
+      "badge": "",
+      "what": "Background music is chosen to fit the mood; you can turn it off. Pick the length and the shape of the video.",
+      "upload": "Nothing.",
+      "steps": ["Open the settings chip on the Create screen.", "Pick the format (YouTube, Shorts, Instagram...) and the length.", "In Sound, choose Music Auto or Off."],
+      "prompts": [
+        {"label": "Upbeat", "text": "Energetic and modern, with upbeat music, for a quick tips video. 30 seconds, vertical."},
+        {"label": "Calm", "text": "Quiet and reflective, soft music, for a 90-second video about slow living."}
+      ],
+      "tips": ["Say the mood you want; the music follows it.", "Switch music off for serious or very quiet topics."]
+    },
+    {
+      "id": "dub",
+      "name": "A second voice in another language (dubbing)",
+      "badge": "Coming soon",
+      "what": "An English (or other) voice speaks your words over your own recording, which is turned down underneath. Subtitles in that language are added.",
+      "upload": "A recording with clear speech.",
+      "steps": ["Attach the recording.", "Choose Dub into a language.", "Review the line in the price."],
+      "prompts": [
+        {"label": "Reach a wider audience", "text": "Keep my video and add an English voice over my Spanish, with English subtitles."}
+      ],
+      "tips": ["Short, clear sentences translate and fit best.", "If the second voice cannot be made, your own voice stays and the charge is returned."]
+    },
+    {
+      "id": "share",
+      "name": "Sharing, covers and chapters",
+      "badge": "",
+      "what": "Share a private link, share the video file, or download it.",
+      "upload": "Nothing.",
+      "steps": ["Open your finished video.", "Choose Share link (default), Share video file, or Download.", "Anyone with a link can watch it, cannot download it, and you can turn the link off at any time."],
+      "prompts": [],
+      "tips": ["Share links can be revoked whenever you like.", "Longer videos with chapters get timestamps in the share text."]
+    }
+  ],
+  "faq": [
+    {"q": "Why did it ask me questions?", "a": "Because the wish was open-ended. A short answer is faster than a video that misses the point."},
+    {"q": "What does it cost?", "a": "You see the price after the review and before work starts, with a short countdown to cancel. Nothing is charged if the video cannot be made."},
+    {"q": "Is my video kept whole?", "a": "Yes. Your recording is never cropped or reframed; the board or the cut-out is built around it."},
+    {"q": "Can I use my own words word for word?", "a": "Put them in quotes in the prompt. Quoted text is shown exactly as written."}
+  ]
+}
