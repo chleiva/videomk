@@ -20,6 +20,9 @@ import type { ThemeChoice } from "../lib/theme";
 import { useLocale } from "../lib/useLocale";
 import { CONFIRM_WORD, appleRevokeUrl, clearResume, confirmationOk, isFreshSignIn, readResume, RESUME_KEY, requestDeletion, signInAgain, wasConfirmed, wipeLocalData } from "../lib/account";
 import type { AppleStep } from "../lib/account";
+import { createV2On } from "../lib/createV2";
+import { getCapabilities } from "../lib/create";
+import { betterAvailable, betterPreferred, recordingSupported, setBetterPreferred, showUpgradeHint } from "../lib/betterDictation";
 import { exportFileName, requestExport, saveJson } from "../lib/dataExport";
 import { WM_POSITIONS, base64Of, loadWatermark, logoProblem, readPref, removeLogo, saveWatermark, uploadLogo, writePref } from "../lib/settings";
 import type { PrefId, WmMode, WmPosition, WmView } from "../lib/settings";
@@ -61,6 +64,8 @@ export default function SettingsPage() {
   const [theme, setThemeState] = useState<ThemeChoice>("auto");
   const [prefs, setPrefs] = useState<Record<PrefId, boolean>>({ subtitles: true });
   const [infoOpen, setInfoOpen] = useState(false);
+  // R363, Create v2 (flag): Better dictation is an app preference, not a video option: it lives here instead of in Create's Options
+  const [dict, setDict] = useState<{ available: boolean; upgrade: boolean; on: boolean } | null>(null);
   const [wm, setWm] = useState<WmView | null>(null);
   const [wmBusy, setWmBusy] = useState(false);
   const [dlg, setDlg] = useState<Dlg>(null);
@@ -79,6 +84,7 @@ export default function SettingsPage() {
   useEffect(() => {
     setThemeState(savedTheme());
     setPrefs({ subtitles: readPref("subtitles") });
+    if (createV2On()) void getCapabilities().then((c) => { if (c) setDict({ available: betterAvailable(c.dictation) && recordingSupported(), upgrade: showUpgradeHint(c.dictation), on: betterPreferred() }); });
     void consents.refresh();   // R351: photo time/place and marketing, from the server (off until given)
     getTokensIfAvailable().then((tk) => {
       try { const p = JSON.parse(atob(String(tk?.id_token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); setEmail(typeof p.email === "string" ? p.email : null); } catch { setEmail(null); }
@@ -223,6 +229,8 @@ export default function SettingsPage() {
           <Segments<ThemeChoice> value={theme} label={t("settings.theme")} onChange={pickTheme} options={[{ id: "auto", label: t("settings.theme_auto") }, { id: "light", label: t("settings.theme_light") }, { id: "dark", label: t("settings.theme_dark") }]} />
         </Row>
         <Row icon="captions" label={t("settings.subtitles")}><Switch on={prefs.subtitles} onChange={(v) => setPref("subtitles", v)} label={t("settings.subtitles")} /></Row>
+        {dict?.available && <><Row icon="captions" label={t("settings.better_title")}><Switch on={dict.on} onChange={(v) => { setBetterPreferred(v); setDict({ ...dict, on: v }); }} label={t("settings.better_title")} /></Row><p className="srow-note" data-testid="better-dictation">{t("settings.better_hint")}</p></>}
+        {dict && !dict.available && dict.upgrade && <p className="srow-note">{t("settings.better_pro")}</p>}
       </div>
 
       <div className="sgroup">

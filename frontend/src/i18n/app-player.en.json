@@ -391,5 +391,9 @@
  "share.err_create": "Couldn’t create the link. Try again.",
  "share.err_turnoff": "Couldn’t turn the link off. It is still on. Try again.",
  "share.err_not_ready": "The video is not ready to share yet.",
- "share.retry": "Try again"
+ "share.retry": "Try again",
+ "settings.better_title": "Better dictation",
+ "settings.better_hint": "Records your voice and turns it into more accurate text. The recording is sent to our speech service only to transcribe it; we do not keep the audio.",
+ "settings.better_pro": "Better dictation with Pro",
+ "settings.dictation_group": "Dictation"
 }
