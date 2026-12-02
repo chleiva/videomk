@@ -95,6 +95,8 @@ data class Capabilities(
     val consents: ConsentsStatus? = null,
     /** R275: the looks that carry the small "Experimental" tag (`experimental`). Null from a server that does not send it: [experimentalLooks] is then the bundled list (cartoon). */
     val experimental: ExperimentalCaps? = null,
+    /** R362/R363: ingredients, sketch style, music, voice and the cut-out labels for the Video settings sheet (core/CreateSettingsV2.kt). Everything optional: a missing part hides its row. */
+    val v2: V2Caps = V2Caps.NONE,
     /**
      * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
@@ -151,6 +153,7 @@ data class Capabilities(
             aiConsent = AiConsentStatus.fromJson(o.obj("ai_consent")),
             consents = ConsentsStatus.fromJson(o.obj("consents")),
             experimental = ExperimentalCaps.fromJson(o.obj("experimental")),
+            v2 = V2Caps.fromJson(o),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }
@@ -187,6 +190,7 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
             put("captions", options.captions); put("language", options.language); put("target_minutes", options.minutes)
             if (options.style != "auto" && options.lookChoice.isAuto) put("style", options.style)
             options.lookChoice.putInto(this)   // look, cast, extras: nothing at all for Auto
+            V2Rules.putInto(this, options.v2)   // R363: ingredients, sketch_style, music off, typed edit: only what the person chose (the caller made the choice send-ready)
             if (options.coldOpen) put("cold_open", true)   // R340: the review prices with the same route Create will take; never sent as false
         })
         put("media_count", mediaCount)

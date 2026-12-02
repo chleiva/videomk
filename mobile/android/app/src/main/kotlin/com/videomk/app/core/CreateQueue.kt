@@ -288,6 +288,14 @@ object QueueCodec {
         o.ownMediaOnly?.let { put("ownMediaOnly", it) }
         if (o.coldOpen) put("coldOpen", true)   // R333
         if (o.autoLength) put("autoLength", true)   // R283
+        if (!o.v2.isDefault) put("v2", buildJsonObject {   // R363: the send-ready choices of the Video settings sheet (a queued request starts later, with the same fields)
+            o.v2.ingredients?.let { put("ingredients", JsonArray(it.map { id -> JsonPrimitive(id) })) }
+            o.v2.sketchStyle?.let { put("sketchStyle", it) }
+            if (o.v2.cutout != "off") put("cutout", o.v2.cutout)
+            if (o.v2.split) put("split", true)
+            if (o.v2.musicOff) put("musicOff", true)
+            o.v2.dub?.let { put("dub", it) }
+        })
     }
 
     private fun options(o: JsonObject): CreateOptions {
@@ -300,6 +308,7 @@ object QueueCodec {
             watermarkMode = o.str("watermarkMode"), watermarkPresence = o.str("watermarkPresence"), creditsMultiplier = o.int("creditsMultiplier") ?: 1,
             lookChoice = LookChoice(lc?.str("look") ?: LookChoice.AUTO, lc?.arr("cast")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(), lc?.arr("extras")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()),
             ownMediaOnly = o.bool("ownMediaOnly"), autoLength = o.bool("autoLength") ?: false, coldOpen = o.bool("coldOpen") ?: false,
+            v2 = o.obj("v2")?.let { v -> V2Choice(v.arr("ingredients")?.mapNotNull { (it as? JsonPrimitive)?.content }, v.str("sketchStyle"), v.str("cutout") ?: "off", v.bool("split") ?: false, v.bool("musicOff") ?: false, v.str("dub")) } ?: V2Choice(),
         )
     }
 }
