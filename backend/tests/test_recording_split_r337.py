@@ -267,7 +267,7 @@ def test_the_caption_frame_is_the_column_under_the_panel():
 
 def test_the_panel_always_shows_the_whole_picture_never_a_crop_never_a_head_box():
     import inspect
-    assert list(inspect.signature(rs.panel_crop).parameters) == ["src_w", "src_h", "panel_w", "panel_h"]   # no face argument: we never detect or frame on heads
+    assert list(inspect.signature(rs.panel_crop).parameters) == ["src_w", "src_h", "panel_w", "panel_h", "content"]   # no face argument (R383: `content` is the flat-padding rectangle of engine/padding.py, never a head box): we never detect or frame on heads
     assert rs.panel_crop(1080, 1920, 568, 1008) == {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}   # a vertical selfie in its own-shape panel: the whole window
     assert rs.panel_crop(826, 858, 826, 858) == {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
     assert rs.panel_crop(1920, 1080, 568, 1008) == {"mode": "fit"}     # a second recording of another shape: shown whole over a blurred copy, not cut

@@ -154,12 +154,24 @@ def geometry(side: str, captions: bool, look: str = DEFAULT_LOOK, src_aspect: fl
             "captions": {"x": px, "w": pw, "bottom": BOTTOM - 14} if captions else None}
 
 
-def panel_crop(src_w: int, src_h: int, panel_w: int, panel_h: int) -> Dict[str, Any]:
+def content_aspect(src_w: int, src_h: int, content: Optional[Dict[str, Any]]) -> Tuple[int, int, int, int]:
+    """R383: (x, y, w, h) in source pixels of what the panel shows: the whole picture, or, for a clip with flat static padding (a branded card), the live rectangle `content` found by engine.padding.content_rect."""
+    from . import padding
+
+    if content and src_w > 0 and src_h > 0:
+        return padding.crop_box(src_w, src_h, content)
+    return 0, 0, src_w, src_h
+
+
+def panel_crop(src_w: int, src_h: int, panel_w: int, panel_h: int, content: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """How a recording fills its panel, R354: ALWAYS the whole picture, nothing cut. A source of the panel's own shape (the panel is made from it) is scaled to the panel ("fill" with the whole window); any other
     (a second recording of another shape) is shown whole over a blurred copy of itself ("fit"). There is no face finder and no head-aware crop: the person's video is trusted as it is."""
     if min(src_w, src_h, panel_w, panel_h) <= 0:
         return {"mode": "fit"}
-    if abs(src_w / src_h - panel_w / panel_h) < 0.02:
+    x, y, w, h = content_aspect(src_w, src_h, content)   # R383: flat padding is the only thing ever left out, and only when it was found with certainty (engine/padding.py): else the whole picture
+    if abs(w / h - panel_w / panel_h) < 0.02:
+        if (w, h) != (src_w, src_h):
+            return {"mode": "fill", "x": round(x / src_w, 5), "y": round(y / src_h, 5), "w": round(w / src_w, 5), "h": round(h / src_h, 5), "box": [x, y, w, h]}
         return {"mode": "fill", "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
     return {"mode": "fit"}
 
@@ -552,12 +564,15 @@ def attach_timeline(plan: Dict[str, Any], sources: Dict[str, Dict[str, Any]], wi
     side = sp["side"]
     pages: List[Dict[str, Any]] = []
     first = next(iter(sources.values()), None) if sources else None
-    aspect = (int(first["w"]) / float(int(first["h"]))) if first and int(first.get("h") or 0) > 0 and int(first.get("w") or 0) > 0 else 9.0 / 16.0
+    aspect = 9.0 / 16.0
+    if first and int(first.get("h") or 0) > 0 and int(first.get("w") or 0) > 0:
+        _, _, cw, ch = content_aspect(int(first["w"]), int(first["h"]), first.get("content"))   # R383: the shape of what the panel shows
+        aspect = cw / float(ch)
     if caps and caps.get("cues"):
         pages = rr.caption_pages(caps, caption_frame(side, aspect, clean_scale(sp.get("panel_scale"))), duration, planned, spine)
     geo = geometry(side, bool(pages), sp.get("look") or DEFAULT_LOOK, aspect, clean_scale(sp.get("panel_scale")))
     pn = geo["panel"]
-    panels = {sid: panel_crop(int(s["w"]), int(s["h"]), pn["w"], pn["h"]) for sid, s in sources.items()}
+    panels = {sid: panel_crop(int(s["w"]), int(s["h"]), pn["w"], pn["h"], s.get("content")) for sid, s in sources.items()}
     view = {"geo": geo, "headline": sp["headline"], "boards": [{"t0": float(b["t0"]), "t1": float(b["t1"]), "props": b["props"]} for b in sp["boards"]], "panels": panels,
             **({"motion": PanelAnim.of(sp["motion"]).to_dict()} if PanelAnim.of(sp.get("motion")) else {}),
             **({"cutout": sp["cutout"]} if sp.get("cutout") in ("key", "person") else {}),
@@ -745,7 +760,9 @@ def panel_graph(props: Dict[str, Any], crop: Dict[str, Any], pw: int, ph: int, f
         return rr.picture_graph({**props, "fit": "fit"}, pw, ph, fps, label)
     tail = rr._sdr_chain(props.get("hdr")) if props.get("hdr") else ""
     opts = rr._scale_opts(props)
-    return f"[0:v]fps={fps}:start_time=0,scale={pw}:{ph}:flags=lanczos{opts}{tail}[{label}]"
+    box = crop.get("box")   # R383: a clip with flat static padding: only its live rectangle (never a face crop)
+    cut = f"crop={int(box[2])}:{int(box[3])}:{int(box[0])}:{int(box[1])}," if isinstance(box, (list, tuple)) and len(box) == 4 else ""
+    return f"[0:v]fps={fps}:start_time=0,{cut}scale={pw}:{ph}:flags=lanczos{opts}{tail}[{label}]"
 
 
 MATTE_CHOKE = 0.08   # share of alpha (0..1) pulled out of the mask's low end: the fringe where the old background still shows through a soft edge is dropped, the rest is stretched back to 1
@@ -789,7 +806,7 @@ def panel_alpha(src: str, mode: str, *, start: float = 0.0, duration: Optional[f
     return path
 
 
-def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp: str) -> Optional[Dict[str, Any]]:
+def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp: str, crop: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
     """The cut-out of a split chunk: -> {"path": mask video, "despill": ffmpeg filter or "", "stats": ...} for the typed `cutout` of the view, or None when it is off or cannot be made (the plain rounded panel then)."""
     mode = sv.get("cutout")
     if mode not in ("key", "person"):
@@ -798,7 +815,7 @@ def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp
 
     path = os.path.join(tmp, "alpha.mp4")
     try:
-        stats = matting.make_mask(source, path, mode, start=start, duration=seconds + 0.1)
+        stats = matting.make_mask(source, path, mode, start=start, duration=seconds + 0.1, **({"crop": crop} if crop and crop.get("box") else {}))   # R383: the mask has the panel's shape
     except Exception as e:   # noqa: BLE001 - R374: ANY failure of the cut-out (MattingError or anything the model's runtime raised) keeps the plain rounded panel; the chunk is never lost to it
         log.warning("CUTOUT_UNAVAILABLE mode=%s reason=%s", mode, matting.reason_of(e))
         return None
@@ -942,7 +959,7 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
     with tempfile.TemporaryDirectory() as tmp:
         mask = os.path.join(tmp, "mask.png")
         mask_png(mask, pw, ph, max(2, int(round(CORNER * s))))
-        matte = matte_for(sv, source, float(props["src_start"]), n / float(fps), tmp)   # R344: this chunk's own span of the person's alpha (None = off, or it could not be made: the plain panel)
+        matte = matte_for(sv, source, float(props["src_start"]), n / float(fps), tmp, crop)   # R344: this chunk's own span of the person's alpha (None = off, or it could not be made: the plain panel)
         cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *rr.input_args(source), "-ss", f"{float(props['src_start']):.6f}", "-i", source,
                "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "pipe:0",
                "-loop", "1", "-framerate", str(fps), "-t", f"{n / float(fps) + 2.0:.3f}", "-i", mask,

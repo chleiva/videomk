@@ -21,7 +21,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 import numpy as np
 from PIL import Image, ImageFilter
 
-from . import media
+from . import media, padding
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "selfie")
 MODELS = {"square": ("selfie_segmenter.tflite", (256, 256)), "landscape": ("selfie_segmenter_landscape.tflite", (256, 144))}   # name, (w, h) of the model input
@@ -35,6 +35,8 @@ EDGE_CHOKE_PX = 1.0       # R377: px (working size) the mask is pulled in from t
 EDGE_DECONTAM = 1.0       # R377: 0..1, how far the edge pixels are pulled to "person or wall by their own colour" (the pale fringe of the old wall goes); knob cutout_edge_decontam
 EDGE_GAMMA = 2.0          # R377: exponent of the colour coverage: an edge pixel that is half wall counts a quarter, so the wall's brightness does not light the fringe on black
 KEY_SIMILARITY, KEY_BLEND = 0.16, 0.08   # ffmpeg chromakey
+MIN_PERSON_AREA = 0.015   # R383: share of the frame that must stay person after the flat padding is dropped (only judged when padding was dropped at all)
+ZONE_EVERY = 10           # R383: frames between two looks for flat padding (a band does not move)
 CORNER_AGREE = 40.0       # RGB distance within which two corner patches count as the same backdrop
 MODES = ("person", "key")
 
@@ -263,11 +265,11 @@ def refine_edge(alpha: np.ndarray, rgb: np.ndarray, choke_px: float = EDGE_CHOKE
 
 
 # ----------------------------------------------------------------------------------------------- decode / encode
-def decode(src: str, start: float, duration: Optional[float], size: Tuple[int, int], fps: Optional[float]) -> subprocess.Popen:
+def decode(src: str, start: float, duration: Optional[float], size: Tuple[int, int], fps: Optional[float], crop_vf: str = "") -> subprocess.Popen:
     cmd = [media.ffmpeg_bin(), "-v", "error", "-ss", f"{max(0.0, start):.4f}", "-i", src]
     if duration is not None:
         cmd += ["-t", f"{duration:.4f}"]
-    vf = (f"fps={fps:g}," if fps else "") + f"scale={size[0]}:{size[1]}:flags=bilinear"   # fps FIRST: after scale the bundled ffmpeg 7.1 drops the last frame
+    vf = (f"fps={fps:g}," if fps else "") + (crop_vf + "," if crop_vf else "") + f"scale={size[0]}:{size[1]}:flags=bilinear"   # R383: the content rectangle (flat padding dropped) is cut like the panel's; fps FIRST: after scale the bundled ffmpeg 7.1 drops the last frame
     return subprocess.Popen(cmd + ["-vf", vf, "-an", "-sn", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
 
 
@@ -289,22 +291,28 @@ def _read(proc: subprocess.Popen, size: Tuple[int, int]) -> Iterator[np.ndarray]
 
 # ----------------------------------------------------------------------------------------------- person: the alpha video
 def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: Optional[float] = None, warmup: int = WARMUP, smooth: float = SMOOTH, feather: float = FEATHER,
-                max_side: int = MAX_SIDE, threads: int = 2, fps: Optional[float] = None, edge_choke_px: Optional[float] = None, edge_decontam: Optional[float] = None) -> Dict[str, Any]:
+                max_side: int = MAX_SIDE, threads: int = 2, fps: Optional[float] = None, edge_choke_px: Optional[float] = None, edge_decontam: Optional[float] = None,
+                crop: Optional[Dict[str, Any]] = None, padding_guard: bool = True) -> Dict[str, Any]:
     """The person's alpha for the span [start, start + duration) of `src_path` -> `out_path` (a grey H.264 video, one frame per source frame of the span, the working size). -> stats {frames, fps, size, model, model_ms,
     total_s}. `warmup` frames before `start` are decoded, run through the smoother and dropped, so a chunk that starts mid-video joins its neighbour. Raises MattingError (no runtime, no video)."""
     info = probe(src_path)
     fps = float(fps or info["fps"] or 30.0)
-    size = working_size(info["w"], info["h"], max_side)
-    kind = model_kind(info["w"], info["h"])
+    cw, ch = info["w"], info["h"]
+    crop_vf = padding.crop_filter(cw, ch, crop)   # R383: the panel shows only the content rectangle of a clip with flat padding: the mask has that shape
+    if crop_vf:
+        cw, ch = padding.crop_box(cw, ch, crop)[2:]
+    size = working_size(cw, ch, max_side)
+    kind = model_kind(cw, ch)
     seg = Segmenter(kind, threads)
     pre = min(float(warmup) / fps, max(0.0, start))
     n_warm = int(round(pre * fps))
     want = int(round(duration * fps)) if duration is not None else None
-    dec = decode(src_path, start - pre, None if duration is None else duration + pre, size, fps)
+    dec = decode(src_path, start - pre, None if duration is None else duration + pre, size, fps, crop_vf)
     enc = encoder(out_path, size, fps)
     sm = Smoother(smooth)
     choke, decontam = edge_params(edge_choke_px, edge_decontam)   # R377
     t0, t_model, kept, i = time.perf_counter(), 0.0, 0, 0
+    zone, zone_n, zone_cut, area_sum = None, 0, 0.0, 0.0
     try:
         for rgb in _read(dec, size):
             if want is not None and kept >= want:
@@ -316,8 +324,16 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
             conf = sm(conf, small)
             if i >= n_warm:
                 al = to_alpha(conf, size, feather)
+                if padding_guard:   # R383: flat uniform-colour padding (a saturated band, a letterbox) is never the person, whatever the model says
+                    if zone is None or i % ZONE_EVERY == 0:
+                        zone = padding.padding_zone(rgb)
+                    if zone.any():
+                        zone_cut += float(((al > 12) & zone).mean())
+                        zone_n += 1
+                        al = np.where(zone, 0, al).astype(np.uint8)
                 if choke > 0 or decontam > 0:
                     al = refine_edge(al, rgb, choke, decontam)   # R377: no pale fringe of the old wall
+                area_sum += float((al > 128).mean())
                 enc.stdin.write(al.tobytes())
                 kept += 1
             i += 1
@@ -331,7 +347,9 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
         enc.wait()
     if kept == 0:
         raise MattingError("no frames")
-    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
+    if zone_n and area_sum / kept < MIN_PERSON_AREA:   # R383 gate: the model's answer was (almost) only flat padding: no person is left once it is dropped: the plain panel, typed reason in CUTOUT_UNAVAILABLE
+        raise MattingError(f"CUTOUT_MASK_PADDING_ONLY person area {area_sum / kept:.3f} after dropping flat padding")
+    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "padding_cut": round(zone_cut / max(kept, 1), 4), "cropped": bool(crop_vf), "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
             "total_ms_per_frame": round((time.perf_counter() - t0) / max(i, 1) * 1000.0, 2), "total_s": round(time.perf_counter() - t0, 3)}
 
 
@@ -382,18 +400,20 @@ def despill_chain(rgb: Tuple[int, int, int]) -> str:
     return ""
 
 
-def key_graph(rgb: Tuple[int, int, int], size: Tuple[int, int], *, similarity: float = KEY_SIMILARITY, blend: float = KEY_BLEND, feather: float = 1.0, in_label: str = "0:v", out_label: str = "m") -> str:
+def key_graph(rgb: Tuple[int, int, int], size: Tuple[int, int], *, similarity: float = KEY_SIMILARITY, blend: float = KEY_BLEND, feather: float = 1.0, in_label: str = "0:v", out_label: str = "m", crop_vf: str = "") -> str:
     """The graph from a source frame to its grey mask `[out_label]`: chromakey (alpha 0 on the backdrop), the alpha taken out as grey, a little erosion of the fringe, a soft edge."""
-    return (f"[{in_label}]scale={size[0]}:{size[1]}:flags=bilinear,chromakey=color={key_hex(rgb)}:similarity={similarity:g}:blend={blend:g},format=yuva444p,alphaextract,"
+    return (f"[{in_label}]{crop_vf + ',' if crop_vf else ''}scale={size[0]}:{size[1]}:flags=bilinear,chromakey=color={key_hex(rgb)}:similarity={similarity:g}:blend={blend:g},format=yuva444p,alphaextract,"
             f"erosion=coordinates=16,gblur=sigma={max(0.1, feather):g},format=gray[{out_label}]")
 
 
 def key_alpha(src_path: str, out_path: str, *, start: float = 0.0, duration: Optional[float] = None, color: Optional[Tuple[int, int, int]] = None, max_side: int = MAX_SIDE, max_spread: float = 60.0,
-              similarity: float = KEY_SIMILARITY, blend: float = KEY_BLEND) -> Dict[str, Any]:
+              similarity: float = KEY_SIMILARITY, blend: float = KEY_BLEND, crop: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The key mask of a flat-backdrop video for the span -> `out_path`, one ffmpeg command, no model. The colour is sampled at the FIRST frame of the source (`corner_color(src, 0)`), so every chunk keys the same
     colour. Raises MattingError when fewer than two corners agree (the backdrop is not flat): a cut-out that would eat the person is refused, and the caller keeps the plain panel."""
     info = probe(src_path)
-    size = working_size(info["w"], info["h"], max_side)
+    crop_vf = padding.crop_filter(info["w"], info["h"], crop)   # R383: the panel's content rectangle
+    cw, ch = padding.crop_box(info["w"], info["h"], crop)[2:] if crop_vf else (info["w"], info["h"])
+    size = working_size(cw, ch, max_side)
     spread = 0.0
     if color is None:
         color, spread = corner_color(src_path, 0.0)
@@ -401,7 +421,7 @@ def key_alpha(src_path: str, out_path: str, *, start: float = 0.0, duration: Opt
             raise MattingError(f"the backdrop is not flat (corner spread {spread:.0f})")
     t0 = time.perf_counter()
     cmd = [media.ffmpeg_bin(), "-y", "-v", "error", "-ss", f"{max(0.0, start):.4f}", *(["-t", f"{duration:.4f}"] if duration is not None else []), "-i", src_path,
-           "-filter_complex", key_graph(color, size, similarity=similarity, blend=blend), "-map", "[m]", "-an", "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-color_range", "pc", out_path]
+           "-filter_complex", key_graph(color, size, similarity=similarity, blend=blend, crop_vf=crop_vf), "-map", "[m]", "-an", "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-color_range", "pc", out_path]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise MattingError("ffmpeg key failed: " + r.stderr[-300:])
