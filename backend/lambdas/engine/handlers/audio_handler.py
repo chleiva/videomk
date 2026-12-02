@@ -103,10 +103,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                     logging.warning("music bed track %s is unavailable: no music in this video", m.get("track"))
                     music_path = None
             dub = _make_dub(tl, video_id, event, tmp)   # R365: the second voice (None: no dub asked, or it could not be made: the person's own voice stays and its credits come back)
-            pipeline.make_audio(tl, [], out, recording_source=lambda src: recording_render.source_url(src, video_id), music_path=music_path, dub=dub)
+            info = pipeline.make_audio(tl, [], out, recording_source=lambda src: recording_render.source_url(src, video_id), music_path=music_path, dub=dub) or {}
             key = f"{pfx}audio/mix_r{rev}_{event.get('mode', 'final')}.m4a"
             awsio.upload(out, key, "audio/mp4", working=True)
-        return {"key": key, **({"dub_chars": int(dub["chars"])} if dub else {})}   # R365: the finalize step adds the voice's characters to the video's cost (this function has no table right)
+        return {"key": key, **({"dub_chars": int(dub["chars"])} if dub else {}),
+                **({k: info[k] for k in ("voice_polish", "voice_polish_reason", "voice_polish_denoiser", "voice_polish_seconds") if k in info})}   # R378: what the voice polish did (finalize keeps it on the video row)   # R365: the finalize step adds the voice's characters to the video's cost (this function has no table right)
     prefix_audio = pfx + "audio/"
     keys = [sc.get("audio_key") for sc in tl["scenes"]]
     spoken = [k for k in keys if k is not None]   # silent beats have none

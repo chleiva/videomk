@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AUTO, chooseSketchStyle, lookRequest, parseLooks } from "./looks";
 import { LOOKS_FIXTURE } from "./looks.fixture";
-import { DEFAULT_EXTRA, EDIT_FIELDS_ON, MUSIC_FIELD_ON, changedCount, chipParts, chipText, chooseTile, duplicatesLine, extraRequest, isLastIngredient, keyboardOpen, mixOffered, resolveFlag, shortName, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "./createV2";
+import { polishRequest, polishShown, DEFAULT_EXTRA, EDIT_FIELDS_ON, MUSIC_FIELD_ON, changedCount, chipParts, chipText, chooseTile, duplicatesLine, extraRequest, isLastIngredient, keyboardOpen, mixOffered, resolveFlag, shortName, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "./createV2";
 import { translate } from "./i18n";
 
 const body = {
@@ -136,5 +136,28 @@ describe("keyboard and tray", () => {
   it("duplicates skipped: a quiet line, none for zero, plural in both languages", () => {
     const en = (k: string, p?: Record<string, string | number>) => translate(k, "en", p), es = (k: string, p?: Record<string, string | number>) => translate(k, "es", p);
     expect(duplicatesLine(0, en)).toBeNull(); expect(duplicatesLine(1, en)).toBe("1 duplicate skipped"); expect(duplicatesLine(2, en)).toBe("2 duplicates skipped"); expect(duplicatesLine(2, es)).toBe("2 duplicados omitidos");
+  });
+});
+
+describe("Polish my voice (R378): the typed top-level `voice_polish`, free, own recording only", () => {
+  const ok = { hasVideo: true, soundOn: true, available: true };
+  it("is offered only with a video, with its sound kept, and when the server lists it", () => {
+    expect(polishShown(ok)).toBe(true);
+    expect(polishShown({ ...ok, hasVideo: false })).toBe(false);
+    expect(polishShown({ ...ok, soundOn: false })).toBe(false);
+    expect(polishShown({ ...ok, available: false })).toBe(false);
+  });
+  it("sends `voice_polish: on` only when chosen and offered; Off and every other case send nothing", () => {
+    expect(polishRequest(true, ok)).toEqual({ voice_polish: "on" });
+    expect(polishRequest(false, ok)).toEqual({});
+    expect(polishRequest(true, { ...ok, hasVideo: false })).toEqual({});
+    expect(polishRequest(true, { ...ok, soundOn: false })).toEqual({});
+    expect(polishRequest(true, { ...ok, available: false })).toEqual({});
+    expect(DEFAULT_EXTRA.polish).toBe(false);
+  });
+  it("counts as one changed setting", () => {
+    const base = { captions: true, coldOpen: false, language: "auto", watermarkChanged: false, fourK: false, soundOff: false, music: "auto" as const, cutout: "off" as const, split: false };
+    expect(changedCount(base)).toBe(0);
+    expect(changedCount({ ...base, polish: true })).toBe(1);
   });
 });

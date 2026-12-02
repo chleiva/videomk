@@ -11,7 +11,8 @@ from common import edit_intent, edit_split, i18n
 
 CUTOUT_VALUES = ("off", "key", "person")
 LAYOUT_VALUES = ("auto", "split")
-KEYS = ("cutout", "layout", "dub")   # the typed top-level fields (R364; `dub` R365): every caller pops exactly these from the options
+POLISH_VALUES = ("off", "on")
+KEYS = ("cutout", "layout", "dub", "voice_polish", "voice_polish_tighten")   # the typed top-level fields (R364; `dub` R365; `voice_polish` and `voice_polish_tighten` R378): every caller pops exactly these from the options
 
 
 class Invalid(ValueError):
@@ -44,7 +45,20 @@ def parse(body: Any) -> Dict[str, str]:
             raise Invalid("'dub' must be one of: " + ", ".join(["off"] + langs))
         if raw != "off":
             out["dub"] = raw
+    for field in ("voice_polish", "voice_polish_tighten"):   # R378: `off`, null or absent = no choice; `on` = "Polish my voice" (and, separately, "tighten pauses and fillers")
+        raw = body.get(field)
+        if raw is None:
+            continue
+        if not isinstance(raw, str) or raw not in POLISH_VALUES:
+            raise Invalid(f"'{field}' must be one of: " + ", ".join(POLISH_VALUES))
+        if raw == "on":
+            out[field] = "on"
     return out
+
+
+def _knob(name: str) -> bool:
+    from common import plans
+    return plans.config().get(name, plans.KNOBS[name][0]) is True
 
 
 def overlay(edit: Optional[Dict[str, Any]], choice: Dict[str, str], has_recording: bool) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
@@ -66,6 +80,12 @@ def overlay(edit: Optional[Dict[str, Any]], choice: Dict[str, str], has_recordin
     if choice.get("dub"):   # R365: the second voice wins over the words' reading (its language replaces an inferred one); the recording stays the video
         e["dub"] = {"language": choice["dub"]}
         e["spine"] = "recording"
+    if choice.get("voice_polish") == "on" and edit_intent.wants_recording(e) and _knob("voice_polish_enabled"):   # R378: only a video that keeps the recording has a voice to polish; the words alone never switch it on
+        e["polish"] = True
+    if choice.get("voice_polish_tighten") == "on" and edit_intent.wants_recording(e) and _knob("voice_polish_tighten_enabled"):   # R378 slice 2: the existing clean cut (dead air and fillers: engine/recording_cut.py); a highlights cut the words asked for is kept as it is
+        t = dict(e.get("trim") or {"mode": "clean"})
+        if t.get("mode") == "clean":
+            e["trim"] = {**t, "fillers": True}
     return edit_intent.clean(e) if e else edit, note
 
 
@@ -78,6 +98,10 @@ def applied(choice: Dict[str, str], route: Optional[Dict[str, Any]]) -> Dict[str
         out["layout"] = "split"
     if choice.get("cutout") and edit_split.clean_cutout(route.get("cutout")) == choice["cutout"] and edit_split.is_split(route.get("layout")):
         out["cutout"] = choice["cutout"]
+    if choice.get("voice_polish") == "on" and route.get("polish") is True:   # R378: only when the route really makes it
+        out["voice_polish"] = "on"
+    if choice.get("voice_polish_tighten") == "on" and (route.get("trim") or {}).get("mode") == "clean" and (route.get("trim") or {}).get("fillers") is True:
+        out["voice_polish_tighten"] = "on"
     if choice.get("dub") and (route.get("dub") or {}).get("language") == choice["dub"]:   # only when the route really makes it (the stage knob `dub_enabled` is on)
         out["dub"] = choice["dub"]
     return out
@@ -100,6 +124,7 @@ def capabilities(loc: str) -> Dict[str, Any]:
                                *([{"id": "person", "label": i18n.t("cap.cutout.person", loc), "note": i18n.t("cap.cutout.person_note", loc), "experimental": "person" in exp}] if person_on else []),
                                {"id": "off", "label": i18n.t("cap.cutout.off", loc), "note": i18n.t("cap.cutout.off_note", loc), "experimental": False}]},
         "dub": dub_capability(loc),
+        "voice_polish": voice_polish_capability(loc),
         "layout": {"param": "layout", "default": "auto", "title": i18n.t("cap.layout.title", loc), "note": i18n.t("cap.layout.note", loc), "needs_recording": True,
                    "options": [{"id": v, "label": i18n.t(f"cap.layout.{v}", loc), "note": i18n.t(f"cap.layout.{v}_note", loc)} for v in LAYOUT_VALUES]},
     }
@@ -113,3 +138,14 @@ def dub_capability(loc: str) -> Dict[str, Any]:
     return {"param": "dub", "default": "off", "title": i18n.t("cap.dub.title", loc), "note": i18n.t("cap.dub.note", loc), "needs_recording": True,
             "available": cfg.get("dub_enabled", plans.KNOBS["dub_enabled"][0]) is True, "experimental": cfg.get("dub_experimental", plans.KNOBS["dub_experimental"][0]) is True,
             "languages": [{"id": c, "title": lang_names.ENGLISH_NAME.get(c, c), "title_es": lang_names.SPANISH_NAME.get(c, c), "label": (lang_names.SPANISH_NAME if loc.startswith("es") else lang_names.ENGLISH_NAME).get(c, c)} for c in langs]}
+
+
+def voice_polish_capability(loc: str) -> Dict[str, Any]:
+    """R378: `capabilities.voice_polish`: the toggle "Polish my voice" (typed `voice_polish`: send `on` only when the person chose it), free (no credits), shown only with the person's own recording in the video. `available` follows the
+    knob `voice_polish_enabled`; `tighten` is the separate, default-off slice (typed `voice_polish_tighten`, knob `voice_polish_tighten_enabled`, off until the owner decides)."""
+    from common import plans
+    cfg = plans.config()
+    return {"param": "voice_polish", "default": "off", "title": i18n.t("cap.voice_polish.title", loc), "note": i18n.t("cap.voice_polish.note", loc), "needs_recording": True, "free": True,
+            "available": cfg.get("voice_polish_enabled", plans.KNOBS["voice_polish_enabled"][0]) is True, "options": ["off", "on"],
+            "tighten": {"param": "voice_polish_tighten", "default": "off", "title": i18n.t("cap.voice_polish.tighten_title", loc), "note": i18n.t("cap.voice_polish.tighten_note", loc), "needs_recording": True,
+                        "available": cfg.get("voice_polish_tighten_enabled", plans.KNOBS["voice_polish_tighten_enabled"][0]) is True, "options": ["off", "on"]}}

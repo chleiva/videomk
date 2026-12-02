@@ -111,6 +111,16 @@ def _dub_cost(video_id: str, event: Dict[str, Any]) -> None:
         logging.exception("DUB_COST_FAILED video=%s", video_id)
 
 
+def _polish_row(video_id: str, event: Dict[str, Any]) -> None:
+    """R378: what the audio step did with "Polish my voice" (applied, or unavailable and why: the unpolished sound was used) is kept on the video row. No charge exists, so nothing is refunded. Never raises."""
+    try:
+        a = (event.get("render") or {}).get("audio") or {}
+        if a.get("voice_polish") in ("applied", "unavailable"):
+            set_attributes(video_id, {"voice_polish": a["voice_polish"], **({"voice_polish_reason": str(a["voice_polish_reason"])[:60]} if a.get("voice_polish_reason") else {})})
+    except Exception:   # noqa: BLE001
+        logging.exception("VOICE_POLISH_ROW_FAILED video=%s", video_id)
+
+
 def _billed(event: Dict[str, Any]) -> List[Any]:
     """[(what, gbs)] of the compute steps of this run that report their GB-seconds and are NOT render chunks (the chunks add their own, R199): (long watermarked videos) the probe, plan and mark steps."""
     out: List[Any] = []
@@ -158,6 +168,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if rev == 1 and mode != "preview":
         _cutout_refund(video_id, user_id, tl, segs)
         _dub_cost(video_id, event)
+        _polish_row(video_id, event)
     if rev == 1 and mode != "preview":   # R199: the render chunks add their own compute to c_render as they finish (engine/costs, see render_chunk_handler); here the TOTAL cost is checked once more before the file is stitched and the console rows are refreshed
         costs.check_total(video_id, final=True)
         costs.add_render(video_id, sum(g for _, g in _billed(event)), token=costs.render_token(_billed(event)))   # the probe, plan and mark steps of a long watermarked video (the segments were added by their own chunks); once per result

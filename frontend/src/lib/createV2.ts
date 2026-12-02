@@ -36,8 +36,15 @@ export const EDIT_FIELDS_ON = true;
 
 export type Music = "auto" | "off";
 export type Cutout = "off" | "key" | "person";
-export interface SettingsExtra { music: Music; cutout: Cutout; split: boolean }
-export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false };
+export interface SettingsExtra { music: Music; cutout: Cutout; split: boolean; polish?: boolean }
+export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false, polish: false };
+
+/** R378: "Polish my voice" (typed top-level `voice_polish`, free: no credits, no price change). Offered only when the video includes the person's own recording WITH its sound and the server lists it
+ * (`capabilities.voice_polish.available`); only `on` is ever sent (Off sends nothing). The same in the current Create and in the v2 sheet. */
+export const polishShown = (o: { hasVideo: boolean; soundOn: boolean; available: boolean }): boolean => o.hasVideo && o.soundOn && o.available;
+export function polishRequest(on: boolean, o: { hasVideo: boolean; soundOn: boolean; available: boolean }): { voice_polish?: "on" } {
+  return on && polishShown(o) ? { voice_polish: "on" } : {};
+}
 
 /** The extra request keys. `music: "off"` only when the person turned it off; `cutout` (key | person) and `layout: "split"` only for a video with a sketchboard, and only what was changed (Off / Auto send nothing). */
 export interface ExtraRequest { music?: "off"; cutout?: "key" | "person"; layout?: "split" }
@@ -125,10 +132,10 @@ export function chipParts(i: ChipInput, changedLabel: (n: number) => string): st
   return [shortName(i.format), i.length, ...(i.look ? [i.style ? `${i.look} ${i.style}` : i.look] : []), ...(i.changed > 0 ? [changedLabel(i.changed)] : [])];
 }
 export const chipText = (parts: string[]): string => parts.join(" · ");
-export interface ChangedInput { captions: boolean; coldOpen: boolean; language: string; watermarkChanged: boolean; fourK: boolean; soundOff: boolean; music: Music; cutout: Cutout; split: boolean; qualityChanged?: boolean; colorsChanged?: boolean }
+export interface ChangedInput { captions: boolean; coldOpen: boolean; language: string; watermarkChanged: boolean; fourK: boolean; soundOff: boolean; music: Music; cutout: Cutout; split: boolean; polish?: boolean; qualityChanged?: boolean; colorsChanged?: boolean }
 /** Extras that are not at their defaults, so nothing is hidden silently ("2 changed"). */
 export function changedCount(i: ChangedInput): number {
-  return [!i.captions, i.coldOpen, i.language !== "auto", i.watermarkChanged, i.fourK || !!i.qualityChanged, !!i.colorsChanged, i.soundOff, i.music === "off", i.cutout !== "off", i.split].filter(Boolean).length;
+  return [!i.captions, i.coldOpen, i.language !== "auto", i.watermarkChanged, i.fourK || !!i.qualityChanged, !!i.colorsChanged, i.soundOff, i.music === "off", i.cutout !== "off", i.split, i.polish === true].filter(Boolean).length;
 }
 
 // ---------------------------------------------------------------- the keyboard

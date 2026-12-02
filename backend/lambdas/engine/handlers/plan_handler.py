@@ -389,6 +389,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
         raise RuntimeError("the recording plan failed its own rules: " + "; ".join(errs[:5]))
     from common import edit_finish   # R326 hook: the request's grade and overlay text travel with the plan (after the plan's own rules: they are checked by edit_finish, not by recording_plan.validate)
     plan["layers"].update(edit_finish.layers_of(route))
+    if route.get("polish") is True:   # R378: "Polish my voice" (the typed `voice_polish` on, free): the timeline carries it to the audio step (engine/voice_polish.py); sound only
+        plan["layers"]["voice_polish"] = {"on": True}
     _dub_refund(plan, route, info, video_id, loc)   # R365: a second voice that was asked and charged but has no layer (no speech, same language, translation rejected): its own credits come back
     _split_refund(plan, route, video_id, loc)   # R346: the extra scenes of a split layout come back when no board was made
     directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line

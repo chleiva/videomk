@@ -39,6 +39,8 @@ describe("the request", () => {
     expect(quoteBody({ minutes: 1, resolution: "1080p", media: [], library: [], clips: [], declaredPhotos: 0, declaredVideos: [] })).toEqual({ target_minutes: 1, resolution: "1080p" });
     const base = { minutes: 1, resolution: "1080p", media: [], library: [], clips: ["c1"], declaredPhotos: 0, declaredVideos: [] };   // R364: the person's cut-out and split layout are top-level quote fields, only when chosen
     expect(quoteBody({ ...base, cutout: "person", layout: "split" })).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"], cutout: "person", layout: "split" });
+    expect(quoteBody({ ...base, voice_polish: "on" })).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"], voice_polish: "on" });   // R378: free, but the price token binds to it
+    expect(quoteBody({ ...base })).not.toHaveProperty("voice_polish");
     expect(quoteBody({ ...base, layout: "split" })).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"], layout: "split" });
     expect(quoteBody(base)).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"] });
     expect(quoteKey(quoteBody(input))).toBe(quoteKey(quoteBody({ ...input })));
