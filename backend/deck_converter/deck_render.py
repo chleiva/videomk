@@ -78,7 +78,50 @@ def rasterize(pdf: str, work: str, max_pages: int, width_px: int = SLIDE_WIDTH_P
     files = sorted(f for f in os.listdir(work) if f.startswith("slide-") and f.endswith("." + fmt))
     if r.returncode != 0 or not files:
         raise DeckError("deck_convert_failed", f"pdftoppm exit {r.returncode}")
-    return [os.path.join(work, f) for f in files]
+    paths = [os.path.join(work, f) for f in files]
+    trim_files(paths)
+    return paths
+
+
+def trim_white_edge(im):
+    """poppler rounds a page up (1440 px of slide become 1441): the extra last row (and column) is plain white, a hairline under every dark slide. Returns the picture
+    without a plain-white last row/column that differs from its neighbour (so a white slide, or an old picture without the artefact, comes back unchanged). Only ONE
+    row or column is ever removed. `im` is a PIL image; a new image is returned only when something was cut."""
+    from PIL import ImageStat
+
+    w, h = im.size
+    if w < 8 or h < 8:
+        return im
+    g = im.convert("L")
+    right, bottom = w, h
+    last_row, prev_row = g.crop((0, h - 1, w, h)), g.crop((0, h - 2, w, h - 1))
+    if last_row.getextrema()[0] >= 250 and ImageStat.Stat(prev_row).mean[0] < 240:
+        bottom = h - 1
+    last_col, prev_col = g.crop((w - 1, 0, w, h)), g.crop((w - 2, 0, w - 1, h))
+    if last_col.getextrema()[0] >= 250 and ImageStat.Stat(prev_col).mean[0] < 240:
+        right = w - 1
+    return im if (right, bottom) == (w, h) else im.crop((0, 0, right, bottom))
+
+
+def trim_files(files: List[str]) -> int:
+    """In place on the rasterised pages; returns how many were cut. Never raises (a picture that cannot be read is left as poppler wrote it)."""
+    from PIL import Image
+
+    Image.MAX_IMAGE_PIXELS = 60_000_000
+    n = 0
+    for f in files:
+        try:
+            with Image.open(f) as im:
+                im.load()
+                cut = trim_white_edge(im)
+                if cut is im:
+                    continue
+                cut = cut.copy()
+            cut.save(f, "PNG", optimize=False)
+            n += 1
+        except Exception:
+            continue
+    return n
 
 
 def pdf_text(pdf: str, work: str, n: int) -> List[str]:
@@ -88,6 +131,16 @@ def pdf_text(pdf: str, work: str, n: int) -> List[str]:
         r = _run(["pdftotext", "-f", str(i), "-l", str(i), "-layout", "-enc", "UTF-8", pdf, "-"], work, 30, env)
         out.append(r.stdout.decode("utf-8", "replace")[:20000])
     return out
+
+
+def pdf_bbox(pdf: str, work: str) -> str:
+    """`pdftotext -bbox` of the whole PDF (word boxes per page) as text, bounded to 8 MB; empty when it fails."""
+    env = _env(os.path.join(work, "home"))
+    try:
+        r = _run(["pdftotext", "-bbox", "-enc", "UTF-8", pdf, "-"], work, 60, env)
+    except DeckError:
+        return ""
+    return r.stdout[: 8 << 20].decode("utf-8", "replace") if r.returncode == 0 else ""
 
 
 def make_workdir() -> str:

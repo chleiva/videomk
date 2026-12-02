@@ -146,6 +146,34 @@ def _spotlight(img: Image.Image, zone: List[float], crop, src_size: Tuple[int, i
     return Image.composite(Image.new("RGB", img.size, (0, 0, 0)), img, m)
 
 
+_TRIM_CACHE: Dict[int, Tuple[Image.Image, Image.Image]] = {}   # id(source) -> (source, trimmed); a handful of slides, kept so a scene does not re-cut every frame
+
+
+def trim_white_edge(im: Image.Image) -> Image.Image:
+    """Older slide pictures carry poppler's plain-white extra last row (1441 px for 1440): cut one white last row or column that differs from its neighbour. A picture
+    without it (or a white slide) comes back as it is. Same rule as the converter's `deck_render.trim_white_edge`."""
+    hit = _TRIM_CACHE.get(id(im))
+    if hit is not None and hit[0] is im:
+        return hit[1]
+    from PIL import ImageStat
+
+    w, h = im.size
+    out = im
+    if w >= 8 and h >= 8:
+        g = im.convert("L")
+        right, bottom = w, h
+        if g.crop((0, h - 1, w, h)).getextrema()[0] >= 250 and ImageStat.Stat(g.crop((0, h - 2, w, h - 1))).mean[0] < 240:
+            bottom = h - 1
+        if g.crop((w - 1, 0, w, h)).getextrema()[0] >= 250 and ImageStat.Stat(g.crop((w - 2, 0, w - 1, h))).mean[0] < 240:
+            right = w - 1
+        if (right, bottom) != (w, h):
+            out = im.crop((0, 0, right, bottom))
+    if len(_TRIM_CACHE) >= 8:
+        _TRIM_CACHE.clear()
+    _TRIM_CACHE[id(im)] = (im, out)
+    return out
+
+
 def draw(cv, props: Props, lt: float, dur: float, th: Theme, ctx: SceneCtx) -> None:
     from ..viz_scenes import _placeholder
 
@@ -155,6 +183,7 @@ def draw(cv, props: Props, lt: float, dur: float, th: Theme, ctx: SceneCtx) -> N
         x0, y0, x1, y1 = window(ctx)
         cv.rrect(x0 + 60, y1 - 40, (x1 - x0 - 120) * progress(lt, 0.0, max(dur, 1.0)), 8, 4, fill=th.accent)   # the picture is missing: a calm card with a progress line, never a blank or broken frame
         return
+    src = trim_white_edge(src)
     ss = cv.ss
     tw, tht = cv.W * ss, cv.H * ss
     cv.im.paste(_backdrop(src, tw, tht, th))

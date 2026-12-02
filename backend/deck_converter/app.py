@@ -15,6 +15,7 @@ from typing import Any, Dict
 import boto3
 
 import deck_extract
+import deck_fidelity
 import deck_render
 import deck_safe
 from deck_safe import DeckError
@@ -27,6 +28,30 @@ _USER = re.compile(r"^[A-Za-z0-9_.:-]{3,80}$")
 
 def _s3():
     return boto3.client("s3")
+
+
+def assess(data: Dict[str, Any], files, pdf: str, work: str) -> Dict[str, Any]:
+    """The typed `fidelity` object (deck_fidelity). A PDF deck is PowerPoint's own drawing: nothing to warn about. Any failure here gives a no-warning object: it never blocks a deck."""
+    if data.get("format") != "pptx":
+        return deck_fidelity.build({"slides": [], "fonts_named": []}, [])
+    try:
+        missing = deck_fidelity.fonts_missing(data.get("fonts_named", []))
+        pages = deck_fidelity.bbox_pages(deck_render.pdf_bbox(pdf, work))
+        mid, edge = [], []
+        from PIL import Image
+
+        for i, sl in enumerate(data["slides"]):
+            known = deck_fidelity.known_words([sl.get("title", "")] + [b["t"] for b in sl.get("blocks", [])] + [c for tb in sl.get("tables", []) for row in tb for c in row])
+            if i < len(pages) and known and deck_fidelity.broken_words(pages[i], known):
+                mid.append(sl["n"])
+            if i < len(files) and not sl.get("pictures"):
+                with Image.open(files[i]) as im:
+                    if deck_fidelity.edge_contact(im):
+                        edge.append(sl["n"])
+        return deck_fidelity.build(data, missing, mid, edge)
+    except Exception as e:   # the check is advice only
+        logger.warning("fidelity check skipped: %s", type(e).__name__)
+        return deck_fidelity.build({"slides": [], "fonts_named": []}, [])
 
 
 def process(raw: bytes, ext: str, out_put, max_slides: int) -> Dict[str, Any]:
@@ -73,6 +98,10 @@ def process(raw: bytes, ext: str, out_put, max_slides: int) -> Dict[str, Any]:
         from PIL import Image
 
         Image.MAX_IMAGE_PIXELS = 60_000_000
+        t = time.time()
+        fid = assess(data, files, pdf, work)
+        sec["fidelity"] = round(time.time() - t, 2)
+        data["fidelity"] = fid
         keys = []
         w = h = 0
         for i, fpath in enumerate(files, start=1):
@@ -86,7 +115,7 @@ def process(raw: bytes, ext: str, out_put, max_slides: int) -> Dict[str, Any]:
         data.update({"images": keys, "width": w, "height": h})
         out_put("deck.json", json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json")
         sec["total"] = round(time.time() - t0, 2)
-        return {"ok": True, "slides": len(files), "format": data["format"], "width": w, "height": h, "seconds": sec, "roles": [sl.get("role", "content") for sl in data["slides"]]}
+        return {"ok": True, "slides": len(files), "format": data["format"], "width": w, "height": h, "seconds": sec, "fidelity": deck_fidelity.for_status(fid), "roles": [sl.get("role", "content") for sl in data["slides"]]}
     finally:
         deck_render.cleanup(work)
 
@@ -116,7 +145,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     except Exception as e:   # a converter crash, a corrupt structure python-pptx cannot read: a plain failure, only the exception type in the log
         logger.error("deck failed: %s", type(e).__name__)
         result = {"ok": False, "code": "deck_corrupt"}
-    status = {"status": "ready", "slides": result["slides"], "format": result["format"], "roles": result.get("roles", [])} if result.get("ok") else {"status": "failed", "code": result.get("code", "deck_corrupt")}
+    status = {"status": "ready", "slides": result["slides"], "format": result["format"], "roles": result.get("roles", []), "fidelity": result.get("fidelity") or {"warn": False}} if result.get("ok") else {"status": "failed", "code": result.get("code", "deck_corrupt")}
     try:
         put("status.json", json.dumps(status).encode(), "application/json")
         s3.delete_object(Bucket=bucket, Key=key)   # the original is not kept, whether or not it was usable
