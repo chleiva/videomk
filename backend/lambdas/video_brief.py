@@ -9,7 +9,7 @@ import os
 import re
 from typing import Any, Dict, Optional
 
-from common import ai_consent, ask_effect, edit_fields, first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
+from common import ai_consent, ask_effect, edit_fields, templates, first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -111,6 +111,13 @@ def library_id(value: Any) -> bool:
     return isinstance(value, str) and bool(_LIB_ID_RE.match(value))
 
 
+def _template_extra(tpl: Optional[Dict[str, Any]], edit: Optional[Dict[str, Any]], loc: str) -> Optional[Dict[str, Any]]:
+    """R393: the `template` block of the review answer: what was expanded and the plain notes (`template_hard_kept` when the words tried to change a setting the person set). Slice 2 adds `template_adapted`."""
+    if not tpl:
+        return None
+    return {"template": {"id": tpl["id"], "version": tpl["version"], "touched": tpl["touched"], "experimental": tpl["experimental"], "notes": templates.notes(tpl, edit, loc), "adaptation": "planned"}}
+
+
 def _ok(brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return json_response(200, {"status": "ok", "brief": brief, **(look or {})})
 
@@ -161,18 +168,18 @@ def _recording_led(user_id: str, prompt: str, edit: Optional[Dict[str, Any]] = N
         return False
 
 
-def _done(event: Dict[str, Any], body: Dict[str, Any], prompt: str, loc: str, brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None):
+def _done(event: Dict[str, Any], body: Dict[str, Any], prompt: str, loc: str, brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None, extra: Optional[Dict[str, Any]] = None):
     """The answer that lets the video go on. With the credits of the review when the app asked; `needs_credits` (nothing started, nothing charged) when the balance cannot pay them."""
     c = review_credits(event, body, prompt)
     if c is not None and (c.get("edit_route") or {}).get("route") == "recording":
         look = None   # R346: a recording-led route has no look and no look note
     if c is None:
-        return _ok(brief, look)
+        return _ok(brief, {**(look or {}), **(extra or {})})
     if c["enough"] is False and not c["unlimited"]:
         balance = int(c["balance"] or 0)
         return json_response(200, {"status": "needs_credits", "message": i18n.t("create.credits_needed", loc, needed=c["credits"], balance=balance), "needed": c["credits"], "balance": balance,
-                                   "credits": c, "brief": brief, **(look or {})})
-    return json_response(200, {"status": "ok", "brief": brief, "credits": c, **(look or {})})
+                                   "credits": c, "brief": brief, **(look or {}), **(extra or {})})
+    return json_response(200, {"status": "ok", "brief": brief, "credits": c, **(look or {}), **(extra or {})})
 
 
 def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = None):
@@ -189,10 +196,22 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     try:
         body = _body(event)
         prompt = intake.clean_prompt(body.get("prompt"))
-        options = intake.clean_options(body.get("options"))
+        raw_opts = body.get("options") if isinstance(body.get("options"), dict) else {}
+        raw_credits = body.get("credits_for") if isinstance(body.get("credits_for"), dict) else {}
+        tpl = None
+        if body.get("template") is not None or raw_credits.get("template") is not None:   # R393: the SAME expansion as the quote and Create; the price review (`credits_for`) gets the same template so the three agree
+            tpl_raw = body.get("template") if body.get("template") is not None else raw_credits.get("template")
+            merged, tpl = templates.expand({**raw_credits, **raw_opts, "template": tpl_raw})
+            raw_opts = {k: v for k, v in merged.items()}
+            if raw_credits:
+                templates.check_slots(tpl["id"], templates.counts_of(raw_credits, raw_credits.get("declared") if isinstance(raw_credits.get("declared"), dict) else None))
+                body = {**body, "credits_for": {**raw_credits, "template": tpl_raw}}
+        options = intake.clean_options(raw_opts)
         answers = intake.clean_answers(body.get("answers"))
         media_count = intake.clean_media_count(body.get("media_count"))
-        choice = edit_fields.parse({**(body.get("options") if isinstance(body.get("options"), dict) else {}), **(body.get("credits_for") if isinstance(body.get("credits_for"), dict) else {})})   # R364: validated like Create (unknown value: 400)
+        choice = edit_fields.parse({**raw_opts, **({} if tpl else raw_credits)})   # R364: validated like Create (unknown value: 400)
+    except templates.TemplateError as e:
+        return json_response(400, e.body(loc))
     except edit_fields.Invalid as e:
         return json_response(400, {"message": str(e)})
     except intake.Invalid as e:
@@ -214,7 +233,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         cat = safety.screen(prompt + " " + intake.free_text(answers))
         if cat:
             return json_response(200, intake.stop(user_id, intake.Check(block=cat, source="fallback"), prompt, lang))
-        return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang))
+        return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang), _template_extra(tpl, None, note_lang))
     except Exception:
         logger.exception("brief rate limiter unavailable")
 
@@ -222,10 +241,11 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     # (generate checks the request itself again, so skipping the first call cannot bypass anything.)
     if answers and not intake.free_text(answers):
         _remember_answers(user_id, prompt, answers)
-        return _done(event, body, prompt, loc, brief, None if _recording_led(user_id, prompt, None, choice, bool(clips)) else _look(prompt, options, media_count, note_lang))
+        return _done(event, body, prompt, loc, brief, None if _recording_led(user_id, prompt, None, choice, bool(clips)) else _look(prompt, options, media_count, note_lang), _template_extra(tpl, None, note_lang))
 
     app_lang = i18n.explicit_locale(event)
-    chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang)
+    chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang,
+                       decided=templates.decided_block(tpl) if tpl else None)   # R393: the decided-settings block goes in the USER part of the input (the system prompt is at its size guard)
     logger.info("BRIEF_CHECK ms=%s source=%s block=%s unsupported=%s questions=%s media=%s clips=%s unread=%s kind=%s", chk.ms, chk.source, bool(chk.block), bool(chk.unsupported), len(chk.questions),
                 media_count, len(clips), sum(1 for c in clips if not c.get("lines") and not c.get("summary")), (chk.unsupported or {}).get("kind"))   # counts and flags only, never the words (R314: what the gate was told is attached)
     if chk.block:
@@ -245,4 +265,4 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         logger.info("BRIEF_LOOK asked=%s adapted=%s style=%s", look["look"]["asked"], look["look"]["adapted"], look["look"]["style"])
     if chk.questions and not (first_video.enabled() and first_video.plain_first_request(options, media_count) and first_video.is_first(user_id)):   # R196: never a question on a person's first video (the safety check above still ran)
         return json_response(200, {"status": "questions", "questions": chk.questions, **look})
-    return _done(event, body, prompt, loc, brief, look)
+    return _done(event, body, prompt, loc, brief, look, _template_extra(tpl, chk.edit, note_lang))
