@@ -405,6 +405,7 @@ class BackendStack(Stack):
         # charge row, update a bucket, put a make-good bucket and the ledger rows (the transaction needs Put and Update on the same table). No Delete, no BatchWrite, no other table. The first live run
         # found this missing (AccessDenied on UpdateItem).
         v2.plan_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:Query", "dynamodb:UpdateItem", "dynamodb:PutItem"], resources=[wallet_table.table_arn]))
+        flags_table.grant_read_data(v2.plan_fn)   # R385: read only, to leave test and staff accounts out of the drawing miss log (common/drawing_misses.py); an existing role, no new resource
         # R339: the cutaway pictures are found in the Plan step (engine/handlers/plan_handler._director_apply -> stock.scout_reviewed): it reads the two stock-photo keys, exactly those two (the beat function has the
         # same right). Without them the Plan step silently had no stock provider key and made no picture.
         v2.plan_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter/videomk/unsplash_access_key", f"arn:aws:ssm:{self.region}:{self.account}:parameter/videomk/openverse_api_key"]))
