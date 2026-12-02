@@ -36,6 +36,10 @@
 .player:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .player video { width: 100%; height: 100%; object-fit: contain; display: block; background: var(--stage); cursor: pointer; }
 .player-full { border-radius: 0; max-height: none; width: 100%; aspect-ratio: auto; height: 100%; }
+/* R369: true full screen must fill the screen whatever the React state says (the owner saw the picture small at the top of a black screen): the :fullscreen state itself carries the size, not only the .player-full class that is set a moment after the event */
+.player:fullscreen, .player:-webkit-full-screen { width: 100vw !important; height: 100vh !important; max-height: none !important; aspect-ratio: auto !important; border-radius: 0 !important; box-shadow: none !important; }
+.player:fullscreen { height: 100dvh !important; }
+.player:fullscreen video, .player:-webkit-full-screen video { width: 100%; height: 100%; object-fit: contain; }
 .player-rest { cursor: none; }
 .player-ended .player-bar { display: none; }   /* the end card replaces the controls: replay, or a new video */
 .player-big { position: absolute; inset: 0; margin: auto; width: 4.75rem; height: 4.75rem; border-radius: var(--radius-pill); display: flex; align-items: center; justify-content: center; color: var(--on-scrim); background: var(--scrim); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: transform var(--dur-select) var(--ease); }
