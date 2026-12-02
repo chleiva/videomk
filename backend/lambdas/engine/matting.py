@@ -31,6 +31,9 @@ SMOOTH = 0.6              # the most weight the previous frame can have where no
 MOTION_THR = 18.0         # grey levels of (blurred) frame difference at which a pixel counts as moving: no temporal smoothing there
 EDGE_LO, EDGE_HI = 0.35, 0.65   # the model's confidence band that becomes the edge ramp (smoothstep): a blocky 256 px mask turns into a clean silhouette
 FEATHER = 1.6             # px of Gaussian softening of the final alpha at the working size
+EDGE_CHOKE_PX = 1.0       # R377: px (working size) the mask is pulled in from the model's edge (the model is a 256 px one: its edge sits 1 to 3 px outside the person); knob cutout_edge_choke_px
+EDGE_DECONTAM = 1.0       # R377: 0..1, how far the edge pixels are pulled to "person or wall by their own colour" (the pale fringe of the old wall goes); knob cutout_edge_decontam
+EDGE_GAMMA = 2.0          # R377: exponent of the colour coverage: an edge pixel that is half wall counts a quarter, so the wall's brightness does not light the fringe on black
 KEY_SIMILARITY, KEY_BLEND = 0.16, 0.08   # ffmpeg chromakey
 CORNER_AGREE = 40.0       # RGB distance within which two corner patches count as the same backdrop
 MODES = ("person", "key")
@@ -150,6 +153,115 @@ def to_alpha(conf: np.ndarray, size: Tuple[int, int], feather: float = FEATHER) 
     return np.asarray(im, dtype=np.uint8)
 
 
+# ----------------------------------------------------------------------------------------------- R377: the edge, against the person's own colours
+def _erode(a: np.ndarray, n: int) -> np.ndarray:
+    """Grey erosion by a (2n+1) square: running minimum of shifted slices (a: float32 h x w)."""
+    if n <= 0:
+        return a
+    out = a
+    for ax in (0, 1):
+        pad = [(0, 0)] * 2
+        pad[ax] = (n, n)
+        p = np.pad(out, pad, mode="edge")
+        ln = out.shape[ax]
+        m = None
+        for k in range(2 * n + 1):
+            sl = [slice(None)] * 2
+            sl[ax] = slice(k, k + ln)
+            v = p[tuple(sl)]
+            m = v.copy() if m is None else np.minimum(m, v, out=m)
+        out = m
+    return out
+
+
+def _box(a: np.ndarray, r: int) -> np.ndarray:
+    """Box blur of radius r, edge-replicated, float32, over the first two axes (running sums)."""
+    k = 2 * r + 1
+    out = a
+    for ax in (0, 1):
+        pad = [(0, 0)] * out.ndim
+        pad[ax] = (r + 1, r)
+        c = np.cumsum(np.pad(out, pad, mode="edge"), axis=ax, dtype=np.float32)
+        hi = [slice(None)] * c.ndim
+        lo = [slice(None)] * c.ndim
+        hi[ax], lo[ax] = slice(k, None), slice(0, -k)
+        out = (c[tuple(hi)] - c[tuple(lo)]) * np.float32(1.0 / k)
+    return out
+
+
+def _half(a: np.ndarray) -> np.ndarray:
+    h, w = a.shape[:2]
+    b = a[:h // 2 * 2, :w // 2 * 2]
+    return (b[0::2, 0::2] + b[1::2, 0::2] + b[0::2, 1::2] + b[1::2, 1::2]) * np.float32(0.25)
+
+
+def edge_params(choke_px: Optional[float] = None, decontam: Optional[float] = None) -> Tuple[float, float]:
+    """The (choke px, decontam) of this run: the argument, else the plans knob when it is set (ai_knobs; 0 = unset, use 0.01 for "off"), else the env var (CUTOUT_EDGE_CHOKE_PX / CUTOUT_EDGE_DECONTAM), else the default."""
+    out = []
+    for val, knob, env, dflt, hi in ((choke_px, "cutout_edge_choke_px", "CUTOUT_EDGE_CHOKE_PX", EDGE_CHOKE_PX, 4.0), (decontam, "cutout_edge_decontam", "CUTOUT_EDGE_DECONTAM", EDGE_DECONTAM, 1.0)):
+        v = val
+        if v is None:
+            try:
+                from common import ai_knobs
+                v = ai_knobs.number(knob) or None
+            except Exception:   # noqa: BLE001
+                v = None
+        if v is None and os.environ.get(env, "").strip():
+            try:
+                v = float(os.environ[env])
+            except ValueError:
+                v = None
+        out.append(min(hi, max(0.0, float(dflt if v is None else v))))
+    return out[0], out[1]
+
+
+def refine_edge(alpha: np.ndarray, rgb: np.ndarray, choke_px: float = EDGE_CHOKE_PX, decontam: float = EDGE_DECONTAM, gamma: float = EDGE_GAMMA, *, radius: int = 3, min_contrast: float = 40.0,
+                zone: int = 4, core: int = 3, soften: float = 0.9) -> np.ndarray:
+    """R377: take the pale fringe of the old background off the cut-out's edge. `alpha` uint8 h x w (the model's mask after the edge curve and feather), `rgb` uint8 h x w x 3 (the same frame, same size).
+    1. choke: the mask is eroded `choke_px` (fractions allowed): the 256 px model's edge sits outside the person.
+    2. colour coverage, only in a few-px zone around the edge: the wall colour B (mean of the pixels the mask calls background, nearby) and the person colour F (the pixels it calls person) are measured
+       locally; an edge pixel's coverage t is where it sits on the line B->F (0 = wall, 1 = person); the alpha there becomes max(t**gamma, the mask eroded 3 px, which protects the inside): a pixel that is
+       half wall is dark on black instead of half as bright as the wall. Where person and wall have nearly the same colour (contrast under `min_contrast`) nothing changes.
+    3. a tiny blur keeps hair from speckling. numpy + Pillow only; about 10 ms for a 405x720 frame."""
+    h, w = alpha.shape
+    a = alpha.astype(np.float32) * np.float32(1 / 255.0)
+    if choke_px > 0:
+        n = int(choke_px)
+        f = choke_px - n
+        e0 = _erode(a, n)
+        a = e0 if f <= 0 else e0 * (1 - f) + _erode(a, n + 1) * f
+    if decontam > 0:
+        ah = _half(a)
+        m = _box(ah, max(1, zone // 2))
+        uy, ux = np.nonzero((m > 0.01) & (m < 0.99))   # half-size cells next to the edge
+        if len(uy):
+            wb = np.clip(1.0 - ah * 4.0, 0, 1)
+            wf = np.clip((ah - 0.9) * 10.0, 0, 1)
+            ph = _half(rgb.astype(np.float32))
+            sb = _box(np.concatenate([ph * wb[..., None], wb[..., None]], 2), radius)
+            sf = _box(np.concatenate([ph * wf[..., None], wf[..., None]], 2), radius)
+            core_a = np.minimum(_erode(a, core), a)
+            ys = np.concatenate([uy * 2, uy * 2, uy * 2 + 1, uy * 2 + 1])
+            xs = np.concatenate([ux * 2, ux * 2 + 1, ux * 2, ux * 2 + 1])
+            keep = (ys < h) & (xs < w)
+            ys, xs = ys[keep], xs[keep]
+            cy, cx = np.minimum(ys // 2, sb.shape[0] - 1), np.minimum(xs // 2, sb.shape[1] - 1)
+            eb, ef = sb[cy, cx, 3], sf[cy, cx, 3]
+            bg = sb[cy, cx, :3] / np.maximum(eb, 1e-3)[:, None]
+            fg = sf[cy, cx, :3] / np.maximum(ef, 1e-3)[:, None]
+            d = fg - bg
+            dd = (d * d).sum(1)
+            t = np.clip(((rgb[ys, xs].astype(np.float32) - bg) * d).sum(1) / np.maximum(dd, 1.0), 0, 1)
+            tt = t * t if gamma == 2.0 else t ** gamma
+            ok = (eb > 0.02) & (ef > 0.02) & (dd > min_contrast * min_contrast)
+            a0 = a[ys, xs]
+            a[ys, xs] = a0 * (1 - decontam) + np.where(ok, np.maximum(tt, core_a[ys, xs]), a0) * decontam
+    out = (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
+    if soften > 0 and decontam > 0:
+        out = np.asarray(Image.fromarray(out, mode="L").filter(ImageFilter.GaussianBlur(soften)), dtype=np.uint8)
+    return out
+
+
 # ----------------------------------------------------------------------------------------------- decode / encode
 def decode(src: str, start: float, duration: Optional[float], size: Tuple[int, int], fps: Optional[float]) -> subprocess.Popen:
     cmd = [media.ffmpeg_bin(), "-v", "error", "-ss", f"{max(0.0, start):.4f}", "-i", src]
@@ -177,7 +289,7 @@ def _read(proc: subprocess.Popen, size: Tuple[int, int]) -> Iterator[np.ndarray]
 
 # ----------------------------------------------------------------------------------------------- person: the alpha video
 def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: Optional[float] = None, warmup: int = WARMUP, smooth: float = SMOOTH, feather: float = FEATHER,
-                max_side: int = MAX_SIDE, threads: int = 2, fps: Optional[float] = None) -> Dict[str, Any]:
+                max_side: int = MAX_SIDE, threads: int = 2, fps: Optional[float] = None, edge_choke_px: Optional[float] = None, edge_decontam: Optional[float] = None) -> Dict[str, Any]:
     """The person's alpha for the span [start, start + duration) of `src_path` -> `out_path` (a grey H.264 video, one frame per source frame of the span, the working size). -> stats {frames, fps, size, model, model_ms,
     total_s}. `warmup` frames before `start` are decoded, run through the smoother and dropped, so a chunk that starts mid-video joins its neighbour. Raises MattingError (no runtime, no video)."""
     info = probe(src_path)
@@ -191,6 +303,7 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
     dec = decode(src_path, start - pre, None if duration is None else duration + pre, size, fps)
     enc = encoder(out_path, size, fps)
     sm = Smoother(smooth)
+    choke, decontam = edge_params(edge_choke_px, edge_decontam)   # R377
     t0, t_model, kept, i = time.perf_counter(), 0.0, 0, 0
     try:
         for rgb in _read(dec, size):
@@ -202,7 +315,10 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
             t_model += time.perf_counter() - t1
             conf = sm(conf, small)
             if i >= n_warm:
-                enc.stdin.write(to_alpha(conf, size, feather).tobytes())
+                al = to_alpha(conf, size, feather)
+                if choke > 0 or decontam > 0:
+                    al = refine_edge(al, rgb, choke, decontam)   # R377: no pale fringe of the old wall
+                enc.stdin.write(al.tobytes())
                 kept += 1
             i += 1
     finally:
@@ -215,7 +331,7 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
         enc.wait()
     if kept == 0:
         raise MattingError("no frames")
-    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
+    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
             "total_ms_per_frame": round((time.perf_counter() - t0) / max(i, 1) * 1000.0, 2), "total_s": round(time.perf_counter() - t0, 3)}
 
 

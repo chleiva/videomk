@@ -28,7 +28,9 @@ BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sh
         "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video")
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
-          "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0)}   # name -> (lowest, highest)
+          "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),
+          # R377 (docs/VIDEO_MATTING_R344.md, section 8): the cut-out's edge. 0 / absent = the code default (1.0 px / 1.0); use 0.01 for "off"
+          "cutout_edge_choke_px": (0.0, 4.0), "cutout_edge_decontam": (0.0, 1.0)}   # name -> (lowest, highest)
 
 _lock = threading.Lock()
 _state: Dict[str, Any] = {}

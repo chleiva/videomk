@@ -214,6 +214,9 @@ KNOBS: Dict[str, tuple] = {
     "stock_verify_min_score": (0.0, "float", 0.0, 7.0),          # R359: the strict footage check's pass score (today 7 of 10): 5 or 6 lets a clearly related clip through; 0 = 7
     "stock_photo_pool": (0.0, "float", 0.0, 10.0),               # R359: photo candidates the reviewer is shown per photo (today 6): 6 to 10; 0 = 6
     "stock_images_per_minute": (0.0, "float", 0.0, 16.0),        # R359: stock photographs per video minute (today 10): 10 to 16; 0 = 10
+    # ---- R377 (docs/VIDEO_MATTING_R344.md, section 8): the pale fringe of the old wall around a cut-out person. 0 = the code default; 0.01 = off. No deploy: `plans_admin.py config set cutout_edge_choke_px 1.5`
+    "cutout_edge_choke_px": (0.0, "float", 0.0, 4.0),            # R377: px the person's mask is pulled in from the model's edge at working size (default 1.0); 0 = 1.0
+    "cutout_edge_decontam": (0.0, "float", 0.0, 1.0),            # R377: 0..1 how far the edge pixels are decided by their own colour (wall or person; default 1.0); 0 = 1.0
     "ai_describe_schema": (True, "bool", None, None),            # F18: the clip description on upload is asked for with an output schema and thinking off (no broken JSON, no paid retry)
     # ---- R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md): hand-drawn board scenes inside a general video. Travels with the `ai_*` knobs (common/ai_knobs.py). No deploy: `plans_admin.py config set board_scenes_in_any_video false`
     "board_scenes_in_any_video": (True, "bool", None, None),     # R317: True: the scene menu of a general (real-look) video of a minute or more has the board entry; the beats that choose it go through the board step, inside deterministic limits (engine/board_scenes.py), and fall back to a normal scene when it fails. False: a board exists only in a whiteboard video, as before
