@@ -41,6 +41,8 @@ describe("the request", () => {
     expect(quoteBody({ ...base, cutout: "person", layout: "split" })).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"], cutout: "person", layout: "split" });
     expect(quoteBody({ ...base, voice_polish: "on" })).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"], voice_polish: "on" });   // R378: free, but the price token binds to it
     expect(quoteBody({ ...base })).not.toHaveProperty("voice_polish");
+    expect(quoteBody({ ...base, voice_polish: "on", voice_polish_tighten: "on" })).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"], voice_polish: "on", voice_polish_tighten: "on" });   // R388: the tighten choice binds the token too
+    expect(quoteBody({ ...base })).not.toHaveProperty("voice_polish_tighten");
     expect(quoteBody({ ...base, layout: "split" })).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"], layout: "split" });
     expect(quoteBody(base)).toEqual({ target_minutes: 1, resolution: "1080p", video_assets: ["c1"] });
     expect(quoteKey(quoteBody(input))).toBe(quoteKey(quoteBody({ ...input })));

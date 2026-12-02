@@ -23,7 +23,7 @@ export interface SettingsSheetProps {
   looks?: LooksCaps; choice: LookChoice; onChoice: (c: LookChoice) => void; isExperimental: (look: string) => boolean; cutoutExperimental: (id: string) => boolean; lookWhy: (state: "locked" | "photos" | "deck") => string;
   colors?: { value: string; options: { id: string; label: string }[]; onChange: (v: string) => void; title: string } | null;
   // Your recording
-  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
+  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; tightenOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
   // Size and length
   formats: ChoiceItem[]; onFormat: (id: string) => void; lengths: ChoiceItem[]; onLength: (id: string) => void; sizeNote?: string | null;
   // Sound
@@ -34,10 +34,10 @@ export interface SettingsSheetProps {
   watermark?: ReactNode; onReset: () => void; statusLine?: string | null;
 }
 
-function Switch({ id, label, on, onChange, hint, disabled }: { id: string; label: string; on: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
+function Switch({ id, label, on, onChange, hint, disabled, badge }: { id: string; label: string; on: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean; badge?: string }) {
   return (
     <div className="opt">
-      <label className="opt-row" htmlFor={id}><span>{label}</span><input id={id} type="checkbox" role="switch" className="vm-switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-describedby={hint ? `${id}-h` : undefined} /></label>
+      <label className="opt-row" htmlFor={id}><span>{label}{badge && <small className="vs-exp">{badge}</small>}</span><input id={id} type="checkbox" role="switch" className="vm-switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-describedby={hint ? `${id}-h` : undefined} /></label>
       {hint && <p className="hint" id={`${id}-h`}>{hint}</p>}
     </div>
   );
@@ -256,7 +256,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
               <Segmented<Music> label={t("cx2.sound.music")} value={p.extra.music} onChange={(v) => p.onExtra({ music: v })}
                 options={[{ id: "auto", label: t("cx2.sound.music_auto") }, { id: "off", label: t("cx2.sound.music_off") }]} />
             </div>
-            {p.polishOffered && <div data-testid="polish-row"><Switch id="vs-polish" label={t("cx2.sound.polish")} on={p.extra.polish === true} onChange={(v) => p.onExtra({ polish: v })} hint={t("cx2.sound.polish_hint")} /></div>}
+            {p.polishOffered && <div data-testid="polish-row"><Switch id="vs-polish" label={t("cx2.sound.polish")} on={p.extra.polish === true} onChange={(v) => p.onExtra({ polish: v })} hint={t("cx2.sound.polish_hint")} badge={t("cx2.look.experimental")} />{p.tightenOffered && <div data-testid="tighten-row"><Switch id="vs-tighten" label={t("cx2.sound.tighten")} on={p.extra.tighten === true} onChange={(v) => p.onExtra({ tighten: v })} hint={t("cx2.sound.tighten_hint")} /></div>}</div>}
           </section>
 
           {/* ---------------------------------------------------------------- Extras */}

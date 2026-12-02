@@ -277,9 +277,9 @@ export function parseVideoRecoveryCaps(raw: any): VideoRecoveryCaps | undefined 
   return { available: true, max_resumes: Number.isFinite(n) && n > 0 ? Math.floor(n) : 3 };
 }
 /** R378: `capabilities.voice_polish` (free "Polish my voice": a typed `voice_polish` request field, only with the person's own recording). Shown only when the server says `available`; anything else: not offered. */
-export interface VoicePolishCaps { available: true }
+export interface VoicePolishCaps { available: true; tighten?: { available: true } }   // R388: `tighten` (typed `voice_polish_tighten`): the second, sub-switch, only when the server lists it
 export function parseVoicePolishCaps(raw: any): VoicePolishCaps | undefined {
-  return raw && typeof raw === "object" && raw.available === true ? { available: true } : undefined;
+  return raw && typeof raw === "object" && raw.available === true ? { available: true, ...(raw.tighten && raw.tighten.available === true ? { tighten: { available: true as const } } : {}) } : undefined;
 }
 export function parseCapabilities(b: any): Capabilities | null {
   if (!Array.isArray(b?.aspects) || !Array.isArray(b?.resolutions) || !b?.lengths?.presets?.length) return null;

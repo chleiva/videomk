@@ -246,6 +246,8 @@ describe("capabilities.voice_polish (R378)", () => {
   it("is offered only when the server says available; anything else is not offered, never an error", async () => {
     const { parseVoicePolishCaps } = await import("./create");
     expect(parseVoicePolishCaps({ param: "voice_polish", available: true, free: true })).toEqual({ available: true });
+    expect(parseVoicePolishCaps({ available: true, tighten: { available: true } })).toEqual({ available: true, tighten: { available: true } });   // R388
+    expect(parseVoicePolishCaps({ available: true, tighten: { available: false } })).toEqual({ available: true });
     for (const bad of [undefined, null, {}, { available: false }, { available: "yes" }, "on", 1]) expect(parseVoicePolishCaps(bad)).toBeUndefined();
   });
 });
