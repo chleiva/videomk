@@ -40,6 +40,7 @@ export interface Capabilities {
   quote?: boolean;                  // R248: POST .../videos/quote exists: the price, the time and the fit come from the server (absent: the local price)
   pricing?: PricingCaps;            // R248: `quote_required` true means the number is the server's alone (the local rule is not used)
   aiConsent?: AiConsentStatus;      // R269: the AI data consent block (version, whether this account agreed, the providers, the privacy page); absent on a server without it
+  templates?: TemplatesCaps;        // R398: the template gallery (docs/TEMPLATES_R387.md); present only when the server has templates ENABLED and lists at least one: absent changes nothing on the page
   first_video?: FirstVideoCaps;     // R196: the five starter ideas of a person's first video (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md); absent where the server has the policy off
 }
 
@@ -235,17 +236,20 @@ export function saveChoices(f: Form): void {
 }
 
 import { parseReviewCredits } from "./creditConfirm";
+import { isTemplateError, parseTemplateAnswer, parseTemplates } from "./templates";
+import type { TemplateAnswer, TemplatesCaps } from "./templates";
 import type { ReviewCredits } from "./creditConfirm";
 
 // ---------------------------------------------------------------- request check (brief)
 export interface Question { id: string; text: string; options: { id: string; label: string }[]; allow_other?: boolean }
 export type Answer = { id: string; option?: string; text?: string; skip?: boolean };
 export type BriefOutcome =
-  | { status: "ok"; brief?: Record<string, string>; note?: string; /** R340: the credits of this review and the token Create takes (only when the request carried `credits_for`) */ credits?: ReviewCredits }   // note: a look that was adapted (optional; never a reason to stop)
+  | { status: "ok"; brief?: Record<string, string>; note?: string; /** R398: the template's notes (`template_hard_kept`), only for a template request */ template?: TemplateAnswer; /** R340: the credits of this review and the token Create takes (only when the request carried `credits_for`) */ credits?: ReviewCredits }   // note: a look that was adapted (optional; never a reason to stop)
   | { status: "needs_credits"; needed: number; balance: number; credits?: ReviewCredits }   // R340: decided by the review, before any work
   | { status: "questions"; questions: Question[] }
   | { status: "not_supported"; message?: string; suggestion?: string; /** R314: "needs_media" = the request is about the person's own recording and nothing is attached */ reason?: string }
   | { status: "blocked"; message?: string }
+  | { status: "template_error"; code: string; message?: string }   // R398: 400 template_*: the template of the request cannot be used (the page says why, inline)
   | { status: "paused"; message?: string; retryAfter?: number };
 
 /** Parses the brief response; anything unexpected counts as ok with no brief (the check must never stop a request by itself failing). */
@@ -261,12 +265,15 @@ export function parseBrief(httpStatus: number, body: any): BriefOutcome {
     return { status: "not_supported", message: body.message, ...(suggestion ? { suggestion } : {}), ...(body.reason === "needs_media" ? { reason: "needs_media" } : {}) };
   }
   if (body?.status === "blocked") return { status: "blocked", message: body.message };
+  if (httpStatus === 400 && isTemplateError(body?.code)) return { status: "template_error", code: body.code, ...(typeof body.message === "string" ? { message: body.message } : {}) };
+  const tpl = parseTemplateAnswer(body?.template);
+  const tplPart = tpl ? { template: tpl } : {};
   const note = typeof body?.note === "string" && body.note.trim() ? { note: body.note.trim().slice(0, 300) } : {};
   const rc = parseReviewCredits(body?.credits);
   if (body?.status === "needs_credits" && typeof body.needed === "number") return { status: "needs_credits", needed: Math.ceil(body.needed), balance: typeof body.balance === "number" ? body.balance : 0, ...(rc ? { credits: rc } : {}) };
   const credits = rc ? { credits: rc } : {};
-  if (body?.status === "ok" && body.brief && typeof body.brief === "object") return { status: "ok", brief: body.brief, ...note, ...credits };
-  return { status: "ok", ...(body?.status === "ok" ? { ...note, ...credits } : {}) };
+  if (body?.status === "ok" && body.brief && typeof body.brief === "object") return { status: "ok", brief: body.brief, ...note, ...credits, ...tplPart };
+  return { status: "ok", ...(body?.status === "ok" ? { ...note, ...credits, ...tplPart } : {}) };
 }
 
 /** The capabilities body as the form uses it. The newer parts (looks, plan limits) are read leniently: missing or malformed means "not offered", never an error. */
@@ -289,7 +296,7 @@ export function parseCapabilities(b: any): Capabilities | null {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
+    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
 

@@ -12,6 +12,9 @@ import DeckPicker, { useDeck } from "../DeckPicker";
 import MediaPicker from "./MediaPicker";
 import LookPicker from "./LookPicker";
 import { SettingsSheet } from "./SettingsSheet";
+import { SlotTiles, StartFromLink, SuggestionLine, TemplateGallery, TemplateNote, TemplateStrip } from "./Templates";
+import { blockLine, chipLabel, emptyAttachSlots, factsOf, findTemplate, nextBlank, noteLine, pickFor, readDismissed, addDismissed, scaffoldInsert, scaffoldRemove, sectionOf, stripUntouched, suggestTemplate, suggestionLine, templateBlock, templateErrorLine, templateObject, requestFor, templatesOffered, touchedFields, touchedFromPick } from "../../lib/templates";
+import type { AttachCounts, TplItem } from "../../lib/templates";
 import type { ExtraRequest } from "../../lib/createV2";
 import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, polishRequest, polishShown, shortName, tightenRequest, tightenShown, tileOf } from "../../lib/createV2";
 import type { SettingsExtra } from "../../lib/createV2";
@@ -207,7 +210,7 @@ export default function Composer() {
     on(); vv.addEventListener("resize", on);
     return () => vv.removeEventListener("resize", on);
   }, [v2]);
-  const closeSheet = useCallback(() => { setSheetOpen(false); setTimeout(() => chipRef.current?.focus(), 0); }, []);
+  const closeSheet = useCallback(() => { setSheetOpen(false); setTplJump(undefined); setTimeout(() => chipRef.current?.focus(), 0); }, []);
   const dismissCoach = () => { setCoach(false); try { localStorage.setItem("vmk_v2_coach", "1"); } catch { /* shown again next time */ } };
   const [queued, setQueued] = useState(false);    // Create was tapped while uploads were still going: it starts by itself when they are done
   const soundRef = useRef(true);
@@ -361,6 +364,72 @@ export default function Composer() {
     setForm((x) => (x ? { ...x, pick: AUTO } : x));
   }, [lookCtx, pick, c.looks]); // eslint-disable-line react-hooks/exhaustive-deps
   const choosePick = (next: LookChoice) => { setLookLine(null); saveLook(next); set({ pick: next }); };
+
+  // ---- R398 templates (docs/TEMPLATES_R387.md): only where the server lists them and the v2 sheet exists; everything below is inert (no state change, no extra field in any request) otherwise
+  const tplCaps = v2 ? c.templates : undefined;
+  const tplOn = templatesOffered(tplCaps, v2);
+  interface TplState { id: string; version: number; touched: string[]; basePick: LookChoice; inserted: string | null; prev: { pick: LookChoice; extra: SettingsExtra; platform: string; aspect: string; captions: boolean } }
+  const [tplOpen, setTplOpen] = useState(false);
+  const [tpl, setTpl] = useState<TplState | null>(null);
+  const [tplJump, setTplJump] = useState<string | undefined>(undefined);
+  const [tplDismissed, setTplDismissed] = useState<string[]>(() => readDismissed());   // "No thanks": for this session (sessionStorage, never the server)
+  const [tplNote, setTplNote] = useState<string | null>(null);                        // the request check's note (template_hard_kept)
+  const [sugText, setSugText] = useState("");                                          // the prompt as it was 600 ms after the last key: the suggestion reads this
+  const tplItem = tpl ? findTemplate(tplCaps, tpl.id) : null;
+  useEffect(() => { if (tpl && !tplItem) setTpl(null); }, [tpl, tplItem]);              // the server withdrew it (knob off, version gone): back to a plain Create
+  useEffect(() => { if (!tplOn) return; const id = setTimeout(() => setSugText(f?.text ?? ""), 600); return () => clearTimeout(id); }, [tplOn, f?.text]);
+  useEffect(() => { setTplNote(null); }, [tpl?.id, tpl?.touched.join(",")]);
+  const tplCounts: AttachCounts = { photos: totalPhotos, videos: videoCount, total: attachedN, deck: deckActive, text: f?.text ?? "" };
+  const tplBlock = tplItem ? templateBlock(tplItem, tplCounts) : null;
+  /** The request as the server wants it for a template: only what the person changed, plus `template`. With no template it is the very same object (nothing changes). */
+  const shape = (b: Record<string, unknown>): Record<string, unknown> => requestFor(tplItem && tpl ? tplItem : null, tpl?.touched ?? [], b);
+  const shapeOptions = (b: Record<string, unknown>): Record<string, unknown> => (tplItem && tpl ? stripUntouched(b, tplItem, tpl.touched) : b);
+  const touch = (...names: string[]) => { if (!tplItem) return; const n = names.filter((x) => x in tplItem.settings); if (n.length) setTpl((x) => (x ? { ...x, touched: [...new Set([...x.touched, ...n])] } : x)); };
+  /** The template's values become the Create state (so the chip and the sheet show them); only what the person changes afterwards is sent. */
+  function applyTemplateValues(item: TplItem, base: LookChoice | null) {
+    const s = item.settings, patch: Partial<Form> = {};
+    if (base) patch.pick = base;
+    if (typeof s.aspect === "string") { patch.platform = "other"; patch.aspect = s.aspect; }
+    if (typeof s.captions === "boolean") patch.captions = s.captions;
+    if (Object.keys(patch).length) set(patch);
+    setExtra((x) => ({ ...x,
+      ...(s.layout !== undefined ? { split: s.layout === "split" } : {}), ...(s.cutout === "off" || s.cutout === "key" || s.cutout === "person" ? { cutout: s.cutout } : {}),
+      ...(s.voice_polish !== undefined ? { polish: s.voice_polish === "on" } : {}), ...(s.music === "auto" || s.music === "off" ? { music: s.music } : {}) }));
+  }
+  function chooseTemplate(item: TplItem) {
+    if (!f) return;
+    const base = pickFor(item, looks);
+    const sc = scaffoldInsert(f.text, item.scaffold, tpl?.inserted ?? null);
+    const prev = tpl?.prev ?? { pick, extra, platform: f.platform, aspect: f.aspect, captions: f.captions };
+    setLookLine(null); setHint(null);
+    applyTemplateValues(item, base);
+    if (sc.text !== f.text) set({ text: sc.text });
+    setTpl({ id: item.id, version: item.version, touched: [], basePick: base ?? pick, inserted: sc.inserted, prev });
+    setTplOpen(false); setAnnounce(t("tpl.chosen_a11y", { name: item.name }));
+    setTimeout(() => { const el = area.current; if (!el) return; el.focus(); const r = sc.inserted ? nextBlank(el.value, item.scaffold, 0) : null; if (r) el.setSelectionRange(r.start, r.end); }, 60);
+  }
+  function removeTemplate(keepText = false) {
+    if (!tpl) return;
+    const text = keepText || !f ? f?.text ?? "" : scaffoldRemove(f.text, tpl.inserted);
+    set({ text, pick: tpl.prev.pick, platform: tpl.prev.platform, aspect: tpl.prev.aspect, captions: tpl.prev.captions });
+    setExtra(tpl.prev.extra); setTpl(null); setTplJump(undefined); setSheetOpen(false); setAnnounce(t("tpl.removed_a11y"));
+  }
+  function resetToTemplate() { if (!tplItem || !tpl) return; applyTemplateValues(tplItem, pickFor(tplItem, looks)); setLookLine(null); setTpl({ ...tpl, touched: [], basePick: pickFor(tplItem, looks) ?? tpl.basePick }); }
+  /** A template_* answer (quote, request check or Create): one plain inline line; a choice that cannot be used as it is is dropped (the text stays) so the person starts again from the gallery. */
+  function templateFailed(code: string, message?: string) {
+    const e = templateErrorLine(code, message, t);
+    if (!e) return false;
+    setStage({ k: "form" }); setSending(false); setHint({ text: e.text });
+    if (e.clear) { removeTemplate(true); if (code === "template_version_old" || code === "template_unknown") void getCapabilities().then((x) => { if (x) gotFresh(x); }); }
+    return true;
+  }
+  const templateFailedRef = useRef(templateFailed); templateFailedRef.current = templateFailed;
+  const qsTplError = qs.templateError?.code;
+  useEffect(() => { if (tplItem && qs.templateError) templateFailedRef.current(qs.templateError.code, qs.templateError.message); }, [qsTplError]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choosePickT = (next: LookChoice) => {
+    if (tplItem && tpl) { touch(...touchedFromPick(tplItem, tpl.basePick, next)); setLookLine(null); set({ pick: next }); }   // inside a template the look is not remembered as the person's own default
+    else choosePick(next);
+  };
 
   // the status of the grid, the strip and the Create button all read the same list; what is removed leaves for good when the Undo window ends
   const commitRemoval = useCallback((ids: string[]) => {
@@ -560,7 +629,7 @@ export default function Composer() {
   }
 
   // ---- price, time and fit: the server's quote when it offers one (debounced, the last good value stays, a silent fallback to the local rule unless the server requires the quote)
-  const quoteOn = !!c.quote && live && !ready;
+  const quoteOn = !!c.quote && live && !ready && tplBlock?.kind !== "slot";   // R398: a template still missing its recording or photos asks nothing yet ("Nothing is charged until then")
   const autoOn = autoSelected(autoOffered(c, quoteOn), autoPick, attachedN);   // R283: Auto is the default once something is attached, where the server offers it
   const askedText = f?.text ?? "";
   const baseMinutes = f ? (ready ? deckMinutes(ready, picked) : f.minutes) : 1;
@@ -575,10 +644,11 @@ export default function Composer() {
   const polishField = { ...polishRequest(extra.polish === true, polishCtx), ...tightenRequest(extra.polish === true, extra.tighten === true, polishCtx) };   // `voice_polish: "on"` only when chosen; the same in the current Create and in the v2 sheet
   const editFields: { cutout?: "key" | "person"; layout?: "split"; voice_polish?: "on"; voice_polish_tighten?: "on" } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}), ...polishField };   // R364: the typed `cutout` / `layout` (only what the person chose); R378: `voice_polish`
   const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
-  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? ""].join("|");
+  const quoteBodyNow = (): Record<string, unknown> => (tplItem && tpl ? shape({ ...touchedFields(options(), tplItem, tpl.touched), ...quoteBody(quoteInput()) }) : quoteBody(quoteInput()));   // R398: a template quote carries the touched settings (aspect, subtitles ...) like Create, so the price token matches
+  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
-    qc.ask(quoteBody(quoteInput()));
+    qc.ask(quoteBodyNow());
   }, [quoteOn, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // R340: no number is shown or sent before the first review. `credits` below is only the DECK's own known price; a normal video gets its credits from the review (stage "confirm").
   const credits = localCredits;
@@ -618,7 +688,7 @@ export default function Composer() {
 
   // ---- sending
   const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField });
-  const optionsForCheck = () => (autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
+  const optionsForCheck = () => shapeOptions(autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
   async function generate(brief?: Record<string, string>, attempt = 0, reviewToken: string | null = null) {
@@ -629,7 +699,7 @@ export default function Composer() {
     const { target_minutes: _len, ...rest } = options();
     const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : autoOn ? { ...rest, target_minutes: "auto" } : options();   // R283: Auto is resolved by the server, with the same function as the quote the token belongs to
     const token = reviewToken;   // R340: only the token of the review the person just saw ("This video will use N credits"); a price from before the review is never sent
-    const sent = { ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...(token ? { price_token: token } : {}) };
+    const sent = shape({ ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...(token ? { price_token: token } : {}) });   // R398: with a template only the touched settings stay, plus `template`
     const key = requestKey(text, sent, brief);
     if (req.current.key !== key) req.current = { key, id: newRequestId() };   // same request, same id: a retry cannot bill twice
     try {
@@ -652,6 +722,7 @@ export default function Composer() {
           return;
         }
         setSending(false);
+        if (r.kind === "invalid" && templateFailed(r.code ?? "", r.message)) return;   // R398: template_* (400): one plain line, inline
         if (r.kind === "consent") { aiConsentRefused(); setHint({ text: r.message }); return; }   // R269: 403 ai_consent_required: never a sign-out; the next Create shows the sheet
         if (ready && r.kind === "invalid" && r.code?.startsWith("deck_") && r.code !== "deck_not_ready") { deck.reportError(r.code, ready.name); return; }
         if (r.kind === "blocked" || r.kind === "paused") setStage({ k: "stop", kind: r.kind, message: r.message });
@@ -681,6 +752,12 @@ export default function Composer() {
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     if (!f || sending || queued || stage.k !== "form" || busyDeck || listening) return;
+    if (tplItem && tplBlock) {   // R398: an unreplaced [placeholder] or a missing required slot stops Create with one inline line (never a modal) and moves to what is needed
+      setHint({ text: blockLine(tplBlock, t), soft: true });
+      if (tplBlock.kind === "placeholder") { area.current?.focus(); const r = nextBlank(f.text, tplItem.scaffold, 0); if (r) area.current?.setSelectionRange(r.start, r.end); }
+      else setTimeout(() => document.querySelector<HTMLElement>(`[data-testid="tpl-slot-${tplBlock.slot.id}"]`)?.focus(), 0);
+      return;
+    }
     const text = f.text.trim();
     if (!ready && !hasWords(text, shown)) { setHint({ text: t("create.need_text"), soft: true }); area.current?.focus(); return; }   // the inactive Create stays tappable: it says what is missing
     if (!ready && attachedN === 0 && text.length < 15) { setHint({ text: t("gen.more_detail") }); area.current?.focus(); return; }
@@ -701,7 +778,7 @@ export default function Composer() {
   // the token Create accepts. Nothing about credits is shown or sent before this. A server that predates it answers without `credits`: Create then simply goes on, as it always could.
   const rereviews = useRef(0);
   const answersRef = useRef<Answer[]>([]);
-  const reviewExtra = () => ({ ...briefExtra(), ...(quoteOn ? { credits_for: quoteBody(quoteInput()) } : {}) });
+  const reviewExtra = () => ({ ...briefExtra(), ...(quoteOn ? { credits_for: quoteBodyNow() } : {}), ...(tplItem && tpl ? { template: templateObject(tplItem, tpl.touched) } : {}) });
   /** Credits known (or not): show the confirmation, or go straight on when the server gave none. */
   function goOn(brief: Record<string, string> | undefined, credits?: ReviewCredits | null) {
     if (!credits) { void generate(brief); return; }
@@ -723,7 +800,7 @@ export default function Composer() {
   async function rereview() {
     if (!f) return;
     const text = f.text.trim();
-    if (!live || c.intake === false || !text) { qc.refresh(quoteBody(quoteInput())); await confirmFromQuote(); return; }
+    if (!live || c.intake === false || !text) { qc.refresh(quoteBodyNow()); await confirmFromQuote(); return; }
     setStage({ k: "checking" });
     const run = ++checkRun.current;
     const out = await checkRequest(text, optionsForCheck(), answersRef.current, reviewExtra(), photoCount());
@@ -754,7 +831,8 @@ export default function Composer() {
   /** Cancel while the request is being checked or waiting for the uploads: nothing was sent to be made yet, so the form simply comes back as it was. */
   function cancelCheck() { if (sending) return; if (queued) { setQueued(false); setTimeout(() => area.current?.focus(), 20); return; } if (stage.k !== "checking") return; checkRun.current++; setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }
   function followBrief(out: Awaited<ReturnType<typeof checkRequest>>, answers: Answer[]) {
-    if (out.status === "ok") briefNote.current = out.note;
+    if (out.status === "template_error") { templateFailed(out.code, out.message); return; }   // R398
+    if (out.status === "ok") { briefNote.current = out.note; setTplNote(noteLine(out.template)); }
     if (out.status === "questions") { setOther(""); setStage({ k: "questions", questions: out.questions, i: 0, answers }); }
     else if (out.status === "ok") goOn(out.brief, out.credits);
     else if (out.status === "needs_credits") setStage({ k: "short", needed: out.needed, balance: out.balance });
@@ -773,7 +851,7 @@ export default function Composer() {
     answersRef.current = answers;
     const out = await checkRequest(f.text.trim(), optionsForCheck(), answers, reviewExtra(), photoCount());
     if (run !== checkRun.current) return;
-    if (out.status === "ok") briefNote.current = out.note;
+    if (out.status === "ok") { briefNote.current = out.note; setTplNote(noteLine(out.template)); }
     if (out.status === "questions") void confirmFromQuote(); else followBrief(out, answers);   // asked enough: make it
   }
 
@@ -810,8 +888,9 @@ export default function Composer() {
   const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, polish: polishOffered && extra.polish === true, colorsChanged: f.look !== "auto" });
   const chipLength = ready ? lengthLabel(minutes) : pillAuto ? t(pillAuto.key, { length: autoLengthLabel(pillAuto.minutes ?? 0) }) : pv.length;
   const chipIn = { format: forLabel, length: chipLength, look: tileNow === "auto" ? null : t(`cx2.look.${tileNow}`), style: styleLabel };
-  const chipBase = chipText(chipParts({ ...chipIn, changed: 0 }, () => ""));
-  const chipSummary = chipText(chipParts({ ...chipIn, changed }, (n) => t("cx2.chip.changed", { n })));
+  const changedShown = tplItem && tpl ? tpl.touched.length : changed;   // R398: with a template "N changed" counts what the PERSON changed, not what the template set
+  const chipBase = tplItem ? chipLabel(tplItem, t) : chipText(chipParts({ ...chipIn, changed: 0 }, () => ""));
+  const chipSummary = tplItem ? chipText([chipLabel(tplItem, t), ...(changedShown > 0 ? [t("cx2.chip.changed", { n: changedShown })] : [])]) : chipText(chipParts({ ...chipIn, changed }, (n) => t("cx2.chip.changed", { n })));
   const resetAll = () => {
     const d = defaultForm(c, null);
     setForm((x) => (x ? normalize({ ...d, text: x.text }, c) : x)); setAutoPick(true); saveLook(AUTO); setExtra(DEFAULT_EXTRA); if (!soundOn) changeSound(true); setLookLine(null);
@@ -819,8 +898,20 @@ export default function Composer() {
   const questionTitle = stage.k === "questions" ? t("create.questions_title") : stage.k === "stop" ? t(stopTitleKey(stage.kind, stage.reason)) : "";   // R314: "Attach your recording" when the check says `reason: "needs_media"`
   const locked = sending || queued || stage.k === "checking" || stage.k === "confirm" || stage.k === "short";   // from the tap until the answer: nothing on the form can change, and it says what is happening
   const canSend = !sending && !queued && !busyDeck && stage.k === "form" && (ready ? true : hasWords(f.text, shown));   // media is enough: with an empty prompt Create makes the video from it
-  const inactive = !canSend || listening;   // Create stays tappable: the tap says what is missing (opaque fill, no glow)
-  const why = listening ? "create.state_listening" : busyDeck ? "create.state_wait" : "create.state_need_text";
+  const inactive = !canSend || listening || !!tplBlock;   // Create stays tappable: the tap says what is missing (opaque fill, no glow)
+  const why = listening ? "create.state_listening" : busyDeck ? "create.state_wait" : tplBlock ? "tpl.state_blocked" : "create.state_need_text";
+  // R398: the one suggestion line (the server's from the quote, else the page's own pure rules over what is attached and typed); never while a template is chosen, a setting was changed, or an upload is going
+  const tplSuggestion = (() => {
+    if (!tplOn || !tplCaps || tplItem) return null;
+    const gate = { touched: changed > 0, uploading: flying || busyDeck, dismissed: tplDismissed };
+    if (gate.touched || gate.uploading) return null;
+    const ids = tplCaps.items.map((i) => i.id), nameOf = (id: string) => tplCaps.items.find((i) => i.id === id)?.name ?? id;
+    const sv = quote && !qs.stale ? quote.templateSuggestion : undefined;
+    if (sv && ids.includes(sv.template) && !tplDismissed.includes(sv.template)) return { template: sv.template, line: sv.line };
+    const local = suggestTemplate(factsOf({ photos: totalPhotos, videos: shown.filter((i) => i.kind === "video").map((i) => ({ duration: i.duration })), deck: deckActive }), sugText, tplCaps.items, { available: ids, dismissed: tplDismissed });
+    return local ? { template: local.template, line: suggestionLine(local, nameOf(local.template), t) } : null;
+  })();
+  const tplNoteText = tplItem ? noteLine(quote?.template) ?? tplNote : null;
   const empty = !f.text.trim() && !deckActive && attachedN === 0;
   // R340: no price before the review. The balance lives in the header chip and shows here only when it is nearly spent.
   const spendable = wallet && !wallet.unlimited;
@@ -835,10 +926,18 @@ export default function Composer() {
 
       <form className={`composer-card ${locked ? "is-locked" : ""} ${v2 && kb ? "is-kb" : ""}`} aria-busy={locked && stage.k !== "confirm" && stage.k !== "short"} onSubmit={submit}>
         <div className="composer-top" ref={topEl}>
+        {tplOn && !tpl && !deckActive && <StartFromLink t={t} onOpen={() => setTplOpen(true)} />}
+        {tplItem && <TemplateStrip item={tplItem} t={t} fieldLabel={(fl) => t(`tpl.field.${fl}`)} onChange={(fl) => { setTplJump(sectionOf(fl)); setSheetOpen(true); }} onRemove={() => removeTemplate()} />}
         <label htmlFor="create-text" className="sr-only-vmk">{t("create.prompt_label")}</label>
-        <textarea id="create-text" ref={area} data-autofocus autoFocus rows={3} className={`compose-text ${inserted ? "is-inserted" : ""}`} value={f.text} readOnly={listening} maxLength={1500} placeholder={ready ? t("deck.placeholder") : t("create.placeholder")} aria-describedby="create-hint"
+        <textarea id="create-text" ref={area} data-autofocus autoFocus rows={3} className={`compose-text ${inserted ? "is-inserted" : ""}`} value={f.text} readOnly={listening} maxLength={1500} placeholder={ready ? t("deck.placeholder") : tplItem?.scaffold || t("create.placeholder")} aria-describedby="create-hint"
           onChange={(e) => { setHint(null); set({ text: e.target.value }); }}
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); } }} />
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); }
+            else if (e.key === "Tab" && !e.shiftKey && tplItem?.scaffold) {   // R398: Tab goes to the next [blank] while one is left after the cursor; with none left it moves on as usual
+              const el = e.currentTarget, r = nextBlank(el.value, tplItem.scaffold, el.selectionEnd);
+              if (r && r.start >= el.selectionEnd) { e.preventDefault(); el.setSelectionRange(r.start, r.end); }
+            }
+          }} />
 
         {/* media attached and the prompt empty: three ideas that type themselves into the prompt (never send) */}
         {!deckActive && showExamples(f.text, shown) && (
@@ -848,6 +947,7 @@ export default function Composer() {
         )}
 
         {!stripEmpty && <AttachDock items={shown} cap={photoMax} t={t} onOpenGrid={() => setGridOpen(true)} onRetry={retryAll} onAdd={() => files.current?.click()} canAdd={room > 0 && !listening} keepOpen={flying} />}
+        {tplItem && <SlotTiles slots={emptyAttachSlots(tplItem, tplCounts)} t={t} onAdd={() => files.current?.click()} />}
         {v2 && duplicatesLine(dupes, t) && <p className="v2-dupes" role="status" data-testid="dupes">{duplicatesLine(dupes, t)}</p>}
         {undo && !gridOpen && <UndoBar n={undo.ids.length} t={t} onUndo={undoRemoval} />}
 
@@ -871,6 +971,8 @@ export default function Composer() {
           {hint && <p id="create-hint" className={`hint ${hint.calm ? "" : "hint-bad"}`} role="status">{hint.text}{hint.credits && <> <a href={APP_PATHS.credits}>{t("create.see_credits")}</a></>}</p>}
           {!hint && <p id="create-hint" className="sr-only-vmk" />}
           {!hint && wallet && !wallet.unlimited && !enough && <p className="hint">{t("cx.need_credits", { needed: credits, balance: wallet.balance })} <a href={APP_PATHS.credits}>{t("cx.get_credits")}</a></p>}
+          {tplItem && tplBlock && !hint && <TemplateNote tone="block" text={blockLine(tplBlock, t)} />}
+          {tplNoteText && <TemplateNote text={tplNoteText} />}
           {issue && <p className="hint">{issue.message}{issue.canUpgrade && <> <a href={APP_PATHS.credits}>{t("cx.see_plans")}</a></>}</p>}
           {limit != null && platform && <p className="hint">{t("create.max_length", { platform: platform.label, length: lengthLabel(limit) })}</p>}
           {fit && <p className="fit-line" data-testid="fit-line"><span>{t("cx.fit", { length: lengthLabel(minutes) })}</span>{fit.suggested != null && <button type="button" className="cost-link" onClick={() => set({ minutes: fit.suggested! })}>{t("cx.fit.use", { length: lengthLabel(fit.suggested) })}</button>}</p>}
@@ -882,6 +984,7 @@ export default function Composer() {
           {ready && deckAspectWarning(f.aspect) && <p className="hint">{t("deck.vertical_warn")} <button type="button" className="cost-link" onClick={() => set({ aspect: DECK_ASPECT })}>{t("deck.use_landscape")}</button></p>}
         </div>
 
+        {tplSuggestion && (() => { const it = findTemplate(tplCaps, tplSuggestion.template); return it ? <SuggestionLine line={tplSuggestion.line} t={t} onUse={() => chooseTemplate(it)} onNo={() => setTplDismissed(addDismissed(it.id))} /> : null; })()}
         {lookLine && <p className="look-reset" role="status">{lookLine}</p>}{/* right above the pill it explains; it goes with the next choice */}
         {looks && pick.look !== "auto" && (() => { const l = experimentalLine(pick.look, optionOf(looks, pick.look)?.label ?? pick.look, c.experimental, (name) => t("create.experimental_note", { look: name })); return l ? <p className="look-reset" data-testid="exp-line-create">{l}</p> : null; })()}{/* R275: one calm line while an experimental look is chosen; no dialog, no question */}
         {xrefLine && <p className="look-reset" data-testid="xref-line-create">{t("create.xref_used_line")}</p>}
@@ -912,7 +1015,7 @@ export default function Composer() {
                   aria-label={t("cx2.chip.a11y", { choices: chipSummary })} onClick={() => { dismissCoach(); setSheetOpen(true); }}>
                   <Icon name="sliders" size={20} />
                   <span className="v2-chip-text">{chipBase}</span>
-                  {changed > 0 && <span className="v2-chip-badge">{t("cx2.chip.changed", { n: changed })}</span>}
+                  {changedShown > 0 && <span className="v2-chip-badge">{t("cx2.chip.changed", { n: changedShown })}</span>}
                   <Icon name="chevdown" size={18} />
                 </button>
               </div>
@@ -996,6 +1099,7 @@ export default function Composer() {
       )}
 
       {picker && <MediaPicker max={room} taken={libPicks.map((p) => p.id)} initialQuery={f.text} onClose={() => setPicker(false)} onUse={useLibrary} />}
+      {tplOpen && tplOn && tplCaps && <TemplateGallery items={tplCaps.items} t={t} aspectName={(id) => shapeName(id, c)} onUse={chooseTemplate} onClose={() => setTplOpen(false)} />}
       {gridOpen && <AttachGrid items={shown} cap={photoMax} t={t} onClose={() => setGridOpen(false)} onRemove={removeIds} onRetry={retryAll} undo={undo ? { n: undo.ids.length } : null} onUndo={undoRemoval} />}
       <DropOverlay show={dragging && !locked} t={t} />
 
@@ -1030,17 +1134,17 @@ export default function Composer() {
       )}
       {v2 && sheetOpen && (
         <SettingsSheet t={t} onClose={closeSheet} summary={t("cx2.now.live", { choices: chipSummary })} ctx={lookCtx}
-          looks={looks} choice={pick} onChoice={choosePick} isExperimental={(l) => isExperimental(l, c.experimental)} cutoutExperimental={(id) => isCutoutExperimental(id, c.experimental)}
+          looks={looks} choice={pick} onChoice={choosePickT} isExperimental={(l) => isExperimental(l, c.experimental)} cutoutExperimental={(id) => isCutoutExperimental(id, c.experimental)}
           lookWhy={(st) => t(st === "photos" ? "cx2.look.why_photos" : st === "deck" ? "cx2.look.why_deck" : "cx2.look.why_locked")}
           colors={!looks || colorsApply(pick, looks) ? { title: t("create.colors"), value: f.look, options: LOOKS.map((l) => ({ id: l, label: lookLabel(l) })), onChange: (v) => set({ look: v as Form["look"] }) } : null}
-          hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} polishOffered={polishOffered} tightenOffered={tightenOffered} extra={extra} onExtra={(patch) => setExtra((x) => ({ ...x, ...patch }))}
+          hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} polishOffered={polishOffered} tightenOffered={tightenOffered} extra={extra} onExtra={(patch) => { if (tplItem) touch(...Object.keys(patch).flatMap((k) => ({ cutout: ["cutout"], split: ["layout"], polish: ["voice_polish"], music: ["music"] } as Record<string, string[]>)[k] ?? [])); setExtra((x) => ({ ...x, ...patch })); }}
           formats={[...c.platforms.map((pl) => ({ id: pl.id, label: pl.id === "other" ? t("create.other_platform") : shortName(pl.label), aspect: pl.aspect, checked: f.platform === pl.id && !onShape })), ...extraShapes.map((a) => ({ id: `shape:${a.id}`, label: a.label, aspect: a.id, checked: onShape && f.aspect === a.id }))]}
-          onFormat={(id) => (id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)))}
+          onFormat={(id) => { touch("aspect"); id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)); }}
           lengths={lengthItems.map((it) => ({ id: it.id, label: typeof it.label === "string" ? it.label : String(it.id), checked: !!it.checked, disabled: "disabled" in it ? it.disabled : undefined, detail: "detail" in it ? it.detail : undefined }))}
-          onLength={(id) => (ready ? setPicked(id === "suggested" ? null : Number(id)) : id === "auto" ? setAutoPick(true) : (setAutoPick(false), set({ minutes: Number(id) })))}
+          onLength={(id) => { touch("length"); ready ? setPicked(id === "suggested" ? null : Number(id)) : id === "auto" ? setAutoPick(true) : (setAutoPick(false), set({ minutes: Number(id) })); }}
           sizeNote={limit != null && platform ? t("create.max_length", { platform: platform.label, length: lengthLabel(limit) }) : null}
           languages={c.languages} language={f.language} onLanguage={(v) => set({ language: v })}
-          captions={f.captions} onCaptions={(v) => set({ captions: v })} coldOpen={f.coldOpen === true} onColdOpen={(v) => set({ coldOpen: v })} coldHint={t("create.cold_open_hint")}
+          captions={f.captions} onCaptions={(v) => { touch("captions"); set({ captions: v }); }} coldOpen={f.coldOpen === true} onColdOpen={(v) => set({ coldOpen: v })} coldHint={t("create.cold_open_hint")}
           quality={quality.map((r) => ({ id: r.id, label: r.label, disabled: r.available === false, hint: r.available === false ? nameOfPlan(r.requires_plan ?? null) ?? undefined : undefined }))} resolution={f.resolution} onResolution={(v) => set({ resolution: v })} moreCredits={moreCredits}
           watermark={wm ? <div className="opt"><p className="label">{t("create.wm_title")}</p>
             <Segmented label={t("create.wm_title")} value={f.watermark ?? "saved"} options={[
@@ -1048,7 +1152,8 @@ export default function Composer() {
               ...wm.modes.map((m) => ({ id: m.id, label: t(m.id === "none" ? "create.wm_none" : m.id === "videomk" ? "create.wm_videomk" : m.available ? "create.wm_custom" : "create.wm_custom_locked"), disabled: !m.available })),
             ]} onChange={(v) => set({ watermark: v === "saved" ? null : (v as Form["watermark"]) })} />
             {wm.forced && <p className="hint">{t("create.wm_forced")}</p>}</div> : null}
-          onReset={resetAll} statusLine={lookLine} />
+          onReset={tplItem ? resetToTemplate : resetAll} statusLine={lookLine} jumpTo={tplJump}
+          top={tplItem ? <div className="tpl-top" data-testid="tpl-top"><span>{t("tpl.started_from", { name: tplItem.name })}</span><button type="button" className="tpl-reset" onClick={resetToTemplate}>{t("tpl.reset")}</button></div> : undefined} />
       )}
       <Shortcuts />
       <AiConsentHost />

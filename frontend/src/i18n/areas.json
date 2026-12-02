@@ -38,7 +38,8 @@
   "intake",
   "scenehint",
   "cx",
-  "cx2"
+  "cx2",
+  "tpl"
  ],
  "app-library": [
   "gen",

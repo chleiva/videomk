@@ -5,6 +5,8 @@ import { getAuthorizationHeader } from "./auth";
 import { apiGateway } from "./config";
 import { currentLocaleHeaders } from "./i18n";
 import type { Capacity } from "./attach";
+import { isTemplateError, parseSuggestion, parseTemplateAnswer } from "./templates";
+import type { Suggestion, TemplateAnswer } from "./templates";
 
 export interface PricingCaps { model: string; creditScale: number; quoteRequired: boolean }
 /** `capabilities.pricing`: absent on an older server (then nothing is required and the local price stands). */
@@ -27,6 +29,8 @@ export function parseAuto(raw: any): AutoQuote | null {
 export interface Quote {
   credits: number; auto: AutoQuote | null; etaHigh: number | null; capacity: Capacity | null; maxTotal: number | null; maxMinutes: number | null; plan: string | null;
   issues: QuoteIssue[]; allowed: boolean; enough: boolean | null; balance: number | null; token: string | null; unlimited: boolean;
+  /** R398: what the server expanded for a template request (notes such as `template_hard_kept`), and its quiet suggestion; both only when present */
+  template?: TemplateAnswer; templateSuggestion?: Suggestion;
 }
 /** The quote answer, read leniently: anything without a usable `credits` is not a quote (the page then keeps the last good one or the local price). */
 export function parseQuote(b: any): Quote | null {
@@ -40,6 +44,7 @@ export function parseQuote(b: any): Quote | null {
     maxTotal: num(b?.limits?.max_total), maxMinutes: num(b?.limits?.max_minutes), plan: typeof b?.limits?.plan === "string" ? b.limits.plan : null,
     issues, allowed: b?.allowed !== false && issues.length === 0, enough: typeof b?.enough === "boolean" ? b.enough : null, balance: num(b?.balance),
     token: typeof b?.price_token === "string" && b.price_token ? b.price_token : null, unlimited: b?.unlimited === true,
+    ...(parseTemplateAnswer(b?.template) ? { template: parseTemplateAnswer(b?.template)! } : {}), ...(parseSuggestion(b?.template_suggestion) ? { templateSuggestion: parseSuggestion(b?.template_suggestion)! } : {}),
   };
 }
 
@@ -72,18 +77,19 @@ export const quoteKey = (body: Record<string, unknown>): string => JSON.stringif
 
 // ---------------------------------------------------------------- the state machine
 /** `quote` is the last GOOD answer and stays while a newer one is asked for; `key` is the request the screen is on now; `stale`: the quote is for an older request. */
-export interface QuoteState { phase: "idle" | "loading" | "ready" | "error"; quote: Quote | null; quoteKey: string | null; key: string | null; stale: boolean }
+export interface QuoteState { phase: "idle" | "loading" | "ready" | "error"; quote: Quote | null; quoteKey: string | null; key: string | null; stale: boolean; /** R398: a 400 template_* answer for the request on screen (the page says it inline) */ templateError?: { code: string; message?: string } }
 export const quoteStart: QuoteState = { phase: "idle", quote: null, quoteKey: null, key: null, stale: false };
 export type QuoteEvent =
-  | { type: "ask"; key: string } | { type: "ok"; key: string; quote: Quote } | { type: "fail"; key: string }
+  | { type: "ask"; key: string } | { type: "ok"; key: string; quote: Quote } | { type: "fail"; key: string; templateError?: { code: string; message?: string } }
   /** A 409 price_changed told us the number now: it replaces the shown price until the next quote arrives. */
   | { type: "changed"; credits: number };
 
+const withoutError = (s: QuoteState): QuoteState => { if (!s.templateError) return s; const { templateError: _x, ...rest } = s; return rest; };
 export function quoteReduce(s: QuoteState, e: QuoteEvent): QuoteState {
   switch (e.type) {
-    case "ask": return { ...s, key: e.key, phase: s.quoteKey === e.key && s.quote ? "ready" : "loading", stale: !!s.quote && s.quoteKey !== e.key };
+    case "ask": return { ...withoutError(s), key: e.key, phase: s.quoteKey === e.key && s.quote ? "ready" : "loading", stale: !!s.quote && s.quoteKey !== e.key };
     case "ok": return e.key !== s.key ? s : { phase: "ready", quote: e.quote, quoteKey: e.key, key: s.key, stale: false };   // an answer for an older request is dropped
-    case "fail": return e.key !== s.key ? s : { ...s, phase: "error", stale: !!s.quote && s.quoteKey !== e.key };
+    case "fail": return e.key !== s.key ? s : { ...withoutError(s), phase: "error", stale: !!s.quote && s.quoteKey !== e.key, ...(e.templateError ? { templateError: e.templateError } : {}) };
     case "changed": return { ...s, quote: s.quote ? { ...s.quote, credits: e.credits, token: null } : null };
   }
 }
@@ -100,7 +106,7 @@ export const tokenFor = (s: QuoteState): string | null => (s.quote && !s.stale &
 
 // ---------------------------------------------------------------- the client
 export interface QuoteDeps {
-  post(body: Record<string, unknown>, signal: AbortSignal): Promise<{ ok: true; body: any } | { ok: false; status: number }>;
+  post(body: Record<string, unknown>, signal: AbortSignal): Promise<{ ok: true; body: any } | { ok: false; status: number; body?: any }>;
   setTimer(fn: () => void, ms: number): unknown; clearTimer(id: unknown): void;
 }
 export const QUOTE_DEBOUNCE_MS = 400;
@@ -146,7 +152,8 @@ export class QuoteClient {
       const r = await this.deps.post(body, ctl.signal);
       if (ctl.signal.aborted) return;
       const q = r.ok ? parseQuote(r.body) : null;
-      this.apply(q ? { type: "ok", key, quote: q } : { type: "fail", key });
+      const te = !r.ok && r.status === 400 && isTemplateError(r.body?.code) ? { code: r.body.code as string, ...(typeof r.body.message === "string" ? { message: r.body.message as string } : {}) } : undefined;
+      this.apply(q ? { type: "ok", key, quote: q } : { type: "fail", key, ...(te ? { templateError: te } : {}) });
     } catch {
       if (!ctl.signal.aborted) this.apply({ type: "fail", key });
     } finally { if (this.ctl === ctl) { this.resolvePending?.(); this.resolvePending = null; } }
@@ -160,7 +167,7 @@ export const browserQuoteDeps: QuoteDeps = {
       const { Authorization, userId } = await getAuthorizationHeader();
       if (!userId) return { ok: false, status: 401 };
       const res = await fetch(apiGateway.quote(userId), { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization, ...currentLocaleHeaders() }, body: JSON.stringify(body) });
-      if (!res.ok) return { ok: false, status: res.status };
+      if (!res.ok) { let body: any; if (res.status === 400) { try { body = await res.json(); } catch { /* not json */ } } return { ok: false, status: res.status, ...(body ? { body } : {}) }; }
       return { ok: true, body: await res.json() };
     } catch { return { ok: false, status: 0 }; }
   },

@@ -32,6 +32,8 @@ export interface SettingsSheetProps {
   captions: boolean; onCaptions: (v: boolean) => void; coldOpen: boolean; onColdOpen: (v: boolean) => void; coldHint: string;
   quality: { id: string; label: string; disabled?: boolean; hint?: string }[]; resolution: string; onResolution: (id: string) => void; moreCredits: boolean;
   watermark?: ReactNode; onReset: () => void; statusLine?: string | null;
+  /** R398: while a template is chosen, "Started from X / Reset to the template" at the top of the body, and the section its "Change this" row opens. Both absent: the sheet is exactly as before. */
+  top?: ReactNode; jumpTo?: string;
 }
 
 function Switch({ id, label, on, onChange, hint, disabled, badge }: { id: string; label: string; on: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean; badge?: string }) {
@@ -80,6 +82,15 @@ export function SettingsSheet(p: SettingsSheetProps) {
     return () => { document.removeEventListener("keydown", key); document.body.style.overflow = overflow; kids.forEach((k, i) => { if (!was[i]) k.removeAttribute("inert"); }); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {   // R398: a "Change this" row opens the sheet at its own section (the section named in `jumpTo`, or the Look one when the recording section is not there)
+    if (!p.jumpTo) return;
+    const target = body.current?.querySelector<HTMLElement>(`#vs-sec-${p.jumpTo}`) ?? body.current?.querySelector<HTMLElement>("#vs-sec-look");
+    if (!target) return;
+    const calm = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView?.({ block: "start", behavior: calm ? "auto" : "smooth" });
+    target.querySelector<HTMLElement>("h3")?.focus();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const jump = (id: SectionId) => {
     const target = body.current?.querySelector<HTMLElement>(`#vs-sec-${id}`); if (!target) return;
     const calm = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -114,6 +125,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
         </nav>
 
         <div className="vs-body" ref={body}>
+          {p.top}
           {/* ---------------------------------------------------------------- Look */}
           <section id="vs-sec-look" className="vs-sec" aria-labelledby="vs-h-look">
             <h3 id="vs-h-look" className="vs-h" tabIndex={-1}>{t("cx2.sec.look")}</h3>

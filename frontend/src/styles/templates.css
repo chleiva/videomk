@@ -1,0 +1,93 @@
+/* Templates on Create (R398; prototype docs/templates_prototype/index.html). Tokens only (no raw colours); light and dark follow the app tokens; every target is at least 44 px (--min-touch);
+   the grid is two across and reflows to one with large text; motion is a 150 ms fade at most and none under prefers-reduced-motion. */
+
+.tpl-start { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--min-touch); padding: 0 var(--space-1); color: var(--primary); font-size: var(--fs-subhead); font-weight: 600; cursor: pointer; }
+.tpl-start:focus-visible, .tpl-card:focus-visible, .tpl-back:focus-visible, .tpl-remove:focus-visible, .tpl-chg:focus-visible, .tpl-slot:focus-visible, .tpl-sug-use:focus-visible, .tpl-sug-no:focus-visible, .tpl-pause:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ---- the gallery sheet */
+.tpl-sheet { padding: var(--space-4) var(--sheet-margin) var(--space-6); }
+.tpl-body { min-width: 0; }
+.tpl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.tpl-card { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; min-height: var(--min-touch); padding: 0; text-align: left; color: var(--text); cursor: pointer; }
+.tpl-card b { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.375rem; font-size: var(--fs-subhead); font-weight: 600; line-height: var(--lh-snug); }
+.tpl-sub { font-size: var(--fs-footnote); color: var(--text-secondary); line-height: var(--lh-snug); }
+.tpl-thumb { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: var(--radius-thumb); overflow: hidden; border: 1px solid var(--outline); background: var(--stage); }
+.tpl-card:hover .tpl-thumb { border-color: var(--primary); }
+.tpl-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+@media (max-width: 22rem) { .tpl-grid { grid-template-columns: minmax(0, 1fr); } }   /* very large text or a very narrow window: one across */
+
+/* ---- the detail */
+.tpl-detail { display: flex; flex-direction: column; min-width: 0; }
+.tpl-back { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--min-touch); padding: 0 var(--space-1); color: var(--primary); font-weight: 600; cursor: pointer; }
+.tpl-pv { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-thumb); overflow: hidden; background: var(--stage); }
+.tpl-badge { position: absolute; top: var(--space-2); left: var(--space-2); padding: 0.125rem var(--space-2); border-radius: var(--radius-field); background: var(--scrim); color: var(--on-scrim); font-size: var(--fs-caption); }
+.tpl-pause { position: absolute; right: var(--space-2); bottom: var(--space-2); min-height: var(--min-touch); padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--scrim); color: var(--on-scrim); font-size: var(--fs-footnote); font-weight: 600; cursor: pointer; }
+.tpl-promise { margin: var(--space-3) 0 0; font-size: var(--fs-title3); font-weight: 600; line-height: var(--lh-snug); }
+.tpl-h { margin: var(--space-5) 0 var(--space-2); font-size: var(--fs-footnote); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
+.tpl-list { margin: 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--radius-card); }
+.tpl-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--min-touch); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--outline); font-size: var(--fs-body); }
+.tpl-row:first-child { border-top: 0; }
+.tpl-dot { margin-right: var(--space-2); color: var(--primary); font-weight: 700; }
+.tpl-val { color: var(--text-secondary); font-size: var(--fs-subhead); text-align: right; }
+.tpl-note { margin: var(--space-3) 0 0; font-size: var(--fs-footnote); color: var(--text-secondary); line-height: var(--lh-snug); }
+.tpl-example { color: var(--text); }
+.tpl-note.tpl-intro { margin: 0 0 var(--space-4); }
+.tpl-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-5); }
+
+/* ---- the strip on Create: Started from ..., Remove, Change this */
+.tpl-strip { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-2); }
+.tpl-started { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin: 0; padding: var(--space-1) var(--space-3); border-radius: var(--radius-field); background: var(--primary-container); color: var(--primary); font-size: var(--fs-subhead); font-weight: 600; }
+.tpl-started > span { min-width: 0; overflow-wrap: anywhere; }
+.tpl-remove { margin-left: auto; min-height: var(--min-touch); padding: 0 var(--space-2); color: var(--text-secondary); font-size: var(--fs-footnote); font-weight: 600; cursor: pointer; }
+.tpl-change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tpl-change-h { font-size: var(--fs-footnote); color: var(--text-secondary); }
+.tpl-chg { min-height: var(--min-touch); padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); font-size: var(--fs-footnote); font-weight: 600; cursor: pointer; }
+
+/* ---- the dashed slot tiles in the tray */
+.tpl-slots { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.tpl-slot { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--min-touch); padding: var(--space-2) var(--space-4); border: 1.5px dashed var(--primary); border-radius: var(--radius-thumb); background: transparent; color: var(--primary); font-size: var(--fs-subhead); font-weight: 600; text-align: left; cursor: pointer; }
+
+/* ---- the suggestion line and the notes */
+.tpl-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: 3rem; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border-radius: var(--radius-card); background: var(--primary-container); font-size: var(--fs-subhead); animation: tpl-fade 150ms var(--ease); }
+.tpl-suggest > span { flex: 1 1 8rem; min-width: 0; line-height: var(--lh-snug); }
+.tpl-sug-use, .tpl-sug-no { min-height: var(--min-touch); min-width: var(--min-touch); padding: 0 var(--space-3); border-radius: var(--radius-field); font-size: var(--fs-subhead); font-weight: 600; cursor: pointer; }
+.tpl-sug-use { color: var(--primary); }
+.tpl-sug-no { color: var(--text-secondary); font-weight: 500; }
+.tpl-line { margin: 0; font-size: var(--fs-footnote); color: var(--text-secondary); line-height: var(--lh-snug); }
+.tpl-block { margin-top: var(--space-1); color: var(--text); }
+@keyframes tpl-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- placeholder drawings (the real still replaces them): invented, drawn in CSS, the same in light and dark */
+.tpl-art { position: absolute; inset: 0; display: flex; }
+.tpl-short { width: 55%; }
+.tpl-a-lb { background: var(--stage); align-items: flex-end; justify-content: flex-end; }
+.tpl-lb-head { position: absolute; right: 14%; bottom: 36%; width: 17%; aspect-ratio: 1; border-radius: 50%; background: var(--surface-3); }
+.tpl-lb-body { position: absolute; right: 8%; bottom: 0; width: 29%; height: 38%; border-radius: 50% 50% 0 0; background: var(--surface-3); }
+.tpl-lb-neon { position: absolute; left: 10%; top: 30%; width: 38%; height: 4px; border-radius: 2px; background: var(--sk-neon-ink); box-shadow: 0 0 10px var(--sk-neon-ink); }
+.tpl-lb-neon2 { top: 48%; width: 26%; }
+.tpl-a-fam { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 8px; background: var(--pic-cartoon-b); }
+.tpl-a-fam i { border-radius: 5px; background: var(--pic-real-a); }
+.tpl-a-fam .tpl-fam-2, .tpl-a-fam .tpl-fam-5 { background: var(--pic-cartoon-a); }
+.tpl-a-fam .tpl-fam-3, .tpl-a-fam .tpl-fam-6 { background: var(--pic-real-c); }
+.tpl-a-sl { background: var(--surface-3); align-items: center; justify-content: center; }
+.tpl-a-sl > span { width: 62%; aspect-ratio: 16 / 9; background: var(--surface); border-radius: 5px; box-shadow: 8px 8px 0 -2px var(--outline), var(--elev-2); padding: 9% 8%; }
+.tpl-a-sl em { display: block; height: 7%; width: 55%; margin-bottom: 9%; border-radius: 2px; background: var(--primary); }
+.tpl-a-sl u { display: block; height: 5%; margin-bottom: 6%; width: 85%; border-radius: 2px; background: var(--text-tertiary); }
+.tpl-a-ex { background: var(--sk-paper-bg); color: var(--sk-paper-ink); align-items: center; justify-content: center; }
+.tpl-a-tip { background: linear-gradient(160deg, var(--making-start), var(--making-end)); align-items: center; justify-content: center; gap: 5%; color: var(--on-making); }
+.tpl-a-tip > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 24%; height: 62%; border: 1px solid var(--on-making); border-radius: 8px; font-weight: 700; font-size: var(--fs-title3); }
+.tpl-a-tip i { display: block; width: 60%; height: 4px; border-radius: 2px; background: var(--on-making); opacity: 0.6; }
+.tpl-a-pro { background: var(--sk-night-bg); align-items: center; justify-content: center; }
+.tpl-a-pro > span { position: relative; display: grid; place-items: center; height: 88%; aspect-ratio: 9 / 16; border-radius: 8px; background: linear-gradient(var(--pic-cartoon-a), var(--pic-cartoon-b)); }
+.tpl-a-pro i { display: block; width: 46%; aspect-ratio: 1; border-radius: 50%; background: var(--on-scrim); opacity: 0.55; }
+.tpl-a-pro b { position: absolute; bottom: 8%; left: 12%; right: 12%; height: 11%; border-radius: 20px; background: var(--on-scrim); }
+.tpl-a-gen { background: var(--primary-container); color: var(--primary); align-items: center; justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) { .tpl-suggest { animation: none; } }
+
+/* ---- the top of the settings sheet while a template is chosen: Started from X, Reset to the template */
+.tpl-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); margin: var(--space-3) 0 0; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border-radius: var(--radius-card); background: var(--primary-container); font-size: var(--fs-subhead); }
+.tpl-top > span { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.tpl-reset { min-height: var(--min-touch); padding: 0 var(--space-3); color: var(--primary); font-weight: 600; cursor: pointer; }
+.tpl-reset:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
