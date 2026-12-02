@@ -1,0 +1,715 @@
+{
+ "schema": "vmk.templates.v1",
+ "note": "R387 design draft. Not read by any code yet.",
+ "fields": {
+  "structure": [
+   "auto",
+   "hook_first",
+   "problem_solution",
+   "steps",
+   "story_arc",
+   "tips_list",
+   "before_after"
+  ],
+  "titles": [
+   "none",
+   "headline",
+   "lower_third",
+   "chapters"
+  ],
+  "narration_who": [
+   "own",
+   "narrator",
+   "none"
+  ],
+  "tone": [
+   "warm",
+   "calm",
+   "upbeat",
+   "playful",
+   "serious"
+  ],
+  "pace": [
+   "slow",
+   "normal",
+   "fast"
+  ],
+  "gender": [
+   "auto",
+   "female",
+   "male"
+  ],
+  "pov": [
+   "auto",
+   "first",
+   "third"
+  ],
+  "card_style": [
+   "auto",
+   "illustration",
+   "type",
+   "photo"
+  ]
+ },
+ "templates": [
+  {
+   "id": "lightboard",
+   "version": 1,
+   "status": "gated",
+   "order": 1,
+   "name": {
+    "en": "Talking head on black",
+    "es": "Tú hablando sobre negro"
+   },
+   "promise": {
+    "en": "You talk, neon drawings appear beside you.",
+    "es": "Hablas tú y los dibujos de neón aparecen a tu lado."
+   },
+   "slots": [
+    {
+     "id": "video",
+     "kind": "video_own",
+     "required": true,
+     "min": 1,
+     "max": 1,
+     "needs_speech": true,
+     "min_s": 15,
+     "max_s": 600,
+     "label": {
+      "en": "A video of you talking",
+      "es": "Un vídeo tuyo hablando"
+     }
+    },
+    {
+     "id": "name",
+     "kind": "text",
+     "required": false,
+     "max_chars": 40,
+     "label": {
+      "en": "Your name",
+      "es": "Tu nombre"
+     }
+    },
+    {
+     "id": "role",
+     "kind": "text",
+     "required": false,
+     "max_chars": 40,
+     "label": {
+      "en": "Your role",
+      "es": "Tu cargo"
+     }
+    }
+   ],
+   "settings": {
+    "look": "whiteboard",
+    "ingredients": [
+     "sketch"
+    ],
+    "sketch_style": "neon",
+    "layout": "split",
+    "cutout": "person",
+    "voice_polish": "on",
+    "aspect": "16:9",
+    "length": "recording",
+    "narration": {
+     "who": "own"
+    },
+    "structure": "hook_first",
+    "titles": {
+     "mode": "lower_third"
+    },
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "sketch_style",
+    "cutout",
+    "titles"
+   ],
+   "adaptable": [
+    "look",
+    "ingredients",
+    "sketch_style",
+    "layout",
+    "cutout",
+    "voice_polish",
+    "aspect",
+    "length",
+    "narration",
+    "structure",
+    "titles",
+    "music",
+    "captions"
+   ],
+   "scaffold": {
+    "en": "I explain [topic] to [audience]. Draw the key words and numbers beside me.",
+    "es": "Explico [tema] a [público]. Dibuja a mi lado las palabras y cifras clave."
+   },
+   "keywords": {
+    "en": [
+     "talking head",
+     "youtuber",
+     "lightboard",
+     "neon",
+     "on black",
+     "cut me out"
+    ],
+    "es": [
+     "hablando a cámara",
+     "youtuber",
+     "pizarra de neón",
+     "neón",
+     "sobre negro",
+     "recórtame"
+    ]
+   },
+   "golden": "Invented recording (synthetic speaker or the owner's own clip kept outside the repo), 45 s, Spanish and English.",
+   "checks": [
+    "cutout applied (no CUTOUT_UNAVAILABLE, no refund)",
+    "split board shows at least 3 items",
+    "audio -14 LUFS +-1, polish applied",
+    "name strap inside safe zone at 4 aspects, above captions",
+    "price equals quote (pinned cut-out line)"
+   ],
+   "risks": [
+    "cut-out is Experimental (hair, glasses untested)",
+    "split is landscape only",
+    "branded clips with burned-in names double the name"
+   ]
+  },
+  {
+   "id": "family_trip",
+   "version": 1,
+   "status": "ready",
+   "order": 2,
+   "name": {
+    "en": "Family trip",
+    "es": "Viaje en familia"
+   },
+   "promise": {
+    "en": "Your photos and clips, told as a story in a warm voice.",
+    "es": "Tus fotos y vídeos, contados como una historia con voz cálida."
+   },
+   "slots": [
+    {
+     "id": "media",
+     "kind": "photos_clips",
+     "required": true,
+     "min": 8,
+     "max": 500,
+     "label": {
+      "en": "Photos and short clips",
+      "es": "Fotos y vídeos cortos"
+     }
+    },
+    {
+     "id": "where",
+     "kind": "text",
+     "required": false,
+     "max_chars": 60,
+     "label": {
+      "en": "Where and when",
+      "es": "Dónde y cuándo"
+     }
+    }
+   ],
+   "settings": {
+    "look": "real",
+    "ingredients": [
+     "own_media"
+    ],
+    "own_media_only": true,
+    "aspect": "16:9",
+    "length": "auto_by_media",
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "slow"
+     },
+     "tone": "warm",
+     "pov": "first"
+    },
+    "structure": "story_arc",
+    "titles": {
+     "mode": "chapters"
+    },
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "narration",
+    "length",
+    "structure"
+   ],
+   "adaptable": [
+    "look",
+    "ingredients",
+    "own_media_only",
+    "aspect",
+    "length",
+    "narration",
+    "structure",
+    "titles",
+    "music",
+    "captions"
+   ],
+   "scaffold": {
+    "en": "Our trip to [place] in [month]. Tell it as a story, the way we remember it.",
+    "es": "Nuestro viaje a [lugar] en [mes]. Cuéntalo como una historia, como lo recordamos."
+   },
+   "keywords": {
+    "en": [
+     "trip",
+     "holiday",
+     "vacation",
+     "family",
+     "memories",
+     "wedding",
+     "birthday"
+    ],
+    "es": [
+     "viaje",
+     "vacaciones",
+     "familia",
+     "recuerdos",
+     "boda",
+     "cumpleaños"
+    ]
+   },
+   "golden": "Invented photo set (generated or stock, 14 items) with 2 clips.",
+   "checks": [
+    "own_media_only true: no stock picture shown",
+    "at least 90% of photos used",
+    "chapter cards when 3 or more chapters",
+    "pause beats after emotional lines",
+    "clip descriptions never narrated (scrub)"
+   ],
+   "risks": [
+    "first person invents feelings if notes are thin",
+    "long sets (300+) cost more: quote must show"
+   ]
+  },
+  {
+   "id": "slides",
+   "version": 1,
+   "status": "ready",
+   "order": 3,
+   "name": {
+    "en": "Slides to video",
+    "es": "Presentación a vídeo"
+   },
+   "promise": {
+    "en": "Your slides, explained by a narrator.",
+    "es": "Tus diapositivas, explicadas por un narrador."
+   },
+   "slots": [
+    {
+     "id": "deck",
+     "kind": "deck",
+     "required": true,
+     "min": 1,
+     "max": 1,
+     "formats": [
+      "pptx",
+      "pdf"
+     ],
+     "max_slides": 60,
+     "max_mb": 50,
+     "label": {
+      "en": "A presentation (PowerPoint or PDF)",
+      "es": "Una presentación (PowerPoint o PDF)"
+     }
+    }
+   ],
+   "settings": {
+    "look": "auto",
+    "aspect": "16:9",
+    "length": "deck_suggested",
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "normal"
+     },
+     "tone": "calm",
+     "pov": "third"
+    },
+    "structure": "auto",
+    "titles": {
+     "mode": "none"
+    },
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "narration",
+    "length",
+    "music"
+   ],
+   "adaptable": [
+    "look",
+    "aspect",
+    "length",
+    "narration",
+    "structure",
+    "titles",
+    "music",
+    "captions"
+   ],
+   "scaffold": {
+    "en": "Explain this to [audience] so they can [goal].",
+    "es": "Explícalo a [público] para que puedan [objetivo]."
+   },
+   "keywords": {
+    "en": [
+     "powerpoint",
+     "presentation",
+     "slides",
+     "deck",
+     "pdf",
+     "keynote"
+    ],
+    "es": [
+     "powerpoint",
+     "presentación",
+     "diapositivas",
+     "pdf"
+    ]
+   },
+   "golden": "Invented 10-slide business deck (the one measured in DECK_TO_VIDEO.md).",
+   "checks": [
+    "every slide shown, in order",
+    "narration does not read bullets verbatim",
+    "price equals deck suggested credits",
+    "deckToVideo flag on in the stage"
+   ],
+   "risks": [
+    "flag deckToVideo default OFF: confirm state on QA and prod",
+    "animations and transitions are ignored"
+   ]
+  },
+  {
+   "id": "explainer",
+   "version": 1,
+   "status": "ready",
+   "order": 4,
+   "name": {
+    "en": "Sketchboard explainer",
+    "es": "Explicación en pizarra"
+   },
+   "promise": {
+    "en": "Draw an idea, hear it explained.",
+    "es": "Dibuja una idea y escúchala explicada."
+   },
+   "slots": [
+    {
+     "id": "topic",
+     "kind": "text",
+     "required": true,
+     "max_chars": 200,
+     "label": {
+      "en": "The idea",
+      "es": "La idea"
+     }
+    }
+   ],
+   "settings": {
+    "look": "whiteboard",
+    "ingredients": [
+     "sketch"
+    ],
+    "sketch_style": "paper",
+    "aspect": "16:9",
+    "length": "1 min",
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "normal"
+     },
+     "tone": "calm",
+     "pov": "third"
+    },
+    "structure": "hook_first",
+    "titles": {
+     "mode": "none"
+    },
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "sketch_style",
+    "narration",
+    "length"
+   ],
+   "adaptable": [
+    "look",
+    "ingredients",
+    "sketch_style",
+    "aspect",
+    "length",
+    "narration",
+    "structure",
+    "titles",
+    "music",
+    "captions"
+   ],
+   "scaffold": {
+    "en": "Explain [topic] to [audience] in one minute.",
+    "es": "Explica [tema] a [público] en un minuto."
+   },
+   "keywords": {
+    "en": [
+     "explain",
+     "how does",
+     "why is",
+     "sketch",
+     "whiteboard",
+     "how things work"
+    ],
+    "es": [
+     "explica",
+     "cómo funciona",
+     "por qué",
+     "pizarra",
+     "dibujo"
+    ]
+   },
+   "golden": "Existing QA explainers (reuse saved plans, no new video).",
+   "checks": [
+    "at least 80% of time on a board (look enforced)",
+    "hook in first 2 s for under 60 s",
+    "one takeaway at the end"
+   ],
+   "risks": [
+    "very similar to choosing the Sketch look: the value is the filled prompt and the narration defaults"
+   ]
+  },
+  {
+   "id": "quick_tips",
+   "version": 1,
+   "status": "gated",
+   "order": 5,
+   "name": {
+    "en": "Quick tips",
+    "es": "Consejos rápidos"
+   },
+   "promise": {
+    "en": "Numbered tips, one idea each.",
+    "es": "Consejos numerados, una idea cada uno."
+   },
+   "slots": [
+    {
+     "id": "topic",
+     "kind": "text",
+     "required": true,
+     "max_chars": 200,
+     "label": {
+      "en": "What the tips are about",
+      "es": "De qué son los consejos"
+     }
+    },
+    {
+     "id": "count",
+     "kind": "number",
+     "required": false,
+     "min": 3,
+     "max": 7,
+     "default": 5,
+     "label": {
+      "en": "How many tips",
+      "es": "Cuántos consejos"
+     }
+    }
+   ],
+   "settings": {
+    "look": "auto",
+    "card_style": "illustration",
+    "aspect": "9:16",
+    "length": "45 s",
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "fast"
+     },
+     "tone": "upbeat",
+     "pov": "third"
+    },
+    "structure": "tips_list",
+    "titles": {
+     "mode": "headline"
+    },
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "narration",
+    "length",
+    "structure"
+   ],
+   "adaptable": [
+    "look",
+    "card_style",
+    "aspect",
+    "length",
+    "narration",
+    "structure",
+    "titles",
+    "music",
+    "captions"
+   ],
+   "scaffold": {
+    "en": "[Number] tips to [goal].",
+    "es": "[Número] consejos para [objetivo]."
+   },
+   "keywords": {
+    "en": [
+     "tips",
+     "top 5",
+     "ways to",
+     "habits",
+     "tricks",
+     "things to"
+    ],
+    "es": [
+     "consejos",
+     "trucos",
+     "formas de",
+     "hábitos",
+     "cosas para"
+    ]
+   },
+   "golden": "Invented topic in EN and ES; reuse card stills (R376).",
+   "checks": [
+    "number of cards equals the number asked",
+    "no stray glyph (radiation, sparkle) on a card",
+    "text clear of corner mark in 9:16",
+    "each tip under 12 words"
+   ],
+   "risks": [
+    "cards fall back to type-only when under half have a drawing"
+   ]
+  },
+  {
+   "id": "promo",
+   "version": 1,
+   "status": "gated",
+   "order": 6,
+   "name": {
+    "en": "Product promo",
+    "es": "Promo de producto"
+   },
+   "promise": {
+    "en": "A short vertical ad with your call to action.",
+    "es": "Un anuncio vertical corto con tu llamada a la acción."
+   },
+   "slots": [
+    {
+     "id": "name",
+     "kind": "text",
+     "required": true,
+     "max_chars": 40,
+     "label": {
+      "en": "Product or business name",
+      "es": "Nombre del producto o negocio"
+     }
+    },
+    {
+     "id": "cta",
+     "kind": "text",
+     "required": true,
+     "max_chars": 60,
+     "label": {
+      "en": "Call to action",
+      "es": "Llamada a la acción"
+     }
+    },
+    {
+     "id": "media",
+     "kind": "photos_clips",
+     "required": false,
+     "min": 1,
+     "max": 20,
+     "label": {
+      "en": "Product photos or clips",
+      "es": "Fotos o vídeos del producto"
+     }
+    }
+   ],
+   "settings": {
+    "look": "real",
+    "aspect": "9:16",
+    "length": "30 s",
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "normal"
+     },
+     "tone": "upbeat",
+     "pov": "third"
+    },
+    "structure": "problem_solution",
+    "titles": {
+     "mode": "lower_third"
+    },
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "narration",
+    "length",
+    "titles"
+   ],
+   "adaptable": [
+    "look",
+    "aspect",
+    "length",
+    "narration",
+    "structure",
+    "titles",
+    "music",
+    "captions"
+   ],
+   "scaffold": {
+    "en": "[Product] helps [customer] [benefit]. End with: [call to action].",
+    "es": "[Producto] ayuda a [cliente] a [beneficio]. Termina con: [llamada a la acción]."
+   },
+   "keywords": {
+    "en": [
+     "promo",
+     "ad",
+     "advert",
+     "product",
+     "launch",
+     "shop",
+     "small business",
+     "sale"
+    ],
+    "es": [
+     "promo",
+     "anuncio",
+     "producto",
+     "lanzamiento",
+     "tienda",
+     "negocio",
+     "oferta"
+    ]
+   },
+   "golden": "Invented bakery, 6 photos, CTA 'Order at example.com'.",
+   "checks": [
+    "last scene shows the CTA text exactly",
+    "no invented price or claim",
+    "name strap shows product name once",
+    "9:16 safe areas"
+   ],
+   "risks": [
+    "claims and prices must come only from the person's words",
+    "CTA closing scene needs a deterministic last-beat rule (new)"
+   ]
+  }
+ ]
+}
