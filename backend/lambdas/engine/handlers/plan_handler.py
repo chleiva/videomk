@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional
 
 from generate_video.db import get_video_item, set_attributes, update_status
 
-from common import ai_knobs, exec_input, prompt_tap, treatment_switch
+from common import ai_knobs, drawing_misses, exec_input, prompt_tap, treatment_switch
 from common.secrets import get_secret_param
 
 from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, pronounce, researcher, usermedia, voices, websearch
@@ -632,6 +632,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
     if treatment:   # the setting is kept with the plan too (what the treatment did is in plan["treatment"], written by the director)
         plan["treatment"] = {**(plan.get("treatment") or {}), "mode": "on"}
+    miss_found = drawing_misses.collect(plan)   # R385: the words with no confident drawing, noted BEFORE on-demand drawings change the boards (counts only, free: common/drawing_misses.py)
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # the boards' missing drawings: made once for OUR library (one call, bounded in time), then drawn in this video; anything else stays a written label
         from .. import clip_ondemand, object_ondemand
         got = object_ondemand.fill(plan, video_id=video_id, ctx=clip_ondemand.context(video_id))
@@ -677,6 +678,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             plan["story_ids"]["moments_bound"] = story["moments_bound"]   # R256: how many moments the story had to lose for the length (counts only)
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
+    drawing_misses.record(plan, video_id, user_id, found=miss_found)   # R385: ONE small write per video, best effort (never raises); test accounts and personal wording are left out
     steps["plan"] = time.monotonic() - began
     if prep is not None:
         steps["early"] = prep.seconds
