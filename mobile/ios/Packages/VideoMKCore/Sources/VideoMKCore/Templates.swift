@@ -267,6 +267,17 @@ public enum TemplateRules {
         return rows
     }
 
+    /// The settings sheet section a "Change this" row opens.
+    public static func sectionOf(_ field: String) -> String {
+        switch field {
+        case "cutout", "layout", "voice_polish": "recording"
+        case "aspect", "length": "size"
+        case "music": "sound"
+        case "captions": "extras"
+        default: "look"
+        }
+    }
+
     // MARK: the scaffold: editable [placeholders]
 
     public static func placeholders(of scaffold: String) -> [String] {

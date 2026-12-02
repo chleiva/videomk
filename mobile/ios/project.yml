@@ -52,6 +52,7 @@ targets:
         VMKClientID: $(VMK_CLIENT_ID)
         VMKAuthApple: $(VMK_AUTH_APPLE)    # "Continue with Apple" button; YES only after the backend federation is live
         VMKAuthGoogle: $(VMK_AUTH_GOOGLE)  # "Continue with Google" button
+        VMKCreateV2Default: $(VMK_CREATE_V2_DEFAULT)   # YES: the redesigned Create (one chip, one settings sheet, templates, Polish my voice, Soften skin) is on by default in this build; the seven taps on the version row still flip it
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.videomk.app
@@ -63,13 +64,18 @@ targets:
         #   xcodebuild ... VMK_AUTH_GOOGLE=YES VMK_AUTH_APPLE=YES
         VMK_AUTH_APPLE: "NO"
         VMK_AUTH_GOOGLE: "NO"
+        # The redesigned Create is visible by default in QA builds only (Debug and Beta, the TestFlight build on the QA backend). A plain Release build keeps it off.
+        #   xcodebuild ... VMK_CREATE_V2_DEFAULT=YES   turns it on for any configuration
+        VMK_CREATE_V2_DEFAULT: "NO"
       configs:
         Debug:  # QA backend (account 552357225438, eu-west-1)
+          VMK_CREATE_V2_DEFAULT: "YES"
           VMK_API_BASE: https://rj1uhfqld0.execute-api.eu-west-1.amazonaws.com/prod
           VMK_AUTH_DOMAIN: https://videomk-qa-225438.auth.eu-west-1.amazoncognito.com
           VMK_CLIENT_ID: 5j3hia3hdqa5g3gob8np0t5421
           VMK_SHARE_API_BASE: https://xolfxgozc3.execute-api.eu-west-1.amazonaws.com
         Beta:  # same QA backend as Debug
+          VMK_CREATE_V2_DEFAULT: "YES"
           VMK_API_BASE: https://rj1uhfqld0.execute-api.eu-west-1.amazonaws.com/prod
           VMK_AUTH_DOMAIN: https://videomk-qa-225438.auth.eu-west-1.amazoncognito.com
           VMK_CLIENT_ID: 5j3hia3hdqa5g3gob8np0t5421
