@@ -38,7 +38,7 @@ describe("the gallery sheet", () => {
   it("one modal dialog titled Start from..., a named list of six cards that are real buttons", () => {
     const m = gallery();
     expect(count(m, /role="dialog"/g)).toBe(1); expect(m).toContain('aria-modal="true"'); expect(m).toContain(">Start from…<");
-    expect(m).toContain('aria-label="Templates"'); expect(count(m, /<li>/g)).toBe(6); expect(count(m, /<button type="button" class="tpl-card"/g)).toBe(6);
+    expect(m).toContain('aria-label="Templates"'); expect(count(m, /<li>/g)).toBe(EN.length); expect(count(m, /<button type="button" class="tpl-card"/g)).toBe(EN.length);
     expect(m).toContain("A template sets the settings. You write only the content.");
   });
   it("each card shows the name and the promise (its accessible name), the drawing is decorative", () => {
@@ -58,7 +58,7 @@ describe("the gallery sheet", () => {
   });
   it("a real still replaces the placeholder drawing", () => {
     const m = gallery(items("en", { image: "https://cdn.example/lb.jpg", loop: null, placeholder: false }));
-    expect(count(m, /<img class="tpl-img" src="https:\/\/cdn.example\/lb.jpg" alt=""/g)).toBe(6);
+    expect(count(m, /<img class="tpl-img" src="https:\/\/cdn.example\/lb.jpg" alt=""/g)).toBe(EN.length);
   });
 });
 

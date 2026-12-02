@@ -34,7 +34,7 @@ const get = (id: string): TplItem => ITEMS.find((i) => i.id === id)!;
 
 describe("visibility: the gallery exists only where the server lists templates", () => {
   it("six items from the catalog, in order, with their slots, settings and the Experimental flag", () => {
-    expect(ITEMS.map((i) => i.id)).toEqual(["lightboard", "family_trip", "slides", "explainer", "quick_tips", "promo"]);
+    expect(ITEMS.map((i) => i.id)).toEqual(CAT.templates.map((t) => t.id)); expect(ITEMS.slice(0, 6).map((i) => i.id)).toEqual(["lightboard", "family_trip", "slides", "explainer", "quick_tips", "promo"]);
     expect(get("lightboard").experimental).toBe(true); expect(get("slides").experimental).toBe(false);
     expect(get("lightboard").slots[0]).toMatchObject({ id: "video", kind: "video_own", required: true });
     expect(get("lightboard").changeable).toEqual(["sketch_style", "cutout"]);
@@ -65,7 +65,7 @@ describe("visibility: the gallery exists only where the server lists templates",
     const off2 = parseCapabilities({ ...base, templates: { ...caps(), enabled: false } })!;
     const none = parseCapabilities(base)!;
     expect("templates" in off).toBe(false); expect(off).toEqual(none); expect(off2).toEqual(none);
-    expect(parseCapabilities({ ...base, templates: caps() })!.templates!.items.length).toBe(6);
+    expect(parseCapabilities({ ...base, templates: caps() })!.templates!.items.length).toBe(CAT.templates.length);
   });
   it("the localised names reach the gallery and the chip (ES)", () => {
     const es6 = parseTemplates(caps("es"))!.items;
