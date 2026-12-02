@@ -3,13 +3,17 @@ package com.videomk.app.core
 /**
  * The menu behind Create's attach button (tracker R191, R245): exactly two items, in plain words, and both bring photos AND videos.
  * "From your phone" is the system picker; "From VideoMK library" is the person's VideoMK library (All | Photos | Videos, All first).
- * A presentation is not a third item: it lives in the Options sheet ("Make a video from a presentation").
+ * R371: a third row, "Files (photos, videos, presentations)", opens the ONE document picker where a presentation can be chosen with photos and videos; it is shown only where the server offers presentations.
+ * There is no separate "Presentation to video" row anywhere (Options and the video settings sheet no longer have one).
  */
 object AttachMenu {
-    enum class Item(val tag: String) { FromVideoMK("photoMenuMedia"), FromPhone("photoMenuLibrary") }
+    enum class Item(val tag: String) { FromVideoMK("photoMenuMedia"), FromPhone("photoMenuLibrary"), Files("photoMenuFiles") }
 
     /** Always these two, in this order: the phone first (the common choice), then the VideoMK library (spec 3.3). */
     val items: List<Item> = listOf(Item.FromPhone, Item.FromVideoMK)
+
+    /** R371: the phone, then Files (only when presentations are on offer), then the VideoMK library. */
+    fun items(filesOffered: Boolean): List<Item> = if (filesOffered) listOf(Item.FromPhone, Item.Files, Item.FromVideoMK) else items
 
     /**
      * What the "From your phone" picker offers (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides videos
