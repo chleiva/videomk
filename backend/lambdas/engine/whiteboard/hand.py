@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from . import core
+from .. import script_text
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "whiteboard")
 HANDS: Dict[str, Dict[str, Any]] = {
@@ -226,6 +227,7 @@ def layout(text: str, hand: str = "neat", size: float = 130.0, max_width: Option
     """Text -> a block of written words. Lines break at spaces to fit `max_width`; the size shrinks (down to min_size) until the block fits `max_height`.
     -> {"w", "h", "size", "lines": n, "words": [{"text", "line", "strokes": [arrays in block units], "glyphs": [...], "extra": [...], "box": (x0, y0, x1, y1)}]}"""
     H = HANDS[hand]
+    text = script_text.to_markup(text)       # R366: CO₂, CO$_2$, m², plain CO2 / H2O -> the hand's markup (small lowered or raised digits); never shown as markup
     size *= H.get("scale", 1.0)
     min_size *= H.get("scale", 1.0)
     space = 0.30

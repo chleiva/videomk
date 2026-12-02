@@ -148,6 +148,7 @@ def _drop_last(props: Dict[str, Any], keep: int) -> Dict[str, Any]:
     gone = {str(it["id"]) for it in items if _BODY.match(str(it.get("id"))) and int(str(it["id"])[1:]) > keep}
     gone |= {i + "t" for i in gone}
     gone |= {str(it["id"]) for it in items if "connect" in it and (it.get("from") in gone or it.get("to") in gone)}
+    gone |= {str(it["id"]) for it in items if "mark" in it and it.get("on") in gone}     # R366: the box round a written thing goes with it
     cues = list(props.get("cues") or [])
     out_items, out_cues, c = [], [], 0
     for it in items:

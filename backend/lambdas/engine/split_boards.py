@@ -80,8 +80,13 @@ def _is_verbish(k: str, noun_cue: bool) -> bool:
     return bool(_VERBISH.search(k))
 
 
-def meaningful(label: str, lang: str = "", steps: bool = False) -> bool:
-    """Is a written label something a board can show? Not a stop word, not a verb-like or adverb-like word on its own, not a bare number, not empty; a phrase needs one content word."""
+_STRONG_VERB = re.compile(r"(amos|emos|imos|ando|iendo|aron|ieron|mente)$")
+
+
+def meaningful(label: str, lang: str = "", steps: bool = False, trusted: bool = False) -> bool:
+    """Is a written label something a board can show? Not a stop word, not a verb-like or adverb-like word on its own, not a bare number, not empty; a phrase needs one content word.
+    `trusted` (R366: the model's own label, asked for nouns): the weak verb endings (ar, er, ir, ed, ado ...) no longer make a lone word a verb, since they are also the ends of nouns
+    (azúcar, sugar, water, pared, calor, mujer): only the strong ones (-mente, -ando, -iendo, -amos ...) do. Filler, stop words and bare numbers stay out."""
     toks = [t for t in re.split(r"\s+", str(label).strip()) if t]
     if not toks or len(toks) > LABEL_WORDS:
         return False
@@ -89,6 +94,8 @@ def meaningful(label: str, lang: str = "", steps: bool = False) -> bool:
     content = [t for t in toks if _fold(t) not in {_fold(s) for s in stop} and len(norm(t)) >= 3 and not norm(t).isdigit()]
     if not content:
         return any(norm(t).isdigit() for t in toks) and len(toks) >= 2        # "3 horas" is something; "3" alone is not
+    if trusted:
+        return not (len(toks) == 1 and len(norm(toks[0])) > 4 and _STRONG_VERB.search(norm(toks[0])))
     if len(toks) == 1 and _is_verbish(norm(toks[0]), False) and not (steps and re.search(r"(ar|er|ir)$", norm(toks[0]))):
         return False   # a lone verb is filler, except an infinitive that names a STEP of a process ("Amasar", "Esperar")
     return True
@@ -172,14 +179,51 @@ def exact_drawer(word: str) -> Optional[str]:
         return None
 
 
+_GENERIC = {"bag", "bags", "box", "boxes", "pile", "piece", "pieces", "slice", "bunch", "pack", "packet", "lump", "ball", "bowl", "cup", "glass", "jar", "can", "sack", "bottle", "drawing", "picture", "icon", "symbol",
+            "bolsa", "caja", "pila", "trozo", "pieza", "taza", "vaso", "tarro", "frasco", "botella", "saco"}
+
+
 def _plain_name(name: str) -> Optional[str]:
-    """The library's drawing for a plain English object name the model chose (by name or title, never by meaning): an id or None."""
+    """The library's drawing for a plain English object name the model chose (by name or title, never by meaning): an id or None. R366: 'flour bag' is not a name of the library: the name's own words
+    are tried one by one (the thing first, not its container: a generic word such as bag, box, bowl is never looked up on its own), each only when it is part of the drawing's OWN name
+    (`exact_drawer`: a wrong picture is worse than a written word)."""
     from .whiteboard import library
 
     try:
-        return library.by_name(name)
+        got = library.by_name(name)
+        if got:
+            return got
+        toks = [t for t in re.split(r"[\s_\-]+", str(name).strip()) if t]
+        if len(toks) < 2:
+            return None
+        for t in toks:
+            if t.lower() not in _GENERIC and len(t) >= 3:
+                oid = exact_drawer(t)
+                if oid:
+                    return oid
+        return None
     except Exception:   # noqa: BLE001
         return None
+
+
+def icon_for(draw: Any, label: str, drawer: Optional[Callable[[str], Optional[str]]] = None) -> Optional[str]:
+    """The library drawing for an item: the model's plain English `draw` name first (with `_plain_name`'s word-by-word fallback), else the written label by its own name in the spoken language
+    (`exact_drawer`: 'pan' for 'Barra de pan'). None = the item stays a written, boxed label."""
+    drawer = drawer or exact_drawer
+    if isinstance(draw, str) and draw.strip():
+        got = _plain_name(_cap(re.sub(r"[^\w \-]", " ", draw), 40))
+        if got:
+            return got
+    got = drawer(label)
+    if got:
+        return got
+    toks = [t for t in re.split(r"\s+", str(label).strip()) if len(norm(t)) >= 3 and _fold(t) not in {_fold(x) for x in _STOP_ANY | set(_DET_ANY)}]
+    if len(toks) >= 2:
+        for t in toks:
+            got = drawer(t)
+            if got:
+                return got
+    return None
 
 
 def build_items(heading: str, kind: str, body: List[Dict[str, Any]], lead: Optional[Row]) -> List[Dict[str, Any]]:
@@ -199,8 +243,11 @@ def build_items(heading: str, kind: str, body: List[Dict[str, Any]], lead: Optio
             if b.get("label"):   # a drawing never stands alone: its words are written under it, on the same spoken word
                 items.append({"id": f"{iid}t", "write": b["label"], "near": iid, "side": "below", "size": "s", "say": b["say"], "ink": _INKS[k % len(_INKS)]})
         else:
-            it.update(write=b["label"], size=size, ink=_INKS[k % len(_INKS)])
+            ink = _INKS[k % len(_INKS)]
+            it.update(write=b["label"], size=size, ink=ink)
             items.append(it)
+            # R366: a written item (no drawing in the library) is not a bare word: it sits in a hand-drawn box of its ink (a circle for every third one), so a board of words still looks designed
+            items.append({"id": f"bx{k + 1}", "mark": "circle" if k % 3 == 2 else "box", "on": iid, "color": ink})
         if kind == "process" and prev:
             items.append({"id": f"a{k}", "connect": "arrow", "from": prev, "to": iid, "color": "orange"})
         prev = iid
@@ -346,11 +393,37 @@ def spoken_key(say: str, spoken: Dict[str, float]) -> Optional[str]:
     return None
 
 
-def checked_board(ans: Any, rows: Sequence[Row], t0: float, lang: str = "") -> Optional[Dict[str, Any]]:
-    """One board of the model's answer -> board content (same shape as `keyword_board`), or None when it is not an explanation: fewer than MIN_ITEMS items survive. Nothing the model writes sets a time or a
-    place: `say` must be a word the speaker said in this board (else the item is dropped), a label must be something a board can show (`meaningful`: no filler, no lone verb, no repeat of the title or of another
-    item), a drawing is used only when the library has the model's plain English name (else its written label stands), at most MAX_ITEMS items, zones and arrows are code's."""
+def _alt_keys(say: str, label: str, spoken: Dict[str, float], used: set) -> Optional[str]:
+    """The word the item is tied to: the model's `say`, else a word of its label, each only when the speaker said it in this part and no other item took it. None = nothing of it was said: dropped."""
+    for text in (say, label):
+        k = spoken_key(text, spoken)
+        if k is not None and k not in used:
+            return k
+    stop = {_fold(x) for x in (_stop("") | _STOP_ANY)}
+    for text in (label, say):
+        for tok in re.split(r"\s+", str(text).strip()):
+            t = _fold(tok)
+            if len(t) >= 4 and t not in stop:
+                k = spoken_key(tok, spoken)
+                if k is not None and k not in used:
+                    return k
+    return None
+
+
+SALVAGE_TO = 4                          # R366: a model board with at least one good item is completed with spoken nouns up to this many items (never a sparse board of two or three words)
+
+
+def checked_board(ans: Any, rows: Sequence[Row], t0: float, lang: str = "", drawer: Optional[Callable[[str], Optional[str]]] = None, notes: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
+    """One board of the model's answer -> board content (same shape as `keyword_board`), or None when it is not an explanation. Nothing the model writes sets a time or a place: `say` (or, failing that, a
+    word of the label) must be a word the speaker said in this board, else the item is dropped (a word never spoken is never written); a label must be something a board can show (`meaningful`, trusted: no
+    filler, no stop word; the weak verb endings that also end nouns do not count; no repeat of the title or of another item); a drawing is used when the library has the model's plain English name, or the label
+    by its own name (`icon_for`), else the label is written in a box; at most MAX_ITEMS items; zones and arrows are code's.
+    R366: when fewer than MIN_ITEMS items survive but at least one did, the model's labels are KEPT and the board is completed with the best nouns the speaker said in this part (as boxed words or
+    drawings) up to SALVAGE_TO items, instead of throwing the model's board away for a keyword one. `notes` collects the reason codes of everything dropped (never the text)."""
+    note = notes.append if notes is not None else (lambda _x: None)
+    drawer = drawer or exact_drawer
     if not isinstance(ans, dict) or not isinstance(ans.get("title"), str):
+        note("no_title")
         return None
     spoken: Dict[str, float] = {}
     said_as: Dict[str, str] = {}
@@ -358,26 +431,55 @@ def checked_board(ans: Any, rows: Sequence[Row], t0: float, lang: str = "") -> O
         spoken.setdefault(norm(r["text"]), float(r["t0"]))
         said_as.setdefault(norm(r["text"]), str(r["text"]))
     title = _cap(re.sub(r"[\x00-\x1f\x7f]", " ", ans["title"]), HEADING_CHARS)
-    if not title or not meaningful(title, lang):
+    if not title or not meaningful(title, lang, trusted=True):
+        note("title_not_meaningful")
         return None
     kind = ans.get("kind") if ans.get("kind") in KINDS else "list"
     body: List[Dict[str, Any]] = []
     seen = {_fold(title)}
-    used_say = set()
+    used_say: set = set()
     for it in (ans.get("items") if isinstance(ans.get("items"), list) else []):
         if not isinstance(it, dict):
             continue
         say = str(it.get("say") or "").strip()
         label = _cap(re.sub(r"[\x00-\x1f\x7f]", " ", str(it.get("write") or "")))
-        key = spoken_key(say, spoken)   # the word as said: also a plural, an accent or a phrase ("harinas", "harina de trigo") whose word the speaker said
-        if key is None or key in used_say or not label or not meaningful(label, lang, steps=kind == "process") or _fold(label) in seen:
+        if not label:
+            note("empty_label")
             continue
-        oid = _plain_name(_cap(re.sub(r"[^\w \-]", " ", str(it["draw"])), 40)) if isinstance(it.get("draw"), str) and it["draw"].strip() else None
+        if not meaningful(label, lang, steps=kind == "process", trusted=True):
+            note("label_not_meaningful")
+            continue
+        if _fold(label) in seen:
+            note("repeat_of_title_or_item")
+            continue
+        key = _alt_keys(say, label, spoken, used_say)   # the word as said: also a plural, an accent or a phrase ("harinas", "harina de trigo") whose word the speaker said
+        if key is None:
+            note("say_not_spoken")
+            continue
+        oid = icon_for(it.get("draw"), label, drawer)
         seen.add(_fold(label))
         used_say.add(key)
         body.append({"label": label, "oid": oid, "say": said_as.get(key, say), "t": spoken[key]})
+    salvaged = 0
     if len(body) < MIN_ITEMS:
-        return None
+        if not body:
+            note("no_item_survived")
+            return None
+        taken = [title] + [b["label"] for b in body]
+        for w, t in ranked_words(rows, 8, lang, drawer, avoid=taken):
+            if len(body) >= SALVAGE_TO:
+                break
+            k = spoken_key(w, spoken)
+            if k is None or k in used_say or _fold(w) in seen:
+                continue
+            seen.add(_fold(w))
+            used_say.add(k)
+            body.append({"label": _cap(w), "oid": drawer(w), "say": said_as.get(k, w), "t": spoken[k]})
+            salvaged += 1
+        if len(body) < MIN_ITEMS:
+            note("too_few_items")
+            return None
+        note(f"salvaged_{salvaged}")
     body = body[:MAX_ITEMS]
     if sum(1 for b in body if b["oid"]) >= 3:   # a drawing carries its words under it: with three or more of them a board holds four things, or the words run into the pictures
         body = body[:4]
@@ -389,7 +491,7 @@ def checked_board(ans: Any, rows: Sequence[Row], t0: float, lang: str = "") -> O
     for k, b in enumerate(body):
         when[f"k{k + 1}"] = b["t"]
         when[f"k{k + 1}t"] = b["t"]
-    return {"heading": title, "kind": kind, "items": items, "when": when, "n_items": len(body)}
+    return {"heading": title, "kind": kind, "items": items, "when": when, "n_items": len(body), **({"salvaged": salvaged} if salvaged else {})}
 
 
 def ask_boards(parts: Sequence[Dict[str, Any]], rows_by_part: Sequence[Sequence[Row]], language: str, ask: Optional[Ask], screen: Optional[Callable[[str], Any]] = None) -> Tuple[Dict[int, Dict[str, Any]], Dict[str, Any]]:
@@ -422,9 +524,12 @@ def ask_boards(parts: Sequence[Dict[str, Any]], rows_by_part: Sequence[Sequence[
             k = next((i for i, p in enumerate(chunk) if p["n"] == b["n"]), None)
             if k is None or b["n"] in out:
                 continue
-            c = checked_board(b, rows_chunk[k], float(chunk[k]["t0"]), language)
+            notes: List[str] = []
+            c = checked_board(b, rows_chunk[k], float(chunk[k]["t0"]), language, notes=notes)
+            info.setdefault("gates", {})[b["n"]] = sorted(set(notes))   # reason codes only (never the text): why items or the board were dropped, logged by the plan step
             if c is None:
                 continue
+            info["salvaged"] = info.get("salvaged", 0) + (1 if c.get("salvaged") else 0)
             if screen is not None:
                 try:
                     if screen(" ".join([c["heading"]] + [str(it.get("write") or "") for it in c["items"]])):

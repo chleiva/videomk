@@ -35,8 +35,10 @@ _BASE: Dict[str, Tuple[RGB, RGB]] = {
     "violet": ((139, 92, 246), (217, 70, 239)),
     "rose": ((225, 29, 72), (244, 114, 182)),
     "sky": ((14, 165, 233), (99, 102, 241)),
+    "neon": ((0, 238, 255), (255, 72, 222)),          # R366: the neon video's own accent (looks.NEON_COLOURS cyan -> magenta)
+    "night": ((112, 176, 255), (255, 186, 82)),       # R366: the night video's accent (looks.NIGHT_INKS blue -> orange)
 }
-_AUTO = {"midnight": "indigo", "paper": "rose", "sunrise": "amber"}   # 'auto' = the theme's own accent, as before (but with a matching second colour)
+_AUTO = {"midnight": "indigo", "paper": "rose", "sunrise": "amber", "neon": "neon", "night": "night"}   # 'auto' = the theme's own accent, as before (but with a matching second colour)
 
 LEFT, RIGHT = 150, 1770      # content margins (logical px): inside the title-safe area
 HEAD_Y, HEAD_SIZE = 104, 70
@@ -113,7 +115,7 @@ def palette(theme_name: str, accent: str, bg_bottom: RGB, text: RGB, dark: bool)
     at = c1
     toward = WHITE if dark else DARK_INK
     for _ in range(60):
-        if contrast(at, ref) >= 4.8:
+        if contrast(at, ref) >= (7.0 if theme_name == "neon" else 4.8):   # R366: neon inks keep the board's 7:1 (looks.NEON_MIN_CONTRAST)
             break
         at = mix(at, toward, 0.05)
     if dark:
