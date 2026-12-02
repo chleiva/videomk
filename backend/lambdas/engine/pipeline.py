@@ -81,7 +81,7 @@ def make_audio(
     clip_audio_loader: Optional[Callable[[str], Any]] = None,
     recording_source: Optional[Callable[[Dict[str, Any]], str]] = None,
     dub: Optional[Dict[str, Any]] = None,   # R365: the second voice of a recording-led video ({wav, items, keep_original}: engine/recording_dub)
-) -> None:
+) -> Optional[Dict[str, Any]]:
     """Narration (placed per scene) + music (a library recording, if any) + sfx + the person's own clips' sound (ducked under the narration) -> AAC.
     A recording-led timeline (R314): the person's own sound, one continuous cut along the spine, levelled like this mix and nothing added (engine/recording_render.make_audio)."""
     if timeline.get("kind") == "recording":
@@ -89,8 +89,8 @@ def make_audio(
 
         if recording_source is None:
             raise ValueError("a recording timeline needs recording_source")
-        recording_render.make_audio(timeline, out_path, source_of=recording_source, lufs=TARGET_LUFS, music_wav=music_path, music=(timeline.get("recording") or {}).get("music"), dub=dub)
-        return
+        return recording_render.make_audio(timeline, out_path, source_of=recording_source, lufs=TARGET_LUFS, music_wav=music_path, music=(timeline.get("recording") or {}).get("music"), dub=dub,
+                                           voice_polish=(timeline.get("recording") or {}).get("voice_polish"))   # (R378: the info of the audio step is returned: the audio handler reports the voice polish in it)
     duration = float(timeline["duration"])
     with tempfile.TemporaryDirectory() as tmp:
         beats = [

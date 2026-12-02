@@ -13,7 +13,7 @@ import MediaPicker from "./MediaPicker";
 import LookPicker from "./LookPicker";
 import { SettingsSheet } from "./SettingsSheet";
 import type { ExtraRequest } from "../../lib/createV2";
-import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, shortName, tileOf } from "../../lib/createV2";
+import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, polishRequest, polishShown, shortName, tileOf } from "../../lib/createV2";
 import type { SettingsExtra } from "../../lib/createV2";
 import CreateLocked from "./CreateLocked";
 import Shortcuts from "./Shortcuts";
@@ -569,9 +569,12 @@ export default function Composer() {
   const declaredPhotos = shown.filter((i) => i.kind === "photo" && i.status !== "ready" && i.status !== "failed").length;
   const declaredVideos = shown.filter((i) => i.kind === "video" && i.source === "device" && i.status !== "ready" && i.status !== "failed").map((i) => i.duration ?? vcaps?.usedSeconds ?? 15);
   const xr: ExtraRequest = v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {};
-  const editFields: { cutout?: "key" | "person"; layout?: "split" } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}) };   // R364: the typed `cutout` / `layout` (only what the person chose)
+  const polishCtx = { hasVideo: hasVideos, soundOn, available: caps?.voice_polish?.available === true };   // R378: "Polish my voice": free, own recording with its sound only
+  const polishOffered = polishShown(polishCtx);
+  const polishField = polishRequest(extra.polish === true, polishCtx);   // `voice_polish: "on"` only when chosen; the same in the current Create and in the v2 sheet
+  const editFields: { cutout?: "key" | "person"; layout?: "split"; voice_polish?: "on" } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}), ...polishField };   // R364: the typed `cutout` / `layout` (only what the person chose); R378: `voice_polish`
   const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
-  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? ""].join("|");
+  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? ""].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
     qc.ask(quoteBody(quoteInput()));
@@ -613,7 +616,7 @@ export default function Composer() {
   }, [!!f && !!caps, locale, listening, credits, totalPhotos, deckActive, lockedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sending
-  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}) });
+  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField });
   const optionsForCheck = () => (autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
@@ -803,7 +806,7 @@ export default function Composer() {
   const tileNow = looks ? tileOf(pick, looks) : "auto";
   const styleLabel = looks?.sketchStyles && (tileNow === "sketch" || tileNow === "mix") && pick.sketch_style ? looks.sketchStyles.options.find((x) => x.id === pick.sketch_style)?.label ?? null : null;
   const moreCredits = (resolutionOf(c, f.resolution)?.credits_multiplier ?? 1) > 1;
-  const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, colorsChanged: f.look !== "auto" });
+  const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, polish: polishOffered && extra.polish === true, colorsChanged: f.look !== "auto" });
   const chipLength = ready ? lengthLabel(minutes) : pillAuto ? t(pillAuto.key, { length: autoLengthLabel(pillAuto.minutes ?? 0) }) : pv.length;
   const chipIn = { format: forLabel, length: chipLength, look: tileNow === "auto" ? null : t(`cx2.look.${tileNow}`), style: styleLabel };
   const chipBase = chipText(chipParts({ ...chipIn, changed: 0 }, () => ""));
@@ -944,6 +947,7 @@ export default function Composer() {
                         <label className="opt-row" htmlFor="o-captions"><span>{t("create.subtitles")}</span><input id="o-captions" type="checkbox" role="switch" className="vm-switch" checked={f.captions} onChange={(e) => set({ captions: e.target.checked })} /></label>
                         <div className="opt"><label className="opt-row" htmlFor="o-coldopen"><span>{t("create.cold_open")}</span><input id="o-coldopen" type="checkbox" role="switch" className="vm-switch" checked={f.coldOpen === true} onChange={(e) => set({ coldOpen: e.target.checked })} aria-describedby="o-coldopen-hint" /></label><p className="hint" id="o-coldopen-hint">{t("create.cold_open_hint")}</p></div>
                         {hasVideos && <div className="opt"><label className="opt-row" htmlFor="o-sound"><span>{t("cx.opt.sound")}</span><input id="o-sound" type="checkbox" role="switch" className="vm-switch" checked={soundOn} onChange={(e) => changeSound(e.target.checked)} /></label><p className="hint">{t("cx.opt.sound_help")}</p></div>}
+                        {polishOffered && <div className="opt" data-testid="polish-row"><label className="opt-row" htmlFor="o-polish"><span>{t("cx.opt.polish")}</span><input id="o-polish" type="checkbox" role="switch" className="vm-switch" checked={extra.polish === true} onChange={(e) => setExtra((x) => ({ ...x, polish: e.target.checked }))} aria-describedby="o-polish-h" /></label><p className="hint" id="o-polish-h">{t("cx.opt.polish_help")}</p></div>}
                         {c.languages.length > 0 && <label className="opt-row" htmlFor="o-lang"><span>{t("create.narration")}</span><select id="o-lang" className="field field-inline" value={f.language} onChange={(e) => set({ language: e.target.value })}><option value="auto">{t("create.lang_auto")}</option>{c.languages.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>}
                         {looks && !colorsApply(pick, looks) && <p className="hint" data-testid="colors-note">{t("create.note_whiteboard")}</p>}{/* R197: Colors are not on the sheet for a look drawn on paper; one quiet line says why */}
                         {looks && colorsApply(pick, looks) && <div className="opt"><p className="label">{t("create.colors")}</p><Segmented label={t("create.colors")} value={f.look} options={LOOKS.map((l) => ({ id: l, label: lookLabel(l) }))} onChange={(v) => set({ look: v })} /></div>}
@@ -1027,7 +1031,7 @@ export default function Composer() {
           looks={looks} choice={pick} onChoice={choosePick} isExperimental={(l) => isExperimental(l, c.experimental)} cutoutExperimental={(id) => isCutoutExperimental(id, c.experimental)}
           lookWhy={(st) => t(st === "photos" ? "cx2.look.why_photos" : st === "deck" ? "cx2.look.why_deck" : "cx2.look.why_locked")}
           colors={!looks || colorsApply(pick, looks) ? { title: t("create.colors"), value: f.look, options: LOOKS.map((l) => ({ id: l, label: lookLabel(l) })), onChange: (v) => set({ look: v as Form["look"] }) } : null}
-          hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} extra={extra} onExtra={(patch) => setExtra((x) => ({ ...x, ...patch }))}
+          hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} polishOffered={polishOffered} extra={extra} onExtra={(patch) => setExtra((x) => ({ ...x, ...patch }))}
           formats={[...c.platforms.map((pl) => ({ id: pl.id, label: pl.id === "other" ? t("create.other_platform") : shortName(pl.label), aspect: pl.aspect, checked: f.platform === pl.id && !onShape })), ...extraShapes.map((a) => ({ id: `shape:${a.id}`, label: a.label, aspect: a.id, checked: onShape && f.aspect === a.id }))]}
           onFormat={(id) => (id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)))}
           lengths={lengthItems.map((it) => ({ id: it.id, label: typeof it.label === "string" ? it.label : String(it.id), checked: !!it.checked, disabled: "disabled" in it ? it.disabled : undefined, detail: "detail" in it ? it.detail : undefined }))}

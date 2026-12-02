@@ -151,6 +151,8 @@ def recording_timeline(event: Dict[str, Any], plan: Dict[str, Any]) -> Dict[str,
     tl["chapters"] = [{"start": float(c["start"]), "title": str(c["title"])} for c in (lay.get("chapters") or []) if isinstance(c, dict) and c.get("title") is not None and c.get("start") is not None]   # R333: the share text's chapter list (finalize writes it)
     if isinstance(lay.get("music"), dict) and lay["music"].get("track"):   # R333: a quiet bed from the music library under the person's voice (the audio step mixes it)
         tl["recording"]["music"] = {k: lay["music"][k] for k in ("track", "level_db", "duck_db", "fade_in_s", "fade_out_s") if k in lay["music"]}
+    if isinstance(lay.get("voice_polish"), dict) and lay["voice_polish"].get("on") is True:   # R378: "Polish my voice": the audio step cleans and evens the person's own sound (sound only: no picture chunk reads it, so no chunk hash changes)
+        tl["recording"]["voice_polish"] = {"on": True}
     tl["sources"] = []   # the web sources of the description's credits (a beat plan's `sources`); a recording plan's `sources` are its recordings and live in tl["recording"]
     tl["description"] = plan.get("description", "")
     logging.info("RECORDING_TIMELINE video=%s seconds=%.2f chunks=%s pages=%s fit=%s hdr=%s probed=%s", video_id, tl["duration"], len(tl["scenes"]), len(tl["recording"]["captions"]["pages"]),

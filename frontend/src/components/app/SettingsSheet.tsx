@@ -23,7 +23,7 @@ export interface SettingsSheetProps {
   looks?: LooksCaps; choice: LookChoice; onChoice: (c: LookChoice) => void; isExperimental: (look: string) => boolean; cutoutExperimental: (id: string) => boolean; lookWhy: (state: "locked" | "photos" | "deck") => string;
   colors?: { value: string; options: { id: string; label: string }[]; onChange: (v: string) => void; title: string } | null;
   // Your recording
-  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
+  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
   // Size and length
   formats: ChoiceItem[]; onFormat: (id: string) => void; lengths: ChoiceItem[]; onLength: (id: string) => void; sizeNote?: string | null;
   // Sound
@@ -256,6 +256,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
               <Segmented<Music> label={t("cx2.sound.music")} value={p.extra.music} onChange={(v) => p.onExtra({ music: v })}
                 options={[{ id: "auto", label: t("cx2.sound.music_auto") }, { id: "off", label: t("cx2.sound.music_off") }]} />
             </div>
+            {p.polishOffered && <div data-testid="polish-row"><Switch id="vs-polish" label={t("cx2.sound.polish")} on={p.extra.polish === true} onChange={(v) => p.onExtra({ polish: v })} hint={t("cx2.sound.polish_hint")} /></div>}
           </section>
 
           {/* ---------------------------------------------------------------- Extras */}

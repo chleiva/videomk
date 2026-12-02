@@ -241,3 +241,11 @@ describe("first video starters (R196)", () => {
     expect(parseCapabilities({ aspects: caps.aspects, resolutions: caps.resolutions, lengths: caps.lengths, first_video: "yes" })!.first_video).toBeUndefined();
   });
 });
+
+describe("capabilities.voice_polish (R378)", () => {
+  it("is offered only when the server says available; anything else is not offered, never an error", async () => {
+    const { parseVoicePolishCaps } = await import("./create");
+    expect(parseVoicePolishCaps({ param: "voice_polish", available: true, free: true })).toEqual({ available: true });
+    for (const bad of [undefined, null, {}, { available: false }, { available: "yes" }, "on", 1]) expect(parseVoicePolishCaps(bad)).toBeUndefined();
+  });
+});

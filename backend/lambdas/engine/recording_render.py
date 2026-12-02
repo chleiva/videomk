@@ -1006,7 +1006,7 @@ def mix_music(voice_wav: str, music_wav: str, music: Dict[str, Any], duration: f
 
 
 def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[str, Any]], str], lufs: Optional[float] = None, tmp: Optional[str] = None, music_wav: Optional[str] = None,
-               music: Optional[Dict[str, Any]] = None, dub: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+               music: Optional[Dict[str, Any]] = None, dub: Optional[Dict[str, Any]] = None, voice_polish: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The sound of a recording-led video -> AAC (44.1 kHz stereo, 192 kbit/s: the final mix's own format). One continuous cut of the source along the spine, then the final mix's
     levelling (same loudness target and true peak, `media.loudness_filter`) applied as ONE constant gain when the measured numbers allow it, the same limiter, and nothing else: no
     narration, no music, no ducking, no fade where two render chunks meet. A source without sound gives silence of the right length. `source_of(source)` -> where ffmpeg reads it."""
@@ -1015,6 +1015,7 @@ def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[s
     lufs = pipeline.TARGET_LUFS if lufs is None else float(lufs)
     rec = tl.get("recording") or {}
     spine, sources = rec.get("spine") or [], rec.get("sources") or {}
+    voice_polish = voice_polish if voice_polish is not None else rec.get("voice_polish")   # R378
     duration = float(tl["duration"])
     own = tmp is None
     work = tempfile.mkdtemp(prefix="recaud_") if own else tmp
@@ -1047,6 +1048,14 @@ def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[s
             mixed = os.path.join(work, "cut_all.wav")
             _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *[x for c in cuts for x in ("-i", c)], "-filter_complex",
                  "".join(f"[{i}:a]" for i in range(len(cuts))) + f"amix=inputs={len(cuts)}:duration=longest:normalize=0[a]", "-map", "[a]", "-c:a", "pcm_s16le", mixed], 180, "recording audio sum")
+        vp_limit = 0.95
+        if isinstance(voice_polish, dict) and voice_polish.get("on") is True:   # R378: "Polish my voice": the person's own sound is cleaned and evened BEFORE the levelling below (engine/voice_polish.py): one pass over the whole cut, so there is one gain and no step where chunks meet; any trouble = the unpolished cut and a reason
+            from . import voice_polish as vp
+            polished, got = vp.polish_or_none(mixed, os.path.join(work, "polished.wav"), duration, media.ffmpeg_bin())
+            info.update(got)
+            if polished:
+                mixed = polished
+                vp_limit = vp.PEAK_LIMIT
         measured = measure_loudness(mixed, lufs)
         chain: List[str] = []
         edge = min(0.03, duration / 4)
@@ -1060,7 +1069,7 @@ def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[s
             info["levelled"] = "one_pass"
         else:
             info["input_lufs"] = round(measured["input_i"], 1)
-        chain.append(f"alimiter=limit=0.95,atrim=0:{duration:.3f}")
+        chain.append(f"alimiter=limit={vp_limit:g}" + (":level=disabled" if vp_limit != 0.95 else "") + f",atrim=0:{duration:.3f}")   # (R378: a polished voice is limited at -1.7 dBFS WITHOUT the filter's auto level, which would bring the peak back up to full scale; every other video keeps the filter exactly as it was)
         dub_on = bool(dub and dub.get("wav") and info["levelled"] != "none")   # R365: the second voice (a track already placed on the timeline: engine/recording_dub), mixed over the levelled original, which is ducked under it
         music_on = bool(music_wav and music and duration >= 8.0 and info["levelled"] != "none")
         if dub_on or music_on:   # R333: the voice is levelled first; the bed is added under it and the voice is not touched again (R365: the new voice is added first, the bed goes under both)

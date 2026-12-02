@@ -286,7 +286,7 @@ def edit_route(edit: Any, facts: Facts, options: Dict[str, Any], cfg: Dict[str, 
     if options.get("cold_open") is True:   # R333: the Create form's switch is the typed `cold_open: true` of the request
         e = {**e, "cold_open": True}
     r = edit_intent.resolve(e, {"length_s": fixed_s, "captions": options.get("captions", True), "deck": options.get("deck"), "first_video": first_video,
-                                "dub": cfg.get("dub_enabled", False) is True, "director": cfg.get("edit_director", True) is True, "director_cutaways": cfg.get("edit_director_cutaways", True) is True}, media)   # R333: the plans knobs
+                                "dub": cfg.get("dub_enabled", False) is True, "polish": cfg.get("voice_polish_enabled", plans.KNOBS["voice_polish_enabled"][0]) is True, "director": cfg.get("edit_director", True) is True, "director_cutaways": cfg.get("edit_director_cutaways", True) is True}, media)   # R333: the plans knobs
     return add_dub(add_cutout(add_supplement(r), cfg), cfg)
 
 
@@ -397,6 +397,7 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     extra_scenes = 0
     cutout_ref = 0
     dub_ref = 0
+    route = None
     fields_key = ""
     fields_note = None
     try:   # R314: a request that keeps the person's recording as the video is as long as the recording. The quote makes no model call: it uses the reading the request check kept for these words (common/edit_memo), if any
@@ -470,6 +471,9 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     if dub_ref:   # R365: the second voice, its own line (returned when it cannot be made)
         out["edit_dub"] = {"credits": dub_ledger(dub_ref, int(result["scale"])), "language": (route.get("dub") or {}).get("language"), "per_minute_reference": float(cfg.get("dub_credits_per_minute", plans.KNOBS["dub_credits_per_minute"][0])),
                            "refund_if_unavailable": True, "experimental": cfg.get("dub_experimental", True) is True}
+    if choice.get("voice_polish") == "on" or choice.get("voice_polish_tighten") == "on":   # R378: free (no credits, no price change); says whether the route really makes them (only a video that keeps the person's recording has a voice to polish)
+        out["voice_polish"] = {"requested": choice.get("voice_polish") == "on", "applied": bool(route and route.get("polish") is True), "credits": 0,
+                               **({"tighten_applied": bool(route and (route.get("trim") or {}).get("mode") == "clean" and (route.get("trim") or {}).get("fillers") is True)} if choice.get("voice_polish_tighten") == "on" else {})}
     if extra_scenes:   # R333: the quote shows the base and the extra-scenes line apart
         out["edit_extra_scenes"] = {"credits": extra_scenes, "base_credits": int(result["credits"]) - extra_scenes * int(result["scale"]), "refund_if_none": True}
     out.update(route_out)   # R314: `edit_route` {route, note?} and the server's line `edit_note`, only for a request that asks to keep the person's recording (released apps ignore both)

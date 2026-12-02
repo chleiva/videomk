@@ -167,3 +167,24 @@ describe("settings sheet: Spanish and accessibility", () => {
   });
   it("no credit number anywhere on the sheet", () => { expect(sheet({ hasVideo: true, choice: pick("mix") })).not.toMatch(/\b\d+ credits?\b/i); });
 });
+
+describe("settings sheet: Polish my voice (R378)", () => {
+  it("is in Sound, only when the video includes the person's own recording (polishOffered), with one short line", () => {
+    const m = sheet({ hasVideo: true, polishOffered: true });
+    const sound = m.slice(m.indexOf('id="vs-sec-sound"'), m.indexOf('id="vs-sec-extras"'));
+    expect(sound).toContain('data-testid="polish-row"'); expect(sound).toContain("Polish my voice"); expect(sound).toContain("Cleaner, even, broadcast-level sound");
+    expect(sound).toMatch(/id="vs-polish"[^>]*role="switch"/); expect(sound).toMatch(/for="vs-polish"/); expect(sound).toContain('aria-describedby="vs-polish-h"');
+    expect(sound.indexOf("music-row")).toBeLessThan(sound.indexOf("polish-row"));
+  });
+  it("is absent without a video, without the server flag, or when the sound is not kept", () => {
+    expect(sheet()).not.toContain("polish-row");
+    expect(sheet({ hasVideo: true })).not.toContain("polish-row");
+    expect(sheet({ hasVideo: true, polishOffered: false })).not.toContain("Polish my voice");
+  });
+  it("reflects the choice and reads in Spanish", () => {
+    expect(sheet({ hasVideo: true, polishOffered: true, extra: { ...DEFAULT_EXTRA, polish: true } })).toMatch(/id="vs-polish"[^>]*checked=""/);
+    expect(sheet({ hasVideo: true, polishOffered: true })).not.toMatch(/id="vs-polish"[^>]*checked=""/);
+    const m = sheet({ t: es, hasVideo: true, polishOffered: true });
+    expect(m).toContain("Mejorar mi voz"); expect(m).toContain("Sonido más limpio, parejo y de nivel profesional");
+  });
+});
