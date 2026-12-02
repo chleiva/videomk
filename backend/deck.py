@@ -13,6 +13,17 @@ from constructs import Construct
 
 import stage_names
 
+# Every Lambda that decides whether a template is available (common/templates.stage_missing: capabilities, the launcher incl. the quote, the request check/brief) reads this flag.
+# ONE list, ONE helper: backend_stack applies it to the brief function too (the test in tests/test_deck_cdk.py fails if one is missing).
+DECKS_FLAG = {"DECKS_ENABLED": "1"}
+
+
+def enable_decks_flag(*fns: Any) -> None:
+    for fn in fns:
+        if fn is not None:
+            for k, v in DECKS_FLAG.items():
+                fn.add_environment(k, v)
+
 
 class DeckToVideo(Construct):
     def __init__(self, scope: Construct, construct_id: str, *, make_fn: Callable[..., _lambda.Function], assets_bucket: str, usage_table: Any, plan_fn: _lambda.Function,
@@ -44,8 +55,7 @@ class DeckToVideo(Construct):
         self.prep_fn.grant_invoke(decks_fn)
 
         plan_fn.add_environment("DECK_TO_VIDEO", "1")
-        for fn in (launcher_fn, plan_fn) + ((capabilities_fn,) if capabilities_fn is not None else ()):
-            fn.add_environment("DECKS_ENABLED", "1")
+        enable_decks_flag(launcher_fn, plan_fn, capabilities_fn)
         launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[decks_objects]))   # the status file of the deck being used
 
         decks = user_resource.add_resource("decks")
