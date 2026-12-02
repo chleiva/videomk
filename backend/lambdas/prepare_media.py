@@ -152,6 +152,12 @@ def _reason_for(exc: BaseException) -> str:
     return UNAVAILABLE
 
 
+def deferred_by_cap(exc: BaseException) -> Dict[str, Any]:
+    """R397: a clip left out because the ACCOUNT's own daily upload allowance is spent (not the plan's clip count, not the global ceiling): `{"deferred": "upload_daily_limit"}`, else {}.
+    The reason stays `limit` (the word released apps know); the video is made from what was read (no hard stop), the file stays in My media and is read at its next use, after 00:00 UTC."""
+    return {"deferred": V.DAILY_LIMIT_CODE} if isinstance(exc, V.Refused) and getattr(exc.error, "code", "") == V.DAILY_LIMIT_CODE else {}
+
+
 def _start_one(user: str, e: Dict[str, Any], loc: str) -> Dict[str, Any]:
     out = {"id": e["id"], "start": e.get("start", 0.0), "sound": bool(e.get("sound"))}
     try:
@@ -160,7 +166,7 @@ def _start_one(user: str, e: Dict[str, Any], loc: str) -> Dict[str, Any]:
     except Exception as exc:   # noqa: BLE001 - one clip never stops the others: it is left out with its reason
         if not isinstance(exc, (V.Refused, V.Paused, prepare.Failure)):
             logger.exception("PREPARE_MEDIA_START_FAILED")
-        return {**out, "s": "skip", "reason": _reason_for(exc)}
+        return {**out, "s": "skip", "reason": _reason_for(exc), **deferred_by_cap(exc)}
     if V.usable(rec):
         return {**out, "s": "ready", "clip": cid}
     if rec and rec.get("status") in (V.REJECTED, V.FAILED):
@@ -204,7 +210,7 @@ def check_step(state: Dict[str, Any], loc: str = "en") -> Dict[str, Any]:
 def finish(state: Dict[str, Any], entries: List[Dict[str, Any]], user: str, video_id: str, loc: str) -> Dict[str, Any]:
     import sf_launcher as sl   # the launcher's own copy of the clips into the video's assets (imported here: the launcher imports this module)
 
-    skipped = [{"id": e["id"], "reason": e["reason"]} for e in entries if e["s"] == "skip"]
+    skipped = [{"id": e["id"], "reason": e["reason"], **({"deferred": e["deferred"]} if e.get("deferred") else {})} for e in entries if e["s"] == "skip"]
     if skipped and not SKIP_UNPREPARED_CLIPS:
         raise ClipNotPrepared(",".join(s["reason"] for s in skipped))
     ids = list(dict.fromkeys(list(state.get("video_assets") or []) + [e["clip"] for e in entries if e["s"] == "ready"]))

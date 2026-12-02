@@ -6,6 +6,7 @@ The path user must be the signed-in user, like every other route.
 from typing import Any, Dict
 
 import logging
+import os
 import time
 
 from common import ai_consent, consents, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, music_choice, edit_fields, templates, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
@@ -33,6 +34,7 @@ def add_plan(body: Dict[str, Any], user: str, event: Dict[str, Any], loc: str) -
                             "locked": [x for x in w["plan"]["locked"] if x["feature"] == "length"]})
     body["video_recovery"] = recovery.capabilities()   # "Try again from where it stopped" (docs/VIDEO_RECOVERY_2026-11-29.md): {"available", "max_resumes"}
     body["video_upload"] = vidup.capabilities(user, limits)   # the person's own video clips (docs/VIDEO_UPLOAD_2026-11-28.md): show "Add a video" when `available`
+    body["upload_allowance"] = vidup.allowance(user) if os.environ.get("VIDUP_BUCKET") else None   # R397: {cap_usd, used_usd, resets_at} of the account's daily video-reading allowance (null = no cap); apps ignore it for now
     body["dictation"] = dictation.capabilities(user, limits)   # paid "Better dictation": show it when `available`, explain with `premium`/`requires_plan`/`paused` (docs/CREATE_API.md "Paid dictation")
     body["long_video"] = long_video(w["plan"]["id"], bool(w["unlimited"]))   # R222: long-video summaries (docs/LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md section 7): show the entry point when `available`; new optional field
     body["plan_max_photos"] = min(int(body.get("max_photos") or limits["photos_per_video"]), limits["photos_per_video"])

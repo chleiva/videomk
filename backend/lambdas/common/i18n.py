@@ -114,6 +114,9 @@ EN: Dict[str, str] = {
     "deck.err.deck_too_large": "This file is too large. Decks can be up to {max_mb} MB.",
     "deck.err.deck_too_many_slides": "This deck has too many slides. The limit is {max_slides}.",
     "deck.err.deck_unsupported": "We can only use PowerPoint (.pptx) and PDF files.",
+    "deck.fidelity.warn_font": "This deck may not look exactly like PowerPoint (font {font} is missing). For the exact look export it as PDF from PowerPoint and upload that. Animations are not included.",
+    "deck.fidelity.warn": "This deck may not look exactly like PowerPoint. For the exact look export it as PDF from PowerPoint and upload that. Animations are not included.",
+    "deck.fidelity.pdf_tip": "Tip: for the exact look, export your deck as PDF from PowerPoint and upload that. A PDF may lose speaker notes and structure.",
     "deck.err.deck_corrupt": "We couldn't read this file. It may be damaged. Try saving it again as .pptx or PDF.",
     "deck.err.deck_encrypted": "This file is password protected or in the old .ppt format. Save it as .pptx or PDF without a password and try again.",
     "deck.err.deck_macro": "This file contains macros or embedded programs, which we don't accept. Save a copy without them.",
@@ -176,6 +179,8 @@ EN: Dict[str, str] = {
     "plan.video_upload.top": "Video clips are not available right now.",
     "vidup.quota": "You have added today's video clips. {plan_name} allows more. They come back tomorrow.",
     "vidup.quota.top": "You have added today's video clips. They come back tomorrow.",
+    "vidup.daily_limit": "Daily video upload limit reached. It resets at 00:00 UTC. Your videos are saved and will be read tomorrow.",
+    "vidup.daily_limit.create": "Daily video upload limit reached, so {n, plural, one {1 video was} other {# videos were}} not read for this video. It resets at 00:00 UTC. Your videos are saved.",
     "vidup.paused": "Adding video clips is paused for a while. Photos still work.",
     "vidup.too_big": "This clip is still too large after trimming (the limit is {max} MB). Try a shorter or lower-resolution clip.",
     "vidup.bad_file": "We could not use that video. Try another one, or record it again.",
@@ -426,6 +431,7 @@ EN: Dict[str, str] = {
     "rec.note.cutout_not_made": "The cut-out of the person could not be made, so your video uses the plain panel and the credits for the cut-out were returned.",   # R374
     "cap.voice_polish.title": "Polish my voice", "cap.voice_polish.note": "Cleaner, even, broadcast-level sound",   # R378
     "cap.voice_polish.tighten_title": "Tighten pauses and fillers", "cap.voice_polish.tighten_note": "Cuts the ums, ehs and long pauses; changes what is said, so it is off unless you ask",
+    "cap.soften.title": "Soften skin", "cap.soften.note": "Gentle skin smoothing, natural look",   # R392
     "cap.dub.title": "Second voice", "cap.dub.note": "Needs your own video; costs extra credits",   # R365
     "rec.note.dub_not_made": "The second voice could not be made, so your own voice stays and the credits for it were returned.",   # R365
     "cap.cutout.title": "Person cut-out", "cap.cutout.note": "Needs your own video and the side-by-side layout; costs extra credits", "cap.cutout.key": "Key", "cap.cutout.key_note": "For a green or blue screen behind you", "cap.cutout.person": "Person", "cap.cutout.person_note": "Cuts you out of any background", "cap.cutout.off": "Off", "cap.cutout.off_note": "Your video as it is",
@@ -597,6 +603,9 @@ ES: Dict[str, str] = {
     "deck.err.deck_too_large": "Este archivo es demasiado grande. Las presentaciones pueden pesar hasta {max_mb} MB.",
     "deck.err.deck_too_many_slides": "Esta presentación tiene demasiadas diapositivas. El límite es {max_slides}.",
     "deck.err.deck_unsupported": "Solo podemos usar archivos de PowerPoint (.pptx) y PDF.",
+    "deck.fidelity.warn_font": "Es posible que esta presentación no se vea exactamente como en PowerPoint (falta la fuente {font}). Para el aspecto exacto, expórtala como PDF desde PowerPoint y sube ese archivo. Las animaciones no se incluyen.",
+    "deck.fidelity.warn": "Es posible que esta presentación no se vea exactamente como en PowerPoint. Para el aspecto exacto, expórtala como PDF desde PowerPoint y sube ese archivo. Las animaciones no se incluyen.",
+    "deck.fidelity.pdf_tip": "Consejo: para el aspecto exacto, exporta tu presentación como PDF desde PowerPoint y sube ese archivo. Un PDF puede perder las notas del orador y la estructura.",
     "deck.err.deck_corrupt": "No pudimos leer este archivo. Puede estar dañado. Prueba a guardarlo de nuevo como .pptx o PDF.",
     "deck.err.deck_encrypted": "Este archivo tiene contraseña o está en el formato antiguo .ppt. Guárdalo como .pptx o PDF sin contraseña e inténtalo de nuevo.",
     "deck.err.deck_macro": "Este archivo contiene macros o programas incrustados, que no aceptamos. Guarda una copia sin ellos.",
@@ -659,6 +668,8 @@ ES: Dict[str, str] = {
     "plan.video_upload.top": "Los clips de video no están disponibles ahora.",
     "vidup.quota": "Ya agregaste los clips de video de hoy. {plan_name} permite más. Vuelven mañana.",
     "vidup.quota.top": "Ya agregaste los clips de video de hoy. Vuelven mañana.",
+    "vidup.daily_limit": "Límite diario de subida de videos alcanzado. Se reinicia a las 00:00 UTC. Tus videos están guardados y se leerán mañana.",
+    "vidup.daily_limit.create": "Límite diario de subida de videos alcanzado, así que {n, plural, one {1 video no se leyó} other {# videos no se leyeron}} para este video. Se reinicia a las 00:00 UTC. Tus videos están guardados.",
     "vidup.paused": "Agregar clips de video está en pausa por un rato. Las fotos siguen funcionando.",
     "vidup.too_big": "Este clip sigue siendo demasiado grande después de recortarlo (el límite es de {max} MB). Prueba con uno más corto o de menor resolución.",
     "vidup.bad_file": "No pudimos usar ese video. Prueba con otro, o grábalo de nuevo.",
@@ -901,6 +912,7 @@ ES: Dict[str, str] = {
     "rec.note.cutout_not_made": "No se pudo hacer el recorte de la persona, así que tu video usa el panel normal y se devolvieron los créditos del recorte.",   # R374
     "cap.voice_polish.title": "Mejorar mi voz", "cap.voice_polish.note": "Sonido más limpio, parejo y de nivel profesional",   # R378
     "cap.voice_polish.tighten_title": "Quitar muletillas y pausas largas", "cap.voice_polish.tighten_note": "Corta los eh, mm y las pausas largas; cambia lo que se dice, así que está apagado salvo que lo pidas",
+    "cap.soften.title": "Suavizar piel", "cap.soften.note": "Suavizado discreto, aspecto natural",   # R392
     "cap.dub.title": "Segunda voz", "cap.dub.note": "Necesita tu propio vídeo; cuesta créditos extra",   # R365
     "rec.note.dub_not_made": "No se pudo hacer la segunda voz, así que se queda tu propia voz y se devolvieron los créditos de la segunda voz.",   # R365
     "cap.cutout.title": "Recorte de la persona", "cap.cutout.note": "Necesita tu propio vídeo y el diseño lado a lado; cuesta créditos extra", "cap.cutout.key": "Croma", "cap.cutout.key_note": "Para una pantalla verde o azul detrás de ti", "cap.cutout.person": "Persona", "cap.cutout.person_note": "Te recorta de cualquier fondo", "cap.cutout.off": "Sin recorte", "cap.cutout.off_note": "Tu vídeo tal como está",

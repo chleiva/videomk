@@ -23,7 +23,7 @@ export interface SettingsSheetProps {
   looks?: LooksCaps; choice: LookChoice; onChoice: (c: LookChoice) => void; isExperimental: (look: string) => boolean; cutoutExperimental: (id: string) => boolean; lookWhy: (state: "locked" | "photos" | "deck") => string;
   colors?: { value: string; options: { id: string; label: string }[]; onChange: (v: string) => void; title: string } | null;
   // Your recording
-  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; tightenOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
+  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; tightenOffered?: boolean; softenOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
   // Size and length
   formats: ChoiceItem[]; onFormat: (id: string) => void; lengths: ChoiceItem[]; onLength: (id: string) => void; sizeNote?: string | null;
   // Sound
@@ -36,10 +36,10 @@ export interface SettingsSheetProps {
   top?: ReactNode; jumpTo?: string;
 }
 
-function Switch({ id, label, on, onChange, hint, disabled, badge }: { id: string; label: string; on: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean; badge?: string }) {
+function Switch({ id, label, on, onChange, hint, disabled, badge, tag }: { id: string; label: string; on: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean; badge?: string; tag?: string }) {
   return (
     <div className="opt">
-      <label className="opt-row" htmlFor={id}><span>{label}{badge && <small className="vs-exp">{badge}</small>}</span><input id={id} type="checkbox" role="switch" className="vm-switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-describedby={hint ? `${id}-h` : undefined} /></label>
+      <label className="opt-row" htmlFor={id}><span>{label}{badge && <small className="vs-exp">{badge}</small>}{tag && <> <em className="vs-tag">{tag}</em></>}</span><input id={id} type="checkbox" role="switch" className="vm-switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-describedby={hint ? `${id}-h` : undefined} /></label>
       {hint && <p className="hint" id={`${id}-h`}>{hint}</p>}
     </div>
   );
@@ -214,6 +214,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
             <section id="vs-sec-recording" className="vs-sec" aria-labelledby="vs-h-rec" data-testid="recording">
               <h3 id="vs-h-rec" className="vs-h" tabIndex={-1}>{t("cx2.sec.recording")}</h3>
               <Switch id="vs-sound" label={t("cx2.rec.sound")} on={p.soundOn} onChange={p.onSound} />
+              {p.softenOffered && <div data-testid="soften-row"><Switch id="vs-soften" label={t("cx2.rec.soften")} tag={t("cx2.look.experimental")} on={p.extra.soften === true} onChange={(v) => p.onExtra({ soften: v })} hint={t("cx2.rec.soften_hint")} /></div>}
               {cutShown && (
                 <div className="vs-fs" data-testid="cutout">
                   <p className="label" id="vs-cut-l">{t("cx2.cut.title")}</p>

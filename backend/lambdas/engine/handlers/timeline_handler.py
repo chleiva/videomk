@@ -167,6 +167,8 @@ def recording_timeline(event: Dict[str, Any], plan: Dict[str, Any]) -> Dict[str,
         tl["recording"]["music"] = {k: lay["music"][k] for k in ("track", "level_db", "duck_db", "fade_in_s", "fade_out_s") if k in lay["music"]}
     if isinstance(lay.get("voice_polish"), dict) and lay["voice_polish"].get("on") is True:   # R378: "Polish my voice": the audio step cleans and evens the person's own sound (sound only: no picture chunk reads it, so no chunk hash changes)
         tl["recording"]["voice_polish"] = {"on": True}
+    if isinstance(lay.get("soften"), dict) and lay["soften"].get("on") is True:   # R392: "Soften skin": the picture step softens the skin of the recording (part of the chunk's hash: a key only when on)
+        tl["recording"]["soften"] = {"on": True, "strength": "natural"}
     tl["sources"] = []   # the web sources of the description's credits (a beat plan's `sources`); a recording plan's `sources` are its recordings and live in tl["recording"]
     tl["description"] = plan.get("description", "")
     logging.info("RECORDING_TIMELINE video=%s seconds=%.2f chunks=%s pages=%s fit=%s hdr=%s probed=%s", video_id, tl["duration"], len(tl["scenes"]), len(tl["recording"]["captions"]["pages"]),

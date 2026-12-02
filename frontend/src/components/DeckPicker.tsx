@@ -2,7 +2,7 @@
 // The journey lives in useDeck (state machine in lib/deck.ts). The File is held in memory for a retry and dropped on reset or close: nothing about it is logged or stored.
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Icon, Spinner, CostLine } from "./ui";
-import { acceptAttr, checkFile, deckReducer, getDeck, pollDelayMs, pollExpired, problemFor, processDeck, requestSlot, uploadToSlot } from "../lib/deck";
+import { acceptAttr, checkFile, deckReducer, fidelityNote, getDeck, pollDelayMs, pollExpired, problemFor, processDeck, requestSlot, uploadToSlot } from "../lib/deck";
 import type { DeckCaps, DeckState } from "../lib/deck";
 import { lengthLabel } from "../lib/create";
 import { useLocale } from "../lib/useLocale";
@@ -24,7 +24,7 @@ export function useDeck(caps: DeckCaps | undefined) {
       const r = await getDeck(id);
       if (run.current !== my) return;
       if (!r.ok) { dispatch({ t: "failed", code: r.code, message: r.message }); return; }
-      if (r.value.status === "ready") { dispatch({ t: "ready", info: { slides: r.value.slides, suggested_minutes: r.value.suggested_minutes, suggested_credits: r.value.suggested_credits } }); return; }
+      if (r.value.status === "ready") { dispatch({ t: "ready", info: { slides: r.value.slides, suggested_minutes: r.value.suggested_minutes, suggested_credits: r.value.suggested_credits, fidelity: r.value.fidelity } }); return; }
       if (r.value.status === "failed") { dispatch({ t: "failed", code: r.value.code, message: r.value.message }); return; }
     }
   }, []);
@@ -111,6 +111,7 @@ export default function DeckPicker({ caps, deck }: { caps: DeckCaps; deck: Retur
   }
   if (state.k === "ready") {
     const len = lengthLabel(state.suggested_minutes);
+    const note = fidelityNote(state.fidelity);
     return (
       <section className="deck" aria-label={t("deck.add_title")}>
         <div className="deck-card" ref={status} tabIndex={-1} role="status">
@@ -119,6 +120,7 @@ export default function DeckPicker({ caps, deck }: { caps: DeckCaps; deck: Retur
           <p className="font-semibold">{t("deck.summary", { slides: t("deck.slides", { n: state.slides }), length: len })}</p>
           <CostLine credits={state.suggested_credits} />
           <p className="muted">{t("deck.promise")}</p>
+          {note && <p className="caption deck-fidelity" role="note">{t(note.key, note.params)}</p>}
           <div className="deck-actions">
             <button type="button" className="btn btn-line btn-sm" onClick={choose}>{t("deck.change_file")}</button>
             <button type="button" className="btn btn-line btn-sm" onClick={cancel}>{t("deck.remove")}</button>
@@ -155,6 +157,7 @@ export default function DeckPicker({ caps, deck }: { caps: DeckCaps; deck: Retur
         <p className="muted">{t("deck.add_sub")}</p>
         <button type="button" className="btn btn-tonal btn-sm" onClick={choose}>{t("deck.choose")}</button>
         <p id="deck-limits" className="caption">{limits}</p>
+        {caps.formats.includes("pptx") && <p className="caption deck-tip">{t("deck.fidelity.pdf_tip")}</p>}
       </div>
       {hidden}
     </section>

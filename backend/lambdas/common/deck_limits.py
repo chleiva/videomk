@@ -41,3 +41,15 @@ def auto_minutes(n_slides: int, roles: Optional[Sequence[str]] = None) -> float:
 
 def limits() -> Dict[str, Any]:
     return {"max_mb": MAX_MB, "max_slides": MAX_SLIDES, "formats": list(FORMATS)}
+
+
+_FONT_SAFE = re.compile(r"[^A-Za-z0-9 .\-_&]")
+
+
+def clean_fidelity(raw: Any) -> Dict[str, Any]:
+    """The `fidelity` object of status.json as the API answers it: {warn, fonts_missing[<=3 names], slides_at_risk[<=60 numbers], animations}. status.json is written by the
+    converter, but the API still treats it as data: types, lengths and characters are forced; anything else gives the quiet default (no warning)."""
+    r = raw if isinstance(raw, dict) else {}
+    fonts = [_FONT_SAFE.sub("", f).strip()[:40] for f in (r.get("fonts_missing") if isinstance(r.get("fonts_missing"), list) else []) if isinstance(f, str)]
+    slides = [int(n) for n in (r.get("slides_at_risk") if isinstance(r.get("slides_at_risk"), list) else []) if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 500]
+    return {"warn": r.get("warn") is True, "fonts_missing": [f for f in fonts if f][:3], "slides_at_risk": slides[:60], "animations": r.get("animations") is True}

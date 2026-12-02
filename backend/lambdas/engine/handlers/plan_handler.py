@@ -391,6 +391,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     plan["layers"].update(edit_finish.layers_of(route))
     if route.get("polish") is True:   # R378: "Polish my voice" (the typed `voice_polish` on, free): the timeline carries it to the audio step (engine/voice_polish.py); sound only
         plan["layers"]["voice_polish"] = {"on": True}
+    if route.get("soften") is True:   # R392: "Soften skin" (the typed `soften` on, free, Experimental): the timeline carries it to the picture step (engine/soften.py); the strength is fixed at natural
+        plan["layers"]["soften"] = {"on": True, "strength": "natural"}
     _dub_refund(plan, route, info, video_id, loc)   # R365: a second voice that was asked and charged but has no layer (no speech, same language, translation rejected): its own credits come back
     _split_refund(plan, route, video_id, loc)   # R346: the extra scenes of a split layout come back when no board was made
     directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line

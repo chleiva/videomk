@@ -126,6 +126,10 @@ def get(user: str, deck_id: str, bucket: str, s3, loc: str) -> Dict[str, Any]:
         mins = L.auto_minutes(n, st.get("roles"))
         from common import wallet
         out.update({"slides": n, "suggested_minutes": mins, "suggested_credits": wallet.credits_for_minutes(mins, None)})
+        fid = L.clean_fidelity(st.get("fidelity"))
+        out["fidelity"] = fid
+        if fid["warn"]:
+            out["fidelity_message"] = i18n.t("deck.fidelity.warn_font" if fid["fonts_missing"] else "deck.fidelity.warn", loc, font=fid["fonts_missing"][0] if fid["fonts_missing"] else "")
     elif status == "failed":
         code = st.get("code") if st.get("code") in L.ERROR_CODES else "deck_corrupt"
         out.update({"code": code, "message": i18n.t(f"deck.err.{code}", loc, max_mb=L.MAX_MB, max_slides=L.MAX_SLIDES)})

@@ -93,11 +93,11 @@ def test_version_must_go_up_when_settings_or_slots_change_but_not_for_strings():
 def test_a_new_template_is_one_catalog_entry_no_code(monkeypatch):
     cat = copy.deepcopy(templates.bundled())
     t = copy.deepcopy(cat["templates"][3])   # a copy of the explainer
-    t.update(id="recipe_card", order=7, version=1, name={"en": "Recipe", "es": "Receta"}, gated=False)
+    t.update(id="recipe_card", order=len(cat["templates"]) + 1, version=1, name={"en": "Recipe", "es": "Receta"}, gated=False)
     t["settings"].update(sketch_style="night", length="30 s")
     t["changeable"] = ["sketch_style"]
     cat["templates"].append(t)
-    cat["catalog_version"] = 2
+    cat["catalog_version"] += 1
     assert templates.validate_catalog(cat) == []
     templates.set_override(cat)
     body, info = templates.expand({"prompt": "x", "template": {"id": "recipe_card", "version": 1, "touched": []}}, cfg=cfg())

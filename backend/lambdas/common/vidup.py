@@ -260,13 +260,75 @@ def _add_global(day: str, micros: int, ceiling: Optional[int]) -> None:
     _table().update_item(Key={"user_id": "vidup:global", "day": day}, UpdateExpression="ADD micros :n SET #t = :ttl", ExpressionAttributeNames={"#t": "ttl"}, ExpressionAttributeValues=vals, **kw)
 
 
-def reserve_budget(plan: str, r: Dict[str, Any], cfg: Dict[str, Any], usd: float = WORST_CASE_USD) -> str:
-    """The budget guard: reserve the worst case of ONE analysis against today's global ceiling (knob vidup_global_daily_usd). Raises Refused 503 `video_upload_paused`
-    when the day's total would pass it. Returns the day (settle and release use the same one)."""
+USER_USD_KNOB = "vidup_user_daily_usd_{plan}"
+DAILY_LIMIT_CODE = "upload_daily_limit"
+
+
+def user_cap_usd(user: str, cfg: Optional[Dict[str, Any]] = None) -> Optional[Tuple[str, float]]:
+    """R397: (plan, USD a UTC day) of this account's own analysis allowance, or None when it has none: staff / unlimited accounts, and a knob set to 0. The plan is the account's CURRENT one
+    (`entitlements.effective`: a lapsed or cancelled paid plan is free). The knobs are `vidup_user_daily_usd_free|pro|max`."""
+    cfg = plans.config() if cfg is None else cfg
+    try:
+        ent = entitlements.effective(user)
+        plan = ent["plan"] if ent["plan"] in plans.PLANS else "free"
+        if bool(ent["unlimited"]) or (not plans.enabled() and is_unlimited(user)):
+            return None
+    except Exception:   # noqa: BLE001 - an unreadable plan is the lowest one; the cap never stops on a read error
+        plan = "free"
+    cap = float(cfg.get(USER_USD_KNOB.format(plan=plan)) or 0.0)
+    return (plan, cap) if cap > 0 else None
+
+
+def _user_day_key(day: str) -> str:
+    return f"usd:{day}"   # the same partition as the clip count (`vidup:<user>`, so the IAM statement `vidup:*` and the account deletion already cover it); the sort key cannot clash with a plain date
+
+
+def user_spent_today(user: str, day: Optional[str] = None) -> float:
+    item = _table().get_item(Key={"user_id": f"vidup:{user}", "day": _user_day_key(day or today())}).get("Item") or {}
+    return float(item.get("micros") or 0) / 1_000_000
+
+
+def next_reset() -> Tuple[str, int]:
+    """(ISO time, seconds from now) of the next 00:00 UTC, when every daily counter starts again."""
+    now = int(time.time())
+    nxt = (now // 86400 + 1) * 86400
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(nxt)), nxt - now
+
+
+def _add_user(user: str, day: str, micros: int, ceiling: Optional[int]) -> None:
+    kw: Dict[str, Any] = {}
+    vals: Dict[str, Any] = {":n": micros, ":ttl": int(time.time()) + TTL_COUNTER_S}
+    if ceiling is not None:
+        kw["ConditionExpression"] = "(attribute_not_exists(micros) AND :n <= :ceil) OR micros <= :room"   # strict: even the first reservation of the day must fit (the global guard lets a first one through)
+        vals[":room"], vals[":ceil"] = ceiling - micros, ceiling
+    _table().update_item(Key={"user_id": f"vidup:{user}", "day": _user_day_key(day)}, UpdateExpression="ADD micros :n SET #t = :ttl", ExpressionAttributeNames={"#t": "ttl"}, ExpressionAttributeValues=vals, **kw)
+
+
+def daily_limit_error(plan: str, cap_usd: float) -> plans.PlanError:
+    at, secs = next_reset()
+    return plans.PlanError(DAILY_LIMIT_CODE, "vidup.daily_limit", status=429, plan=plan, requires_plan=None, feature="video_upload",
+                           limit={"cap_usd": round(float(cap_usd), 2), "resets_at": at, "resets_in_s": secs})
+
+
+def reserve_budget(plan: str, r: Dict[str, Any], cfg: Dict[str, Any], usd: float = WORST_CASE_USD, user: Optional[str] = None) -> str:
+    """The budget guard: reserve the worst case of ONE analysis against the account's own daily allowance (R397, only with `user`: knobs `vidup_user_daily_usd_*`; Refused 429
+    `upload_daily_limit`, the clip is DEFERRED, never failed) and then against today's global ceiling (knob vidup_global_daily_usd; Refused 503 `video_upload_paused`
+    when the day's total would pass it). Both are atomic conditional adds, so concurrent reservations cannot pass either cap. Returns the day (settle and release use the same one)."""
     day = today()
+    mine = user_cap_usd(user, cfg) if user else None
+    if user:   # every reservation of an account is counted, capped or not (exempt accounts and knob 0 have no ceiling), so settle and release are always symmetric
+        try:
+            _add_user(user, day, _micros(usd), _micros(mine[1]) if mine else None)
+        except ClientError as e:
+            if mine and e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                plans.log_clip_refusal("vidup.reserve_budget", DAILY_LIMIT_CODE, user=user, plan=mine[0], unlimited=False, status=429)
+                raise Refused(daily_limit_error(mine[0], mine[1])) from e
+            raise
     try:
         _add_global(day, _micros(usd), _micros(float(cfg["vidup_global_daily_usd"])))
     except ClientError as e:
+        if user:
+            release_budget(day, usd, user=user, only_user=True)   # the account's share goes back: the global ceiling said no, not the account
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
             plans.log_clip_refusal("vidup.reserve_budget", "video_upload_paused", plan=plan, unlimited=False, status=503)   # the day's money ceiling: nobody in particular
             raise Refused(_quota_error(plan, r, cfg, "global")) from e
@@ -274,17 +336,42 @@ def reserve_budget(plan: str, r: Dict[str, Any], cfg: Dict[str, Any], usd: float
     return day
 
 
-def settle_budget(day: str, reserved_usd: float, actual_usd: float) -> None:
+def settle_budget(day: str, reserved_usd: float, actual_usd: float, user: Optional[str] = None) -> None:
     delta = _micros(actual_usd) - _micros(reserved_usd)
     if delta:
         _add_global(day, delta, None)   # no condition: the work is already paid for; at most one clip over, the next one is refused
+        if user:
+            _settle_user(user, day, delta)
 
 
-def release_budget(day: str, reserved_usd: float) -> None:
+def _settle_user(user: str, day: str, delta: int) -> None:
     try:
-        _add_global(day, -_micros(reserved_usd), None)
+        _add_user(user, day, delta, None)
+    except Exception:   # noqa: BLE001 - the account's own counter is never worth failing a finished analysis
+        logger.exception("VIDUP_USER_SETTLE_FAILED")
+
+
+def release_budget(day: str, reserved_usd: float, user: Optional[str] = None, only_user: bool = False) -> None:
+    try:
+        if not only_user:
+            _add_global(day, -_micros(reserved_usd), None)
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_RELEASE_FAILED")
+    if user:
+        _settle_user(user, day, -_micros(reserved_usd))
+
+
+def allowance(user: str, cfg: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """R397 `capabilities.upload_allowance`: {cap_usd, used_usd (cents), resets_at}, or None for an account without a cap. One read of one row; never stops an answer."""
+    try:
+        cfg = plans.config() if cfg is None else cfg
+        mine = user_cap_usd(user, cfg)
+        if not mine:
+            return None
+        return {"cap_usd": round(mine[1], 2), "used_usd": round(min(user_spent_today(user), mine[1]), 2), "resets_at": next_reset()[0]}
+    except Exception:   # noqa: BLE001
+        logger.exception("VIDUP_ALLOWANCE_READ_FAILED")
+        return None
 
 
 # ----------------------------------------------------------------------------- the clip record

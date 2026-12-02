@@ -242,6 +242,14 @@ describe("first video starters (R196)", () => {
   });
 });
 
+describe("capabilities.soften (R392)", () => {
+  it("is offered only when the server says available; anything else is not offered, never an error", async () => {
+    const { parseSoftenCaps } = await import("./create");
+    expect(parseSoftenCaps({ param: "soften", available: true, free: true, experimental: true })).toEqual({ available: true });
+    for (const bad of [undefined, null, {}, { available: false }, { available: "yes" }, "on", 1]) expect(parseSoftenCaps(bad)).toBeUndefined();
+  });
+});
+
 describe("capabilities.voice_polish (R378)", () => {
   it("is offered only when the server says available; anything else is not offered, never an error", async () => {
     const { parseVoicePolishCaps } = await import("./create");

@@ -206,3 +206,19 @@ describe("settings sheet: Experimental label and Trim pauses and fillers (R388)"
     expect(snd(sheet({ hasVideo: true, polishOffered: true, tightenOffered: true, extra: { ...DEFAULT_EXTRA, tighten: true } }))).toMatch(/id="vs-tighten"[^>]*checked=""/);
   });
 });
+
+describe("settings sheet: Soften skin (R392)", () => {
+  it("is under Your recording, only when softenOffered, with the Experimental label and one short line", () => {
+    const m = sheet({ hasVideo: true, softenOffered: true });
+    const rec = m.slice(m.indexOf('id="vs-sec-recording"'), m.indexOf('id="vs-sec-size"'));
+    expect(rec).toContain('data-testid="soften-row"'); expect(rec).toContain("Soften skin"); expect(rec).toContain("Experimental"); expect(rec).toContain("Gentle skin smoothing, natural look");
+    expect(rec).toMatch(/id="vs-soften"[^>]*role="switch"/); expect(rec).toContain('aria-describedby="vs-soften-h"');
+  });
+  it("is absent without the server flag, and reflects the choice and reads in Spanish", () => {
+    expect(sheet({ hasVideo: true })).not.toContain("soften-row");
+    expect(sheet({ hasVideo: true, softenOffered: true, extra: { ...DEFAULT_EXTRA, soften: true } })).toMatch(/id="vs-soften"[^>]*checked=""/);
+    expect(sheet({ hasVideo: true, softenOffered: true })).not.toMatch(/id="vs-soften"[^>]*checked=""/);
+    const m = sheet({ t: es, hasVideo: true, softenOffered: true });
+    expect(m).toContain("Suavizar piel"); expect(m).toContain("Suavizado discreto, aspecto natural");
+  });
+});

@@ -1,0 +1,20 @@
+Fonts in the VideoMK deck converter image (R401)
+=================================================
+Only fonts under the SIL Open Font License 1.1 (OFL) or the Apache License 2.0 (or the equivalent free Bitstream Vera / DejaVu licence) are installed. They are used on the
+server to draw slide pictures from decks people upload; they are not redistributed to anyone. The full licence text of each Debian package is kept in
+/usr/share/licenses/fonts/<package>/copyright inside the image; Poppins is copied with its own OFL text from this folder (fonts/poppins/OFL-Poppins.txt).
+
+Family            Source                                      Licence
+Open Sans         Debian bookworm fonts-open-sans             Apache License 2.0
+Roboto            Debian bookworm fonts-roboto                Apache License 2.0
+Lato              Debian bookworm fonts-lato                  SIL OFL 1.1
+Montserrat        vendored, google/fonts fed5da59 (fonts/montserrat/)   SIL OFL 1.1
+Inter             Debian bookworm fonts-inter                 SIL OFL 1.1
+Poppins           google/fonts commit fed5da59 (ofl/poppins)  SIL OFL 1.1 (fonts/poppins/OFL-Poppins.txt)
+Carlito, Caladea  fonts-crosextra-carlito/-caladea            SIL OFL 1.1 (already in the image)
+Liberation        fonts-liberation                            SIL OFL 1.1 (already in the image)
+DejaVu            fonts-dejavu-core                           Bitstream Vera / DejaVu licence (already in the image)
+Noto (core, CJK, emoji)  fonts-noto-*                         SIL OFL 1.1 (already in the image)
+
+Aliases (fonts/30-videomk-deck.conf): Aptos, Helvetica Neue, Avenir -> Inter; Segoe UI -> Open Sans; Gotham, Euclid -> Montserrat. These are name mappings only; no commercial
+font is present. Before adding a family, check its licence is OFL or Apache and add it here. The licence of each Debian package is re-checked at image build (test_image.sh).

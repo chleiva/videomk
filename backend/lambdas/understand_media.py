@@ -477,7 +477,7 @@ def _start_cut(user: str, e: Dict[str, Any], rec: Dict[str, Any], count: bool, l
         import prepare_media as PM
         if not isinstance(exc, (V.Refused, V.Paused, prepare.Failure)):
             logger.exception("CUT_START_FAILED")
-        return {**out, "s": "skip", "reason": PM._reason_for(exc)}
+        return {**out, "s": "skip", "reason": PM._reason_for(exc), **PM.deferred_by_cap(exc)}
     if V.usable(crec):
         return {**out, "s": "ready", "clip": cid}
     if crec and crec.get("status") in (V.REJECTED, V.FAILED):

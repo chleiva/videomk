@@ -737,7 +737,107 @@
     "music",
     "captions"
    ]
+  },
+  {
+   "id": "slideshow_recording",
+   "version": 1,
+   "order": 7,
+   "name": {
+    "en": "Slideshow recording",
+    "es": "Grabación de presentación"
+   },
+   "promise": {
+    "en": "Upload the recording of your slideshow (PowerPoint: Export > Create a Video). We keep your animations and add captions.",
+    "es": "Sube la grabación de tu presentación (PowerPoint: Exportar > Crear un vídeo). Mantenemos tus animaciones y añadimos subtítulos."
+   },
+   "slots": [
+    {
+     "id": "video",
+     "kind": "video_own",
+     "required": true,
+     "min": 1,
+     "max": 1,
+     "min_s": 30,
+     "max_s": 3600,
+     "label": {
+      "en": "The recording of your slideshow",
+      "es": "La grabación de tu presentación"
+     }
+    }
+   ],
+   "settings": {
+    "layout": "auto",
+    "cutout": "off",
+    "voice_polish": "on",
+    "length": "recording",
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "voice_polish"
+   ],
+   "scaffold": {
+    "en": "This is my talk about [topic] for [audience]. Keep it as it is and add captions.",
+    "es": "Esta es mi charla sobre [tema] para [público]. Déjala como está y añade subtítulos."
+   },
+   "keywords": {
+    "en": [
+     "slideshow",
+     "powerpoint recording",
+     "keynote",
+     "google slides",
+     "export as video",
+     "presentation video",
+     "webinar",
+     "talk"
+    ],
+    "es": [
+     "presentación",
+     "grabación de presentación",
+     "powerpoint exportado",
+     "keynote",
+     "google slides",
+     "exportar como vídeo",
+     "webinar",
+     "charla"
+    ]
+   },
+   "golden": "Invented 60 s slideshow export (3 slides with build animations, synthetic voice) kept outside the repo; also a silent export of the same deck. Spanish and English.",
+   "checks": [
+    "recording kept whole at its own aspect (no crop, animations intact)",
+    "captions follow the speech (none on a silent export: note no_speech shown)",
+    "audio -14 LUFS +-1 with polish on",
+    "length equals the recording (30 s to 60 min)",
+    "price equals quote (source minutes through STT and upload)"
+   ],
+   "risks": [
+    "a silent export has no speech: no captions, only the recording itself (note no_speech)",
+    "output shape is the create default; no typed 'aspect from the recording' exists yet",
+    "1080p exports of 20 minutes are 100 to 300 MB",
+    "slide structure, notes and titles are not read from a recording"
+   ],
+   "planned": {
+    "narration": {
+     "who": "own"
+    },
+    "structure": "auto",
+    "titles": {
+     "mode": "none"
+    }
+   },
+   "gated": true,
+   "experimental": false,
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   },
+   "accepts": [],
+   "adaptable": [
+    "music",
+    "captions"
+   ]
   }
  ],
- "catalog_version": 1
+ "catalog_version": 2
 }

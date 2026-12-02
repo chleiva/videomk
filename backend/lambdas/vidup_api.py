@@ -195,7 +195,7 @@ def analyse(user: str, cid: str, loc: str) -> Dict[str, Any]:
     cfg = plans.config()
     try:
         plan, rights = V.check(user, cfg)
-        day = V.reserve_budget(plan, rights, cfg)   # the budget guard: the worst case of one analysis against today's ceiling
+        day = V.reserve_budget(plan, rights, cfg, user=user)   # the budget guard: the worst case of one analysis against today's ceiling
     except V.Paused:
         return _err(503, "video_upload_paused", "vidup.paused", loc)
     except V.Refused as e:
@@ -203,22 +203,22 @@ def analyse(user: str, cid: str, loc: str) -> Dict[str, Any]:
     try:
         head = s3().head_object(Bucket=bucket(), Key=V.in_key(user, cid))
     except ClientError:
-        V.release_budget(day, V.WORST_CASE_USD)
+        V.release_budget(day, V.WORST_CASE_USD, user=user)
         return _err(400, "unfinished", "vidup.unfinished", loc)
     allowed = V.max_bytes_for(V.rec_used_seconds(rec))   # the allowance the slot was made with
     if int(head.get("ContentLength", 0)) > allowed:
-        V.release_budget(day, V.WORST_CASE_USD)
+        V.release_budget(day, V.WORST_CASE_USD, user=user)
         return _err(413, "too_big", "vidup.too_big", loc, max=allowed // (1024 * 1024))
     if not V.update_record(user, cid, {"status": V.ANALYSING, "budget_day": day, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time()),
                                        **({"describe_schema": True} if cfg.get("ai_describe_schema") is True else {})}, expect=V.PENDING):   # R308 (F18): the knob rides on the record (the worker cannot read it)
-        V.release_budget(day, V.WORST_CASE_USD)   # another request got there first
+        V.release_budget(day, V.WORST_CASE_USD, user=user)   # another request got there first
         return _resp(202, {"clip": view(V.get_record(user, cid) or rec, loc)}, {"Content-Language": loc})
     try:
         lam().invoke(FunctionName=os.environ["ANALYSE_FUNCTION"], InvocationType="Event", Payload=json.dumps({"user": user, "clip": cid}).encode())
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_INVOKE_FAILED")
         V.update_record(user, cid, {"status": V.PENDING}, expect=V.ANALYSING)
-        V.release_budget(day, V.WORST_CASE_USD)
+        V.release_budget(day, V.WORST_CASE_USD, user=user)
         return _err(502, "check_failed", "vidup.failed", loc)
     return _resp(202, {"clip": view({**rec, "status": V.ANALYSING}, loc)}, {"Content-Language": loc})
 
