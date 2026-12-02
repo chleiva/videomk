@@ -77,9 +77,9 @@ def _route(**kw):
     return {"route": "recording", "layout": "split_left", "length_s": 180.0, "split": {"supplement": 2}, "cutout": "person", "note": None, **kw}
 
 
-def test_the_safety_switch_defaults_off_and_person_is_not_charged_or_offered():
+def test_the_safety_switch_off_means_person_is_not_charged_or_offered(monkeypatch):
     import quote_api
-    assert plans.KNOBS["cutout_person_enabled"][0] is False
+    monkeypatch.setitem(plans.KNOBS, "cutout_person_enabled", (False, "bool", None, None))
     cfg = plans.config()
     off = quote_api.add_cutout(_route(), cfg)
     assert off["cutout"] == "off" and "cutout_ref" not in off and quote_api.route_cutout(off) == 0 and off["note"] == edit_intent.NOTE_CUTOUT_OFF
@@ -91,6 +91,37 @@ def test_the_safety_switch_defaults_off_and_person_is_not_charged_or_offered():
         assert [o["id"] for o in edit_fields.capabilities(loc)["cutout"]["options"]] == ["key", "off"]
     on = {**cfg, "cutout_person_enabled": True}
     assert quote_api.add_cutout(_route(), on)["cutout"] == "person" and quote_api.add_cutout(_route(), on)["cutout_ref"] > 0
+
+
+def test_the_switch_default_is_on_only_because_the_bundled_models_have_builtin_ops_only():
+    assert plans.KNOBS["cutout_person_enabled"][0] is True
+    assert [o["id"] for o in edit_fields.capabilities("en")["cutout"]["options"]] == ["key", "person", "off"]
+
+
+def _ops(path):
+    schema = pytest.importorskip("ai_edge_litert.schema_py_generated")
+    m = schema.Model.GetRootAsModel(open(path, "rb").read(), 0)
+    sg = m.Subgraphs(0)
+    names = {v: k for k, v in vars(schema.BuiltinOperator).items() if not k.startswith("_")}
+    out = set()
+    for i in range(sg.OperatorsLength()):
+        c = m.OperatorCodes(sg.Operators(i).OpcodeIndex())
+        b = max(c.BuiltinCode(), c.DeprecatedBuiltinCode())
+        out.add(("CUSTOM:" + c.CustomCode().decode()) if b == schema.BuiltinOperator.CUSTOM else names[b])
+    return out
+
+
+@pytest.mark.parametrize("name", ["selfie_segmenter.tflite", "selfie_segmenter_landscape.tflite"])
+def test_the_bundled_models_use_builtin_operators_only_and_load_without_any_custom_registry(name):
+    import os
+    path = os.path.join(os.path.dirname(__file__), "..", "lambdas", "engine", "assets", "selfie", name)
+    ops = _ops(path)
+    assert not [o for o in ops if o.startswith("CUSTOM")], ops    # the live failure: Convolution2DTransposeBias, a MediaPipe custom op
+    assert "TRANSPOSE_CONV" in ops
+    it = pytest.importorskip("ai_edge_litert.interpreter")
+    for r in (it.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES, it.OpResolverType.BUILTIN_REF):   # no XNNPACK, no extras: what the Lambda's interpreter can do at minimum
+        i = it.Interpreter(model_path=path, experimental_op_resolver_type=r)
+        i.allocate_tensors()
 
 
 def test_the_plain_price_does_not_move_with_the_switch():

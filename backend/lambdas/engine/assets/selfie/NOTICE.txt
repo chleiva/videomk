@@ -1,0 +1,9 @@
+MediaPipe Selfie Segmentation models (selfie_segmenter.tflite, selfie_segmenter_landscape.tflite)
+Copyright The MediaPipe Authors / Google LLC. Licensed under the Apache License, Version 2.0 (LICENSE-APACHE-2.0.txt).
+
+MODIFIED COPIES (Apache-2.0 section 4(b)): the files here are changed from Google's published models in ONE way. The single MediaPipe custom operator `Convolution2DTransposeBias` (a stride-2
+transposed convolution with a bias) was rewritten as the standard TensorFlow Lite builtin operator TRANSPOSE_CONV (version 3, bias as its fourth input), with the same weights, padding (SAME) and strides, so the
+models run on a plain LiteRT interpreter. The outputs are identical to the originals (maximum absolute difference 0.0 on random frames). All weights and every other operator are unchanged.
+The rewrite is reproducible with backend/scripts/matting_builtin_model.py (R374, 2 Dec 2026).
+
+Runtime: Google LiteRT / ai-edge-litert (Apache-2.0).
