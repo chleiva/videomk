@@ -194,6 +194,8 @@ struct AttachDock<MenuContent: View>: View {
     var onRetry: (AttachedItem) -> Void
     var onUseMobileData: () -> Void
     var onRetryAll: () -> Void
+    /// The size of a tile: 64 pt; R363 (the redesign): 56 pt, and 36 pt with the keyboard open (one row, nothing covers the suggestions).
+    var thumb: CGFloat = 64
     @ViewBuilder var menu: () -> MenuContent
 
     private var counts: CreateAttach.Counts { CreateAttach.counts(items) }
@@ -219,17 +221,17 @@ struct AttachDock<MenuContent: View>: View {
                     Button {
                         if case .failed(true) = item.state { onRetry(item) } else { onOpenGrid(item.id) }
                     } label: {
-                        AttachTileView(item: item, create: create, library: library).frame(width: 64, height: 64)
+                        AttachTileView(item: item, create: create, library: library).frame(width: thumb, height: thumb)
                     }
                     .buttonStyle(.plain).frame(minWidth: 44, minHeight: 44)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(CreateAttach.describe(item, index: index, total: items.count))
                     .accessibilityAddTraits(.isButton).accessibilityIdentifier("attachedTile")
                 }
-                if create.photos.loading > 0 { ProgressView().frame(width: 64, height: 64).accessibilityHidden(true) }
+                if create.photos.loading > 0 { ProgressView().frame(width: thumb, height: thumb).accessibilityHidden(true) }
                 if !locked {
                     Menu { menu() } label: {
-                        Image(systemName: "plus").font(.role(.headline)).foregroundStyle(Theme.primary).frame(width: 64, height: 64)
+                        Image(systemName: "plus").font(.role(.headline)).foregroundStyle(Theme.primary).frame(width: thumb, height: thumb)
                             .background(Theme.primaryContainer, in: RoundedRectangle(cornerRadius: Theme.Radii.thumb, style: .continuous))
                     }
                     .menuOrder(.fixed).accessibilityLabel(tr("media.add_photos")).accessibilityIdentifier("editPhotos")
@@ -237,7 +239,7 @@ struct AttachDock<MenuContent: View>: View {
             }
             .padding(.vertical, 2)
         }
-        .frame(height: 70)      // the strip is one row: it never takes the room of the prompt
+        .frame(height: max(thumb + 6, Theme.minTouch))      // the strip is one row: it never takes the room of the prompt
         .scrollClipDisabled()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(CreateAttach.counterText(counts) ?? "").accessibilityIdentifier("attachStrip")

@@ -140,6 +140,9 @@ public struct QuoteInputs: Sendable, Equatable {
     public var prompt: String?
     /// R333: `cold_open: true` only when the toggle is on.
     public var coldOpen = false
+    /// R364: the person's cut-out (`key`, `person`) and split layout (`split`): sent in the quote body and in `credits_for` so the price and its token bind to the choice. nil = not chosen.
+    public var cutout: String?
+    public var layout: String?
     public init(minutes: Double, resolution: String, style: String? = nil, libraryIDs: [String] = [], libraryChoices: [String: LibraryChoice] = [:], clipIDs: [String] = [], declaredPhotos: Int = 0, declaredVideos: [Double] = [], auto: Bool = false, prompt: String? = nil, coldOpen: Bool = false) {
         self.auto = auto; self.prompt = prompt; self.coldOpen = coldOpen
         self.minutes = minutes; self.resolution = resolution; self.style = style; self.libraryIDs = libraryIDs; self.libraryChoices = libraryChoices; self.clipIDs = clipIDs; self.declaredPhotos = declaredPhotos; self.declaredVideos = declaredVideos
@@ -150,6 +153,8 @@ public struct QuoteInputs: Sendable, Equatable {
         if auto, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(1500)) }
         if let style { o["style"] = style }
         if coldOpen { o["cold_open"] = true }
+        if let cutout { o["cutout"] = cutout }
+        if let layout { o["layout"] = layout }
         if !libraryIDs.isEmpty { o["library_media"] = LibraryMediaRequests.entries(libraryIDs, choices: libraryChoices) }
         if !clipIDs.isEmpty { o["video_assets"] = clipIDs }
         if declaredPhotos > 0 || !declaredVideos.isEmpty { o["declared"] = ["photos": declaredPhotos, "videos": declaredVideos.map { $0.isFinite ? ($0 * 10).rounded() / 10 : 0 }] as [String: Any] }
@@ -170,9 +175,12 @@ public enum QuoteRules {
     /// (nil length counts as `usedSeconds`); each is declared at most `usedSeconds`, because the phone cuts them to that.
     public static func inputs(options: CreateOptions, libraryIDs: [String], libraryChoices: [String: LibraryChoice], readyClipIDs: [String], phonePhotos: Int, pendingVideoSeconds: [Double?], usedSeconds: Int, pendingWholeSeconds: [Double?] = []) -> QuoteInputs {
         let look = options.lookChoice.look
-        return QuoteInputs(minutes: options.minutes, resolution: options.resolution, style: look == LookChoice.auto ? nil : look,
+        let edit = options.v2?.fields() ?? [:]
+        var q = QuoteInputs(minutes: options.minutes, resolution: options.resolution, style: look == LookChoice.auto ? nil : look,
                            libraryIDs: libraryIDs, libraryChoices: libraryChoices.filter { libraryIDs.contains($0.key) }, clipIDs: readyClipIDs,
                            declaredPhotos: phonePhotos, declaredVideos: pendingVideoSeconds.map { max(0, min($0 ?? Double(usedSeconds), Double(usedSeconds))) } + pendingWholeSeconds.map { max(0, $0 ?? Double(usedSeconds)) }, coldOpen: options.coldOpen == true)      // R315: a whole video still on its way is declared at its full length
+        q.cutout = edit["cutout"] as? String; q.layout = edit["layout"] as? String
+        return q
     }
 
     /// The server's quote is the price here: `capabilities.quote` says it exists.
