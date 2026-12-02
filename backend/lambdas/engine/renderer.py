@@ -15,7 +15,7 @@ from .scenes import SCENES
 from .scenes.formats import draw_framed, is_native
 from .scenes.base import SceneCtx
 from .scenes.captions import draw_captions, draw_translation, translation_height
-from .theme import get_theme
+from .theme import SKETCH_THEMES, get_theme, theme_for
 
 
 def _bg_anim(timeline: Dict[str, Any], theme: str):
@@ -96,8 +96,8 @@ class Renderer:
             self.frame = cartoon_layout.stage_frame(self.frame, (fr or {}).get("platform") if isinstance(fr, dict) else None)
         self.out_w, self.out_h = output_size(timeline, draft)
         self.fallbacks: Dict[str, Dict[str, Any]] = {}   # scene id -> framed-fallback report (scale, min_text_px, readable), for the preview tooling
-        self.theme = get_theme(timeline.get("theme", "midnight"))
-        self.bg_anim = _bg_anim(timeline, self.theme.name)
+        self.theme = theme_for(timeline.get("theme", "midnight"), timeline.get("sketch_style"))   # R366: neon | night sketch style: the cards wear the board's dark theme
+        self.bg_anim = None if timeline.get("sketch_style") in SKETCH_THEMES else _bg_anim(timeline, self.theme.name)   # (the board's sheet is plain: no moving background behind a neon or night card)
         self.scenes: List[Dict[str, Any]] = timeline["scenes"]
         self.lead: Optional[Dict[str, Any]] = timeline.get("lead")
         self.outro: bool = bool(timeline.get("outro", True))

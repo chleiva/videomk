@@ -300,6 +300,8 @@ def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motio
     parts = [{"n": i + 1, "t0": s["t0"], "t1": s["t1"], "text": " ".join(str(r["text"]) for r in rows_by[i])} for i, s in enumerate(segs)]
     answers, minfo = ask_boards(parts, rows_by, lang or "en", ask, screen)
     info["model"] = minfo
+    if minfo.get("gates"):   # R366: WHY a part's model board or items were dropped, as reason codes (the model's answer itself is never logged)
+        logging.warning("REC_SPLIT_BOARD_GATES %s", json.dumps({"parts": len(parts), "answered": len(answers), "salvaged": minfo.get("salvaged", 0), "gates": minfo["gates"]}, sort_keys=True))
     cands: List[Dict[str, Any]] = []   # one candidate per part: its span and content, before weak parts are joined
     used: List[str] = []
     for i, s in enumerate(segs):

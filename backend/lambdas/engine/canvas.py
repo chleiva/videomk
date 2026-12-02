@@ -11,6 +11,7 @@ from typing import List, Sequence, Tuple
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from . import script_text
 from .theme import Theme
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "assets", "fonts")
@@ -108,7 +109,7 @@ class Canvas:
                     img = img.resize(full, Image.BILINEAR)
                 self.im.paste(img)
                 return
-        if not ambience:
+        if not ambience or theme.name in ('neon', 'night'):   # R366: the board's own plain sheet: no drifting glow
             self.im.paste(_gradient(full[0], full[1], theme.bg_top, theme.bg_bottom))
             return
         # The glow drifts ~1px per 0.1s: quantise time so consecutive frames reuse one composed image.
@@ -193,6 +194,7 @@ class Canvas:
         return load_font(weight, self._s(size))
 
     def measure(self, s: str, weight: str, size: float) -> float:
+        s = script_text.to_plain(s)
         return self.font(weight, size).getlength(s) / self.ss
 
     def _text_shifted(self, X: int, Y: int, fy: float, s: str, font, fill, anchor: str) -> None:
@@ -218,6 +220,7 @@ class Canvas:
         a = int(fill[3]) if len(fill) == 4 else 255
         if a <= 0 or not s:
             return
+        s = script_text.to_plain(s)    # R366: CO_{2} -> CO₂ (Inter has the sub- and superscripts); markup is never drawn
         if size < self.min_font:
             self.min_font = size
         font = self.font(weight, size)
@@ -239,6 +242,7 @@ class Canvas:
 
     def wrap(self, s: str, weight: str, size: float, max_w: float) -> List[str]:
         font = self.font(weight, size)
+        s = script_text.to_plain(s)
         limit = max_w * self.ss
         lines: List[str] = []
         cur = ""

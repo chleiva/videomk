@@ -11,6 +11,7 @@ from . import plan_langs
 from . import sync as sync_mod
 from . import watermark_spec
 from .align import estimate_words
+from .theme import sketch_style_of_plan
 from .scenes import ELEMENTS, SCENES
 
 LEAD = 0.40     # silence before the first word of a beat
@@ -245,6 +246,7 @@ def build_timeline(
         "width": width,
         "height": height,
         "theme": plan.get("theme", "midnight"),
+        **({"sketch_style": sk} if (sk := sketch_style_of_plan(plan)) != "paper" else {}),   # R366: neon | night: the cards of the video use the board's dark theme (absent = paper: byte-identical timeline)
         "mood": plan.get("mood", "calm"),
         "captions": bool(plan.get("captions", True)),
         "language": str(plan.get("language") or "en"),   # numbers are written the way this language does (engine/numfmt.py)
@@ -317,6 +319,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
         prev_f1 = max(f1, f0 + 1)
         h = hashlib.sha256(json.dumps({
             "v": RENDER_VERSION, "fps": fps, "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"),
+            **({"sk": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
             **({"cl": "v2", "clv": CARTOON_V2_VERSION, "plat": (timeline.get("frame") or {}).get("platform")} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched

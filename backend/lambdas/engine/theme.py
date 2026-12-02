@@ -38,3 +38,33 @@ THEMES: Dict[str, Theme] = {
 
 def get_theme(name: str) -> Theme:
     return THEMES.get(name or "", THEMES["midnight"])
+
+
+# R366: the theme of a video whose sketch boards are drawn in a dark style. `neon` and `night` are NOT choices of the person (they are not in THEMES: the Create
+# options, edits and backgrounds never see them); they are derived from the video's sketch style (plan["look"]["sketch_style"]), so the cards, lists, kinetic text and
+# title cards of the same video sit on the board's own sheet with the board's own inks instead of jumping to a pale card. `paper` has no entry: today's look, untouched.
+# Colours come from engine/whiteboard/looks.py (one source): neon inks are at least 7:1 (WCAG) on the sheet, night inks at least 4.5:1 (tests pin both).
+SKETCH_THEMES: Dict[str, Theme] = {
+    "neon": Theme(
+        "neon", (0, 0, 0), (0, 0, 0), (236, 248, 255), (150, 172, 190), (0, 238, 255), (255, 72, 222),
+        (255, 255, 255, 16), (0, 238, 255, 90), 0.0, (0, 0, 0, 215), (255, 255, 255),
+    ),
+    "night": Theme(
+        "night", (22, 27, 37), (22, 27, 37), (236, 240, 246), (150, 160, 176), (112, 176, 255), (255, 186, 82),
+        (255, 255, 255, 18), (255, 255, 255, 46), 0.35, (14, 18, 26, 215), (255, 255, 255),
+    ),
+}
+
+
+def sketch_style_of_plan(plan) -> str:
+    """The sketch style the plan names (`look.sketch_style`: paper | night | neon); anything else is paper."""
+    look = plan.get("look") if isinstance(plan, dict) else None
+    st = look.get("sketch_style") if isinstance(look, dict) else None
+    st = st.strip().lower() if isinstance(st, str) else ""
+    return st if st in SKETCH_THEMES else "paper"
+
+
+def theme_for(name: str, sketch_style=None) -> Theme:
+    """The Theme a video is drawn with: the sketch style's dark theme when it is neon or night, else the plan's own theme (paper stays exactly as before)."""
+    st = sketch_style.strip().lower() if isinstance(sketch_style, str) else ""
+    return SKETCH_THEMES[st] if st in SKETCH_THEMES else get_theme(name)

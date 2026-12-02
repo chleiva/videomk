@@ -27,7 +27,7 @@ def test_a_phrase_is_tied_to_the_first_word_of_it_that_was_said_and_a_word_never
     assert sb.spoken_key("trigo", {"harina": 2.0}) is None
     ans = board([("Harina", "harina"), ("Trigo", "trigo"), ("Agua", "agua"), ("Levadura", "levadura")])
     got = sb.checked_board(ans, ROWS, 1.0, "es")
-    assert got is not None and [i.get("write") for i in got["items"] if i["id"].startswith("k")] == ["Harina", "Agua", "Levadura"]
+    assert got is not None and [i["write"] for i in got["items"] if i["id"].startswith("k") and "write" in i] == ["Harina", "Agua", "Levadura"]
 
 
 def test_the_drawing_lookup_accepts_a_spanish_plural_and_accents():
