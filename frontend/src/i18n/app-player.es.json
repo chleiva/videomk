@@ -391,5 +391,9 @@
  "share.err_create": "No se pudo crear el enlace. Inténtalo de nuevo.",
  "share.err_turnoff": "No se pudo desactivar el enlace. Sigue activo. Inténtalo de nuevo.",
  "share.err_not_ready": "El video aún no está listo para compartir.",
- "share.retry": "Inténtalo de nuevo"
+ "share.retry": "Inténtalo de nuevo",
+ "settings.better_title": "Dictado mejorado",
+ "settings.better_hint": "Graba tu voz y la convierte en texto más preciso. La grabación se envía a nuestro servicio de voz solo para transcribirla; no guardamos el audio.",
+ "settings.better_pro": "Dictado mejorado con Pro",
+ "settings.dictation_group": "Dictado"
 }

@@ -1,0 +1,164 @@
+// The ONE Video settings sheet (R363, behind createV2): sections, what shows when, wording EN/ES, reading order, no credit number.
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup as html } from "react-dom/server";
+import { SettingsSheet } from "./SettingsSheet";
+import type { SettingsSheetProps } from "./SettingsSheet";
+import { AUTO, parseLooks } from "../../lib/looks";
+import type { LookChoice } from "../../lib/looks";
+import { LOOKS_FIXTURE } from "../../lib/looks.fixture";
+import { chooseTile, DEFAULT_EXTRA } from "../../lib/createV2";
+import { translate } from "../../lib/i18n";
+
+const body = {
+  ...LOOKS_FIXTURE,
+  ingredients: { param: "ingredients", default: "auto", looks: ["real", "whiteboard"], title: "What goes in your video", defaults: { real: ["stock_video", "stock_photo", "own_media"], whiteboard: ["sketch"] },
+    options: [
+      { id: "stock_video", label: "Stock videos", available: true, locked_with_media: false }, { id: "stock_photo", label: "Stock photos", available: true, locked_with_media: false },
+      { id: "own_media", label: "Your photos and videos", available: true, locked_with_media: true }, { id: "sketch", label: "Sketchboard", available: true, locked_with_media: false }],
+    mix: { available: true, experimental: true, note: "Mix is experimental: real pictures for what you can see." } },
+  sketch_style: { param: "sketch_style", default: "paper", title: "Sketch style", options: [{ id: "paper", label: "Paper", note: "Marker on white paper" }, { id: "night", label: "Night" }, { id: "neon", label: "Neon" }] },
+};
+const caps = parseLooks(body)!;
+const en = (k: string, p?: Record<string, string | number>) => translate(k, "en", p);
+const es = (k: string, p?: Record<string, string | number>) => translate(k, "es", p);
+const none = { photos: false, deck: false }, media = { photos: true, deck: false };
+
+const props = (over: Partial<SettingsSheetProps> = {}): SettingsSheetProps => ({
+  t: en, onClose: () => {}, summary: "Now: Shorts · about 30 s", ctx: none, looks: caps, choice: AUTO, onChoice: () => {}, isExperimental: (l) => l === "cartoon", lookWhy: () => "why", colors: null,
+  hasVideo: false, soundOn: true, onSound: () => {}, extra: DEFAULT_EXTRA, onExtra: () => {},
+  formats: [{ id: "shorts", label: "Shorts", aspect: "9:16", checked: true }, { id: "youtube", label: "YouTube", aspect: "16:9", checked: false }, { id: "ig", label: "Instagram", aspect: "4:5", checked: false }],
+  onFormat: () => {}, lengths: [{ id: "auto", label: "Auto", checked: true, detail: <span>about 30 s</span> }, { id: "1", label: "1 min", checked: false }, { id: "12", label: "12 min", checked: false, disabled: true }], onLength: () => {}, sizeNote: null,
+  languages: [{ id: "en", label: "English" }, { id: "es", label: "Español" }], language: "auto", onLanguage: () => {},
+  captions: true, onCaptions: () => {}, coldOpen: false, onColdOpen: () => {}, coldHint: "hint",
+  quality: [{ id: "1080p", label: "1080p" }, { id: "4k", label: "4K" }], resolution: "1080p", onResolution: () => {}, moreCredits: false, onReset: () => {}, ...over,
+});
+const sheet = (over: Partial<SettingsSheetProps> = {}) => html(<SettingsSheet {...props(over)} />);
+const count = (m: string, re: RegExp) => (m.match(re) ?? []).length;
+const pick = (look: Parameters<typeof chooseTile>[1], ctx = none, base: LookChoice = AUTO) => chooseTile(base, look, caps, ctx);
+
+describe("settings sheet: shape", () => {
+  it("is ONE modal dialog with a title, Done, a live summary and four jump chips; focus goes to the title", () => {
+    const m = sheet();
+    expect(count(m, /role="dialog"/g)).toBe(1); expect(m).toContain('aria-modal="true"'); expect(m).toContain('aria-labelledby="vs-title"');
+    expect(m).toMatch(/id="vs-title"[^>]*data-autofocus/); expect(m).toContain(">Video settings<"); expect(m).toContain(">Done<");
+    expect(m).toMatch(/data-testid="settings-live"[^>]*>Now: Shorts · about 30 s</); expect(m).toContain('role="status"');
+    expect(count(m, /class="vs-jump-chip"/g)).toBe(4);
+  });
+  it("sections come in the spec order: Look, (recording), Size and length, Sound, Extras", () => {
+    const m = sheet({ hasVideo: true, choice: pick("sketch") });
+    const at = ["vs-sec-look", "vs-sec-recording", "vs-sec-size", "vs-sec-sound", "vs-sec-extras"].map((id) => m.indexOf(`id="${id}"`));
+    expect(at.every((n) => n > 0)).toBe(true); expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+  it("jump chips come before the sections and sit under the summary line (reading order)", () => {
+    const m = sheet();
+    expect(m.indexOf("vs-title")).toBeLessThan(m.indexOf("vs-live")); expect(m.indexOf("vs-live")).toBeLessThan(m.indexOf("vs-jump")); expect(m.indexOf("vs-jump")).toBeLessThan(m.indexOf("vs-sec-look"));
+  });
+});
+
+describe("settings sheet: Look", () => {
+  it("five tiles as a radio group, Auto selected, Mix its own tile, Cartoon tagged Experimental and nothing else", () => {
+    const m = sheet();
+    expect(m).toContain('role="radiogroup"'); expect(count(m, /data-tile="/g)).toBe(5);
+    expect(["auto", "real", "sketch", "mix", "cartoon"].map((id) => m.indexOf(`data-tile="${id}"`)).every((n, i, a) => n > 0 && (i === 0 || n > a[i - 1]))).toBe(true);
+    expect(m).toMatch(/data-tile="auto"[^>]*aria-checked="true"/); expect(count(m, /aria-checked="true"/g)).toBeGreaterThanOrEqual(1);
+    expect(count(m, /class="vs-exp"/g)).toBe(1); expect(m).toContain(">Sketch<"); expect(m).not.toContain("Whiteboard");
+    expect(m).toContain("We choose the mix from your idea");
+  });
+  it("no ingredient chips, style or cast under Auto", () => {
+    const m = sheet();
+    expect(m).not.toContain('data-testid="ingredients"'); expect(m).not.toContain('data-testid="sketch-style"'); expect(m).not.toContain('data-testid="cast"');
+  });
+  it("Real: ingredient chips as checkboxes with the defaults ticked, no style", () => {
+    const m = sheet({ choice: pick("real") });
+    expect(m).toContain('data-testid="ingredients"'); expect(count(m, /type="checkbox"[^>]*checked/g)).toBeGreaterThanOrEqual(2); expect(m).not.toContain('data-testid="sketch-style"');
+    expect(m).toContain("What goes in your video");
+  });
+  it("own media is dimmed with the reason until media is attached, then locked on with its reason", () => {
+    const off = sheet({ choice: pick("real") });
+    expect(off).toMatch(/data-ingredient="own_media"[\s\S]*?Add photos or videos first/);
+    const on = sheet({ choice: pick("real", media), ctx: media });
+    expect(on).toMatch(/data-ingredient="own_media"[\s\S]*?On while your media is attached/);
+  });
+  it("Sketch: the style swatches (Paper, Night, Neon as radios, Paper selected) and a preview, and the last-ingredient line", () => {
+    const m = sheet({ choice: pick("sketch") });
+    expect(m).toContain('data-testid="sketch-style"'); expect(count(m, /data-style="/g)).toBe(3); expect(m).toMatch(/data-style="paper"[^>]*|aria-checked="true"[^>]*data-style="paper"/);
+    expect(m).toContain("vs-prev-paper"); expect(m).toContain("Keep at least one ingredient"); expect(m).toContain("Marker on white paper");
+  });
+  it("a chosen neon style draws the neon preview", () => {
+    expect(sheet({ choice: { ...pick("sketch"), sketch_style: "neon" } })).toContain("vs-prev-neon");
+  });
+  it("Mix: the server's experimental note, the ingredients and the style", () => {
+    const m = sheet({ choice: pick("mix") });
+    expect(m).toContain('data-testid="mix-note"'); expect(m).toContain("Mix is experimental"); expect(m).toContain('data-testid="ingredients"'); expect(m).toContain('data-testid="sketch-style"');
+    expect(m).toMatch(/data-tile="mix"[^>]*aria-checked="true"/);
+  });
+  it("Cartoon: the cast row and the board switch, no ingredients", () => {
+    const m = sheet({ choice: { look: "cartoon", cast: "auto", extras: [] } });
+    expect(m).toContain('data-testid="cast"'); expect(m).toContain("Hand-drawn board"); expect(m).not.toContain('data-testid="ingredients"');
+  });
+  it("a tile blocked by something the person can fix stays, dimmed, with the reason", () => {
+    const m = sheet({ ctx: { photos: false, deck: true }, lookWhy: (s) => (s === "deck" ? "Not made from a presentation" : "x") });
+    expect(m).toMatch(/data-tile="sketch"[^>]*aria-disabled="true"/); expect(m).toContain("Not made from a presentation");
+  });
+  it("a server without ingredients still draws the four tiles and no Mix", () => {
+    const m = sheet({ looks: parseLooks(LOOKS_FIXTURE)!, choice: AUTO });
+    expect(count(m, /data-tile="/g)).toBe(4); expect(m).not.toContain('data-tile="mix"');
+  });
+  it("an older server (no looks): the Colors row stays in Look, no tiles", () => {
+    const m = sheet({ looks: undefined, colors: { title: "Colors", value: "auto", options: [{ id: "auto", label: "Auto" }, { id: "paper", label: "Paper" }], onChange: () => {} } });
+    expect(m).not.toContain("data-tile="); expect(m).toContain('data-testid="colors"');
+  });
+});
+
+describe("settings sheet: Your recording", () => {
+  it("absent without a video", () => { expect(sheet()).not.toContain('data-testid="recording"'); });
+  it("with a video: keep the sound; no cut-out under Auto or Real", () => {
+    const m = sheet({ hasVideo: true });
+    expect(m).toContain('data-testid="recording"'); expect(m).toContain("Keep the original sound"); expect(m).not.toContain('data-testid="cutout"');
+    expect(sheet({ hasVideo: true, choice: pick("real") })).not.toContain('data-testid="cutout"');
+  });
+  it("with a video and a sketchboard: cut-out Off / Cut out / Person (Person labelled Experimental), split layout, all dimmed while the engine takes no `edit` field", () => {
+    const m = sheet({ hasVideo: true, choice: pick("sketch") });
+    expect(m).toContain('data-testid="cutout"'); expect(m).toContain(">Off<"); expect(m).toContain(">Cut out<"); expect(m).toMatch(/Person<small>Experimental<\/small>/); expect(m).toContain("Video beside the board");
+    expect(m).toContain("Coming soon"); expect(count(m.slice(m.indexOf('data-testid="cutout"'), m.indexOf("vs-sec-size")), /disabled=""/g)).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("settings sheet: Size and length, Sound, Extras", () => {
+  it("format tiles with a glyph and length chips with Auto first; a limited length stays, dimmed", () => {
+    const m = sheet();
+    expect(count(m, /data-format="/g)).toBe(3); expect(m).toMatch(/aria-checked="true"[^>]*data-length="auto"/); expect(m).toContain("about 30 s"); expect(m).toMatch(/aria-disabled="true"[^>]*data-length="12"/);
+    expect(m.indexOf("data-format")).toBeLessThan(m.indexOf("data-length"));
+  });
+  it("a platform limit is one calm line", () => { expect(sheet({ sizeNote: "YouTube allows up to 12 min." })).toContain("YouTube allows up to 12 min."); });
+  it("Sound: narration language first, Voice chosen for you, Music Auto / Off disabled with 'coming soon' while the engine flag is off", () => {
+    const m = sheet();
+    const s = m.slice(m.indexOf('id="vs-sec-sound"'), m.indexOf('id="vs-sec-extras"'));
+    expect(s.indexOf("Narration language")).toBeLessThan(s.indexOf("Voice")); expect(s).toContain("Chosen for you"); expect(s).toContain(">Auto<"); expect(s).toContain(">Off<");
+    expect(count(s, /disabled=""/g)).toBe(2); expect(s).toContain("Coming soon");
+  });
+  it("Extras: subtitles, best moment, quality, reset; 4K says 'uses more credits' with no number", () => {
+    const m = sheet({ moreCredits: true, resolution: "4k" });
+    expect(m).toContain("Subtitles"); expect(m).toContain("Start with the best moment"); expect(m).toContain("4K uses more credits and takes longer."); expect(m).toContain("Reset to suggested");
+    expect(m).not.toMatch(/\d\s*[x×]/); expect(m).not.toMatch(/\d+ credits/);
+    expect(sheet()).not.toContain("uses more credits");
+  });
+  it("the cut-out note never carries a number either", () => { for (const k of ["cx2.cut.note", "cx2.extras.4k"]) for (const l of [en, es]) expect(l(k)).not.toMatch(/\d+\s*(x|×|créditos|credits)/); });
+});
+
+describe("settings sheet: Spanish and accessibility", () => {
+  it("draws in Spanish", () => {
+    const m = sheet({ t: es, hasVideo: true, choice: pick("sketch") });
+    for (const w of ["Ajustes del video", "Listo", "Estilo", "Boceto", "Mixto", "Tu grabación", "Tamaño y duración", "Sonido", "Extras", "Mantener el sonido original", "Mostrarme en la pizarra", "Recortar", "Persona", "Próximamente", "Restablecer lo sugerido", "Idioma de la narración"]) expect(m).toContain(w);
+    expect(m).not.toContain("Video settings");
+  });
+  it("every EN key of the sheet has its Spanish twin (no English leaks)", () => {
+    for (const k of ["cx2.title", "cx2.done", "cx2.sec.look", "cx2.look.note.auto", "cx2.look.note.mix", "cx2.ing.last", "cx2.style.paper", "cx2.cut.split", "cx2.extras.4k", "cx2.dupes", "cx2.coach", "cx2.chip.a11y", "settings.better_title"]) expect(translate(k, "es")).not.toBe(translate(k, "en"));
+  });
+  it("groups have labels, selection is spoken (aria-checked), dimmed items have a described reason", () => {
+    const m = sheet({ choice: pick("sketch") });
+    expect(m).toContain('aria-label="Look"'); expect(m).toContain('aria-labelledby="vs-fmt-l"'); expect(m).toContain('aria-labelledby="vs-len-l"'); expect(m).toContain('aria-labelledby="vs-style-l"');
+    expect(m).toMatch(/data-ingredient="own_media"[\s\S]*?aria-describedby="vs-ing-own_media"/);
+  });
+  it("no credit number anywhere on the sheet", () => { expect(sheet({ hasVideo: true, choice: pick("mix") })).not.toMatch(/\b\d+ credits?\b/i); });
+});

@@ -222,3 +222,10 @@ Order across clients: web first (fastest to review on the owner's phone browser)
 3. Better dictation is an app preference, not a video option: move it from Options to Settings. OK?
 4. Voice and music are not user options today. Show "Voice: chosen for you" and "Music: Auto / Off" now (needs two engine flags) or leave them out until they exist?
 5. Price words: for 4K, person cut-out and dubbing the sheet says "uses more credits" without a number and the number appears only on the countdown card (R340). OK, or do you want a small "+" marker on the summary chip?
+
+## 8. R363 web build (2 Dec 2026): all seven web slices behind ONE flag `createV2`
+
+Flag (default OFF in the shipped bundle; ON in `astro dev` and in a build made with `PUBLIC_CREATE_V2=1`): open the app with `?createV2=1` (off: `?createV2=0`); the choice is kept in localStorage `vmk_create_v2`. Code: `frontend/src/lib/createV2.ts` (flag, tiles, chip text, keyboard rule), `frontend/src/components/app/SettingsSheet.tsx` (the one sheet), `frontend/src/styles/create-v2.css`, wiring in `Composer.tsx` (chip, sheet, tray rules, deck item in the attach menu) and `SettingsPage.tsx` (Better dictation). Strings: `cx2.*` (EN and ES) and `settings.better_*`.
+Decisions applied: Whiteboard is "Sketch" in the UI (server look id stays `whiteboard`), Mix is its own tile (virtual: Real with the sketchboard and a stock ingredient, also reached by ticking ingredients), Better dictation moved to Settings, Voice (chosen for you) and Music (Auto/Off) shown, "uses more credits" with no number for 4K and cut-out; the number stays on the countdown card.
+Not wired yet (controls dimmed, "Coming soon", only behind the flag): `music` (no typed request field on main; switch `MUSIC_FIELD_ON` in createV2.ts when the engine flag lands) and `edit.cutout` / `edit.layout` (main reads them from the request check only and drops `edit` from the body in sf_launcher; switch `EDIT_FIELDS_ON`). Dubbing has no control on web yet (no field), so no dub row.
+Stills (static render of the real component with the real CSS, phone 390x844 and desktop 1280x800, scale 1): `docs/media/r363/v2_*.png`.

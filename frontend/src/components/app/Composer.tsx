@@ -10,6 +10,9 @@ import { Menu, Popover, Segmented } from "./Menu";
 import DeckPicker, { useDeck } from "../DeckPicker";
 import MediaPicker from "./MediaPicker";
 import LookPicker from "./LookPicker";
+import { SettingsSheet } from "./SettingsSheet";
+import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, shortName, tileOf } from "../../lib/createV2";
+import type { SettingsExtra } from "../../lib/createV2";
 import CreateLocked from "./CreateLocked";
 import Shortcuts from "./Shortcuts";
 import { AttachDock, DropOverlay, UndoBar } from "./AttachDock";
@@ -186,6 +189,21 @@ export default function Composer() {
   const [gridOpen, setGridOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [soundOn, setSoundOn] = useState(true);   // "Use the sound of my videos" (Options): on unless the person turns it off
+  // Create v2 (R363, one flag): the summary chip and the one Video settings sheet replace the three pills and the Options popover
+  const [v2] = useState(() => createV2On());
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [extra, setExtra] = useState<SettingsExtra>(DEFAULT_EXTRA);
+  const [kb, setKb] = useState(false);          // the on-screen keyboard is open: the tray collapses to one row
+  const [coach, setCoach] = useState(() => { try { return localStorage.getItem("vmk_v2_coach") !== "1"; } catch { return false; } });
+  const chipRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!v2 || typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport, on = () => setKb(keyboardOpen(window.innerHeight, vv.height));
+    on(); vv.addEventListener("resize", on);
+    return () => vv.removeEventListener("resize", on);
+  }, [v2]);
+  const closeSheet = useCallback(() => { setSheetOpen(false); setTimeout(() => chipRef.current?.focus(), 0); }, []);
+  const dismissCoach = () => { setCoach(false); try { localStorage.setItem("vmk_v2_coach", "1"); } catch { /* shown again next time */ } };
   const [queued, setQueued] = useState(false);    // Create was tapped while uploads were still going: it starts by itself when they are done
   const soundRef = useRef(true);
   const vcapsRef = useRef(vcaps); vcapsRef.current = vcaps;
@@ -567,7 +585,7 @@ export default function Composer() {
   }, [!!f && !!caps, locale, listening, credits, totalPhotos, deckActive, lockedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sending
-  const options = () => buildOptions(f!, c, live, lookCtx);
+  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: !!looks && !!tileOf(pick, looks) && (pick.look === "whiteboard" || !!pick.ingredients?.includes("sketch")) }) : {}) });
   const optionsForCheck = () => (autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
@@ -751,6 +769,20 @@ export default function Composer() {
   const lookItems = LOOKS.map((l) => ({ id: l, label: <span className="look-item"><i className={`swatch swatch-${l}`} aria-hidden="true" />{lookLabel(l)}</span>, checked: f.look === l }));
   const wm = c.watermark;
   const quality = qualityChoices(c, f);
+  // ---- Create v2: what the chip says and what the sheet draws (R362 spec 5.1, 5.2)
+  const dupes = v2 ? photos.items.filter((i) => i.state === "duplicate" && !hidden.has(`p:${i.key}`)).length : 0;
+  const tileNow = looks ? tileOf(pick, looks) : "auto";
+  const styleLabel = looks?.sketchStyles && (tileNow === "sketch" || tileNow === "mix") && pick.sketch_style ? looks.sketchStyles.options.find((x) => x.id === pick.sketch_style)?.label ?? null : null;
+  const moreCredits = (resolutionOf(c, f.resolution)?.credits_multiplier ?? 1) > 1;
+  const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, colorsChanged: f.look !== "auto" });
+  const chipLength = ready ? lengthLabel(minutes) : pillAuto ? t(pillAuto.key, { length: autoLengthLabel(pillAuto.minutes ?? 0) }) : pv.length;
+  const chipIn = { format: forLabel, length: chipLength, look: tileNow === "auto" ? null : t(`cx2.look.${tileNow}`), style: styleLabel };
+  const chipBase = chipText(chipParts({ ...chipIn, changed: 0 }, () => ""));
+  const chipSummary = chipText(chipParts({ ...chipIn, changed }, (n) => t("cx2.chip.changed", { n })));
+  const resetAll = () => {
+    const d = defaultForm(c, null);
+    setForm((x) => (x ? normalize({ ...d, text: x.text }, c) : x)); setAutoPick(true); saveLook(AUTO); setExtra(DEFAULT_EXTRA); if (!soundOn) changeSound(true); setLookLine(null);
+  };
   const questionTitle = stage.k === "questions" ? t("create.questions_title") : stage.k === "stop" ? t(stopTitleKey(stage.kind, stage.reason)) : "";   // R314: "Attach your recording" when the check says `reason: "needs_media"`
   const locked = sending || queued || stage.k === "checking" || stage.k === "confirm" || stage.k === "short";   // from the tap until the answer: nothing on the form can change, and it says what is happening
   const canSend = !sending && !queued && !busyDeck && stage.k === "form" && (ready ? true : hasWords(f.text, shown));   // media is enough: with an empty prompt Create makes the video from it
@@ -768,7 +800,7 @@ export default function Composer() {
         <h1 className="compose-title">{t("create.heading")}</h1>
       </div>
 
-      <form className={`composer-card ${locked ? "is-locked" : ""}`} aria-busy={locked && stage.k !== "confirm" && stage.k !== "short"} onSubmit={submit}>
+      <form className={`composer-card ${locked ? "is-locked" : ""} ${v2 && kb ? "is-kb" : ""}`} aria-busy={locked && stage.k !== "confirm" && stage.k !== "short"} onSubmit={submit}>
         <div className="composer-top" ref={topEl}>
         <label htmlFor="create-text" className="sr-only-vmk">{t("create.prompt_label")}</label>
         <textarea id="create-text" ref={area} data-autofocus autoFocus rows={3} className={`compose-text ${inserted ? "is-inserted" : ""}`} value={f.text} readOnly={listening} maxLength={1500} placeholder={ready ? t("deck.placeholder") : t("create.placeholder")} aria-describedby="create-hint"
@@ -783,6 +815,7 @@ export default function Composer() {
         )}
 
         {!stripEmpty && <AttachDock items={shown} cap={photoMax} t={t} onOpenGrid={() => setGridOpen(true)} onRetry={retryAll} onAdd={() => files.current?.click()} canAdd={room > 0 && !listening} keepOpen={flying} />}
+        {v2 && duplicatesLine(dupes, t) && <p className="v2-dupes" role="status" data-testid="dupes">{duplicatesLine(dupes, t)}</p>}
         {undo && !gridOpen && <UndoBar n={undo.ids.length} t={t} onUndo={undoRemoval} />}
 
         {deckActive && c.deck && live && <DeckPicker caps={c.deck} deck={deck} />}
@@ -830,6 +863,18 @@ export default function Composer() {
           <div className="composer-bar">
             {etaLine && <p className="estimate-line" data-testid="estimate-line">{etaLine}</p>}
             {/* ONE row of pills (made for, length, look; the Characters pill only when the look has a cast). A fifth control never goes here: extras live in Options. */}
+            {v2 ? (
+              <div className="v2-bar">
+                {coach && <p className="v2-coach" data-testid="coach"><span>{t("cx2.coach")}</span><button type="button" onClick={dismissCoach}>{t("cx2.coach.dismiss")}</button></p>}
+                <button ref={chipRef} type="button" className="v2-chip" data-testid="summary-chip" aria-haspopup="dialog" aria-expanded={sheetOpen} disabled={listening}
+                  aria-label={t("cx2.chip.a11y", { choices: chipSummary })} onClick={() => { dismissCoach(); setSheetOpen(true); }}>
+                  <Icon name="sliders" size={20} />
+                  <span className="v2-chip-text">{chipBase}</span>
+                  {changed > 0 && <span className="v2-chip-badge">{t("cx2.chip.changed", { n: changed })}</span>}
+                  <Icon name="chevdown" size={18} />
+                </button>
+              </div>
+            ) : (
             <div className="composer-pills">
               {c.platforms.length > 0 && <Menu label={t("create.pill_for")} triggerClass="pill" trigger={<><Icon name={shapeGlyph(f.aspect)} size={16} className="pill-glyph" /><span className="pill-v">{forLabel}</span><Icon name="chevdown" size={16} /></>} items={forItems}
                 onPick={(id) => (id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)))} />}
@@ -837,6 +882,7 @@ export default function Composer() {
                 onPick={(id) => (ready ? setPicked(id === "suggested" ? null : Number(id)) : id === "auto" ? setAutoPick(true) : (setAutoPick(false), set({ minutes: Number(id) })))} />
               {looks ? <LookPicker caps={looks} choice={pick} ctx={lookCtx} planName={nameOfPlan} onChange={choosePick} experimental={c.experimental} /> : <Menu label={t("create.pill_look")} triggerClass="pill" trigger={<><Icon name="sparkle" size={16} className="pill-glyph" /><span className="pill-v">{lookLabel(f.look)}</span><Icon name="chevdown" size={16} /></>} items={lookItems} onPick={(id) => set({ look: id as Form["look"] })} />}
             </div>
+            )}
 
             {/* ONE tool row: photo, mic and Options on the left, Create (with its price) at the trailing end */}
             <div className="composer-tools" ref={toolRow}>
@@ -846,11 +892,12 @@ export default function Composer() {
                     items={[
                       { id: "device", label: t(vcaps ? "cx.menu.computer" : "cx.menu.computer_photos"), disabled: room === 0, detail: room === 0 ? <small>{t("cx.menu.full", { n: attachedN, max: photoMax })}</small> : undefined },
                       { id: "media", label: t("cx.menu.library"), disabled: room === 0 || !online, detail: room === 0 ? <small>{t("cx.menu.full", { n: attachedN, max: photoMax })}</small> : !online ? <small>{t("cx.menu.offline")}</small> : undefined },
+                      ...(v2 && c.deck && live && attachedN === 0 && !busyDeck ? [{ id: "deck", label: t("deck.add_title") }] : []),   // v2: the presentation moved here from Options
                     ]}
-                    onPick={(id) => { if (id === "device") files.current?.click(); else setPicker(true); }} />
+                    onPick={(id) => { if (id === "device") files.current?.click(); else if (id === "deck") deckInput.current?.click(); else setPicker(true); }} />
                 )}
                 {(canDictate || useBetter) && <button type="button" className={`icon-btn tool-btn ${listening ? "is-live" : ""}`} aria-label={listening ? t("create.dictate_stop") : t("create.dictate")} title={listening ? t("create.dictate_stop") : t("create.dictate")} onClick={() => void toggleDictation()} disabled={working}><Icon name={listening ? "stop" : "mic"} size={22} /></button>}
-                {live && (
+                {live && !v2 && (
                   <Popover label={t("create.options")} className="opts-root" triggerClass="tool-btn tool-options" disabled={listening} trigger={<><Icon name="sliders" size={22} /><span className="tool-options-label">{t("create.options")}</span></>}>
                     {(close) => (
                       <div className="opts">
@@ -939,6 +986,28 @@ export default function Composer() {
             </div>
           )}
         </Sheet>
+      )}
+      {v2 && sheetOpen && (
+        <SettingsSheet t={t} onClose={closeSheet} summary={t("cx2.now.live", { choices: chipSummary })} ctx={lookCtx}
+          looks={looks} choice={pick} onChoice={choosePick} isExperimental={(l) => isExperimental(l, c.experimental)}
+          lookWhy={(st) => t(st === "photos" ? "cx2.look.why_photos" : st === "deck" ? "cx2.look.why_deck" : "cx2.look.why_locked")}
+          colors={!looks || colorsApply(pick, looks) ? { title: t("create.colors"), value: f.look, options: LOOKS.map((l) => ({ id: l, label: lookLabel(l) })), onChange: (v) => set({ look: v as Form["look"] }) } : null}
+          hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} extra={extra} onExtra={(patch) => setExtra((x) => ({ ...x, ...patch }))}
+          formats={[...c.platforms.map((pl) => ({ id: pl.id, label: pl.id === "other" ? t("create.other_platform") : shortName(pl.label), aspect: pl.aspect, checked: f.platform === pl.id && !onShape })), ...extraShapes.map((a) => ({ id: `shape:${a.id}`, label: a.label, aspect: a.id, checked: onShape && f.aspect === a.id }))]}
+          onFormat={(id) => (id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)))}
+          lengths={lengthItems.map((it) => ({ id: it.id, label: typeof it.label === "string" ? it.label : String(it.id), checked: !!it.checked, disabled: "disabled" in it ? it.disabled : undefined, detail: "detail" in it ? it.detail : undefined }))}
+          onLength={(id) => (ready ? setPicked(id === "suggested" ? null : Number(id)) : id === "auto" ? setAutoPick(true) : (setAutoPick(false), set({ minutes: Number(id) })))}
+          sizeNote={limit != null && platform ? t("create.max_length", { platform: platform.label, length: lengthLabel(limit) }) : null}
+          languages={c.languages} language={f.language} onLanguage={(v) => set({ language: v })}
+          captions={f.captions} onCaptions={(v) => set({ captions: v })} coldOpen={f.coldOpen === true} onColdOpen={(v) => set({ coldOpen: v })} coldHint={t("create.cold_open_hint")}
+          quality={quality.map((r) => ({ id: r.id, label: r.label, disabled: r.available === false, hint: r.available === false ? nameOfPlan(r.requires_plan ?? null) ?? undefined : undefined }))} resolution={f.resolution} onResolution={(v) => set({ resolution: v })} moreCredits={moreCredits}
+          watermark={wm ? <div className="opt"><p className="label">{t("create.wm_title")}</p>
+            <Segmented label={t("create.wm_title")} value={f.watermark ?? "saved"} options={[
+              ...(wm.forced ? [] : [{ id: "saved", label: t("create.wm_saved") }]),
+              ...wm.modes.map((m) => ({ id: m.id, label: t(m.id === "none" ? "create.wm_none" : m.id === "videomk" ? "create.wm_videomk" : m.available ? "create.wm_custom" : "create.wm_custom_locked"), disabled: !m.available })),
+            ]} onChange={(v) => set({ watermark: v === "saved" ? null : (v as Form["watermark"]) })} />
+            {wm.forced && <p className="hint">{t("create.wm_forced")}</p>}</div> : null}
+          onReset={resetAll} statusLine={lookLine} />
       )}
       <Shortcuts />
       <AiConsentHost />

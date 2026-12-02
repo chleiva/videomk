@@ -14,6 +14,9 @@
   /* the one text colour that sits on the making gradient and on thumbnails' scrims, and the scrim itself */
   --stage: #000000; --on-making: #ffffff; --scrim: rgba(8, 9, 16, 0.6); --on-scrim: #ffffff; --overlay: rgba(6, 7, 13, 0.55);
   --glass: rgba(255, 255, 255, 0.72); --focus: var(--primary);
+  /* Create v2 samples (R363): invented swatches and preview drawings for the look tiles and the sketch styles; the same in light and dark (they show the video, not the app) */
+  --sk-paper-bg: #ffffff; --sk-paper-ink: #2b2f3a; --sk-paper-edge: #d6d6dc; --sk-night-bg: #1f2a37; --sk-night-ink: #e8eef7; --sk-neon-bg: #000000; --sk-neon-ink: #39ffe0;
+  --pic-real-a: #7aa7c7; --pic-real-b: #cfe3f1; --pic-real-c: #e8d9b5; --pic-cartoon-a: #ffd166; --pic-cartoon-b: #ef8354; --pic-line: #bbbbbb;
   /* elevation: 1 hairline, 2 raised card, 3 sheet and floating bar. Dark mode swaps the shadow for a 1 px ring on a lighter surface. */
   --elev-1: 0 0 0 1px var(--outline);
   --elev-2: 0 1px 2px rgba(15, 18, 40, 0.05), 0 4px 14px rgba(15, 18, 40, 0.06);
