@@ -12,7 +12,7 @@ from botocore.exceptions import ClientError
 # Cross-region inference profiles are prefixed by geography (us./eu./apac.); derive it from the Bedrock region.
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION") or os.environ.get("AWS_REGION") or "us-west-2"
 GEO = "eu" if BEDROCK_REGION.startswith("eu-") else "apac" if BEDROCK_REGION.startswith("ap-") else "us"
-# Verify access to these in your account/region (Sonnet 4.5 is marked legacy and Claude 3 Haiku is end of life on Bedrock).
+# Verify access to these in your account/region. Only Claude 5.x ids belong in this repo (backend/tests/test_no_legacy_claude_ids.py fails on any older one).
 # Owner (2026-11-25): Sonnet 5.5 and Haiku 5.5 go through Amazon Bedrock's GLOBAL inference profiles (global.*), not the regional eu./us. ones. GEO remains for other models.
 PRIMARY_MODEL = os.environ.get("PLAN_MODEL_ID", "global.anthropic.claude-sonnet-5-5")
 # No fallback by default: a silent downgrade hides a broken primary (it already did once). Set PLAN_FALLBACK_MODEL_IDS to opt in.
@@ -20,7 +20,7 @@ FALLBACK_MODELS = [m for m in os.environ.get("PLAN_FALLBACK_MODEL_IDS", "").spli
 
 # $/1M tokens (input, output) for cost *estimates* only; override with PRICES_JSON={"model":[in,out]}.
 # Claude 5.x: thinking is adaptive and temperature/top_p are rejected; depth is set with output_config.effort instead.
-DEFAULT_PRICES = {"sonnet-5": (2.0, 10.0), "haiku-5": (0.10, 0.50), "sonnet": (3.0, 15.0), "haiku-4": (1.0, 5.0), "haiku": (0.25, 1.25)}
+DEFAULT_PRICES = {"sonnet-5": (2.0, 10.0), "haiku-5": (0.10, 0.50)}
 
 
 def is_claude5(model_id: str) -> bool:
@@ -55,7 +55,7 @@ def estimate_cost(model_id: str, tokens_in: int, tokens_out: int, cache_read: in
     if model_id in prices:
         pin, pout = prices[model_id]
     else:
-        key = next((k for k in ("sonnet-5", "haiku-5", "sonnet", "haiku-4") if k in model_id), "haiku")
+        key = next((k for k in ("sonnet-5", "haiku-5") if k in model_id), "sonnet-5")   # an unknown model is priced like the dearer one: an estimate must not read low
         pin, pout = DEFAULT_PRICES[key]
     rmult = next((m for k, m in CACHE_READ_MULT.items() if k in model_id), 0.1)
     return (tokens_in * pin + tokens_out * pout + cache_write * pin * CACHE_WRITE_MULT + cache_read * pin * rmult) / 1_000_000

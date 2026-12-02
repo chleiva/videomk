@@ -15,7 +15,7 @@ from engine.v3 import schemas as S
 
 HAIKU = "global.anthropic.claude-haiku-5-5"
 SONNET = "global.anthropic.claude-sonnet-5-5"
-CLAUDE4 = "eu.anthropic.claude-sonnet-4-5-v1:0"
+CLAUDE4 = "test.non-claude5-model"
 TOOLS = [{"name": "t", "description": "d", "input_schema": {"type": "object", "properties": {}}}]
 SCHEMA = {"type": "object", "properties": {"language": {"type": "string", "enum": ["en", "es"]}}, "required": ["language"], "additionalProperties": False}
 
@@ -54,12 +54,12 @@ GOLDEN = {
     "complete_sonnet": "f942433ced90b9beb1edc91803af5879ff33274ec6744293ca1bc5fc2c9b125e",
     "complete_sonnet_effort": "401e4c242f67030dc761682e0f2729f69d5686dc1469e155978a6851b8996b85",
     "complete_haiku": "43130568a700310ef1dd314c60483bc05e9ada3470ef0491388d2b486ca3ebb5",
-    "complete_claude4": "e820634653b143632d408a856620abf0b0242f67099c403205f1cab35e92078a",
+    "complete_claude4": "c7ca90671a2ed8042956146bff6c21d42dd52f41619a3b284305f9501069f2fa",
     "complete_cache": "4b61ee1d8de88a798f653f6ccaa5b9816609ee5549da3265bd3137ae4f023c6b",
     "complete_images": "a6891ed8eb3542eb32857e7e9988d68169d0be1dfc6e449df01cf9ff8423c873",
     "tools_default": "298e77d66f2219bf7c0253f77d64444ad6eb0fd5aaf6a43b007a97f295f17300",
     "tools_sonnet_none": "fa5fbebf9fe4cc56059bcdbcd9d3b7c5b1ee2feff0bda92d6cc6a5918a5b624d",
-    "tools_claude4": "0376b9bf275b43df89a5f1453f742f02edd7e56c88c27c7188022ed993ac6946",
+    "tools_claude4": "eb75bb56436b54777756c5f4f128b0fd4ed74fd272be77960fc2456bbee66e6e",
 }
 
 

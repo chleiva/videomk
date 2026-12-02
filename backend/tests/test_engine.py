@@ -431,7 +431,7 @@ def test_llm_request_shape_per_model_generation(monkeypatch):
 
     monkeypatch.setattr(llm, "_bedrock", lambda: FakeClient())
     _, meta = llm.complete("s", "u", model="eu.anthropic.claude-sonnet-5-5", temperature=0.3, effort="low")
-    _, _ = llm.complete("s", "u", model="eu.anthropic.claude-sonnet-4-6", temperature=0.3)
+    _, _ = llm.complete("s", "u", model="test.non-claude5-model", temperature=0.3)
     new, old = sent[0][1], sent[1][1]
     assert "temperature" not in new and new["output_config"] == {"effort": "low"}
     assert old["temperature"] == 0.3 and "output_config" not in old
