@@ -410,6 +410,17 @@ EN: Dict[str, str] = {
     "cap.ing.mix_note": "Mix is experimental: real pictures for what you can see, sketches for how it works.",
     "cap.music.title": "Music", "cap.music.auto": "Auto", "cap.music.auto_note": "Music that fits the video, when there is a fitting track", "cap.music.off": "Off", "cap.music.off_note": "Voice and sound effects only, no background music",
     "rec.note.fields_no_recording": "The cut-out, the side-by-side layout, the second voice and the voice polish need your own video, so they were not used.",   # R364
+    "tpl.err.invalid": "The template in the request is not valid. Choose it again from the gallery.",   # R393
+    "tpl.err.unknown": "That template is not available.",   # R393
+    "tpl.err.version_old": "This template was updated. Open it again from the gallery to use the new version.",   # R393
+    "tpl.err.touched": "These settings do not belong to the template: {fields}.",   # R393
+    "tpl.err.untouched_value": "Send only the settings you changed. Not part of your changes: {fields}.",   # R393
+    "tpl.err.slot_missing": "This template needs: {label}.",   # R393
+    "tpl.err.slot_too_many": "This template takes at most {max}: {label}.",   # R393
+    "tpl.err.slot_kind": "This template does not work with what is attached.",   # R393
+    "tpl.note.template_hard_kept": "You set {fields} yourself in the settings, so I kept it. Change it there if you want something else.",   # R393
+    "tpl.field.look": "the look", "tpl.field.ingredients": "the ingredients", "tpl.field.sketch_style": "the sketch style", "tpl.field.layout": "the layout", "tpl.field.cutout": "the cut-out", "tpl.field.voice_polish": "the voice polish",
+    "tpl.field.aspect": "the shape", "tpl.field.length": "the length", "tpl.field.music": "the music", "tpl.field.captions": "the subtitles", "tpl.field.own_media_only": "own media only",   # R393
     "rec.note.cutout_needs_split": "The cut-out is made on the side-by-side layout, so it was not used.",   # R364
     "rec.note.cutout_off": "The cut-out of the person is not available right now, so your video keeps the plain panel and you were not charged for it.",   # R374
     "rec.note.cutout_not_made": "The cut-out of the person could not be made, so your video uses the plain panel and the credits for the cut-out were returned.",   # R374
@@ -874,6 +885,17 @@ ES: Dict[str, str] = {
     "cap.ing.mix_note": "La mezcla es experimental: imágenes reales para lo que se ve, bocetos para cómo funciona.",
     "cap.music.title": "Música", "cap.music.auto": "Automática", "cap.music.auto_note": "Música que va con el vídeo, cuando hay una pista adecuada", "cap.music.off": "Sin música", "cap.music.off_note": "Solo voz y efectos de sonido, sin música de fondo",
     "rec.note.fields_no_recording": "El recorte, el diseño lado a lado, la segunda voz y la mejora de voz necesitan tu propio vídeo, así que no se usaron.",   # R364
+    "tpl.err.invalid": "La plantilla de la petición no es válida. Elígela de nuevo en la galería.",   # R393
+    "tpl.err.unknown": "Esa plantilla no está disponible.",   # R393
+    "tpl.err.version_old": "Esta plantilla se actualizó. Ábrela de nuevo en la galería para usar la nueva versión.",   # R393
+    "tpl.err.touched": "Estos ajustes no pertenecen a la plantilla: {fields}.",   # R393
+    "tpl.err.untouched_value": "Envía solo los ajustes que cambiaste. No forman parte de tus cambios: {fields}.",   # R393
+    "tpl.err.slot_missing": "Esta plantilla necesita: {label}.",   # R393
+    "tpl.err.slot_too_many": "Esta plantilla admite como máximo {max}: {label}.",   # R393
+    "tpl.err.slot_kind": "Esta plantilla no funciona con lo que has adjuntado.",   # R393
+    "tpl.note.template_hard_kept": "Elegiste {fields} tú mismo en los ajustes, así que lo mantuve. Cámbialo allí si quieres otra cosa.",   # R393
+    "tpl.field.look": "el estilo", "tpl.field.ingredients": "los ingredientes", "tpl.field.sketch_style": "el estilo de la pizarra", "tpl.field.layout": "el diseño", "tpl.field.cutout": "el recorte", "tpl.field.voice_polish": "la mejora de voz",
+    "tpl.field.aspect": "la forma", "tpl.field.length": "la duración", "tpl.field.music": "la música", "tpl.field.captions": "los subtítulos", "tpl.field.own_media_only": "solo tus archivos",   # R393
     "rec.note.cutout_needs_split": "El recorte se hace en el diseño lado a lado, así que no se usó.",   # R364
     "rec.note.cutout_off": "El recorte de la persona no está disponible ahora, así que tu video usa el panel normal y no se te cobró por él.",   # R374
     "rec.note.cutout_not_made": "No se pudo hacer el recorte de la persona, así que tu video usa el panel normal y se devolvieron los créditos del recorte.",   # R374

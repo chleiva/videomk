@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, edit_fields, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -839,8 +839,10 @@ def handler(event: Dict[str, Any], context: Any):
     user_id = auth_user_id
 
     followup = None
+    tpl = None
     try:
         body = parse_body(event)
+        body, tpl = templates.expand(body)   # R393: the template laid under the person's touched values, ONCE, by the same function the quote and the brief call (a bad or hidden template is a 400 here, before anything is read or charged)
         if body.get("from_video") is not None:   # R196: the one-tap SECOND video, the same idea in the other look; its prompt, length and shape come from the first video's stored request
             if not first_video.enabled():
                 raise BadRequest("'from_video' is not available")
@@ -851,11 +853,15 @@ def handler(event: Dict[str, Any], context: Any):
             body = {**body, "prompt": i18n.t("intake.default_media_prompt", loc)}
         prompt = validate_prompt(body)
         options = validate_options(body)
+        if tpl:   # R393: the media slots before anything is priced (plain code, never a silent drop)
+            templates.check_slots(tpl["id"], templates.counts_of(body))
         brief = intake.clean_brief(body.get("brief"))   # the answers to the clarifying questions: known keys, short strings, at most 2 KB
         try:
             grace_req = grace_mod.requested(body)   # R264: true = the 10 second window and the v3 cancel rules; false = "Don't wait next time" (same rules, no window); absent (every released app) = nothing changes
         except ValueError as e:
             raise BadRequest(str(e)) from e
+    except templates.TemplateError as e:
+        return json_response(400, e.body(loc))
     except (BadRequest, intake.Invalid) as e:
         if getattr(e, "code", "") == TOO_MANY_CLIPS["code"]:
             plans.log_clip_refusal("sf_launcher.validate_options", TOO_MANY_CLIPS["code"], user=user_id, status=400)
@@ -961,6 +967,13 @@ def handler(event: Dict[str, Any], context: Any):
         options.pop("edit_route", None)
     for k in edit_fields.KEYS:   # R364 (+ `dub`, R365): typed choices read above; whatever happened, they never reach the engine's input
         options.pop(k, None)
+    if tpl:   # R393: the price binds to the template id and version, the touched names and the expanded settings (the quote computed the same text); no credit change
+        edit_fields_key = templates.join_key(edit_fields_key, tpl["key"])
+        try:
+            tpl_notes = templates.notes(tpl, _gate_edit.get("edit"), i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")))
+        except Exception:   # noqa: BLE001
+            tpl_notes = []
+        noted = {**noted, "template": {"id": tpl["id"], "version": tpl["version"], "touched": tpl["touched"], "notes": tpl_notes, "adaptation": "planned"}}
     if brief:
         options["brief"] = brief
     options.pop("timeline_off", None)   # never from the body: R296 decides it here (plans knob `timeline_order_on`, default on): False sends the old photo order and no enforcement to the plan step
@@ -1086,7 +1099,7 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **templates.row_fields(tpl), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast
@@ -1111,6 +1124,8 @@ def handler(event: Dict[str, Any], context: Any):
         return json_response(500, {"message": i18n.t("create.start_failed", loc)})
 
     drop_originals(user_id, video_id, phone_originals)
+    if tpl:   # R393: counts-only statistics (template id and version, touched names; test accounts excluded); best effort, never raises
+        templates.record_stats(tpl, "create_started", video_id, user_id, locale=i18n.explicit_locale(event) or "", platform=(client_fields(event).get("client") or "").split(" ")[0])
     start_date = resp.get("startDate")
     return json_response(
         202,

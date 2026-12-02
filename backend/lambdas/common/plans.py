@@ -12,6 +12,7 @@ No store purchases yet: `PURCHASES_LIVE` is False, so every answer says `can_upg
 import json
 import logging
 import os
+import re
 import time
 from typing import Any, Dict, Iterator, List, Optional
 
@@ -182,6 +183,9 @@ KNOBS: Dict[str, tuple] = {
     "dub_credits_per_minute": (4.0, "float", 0.0, 1000.0),       # R365 (owner rule R358: a paid path has its own credit line): the second voice, ledger credits per STARTED minute of the video AT THE x10 REFERENCE SCALE (10 = 1 credit-minute). Sized from the code's own cost model engine/recording_dub.cost_per_minute_usd (about USD 0.038 a minute: Polly generative + translation + mix) x 1.3 / 0.15 = 0.33 credit -> 4. Own line `edit_dub` in the quote; returned when the voice cannot be made. 0 = free
     "voice_polish_enabled": (True, "bool", None, None),           # R378: True: "Polish my voice" (`voice_polish` on) is made for a video that keeps the person's own recording: ffmpeg filters + RNNoise, no model call, no charge (engine/voice_polish.py). False: the field is accepted and ignored, `capabilities.voice_polish.available` is false
     "voice_polish_tighten_enabled": (True, "bool", None, None), # R388 (2 Dec 2026): default TRUE (the per-video choice stays OFF: nothing is cut unless the person turns on "Trim pauses and fillers"). R378 slice 2: True: `voice_polish_tighten` on cuts the person's fillers (um, eh) and dead pauses with the existing clean cut (engine/recording_cut.py). It changes what is said, so OFF until the owner decides; no charge
+    "templates_enabled": (False, "bool", None, None),             # R393: True: `capabilities.templates` lists the templates of this stage and `template` in a request is accepted (docs/TEMPLATES_R387.md "slice 1 built"). OFF until QA is set up; the catalog itself is config (S3 copy per stage)
+    "templates_gated_on": ([], "template_ids", None, None),      # R393: ids of GATED templates (catalog `gated: true`) whose golden sample passed on this stage: only these are listed and accepted. Empty: every gated template is hidden
+    "templates_off": ([], "template_ids", None, None),           # R393: kill list: ids hidden at once on this stage (gated or not), whatever the catalog says
     "dub_experimental": (True, "bool", None, None),              # R365 (R275 mechanism): the second voice carries the Experimental label in the apps (`capabilities.dub.experimental`) until the owner is happy with it
     "experimental_cutouts": (["person"], "cutouts", None, None),   # R360 (R275 mechanism): the cut-out modes (key, person) that carry the Experimental label (hair is weak with `person`; `key` is plain chroma keying). Empty ("") removes the label
     "experimental_looks": (["cartoon"], "looks", None, None),    # R275: comma list of look ids (auto, real, whiteboard, cartoon). Default cartoon. Empty ("") removes every label with no app release
@@ -344,6 +348,12 @@ def _coerce(name: str, value: Any) -> Any:
         if not isinstance(value, list) or not all(isinstance(x, str) for x in value) or any(x.strip().lower() not in ("key", "person") for x in value):
             raise ValueError(f"{name} must be a list of: key, person")
         return sorted(set(x.strip().lower() for x in value))
+    if kind == "template_ids":   # R393: template ids (lowercase letters, digits, _)
+        if isinstance(value, str):
+            value = [x for x in value.replace(",", " ").split() if x]
+        if not isinstance(value, list) or len(value) > 50 or not all(isinstance(x, str) and re.match(r"^[a-z][a-z0-9_]{1,39}$", x.strip().lower()) for x in value):
+            raise ValueError(f"{name} must be a list of template ids")
+        return sorted({x.strip().lower() for x in value})
     if kind == "users":
         if isinstance(value, str):
             value = [x for x in value.replace(",", " ").split() if x]

@@ -1,6 +1,6 @@
 {
  "schema": "vmk.templates.v1",
- "note": "R387 design draft. Not read by any code yet.",
+ "note": "R393 slice 1: served at runtime by common/templates.py (S3 copy per stage, this file is the bundled fallback). Active settings are typed fields the engine supports today; `planned` holds the slice 2 fields (narration, structure, titles, card_style), reserved and NOT active.",
  "fields": {
   "structure": [
    "auto",
@@ -49,13 +49,13 @@
    "illustration",
    "type",
    "photo"
-  ]
+  ],
+  "planned_note": "narration_who, tone, pace, gender, pov, structure, titles, card_style are PLANNED (slice 2): validated in the catalog, never sent to the engine."
  },
  "templates": [
   {
    "id": "lightboard",
    "version": 1,
-   "status": "gated",
    "order": 1,
    "name": {
     "en": "Talking head on black",
@@ -112,35 +112,12 @@
     "voice_polish": "on",
     "aspect": "16:9",
     "length": "recording",
-    "narration": {
-     "who": "own"
-    },
-    "structure": "hook_first",
-    "titles": {
-     "mode": "lower_third"
-    },
     "music": "auto",
     "captions": true
    },
    "changeable": [
     "sketch_style",
-    "cutout",
-    "titles"
-   ],
-   "adaptable": [
-    "look",
-    "ingredients",
-    "sketch_style",
-    "layout",
-    "cutout",
-    "voice_polish",
-    "aspect",
-    "length",
-    "narration",
-    "structure",
-    "titles",
-    "music",
-    "captions"
+    "cutout"
    ],
    "scaffold": {
     "en": "I explain [topic] to [audience]. Draw the key words and numbers beside me.",
@@ -176,12 +153,40 @@
     "cut-out is Experimental (hair, glasses untested)",
     "split is landscape only",
     "branded clips with burned-in names double the name"
+   ],
+   "planned": {
+    "narration": {
+     "who": "own"
+    },
+    "structure": "hook_first",
+    "titles": {
+     "mode": "lower_third"
+    }
+   },
+   "gated": false,
+   "experimental": true,
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   },
+   "accepts": [],
+   "adaptable": [
+    "look",
+    "ingredients",
+    "sketch_style",
+    "layout",
+    "cutout",
+    "voice_polish",
+    "aspect",
+    "length",
+    "music",
+    "captions"
    ]
   },
   {
    "id": "family_trip",
    "version": 1,
-   "status": "ready",
    "order": 2,
    "name": {
     "en": "Family trip",
@@ -222,38 +227,11 @@
     "own_media_only": true,
     "aspect": "16:9",
     "length": "auto_by_media",
-    "narration": {
-     "who": "narrator",
-     "voice": {
-      "gender": "auto",
-      "pace": "slow"
-     },
-     "tone": "warm",
-     "pov": "first"
-    },
-    "structure": "story_arc",
-    "titles": {
-     "mode": "chapters"
-    },
     "music": "auto",
     "captions": true
    },
    "changeable": [
-    "narration",
-    "length",
-    "structure"
-   ],
-   "adaptable": [
-    "look",
-    "ingredients",
-    "own_media_only",
-    "aspect",
-    "length",
-    "narration",
-    "structure",
-    "titles",
-    "music",
-    "captions"
+    "length"
    ],
    "scaffold": {
     "en": "Our trip to [place] in [month]. Tell it as a story, the way we remember it.",
@@ -289,12 +267,43 @@
    "risks": [
     "first person invents feelings if notes are thin",
     "long sets (300+) cost more: quote must show"
+   ],
+   "planned": {
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "slow"
+     },
+     "tone": "warm",
+     "pov": "first"
+    },
+    "structure": "story_arc",
+    "titles": {
+     "mode": "chapters"
+    }
+   },
+   "gated": false,
+   "experimental": false,
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   },
+   "accepts": [],
+   "adaptable": [
+    "look",
+    "ingredients",
+    "own_media_only",
+    "aspect",
+    "length",
+    "music",
+    "captions"
    ]
   },
   {
    "id": "slides",
    "version": 1,
-   "status": "ready",
    "order": 3,
    "name": {
     "en": "Slides to video",
@@ -327,36 +336,12 @@
     "look": "auto",
     "aspect": "16:9",
     "length": "deck_suggested",
-    "narration": {
-     "who": "narrator",
-     "voice": {
-      "gender": "auto",
-      "pace": "normal"
-     },
-     "tone": "calm",
-     "pov": "third"
-    },
-    "structure": "auto",
-    "titles": {
-     "mode": "none"
-    },
     "music": "auto",
     "captions": true
    },
    "changeable": [
-    "narration",
     "length",
     "music"
-   ],
-   "adaptable": [
-    "look",
-    "aspect",
-    "length",
-    "narration",
-    "structure",
-    "titles",
-    "music",
-    "captions"
    ],
    "scaffold": {
     "en": "Explain this to [audience] so they can [goal].",
@@ -388,12 +373,41 @@
    "risks": [
     "flag deckToVideo default OFF: confirm state on QA and prod",
     "animations and transitions are ignored"
+   ],
+   "planned": {
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "normal"
+     },
+     "tone": "calm",
+     "pov": "third"
+    },
+    "structure": "auto",
+    "titles": {
+     "mode": "none"
+    }
+   },
+   "gated": false,
+   "experimental": false,
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   },
+   "accepts": [],
+   "adaptable": [
+    "look",
+    "aspect",
+    "length",
+    "music",
+    "captions"
    ]
   },
   {
    "id": "explainer",
    "version": 1,
-   "status": "ready",
    "order": 4,
    "name": {
     "en": "Sketchboard explainer",
@@ -423,38 +437,12 @@
     "sketch_style": "paper",
     "aspect": "16:9",
     "length": "1 min",
-    "narration": {
-     "who": "narrator",
-     "voice": {
-      "gender": "auto",
-      "pace": "normal"
-     },
-     "tone": "calm",
-     "pov": "third"
-    },
-    "structure": "hook_first",
-    "titles": {
-     "mode": "none"
-    },
     "music": "auto",
     "captions": true
    },
    "changeable": [
     "sketch_style",
-    "narration",
     "length"
-   ],
-   "adaptable": [
-    "look",
-    "ingredients",
-    "sketch_style",
-    "aspect",
-    "length",
-    "narration",
-    "structure",
-    "titles",
-    "music",
-    "captions"
    ],
    "scaffold": {
     "en": "Explain [topic] to [audience] in one minute.",
@@ -485,12 +473,43 @@
    ],
    "risks": [
     "very similar to choosing the Sketch look: the value is the filled prompt and the narration defaults"
+   ],
+   "planned": {
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "normal"
+     },
+     "tone": "calm",
+     "pov": "third"
+    },
+    "structure": "hook_first",
+    "titles": {
+     "mode": "none"
+    }
+   },
+   "gated": false,
+   "experimental": false,
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   },
+   "accepts": [],
+   "adaptable": [
+    "look",
+    "ingredients",
+    "sketch_style",
+    "aspect",
+    "length",
+    "music",
+    "captions"
    ]
   },
   {
    "id": "quick_tips",
    "version": 1,
-   "status": "gated",
    "order": 5,
    "name": {
     "en": "Quick tips",
@@ -526,40 +545,13 @@
    ],
    "settings": {
     "look": "auto",
-    "card_style": "illustration",
     "aspect": "9:16",
     "length": "45 s",
-    "narration": {
-     "who": "narrator",
-     "voice": {
-      "gender": "auto",
-      "pace": "fast"
-     },
-     "tone": "upbeat",
-     "pov": "third"
-    },
-    "structure": "tips_list",
-    "titles": {
-     "mode": "headline"
-    },
     "music": "auto",
     "captions": true
    },
    "changeable": [
-    "narration",
-    "length",
-    "structure"
-   ],
-   "adaptable": [
-    "look",
-    "card_style",
-    "aspect",
-    "length",
-    "narration",
-    "structure",
-    "titles",
-    "music",
-    "captions"
+    "length"
    ],
    "scaffold": {
     "en": "[Number] tips to [goal].",
@@ -591,12 +583,42 @@
    ],
    "risks": [
     "cards fall back to type-only when under half have a drawing"
+   ],
+   "planned": {
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "fast"
+     },
+     "tone": "upbeat",
+     "pov": "third"
+    },
+    "structure": "tips_list",
+    "titles": {
+     "mode": "headline"
+    },
+    "card_style": "illustration"
+   },
+   "gated": true,
+   "experimental": false,
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   },
+   "accepts": [],
+   "adaptable": [
+    "look",
+    "aspect",
+    "length",
+    "music",
+    "captions"
    ]
   },
   {
    "id": "promo",
    "version": 1,
-   "status": "gated",
    "order": 6,
    "name": {
     "en": "Product promo",
@@ -643,36 +665,11 @@
     "look": "real",
     "aspect": "9:16",
     "length": "30 s",
-    "narration": {
-     "who": "narrator",
-     "voice": {
-      "gender": "auto",
-      "pace": "normal"
-     },
-     "tone": "upbeat",
-     "pov": "third"
-    },
-    "structure": "problem_solution",
-    "titles": {
-     "mode": "lower_third"
-    },
     "music": "auto",
     "captions": true
    },
    "changeable": [
-    "narration",
-    "length",
-    "titles"
-   ],
-   "adaptable": [
-    "look",
-    "aspect",
-    "length",
-    "narration",
-    "structure",
-    "titles",
-    "music",
-    "captions"
+    "length"
    ],
    "scaffold": {
     "en": "[Product] helps [customer] [benefit]. End with: [call to action].",
@@ -709,7 +706,38 @@
    "risks": [
     "claims and prices must come only from the person's words",
     "CTA closing scene needs a deterministic last-beat rule (new)"
+   ],
+   "planned": {
+    "narration": {
+     "who": "narrator",
+     "voice": {
+      "gender": "auto",
+      "pace": "normal"
+     },
+     "tone": "upbeat",
+     "pov": "third"
+    },
+    "structure": "problem_solution",
+    "titles": {
+     "mode": "lower_third"
+    }
+   },
+   "gated": true,
+   "experimental": false,
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   },
+   "accepts": [],
+   "adaptable": [
+    "look",
+    "aspect",
+    "length",
+    "music",
+    "captions"
    ]
   }
- ]
+ ],
+ "catalog_version": 1
 }

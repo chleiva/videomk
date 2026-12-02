@@ -21,7 +21,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
-from common import edit_fields, edit_split
+from common import edit_fields, edit_split, templates, template_suggest
 from common import auto_length, deletion, digest_client, entitlements, experimental, fanout, free_grants, i18n, library, media_state as MS, plans, price_floor, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -367,9 +367,14 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     try:
         body = sl.parse_body(event)
+        body, tpl = templates.expand(body)   # R393: the template (soft) under the person's touched values (hard); the SAME call Create and the brief make
         options = sl.validate_options(body)
         choice = {k: options.pop(k) for k in edit_fields.KEYS if k in options}   # R364: the person's typed choice; applied to the route below
         declared = parse_declared(body)
+        if tpl:
+            templates.check_slots(tpl["id"], templates.counts_of(body, declared))   # R393: before anything is priced
+    except templates.TemplateError as e:
+        return json_response(400, e.body(loc))
     except sl.BadRequest as e:
         return json_response(400, {"message": i18n.error_text(e, loc)})
     except ValueError as e:
@@ -400,9 +405,11 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     route = None
     fields_key = ""
     fields_note = None
+    read_edit = None
     try:   # R314: a request that keeps the person's recording as the video is as long as the recording. The quote makes no model call: it uses the reading the request check kept for these words (common/edit_memo), if any
         from common import edit_intent, edit_memo
         kept, edit = edit_memo.get(user, body.get("prompt")) if body.get("prompt") else (False, None)
+        read_edit = edit   # R393: the check's own reading of the words (before the person's choice is laid over it): what `template_hard_kept` compares with
         fixed = None if (auto is not None and auto.get("reason") != "asked") else (float(options["target_minutes"]) * 60.0 if options.get("target_minutes") else None)
         if choice:   # R364: the person's explicit choice wins over the reading kept for these words; only with a recording attached (else a plain note, nothing charged)
             edit, fields_note = edit_fields.overlay(edit, choice, bool(facts.videos))
@@ -424,6 +431,9 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
             route_out = {**route_out, "edit_note": edit_intent.note_text(fields_note, loc), "edit_fields_ignored": fields_note}
     except Exception:   # noqa: BLE001 - the quote never fails for this: it prices today's video
         logger.exception("QUOTE_EDIT_ROUTE_FAILED")
+
+    if tpl:   # R393: the price token binds to the template id and version, the touched names and the expanded settings; no credit change (the price is what the same settings priced before)
+        fields_key = templates.join_key(fields_key, tpl["key"])
 
     # the plan's limits, reported (never refused here): the same check Create runs, on a copy that has the right counts
     probe = {k: v for k, v in options.items() if k in ("target_minutes", "resolution")}
@@ -462,6 +472,18 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
                       "photos_per_video": room, "resolutions": list(r["resolutions"]) if r is not None else None},
            "attachments": {"photos": facts.photos, "videos": len(facts.videos), "sources": len(long_minutes), **({"cached_sources": sum(1 for c in cached_flags if c)} if cached_flags is not None else {}), **({"not_ready": facts.not_ready[:20]} if facts.not_ready else {})},
            "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
+    if tpl:   # R393: what the server expanded, for the apps' chip and notes (`template_hard_kept` when the words tried to change a setting the person set)
+        out["template"] = {"id": tpl["id"], "version": tpl["version"], "touched": tpl["touched"], "experimental": tpl["experimental"], "notes": templates.notes(tpl, read_edit, loc), "adaptation": "planned"}
+    else:
+        try:   # R393: a quiet suggestion from the attachment facts (docs/TEMPLATES_R387.md g); only where templates are on, never when a template is chosen
+            if cfg.get("templates_enabled") is True:
+                sug = template_suggest.suggest_template({"photos": facts.photos, "decks": 1 if options.get("deck") else 0,
+                                                         "videos": [{"duration_s": v["source_s"], "has_speech": (len(str(v.get("speech") or "").split()) >= template_suggest.SPEECH_WORDS) or None} for v in facts.videos]},
+                                                        str(body.get("prompt") or ""), available=[t["id"] for t in templates.visible_templates(cfg)], uploading=bool(facts.not_ready))
+                if sug:
+                    out["template_suggestion"] = {"template": sug["template"], "rule": sug["rule"], "line": sug["line"]["es" if loc.startswith("es") else "en"]}
+        except Exception:   # noqa: BLE001
+            logger.exception("QUOTE_TEMPLATE_SUGGEST_FAILED")
     if result.get("floor"):
         out["price_look"] = result["floor"]["class"]   # R321: the look this price is for (absent = today's price); an app that shows it can say why the number is higher
     if options.get("deck"):   # R394: free, no credit change: the language the narration will be in and, when it differs from the slides', one quiet typed line (EN/ES); the slides are never translated

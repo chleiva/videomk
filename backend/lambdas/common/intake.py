@@ -304,11 +304,13 @@ def clip_context(clips: Optional[List[Dict[str, Any]]]) -> List[str]:
 
 
 def build_user(prompt: str, options: Dict[str, Any], media_count: int, answers: List[Dict[str, Any]], today: Optional[str] = None, clips: Optional[List[Dict[str, Any]]] = None,
-               language: Optional[str] = None) -> str:
+               language: Optional[str] = None, decided: Optional[str] = None) -> str:
     safe = prompt.replace("<request>", "").replace("</request>", "")
     extra = free_text(answers)
     parts = [f"Form values (already chosen by the person; never ask about them): {json.dumps(options, ensure_ascii=False)}", f"Photos attached: {media_count}", f"Video clips attached: {len(clips or [])}",
              f"Today: {today or date.today().isoformat()}"]
+    if decided:   # R393: the template's DECIDED SETTINGS block (typed names and values only, built by common/templates.decided_block); in the user part, so the system prompt (`_EDIT_READ`, at its size guard) is untouched
+        parts.append(decided)
     if language:
         parts.append(f"Language of the app (write any question in it): {language}")
     if clips:
@@ -500,7 +502,7 @@ def _quoted_overlays(edit, prompt):
 
 
 def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count: int = 0, answers: Optional[List[Dict[str, Any]]] = None, ask: Optional[Ask] = None,
-          attempts: int = 2, today: Optional[str] = None, clips: Optional[List[Dict[str, Any]]] = None, language: Optional[str] = None, scope: str = "full", locale: Optional[str] = None) -> Check:
+          attempts: int = 2, today: Optional[str] = None, clips: Optional[List[Dict[str, Any]]] = None, language: Optional[str] = None, scope: str = "full", locale: Optional[str] = None, decided: Optional[str] = None) -> Check:
     """Safety (+ support + clarity, by `scope`) in one call. `attempts` is how many times a failing call (timeout, throttle) is tried; a malformed answer is not retried.
     scope "full" is the question step; "safety_look" the gate at create (block and the look wish); "safety" the gates that only need the verdict (a deck, an upload transcript).
     When no answer can be had, the deterministic screen decides (ok unless an obvious harmful request) and no question is asked. `cost_usd` of the result is what the calls cost.
@@ -515,7 +517,7 @@ def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count:
     system = system_prompt(scope=scope)
     for n in range(max(1, attempts)):
         try:
-            answer = ask(system, build_user(prompt, options or {}, media_count, answers, today, clips, language))
+            answer = ask(system, build_user(prompt, options or {}, media_count, answers, today, clips, language, decided))
             cost += _cost_of(answer)
             parsed = parse_output(answer)
             break
