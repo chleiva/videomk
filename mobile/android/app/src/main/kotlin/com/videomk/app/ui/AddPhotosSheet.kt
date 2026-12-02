@@ -87,7 +87,7 @@ import kotlinx.coroutines.launch
  * again and what they pick is added; the counter shows the running total and "100" is never shown as a cap. What does not fit the real cap (the server's number) is said once, in the status slot.
  */
 @Composable
-fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.core.VideoUploadCaps?, capsKnown: Boolean = true, say: (String) -> Unit): () -> Unit {
+fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.core.VideoUploadCaps?, capsKnown: Boolean = true, say: (String) -> Unit): PhonePicker {
     val context = LocalContext.current
     val platformMax = remember {
         if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) runCatching { pickImagesMaxLimit() }.getOrDefault(PhotoLimits.MAX_PHOTOS) else PhotoLimits.MAX_PHOTOS
@@ -101,8 +101,9 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
     val planName = composer.caps.takeIf { c -> c.planMaxPhotos != null && c.planMaxPhotos < c.maxPhotos }?.plans?.plan?.name
     val pickMax = PhotoIntake.pickerMax(platformMax, composer.remaining)
     fun note(picked: Int, room: Int) { com.videomk.app.core.CreateAttach.pickNote(picked, room, pickMax, PhotoLimits.MAX_PHOTOS, planName)?.let { composer.showNotice(it) } }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(pickMax)) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    /** Photos and videos that came back from ANY picker (the phone's photo picker or the Files picker, R371): the same intake, in the order picked. */
+    fun addUris(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
         val room = composer.remaining
         val (photos, videos) = AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
         // R249: every item of the pick takes its place in the order picked BEFORE the two paths split them (a pick of photo, video, photo reads in that order in the strip)
@@ -115,6 +116,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         }
         note(uris.size, room)
     }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(pickMax)) { uris -> addUris(uris) }
     // only when the system picker is missing: the same two kinds through the chooser
     val chooser = rememberPhotoChooser(onVideos = { videos -> if (videoRefused != null) say(videoRefused) else composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }) }) { uris -> composer.addPhotos(context.contentResolver, uris) }
     fun launchNow() {
@@ -143,8 +145,11 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
     val consents = com.videomk.app.ui.LocalContainerOrNull.current?.consents
     val askScope = androidx.compose.runtime.rememberCoroutineScope()
     fun proceed() { if (com.videomk.app.data.MediaOriginal.shouldAsk(context, settings.useLocations) && !settings.locationAsked) whyLocation = true else launchNow() }   // useLocations is the consent mirror: false without consent, so the system dialog never follows a "Not now"
-    return { if (consents == null) proceed() else askScope.launch { consents.askFirstTime(); proceed() } }
+    return PhonePicker({ if (consents == null) proceed() else askScope.launch { consents.askFirstTime(); proceed() } }, ::addUris)
 }
+
+/** The quick photo and video picker: invoke it to open; [add] takes photos and videos that came from another picker (Files, R371). */
+class PhonePicker(val open: () -> Unit, val add: (List<android.net.Uri>) -> Unit) : () -> Unit { override fun invoke() = open() }
 
 /**
  * Photos from Media, picked for the video being written: the same grid as the Media tab under one header and one button, "Add · 3". The selection is written into

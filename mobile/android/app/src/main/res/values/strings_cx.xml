@@ -74,4 +74,14 @@
     <string name="cx_cap_added">Added %1$d. %2$d is the most in one video.</string>
     <string name="cx_added_more">Added %1$d. Add more any time.</string>
     <string name="cx_cap_plan">Your %1$s plan allows %2$d in one video.</string>
+    <string name="cx_menu_files">Files (photos, videos, presentations)</string>
+    <string name="cx_menu_files_hint">Choose a PowerPoint or PDF too</string>
+    <string name="deck_one_recognised_a11y">Presentation %1$s recognised. It becomes its own video.</string>
+    <string name="deck_one_replaced">Replaced your presentation with %1$s.</string>
+    <string name="deck_one_mixed">A presentation is its own video. You picked it together with photos or videos: which should we use?</string>
+    <string name="deck_one_use_deck">Use the presentation</string>
+    <string name="deck_one_use_media">Use the photos and videos</string>
+    <string name="deck_one_needs_empty">A presentation is its own video. Remove your photos and videos first, or add the presentation on its own.</string>
+    <string name="deck_one_media_with_deck">A presentation is its own video, so photos and videos were not added. Remove the presentation to use them.</string>
+    <string name="create_add_any">Add photos, videos or a presentation</string>
 </resources>

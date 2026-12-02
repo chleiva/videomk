@@ -64,7 +64,7 @@ import com.videomk.app.core.VideoLook
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.Capabilities, o: CreateOptions, ownPictures: Boolean, onPresentation: (() -> Unit)? = null, onCostInfo: () -> Unit, onDismiss: () -> Unit) {
+fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.Capabilities, o: CreateOptions, ownPictures: Boolean, onCostInfo: () -> Unit, onDismiss: () -> Unit) {
     var languageMenu by remember { mutableStateOf(false) }
     var watermarkMenu by remember { mutableStateOf(false) }
     var presenceMenu by remember { mutableStateOf(false) }
@@ -75,13 +75,12 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
             // R197: what the chosen look can show. A control that cannot change the video is not here (hidden, never greyed); a choice that is hidden is kept but never sent (OptionsRules.forRequest)
             val sections = OptionsRules.sections(o.lookChoice, caps, composer.attached)
             val ownMedia = OptionsRules.ownMediaShown(composer.attached)
-            // the Source group: inputs of the video. A presentation (PowerPoint, PDF) is made into a video from here, not from the attach menu (which is two words: From VideoMK, From your phone);
+            // the Source group: inputs of the video. A presentation (PowerPoint, PDF) is attached with the rest, from the attach menu's Files row (R371), never from here;
             // with media of the person's own attached the group holds "Only use my media" instead (a presentation and photos exclude each other)
             // "Use the sound of my videos" (spec 3.8): ONE switch, on by default, only while a video is attached; no per-video question. It is the sound choice every video of the draft is made with.
             val videosAttached = composer.videoCount > 0
-            if (ownMedia || onPresentation != null || videosAttached) VmkGroup(onSheet = true) {
+            if (ownMedia || videosAttached) VmkGroup(onSheet = true) {
                 if (videosAttached) VmkRow(stringResource(R.string.cx_opt_sound), Modifier.testTag("soundOfVideosRow"), icon = Sym.VolumeUp, subtitle = stringResource(R.string.cx_opt_sound_help), checked = composer.soundOfVideos, onCheckedChange = { composer.chooseSoundOfVideos(it) })
-                if (onPresentation != null && !ownMedia) VmkRow(stringResource(R.string.photo_menu_presentation), Modifier.testTag("addDeck"), icon = Sym.Slideshow, subtitle = stringResource(R.string.photo_menu_presentation_hint), trailing = Sym.ChevronRight, onClick = onPresentation, onClickLabel = stringResource(R.string.photo_menu_presentation))
                 if (ownMedia) VmkRow(stringResource(R.string.opt_own_media), Modifier.testTag("ownMediaRow"), icon = Sym.PhotoLibrary, subtitle = stringResource(if (composer.ownMediaOnly) R.string.opt_own_media_on else R.string.opt_own_media_off), checked = composer.ownMediaOnly, onCheckedChange = { composer.chooseOwnMediaOnly(it) })
             }
             // the format and the look are pills on Create and are not repeated here; with the look picker, "Colours" is the colour theme (not the look)

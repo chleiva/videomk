@@ -225,11 +225,41 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         if (uri != null) composer.addDeck(com.videomk.app.data.DeckPicker.pickOf(context.contentResolver, uri), replacePhotos = true)
     }
     fun launchDeckPicker() { val types = caps.deck?.mimeTypes ?: return; if (types.isNotEmpty()) docPicker.launch(types) }
-    // a video is made from photos or from a presentation: picking a presentation replaces the photos (no question; the bar says so)
-    val replacedText = stringResource(R.string.deck_replaced_photos)
-    fun addDeck() { if (composer.totalPhotos > 0) container?.undo?.say(replacedText); launchDeckPicker() }
     // "From your phone": ONE system picker for photos and videos (videos go the clip way: sound question, first seconds, resumable upload)
     val pickFromPhone = rememberPhoneMediaPicker(composer, caps.videoUpload, capsKnown = caps.fromServer) { container?.undo?.say(it) }
+    // R371: ONE attach control. "Files" is the document picker for photos, videos AND presentations; every file is routed by TYPE (core/AttachRoute, same rules as the web).
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    var askMixed by remember { mutableStateOf<Pair<com.videomk.app.core.DeckPick, List<android.net.Uri>>?>(null) }
+    fun sayLine(text: String) { container?.undo?.say(text); rootView.announceForAccessibility(text) }
+    fun useDeck(pick: com.videomk.app.core.DeckPick, replaced: Boolean) {
+        if (composer.addDeck(pick, replacePhotos = true)) {
+            val name = pick.name ?: ""
+            if (replaced) container?.undo?.say(context.getString(R.string.deck_one_replaced, name))
+            rootView.announceForAccessibility(context.getString(R.string.deck_one_recognised_a11y, name))
+        }
+    }
+    fun routeFiles(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        val picks = uris.associateWith { com.videomk.app.data.DeckPicker.pickOf(context.contentResolver, it) }
+        val mimeOf = { u: android.net.Uri -> picks.getValue(u).mime ?: runCatching { context.contentResolver.getType(u) }.getOrNull() }
+        when (val plan = com.videomk.app.core.AttachRoute.plan(uris, caps.deck, composer.attachedTotal, deckState.attached, { picks.getValue(it).name }, mimeOf)) {
+            is com.videomk.app.core.AttachRoute.Plan.Media -> pickFromPhone.add(plan.files)
+            is com.videomk.app.core.AttachRoute.Plan.Deck -> useDeck(picks.getValue(plan.file), plan.replaced)
+            is com.videomk.app.core.AttachRoute.Plan.Ask -> askMixed = picks.getValue(plan.file) to plan.media
+            is com.videomk.app.core.AttachRoute.Plan.BlockedByMedia -> sayLine(context.getString(R.string.deck_one_needs_empty))
+            is com.videomk.app.core.AttachRoute.Plan.DeckBlocksMedia -> sayLine(context.getString(R.string.deck_one_media_with_deck))
+        }
+    }
+    val filesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> routeFiles(uris) }
+    fun launchFilesPicker() { runCatching { filesPicker.launch(com.videomk.app.core.AttachRoute.pickerTypes(caps.deck)) } }
+    askMixed?.let { (deckPick, media) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askMixed = null },
+            text = { Text(stringResource(R.string.deck_one_mixed), modifier = Modifier.testTag("attachMixedAsk")) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { askMixed = null; useDeck(deckPick, false) }, modifier = Modifier.testTag("attachUseDeck")) { Text(stringResource(R.string.deck_one_use_deck)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { askMixed = null; pickFromPhone.add(media) }, modifier = Modifier.testTag("attachUseMedia")) { Text(stringResource(R.string.deck_one_use_media)) } },
+        )
+    }
     LaunchedEffect(composer.focusRequests) { if (composer.focusRequests > 0) { runCatching { focus.requestFocus() }; keyboard?.show() } }
     LaunchedEffect(tip) { if (tip != null) { delay(2500); tip = null } }
     LaunchedEffect(pulse) {
@@ -544,11 +574,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // the attach icon opens a menu of exactly two rows (spec 3.3): From your phone, From VideoMK library. It is a popup in its own layer, 8 dp above the button (a bottom sheet at large text)
                         if (!deckState.attached) Box {
-                            GlassIconButton(Sym.AddPhotoAlternate, stringResource(R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening)
+                            GlassIconButton(Sym.AddPhotoAlternate, stringResource(if (caps.deck != null) R.string.create_add_any else R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening)
                             AttachMenuPopup(
                                 photoMenu, { photoMenu = false }, asSheet = isLargeText(), offline = !(container?.isOnline() ?: true), total = composer.attachedTotal, cap = com.videomk.app.core.VideoCap.MAX,
                                 phoneReason = phoneReason(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.attachedTotal, known = caps.fromServer), caps.videoUpload),
                                 onPhone = { photoMenu = false; pickFromPhone() }, onLibrary = { photoMenu = false; composer.openAddPhotos(1) },
+                                filesOffered = caps.deck != null, onFiles = { photoMenu = false; launchFilesPicker() },
                             )
                         }
                         GlassIconButton(if (listening) Sym.Stop else Sym.Mic, stringResource(if (listening) R.string.create_stop_dictation else R.string.create_dictate_desc), ::onMic, Modifier.testTag("micButton"), danger = listening)
@@ -704,8 +735,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     }
     if (lookSheet) LookSheet(composer) { lookSheet = false }
     if (castSheet) CharactersSheet(composer) { castSheet = false }
-    if (v2Sheet) VideoSettingsSheet(composer, onOpenCast = { castSheet = true }, onPresentation = if (caps.deck != null && !deckState.attached) ({ addDeck() }) else null, onDismiss = { v2Sheet = false; composer.dismissLookNotice() })
-    if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onPresentation = if (caps.deck != null && !deckState.attached) ({ optionsOpen = false; addDeck() }) else null, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
+    if (v2Sheet) VideoSettingsSheet(composer, onOpenCast = { castSheet = true }, onDismiss = { v2Sheet = false; composer.dismissLookNotice() })
+    if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
 
     if (composer.addPhotosRequest != null && container?.mediaApi != null) AddPhotosSheet(composer, container.mediaApi, container.mediaUploads?.arrivals, onDismiss = { composer.closeAddPhotos() })
     CreateSheetsHost(composer, balance, options, onSubmitEdit = {}, onWallet = onOpenWallet)

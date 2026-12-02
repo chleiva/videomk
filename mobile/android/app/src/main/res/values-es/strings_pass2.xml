@@ -41,9 +41,6 @@
     <string name="photo_menu_videomk">Desde VideoMK</string>
     <string name="photo_menu_phone">Desde tu teléfono</string>
     <string name="photo_picker_title">Biblioteca de VideoMK</string>
-    <string name="photo_menu_presentation">Presentación a video</string>
-    <string name="photo_menu_presentation_hint">De un PowerPoint o PDF de tu teléfono</string>
-    <string name="deck_replaced_photos">Una presentación reemplaza las fotos.</string>
     <string name="create_with_length">Crear · %1$s</string>
     <string name="create_locked_default">Los videos gratis no están disponibles ahora.</string>
     <string name="opt_scenes">Escenas</string>

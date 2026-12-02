@@ -38,14 +38,14 @@ internal fun phoneReason(entry: VideoEntry, caps: VideoUploadCaps?): String? = w
 }
 
 /**
- * The attach menu (spec 3.3), exactly two rows: "From your phone" (photos and videos together) and "From VideoMK library" (My media, photos and videos together); no third row (a presentation is
+ * The attach menu (spec 3.3), two rows (a third, "Files", only where presentations are offered, R371): "From your phone" (photos and videos together) and "From VideoMK library" (My media, photos and videos together); no third row (a presentation is
  * in Options). It is a popup in its own layer: its bottom edge is 8 dp above the attach button, it starts at the button's start edge and is at least 272 dp wide. Offline the library row is greyed with
  * "Needs a connection"; when the total is reached both rows are greyed with "Full: 500 of 500" (a row is never hidden). At large text (or where it would not fit) the same two rows are a bottom sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 internal fun AttachMenuPopup(
-    open: Boolean, onDismiss: () -> Unit, asSheet: Boolean, offline: Boolean, total: Int, cap: Int, phoneReason: String?, onPhone: () -> Unit, onLibrary: () -> Unit,
+    open: Boolean, onDismiss: () -> Unit, asSheet: Boolean, offline: Boolean, total: Int, cap: Int, phoneReason: String?, onPhone: () -> Unit, onLibrary: () -> Unit, filesOffered: Boolean = false, onFiles: () -> Unit = {},
 ) {
     if (!open) return
     val full = total >= cap
@@ -55,11 +55,16 @@ internal fun AttachMenuPopup(
     val libraryReason = if (full) fullText else if (offline) stringResource(R.string.cx_menu_offline) else null
     val phoneSub = if (full) fullText else phoneReason
     val rows: @Composable () -> Unit = {
-        for (item in AttachMenu.items) when (item) {
+        for (item in AttachMenu.items(filesOffered)) when (item) {
             AttachMenu.Item.FromPhone -> VmkMenuItem(
                 phoneLabel, Sym.PhoneAndroid, Modifier.semantics { contentDescription = if (phoneSub != null) "$phoneLabel. $phoneSub" else phoneLabel }.testTag(item.tag),
                 enabled = !full, subtitle = phoneSub, onClick = onPhone,
             )
+            AttachMenu.Item.Files -> {
+                val filesLabel = stringResource(R.string.cx_menu_files)
+                val filesSub = if (full) fullText else stringResource(R.string.cx_menu_files_hint)
+                VmkMenuItem(filesLabel, Sym.Slideshow, Modifier.semantics { contentDescription = "$filesLabel. $filesSub" }.testTag(item.tag), enabled = !full, subtitle = filesSub, onClick = onFiles)
+            }
             AttachMenu.Item.FromVideoMK -> VmkMenuItem(
                 libraryLabel, Sym.PhotoLibrary, Modifier.semantics { contentDescription = if (libraryReason != null) "$libraryLabel. $libraryReason" else libraryLabel }.testTag(item.tag),
                 enabled = !full && !offline, subtitle = libraryReason, onClick = onLibrary,

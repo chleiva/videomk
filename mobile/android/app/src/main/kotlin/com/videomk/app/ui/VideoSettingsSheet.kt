@@ -157,7 +157,7 @@ private fun V2Chip(label: String, selected: Boolean, role: Role, modifier: Modif
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun VideoSettingsSheet(composer: ComposerViewModel, onOpenCast: () -> Unit, onPresentation: (() -> Unit)?, onDismiss: () -> Unit) {
+fun VideoSettingsSheet(composer: ComposerViewModel, onOpenCast: () -> Unit, onDismiss: () -> Unit) {
     val caps = composer.caps
     val o = composer.options
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -204,7 +204,7 @@ fun VideoSettingsSheet(composer: ComposerViewModel, onOpenCast: () -> Unit, onPr
                 Column(Modifier.onGloballyPositioned { offsets["sound"] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) { SoundSection(composer, video) }
                 // ---- Extras
                 Column(Modifier.onGloballyPositioned { offsets["extras"] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
-                    ExtrasSection(composer, onPresentation = onPresentation?.let { p -> { close(); p() } })
+                    ExtrasSection(composer)
                 }
             }
         }
@@ -576,7 +576,7 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ExtrasSection(composer: ComposerViewModel, onPresentation: (() -> Unit)?) {
+private fun ExtrasSection(composer: ComposerViewModel) {
     val caps = composer.caps
     val o = composer.options
     var watermarkMenu by remember { mutableStateOf(false) }
@@ -587,7 +587,6 @@ private fun ExtrasSection(composer: ComposerViewModel, onPresentation: (() -> Un
         VmkRow(stringResource(R.string.create_subtitles), Modifier.testTag("subtitlesRow"), icon = Sym.ClosedCaption, checked = o.captions, onCheckedChange = { composer.updateOptions(o.copy(captions = it)) })
         VmkRow(stringResource(R.string.create_cold_open), Modifier.testTag("coldOpenRow"), icon = Sym.Bolt, subtitle = stringResource(R.string.create_cold_open_hint), checked = o.coldOpen, onCheckedChange = { composer.updateOptions(o.copy(coldOpen = it)) })
         if (ownMedia) VmkRow(stringResource(R.string.opt_own_media), Modifier.testTag("ownMediaRow"), icon = Sym.PhotoLibrary, subtitle = stringResource(if (composer.ownMediaOnly) R.string.opt_own_media_on else R.string.opt_own_media_off), checked = composer.ownMediaOnly, onCheckedChange = { composer.chooseOwnMediaOnly(it) })
-        if (onPresentation != null && !ownMedia) VmkRow(stringResource(R.string.photo_menu_presentation), Modifier.testTag("addDeck"), icon = Sym.Slideshow, subtitle = stringResource(R.string.photo_menu_presentation_hint), trailing = Sym.ChevronRight, onClick = onPresentation, onClickLabel = stringResource(R.string.photo_menu_presentation))
     }
     // Quality: the server's list; a higher one says "uses more credits" and never a number (R340)
     if (caps.resolutions.size > 1) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
