@@ -110,6 +110,8 @@ def clean(raw: Any) -> Optional[Dict[str, Any]]:
         out["crop"] = raw["crop"]
     if raw.get("polish") is True:   # R378: "Polish my voice" (typed `voice_polish` on): the audio step cleans and evens the person's own sound; a key only when true (an object that never said it is what it was before)
         out["polish"] = True
+    if raw.get("soften") is True:   # R392: "Soften skin" (typed `soften` on): the picture step softens the skin of the person's own recording; a key only when true
+        out["soften"] = True
     if _flag(raw.get("cold_open")) is not None:   # R333: start with the best moment (true), or refused (false); a key only when said (structure only: the director honours it, off unless true)
         out["cold_open"] = raw["cold_open"]
     from common import edit_finish
@@ -197,7 +199,7 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
         notes.append(NOTE_PHOTOS_UNUSED)
     ids = [str(v.get("id") or "") for v in vids]
     return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": _layers(lang, e), "note": notes[0] if notes else None,
-            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {}), **({"dub": dub} if make_dub else {}), **({"polish": True} if e.get("polish") is True and opts.get("polish") is True else {}), **edit_split.fields_of(e)}   # R378: the stage makes the voice polish (plans knob `voice_polish_enabled`, passed by the quote and Create); free, never a line of the price. R337 hook: layout, orientation, motion (R325: look)
+            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {}), **({"dub": dub} if make_dub else {}), **({"polish": True} if e.get("polish") is True and opts.get("polish") is True else {}), **({"soften": True} if e.get("soften") is True and opts.get("soften") is True else {}), **edit_split.fields_of(e)}   # R378: the stage makes the voice polish (plans knob `voice_polish_enabled`, passed by the quote and Create); free, never a line of the price. R337 hook: layout, orientation, motion (R325: look)
 
 
 DIRECTOR_WISH_KEYS = ("illustrate", "music", "cold_open")
@@ -269,6 +271,8 @@ def state_of(resolved: Dict[str, Any]) -> Dict[str, Any]:
             out["captions"] = str(cap["language"])
         if resolved.get("polish") is True:   # R378
             out["polish"] = True
+        if resolved.get("soften") is True:   # R392
+            out["soften"] = True
         d = clean({"dub": resolved.get("dub")}) if resolved.get("dub") else None   # R365: a second voice the route makes
         if d and d.get("dub"):
             out["dub"] = d["dub"]["language"]
@@ -302,6 +306,8 @@ def route_of(state: Any) -> Dict[str, Any]:
         out["captions"] = r["captions"]
     if r["route"] == ROUTE_RECORDING and r.get("polish") is True:   # R378
         out["polish"] = True
+    if r["route"] == ROUTE_RECORDING and r.get("soften") is True:   # R392
+        out["soften"] = True
     if r["route"] == ROUTE_RECORDING and isinstance(r.get("dub"), str) and _language(r["dub"], False) in CAPTION_LANGUAGES:   # R365
         out["dub"] = _language(r["dub"], False)
     if r.get("note") in NOTES:

@@ -960,13 +960,16 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
         mask = os.path.join(tmp, "mask.png")
         mask_png(mask, pw, ph, max(2, int(round(CORNER * s))))
         matte = matte_for(sv, source, float(props["src_start"]), n / float(fps), tmp, crop)   # R344: this chunk's own span of the person's alpha (None = off, or it could not be made: the plain panel)
-        cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *rr.input_args(source), "-ss", f"{float(props['src_start']):.6f}", "-i", source,
+        from . import soften   # R392: "Soften skin": a softened copy of this span of the recording replaces the original as the picture's source (fail-soft: the plain recording)
+        sof = soften.prepare(ct, props, source, n, fps, tmp, matte["path"] if matte and not (crop and crop.get("box")) else None, draft)   # (the matte is the person's own shape; a padding-cropped mask has the content's shape: skin blobs then)
+        src_in, props_in = (sof["source"], sof["props"]) if sof and sof.get("source") else (source, props)
+        cmd = [media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", *rr.input_args(src_in), "-ss", f"{float(props_in['src_start']):.6f}", "-i", src_in,
                "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "pipe:0",
                "-loop", "1", "-framerate", str(fps), "-t", f"{n / float(fps) + 2.0:.3f}", "-i", mask,
                *(["-i", matte["path"]] if matte else []),
-               "-filter_complex", segment_graph(props, crop, (px, py, pw, ph), seconds=n / float(fps), fade_at=fade_at, tags=rr.reference_tags(), fps=fps, anim=PanelAnim.of(sv.get("motion")),
+               "-filter_complex", segment_graph(props_in, crop, (px, py, pw, ph), seconds=n / float(fps), fade_at=fade_at, tags=rr.reference_tags(), fps=fps, anim=PanelAnim.of(sv.get("motion")),
                                           t0=float(ct.get("t0") or 0.0) + f0 / float(fps), inserts=sv.get("inserts") or (), matte=matte),
                "-map", "[v]", "-an", "-sn", "-dn", "-frames:v", str(n),
                *media.segment_encoder_args(gop=fps * 2, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"], start_time=0.0), out_path]
         rr._run(cmd, layer_frames(ct, size, f0, f1, draft))
-    return {"frames": n, "split": True, **({"cutout": matte["stats"]["mode"]} if matte else {})}
+    return {"frames": n, "split": True, **({"cutout": matte["stats"]["mode"]} if matte else {}), **((sof or {}).get("info") or {})}

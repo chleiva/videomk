@@ -35,6 +35,7 @@ export interface Capabilities {
   plans?: PlanState;        // plan, free, can_upgrade
   dictation?: DictationCaps;   // Better dictation (Pro, Max): docs/BETTER_DICTATION_CLIENTS_2026-11-28.md
   video_recovery?: VideoRecoveryCaps;   // continue a failed video from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md); absent or not available: the old "Try again" only
+  soften?: SoftenCaps;   // R392: "Soften skin" (Experimental, free, own recording only); absent: no switch
   voice_polish?: VoicePolishCaps;   // R378: "Polish my voice" is offered (free, own recording only); absent: no switch
   video_upload?: VideoUploadCaps;   // the person's own clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md); absent: no "Add a video"
   quote?: boolean;                  // R248: POST .../videos/quote exists: the price, the time and the fit come from the server (absent: the local price)
@@ -281,6 +282,11 @@ export interface VoicePolishCaps { available: true }
 export function parseVoicePolishCaps(raw: any): VoicePolishCaps | undefined {
   return raw && typeof raw === "object" && raw.available === true ? { available: true } : undefined;
 }
+/** R392: `capabilities.soften` (free, Experimental "Soften skin": a typed `soften` request field, only with the person's own recording). Shown only when the server says `available`; anything else: not offered. */
+export interface SoftenCaps { available: true }
+export function parseSoftenCaps(raw: any): SoftenCaps | undefined {
+  return raw && typeof raw === "object" && raw.available === true ? { available: true } : undefined;
+}
 export function parseCapabilities(b: any): Capabilities | null {
   if (!Array.isArray(b?.aspects) || !Array.isArray(b?.resolutions) || !b?.lengths?.presets?.length) return null;
   const limits = parseLengthLimits(b.lengths), plans = parsePlanState(b);
@@ -289,7 +295,7 @@ export function parseCapabilities(b: any): Capabilities | null {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
+    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
 

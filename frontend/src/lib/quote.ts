@@ -56,13 +56,15 @@ export interface QuoteInput {
   cutout?: "key" | "person"; layout?: "split";
   /** R378: "Polish my voice" (only when chosen): free, but the price token binds to the choice, so the quote and Create must carry the same field. */
   voice_polish?: "on";
+  /** R392: "Soften skin" (only when chosen, Experimental): free, but the price token binds to the choice, so the quote and Create must carry the same field. */
+  soften?: "on";
 }
 /** The body of POST .../videos/quote. Same fields Create takes; `declared` only when something is still on its way. */
 export function quoteBody(i: QuoteInput): Record<string, unknown> {
   return {
     target_minutes: i.auto ? "auto" : i.minutes, resolution: i.resolution, ...(i.auto && i.prompt?.trim() ? { prompt: i.prompt.trim().slice(0, 1500) } : {}),
     ...(i.media.length ? { media: i.media } : {}), ...(i.library.length ? { library_media: i.library } : {}), ...(i.clips.length ? { video_assets: i.clips } : {}),
-    ...(i.cutout ? { cutout: i.cutout } : {}), ...(i.layout ? { layout: i.layout } : {}), ...(i.voice_polish ? { voice_polish: i.voice_polish } : {}),
+    ...(i.cutout ? { cutout: i.cutout } : {}), ...(i.layout ? { layout: i.layout } : {}), ...(i.voice_polish ? { voice_polish: i.voice_polish } : {}), ...(i.soften ? { soften: i.soften } : {}),
     ...(i.declaredPhotos > 0 || i.declaredVideos.length ? { declared: { photos: i.declaredPhotos, videos: i.declaredVideos.map((s) => Math.max(0, Math.round(s))) } } : {}),
   };
 }

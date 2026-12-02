@@ -12,7 +12,7 @@ from common import edit_intent, edit_split, i18n
 CUTOUT_VALUES = ("off", "key", "person")
 LAYOUT_VALUES = ("auto", "split")
 POLISH_VALUES = ("off", "on")
-KEYS = ("cutout", "layout", "dub", "voice_polish", "voice_polish_tighten")   # the typed top-level fields (R364; `dub` R365; `voice_polish` and `voice_polish_tighten` R378): every caller pops exactly these from the options
+KEYS = ("cutout", "layout", "dub", "voice_polish", "voice_polish_tighten", "soften")   # the typed top-level fields (R364; `dub` R365; `voice_polish` and `voice_polish_tighten` R378; `soften` R392): every caller pops exactly these from the options
 
 
 class Invalid(ValueError):
@@ -45,7 +45,7 @@ def parse(body: Any) -> Dict[str, str]:
             raise Invalid("'dub' must be one of: " + ", ".join(["off"] + langs))
         if raw != "off":
             out["dub"] = raw
-    for field in ("voice_polish", "voice_polish_tighten"):   # R378: `off`, null or absent = no choice; `on` = "Polish my voice" (and, separately, "tighten pauses and fillers")
+    for field in ("voice_polish", "voice_polish_tighten", "soften"):   # R392: `soften` on = "Soften skin" (Experimental, free; the strength is fixed at natural)   # R378: `off`, null or absent = no choice; `on` = "Polish my voice" (and, separately, "tighten pauses and fillers")
         raw = body.get(field)
         if raw is None:
             continue
@@ -82,6 +82,8 @@ def overlay(edit: Optional[Dict[str, Any]], choice: Dict[str, str], has_recordin
         e["spine"] = "recording"
     if choice.get("voice_polish") == "on" and edit_intent.wants_recording(e) and _knob("voice_polish_enabled"):   # R378: only a video that keeps the recording has a voice to polish; the words alone never switch it on
         e["polish"] = True
+    if choice.get("soften") == "on" and edit_intent.wants_recording(e) and _knob("soften_enabled"):   # R392: only a video that keeps the person's own recording has skin to soften; the words alone never switch it on
+        e["soften"] = True
     if choice.get("voice_polish_tighten") == "on" and edit_intent.wants_recording(e) and _knob("voice_polish_tighten_enabled"):   # R378 slice 2: the existing clean cut (dead air and fillers: engine/recording_cut.py); a highlights cut the words asked for is kept as it is
         t = dict(e.get("trim") or {"mode": "clean"})
         if t.get("mode") == "clean":
@@ -100,6 +102,8 @@ def applied(choice: Dict[str, str], route: Optional[Dict[str, Any]]) -> Dict[str
         out["cutout"] = choice["cutout"]
     if choice.get("voice_polish") == "on" and route.get("polish") is True:   # R378: only when the route really makes it
         out["voice_polish"] = "on"
+    if choice.get("soften") == "on" and route.get("soften") is True:   # R392: only when the route really makes it
+        out["soften"] = "on"
     if choice.get("voice_polish_tighten") == "on" and (route.get("trim") or {}).get("mode") == "clean" and (route.get("trim") or {}).get("fillers") is True:
         out["voice_polish_tighten"] = "on"
     if choice.get("dub") and (route.get("dub") or {}).get("language") == choice["dub"]:   # only when the route really makes it (the stage knob `dub_enabled` is on)
@@ -125,6 +129,7 @@ def capabilities(loc: str) -> Dict[str, Any]:
                                {"id": "off", "label": i18n.t("cap.cutout.off", loc), "note": i18n.t("cap.cutout.off_note", loc), "experimental": False}]},
         "dub": dub_capability(loc),
         "voice_polish": voice_polish_capability(loc),
+        "soften": soften_capability(loc),
         "layout": {"param": "layout", "default": "auto", "title": i18n.t("cap.layout.title", loc), "note": i18n.t("cap.layout.note", loc), "needs_recording": True,
                    "options": [{"id": v, "label": i18n.t(f"cap.layout.{v}", loc), "note": i18n.t(f"cap.layout.{v}_note", loc)} for v in LAYOUT_VALUES]},
     }
@@ -149,3 +154,12 @@ def voice_polish_capability(loc: str) -> Dict[str, Any]:
             "available": cfg.get("voice_polish_enabled", plans.KNOBS["voice_polish_enabled"][0]) is True, "options": ["off", "on"],
             "tighten": {"param": "voice_polish_tighten", "default": "off", "title": i18n.t("cap.voice_polish.tighten_title", loc), "note": i18n.t("cap.voice_polish.tighten_note", loc), "needs_recording": True,
                         "available": cfg.get("voice_polish_tighten_enabled", plans.KNOBS["voice_polish_tighten_enabled"][0]) is True, "options": ["off", "on"]}}
+
+
+def soften_capability(loc: str) -> Dict[str, Any]:
+    """R392: `capabilities.soften`: the Experimental switch "Soften skin" (typed `soften`: send `on` only when the person chose it), free (no credits, no price change), shown only with the person's own recording in the video.
+    `available` follows the knob `soften_enabled`; the strength is fixed at natural (0.5) on the server."""
+    from common import plans
+    cfg = plans.config()
+    return {"param": "soften", "default": "off", "title": i18n.t("cap.soften.title", loc), "note": i18n.t("cap.soften.note", loc), "needs_recording": True, "free": True, "experimental": True,
+            "available": cfg.get("soften_enabled", plans.KNOBS["soften_enabled"][0]) is True, "options": ["off", "on"]}

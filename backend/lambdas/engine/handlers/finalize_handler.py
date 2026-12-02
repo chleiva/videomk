@@ -121,6 +121,20 @@ def _polish_row(video_id: str, event: Dict[str, Any]) -> None:
         logging.exception("VOICE_POLISH_ROW_FAILED video=%s", video_id)
 
 
+def _soften_row(video_id: str, tl: Dict[str, Any], segs: List[Dict[str, Any]]) -> None:
+    """R392: what the picture step did with "Soften skin" (applied, or unavailable and why: the plain recording was used) is kept on the video row. No charge exists, so nothing is refunded. Never raises."""
+    try:
+        if not (isinstance((tl.get("recording") or {}).get("soften"), dict) and tl["recording"]["soften"].get("on") is True):
+            return
+        made = [s for s in segs if isinstance(s, dict) and s.get("soften") in ("applied", "unavailable")]
+        if not made:
+            return
+        bad = [s for s in made if s["soften"] == "unavailable"]
+        set_attributes(video_id, {"soften": "unavailable" if bad else "applied", **({"soften_reason": str(bad[0].get("soften_reason") or "")[:60]} if bad else {})})
+    except Exception:   # noqa: BLE001
+        logging.exception("SOFTEN_ROW_FAILED video=%s", video_id)
+
+
 def _billed(event: Dict[str, Any]) -> List[Any]:
     """[(what, gbs)] of the compute steps of this run that report their GB-seconds and are NOT render chunks (the chunks add their own, R199): (long watermarked videos) the probe, plan and mark steps."""
     out: List[Any] = []
@@ -169,6 +183,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         _cutout_refund(video_id, user_id, tl, segs)
         _dub_cost(video_id, event)
         _polish_row(video_id, event)
+        _soften_row(video_id, tl, segs)
     if rev == 1 and mode != "preview":   # R199: the render chunks add their own compute to c_render as they finish (engine/costs, see render_chunk_handler); here the TOTAL cost is checked once more before the file is stitched and the console rows are refreshed
         costs.check_total(video_id, final=True)
         costs.add_render(video_id, sum(g for _, g in _billed(event)), token=costs.render_token(_billed(event)))   # the probe, plan and mark steps of a long watermarked video (the segments were added by their own chunks); once per result

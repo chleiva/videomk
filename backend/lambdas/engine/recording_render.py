@@ -551,7 +551,7 @@ def chunk_plan(timeline: Dict[str, Any], draft: bool = False) -> List[Dict[str, 
         from . import recording_split   # R337 hook: the split layout (geometry, boards, panel crop) is part of the chunk's identity (a key only when there is one)
         split_view = recording_split.timeline_view(timeline, a, d, sc["props"].get("src"))
         h = hashlib.sha256(json.dumps({
-            **({"finish": fin_view} if fin_view else {}), **({"split": split_view} if split_view else {}), "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
+            **({"finish": fin_view} if fin_view else {}), **({"split": split_view} if split_view else {}), **({"soften": rec["soften"]} if isinstance(rec.get("soften"), dict) and rec["soften"].get("on") is True and not draft else {}), "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
             "frame": {k: (timeline.get("frame") or {}).get(k) for k in ("aspect", "resolution")},
             "src": src.get("s3"), "props": sc["props"], "pages": over, "outro": i == len(scenes) - 1,
         }, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
@@ -578,7 +578,8 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         "kind": KIND, "video_id": timeline.get("video_id"), "fps": timeline["fps"], "width": timeline["width"], "height": timeline["height"], "theme": timeline.get("theme", "midnight"),
         "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "scenes": [{**sc, "start": 0.0}], "lead": None,
         "t0": a, "outro": hi == len(scenes), "duration": d, "total": float(timeline["duration"]),
-        "recording": {"sources": {sc["props"]["src"]: (rec.get("sources") or {}).get(sc["props"]["src"])}, "captions": {"pages": _pages_in((rec.get("captions") or {}).get("pages") or [], a, a + d)}},
+        "recording": {"sources": {sc["props"]["src"]: (rec.get("sources") or {}).get(sc["props"]["src"])}, "captions": {"pages": _pages_in((rec.get("captions") or {}).get("pages") or [], a, a + d)},
+                      **({"soften": rec["soften"]} if isinstance(rec.get("soften"), dict) and rec["soften"].get("on") is True else {})},   # R392
         **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
         **({"finish": fin_view} if (fin_view := _finish_view(timeline, a, d, sc)) else {}),   # R326 hook
         **({"split": split_view} if (split_view := recording_split.timeline_view(timeline, a, d, sc["props"].get("src"))) else {}),   # R337 hook
@@ -882,10 +883,13 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
         if fade_at >= (f1 - f0) / float(fps):
             fade_at = None
     from . import recording_finish   # R326 hook: grade and overlay text of this chunk (None when it has neither)
-    with recording_finish.chunk_finish(ct, size, fps, f0, f1 - f0) as fin:
-        cmd = segment_command(source, out_path, props, size, draft=draft, strip=(strip.x, strip.y, strip.w, strip.h) if strip else None, fade_at=fade_at, fps=fps, finish=fin)
+    from . import soften   # R392 hook: "Soften skin" (a softened copy of this span replaces the original as the picture's source; fail-soft: the plain recording)
+    with recording_finish.chunk_finish(ct, size, fps, f0, f1 - f0) as fin, tempfile.TemporaryDirectory() as stmp:
+        sof = soften.prepare(ct, props, source, f1 - f0, fps, stmp, None, draft)
+        src_in, props_in = (sof["source"], sof["props"]) if sof and sof.get("source") else (source, props)
+        cmd = segment_command(src_in, out_path, props_in, size, draft=draft, strip=(strip.x, strip.y, strip.w, strip.h) if strip else None, fade_at=fade_at, fps=fps, finish=fin)
         _run(cmd, strip.frames(f1 - f0) if strip else None)
-    return {"frames": f1 - f0, **({"caption_states": strip.drawn} if strip else {})}
+    return {"frames": f1 - f0, **({"caption_states": strip.drawn} if strip else {}), **((sof or {}).get("info") or {})}
 
 
 # ============================================================================= the cover
