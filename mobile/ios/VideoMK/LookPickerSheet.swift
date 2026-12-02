@@ -177,7 +177,7 @@ struct ExperimentalLine: View {
 
 /// The picture of a look, on the gutter: the server's preview cropped to the tile with a hairline edge (a white picture still has one on a white sheet).
 /// Auto has no photograph: it is the sparkle of "we choose", as everywhere else. Chosen: a ring around it, outside the picture, and nothing else.
-private struct LookPicture: View {
+struct LookPicture: View {
     let option: LookCapabilities.Option
     let selected: Bool
     let row: Bool
@@ -328,7 +328,7 @@ struct PillFaces: View {
 }
 
 /// A tile or a face under the finger: a touch smaller, no grey flash.
-private struct TilePress: ButtonStyle {
+struct TilePress: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1).opacity(configuration.isPressed ? 0.85 : 1)

@@ -238,9 +238,11 @@ public struct CreateOptions: Sendable, Equatable, Codable {
     public var autoLength: Bool?
     /// R333 "Start with the best moment": the best sentence plays first. nil or false = off; only `true` is sent as `cold_open` (optional so a request queued before this existed still decodes).
     public var coldOpen: Bool?
+    /// R363: what the Video settings sheet chose beyond the look tile (ingredients, sketch style, music off, cut-out, split layout). nil = nothing chosen = nothing sent; optional so a request queued before this existed still decodes.
+    public var v2: V2Choice?
 
-    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil, coldOpen: Bool? = nil) {
-        self.coldOpen = coldOpen; self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
+    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil, coldOpen: Bool? = nil, v2: V2Choice? = nil) {
+        self.v2 = v2; self.coldOpen = coldOpen; self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
     }
 }
 

@@ -268,7 +268,7 @@ final class CreateModel {
     /// A fresh Create screen with the last used choices (the prompt and the photos are never remembered).
     /// `platformChip` and `language`: "Make another" on a finished video opens the same sentence with one choice changed (a Short, another language, a shorter cut).
     func open(prefill: String? = nil, minutes: Double? = nil, platformChip: String? = nil, language: String? = nil) {
-        stage = .form; showMore = false; showLook = false; showCast = false; capsule.reset(); startError = nil; typeIn = nil; checkRun = nil; confirm = nil; short = nil; reviewToken = nil; reReviews = 0; summaryOutcome = nil
+        refreshV2(); stage = .form; showMore = false; showLook = false; showCast = false; showSettings = false; capsule.reset(); startError = nil; typeIn = nil; checkRun = nil; confirm = nil; short = nil; reviewToken = nil; reReviews = 0; summaryOutcome = nil
         // A draft (a sentence, photos or a presentation left when Create was closed) is kept: closing never asks and never loses anything.
         // Anything that opens Create with its own content (an example, "Make another", Try again) starts fresh.
         if prefill == nil, minutes == nil, platformChip == nil, language == nil, hasEdits { return }
@@ -395,7 +395,51 @@ final class CreateModel {
     /// The length the screen works with: Auto's number from the quote (the last good one stays while a new one is on its way), else the chosen length.
     var effectiveMinutes: Double { AutoLength.minutes(on: autoOn, result: quoteView.result, fallback: form.minutes) }
     /// The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen.
-    var effectiveOptions: CreateOptions { AutoLength.forRequest(form.options, on: autoOn, minutes: effectiveMinutes) }
+    /// R363: with the redesign on, `v2` is the send-ready choice of the Video settings sheet (a hidden or default choice is nil, so the request is byte for byte today's).
+    var effectiveOptions: CreateOptions { var o = AutoLength.forRequest(form.options, on: autoOn, minutes: effectiveMinutes); o.v2 = sentV2; return o }
+
+    // MARK: the Video settings sheet (R362 / R363, docs/CREATE_UX_R362.md)
+
+    /// The flag `create_settings_v2` (default OFF in release builds, ON in debug builds, hidden switch in Settings). Re-read whenever Create opens.
+    var v2On = CreateV2App.isOn
+    func refreshV2() { v2On = CreateV2App.isOn }
+    /// The ONE Video settings sheet.
+    var showSettings = false
+    /// What is attached, as the screen sees it (set by the screen): the ingredient rules and the recording rows read it.
+    struct V2Env: Equatable { var ownAttached = false; var video = false }
+    var v2Env = V2Env()
+
+    /// The tile that describes the chosen look (a mix shows as Mix whichever way it was reached).
+    var tile: V2Rules.Tile { V2Rules.tileOf(form.lookChoice, form.v2, caps: caps.v2, ownAttached: v2Env.ownAttached) }
+    /// What the next request carries from the sheet: hidden choices dropped, values equal to the defaults dropped. nil when nothing was chosen or the redesign is off.
+    var sentV2: V2Choice? {
+        guard v2On else { return nil }
+        let r = V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video)
+        return r.isDefault ? nil : r
+    }
+    /// The words of the chip: "Shorts · about 30 s", "YouTube · 2 min · Sketch neon", "Shorts · about 30 s · Mix paper · 2 changed".
+    var v2ChangedCount: Int {
+        V2Rules.changedCount(captions: form.captions, coldOpen: form.coldOpen, resolution: form.resolution, language: form.language, ready: V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video),
+                             defaultResolution: form.chip(caps)?.resolution ?? "1080p")
+    }
+
+    /// A tap on one of the five tiles. The length moves when the look needs a longer video (the returned nudge says what was done). Mix is the real look with the sketchboard among its ingredients.
+    func pickTile(_ t: V2Rules.Tile, attached: LookRules.Attached) -> LookRules.LengthNudge? {
+        let nudge = pickLook(V2Rules.lookID(t), attached: attached)
+        form.setV2(V2Rules.afterTile(t, form.v2, caps: caps.v2))
+        return nudge
+    }
+
+    /// A tap on an ingredient chip: the new look and set, or the reason nothing changed.
+    @discardableResult func toggleIngredient(_ id: String) -> V2Rules.Blocked? {
+        switch V2Rules.toggle(id, form.lookChoice, form.v2, caps: caps.v2, ownAttached: v2Env.ownAttached) {
+        case .changed(let choice, let v2): form.setLook(choice, v2: v2); lookNotice = nil; return nil
+        case .blocked(let why): return why
+        }
+    }
+
+    func setV2(_ v: V2Choice) { form.setV2(v) }
+    func resetSettings() { lookNotice = nil; form.resetSettings(caps); soundOfVideos = true }
 
     // MARK: status
 
@@ -426,7 +470,8 @@ final class CreateModel {
         let pending: [Double?] = clips.entries.filter { e in switch e.phase { case .ready, .failed: false; default: true } }.map { $0.duration }
         let lib = libraryWithWhole(libraryIDs)
         let wholePending: [Double?] = deck.ready == nil ? (whole?.items ?? []).filter { CreateHold.pending(WaitMapping.ofRaw($0)) }.map(\.duration) : []
-        var inputs = QuoteRules.inputs(options: form.options, libraryIDs: lib.ids, libraryChoices: lib.choices, readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds, pendingWholeSeconds: wholePending)
+        var quoteOptions = form.options; quoteOptions.v2 = sentV2      // R364: the cut-out and the split layout are in the quote body, so the price token binds to the choice
+        var inputs = QuoteRules.inputs(options: quoteOptions, libraryIDs: lib.ids, libraryChoices: lib.choices, readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds, pendingWholeSeconds: wholePending)
         if autoOn { inputs.auto = true; inputs.prompt = Brief.normalized(form.text) }   // R283: the quote answers the length Auto picks (the request text can name one)
         return inputs
     }

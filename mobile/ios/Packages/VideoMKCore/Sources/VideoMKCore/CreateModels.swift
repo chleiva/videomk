@@ -106,7 +106,10 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     /// R282: what can be bought here (`purchases`): Apple in-app purchase is on only when the server says so AND gives the pay address. OFF in the bundled fallback and in any answer without it: the app then draws no plans entry and asks StoreKit for nothing.
     public var purchases = PurchasesInfo.off
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases }
+    /// R363: what the one Video settings sheet reads (ingredients, sketch style, music, voice, cut-out, layout). Empty from an older server: those rows are simply absent.
+    public var v2 = V2Caps.none
+
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -136,6 +139,9 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         purchases = PurchasesInfo(json: try? lenient?.decode(AnyJSON.self, forKey: .purchases))      // lenient: a malformed block is the same as none (off)
         looksWithMedia = flagTop || flagInside
         looks?.withMedia = looksWithMedia
+        var root: [String: AnyJSON] = [:]
+        for k in [LenientKeys.looks, .music, .voice, .experimental, .cutout, .layout] { if let v = try? lenient?.decode(AnyJSON.self, forKey: k) { root[k.rawValue] = v } }
+        v2 = V2Caps(root: root)      // lenient: a malformed block is the same as none
     }
 
     /// The length chips: the server's presets from 15 seconds up, or 1, 2, 3, 5, 8, 12 when it does not say.
@@ -219,6 +225,8 @@ public struct CreateForm: Equatable, Sendable {
     public var backgroundWish: String?
     /// The chosen, enforced look of the video (Auto, Real, Whiteboard, Cartoon with its cast). Only used when the server lists `looks.look`.
     public var lookChoice = LookChoice()
+    /// R363: the choices of the Video settings sheet beyond the look tile (ingredients, sketch style, cut-out, split layout, music). Untouched = nothing is sent.
+    public var v2 = V2Choice()
     public var captions = true
     /// R333 "Start with the best moment": off by default.
     public var coldOpen = false
@@ -269,7 +277,7 @@ public struct CreateForm: Equatable, Sendable {
     public var sendsDeckMinutes: Bool { deckPrice == nil || lengthTouched || abs(minutes - (deckPrice?.suggestedMinutes ?? minutes)) > 1e-6 }
     /// R287: "Edit and send again" puts the options of the saved request back: the format, the length (Auto stays Auto), the look, the language, the captions. What this server no longer lists is put right by `normalize`.
     public mutating func restore(options o: CreateOptions, caps: CreateCapabilities) {
-        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; coldOpen = o.coldOpen == true; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish
+        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; coldOpen = o.coldOpen == true; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish; v2 = o.v2 ?? V2Choice()
         setResolution(o.resolution)
         if o.autoLength == true { minutes = o.minutes; setAuto() } else { setMinutes(o.minutes) }
         normalize(caps)
@@ -278,7 +286,7 @@ public struct CreateForm: Equatable, Sendable {
     public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false; autoPick = nil }
 
     public var creditsMultiplier: Int { multipliers[resolution] ?? 1 }
-    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil) }
+    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil, v2: v2.isDefault ? nil : v2) }
 
     /// The resolutions to show for the chosen shape, in the server's order (one that cannot be made in this shape is left out).
     public func resolutionChoices(_ caps: CreateCapabilities) -> [CreateCapabilities.Resolution] { caps.resolutions.filter { $0.supports(aspect: aspect) } }
@@ -375,6 +383,22 @@ public struct CreateForm: Equatable, Sendable {
     }
 
     public mutating func setLookExtra(_ id: String, on: Bool) { LookRules.setExtra(id, on: on, in: &lookChoice); userTouched = true }
+
+    // MARK: the Video settings sheet (R363)
+
+    /// A choice of the Video settings sheet (ingredients, style, cut-out, split, music).
+    public mutating func setV2(_ v: V2Choice) { v2 = v; userTouched = true }
+    /// An ingredient tap can change the look too (sketch alone is the whiteboard look; anything else is the real look).
+    public mutating func setLook(_ choice: LookChoice, v2 v: V2Choice) { lookChoice = choice; v2 = v; userTouched = true }
+    /// "Suggested" length of a presentation: the deck's own, charged exactly that (nothing is sent as `target_minutes`).
+    public mutating func useSuggestedLength() { guard let p = deckPrice else { return }; minutes = p.suggestedMinutes; lengthTouched = false; userTouched = true; autoPick = false }
+    public var usesSuggestedLength: Bool { deckPrice != nil && !sendsDeckMinutes }
+    /// "Reset to suggested": the look, ingredients, style, cut-out, sound and extras go back to what the app suggests (Auto look, subtitles on, the platform's resolution, same language). Format and length stay.
+    public mutating func resetSettings(_ caps: CreateCapabilities) {
+        lookChoice = LookChoice(); look = nil; backgroundWish = nil; captions = true; coldOpen = false; language = "auto"; v2 = V2Choice(); userTouched = true
+        let r = chip(caps)?.resolution ?? "1080p"
+        resolution = caps.resolution(r) != nil ? r : "1080p"; resolutionTouched = false
+    }
 
     private mutating func applyLookLength(_ caps: CreateCapabilities) -> LookRules.LengthNudge? {
         guard deckPrice == nil, let nudge = lookLengthNudge(caps) else { return nil }
@@ -473,7 +497,9 @@ public struct BriefRequest: Encodable, Sendable {
         /// The chosen look, exactly as in `generate`; absent (not null) for Auto, so an older server sees the request it always saw.
         public var look: String? = nil; public var cast: [String]? = nil; public var extras: [String]? = nil
         /// R340: "Start with the best moment": `true` only when on (never false), so the review reads the same request Create sends and the credits shown are the credits charged.
-        public var cold_open: Bool? = nil }
+        public var cold_open: Bool? = nil
+        /// R363 / R364: what the Video settings sheet chose, as the typed top-level fields of `generate` (absent unless chosen).
+        public var ingredients: [String]? = nil; public var sketch_style: String? = nil; public var music: String? = nil; public var cutout: String? = nil; public var layout: String? = nil }
     public let prompt: String
     public let options: Options
     public let media_count: Int
@@ -492,8 +518,14 @@ public struct BriefRequest: Encodable, Sendable {
         self.prompt = Brief.normalized(prompt); self.media_count = mediaCount; self.answers = answers; self.video_assets = videoAssets.isEmpty ? nil : videoAssets
         self.videos_pending = videosPending > 0 ? min(videosPending, CreateHold.maxPending) : nil
         self.library_media = libraryMedia.isEmpty ? nil : LibraryMediaRequests.encodable(libraryMedia, choices: libraryChoices)     // a video with a choice is {id, start, sound}; a photo stays its id
-        self.options = Options(platform: options.platform, aspect: options.aspect, resolution: options.resolution, captions: options.captions, language: options.language, target_minutes: options.minutes,
-                               look: options.lookChoice.requestLook, cast: options.lookChoice.requestCast, extras: options.lookChoice.requestExtras, cold_open: options.coldOpen == true ? true : nil)
+        var o = Options(platform: options.platform, aspect: options.aspect, resolution: options.resolution, captions: options.captions, language: options.language, target_minutes: options.minutes,
+                        look: options.lookChoice.requestLook, cast: options.lookChoice.requestCast, extras: options.lookChoice.requestExtras, cold_open: options.coldOpen == true ? true : nil)
+        if let v2 = options.v2 {      // R363 / R364: ingredients, sketch_style, music off, cutout, layout: only what the person chose
+            let f = v2.fields()
+            o.ingredients = f["ingredients"] as? [String]; o.sketch_style = f["sketch_style"] as? String; o.music = f["music"] as? String
+            o.cutout = f["cutout"] as? String; o.layout = f["layout"] as? String
+        }
+        self.options = o
     }
 }
 

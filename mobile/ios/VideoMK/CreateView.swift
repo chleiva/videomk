@@ -45,6 +45,9 @@ struct CreateView: View {
     @State private var pendingDeckPick = false
     @State private var typing: Task<Void, Never>?      // an example typing itself into the prompt
     @State private var typingTarget: String?
+    @State private var coachSeen = CreateV2Flag.coachSeen()      // R363: the one-time line under the chip
+    @State private var dupVisible = false                       // R363: "N duplicates skipped" for a few seconds
+    @State private var dupTask: Task<Void, Never>?
     @State private var lastCapsAnnouncement: String?   // R218: the options sentence already spoken aloud (a failure is announced once, not on every quiet try)
     @FocusState private var focused: Bool
     @Namespace private var morph
@@ -80,6 +83,11 @@ struct CreateView: View {
                               listening: dictation.isListening, locked: locked)
     }
 
+    /// R363: the redesign is on (the flag, read when Create opened).
+    private var v2: Bool { create.v2On }
+    /// R357: repeats skipped so far (clips and whole videos check each other's content identity).
+    private var duplicatesTotal: Int { create.clips.duplicatesSkipped + (create.whole?.duplicatesSkipped ?? 0) }
+
     var body: some View {
         NavigationStack {
             ScrollViewReader { proxy in
@@ -90,8 +98,8 @@ struct CreateView: View {
                         #endif
                         Group {         // locked and dimmed while the request is checked and started: nothing can change under the call
                             promptField.id("prompt")
-                            if showsExamples { examples.transition(.opacity) }
-                            if showsMediaExamples { mediaExamples.transition(.opacity) }
+                            if !v2 && showsExamples { examples.transition(.opacity) }      // R363: with the redesign the suggestions are ONE row in the dock, between the tray and the chip
+                            if !v2 && showsMediaExamples { mediaExamples.transition(.opacity) }
                             if showsStarters { starters.transition(.opacity) }
                             if form.hasDeck { Text(tr("deck.prompt_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("deckPromptHint") }
                             attachNotices
@@ -153,7 +161,7 @@ struct CreateView: View {
                 try? await Task.sleep(for: .milliseconds(450)); if !create.form.hasContent, typingTarget == nil { focused = true }
             }
         }
-        .onAppear { dictation.onText = { create.form.text = $0 }; dictation.textProvider = { create.form.text }; dictation.onKeyboardFallback = { focused = true }; dictation.announce = { UIAccessibility.post(notification: .announcement, argument: $0) }; dictation.configure(service: model.dictationService, caps: create.caps.dictation); dictation.consent = { await model.requestAIConsent() } }
+        .onAppear { create.refreshV2(); dictation.onText = { create.form.text = $0 }; dictation.textProvider = { create.form.text }; dictation.onKeyboardFallback = { focused = true }; dictation.announce = { UIAccessibility.post(notification: .announcement, argument: $0) }; dictation.configure(service: model.dictationService, caps: create.caps.dictation); dictation.consent = { await model.requestAIConsent() } }
         .task { debugDictation() }
         .task { await debugDictateLong() }
         .onChange(of: create.caps.dictation) { _, d in dictation.configure(service: model.dictationService, caps: d) }
@@ -233,6 +241,8 @@ struct CreateView: View {
         .sheet(isPresented: $create.showMore, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
             CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil, ownMediaAttached: ownMediaAttached, attached: attached, videosAttached: videoCount > 0)
         }
+        .modifier(V2Hooks(create: create, attached: attached, ownMediaAttached: ownMediaAttached, env: V2Env(own: mediaAttached, video: videoCount > 0), duplicates: duplicatesTotal,
+                          pendingPresentation: $pendingPresentation, startDeckPick: startDeckPick, showDuplicates: showDuplicates))
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
         .onChange(of: attached, initial: true) { _, a in create.syncLook(attached: a) }
@@ -476,7 +486,7 @@ struct CreateView: View {
 
     /// What did not go in, in one plain sentence. Shown with the strip AND without it: a pick that brought nothing (three videos the plan cannot take) must never end in silence (R207).
     @ViewBuilder private var attachNotices: some View {
-        if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("photosNotice") }
+        if let n = create.photos.notice, !(v2 && n == TrayIdentities.note(duplicatesTotal)) { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("photosNotice") }
         if let n = create.restoreNotice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("restoreNotice") }
     }
 
@@ -709,7 +719,76 @@ struct CreateView: View {
         }
     }
 
-    private func dockLevel(_ level: Int, _ s: ComposerStatus, _ proxy: ScrollViewProxy) -> some View {
+    @ViewBuilder private func dockLevel(_ level: Int, _ s: ComposerStatus, _ proxy: ScrollViewProxy) -> some View {
+        if v2 { dockLevelV2(level, s, proxy) } else { dockLevelV1(level, s, proxy) }
+    }
+
+    /// R363: tray, suggestions, the ONE summary chip, tools: one column in the layout flow, nothing overlays anything. With the keyboard open the tray is ONE row of 36 pt thumbnails and the
+    /// duplicates line is dropped (the count stays); the levels drop the least important lines first (never the chip, never the tools).
+    private func dockLevelV2(_ level: Int, _ s: ComposerStatus, _ proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: Theme.Space.s) {
+            if level <= 3, !attachItems.isEmpty { dock }
+            if level <= 2, dupVisible, V2Layout.tray(keyboardOpen: keyboardUp).showDuplicates, let note = TrayIdentities.note(duplicatesTotal) {
+                Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("duplicatesNote").transition(.opacity)
+            }
+            if level <= 3, showsSuggestionRow { suggestionRow }
+            if level <= 1 { calmLine; estimateLine }
+            statusLine(s)
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                if level <= 1, let line = create.lookNotice {
+                    Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("lookNotice").transition(.opacity)
+                }
+                if level <= 1, !coachSeen, create.caps.fromServer, !keyboardUp {      // the one-time line under the suggestions (dismissible; nothing moves)
+                    HStack(spacing: Theme.Space.s) {
+                        Text(tr("v2.coach")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: Theme.Space.xs)
+                        Button(tr("v2.coach_dismiss")) { CreateV2Flag.markCoachSeen(); coachSeen = true }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("v2CoachDismiss")
+                    }
+                    .accessibilityIdentifier("v2Coach")
+                }
+                V2SummaryChip(summary: create.v2SummaryText, enabled: !dictation.isListening) { openSettings() }
+                if level <= 1 {
+                    ExperimentalLine(look: form.lookChoice.look, looks: create.caps.looks, experimental: create.caps.experimentalLooks)      // R275: one calm line while an experimental look is chosen
+                    RefundUsedLine(look: form.lookChoice.look, experimental: create.caps.experimentalLooks, local: model.refundUsed)      // R277
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            toolRow(s, proxy)
+            if level <= 1 { costCaption(s) }
+        }
+    }
+
+    private func openSettings() {
+        focused = false; Haptics.play(.selection)
+        CreateV2Flag.markCoachSeen(); coachSeen = true
+        guard create.caps.fromServer else { Haptics.play(.warning); Task { await create.loadCapabilities(userID: model.userID) }; return }
+        create.dismissLookNotice(); create.showSettings = true
+    }
+
+    /// R363: "N duplicates skipped" shows for a few seconds after a repeat was skipped, never while the keyboard is open (the count stays on the tray).
+    private func showDuplicates(_ more: Bool) {
+        guard v2, more else { return }
+        dupVisible = true; dupTask?.cancel()
+        dupTask = Task { try? await Task.sleep(for: .seconds(V2Layout.duplicatesSeconds)); if !Task.isCancelled { withAnimation(reduceMotion ? nil : Theme.Motion.select) { dupVisible = false } } }
+    }
+
+    /// The suggestion chips as ONE row (44 pt chips), only while the prompt is empty (the same rule as the examples before): in the dock, between the tray and the chip, so nothing hides behind the thumbnails.
+    private var showsSuggestionRow: Bool { (showsExamples || showsMediaExamples) && V2Layout.showSuggestions(promptEmpty: form.text.isEmpty, typing: typingTarget != nil, listening: dictation.isListening, locked: locked) }
+
+    private var suggestionRow: some View {
+        let chips: [(title: String, text: String)] = showsMediaExamples ? CreateAttach.exampleKeys.prefix(3).map { (tr($0), tr($0)) } : ExamplePrompt.all.prefix(3).map { ($0.label, $0.text) }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Space.s) {
+                ForEach(Array(chips.enumerated()), id: \.offset) { _, c in
+                    SparkleChip(title: c.title, identifier: "createExample", hint: tr("videos.fills_in_the_description_it")) { Haptics.play(.selection); typeIn(c.text) }
+                }
+            }
+        }
+        .scrollClipDisabled()
+        .accessibilityElement(children: .contain).accessibilityLabel(tr("v2.suggestions")).accessibilityIdentifier("v2Suggestions").transition(.opacity)
+    }
+
+    private func dockLevelV1(_ level: Int, _ s: ComposerStatus, _ proxy: ScrollViewProxy) -> some View {
         VStack(spacing: Theme.Space.s) {
             if level <= 3, !attachItems.isEmpty { dock }
             if level <= 1 { calmLine; estimateLine }
@@ -734,7 +813,7 @@ struct CreateView: View {
 
     /// Points the prompt must keep above the bar while typing: three lines at the current text size, plus the page's own padding.
     /// R357: the suggestion chips sit under the prompt: with them on screen the room also holds one row of them, so the bar's levels drop their extras (the thumbnails row first) instead of covering the chip.
-    private var promptRoom: Double { promptLine * 3 + Theme.Space.l * 2 + ((showsExamples || showsMediaExamples) ? Theme.minTouch + Theme.Space.xs + Theme.Space.l : 0) }
+    private var promptRoom: Double { promptLine * 3 + Theme.Space.l * 2 + (!v2 && (showsExamples || showsMediaExamples) ? Theme.minTouch + Theme.Space.xs + Theme.Space.l : 0) }
     /// The most the bar may take while the keyboard is up (nil: no keyboard, no limit). Its own padding is taken off.
     private var barBudget: Double? { keyboardTopY.map { $0 - topBarBottom - promptRoom - Theme.Space.s - Theme.Space.m } }
     /// Lines the field shows before it scrolls inside itself, so the caret line is always inside the page above the bar (never fewer than three).
@@ -751,6 +830,7 @@ struct CreateView: View {
                    onRetry: { item in if item.origin == .phonePhoto { create.photoQueue.retry(item.id) } else if item.origin == .phoneVideo { create.retryVideo(item.id) } },
                    onUseMobileData: { Haptics.play(.selection); UploadCenter.shared.gate.useMobileData() },
                    onRetryAll: { create.photoQueue.retryAll(); create.retryAllVideos() },
+                   thumb: v2 ? V2Layout.tray(keyboardOpen: keyboardUp).thumb : 64,
                    menu: { photoMenuItems })
     }
 
@@ -819,7 +899,7 @@ struct CreateView: View {
         HStack(spacing: Theme.Space.xs) {
             photoButton.disabled(dictation.isListening)
             mic
-            optionsButton(labelled: !dictation.isListening).disabled(dictation.isListening)
+            if !v2 { optionsButton(labelled: !dictation.isListening).disabled(dictation.isListening) }
         }
     }
 
@@ -1069,6 +1149,29 @@ struct CreateView: View {
         UIAccessibility.post(notification: .announcement, argument: tr("create.check_cancelled"))
     }
 
+}
+
+/// R363: what the redesign adds around the screen, as one modifier (the screen's `body` is already as big as the compiler takes): the ONE Video settings sheet, what is attached told to the model, and the
+/// short "N duplicates skipped" line.
+struct V2Env: Equatable { var own: Bool; var video: Bool }
+private struct V2Hooks: ViewModifier {
+    @Bindable var create: CreateModel
+    let attached: LookRules.Attached
+    let ownMediaAttached: Bool
+    let env: V2Env
+    let duplicates: Int
+    @Binding var pendingPresentation: Bool
+    let startDeckPick: () -> Void
+    let showDuplicates: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $create.showSettings, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
+                VideoSettingsSheet(create: create, attached: attached, ownMediaAttached: ownMediaAttached, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showSettings = false } : nil)
+            }
+            .onChange(of: env, initial: true) { _, e in create.v2Env = CreateModel.V2Env(ownAttached: e.own, video: e.video) }
+            .onChange(of: duplicates) { old, new in showDuplicates(new > old) }
+    }
 }
 
 /// The soft light behind the live capsule (decoration only).

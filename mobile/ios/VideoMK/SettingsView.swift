@@ -10,6 +10,9 @@ struct SettingsView: View {
     @State private var showDelete = false
     @State private var showFeedback = false
     @State private var showConsent = false
+    @State private var aboutTaps = 0                 // R363: seven taps on the version row flip the redesigned Create (the hidden developer setting)
+    @State private var v2On = CreateV2App.isOn
+    @AppStorage(BetterDictationPreference.key) private var betterOn = true
     @AppStorage(MobilePolicy.defaultsKey) private var mobilePolicy = MobilePolicy.waitForWifi.rawValue
 
     var body: some View {
@@ -74,6 +77,9 @@ struct SettingsView: View {
                     Text(tr("settings.photos_info")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).accessibilityIdentifier("photosInfo")
                 }
 
+                // R363: Better dictation is an app preference, not a video option: it moved here from the Options sheet (with the redesigned Create)
+                betterDictationSetting
+
                 // R252: "Uploads on mobile data": big files wait for Wi-Fi (default) or always go (the one network rule of the uploads)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     SettingsCard {
@@ -110,6 +116,7 @@ struct SettingsView: View {
                     SettingsDivider()
                     SettingsRow(symbol: "info.circle", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") { Text(tr("settings.about")).font(.role(.body)).foregroundStyle(Theme.text) }
                         .accessibilityElement(children: .combine)
+                        .onTapGesture { tapVersion() }
                 }
 
                 SettingsCard {
@@ -131,6 +138,33 @@ struct SettingsView: View {
         #endif
         .task { if model.media?.summary == nil { await model.media?.loadSummary() } }
         .task { await model.refreshAIConsent(); await model.consents.refresh() }
+    }
+
+    /// R363: the hidden developer setting. Seven taps on the version row flip `create_settings_v2` (the redesigned Create); it is announced once and applies the next time Create opens.
+    private func tapVersion() {
+        let t = CreateV2Flag.tap(count: aboutTaps, current: v2On)
+        aboutTaps = t.count
+        guard let on = t.flipTo else { return }
+        CreateV2Flag.set(on); v2On = on; model.createModel.refreshV2()
+        Haptics.play(.selection)
+        UIAccessibility.post(notification: .announcement, argument: tr(on ? "v2.dev_on" : "v2.dev_off"))
+    }
+
+    /// R363: the Better dictation switch (it was on the Options sheet): on by default where the plan has it; a small line about Pro where it does not. Only with the redesigned Create (Options still has it otherwise).
+    @ViewBuilder private var betterDictationSetting: some View {
+        if v2On, let d = model.createModel.caps.dictation, d.isUsable {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel(tr("v2.better_settings_title"))
+                SettingsCard {
+                    Toggle(isOn: $betterOn) { Label(tr("better.title"), systemImage: "waveform").font(.role(.body)).foregroundStyle(Theme.text) }
+                        .tint(Theme.primary).padding(.horizontal, Theme.Space.l).frame(minHeight: 52).accessibilityIdentifier("betterDictationToggle")
+                    Text(tr("better.hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.horizontal, Theme.Space.l).padding(.bottom, Theme.Space.s)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
+                }
+            }
+        } else if v2On, let d = model.createModel.caps.dictation, d.showsUpgradeHint {
+            Text(tr("better.pro")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.horizontal, Theme.Space.xs).accessibilityIdentifier("betterDictationPro")
+        }
     }
 
     /// An address may break after "@" and after a dot (invisible break points), so it wraps whole, without a hyphen and without losing its middle.
