@@ -6,7 +6,18 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** Debug only: capabilities with every format ready and a request check whose answer is picked by a mode, so each sheet can be looked at without a server. */
-class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((String) -> String?)? = null, private val mode: () -> String) : IntakeApi {
+class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((String) -> String?)? = null, private val templatesJson: ((String) -> String?)? = null, private val mode: () -> String) : IntakeApi {
+    /**
+     * `files/fake_templates`: the server lists templates (`capabilities.templates`, made from the repository's own catalog: debug assets `templates_en.json` / `templates_es.json`) and the free options
+     * "Polish my voice" (with its "Trim pauses and fillers" sub-switch) and "Soften skin". The words `nopolish` and `nosoften` leave one out. Absent: an older server, nothing about them is drawn.
+     */
+    private val templateWords: List<String>? get() = runCatching { java.io.File("/data/data/com.videomk.app/files/fake_templates").takeIf { it.exists() }?.readText()?.trim()?.split(Regex("\\s+")) }.getOrNull()
+    private fun templates(): TemplatesCaps? = templateWords?.let { runCatching { TemplateParse.fromJson(parseObject(templatesJson?.invoke(Txt.localeTag) ?: return null)) }.getOrNull() }
+    private fun v2Extras(): V2Caps = templateWords?.let { w -> V2Caps(
+        music = MusicCaps(null, "auto", listOf(ChoiceOption("auto", "Auto"), ChoiceOption("off", "Off"))),
+        polish = if ("nopolish" in w) null else PolishCaps(true, "Polish my voice", "Cleaner, even, broadcast-level sound", true, "Tighten pauses and fillers", "x"), soften = if ("nosoften" in w) null else SoftenCaps(true, "Soften skin", "x"),
+    ) } ?: V2Caps.NONE
+
     /**
      * `files/fake_looks`: the server's look picker (`looks.look` and `looks.cast`), read from the backend's own capabilities answer (debug assets `looks_en.json` / `looks_es.json`,
      * made by `mobile/ios/scripts/gen_look_fixtures.py`). Its content picks a variant: "plan" (Cartoon needs the Pro plan), "hidden" (this stage has no Whiteboard), "minlen" (Whiteboard needs 30 s). Absent: an older server.
@@ -68,7 +79,7 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
             looksWithMedia = java.io.File("/data/data/com.videomk.app/files/fake_looks_media").exists(),
             // `files/fake_failed` (the failed-card fixtures) and `files/fake_recovery` switch "Continue from where it stopped" on; `fake_recovery` holding "off" is an older server
             videoRecovery = if (java.io.File("/data/data/com.videomk.app/files/fake_recovery").let { f -> if (f.exists()) f.readText().trim() != "off" else java.io.File("/data/data/com.videomk.app/files/fake_failed").exists() }) VideoRecoveryCaps(true, 3) else null,
-            lookPicker = lookPicker(),
+            lookPicker = lookPicker(), templates = templates(), v2 = v2Extras(),
             resolutions = listOf(ResolutionInfo("720p", "720p"), ResolutionInfo("1080p", "1080p"), ResolutionInfo("2160p", "4K", 2, !free && planMode != "pro" && planMode.isNotEmpty() || planMode.isEmpty(), if (planMode.isEmpty()) null else "max")),
             looks = LooksCaps(
                 listOf(StyleOption("auto", "Auto", "We choose: photos and footage, with cartoon scenes only where they suit the topic."), StyleOption("cartoon", "Illustrated", "Adds animated cartoon scenes. Good for children's topics and simple ideas."),

@@ -1,0 +1,293 @@
+{
+ "enabled": true,
+ "available": true,
+ "catalog_version": 2,
+ "items": [
+  {
+   "id": "lightboard",
+   "version": 1,
+   "order": 1,
+   "name": "Tú hablando sobre negro",
+   "promise": "Hablas tú y los dibujos de neón aparecen a tu lado.",
+   "gated": false,
+   "experimental": true,
+   "slots": [
+    {
+     "id": "video",
+     "kind": "video_own",
+     "required": true,
+     "min": 1,
+     "max": 1,
+     "needs_speech": true,
+     "min_s": 15,
+     "max_s": 600,
+     "label": "Un vídeo tuyo hablando"
+    },
+    {
+     "id": "name",
+     "kind": "text",
+     "required": false,
+     "max_chars": 40,
+     "label": "Tu nombre"
+    },
+    {
+     "id": "role",
+     "kind": "text",
+     "required": false,
+     "max_chars": 40,
+     "label": "Tu cargo"
+    }
+   ],
+   "settings": {
+    "look": "whiteboard",
+    "ingredients": [
+     "sketch"
+    ],
+    "sketch_style": "neon",
+    "layout": "split",
+    "cutout": "person",
+    "voice_polish": "on",
+    "aspect": "16:9",
+    "length": "recording",
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "sketch_style",
+    "cutout"
+   ],
+   "scaffold": "Explico [tema] a [público]. Dibuja a mi lado las palabras y cifras clave.",
+   "keywords": [
+    "hablando a cámara",
+    "youtuber",
+    "pizarra de neón",
+    "neón",
+    "sobre negro",
+    "recórtame"
+   ],
+   "keywords_all": {
+    "en": [
+     "talking head",
+     "youtuber",
+     "lightboard",
+     "neon",
+     "on black",
+     "cut me out"
+    ],
+    "es": [
+     "hablando a cámara",
+     "youtuber",
+     "pizarra de neón",
+     "neón",
+     "sobre negro",
+     "recórtame"
+    ]
+   },
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   }
+  },
+  {
+   "id": "family_trip",
+   "version": 1,
+   "order": 2,
+   "name": "Viaje en familia",
+   "promise": "Tus fotos y vídeos, contados como una historia con voz cálida.",
+   "gated": false,
+   "experimental": false,
+   "slots": [
+    {
+     "id": "media",
+     "kind": "photos_clips",
+     "required": true,
+     "min": 8,
+     "max": 500,
+     "label": "Fotos y vídeos cortos"
+    },
+    {
+     "id": "where",
+     "kind": "text",
+     "required": false,
+     "max_chars": 60,
+     "label": "Dónde y cuándo"
+    }
+   ],
+   "settings": {
+    "look": "real",
+    "ingredients": [
+     "own_media"
+    ],
+    "own_media_only": true,
+    "aspect": "16:9",
+    "length": "auto_by_media",
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "length"
+   ],
+   "scaffold": "Nuestro viaje a [lugar] en [mes]. Cuéntalo como una historia, como lo recordamos.",
+   "keywords": [
+    "viaje",
+    "vacaciones",
+    "familia",
+    "recuerdos",
+    "boda",
+    "cumpleaños"
+   ],
+   "keywords_all": {
+    "en": [
+     "trip",
+     "holiday",
+     "vacation",
+     "family",
+     "memories",
+     "wedding",
+     "birthday"
+    ],
+    "es": [
+     "viaje",
+     "vacaciones",
+     "familia",
+     "recuerdos",
+     "boda",
+     "cumpleaños"
+    ]
+   },
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   }
+  },
+  {
+   "id": "slides",
+   "version": 1,
+   "order": 3,
+   "name": "Presentación a vídeo",
+   "promise": "Tus diapositivas, explicadas por un narrador.",
+   "gated": false,
+   "experimental": false,
+   "slots": [
+    {
+     "id": "deck",
+     "kind": "deck",
+     "required": true,
+     "min": 1,
+     "max": 1,
+     "formats": [
+      "pptx",
+      "pdf"
+     ],
+     "max_slides": 60,
+     "max_mb": 50,
+     "label": "Una presentación (PowerPoint o PDF)"
+    }
+   ],
+   "settings": {
+    "look": "auto",
+    "aspect": "16:9",
+    "length": "deck_suggested",
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "length",
+    "music"
+   ],
+   "scaffold": "Explícalo a [público] para que puedan [objetivo].",
+   "keywords": [
+    "powerpoint",
+    "presentación",
+    "diapositivas",
+    "pdf"
+   ],
+   "keywords_all": {
+    "en": [
+     "powerpoint",
+     "presentation",
+     "slides",
+     "deck",
+     "pdf",
+     "keynote"
+    ],
+    "es": [
+     "powerpoint",
+     "presentación",
+     "diapositivas",
+     "pdf"
+    ]
+   },
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   }
+  },
+  {
+   "id": "explainer",
+   "version": 1,
+   "order": 4,
+   "name": "Explicación en pizarra",
+   "promise": "Dibuja una idea y escúchala explicada.",
+   "gated": false,
+   "experimental": false,
+   "slots": [
+    {
+     "id": "topic",
+     "kind": "text",
+     "required": true,
+     "max_chars": 200,
+     "label": "La idea"
+    }
+   ],
+   "settings": {
+    "look": "whiteboard",
+    "ingredients": [
+     "sketch"
+    ],
+    "sketch_style": "paper",
+    "aspect": "16:9",
+    "length": "1 min",
+    "music": "auto",
+    "captions": true
+   },
+   "changeable": [
+    "sketch_style",
+    "length"
+   ],
+   "scaffold": "Explica [tema] a [público] en un minuto.",
+   "keywords": [
+    "explica",
+    "cómo funciona",
+    "por qué",
+    "pizarra",
+    "dibujo"
+   ],
+   "keywords_all": {
+    "en": [
+     "explain",
+     "how does",
+     "why is",
+     "sketch",
+     "whiteboard",
+     "how things work"
+    ],
+    "es": [
+     "explica",
+     "cómo funciona",
+     "por qué",
+     "pizarra",
+     "dibujo"
+    ]
+   },
+   "preview": {
+    "image": null,
+    "loop": null,
+    "placeholder": true
+   }
+  }
+ ]
+}
