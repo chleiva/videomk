@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VideoMK templates prototype (R387)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#F7F7FA;--surface:#fff;--surface2:#EFEFF5;--text:#14151F;--text2:#5B5F73;--line:#E1E2EA;--acc:#4B45E0;--accText:#fff;--accSoft:#E9E8FD;--scrim:rgba(10,10,20,.4);--hl:#FFF1B8}
+[data-theme=dark]{--bg:#0E0F16;--surface:#171924;--surface2:#222536;--text:#F2F3F8;--text2:#A3A7BD;--line:#2C2F44;--acc:#AAA8FF;--accText:#12123A;--accSoft:#2A2A52;--scrim:rgba(0,0,0,.6);--hl:#4a4320}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;background:#cfd1da;color:var(--text)}
+body[data-theme=dark]{background:#05060a}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.demo{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:#0b0c12;color:#dfe1ee;font:12px/1.2 Inter,system-ui;align-items:center}
+.demo b{color:#fff}.demo .g{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-right:10px}
+.demo button{padding:6px 10px;border-radius:7px;background:#23263a;color:#dfe1ee;border:1px solid #33375a;min-height:30px}
+.demo button.on{background:#4B45E0;border-color:#4B45E0;color:#fff}
+.stage{display:flex;justify-content:center;padding:18px 8px 40px}
+.device{position:relative;overflow:hidden;background:var(--bg);width:390px;height:844px;border-radius:44px;border:10px solid #111;box-sizing:content-box}
+.device.desk{width:1080px;height:680px;border-radius:14px;border:1px solid var(--line)}
+.app{position:absolute;inset:0;display:flex;flex-direction:column}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:600}
+.desk .status{display:none}
+.top{flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 20px;min-height:44px}
+.top h1{font-size:17px;font-weight:600}
+.ib{width:44px;height:44px;border-radius:22px;display:grid;place-items:center}
+.col{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 20px;gap:12px}
+.desk .col{max-width:620px;margin:0 auto;width:100%;padding-top:20px}
+.quiet{align-self:flex-start;min-height:44px;display:inline-flex;align-items:center;gap:8px;color:var(--acc);font-weight:600;font-size:15px}
+.prompt{flex:1;min-height:90px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-.01em;color:var(--text);padding-top:4px;overflow:auto}
+.prompt.ph{color:var(--text2);opacity:.8}
+.ph-slot{background:var(--hl);border-radius:6px;padding:0 4px}
+.tray{display:flex;gap:10px;flex:none}
+.tile{width:84px;height:84px;border-radius:14px;background:var(--surface2);display:grid;place-items:center;font-size:12px;color:var(--text2);text-align:center;padding:6px;position:relative;overflow:hidden}
+.tile.dash{background:transparent;border:1.5px dashed var(--line);color:var(--text2)}
+.tile.dash.need{border-color:var(--acc);color:var(--acc)}
+.tile .x{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#3E3B85 0 10px,#7B79BE 10px 20px)}
+.tile .x i{position:absolute;left:38%;width:12%;top:0;bottom:0;background:#EEC85A}
+.tile .tag{position:absolute;left:4px;right:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;font-size:10px;padding:2px 4px}
+.suggest{flex:none;min-height:48px;display:flex;align-items:center;gap:8px;background:var(--accSoft);border-radius:14px;padding:2px 4px 2px 14px;font-size:14px}
+.suggest span{flex:1;line-height:1.3}
+.suggest button{min-height:44px;padding:0 12px;border-radius:12px;font-weight:600;font-size:14px}
+.suggest .use{color:var(--acc)}.suggest .no{color:var(--text2);font-weight:500}
+.note{font-size:13px;color:var(--text2);line-height:1.35;padding:0 2px}
+.note.ok{color:var(--text)}.note b{color:var(--acc)}
+.bar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px 26px}
+.desk .bar{padding-bottom:16px;max-width:620px;margin:0 auto;width:100%}
+.chip{flex:1;min-height:44px;border-radius:22px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:14px;font-weight:500;text-align:left}
+.chip>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.chip svg{flex:none;margin-left:8px}.chip small{color:var(--text2);font-weight:400;margin-left:6px}
+.go{width:44px;height:44px;border-radius:22px;background:var(--acc);color:var(--accText);display:grid;place-items:center;font-weight:700}
+.go.off{background:var(--surface2);color:var(--text2)}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:54px;background:var(--bg);border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+.desk .sheet{left:auto;width:460px;top:0;border-radius:0}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 20px;min-height:52px}
+.sh h2{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.sh button{min-height:44px;padding:0 12px;color:var(--acc);font-weight:600}
+.sb{flex:1;overflow:auto;padding:0 20px 24px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{text-align:left;display:flex;flex-direction:column;gap:8px;min-height:44px}
+.thumb{aspect-ratio:4/3;border-radius:14px;overflow:hidden;position:relative;background:#111;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.card b{font-size:15px;font-weight:600;line-height:1.2}
+.card span{font-size:12.5px;color:var(--text2);line-height:1.3}
+.fit{font-size:11px;font-weight:600;color:var(--acc);background:var(--accSoft);border-radius:8px;padding:2px 7px;align-self:flex-start}
+.art{position:absolute;inset:0;display:flex}
+.a-fam{background:linear-gradient(135deg,#F4C9A0,#E58F7B);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px}
+.a-fam i{border-radius:5px;background:linear-gradient(160deg,#fff7,#0002),var(--c)}
+.a-sl{background:#e9ecf5;align-items:center;justify-content:center}
+.a-sl div{width:62%;aspect-ratio:16/9;background:#fff;border-radius:5px;box-shadow:8px 8px 0 -2px #cfd4e6,0 3px 10px #0003;padding:9% 8%}
+.a-sl em{display:block;height:7%;background:#2B3A7A;border-radius:2px;width:55%;margin-bottom:9%}.a-sl u{display:block;height:5%;background:#B8BED6;margin-bottom:6%;width:85%;border-radius:2px}
+.a-ex{background:#FBF8EF;align-items:center;justify-content:center}
+.a-tip{background:linear-gradient(160deg,#17192e,#2a1f55);align-items:center;justify-content:center;gap:5%}
+.a-tip div{width:24%;height:62%;background:#ffffff14;border:1px solid #ffffff30;border-radius:8px;color:#fff;font-weight:700;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.a-tip div i{width:60%;height:4px;background:#ffffff55;border-radius:2px}
+.a-pro{background:#222;align-items:center;justify-content:center}
+.a-pro div{height:88%;aspect-ratio:9/16;border-radius:8px;background:linear-gradient(#FFD79A,#F08A5D);position:relative;display:grid;place-items:center}
+.a-pro div i{width:46%;aspect-ratio:1;border-radius:50%;background:#fff8;display:block}
+.a-pro div b{position:absolute;bottom:8%;left:12%;right:12%;height:11%;background:#fff;border-radius:20px}
+.loop{position:absolute;left:10px;right:10px;bottom:8px;height:3px;background:#fff4;border-radius:2px;overflow:hidden}
+.loop i{display:block;height:100%;width:100%;background:#fff;animation:l 6s linear infinite;transform-origin:left}
+@keyframes l{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.loop i{animation:none}}
+.pv{aspect-ratio:16/9;border-radius:14px;overflow:hidden;position:relative;background:#000}
+.pv img{width:100%;height:100%;object-fit:cover}
+.pv .badge{position:absolute;top:8px;left:8px;background:#000a;color:#fff;font-size:11px;border-radius:8px;padding:3px 8px}
+.h3{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;margin:18px 0 8px}
+.list{background:var(--surface);border-radius:14px;border:1px solid var(--line)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 14px;font-size:15px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}.row span:last-child{color:var(--text2);font-size:14px;text-align:right}
+.ck{color:var(--acc);font-weight:700;margin-right:8px}
+.btn{width:100%;min-height:50px;border-radius:14px;background:var(--acc);color:var(--accText);font-weight:600;font-size:16px;margin-top:18px}
+.seg{display:flex;background:var(--surface2);border-radius:10px;padding:2px;gap:2px}
+.seg button{flex:1;min-height:40px;border-radius:8px;font-size:13px;font-weight:500;padding:0 6px}
+.seg button.on{background:var(--surface);box-shadow:0 1px 3px #0002;font-weight:600}
+.lab{font-size:15px;font-weight:600;margin:14px 0 6px}
+.sw{width:50px;height:30px;border-radius:15px;background:var(--surface2);position:relative;flex:none}
+.sw.on{background:var(--acc)}.sw:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004}.sw.on:after{left:23px}
+.started{display:flex;justify-content:space-between;align-items:center;background:var(--accSoft);border-radius:14px;padding:4px 4px 4px 14px;font-size:14px;margin-bottom:6px}
+.started button{min-height:44px;padding:0 12px;color:var(--acc);font-weight:600}
+input.f{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;padding:0 12px}
+.lt-wrap{container-type:inline-size;position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}
+.lt-wrap>img{width:100%;height:100%;object-fit:cover}
+.lt{position:absolute;left:5cqw;bottom:13cqw;color:#fff;font-family:Inter;text-shadow:0 1px 6px #000a}
+.lt .ln{height:.45cqw;background:var(--c,#00E5FF);width:0;border-radius:2px;margin-bottom:1.2cqw;animation:draw 3s ease-out infinite;box-shadow:0 0 1.5cqw var(--c,#00E5FF)}
+.lt b{display:block;font-size:3.4cqw;font-weight:600;letter-spacing:-.005em}
+.lt i{display:block;font-style:normal;font-size:2cqw;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:.5cqw}
+.lt.old{background:rgba(16,18,24,.8);border-radius:1.6cqw;padding:2cqw 3cqw 2cqw 4cqw;text-shadow:none;bottom:12cqw}
+.lt.old:before{content:"";position:absolute;left:0;top:0;bottom:0;width:1cqw;background:#00E5FF;border-radius:1cqw 0 0 1cqw}
+.lt.paper{--c:#C2185B}.lt.night{--c:#7DD3FC}
+@keyframes draw{0%{width:0}25%,85%{width:16cqw}100%{width:16cqw}}
+@media (prefers-reduced-motion:reduce){.lt .ln{animation:none;width:16cqw}}
+.cap{font-size:12px;color:var(--text2);margin:6px 2px 0}
+.stack{display:flex;flex-direction:column;gap:14px}
+</style></head><body data-theme="light">
+<div class="demo" id="demo"></div>
+<div class="stage"><div class="device" id="dev"><div class="app" id="app"></div></div></div>
+<script>
+const T={
+ lightboard:{n:["Talking head on black","Tú hablando sobre negro"],p:["You talk, neon drawings appear beside you.","Hablas tú y los dibujos de neón aparecen a tu lado."],len:"about 30 s",need:["A video of you talking (15 s to 10 min)","Your name and role (optional)"],sets:[["Look","Neon on black"],["Cut me out","Person (Experimental)"],["Layout","You beside the board"],["Voice","Your own, polished"],["Titles","Name strap"],["Story","Hook first"]],sc:"I explain [topic] to [audience]. Draw the key words and numbers beside me."},
+ family:{n:["Family trip","Viaje en familia"],p:["Your photos and clips, told as a story in a warm voice.","Tus fotos y vídeos, contados como una historia con voz cálida."],len:"about 2 min",need:["8 or more photos and short clips","Where and when (optional)"],sets:[["Look","Real, only your media"],["Narration","Warm narrator, slow"],["Story","Story arc"],["Titles","Chapter cards"]],sc:"Our trip to [place] in [month]. Tell it as a story, the way we remember it."},
+ slides:{n:["Slides to video","Presentación a vídeo"],p:["Your slides, explained by a narrator.","Tus diapositivas, explicadas por un narrador."],len:"about 4 min",need:["A presentation (PowerPoint or PDF)"],sets:[["Look","Your slides"],["Narration","Calm narrator"],["Length","From the deck"]],sc:"Explain this to [audience] so they can [goal]."},
+ explainer:{n:["Sketchboard explainer","Explicación en pizarra"],p:["Draw an idea, hear it explained.","Dibuja una idea y escúchala explicada."],len:"1 min",need:["The idea, in a sentence"],sets:[["Look","Sketchboard, paper"],["Narration","Calm narrator"],["Story","Hook first"]],sc:"Explain [topic] to [audience] in one minute."},
+ tips:{n:["Quick tips","Consejos rápidos"],p:["Numbered tips, one idea each.","Consejos numerados, una idea cada uno."],len:"45 s",need:["What the tips are about"],sets:[["Format","Vertical 9:16"],["Cards","Illustrated"],["Narration","Upbeat, faster"],["Story","Tips list"]],sc:"[Number] tips to [goal]."},
+ promo:{n:["Product promo","Promo de producto"],p:["A short vertical ad with your call to action.","Un anuncio vertical corto con tu llamada a la acción."],len:"30 s",need:["Product or business name","Call to action","Product photos (optional)"],sets:[["Format","Vertical 9:16"],["Narration","Upbeat narrator"],["Story","Problem, then fix"],["Titles","Name strap"]],sc:"[Product] helps [customer] [benefit]. End with: [call to action]."}
+};
+const ORDER=["lightboard","family","slides","explainer","tips","promo"];
+const I={back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',plus:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',spark:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>'};
+let S={st:"empty",lang:0,dark:false,desk:false,look:"neon",cut:"person",strap:true};
+const st=[["empty","Create (empty)"],["gallery","Start from…"],["detail","Template detail"],["slots","Slots: needs a video"],["filled","Slot filled"],["sheet","Change this"],["adapt","Planner adapts"],["sugdeck","Suggest: deck"],["sugvid","Suggest: video"],["titles","Lower thirds"]];
+function demo(){if(new URLSearchParams(location.hash.slice(1)).get('shot'))return;document.getElementById("demo").innerHTML=`<div class="g"><b>R387 templates</b></div><div class="g">${st.map(s=>`<button class="${S.st==s[0]?"on":""}" onclick="go('${s[0]}')">${s[1]}</button>`).join("")}</div><div class="g"><button class="${S.desk?"":"on"}" onclick="S.desk=false;draw()">Phone 390</button><button class="${S.desk?"on":""}" onclick="S.desk=true;draw()">Desktop</button><button onclick="S.dark=!S.dark;draw()">${S.dark?"Dark":"Light"}</button><button onclick="S.lang=1-S.lang;draw()">${S.lang?"ES":"EN"}</button></div>`}
+function go(s){S.st=s;draw()}
+const nm=id=>T[id].n[S.lang],pr=id=>T[id].p[S.lang];
+function art(id){switch(id){
+ case"lightboard":return`<img src="media/neon_split_16x9.png" alt="">`;
+ case"family":return`<div class="art a-fam">${["#6aa0c9","#c98a6a","#8fbf8a","#d6c36a","#a98ac9","#6ac9b8"].map(c=>`<i style="--c:${c}"></i>`).join("")}</div>`;
+ case"slides":return`<div class="art a-sl"><div><em></em><u></u><u></u><u style="width:60%"></u></div></div>`;
+ case"explainer":return`<div class="art a-ex"><svg viewBox="0 0 160 90" width="80%"><path d="M20 62 C 36 22,58 22,72 50 S 106 70,124 34" fill="none" stroke="#14151F" stroke-width="3" stroke-linecap="round"/><circle cx="132" cy="58" r="10" fill="none" stroke="#C2185B" stroke-width="3"/><path d="M24 76h46" stroke="#14151F" stroke-width="3" stroke-linecap="round"/></svg></div>`;
+ case"tips":return`<div class="art a-tip">${[1,2,3].map(n=>`<div>${n}<i></i><i style="width:40%"></i></div>`).join("")}</div>`;
+ case"promo":return`<div class="art a-pro"><div><i></i><b></b></div></div>`}}
+function card(id,fit){return`<button class="card" onclick="go('detail');S.t='${id}';draw()"><div class="thumb">${art(id)}<div class="loop"><i></i></div></div>${fit?`<span class="fit">${S.lang?"Encaja con lo que añadiste":"Fits what you added"}</span>`:""}<b>${nm(id)}</b><span>${pr(id)}</span></button>`}
+function base(o){ // o: tpl, prompt, tray, suggest, notes, chip, ready
+ const t=o.tpl;
+ const chip=t?`<button class="chip" onclick="go('sheet')"><span>${nm(t)}<small>· ${o.changed?T[t].len.replace('about ',''):T[t].len}${o.changed?` · ${o.changed} ${S.lang?"cambiados":"changed"}`:""}</small></span>${I.spark}</button>`:`<button class="chip" onclick="go('sheet')"><span>16:9<small>· 1 min</small></span></button>`;
+ return`<div class="status"><span>9:41</span><span>●●●</span></div><div class="top"><h1>${S.lang?"Nuevo vídeo":"New video"}</h1><button class="ib" aria-label="Close">${I.back}</button></div>
+ <div class="col">${t?"":`<button class="quiet" onclick="go('gallery')">${I.spark}${S.lang?"Empezar desde una plantilla":"Start from a template"}</button>`}
+ <div class="prompt ${o.ph?"ph":""}">${o.prompt}</div>
+ ${o.notes||""}${o.tray?`<div class="tray">${o.tray}</div>`:""}${o.suggest||""}</div>
+ <div class="bar"><button class="ib" aria-label="Attach" style="background:var(--surface2)">${I.plus}</button>${chip}<button class="go ${o.ready?"":"off"}" aria-label="Create">&#8593;</button></div>`}
+function slotsPrompt(){return T.lightboard.sc.replace(/\[(.*?)\]/g,'<span class="ph-slot">[$1]</span>')}
+const vidTile=`<div class="tile"><div class="x"><i></i></div><span class="tag">0:42 · speech</span></div>`;
+const deckTile=`<div class="tile" style="background:#e9ecf5;color:#2B3A7A;font-weight:600">PPTX<span class="tag" style="color:#fff">12 slides</span></div>`;
+function sug(txt,btnU){return`<div class="suggest" role="status"><span>${txt}</span><button class="use" onclick="go('${btnU}')">${S.lang?"Usar":"Use"}</button><button class="no" onclick="go('empty')">${S.lang?"No, gracias":"No thanks"}</button></div>`}
+function sheet(inner,title,close){const done=(S.st=='detail'||S.st=='gallery')?(S.lang?'Atrás':(S.st=='detail'?'Back':'Cancel')):(S.lang?'Hecho':'Done');return`<div class="scrim"></div><div class="sheet" role="dialog"><div class="grab"></div><div class="sh"><h2>${title}</h2><button onclick="go('${close}')">${done}</button></div><div class="sb">${inner}</div></div>`}
+function seg(opts,cur,k){return`<div class="seg" role="radiogroup">${opts.map(o=>`<button role="radio" aria-checked="${o[0]==cur}" class="${o[0]==cur?"on":""}" onclick="S['${k}']='${o[0]}';draw()">${o[1]}</button>`).join("")}</div>`}
+function ltDemo(cls,label,note){return`<div><div class="lt-wrap"><img src="media/${cls=='paper'?'paper':cls=='night'?'night':'neon'}_split_16x9.png" alt=""><div class="lt ${cls}">${cls=="old"?"":'<div class="ln"></div>'}<b>Ana Ruiz</b><i>Product designer</i></div></div><p class="cap">${label}</p></div>`}
+function draw(){
+ document.body.dataset.theme=S.dark?"dark":"light";document.getElementById("dev").className="device"+(S.desk?" desk":"");demo();
+ const a=document.getElementById("app");let h="";const L=S.lang;
+ switch(S.st){
+ case"empty":h=base({ph:1,prompt:L?"Describe tu vídeo…":"Describe your video…",ready:0});break;
+ case"gallery":h=base({ph:1,prompt:L?"Describe tu vídeo…":"Describe your video…"})+sheet(`<p class="note" style="margin-bottom:14px">${L?"Una plantilla fija los ajustes. Tú solo escribes el contenido.":"A template sets the settings. You write only the content."}</p><div class="grid">${ORDER.map(i=>card(i)).join("")}</div>`,L?"Empezar desde…":"Start from…","empty");break;
+ case"detail":{const t=S.t||"lightboard";h=base({ph:1,prompt:""})+sheet(`<div class="pv">${t=="lightboard"?'<img src="media/neon_split_16x9.png" alt="">':'<div style="position:absolute;inset:0">'+art(t)+'</div>'}<span class="badge">${L?"Vista previa · 6 s en bucle":"Preview · 6 s loop"}</span><div class="loop"><i></i></div></div>
+ <p style="font-size:17px;font-weight:600;margin-top:14px;line-height:1.3">${pr(t)}</p>
+ <div class="h3">${L?"Necesitas":"You need"}</div><div class="list">${T[t].need.map(x=>`<div class="row"><span><span class="ck">•</span>${x}</span></div>`).join("")}</div>
+ <div class="h3">${L?"Ajusta":"It sets"}</div><div class="list">${T[t].sets.map(x=>`<div class="row"><span>${x[0]}</span><span>${x[1]}</span></div>`).join("")}</div>
+ <p class="note" style="margin-top:12px">${L?"Puedes cambiar lo que quieras, o pedirlo con palabras.":"Change anything you like, or ask for it in words."}</p>
+ <div class="h3">${L?"Ejemplo":"Example"}</div><p class="note ok">“${T[t].sc}”</p>
+ <button class="btn" onclick="go('slots')">${L?"Usar esta plantilla":"Use this template"}</button>`,nm(t),"gallery");break}
+ case"slots":h=base({tpl:"lightboard",prompt:slotsPrompt(),tray:`<div class="tile dash need" role="button" tabindex="0">${L?"Añade un vídeo tuyo hablando":"Add a video of you talking"}</div>`,notes:`<p class="note">${L?"Falta un vídeo tuyo hablando. No se cobra nada hasta entonces.":"A video of you talking is needed. Nothing is charged until then."}</p>`,ready:0});break;
+ case"filled":h=base({tpl:"lightboard",prompt:slotsPrompt().replace('[topic]','how I plan a week').replace('[audience]','new designers').replace(/<span class="ph-slot">(how I plan a week|new designers)<\/span>/g,'$1'),tray:vidTile,notes:`<p class="note ok">${L?"Se hará con tu voz, recortándote sobre negro. 1 vídeo.":"Made with your own voice, you cut out on black."}</p>`,ready:1});break;
+ case"sheet":h=base({tpl:"lightboard",prompt:"…",tray:vidTile,ready:1,changed:S.look!="neon"||S.cut!="person"?1:0})+sheet(`<div class="started"><span>${L?"Empezaste desde":"Started from"} <b>${nm("lightboard")}</b></span><button onclick="S.look='neon';S.cut='person';draw()">${L?"Restablecer":"Reset"}</button></div>
+ <div class="lab">${L?"Estilo":"Look"}</div>${seg([["neon",L?"Neón":"Neon"],["night",L?"Noche":"Night"],["paper",L?"Papel":"Paper"]],S.look,"look")}
+ <div class="lab">${L?"Recórtame":"Cut me out"}</div>${seg([["person",L?"Persona":"Person"],["key",L?"Croma":"Key"],["off",L?"No":"Off"]],S.cut,"cut")}<p class="note" style="margin-top:6px">${L?"Persona es experimental.":"Person is Experimental."}</p>
+ <div class="lab">${L?"Nombre y cargo":"Name strap"}</div><div class="list"><div class="row"><span>${L?"Mostrar nombre y cargo":"Show name and role"}</span><span class="sw ${S.strap?"on":""}" onclick="S.strap=!S.strap;draw()" role="switch" aria-checked="${S.strap}"></span></div></div>
+ ${S.strap?`<div class="stack" style="margin-top:10px"><input class="f" value="Ana Ruiz" aria-label="Name"><input class="f" value="Product designer" aria-label="Role"></div>`:""}
+ <div class="h3">${L?"Más ajustes":"More settings"}</div><div class="list"><div class="row"><span>${L?"Tamaño y duración":"Size and length"}</span><span>16:9 · ${L?"tu vídeo":"your video"}</span></div><div class="row"><span>${L?"Sonido":"Sound"}</span><span>${L?"Tu voz · música":"Your voice · music"}</span></div><div class="row"><span>Extras</span><span>${L?"Subtítulos":"Captions"}</span></div></div>`,L?"Ajustes del vídeo":"Video settings","filled");break;
+ case"adapt":h=base({tpl:"lightboard",prompt:L?"Igual pero más cálido, y pon mi nombre como rótulo":"Same but warmer, add my name as a lower third",tray:vidTile,changed:2,ready:1,notes:`<p class="note ok"><b>${L?"Entendido:":"Done:"}</b> ${L?"voz más cálida y tu nombre como rótulo, como pediste.":"warmer voice and your name as a lower third, as you asked."}</p><p class="note">${L?"Pusiste 30 s en los ajustes, así que se mantienen 30 s. Cámbialo allí si quieres más.":"You set 30 s in the settings, so I kept 30 s. Change it there if you want longer."}</p><div class="lt-wrap" style="margin-top:2px"><img src="media/neon_split_16x9.png" alt=""><div class="lt"><div class="ln"></div><b>Ana Ruiz</b><i>Product designer</i></div></div>`});break;
+ case"sugdeck":h=base({ph:1,prompt:L?"Describe tu vídeo…":"Describe your video…",tray:deckTile,suggest:sug(L?"Parece una presentación. ¿Usar Presentación a vídeo?":"Looks like a presentation. Use Slides to video?","slots")});break;
+ case"sugvid":h=base({ph:1,prompt:L?"Describe tu vídeo…":"Describe your video…",tray:vidTile,suggest:sug(L?"Parece una grabación de alguien hablando. ¿Hacerla sobre negro?":"Looks like a recording of someone talking. Make it a talking head on black?","filled")});break;
+ case"titles":h=`<div class="status"><span>9:41</span><span>●●●</span></div><div class="top"><h1>${L?"Rótulos":"On-screen titles"}</h1></div><div class="col" style="overflow:auto;padding-bottom:24px"><div class="stack">${ltDemo("old",L?"Hoy: panel oscuro con barra":"Today: dark panel with a bar")}${ltDemo("neon",L?"Nuevo, neón: línea fina que se dibuja":"New, neon: a thin line that draws on")}${ltDemo("night",L?"Nuevo, noche":"New, night")}${ltDemo("paper",L?"Nuevo, papel":"New, paper")}</div></div>`;break}
+ a.innerHTML=h}
+(function(){const h=new URLSearchParams(location.hash.slice(1));if(h.get('st'))S.st=h.get('st');if(h.get('t'))S.t=h.get('t');S.dark=h.get('dark')=='1';S.lang=h.get('lang')=='1'?1:0;S.desk=h.get('desk')=='1';if(h.get('shot')){document.getElementById('demo').style.display='none';document.querySelector('.stage').style.padding='0';document.body.style.background='transparent'}})();
+draw();
+</script></body></html>
