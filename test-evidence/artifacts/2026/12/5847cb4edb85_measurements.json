@@ -1,0 +1,60 @@
+{
+ "target_lufs": -16.0,
+ "ffmpeg": "ffmpeg version 7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+ "qa_clip": {
+  "seconds": 15.0,
+  "before": {
+   "lufs_integrated": -15.5,
+   "lra": 10.9,
+   "true_peak_dbtp": -1.1,
+   "sample_peak_db": -1.06,
+   "noise_floor_db": -38.2,
+   "speech_level_db": -15.5,
+   "snr_proxy_db": 22.7,
+   "audio_step_wall_s": 0.74,
+   "hum50_db": -35.6
+  },
+  "after": {
+   "lufs_integrated": -16.0,
+   "lra": 12.4,
+   "true_peak_dbtp": -1.6,
+   "sample_peak_db": -1.64,
+   "noise_floor_db": -42.4,
+   "speech_level_db": -16.6,
+   "snr_proxy_db": 25.9,
+   "audio_step_wall_s": 0.99,
+   "hum50_db": -44.0,
+   "voice_polish": "applied",
+   "voice_polish_denoiser": "arnndn",
+   "voice_polish_seconds": 0.244
+  }
+ },
+ "bad_take": {
+  "seconds": 8.13,
+  "before": {
+   "lufs_integrated": -15.5,
+   "lra": 2.3,
+   "true_peak_dbtp": -1.1,
+   "sample_peak_db": -1.08,
+   "noise_floor_db": -25.8,
+   "speech_level_db": -14.5,
+   "snr_proxy_db": 11.3,
+   "audio_step_wall_s": 0.44,
+   "hum50_db": -26.0
+  },
+  "after": {
+   "lufs_integrated": -16.0,
+   "lra": 2.7,
+   "true_peak_dbtp": -1.6,
+   "sample_peak_db": -1.71,
+   "noise_floor_db": -46.4,
+   "speech_level_db": -15.1,
+   "snr_proxy_db": 31.3,
+   "audio_step_wall_s": 0.63,
+   "hum50_db": -38.9,
+   "voice_polish": "applied",
+   "voice_polish_denoiser": "arnndn",
+   "voice_polish_seconds": 0.174
+  }
+ }
+}
