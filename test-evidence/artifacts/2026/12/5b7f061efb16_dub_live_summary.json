@@ -1,0 +1,8 @@
+{"check":"R365 dubbing live on QA (b0f3f9ea)","video_id":"5f0467f6-73cb-5698-abbf-aea431208de8","result":"pass with one wording defect; dub_enabled set back to false",
+"capabilities_dub":{"available":true,"experimental":true,"languages":["en","es"]},
+"quote":{"credits":2,"lines":["video 1","edit_dub 1 (0.4 rounded up at scale 1)"],"token":"present"},"charged":2,"wallet":"85 -> 83","row":{"edit_dub":1,"edit_dub_language":"en","voice":"both","rec_note":"whole_only"},
+"audio":{"loudness_lufs":-14.0,"lra":1.9,"true_peak_dbfs":-1.4,"length":"25.0 s = source","dub_track_lufs":-22.8,"duck_depth_db":10.7,"dub_vs_ducked_orig_db":5.3,"actions":{"place":4,"stretch":1,"trim":0,"skip":0}},
+"translation":{"REC_TRANSLATE calls":2,"usd":[0.00442,0.00351],"DUB log":"segments=5 share=1.0 chars=312"},
+"costs":{"cost_usd":0.017606,"c_script":0.007936,"c_speech":0.00936,"c_intake":0.00031,"c_render":0.001326,"total":0.0189},
+"errors":"0 AccessDenied, no dub_refund, 0 signed links; English subtitles present; dub_not_made absent",
+"defects":["Create note says recording kept with your own voice though an English voice was added","duck depth 10.7 dB against doc 15.7","source clip 25 s not 12-20 s"]}
