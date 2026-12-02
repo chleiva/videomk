@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="108.5 93.5 343.1 391.0">
+<g id="fills"><path data-fill="red" d="M213 145 Q90 100 135 223 Z"/><path data-fill="red" d="M347 145 Q470 100 425 223 Z"/></g>
+<g id="ink" fill="none" stroke="#000" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="280" cy="290" r="150"/>
+<path d="M213 145 Q90 100 135 223 Z"/>
+<path d="M347 145 Q470 100 425 223 Z"/>
+<path d="M280 140 V108"/>
+<path d="M200 405 L165 470"/>
+<path d="M360 405 L395 470"/>
+<path d="M280 290 V218"/>
+<path d="M280 290 L335 322"/>
+<circle cx="280" cy="290" r="9"/>
+<path d="M280 165 V190"/>
+<path d="M280 390 V415"/>
+<path d="M155 290 H180"/>
+<path d="M380 290 H405"/>
+</g></svg>
