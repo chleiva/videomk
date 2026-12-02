@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -167,6 +168,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val flash = remember { Animatable(0f) }
     val still = reduceMotion(context)
     val haptics = rememberHaptics()
+    // R362 / R363: the one-chip, one-sheet Create (flag: release OFF, debug ON, hidden switch in Settings). Read once per visit.
+    val v2On = remember { CreateV2Flag.enabled(context) }
+    val imeOpen = WindowInsets.isImeVisible
+    var v2Sheet by rememberSaveable { mutableStateOf(false) }
+    var coachSeen by remember { mutableStateOf(CreateV2Flag.coachSeen(context)) }
+    LaunchedEffect(Unit) { composer.refreshBetterDictation() }   // Better dictation moved to Settings: pick up a change made there
 
     // capabilities: the real ones when the server has the endpoint, else landscape 16:9 at 1080p only
     val localeTag = com.videomk.app.core.Txt.localeTag   // a language change refetches: the server's labels and notes come back in the new language
@@ -309,7 +316,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     /** Hands the request to the app (R192, fire and forget): the card is on Videos at once and the send goes on there, whatever happens to this screen. */
     suspend fun send(brief: kotlinx.serialization.json.JsonObject?): com.videomk.app.core.SubmitOutcome {
         // R197 / R194: the request carries only what applies to the chosen look and what is attached (a hidden choice is kept on the screen, never sent)
-        val o = OptionsRules.forRequest(composer.effectiveOptions, composer.caps, composer.attached, composer.ownMediaOnly)
+        val o = OptionsRules.forRequest(composer.effectiveOptions, composer.caps, composer.attached, composer.ownMediaOnly, composer.videoCount > 0)
         val out = composer.peekForSend()
         return app.submitStart(out.brief, o, emptyList(), emptyList(), out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices, out.restore, inputs = out.photos, priceToken = out.priceToken, waits = out.waits, phoneVideos = out.phoneVideos, etaSeconds = out.etaSeconds, replaces = out.replaces)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
     }
@@ -473,7 +480,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         // It docks above the controls, so it keeps its place when the prompt grows or the text is large.
         val attachedArea: @Composable () -> Unit = {
             // R249: from the server's quote: the time line (from 3 minutes, `eta.high`), and ONE calm line at most: the price that changed, a price that cannot be had where the server needs it, a plan limit, or what does not fit
-            val etaLine = if (deckState.attached) null else com.videomk.app.core.CreateAttach.estimateLine(com.videomk.app.core.QuoteRules.etaSeconds(price))
+            val etaLine = if (deckState.attached || (v2On && imeOpen)) null else com.videomk.app.core.CreateAttach.estimateLine(com.videomk.app.core.QuoteRules.etaSeconds(price))
             val limit = composer.limit
             val fit = composer.fit
             val limitText = com.videomk.app.core.QuoteRules.limitText(limit).takeIf { limit is com.videomk.app.core.QuoteRules.Limit.PlanItems || limit is com.videomk.app.core.QuoteRules.Limit.Message }
@@ -490,7 +497,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 val trailing = com.videomk.app.core.CreateAttach.trailing(items) { it.origin == com.videomk.app.core.ItemOrigin.LibraryVideo && com.videomk.app.core.LibraryCut.canChoose(it.seconds, used) }
                 Column(Modifier.fillMaxWidth().then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier).testTag("attachedArea"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (mediaAttached && items.isNotEmpty()) AttachedStrip(
-                        composer, items, locked, onAdd = { photoMenu = true },
+                        composer, items, locked, tile = if (v2On) com.videomk.app.core.V2Layout.tray(imeOpen).thumbDp.dp else 64.dp, onAdd = { photoMenu = true },
                         onTile = { it -> if ((it.state as? com.videomk.app.core.ItemState.Failed)?.canRetry == true) composer.retryItem(it) else if (it.isVideo) itemSheet = it.id else { gridFocus = it.id; gridOpen = true } },
                     )
                     if (mediaAttached) AttachCounterRow(
@@ -501,7 +508,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     )
                     // the quiet line about the last pick (six seconds) comes first; otherwise the one calm line
                     val polite = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
-                    if (composer.notice != null) Text(composer.notice!!, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = polite.testTag("photosNotice"))
+                    if (composer.notice != null && !(v2On && imeOpen)) Text(composer.notice!!, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = polite.testTag("photosNotice"))
                     else when (extra) {
                         2 -> CalmLine(Modifier.testTag("quoteFailedLine"), action = { TextAction(stringResource(R.string.cx_up_retry), { composer.retryQuote() }, Modifier.heightIn(min = Vmk.minTouch).testTag("quoteRetry")) }) {
                             Text(stringResource(R.string.cx_quote_failed), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = polite)
@@ -545,7 +552,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             )
                         }
                         GlassIconButton(if (listening) Sym.Stop else Sym.Mic, stringResource(if (listening) R.string.create_stop_dictation else R.string.create_dictate_desc), ::onMic, Modifier.testTag("micButton"), danger = listening)
-                        OptionsButton(labelled = !listening, enabled = !listening, onClick = { focusManager.clearFocus(); optionsOpen = true }, modifier = Modifier.testTag("optionsMenu"))
+                        if (!v2On) OptionsButton(labelled = !listening, enabled = !listening, onClick = { focusManager.clearFocus(); optionsOpen = true }, modifier = Modifier.testTag("optionsMenu"))
                     }
                 },
                 middle = { if (improving) Text(stringResource(R.string.better_working), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, maxLines = 1, softWrap = false, modifier = Modifier.testTag("improvingHint")) else if (listening) Text(stringResource(R.string.composer_listening), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.danger, maxLines = 1, softWrap = false, modifier = Modifier.testTag("listeningHint")) },
@@ -566,7 +573,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     val starterShown = if (showStarters) starterCap else 0
                     if (starterShown > 0) Column(Modifier.fillMaxWidth().testTag("firstRun"), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         Text(stringResource(R.string.first_welcome), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("firstWelcome"))
-                        FlowRow(Modifier.fillMaxWidth().testTag("starters"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                        if (!v2On) FlowRow(Modifier.fillMaxWidth().testTag("starters"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                             val use = stringResource(R.string.create_example_use)
                             for (st in (caps.firstVideo?.starters.orEmpty()).take(starterShown)) {
                                 val desc = st.tag?.let { stringResource(R.string.first_starter_desc, st.title, it) } ?: st.title
@@ -574,7 +581,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             }
                         }
                     }
-                    if (showExamples && !composer.firstRun && chipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("createExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                    if (!v2On && showExamples && !composer.firstRun && chipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("createExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         val use = stringResource(R.string.create_example_use)
                         for ((i, res) in listOf(R.string.create_example_bees, R.string.create_example_focus, R.string.create_example_forests).take(chipCount).withIndex()) {
                             val t = stringResource(res)
@@ -582,7 +589,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         }
                     }
                     // media attached and the field empty: up to three example prompts that type themselves into the field (never send); every style is still selectable
-                    if (mediaAttached && com.videomk.app.core.CreateAttach.showMediaExamples(true, composer.text.isEmpty(), typing != null, listening, locked) && !composer.firstRun && mediaChipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("mediaExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                    if (!v2On && mediaAttached && com.videomk.app.core.CreateAttach.showMediaExamples(true, composer.text.isEmpty(), typing != null, listening, locked) && !composer.firstRun && mediaChipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("mediaExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         val use = stringResource(R.string.create_example_use)
                         for ((i, res) in com.videomk.app.core.CreateAttach.EXAMPLES.take(mediaChipCount).withIndex()) {
                             val t = stringResource(res)
@@ -619,7 +626,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     }
                     if (photoHint != null) PhotoHintBlock(photoHint, hintFix, composer, options)
                 }
-                if (compact && !creating) { attachedArea(); pills() }
+                if (compact && !creating && !v2On) { attachedArea(); pills() }
                 Spacer(Modifier.size(Vmk.space.s))
             }
 
@@ -643,7 +650,39 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         val calm = status.kind == StatusKind.Ready || status.kind == StatusKind.PhotoHint || status.kind == StatusKind.Listening || status.kind == StatusKind.Idle ||
                             (status.kind == StatusKind.TooShort && composer.text.isEmpty() && pulse == 0 && !deckState.attached)
                         if (!calm) StatusLine(if (offer != null) status.copy(fix = null) else status, flash.value, shake.value, ::applyFix)
-                        if (!compact) { attachedArea(); pills() }
+                        if (v2On) {
+                            // R362 layout rule: tray, then suggestions, then the chip, then the tools, all in one column above the keyboard (nothing overlays anything; the prompt shrinks first)
+                            attachedArea()
+                            val suggestions: List<Triple<String, String, () -> Unit>> = when {
+                                !com.videomk.app.core.V2Layout.showSuggestions(composer.text.isEmpty(), typing != null, listening, locked) -> emptyList()
+                                showStarters -> (caps.firstVideo?.starters.orEmpty()).take(5).map { st -> Triple("starter-${st.id}", st.title, { typing = st.prompt }) }
+                                mediaAttached && com.videomk.app.core.CreateAttach.showMediaExamples(true, composer.text.isEmpty(), typing != null, listening, locked) && !composer.firstRun ->
+                                    com.videomk.app.core.CreateAttach.EXAMPLES.mapIndexed { i, res -> Triple("mediaExample-$i", context.getString(res), { typing = context.getString(res) }) }
+                                showExamples && !composer.firstRun -> listOf(R.string.create_example_bees, R.string.create_example_focus, R.string.create_example_forests).mapIndexed { i, res -> Triple("example-$i", context.getString(res), { typing = context.getString(res) }) }
+                                else -> emptyList()
+                            }
+                            if (suggestions.isNotEmpty()) {
+                                val use = stringResource(R.string.create_example_use)
+                                LazyRow(Modifier.fillMaxWidth().testTag("createSuggestions"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                                    items(suggestions, key = { it.first }) { (tag, text, go) -> SparkleChip(text, { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); go() }, Modifier.testTag(tag), onClickLabel = use) }
+                                }
+                            }
+                            composer.capsNotice?.let { n -> CapsLine(n, onTryAgain = composer::retryCapabilities) }
+                            composer.lookNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("lookNotice")) }
+                            if (caps.fromServer) {
+                                val xrefPrefs = remember { context.getSharedPreferences("videomk_create", android.content.Context.MODE_PRIVATE) }
+                                val xrefSeen = remember { xrefPrefs.getInt("xref_line_seen", 0) }
+                                RefundUsedLine(options.lookChoice.look, caps.experimentalLooks, state.refundUsed, xrefSeen, onShown = { xrefPrefs.edit().putInt("xref_line_seen", xrefPrefs.getInt("xref_line_seen", 0) + 1).apply() }, modifier = Modifier.testTag("refundUsedLine"))
+                            }
+                            // the one-time coach line (dismissible; nothing moves)
+                            if (!coachSeen && caps.fromServer && !imeOpen) Row(Modifier.fillMaxWidth().testTag("v2Coach"), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.v2_coach), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.weight(1f))
+                                TextAction(stringResource(R.string.v2_coach_dismiss), { CreateV2Flag.markCoachSeen(context); coachSeen = true }, Modifier.testTag("v2CoachDismiss"))
+                            }
+                            Column(Modifier.then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier)) {
+                                SummaryChip(v2SummaryText(composer), enabled = !listening && caps.fromServer, onClick = { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); CreateV2Flag.markCoachSeen(context); coachSeen = true; v2Sheet = true })
+                            }
+                        } else if (!compact) { attachedArea(); pills() }
                         toolRow()
                         val cost = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else (if (deckState.attached) options.credits else price.credits ?: effective.credits)
                         when (val cap = CreateDock.caption(calm, statusBalance, cost, hasFinished, priceKnown = (!deckState.attached || deckState is DeckState.Ready) && !(price.credits == null && !deckState.attached))) {
@@ -665,6 +704,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     }
     if (lookSheet) LookSheet(composer) { lookSheet = false }
     if (castSheet) CharactersSheet(composer) { castSheet = false }
+    if (v2Sheet) VideoSettingsSheet(composer, onOpenCast = { castSheet = true }, onPresentation = if (caps.deck != null && !deckState.attached) ({ addDeck() }) else null, onDismiss = { v2Sheet = false; composer.dismissLookNotice() })
     if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onPresentation = if (caps.deck != null && !deckState.attached) ({ optionsOpen = false; addDeck() }) else null, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
 
     if (composer.addPhotosRequest != null && container?.mediaApi != null) AddPhotosSheet(composer, container.mediaApi, container.mediaUploads?.arrivals, onDismiss = { composer.closeAddPhotos() })
@@ -859,7 +899,7 @@ private fun LengthMenuRow(label: String, credits: Int?, selected: Boolean, overB
 
 /** The pill shows the same word as its menu row (rule 13); only the long vertical-video group is shortened to "Shorts". */
 @Composable
-private fun platformPillValue(o: CreateOptions, caps: com.videomk.app.core.Capabilities): String {
+internal fun platformPillValue(o: CreateOptions, caps: com.videomk.app.core.Capabilities): String {
     if (CreatePlatforms.isCustom(o, caps)) return stringResource(R.string.create_custom)
     val c = CreatePlatforms.chip(caps, o.platform) ?: return stringResource(R.string.create_platform_other)
     return when (c.id) { "shorts" -> "Shorts"; else -> c.label }

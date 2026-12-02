@@ -29,7 +29,9 @@ object Ui {
     }
 
     /** [tokens] overrides the QA session (to test an expired or revoked session). */
-    fun launch(signedIn: Boolean, minutes: String? = null, photoFiles: String? = null, tokens: Pair<String, String>? = null) {
+    fun launch(signedIn: Boolean, minutes: String? = null, photoFiles: String? = null, tokens: Pair<String, String>? = null, createV2: Boolean = false) {
+        // R362/R363: the redesigned Create is ON in debug builds; the older tests (pills, Options) keep the older screen unless they ask for it
+        context.getSharedPreferences("videomk_dev", 0).edit().putBoolean("create_settings_v2", createV2).commit()
         device.pressHome()
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             .putExtra("vmk_debug_reset", "1")

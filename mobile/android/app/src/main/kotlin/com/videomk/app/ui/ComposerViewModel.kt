@@ -678,7 +678,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The question the quote is asked now, or null when there is none to ask (no quote on this server, no server, a presentation has its own price). */
     private fun quoteInputs(): com.videomk.app.core.QuoteInputs? {
         if (!caps.quote || quoteApi == null || deckState.attached) return null
-        val o = com.videomk.app.core.OptionsRules.forRequest(options, caps, attached, ownMediaOnly)
+        val o = com.videomk.app.core.OptionsRules.forRequest(options, caps, attached, ownMediaOnly, videoCount > 0)
         val readyIds = if (deck.ready != null) emptyList() else clipper.readyIds
         val pending = clips.filter { it.phase !is ClipPhase.Failed && !(it.ready && it.serverId != null && it.serverId in readyIds) }
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
@@ -875,6 +875,47 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         return tap to line
     }
 
+    // ---- R362 / R363 Video settings sheet (core/CreateSettingsV2.kt): the choices beyond the look tile
+
+    /** The ingredient chips, style, cut-out and the rest as they stand; the look tile itself is [options].lookChoice. */
+    val v2: com.videomk.app.core.V2Choice get() = options.v2
+    private val ownAttached: Boolean get() = attached.photos
+    val tile: com.videomk.app.core.V2Rules.Tile get() = com.videomk.app.core.V2Rules.tileOf(options.lookChoice, options.v2, caps.v2, ownAttached)
+    fun setV2(v: com.videomk.app.core.V2Choice) { options = options.copy(v2 = v); touched = true }
+
+    /** A tap on one of the five tiles. Returns the line to say when the length had to move (Cartoon needs 45 s). Mix is the real look with the sketchboard among its ingredients. */
+    fun pickTile(t: com.videomk.app.core.V2Rules.Tile): String? {
+        val line = pickLook(com.videomk.app.core.V2Rules.lookIdOf(t))
+        options = options.copy(v2 = com.videomk.app.core.V2Rules.afterTile(t, options.v2, caps.v2)); touched = true
+        // Mix on a server that does not list the look "real" (cannot happen with the picker) stays as it was
+        return line
+    }
+
+    /** A tap on an ingredient chip: the new look and set, or the reason nothing changed. */
+    fun toggleIngredient(id: String): com.videomk.app.core.V2Rules.Toggle.Blocked? {
+        return when (val r = com.videomk.app.core.V2Rules.toggle(id, options.lookChoice, options.v2, caps.v2, ownAttached)) {
+            is com.videomk.app.core.V2Rules.Toggle.Changed -> { options = options.copy(lookChoice = r.choice, v2 = r.v2); touched = true; null }
+            is com.videomk.app.core.V2Rules.Toggle.Blocked -> r
+        }
+    }
+
+    /** "Reset to suggested": the look, ingredients, style, cut-out, sound and extras go back to what the app suggests (Auto look, subtitles on, 1080p, same language, no changed watermark). Format and length stay. */
+    fun resetSettings() {
+        lookNotice = null
+        val res = com.videomk.app.core.CreatePlatforms.chip(caps, options.platform)?.resolution ?: "1080p"
+        options = CreateDefaults.priced(options.copy(
+            lookChoice = com.videomk.app.core.LookChoice(), look = null, backgroundWish = null, style = "auto", captions = true, coldOpen = false, language = "auto",
+            watermarkMode = null, watermarkPresence = null, resolution = res.takeIf { caps.resolution(it)?.available != false } ?: "1080p", v2 = com.videomk.app.core.V2Choice(),
+        ), caps)
+        touched = true
+    }
+
+    /** What the next request carries from the sheet (hidden choices dropped). */
+    fun v2Ready(): com.videomk.app.core.V2Choice = com.videomk.app.core.V2Rules.sendReady(options.v2, options.lookChoice, caps.v2, ownAttached, videoCount > 0)
+
+    /** The Better dictation switch moved to Settings: Create re-reads it on arrival so a change made there is used. */
+    fun refreshBetterDictation() { betterDictationOn = runCatching { betterPrefs.getBoolean(BetterDictationRules.PREFERENCE_KEY, true) }.getOrDefault(true) }
+
     fun setLookExtra(id: String, on: Boolean) { options = options.copy(lookChoice = com.videomk.app.core.LookRules.setExtra(id, on, options.lookChoice)); touched = true }
 
     /** The length is shorter than the chosen look (or a conversation) needs: the length to use instead (never one the plan does not make). A presentation keeps its own length. */
@@ -928,7 +969,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun request(answers: List<Answer>): IntakeRequest {
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
         val ids = MediaVideoRequests.briefVideoIds(library.toList()) + wholeReady.map { it.first }.filter { id -> library.none { it.id == id } }
-        return IntakeRequest(text, effectiveOptions, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
+        return IntakeRequest(text, effectiveOptions.let { it.copy(v2 = v2Ready()) }, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
             libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) }, videosPending = videosPending(), creditsFor = quoteInputs()?.toJson())   // R340: the review prices the request in the same call
     }
 

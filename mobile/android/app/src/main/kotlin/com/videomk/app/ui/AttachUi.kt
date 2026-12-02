@@ -158,7 +158,7 @@ internal fun ItemTile(
 
 /** The strip of 64 dp tiles in the order added, with "+" at the end. A lazy row keyed by item id: 500 tiles cost no more than a screenful. A phone photo needs no tap; a video opens its sheet; a failed one tries again. */
 @Composable
-internal fun AttachedStrip(composer: ComposerViewModel, items: List<AttachedItem>, locked: Boolean, onTile: (AttachedItem) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AttachedStrip(composer: ComposerViewModel, items: List<AttachedItem>, locked: Boolean, onTile: (AttachedItem) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier, tile: androidx.compose.ui.unit.Dp = 64.dp) {
     val src = ThumbSources.of(composer)
     val counts = CreateAttach.counts(items)
     val strip = stringResource(R.string.cx_strip_a11y, CreateAttach.counterText(counts) ?: "")
@@ -168,11 +168,11 @@ internal fun AttachedStrip(composer: ComposerViewModel, items: List<AttachedItem
     ) {
         items(items, key = { it.id }) { item ->
             val i = items.indexOf(item).coerceAtLeast(0)
-            ItemTile(item, src, i, items.size, Modifier.size(64.dp), onClick = { onTile(item) }, tag = if (item.isVideo) "clipTile" else "attachedPhoto")
+            ItemTile(item, src, i, items.size, Modifier.size(tile), onClick = { onTile(item) }, tag = if (item.isVideo) "clipTile" else "attachedPhoto")
         }
         if (!locked) item(key = "add") {
             val add = stringResource(R.string.create_add_photos)
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Vmk.colors.surfaceRaised).clickable(role = Role.Button, onClickLabel = add, onClick = onAdd).semantics { contentDescription = add }.testTag("stripAdd"), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(maxOf(tile, 44.dp)).clip(RoundedCornerShape(12.dp)).background(Vmk.colors.surfaceRaised).clickable(role = Role.Button, onClickLabel = add, onClick = onAdd).semantics { contentDescription = add }.testTag("stripAdd"), contentAlignment = Alignment.Center) {
                 Icon(Sym.AddPhotoAlternate, null, tint = Vmk.colors.primary)
             }
         }

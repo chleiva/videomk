@@ -252,7 +252,7 @@ private fun LookTile(tile: LookRules.Tile, chosen: Boolean, row: Boolean, modifi
  * Auto has no photograph: it is the brand tint with the sparkle of "we choose", as everywhere else. Chosen: one ring around it, outside the picture.
  */
 @Composable
-private fun LookPicture(o: LookOption, selected: Boolean, row: Boolean, modifier: Modifier) {
+internal fun LookPicture(o: LookOption, selected: Boolean, row: Boolean, modifier: Modifier) {
     val radius = if (row) Vmk.radii.thumb else Vmk.radii.card
     val shape = RoundedCornerShape(radius)
     val ring = Vmk.colors.primary

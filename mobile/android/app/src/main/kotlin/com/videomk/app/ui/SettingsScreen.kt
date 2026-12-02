@@ -71,6 +71,9 @@ fun SettingsScreen(
             }
             VmkGroup { LanguageSetting() }
             val context = androidx.compose.ui.platform.LocalContext.current
+            // R362: Better dictation is an app preference, not a video option: it lives here when the redesigned Create is on (the Options sheet keeps it while the flag is off)
+            var v2On by remember { mutableStateOf(CreateV2Flag.enabled(context)) }
+            if (v2On) BetterDictationSetting()
             val photoSettings = remember { com.videomk.app.data.PhotoSettings(context) }
             val consents = com.videomk.app.ui.LocalContainerOrNull.current?.consents
             val organize = com.videomk.app.ui.LocalContainerOrNull.current?.organize
@@ -103,7 +106,17 @@ fun SettingsScreen(
                 val termsUrl = stringResource(R.string.settings_terms_url)
                 VmkRow(stringResource(R.string.settings_terms), icon = Sym.TextSnippet, trailing = Sym.ChevronRight, onClick = { runCatching { uri.openUri(termsUrl) } }, onClickLabel = stringResource(R.string.settings_terms_open))
             }
-            VmkGroup { VmkRow(stringResource(R.string.settings_about), icon = Sym.Info, value = BuildConfig.VERSION_NAME) }
+            // hidden developer setting: seven taps flip the redesigned Create (flag `create_settings_v2`), announced once; it applies the next time Create opens
+            var aboutTaps by remember { mutableStateOf(0) }
+            val devView = androidx.compose.ui.platform.LocalView.current
+            val devOn = stringResource(R.string.v2_dev_on); val devOff = stringResource(R.string.v2_dev_off)
+            VmkGroup {
+                VmkRow(stringResource(R.string.settings_about), Modifier.testTag("aboutRow"), icon = Sym.Info, value = BuildConfig.VERSION_NAME, onClick = {
+                    val t = com.videomk.app.core.CreateSettingsFlag.tap(aboutTaps, v2On)
+                    aboutTaps = t.count
+                    t.flipTo?.let { on -> CreateV2Flag.set(context, on); v2On = on; devView.announceForAccessibility(if (on) devOn else devOff) }
+                })
+            }
             // the confirmation sheet lists what is lost, so the row is just the words
             if (onDeleteAccount != null) VmkGroup { VmkRow(stringResource(R.string.deletion_card_button), Modifier.testTag("deleteAccountButton"), icon = Sym.DeleteForever, danger = true, onClick = { deleteSheet = true }) }
         }
@@ -114,6 +127,19 @@ fun SettingsScreen(
             onClose = { deleteSheet = false; typed = ""; onDeletionClosed() },
         )
     }
+}
+
+/** R362: the Better dictation switch (it was on the Options sheet): on by default where the plan has it; a small line about Pro where it does not. Reads and writes the same preference the Create screen uses. */
+@Composable
+private fun BetterDictationSetting() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val d = com.videomk.app.ui.LocalContainerOrNull.current?.intake?.cachedCapabilities()?.dictation ?: return
+    val prefs = remember { context.getSharedPreferences("better_dictation", android.content.Context.MODE_PRIVATE) }
+    var on by remember { mutableStateOf(runCatching { prefs.getBoolean(com.videomk.app.core.BetterDictationRules.PREFERENCE_KEY, true) }.getOrDefault(true)) }
+    if (d.isUsable) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+        Overline(stringResource(R.string.v2_better_settings_title), Modifier.padding(horizontal = Vmk.space.l))
+        VmkGroup { VmkRow(stringResource(R.string.better_title), Modifier.testTag("betterDictationRow"), icon = Sym.GraphicEq, subtitle = stringResource(R.string.better_hint), checked = on, onCheckedChange = { on = it; runCatching { prefs.edit().putBoolean(com.videomk.app.core.BetterDictationRules.PREFERENCE_KEY, it).apply() } }) }
+    } else if (d.showsUpgradeHint) androidx.compose.material3.Text(stringResource(R.string.better_pro), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.l).testTag("betterDictationPro"))
 }
 
 /** "Organize new uploads": a row with its value (Ask, Always, Never) and a menu. Reads and writes the server preference. */

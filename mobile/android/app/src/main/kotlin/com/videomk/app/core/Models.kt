@@ -237,6 +237,8 @@ data class CreateOptions(
     val autoLength: Boolean = false,
     /** R333 "Start with the best moment": the best sentence plays first. Off by default; `cold_open: true` is sent only when on (never false). */
     val coldOpen: Boolean = false,
+    /** R362/R363 Video settings sheet: ingredients, sketch style, cut-out, split layout, dubbing, music Off. Default = nothing sent. */
+    val v2: V2Choice = V2Choice(),
 ) {
     /** 1 credit per started minute, at least 1, at most 12 (matches the server; the server's number is the one that is charged). A presentation at its suggested length shows the server's price. */
     val credits: Int get() = suggestedCredits ?: (Lengths.credits(minutes) * maxOf(1, creditsMultiplier))
