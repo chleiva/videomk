@@ -1,4 +1,4 @@
-// Create (docs/WEB_REDESIGN_2026.md 6.3): "What should we make?", ONE composer card: prompt, photo / presentation / voice buttons, three pills (made for, length, look), an Options
+// Create (docs/WEB_REDESIGN_2026.md 6.3): "What should we make?", ONE composer card: prompt, ONE attach button (photos, videos and presentations, R371), voice button, three pills (made for, length, look), an Options
 // popover for everything else, Create with its price. Everything the server offers comes from capabilities (docs/CREATE_API.md); the AI decides voice, music and pace.
 // Same flow as the apps: request check (kind questions, or a polite "we can't make this") then generate; a retry can never bill twice (same request id).
 import { addLeaveGuard, allowLeave } from "../../lib/leaveGuard";
@@ -70,7 +70,7 @@ import { announcementKey, effectiveLimitS, elapsedS, feedbackReduce, initialFeed
 import DictationPanel from "./DictationPanel";
 import { APP_PATHS } from "../../lib/links";
 import { rememberPrompt } from "../../lib/prompts";
-import { deviceAccept } from "../../lib/upload";
+import { attachAccept, planFiles } from "../../lib/attachRoute";
 import { fromClip, fromLib, fromPhoto, fromPrep, fromWhole } from "../../lib/attachItems";
 import { directDeps } from "../../lib/uploadDeps";
 import { useLocale } from "../../lib/useLocale";
@@ -159,7 +159,6 @@ export default function Composer() {
   const req = useRef<{ key: string; id: string }>({ key: "", id: "" });
   const area = useRef<HTMLTextAreaElement>(null);
   const files = useRef<HTMLInputElement>(null);
-  const deckInput = useRef<HTMLInputElement>(null);
   const dict = useRef<Dictation | null>(null);
   const textNow = useRef("");
   const voiceVisible = fb.phase === "recording" || fb.phase === "transcribing" || fb.phase === "failed";
@@ -193,6 +192,7 @@ export default function Composer() {
   const [undo, setUndo] = useState<{ ids: string[] } | null>(null);
   const [gridOpen, setGridOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [mixed, setMixed] = useState<{ file: File; media: File[] } | null>(null);   // R371: a presentation came with photos or videos: one line asks which to use
   const [soundOn, setSoundOn] = useState(true);   // "Use the sound of my videos" (Options): on unless the person turns it off
   // Create v2 (R363, one flag): the summary chip and the one Video settings sheet replace the three pills and the Options popover
   const [v2] = useState(() => createV2On());
@@ -394,7 +394,22 @@ export default function Composer() {
 
   // ---- adding: the file chooser, a drop anywhere on the page, a paste. Photos and videos go the same way (no question), in the order they came.
   /** R269: a video is read by AI services as soon as it is added, so the first one asks the AI data consent (once). "Not now": the videos are left out, the photos still go in. */
-  function addFiles(list: File[]) {
+  function addFiles(all: File[]) {
+    if (!all.length) return;
+    // R371: ONE attach control: photos, videos and a presentation come through the same door and are routed by type
+    const plan = planFiles(all, live ? c.deck : undefined, { attached: attachedN, deckActive });
+    if (plan.k === "deck") { setMixed(null); setHint(plan.replaced ? { text: t("deck.one_deck_replaced", { name: plan.file.name }), soft: true, calm: true } : null); setAnnounce(t("deck.one_deck_recognised.a11y", { name: plan.file.name })); void deck.begin(plan.file); return; }
+    if (plan.k === "ask") { setHint(null); setMixed({ file: plan.file, media: plan.media }); setAnnounce(t("deck.one_mixed", { n: plan.media.length })); return; }
+    if (plan.k === "blocked_by_media") { setHint({ text: t("deck.one_deck_needs_empty"), soft: true }); setAnnounce(t("deck.one_deck_needs_empty")); return; }
+    if (plan.k === "deck_blocks_media") { setHint({ text: t("deck.one_media_with_deck"), soft: true }); setAnnounce(t("deck.one_media_with_deck")); return; }
+    addMedia(plan.files);
+  }
+  /** The person chose: the presentation alone, or the photos and videos. */
+  function resolveMixed(useDeck: boolean) {
+    const m = mixed; setMixed(null); if (!m) return;
+    if (useDeck) { setAnnounce(t("deck.one_deck_recognised.a11y", { name: m.file.name })); void deck.begin(m.file); } else addMedia(m.media);
+  }
+  function addMedia(list: File[]) {
     if (!list.length) return;
     if (vcaps && !aiConsent.isGranted && list.some((x) => looksLikeVideo(x))) {
       void requestAiConsent().then((ok) => { const keep = ok ? list : list.filter((x) => !looksLikeVideo(x)); void askBeforeUpload(keep).then(() => addNowRef.current(keep)); });
@@ -832,6 +847,14 @@ export default function Composer() {
         {v2 && duplicatesLine(dupes, t) && <p className="v2-dupes" role="status" data-testid="dupes">{duplicatesLine(dupes, t)}</p>}
         {undo && !gridOpen && <UndoBar n={undo.ids.length} t={t} onUndo={undoRemoval} />}
 
+        {mixed && (
+          <div className="hint attach-mixed" role="group" aria-label={t("deck.one_mixed", { n: mixed.media.length })} data-testid="attach-mixed">
+            <span>{t("deck.one_mixed", { n: mixed.media.length })}</span>{" "}
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => resolveMixed(true)}>{t("deck.one_use_deck")}</button>{" "}
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => resolveMixed(false)}>{t("deck.one_use_media")}</button>
+          </div>
+        )}
+
         {deckActive && c.deck && live && <DeckPicker caps={c.deck} deck={deck} />}
 
         {/* status: only what there is to say (nothing persistent: the placeholder says what to do) */}
@@ -907,9 +930,8 @@ export default function Composer() {
                     items={[
                       { id: "device", label: t(vcaps ? "cx.menu.computer" : "cx.menu.computer_photos"), disabled: room === 0, detail: room === 0 ? <small>{t("cx.menu.full", { n: attachedN, max: photoMax })}</small> : undefined },
                       { id: "media", label: t("cx.menu.library"), disabled: room === 0 || !online, detail: room === 0 ? <small>{t("cx.menu.full", { n: attachedN, max: photoMax })}</small> : !online ? <small>{t("cx.menu.offline")}</small> : undefined },
-                      ...(v2 && c.deck && live && attachedN === 0 && !busyDeck ? [{ id: "deck", label: t("deck.add_title") }] : []),   // v2: the presentation moved here from Options
                     ]}
-                    onPick={(id) => { if (id === "device") files.current?.click(); else if (id === "deck") deckInput.current?.click(); else setPicker(true); }} />
+                    onPick={(id) => { if (id === "device") files.current?.click(); else setPicker(true); }} />
                 )}
                 {(canDictate || useBetter) && <button type="button" className={`icon-btn tool-btn ${listening ? "is-live" : ""}`} aria-label={listening ? t("create.dictate_stop") : t("create.dictate")} title={listening ? t("create.dictate_stop") : t("create.dictate")} onClick={() => void toggleDictation()} disabled={working}><Icon name={listening ? "stop" : "mic"} size={22} /></button>}
                 {live && !v2 && (
@@ -922,7 +944,6 @@ export default function Composer() {
                         <label className="opt-row" htmlFor="o-captions"><span>{t("create.subtitles")}</span><input id="o-captions" type="checkbox" role="switch" className="vm-switch" checked={f.captions} onChange={(e) => set({ captions: e.target.checked })} /></label>
                         <div className="opt"><label className="opt-row" htmlFor="o-coldopen"><span>{t("create.cold_open")}</span><input id="o-coldopen" type="checkbox" role="switch" className="vm-switch" checked={f.coldOpen === true} onChange={(e) => set({ coldOpen: e.target.checked })} aria-describedby="o-coldopen-hint" /></label><p className="hint" id="o-coldopen-hint">{t("create.cold_open_hint")}</p></div>
                         {hasVideos && <div className="opt"><label className="opt-row" htmlFor="o-sound"><span>{t("cx.opt.sound")}</span><input id="o-sound" type="checkbox" role="switch" className="vm-switch" checked={soundOn} onChange={(e) => changeSound(e.target.checked)} /></label><p className="hint">{t("cx.opt.sound_help")}</p></div>}
-                        {c.deck && live && attachedN === 0 && !busyDeck && !deckActive && <div className="opt"><button type="button" className="btn btn-quiet btn-sm" onClick={() => { close(); deckInput.current?.click(); }}>{t("deck.add_title")}</button></div>}
                         {c.languages.length > 0 && <label className="opt-row" htmlFor="o-lang"><span>{t("create.narration")}</span><select id="o-lang" className="field field-inline" value={f.language} onChange={(e) => set({ language: e.target.value })}><option value="auto">{t("create.lang_auto")}</option>{c.languages.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>}
                         {looks && !colorsApply(pick, looks) && <p className="hint" data-testid="colors-note">{t("create.note_whiteboard")}</p>}{/* R197: Colors are not on the sheet for a look drawn on paper; one quiet line says why */}
                         {looks && colorsApply(pick, looks) && <div className="opt"><p className="label">{t("create.colors")}</p><Segmented label={t("create.colors")} value={f.look} options={LOOKS.map((l) => ({ id: l, label: lookLabel(l) }))} onChange={(v) => set({ look: v })} /></div>}
@@ -952,8 +973,7 @@ export default function Composer() {
             {caption && <p className="compose-balance">{caption}</p>}
           </div>
         )}
-        <input ref={files} type="file" hidden tabIndex={-1} accept={deviceAccept(!!vcaps)} multiple onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-        {c.deck && <input ref={deckInput} type="file" hidden tabIndex={-1} accept={c.deck.formats.map((x) => (x === "pdf" ? ".pdf" : ".pptx")).join(",")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void deck.begin(file); e.target.value = ""; }} />}
+        <input ref={files} type="file" hidden tabIndex={-1} accept={attachAccept(!!vcaps, live ? c.deck : undefined)} multiple onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       </form>
 
       {/* the example chips are a first-run help: only while the field is empty and the account has no finished video */}
@@ -971,7 +991,7 @@ export default function Composer() {
 
       {picker && <MediaPicker max={room} taken={libPicks.map((p) => p.id)} initialQuery={f.text} onClose={() => setPicker(false)} onUse={useLibrary} />}
       {gridOpen && <AttachGrid items={shown} cap={photoMax} t={t} onClose={() => setGridOpen(false)} onRemove={removeIds} onRetry={retryAll} undo={undo ? { n: undo.ids.length } : null} onUndo={undoRemoval} />}
-      <DropOverlay show={dragging && !deckActive && !locked} t={t} />
+      <DropOverlay show={dragging && !locked} t={t} />
 
       {(stage.k === "questions" || stage.k === "stop") && (
         <Sheet title={questionTitle} onClose={() => setStage({ k: "form" })}>
