@@ -307,10 +307,13 @@ def note_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
     """R314 (docs/RECORDING_LED_SLICE1_PLAN.md): the note of a recording-led request on a FINISHED video, from the key the plan or the understand step kept on the row (`rec_note`, one of common/edit_intent.NOTES; the text
     is composed here, en / es, never stored). It travels in the fields the apps already show after a video: `left_out_line` (with `left_out.count` 1, which is what makes iOS show the line), and as `note` for a client that
     reads it by name. {} for any other video."""
-    key = item.get("rec_note")
-    if not key or str(item.get("status") or "").upper() != "COMPLETE":
-        return {}
     from common import edit_intent
+    key = item.get("rec_note")
+    cut = item.get("cutout_not_made") is True and str(item.get("status") or "").upper() == "COMPLETE"   # R374: the cut-out fell back while rendering (its credits were returned): the plain note is added to whatever else the video says
+    if (not key and not cut) or str(item.get("status") or "").upper() != "COMPLETE":
+        return {}
+    if not key:
+        key = edit_intent.NOTE_CUTOUT_NOT_MADE
     if key == edit_intent.NOTE_DIRECTED:   # R333: composed from the row's lists of what was done and what is not available yet
         from common import edit_note
         text = edit_note.from_row(item, locale) or edit_intent.note_text(key, locale)
@@ -320,6 +323,8 @@ def note_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
         text = edit_note.split_from_row(item, locale) or edit_intent.note_text(key, locale)
     else:
         text = edit_intent.note_text(key, locale)
+    if cut and key != edit_intent.NOTE_CUTOUT_NOT_MADE:
+        text = " ".join(x for x in (text, edit_intent.note_text(edit_intent.NOTE_CUTOUT_NOT_MADE, locale)) if x)
     return {"note": text, "left_out": {"count": 1}, "left_out_line": text} if text else {}
 
 

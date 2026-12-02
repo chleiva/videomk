@@ -293,9 +293,49 @@ def key_alpha(src_path: str, out_path: str, *, start: float = 0.0, duration: Opt
 
 
 # ----------------------------------------------------------------------------------------------- one entry
+_PREFLIGHT: Dict[str, Optional[str]] = {}   # per process: mode -> None (works) or the reason it cannot
+
+
+def reason_of(e: BaseException) -> str:
+    """`ClassName first 120 chars of the message` (the one-line reason of CUTOUT_UNAVAILABLE)."""
+    if isinstance(e, MattingError) and e.args and str(e.args[0]).strip():   # already a reason line (pre-flight / make_mask)
+        return str(e.args[0])
+    return f"{type(e).__name__} {' '.join(str(e).split())[:120]}".strip()
+
+
+def unavailable_reason(mode: str) -> Optional[str]:
+    """R374 pre-flight, once per process: None when the `person` model really runs here (interpreter created, tensors allocated, ONE invoke on a grey frame), else the reason. Any exception (no layer, an unresolved custom
+    op, a numpy error) is caught: the model never decides anything by raising in the middle of a chunk. Every chunk of a video runs on the same layer and model, so they all decide the same way. `key` needs no model."""
+    if mode != "person":
+        return None
+    if mode not in _PREFLIGHT:
+        try:
+            seg = Segmenter("square", 1)
+            seg.confidence(np.full((256, 256, 3), 128, np.uint8))
+            _PREFLIGHT[mode] = None
+        except BaseException as e:   # noqa: BLE001 - including a native failure surfaced as RuntimeError
+            if isinstance(e, (KeyboardInterrupt, SystemExit)):
+                raise
+            _PREFLIGHT[mode] = reason_of(e)
+    return _PREFLIGHT[mode]
+
+
+def available(mode: str) -> bool:
+    return unavailable_reason(mode) is None
+
+
 def make_mask(src_path: str, out_path: str, mode: str, *, start: float = 0.0, duration: Optional[float] = None, **kw: Any) -> Dict[str, Any]:
-    if mode == "person":
-        return alpha_video(src_path, out_path, start=start, duration=duration, **kw)
-    if mode == "key":
+    """The mask for the span. ANY failure of the cut-out (the model's runtime included) surfaces as MattingError only: the caller keeps the plain panel."""
+    if mode not in MODES:
+        raise MattingError(f"unknown cut-out mode {mode!r}")
+    why = unavailable_reason(mode)
+    if why:
+        raise MattingError(why)
+    try:
+        if mode == "person":
+            return alpha_video(src_path, out_path, start=start, duration=duration, **kw)
         return key_alpha(src_path, out_path, start=start, duration=duration, **kw)
-    raise MattingError(f"unknown cut-out mode {mode!r}")
+    except MattingError:
+        raise
+    except Exception as e:   # noqa: BLE001
+        raise MattingError(reason_of(e)) from e

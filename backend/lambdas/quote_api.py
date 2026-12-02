@@ -180,6 +180,9 @@ def add_cutout(route: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
     """R360: a split video whose route says `cutout` person or key (and whose layout can really be made: its split supplement is above 0) gets `cutout_ref`: reference credits = started output minutes x the knob
     `cutout_credits_per_minute` (default 10 = 1 credit-minute at scale 10), rounded up. THE one place the quote and Create share (through `edit_route`). Anything else is returned as it was."""
     mode = edit_split.clean_cutout(route.get("cutout"))
+    if mode == "person" and cfg.get("cutout_person_enabled", plans.KNOBS["cutout_person_enabled"][0]) is not True:   # R374 safety switch: `person` is not made while its model cannot run: the plain panel, no cut-out line, one plain note
+        from common import edit_intent
+        return {**route, "cutout": "off", **({} if route.get("note") else {"note": edit_intent.NOTE_CUTOUT_OFF})}
     if mode == "off" or route.get("route") != "recording" or not edit_split.is_split(route.get("layout")) or not int((route.get("split") or {}).get("supplement") or 0):
         return route
     per_min = float(cfg.get("cutout_credits_per_minute", plans.KNOBS["cutout_credits_per_minute"][0]))

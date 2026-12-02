@@ -58,10 +58,12 @@ NOTE_SPLIT_UNAVAILABLE = "split_unavailable"   # (plan time, R337) a split layou
 NOTE_FIELDS_NO_RECORDING = "fields_no_recording"   # (R364) the person chose a cut-out or a split layout and no video is attached: ignored, nothing charged
 NOTE_DUB_NOT_MADE = "dub_not_made"                  # (R365, plan or audio time) the second voice could not be made: the person's own voice stays, its credits are returned
 NOTE_CUTOUT_NEEDS_SPLIT = "cutout_needs_split"      # (R364) a cut-out was chosen with no split layout (chosen or read from the words): ignored, nothing charged
+NOTE_CUTOUT_OFF = "cutout_off"                      # (R374) the person cut-out `person` is switched off (knob `cutout_person_enabled`): the plain panel is made, nothing charged for it
+NOTE_CUTOUT_NOT_MADE = "cutout_not_made"            # (R374, finalize time) the cut-out could not be made while rendering: the plain panel was drawn and its credits were returned
 NOTE_FALLBACK_STORY = "fallback_story"   # (understand time) the recording could not be read: today's story video
 NOTE_DIRECTED = "directed"               # (plan time, R333) the edit director made the video: the line says what was added and what is not available yet (common/edit_note.py composes it from the row)
 NOTES = (NOTE_ATTACH, NOTE_FROM_LIBRARY, NOTE_ONE_ONLY, NOTE_TOO_LONG, NOTE_TOO_SHORT, NOTE_FIXED_LENGTH, NOTE_DUB_LATER, NOTE_CAPTION_LANGUAGE, NOTE_WHOLE_ONLY, NOTE_PHOTOS_UNUSED, NOTE_NO_SPEECH,
-         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_SPLIT_DONE, NOTE_FIELDS_NO_RECORDING, NOTE_CUTOUT_NEEDS_SPLIT, NOTE_FALLBACK_STORY, NOTE_DIRECTED, NOTE_DUB_NOT_MADE)
+         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_SPLIT_DONE, NOTE_FIELDS_NO_RECORDING, NOTE_CUTOUT_NEEDS_SPLIT, NOTE_FALLBACK_STORY, NOTE_DIRECTED, NOTE_DUB_NOT_MADE, NOTE_CUTOUT_OFF, NOTE_CUTOUT_NOT_MADE)
 
 
 # ------------------------------------------------------------------------------------------------ clean

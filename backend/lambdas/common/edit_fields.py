@@ -91,11 +91,13 @@ def price_key(choice: Dict[str, str], route: Optional[Dict[str, Any]]) -> str:
 def capabilities(loc: str) -> Dict[str, Any]:
     """`capabilities.cutout` and `capabilities.layout` for the Create settings sheet."""
     from common import experimental
+    from common import plans
     exp = set(experimental.cutouts())
+    person_on = plans.config().get("cutout_person_enabled", plans.KNOBS["cutout_person_enabled"][0]) is True   # R374 safety switch
     return {
         "cutout": {"param": "cutout", "default": "off", "title": i18n.t("cap.cutout.title", loc), "note": i18n.t("cap.cutout.note", loc), "needs_recording": True,
                    "options": [{"id": "key", "label": i18n.t("cap.cutout.key", loc), "note": i18n.t("cap.cutout.key_note", loc), "experimental": "key" in exp},
-                               {"id": "person", "label": i18n.t("cap.cutout.person", loc), "note": i18n.t("cap.cutout.person_note", loc), "experimental": "person" in exp},
+                               *([{"id": "person", "label": i18n.t("cap.cutout.person", loc), "note": i18n.t("cap.cutout.person_note", loc), "experimental": "person" in exp}] if person_on else []),
                                {"id": "off", "label": i18n.t("cap.cutout.off", loc), "note": i18n.t("cap.cutout.off_note", loc), "experimental": False}]},
         "dub": dub_capability(loc),
         "layout": {"param": "layout", "default": "auto", "title": i18n.t("cap.layout.title", loc), "note": i18n.t("cap.layout.note", loc), "needs_recording": True,
