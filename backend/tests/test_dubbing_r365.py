@@ -346,3 +346,14 @@ def test_the_launcher_has_a_dub_refund_op_for_the_videos_own_owner_only(monkeypa
     monkeypatch.setattr(edit_refund, "dub", lambda vid: seen.append(vid) or {"credits": 4, "failed": False})
     assert edit_pricing.handle({"edit_op": "dub_refund", "user_id": "owner", "video_id": "v1"}) == {"refunded": 4}
     assert edit_pricing.handle({"edit_op": "dub_refund", "user_id": "someone-else", "video_id": "v1"}) == {"refunded": 0} and seen == ["v1"]
+
+
+def test_a_made_dub_does_not_say_the_recording_was_kept_whole():
+    """R366: the dub sets voice 'both'; that must not add the whole_only note ('music and pictures not available') when the second voice IS made."""
+    from common import edit_intent
+    media_ = {"videos": [{"id": "a", "duration": 25.0, "raw": True, "has_audio": True}]}
+    edit = {"spine": "recording", "dub": {"language": "en"}, "voice": "both"}
+    made = edit_intent.resolve(edit, {"dub": True}, media_)
+    assert made["note"] != edit_intent.NOTE_WHOLE_ONLY
+    not_made = edit_intent.resolve(edit, {}, media_)   # the stage has dubbing off: today's subtitles-only line
+    assert not_made["note"] == edit_intent.NOTE_DUB_LATER

@@ -187,7 +187,7 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
         notes.append(NOTE_CAPTION_LANGUAGE)
     director = director_of(e, opts, len(vids))
     split = edit_split.is_split(e.get("layout"))
-    if ((e.get("illustrate") is True and not split) or e.get("music") is True) and not director or e.get("voice") in ("narrator", "both"):   # R337: a split layout IS the sketchboard that was asked for
+    if ((e.get("illustrate") is True and not split) or e.get("music") is True) and not director or (e.get("voice") in ("narrator", "both") and not make_dub):   # R366: a made dub is a second voice, never the whole_only note; R337: a split layout IS the sketchboard that was asked for
         notes.append(NOTE_WHOLE_ONLY)
     if int(m.get("photos") or 0) > 0:
         notes.append(NOTE_PHOTOS_UNUSED)
