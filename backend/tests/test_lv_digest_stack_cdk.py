@@ -284,3 +284,10 @@ def test_app_py_builds_the_stack_behind_its_own_flag(tmp_path):
     t = json.load(open(next(p for p in (tmp_path / "out").glob("videomk-qa-lvd.template.json"))))
     sm = [v for v in t["Resources"].values() if v["Type"] == "AWS::Lambda::Function" and v["Properties"].get("FunctionName") == "videomk-qa-lvd-api"][0]
     assert sm["Properties"]["Environment"]["Variables"]["DIGEST_MAX_ACTIVE"] == "4" and sm["Properties"]["Environment"]["Variables"]["DIGEST_GLOBAL_DAILY_USD"] == "7.0"
+
+
+def test_r370_get_vocabulary_is_scoped_to_vmk_vocabularies_and_only_for_the_job_starter(tpl):
+    got = {(n, a): json.dumps(flat(s["Resource"])) for n in functions(tpl) for s in statements_of(tpl, n) for a in acts(s) if a == "transcribe:GetVocabulary"}
+    assert set(got) == {("videomk-qa-lvd-sttstart", "transcribe:GetVocabulary")}
+    assert "arn:aws:transcribe:eu-west-1:123456789012:vocabulary/vmk-*" in list(got.values())[0] and "*\"" not in list(got.values())[0].replace("vmk-*", "")
+    assert not any("transcribe:CreateVocabulary" in acts(s) or "transcribe:UpdateVocabulary" in acts(s) for n in functions(tpl) for s in statements_of(tpl, n))

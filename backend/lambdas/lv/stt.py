@@ -263,7 +263,14 @@ class TranscribeBatch:
         if speakers:
             args["Settings"] = {"ShowSpeakerLabels": True, "MaxSpeakerLabels": MAX_SPEAKERS}
         try:
-            tc.start_transcription_job(**args)
+            from lv import stt_vocab   # R370: the static vocabulary of a fixed language, only when READY
+            if stt_vocab.with_vocabulary(args, tc):
+                try:
+                    tc.start_transcription_job(**args)
+                except Exception:   # noqa: BLE001 - refused over the vocabulary: today's call
+                    tc.start_transcription_job(**stt_vocab.without_vocabulary(args))
+            else:
+                tc.start_transcription_job(**args)
             status, reason = "IN_PROGRESS", ""
             while time.time() - t0 < self.timeout_s:
                 j = tc.get_transcription_job(TranscriptionJobName=job)["TranscriptionJob"]
