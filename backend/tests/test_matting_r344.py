@@ -192,7 +192,7 @@ def test_the_runtime_is_imported_only_when_a_mask_is_made():
 def test_the_bundled_model_and_its_licence_are_there_and_small():
     d = os.path.join(ROOT, "lambdas", "engine", "assets", "selfie")
     names = sorted(os.listdir(d))
-    assert names == ["LICENSE-APACHE-2.0.txt", "selfie_segmenter.tflite", "selfie_segmenter_landscape.tflite"]
+    assert names == ["LICENSE-APACHE-2.0.txt", "NOTICE.txt", "selfie_segmenter.tflite", "selfie_segmenter_landscape.tflite"]
     assert sum(os.path.getsize(os.path.join(d, n)) for n in names) < 600_000
     assert "Apache License" in open(os.path.join(d, "LICENSE-APACHE-2.0.txt")).read(200)
 

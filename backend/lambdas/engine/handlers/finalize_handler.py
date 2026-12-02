@@ -83,7 +83,7 @@ def cutout_fell_back(tl: Dict[str, Any], segs: List[Dict[str, Any]]) -> bool:
     return bool(asked and any(s.get("split") is True and not s.get("cutout") for s in segs if isinstance(s, dict) and not s.get("cached")))
 
 
-def _cutout_refund(video_id: str, user_id: str, tl: Dict[str, Any], segs: List[Dict[str, Any]]) -> None:
+def _cutout_refund(video_id: str, user_id: str, tl: Dict[str, Any], segs: List[Dict[str, Any]]) -> bool:
     """R360: the cut-out's own credit line goes back, once, when it was asked and not delivered. Through the launcher (it holds the wallet: `engine/edit_gate.call`, an `edit_op` invoke), never a wallet right on this
     function. Never raises."""
     try:
@@ -91,8 +91,14 @@ def _cutout_refund(video_id: str, user_id: str, tl: Dict[str, Any], segs: List[D
             from .. import edit_gate
             r = edit_gate.call({"edit_op": "cutout_refund", "user_id": user_id, "video_id": video_id})
             logging.warning("CUTOUT_REFUND video=%s answer=%s", video_id, r)
+            try:   # R374: the row says it in plain words (common/making.note_view adds the line to the finished video)
+                set_attributes(video_id, {"cutout_not_made": True})
+            except Exception:   # noqa: BLE001
+                logging.exception("CUTOUT_NOTE_FAILED video=%s", video_id)
+            return True
     except Exception:   # noqa: BLE001 - money bookkeeping never loses the video
         logging.exception("CUTOUT_REFUND_FAILED video=%s", video_id)
+    return False
 
 
 def _dub_cost(video_id: str, event: Dict[str, Any]) -> None:

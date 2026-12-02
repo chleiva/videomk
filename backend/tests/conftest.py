@@ -52,3 +52,13 @@ def aws():
             BillingMode="PAY_PER_REQUEST",
         )
         yield ddb
+
+
+@pytest.fixture(autouse=True)
+def _person_cutout_on_for_the_existing_suites(monkeypatch, request):
+    """R374: the production default of `cutout_person_enabled` is the safety value (False until the model runs on the Lambda); the older suites test the feature itself, so they run with it ON. The R374 suite asks for the
+    real default with the marker `real_cutout_default`."""
+    if request.node.get_closest_marker("real_cutout_default"):
+        return
+    from common import plans
+    monkeypatch.setitem(plans.KNOBS, "cutout_person_enabled", (True, "bool", None, None))

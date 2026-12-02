@@ -411,6 +411,8 @@ EN: Dict[str, str] = {
     "cap.music.title": "Music", "cap.music.auto": "Auto", "cap.music.auto_note": "Music that fits the video, when there is a fitting track", "cap.music.off": "Off", "cap.music.off_note": "Voice and sound effects only, no background music",
     "rec.note.fields_no_recording": "The cut-out, the side-by-side layout and the second voice need your own video, so they were not used.",   # R364
     "rec.note.cutout_needs_split": "The cut-out is made on the side-by-side layout, so it was not used.",   # R364
+    "rec.note.cutout_off": "The cut-out of the person is not available right now, so your video keeps the plain panel and you were not charged for it.",   # R374
+    "rec.note.cutout_not_made": "The cut-out of the person could not be made, so your video uses the plain panel and the credits for the cut-out were returned.",   # R374
     "cap.dub.title": "Second voice", "cap.dub.note": "Needs your own video; costs extra credits",   # R365
     "rec.note.dub_not_made": "The second voice could not be made, so your own voice stays and the credits for it were returned.",   # R365
     "cap.cutout.title": "Person cut-out", "cap.cutout.note": "Needs your own video and the side-by-side layout; costs extra credits", "cap.cutout.key": "Key", "cap.cutout.key_note": "For a green or blue screen behind you", "cap.cutout.person": "Person", "cap.cutout.person_note": "Cuts you out of any background", "cap.cutout.off": "Off", "cap.cutout.off_note": "Your video as it is",
@@ -871,6 +873,8 @@ ES: Dict[str, str] = {
     "cap.music.title": "Música", "cap.music.auto": "Automática", "cap.music.auto_note": "Música que va con el vídeo, cuando hay una pista adecuada", "cap.music.off": "Sin música", "cap.music.off_note": "Solo voz y efectos de sonido, sin música de fondo",
     "rec.note.fields_no_recording": "El recorte, el diseño lado a lado y la segunda voz necesitan tu propio vídeo, así que no se usaron.",   # R364
     "rec.note.cutout_needs_split": "El recorte se hace en el diseño lado a lado, así que no se usó.",   # R364
+    "rec.note.cutout_off": "El recorte de la persona no está disponible ahora, así que tu video usa el panel normal y no se te cobró por él.",   # R374
+    "rec.note.cutout_not_made": "No se pudo hacer el recorte de la persona, así que tu video usa el panel normal y se devolvieron los créditos del recorte.",   # R374
     "cap.dub.title": "Segunda voz", "cap.dub.note": "Necesita tu propio vídeo; cuesta créditos extra",   # R365
     "rec.note.dub_not_made": "No se pudo hacer la segunda voz, así que se queda tu propia voz y se devolvieron los créditos de la segunda voz.",   # R365
     "cap.cutout.title": "Recorte de la persona", "cap.cutout.note": "Necesita tu propio vídeo y el diseño lado a lado; cuesta créditos extra", "cap.cutout.key": "Croma", "cap.cutout.key_note": "Para una pantalla verde o azul detrás de ti", "cap.cutout.person": "Persona", "cap.cutout.person_note": "Te recorta de cualquier fondo", "cap.cutout.off": "Sin recorte", "cap.cutout.off_note": "Tu vídeo tal como está",

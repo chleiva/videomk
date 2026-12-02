@@ -799,8 +799,8 @@ def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp
     path = os.path.join(tmp, "alpha.mp4")
     try:
         stats = matting.make_mask(source, path, mode, start=start, duration=seconds + 0.1)
-    except matting.MattingError as e:
-        log.warning("CUTOUT_UNAVAILABLE mode=%s reason=%s", mode, e)
+    except Exception as e:   # noqa: BLE001 - R374: ANY failure of the cut-out (MattingError or anything the model's runtime raised) keeps the plain rounded panel; the chunk is never lost to it
+        log.warning("CUTOUT_UNAVAILABLE mode=%s reason=%s", mode, matting.reason_of(e))
         return None
     return {"path": path, "despill": matting.despill_chain(tuple(stats["color"])) if mode == "key" else "", "stats": stats}
 
