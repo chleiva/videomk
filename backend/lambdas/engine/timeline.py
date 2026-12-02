@@ -11,6 +11,7 @@ from . import plan_langs
 from . import sync as sync_mod
 from . import watermark_spec
 from .align import estimate_words
+from . import card_style
 from .theme import sketch_style_of_plan
 from .scenes import ELEMENTS, SCENES
 
@@ -247,6 +248,7 @@ def build_timeline(
         "height": height,
         "theme": plan.get("theme", "midnight"),
         **({"sketch_style": sk} if (sk := sketch_style_of_plan(plan)) != "paper" else {}),   # R366: neon | night: the cards of the video use the board's dark theme (absent = paper: byte-identical timeline)
+        **({"card_style": card_style.style_of_plan(plan)} if card_style.plan_has_cards(plan) else {}),   # R376: how the cards of an `icons` scene are illustrated; written ONLY for a video that has such a scene (every other timeline and chunk hash is byte-identical)
         "mood": plan.get("mood", "calm"),
         "captions": bool(plan.get("captions", True)),
         "language": str(plan.get("language") or "en"),   # numbers are written the way this language does (engine/numfmt.py)
@@ -320,6 +322,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
         h = hashlib.sha256(json.dumps({
             "v": RENDER_VERSION, "fps": fps, "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"),
             **({"sk": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),
+            **({"cs": timeline["card_style"], "csv": card_style.VERSION} if timeline.get("card_style") and any(x.get("type") == "icons" for x in scenes[lo:hi]) else {}),   # R376: only a chunk that draws cards depends on their style
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
             **({"cl": "v2", "clv": CARTOON_V2_VERSION, "plat": (timeline.get("frame") or {}).get("platform")} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched
@@ -354,6 +357,8 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "scenes": sub, "lead": scenes[lo - 1] if lo > 0 else None,
         **({"cartoon_media_layout": timeline["cartoon_media_layout"]} if timeline.get("cartoon_media_layout") else {}),
         **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
+        **({"sketch_style": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),   # R376: the chunk renderer never received it (R366's neon | night cards only showed in whole-timeline renders); the chunk hash already carries `sk`
+        **({"card_style": timeline["card_style"]} if timeline.get("card_style") else {}),   # R376: how the cards of an `icons` scene are illustrated
         "outro": hi == len(scenes), "duration": round(sum(float(x["duration"]) for x in sub), 6),
         **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
         **({"background": timeline["background"]} if timeline.get("background") else {}),
