@@ -278,6 +278,10 @@ def prepare_view(item: Dict[str, Any], locale: str = "en") -> Dict[str, Any]:
     skipped = item.get("skipped_media")
     if isinstance(skipped, list) and skipped:
         out["skipped_media"] = [{"id": str(s.get("id") or ""), "reason": s.get("reason") if s.get("reason") in SKIP_REASONS else "unavailable"} for s in skipped[:12] if isinstance(s, dict)]
+        n_cap = sum(1 for s in skipped if isinstance(s, dict) and s.get("deferred") == "upload_daily_limit")
+        if n_cap:   # R397: some were left out because the account's daily upload allowance is spent: additive, typed, plain words; those videos stay in My media and are read after 00:00 UTC
+            nxt = (int(time.time()) // 86400 + 1) * 86400
+            out["upload_limit"] = {"code": "upload_daily_limit", "deferred": n_cap, "resets_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(nxt)), "message": i18n.t("vidup.daily_limit.create", locale, n=n_cap)}
     return out
 
 

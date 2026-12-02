@@ -85,7 +85,7 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
         V.forget_hash(user, tag)   # failed, expired files, lost: make it again
     day = V.reserve_clip(user, plan, rights, cfg) if count_quota else None   # raises Refused 429
     try:
-        bday = V.reserve_budget(plan, rights, cfg)   # the budget guard: the worst case of one analysis against today's ceiling
+        bday = V.reserve_budget(plan, rights, cfg, user=user)   # the budget guard: the worst case of one analysis against today's ceiling
     except V.Refused:
         if day:
             V.release_clip(user, day)
@@ -98,7 +98,7 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
                              **({"describe_schema": True} if cfg.get("ai_describe_schema") is True else {})})   # R308 (F18): and so does the knob `ai_describe_schema`
     if not V.claim_hash(user, tag, cid):   # another request for the same cut got there first: its clip is the answer, nothing is charged twice
         V.delete_record(user, cid)
-        V.release_budget(bday, V.WORST_CASE_USD)
+        V.release_budget(bday, V.WORST_CASE_USD, user=user)
         if day:
             V.release_clip(user, day)
         wid = V.find_by_hash(user, tag) or ""
@@ -110,7 +110,7 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
         logger.exception("VIDUP_INVOKE_FAILED")
         V.forget_hash(user, tag)
         V.delete_record(user, cid)
-        V.release_budget(bday, V.WORST_CASE_USD)
+        V.release_budget(bday, V.WORST_CASE_USD, user=user)
         if day:
             V.release_clip(user, day)
         raise Failure(502, "check_failed", "vidup.failed")

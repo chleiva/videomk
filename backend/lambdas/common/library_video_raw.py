@@ -435,12 +435,14 @@ def complete(user: str, mid: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, 
         raise lib.LibraryError(400, i18n.Localized("library.video.unsupported"), code="unsupported")
     from common import media_state as MS
     lazy = MS.lazy(cfg)   # R285: adding stores the file, its facts, a poster and one embedding: no model reads it, so the day's analysis budget has nothing to reserve and `video_upload_paused` cannot come from it
-    day = None
+    day, deferred = None, None
     if not lazy:
         try:
-            day = V.reserve_budget(plan, r, cfg, UPLOAD_RESERVE_USD)
-        except V.Refused:
-            raise lib.LibraryError(503, i18n.Localized("vidup.paused"), code="video_upload_paused") from None
+            day = V.reserve_budget(plan, r, cfg, UPLOAD_RESERVE_USD, user=user)
+        except V.Refused as e:
+            if e.error.code != V.DAILY_LIMIT_CODE:
+                raise lib.LibraryError(503, i18n.Localized("vidup.paused"), code="video_upload_paused") from None
+            lazy, deferred = True, e.error   # R397: the account's own daily allowance is spent: this add is stored like a lazy one (file, facts, poster, embedding; no model reads it), the first use reads it (after 00:00 UTC). Nothing fails
     now = lib.now_iso()
     try:
         if lazy:
@@ -451,7 +453,7 @@ def complete(user: str, mid: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, 
                                     ExpressionAttributeValues={":p": PROCESSING, ":u": now, ":d": day, ":r": Decimal(str(UPLOAD_RESERVE_USD)), ":a": PENDING, ":f": FAILED})
     except ClientError as e:
         if day:
-            V.release_budget(day, UPLOAD_RESERVE_USD)
+            V.release_budget(day, UPLOAD_RESERVE_USD, user=user)
         if e.response["Error"]["Code"] == "ConditionalCheckFailedException":   # another call got there first
             return 202, {"status": "processing", "id": mid}
         raise
@@ -460,10 +462,13 @@ def complete(user: str, mid: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, 
     except Exception:   # noqa: BLE001
         logger.exception("LIBRARY_VIDEO_INVOKE_FAILED")
         if day:
-            V.release_budget(day, UPLOAD_RESERVE_USD)
+            V.release_budget(day, UPLOAD_RESERVE_USD, user=user)
         lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET st = :f, upd = :u REMOVE bday, bres, ma", ExpressionAttributeValues={":f": FAILED, ":u": lib.now_iso()})
         raise lib.LibraryError(502, i18n.Localized("library.video.failed"), code="check_failed") from None
-    return 202, {"status": "processing", "id": mid}
+    answer: Dict[str, Any] = {"status": "processing", "id": mid}
+    if deferred is not None:   # typed, additive: the apps may say "Daily upload limit reached, it resets at 00:00 UTC"; the add itself went on
+        answer.update(deferred=deferred.code, message=i18n.t(deferred.key, None), limit=deferred.limit)
+    return 202, answer
 
 
 def status(user: str, mid: str, loc: Any = None) -> Dict[str, Any]:

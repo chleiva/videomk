@@ -639,7 +639,7 @@ def ingest_library(user: str, mid: str) -> str:
             if dup:
                 raw.mark_rejected(user, mid, "duplicate", dup_of=dup)
                 if not lazy_add:
-                    V.settle_budget(reserved_day, reserved, 0.0)
+                    V.settle_budget(reserved_day, reserved, 0.0, user=user)
                 return "rejected"
             row = lib.get_item(user, mid, ready_only=False) or row
         facts, nov = _ingest(user, mid, row, parts)
@@ -694,7 +694,7 @@ def ingest_library(user: str, mid: str) -> str:
         logger.exception("VIDUP_LIBRARY_RECORD_FAILED")
     if not lazy_add:
         try:
-            V.settle_budget(reserved_day, reserved, cost)
+            V.settle_budget(reserved_day, reserved, cost, user=user)
         except Exception:   # noqa: BLE001
             logger.exception("VIDUP_SETTLE_FAILED")
     logger.info("VIDUP_LIBRARY_DONE user=%s id=%s status=%s code=%s mode=%s cost_usd=%s parts=%s total_ms=%s", user, mid, status, code, "lazy" if lazy_add else "eager", cost, json.dumps({k: round(v, 6) for k, v in parts.items()}),
@@ -768,7 +768,7 @@ def run(user: str, cid: str) -> str:
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_RECORD_FAILED")
     try:
-        V.settle_budget(reserved_day, reserved, cost)
+        V.settle_budget(reserved_day, reserved, cost, user=user)
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_SETTLE_FAILED")
     logger.info("VIDUP_DONE user=%s clip=%s status=%s code=%s reason=%s stage=%s cost_usd=%s parts=%s total_ms=%s timing_ms=%s", user, cid, status, final.get("code"), why.get("reason", ""),
