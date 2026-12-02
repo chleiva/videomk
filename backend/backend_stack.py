@@ -384,7 +384,7 @@ class BackendStack(Stack):
         # characters that speak different languages in one video (docs/MULTILINGUAL_CONVERSATIONS_DESIGN_2026-11-27.md): stages.json "polyglot" or -c polyglot=1; off where nothing is set
         if str(self.node.try_get_context("polyglot") or ("1" if stage_cfg.get("polyglot") else "")).lower() in ("1", "true"):
             engine_env["POLYGLOT"] = "1"
-        for ctx_key, env_key in (("editDailyLimit", "EDIT_DAILY_LIMIT"), ("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID"), ("unsplashAppName", "UNSPLASH_APP_NAME"), ("httpUserAgent", "HTTP_USER_AGENT"), ("ttsVoice", "TTS_VOICE"), ("pollyEngine", "POLLY_ENGINE"), ("pollyRegion", "POLLY_REGION")):
+        for ctx_key, env_key in (("editDailyLimit", "EDIT_DAILY_LIMIT"), ("planModelId", "PLAN_MODEL_ID"), ("scriptEffort", "SCRIPT_EFFORT"), ("reviewModelId", "REVIEW_MODEL_ID"), ("unsplashAppName", "UNSPLASH_APP_NAME"), ("httpUserAgent", "HTTP_USER_AGENT"), ("ttsVoice", "TTS_VOICE"), ("pollyEngine", "POLLY_ENGINE"), ("pollyRegion", "POLLY_REGION")):
             if self.node.try_get_context(ctx_key):
                 engine_env[env_key] = str(self.node.try_get_context(ctx_key))
         v2 = EngineV2(
@@ -702,7 +702,7 @@ class BackendStack(Stack):
         # ----------------------------
         # The private photo library: storage, search and its routes (docs/MEDIA_LIBRARY.md). Needs the engine layer (Pillow, numpy).
         # ----------------------------
-        model_env = {env_key: str(self.node.try_get_context(ctx_key)) for ctx_key, env_key in (("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID")) if self.node.try_get_context(ctx_key)}
+        model_env = {env_key: str(self.node.try_get_context(ctx_key)) for ctx_key, env_key in (("planModelId", "PLAN_MODEL_ID"), ("scriptEffort", "SCRIPT_EFFORT"), ("reviewModelId", "REVIEW_MODEL_ID")) if self.node.try_get_context(ctx_key)}
         media = MediaLibrary(
             self, "MediaLibrary", extra_env=model_env, stage=stage, account=self.account, region=self.region, is_prod=is_prod, make_fn=make_fn, engine_layer=engine_layer, flags_table=flags_table,
             usage_table=usage_table, user_id_resource=user_id, cognito_auth=cognito_auth, launcher_fn=launcher_fn, assets_bucket_name=ASSETS_BUCKET,

@@ -325,6 +325,10 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings += plan_mod.ensure_video_clips(plan, media_plan.not_on_slots(plan, video_assets), aspect, resolution, user_text=prompt, own_media_only=own_only, required=media_plan.required_ids(plan, video_assets))   # R251: required = every short clip and one moment per long video the producer did not use
         plan["video_assets"] = media_plan.asset_records(video_assets)
         warnings += media_plan.scrub_placed(plan, video_assets, prompt)
+        if plan.get("legit") and not (options or {}).get("timeline_off"):
+            # R404: the clips the rules add for every clip nobody placed were put by attach order, after the timeline had been enforced: the scenes are put in capture-time order again
+            from common import vidup as vidup_mod
+            warnings += stages.enforce_timeline(plan, run, final=True, fit_for=lambda a: vidup_mod.settle_fit(None, a["w"], a["h"], aspect, resolution))
     if region:
         plan["region"] = region
     warnings += vector_policy.enforce(plan, vpolicy)
@@ -438,6 +442,9 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         from .. import clip_capacity
         warnings += media_plan.cap_own_sound(plan, video_assets, clip_capacity.own_sound_cap_s(minutes, bool(photos)))   # R256: the person's own sound takes at most 40 % (with photos) or 55 % (videos only) of the video
         lost = plan_mod.clips_missing(plan, media_plan.not_on_slots(plan, video_assets), required=media_plan.required_ids(plan, video_assets))
+        if lost and not (options or {}).get("timeline_off"):
+            from .. import timeline_plan
+            lost = timeline_plan.not_lost_by_twin(lost, plan, video_assets)   # R404: the second take of a moment the timeline pass showed once is not a lost clip
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
     # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue
