@@ -6,11 +6,12 @@
 FROM public.ecr.aws/docker/library/python:3.12-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libreoffice-impress libreoffice-draw fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation fonts-dejavu-core fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji poppler-utils \
-      fonts-open-sans fonts-roboto fonts-lato fonts-montserrat fonts-inter fontconfig \
+      fonts-open-sans fonts-roboto fonts-lato fonts-inter fontconfig \
     && mkdir -p /usr/share/licenses/fonts \
     && for d in /usr/share/doc/fonts-*; do mkdir -p /usr/share/licenses/fonts/$(basename $d) && cp -L $d/copyright /usr/share/licenses/fonts/$(basename $d)/ 2>/dev/null || true; done \
     && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
 COPY fonts/poppins/ /usr/share/fonts/truetype/poppins/
+COPY fonts/montserrat/ /usr/share/fonts/truetype/montserrat/
 COPY fonts/NOTICE /usr/share/licenses/fonts/NOTICE
 COPY fonts/30-videomk-deck.conf /etc/fonts/conf.d/30-videomk-deck.conf
 RUN fc-cache -f

@@ -8,7 +8,7 @@ Family            Source                                      Licence
 Open Sans         Debian bookworm fonts-open-sans             Apache License 2.0
 Roboto            Debian bookworm fonts-roboto                Apache License 2.0
 Lato              Debian bookworm fonts-lato                  SIL OFL 1.1
-Montserrat        Debian bookworm fonts-montserrat            SIL OFL 1.1
+Montserrat        vendored, google/fonts fed5da59 (fonts/montserrat/)   SIL OFL 1.1
 Inter             Debian bookworm fonts-inter                 SIL OFL 1.1
 Poppins           google/fonts commit fed5da59 (ofl/poppins)  SIL OFL 1.1 (fonts/poppins/OFL-Poppins.txt)
 Carlito, Caladea  fonts-crosextra-carlito/-caladea            SIL OFL 1.1 (already in the image)
