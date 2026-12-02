@@ -41,6 +41,7 @@ from aws_cdk import aws_stepfunctions_tasks as tasks
 from constructs import Construct
 
 import lv_stack
+import alarm_actions
 import stage_names
 from lv_stack import LAUNCHER_FUNCTION, media_bucket_name
 
@@ -79,6 +80,7 @@ class VideoDigestStack(Stack):
     def __init__(self, scope: Construct, cid: str, *, stage: str, main: Dict[str, Any], is_prod: bool = False, caller_roles: Optional[List[str]] = None, daily_usd: float = 5.0, user_daily_usd: float = 3.0,
                  max_active: int = MAX_ACTIVE, cache_days: int = CACHE_DAYS, plan_model_id: str = "", bundle_dir: Optional[str] = None, **kw: Any) -> None:
         super().__init__(scope, cid, description=f"VideoMK video digest ({stage}): understands a source video as a few hundred tokens of text for the planner. Internal, no HTTP, no credits.", **kw)
+        alarm_actions.attach(self, stage)   # R403: guard-topic action on this stack's alarms (prod only; no resource)
         missing = [k for k in MAIN_KEYS if not main.get(k)]
         if missing:
             raise ValueError(f"the video digest needs these names of the main stack: {', '.join(missing)}")

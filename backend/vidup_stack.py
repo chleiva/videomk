@@ -27,6 +27,7 @@ from aws_cdk import aws_logs as logs
 from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
+import alarm_actions
 import stage_names
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,6 +80,7 @@ class VideoUploadStack(Stack):
     def __init__(self, scope: Construct, cid: str, *, stage: str, main: Dict[str, Any], web_origins: List[str], is_prod: bool = False, plan_model_id: str = "", review_model_id: str = "",
                  analyse_concurrency: int = 5, bundle_dir: Optional[str] = None, **kw: Any) -> None:
         super().__init__(scope, cid, description=f"VideoMK video upload ({stage}): private bucket, API, analysis worker. Owns no customer account data.", **kw)
+        alarm_actions.attach(self, stage)   # R403: guard-topic action on this stack's alarms (prod only; no resource)
         missing = [k for k in MAIN_KEYS if not main.get(k)]
         if missing:
             raise ValueError(f"video upload needs these names of the main stack: {', '.join(missing)}")

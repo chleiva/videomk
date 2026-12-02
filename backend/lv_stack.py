@@ -40,6 +40,7 @@ from aws_cdk import aws_stepfunctions as sfn
 from aws_cdk import aws_stepfunctions_tasks as tasks
 from constructs import Construct
 
+import alarm_actions
 import stage_names
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +92,7 @@ class LongVideoStack(Stack):
     def __init__(self, scope: Construct, cid: str, *, stage: str, main: Dict[str, Any], web_origins: List[str], is_prod: bool = False, credits_off: bool = False, daily_usd_ceiling: float = 25.0,
                  plan_model_id: str = "", bundle_dir: Optional[str] = None, customer_api: bool = False, jobs_per_day: Optional[int] = None, sweep_hours: float = 4.0, **kw: Any) -> None:
         super().__init__(scope, cid, description=f"VideoMK long-video summarization ({stage}): work bucket, jobs table, state machine, consumer API. Owns no customer account data.", **kw)
+        alarm_actions.attach(self, stage)   # R403: guard-topic action on this stack's alarms (prod only; no resource)
         missing = [k for k in MAIN_KEYS if not main.get(k)]
         if missing:
             raise ValueError(f"long video needs these names of the main stack: {', '.join(missing)}")

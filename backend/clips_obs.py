@@ -6,6 +6,7 @@ Two alarms, no action (there is no notification topic yet, as for the plans alar
 from aws_cdk import Duration, Stack, aws_cloudwatch as cw
 from constructs import Construct
 
+import alarm_actions
 import stage_names
 
 NAMESPACE = "videomk/Clips"
@@ -14,6 +15,7 @@ NAMESPACE = "videomk/Clips"
 class ClipsObsStack(Stack):
     def __init__(self, scope: Construct, cid: str, *, day_budget_usd: float = 10.0, stage: str = "qa", **kw) -> None:
         super().__init__(scope, cid, **kw)
+        alarm_actions.attach(self, stage)   # R403: guard-topic action on this stack's alarms (prod only; no resource)
         ns = stage_names.metric_ns(stage, NAMESPACE)   # R265: the stage's own namespace where the account is shared
         cw.Alarm(self, "BudgetStopAlarm", metric=cw.Metric(namespace=ns, metric_name="BudgetStop", dimensions_map={"Kind": "paid"}, statistic="Sum", period=Duration.days(1)),
                  threshold=1, evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING,

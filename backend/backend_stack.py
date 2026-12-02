@@ -23,6 +23,7 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+import alarm_actions
 import stage_names
 from account_deletion import AccountDeletion, TOKEN_VALID_SECONDS
 from catalog import ImageCatalog
@@ -60,6 +61,7 @@ def _web_origins(stage_cfg) -> list:
 class BackendStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, *, stage: str, stage_cfg: Dict[str, Any], **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
+        alarm_actions.attach(self, stage)   # R403: guard-topic action on this stack's alarms (prod only; no resource)
         is_prod = stage == "prod"
         keep = RemovalPolicy.RETAIN if is_prod else RemovalPolicy.DESTROY
         domain = stage_cfg.get("domain")  # e.g. "videomk.com": enables the API custom domain; None => default execute-api URL

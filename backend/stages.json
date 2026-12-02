@@ -76,6 +76,7 @@
       "feedbackSesRegion": "eu-west-1",
       "freeCreditsAlarm": "150"
     },
+    "alertTopicArn": "arn:aws:sns:eu-west-1:552357225438:videomk-prod-guard-alerts",
     "userPoolSesFrom": "no-reply@videomk.com",
     "userPoolReplyTo": "hello@videomk.com",
     "deletionProtection": true,
