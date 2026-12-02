@@ -33,6 +33,7 @@
     "domain": null,
     "apiHost": "backend.videomk.com",
     "externalDns": true,
+    "adminHost": "d2th3jp4chzoep.cloudfront.net",
     "callbackUrls": [
       "https://app.videomk.com/auth/callback"
     ],
