@@ -121,6 +121,30 @@ def _billed(event: Dict[str, Any]) -> List[Any]:
     return out
 
 
+POSTER_NAMES = (("own", "r{rev}_poster.jpg", "cover_uri"), ("og", "r{rev}_poster_og.jpg", "cover_og_uri"))
+
+
+def make_poster(tl: Dict[str, Any], mp4: str, base: str, rev: int) -> Dict[str, str]:
+    """R379: the poster is a frame of THIS finished MP4 (engine/poster_frame.py), written next to it; {cover_uri, cover_og_uri, poster_t}. Empty on any problem (copy_cover is the fallback)."""
+    try:
+        from .. import poster_frame
+        got = poster_frame.from_video(media.ffmpeg_bin(), mp4, media.ffprobe_duration(mp4))
+        if got is None:
+            return {}
+        frame, t = got
+        aspect = (tl.get("frame") or {}).get("aspect", "16:9")
+        out = poster_frame.build(frame, str(tl.get("title") or ""), aspect=aspect, theme=str(tl.get("theme") or "midnight"), layout="scrim")
+        attrs: Dict[str, Any] = {"poster_t": str(t)}
+        for part, name, attr in POSTER_NAMES:
+            awsio.put_bytes(base + name.format(rev=rev), out[part], "image/jpeg", bkt=OUTPUT_BUCKET)
+            attrs[attr] = f"s3://{OUTPUT_BUCKET}/{base}{name.format(rev=rev)}"
+        return attrs
+    except Exception:   # noqa: BLE001 - never worth a failed video
+        import logging
+        logging.exception("POSTER_FAILED video=%s", tl.get("video_id"))
+        return {}
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     t_start = time.time()
     video_id, user_id = str(event["video_id"]), str(event["user_id"])
@@ -191,6 +215,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 return held
         gif = os.path.join(tmp, "preview.gif")
         have_gif = pipeline.preview_gif(mp4, gif, got)
+        poster = make_poster(tl, mp4, base, rev)   # R379: a frame of the finished video
         vkey, gkey = f"{base}r{rev}.mp4", f"{base}r{rev}.gif"
         awsio.upload(mp4, vkey, "video/mp4", bkt=OUTPUT_BUCKET)
         if have_gif:
@@ -202,7 +227,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if tl.get("kind") != "recording":   # (R314: a recording-led video has no scenes for the editor's list: its timeline scenes are render chunks)
             scene_posters.after_final(mp4, tl, user_id, video_id, rev, left_s)   # R260: one small and one large picture per scene for the editor's scene list, cut from this very file (unchanged scenes keep theirs); never raises
 
-    covers = copy_cover(event, base, rev)
+    covers = poster or copy_cover(event, base, rev)   # the chunk-0 cover (old design) only when no frame could be taken
     description = "\n\n".join(x for x in (tl.get("description", ""), _chapters_text(tl.get("chapters", []), tl.get("language", "en")), assets.credits_block(tl.get("ledger", []), tl.get("sources", []), tl.get("language", "en"))) if x)
     attrs = {
         "video_uri": f"s3://{OUTPUT_BUCKET}/{vkey}", "duration_s": int(got), "final_rev": rev, "edit_state": "READY",
