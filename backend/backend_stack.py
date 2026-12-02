@@ -732,6 +732,9 @@ class BackendStack(Stack):
         # settings (with the plans block below) and the launcher's names for the upload and understand steps. Rights: see plans_feature (read entitlements, the plans parameter, read the wallet, the signing key).
         for k, v in {**req_options.settings, **quote_env}.items():
             intake.brief_fn.add_environment(k, v)
+        if getattr(self, "deck", None) is not None:   # templates.stage_missing("decks") runs in the brief too: without the flag the slides template answered template_unknown there
+            from deck import enable_decks_flag
+            enable_decks_flag(intake.brief_fn)
         # R399: the runtime template catalog (common/templates.py reads s3://<stage catalog bucket>/templates/catalog.json, cached 60 s; `scripts/templates_publish.py` writes it). Capabilities, the launcher (Create and the
         # quote) and the request check (brief) import it. One variable and ONE read-only statement (templates/* only: no listing, no write) per function; no new resource. Without the catalog bucket
         # (`-c imageCatalog=1` off) nothing is added and the Lambdas serve the copy bundled in the code. TEMPLATES_PREVIEW_BASE is NOT set: the bucket is private (no CloudFront/S3 path serves previews yet).
