@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from PIL import Image
 
-from . import cartoon_hero, cartoon_layout, numfmt
+from . import card_style, cartoon_hero, cartoon_layout, numfmt
 from .canvas import Canvas
 from .frame import Frame
 from .scenes import SCENES
@@ -106,7 +106,8 @@ class Renderer:
         self.total = float(timeline.get("duration") or (float(last["start"]) + float(last["duration"])))
         self.total_frames = int(round(self.total * self.fps))
         self.ctx = SceneCtx(resolve_image=self._load_image, resolve_clip=self._load_clip, captions=bool(timeline.get("captions", True)), frame=self.frame, language=numfmt.norm_lang(timeline.get("language")),
-                             cartoon_media_layout=cartoon_hero.norm(timeline.get("cartoon_media_layout")), cartoon_layout=cartoon_layout.norm(timeline.get("cartoon_layout")))
+                             cartoon_media_layout=cartoon_hero.norm(timeline.get("cartoon_media_layout")), cartoon_layout=cartoon_layout.norm(timeline.get("cartoon_layout")),
+                             card_style=card_style.norm_style(timeline.get("card_style")) or None)
         self._clip_loader = clip_loader
         self._clips: Dict[str, Any] = {}
         cv = timeline.get("cover")   # docs/SHARE_PREVIEWS_2026-11-28.md: the designed cover held over the first frames, dissolving into the real opening (first chunk of a final render only)

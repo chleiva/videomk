@@ -14,6 +14,7 @@ from ...easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, progress
 from ...theme import Theme
 from ..base import CONTENT_TOP, SceneCtx, heading
 from ..registry import Element, PrepareCtx
+from ... import card_style
 from . import _pm_icons
 from ._pm_text import clean, hue_shift, on_color, serif_measure, serif_text, serif_wrap
 
@@ -417,6 +418,9 @@ def sanitize_icons(p: Dict[str, Any]) -> Dict[str, Any]:
         if not label:
             continue
         o = {"icon": clean(it.get("icon") or label, 30), "label": label}
+        photo = clean(it.get("photo"), 80)   # R376: the key of a verified stock photo of this card (photo cards); absent = none
+        if photo:
+            o["photo"] = photo
         sub = clean(it.get("sub"), 40)
         if sub:
             o["sub"] = sub
@@ -469,6 +473,10 @@ def draw_icons(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
         card_w = (area_w - gap * (cols - 1)) / cols
         card_h = min(420.0 if cols == 1 else 440.0, (bottom - top - gap * (rows - 1)) / rows)
     wide = (not land) and cols == 1 and card_w > 1.45 * card_h   # an icon on the left, the words on the right
+    if ctx.card_style in card_style.STYLES:   # R376: photo | illustration | type cards (engine/card_style.py); no UI glyph is ever drawn
+        from ._cards_v2 import draw_cards
+
+        return draw_cards(cv, props, lt, dur, th, ctx, ctx.card_style)
     times = reveal_times(n, dur, props.get("cues"), first=0.12, last=0.75)
     gx0 = fr.cx - (card_w * cols + gap * (cols - 1)) / 2
     gy0 = top + ((bottom - top) - (card_h * rows + gap * (rows - 1))) / 2
@@ -476,6 +484,7 @@ def draw_icons(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
         p = progress(lt, times[i], 0.55)
         if p <= 0:
             continue
+        it = {**it, "_n": f"{i + 1}"}
         r, c = divmod(i, cols)
         if rows >= 2 and r == rows - 1 and n - cols * (rows - 1) < cols:   # a short last row is centred
             c_off = (cols - (n - cols * (rows - 1))) * (card_w + gap) / 2
@@ -487,7 +496,7 @@ def draw_icons(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
         cw, ch = card_w * (0.9 + 0.1 * s), card_h * (0.9 + 0.1 * s)
         cx, cy = x + card_w / 2, y + card_h / 2 + (1 - ease_out_cubic(p)) * 24
         cv.card(cx - cw / 2, cy - ch / 2, cw, ch, th, r=30, alpha=a)
-        name, _ = _pm_icons.find_icon(it.get("icon") or it["label"])
+        name = card_style.confident_glyph(it.get("icon") or it["label"], it["label"]) or card_style.confident_glyph(it["label"], it["label"])   # R376: '' = no confident icon: the number, never a stand-in
         if wide:
             _icon_card_wide(cv, th, it, name, cx, cy, card_w, card_h, a, s, ts)
             continue
@@ -502,13 +511,21 @@ def draw_icons(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
         by = cy - block / 2
         dcx, dcy = cx, by + disc / 2
         cv.ellipse(dcx, dcy, disc / 2 * s, disc / 2 * s, fill=with_alpha(th.accent, 0.16 * a), outline=with_alpha(th.accent, 0.55 * a), width=3)
-        _pm_icons.draw_icon(cv, dcx, dcy, name, disc * 0.52, with_alpha(th.accent, a), scale=s)
+        _disc_mark(cv, th, name, it, dcx, dcy, disc, a, s)
         ty = by + disc + 22
         for k, line in enumerate(llines):
             cv.text(cx, ty + k * lsize * 1.18, line, "bold", lsize, with_alpha(th.text, a), anchor="ma")
         ty += len(llines) * lsize * 1.18 + 8
         for k, line in enumerate(slines):
             cv.text(cx, ty + k * (ssize * 34 / 28), line, "regular", ssize, with_alpha(th.muted, a), anchor="ma")
+
+
+def _disc_mark(cv: Canvas, th: Theme, name: str, it: Dict[str, Any], cx: float, cy: float, disc: float, a: float, s: float) -> None:
+    """The mark inside the icon disc: the confident icon, else the card's number (R376: a word the icon set does not know used to get a fuzzy or neutral glyph)."""
+    if name:
+        _pm_icons.draw_icon(cv, cx, cy, name, disc * 0.52, with_alpha(th.accent, a), scale=s)
+    else:
+        cv.text(cx, cy, str(it.get("_n", "")), "bold", disc * 0.46 * s, with_alpha(th.accent, a), anchor="mm")
 
 
 def _icon_card_wide(cv: Canvas, th: Theme, it: Dict[str, Any], name: str, cx: float, cy: float, card_w: float, card_h: float, a: float, s: float, ts: float) -> None:
@@ -524,7 +541,7 @@ def _icon_card_wide(cv: Canvas, th: Theme, it: Dict[str, Any], name: str, cx: fl
     text_h = len(llines) * lsize * 1.18 + (len(slines) * ssize * 1.22 + 10 if slines else 0)
     by = cy - text_h / 2
     cv.ellipse(dcx, cy, disc / 2 * s, disc / 2 * s, fill=with_alpha(th.accent, 0.16 * a), outline=with_alpha(th.accent, 0.55 * a), width=3)
-    _pm_icons.draw_icon(cv, dcx, cy, name, disc * 0.52, with_alpha(th.accent, a), scale=s)
+    _disc_mark(cv, th, name, it, dcx, cy, disc, a, s)
     for k, line in enumerate(llines):
         cv.text(tx, by + k * lsize * 1.18, line, "bold", lsize, with_alpha(th.text, a), anchor="la")
     by += len(llines) * lsize * 1.18 + 10

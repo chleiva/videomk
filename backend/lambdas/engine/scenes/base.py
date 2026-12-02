@@ -27,6 +27,7 @@ class SceneCtx:
     language: str = "en"   # the video's language ('en'/'es'): numbers are written and read the way that language does (engine/numfmt.py)
     frame: Frame = DEFAULT_FRAME   # the shape being rendered (engine/frame.py): lay out in design units from it, never from 1920/1080 literals
     cartoon_media_layout: Optional[str] = None   # R274: "hero" | "classic" | None (the environment / the default): how a cartoon scene stages the person's media (engine/cartoon_hero.py)
+    card_style: Optional[str] = None   # R376: "photo" | "illustration" | "type" | None: how the cards of an `icons` scene are illustrated (engine/card_style.py); None = the legacy disc, with the confidence rule
     cartoon_layout: Optional[str] = None   # R306: "v1" | "v2" | None (the environment / the default v1): the cartoon layout table and character motion (engine/cartoon_layout.py)
 
     @property

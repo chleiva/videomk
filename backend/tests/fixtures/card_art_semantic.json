@@ -1,0 +1,8 @@
+{
+  "_note": "Recorded answers of the semantic search (Cohere Embed v4 via library_search) for invented card labels; scores are illustrative of the kind of answer, not measured. A hit is used only when the library's own rule accepts it (score >= 0.55 or a shared keyword).",
+  "rain on the window": [{"id": "rain_cloud", "score": 0.61}],
+  "kettles whistle": [{"id": "pot", "score": 0.41}],
+  "radiators tick": [{"id": "stop_sign", "score": 0.33}],
+  "floorboards creak": [{"id": "stairs", "score": 0.52}],
+  "a quiet street": [{"id": "street_lamp", "score": 0.58}]
+}
