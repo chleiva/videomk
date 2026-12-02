@@ -1,0 +1,92 @@
+{
+ "checks": [
+  {
+   "check": "sign in",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "capabilities 200, pricing v2 scale 10",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "wallet shows credits",
+   "pass": true,
+   "detail": "130"
+  },
+  {
+   "check": "quote 200",
+   "pass": true,
+   "detail": "200 {'credits': 10, 'credits_parts': [{'kind': 'video', 'credits': 10.0}], 'credits_lines': [{'key': 'video', 'label_key': '"
+  },
+  {
+   "check": "generate accepted (202)",
+   "pass": true,
+   "detail": "202 {'message': 'workflow started', 'video_id': '2a3880b3-cbb6-5e70-ae95-cdbe5419eddd', 'startDate': '2026-12-02T22:58:50.959000+00:00', 'first_video': True, 'look': {'style': 'whiteboard', 'asked': ["
+  },
+  {
+   "check": "video COMPLETE",
+   "pass": true,
+   "detail": "COMPLETE cost 0.0864"
+  },
+  {
+   "check": "video URL present",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "video URL serves bytes",
+   "pass": true,
+   "detail": "video/mp4"
+  },
+  {
+   "check": "poster url key found",
+   "pass": false,
+   "detail": "['url']"
+  },
+  {
+   "check": "share link created",
+   "pass": false,
+   "detail": "403"
+  },
+  {
+   "check": "account delete accepted",
+   "pass": true,
+   "detail": "202"
+  },
+  {
+   "check": "account gone from pool",
+   "pass": false,
+   "detail": "still there"
+  }
+ ],
+ "cost_usd": 0.0864,
+ "flag_test_account": 0,
+ "give": 0,
+ "templates_cap": {
+  "available": false,
+  "enabled": false,
+  "catalog_version": 2,
+  "items": [],
+  "request_note": "Send template {id, version, touched} plus ONLY the touched settings as ordinary top-level fields; the server fills the rest."
+ },
+ "quote_credits": 10,
+ "status": "COMPLETE",
+ "seconds": 154,
+ "planner": "v3",
+ "duration": null,
+ "video_keys": [
+  "description",
+  "download",
+  "look",
+  "planner",
+  "status",
+  "title",
+  "url",
+  "user_id",
+  "video_id"
+ ],
+ "video_bytes_probe": 1024,
+ "video_ctype": "video/mp4"
+}

@@ -1,0 +1,146 @@
+{
+ "checks": [
+  {
+   "check": "sign in",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "capabilities 200, pricing v2 scale 10",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "wallet shows credits",
+   "pass": true,
+   "detail": "100"
+  },
+  {
+   "check": "quote 200",
+   "pass": true,
+   "detail": "200 {'credits': 10, 'credits_parts': [{'kind': 'video', 'credits': 10.0}], 'credits_lines': [{'key': 'video', 'label_key': '"
+  },
+  {
+   "check": "generate accepted (202)",
+   "pass": true,
+   "detail": "202 {'message': 'workflow started', 'video_id': '6fa421ce-581d-5d94-9137-a304aa3481ad', 'startDate': '2026-12-02T23:06:23.325000+00:00', 'first_video': True, 'look': {'style': 'whiteboard', 'asked': ["
+  },
+  {
+   "check": "video COMPLETE",
+   "pass": true,
+   "detail": "COMPLETE cost 0.1092"
+  },
+  {
+   "check": "video URL present",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "video URL serves bytes",
+   "pass": true,
+   "detail": "video/mp4"
+  },
+  {
+   "check": "poster is an image",
+   "pass": true,
+   "detail": "image/jpeg"
+  },
+  {
+   "check": "share link created",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "share page 200",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "report form 200 on share host",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "report form 200 on CloudFront domain",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "check": "revoked link no longer served",
+   "pass": true,
+   "detail": "404"
+  },
+  {
+   "check": "account delete accepted",
+   "pass": true,
+   "detail": "202"
+  },
+  {
+   "check": "account gone from pool",
+   "pass": false,
+   "detail": "still there"
+  }
+ ],
+ "cost_usd": 0.1092,
+ "flag_test_account": 0,
+ "give": 0,
+ "templates_cap": {
+  "available": false,
+  "enabled": false,
+  "catalog_version": 2,
+  "items": [],
+  "request_note": "Send template {id, version, touched} plus ONLY the touched settings as ordinary top-level fields; the server fills the rest."
+ },
+ "quote_credits": 10,
+ "status": "COMPLETE",
+ "seconds": 198,
+ "planner": "v3",
+ "duration": null,
+ "video_keys": [
+  "description",
+  "download",
+  "look",
+  "planner",
+  "status",
+  "title",
+  "url",
+  "user_id",
+  "video_id"
+ ],
+ "video_bytes_probe": 1024,
+ "video_ctype": "video/mp4",
+ "list_keys": [
+  "aspect",
+  "charged",
+  "cover_url",
+  "created_at",
+  "duration_s",
+  "editable",
+  "look",
+  "preview_gif_url",
+  "resolution",
+  "status",
+  "title",
+  "title_or_preview",
+  "user_id",
+  "video_id",
+  "video_url"
+ ],
+ "poster_bytes": 59961,
+ "poster_ctype": "image/jpeg",
+ "share_host": "share.videomk.com",
+ "share page 200": {
+  "status": 200,
+  "has_report_link": true,
+  "title": "Why the Sky Is Blue, in 30 Seconds"
+ },
+ "report form 200 on share host": {
+  "status": 200,
+  "has_report_link": true,
+  "title": "Report this video"
+ },
+ "share_poster": [
+  200,
+  "image/jpeg"
+ ]
+}

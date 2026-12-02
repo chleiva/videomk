@@ -29,7 +29,9 @@ case "$step" in
               $( [ -n "$(out videomk-prod-share ShareBucketName 2>/dev/null || true)" ] && echo "-c shareBucket=$(out videomk-prod-share ShareBucketName) -c shareDistributionId=$(out videomk-prod-share ShareDistributionId)" ) ;;
   share)  pool="$(out videomk-prod UserPoolId)"; clients="$(out videomk-prod UserPoolClientId),$(out videomk-prod MobileClientId)"
           table="$(aws lambda get-function-configuration --function-name videomk-prod-VideoGenerationSFLauncher --query 'Environment.Variables.VIDEOS_TABLE' --output text)"
-          extra=(); [ -n "${SHARE_CERT_ARN:-}" ] && extra=(-c "shareHost=${SHARE_HOST:?SHARE_HOST}" -c "shareCertArn=$SHARE_CERT_ARN")
+          fbt="$(aws cloudformation describe-stacks --stack-name videomk-prod --query "Stacks[0].Outputs[?contains(OutputKey,'FeedbackTableName')].OutputValue | [0]" --output text)"   # R389/R269: turns on "Report this video" (store rule); never leave it out
+          [ -n "$fbt" ] && [ "$fbt" != None ] || { echo "no FeedbackTableName output on videomk-prod" >&2; exit 1; }
+          extra=(-c "shareFeedbackTable=$fbt"); [ -n "${SHARE_CERT_ARN:-}" ] && extra+=(-c "shareHost=${SHARE_HOST:?SHARE_HOST}" -c "shareCertArn=$SHARE_CERT_ARN")
           cdk videomk-prod-share -c stage=prod -c share=1 -c "sharePoolId=$pool" -c "shareClientIds=$clients" -c "shareVideosTable=$table" ${extra[@]+"${extra[@]}"} ;;
   lv)     cdk videomk-prod-lv -c stage=prod -c longVideo=1 ;;
   lvd)    cdk videomk-prod-lvd -c stage=prod -c lvDigest=1 ;;
