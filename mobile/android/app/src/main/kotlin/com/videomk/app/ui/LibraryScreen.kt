@@ -136,7 +136,7 @@ fun LibraryScreen(
     val person = (state.phase as? Phase.SignedIn)?.email
     /** Opens Create with what this person used last time; an example prefills the text and length (never sends). */
     fun newVideo(e: Example?) {
-        composer.openCreate(container?.createPrefs?.load(person))
+        if (e != null) composer.startFresh(container?.createPrefs?.load(person)) else composer.openCreate(container?.createPrefs?.load(person))   // R373: an example starts from a clean draft; plain New video may offer the young one
         if (e != null) {
             composer.text = Txt.s(e.text)
             if (e.minutes != null) composer.updateOptions(composer.options.copy(minutes = e.minutes))
@@ -147,7 +147,7 @@ fun LibraryScreen(
 
     /** R196: a starter idea of the first-run Videos screen opens Create with its words in the field; one more tap on Create makes the video. */
     fun newVideoFromStarter(st: com.videomk.app.core.FirstVideoStarter) {
-        composer.openCreate(container?.createPrefs?.load(person))
+        composer.startFresh(container?.createPrefs?.load(person))
         composer.text = st.prompt
         onNewVideo()
     }

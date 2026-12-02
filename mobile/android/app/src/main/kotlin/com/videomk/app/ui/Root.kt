@@ -130,7 +130,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
                 onOpenWallet = { creditsOpen = true },
                 onOpenSettings = { nav.navigate("settings") },
                 onOpenMedia = { navigateTab(nav, "media") },
-                onNewVideo = { nav.navigate("create") },
+                onNewVideo = { nav.navigate("create") },   // R373: LibraryScreen opens the draft itself (openCreate or startFresh) before this
             )
         }
         composable("create") {
@@ -163,11 +163,11 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             // "Make another" needs to know what this server can make (a Short, the other language, a 30-second cut): the same capabilities Create uses
             androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setRecovery(it.videoRecovery); app.setPurchases(it.plans.purchases) } } }
             VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, shareApi = container.shareLinkApi, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
-                composer.openCreate(container.createPrefs?.load(email)); nav.navigate("create")
+                composer.startFresh(container.createPrefs?.load(email)); nav.navigate("create")
             }, caps = composer.caps, onRemix = { prompt, kind ->
-                composer.openCreate(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")
+                composer.startFresh(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")
             }, onEditAndSend = { prompt, restore ->
-                composer.openCreate(container.createPrefs?.load(email)); composer.text = prompt; composer.restoreAttachments(restore, container.mediaApi, app::draftFor); nav.navigate("create")
+                composer.startFresh(container.createPrefs?.load(email)); composer.text = prompt; composer.restoreAttachments(restore, container.mediaApi, app::draftFor); nav.navigate("create")
             })
         }
         composable("editor/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
@@ -273,8 +273,8 @@ private fun navigateTab(nav: androidx.navigation.NavHostController, route: Strin
 
 /** "Make a video" from photos: they join the draft, Create opens with the prompt focused, and Media stays underneath (back returns to it). */
 private fun makeVideoFrom(nav: androidx.navigation.NavHostController, composer: ComposerViewModel, container: AppContainer, email: String?, photos: List<com.videomk.app.core.MediaPhoto>) {
+    composer.startFresh(container.createPrefs?.load(email))   // R373: a pick from My media starts from a clean draft, never merged with an older one
     composer.addLibrary(photos)
-    composer.openCreate(container.createPrefs?.load(email))
     composer.requestFocus()
     nav.navigate("create")
 }

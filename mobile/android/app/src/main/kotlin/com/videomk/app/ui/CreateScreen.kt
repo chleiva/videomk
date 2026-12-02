@@ -312,7 +312,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
     // between the tap and the answer the form is locked (CreateSubmit): the close icon cancels the request check; during the send itself it waits for the answer
     val phase = CreateSubmit.phase(composer.checking, composer.submitting)
-    val locked = CreateSubmit.locked(phase)
+    val locked = CreateSubmit.locked(phase) || composer.draftOffer   // R373: while the banner waits for an answer nothing can be typed or attached (never mixed with a draft)
     val phaseText = when (phase) { CreateSubmit.Phase.Checking -> stringResource(R.string.create_phase_checking); CreateSubmit.Phase.Starting -> stringResource(R.string.create_phase_starting); else -> null }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(phase) {
@@ -387,6 +387,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         if (CreateSubmit.closeIsBlocked(phase)) { view.announceForAccessibility(phaseText.orEmpty()); return }
         if (CreateSubmit.closeCancelsCheck(phase)) { composer.dismissSheet(); return }
         composer.dictation.stop(); composer.dismissSheet()
+        composer.markLeft()   // R373: the X and back keep what is there as a draft that stays good for 30 minutes (no question; simplest)
         onClose()
     }
     BackHandler { close() }   // R340: back while the confirmation counts = Cancel, while the short card shows = Edit request (both are the check's cancel)
@@ -394,7 +395,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     run {
         val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
         androidx.compose.runtime.DisposableEffect(owner) {
-            val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) composer.confirmLeftApp() }
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) { composer.confirmLeftApp(); composer.markLeft() } else if (e == androidx.lifecycle.Lifecycle.Event.ON_START) composer.markReturned() }
             owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
         }
         val am = androidx.compose.ui.platform.LocalContext.current.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
@@ -595,6 +596,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Vmk.space.screen - 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlassIconButton(Sym.Close, stringResource(if (CreateSubmit.closeCancelsCheck(phase)) R.string.common_cancel else R.string.common_close), ::close, Modifier.testTag("createCancel"), enabled = !CreateSubmit.closeIsBlocked(phase))
             }
+            if (composer.draftOffer) DraftBanner(onContinue = composer::continueDraft, onStartNew = composer::startNewDraft)
             if (gate != null) { LockedCreate(gate, caps, container, Modifier.weight(1f)); return@Column }
 
             Column(Modifier.weight(1f).onGloballyPositioned { viewportBottom = it.boundsInRoot().bottom }.verticalScroll(scroll).padding(horizontal = Vmk.space.screen), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
@@ -953,4 +955,17 @@ private fun CalmLine(modifier: Modifier = Modifier, action: (@Composable () -> U
     val body = modifier.fillMaxWidth().clip(shape).background(Vmk.colors.surface).padding(horizontal = 14.dp, vertical = 6.dp)
     if (action == null || large) Column(body, verticalArrangement = Arrangement.spacedBy(2.dp)) { Box(Modifier.padding(vertical = 6.dp)) { text() }; if (action != null) action() }
     else Row(body, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.weight(1f).padding(vertical = 6.dp)) { text() }; action() }
+}
+
+
+/** R373: ONE calm banner at the top of Create when a draft the person left less than 30 minutes ago is still there. Neither button is automatic and neither has focus first. */
+@Composable
+private fun DraftBanner(onContinue: () -> Unit, onStartNew: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen).testTag("draftBanner").semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+        Text(stringResource(R.string.draft_continue_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
+        Row(horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+            androidx.compose.material3.OutlinedButton(onClick = onContinue, modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("draftContinue")) { Text(stringResource(R.string.draft_continue)) }
+            androidx.compose.material3.OutlinedButton(onClick = onStartNew, modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("draftStartNew")) { Text(stringResource(R.string.draft_start_new)) }
+        }
+    }
 }
