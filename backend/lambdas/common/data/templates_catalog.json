@@ -166,9 +166,9 @@
    "gated": false,
    "experimental": true,
    "preview": {
-    "image": null,
-    "loop": null,
-    "placeholder": true
+    "image": "previews/lightboard-v1.jpg",
+    "loop": "previews/lightboard-v1.mp4",
+    "placeholder": false
    },
    "accepts": [],
    "adaptable": [
@@ -286,9 +286,9 @@
    "gated": false,
    "experimental": false,
    "preview": {
-    "image": null,
-    "loop": null,
-    "placeholder": true
+    "image": "previews/family_trip-v1.jpg",
+    "loop": "previews/family_trip-v1.mp4",
+    "placeholder": false
    },
    "accepts": [],
    "adaptable": [
@@ -392,9 +392,9 @@
    "gated": false,
    "experimental": false,
    "preview": {
-    "image": null,
-    "loop": null,
-    "placeholder": true
+    "image": "previews/slides-v1.jpg",
+    "loop": "previews/slides-v1.mp4",
+    "placeholder": false
    },
    "accepts": [],
    "adaptable": [
@@ -492,9 +492,9 @@
    "gated": false,
    "experimental": false,
    "preview": {
-    "image": null,
-    "loop": null,
-    "placeholder": true
+    "image": "previews/explainer-v1.jpg",
+    "loop": "previews/explainer-v1.mp4",
+    "placeholder": false
    },
    "accepts": [],
    "adaptable": [
@@ -603,9 +603,9 @@
    "gated": true,
    "experimental": false,
    "preview": {
-    "image": null,
-    "loop": null,
-    "placeholder": true
+    "image": "previews/quick_tips-v1.jpg",
+    "loop": "previews/quick_tips-v1.mp4",
+    "placeholder": false
    },
    "accepts": [],
    "adaptable": [
@@ -725,9 +725,9 @@
    "gated": true,
    "experimental": false,
    "preview": {
-    "image": null,
-    "loop": null,
-    "placeholder": true
+    "image": "previews/promo-v1.jpg",
+    "loop": "previews/promo-v1.mp4",
+    "placeholder": false
    },
    "accepts": [],
    "adaptable": [
@@ -828,9 +828,9 @@
    "gated": true,
    "experimental": false,
    "preview": {
-    "image": null,
-    "loop": null,
-    "placeholder": true
+    "image": "previews/slideshow_recording-v1.jpg",
+    "loop": "previews/slideshow_recording-v1.mp4",
+    "placeholder": false
    },
    "accepts": [],
    "adaptable": [
@@ -839,5 +839,5 @@
    ]
   }
  ],
- "catalog_version": 2
+ "catalog_version": 3
 }
