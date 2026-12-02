@@ -203,8 +203,10 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
             tpl_raw = body.get("template") if body.get("template") is not None else raw_credits.get("template")
             merged, tpl = templates.expand({**raw_credits, **raw_opts, "template": tpl_raw})
             raw_opts = {k: v for k, v in merged.items()}
+            ids = {**raw_opts, **raw_credits}   # R402: the slot check ALWAYS runs when a template is present (deck templates have no `credits_for`); same typed template_slot_* errors as the quote and Create, before any model call
+            if not (not any(ids.get(k) for k in templates.MEDIA_KEYS + ("deck",)) and intake.clean_media_count(body.get("media_count"))):   # media named only by a count (no ids): kinds unknown, nothing to judge here
+                templates.check_slots(tpl["id"], templates.counts_of(ids, raw_credits.get("declared") if isinstance(raw_credits.get("declared"), dict) else None))
             if raw_credits:
-                templates.check_slots(tpl["id"], templates.counts_of(raw_credits, raw_credits.get("declared") if isinstance(raw_credits.get("declared"), dict) else None))
                 body = {**body, "credits_for": {**raw_credits, "template": tpl_raw}}
         options = intake.clean_options(raw_opts)
         answers = intake.clean_answers(body.get("answers"))

@@ -354,7 +354,8 @@ def capabilities(loc: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, An
             "id": t["id"], "version": t["version"], "order": t["order"], "name": t["name"][l], "promise": t["promise"][l], "gated": bool(t.get("gated")), "experimental": bool(t.get("experimental")),
             "slots": [{"id": s["id"], "kind": s["kind"], "required": s["required"], **{k: s[k] for k in ("min", "max", "max_chars", "needs_speech", "min_s", "max_s") if k in s}, "label": s["label"][l]} for s in t["slots"]],
             "settings": copy.deepcopy(t["settings"]), "changeable": list(t.get("changeable", [])), "planned": copy.deepcopy(t.get("planned", {})), "planned_active": False,
-            "scaffold": t["scaffold"][l], "keywords": list(t["keywords"][l]),
+            "scaffold": t["scaffold"][l], "keywords": list(t["keywords"][l]), "keywords_all": {"en": list(t["keywords"]["en"]), "es": list(t["keywords"]["es"])},   # R402: `keywords` stays the request-locale list (built clients); `keywords_all` has both languages
+           
             "preview": {"image": url(pv.get("image")), "loop": url(pv.get("loop")), "placeholder": bool(pv.get("placeholder"))},
             "request": {"field": "template", "shape": {"id": t["id"], "version": t["version"], "touched": []}},
         })
