@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -130,8 +131,9 @@ internal fun CreditConfirmCard(composer: ComposerViewModel, ui: ComposerViewMode
 @Composable
 private fun ConfirmBar(drained: Float) {
     val w by animateFloatAsState(drained, tween(100, easing = LinearEasing), label = "confirmBar")
-    Box(Modifier.fillMaxWidth().heightIn(min = 4.dp).clip(CircleShape).background(Vmk.colors.surface3).testTag("confirmBar")) {
-        Box(Modifier.fillMaxWidth(w).heightIn(min = 4.dp).fillMaxHeight().clip(CircleShape).background(Vmk.gradient))
+    // R372: a FIXED 4 dp track. `heightIn(min = 4.dp)` plus `fillMaxHeight()` on the fill let the bar grow to all the height the screen offered (a giant pill that pushed Cancel / Pause / Start now off the card, owner's screenshot 2 Dec 2026).
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Vmk.colors.surface3).testTag("confirmBar")) {
+        Box(Modifier.fillMaxWidth(w).fillMaxHeight().clip(CircleShape).background(Vmk.gradient))
     }
 }
 
