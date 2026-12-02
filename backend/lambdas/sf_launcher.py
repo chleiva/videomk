@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, edit_fields, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -232,6 +232,10 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         out.update(music_choice.parse(body))
     except music_choice.Invalid as e:
         raise BadRequest(str(e)) from e
+    try:   # R364: the person's explicit cut-out (key|person) and layout (split) for their own recording; `off`/`auto`/absent store nothing (docs/EDIT_FIELDS_R364.md). Read by settle_edit_route, never forwarded to the engine
+        out.update(edit_fields.parse(body))
+    except edit_fields.Invalid as e:
+        raise BadRequest(str(e)) from e
     if "treatment" in body and body["treatment"] is not None:   # whether planner v3 writes a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md): "on" or "off"; who may choose it is decided in the handler
         if not isinstance(body["treatment"], str) or body["treatment"] not in treatment_switch.VALUES:
             raise BadRequest("'treatment' must be one of: " + ", ".join(treatment_switch.VALUES))
@@ -362,12 +366,17 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
     the understand and Plan steps. Asked but not possible: today's video, and the one line that says why."""
     from common import auto_length, edit_intent, edit_memo
     cold = options.pop("cold_open", None)   # R333: the form's switch: read by edit_route as the typed `cold_open`, never forwarded to the engine
+    choice = {k: options.pop(k) for k in ("cutout", "layout") if k in options}   # R364: the person's typed choice (validated in validate_options); never forwarded to the engine
     e = edit_memo.settle(user_id, prompt, _gate_edit.get("read") is True, _gate_edit.get("edit"))
+    ignored = None
+    if choice:   # R364: laid over the request check's reading (the user's explicit value wins); only with a recording attached, else one plain note and nothing charged
+        facts = facts or quote_api.collect_facts(user_id, pre, None, cfg)
+        e, ignored = edit_fields.overlay(e, choice, bool(facts.videos))
     if e is None:
-        return None
+        return {"row": {}, "recording": False, "auto": auto, "note": ignored, "choice": choice} if ignored else None
     if music_choice.is_off(options.get("music")):   # R363: the typed Music = Off is a refusal of the music bed for a recording-led video too (edit.music False; the director reads it as a constraint)
         e = {**e, "music": False}
-    out: Dict[str, Any] = {"row": {"edit": json.dumps(e, separators=(",", ":"))}, "recording": False, "auto": auto, "note": None}
+    out: Dict[str, Any] = {"row": {"edit": json.dumps(e, separators=(",", ":"))}, "recording": False, "auto": auto, "note": ignored, "choice": choice}
     if not edit_intent.wants_recording(e):
         return out
     facts = facts or quote_api.collect_facts(user_id, pre, None, cfg)
@@ -394,6 +403,7 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
             out["row"]["edit_cutout"] = quote_api.cutout_ledger(out["cutout_ref"], plans.credit_scale(cfg))   # ledger credits of the line (the unit of the wallet's breakdown), for the return
         if r.get("director"):
             out["row"]["edit_director"] = True
+        out["fields"] = edit_fields.price_key(choice, r)   # R364: binds the price to the person's explicit choice (the quote computes the same text)
         out.update(recording=True, auto=auto_length.for_recording(auto, r["length_s"]) if auto is not None else None)
     out["row"]["edit_route"] = json.loads(json.dumps(state), parse_float=Decimal)   # (R326: a cut carries `trim.target_s`, a float: DynamoDB takes Decimal only)
     if state.get("note"):
@@ -912,6 +922,7 @@ def handler(event: Dict[str, Any], context: Any):
     edit_row: Dict[str, Any] = {}
     edit_extra = 0
     edit_cutout_ref = 0
+    edit_fields_key = ""
     recording_led = False
     try:   # R314: a request that asks to keep the person's recording as the video (docs/RECORDING_LED_SLICE1_PLAN.md). Never a reason to stop a request: on any trouble it is today's video
         routed = settle_edit_route(user_id, prompt, options, pre_split, lib_picks, pcfg, price_facts or auto_facts, auto, bool(fv), prepare_media.wants(body))
@@ -919,6 +930,7 @@ def handler(event: Dict[str, Any], context: Any):
             edit_row, recording_led, auto = routed["row"], routed["recording"], routed["auto"]
             edit_extra = int(routed.get("supplement") or 0) if routed["recording"] else 0   # R333
             edit_cutout_ref = int(routed.get("cutout_ref") or 0) if routed["recording"] else 0   # R360
+            edit_fields_key = str(routed.get("fields") or "") if routed["recording"] else ""   # R364
             if routed["recording"]:   # R337b: a recording-led video is the person's own recording, never a story look: the 202 answer carries no `look` and no look note (a "sketchboard" wish read as the whiteboard look said "not used for news and real events" about a split layout)
                 noted = {k: v for k, v in noted.items() if k not in ("look", "note")}
             if routed["note"]:   # the one line about what was done differently (the 202 answer; the row keeps its key for the finished video)
@@ -927,6 +939,8 @@ def handler(event: Dict[str, Any], context: Any):
     except Exception:   # noqa: BLE001
         logger.exception("EDIT_ROUTE_FAILED")
         options.pop("edit_route", None)
+    options.pop("cutout", None)   # R364: typed choices read above; whatever happened, they never reach the engine's input
+    options.pop("layout", None)
     if brief:
         options["brief"] = brief
     options.pop("timeline_off", None)   # never from the body: R296 decides it here (plans knob `timeline_order_on`, default on): False sends the old photo order and no enforcement to the plan step
@@ -1017,7 +1031,7 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=edit_fields_key)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -1027,7 +1041,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=edit_fields_key)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)

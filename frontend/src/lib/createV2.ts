@@ -28,26 +28,25 @@ export function createV2On(): boolean {
   } catch { return false; }
 }
 
-// ---------------------------------------------------------------- engine switches that are not on main yet (the controls show disabled, behind the flag)
-/** `music` as a typed request field: not on main (the engine flag is a separate task). While false the Music control is dimmed ("coming soon") and nothing is sent. */
-export const MUSIC_FIELD_ON = false;
-/** `edit.cutout` / `edit.layout` as typed request fields: main reads them from the request check only and drops `edit` from the body (sf_launcher), so the controls are dimmed and nothing is sent. */
-export const EDIT_FIELDS_ON = false;
+// ---------------------------------------------------------------- typed request fields (live on main: docs/MUSIC_FLAG_R363.md, docs/EDIT_FIELDS_R364.md)
+/** `music` ("auto" | "off") is a typed top-level request field. Only "off" is ever sent. */
+export const MUSIC_FIELD_ON = true;
+/** `cutout` ("off" | "key" | "person") and `layout` ("auto" | "split") are typed top-level request fields (R364), validated by the server and laid over what the request check read; never inside `edit`. */
+export const EDIT_FIELDS_ON = true;
 
 export type Music = "auto" | "off";
 export type Cutout = "off" | "key" | "person";
 export interface SettingsExtra { music: Music; cutout: Cutout; split: boolean }
 export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false };
 
-/** The extra request keys. `music: "off"` only when the engine takes it and the person turned it off; `edit` only for a video with a sketchboard, and only what was changed. */
-export function extraRequest(x: SettingsExtra, o: { musicOn?: boolean; editOn?: boolean; hasVideo: boolean; sketch: boolean }): { music?: "off"; edit?: { cutout?: Cutout; layout?: "split" } } {
-  const out: { music?: "off"; edit?: { cutout?: Cutout; layout?: "split" } } = {};
+/** The extra request keys. `music: "off"` only when the person turned it off; `cutout` (key | person) and `layout: "split"` only for a video with a sketchboard, and only what was changed (Off / Auto send nothing). */
+export interface ExtraRequest { music?: "off"; cutout?: "key" | "person"; layout?: "split" }
+export function extraRequest(x: SettingsExtra, o: { musicOn?: boolean; editOn?: boolean; hasVideo: boolean; sketch: boolean }): ExtraRequest {
+  const out: ExtraRequest = {};
   if ((o.musicOn ?? MUSIC_FIELD_ON) && x.music === "off") out.music = "off";
   if ((o.editOn ?? EDIT_FIELDS_ON) && o.hasVideo && o.sketch) {
-    const edit: { cutout?: Cutout; layout?: "split" } = {};
-    if (x.cutout !== "off") edit.cutout = x.cutout;
-    if (x.split) edit.layout = "split";
-    if (Object.keys(edit).length) out.edit = edit;
+    if (x.cutout !== "off") out.cutout = x.cutout;
+    if (x.split) out.layout = "split";
   }
   return out;
 }

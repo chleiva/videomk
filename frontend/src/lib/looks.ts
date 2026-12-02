@@ -131,7 +131,7 @@ export function castGroups(cast: CastCaps | null): CastMember[][] {
 
 // ---------------------------------------------------------------- R275: the looks that carry the small "Experimental" tag (docs/EXPERIMENTAL_FEATURES_2026-11-30.md)
 /** `capabilities.experimental`: the looks the owner has not signed off yet, the server's word for the tag and one calm line per look. Label only: it never changes what is sent or what it costs. */
-export interface ExperimentalCaps { looks: string[]; label?: string; notes: Record<string, string>; refund?: RefundCaps }   // R277: `refund` is present only while the server offers the one-time refund
+export interface ExperimentalCaps { looks: string[]; label?: string; notes: Record<string, string>; refund?: RefundCaps; cutouts?: string[] }   // R364: `cutouts` = the person cut-out modes (key, person) that carry the tag   // R277: `refund` is present only while the server offers the one-time refund
 /** What this page uses while the server says nothing (an older server, or capabilities not loaded): cartoon. A server that sends an empty list means no tag at all. */
 export const BUNDLED_EXPERIMENTAL: ExperimentalCaps = { looks: ["cartoon"], notes: {} };
 /** Undefined when the field is missing or not readable (the caller then uses the bundled list); an empty `looks` list is a real answer: nothing is experimental. */
@@ -142,9 +142,12 @@ export function parseExperimental(raw: unknown): ExperimentalCaps | undefined {
   const notes: Record<string, string> = {};
   if (r.notes && typeof r.notes === "object") for (const [k, v] of Object.entries(r.notes)) { const n = str(v, 120); if (n && looks.includes(k)) notes[k] = n; }
   const refund = parseRefundCaps(r.refund);
-  return { looks, ...(str(r.label, 32) ? { label: str(r.label, 32) } : {}), notes, ...(refund ? { refund } : {}) };
+  const cutouts = Array.isArray(r.cutouts) ? [...new Set((r.cutouts as unknown[]).flatMap((x) => (x === "key" || x === "person" ? [x] : [])))] : undefined;
+  return { looks, ...(cutouts ? { cutouts } : {}), ...(str(r.label, 32) ? { label: str(r.label, 32) } : {}), notes, ...(refund ? { refund } : {}) };
 }
 export const isExperimental = (look: string | null | undefined, x: ExperimentalCaps | undefined = BUNDLED_EXPERIMENTAL): boolean => !!look && x.looks.includes(look);
+/** R364: does this person cut-out mode carry the Experimental tag? The server's `experimental.cutouts`; a server that says nothing about it: Person only (the server's own default). */
+export const isCutoutExperimental = (id: string, x: ExperimentalCaps | undefined): boolean => (x?.cutouts ?? ["person"]).includes(id);
 /** The tag's word: the server's, else ours (`own`, from the page's catalog). */
 export const experimentalLabel = (x: ExperimentalCaps | undefined, own: string): string => x?.label ?? own;
 /** The one calm line while an experimental look is chosen: the server's, else ours with the look's name. Null for any other look. */

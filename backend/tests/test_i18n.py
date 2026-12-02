@@ -133,7 +133,7 @@ def test_capabilities_handler_spanish_and_english(monkeypatch):
     assert es["statusCode"] == en["statusCode"] == 200
     b_es, b_en = json.loads(es["body"]), json.loads(en["body"])
     assert [a["label"] for a in b_es["aspects"]] == ["Horizontal", "Vertical", "Cuadrado", "Retrato"] and [a["label"] for a in b_en["aspects"]][0] == "Landscape"
-    assert {k: v for k, v in b_en.items() if k not in ("looks", "looks_with_media", "quote", "pricing", "usage", "ai_consent", "experimental")} == json.loads(json.dumps(fo.capabilities()))   # looks (and the top-level looks_with_media flag the Android client reads), quote, pricing and usage (R262): added by the handler (tests/test_looks.py)
+    assert {k: v for k, v in b_en.items() if k not in ("looks", "looks_with_media", "quote", "pricing", "usage", "ai_consent", "experimental", "music", "voice", "cutout", "layout")} == json.loads(json.dumps(fo.capabilities()))   # looks (and the top-level looks_with_media flag the Android client reads), quote, pricing and usage (R262): added by the handler (tests/test_looks.py)
     assert next(r for r in b_es["resolutions"] if r["id"] == "2160p")["note"].startswith("4K (2160p) cuesta 3 veces los créditos")
     youtube = next(p for p in b_es["platforms"] if p["id"] == "youtube")
     assert youtube["note"] == "Horizontal 16:9 · 1080p · unos 3 min" and youtube["note_4k"] is None
