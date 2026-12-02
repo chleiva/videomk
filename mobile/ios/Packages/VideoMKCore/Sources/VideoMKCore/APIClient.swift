@@ -26,6 +26,8 @@ public enum APIError: Error, Equatable, Sendable {
     case consentRequired
     /// R252: Create said 409 `price_changed`: the price now (`credits`) is above the one shown. Nothing was charged and nothing started: the screen shows the new price and the next tap goes through.
     case priceChanged(credits: Int)
+    /// Templates (R387): the server refused the template of the request (400 with a `template_*` code): the sentence is the server's, in the app's language. A slot error keeps the template; any other drops it (`TemplateRules.clearsTemplate`).
+    case template(code: String, message: String)
 
     public var message: String {
         switch self {
@@ -41,6 +43,7 @@ public enum APIError: Error, Equatable, Sendable {
         case .firstVideoBudget: tr("first.err_budget")
         case .notFound: tr("first.err_gone")
         case .priceChanged: tr("create.confirm.recheck_failed")      // R340: never "The price is now N credits"
+        case .template(_, let m): m
         case .consentRequired: tr("consent.err.required")
         case .network: tr("err.network")
         case .server: tr("err.server")
@@ -104,6 +107,7 @@ public struct APIClient: Sendable {
         let body = try JSONSerialization.data(withJSONObject: inputs.json)
         let segments = path.split(separator: "/").map(String.init)
         let (data, http) = try await perform("POST", segments.isEmpty ? ["videos", "quote"] : segments, body: body)
+        if http.statusCode == 400, let c = Self.code(data), TemplateRules.isError(c) { throw APIError.template(code: c, message: Self.message(data) ?? tr("err.brief_invalid")) }      // Templates (R387): one plain line, the price falls back as for any failed quote
         guard (200..<300).contains(http.statusCode), let result = QuoteResult(data: data) else { throw http.statusCode == 401 || http.statusCode == 403 ? APIError.unauthorized : APIError.server }
         return result
     }
@@ -263,6 +267,7 @@ public struct APIClient: Sendable {
         case 401, 403: throw APIError.unauthorized
         case 400:
             if (try? JSONDecoder().decode(MessageResponse.self, from: data))?.status == "blocked" { throw APIError.blocked(Self.message(data) ?? tr("err.blocked")) }
+            if let c = Self.code(data), TemplateRules.isError(c) { throw APIError.template(code: c, message: Self.message(data) ?? tr("err.brief_invalid")) }
             if Self.code(data) == "too_many_video_clips" { throw APIError.tooManyVideos(max: ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["max"] as? Int) ?? VideoCap.max) }
             throw APIError.invalid(Self.message(data) ?? tr("err.brief_invalid"))
         case 409 where conflictIsEdit: throw APIError.conflict(Self.message(data) ?? tr("err.video_changed"))

@@ -35,6 +35,8 @@ public enum GenerateBody {
         // R252: the price the person was shown; Create charges at most this (a changed request that costs more answers 409 price_changed). Only a real token is sent.
         if let priceToken, !priceToken.isEmpty, priceToken.count <= 600 { fields["price_token"] = priceToken }
         if !dictationIDs.isEmpty { fields["dictation_ids"] = Array(dictationIDs.suffix(DictationIDs.maximum)) }   // the Better dictation clips behind this prompt: their cost is recorded on the video
+        // Templates (R387): the template and ONLY the settings the person changed; what the template sets is filled in by the server (the same expansion as the quote and the request check, so the price token binds)
+        if let template = options.template { fields = TemplateRules.shape(fields, template, fields: TemplateFields(options, hasMedia: !media.isEmpty || !libraryMedia.isEmpty || !videoAssets.isEmpty)) }
         return fields
     }
 }
