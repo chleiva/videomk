@@ -1,16 +1,16 @@
 import Foundation
 
-/// The attach menu on Create (tracker R191, R252): exactly two rows, in plain words, and both bring photos AND videos.
-/// "From your phone" is the system picker (the common choice, first); "From VideoMK library" is the person's library (All | Photos | Videos, All first).
-/// A presentation is not a third row: it lives in the Options sheet ("Presentation to video").
+/// The attach menu on Create (tracker R191, R252, R371): three rows, in plain words. "From your phone" is the system photo picker (the common choice, first, photos AND videos);
+/// "Files (photos, videos, presentations)" is the Files picker, the ONE door for a presentation (the photo picker cannot return a PowerPoint or PDF), routed by type (`AttachRoute`);
+/// "From VideoMK library" is the person's library (All | Photos | Videos, All first). There is no separate "Presentation to video" entry anywhere.
 public enum AttachMenu {
     public enum Item: String, CaseIterable, Sendable {
-        case fromVideoMK, fromPhone
-        public var identifier: String { self == .fromVideoMK ? "mediaMenuItem" : "photosMenuItem" }
-        public var titleKey: String { self == .fromVideoMK ? "create.from_videomk" : "create.from_phone" }
+        case fromVideoMK, fromPhone, fromFiles
+        public var identifier: String { switch self { case .fromVideoMK: "mediaMenuItem"; case .fromPhone: "photosMenuItem"; case .fromFiles: "filesMenuItem" } }
+        public var titleKey: String { switch self { case .fromVideoMK: "create.from_videomk"; case .fromPhone: "create.from_phone"; case .fromFiles: "cx.menu.files" } }
     }
-    /// Always these two, the phone first.
-    public static let items: [Item] = [.fromPhone, .fromVideoMK]
+    /// Always these three, the phone first.
+    public static let items: [Item] = [.fromPhone, .fromFiles, .fromVideoMK]
 
     /// What "From your phone" lets the picker offer (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides
     /// videos (an images-only picker made people ask "where are the videos?"); a video the plan cannot take is answered after the pick with one plain sentence, and the photos still go in.

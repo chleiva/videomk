@@ -29,3 +29,10 @@ Owner requirement (2 Dec 2026, repeated): a presentation is uploaded from the st
 4. Mixed selection (presentation plus photos/videos): one short line with two choices, "Use the presentation" / "Use the photos and videos" (strings `deck.one_mixed`, `deck.one_use_deck`, `deck.one_use_media` from the web catalog). Presentation while media is attached, or media while a presentation is attached: keep today's replace behaviour (Android note `deck_replaced_photos`; iOS alerts), but say it plainly. A second presentation replaces the first with the note "Replaced your presentation with X."
 5. Announce "Presentation X recognised" (TalkBack `announceForAccessibility` / `UIAccessibility.post(.announcement)`).
 6. Deck card text and credits unchanged. Tests: keep `DeckTest`, `CreateAttachTest`, `AttachRule`; add pure routing tests mirroring `attachRoute.test.ts`, and update UI tests that tap `addDeck` / `deckButton` (`CreateV2UiTest`, `WholeVideosUiTest`, etc.).
+
+## iPhone (done on branch r371-ios-attach)
+
+- Attach menu rows: "From your phone" (PhotosPicker), "Files (photos, videos, presentations)" (`.fileImporter` with image, movie and the server's deck types, id `filesMenuItem`), "From VideoMK library". Accessible name of the button: "Add photos, videos or a presentation" (`create.add_any`).
+- Routing by type: `VideoMKCore/AttachRoute.swift` (same plan outcomes as web and Android). Files pictures/videos use the photo intake (`PhotoAttachments.add(files:)`, `WholeVideosModel.attach(files:)` / clip road, R357 de-duplication kept); a presentation goes to `pickDeck`. Mixed selection asks with an alert; presentation while media is attached is blocked; a second presentation replaces the first.
+- Removed: `onPresentation` / `deckButton` in `CreateOptionsSheet` and `VideoSettingsSheet` (Create v2 on and off), strings `create.presentation_row*`.
+- Needs a device check: the Files picker (iCloud and local files, large videos, a pptx and a pdf), VoiceOver announcements, the mixed-selection alert.

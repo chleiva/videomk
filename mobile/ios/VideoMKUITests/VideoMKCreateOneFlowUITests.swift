@@ -69,7 +69,7 @@ final class VideoMKCreateOneFlowUITests: XCTestCase {
         let app = launch()
         waitCreate(app)
         app.buttons["photoButton"].tap()
-        XCTAssertTrue(el(app, "photosMenuItem").waitForExistence(timeout: 5) && el(app, "mediaMenuItem").exists, "exactly two rows")
+        XCTAssertTrue(el(app, "photosMenuItem").waitForExistence(timeout: 5) && el(app, "mediaMenuItem").exists, "exactly three rows: phone, Files, VideoMK")
         XCTAssertLessThan(el(app, "photosMenuItem").frame.minY, el(app, "mediaMenuItem").frame.minY, "From your phone first")
         dismissMenu(app)
         el(app, "attachCounter").tap()
