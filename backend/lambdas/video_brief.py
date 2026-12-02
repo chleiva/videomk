@@ -9,7 +9,7 @@ import os
 import re
 from typing import Any, Dict, Optional
 
-from common import ai_consent, ask_effect, first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
+from common import ai_consent, ask_effect, edit_fields, first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -146,13 +146,16 @@ def review_credits(event: Dict[str, Any], body: Dict[str, Any], prompt: str) -> 
     return out
 
 
-def _recording_led(user_id: str, prompt: str, edit: Optional[Dict[str, Any]] = None) -> bool:
+def _recording_led(user_id: str, prompt: str, edit: Optional[Dict[str, Any]] = None, choice: Optional[Dict[str, str]] = None, has_recording: bool = False) -> bool:
     """R346: does the reading of this request keep the person's recording as the video? (`edit` given, else the one kept for these words.) A recording-led video has no look: the look notes of the story
     route ("made as a narrated explainer ...") are never said for it."""
     try:
         from common import edit_intent, edit_memo
         if edit is None:
             edit = edit_memo.get(user_id, prompt)[1]
+        if choice:   # R364: the person's explicit split layout keeps the recording as the video
+            from common import edit_fields
+            edit = edit_fields.overlay(edit, choice, has_recording)[0]
         return edit_intent.wants_recording(edit_intent.clean(edit))
     except Exception:   # noqa: BLE001
         return False
@@ -189,6 +192,9 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         options = intake.clean_options(body.get("options"))
         answers = intake.clean_answers(body.get("answers"))
         media_count = intake.clean_media_count(body.get("media_count"))
+        choice = edit_fields.parse({**(body.get("options") if isinstance(body.get("options"), dict) else {}), **(body.get("credits_for") if isinstance(body.get("credits_for"), dict) else {})})   # R364: validated like Create (unknown value: 400)
+    except edit_fields.Invalid as e:
+        return json_response(400, {"message": str(e)})
     except intake.Invalid as e:
         return json_response(400, {"message": i18n.error_text(e, loc)})
 
@@ -216,7 +222,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     # (generate checks the request itself again, so skipping the first call cannot bypass anything.)
     if answers and not intake.free_text(answers):
         _remember_answers(user_id, prompt, answers)
-        return _done(event, body, prompt, loc, brief, None if _recording_led(user_id, prompt) else _look(prompt, options, media_count, note_lang))
+        return _done(event, body, prompt, loc, brief, None if _recording_led(user_id, prompt, None, choice, bool(clips)) else _look(prompt, options, media_count, note_lang))
 
     app_lang = i18n.explicit_locale(event)
     chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang)
@@ -233,7 +239,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         # `reason` (R314, optional, only "needs_media" today): the request is about the person's own recording or photos and nothing is attached. Released apps ignore it and show `message`.
         reason = {"reason": "needs_media"} if chk.unsupported["kind"] == "needs_media" else {}
         return json_response(200, {"status": "not_supported", "message": chk.unsupported["message"], "suggestion": chk.unsupported["suggestion"], **reason})
-    rec_led = _recording_led(user_id, prompt, chk.edit) or (bool(answers) and _recording_led(user_id, prompt))
+    rec_led = _recording_led(user_id, prompt, chk.edit, choice, bool(clips)) or (bool(answers) and _recording_led(user_id, prompt, None, choice, bool(clips)))
     look = {} if rec_led else _look(prompt, options, media_count, note_lang, chk)   # R346: a recording-led request has no look and no look note
     if look.get("note"):
         logger.info("BRIEF_LOOK asked=%s adapted=%s style=%s", look["look"]["asked"], look["look"]["adapted"], look["look"]["style"])

@@ -8,7 +8,7 @@ import { AIcon as Icon, shapeGlyph } from "./icons";
 import { Segmented } from "./Menu";
 import { chooseSketchStyle, castFull, castGroups, toggleCast, toggleExtra, tiles, optionOf } from "../../lib/looks";
 import type { LookChoice, LookContext, LooksCaps } from "../../lib/looks";
-import { MUSIC_FIELD_ON, EDIT_FIELDS_ON, chooseTile, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "../../lib/createV2";
+import { chooseTile, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "../../lib/createV2";
 import type { Cutout, Music, SettingsExtra, TileId } from "../../lib/createV2";
 import { ingredientsOf } from "../../lib/looks";
 
@@ -20,7 +20,7 @@ const SWATCH_IDS = ["paper", "night", "neon"];
 export interface SettingsSheetProps {
   t: T; onClose: () => void; summary: string; ctx: LookContext;
   // Look
-  looks?: LooksCaps; choice: LookChoice; onChoice: (c: LookChoice) => void; isExperimental: (look: string) => boolean; lookWhy: (state: "locked" | "photos" | "deck") => string;
+  looks?: LooksCaps; choice: LookChoice; onChoice: (c: LookChoice) => void; isExperimental: (look: string) => boolean; cutoutExperimental: (id: string) => boolean; lookWhy: (state: "locked" | "photos" | "deck") => string;
   colors?: { value: string; options: { id: string; label: string }[]; onChange: (v: string) => void; title: string } | null;
   // Your recording
   hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
@@ -95,7 +95,6 @@ export function SettingsSheet(p: SettingsSheetProps) {
   const sections: { id: SectionId; label: string }[] = [{ id: "look", label: t("cx2.sec.look") }, { id: "size", label: t("cx2.sec.size") }, { id: "sound", label: t("cx2.sec.sound") }, { id: "extras", label: t("cx2.sec.extras") }];
   const showRec = p.hasVideo;
   const cutShown = looks ? showsCutout(p.hasVideo, choice, looks) : false;
-  const cutDim = !EDIT_FIELDS_ON;
   const style = looks?.sketchStyles ? (choice.sketch_style ?? looks.sketchStyles.default) : "paper";
   const needMedia = (opt: { lockedWithMedia: boolean }) => opt.lockedWithMedia && !ctx.photos;
   const noteKey = `cx2.look.note.${now}`;
@@ -207,10 +206,9 @@ export function SettingsSheet(p: SettingsSheetProps) {
                 <div className="vs-fs" data-testid="cutout">
                   <p className="label" id="vs-cut-l">{t("cx2.cut.title")}</p>
                   <Segmented<Cutout> label={t("cx2.cut.title")} value={p.extra.cutout} onChange={(v) => p.onExtra({ cutout: v })}
-                    options={[{ id: "off", label: t("cx2.cut.off"), disabled: cutDim }, { id: "key", label: t("cx2.cut.key"), disabled: cutDim }, { id: "person", label: t("cx2.cut.person"), disabled: cutDim, hint: t("cx2.look.experimental") }]} />
-                  <p className="hint">{cutDim ? t("cx2.soon") : t("cx2.cut.note")}</p>
-                  {p.extra.cutout !== "off" && <p className="hint" role="status">{t("cx2.cut.note")}</p>}
-                  <Switch id="vs-split" label={t("cx2.cut.split")} on={p.extra.split} disabled={cutDim} onChange={(v) => p.onExtra({ split: v })} />
+                    options={[{ id: "off", label: t("cx2.cut.off") }, { id: "key", label: t("cx2.cut.key"), ...(p.cutoutExperimental("key") ? { hint: t("cx2.look.experimental") } : {}) }, { id: "person", label: t("cx2.cut.person"), ...(p.cutoutExperimental("person") ? { hint: t("cx2.look.experimental") } : {}) }]} />
+                  <p className="hint">{t("cx2.cut.note")}</p>
+                  <Switch id="vs-split" label={t("cx2.cut.split")} on={p.extra.split} onChange={(v) => p.onExtra({ split: v })} />
                 </div>
               )}
             </section>
@@ -256,8 +254,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
             <div className="vs-fs" data-testid="music-row">
               <p className="label" id="vs-music-l">{t("cx2.sound.music")}</p>
               <Segmented<Music> label={t("cx2.sound.music")} value={p.extra.music} onChange={(v) => p.onExtra({ music: v })}
-                options={[{ id: "auto", label: t("cx2.sound.music_auto"), disabled: !MUSIC_FIELD_ON }, { id: "off", label: t("cx2.sound.music_off"), disabled: !MUSIC_FIELD_ON }]} />
-              {!MUSIC_FIELD_ON && <p className="hint">{t("cx2.soon")}</p>}
+                options={[{ id: "auto", label: t("cx2.sound.music_auto") }, { id: "off", label: t("cx2.sound.music_off") }]} />
             </div>
           </section>
 

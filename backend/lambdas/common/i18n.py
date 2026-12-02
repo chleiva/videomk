@@ -409,6 +409,10 @@ EN: Dict[str, str] = {
     "cap.ing.sketch": "Sketchboard", "cap.ing.sketch_note": "Drawn by hand as it is explained",
     "cap.ing.mix_note": "Mix is experimental: real pictures for what you can see, sketches for how it works.",
     "cap.music.title": "Music", "cap.music.auto": "Auto", "cap.music.auto_note": "Music that fits the video, when there is a fitting track", "cap.music.off": "Off", "cap.music.off_note": "Voice and sound effects only, no background music",
+    "rec.note.fields_no_recording": "The cut-out and the side-by-side layout need your own video, so they were not used.",   # R364
+    "rec.note.cutout_needs_split": "The cut-out is made on the side-by-side layout, so it was not used.",   # R364
+    "cap.cutout.title": "Person cut-out", "cap.cutout.note": "Needs your own video and the side-by-side layout; costs extra credits", "cap.cutout.key": "Key", "cap.cutout.key_note": "For a green or blue screen behind you", "cap.cutout.person": "Person", "cap.cutout.person_note": "Cuts you out of any background", "cap.cutout.off": "Off", "cap.cutout.off_note": "Your video as it is",
+    "cap.layout.title": "Layout", "cap.layout.note": "Needs your own video", "cap.layout.auto": "Auto", "cap.layout.auto_note": "Chosen for you", "cap.layout.split": "Video beside the sketchboard", "cap.layout.split_note": "Your video on one side and a sketchboard that explains it on the other; costs extra credits",
     "cap.voice.title": "Voice", "cap.voice.note": "Chosen for you to fit the video",
     "cap.sketch.title": "Sketch style", "cap.sketch.paper": "Paper", "cap.sketch.paper_note": "Marker on white paper",
     "cap.sketch.night": "Night", "cap.sketch.night_note": "Light ink on a dark board", "cap.sketch.neon": "Neon", "cap.sketch.neon_note": "Glowing lines on black",
@@ -863,6 +867,10 @@ ES: Dict[str, str] = {
     "cap.ing.sketch": "Pizarra de bocetos", "cap.ing.sketch_note": "Dibujada a mano mientras se explica",
     "cap.ing.mix_note": "La mezcla es experimental: imágenes reales para lo que se ve, bocetos para cómo funciona.",
     "cap.music.title": "Música", "cap.music.auto": "Automática", "cap.music.auto_note": "Música que va con el vídeo, cuando hay una pista adecuada", "cap.music.off": "Sin música", "cap.music.off_note": "Solo voz y efectos de sonido, sin música de fondo",
+    "rec.note.fields_no_recording": "El recorte y el diseño lado a lado necesitan tu propio vídeo, así que no se usaron.",   # R364
+    "rec.note.cutout_needs_split": "El recorte se hace en el diseño lado a lado, así que no se usó.",   # R364
+    "cap.cutout.title": "Recorte de la persona", "cap.cutout.note": "Necesita tu propio vídeo y el diseño lado a lado; cuesta créditos extra", "cap.cutout.key": "Croma", "cap.cutout.key_note": "Para una pantalla verde o azul detrás de ti", "cap.cutout.person": "Persona", "cap.cutout.person_note": "Te recorta de cualquier fondo", "cap.cutout.off": "Sin recorte", "cap.cutout.off_note": "Tu vídeo tal como está",
+    "cap.layout.title": "Diseño", "cap.layout.note": "Necesita tu propio vídeo", "cap.layout.auto": "Automático", "cap.layout.auto_note": "Elegido para ti", "cap.layout.split": "Vídeo junto a la pizarra", "cap.layout.split_note": "Tu vídeo a un lado y una pizarra que lo explica al otro; cuesta créditos extra",
     "cap.voice.title": "Voz", "cap.voice.note": "Elegida para ti según el vídeo",
     "cap.sketch.title": "Estilo del boceto", "cap.sketch.paper": "Papel", "cap.sketch.paper_note": "Marcador sobre papel blanco",
     "cap.sketch.night": "Noche", "cap.sketch.night_note": "Tinta clara sobre pizarra oscura", "cap.sketch.neon": "Neón", "cap.sketch.neon_note": "Líneas brillantes sobre negro",

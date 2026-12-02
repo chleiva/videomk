@@ -55,10 +55,12 @@ NOTE_NO_CAPTIONS = "no_captions"         # (plan time) subtitles could not be ma
 NOTE_NOTHING_CUT = "nothing_cut"         # (plan time) a cut was asked and there was nothing to take out (or no speech to find it by): the recording is kept whole
 NOTE_SPLIT_DONE = "split_done"                 # (plan time, R337b) the split layout was made: the line is composed from the row (common/edit_note.split_line)
 NOTE_SPLIT_UNAVAILABLE = "split_unavailable"   # (plan time, R337) a split layout was asked and could not be made (not landscape, no speech, too short): the recording is kept whole
+NOTE_FIELDS_NO_RECORDING = "fields_no_recording"   # (R364) the person chose a cut-out or a split layout and no video is attached: ignored, nothing charged
+NOTE_CUTOUT_NEEDS_SPLIT = "cutout_needs_split"      # (R364) a cut-out was chosen with no split layout (chosen or read from the words): ignored, nothing charged
 NOTE_FALLBACK_STORY = "fallback_story"   # (understand time) the recording could not be read: today's story video
 NOTE_DIRECTED = "directed"               # (plan time, R333) the edit director made the video: the line says what was added and what is not available yet (common/edit_note.py composes it from the row)
 NOTES = (NOTE_ATTACH, NOTE_FROM_LIBRARY, NOTE_ONE_ONLY, NOTE_TOO_LONG, NOTE_TOO_SHORT, NOTE_FIXED_LENGTH, NOTE_DUB_LATER, NOTE_CAPTION_LANGUAGE, NOTE_WHOLE_ONLY, NOTE_PHOTOS_UNUSED, NOTE_NO_SPEECH,
-         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_SPLIT_DONE, NOTE_FALLBACK_STORY, NOTE_DIRECTED)
+         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_SPLIT_DONE, NOTE_FIELDS_NO_RECORDING, NOTE_CUTOUT_NEEDS_SPLIT, NOTE_FALLBACK_STORY, NOTE_DIRECTED)
 
 
 # ------------------------------------------------------------------------------------------------ clean

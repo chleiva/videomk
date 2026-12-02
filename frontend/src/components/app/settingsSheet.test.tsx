@@ -24,7 +24,7 @@ const es = (k: string, p?: Record<string, string | number>) => translate(k, "es"
 const none = { photos: false, deck: false }, media = { photos: true, deck: false };
 
 const props = (over: Partial<SettingsSheetProps> = {}): SettingsSheetProps => ({
-  t: en, onClose: () => {}, summary: "Now: Shorts · about 30 s", ctx: none, looks: caps, choice: AUTO, onChoice: () => {}, isExperimental: (l) => l === "cartoon", lookWhy: () => "why", colors: null,
+  t: en, onClose: () => {}, summary: "Now: Shorts · about 30 s", ctx: none, looks: caps, choice: AUTO, onChoice: () => {}, isExperimental: (l) => l === "cartoon", cutoutExperimental: (id) => id === "person", lookWhy: () => "why", colors: null,
   hasVideo: false, soundOn: true, onSound: () => {}, extra: DEFAULT_EXTRA, onExtra: () => {},
   formats: [{ id: "shorts", label: "Shorts", aspect: "9:16", checked: true }, { id: "youtube", label: "YouTube", aspect: "16:9", checked: false }, { id: "ig", label: "Instagram", aspect: "4:5", checked: false }],
   onFormat: () => {}, lengths: [{ id: "auto", label: "Auto", checked: true, detail: <span>about 30 s</span> }, { id: "1", label: "1 min", checked: false }, { id: "12", label: "12 min", checked: false, disabled: true }], onLength: () => {}, sizeNote: null,
@@ -117,10 +117,15 @@ describe("settings sheet: Your recording", () => {
     expect(m).toContain('data-testid="recording"'); expect(m).toContain("Keep the original sound"); expect(m).not.toContain('data-testid="cutout"');
     expect(sheet({ hasVideo: true, choice: pick("real") })).not.toContain('data-testid="cutout"');
   });
-  it("with a video and a sketchboard: cut-out Off / Cut out / Person (Person labelled Experimental), split layout, all dimmed while the engine takes no `edit` field", () => {
+  it("with a video and a sketchboard: cut-out Off / Cut out / Person, split layout, all live; Experimental only where the server says so", () => {
     const m = sheet({ hasVideo: true, choice: pick("sketch") });
+    const cut = m.slice(m.indexOf('data-testid="cutout"'), m.indexOf("vs-sec-size"));
     expect(m).toContain('data-testid="cutout"'); expect(m).toContain(">Off<"); expect(m).toContain(">Cut out<"); expect(m).toMatch(/Person<small>Experimental<\/small>/); expect(m).toContain("Video beside the board");
-    expect(m).toContain("Coming soon"); expect(count(m.slice(m.indexOf('data-testid="cutout"'), m.indexOf("vs-sec-size")), /disabled=""/g)).toBeGreaterThanOrEqual(4);
+    expect(m).not.toContain("Coming soon"); expect(count(cut, /disabled=""/g)).toBe(0);
+    expect(cut).not.toMatch(/Cut out<small>/);
+    const keyToo = sheet({ hasVideo: true, choice: pick("sketch"), cutoutExperimental: () => true });
+    expect(keyToo).toMatch(/Cut out<small>Experimental<\/small>/);
+    expect(sheet({ hasVideo: true, choice: pick("sketch"), cutoutExperimental: () => false })).not.toMatch(/Person<small>/);
   });
 });
 
@@ -131,11 +136,11 @@ describe("settings sheet: Size and length, Sound, Extras", () => {
     expect(m.indexOf("data-format")).toBeLessThan(m.indexOf("data-length"));
   });
   it("a platform limit is one calm line", () => { expect(sheet({ sizeNote: "YouTube allows up to 12 min." })).toContain("YouTube allows up to 12 min."); });
-  it("Sound: narration language first, Voice chosen for you, Music Auto / Off disabled with 'coming soon' while the engine flag is off", () => {
+  it("Sound: narration language first, Voice chosen for you, Music Auto / Off are live", () => {
     const m = sheet();
     const s = m.slice(m.indexOf('id="vs-sec-sound"'), m.indexOf('id="vs-sec-extras"'));
     expect(s.indexOf("Narration language")).toBeLessThan(s.indexOf("Voice")); expect(s).toContain("Chosen for you"); expect(s).toContain(">Auto<"); expect(s).toContain(">Off<");
-    expect(count(s, /disabled=""/g)).toBe(2); expect(s).toContain("Coming soon");
+    expect(count(s, /disabled=""/g)).toBe(0); expect(s).not.toContain("Coming soon");
   });
   it("Extras: subtitles, best moment, quality, reset; 4K says 'uses more credits' with no number", () => {
     const m = sheet({ moreCredits: true, resolution: "4k" });
@@ -149,7 +154,7 @@ describe("settings sheet: Size and length, Sound, Extras", () => {
 describe("settings sheet: Spanish and accessibility", () => {
   it("draws in Spanish", () => {
     const m = sheet({ t: es, hasVideo: true, choice: pick("sketch") });
-    for (const w of ["Ajustes del video", "Listo", "Estilo", "Boceto", "Mixto", "Tu grabación", "Tamaño y duración", "Sonido", "Extras", "Mantener el sonido original", "Mostrarme en la pizarra", "Recortar", "Persona", "Próximamente", "Restablecer lo sugerido", "Idioma de la narración"]) expect(m).toContain(w);
+    for (const w of ["Ajustes del video", "Listo", "Estilo", "Boceto", "Mixto", "Tu grabación", "Tamaño y duración", "Sonido", "Extras", "Mantener el sonido original", "Mostrarme en la pizarra", "Recortar", "Persona", "Restablecer lo sugerido", "Idioma de la narración"]) expect(m).toContain(w);
     expect(m).not.toContain("Video settings");
   });
   it("every EN key of the sheet has its Spanish twin (no English leaks)", () => {

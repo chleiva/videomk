@@ -110,17 +110,22 @@ describe("the summary chip", () => {
   });
 });
 
-describe("request fields that are not on main yet", () => {
-  it("music and edit are not sent while their switches are off (main drops `edit` from the body; the music field is a separate task)", () => {
-    expect(MUSIC_FIELD_ON).toBe(false); expect(EDIT_FIELDS_ON).toBe(false);
-    expect(extraRequest({ music: "off", cutout: "person", split: true }, { hasVideo: true, sketch: true })).toEqual({});
+describe("typed request fields (music R363, cutout and layout R364)", () => {
+  it("the switches are on: main takes `music`, `cutout` and `layout` as top-level fields", () => {
+    expect(MUSIC_FIELD_ON).toBe(true); expect(EDIT_FIELDS_ON).toBe(true);
+    expect(extraRequest({ music: "off", cutout: "person", split: true }, { hasVideo: true, sketch: true })).toEqual({ music: "off", cutout: "person", layout: "split" });
   });
-  it("when the engine takes them: music off, and edit only for a video with a sketchboard and only what changed", () => {
-    expect(extraRequest(DEFAULT_EXTRA, { musicOn: true, editOn: true, hasVideo: true, sketch: true })).toEqual({});
-    expect(extraRequest({ music: "off", cutout: "person", split: true }, { musicOn: true, editOn: true, hasVideo: true, sketch: true })).toEqual({ music: "off", edit: { cutout: "person", layout: "split" } });
-    expect(extraRequest({ music: "auto", cutout: "key", split: false }, { musicOn: true, editOn: true, hasVideo: true, sketch: true })).toEqual({ edit: { cutout: "key" } });
-    expect(extraRequest({ music: "auto", cutout: "key", split: true }, { musicOn: true, editOn: true, hasVideo: false, sketch: true })).toEqual({});
-    expect(extraRequest({ music: "auto", cutout: "key", split: true }, { musicOn: true, editOn: true, hasVideo: true, sketch: false })).toEqual({});
+  it("only what the person changed is sent, never inside `edit`; cut-out and layout only for a video with a sketchboard", () => {
+    expect(extraRequest(DEFAULT_EXTRA, { hasVideo: true, sketch: true })).toEqual({});
+    expect(extraRequest({ music: "auto", cutout: "key", split: false }, { hasVideo: true, sketch: true })).toEqual({ cutout: "key" });
+    expect(extraRequest({ music: "off", cutout: "off", split: true }, { hasVideo: true, sketch: true })).toEqual({ music: "off", layout: "split" });
+    expect(extraRequest({ music: "auto", cutout: "key", split: true }, { hasVideo: false, sketch: true })).toEqual({});
+    expect(extraRequest({ music: "auto", cutout: "key", split: true }, { hasVideo: true, sketch: false })).toEqual({});
+    expect(extraRequest({ music: "off", cutout: "key", split: true }, { hasVideo: false, sketch: false })).toEqual({ music: "off" });
+    for (const x of [{ music: "off", cutout: "person", split: true }, DEFAULT_EXTRA] as const) expect(JSON.stringify(extraRequest(x, { hasVideo: true, sketch: true }))).not.toContain("edit");
+  });
+  it("the switches can still be turned off by a caller (musicOn / editOn false send nothing)", () => {
+    expect(extraRequest({ music: "off", cutout: "person", split: true }, { musicOn: false, editOn: false, hasVideo: true, sketch: true })).toEqual({});
   });
 });
 

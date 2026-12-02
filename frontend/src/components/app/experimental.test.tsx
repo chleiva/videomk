@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { LookPanel } from "./LookPicker";
-import { AUTO, BUNDLED_EXPERIMENTAL, experimentalLine, isExperimental, lookRequest, parseExperimental, parseLooks } from "../../lib/looks";
+import { AUTO, BUNDLED_EXPERIMENTAL, experimentalLine, isCutoutExperimental, isExperimental, lookRequest, parseExperimental, parseLooks } from "../../lib/looks";
 import type { ExperimentalCaps, LookChoice } from "../../lib/looks";
 import { LOOKS_FIXTURE } from "../../lib/looks.fixture";
 import { parseCapabilities } from "../../lib/create";
@@ -92,5 +92,15 @@ describe("the video record", () => {
     expect(parseTask({ video_id: "a", status: "COMPLETED", experimental: true, look: { applied: "cartoon" } })?.experimental).toBe(true);
     expect(parseTask({ video_id: "b", status: "COMPLETED", look: { applied: "real" } })?.experimental).toBeUndefined();
     expect(parseTask({ video_id: "c", status: "COMPLETED", experimental: "yes" })?.experimental).toBeUndefined();
+  });
+});
+
+describe("R364: the person cut-out carries the server's Experimental tag", () => {
+  it("reads experimental.cutouts; a server that says nothing keeps Person only", () => {
+    expect(parseExperimental({ looks: ["cartoon"], cutouts: ["person", "bogus", "person"] })!.cutouts).toEqual(["person"]);
+    expect(parseExperimental({ looks: ["cartoon"] })!.cutouts).toBeUndefined();
+    expect(isCutoutExperimental("person", undefined)).toBe(true); expect(isCutoutExperimental("key", undefined)).toBe(false);
+    expect(isCutoutExperimental("person", { looks: [], notes: {}, cutouts: [] })).toBe(false);
+    expect(isCutoutExperimental("key", { looks: [], notes: {}, cutouts: ["key", "person"] })).toBe(true);
   });
 });

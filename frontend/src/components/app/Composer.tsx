@@ -11,6 +11,7 @@ import DeckPicker, { useDeck } from "../DeckPicker";
 import MediaPicker from "./MediaPicker";
 import LookPicker from "./LookPicker";
 import { SettingsSheet } from "./SettingsSheet";
+import type { ExtraRequest } from "../../lib/createV2";
 import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, shortName, tileOf } from "../../lib/createV2";
 import type { SettingsExtra } from "../../lib/createV2";
 import CreateLocked from "./CreateLocked";
@@ -55,7 +56,7 @@ import type { Answer, Capabilities, Form, Question } from "../../lib/create";
 import { capsNotice, classifyCaps, loadCaps } from "../../lib/capsLoad";
 import type { CapsPhase, CapsProblem } from "../../lib/capsLoad";
 import CapsLine, { SpokenCaps, spokenCaps } from "./CapsLine";
-import { AUTO, colorsApply, experimentalLine, isExperimental, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
+import { AUTO, colorsApply, experimentalLine, isCutoutExperimental, isExperimental, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
 import type { LookChoice } from "../../lib/looks";
 import { noteRefundLineSeen, refundLineSeen, showRefundLine } from "../../lib/experimentalRefund";
 import { createLock, planName } from "../../lib/plan";
@@ -342,6 +343,7 @@ export default function Composer() {
   const videoCount = attachedN - totalPhotos;
   const lookCtx = useMemo(() => ({ photos: attachedN > 0, deck: deckActive }), [attachedN > 0, deckActive]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = f?.pick ?? AUTO;
+  const sketchOn = !!c.looks && !!tileOf(pick, c.looks) && (pick.look === "whiteboard" || !!pick.ingredients?.includes("sketch"));   // the sketchboard is in the video (the cut-out and split rows)
   // R277: once the one-time experimental refund is used, the first few times the person chooses Cartoon a calm line says what happens from here (never a dialog)
   const [xrefSeen] = useState(() => refundLineSeen());
   const xrefLine = !!c.looks && pick.look !== "auto" && showRefundLine(isExperimental(pick.look, c.experimental), c.experimental?.refund, xrefSeen);
@@ -542,8 +544,10 @@ export default function Composer() {
   const localCredits = f ? (ready ? deckCredits(ready, picked, f.resolution, c) : creditsFor(minutes, f.resolution, c)) : 1;
   const declaredPhotos = shown.filter((i) => i.kind === "photo" && i.status !== "ready" && i.status !== "failed").length;
   const declaredVideos = shown.filter((i) => i.kind === "video" && i.source === "device" && i.status !== "ready" && i.status !== "failed").map((i) => i.duration ?? vcaps?.usedSeconds ?? 15);
-  const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
-  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(",")].join("|");
+  const xr: ExtraRequest = v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {};
+  const editFields: { cutout?: "key" | "person"; layout?: "split" } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}) };   // R364: the typed `cutout` / `layout` (only what the person chose)
+  const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
+  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? ""].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
     qc.ask(quoteBody(quoteInput()));
@@ -585,7 +589,7 @@ export default function Composer() {
   }, [!!f && !!caps, locale, listening, credits, totalPhotos, deckActive, lockedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sending
-  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: !!looks && !!tileOf(pick, looks) && (pick.look === "whiteboard" || !!pick.ingredients?.includes("sketch")) }) : {}) });
+  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}) });
   const optionsForCheck = () => (autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
@@ -989,7 +993,7 @@ export default function Composer() {
       )}
       {v2 && sheetOpen && (
         <SettingsSheet t={t} onClose={closeSheet} summary={t("cx2.now.live", { choices: chipSummary })} ctx={lookCtx}
-          looks={looks} choice={pick} onChoice={choosePick} isExperimental={(l) => isExperimental(l, c.experimental)}
+          looks={looks} choice={pick} onChoice={choosePick} isExperimental={(l) => isExperimental(l, c.experimental)} cutoutExperimental={(id) => isCutoutExperimental(id, c.experimental)}
           lookWhy={(st) => t(st === "photos" ? "cx2.look.why_photos" : st === "deck" ? "cx2.look.why_deck" : "cx2.look.why_locked")}
           colors={!looks || colorsApply(pick, looks) ? { title: t("create.colors"), value: f.look, options: LOOKS.map((l) => ({ id: l, label: lookLabel(l) })), onChange: (v) => set({ look: v as Form["look"] }) } : null}
           hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} extra={extra} onExtra={(patch) => setExtra((x) => ({ ...x, ...patch }))}
