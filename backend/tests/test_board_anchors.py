@@ -53,9 +53,9 @@ def lib(monkeypatch):
             delattr(library.by_name, attr)
 
 
-def drawn(name):
+def drawn(name, say="x"):
     """What the board does with a drawing the planner asked for by this name: ('draw', id) or ('written', text)."""
-    it = EL.sanitize({"items": [{"id": "x", "draw": name, "zone": "left", "say": "x"}, {"id": "t", "write": "T", "zone": "top", "say": "t"}]})["items"][0]
+    it = EL.sanitize({"items": [{"id": "x", "draw": name, "zone": "left", "say": say}, {"id": "t", "write": "T", "zone": "top", "say": "t"}]})["items"][0]
     return ("draw", it["draw"]) if it.get("draw") else ("written", it["write"], bool(it.get("boxed")))
 
 
@@ -74,7 +74,6 @@ def drawn(name):
     ("honey jar", ("draw", "honey_jar")),
     ("water", ("draw", "water_drop")),
     ("faucet", ("draw", "tap")),
-    ("octagon", ("draw", "stop_sign")),               # the stop sign is right for an octagon
     ("cooking pot", ("draw", "pot")),                 # by meaning, sure (0.62)
     ("dollar bill", ("draw", "banknote")),            # by meaning, not sure (0.42) but "bill" is one of the banknote's own names
     ("puppy", ("draw", "dog")),
@@ -373,3 +372,17 @@ def test_a_written_label_is_not_held_behind_its_drawing_but_an_arrow_and_a_mark_
     order = [i["id"] for i in b["items"]]
     assert order.index("l") < order.index("d")                                                      # 'tiny' is said before 'bee': the label is written first
     assert order.index("d") < order.index("a") and order.index("l") < order.index("a") and order.index("d") < order.index("m")
+
+
+# ================================================================== R384: the R376 confidence rule for board drawings
+def test_r384_alarm_drawing_needs_words_that_ask_for_it(lib):
+    """A red octagon beside 'Cheating with AI' (the planner asked for it as a metaphor): dropped. A stop sign for 'stop' / 'octagon' talk stays."""
+    cheat = [{"id": "d", "draw": "stop_sign", "zone": "left", "say": "cheating"}, {"id": "l", "write": "Cheating with AI", "near": "d", "say": "AI"}, {"id": "t", "write": "Honesty", "zone": "top", "say": "honesty"}]
+    out = EL.sanitize({"items": copy.deepcopy(cheat)})["items"]
+    assert not any(i.get("draw") == "stop_sign" for i in out) and any(i.get("write") == "Cheating with AI" for i in out)
+    kept = EL.sanitize({"items": [{"id": "d", "draw": "stop_sign", "zone": "left", "say": "stop"}, {"id": "t", "write": "Rule", "zone": "top", "say": "rule"}]})["items"]
+    assert any(i.get("draw") == "stop_sign" for i in kept)
+    beside = EL.sanitize({"items": [{"id": "d", "draw": "stop_sign", "zone": "left"}, {"id": "l", "write": "Octagon", "near": "d"}]})["items"]
+    assert any(i.get("draw") == "stop_sign" for i in beside)
+    assert drawn("octagon", say="octagon") == ("draw", "stop_sign")            # the stop sign is right for an octagon, when the words say octagon (R384)
+    assert drawn("octagon", say="cheating")[0] == "written"

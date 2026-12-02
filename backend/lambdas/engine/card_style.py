@@ -42,7 +42,7 @@ FORBIDDEN_DRAWINGS: Dict[str, Sequence[str]] = {
     "exclamation": ("exclamation", "alert", "important"),
     "explosion": ("explosion", "explode", "blast", "bomb"),
     "spark": ("spark", "sparks", "sparkle"),
-    "stop_sign": ("stop", "sign"),
+    "stop_sign": ("stop", "sign", "octagon", "octagonal", "halt"),
     "virus": ("virus", "viral", "infection", "flu"),
     "bacteria": ("bacteria", "germ", "germs", "infection"),
 }

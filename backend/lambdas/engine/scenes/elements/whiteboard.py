@@ -62,6 +62,17 @@ def _board_video() -> bool:
     return whiteboard_policy.allowed()
 
 
+def _drawing_fits(oid: str, name: str, say: str, raw: List[Any], iid: str) -> bool:
+    """R384 (the R376 rule for board drawings): a drawing that reads as an alarm (card_style.FORBIDDEN_DRAWINGS) stays only when what the item is ABOUT asks for it: its own narration
+    words and the labels written beside it (`near` this item); with neither, the name it was asked by. A stop sign for the label 'Cheating with AI' is dropped."""
+    from ...card_style import FORBIDDEN_DRAWINGS, drawing_allowed
+
+    if oid not in FORBIDDEN_DRAWINGS:
+        return True
+    beside = " ".join(str(x.get("write") or "") for x in raw if isinstance(x, dict) and _ID.sub("", str(x.get("near") or "").lower()) == iid)
+    return drawing_allowed(oid, " ".join(t for t in (say, beside) if t.strip()) or name)
+
+
 def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     """Director items -> clean items. Unknown drawings become written labels (by exact name first, then by meaning, see engine/whiteboard/library.py);
     items that point at nothing are dropped; a board with nothing on it is refused (the beat then falls back to an ordinary scene)."""
@@ -115,6 +126,8 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                         hit = []
                     oid = hit[0]["id"] if hit else None
                     guess = hit[0]["score"] if hit else None
+                if oid is not None and not _drawing_fits(oid, name, say, raw, iid):    # R384: an alarm drawing (stop sign, warning ...) only for words that ask for it (R376 rule, engine/card_style.py): no picture, not a wrong one
+                    continue
                 if oid is not None:
                     if oid in _CAST_FIGURES and _board_video():   # R319: a board never shows a presenter or cast figure: the plain standing figure is drawn
                         oid = _PLAIN_FIGURE if library.has(_PLAIN_FIGURE) else oid
