@@ -32,7 +32,8 @@ extension CreateModel {
     var v2SummaryText: String {
         let format = form.isCustom(caps) ? tr("create.custom") : (form.chip(caps).map(platformShortName) ?? tr("pill.video"))
         let length: String
-        if form.usesSuggestedLength { length = tr("v2.length_suggested") }
+        if let t = templateLengthText { length = t }      // a chosen template says its own length until the person picks one
+        else if form.usesSuggestedLength { length = tr("v2.length_suggested") }
         else if autoOn { length = AutoLength.menuDetail(quoteView.result) ?? tr("len.auto") }
         else { length = LengthLabel.chip(form.minutes) }
         let own = v2Env.ownAttached
@@ -101,6 +102,7 @@ struct VideoSettingsSheet: View {
                 Divider().overlay(Theme.outline).padding(.top, Theme.Space.xs)
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                        if let item = create.templateItem { TemplateSheetTop(item: item) { create.resetToTemplate(); Haptics.play(.selection) } }      // Templates (R387): "Started from X", Reset to the template
                         lookSection.id("look")
                         if video { recordingSection.id("recording") }
                         sizeSection.id("size")
@@ -112,11 +114,24 @@ struct VideoSettingsSheet: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
+            .task { await jumpIfAsked(proxy) }
         }
         .presentationDetents([.fraction(0.88), .large]).presentationDragIndicator(.visible).presentationBackground(Theme.surface)
         .sheet(isPresented: $showCast) { CharactersSheet(create: create) }
+        .onChange(of: ownMediaOnly) { _, now in      // Templates (R387): a change of "Only use my media" that differs from the template's own value is the person's choice (HARD)
+            if let own = create.templateItem?.flag("own_media_only"), own != now { create.touchTemplate("own_media_only") }
+        }
         .onAppear { create.dismissLookNotice(); Task { try? await Task.sleep(for: .milliseconds(350)); titleFocused = true } }
         .accessibilityIdentifier("videoSettingsSheet")
+    }
+
+    /// "Change this" on a template opens the sheet at that setting's section (read once).
+    private func jumpIfAsked(_ proxy: ScrollViewProxy) async {
+        guard let key = create.settingsJump else { return }
+        create.settingsJump = nil
+        try? await Task.sleep(for: .milliseconds(250))
+        let target = key == "recording" && !video ? "look" : key
+        if reduceMotion { proxy.scrollTo(target, anchor: .top) } else { withAnimation(Theme.Motion.select) { proxy.scrollTo(target, anchor: .top) } }
     }
 
     // MARK: header
@@ -402,6 +417,33 @@ struct VideoSettingsSheet: View {
                 }
                 Toggle(isOn: Binding(get: { form.v2.split }, set: { on in var v = form.v2; v.split = on; create.setV2(v) })) { Label(tr("v2.split"), systemImage: "rectangle.split.2x1").font(.role(.body)).foregroundStyle(Theme.text) }
                     .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("v2Split")
+            }
+            polishRows
+        }
+    }
+
+    /// R378 / R388 / R392: "Polish my voice" (with the sub-switch "Trim pauses and fillers") and "Soften skin": Experimental, free, OFF unless chosen, only with the person's own recording
+    /// (Polish also needs its sound kept) and only where the server lists them.
+    @ViewBuilder private var polishRows: some View {
+        let tag = ExperimentalRules.label(caps.experimentalLooks)
+        let polishShown = V2Rules.polishShown(caps.v2, video: video, soundKept: create.soundOfVideos)
+        let softenShown = V2Rules.softenShown(caps.v2, video: video)
+        if polishShown || softenShown {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                if polishShown {
+                    ExperimentalSwitchRow(title: caps.v2.polish?.title ?? tr("v2.polish_title"), hint: caps.v2.polish?.note ?? tr("v2.polish_hint"),
+                                          isOn: Binding(get: { form.v2.polish }, set: { on in var v = form.v2; v.polish = on; if !on { v.tighten = false }; create.setV2(v); Haptics.play(.selection) }),
+                                          experimental: tag, symbol: "waveform", identifier: "v2Polish")
+                    if V2Rules.tightenShown(caps.v2, video: video, soundKept: create.soundOfVideos, polishOn: form.v2.polish) {
+                        ExperimentalSwitchRow(title: caps.v2.polish?.tightenTitle ?? tr("v2.tighten_title"), hint: caps.v2.polish?.tightenNote ?? tr("v2.tighten_hint"),
+                                              isOn: Binding(get: { form.v2.tighten }, set: { on in var v = form.v2; v.tighten = on; create.setV2(v); Haptics.play(.selection) }), nested: true, identifier: "v2Tighten")
+                    }
+                }
+                if softenShown {
+                    ExperimentalSwitchRow(title: caps.v2.soften?.title ?? tr("v2.soften_title"), hint: caps.v2.soften?.note ?? tr("v2.soften_hint"),
+                                          isOn: Binding(get: { form.v2.soften }, set: { on in var v = form.v2; v.soften = on; create.setV2(v); Haptics.play(.selection) }),
+                                          experimental: tag, symbol: "face.smiling", identifier: "v2Soften")
+                }
             }
         }
     }

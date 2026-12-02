@@ -241,7 +241,7 @@ struct CreateView: View {
         .sheet(isPresented: $create.showMore) {
             CreateOptionsSheet(create: create, ownMediaAttached: ownMediaAttached, attached: attached, videosAttached: videoCount > 0)
         }
-        .modifier(V2Hooks(create: create, attached: attached, ownMediaAttached: ownMediaAttached, env: V2Env(own: mediaAttached, video: videoCount > 0), duplicates: duplicatesTotal, showDuplicates: showDuplicates))
+        .modifier(V2Hooks(create: create, attached: attached, ownMediaAttached: ownMediaAttached, env: V2Env(own: mediaAttached, video: videoCount > 0, videos: videoCount, items: attachedTotal), duplicates: duplicatesTotal, showDuplicates: showDuplicates))
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
         .onChange(of: attached, initial: true) { _, a in create.syncLook(attached: a) }
@@ -794,6 +794,7 @@ struct CreateView: View {
                 Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("duplicatesNote").transition(.opacity)
             }
             if level <= 3, showsSuggestionRow { suggestionRow }
+            TemplateDock(level: level, create: create, offeredLink: !locked && !form.hasDeck && !create.deck.isActive, uploading: attachBusy, onAdd: addForSlot, onChange: changeThis)      // Templates (R387): nothing is drawn unless the server lists them; the strip and what is missing stay at every level
             if level <= 1 { calmLine; estimateLine }
             statusLine(s)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -819,6 +820,18 @@ struct CreateView: View {
             if level <= 1 { costCaption(s) }
         }
     }
+
+    /// Photos or a clip are still being prepared or going up: no template is suggested meanwhile.
+    private var attachBusy: Bool { create.photos.loading > 0 || create.clips.entries.contains { switch $0.phase { case .ready, .failed: false; default: true } } }
+
+    /// A dashed slot tile ("A video of you talking"): the one attach control opens, a presentation through Files.
+    private func addForSlot(_ slot: TplSlot) {
+        focused = false; Haptics.play(.selection)
+        if slot.kind == "deck" { openFiles() } else { create.photos.clearNotice(); showingPhonePicker = true }
+    }
+
+    /// A "Change this" row of the template strip: the settings sheet opens at that setting's section.
+    private func changeThis(_ field: String) { create.settingsJump = TemplateRules.sectionOf(field); openSettings() }
 
     private func openSettings() {
         focused = false; Haptics.play(.selection)
@@ -1132,6 +1145,8 @@ struct CreateView: View {
             if s.kind == .tooShort || s.kind == .price { withAnimation { proxy.scrollTo("prompt", anchor: .top) }; focused = true }
             return
         }
+        // Templates (R387): a chosen template still missing its recording, photos or presentation, or holding an unreplaced [blank], asks nothing and charges nothing: its one line is already on screen
+        if let block = create.templateBlock { Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: TemplateWords.blockLine(block)); return }
         if waitingForClips { waitingForClips = false; Haptics.play(.selection); return }      // a second tap while it waits for the videos: not now after all
         // Only ready clips are sent: one that is not must never vanish from the video silently. Create waits (it goes by itself when they are ready) or asks, nothing is lost.
         // R315: the same holds while a picked video is still being handed over by the system. A WHOLE video that is still uploading does not hold the screen: it goes with the saved request, which
@@ -1185,6 +1200,7 @@ struct CreateView: View {
                     return
                 }
                 model.abandonStart(id)
+                if let t = model.heldTemplate.removeValue(forKey: id) { create.templateFailed(code: t.code, text: t.message, showLine: false) }      // the server refused the template (the sentence below is its own); a choice that cannot be used is dropped
                 create.startFailed(message); Haptics.play(.warning)
                 UIAccessibility.post(notification: .announcement, argument: message)
             case .refused(let problem):
@@ -1215,7 +1231,7 @@ struct CreateView: View {
 
 /// R363: what the redesign adds around the screen, as one modifier (the screen's `body` is already as big as the compiler takes): the ONE Video settings sheet, what is attached told to the model, and the
 /// short "N duplicates skipped" line.
-struct V2Env: Equatable { var own: Bool; var video: Bool }
+struct V2Env: Equatable { var own: Bool; var video: Bool; var videos = 0; var items = 0 }
 private struct V2Hooks: ViewModifier {
     @Bindable var create: CreateModel
     let attached: LookRules.Attached
@@ -1229,7 +1245,8 @@ private struct V2Hooks: ViewModifier {
             .sheet(isPresented: $create.showSettings) {
                 VideoSettingsSheet(create: create, attached: attached, ownMediaAttached: ownMediaAttached)
             }
-            .onChange(of: env, initial: true) { _, e in create.v2Env = CreateModel.V2Env(ownAttached: e.own, video: e.video) }
+            .sheet(isPresented: $create.showTemplates) { TemplateGallerySheet(create: create) }
+            .onChange(of: env, initial: true) { _, e in create.v2Env = CreateModel.V2Env(ownAttached: e.own, video: e.video, videos: e.videos, items: e.items) }
             .onChange(of: duplicates) { old, new in showDuplicates(new > old) }
     }
 }

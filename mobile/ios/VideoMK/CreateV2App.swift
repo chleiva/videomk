@@ -12,12 +12,16 @@ enum CreateV2App {
         #endif
     }
 
+    /// The build setting `VMK_CREATE_V2_DEFAULT` (Info.plist key `VMKCreateV2Default`): YES in QA builds (Debug, Beta/TestFlight), NO in a plain Release build. The person's own switch (seven taps) still wins.
+    static var buildDefault: Bool { buildDefault(Bundle.main.object(forInfoDictionaryKey: "VMKCreateV2Default") as? String) }
+    static func buildDefault(_ value: String?) -> Bool { value?.trimmingCharacters(in: .whitespaces).uppercased() == "YES" }
+
     static var isOn: Bool {
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
         if let v = env["VMK_CREATE_V2"] { return v == "1" }
         if env["XCTestConfigurationFilePath"] != nil || env["VMK_DEBUG_RESET"] != nil { return false }      // the existing UI tests (all set VMK_DEBUG_RESET) drive the pills: they opt in to the redesign with VMK_CREATE_V2=1
         #endif
-        return CreateV2Flag.isOn(debugBuild: debugBuild)
+        return CreateV2Flag.isOn(debugBuild: debugBuild || buildDefault)
     }
 }

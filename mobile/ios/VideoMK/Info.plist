@@ -72,6 +72,8 @@
 	<string>$(VMK_AUTH_DOMAIN)</string>
 	<key>VMKAuthGoogle</key>
 	<string>$(VMK_AUTH_GOOGLE)</string>
+	<key>VMKCreateV2Default</key>
+	<string>$(VMK_CREATE_V2_DEFAULT)</string>
 	<key>VMKClientID</key>
 	<string>$(VMK_CLIENT_ID)</string>
 </dict>
