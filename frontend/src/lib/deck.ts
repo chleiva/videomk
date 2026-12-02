@@ -66,7 +66,23 @@ export function problemFor(code: string, caps?: DeckCaps): DeckProblem {
 }
 
 // ---------------------------------------------------------------- the journey (state machine)
-export interface DeckReady { slides: number; suggested_minutes: number; suggested_credits: number }
+/** R401: the converter's quiet "may not look exactly like PowerPoint" finding (typed; the sentence comes from the i18n catalog). Absent on decks processed before R401. */
+export interface DeckFidelity { warn: boolean; fonts_missing: string[]; slides_at_risk: number[]; animations: boolean }
+export interface DeckReady { slides: number; suggested_minutes: number; suggested_credits: number; fidelity?: DeckFidelity }
+
+/** Pure: the `fidelity` part of the status answer, forced to its types (a font name is text only: letters, digits, a few marks, 40 characters). Anything else is no warning. */
+export function parseFidelity(b: any): DeckFidelity | undefined {
+  if (!b || typeof b !== "object") return undefined;
+  const fonts = (Array.isArray(b.fonts_missing) ? b.fonts_missing : []).filter((f: unknown): f is string => typeof f === "string").map((f: string) => f.replace(/[^\p{L}\p{N} .\-_&]/gu, "").trim().slice(0, 40)).filter(Boolean).slice(0, 3);
+  const slides = (Array.isArray(b.slides_at_risk) ? b.slides_at_risk : []).filter((n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1).slice(0, 60);
+  return { warn: b.warn === true, fonts_missing: fonts, slides_at_risk: slides, animations: b.animations === true };
+}
+
+/** The warning line for a ready deck, or null when there is nothing to say. Never blocks: it is one quiet line next to the deck. */
+export function fidelityNote(f: DeckFidelity | undefined): { key: string; params: Record<string, string> } | null {
+  if (!f || !f.warn) return null;
+  return f.fonts_missing.length ? { key: "deck.fidelity.warn_font", params: { font: f.fonts_missing[0] } } : { key: "deck.fidelity.warn", params: {} };
+}
 export type DeckState =
   | { k: "idle" }
   | { k: "uploading"; name: string; format: DeckFormat; pct: number }
@@ -202,7 +218,7 @@ export type DeckStatus =
 
 /** Pure: the GET .../decks/{id} body to a typed status (anything unexpected counts as still processing). */
 export function parseDeckStatus(b: any): DeckStatus {
-  if (b?.status === "ready" && Number(b.slides) > 0) return { status: "ready", slides: Number(b.slides), suggested_minutes: Number(b.suggested_minutes) || 1, suggested_credits: Number(b.suggested_credits) || 0 };
+  if (b?.status === "ready" && Number(b.slides) > 0) return { status: "ready", slides: Number(b.slides), suggested_minutes: Number(b.suggested_minutes) || 1, suggested_credits: Number(b.suggested_credits) || 0, ...(parseFidelity(b.fidelity) ? { fidelity: parseFidelity(b.fidelity) } : {}) };
   if (b?.status === "failed") return { status: "failed", code: typeof b.code === "string" ? b.code : "deck_convert_failed", message: typeof b.message === "string" ? b.message : undefined };
   return { status: b?.status === "uploading" ? "uploading" : "processing" };
 }

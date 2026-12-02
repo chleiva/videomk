@@ -47,11 +47,12 @@ def test_apply_writes_history_first_then_live_and_rollback_restores_the_previous
     assert TP.LIVE in s.o and len([k for k in s.o if k.startswith(TP.HISTORY)]) == 1
     v1 = s.o[TP.LIVE]
     new = copy.deepcopy(templates.bundled())
-    new["catalog_version"] = 2
+    cv = new["catalog_version"] + 1
+    new["catalog_version"] = cv
     new["templates"][0]["name"]["en"] = "Talking head"
     assert run(["--file", write(tmp_path, new), "--apply"], s) == 0
-    assert json.loads(s.o[TP.LIVE])["catalog_version"] == 2 and len([k for k in s.o if k.startswith(TP.HISTORY)]) == 2
-    assert run(["--rollback"], s) == 0 and json.loads(s.o[TP.LIVE])["catalog_version"] == 2   # a rollback dry run changes nothing
+    assert json.loads(s.o[TP.LIVE])["catalog_version"] == cv and len([k for k in s.o if k.startswith(TP.HISTORY)]) == 2
+    assert run(["--rollback"], s) == 0 and json.loads(s.o[TP.LIVE])["catalog_version"] == cv   # a rollback dry run changes nothing
     assert run(["--rollback", "--apply"], s) == 0 and s.o[TP.LIVE] == v1
 
 
@@ -63,7 +64,7 @@ def test_refuses_a_change_without_version_bumps(tmp_path, capsys):
     assert run(["--file", write(tmp_path, new)], s) == 1
     out = capsys.readouterr().out
     assert "version must go up" in out and "catalog_version must go up" in out
-    new["catalog_version"] = 2
+    new["catalog_version"] += 1
     assert run(["--file", write(tmp_path, new)], s) == 1                                     # catalog_version up, template version not
     new["templates"][0]["version"] = 2
     assert run(["--file", write(tmp_path, new)], s) == 0

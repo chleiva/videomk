@@ -6,6 +6,7 @@ never as instructions. Hyperlink targets are not extracted at all.
 """
 import io
 import re
+import zipfile
 from typing import Any, Dict, List, Optional
 
 MAX_BLOCKS = 40
@@ -65,6 +66,68 @@ def _role(i: int, n: int, title: str, blocks: List[Dict[str, Any]], tables: list
     return "content"
 
 
+_NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_FONT_OK = re.compile(r"[^A-Za-z0-9 .\-_&]")
+_SYMBOL_FONTS = ("symbol", "wingdings", "webdings", "marlett", "opensymbol")   # symbol fonts: LibreOffice maps them itself, never a layout problem
+MAX_FONTS = 24
+
+
+def font_name(raw: Any) -> str:
+    """A typeface name as data: letters, digits, space and a few marks, 40 characters; theme tokens (+mj-lt), empty names and symbol fonts give ''."""
+    raw = str(raw or "").strip()
+    t = _FONT_OK.sub("", raw).strip()[:40]
+    if not t or raw.startswith("+") or t.lower().startswith(_SYMBOL_FONTS):
+        return ""
+    return t
+
+
+def _theme_fonts(raw: bytes) -> List[str]:
+    """The major and minor Latin font of every theme in the package (what `+mj-lt` and `+mn-lt` mean). Bounded reads; a surprise gives an empty list."""
+    out: List[str] = []
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            for name in [n for n in z.namelist() if re.match(r"ppt/theme/theme\d+\.xml$", n)][:6]:
+                xml = z.read(name)[:400_000].decode("utf-8", "replace")
+                for m in re.finditer(r"<a:(?:major|minor)Font>\s*<a:latin[^>]*\btypeface=\"([^\"]*)\"", xml):
+                    f = font_name(m.group(1))
+                    if f and f not in out:
+                        out.append(f)
+            for name in [n for n in z.namelist() if re.match(r"ppt/(slideMasters/slideMaster|slideLayouts/slideLayout)\d+\.xml$", n)][:40]:
+                xml = z.read(name)[:400_000].decode("utf-8", "replace")
+                for m in re.finditer(r"<a:latin[^>]*\btypeface=\"([^\"]*)\"", xml):
+                    f = font_name(m.group(1))
+                    if f and f not in out and len(out) < MAX_FONTS:
+                        out.append(f)
+    except Exception:
+        pass
+    return out
+
+
+def _slide_facts(sld_el) -> Dict[str, Any]:
+    """Fonts the slide names itself, shrink-on-overflow boxes (normAutofit) with their fontScale, and its build animations / transition (parsed by deck_timing)."""
+    fonts: List[str] = []
+    for tf in sld_el.xpath(".//a:latin/@typeface")[:400]:
+        f = font_name(tf)
+        if f and f not in fonts and len(fonts) < MAX_FONTS:
+            fonts.append(f)
+    scales = []
+    for el in sld_el.xpath(".//a:normAutofit")[:200]:
+        try:
+            scales.append(int(el.get("fontScale") or 100000) / 1000.0)
+        except ValueError:
+            scales.append(100.0)
+    out: Dict[str, Any] = {"fonts": fonts, "autofit": {"n": len(scales), "min_scale": round(min(scales), 1) if scales else 100.0}, "builds": 0, "transition": "none"}
+    try:
+        import deck_timing
+
+        tm = deck_timing.parse_slide_timing(sld_el)
+        out["builds"] = len([st for st in tm.steps if st.trigger == "click"]) if tm.ok else 0
+        out["transition"] = tm.transition.name if tm.ok else "none"
+    except Exception:
+        pass
+    return out
+
+
 def extract_pptx(raw: bytes, max_slides: int = 60) -> Dict[str, Any]:
     from pptx import Presentation
 
@@ -111,11 +174,16 @@ def extract_pptx(raw: bytes, max_slides: int = 60) -> Dict[str, Any]:
         layout = clean(s.slide_layout.name, 60)
         chars = len(title) + sum(len(b["t"]) for b in blocks)
         slides.append({"n": len(slides) + 1, "title": title, "blocks": blocks, "notes": notes, "tables": tables[:3], "charts": charts[:3], "alts": alts[:5], "pictures": pics,
-                       "layout": layout, "role": ""})
+                       "layout": layout, "role": "", **_slide_facts(s._element)})
     n = len(slides)
     for i, sl in enumerate(slides):
         sl["role"] = _role(i, n, sl["title"], sl["blocks"], sl["tables"], sl["charts"], sl["pictures"], sl["layout"], len(sl["title"]) + sum(len(b["t"]) for b in sl["blocks"]))
-    return {"format": "pptx", "aspect": round(W / H, 4), "slides": slides, "hidden": hidden}
+    fonts_named: List[str] = list(_theme_fonts(raw))
+    for sl in slides:
+        for f in sl.get("fonts", []):
+            if f not in fonts_named and len(fonts_named) < MAX_FONTS:
+                fonts_named.append(f)
+    return {"format": "pptx", "aspect": round(W / H, 4), "slides": slides, "hidden": hidden, "fonts_named": fonts_named}
 
 
 def extract_pdf(pages_text: List[str]) -> Dict[str, Any]:

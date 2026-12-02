@@ -22,7 +22,7 @@ def test_count_and_ids():
     assert 4 <= len(ts) <= 12
     assert len({t["id"] for t in ts}) == len(ts)
     assert sorted(t["order"] for t in ts) == list(range(1, len(ts) + 1))
-    assert {t["id"] for t in ts if t["gated"]} == {"quick_tips", "promo"}, "owner 2 Dec 2026: 4 ungated, Quick tips and Product promo gated"
+    assert {t["id"] for t in ts if t["gated"]} == {"quick_tips", "promo", "slideshow_recording"}, "owner 2 Dec 2026: 4 ungated, Quick tips and Product promo gated; R401: Slideshow recording gated until its golden sample passes"
     assert [t["id"] for t in ts if t.get("experimental")] == ["lightboard"]
 
 
@@ -42,7 +42,7 @@ def test_active_settings_are_typed_and_planned_fields_are_reserved_not_active():
         s = t["settings"]
         assert set(s) <= set(templates.ACTIVE), "only fields the engine supports today are active"
         assert not (set(s) & set(templates.PLANNED))
-        assert s["look"] in LOOKS and s["aspect"] in ASPECTS
+        assert s.get("look", "auto") in LOOKS and s.get("aspect", "16:9") in ASPECTS   # R401: a recording-led template names neither (the recording is kept whole)
         p = t["planned"]
         assert set(p) <= set(templates.PLANNED)
         assert p["structure"] in F["structure"] and p["titles"]["mode"] in F["titles"]
