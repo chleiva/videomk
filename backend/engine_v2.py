@@ -82,7 +82,7 @@ class EngineV2(Construct):
         # R264 (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): the editor asks the launcher function (which already holds the wallet, the plans and the ledger) for an edit's limits, quote, charge and refund,
         # by a direct invoke with an `edit_op` event (common/edit_pricing.py). The name is a plain string like the prepare steps': no resource depends on it. One IAM statement each on three existing roles, no new resource.
         if launcher_fn_name:
-            for fn in (self.editor_get_fn, self.editor_apply_fn, edit_failed_fn, finalize_fn):   # R360: finalize asks it to return a cut-out line that fell back to the plain panel (edit_op cutout_refund)
+            for fn in (self.editor_get_fn, self.editor_apply_fn, edit_failed_fn, finalize_fn, audio_fn):   # R360: finalize asks it to return a cut-out line that fell back to the plain panel (edit_op cutout_refund); R365: the audio step asks it to return the second voice's line when the voice is not made (edit_op dub_refund)
                 fn.add_environment("EDIT_PRICING_FN", launcher_fn_name)
                 fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{region}:{account}:function:{launcher_fn_name}"]))
 
@@ -101,6 +101,7 @@ class EngineV2(Construct):
             fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{assets_bucket}/backgrounds/loops/*"]))
         plan_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{assets_bucket}/backgrounds/loops/index.json"]))
         beat_fn.add_to_role_policy(iam.PolicyStatement(actions=["polly:SynthesizeSpeech"], resources=["*"]))
+        audio_fn.add_to_role_policy(iam.PolicyStatement(actions=["polly:SynthesizeSpeech"], resources=["*"]))   # R365: the second voice of a recording-led video is made in the audio step (engine/recording_dub, Polly only)
         beat_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[f"arn:aws:ssm:{region}:{account}:parameter/videomk/*_api_key", f"arn:aws:ssm:{region}:{account}:parameter/videomk/unsplash_access_key"]))
         for fn in (plan_fn, beat_fn, timeline_fn):
             fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject"], resources=[v2_objects]))
@@ -175,7 +176,7 @@ class EngineV2(Construct):
                 chunks_map.item_processor(pick)
             audio_t = tasks.LambdaInvoke(
                 self, f"{p}Audio", lambda_function=audio_fn, payload_response_only=True,
-                payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id", "timeline_key.$": "$.timeline_key", "rev.$": "$.rev", "mode.$": "$.mode"}),
+                payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id", "user_id.$": "$.user_id", "timeline_key.$": "$.timeline_key", "rev.$": "$.rev", "mode.$": "$.mode"}),   # R365: user_id for the second voice's refund
             )
             audio_t.add_retry(errors=TRANSIENT + ["States.TaskFailed"], interval=Duration.seconds(3), max_attempts=2, backoff_rate=2.0)
             render = sfn.Parallel(self, f"{p}Render", result_path="$.render", result_selector={"segments.$": "$[0]", "audio.$": "$[1]"})

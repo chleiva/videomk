@@ -58,3 +58,5 @@ ES.update({"credits.line.edit_scenes": "Escenas extra sobre tu grabación (se de
 
 EN.update({"credits.line.edit_cutout": "Cut-out of you from your background (returned if it cannot be made)"})   # R360
 ES.update({"credits.line.edit_cutout": "Recorte de ti sobre el fondo (se devuelve si no se puede hacer)"})
+EN.update({"credits.line.edit_dub": "Second voice in another language (returned if it cannot be made)"})   # R365
+ES.update({"credits.line.edit_dub": "Segunda voz en otro idioma (se devuelve si no se puede hacer)"})

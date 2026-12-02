@@ -56,11 +56,12 @@ NOTE_NOTHING_CUT = "nothing_cut"         # (plan time) a cut was asked and there
 NOTE_SPLIT_DONE = "split_done"                 # (plan time, R337b) the split layout was made: the line is composed from the row (common/edit_note.split_line)
 NOTE_SPLIT_UNAVAILABLE = "split_unavailable"   # (plan time, R337) a split layout was asked and could not be made (not landscape, no speech, too short): the recording is kept whole
 NOTE_FIELDS_NO_RECORDING = "fields_no_recording"   # (R364) the person chose a cut-out or a split layout and no video is attached: ignored, nothing charged
+NOTE_DUB_NOT_MADE = "dub_not_made"                  # (R365, plan or audio time) the second voice could not be made: the person's own voice stays, its credits are returned
 NOTE_CUTOUT_NEEDS_SPLIT = "cutout_needs_split"      # (R364) a cut-out was chosen with no split layout (chosen or read from the words): ignored, nothing charged
 NOTE_FALLBACK_STORY = "fallback_story"   # (understand time) the recording could not be read: today's story video
 NOTE_DIRECTED = "directed"               # (plan time, R333) the edit director made the video: the line says what was added and what is not available yet (common/edit_note.py composes it from the row)
 NOTES = (NOTE_ATTACH, NOTE_FROM_LIBRARY, NOTE_ONE_ONLY, NOTE_TOO_LONG, NOTE_TOO_SHORT, NOTE_FIXED_LENGTH, NOTE_DUB_LATER, NOTE_CAPTION_LANGUAGE, NOTE_WHOLE_ONLY, NOTE_PHOTOS_UNUSED, NOTE_NO_SPEECH,
-         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_SPLIT_DONE, NOTE_FIELDS_NO_RECORDING, NOTE_CUTOUT_NEEDS_SPLIT, NOTE_FALLBACK_STORY, NOTE_DIRECTED)
+         NOTE_NOT_TRANSLATED, NOTE_NO_CAPTIONS, NOTE_NOTHING_CUT, NOTE_SPLIT_UNAVAILABLE, NOTE_SPLIT_DONE, NOTE_FIELDS_NO_RECORDING, NOTE_CUTOUT_NEEDS_SPLIT, NOTE_FALLBACK_STORY, NOTE_DIRECTED, NOTE_DUB_NOT_MADE)
 
 
 # ------------------------------------------------------------------------------------------------ clean
@@ -178,7 +179,8 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
         lang = dub["language"]                       # a second voice was asked: its words are shown as subtitles instead
     elif opts.get("captions", True) is not False:
         lang = SOURCE                                # the form's subtitles switch (on by default), as for every video
-    if dub:
+    make_dub = bool(dub) and opts.get("dub") is True and dub["language"] in CAPTION_LANGUAGES   # R365: the stage makes a second voice (plans knob `dub_enabled`, passed by the quote and Create); else today's line: subtitles only
+    if dub and not make_dub:
         notes.append(NOTE_DUB_LATER)
     if lang not in (None, SOURCE) and lang not in CAPTION_LANGUAGES:
         lang = SOURCE
@@ -191,7 +193,7 @@ def resolve(edit: Any, options: Optional[Dict[str, Any]] = None, media: Optional
         notes.append(NOTE_PHOTOS_UNUSED)
     ids = [str(v.get("id") or "") for v in vids]
     return {"route": ROUTE_RECORDING, "why": "asked", "source_id": ids[0], **({"source_ids": ids} if len(ids) > 1 else {}), "length_s": round(length, 2), "layers": _layers(lang, e), "note": notes[0] if notes else None,
-            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {}), **edit_split.fields_of(e)}   # R337 hook: layout, orientation, motion (R325: look)
+            **({"trim": trim} if trim else {}), **({"crop": e["crop"]} if e.get("crop") else {}), **({"director": director} if director else {}), **({"dub": dub} if make_dub else {}), **edit_split.fields_of(e)}   # R337 hook: layout, orientation, motion (R325: look)
 
 
 DIRECTOR_WISH_KEYS = ("illustrate", "music", "cold_open")
@@ -261,6 +263,9 @@ def state_of(resolved: Dict[str, Any]) -> Dict[str, Any]:
         cap = (resolved.get("layers") or {}).get("captions")
         if isinstance(cap, dict) and cap.get("language"):
             out["captions"] = str(cap["language"])
+        d = clean({"dub": resolved.get("dub")}) if resolved.get("dub") else None   # R365: a second voice the route makes
+        if d and d.get("dub"):
+            out["dub"] = d["dub"]["language"]
         from common import edit_finish   # R326
         out.update(edit_finish.layers_of(resolved.get("layers")))
         out.update(edit_split.fields_of(resolved))   # R337 hook
@@ -289,6 +294,8 @@ def route_of(state: Any) -> Dict[str, Any]:
         out["director"] = clean_director(r["director"])
     if r.get("captions") == SOURCE or r.get("captions") in CAPTION_LANGUAGES:
         out["captions"] = r["captions"]
+    if r["route"] == ROUTE_RECORDING and isinstance(r.get("dub"), str) and _language(r["dub"], False) in CAPTION_LANGUAGES:   # R365
+        out["dub"] = _language(r["dub"], False)
     if r.get("note") in NOTES:
         out["note"] = r["note"]
     from common import edit_finish   # R326: re-cleaned on the way out, like everything else read from a stored state

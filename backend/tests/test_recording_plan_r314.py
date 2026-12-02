@@ -355,7 +355,7 @@ def test_a_recording_that_was_not_screened_or_has_no_facts_is_never_planned(chan
     (lambda p: p.update(aspect="3:2"), "aspect"),
     (lambda p: p.update(title=" "), "title"),
     (lambda p: p.update(beats=[{"id": "b1"}]), "beats"),
-    (lambda p: p["layers"].update(dub={}), "layers"),
+    (lambda p: p["layers"].update(unknown_layer={}), "layers"),   # (R365: `dub` is a layer now)
     (lambda p: p["layers"]["captions"].update({"from": "guess"}), "captions: shape"),
     (lambda p: p["layers"]["captions"]["cues"][1].update(t0=0.0), "overlaps"),
     (lambda p: p.update(captions=False), "switch"),

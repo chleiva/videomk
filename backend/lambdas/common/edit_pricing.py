@@ -181,6 +181,12 @@ def handle(event: Dict[str, Any]) -> Dict[str, Any]:
             if not vid or str(edit_refund._item(vid).get("user_id") or "") != user:   # noqa: SLF001
                 return {"refunded": 0}
             return {"refunded": int(edit_refund.cutout(vid).get("credits") or 0)}
+        if op == "dub_refund":   # R365: the second voice could not be made: its own credits come back once (common/edit_refund.dub); the video's own owner only
+            from common import edit_refund
+            vid = str(event.get("video_id") or "")
+            if not vid or str(edit_refund._item(vid).get("user_id") or "") != user:   # noqa: SLF001
+                return {"refunded": 0}
+            return {"refunded": int(edit_refund.dub(vid).get("credits") or 0)}
         if op == "refund":
             return refund(user, str(event.get("video_id") or ""), str(event.get("reason") or "failed"), record=event.get("record") if isinstance(event.get("record"), dict) else None,
                           rev=int(event["rev"]) if event.get("rev") is not None else None)

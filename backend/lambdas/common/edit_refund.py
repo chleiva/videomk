@@ -34,6 +34,12 @@ def cutout(video_id: str) -> Dict[str, Any]:
     return supplement(video_id, field="edit_cutout", marker="edit_cutout_refunded", alone=True)
 
 
+def dub(video_id: str) -> Dict[str, Any]:
+    """R365: the second voice could not be made (translation rejected, no speech to dub, Polly failed): ITS OWN line (row `edit_dub`, ledger credits) comes back, once, with the same claim-then-wallet-then-marker
+    order as `cutout` (marker `edit_dub_refunded`). The rest of the charge stays. -> {credits, failed}."""
+    return supplement(video_id, field="edit_dub", marker="edit_dub_refunded", alone=True)
+
+
 def supplement(video_id: str, field: str = "edit_supplement", marker: str = "edit_scenes_refunded", alone: bool = False) -> Dict[str, Any]:
     """-> {credits: n really put back, failed: bool}. Order: CLAIM the return on the row (one conditional write that blocks a second caller), then call the wallet, then write the marker
     (`parts_returned_*`, `edit_scenes_refunded`) ONLY when the wallet gave the credits back. A wallet that fails releases the claim, so a retry can return them; nothing says "returned" before it is true."""

@@ -295,6 +295,20 @@ def _board_ask(route: Dict[str, Any], spent: Dict[str, float]):
     return ask
 
 
+def _dub_refund(plan: Dict[str, Any], route: Dict[str, Any], info: Dict[str, Any], video_id: str, loc: str) -> bool:
+    """R365: the person asked for a second voice (the route's `dub`), it was charged as its own line (row `edit_dub`) and the plan holds no dub layer: the line is returned (common/edit_refund.dub, once, retryable) and
+    the one line says so ONLY when the wallet really gave the credits back. -> True when returned."""
+    if not route.get("dub") or (plan.get("layers") or {}).get("dub"):
+        return False
+    logging.warning("REC_DUB_NOT_MADE video=%s language=%s reason=%s", video_id, route.get("dub"), info.get("dub_error") or "-")
+    from common import edit_intent, edit_refund
+    r = edit_refund.dub(video_id)
+    if r["failed"] or not r["credits"]:
+        return False
+    plan["note"] = " ".join(x for x in (plan.get("note"), edit_intent.note_text(edit_intent.NOTE_DUB_NOT_MADE, loc)) if x)
+    return True
+
+
 def _split_refund(plan: Dict[str, Any], route: Dict[str, Any], video_id: str, loc: str) -> bool:
     """R346: a split layout was asked and charged (its boards are the extra scenes, row `edit_supplement`), but the plan holds no board (not landscape, too short, no speech): the extra credits are returned
     through the same machinery as the director's pictures (common/edit_refund.supplement, once, retryable) and the one line says so ONLY when the wallet really gave them back. -> True when returned."""
@@ -354,7 +368,7 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     try:
         plan, info = rp.build_many(recs, captions=route.get("captions"), directed_spine=edl["spine"] if edl else None, aspect=event.get("aspect"), ready_aspects=format_options.ready_aspects(), ask=ask, screen=safety.screen, prompt=prompt, locale=loc,
                                    note=route.get("note"), default_title=i18n.t("rec.title_default", loc), trim=route.get("trim"), framing=route.get("crop"),   # R326: the typed cut and crop of the request (never a prompt)
-                                   layout=route.get("layout"), orientation=route.get("orientation"), motion=route.get("motion"), look=route.get("look"), cutout=route.get("cutout"), board_ask=_board_ask(route, spent))   # R337 hook: the split layout, the format wish and the panel motion (typed); the board-content call is off unless SPLIT_BOARD_MODEL=1
+                                   layout=route.get("layout"), orientation=route.get("orientation"), motion=route.get("motion"), look=route.get("look"), cutout=route.get("cutout"), board_ask=_board_ask(route, spent), dub=route.get("dub"))   # R365: dub = the typed language (state_of/route_of); its translation uses the same `ask` (own prompt: engine/recording_dub.TRANSLATE_SYSTEM)   # R337 hook: the split layout, the format wish and the panel motion (typed); the board-content call is off unless SPLIT_BOARD_MODEL=1
     finally:
         for part, usd in spent.items():   # what the translation cost is kept on the video even when the plan then fails
             try:
@@ -375,6 +389,7 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
         raise RuntimeError("the recording plan failed its own rules: " + "; ".join(errs[:5]))
     from common import edit_finish   # R326 hook: the request's grade and overlay text travel with the plan (after the plan's own rules: they are checked by edit_finish, not by recording_plan.validate)
     plan["layers"].update(edit_finish.layers_of(route))
+    _dub_refund(plan, route, info, video_id, loc)   # R365: a second voice that was asked and charged but has no layer (no speech, same language, translation rejected): its own credits come back
     _split_refund(plan, route, video_id, loc)   # R346: the extra scenes of a split layout come back when no board was made
     directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line
     if event.get("music") == "off":   # R363: Music = Off wins over any bed the director added (the typed edit.music False already stops it; this is the backstop)

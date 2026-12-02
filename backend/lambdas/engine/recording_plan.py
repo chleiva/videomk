@@ -550,7 +550,8 @@ def _cut_parts(srcs: Sequence[Dict[str, Any]], words_by: Dict[str, List[Word]], 
 def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "source", aspect: Optional[str] = None, ready_aspects: Sequence[str] = ASPECTS, ask: Optional[Ask] = None,
                screen: Optional[Callable[[str], Any]] = None, prompt: str = "", locale: str = "en", note: Optional[str] = None, default_title: str = "", trim: Optional[Dict[str, Any]] = None,
                framing: Optional[str] = None, energy: Optional[Dict[str, Sequence[float]]] = None, directed_spine: Optional[Sequence[Dict[str, Any]]] = None, layout: Optional[str] = None,
-               orientation: Optional[str] = None, board_ask: Optional[Ask] = None, motion: Any = None, look: Any = None, cutout: Any = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+               orientation: Optional[str] = None, board_ask: Optional[Ask] = None, motion: Any = None, look: Any = None, cutout: Any = None, dub: Optional[str] = None,
+               dub_ask: Optional[Ask] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """recording.json of each recording, in the order attached -> (the plan's own fields, info). `captions`: None (no subtitles), "source" (the language spoken) or a language of CAPTION_LANGUAGES.
     `note`: the note key Create already chose (kept unless the plan has a more important thing to say). `trim` (the typed edit intent: {mode: clean | highlights, target_s?, fillers?}): the recordings
     are CUT (engine/recording_cut.py: dead air and fillers, or the best parts) and joined; without it each is kept whole. `framing`: "fill" | "fit" | None (how a recording of another shape fills
@@ -580,6 +581,7 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
     if trim and cut["cuts"] == 0 and not (note_key and note_key != "whole_only"):
         note_key = "nothing_cut"                     # a cut was asked and there was nothing to take out (or no words to find it by): the recording is kept whole
     cues: List[Dict[str, Any]] = []
+    spoken_cues: List[Dict[str, Any]] = []           # R365: the cues in the spoken language (the dub translates these, whatever the subtitles say)
     want = captions if captions in CAPTION_LANGUAGES else ("source" if captions == "source" else None)
     writable = all(s["language"] in CAPTION_LANGUAGES or not s["language"] for s in srcs)   # can the spoken words be written with the fonts the renderer has? (an unknown language is taken as one it can write)
     can_translate = spoken not in ("", "mixed")
@@ -598,6 +600,7 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
             info["cue_errors"] = errs[:5]
             cues, note_key = [], "no_captions"
         else:
+            spoken_cues = [{"t0": c["t0"], "t1": c["t1"], "text": c["text"]} for c in cues]
             first = srcs[0]["language"]
             lang, origin = (spoken if spoken in CAPTION_LANGUAGES else (first if first in CAPTION_LANGUAGES and spoken == "mixed" else "")), "speech"
             out_cues = [{"t0": c["t0"], "t1": c["t1"], "text": c["text"], "words": c["words"]} for c in cues]
@@ -620,6 +623,17 @@ def build_many(recs: Sequence[Dict[str, Any]], *, captions: Optional[str] = "sou
                 cues = out_cues
             else:
                 cues = []
+    if dub:   # R365: a second-language voice (docs/DUBBING_R365.md): ONE more typed call, checked in code; any trouble = no dub layer, the person's own voice, and the caller returns the credits (info["dub_error"])
+        from . import recording_dub
+        try:
+            if not spoken_cues:
+                raise recording_dub.DubRejected("no_speech")
+            if not can_translate:
+                raise recording_dub.DubRejected("mixed_languages")
+            layers[recording_dub.LAYER] = recording_dub.plan_layer(spoken_cues, spoken, dub, spine_end(spine), dub_ask or ask, screen)
+            info["dub"] = {"language": dub, "segments": len(layers[recording_dub.LAYER]["segments"])}
+        except recording_dub.DubRejected as e:
+            info["dub_error"] = e.code
     cap_lang = (layers.get("captions") or {}).get("language")
     first_lang = srcs[0]["language"]
     language = cap_lang if cap_lang in CAPTION_LANGUAGES else (first_lang if first_lang in CAPTION_LANGUAGES else (locale if locale in CAPTION_LANGUAGES else "en"))
@@ -698,7 +712,7 @@ def validate(plan: Any) -> List[str]:
     if plan.get("beats") != []:
         errs.append("beats: a recording-led plan has none")
     layers = plan.get("layers")
-    if not isinstance(layers, dict) or set(layers) - {"captions", "split"}:   # R337: `split` (engine/recording_split.py)
+    if not isinstance(layers, dict) or set(layers) - {"captions", "split", "dub"}:   # R337: `split` (engine/recording_split.py); R365: `dub` (engine/recording_dub.py)
         return errs + ["layers"]
     cap = layers.get("captions")
     if cap is not None:
@@ -710,6 +724,9 @@ def validate(plan: Any) -> List[str]:
             errs += validate_cues(cap["cues"], spine, plan.get("aspect"), cap["from"])
     if bool(plan.get("captions")) != bool(cap):
         errs.append("captions: the switch does not say what the layers hold")
+    if "dub" in layers:
+        from . import recording_dub
+        errs += recording_dub.validate_layer(layers["dub"], at)
     from . import recording_split   # R337 hook
     errs += recording_split.validate(plan)
     return errs

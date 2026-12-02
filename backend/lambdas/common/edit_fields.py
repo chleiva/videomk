@@ -11,14 +11,21 @@ from common import edit_intent, edit_split, i18n
 
 CUTOUT_VALUES = ("off", "key", "person")
 LAYOUT_VALUES = ("auto", "split")
+KEYS = ("cutout", "layout", "dub")   # the typed top-level fields (R364; `dub` R365): every caller pops exactly these from the options
 
 
 class Invalid(ValueError):
     """A bad `cutout` or `layout` value (a 400 with the allowed values)."""
 
 
+def dub_languages() -> list:
+    """R365: the languages a second voice can be made in on this stage = the languages a video may be made in (`engine/voices.enabled()`, server setting VIDEO_LANGUAGES)."""
+    from common import look_choice
+    return list(look_choice.stage_languages())
+
+
 def parse(body: Any) -> Dict[str, str]:
-    """{"cutout": "key"|"person", "layout": "split"} for what the person chose; `off`, `auto` and absent leave the key out (so a request that chooses nothing is exactly today's). Raises `Invalid`."""
+    """{"cutout": "key"|"person", "layout": "split", "dub": "<language>"} for what the person chose; `off`, `auto` and absent leave the key out (so a request that chooses nothing is exactly today's). Raises `Invalid`."""
     out: Dict[str, str] = {}
     if not isinstance(body, dict):
         return out
@@ -30,6 +37,13 @@ def parse(body: Any) -> Dict[str, str]:
             raise Invalid(f"'{field}' must be one of: " + ", ".join(allowed))
         if raw != default:
             out[field] = raw
+    raw = body.get("dub")   # R365: `off`, null or absent = no choice; else a language code of the stage's video languages
+    if raw is not None:
+        langs = dub_languages()
+        if not isinstance(raw, str) or raw not in ["off"] + langs:
+            raise Invalid("'dub' must be one of: " + ", ".join(["off"] + langs))
+        if raw != "off":
+            out["dub"] = raw
     return out
 
 
@@ -49,6 +63,9 @@ def overlay(edit: Optional[Dict[str, Any]], choice: Dict[str, str], has_recordin
             e["cutout"] = choice["cutout"]
         else:
             note = edit_intent.NOTE_CUTOUT_NEEDS_SPLIT
+    if choice.get("dub"):   # R365: the second voice wins over the words' reading (its language replaces an inferred one); the recording stays the video
+        e["dub"] = {"language": choice["dub"]}
+        e["spine"] = "recording"
     return edit_intent.clean(e) if e else edit, note
 
 
@@ -61,6 +78,8 @@ def applied(choice: Dict[str, str], route: Optional[Dict[str, Any]]) -> Dict[str
         out["layout"] = "split"
     if choice.get("cutout") and edit_split.clean_cutout(route.get("cutout")) == choice["cutout"] and edit_split.is_split(route.get("layout")):
         out["cutout"] = choice["cutout"]
+    if choice.get("dub") and (route.get("dub") or {}).get("language") == choice["dub"]:   # only when the route really makes it (the stage knob `dub_enabled` is on)
+        out["dub"] = choice["dub"]
     return out
 
 
@@ -78,6 +97,17 @@ def capabilities(loc: str) -> Dict[str, Any]:
                    "options": [{"id": "key", "label": i18n.t("cap.cutout.key", loc), "note": i18n.t("cap.cutout.key_note", loc), "experimental": "key" in exp},
                                {"id": "person", "label": i18n.t("cap.cutout.person", loc), "note": i18n.t("cap.cutout.person_note", loc), "experimental": "person" in exp},
                                {"id": "off", "label": i18n.t("cap.cutout.off", loc), "note": i18n.t("cap.cutout.off_note", loc), "experimental": False}]},
+        "dub": dub_capability(loc),
         "layout": {"param": "layout", "default": "auto", "title": i18n.t("cap.layout.title", loc), "note": i18n.t("cap.layout.note", loc), "needs_recording": True,
                    "options": [{"id": v, "label": i18n.t(f"cap.layout.{v}", loc), "note": i18n.t(f"cap.layout.{v}_note", loc)} for v in LAYOUT_VALUES]},
     }
+
+
+def dub_capability(loc: str) -> Dict[str, Any]:
+    """R365: `capabilities.dub`: the languages of a second voice (titles in EN and ES), the Experimental flag, and whether the stage makes it at all (`available`: the knob `dub_enabled`)."""
+    from common import lang_names, plans
+    cfg = plans.config()
+    langs = dub_languages()
+    return {"param": "dub", "default": "off", "title": i18n.t("cap.dub.title", loc), "note": i18n.t("cap.dub.note", loc), "needs_recording": True,
+            "available": cfg.get("dub_enabled", plans.KNOBS["dub_enabled"][0]) is True, "experimental": cfg.get("dub_experimental", plans.KNOBS["dub_experimental"][0]) is True,
+            "languages": [{"id": c, "title": lang_names.ENGLISH_NAME.get(c, c), "title_es": lang_names.SPANISH_NAME.get(c, c), "label": (lang_names.SPANISH_NAME if loc.startswith("es") else lang_names.ENGLISH_NAME).get(c, c)} for c in langs]}

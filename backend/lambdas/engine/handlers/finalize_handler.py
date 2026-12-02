@@ -95,6 +95,16 @@ def _cutout_refund(video_id: str, user_id: str, tl: Dict[str, Any], segs: List[D
         logging.exception("CUTOUT_REFUND_FAILED video=%s", video_id)
 
 
+def _dub_cost(video_id: str, event: Dict[str, Any]) -> None:
+    """R365: the characters the audio step sent to Polly for the second voice (`render.audio.dub_chars`) are added to the video's own cost, once per result (`c_speech`). Never raises."""
+    try:
+        n = int(((event.get("render") or {}).get("audio") or {}).get("dub_chars") or 0)
+        if n > 0:
+            costs.add_cost(video_id, n * float(os.environ.get("TTS_POLLY_PER_CHAR_GENERATIVE", "0.00003")), part="speech")   # Polly generative list price, USD 30 per million characters
+    except Exception:   # noqa: BLE001 - bookkeeping never loses the video
+        logging.exception("DUB_COST_FAILED video=%s", video_id)
+
+
 def _billed(event: Dict[str, Any]) -> List[Any]:
     """[(what, gbs)] of the compute steps of this run that report their GB-seconds and are NOT render chunks (the chunks add their own, R199): (long watermarked videos) the probe, plan and mark steps."""
     out: List[Any] = []
@@ -117,6 +127,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     segs = sorted(event["render"]["segments"], key=lambda s: int(s["k"]))
     if rev == 1 and mode != "preview":
         _cutout_refund(video_id, user_id, tl, segs)
+        _dub_cost(video_id, event)
     if rev == 1 and mode != "preview":   # R199: the render chunks add their own compute to c_render as they finish (engine/costs, see render_chunk_handler); here the TOTAL cost is checked once more before the file is stitched and the console rows are refreshed
         costs.check_total(video_id, final=True)
         costs.add_render(video_id, sum(g for _, g in _billed(event)), token=costs.render_token(_billed(event)))   # the probe, plan and mark steps of a long watermarked video (the segments were added by their own chunks); once per result

@@ -517,7 +517,8 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
         "duration": round(duration, 6), "intro_s": 0.0, "outro_s": 0.0,
         "scenes": scenes, "chapters": [], "title": plan.get("title", ""),
         "recording": {"sources": sources, "spine": spine,
-                      "captions": {"language": str((caps or {}).get("language") or ""), "from": str((caps or {}).get("from") or ""), "pages": pages}},
+                      "captions": {"language": str((caps or {}).get("language") or ""), "from": str((caps or {}).get("from") or ""), "pages": pages},
+                      **({"dub": layers["dub"]} if isinstance(layers.get("dub"), dict) else {})},   # R365: the second voice (sound only: no picture chunk reads it, so no chunk hash changes)
         **({"note": str(plan["note"])} if plan.get("note") else {}),
         **({"watermark": wm} if wm else {}),
         **({"split": split["view"]} if split else {}),   # R337 hook
@@ -1005,7 +1006,7 @@ def mix_music(voice_wav: str, music_wav: str, music: Dict[str, Any], duration: f
 
 
 def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[str, Any]], str], lufs: Optional[float] = None, tmp: Optional[str] = None, music_wav: Optional[str] = None,
-               music: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+               music: Optional[Dict[str, Any]] = None, dub: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The sound of a recording-led video -> AAC (44.1 kHz stereo, 192 kbit/s: the final mix's own format). One continuous cut of the source along the spine, then the final mix's
     levelling (same loudness target and true peak, `media.loudness_filter`) applied as ONE constant gain when the measured numbers allow it, the same limiter, and nothing else: no
     narration, no music, no ducking, no fade where two render chunks meet. A source without sound gives silence of the right length. `source_of(source)` -> where ffmpeg reads it."""
@@ -1060,16 +1061,32 @@ def make_audio(tl: Dict[str, Any], out_path: str, *, source_of: Callable[[Dict[s
         else:
             info["input_lufs"] = round(measured["input_i"], 1)
         chain.append(f"alimiter=limit=0.95,atrim=0:{duration:.3f}")
-        if music_wav and music and duration >= 8.0 and info["levelled"] != "none":   # R333: the voice is levelled first; the bed is added under it and the voice is not touched again
+        dub_on = bool(dub and dub.get("wav") and info["levelled"] != "none")   # R365: the second voice (a track already placed on the timeline: engine/recording_dub), mixed over the levelled original, which is ducked under it
+        music_on = bool(music_wav and music and duration >= 8.0 and info["levelled"] != "none")
+        if dub_on or music_on:   # R333: the voice is levelled first; the bed is added under it and the voice is not touched again (R365: the new voice is added first, the bed goes under both)
             voice = os.path.join(work, "voice_levelled.wav")
             _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", mixed, "-af", ",".join(chain), "-c:a", "pcm_s16le", voice], 240, "recording audio level")
-            try:
-                got = mix_music(voice, music_wav, music, duration, lufs, out_path, aac)
-            except RuntimeError as e:   # no bed rather than a lost video
-                log.warning("RECORDING_MUSIC_FAILED %s", redact(e)[:300])
-                got = {"music": "failed"}
-            info.update(got)
-            if got.get("music") == "mixed":
+            if dub_on:
+                from . import recording_dub
+                dubbed = os.path.join(work, "voice_dub.wav")
+                try:
+                    recording_dub.mix(voice, str(dub["wav"]), dub.get("items") or [], duration, dubbed, media.ffmpeg_bin(), keep_original=dub.get("keep_original", True) is not False)
+                    voice = dubbed
+                    info["dub"] = "mixed"
+                except RuntimeError as e:   # the person's own voice rather than a lost video; the caller returns the dub's credits
+                    log.warning("RECORDING_DUB_MIX_FAILED %s", redact(e)[:300])
+                    info["dub"] = "failed"
+            if music_on:
+                try:
+                    got = mix_music(voice, music_wav, music, duration, lufs, out_path, aac)
+                except RuntimeError as e:   # no bed rather than a lost video
+                    log.warning("RECORDING_MUSIC_FAILED %s", redact(e)[:300])
+                    got = {"music": "failed"}
+                info.update(got)
+                if got.get("music") == "mixed":
+                    return info
+            if info.get("dub") == "mixed":   # the new voice without a bed (none asked, or it failed): the mix is levelled to the target once more and encoded
+                media.level_to_target(voice, out_path, lufs)
                 return info
         _ff([media.ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", mixed, "-af", ",".join(chain), *aac, out_path], 240, "recording audio level")
         return info
