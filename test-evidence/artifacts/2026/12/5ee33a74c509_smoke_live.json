@@ -1,0 +1,100 @@
+{
+ "laptop": {
+  "buttons": [
+   {
+    "t": "Continue with Apple",
+    "h": null
+   },
+   {
+    "t": "Continue with Google",
+    "h": null
+   },
+   {
+    "t": "Continue with email",
+    "h": null
+   }
+  ],
+  "hosts": [
+   "app.videomk.com",
+   "login.videomk.com"
+  ],
+  "consoleErrors": [],
+  "failedRequests": [
+   "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A net::ERR_FAILED",
+   "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A net::ERR_FAILED"
+  ],
+  "cspViolations": [],
+  "appleUrl": "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A%2F%2Fapp.videomk.com%2Fauth%2Fcallback&scope=openid+email+profile&state=X&code_challenge_method=S256&code_challenge=X&identity_provider=SignInWithApple",
+  "googleUrl": "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A%2F%2Fapp.videomk.com%2Fauth%2Fcallback&scope=openid+email+profile&state=X&code_challenge_method=S256&code_challenge=X&identity_provider=Google"
+ },
+ "iphone": {
+  "buttons": [
+   {
+    "t": "Continue with Apple",
+    "h": null
+   },
+   {
+    "t": "Continue with Google",
+    "h": null
+   },
+   {
+    "t": "Continue with email",
+    "h": null
+   }
+  ],
+  "hosts": [
+   "app.videomk.com",
+   "login.videomk.com"
+  ],
+  "consoleErrors": [],
+  "failedRequests": [
+   "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A net::ERR_FAILED",
+   "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A net::ERR_FAILED"
+  ],
+  "cspViolations": [],
+  "appleUrl": "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A%2F%2Fapp.videomk.com%2Fauth%2Fcallback&scope=openid+email+profile&state=X&code_challenge_method=S256&code_challenge=X&identity_provider=SignInWithApple",
+  "googleUrl": "https://login.videomk.com/oauth2/authorize?response_type=code&client_id=3cso41rg3c5sdsmirgis0e13a1&redirect_uri=https%3A%2F%2Fapp.videomk.com%2Fauth%2Fcallback&scope=openid+email+profile&state=X&code_challenge_method=S256&code_challenge=X&identity_provider=Google"
+ },
+ "routes": {
+  "/": {
+   "status": 200,
+   "final": "/signin"
+  },
+  "/auth/callback": {
+   "status": 200,
+   "final": "/signin"
+  },
+  "/generations": {
+   "status": 200,
+   "final": "/signin"
+  },
+  "/new": {
+   "status": 200,
+   "final": "/signin"
+  },
+  "/wallet": {
+   "status": 200,
+   "final": "/signin"
+  },
+  "/settings": {
+   "status": 200,
+   "final": "/signin"
+  },
+  "/delete-account": {
+   "status": 200,
+   "final": "/delete-account"
+  },
+  "/site.webmanifest": {
+   "status": 200,
+   "final": "/site.webmanifest"
+  },
+  "/favicon.svg": {
+   "status": 200,
+   "final": "/favicon.svg"
+  },
+  "/icon-192.png": {
+   "status": 200,
+   "final": "/icon-192.png"
+  }
+ }
+}
