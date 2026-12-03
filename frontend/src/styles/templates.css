@@ -5,7 +5,7 @@
 .tpl-start:focus-visible, .tpl-card:focus-visible, .tpl-back:focus-visible, .tpl-remove:focus-visible, .tpl-chg:focus-visible, .tpl-slot:focus-visible, .tpl-sug-use:focus-visible, .tpl-sug-no:focus-visible, .tpl-pause:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* ---- the gallery sheet */
-.tpl-sheet { padding: var(--space-4) var(--sheet-margin) var(--space-6); }
+.tpl-sheet { padding: var(--space-4) var(--sheet-margin) 0; }   /* the actions bar below carries the bottom space and the phone's inset */
 .tpl-body { min-width: 0; }
 .tpl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .tpl-card { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; min-height: var(--min-touch); padding: 0; text-align: left; color: var(--text); cursor: pointer; }
@@ -33,7 +33,9 @@
 .tpl-note { margin: var(--space-3) 0 0; font-size: var(--fs-footnote); color: var(--text-secondary); line-height: var(--lh-snug); }
 .tpl-example { color: var(--text); }
 .tpl-note.tpl-intro { margin: 0 0 var(--space-4); }
-.tpl-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-5); }
+/* R439: Use this template stays in view: the bar sticks to the bottom of the scrolling sheet (as the attach grid's bar does), over a solid surface, with the phone's bottom inset */
+.tpl-actions { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) calc(-1 * var(--sheet-margin)) 0; padding: var(--space-3) var(--sheet-margin) calc(var(--space-4) + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--outline); }
+@media (max-height: 36rem) { .tpl-actions { flex-direction: row-reverse; } .tpl-actions .btn { flex: 1 1 0; } }
 
 /* ---- the strip on Create: Started from ..., Remove, Change this */
 .tpl-strip { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-2); }

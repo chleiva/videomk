@@ -42,7 +42,7 @@
 .vs-fs > .label, .vs-fs > legend.label { margin: 0 0 var(--space-2); }
 .vs-note { margin: var(--space-2) 0 0; }
 .vs-value { color: var(--text-secondary); }
-.vs-tag { font-style: normal; font-size: 0.75em; color: var(--text-secondary); border: 1px solid currentColor; border-radius: 999px; padding: 0 0.45em; margin-inline-start: 0.35em; white-space: nowrap; } /* R392: the Experimental label */
+.vs-tag { font-style: normal; font-size: var(--fs-caption); color: var(--text-secondary); border: 1px solid currentColor; border-radius: 999px; padding: 0 0.45em; margin-inline-start: 0.35em; white-space: nowrap; } /* R392: the Experimental label */
 .vs-reset { margin-top: var(--space-3); }
 
 /* look tiles: reflow from five across to two per row with large text */
