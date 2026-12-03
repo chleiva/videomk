@@ -171,12 +171,13 @@ def test_the_knob_hides_the_items_when_off_and_lists_them_when_on():
         vc.load_index.cache_clear()
 
 
-def test_an_item_with_pending_vectors_scores_zero_and_is_never_a_text_match():
+def test_every_backdrop_has_its_two_search_vectors():
+    """Made with Cohere Embed v4 (Bedrock) by scripts/presenter_backdrops_r437_vectors.py: 1024 d each, so a topic finds a backdrop on QA (and never in production, where the knob hides the items)."""
     its = [it for it in vc.load_index(hidden=True)["items"] if it["id"] in {pid(b, s) for b, s in CASES}]
-    pending = [it for it in its if not it["vi"]]
-    assert len(its) == 20 and all(it["vi"] == [] and it["vt"] == [] for it in pending) or not pending   # vectors made (R437 step 6) or pending: either is a legal state
+    assert len(its) == 20
     for it in its:
-        assert (it["vi"] == []) == (it["vt"] == [])
+        assert len(it["vi"]) == 1024 and len(it["vt"]) == 1024 and "vectors" not in it
+        assert 0.5 < sum(x * x for x in it["vt"]) ** 0.5 < 2.0   # a real embedding, not zeros
 
 
 def test_the_knob_is_a_known_plan_knob_with_a_stage_default():

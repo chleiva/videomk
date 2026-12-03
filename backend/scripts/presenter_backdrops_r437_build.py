@@ -403,6 +403,7 @@ def register(prov: Dict[str, Any]) -> None:
     zones = json.load(open(ZONES))
     index = json.load(open(INDEX))
     mine = {p for p, r in prov["items"].items() if "_zone" in r}   # only what this run built (a run with --only leaves the other backdrops as they are)
+    had = {it["id"]: it for it in index["items"] if it["id"] in mine}   # an item that already has its search vectors (presenter_backdrops_r437_vectors.py) keeps them
     index["items"] = [it for it in index["items"] if it["id"] not in mine]
     for pid, rec in sorted(prov["items"].items()):
         if pid not in mine:
@@ -413,10 +414,16 @@ def register(prov: Dict[str, Any]) -> None:
         bid, shape = rec["backdrop"], rec["shape"]
         m = META[bid]
         a, b = (int(x) for x in shape.split(":"))
-        index["items"].append({
+        item = {
             "id": pid, "title": f"{m['title']} ({shape})", "category": "business", "mood": m["mood"], "tags": m["tags"], "topics": m["topics"], "aspects": [shape], "palette": m["palette"], "layers": 1,
             "svg_kb": int(round(rec["shipped"]["bytes"] / 1024.0)), "use_for": USE_FOR, "avoid_for": AVOID_FOR, "motion": [],
-            "knob": KNOB, "kind": "raster", "vectors": "pending"})   # hidden unless `presenter_backdrops_on`; the two search vectors are made when the owner approves (docs/PRESENTER_BACKDROPS_R437.md)
+            "knob": KNOB, "kind": "raster"}   # hidden unless `presenter_backdrops_on`; the two search vectors come from presenter_backdrops_r437_vectors.py (docs/PRESENTER_BACKDROPS_R437.md)
+        old = had.get(pid, {})
+        if "vi" in old and "vt" in old:
+            item["vi"], item["vt"] = old["vi"], old["vt"]
+        else:
+            item["vectors"] = "pending"
+        index["items"].append(item)
     zones["zones"] = dict(sorted(zones["zones"].items()))
     index["items"].sort(key=lambda it: it["id"])
     with open(ZONES, "w", encoding="utf-8") as f:
