@@ -189,8 +189,10 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             job = image_ondemand.begin(video_id=video_id, beat_id=str(beat["id"]), query=query, alt=props.get("alt", ""), narration=_context(beat), plan=plan,
                                        ctx=clip_ondemand.context(video_id), is_edit=cost_field != "cost_usd", beat_started=started)
         openverse_key = stock.optional_secret(stock.OPENVERSE_KEY_PARAM, get_secret_param)   # a registered Openverse application when the owner has stored one; without it the search is anonymous, as always
+        smithsonian_key = stock.optional_secret(stock.SMITHSONIAN_KEY_PARAM, get_secret_param) if ai_knobs.on("sourcing_v2_on") else ""   # R427 S6: the owner's free api.data.gov key for Smithsonian Open Access; without it that route is skipped (knob off: not even asked)
         result = stock.scout_reviewed(query, _context(beat), props.get("alt", ""), unsplash_key=unsplash_key, **({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {}),
-                                     **({"aspect": str((plan.get("frame") or {}).get("aspect") or "16:9")} if ai_knobs.on("sourcing_v2_on") else {}))   # R427: the waterfall needs the frame's shape (knob off: the call is what it was)
+                                     **({"aspect": str((plan.get("frame") or {}).get("aspect") or "16:9")} if ai_knobs.on("sourcing_v2_on") else {}),   # R427: the waterfall needs the frame's shape (knob off: the call is what it was)
+                                     **({"smithsonian_key": smithsonian_key} if smithsonian_key else {}))
         if result:
             costs.add_cost(video_id, float(result.get("review", {}).get("cost_usd", 0.0)), field=cost_field, part="stock")
             if result.get("candidates"):

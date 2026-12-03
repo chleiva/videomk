@@ -141,6 +141,7 @@ def openverse_auth(key: str, *, post: Optional[Callable[..., Any]] = None, now: 
 
 
 OPENVERSE_KEY_PARAM = "/videomk/openverse_api_key"     # optional SecureString "<client_id>:<client_secret>"; the beat function may already read /videomk/*_api_key
+SMITHSONIAN_KEY_PARAM = "/videomk/smithsonian_api_key"   # R427 S6: optional SecureString, a free api.data.gov key; covered by the beat function's existing read of /videomk/*_api_key
 _absent: Dict[str, float] = {}
 
 
@@ -457,12 +458,13 @@ def scout_reviewed(
     big: bool = False,
     openverse_key: str = "",
     aspect: str = "",
+    smithsonian_key: str = "",
 ) -> Optional[Dict[str, Any]]:
     """Find, review, download and normalise one photo. `big` (a 4K video) asks for and keeps a larger picture (assets.MAX_SIDE_4K). Never raises. Returns
     {jpeg, entry, credit, chosen, candidates, review:{reason,cost_usd,source}} or None when nothing suitable exists.
-    `aspect` (the video's, "9:16") is read only by the sourcing waterfall of R427 (knob `sourcing_v2_on`)."""
+    `aspect` (the video's, "9:16") and `smithsonian_key` are read only by the sourcing waterfall of R427 (knob `sourcing_v2_on`)."""
     if ai_knobs.on("sourcing_v2_on"):   # R427 (docs/SOURCING_V2_R427.md): the waterfall below; with the knob off nothing after this line differs from before
-        return scout_waterfall(query, narration, alt, unsplash_key=unsplash_key, fetch_json_fn=fetch_json_fn, fetch_bytes_fn=fetch_bytes_fn, review=review, big=big, openverse_key=openverse_key, aspect=aspect)
+        return scout_waterfall(query, narration, alt, unsplash_key=unsplash_key, fetch_json_fn=fetch_json_fn, fetch_bytes_fn=fetch_bytes_fn, review=review, big=big, openverse_key=openverse_key, aspect=aspect, smithsonian_key=smithsonian_key)
     kw = {**({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {})}   # the 720p/1080p anonymous calls stay exactly as they were
     try:
         cands = gather(query, unsplash_key=unsplash_key, fetch=fetch_json_fn, **kw)
@@ -545,12 +547,23 @@ def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool,
         return []
 
 
+def _archive_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any], smithsonian_key: str) -> List[Candidate]:
+    """Tier 2: public-domain archives (NASA, Library of Congress, Smithsonian Open Access; engine/archive_media.py, slice S6) for the scenes whose subject they know (space, science, history, culture);
+    an unrelated scene makes no request. Their licence is read from each record. Never raises."""
+    from . import archive_media
+    try:
+        return archive_media.candidates(query, alt, narration, aspect=aspect, big=big, smithsonian_key=smithsonian_key, fetch=fetch)
+    except Exception:   # noqa: BLE001
+        logging.exception("archive group failed for %r", query)
+        return []
+
+
 def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: str = "", fetch_json_fn: Callable[..., Any] = fetch_json, fetch_bytes_fn: Callable[..., bytes] = fetch_bytes,
-                    review: Optional[Callable[..., Tuple[Optional[int], str, float, List[int]]]] = review_photos, big: bool = False, openverse_key: str = "", aspect: str = "") -> Optional[Dict[str, Any]]:
+                    review: Optional[Callable[..., Tuple[Optional[int], str, float, List[int]]]] = review_photos, big: bool = False, openverse_key: str = "", aspect: str = "", smithsonian_key: str = "") -> Optional[Dict[str, Any]]:
     """The picture search of a beat, in the order of docs/MEDIA_SOURCING_FALLBACK_R422.md (the catalog came first, in the beat step): 1. Wikipedia and Wikimedia Commons by the named thing in the
     scene, 2. Openverse with relaxed filters and up to three query variants (engine/query_rewrite.py), the next variant only when the one before gave nothing the reviewer accepted, 3. the last-resort
     source. Every group is shown to the reviewer on its own, in that order; the first picture the reviewer accepts wins and is downloaded (only the one it chose: nothing nobody looked at is used).
-    At most WATERFALL_MAX_REVIEWS reviewer calls. Never raises. Same result shape as scout_reviewed."""
+    At most WATERFALL_MAX_REVIEWS reviewer calls (one more when an archive group was shown, S6). Never raises. Same result shape as scout_reviewed."""
     from . import query_rewrite
 
     try:
@@ -563,7 +576,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     relaxed = {"aspect": aspect, "by_sa": ai_knobs.on("sourcing_allow_by_sa")}
     pool: List[Candidate] = []
     seen: set = set()
-    state: Dict[str, Any] = {"spent": 0.0, "reviews": 0, "info": {"source": "first-result", "reason": "", "cost_usd": 0.0}, "failed": False, "rejected": False}
+    state: Dict[str, Any] = {"spent": 0.0, "reviews": 0, "info": {"source": "first-result", "reason": "", "cost_usd": 0.0}, "failed": False, "rejected": False, "cap": WATERFALL_MAX_REVIEWS}
 
     def remember(group: List[Candidate]) -> List[Candidate]:
         fresh = [c for c in group if candidate_key(c) not in seen]
@@ -579,7 +592,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
             return None
         order = list(range(len(group)))
         if review:
-            if state["reviews"] >= WATERFALL_MAX_REVIEWS:
+            if state["reviews"] >= state["cap"]:
                 return None
             state["reviews"] += 1
             try:
@@ -602,9 +615,12 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         for i in order:
             c = group[i]
             try:
-                jpeg, _ = assets.to_jpeg(fetch_full(c, fetch_bytes_fn), max_side=assets.max_side_for(big))
+                jpeg, size = assets.to_jpeg(fetch_full(c, fetch_bytes_fn), max_side=assets.max_side_for(big))
             except (FetchError, OSError, ValueError, Image.DecompressionBombError) as e:
                 logging.warning("photo download failed (%s) for %r: %s", candidate_key(c), query, type(e).__name__)
+                continue
+            if c.get("dims_unknown") and not relaxed_fits(size[0], size[1], frame_orientation(aspect)):   # an archive that does not tell the size (Library of Congress): the bar is applied to the picture itself
+                media_trace.note("review", search=False, out="too_small", via=name)
                 continue
             track_download(c, unsplash_key, fetch_json_fn)
             media_trace.note("review", search=False, out="picked", cands=len(pool), via=name)
@@ -625,10 +641,21 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     got = judge(remember(wiki), "wiki")
     if got:
         return done(got)
-    # 2. Openverse, relaxed, one variant after the other (the next only when the one before found nothing the reviewer accepted)
+    # 2. public-domain archives (NASA, Library of Congress, Smithsonian) for the subjects they know: one group, one review of its own on top of the cap (an unrelated scene has no archive group)
+    try:
+        archive = remember(_archive_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, smithsonian_key=smithsonian_key))
+    except Exception:   # noqa: BLE001
+        logging.exception("archive route crashed for %r", query)
+        archive = []
+    if archive:
+        state["cap"] = WATERFALL_MAX_REVIEWS + 1
+    got = judge(archive, "archive")
+    if got:
+        return done(got)
+    # 3. Openverse, relaxed, one variant after the other (the next only when the one before found nothing the reviewer accepted)
     ov_calls = 0
     for v in variants:
-        if ov_calls >= 3 or state["reviews"] >= WATERFALL_MAX_REVIEWS - 1:
+        if ov_calls >= 3 or state["reviews"] >= state["cap"] - 1:
             break
         ov_calls += 1
         try:
@@ -645,7 +672,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         got = judge(fresh, "openverse")
         if got:
             return done(got)
-    # 3. the last-resort source (its on-frame credit is tied to every display: only when nothing else suited)
+    # 4. the last-resort source (its on-frame credit is tied to every display: only when nothing else suited)
     last: List[Candidate] = []
     for v in variants[:2]:
         try:
@@ -656,7 +683,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
             media_trace.note("unsplash", cands=0, err=1)
         if last or not unsplash_key:
             break
-    state["reviews"] = min(state["reviews"], WATERFALL_MAX_REVIEWS - 1)   # the last-resort group always gets its review
+    state["reviews"] = min(state["reviews"], state["cap"] - 1)   # the last-resort group always gets its review
     got = judge(last, "unsplash")
     if got:
         return done(got)
