@@ -38,16 +38,16 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.065,
-      4.43
+      0.064,
+      4.17
      ],
      "before": [
-      0.582,
-      4.77
+      0.57,
+      4.5
      ],
      "box": [
-      1664,
-      1024,
+      1674,
+      1030,
       2048,
       1152
      ],
@@ -57,9 +57,9 @@
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 153441,
+    "bytes": 153283,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_16x9/bg.jpg",
-    "sha256": "6daf12ad14f911c7d4f4e358dfa5da5a35d2cd1500df3482b6db673499e903fa",
+    "sha256": "68591c56d62a42eaf5f7361acd895ba474ba10818a1bfce7ff808c0682403ac3",
     "size": [
      2048,
      1152
@@ -109,18 +109,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.266,
-      15.61
+      0.271,
+      15.37
      ],
      "before": [
-      2.542,
-      34.32
+      2.589,
+      33.93
      ],
      "box": [
-      7,
-      7,
-      500,
-      194
+      15,
+      15,
+      493,
+      187
      ],
      "sigma_px": 41.5
     },
@@ -128,9 +128,9 @@
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 140221,
+    "bytes": 139593,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_1x1/bg.jpg",
-    "sha256": "356a8b15b98acdc5252b179ec11a15cccfed484c349683d49e7e152b87a852b3",
+    "sha256": "e9797b56091f9bd6315f554993f0b5608d9164bf3614be53fc3683ca1e8aae87",
     "size": [
      1536,
      1536
@@ -180,18 +180,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.125,
-      13.73
+      0.126,
+      13.38
      ],
      "before": [
-      2.339,
-      35.71
+      2.332,
+      36.07
      ],
      "box": [
-      6,
-      0,
-      417,
-      172
+      13,
+      5,
+      411,
+      164
      ],
      "sigma_px": 116.6
     },
@@ -199,9 +199,9 @@
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 136880,
+    "bytes": 136616,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_4x5/bg.jpg",
-    "sha256": "6984ac50cd723df657e838028e799f94361890d7567152b27bd70ce953e844bf",
+    "sha256": "baddf22d1f798e2cfbb517a4ff49f1a82c10f4bd4265ea1d20d688a6d23c6b83",
     "size": [
      1280,
      1600
@@ -251,18 +251,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.388,
-      12.7
+      0.363,
+      10.93
      ],
      "before": [
-      2.175,
-      26.98
+      1.972,
+      24.48
      ],
      "box": [
-      5,
-      151,
-      375,
-      346
+      11,
+      162,
+      370,
+      335
      ],
      "sigma_px": 31.1
     },
@@ -270,9 +270,9 @@
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 156102,
+    "bytes": 155743,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_9x16/bg.jpg",
-    "sha256": "662d11e6e25480a2ae300a0e80641a3a21f8ff984ea0b8ccd64582fcb99ca6c8",
+    "sha256": "4994b3fc1a97e298cec0a2e75ea7f1f1005d4cbe103dc4405011107d1021a92d",
     "size": [
      1152,
      2048
@@ -322,16 +322,16 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.049,
-      3.88
+      0.05,
+      3.77
      ],
      "before": [
-      1.197,
-      4.7
+      1.188,
+      4.57
      ],
      "box": [
-      1664,
-      1024,
+      1674,
+      1030,
       2048,
       1152
      ],
@@ -341,9 +341,9 @@
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 120645,
+    "bytes": 120314,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_16x9/bg.jpg",
-    "sha256": "e302210c5951788ef1a0abf0989ef9fcb0571d0d30816f7af88f6040cd7f1ac3",
+    "sha256": "8154027fbe73e1f61ffe9d45291b98e4209a1e8a00505c0103928a11bb32b168",
     "size": [
      2048,
      1152
@@ -393,18 +393,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.103,
-      15.15
+      0.099,
+      13.91
      ],
      "before": [
-      1.627,
-      46.99
+      1.618,
+      47.55
      ],
      "box": [
-      7,
-      7,
-      500,
-      194
+      15,
+      15,
+      493,
+      187
      ],
      "sigma_px": 210.0
     },
@@ -412,9 +412,9 @@
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 128316,
+    "bytes": 127999,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_1x1/bg.jpg",
-    "sha256": "140afd97c492fcfe9ec6877383e6d98216e7ec0c5a830b9f863ce812e479b27b",
+    "sha256": "514f74fa82d8282685b6f33ac2b9d933075ece13393af52d047e4d162d9ebf91",
     "size": [
      1536,
      1536
@@ -464,18 +464,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.144,
-      14.08
+      0.145,
+      13.62
      ],
      "before": [
-      1.582,
-      40.4
+      1.637,
+      40.47
      ],
      "box": [
-      6,
-      0,
-      417,
-      172
+      13,
+      5,
+      411,
+      164
      ],
      "sigma_px": 116.6
     },
@@ -483,9 +483,9 @@
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 111002,
+    "bytes": 110853,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_4x5/bg.jpg",
-    "sha256": "4136aea02aac1c9da503af9f6f7fb9e9e88f87fcdc47fdec28cf0583df7dc6dc",
+    "sha256": "38de7473583785ac747698313aaad58fd141e5eafd20854c9b9fa042f2ed04ce",
     "size": [
      1280,
      1600
@@ -535,18 +535,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.133,
-      13.53
+      0.138,
+      13.6
      ],
      "before": [
-      2.698,
-      33.1
+      2.684,
+      32.57
      ],
      "box": [
-      5,
-      151,
-      375,
-      346
+      11,
+      162,
+      370,
+      335
      ],
      "sigma_px": 157.5
     },
@@ -554,9 +554,9 @@
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 149475,
+    "bytes": 149380,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_9x16/bg.jpg",
-    "sha256": "1f9668f1aea2e9089d74e45e45a813077d45fc6c2050cd578cd8dfee1a09d6e5",
+    "sha256": "5ff8786255d9ee9428721bca6826949840b60bcb336043b8ba3ec98552e7bac1",
     "size": [
      1152,
      2048
@@ -590,6 +590,10 @@
     "calm_blur_px_at_2048": 3.0,
     "exposure_gain_linear": 1.0,
     "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
     "hue_pull": 0.0,
     "hue_shift_ab": [
      0.0,
@@ -600,22 +604,22 @@
      -0.78,
      -2.84
     ],
-    "median_luminance_after": 0.6892,
+    "median_luminance_after": 0.6321,
     "median_luminance_before": 0.7045,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.121,
-      10.45
+      0.089,
+      6.61
      ],
      "before": [
-      0.618,
-      11.11
+      0.496,
+      7.04
      ],
      "box": [
-      1664,
-      1024,
+      1674,
+      1030,
       2048,
       1152
      ],
@@ -625,9 +629,9 @@
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 119565,
+    "bytes": 113612,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_16x9/bg.jpg",
-    "sha256": "62dc4475439862ba4fd8a6624bc08680ef72fdfa02273fc3d1307212b850c10f",
+    "sha256": "e646d4a1c5f46c6c00b58c65e1f69a2c5f18039e77e89bc96dafde7cc8636b7a",
     "size": [
      2048,
      1152
@@ -661,17 +665,21 @@
     "calm_blur_px_at_2048": 3.0,
     "exposure_gain_linear": 1.0,
     "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
     "hue_pull": 0.6,
     "hue_shift_ab": [
-     -0.21,
-     -0.34
+     -0.2,
+     -0.3
     ],
     "jpeg_quality": 90,
     "mean_ab_before": [
      -0.42,
      -2.24
     ],
-    "median_luminance_after": 0.683,
+    "median_luminance_after": 0.6296,
     "median_luminance_before": 0.6984,
     "seams_softened_at_rows": [
      [
@@ -682,28 +690,28 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.28,
-      15.74
+      0.316,
+      12.48
      ],
      "before": [
-      1.408,
-      30.52
+      1.202,
+      23.33
      ],
      "box": [
-      7,
-      7,
-      500,
-      194
+      15,
+      15,
+      493,
+      187
      ],
-     "sigma_px": 41.5
+     "sigma_px": 27.6
     },
     "y_max_board": 0.72
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 112521,
+    "bytes": 106010,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_1x1/bg.jpg",
-    "sha256": "1cc3af7791c613a9ce5fdd1ce01d64b447d067b7110235a921761f359f3e4991",
+    "sha256": "4e28c2c291b24f0f69838a362df590fb40a1eb845b965a724b9b57d139d1f14b",
     "size": [
      1536,
      1536
@@ -737,17 +745,21 @@
     "calm_blur_px_at_2048": 3.0,
     "exposure_gain_linear": 1.0,
     "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
     "hue_pull": 0.6,
     "hue_shift_ab": [
-     -0.22,
-     0.59
+     -0.21,
+     0.63
     ],
     "jpeg_quality": 90,
     "mean_ab_before": [
      -0.41,
      -3.78
     ],
-    "median_luminance_after": 0.6419,
+    "median_luminance_after": 0.6114,
     "median_luminance_before": 0.6565,
     "seams_softened_at_rows": [
      [
@@ -758,28 +770,28 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.342,
-      14.46
+      0.386,
+      12.66
      ],
      "before": [
-      1.412,
-      28.78
+      1.23,
+      22.08
      ],
      "box": [
-      6,
-      0,
-      417,
-      172
+      13,
+      5,
+      411,
+      164
      ],
-     "sigma_px": 34.6
+     "sigma_px": 23.0
     },
     "y_max_board": 0.72
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 102984,
+    "bytes": 97922,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_4x5/bg.jpg",
-    "sha256": "e71480bcd3e72a42e5ffac160c99e0977e373c1750225bdeead9e8225567ffe1",
+    "sha256": "5121d1149c98f5b1d80b958e20903831ecc9d25c66ebfa916bba6e03c1dab9af",
     "size": [
      1280,
      1600
@@ -813,17 +825,21 @@
     "calm_blur_px_at_2048": 3.0,
     "exposure_gain_linear": 1.0,
     "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
     "hue_pull": 0.6,
     "hue_shift_ab": [
-     -0.01,
-     -0.12
+     0.0,
+     -0.08
     ],
     "jpeg_quality": 90,
     "mean_ab_before": [
      -0.76,
      -2.6
     ],
-    "median_luminance_after": 0.6278,
+    "median_luminance_after": 0.6066,
     "median_luminance_before": 0.6371,
     "seams_softened_at_rows": [
      [
@@ -834,28 +850,28 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.204,
-      14.32
+      0.245,
+      14.24
      ],
      "before": [
-      1.441,
-      32.57
+      1.276,
+      25.78
      ],
      "box": [
-      5,
-      151,
-      375,
-      346
+      11,
+      162,
+      370,
+      335
      ],
-     "sigma_px": 70.0
+     "sigma_px": 31.1
     },
     "y_max_board": 0.72
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 137501,
+    "bytes": 132545,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_9x16/bg.jpg",
-    "sha256": "07cbb08b2f79f3fdc7d72cda040e880edf3975b32cdd34d6bf3f72f3773fbff1",
+    "sha256": "9ee2560139bf84a83a92127b26fbaa381dbecc2eaa88f9efd3196219e4f0e459",
     "size": [
      1152,
      2048
@@ -905,16 +921,16 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.068,
-      4.88
+      0.067,
+      4.84
      ],
      "before": [
-      0.485,
-      5.26
+      0.482,
+      5.24
      ],
      "box": [
-      1664,
-      1024,
+      1674,
+      1030,
       2048,
       1152
      ],
@@ -924,9 +940,9 @@
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 116229,
+    "bytes": 116228,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_16x9/bg.jpg",
-    "sha256": "dfc37fedb6bcadc92c8aff87b08a149c4e01382a259dcf1e28e835544ebce653",
+    "sha256": "fef5dfd4db2edac468573d8f5c43ef27c79dd5572b81bc6d82ef737f6d557510",
     "size": [
      2048,
      1152
@@ -981,18 +997,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.398,
-      14.36
+      0.407,
+      14.4
      ],
      "before": [
-      1.209,
-      20.55
+      1.238,
+      20.72
      ],
      "box": [
-      7,
-      7,
-      500,
-      194
+      15,
+      15,
+      493,
+      187
      ],
      "sigma_px": 18.4
     },
@@ -1000,9 +1016,9 @@
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 87384,
+    "bytes": 87341,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_1x1/bg.jpg",
-    "sha256": "12a8dcdfb135e607772c758231bfe4b1e7adca13bd320149c21e4c1e8113a8ca",
+    "sha256": "a893c2067b79b304166ce74e9ed4f34525ec502c53307d7f4c42e7bd0d339f1d",
     "size": [
      1536,
      1536
@@ -1052,18 +1068,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.303,
-      11.81
+      0.305,
+      11.68
      ],
      "before": [
-      2.36,
-      33.16
+      2.369,
+      33.17
      ],
      "box": [
-      6,
-      0,
-      417,
-      172
+      13,
+      5,
+      411,
+      164
      ],
      "sigma_px": 34.6
     },
@@ -1071,9 +1087,9 @@
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 101916,
+    "bytes": 101721,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_4x5/bg.jpg",
-    "sha256": "a7708f2ecfd3fc9170c2428a4f8e058e770e1665360d9c23abde292b828983cd",
+    "sha256": "556951b95bc10e32be30c3c2cce82f27386876b3d51a9d22dda297db19e5697b",
     "size": [
      1280,
      1600
@@ -1123,18 +1139,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.231,
-      9.4
+      0.232,
+      9.19
      ],
      "before": [
-      1.36,
-      20.83
+      1.394,
+      20.81
      ],
      "box": [
-      5,
-      151,
-      375,
-      346
+      11,
+      162,
+      370,
+      335
      ],
      "sigma_px": 31.1
     },
@@ -1142,9 +1158,9 @@
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 114986,
+    "bytes": 114912,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_9x16/bg.jpg",
-    "sha256": "19df0adbf2e3724cf693647902085f2444c4189fca7781e2a5611922e9672bbc",
+    "sha256": "b6a3fdcb16e76313fee987c7bae9a23311e505515176f6a0ac02bceb7d72d50d",
     "size": [
      1152,
      2048
@@ -1194,16 +1210,16 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.046,
-      1.86
+      0.047,
+      1.85
      ],
      "before": [
-      0.175,
-      2.12
+      0.177,
+      2.1
      ],
      "box": [
-      1664,
-      1024,
+      1674,
+      1030,
       2048,
       1152
      ],
@@ -1213,9 +1229,9 @@
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 68858,
+    "bytes": 68856,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_16x9/bg.jpg",
-    "sha256": "a63947cfd57c9156e8a984ba7060bced63d05e7b4d4f23e8eaf272a502dee1c1",
+    "sha256": "15f80808c71a2cda59a4a022161d699365118636361b864257f7dcf45091e590",
     "size": [
      2048,
      1152
@@ -1265,28 +1281,28 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.167,
-      14.11
+      0.226,
+      15.25
      ],
      "before": [
-      0.72,
-      25.02
+      0.737,
+      24.48
      ],
      "box": [
-      7,
-      7,
-      500,
-      194
+      15,
+      15,
+      493,
+      187
      ],
-     "sigma_px": 62.2
+     "sigma_px": 41.5
     },
     "y_max_board": 0.72
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 68040,
+    "bytes": 68131,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_1x1/bg.jpg",
-    "sha256": "3bbf5d5cd651656860a1b72144434eeef8cb9b18cd0712e58fd2455ffc0772ad",
+    "sha256": "758d2e5aff1a7a29edb47bcbdd9cfab152dba9d967209c37b9cf853212c3da00",
     "size": [
      1536,
      1536
@@ -1337,17 +1353,17 @@
     "watermark_patch": {
      "after": [
       0.293,
-      14.73
+      14.14
      ],
      "before": [
-      0.82,
-      19.38
+      0.824,
+      19.01
      ],
      "box": [
-      6,
-      0,
-      417,
-      172
+      13,
+      5,
+      411,
+      164
      ],
      "sigma_px": 15.4
     },
@@ -1355,9 +1371,9 @@
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 55598,
+    "bytes": 55630,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_4x5/bg.jpg",
-    "sha256": "111fa58db6262b60479a6cd56ec36a484c6da2b78fa94e06fd1dc368f31b84f6",
+    "sha256": "3497d230749209e9f2a49c9d7b1be64fb9fc67b24c33230e79e2390abc972bf2",
     "size": [
      1280,
      1600
@@ -1407,18 +1423,18 @@
     "vignette": 0.06,
     "watermark_patch": {
      "after": [
-      0.366,
-      14.45
+      0.359,
+      13.82
      ],
      "before": [
-      1.241,
-      24.28
+      1.237,
+      23.6
      ],
      "box": [
-      5,
-      151,
-      375,
-      346
+      11,
+      162,
+      370,
+      335
      ],
      "sigma_px": 31.1
     },
@@ -1426,9 +1442,9 @@
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 69041,
+    "bytes": 69006,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_9x16/bg.jpg",
-    "sha256": "6278c9821d927ecae7a6dbc87edfe65f96e9b3b6bd8358a9908680ff02c9934e",
+    "sha256": "9906759b7ad1ac051bf3b8612a03cde01224ed63e41668e1cbed6dc896e5586b",
     "size": [
      1152,
      2048

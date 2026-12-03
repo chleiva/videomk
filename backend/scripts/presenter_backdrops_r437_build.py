@@ -52,7 +52,7 @@ JPEG_QUALITY = 90
 META: Dict[str, Dict[str, Any]] = {
     "office_bright": {"title": "Bright open office", "tags": ["office", "open plan", "bright", "business", "modern", "plants", "presenter"], "mood": "bright", "calm": 2.5,
                       "topics": "business, work, productivity, tech, marketing, education, explainer", "palette": ["#e9e4dd", "#cfc7bd", "#9db98a", "#b5cfd8", "#d8b98b"]},
-    "meeting_glass": {"title": "Glass meeting room with city skyline", "tags": ["meeting room", "glass", "city skyline", "business", "corporate", "modern", "presenter"], "mood": "professional", "calm": 3.0,
+    "meeting_glass": {"title": "Glass meeting room with city skyline", "tags": ["meeting room", "glass", "city skyline", "business", "corporate", "modern", "presenter"], "mood": "professional", "calm": 3.0, "knee": (0.60, 0.45),
                       "topics": "business, finance, strategy, leadership, news, corporate, explainer", "palette": ["#d5dce6", "#b9c4d2", "#8fa3b8", "#e8e6e1", "#c9b79c"]},
     "home_office_cosy": {"title": "Cosy home office", "tags": ["home office", "bookshelf", "plant", "cosy", "warm", "lifestyle", "presenter"], "mood": "warm", "calm": 3.0,
                          "topics": "lifestyle, wellness, remote work, learning, books, personal finance, advice, explainer", "palette": ["#f1e3d0", "#d9a867", "#9fb28b", "#c9714f", "#e9d2b1"]},
@@ -180,7 +180,7 @@ def smooth_mask(w: int, h: int) -> np.ndarray:
     return (ramp(xs, x0, x1)[None, :] * ramp(ys, y0, y1)[:, None]).astype(np.float32)
 
 
-def grade(rgb: np.ndarray, calm_sigma: float, hue_ref: Optional[Tuple[float, float]]) -> Tuple[np.ndarray, Dict[str, Any]]:
+def grade(rgb: np.ndarray, calm_sigma: float, hue_ref: Optional[Tuple[float, float]], knee: Optional[Tuple[float, float]] = None) -> Tuple[np.ndarray, Dict[str, Any]]:
     h, w = rgb.shape[:2]
     scale = w / 2048.0
     info: Dict[str, Any] = {}
@@ -208,6 +208,11 @@ def grade(rgb: np.ndarray, calm_sigma: float, hue_ref: Optional[Tuple[float, flo
     info["median_luminance_before"] = round(y_mid, 4)
     info["exposure_gain_linear"] = round(k, 4)
     lin = srgb_to_lin(a) * k
+    if knee:   # highlight roll-off (the glass room: a bright sky behind the board would leave the paper almost no edge): luminance above `knee` keeps `slope` of its excess, hue kept
+        yl = 0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]
+        y2 = np.where(yl > knee[0], knee[0] + (yl - knee[0]) * knee[1], yl)
+        lin = lin * (y2 / np.maximum(yl, 1e-6))[..., None]
+        info["highlight_knee"] = list(knee)
     a = lin_to_srgb(lin)
     # vignette
     ys, xs = (np.arange(h) + 0.5) / h - 0.5, (np.arange(w) + 0.5) / w - 0.5
@@ -226,8 +231,8 @@ def mean_ab(rgb: np.ndarray) -> Tuple[float, float]:
 
 
 # ----------------------------------------------------------------------------- the calm patch under the watermark
-WM_MARGIN = 0.03           # share of the picture's width and height added around the pinned lockup rectangle (push-in 1.03 at the end and the pan move the picture under the mark)
-WM_FEATHER = 0.012         # share of the width: the soft edge of the patch
+WM_MARGIN = 0.025          # share of the picture's width and height added around the pinned lockup rectangle (push-in 1.03 at the end and the pan move the picture under the mark)
+WM_FEATHER = 0.04         # share of the width: the soft edge of the patch
 WM_GRAD_MAX, WM_STD_MAX = 0.5, 19.0
 WM_GRAD_TARGET, WM_STD_TARGET = 0.42, 16.0   # the build aims under these so the pinned limits keep a margin after the JPEG
 
@@ -340,7 +345,7 @@ def build(src: str, only: Optional[List[str]] = None, review: Optional[str] = No
             seams = refine_seams(rgb, sel[bid][shape].get("seams", []))
             rgb = soften_seams(rgb, seams)
             ref = refs.get(bid)
-            out, info = grade(rgb, META[bid]["calm"], ref)
+            out, info = grade(rgb, META[bid]["calm"], ref, META[bid].get("knee"))
             if shape == "16:9":
                 refs[bid] = mean_ab(out)
             out, wm = calm_patch(out, shape)
