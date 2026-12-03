@@ -17,7 +17,21 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if video_id:
         set_attributes(video_id, {"edit_state": "FAILED", "edit_error": str(err.get("Error") or "UNKNOWN")[:120]}, remove=list(edit_progress.ATTRS))
         _give_back(video_id, event.get("rev"))
+        give_back_fix(video_id, event.get("rev"))
     return {"status": "EDIT_FAILED", "video_id": video_id}
+
+
+def give_back_fix(video_id: str, rev: Any) -> bool:
+    """R406: a word fix whose render failed does not use up one of the video's free fixes: the count goes back by one, once (the row's `fix_word_rev` is the armed marker of THAT revision, removed by the same conditional write). Never raises."""
+    try:
+        if rev is None:
+            return False
+        boto3.resource("dynamodb").Table(os.environ.get("VIDEOS_TABLE", "Videos")).update_item(
+            Key={"video_id": video_id}, UpdateExpression="SET fix_word_n = fix_word_n - :one REMOVE fix_word_rev",
+            ConditionExpression="fix_word_rev = :rev AND fix_word_n > :zero", ExpressionAttributeValues={":one": 1, ":rev": int(rev), ":zero": 0})
+        return True
+    except Exception:   # noqa: BLE001 - ConditionalCheckFailed: not a fix, already given back, or another revision
+        return False
 
 
 def _give_back(video_id: str, rev: Any) -> None:

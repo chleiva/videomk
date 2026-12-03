@@ -150,6 +150,7 @@ KNOBS: Dict[str, tuple] = {
     "edit_cap_share": (0.6, "float", 0.0, 100.0),                  # R264: the scenes line of an edit never costs more than this share of making a NEW video of the same length (a look change re-renders everything: it must not cost more than a new video)
     "edit_voice_credits": (0.5, "float", 0.0, 1000.0),           # R264: per scene whose voice only changed (same words and picture: speech only, no new render)
     "edit_min_credits": (10.0, "float", 0.0, 10000.0),           # R264: the least a chargeable edit costs, reference credits (10 = 1 of today's credits)
+    "fix_word_free_per_video": (3, "int", 0, 50),                # R406: "a word or name is wrong" (docs/FIX_A_WORD_R406.md): this many fixes per video are free (the real cost of one is a few cents of render, plus a cent of voice for a spoken line); later ones pay the usual edit price with the minimum. An undo is always free
     "edit_words_per_s": (0.0, "float", 0.0, 10.0),               # R264: 0 = the speech estimator of the engine (engine/length.py); a number overrides it (words a second) for the added-length part
     "edit_free_growth_pct": (25, "int", 0, 1000),                # R264: while edits are free: the video may grow to the original plus this percent
     "edit_max_multiple": (2.0, "float", 1.0, 20.0),              # R264: while edits are paid: the video may grow to this multiple of the original (never above the plan's maximum)

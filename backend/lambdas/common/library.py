@@ -947,6 +947,17 @@ def set_prefs(user: str, organize: Any) -> Dict[str, Any]:
     return prefs(user)
 
 
+def prefs_view(user: str) -> Dict[str, Any]:
+    """`prefs` plus the person's saved spellings (R406, common/my_spellings.py): what the library answer and the prefs call show. A store problem shows none."""
+    out = prefs(user)
+    try:
+        from common import my_spellings
+        out["spellings"] = my_spellings.listing(user)
+    except Exception:   # noqa: BLE001
+        out["spellings"] = []
+    return out
+
+
 def summary(user: str) -> Dict[str, Any]:
     lim, st, fa = limits(user), stats(user), facets(user)
     places = sorted(({"name": n, "country": n.rsplit(",", 1)[1].strip() if "," in n else n, "count": c} for n, c in fa["p"].items()), key=lambda p: -p["count"])[:30]
@@ -955,4 +966,4 @@ def summary(user: str) -> Dict[str, Any]:
     return {"plan": lim["plan"], "limit_bytes": lim["limit_bytes"], "used_bytes": st["used"], "read_only": st["used"] > lim["limit_bytes"], "count": st["n"],   # `count` = photos (apps built before videos)
             "counts": {"photo": st["n"], "video": st["nv"], "all": st["n"] + st["nv"]}, "videos": library_video.caps(user, st), "can_upgrade": os.environ.get("LIBRARY_CAN_UPGRADE") == "1",
             "years": [{"year": int(y), "count": c} for y, c in sorted(fa["y"].items(), reverse=True)], "places": places,
-            "countries": [{"name": n, "count": c} for n, c in sorted(fa["c"].items(), key=lambda kv: -kv[1])[:30]], "collections": collections(user), "prefs": prefs(user)}
+            "countries": [{"name": n, "count": c} for n, c in sorted(fa["c"].items(), key=lambda kv: -kv[1])[:30]], "collections": collections(user), "prefs": prefs(user), "spellings": prefs_view(user)["spellings"]}

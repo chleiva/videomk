@@ -752,6 +752,10 @@ class BackendStack(Stack):
         if media is not None:   # the check also reads what a library video shows (stored on the item: lines and summary), so the questions fit it
             media.table.grant_read_data(intake.brief_fn)
             intake.brief_fn.add_environment("MEDIA_TABLE", media.table.table_name)
+            # R406 ("Remember this spelling", common/my_spellings.py): the editor's apply function saves the person's own wrong -> right pair as one row of their partition (`sk = "vocab"`) of the library table, only when the
+            # toggle was on. One variable and one statement (Get, Put and Delete of a single item: no Query, no Scan) on the EXISTING function's role: no new resource (docs/FIX_A_WORD_R406.md).
+            v2.editor_apply_fn.add_environment("MEDIA_TABLE", media.table.table_name)
+            v2.editor_apply_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"], resources=[media.table.table_arn]))
         # The request check and the launcher know the looks of this stage (common/looks.py): the same switches as capabilities and the engine, so the check never claims
         # the product "cannot make cartoons" and a look wish that is adapted gets its note. Environment variables on existing functions only: no new resource.
         for ctx_key, env_key in (("vectorScenes", "VECTOR_SCENES"), ("bgAnimated", "BG_ANIMATED"), ("bgLoops", "BG_LOOPS"), ("whiteboard", "WHITEBOARD"), ("presenters", "PRESENTERS")):

@@ -316,6 +316,7 @@ def _keep_recording(user: str, video_id: str, e: Dict[str, Any], n: int = 1, pro
         key = raw.original_key(user, e["id"], str(item.get("ext") or "mp4"))
         header = (row.get("digest") or {}).get("header") or {}
         words, fixes = glossary_words(words, prompt, hint_sources)   # R380: plus per-video hints (typed prompt/title/saved terms), every correction logged in recording.json `stt_fixes`.  R370: near-homophones of a brand word the person wrote (Cloud for Claude): free, deterministic; the board's `say` words follow the corrected word
+        words, fixes = _apply_saved_spellings(user, words, fixes)   # R406: the person's own saved wrong -> right pairs (common/my_spellings.py), only when they turned "Remember this spelling" on
         doc = U.recording_doc(e["id"], item, lib.bucket(), key, words, digest_id=e["digest"], gist=str(header.get("gist") or ""))
         if fixes:
             doc["stt_fixes"] = fixes[:200]   # R380: [{i, t, original, replacement, reason}] so the change can be shown and undone (the original word is kept here)
@@ -343,11 +344,33 @@ def glossary_words(words: Any, prompt: str, hint_sources: Any = ()) -> Tuple[Any
         return words, []
 
 
+def _apply_saved_spellings(user: str, words: Any, fixes: list) -> Tuple[Any, list]:
+    """R406: the words with the person's saved spellings applied (exact whole-word, accent- and case-insensitive); each change is added to `fixes` with reason "saved". Never raises: unchanged on any problem."""
+    try:
+        from common import my_spellings
+        from engine import fix_word
+        pairs = my_spellings.pairs(user)
+        if not pairs or not isinstance(words, dict):
+            return words, fixes
+        words, more = fix_word.replace_words_doc(words, pairs)
+        return words, list(fixes) + more
+    except Exception:   # noqa: BLE001
+        return words, fixes
+
+
 def _hint_sources(state: Dict[str, Any], video_id: str) -> list:
     """R380: the other text the person gave for this video (title; a document's text is not available at this step, saved terms have no store yet). Never raises."""
     try:
         t = state.get("title")
-        return [("title", str(t))] if t else []
+        out = [("title", str(t))] if t else []
+        try:   # R406: the person's saved spellings are hint terms too (weak: kind "saved")
+            from common import my_spellings
+            saved = my_spellings.saved_text(state.get("user_id")) if state.get("user_id") else ""
+            if saved:
+                out.append(("saved", saved))
+        except Exception:   # noqa: BLE001
+            pass
+        return out
     except Exception:   # noqa: BLE001
         return []
 

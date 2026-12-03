@@ -218,6 +218,9 @@ def edit_price(facts: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> D
     c = plans.config() if cfg is None else cfg
     scale = max(1, int(k["credit_scale"]))
     factor = scale / float(REFERENCE_SCALE)
+    fw = facts.get("fix_word") if isinstance(facts.get("fix_word"), dict) else None   # R406 (docs/FIX_A_WORD_R406.md): fix a word. The first `fix_word_free_per_video` fixes of a video and every undo cost nothing (the real cost is cents); later fixes pay the usual price of what they make again, at least the minimum
+    if fw and (fw.get("undo") or int(fw.get("done") or 0) < max(0, int(c.get("fix_word_free_per_video", 3)))):
+        return {"credits": 0, "lines": [], "rounding": 0.0, "total": 0, "chargeable": False, "rates_version": rates_version(k)}
     four_k = bool(facts.get("four_k")) or str(facts.get("resolution") or "").lower() in ("2160p", "4k")
     mult = _f(k, "credits_4k_multiplier") if four_k else 1.0
     n_remade = max(0, int(facts.get("scenes_remade") or 0))   # an ADDED scene pays by its length below, not twice
@@ -241,7 +244,7 @@ def edit_price(facts: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> D
     length_units = math.ceil(added_s - EPS) * rate_s if added_s > EPS else 0.0
     voice_units = n_voice * voice_rate
     raw = scenes_units + voice_units + length_units
-    chargeable = raw > EPS
+    chargeable = raw > EPS or bool(fw)
     lines: List[Dict[str, Any]] = []
     if not chargeable:
         return {"credits": 0, "lines": [], "rounding": 0.0, "total": 0, "chargeable": False, "rates_version": rates_version(k)}

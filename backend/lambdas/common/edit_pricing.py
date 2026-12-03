@@ -73,7 +73,7 @@ def limits(user: str, facts: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, A
 
 
 def _fact_key(facts: Dict[str, Any]) -> str:
-    keep = {k: facts.get(k) for k in ("scenes_remade", "scenes_voice", "scenes_added", "look_all", "added_s", "scenes_total", "resolution")}
+    keep = {k: facts.get(k) for k in ("scenes_remade", "scenes_voice", "scenes_added", "look_all", "added_s", "scenes_total", "resolution", "fix_word")}   # (R406: a fix's token binds to how many fixes the video already has)
     return json.dumps(keep, sort_keys=True, separators=(",", ":"), default=str)[:200]
 
 
@@ -88,6 +88,11 @@ def quote(user: str, event: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, An
     if lim["rule_on"] and now_s > lim["allowed_s"] + 0.5 and now_s > published_s + 1.0:
         key = "edit.too_long_plan" if lim["by"] == "plan" else "edit.too_long_growth"
         return {**out, "ok": False, "code": "edit_too_long", "key": key, "params": {"now": int(round(now_s)), "allowed": int(lim["allowed_s"])}}
+    fw = facts.get("fix_word")
+    if isinstance(fw, dict):   # R406: the sheet says whether this fix is free and how many free ones are left on the video
+        free_n, done = max(0, int(cfg.get("fix_word_free_per_video", 3))), max(0, int(_f(fw.get("done"))))
+        undo = bool(fw.get("undo"))
+        out["fix_word"] = {"free": undo or done < free_n or not cfg.get("edit_pricing_on"), "free_per_video": free_n, "done": done, "free_left": max(0, free_n - done - (0 if undo else 1))}
     if cfg.get("edit_pricing_on") and str(event.get("mode") or "final") == "final":
         p = pricing.edit_price(facts, cfg)
         out.update({k: p[k] for k in ("credits", "lines", "rounding", "total", "chargeable", "rates_version")})

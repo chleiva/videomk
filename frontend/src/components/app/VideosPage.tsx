@@ -11,6 +11,7 @@ import { AiConsentHost } from "./AiConsent";
 import { aiConsentRefused, requestAiConsent } from "../../lib/aiConsentApi";
 import { APP_PATHS, appUrl } from "../../lib/links";
 import FilmStrip from "./FilmStrip";
+import FixWordSheet from "./FixWordSheet";
 import { agoParts, cardChips, cardTitle, editAndSendUrl, failedCardModel, filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
 import type { CardChip, ResumeOutcome, RetryOutcome, TaskItem } from "../../lib/videos";
 import { promptFor } from "../../lib/prompts";
@@ -64,7 +65,7 @@ function MakingBanner({ v, sceneThumbs, onCancel }: { v: TaskItem; sceneThumbs: 
   );
 }
 
-function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete }: { v: TaskItem; thumb?: string; onCopied: () => void; onRetry: (id: string) => Promise<void>; onResume: (id: string) => Promise<void>; onRemove: (id: string) => Promise<void>; onDelete: (id: string) => void }) {
+function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete, onFixWord }: { v: TaskItem; thumb?: string; onCopied: () => void; onRetry: (id: string) => Promise<void>; onResume: (id: string) => Promise<void>; onRemove: (id: string) => Promise<void>; onDelete: (id: string) => void; onFixWord: (id: string) => void }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState<"retry" | "resume" | "remove" | null>(null);
   const act = async (what: "retry" | "resume" | "remove") => { if (busy) return; setBusy(what); try { await (what === "retry" ? onRetry(v.id) : what === "resume" ? onResume(v.id) : onRemove(v.id)); } finally { setBusy(null); } };
@@ -76,6 +77,7 @@ function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete }: { v
   const watch = `${APP_PATHS.watch}?id=${encodeURIComponent(v.id)}`;
   const items = [
     ...(v.editable && v.status === "complete" ? [{ id: "edit", label: t("gen.edit"), href: `${APP_PATHS.edit}?id=${encodeURIComponent(v.id)}` }] : []),
+    ...(v.can_fix_word && v.status === "complete" ? [{ id: "fix_word", label: t("fix.menu") }] : []),   // R406
     ...(v.status === "complete" ? [{ id: "copy", label: t("gen.copy_link") }] : []),
     ...(v.status === "complete" && v.download_url ? [{ id: "download", label: t("gen.download"), href: v.download_url }] : []),
     ...(v.status === "complete" ? [{ id: "delete", label: t("gen.delete"), danger: true }] : []),
@@ -108,7 +110,7 @@ function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete }: { v
           <p className="vtile-meta">{[ago(v.created_at, t), v.aspect || "16:9"].filter(Boolean).join(" · ")}</p>
         </a>
       )}
-      {items.length > 0 && <Menu className="vtile-menu" triggerClass="icon-btn vtile-more" label={t("gen.more")} trigger={<Icon name="dots" size={20} />} items={items} align="end" onPick={(id) => { if (id === "copy") void copy(); else if (id === "delete") onDelete(v.id); }} />}
+      {items.length > 0 && <Menu className="vtile-menu" triggerClass="icon-btn vtile-more" label={t("gen.more")} trigger={<Icon name="dots" size={20} />} items={items} align="end" onPick={(id) => { if (id === "copy") void copy(); else if (id === "fix_word") onFixWord(v.id); else if (id === "delete") onDelete(v.id); }} />}
     </article>
   );
 }
@@ -116,6 +118,7 @@ function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete }: { v
 export default function VideosPage() {
   const { t } = useLocale();
   const { items, thumbs, sceneThumbs, state, reload, retry, resume, remove, cancel, hide, unhide, destroy } = useVideos();
+  const [fixing, setFixing] = useState<string | null>(null);                               // R406: the video whose "A word or name is wrong" sheet is open
   const [stopping, setStopping] = useState<{ v: TaskItem; busy: boolean } | null>(null);   // "Stop making this video?"
   const pending = useRef<{ id: string; timer: number } | null>(null);                      // the video waiting out its Undo time
   const [q, setQ] = useState("");
@@ -190,7 +193,7 @@ export default function VideosPage() {
       <>
         {showMaking && making.map((m) => <MakingBanner key={m.id} v={m} sceneThumbs={sceneThumbs} onCancel={(v) => setStopping({ v, busy: false })} />)}
         <div className="vgrid">
-          {rest.map((v) => <Card key={v.id} v={v} thumb={thumbs[v.id]} onCopied={() => toast.show(t("gen.link_copied"))} onRetry={onRetry} onResume={onResume} onRemove={onRemove} onDelete={onDelete} />)}
+          {rest.map((v) => <Card key={v.id} v={v} thumb={thumbs[v.id]} onCopied={() => toast.show(t("gen.link_copied"))} onRetry={onRetry} onResume={onResume} onRemove={onRemove} onDelete={onDelete} onFixWord={setFixing} />)}
         </div>
         {q.trim() && rest.length === 0 && <p className="muted vempty" role="status">{t("gen.search_none", { q: q.trim() })}</p>}
       </>
@@ -207,6 +210,7 @@ export default function VideosPage() {
         </div>
       </header>
       {body}
+      {fixing && <FixWordSheet videoId={fixing} onClose={() => setFixing(null)} onStarted={() => void reload()} />}
       {stopping && <Dialog title={t("making.cancel_title")} confirmLabel={t("making.cancel_stop")} cancelLabel={t("making.cancel_keep")} danger busy={stopping.busy} onConfirm={() => void stop()} onCancel={() => { if (!stopping.busy) setStopping(null); }}>{t("making.cancel_body")}</Dialog>}
       {toast.node}
       <AiConsentHost />

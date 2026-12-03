@@ -299,6 +299,14 @@ export async function organizeApply(mode: "auto" | "single", since?: string, nam
 }
 export async function setOrganizePref(organize: "ask" | "always" | "never"): Promise<boolean> { return (await call("/prefs", { body: { organize } })).ok; }
 
+/** R406: the spellings the person asked us to remember ("Remember this spelling for my future videos"): listed in the summary, deleted one by one or all at once through the prefs call. */
+export async function getSpellings(): Promise<{ wrong: string; right: string }[]> {
+  const r = await call("/summary");
+  return r.ok && Array.isArray(r.body?.spellings) ? r.body.spellings.filter((x: any) => typeof x?.wrong === "string" && typeof x?.right === "string") : [];
+}
+export async function removeSpelling(wrong: string): Promise<boolean> { return (await call("/prefs", { body: { spellings: { remove: wrong } } })).ok; }
+export async function clearSpellings(): Promise<boolean> { return (await call("/prefs", { body: { spellings: { clear: true } } })).ok; }
+
 /** Step 1 of an upload: slots for up to 100 photos (size and sha256 of the exact bytes that will be uploaded). */
 export async function requestLibrarySlots(items: { size: number; sha256: string; taken?: string; lat?: number; lon?: number }[]): Promise<{ ok: true; slots: UploadSlot[] } | { ok: false; kind: "storage_full" | "rate" | "error"; retryAfter?: number }> {
   const r = await call("/uploads", { body: { items } });
