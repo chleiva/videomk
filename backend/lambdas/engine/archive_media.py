@@ -227,7 +227,7 @@ def nasa_rights(data: Dict[str, Any]) -> Tuple[Optional[str], str]:
             continue
         return None, "third_party"
     credit = "/".join(dict.fromkeys(toks))[:80]
-    return credit, ""
+    return (credit if has_unit else "NASA/" + credit), ""   # an expedition number alone ("ISS67") is credited as NASA's
 
 
 def _nasa_links(item: Dict[str, Any]) -> List[Dict[str, Any]]:

@@ -87,7 +87,7 @@ def nitem(nid="PIA00001", title="A view of Mars", desc="A view of Mars from orbi
     ({"creator": "NASA/JPL"}, "NASA/JPL", ""),
     ({"creator": "NASA/JPL-Caltech"}, "NASA/JPL-Caltech", ""),
     ({"photographer": "NASA/Ben Smegelsky", "center": "KSC"}, "NASA/Ben Smegelsky", ""),   # a person behind a NASA unit
-    ({"photographer": "ISS67", "center": "JSC"}, "ISS67", ""),
+    ({"photographer": "ISS67", "center": "JSC"}, "NASA/ISS67", ""),
     ({"creator": "NASA/GSFC/METI/ERSDAC/JAROS"}, None, "third_party"),            # a Japanese partner: third party
     ({"creator": "NASA, ESA, and the Hubble Heritage Team"}, None, "third_party"),
     ({"creator": "NASA/JPL/Cornell University"}, None, "third_party"),
