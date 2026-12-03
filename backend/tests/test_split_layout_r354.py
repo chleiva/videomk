@@ -68,7 +68,7 @@ def test_the_owners_shape_in_the_old_narrow_card_collided_and_in_the_real_card_d
     """The pre-R354 card was 934 x 866 design units for every video; the labels met there. The same items in the card the 9:16 panel leaves are clean, and the layout never says 'clean' for a card it cannot satisfy."""
     props = props_of("Accesos y diseño", "list", 4, True)
     g = rs.geometry("left", False, "paper", 9 / 16)
-    assert g["board"]["w"] == 1200 and g["board"]["h"] == 876
+    assert g["board"]["w"] == 1240 and g["board"]["h"] == 876                                       # R416: the 608-wide panel is flush with the frame edge; the board took the margin the panel gave up
     out, k, info = sl.fit_board(props, g["board"]["w"], g["board"]["h"])
     assert info["clean"] and k <= 1.5
     tiny, _k, bad = sl.fit_board(props, 420, 300)                                                   # a card far too small for four labelled things
