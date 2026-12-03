@@ -267,6 +267,7 @@ class RawVideoController(
             else EncoderProbe.env(w, h, fps, bps, speedStore.load()?.let { it * 8.0 }, optSpeed.load(), runCatching { optDir.usableSpace }.getOrNull())
         },
         learned = { optSpeed.load() }, learn = { optSpeed.save(it) },
+        settled = { start() },   // the copy is ready (or the original goes): run the queue, which stopped while the video was preparing
     )
 
     /** R435: the server's `upload_optimise` and the resolution the copy must serve (the highest this account can choose). Called when the capabilities load. */

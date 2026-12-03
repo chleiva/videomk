@@ -40,11 +40,16 @@ import java.security.MessageDigest
 @RunWith(AndroidJUnit4::class)
 class UploadOptimiseDeviceTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-    private val dir get() = File(ctx.getExternalFilesDir(null), "vuopt")
+    /** The fixtures are pushed to /data/local/tmp/vuopt (scripts/upload-optimise-fixtures.sh); the shell hands them over to this app's cache (an app cannot read that folder itself). */
     private fun fixture(prefix: String): File {
-        val f = dir.listFiles { x -> x.name.startsWith(prefix) }?.firstOrNull()
-        assumeTrue("fixture $prefix not pushed (scripts/upload-optimise-fixtures.sh)", f != null)
-        return f!!
+        val local = File(ctx.cacheDir, "vuopt").also { it.mkdirs() }
+        local.listFiles { x -> x.name.startsWith(prefix) }?.firstOrNull()?.let { return it }
+        val ua = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val names = String(android.os.ParcelFileDescriptor.AutoCloseInputStream(ua.executeShellCommand("ls /data/local/tmp/vuopt")).readBytes()).lines().filter { it.startsWith(prefix) }
+        assumeTrue("fixture $prefix not pushed (scripts/upload-optimise-fixtures.sh)", names.isNotEmpty())
+        val dst = File(local, names.first())
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(ua.executeShellCommand("cat /data/local/tmp/vuopt/${names.first()}")).use { i -> dst.outputStream().use { o -> i.copyTo(o) } }
+        return dst
     }
     private fun out(name: String) = File(ctx.cacheDir, "opt_$name.mp4").also { it.delete() }
     private val media = AndroidOptimiseMedia(ctx)
@@ -87,6 +92,16 @@ class UploadOptimiseDeviceTest {
         val x = runBlocking { media.facts(Uri.fromFile(f).toString(), f.length(), null) }!!
         android.util.Log.i(log, "facts ${x.w}x${x.h} ${x.fps} fps ${x.durationS} s hdr=${x.hdr} bytes=${f.length()}")
         assertEquals(3840, x.w); assertEquals(2160, x.h); assertEquals(30.0, x.fps, 1.5); assertFalse(x.hdr); assertTrue(x.durationS in 5.0..60.0)
+        // the owner's kind of recording gets a 1080p copy about 6 times smaller (the decision only: a 3 GB emulator cannot encode 4K, a phone can)
+        val d = UploadOptimise.decide(x, "1080p", OptimiseEnv(true, true, uplinkBps = 10_000_000.0, encodeRealtime = 3.0))
+        val p = (d as OptimiseDecision.Optimise).plan
+        assertEquals(1920 to 1080, p.w to p.h); assertTrue(f.length().toDouble() / (p.bitrate * x.durationS / 8) > 5.0)
+    }
+
+    @Test fun aRotatedPortraitClipIsReadAsShown() {
+        val f = fixture("meta_rot90_gps_1080p_8s")
+        val x = runBlocking { media.facts(Uri.fromFile(f).toString(), f.length(), null) }!!
+        assertEquals("the picture AS SHOWN: portrait", 1080 to 1920, x.w to x.h)
     }
 
     @Test fun anHdrClipIsRecognisedAndSkipped() {
@@ -98,7 +113,7 @@ class UploadOptimiseDeviceTest {
     }
 
     @Test fun theBigClipBecomesAMuchSmallerCopyWithTheSameLengthShapeFrameRateAndTheSoundUntouched() {
-        val src = fixture("h264_4k30_60mbps_"); val dst = out("big")
+        val src = fixture("h264_1080p30_40mbps_"); val dst = out("big")
         val plan = planFor(src)
         val t0 = System.currentTimeMillis()
         val r = encode(src, plan, dst)
@@ -116,7 +131,7 @@ class UploadOptimiseDeviceTest {
     }
 
     @Test fun aSmallerOutputResolutionGivesASmallerCopyAndNeverUpscales() {
-        val src = fixture("h264_1080p30_17mbps_10s"); val dst = out("hd")
+        val src = fixture("h264_1080p30_17mbps_16s"); val dst = out("hd")
         val f = runBlocking { media.facts(Uri.fromFile(src).toString(), src.length(), null) }!!
         val d = UploadOptimise.decide(f.copy(sizeBytes = f.sizeBytes), "720p", OptimiseEnv(hasEncoder("video/hevc"), hasEncoder("video/avc"), uplinkBps = 5_000_000.0, encodeRealtime = 3.0))
         if (d is OptimiseDecision.Skip) { android.util.Log.i(log, "1080p17 -> 720p skipped: ${d.reason}"); return }
@@ -128,10 +143,10 @@ class UploadOptimiseDeviceTest {
     }
 
     @Test fun aPortraitRecordingKeepsItsOrientationTakesTheOriginalsTimeAndLosesThePlace() {
-        val src = fixture("meta_rot90_gps_4k_6s"); val dst = out("meta")
+        val src = fixture("meta_rot90_gps_1080p_8s"); val dst = out("meta")
         val before = Mp4Header.read(src)!!
         android.util.Log.i(log, "source header: created=${before.creationUnix} rot=${before.rotation} loc=${before.hasLocation} ${before.width}x${before.height}")
-        assertEquals(1_795_000_000L, before.creationUnix); assertTrue(before.hasLocation); assertEquals(90, before.rotation)
+        assertEquals(1_795_000_000L, before.creationUnix); assertTrue(before.hasLocation); assertTrue("a portrait recording: rotation 90 or 270 (ffmpeg stores a quarter turn the other way)", before.rotation == 90 || before.rotation == 270)
         val plan = planFor(src)
         assertEquals("the plan is for the picture AS SHOWN: portrait", true, plan.h > plan.w)
         assertTrue(encode(src, plan, dst) is EncodeOutcome.Done)
@@ -162,7 +177,7 @@ class UploadOptimiseDeviceTest {
     }
 
     @Test fun cancellingStopsTheExportAndReturnsPromptly() {
-        val src = fixture("h264_4k30_60mbps_"); val dst = out("cancel")
+        val src = fixture("h264_1080p30_40mbps_"); val dst = out("cancel")
         val plan = planFor(src)
         val t0 = System.currentTimeMillis()
         var cancelled = false
@@ -178,7 +193,7 @@ class UploadOptimiseDeviceTest {
     }
 
     @Test fun theGiveUpHookStopsTheExportAndTheOriginalIsTheAnswer() {
-        val src = fixture("h264_4k30_60mbps_"); val dst = out("giveup")
+        val src = fixture("h264_1080p30_40mbps_"); val dst = out("giveup")
         val plan = planFor(src)
         val r = runBlocking { TransformerEncoder(ctx, hardwareOnly = false).encode(Uri.fromFile(src).toString(), plan, dst, { }, { elapsed, _ -> elapsed > 1_000 }) }
         android.util.Log.i(log, "give up -> $r")

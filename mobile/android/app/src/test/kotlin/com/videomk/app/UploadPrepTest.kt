@@ -92,6 +92,7 @@ class UploadPrepTest {
     private var learned: Double? = null
     private val learnedNow = mutableListOf<Double>()
     private val events = mutableListOf<String>()
+    private var settledN = 0
 
     private val api = Api(); private val up = Up()
     private fun queue(storage: QueueStorage = MemoryQueueStorage(), a: Api = api, u: Up = up, sources: RawSources = RawSources { item -> object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = java.io.ByteArrayInputStream(ByteArray(0)) } },
@@ -103,7 +104,7 @@ class UploadPrepTest {
 
     private fun TestScopeAlias.prep(q: RawVideoQueue, enc: OptimiseEncoder, media: OptimiseMedia, patch: (File, Long?) -> Unit = { f, t -> events += "patch ${f.name} $t" }, strip: (File) -> Unit = { f -> events += "strip ${f.name}" }) =
         UploadPrep(q, this, dir, enc, media, caps = { capsNow }, quality = { quality }, resolution = { "1080p" }, env = { _, _ -> OptimiseEnv(hevc = true, avc = true) }, learned = { learned }, learn = { learnedNow += it; learned = it },
-            now = { clock }, log = {}, patchCreation = patch, stripLocation = strip)
+            now = { clock }, log = {}, patchCreation = patch, stripLocation = strip, settled = { settledN++ })
 
     // ---- the copy replaces the original: marked first, sent as the copy, with the support note
 
@@ -131,6 +132,7 @@ class UploadPrepTest {
         assertEquals(130 * MB, init.sizeBytes); assertTrue(init.transient); assertEquals(400 * MB, init.optimised?.origBytes); assertEquals("1080p-hevc", init.optimised?.profile)
         val json = init.toJson().toString()
         assertTrue(json, json.contains(""""optimised":{"orig_bytes":419430400,"profile":"1080p-hevc","w":1080,"h":1920}"""))
+        assertEquals("the queue was told to run again when the copy was ready", 1, settledN)
         assertEquals("130 MB in 64 MiB parts", 3, up.parts.size); assertEquals(130 * MB, up.parts.sumOf { it.second })
     }
 
@@ -170,7 +172,7 @@ class UploadPrepTest {
     @Test fun `an encoder that fails sends the original and says nothing about a copy`() = runTest {
         val q = queue(); val p = prep(q, Enc(60 * MB, outcome = EncodeOutcome.Failed("transformer ERROR_CODE_ENCODING_FAILED")), Media())
         val marked = p.mark(listOf(item())); q.enqueue(marked); p.launch(marked); advanceUntilIdle(); q.run()
-        assertOriginalSent(q)
+        assertOriginalSent(q); assertEquals("and when the original goes", 1, settledN)
         assertEquals(400 * MB, api.inits.single().sizeBytes); assertNull(api.inits.single().optimised); assertFalse(api.inits.single().toJson().toString().contains("optimised"))
     }
 

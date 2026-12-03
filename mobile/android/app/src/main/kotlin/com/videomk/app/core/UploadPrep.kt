@@ -81,6 +81,8 @@ class UploadPrep(
     /** Header fixes after the copy: the original's creation time, and no location atom. Ports so a test sees both. */
     private val patchCreation: (File, Long?) -> Unit = { f, t -> Mp4Header.patchCreation(f, t) },
     private val stripLocation: (File) -> Unit = { f -> Mp4Header.stripLocation(f) },
+    /** Told when a video stopped being "preparing" (its copy is ready, or the original goes): the queue must be run again, nobody else will. */
+    private val settled: () -> Unit = {},
 ) {
     private val jobs = ConcurrentHashMap<String, Job>()
     private val one = Mutex()   // one copy at a time: the hardware encoder is shared, and the phone stays cool
@@ -132,7 +134,7 @@ class UploadPrep(
         val dst = File(dir, "$id.mp4")
         try {
             val cur = queue.items.value.firstOrNull { it.id == id } ?: return   // gone
-            if (!cur.prep || cur.phase != RawPhase.Waiting) { queue.skipPrep(id); return }   // already settled, or refused at once (too big): sent as it is / left as it is
+            if (!cur.prep || cur.phase != RawPhase.Waiting) { queue.skipPrep(id); settled(); return }   // already settled, or refused at once (too big): sent as it is / left as it is
             runCatching { dir.mkdirs(); dst.delete() }
             val started = now()
             var last = -1
@@ -147,6 +149,7 @@ class UploadPrep(
             UploadOptimise.learnRealtime(learned(), orig.durationMs / 1000.0, took)?.let { learn(it) }
             if (queue.items.value.none { it.id == id && it.prep }) { runCatching { dst.delete() }; return }   // cancelled while the header was fixed
             queue.finishPrep(id, "file://" + dst.absolutePath, dst.length())
+            settled()
         } catch (c: CancellationException) { runCatching { dst.delete() }; throw c
         } catch (x: Throwable) { giveUp(id, dst, "error ${x.javaClass.simpleName}") }
     }
@@ -155,5 +158,6 @@ class UploadPrep(
         log("original sent: $why")   // no name, no path, no size
         runCatching { dst.delete() }
         queue.skipPrep(id)
+        settled()
     }
 }
