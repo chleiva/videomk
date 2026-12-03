@@ -22,6 +22,11 @@ const knob = (name: string): string => {
   if (!m) throw new Error("knob not found in plans.py: " + name);
   return m[1].trim();
 };
+// The public site states what PRODUCTION runs: gen_plan_facts.py PROD_KNOBS override the code defaults (welcome, weekly, ledger scale)
+const prodKnobs: Record<string, number> = JSON.parse(JSON.stringify(
+  Object.fromEntries([...readFileSync(join(__dirname, "../../../backend/scripts/gen_plan_facts.py"), "utf8").matchAll(/PROD_KNOBS = \{([^}]*)\}/g)][0][1].split(",").map((kv) => kv.split(":").map((x) => x.trim().replace(/"/g, ""))).map(([k, v]) => [k, Number(v)])),
+));
+const scale = prodKnobs.credit_scale ?? 1;
 const planField = (plan: string, field: string): string => {
   const row = new RegExp(`"${plan}":\\s*\\{"id":\\s*"${plan}"[\\s\\S]*?\\},\\s*(?:#.*)?\\n`).exec(plansPy);
   if (!row) throw new Error("plan not found in plans.py: " + plan);
@@ -32,17 +37,17 @@ const planField = (plan: string, field: string): string => {
 
 describe("plan-facts.json is what the server enforces (backend/lambdas/common/plans.py)", () => {
   it("free allowance: welcome credits, their validity and the recurring credit", () => {
-    expect(String(facts.free.welcome_credits)).toBe(knob("welcome_credits"));
+    expect(String(facts.free.welcome_credits)).toBe(String(prodKnobs.welcome_credits ?? knob("welcome_credits")));
     expect(String(facts.free.welcome_valid_days)).toBe(knob("welcome_valid_days"));
     const weekly = knob("weekly_allowance") === "True";
     expect(facts.free.cadence).toBe(weekly ? "weekly" : "daily");
-    expect(String(facts.free.recurring_credits)).toBe(knob(weekly ? "free_weekly_credits" : "free_daily_credits"));
+    expect(String(facts.free.recurring_credits)).toBe(String(prodKnobs[weekly ? "free_weekly_credits" : "free_daily_credits"] ?? knob(weekly ? "free_weekly_credits" : "free_daily_credits")));
   });
   it("the 4K multiplier and the plan ladder", () => {
     expect(String(facts.multiplier_4k)).toBe(/^MULTIPLIER_4K\s*=\s*(\d+)/m.exec(formatPy)![1]);
     for (const p of ["free", "pro", "max"] as const) {
       expect(String(facts.plans[p].max_seconds), `${p} max_seconds`).toBe(planField(p, "max_seconds"));
-      expect(String(facts.plans[p].credits_per_month), `${p} credits`).toBe(planField(p, "credits_per_month"));
+      expect(facts.plans[p].credits_per_month, `${p} credits`).toBe(Number(planField(p, "credits_per_month")) * scale);
       expect(facts.plans[p].watermark_forced ? "True" : "False").toBe(planField(p, "watermark_forced"));
     }
     expect(facts.plans.max.max_resolution).toBe("2160p");
@@ -82,7 +87,7 @@ describe("what the pages say equals the facts", () => {
       expect(s).toContain(`${facts.free.recurring_credits} gratis cada ${facts.free.cadence === "weekly" ? "semana" : "día"}`);
     }
     // the same sentence under every cadence the knobs allow
-    expect(freeOffer("en", { ...facts, free: { ...facts.free, cadence: "daily", recurring_credits: 1, welcome_credits: 1 } })).toBe("1 credit makes up to a minute of video. New accounts get 1 credit, then 1 free every day.");
+    expect(freeOffer("en", { ...facts, free: { ...facts.free, cadence: "daily", recurring_credits: 1, welcome_credits: 1 } })).toBe("10 credits make up to a minute of video. New accounts get 1 credit, then 1 free every day.");
     expect(freeOffer("en", { ...facts, free: { ...facts.free, recurring_credits: 0 } })).not.toMatch(/every/);
   });
   it("every marketing string renders with the shared parameters and leaves no placeholder behind", () => {

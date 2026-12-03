@@ -19,13 +19,18 @@ def test_the_facts_are_the_plans():
     from engine import format_options
 
     f = json.load(open(os.path.join(ROOT, "frontend", "src", "data", "plan-facts.json"), encoding="utf-8"))
+    sys.path.insert(0, os.path.join(ROOT, "backend", "scripts"))
+    import gen_plan_facts
     d = {k: v[0] for k, v in plans.KNOBS.items()}
+    d.update(gen_plan_facts.PROD_KNOBS)   # the public site states what PRODUCTION runs (ledger scale 10)
+    scale = d["credit_scale"]
+    assert f["credits_per_minute"] == scale
     assert f["free"]["welcome_credits"] == d["welcome_credits"] and f["free"]["welcome_valid_days"] == d["welcome_valid_days"]
     assert f["free"]["cadence"] == ("weekly" if d["weekly_allowance"] else "daily")
     assert f["free"]["recurring_credits"] == (d["free_weekly_credits"] if d["weekly_allowance"] else d["free_daily_credits"])
     assert f["multiplier_4k"] == format_options.MULTIPLIER_4K
     for pid in plans.ORDER:
-        assert f["plans"][pid]["max_seconds"] == plans.PLANS[pid]["max_seconds"] and f["plans"][pid]["credits_per_month"] == plans.PLANS[pid]["credits_per_month"]
+        assert f["plans"][pid]["max_seconds"] == plans.PLANS[pid]["max_seconds"] and f["plans"][pid]["credits_per_month"] == plans.PLANS[pid]["credits_per_month"] * scale
     assert f["plans"]["max"]["attachments_per_video"] == plans.TECHNICAL_MAX_PHOTOS
 
 
