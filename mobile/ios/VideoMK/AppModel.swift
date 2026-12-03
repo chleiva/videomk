@@ -882,11 +882,11 @@ final class AppModel {
             defer { refundBusy = false }
             do {
                 switch try await api.experimentalRefund(videoID: id) {
-                case .done(let credits, let at):
+                case .done(let credits, let at, let message):
                     let when = at ?? ISO8601DateFormatter().string(from: Date())
                     refundUsed = RefundUsed(at: when, credits: credits)
                     if let i = videos.firstIndex(where: { $0.id == id }) { videos[i].experimentalRefund = .refunded(credits: credits, at: when) }
-                    Haptics.play(.selection); say(tr("xref.done", credits))
+                    Haptics.play(.selection); say(message ?? tr("xref.done", credits))      // R412: the server's sentence (it names the features), else the plain one
                     await refresh()          // the server's own item and the credits that came back
                 case .refused(let message, _):
                     if let i = videos.firstIndex(where: { $0.id == id }) { videos[i].experimentalRefund = nil }      // not on offer any more: the row goes

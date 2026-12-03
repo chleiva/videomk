@@ -417,10 +417,10 @@ struct VideoInfoSheet: View {
                     .accessibilityLabel([look.byAuto ? tr("looks.chosen_for_you", title) : title, look.why, experimental.map { ExperimentalRules.label($0) }].compactMap { $0 }.joined(separator: ". "))
                 }
                 switch refund {
-                case .offer(let credits)?:
+                case .offer(let credits, let text)?:
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
                         Text(tr("xref.title")).font(.role(.headline)).foregroundStyle(Theme.text)
-                        Text(tr("xref.body")).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        Text(text.body).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
                         Button { confirmRefund = true } label: { Text(tr("xref.action")).frame(maxWidth: .infinity) }
                             .buttonStyle(TonalButtonStyle()).disabled(refundBusy).accessibilityIdentifier("refundAction")
                     }
@@ -428,7 +428,7 @@ struct VideoInfoSheet: View {
                     .confirmationDialog(tr("xref.confirm_title", credits), isPresented: $confirmRefund, titleVisibility: .visible) {
                         Button(tr("xref.confirm")) { onRefund() }.accessibilityIdentifier("refundConfirm")
                         Button(tr("xref.keep"), role: .cancel) {}.accessibilityIdentifier("refundKeep")
-                    } message: { Text(tr("xref.confirm_body")) }
+                    } message: { Text(text.confirmBody) }
                 case .used(let at)?:
                     Text(tr("xref.used", ExperimentalRefundRules.date(at))).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("infoRefundUsed")
                 case nil: EmptyView()
