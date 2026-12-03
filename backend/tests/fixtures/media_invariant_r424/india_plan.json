@@ -1,0 +1,469 @@
+{
+ "title": "India: 55,000 Years of People on One Map",
+ "language": "en",
+ "theme": "paper",
+ "mood": "bright",
+ "frame": {
+  "aspect": "9:16",
+  "resolution": "1080p",
+  "width": 1080,
+  "height": 1920,
+  "orientation": "portrait",
+  "platform": "shorts"
+ },
+ "motion_style": "dynamic",
+ "beats": [
+  {
+   "id": "8bafb410",
+   "narration": "People have lived in India for about 55,000 years. So what does a country that old look like today? Start with its shape on the map.",
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "55000 years",
+     "label": "People have lived in India for about 55000 years"
+    }
+   },
+   "chapter": "The shape of India",
+   "media": {
+    "duration": 8.359
+   }
+  },
+  {
+   "id": "3dedf265",
+   "narration": "It stretches roughly 3,200 kilometres from north to south.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Indian subcontinent from space",
+     "alt": "Satellite view of India and South Asia",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.282,
+    "no_photo": true,
+    "search": {
+     "att": 3,
+     "src": {
+      "catalog": {
+       "calls": 1,
+       "cands": 3,
+       "best": 0.255,
+       "floor": 0.35,
+       "out": "none"
+      },
+      "openverse": {
+       "calls": 1,
+       "cands": 2
+      },
+      "unsplash": {
+       "calls": 1,
+       "cands": 0
+      },
+      "review": {
+       "calls": 1,
+       "out": "rejected_all",
+       "cands": 2
+      }
+     },
+     "out": "lost",
+     "q": [
+      "Indian subcontinent from space"
+     ]
+    }
+   }
+  },
+  {
+   "id": "2256f95f",
+   "narration": "Three seas wrap its southern edge: the Arabian Sea in the west, the Bay of Bengal in the east, and the Indian Ocean below.",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "clip_query": "waves rolling onto tropical coast",
+     "clip_queries": [
+      "waves rolling onto tropical coast",
+      "aerial view of ocean coastline"
+     ],
+     "alt": "ocean surf on a palm-lined beach"
+    }
+   },
+   "media": {
+    "duration": 7.754,
+    "clip_asset": "generation/v2/fixture/assets/clip_2256f95f.mp4",
+    "credit": "Video: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "03ce79fb",
+   "narration": "Its coastline runs for about 7,500 kilometres. Its land borders are twice as long, around 15,000 kilometres.",
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "7500 km",
+     "label": "Coastline, with land borders twice as long at about 15000 km"
+    }
+   },
+   "media": {
+    "duration": 8.329
+   }
+  },
+  {
+   "id": "2f8edd99",
+   "narration": "Those borders touch Pakistan in the west, China, Nepal and Bhutan in the north, and Bangladesh and Myanmar in the east.",
+   "scene": {
+    "type": "map",
+    "props": {
+     "mode": "regions",
+     "title": "India's land neighbours",
+     "caption": "Seven countries share its land borders",
+     "regions": [
+      "Pakistan",
+      "China",
+      "Nepal",
+      "Bhutan",
+      "Bangladesh",
+      "Myanmar"
+     ]
+    }
+   },
+   "media": {
+    "duration": 7.911,
+    "element": {
+     "resolved": {
+      "shape|Pakistan": {
+       "t": "country",
+       "id": "PAK",
+       "n": "Pakistan"
+      },
+      "shape|China": {
+       "t": "country",
+       "id": "CHN",
+       "n": "People's Republic of China"
+      },
+      "shape|Nepal": {
+       "t": "country",
+       "id": "NPL",
+       "n": "Nepal"
+      },
+      "shape|Bhutan": {
+       "t": "country",
+       "id": "BTN",
+       "n": "Bhutan"
+      },
+      "shape|Bangladesh": {
+       "t": "country",
+       "id": "BGD",
+       "n": "Bangladesh"
+      },
+      "shape|Myanmar": {
+       "t": "country",
+       "id": "MMR",
+       "n": "Myanmar"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "a45f5a32",
+   "narration": "Far out in the ocean, the Andaman and Nicobar Islands sit about 1,200 kilometres southeast of the mainland, next to Thailand and Indonesia.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Andaman Islands tropical beach",
+     "alt": "Sandy beach in the Andaman Islands",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 9.684,
+    "asset": "generation/v2/fixture/assets/img_a45f5a32.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "01f63f73",
+   "narration": "The mainland ends just south of Kanyakumari. But India's very southernmost point is Indira Point, on an island in that distant chain.",
+   "scene": {
+    "type": "map",
+    "props": {
+     "mode": "points",
+     "title": "India's southern tip",
+     "caption": "Mainland end and southernmost point",
+     "points": [
+      {
+       "name": "Kanyakumari",
+       "label": "Mainland's southern end"
+      },
+      {
+       "name": "Indira Point",
+       "label": "Southernmost point"
+      }
+     ]
+    }
+   },
+   "media": {
+    "duration": 8.551,
+    "element": {
+     "resolved": {
+      "point|Kanyakumari": {
+       "t": "point",
+       "lon": 77.54167,
+       "lat": 8.09111,
+       "n": "Kanyakumari",
+       "s": "wd"
+      },
+      "point|Indira Point": {
+       "t": "point",
+       "lon": 93.82833,
+       "lat": 6.75417,
+       "n": "Indira Point",
+       "s": "wd"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "c3893b47",
+   "narration": "Now the long story. Settled life began in the Indus river basin about 9,000 years ago, and grew into the Indus Valley Civilisation by 2500 BCE.",
+   "scene": {
+    "type": "timeline",
+    "props": {
+     "title": "Early India",
+     "events": [
+      {
+       "date": "55000 years",
+       "label": "Modern humans arrive in the subcontinent"
+      },
+      {
+       "date": "9000 years",
+       "label": "Settled life begins in the Indus basin"
+      },
+      {
+       "date": "2500 BCE",
+       "label": "Indus Valley Civilisation flourishes"
+      }
+     ]
+    }
+   },
+   "chapter": "Ancient roots",
+   "media": {
+    "duration": 10.986
+   }
+  },
+  {
+   "id": "eafd43c9",
+   "narration": "Then drought struck. Early in the second millennium BCE, the great Indus towns emptied as people scattered to villages.",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "clip_query": "dry cracked earth drought",
+     "clip_queries": [
+      "dry cracked earth drought",
+      "small village in sunlight"
+     ],
+     "alt": "parched ground and a small village in sunlight"
+    }
+   },
+   "media": {
+    "duration": 7.766,
+    "clip_asset": "generation/v2/fixture/assets/clip_eafd43c9.mp4",
+    "credit": "Video: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "3b80bb93",
+   "narration": "Around 1500 BCE, Indo-Aryan tribes arrived from Central Asia. They brought early Sanskrit, whose oldest hymns hold the roots of Hinduism.",
+   "scene": {
+    "type": "definition",
+    "props": {
+     "term": "Sanskrit",
+     "definition": "An early Indo-European language that reached India from the northwest; its earliest hymns contain elements of what would become Hinduism.",
+     "origin": "Brought by Indo-Aryan tribes from Central Asia, around 1500 BCE"
+    }
+   },
+   "media": {
+    "duration": 9.866
+   }
+  },
+  {
+   "id": "1af6b8c2",
+   "narration": "Between 1500 and 500 BCE, the four Vedas were composed, collections of chants and hymns. Caste hardened, and Buddhism appeared.",
+   "scene": {
+    "type": "bullets",
+    "props": {
+     "heading": "1500 to 500 BCE",
+     "items": [
+      "Four Vedas: chants and hymns",
+      "Caste system hardens",
+      "Buddhism appears"
+     ],
+     "style": "rail",
+     "accent": "amber",
+     "emphasis": 0
+    }
+   },
+   "media": {
+    "duration": 10.164
+   }
+  },
+  {
+   "id": "f8c4c110",
+   "narration": "In the nineteenth century, Britain merged the old presidency armies into one Army of India under the Crown.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Indian army soldiers parade",
+     "alt": "Indian army troops marching in a parade",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 6.451,
+    "asset": "generation/v2/fixture/assets/img_f8c4c110.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b60c08e9",
+   "narration": "India became independent in 1947, and its armed forces were split with Pakistan. Since then, it has fought several wars with its neighbours.",
+   "scene": {
+    "type": "timeline",
+    "props": {
+     "title": "India's armed forces after independence",
+     "events": [
+      {
+       "date": "1947",
+       "label": "India becomes independent"
+      },
+      {
+       "date": "1947",
+       "label": "Armed forces split with Pakistan"
+      },
+      {
+       "date": "Since then",
+       "label": "Several wars with neighbours"
+      }
+     ]
+    }
+   },
+   "media": {
+    "duration": 9.368
+   }
+  },
+  {
+   "id": "b3ad23bc",
+   "narration": "In 1999, Kargil became the highest-altitude mountain war ever fought. Yet India is also the second-largest troop contributor to United Nations peacekeeping.",
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "No. 2",
+     "label": "India's rank among UN peacekeeping troop contributors"
+    }
+   },
+   "media": {
+    "duration": 10.64
+   }
+  },
+  {
+   "id": "6a26fdf1",
+   "narration": "Not everything India protects is military. Darjeeling tea became its first geographical indication in 2004. Only that region can use the name.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Darjeeling tea plantation hills",
+     "alt": "Tea garden terraces in Darjeeling",
+     "ken_burns": "in",
+     "word": "Darjeeling"
+    }
+   },
+   "chapter": "India today",
+   "media": {
+    "duration": 9.675,
+    "asset": "generation/v2/fixture/assets/img_6a26fdf1.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "952d93ed",
+   "narration": "A geographical indication is a legal name tag for a product's home. India's law took effect on 15 September 2003.",
+   "scene": {
+    "type": "definition",
+    "props": {
+     "term": "Geographical indication (GI)",
+     "definition": "A name or sign used on certain products which corresponds to a specific geographical location or origin.",
+     "example": "India's GI Act took effect on 15 September 2003."
+    }
+   },
+   "media": {
+    "duration": 8.455
+   }
+  },
+  {
+   "id": "91dc91e7",
+   "narration": "Politics is just as lively. A multi-party alliance called INDIA, led by the Indian National Congress, opposes the ruling BJP-led government.",
+   "scene": {
+    "type": "versus",
+    "props": {
+     "a": {
+      "name": "INDIA alliance",
+      "tagline": "Multi-party opposition alliance"
+     },
+     "b": {
+      "name": "NDA government",
+      "tagline": "Ruling government"
+     },
+     "rows": [
+      {
+       "label": "Led by",
+       "a": "Indian National Congress",
+       "b": "BJP"
+      },
+      {
+       "label": "Role",
+       "a": "Opposition",
+       "b": "Ruling"
+      },
+      {
+       "label": "Makeup",
+       "a": "Multi-party alliance",
+       "b": "National Democratic Alliance"
+      }
+     ]
+    }
+   },
+   "media": {
+    "duration": 9.244
+   }
+  },
+  {
+   "id": "71d5ecf9",
+   "narration": "So there is the answer. Three seas, vast borders, ancient cities and busy politics.",
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "So there is the answer",
+     "subtitle": ""
+    }
+   },
+   "media": {
+    "duration": 6.437
+   }
+  },
+  {
+   "id": "b007511d",
+   "narration": "A country 55,000 years in the making, and still writing itself.",
+   "scene": {
+    "type": "kinetic_text",
+    "props": {
+     "text": "A country 55,000 years in the making, and still writing itself.",
+     "emphasis": "55,000 years"
+    }
+   },
+   "media": {
+    "duration": 4.475
+   }
+  }
+ ]
+}

@@ -3,7 +3,7 @@ import logging
 import os
 from typing import Any, Dict
 
-from .. import awsio, edit_progress, format_options
+from .. import awsio, edit_progress, format_options, media_contract
 from .. import sync as sync_mod
 from ..timeline import beat_info_from_plan, build_timeline, chunk_plan, shortest
 
@@ -225,6 +225,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 info["words"] = awsio.get_json(key)["words"]
             except Exception:
                 pass
+    try:   # R424 S0: how many picture scenes this video planned, found and lost, and what the searches did (log line, metric, video row). Reads only; never stops a video
+        media_rec = media_contract.stats(plan, infos)
+        media_contract.report(video_id, media_rec, rev=rev)
+    except Exception:   # noqa: BLE001
+        logging.exception("MEDIA_CONTRACT telemetry failed")
     frame = format_options.frame_of(plan)   # a plan made before formats existed has no frame: 16:9 1080p
     first = rev == 1   # only a first render is fitted to the length asked: an edit that removes scenes must be allowed to be shorter, and keeps the pace of its video
     asked = float(plan.get("target_seconds") or 0)

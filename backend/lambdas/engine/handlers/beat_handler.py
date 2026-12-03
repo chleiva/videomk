@@ -14,7 +14,7 @@ from ..scenes import ELEMENTS
 from ..scenes.registry import PrepareCtx
 from common import ai_knobs, clip_config, prompt_tap
 
-from .. import align, assets, audio, awsio, catalog_pick, clip_ondemand, clips, costs, image_ondemand, format_options, making_progress, plan as plan_mod, pronounce, register, stock, timeline as timeline_mod, tts, voices
+from .. import align, assets, audio, awsio, catalog_pick, clip_ondemand, clips, costs, image_ondemand, format_options, making_progress, media_trace, plan as plan_mod, pronounce, register, stock, timeline as timeline_mod, tts, voices
 
 
 def _provider(cfg: Dict[str, Any]):
@@ -223,7 +223,10 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
             out["no_photo"] = True
         return out
 
+    trace = media_trace.current()
+
     def one(i: int) -> Dict[str, Any]:
+        media_trace.bind(trace)   # R424 S0: the worker threads count into the beat's trace
         still = {"id": f"{beat['id']}g{i}", "narration": _context(beat), "scene": {"type": "image", "props": {"image_query": queries[i], "alt": queries[i]}}}
         try:
             return make_photo(plan, still, video_id, cost_field)
@@ -287,6 +290,7 @@ def make_clip(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_fi
             result = mine
     if result:
         costs.add_cost(video_id, float(result.get("review", {}).get("cost_usd", 0.0)), field=cost_field, part="stock")
+    media_trace.note("clip", out="found" if result and result.get("mp4") else "none")   # R424 S0: one clip search round (the pool and its checks are inside scout_*)
     if result and result.get("mp4"):
         key = f"{pfx}assets/clip_{beat['id']}_{hashlib.sha1(result['mp4']).hexdigest()[:8]}.mp4"
         try:
@@ -316,6 +320,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if beat is None:
         raise ValueError(f"beat {beat_id} not in plan")
     media = make_audio(plan, beat, video_id, cost_field)
+    searching = beat["scene"]["type"] in ("image", "gallery", "clip")
+    if searching:
+        media_trace.begin()   # R424 S0: what the picture search of this beat does, in numbers (engine/media_trace.py)
     if beat["scene"]["type"] == "image":
         media.update(make_photo(plan, beat, video_id, cost_field, began))
     elif beat["scene"]["type"] == "gallery":
@@ -338,5 +345,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             except Exception:
                 logging.exception("element %s could not prepare beat %s", el.name, beat_id)
                 media["element_failed"] = True
+    if searching:
+        found = bool(media.get("asset") or media.get("clip_asset") or any(g.get("asset") for g in media.get("gallery") or []))
+        summary = media_trace.end(found)
+        if summary:
+            media["search"] = summary
     making_progress.record_beat(video_id, plan, beat, media)   # the Making screen: this scene is ready, with a small picture when it has one (never raises; nothing during an edit)
     return {"id": beat_id, "media": media}
