@@ -1,0 +1,73 @@
+== preflight (read-only) 2026-12-03T09:03:31Z
+ok:   both accounts
+ok:   certificates ISSUED
+ok:   old domain login.videomk.com ACTIVE on the old pool
+records now:
+backend.videomk.com.	A	d-bprt6gtbmd.execute-api.us-west-2.amazonaws.com.	None	None
+login.videomk.com.	A	dbpdzgyue79en.cloudfront.net.	None	None
+ok:   prod API answers on its own target with TLS for backend.videomk.com (403)
+ok:   smoke flow closed on the mobile client
+ok:   QA hosted login (default domain) answers 200: QA phones and QA web do not depend on login.videomk.com
+ok:   DEPLOY_DIR /tmp/vmk-deploy-prod
+owner consoles (cannot be checked): Google redirect https://login.videomk.com/oauth2/idpresponse and origin https://login.videomk.com; Apple Services ID domain login.videomk.com, return URL https://login.videomk.com/oauth2/idpresponse
+== 1 snapshot
+ok:   snapshot saved in /private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/cutover-run/snapshot
+== 2 free the alias in the OLD account (login goes down)
+NOTICE (--ack-consoles-later): the Google and Apple console entries for login.videomk.com do NOT exist yet. Google sign-in and Apple sign-in will NOT work on login.videomk.com until the owner adds them (Google: redirect https://login.videomk.com/oauth2/idpresponse + origin https://login.videomk.com; Apple: domain login.videomk.com + return URL https://login.videomk.com/oauth2/idpresponse). E-mail+password sign-in through the Cognito hosted page does not depend on them.
+RUN:  oldaws cognito-idp delete-user-pool-domain --user-pool-id us-west-2_6tlFjB71A --domain login.videomk.com
+== 3 custom domain on the prod pool (about 15 min)
+-- read-only diff first; expected: ONLY AWS::Cognito::UserPoolDomain replaced and the AuthDomainTarget output; anything else: stop
+RUN:  bash -c cd '/tmp/vmk-deploy-prod/backend' && PATH='/tmp/vmk-deploy-prod/backend/.venv/bin:'"$PATH" scripts/deploy_prod.sh main2 deploy
+ok:   pool CustomDomain = login.videomk.com
+== 4 DNS: login.videomk.com -> prod pool CloudFront
+RUN:  oldaws route53 change-resource-record-sets --hosted-zone-id Z07620702J1XHOWB4O7NZ --change-batch file:///private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/cutover-run/login_upsert.json
+wait: hosted login answered 000 (try 1/30)
+wait: hosted login answered 000 (try 2/30)
+wait: hosted login answered 000 (try 3/30)
+wait: hosted login answered 000 (try 4/30)
+wait: hosted login answered 000 (try 5/30)
+wait: hosted login answered 000 (try 6/30)
+wait: hosted login answered 000 (try 7/30)
+wait: hosted login answered 000 (try 8/30)
+wait: hosted login answered 000 (try 9/30)
+wait: hosted login answered 000 (try 10/30)
+wait: hosted login answered 000 (try 11/30)
+wait: hosted login answered 000 (try 12/30)
+wait: hosted login answered 000 (try 13/30)
+wait: hosted login answered 000 (try 14/30)
+wait: hosted login answered 000 (try 15/30)
+wait: hosted login answered 000 (try 16/30)
+wait: hosted login answered 000 (try 17/30)
+wait: hosted login answered 000 (try 18/30)
+wait: hosted login answered 000 (try 19/30)
+wait: hosted login answered 000 (try 20/30)
+wait: hosted login answered 000 (try 21/30)
+wait: hosted login answered 000 (try 22/30)
+wait: hosted login answered 000 (try 23/30)
+wait: hosted login answered 000 (try 24/30)
+wait: hosted login answered 000 (try 25/30)
+wait: hosted login answered 000 (try 26/30)
+wait: hosted login answered 000 (try 27/30)
+wait: hosted login answered 000 (try 28/30)
+wait: hosted login answered 000 (try 29/30)
+wait: hosted login answered 000 (try 30/30)
+FAIL: hosted login did not reach 200 in 15 minutes; check the CloudFront alias and the snapshot, do NOT run dns_api
+login fixed-by-resolve note: local macOS resolver negative-cached login.videomk.com during cutover (dig via 1.1.1.1 and 8.8.8.8 resolve it)
+== 5 DNS: backend.videomk.com -> prod regional API
+RUN:  oldaws route53 change-resource-record-sets --hosted-zone-id Z07620702J1XHOWB4O7NZ --change-batch file:///private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/cutover-run/api_switch.json
+ok:   backend.videomk.com answers 403 on the prod API (try 1)
+== 6 verify (read-only) 2026-12-03T09:24:18Z
+ok:   web client hosted UI 200
+ok:   mobile client hosted UI 200
+openid configuration on login.videomk.com: 404 (Cognito serves it on the issuer domain, informational)
+ok:   backend.videomk.com 403
+dns: d-gu41qaddfk.execute-api.eu-west-1.amazonaws.com. | login -> 18.164.68.30 18.164.68.79 
+ok:   QA mobile hosted login (default domain) still 200
+QA web client hosted login: 200 (200 expected)
+  user: sub b2b534c4..., Cognito CONFIRMED, enabled, email verified, MFA none
+  balance: 30 credits (the plan's cap is 400); buckets [('plan', 300, '2027-03-03')]
+  next release: none (every monthly release until 2027-03-03 is marked as given, so the balance cannot grow by itself)
+  sign-in with email and password through the apps' hosted page (code + PKCE): FAILED: could not open the hosted sign-in page: URLError
+    the 30 credits held: USD 9.00 in all; no release is due while the plan record lasts, so the balance cannot grow
+FAIL: token smoke did not run
+by hand after this: sign in on a phone build against prod; Google button must reach the Google page and return (needs the owner's console entries)
