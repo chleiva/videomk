@@ -958,7 +958,7 @@ export default function Composer() {
   const tileNow = looks ? tileOf(pick, looks) : "auto";
   const styleLabel = looks?.sketchStyles && (tileNow === "sketch" || tileNow === "mix") && pick.sketch_style ? looks.sketchStyles.options.find((x) => x.id === pick.sketch_style)?.label ?? null : null;
   const moreCredits = (resolutionOf(c, f.resolution)?.credits_multiplier ?? 1) > 1;
-  const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, polish: polishOffered && extra.polish === true, soften: softenOffered && extra.soften === true, colorsChanged: f.look !== "auto" });
+  const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, polish: polishOffered && extra.polish === true, soften: softenOffered && extra.soften === true, colorsChanged: f.look !== "auto", brandOff: c.brand?.exists === true && f.brand === false });
   const chipLength = ready ? lengthLabel(minutes) : pillAuto ? t(pillAuto.key, { length: autoLengthLabel(pillAuto.minutes ?? 0) }) : pv.length;
   const chipIn = { format: forLabel, length: chipLength, look: tileNow === "auto" ? null : t(`cx2.look.${tileNow}`), style: styleLabel };
   const changedShown = tplItem && tpl ? tpl.touched.length : changed;   // R398: with a template "N changed" counts what the PERSON changed, not what the template set
@@ -1146,6 +1146,7 @@ export default function Composer() {
                         {looks && !colorsApply(pick, looks) && <p className="hint" data-testid="colors-note">{t("create.note_whiteboard")}</p>}{/* R197: Colors are not on the sheet for a look drawn on paper; one quiet line says why */}
                         {looks && colorsApply(pick, looks) && <div className="opt"><p className="label">{t("create.colors")}</p><Segmented label={t("create.colors")} value={f.look} options={LOOKS.map((l) => ({ id: l, label: lookLabel(l) }))} onChange={(v) => set({ look: v })} /></div>}
                         {SCENE_STYLE_ON && !looks && !ready && <div className="opt"><p className="label">{t("create.scenes_title")}</p><Segmented label={t("create.scenes_a11y")} value={f.scenes} options={[{ id: "auto", label: t("create.scenes_auto") }, { id: "cartoon", label: t("create.scenes_illustrated") }, { id: "real", label: t("create.scenes_real") }]} onChange={(v) => set({ scenes: v })} /><p className="hint">{t("create.scenes_hint")}</p></div>}
+                        {c.brand?.exists && <div className="opt" data-testid="brand-row"><label className="opt-row" htmlFor="o-brand"><span>{t("create.brand_title")}</span><input id="o-brand" type="checkbox" role="switch" className="vm-switch" checked={f.brand !== false} onChange={(e) => set({ brand: e.target.checked })} aria-describedby="o-brand-hint" /></label><p className="hint" id="o-brand-hint">{t("create.brand_hint")}</p></div>}
                         {wm && <div className="opt"><p className="label">{t("create.wm_title")}</p>
                           <Segmented label={t("create.wm_title")} value={f.watermark ?? "saved"} options={[
                             ...(wm.forced ? [] : [{ id: "saved", label: t("create.wm_saved") }]),
@@ -1235,6 +1236,7 @@ export default function Composer() {
           languages={c.languages} language={f.language} onLanguage={(v) => set({ language: v })}
           captions={f.captions} onCaptions={(v) => { touch("captions"); set({ captions: v }); }} coldOpen={f.coldOpen === true} onColdOpen={(v) => set({ coldOpen: v })} coldHint={t("create.cold_open_hint")}
           quality={quality.map((r) => ({ id: r.id, label: r.label, disabled: r.available === false, hint: r.available === false ? nameOfPlan(r.requires_plan ?? null) ?? undefined : undefined }))} resolution={f.resolution} onResolution={(v) => set({ resolution: v })} moreCredits={moreCredits}
+          brand={c.brand?.exists ? { on: f.brand !== false, onChange: (v) => set({ brand: v }) } : null}
           watermark={wm ? <div className="opt"><p className="label">{t("create.wm_title")}</p>
             <Segmented label={t("create.wm_title")} value={f.watermark ?? "saved"} options={[
               ...(wm.forced ? [] : [{ id: "saved", label: t("create.wm_saved") }]),

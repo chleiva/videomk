@@ -31,7 +31,7 @@ export interface SettingsSheetProps {
   // Extras
   captions: boolean; onCaptions: (v: boolean) => void; coldOpen: boolean; onColdOpen: (v: boolean) => void; coldHint: string;
   quality: { id: string; label: string; disabled?: boolean; hint?: string }[]; resolution: string; onResolution: (id: string) => void; moreCredits: boolean;
-  watermark?: ReactNode; onReset: () => void; statusLine?: string | null;
+  watermark?: ReactNode; brand?: { on: boolean; onChange: (v: boolean) => void } | null; onReset: () => void; statusLine?: string | null;
   /** R398: while a template is chosen, "Started from X / Reset to the template" at the top of the body, and the section its "Change this" row opens. Both absent: the sheet is exactly as before. */
   top?: ReactNode; jumpTo?: string;
 }
@@ -298,6 +298,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
                 {p.moreCredits && <p className="hint" data-testid="more-credits">{t("cx2.extras.4k")}</p>}
               </div>
             )}
+            {p.brand && <div data-testid="brand-row"><Switch id="vs-brand" label={t("create.brand_title")} on={p.brand.on} onChange={p.brand.onChange} hint={t("create.brand_hint")} /></div>}{/* docs/BRAND_KIT.md: only for an account that saved a brand; on unless turned off for this video */}
             {p.watermark}
             {p.statusLine && <p className="hint vs-note" role="status">{p.statusLine}</p>}
             <button type="button" className="btn btn-quiet btn-sm vs-reset" onClick={p.onReset}>{t("cx2.reset")}</button>

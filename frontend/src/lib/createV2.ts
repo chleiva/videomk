@@ -160,10 +160,10 @@ export function chipParts(i: ChipInput, changedLabel: (n: number) => string): st
   return [shortName(i.format), i.length, ...(i.look ? [i.style ? `${i.look} ${i.style}` : i.look] : []), ...(i.changed > 0 ? [changedLabel(i.changed)] : [])];
 }
 export const chipText = (parts: string[]): string => parts.join(" · ");
-export interface ChangedInput { captions: boolean; coldOpen: boolean; language: string; watermarkChanged: boolean; fourK: boolean; soundOff: boolean; music: Music; cutout: Cutout; split: boolean; polish?: boolean; soften?: boolean; qualityChanged?: boolean; colorsChanged?: boolean }
+export interface ChangedInput { captions: boolean; coldOpen: boolean; language: string; watermarkChanged: boolean; fourK: boolean; soundOff: boolean; music: Music; cutout: Cutout; split: boolean; polish?: boolean; soften?: boolean; qualityChanged?: boolean; colorsChanged?: boolean; brandOff?: boolean }
 /** Extras that are not at their defaults, so nothing is hidden silently ("2 changed"). */
 export function changedCount(i: ChangedInput): number {
-  return [!i.captions, i.coldOpen, i.language !== "auto", i.watermarkChanged, i.fourK || !!i.qualityChanged, !!i.colorsChanged, i.soundOff, i.music === "off", i.cutout !== "off", i.split, i.polish === true, i.soften === true].filter(Boolean).length;
+  return [!i.captions, i.coldOpen, i.language !== "auto", i.watermarkChanged, i.fourK || !!i.qualityChanged, !!i.colorsChanged, i.soundOff, i.music === "off", i.cutout !== "off", i.split, i.polish === true, i.soften === true, i.brandOff === true].filter(Boolean).length;
 }
 
 // ---------------------------------------------------------------- the keyboard

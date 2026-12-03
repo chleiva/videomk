@@ -26,6 +26,8 @@ import { betterAvailable, betterPreferred, recordingSupported, setBetterPreferre
 import { exportFileName, requestExport, saveJson } from "../lib/dataExport";
 import { WM_POSITIONS, base64Of, loadWatermark, logoProblem, readPref, removeLogo, saveWatermark, uploadLogo, writePref } from "../lib/settings";
 import type { PrefId, WmMode, WmPosition, WmView } from "../lib/settings";
+import BrandSettings from "./app/BrandSettings";
+import type { BrandView } from "../lib/brandKit";
 
 // ---------------------------------------------------------------- small pieces
 function Row({ icon, label, children, onClick, href, danger, info }: { icon?: string; label: string; children?: ReactNode; onClick?: () => void; href?: string; danger?: boolean; info?: ReactNode }) {
@@ -57,7 +59,7 @@ function Segments<T extends string>({ value, options, onChange, label }: { value
 
 type Dlg = null | "type" | "signin" | "final" | "apple";
 
-export default function SettingsPage() {
+export default function SettingsPage({ initialBrand }: { initialBrand?: BrandView | null } = {}) {   // `initialBrand`: tests and stills only (the page loads the brand itself)
   const { t, locale } = useLocale();
   const toast = useToast();
   const [email, setEmail] = useState<string | null>(null);
@@ -245,6 +247,8 @@ export default function SettingsPage() {
         <p className="shint" role="status" data-testid="marketing-state">{cs.marketing ? t("settings.marketing_on") : t("settings.marketing_off")}{cs.marketing && agreedDate(cs.status?.marketing.at, locale) ? " " + t("settings.marketing_since", { date: agreedDate(cs.status?.marketing.at, locale)! }) : ""}</p>
         {cs.phase.kind === "failed" && <p className="shint" role="alert">{t("settings.consent_failed")}</p>}
       </div>
+
+      <BrandSettings t={t} initial={initialBrand} />{/* docs/BRAND_KIT.md: one row that opens in place; absent where the server has no brand kit */}
 
       {wm && (
         <div className="sgroup" aria-busy={wmBusy || undefined}>

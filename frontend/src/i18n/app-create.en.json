@@ -156,6 +156,8 @@
  "create.wm_custom": "Your logo",
  "create.wm_custom_locked": "Your logo (Pro)",
  "create.wm_forced": "The VideoMK watermark is included on this plan.",
+ "create.brand_title": "Use my brand",
+ "create.brand_hint": "Your colour, font and closing card. Change them in Settings.",
  "create.quality_4k_note": "4K costs {n}x.",
  "create.sign_in_again": "Please sign in again.",
  "create.prompt_label": "Describe your video",

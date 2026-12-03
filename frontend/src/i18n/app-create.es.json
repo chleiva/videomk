@@ -156,6 +156,8 @@
  "create.wm_custom": "Tu logo",
  "create.wm_custom_locked": "Tu logo (Pro)",
  "create.wm_forced": "La marca de agua de VideoMK va incluida en este plan.",
+ "create.brand_title": "Usar mi marca",
+ "create.brand_hint": "Tu color, tu tipografía y tu cierre. Cámbialos en Ajustes.",
  "create.quality_4k_note": "4K cuesta {n} veces más.",
  "create.sign_in_again": "Vuelve a iniciar sesión.",
  "create.prompt_label": "Describe tu video",
