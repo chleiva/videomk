@@ -488,8 +488,10 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
         params: Dict[str, Any] = {
             "mode": "subscription" if row["kind"] == "plan" else "payment", "customer": customer, "client_reference_id": user, "line_items": [{"price": price, "quantity": 1}],
             "success_url": f"{origin}/wallet/return?result=success&session_id={{CHECKOUT_SESSION_ID}}", "cancel_url": f"{origin}/wallet/return?result=cancel", "locale": pay_consent.lang(locale),
-            "metadata": meta, "custom_text": {"submit": {"message": pay_consent.checkout_note(locale)}}}
+            "metadata": meta}
         managed = cfg["pay_tax_mode"] == "managed"
+        if not managed:   # R450: Stripe refuses custom_text under Managed Payments (sandbox answer: "custom_text cannot be used with Managed Payments"), so the 14-day refund line is on the Checkout page only in the plain mode; the plans page always shows it
+            params["custom_text"] = {"submit": {"message": pay_consent.checkout_note(locale)}}
         if row["kind"] == "plan":
             params["subscription_data"] = {"metadata": meta}
         else:
@@ -503,13 +505,14 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
             # address itself (so billing_address_collection is not sent either). Never an automatic fallback to the other mode: who is the seller is a legal fact, switched only by the knob pay_tax_mode.
             params["managed_payments"] = {"enabled": True}
         else:
-            params.update({"billing_address_collection": "required", "automatic_tax": {"enabled": True}, "tax_id_collection": {"enabled": True}, "customer_update": {"address": "auto", "name": "auto"}})
+            # R450: an account can have Managed Payments ON BY DEFAULT (the sandbox did: "enabled by default on your account"), and then plain Checkout needs it switched off for the request
+            params.update({"managed_payments": {"enabled": False}, "billing_address_collection": "required", "automatic_tax": {"enabled": True}, "tax_id_collection": {"enabled": True}, "customer_update": {"address": "auto", "name": "auto"}})
         # one minute of idempotency per account, product AND parameters (the same key with other parameters is a Stripe error, so a changed locale or country is a new key)
         fingerprint = hashlib.sha256(json.dumps(params, sort_keys=True, default=str).encode()).hexdigest()[:12]
         session = client.create_checkout_session(params, idempotency_key=f"chk-{user}-{sku_id}-{now // 60}-{fingerprint}")
     except StripeError as e:
         pay_metrics.emit("StripeError", dims={"call": "checkout"})
-        logger.warning("PAY_STRIPE_ERROR call=checkout status=%s code=%s", e.status, e.code)
+        logger.warning("PAY_STRIPE_ERROR call=checkout status=%s code=%s message=%s", e.status, e.code, (e.message or "")[:200])
         raise PayError(502, "store_unavailable", "plan.pay.store_unavailable") from None
     eng.record_checkout(session["id"], user, sku_id, ok, locale=pay_consent.lang(locale), country=country, now=now)
     return {"url": session["url"], "session_id": session["id"]}
@@ -523,7 +526,7 @@ def create_portal(client: Any, user: str, *, origin: str) -> Dict[str, Any]:
         return {"url": client.create_portal_session(customer, f"{origin}/wallet")["url"]}
     except StripeError as e:
         pay_metrics.emit("StripeError", dims={"call": "portal"})
-        logger.warning("PAY_STRIPE_ERROR call=portal status=%s code=%s", e.status, e.code)
+        logger.warning("PAY_STRIPE_ERROR call=portal status=%s code=%s message=%s", e.status, e.code, (e.message or "")[:200])
         raise PayError(502, "store_unavailable", "plan.pay.store_unavailable") from None
 
 
@@ -559,7 +562,7 @@ def withdraw(client: Any, user: str, *, order_id: Optional[str] = None, now: Opt
             eng.withdraw_done("web", sub_id, now=now)
     except StripeError as e:
         pay_metrics.emit("StripeError", dims={"call": "withdraw"})
-        logger.warning("PAY_STRIPE_ERROR call=withdraw status=%s code=%s", e.status, e.code)
+        logger.warning("PAY_STRIPE_ERROR call=withdraw status=%s code=%s message=%s", e.status, e.code, (e.message or "")[:200])
         raise PayError(502, "store_unavailable", "plan.pay.store_unavailable") from None
     return {"refunded_minor": int(q["refund_minor"]), "currency": q.get("currency"), "refund_id": refund.get("id")}
 

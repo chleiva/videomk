@@ -359,7 +359,7 @@ def test_checkout_builds_the_hosted_session_from_the_design(pay):
     p = fake.session_params[0]
     assert r["url"].startswith("https://checkout.stripe.example/") and p["mode"] == "subscription" and p["line_items"] == [{"price": "price_pro_monthly", "quantity": 1}]
     assert p["client_reference_id"] == USER and p["customer"] == eng.customer_of(USER) and p["billing_address_collection"] == "required"
-    assert p["automatic_tax"] == {"enabled": True} and p["tax_id_collection"] == {"enabled": True} and "managed_payments" not in p
+    assert p["automatic_tax"] == {"enabled": True} and p["tax_id_collection"] == {"enabled": True} and p["managed_payments"] == {"enabled": False}   # R450: explicit off, the sandbox account has Managed Payments on by default
     assert p["metadata"]["consent_v"] == pay_consent.VERSION and p["metadata"]["consent_boxes"] == "11" and p["subscription_data"]["metadata"]["user_id"] == USER
     assert p["success_url"].startswith("https://app.videomk.com/wallet/return?result=success") and "{CHECKOUT_SESSION_ID}" in p["success_url"] and p["cancel_url"] == "https://app.videomk.com/wallet/return?result=cancel"
     proof = eng._get(f"CHK#{r['session_id']}")

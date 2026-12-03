@@ -99,8 +99,8 @@ def test_every_event_in_the_fixtures_is_one_the_endpoint_is_subscribed_to():
 
 
 # ----------------------------------------------------------------------------- the gaps the review closed
-def checkout(fake, sku="pro_monthly", user=USER, now=T0, locale="en", country="GB"):
-    return ps.create_checkout(fake, user, "p@example.org", sku, consent={"version": pay_consent.VERSION, "boxes": [True, True]}, locale=locale, country=country, origin="https://app.videomk.com", now=now)
+def checkout(fake, sku="pro_monthly", user=USER, now=T0, locale="en", country="GB", cfg=None):
+    return ps.create_checkout(fake, user, "p@example.org", sku, consent={"version": pay_consent.VERSION, "boxes": [True, True]}, locale=locale, country=country, origin="https://app.videomk.com", now=now, cfg=cfg)
 
 
 def test_a_subscription_stripe_has_but_we_have_not_heard_of_yet_still_blocks_a_second_checkout(fake):
@@ -139,7 +139,8 @@ def test_another_accounts_subscription_never_blocks_this_one(fake):
 
 @pytest.mark.parametrize("loc,word", [("en", "14-day refund"), ("es", "Reembolso de 14 días")])
 def test_the_checkout_page_shows_the_refund_and_cancel_line_in_the_persons_language(fake, loc, word):
-    checkout(fake, locale=loc)
+    from common import plans
+    checkout(fake, locale=loc, cfg={**plans.config(), "pay_tax_mode": "stripe_tax"})   # R450: custom_text only in the plain mode, Stripe refuses it under Managed Payments
     msg = fake.session_params[0]["custom_text"]["submit"]["message"]
     assert word in msg and "hello@videomk.com" in msg and len(msg) <= 1200 and fake.session_params[0]["locale"] == loc
 
@@ -171,10 +172,11 @@ def test_managed_payments_is_the_default_and_the_fallback_is_only_by_the_knob(fa
     assert plans.config()["pay_tax_mode"] == "managed"
     checkout(fake)
     assert fake.session_params[0]["managed_payments"] == {"enabled": True} and "automatic_tax" not in fake.session_params[0]
+    assert "custom_text" not in fake.session_params[0]   # R450: Stripe answers 400 "custom_text cannot be used with Managed Payments"
     r = ps.create_checkout(fake, USER, "p@example.org", "pro_monthly", consent={"version": pay_consent.VERSION, "boxes": [True, True]}, locale="en", country="GB", origin="https://app.videomk.com", now=T0 + 600,
                            cfg={**plans.config(), "pay_tax_mode": "stripe_tax"})
     p = fake.session_params[1]
-    assert r["url"] and "managed_payments" not in p and p["automatic_tax"] == {"enabled": True} and p["tax_id_collection"] == {"enabled": True}
+    assert r["url"] and p["managed_payments"] == {"enabled": False} and "custom_text" in p and p["automatic_tax"] == {"enabled": True} and p["tax_id_collection"] == {"enabled": True}
 
 
 def test_a_refused_managed_session_is_a_plain_502_and_never_retried_in_the_other_mode(fake):
