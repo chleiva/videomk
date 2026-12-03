@@ -26,7 +26,7 @@ import quote_api   # R248: POST .../videos/quote and the price rules Create shar
 import video_retry
 from common import prompt_limits
 from common import documents   # R408: attached documents (role, mode, price, planner text): common/documents.py
-from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, motion_style, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -238,6 +238,12 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
     try:   # R363: the background music, `auto` (nothing stored: today's behaviour) or `off` (docs/MUSIC_FLAG_R363.md)
         out.update(music_choice.parse(body))
     except music_choice.Invalid as e:
+        raise BadRequest(str(e)) from e
+    try:   # R341: the motion style, `calm` (nothing stored: today's video) or `dynamic` (only where the knob is on; reduced_motion forces calm)
+        out.update(motion_style.parse(body))
+    except motion_style.Unavailable as e:
+        raise BadRequest(i18n.Localized("cap.motion.unavailable")) from e
+    except motion_style.Invalid as e:
         raise BadRequest(str(e)) from e
     try:   # R364: the person's explicit cut-out (key|person) and layout (split) for their own recording; `off`/`auto`/absent store nothing (docs/EDIT_FIELDS_R364.md). Read by settle_edit_route, never forwarded to the engine
         out.update(edit_fields.parse(body))
@@ -1139,7 +1145,7 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key), dub_ref=edit_dub_ref, doc_ref=doc_ref)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key, motion_style.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -1149,7 +1155,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key), dub_ref=edit_dub_ref, doc_ref=doc_ref)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key, motion_style.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)
