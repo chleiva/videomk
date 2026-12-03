@@ -174,9 +174,10 @@ def build_timeline(
                 queries = [g.get("query") for g in shots]
                 if not all(queries):
                     queries = list(props.get("image_queries") or [])[: len(shots)]
-                props = {"assets": [g["asset"] for g in shots], "credits": [g.get("credit") or "" for g in shots], "alt": props.get("alt", ""), "image_queries": queries, **({"word": props["word"]} if props.get("word") else {}), **({"user": True} if props.get("photos") else {})}
+                props = {"assets": [g["asset"] for g in shots], "credits": [g.get("credit") or "" for g in shots], "alt": props.get("alt", ""), "image_queries": queries, **({"word": props["word"]} if props.get("word") else {}), **({"user": True} if props.get("photos") else {}),
+                         **({"pic_kinds": [g.get("pic_kind") or "" for g in shots]} if ai_knobs.on("sourcing_v2_on") and any(g.get("pic_kind") for g in shots) else {})}   # R449: which shots only illustrate (the notice, never a backdrop)
             elif len(shots) == 1:  # only one photograph could be found: a plain image scene (the image branch below attaches the asset and credit)
-                info = {**info, "asset": shots[0]["asset"], "credit": shots[0].get("credit") or None}
+                info = {**info, "asset": shots[0]["asset"], "credit": shots[0].get("credit") or None, **({"pic_kind": shots[0]["pic_kind"]} if ai_knobs.on("sourcing_v2_on") and shots[0].get("pic_kind") else {})}
                 stype, props = "image", {"alt": props.get("alt", ""), "ken_burns": "in", **({"photo": shots[0]["photo"]} if shots[0].get("photo") else {})}
             else:
                 stype, props = "title", {"title": props.get("alt") or (props.get("image_queries") or [""])[0], "subtitle": ""}
@@ -242,6 +243,16 @@ def build_timeline(
         bad = media_contract.check_scenes(scenes, orig_plan)
         if bad:
             raise media_contract.MediaContractViolation(bad)
+    repair_rec = None
+    if ai_knobs.on("sourcing_v2_on") and orig_plan.get("kind") != "recording":   # R449 (E3): a stretch of more than 10 s with no picture is repaired from the nearest picture of the video (a title scene whose own picture was lost becomes a picture scene); only the real-look video with the paper board
+        from . import backdrop_plan as _bp
+        from . import qa_defects_r449
+
+        if _bp.applies(orig_plan):
+            repair_rec = qa_defects_r449.repair_pacing(scenes, orig_plan)
+            for sc in scenes:
+                if str(sc.get("id")) in repair_rec["converted"]:
+                    sc["cues"] = [round(c, 3) for c in SCENES[sc["type"]][1](sc["props"], sc["duration"])[:8]]
     media_backdrops = None
     if invariant or ai_knobs.on("text_backdrops_on"):   # R424 S3: a real backdrop under the scenes that fell back (always, with the invariant) and under every title-like scene (knob `text_backdrops_on`); chosen here, drawn by engine/backdrop.py
         from . import backdrop_plan
@@ -252,6 +263,8 @@ def build_timeline(
         from . import qa_defects_r440
 
         pacing_rec = qa_defects_r440.pacing(scenes)
+        if repair_rec and repair_rec["converted"]:   # R449: what was repaired (the scenes, the longest stretch before and after)
+            pacing_rec = {**pacing_rec, "repaired": repair_rec["converted"], "before_s": repair_rec["before"]}
     style_rec = None
     if plan.get("visual_style") in ("editorial", "documentary", "social"):   # R426 (docs/STYLE_ROW_R426.md): the overlay vocabulary of the video's visual style (lower thirds, chapter headers, kickers, glass panels, title layouts), chosen here from what the planner wrote; the plan carries the style only where the knob `visual_style_on` was on when it was made
         from . import style_plan

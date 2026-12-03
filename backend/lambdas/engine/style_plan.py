@@ -40,7 +40,7 @@ def _text(v: Any) -> str:
     return " ".join(str(v).split()) if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
 
 
-def label_of(props: Dict[str, Any], max_words: int) -> str:
+def label_of(props: Dict[str, Any], max_words: int, smart: bool = False) -> str:
     """The short name line of a picture: the planner's `alt` (or `caption` / `label`), cut at the first comma, colon or dash when what is left is still a phrase, at most `max_words` words and
     LABEL_MAX_CHARS characters, no trailing punctuation. "" when there is none."""
     for key in ("label", "caption", "alt"):
@@ -55,6 +55,9 @@ def label_of(props: Dict[str, Any], max_words: int) -> str:
         if i >= 12:
             cut = min(cut, i)
     words = s[:cut].split()[:max(1, max_words)]
+    if smart and len(s[:cut].split()) > max(1, max_words):   # R449 (E7): a label that is too long is its head phrase ("Buzz Aldrin"), never cut in the middle of a phrase ("Buzz Aldrin standing on the lunar")
+        from . import qa_defects_r449 as q9
+        words = q9.short_label(s[:cut], max(1, max_words), LABEL_MAX_CHARS).split()
     while len(words) > 1 and words[-1].lower().strip(",.;:") in STOP:   # a label never ends on "in the" or "de la"
         words.pop()
     out = " ".join(words)
@@ -107,7 +110,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
         return {**stats, "style": ""}
     lang = str(plan.get("language") or "en")[:2].lower()
     v2 = ai_knobs.on("sourcing_v2_on")   # R440: the picture notices and the chapter header on a map (a plan made without the knob is drawn as before)
-    header_types = HEADER_TYPES | {"map"} if v2 else HEADER_TYPES
+    header_types = HEADER_TYPES | {"map", "diagram"} if v2 else HEADER_TYPES   # R449 (E9): a flow scene carries its chapter's header too (it came 4.9 s late, on the picture after it)
     calm = bool(plan.get("reduced_motion"))
     starts = _chapter_starts(scenes, plan)
     last_lt = -1e9
@@ -138,13 +141,17 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
             if ch:
                 pending = None
             stats["title"] += 1
+        elif typ == "gallery" and v2 and "illustrative" in (props.get("pic_kinds") or []) and dur >= 2.0 and not own:   # R449 (E2): a gallery that shows a second choice says so, as a lower third of the notice alone
+            from . import qa_defects_r440 as qd
+            ov["lt"] = {"v": pre["lower_third"], "a": qd.illustrative_text(lang), "t0": 0.7}
+            stats["lt"] += 1
         elif typ in LIST_TYPES and has_bd and pre["panel"]:
             n = _items(props)
             if n is None or n <= int(pre["panel_max"]):
                 ov["panel"] = True
                 stats["panel"] += 1
         elif typ in PICTURE_TYPES and not props.get("word") and not own:
-            lab = label_of(props, int(pre["label_words"]))
+            lab = label_of(props, int(pre["label_words"]), smart=v2)
             start = float(sc.get("start") or 0.0)
             illus = props.get("pic_kind") == "illustrative"
             note = ""
@@ -163,7 +170,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                 stats["lt"] += 1
                 last_lt = start
         if pending and i > 0 and typ in header_types and dur >= MIN_CH_S and "title" not in ov and "panel" not in ov and not own:
-            ov["ch"] = {"v": "plate" if (typ == "map" and pre["chapter"] != "sticker") else pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"]), **({"side": "r"} if typ == "map" else {})}
+            ov["ch"] = {"v": "plate" if (typ == "map" and pre["chapter"] != "sticker") else pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"]), **({"side": "r"} if typ in ("map", "diagram") else {})}
             stats["ch"] += 1
             ov.pop("kicker", None)
             pending = None

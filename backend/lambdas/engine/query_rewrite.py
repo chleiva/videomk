@@ -27,7 +27,8 @@ wide panoramic generic typical beautifully lovely amazing epic majestic serene i
 # Capitalised only because they start a sentence or a title; never an entity.
 COMMON_INITIAL = STOP | KILLERS | frozenset("""january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday
 satellite portrait map maps chart diagram photo painting drawing illustration scene scenes people man men woman women child children soldiers troops crowd
-group team city town village country world new first second third last next one two three four five six seven eight nine ten many some most all every each other another several""".split())
+group team city town village country world new first second third last next one two three four five six seven eight nine ten many some most all every each other another several
+how why what when where who which whose whom""".split())   # R449: a question word that opens a video's title ("How Apollo 11 reached the Moon") is not a name
 
 CONNECTORS = frozenset(("of", "de", "del", "la", "le", "von", "van", "der", "du", "da", "di", "the", "and"))
 _NAME_CONNECTORS = frozenset(("of", "de", "del", "la", "le", "von", "van", "der", "du", "da", "di"))   # "and" and "the" never join two names
@@ -159,10 +160,15 @@ def entities(query: str, alt: str = "", narration: str = "", generic_last: bool 
         w = e["where"]   # type: ignore[assignment]
         if not (w & {"query", "alt"}) or (e["weak"] and "query" not in w):   # type: ignore[operator]   # only the narration, or a lone sentence-initial word of the alt alone: not a name we can trust
             continue
-        toks = e["toks"]   # type: ignore[assignment]
+        toks = [re.sub(r"['’]s$", "", t) if len(t) > 3 else t for t in e["toks"]]   # type: ignore[union-attr]   # R449: "Moon's" is "Moon", "Kennedy's" is "Kennedy" (an article was looked up for the possessive)
         out.append(Entity(" ".join(toks), tuple(toks), bool(e["weak"]), (" ".join(toks) + " " + str(e["next"])) if e["next"] else "", len(w),   # type: ignore[arg-type]
                           tuple(x for x in ("query", "alt") if x in w)))   # type: ignore[operator]
     out.sort(key=lambda e: (0 if "query" in e.where else 1, e.weak, -e.count, -len(e.tokens), e.text))
+    uniq: List[Entity] = []
+    for e in out:   # R449: "Moon's" and "Moon" are one name once the possessive is gone
+        if all(norm(e.text) != norm(k.text) for k in uniq):
+            uniq.append(e)
+    out = uniq
     keep: List[Entity] = []
     for e in out:   # a run contained in a longer one ("Hitler" in "Adolf Hitler") is the same thing: the longer one stays
         n = norm(e.text)
@@ -204,7 +210,7 @@ def _qualifiers(text: str, drop: Sequence[str]) -> List[str]:
     return seen
 
 
-def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VARIANTS, broaden: bool = False) -> List[str]:
+def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VARIANTS, broaden: bool = False, anchor_name: str = "") -> List[str]:
     """At most `max_n` queries to try in order. 1: the original. 2: the best entity with up to two qualifiers, adjectives and years dropped. 3: the entity alone (with the word that follows it when it is a lone capitalised word: \"Indian army\"); with no entity the first
     content words of the query, then of the alt. Never empty, never a repeat, never longer than 120 characters."""
     q = re.sub(r"\s+", " ", str(query or "")).strip()[:MAX_QUERY_CHARS]
@@ -225,12 +231,22 @@ def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VA
             wide = broader(e)
             if wide:
                 add(wide[-1])
+        if len(out) < max_n and broaden and len(e.tokens) >= 4:   # R449: a run of five capitalised words ("Lunar Module Eagle Tranquility Base") is two names: each is a query of its own (it was ONE query, tried once, on every source)
+            from . import qa_defects_r449 as q9
+            for part in q9.split_run(e.tokens)[:2]:
+                add(part)
     else:
         b, a = _qualifiers(q, []), _qualifiers(alt, [])
         add(" ".join(b[:3]))
         add(" ".join(a[:2]) if a else " ".join(b[:2]))
     if broaden:   # R440 (D5): never decay to a generic word ("Moon"): the original always stays, a variant that is only generic words goes
         out = [v for i, v in enumerate(out) if i == 0 or not is_generic(v)]
+    if broaden and anchor_name and norm(anchor_name) not in norm(q):   # R449: a beat of the video's mission asks for the mission with its own name first ("Apollo 11 Lunar Module Eagle"), the second query
+        from . import qa_defects_r449 as q9
+        terms = q9.subject_terms(query, alt, {"name": anchor_name, "prog": anchor_name.split()[0].lower()}, narration)
+        v = " ".join([anchor_name] + terms[:1]).strip()
+        if v and all(norm(v) != norm(o) for o in out):
+            out.insert(1 if out else 0, v[:MAX_QUERY_CHARS])
     return out[:max(1, int(max_n))]
 
 
@@ -260,8 +276,13 @@ def related_phrases(query: str, alt: str = "", narration: str = "", topic: str =
     for e in ents[:2]:
         if quals:
             add(" ".join([e.text] + quals))
+    from . import qa_defects_r449 as q9
+    anc = q9.anchor(topic)
+    if anc:   # R449: the video's numbered mission ("Apollo 11") is the thing whose article and category hold the pictures of its parts
+        add(anc["name"])
     tops = [x for x in entities(topic) if not is_generic(x.text)]
     tops.sort(key=lambda x: topic.find(x.text) if topic.find(x.text) >= 0 else 10 ** 6)   # the video's title leads: its first named thing
     for e in tops[:1]:
-        add(e.phrases[0])
+        if not anc:
+            add(e.phrases[0])
     return out[:max(0, int(limit))]

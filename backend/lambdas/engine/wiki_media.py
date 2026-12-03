@@ -278,11 +278,12 @@ def _candidate(p: Dict[str, Any], entity: str, orient: str, big: bool, allow_by_
         "provider": "wikimedia", "id": name[:120], "thumb_url": thumb, "full_url": stock.wikimedia_step(url, stock.WIKIMEDIA_FULL_PX_4K if big else stock.WIKIMEDIA_FULL_PX, w) or full_alt,
         "full_alt": full_alt, "width": w, "height": h, "creator": author or "Unknown", "creator_url": "", "landing_url": landing, "license": lic["license"], "license_url": lic["url"],
         "alt": title[:160], "download_location": "", "attribution": attribution(title, author, lic, landing), "rank": lic["rank"], "entity": entity,
+        **({"desc": _plain(_field(meta, "ImageDescription"), 320)} if _plain(_field(meta, "ImageDescription"), 320) else {}),   # R449: the file's own caption, read by the mission guard only
     }
     return c, ""
 
 
-def files(cl: Client, article: Dict[str, Any], phrase: str, years: Sequence[str], quals: Sequence[str], *, orient: str, big: bool, allow_by_sa: bool) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+def files(cl: Client, article: Dict[str, Any], phrase: str, years: Sequence[str], quals: Sequence[str], *, orient: str, big: bool, allow_by_sa: bool, scene: str = "") -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     """The article's lead image, then the Commons files found for its title, those that say the entity first and those that match the scene's other words next. -> (candidates, why-not counts)."""
     base = _base(article["title"])
     ent_words = [w for w in qr.norm(base).split() if w not in qr.STOP]
@@ -292,6 +293,14 @@ def files(cl: Client, article: Dict[str, Any], phrase: str, years: Sequence[str]
         found += _info(cl, ["File:" + lead.replace("_", " ")])
     term = " ".join([base] + [y for y in years if y not in base])
     found += _file_search(cl, term)
+    scene_titles = set()
+    if scene and qr.norm(scene) != qr.norm(term):   # R449: the scene's own words with the entity ("Kennedy Congress president 1961"): the file "Kennedy Giving Historic Speech to Congress" is not found by the entity's full name and the year
+        try:
+            more = _file_search(cl, scene + "".join(" " + y for y in years[:1] if y not in scene), limit=6)
+        except FetchError:   # an addition: its failure never costs the entity's own files
+            more = []
+        scene_titles = {str(p.get("title")) for p in more}
+        found += more
     seen, ranked = set(), []
     for i, p in enumerate(found):
         t = str(p.get("title"))
@@ -300,7 +309,8 @@ def files(cl: Client, article: Dict[str, Any], phrase: str, years: Sequence[str]
         seen.add(t)
         text = _file_text(p)
         is_lead = bool(lead) and t.replace("File:", "").replace(" ", "_") == lead.replace(" ", "_")
-        if not is_lead and not all(w in text.split() for w in ent_words):
+        need = ent_words[-1:] if t in scene_titles else ent_words   # (a file found by the scene's words says at least the entity's last word: its surname)
+        if not is_lead and not all(w in text.split() for w in need):
             continue    # a hit of the text search that does not say the entity is a different subject
         words = {_stem(w) for w in text.split()}
         q = sum(1 for w in quals if w in words)
@@ -337,6 +347,107 @@ def category_files(cl: Client, article: Dict[str, Any], quals: Sequence[str], *,
     return out
 
 
+# ----------------------------------------------------------------------------- R449: the mission's own pictures, and the second chance
+MAX_MISSION_FILES = 4
+
+
+def _says_mission(p: Dict[str, Any], anc: Dict[str, Any]) -> bool:
+    """The Commons file's title or caption names the mission ("Apollo 11", or its frame id "AS11-40-5903")."""
+    words = _file_text(p).split()
+    have = set(words)
+    need = [w for w in qr.norm(anc["name"]).split() if w]
+    return all(w in have for w in need) or (anc["prog"] == "apollo" and ("as%d" % anc["num"]) in have)
+
+
+def mission_files(cl: Client, anc: Dict[str, Any], rungs: Sequence[str], *, orient: str, big: bool, allow_by_sa: bool, limit: int = MAX_MISSION_FILES) -> List[Dict[str, Any]]:
+    """R449: the Commons files that say the video's mission ("Apollo 11 Saturn V liftoff": the NASA photographs of that launch) for the beat's questions (engine/qa_defects_r449.ladder), one text search per question, the files
+    that say the question's other words first. Licence and size are the route's own. [] when the search finds nothing."""
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for rung in rungs:
+        if len(out) >= limit:
+            break
+        extra = [w for w in qr.norm(rung).split() if w not in qr.norm(anc["name"]).split()]
+        ranked = []
+        for i, p in enumerate(_file_search(cl, rung)):
+            t = str(p.get("title"))
+            if t in seen or not _says_mission(p, anc):
+                continue
+            seen.add(t)
+            words = {_stem(w) for w in _file_text(p).split()}
+            ranked.append((-sum(1 for w in extra if _stem(w) in words), i, p))
+        ranked.sort(key=lambda t: t[:2])
+        for _, _, p in ranked:
+            c, _why = _candidate(p, rung, orient, big, allow_by_sa)
+            if c is not None:
+                out.append(c)
+                if len(out) >= limit:
+                    break
+    return out
+
+
+def resolve_inside(cl: Client, phrase: str) -> Optional[Dict[str, Any]]:
+    """R449: ONE Wikipedia search of a long name ("Lunar Module Eagle Tranquility Base"); the article whose title is made only of the phrase's own words, at least two ("Lunar Module Eagle"). None when there is none."""
+    pw = [w for w in qr.norm(phrase).split() if w not in qr.STOP]
+    for h in _search(cl, phrase):
+        tw = [w for w in qr.norm(_base(h["title"])).split() if w not in qr.STOP]
+        if not h["missing"] and not h["disambig"] and len(tw) >= 2 and all(w in pw for w in tw):
+            return h
+    return None
+
+
+def related_candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: bool = False, allow_by_sa: bool = False, fetch: Optional[Callable[..., Any]] = None, limit: int = MAX_CANDIDATES,
+                       topic: str = "") -> List[Dict[str, Any]]:
+    """R449: the SECOND CHANCE of a beat whose first group the reviewer turned down (the waterfall asks for it after the archives, before Openverse). The related route of R440 only ran when no article was found at all
+    ("Moon's" was an article: Selenography; the lunar module of the scene was never asked). Here, in this order: the article inside a long name (one search: "Lunar Module Eagle"), the article of the video's mission
+    ("Apollo 11") with its Commons category (the files that say the scene's words first), and the mission's own Commons files for the questions the first group did not ask. Never raises; [] without a topic that names a mission or
+    a long name."""
+    from . import qa_defects_r449 as q9, stock
+
+    out: List[Dict[str, Any]] = []
+    if not topic:   # (the beat step always passes the video's topic; a caller that does not gets the route of R427)
+        return out
+    try:
+        cl = client_for(fetch)
+        orient = stock.frame_orientation(aspect)
+        ents = qr.entities(query, alt, narration, generic_last=True)
+        names = [t for x in ents for ph in x.phrases for t in ph.split()]
+        yrs = qr.years(query) or qr.years(alt)
+        quals = _context_words(names, query, alt)[:4]
+        seen_titles = set()
+        for e in ents[:1]:
+            if len(e.tokens) < 3:
+                continue
+            art = resolve_inside(cl, e.text)
+            if art and not art["living"]:
+                seen_titles.add(art["title"])
+                got, _why = files(cl, art, art["title"], yrs, quals, orient=orient, big=big, allow_by_sa=allow_by_sa)
+                media_trace.note("wiki", ent=art["title"], out="hit" if got else "no_free_file", cands=len(got), inside=1)
+                out += got
+        anc = q9.anchor(topic)
+        if anc and q9.applies(anc, f"{query} {alt} {narration}"):
+            try:
+                art, _reason = resolve(cl, anc["name"], tuple(anc["name"].split()), _context_words(anc["name"].split(), query, alt, narration), yrs)
+            except FetchError:
+                art = None
+            if art and art["title"] not in seen_titles:
+                got, _why = files(cl, art, anc["name"], yrs, quals, orient=orient, big=big, allow_by_sa=allow_by_sa)
+                cat = category_files(cl, art, quals, orient=orient, big=big, allow_by_sa=allow_by_sa)
+                got = cat + [c for c in got if c["id"] not in {x["id"] for x in cat}]
+                media_trace.note("wiki", ent=art["title"], out="hit" if got else "no_free_file", cands=len(got), related=1)
+                out += got
+            out += mission_files(cl, anc, q9.ladder(query, alt, narration, anc)[2:], orient=orient, big=big, allow_by_sa=allow_by_sa)
+        seen, uniq = set(), []
+        for c in out:
+            if c["id"] not in seen:
+                seen.add(c["id"])
+                uniq.append(c)
+        return uniq[:limit]
+    except Exception:   # noqa: BLE001 - the picture search goes on without this route
+        logging.exception("related route crashed for %r", query)
+        return out[:limit]
+
+
 # ----------------------------------------------------------------------------- the route
 def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: bool = False, allow_by_sa: bool = False, fetch: Optional[Callable[..., Any]] = None,
                limit: int = MAX_CANDIDATES, topic: str = "") -> List[Dict[str, Any]]:
@@ -353,9 +464,20 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
         yrs = qr.years(query) or qr.years(alt)
         lookups = 0
         done = set()
+        from . import qa_defects_r449 as q9
+        anc = q9.anchor(topic)
+        n_mission = 0
+        if anc and q9.applies(anc, f"{query} {alt} {narration}"):   # R449: a beat of the video's mission: the mission's own Commons files first ("Apollo 11 Saturn V liftoff"), then the route of every beat
+            try:
+                rungs = q9.ladder(query, alt, narration, anc)[:2]
+                out += mission_files(cl, anc, rungs, orient=orient, big=big, allow_by_sa=allow_by_sa)[:MAX_MISSION_FILES]
+                n_mission = len(out)
+                media_trace.note("mission", out="hit" if out else "none", cands=len(out), q=(rungs[0] if rungs else "")[:40])
+            except FetchError as err:
+                logging.warning("commons mission search failed for %r: %s", anc["name"], err)
 
         def note(**kw: Any) -> None:   # one line per entity in the trace; after a hit the later entities only count (the summary keeps the hit)
-            if out:
+            if len(out) > n_mission:   # (R449: the mission's own files, found first, are not an entity's hit)
                 kw.pop("out", None)
                 kw.pop("ent", None)
             media_trace.note("wiki", **kw)
@@ -367,7 +489,8 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
             quals = _context_words(names, query, alt)[:4]   # the scene's words that are not part of a name ("space", "satellite", "attack"): they rank the files, they never filter them
             article, reason = None, "missing"
             spec = qr.specific_phrase(e, query, alt)   # R440: "Apollo lunar module" for the ambiguous "Apollo" (the god): asked after the bare word's article turned out to say nothing of the scene
-            for phrase in e.phrases + ([spec] if spec and spec not in e.phrases else []):
+            parts = q9.split_run(e.tokens) if topic else []   # R449: a run of more than three capitalised words is two names ("Lunar Module Eagle", "Tranquility Base"): after the whole run, before the next entity (a stray "Moon's" took its place)
+            for phrase in e.phrases + ([spec] if spec and spec not in e.phrases else []) + [x for x in parts[:2] if x not in e.phrases]:
                 if lookups >= MAX_LOOKUPS:
                     break
                 lookups += 1
@@ -394,7 +517,7 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
                 note(ent=e.text, out="living_blocked", living=1, cands=0)
                 continue
             try:
-                got, why = files(cl, article, e.text, yrs, quals, orient=orient, big=big, allow_by_sa=allow_by_sa)
+                got, why = files(cl, article, e.text, yrs, quals, orient=orient, big=big, allow_by_sa=allow_by_sa, scene=q9.scene_terms(query, alt) if topic else "")   # (R449: only with the video's topic, which the beat step always passes)
             except FetchError as err:
                 logging.warning("commons lookup failed for %r: %s", article["title"], err)
                 media_trace.note("commons", out="error", err=1)

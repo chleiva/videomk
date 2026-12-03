@@ -31,7 +31,9 @@ def load(name):
 
 
 @pytest.fixture(autouse=True)
-def reset():
+def reset(monkeypatch):
+    from engine import qa_defects_r449 as q9
+    monkeypatch.setattr(q9, "PACE_MAX_S", 1e9)   # R449: the pacing repair (a title scene becomes a picture) is tested in test_qa_defects_r449.py; these R440 tests are about the backdrops and the labels of the R438 timeline as it was
     ai_knobs.set({})
     media_trace.bind(None)
     yield

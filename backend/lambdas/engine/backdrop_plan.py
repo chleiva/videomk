@@ -40,7 +40,8 @@ def _photo_of(sc: Dict[str, Any]) -> Optional[str]:
     if t in ("image", "photo_frame") and p.get("asset"):
         return str(p["asset"])
     if t in ("gallery", "photo_collage") and p.get("assets"):
-        first = next((a for a in p["assets"] if a), None)
+        kinds = list(p.get("pic_kinds") or [])   # R449: a gallery shot that only illustrates is never a backdrop
+        first = next((a for k, a in enumerate(p["assets"]) if a and (kinds[k] if k < len(kinds) else "") not in NO_BACKDROP_KINDS), None)
         return str(first) if first else None
     return None
 

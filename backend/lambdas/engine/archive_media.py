@@ -248,6 +248,19 @@ def _nasa_title(data: Dict[str, Any]) -> str:
     return t[:110]
 
 
+def _guard_facts(data: Dict[str, Any]) -> Dict[str, str]:
+    """R449: what the record says about WHEN and WHAT, read only by the mission guard (engine/qa_defects_r440.mismatch): the date it was created (a year check: a 1973 Skylab frame is not 1969) and the start of its caption (a
+    title of "Saturn Apollo Program" says nothing; its caption says Apollo 10). Never shown, never stored in the editor's pool."""
+    out: Dict[str, str] = {}
+    d = str(data.get("date_created") or "")[:10]
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", d):
+        out["taken"] = d
+    desc = _plain(data.get("description_508") or data.get("description"), 320)
+    if desc:
+        out["desc"] = desc
+    return out
+
+
 def nasa_candidate(item: Dict[str, Any], entity: str, orient: str, big: bool) -> Tuple[Optional[Dict[str, Any]], str]:
     data = (item.get("data") or [{}])[0]
     credit, why = nasa_rights(data)
@@ -280,11 +293,16 @@ def nasa_candidate(item: Dict[str, Any], entity: str, orient: str, big: bool) ->
         "provider": "nasa", "id": nid[:120], "thumb_url": thumb["href"], "full_url": full, "full_alt": alt_url, "width": first["w"], "height": first["h"], "creator": credit, "creator_url": "",
         "landing_url": landing, "license": lic, "license_url": NASA_GUIDELINES, "alt": title, "download_location": "",
         "attribution": _attribution(title, credit, lic, NASA_GUIDELINES, "NASA Image and Video Library", landing), "rank": "A", "entity": entity,
+        **_guard_facts(data),
     }, ""
 
 
-def nasa_search(cl: Client, phrase: str, names: Sequence[str], orient: str, big: bool) -> Tuple[List[Dict[str, Any]], Dict[str, int], int]:
-    url = NASA_SEARCH + "?" + urllib.parse.urlencode({"q": phrase, "media_type": "image", "page_size": RAW_ROWS})
+def nasa_search(cl: Client, phrase: str, names: Sequence[str], orient: str, big: bool, years: Optional[Tuple[int, int]] = None) -> Tuple[List[Dict[str, Any]], Dict[str, int], int]:
+    """`years` (R449): the library's own `year_start` / `year_end` filter: its free-text search ANDs every word, so the YEAR is asked as a filter, not as a word that the captions rarely contain."""
+    params = {"q": phrase, "media_type": "image", "page_size": RAW_ROWS}
+    if years:
+        params.update({"year_start": int(years[0]), "year_end": int(years[1])})
+    url = NASA_SEARCH + "?" + urllib.parse.urlencode(params)
     items = ((cl.get(url) or {}).get("collection") or {}).get("items") or []
     out: List[Dict[str, Any]] = []
     why: Dict[str, int] = {}
@@ -491,18 +509,55 @@ def _name_in(phrase: str, ents: Sequence[qr.Entity]) -> List[str]:
     return []
 
 
+def _space_topic(topic: str) -> bool:
+    from . import qa_defects_r449 as q9
+    return bool(q9.anchor(topic))
+
+
+NASA_ENOUGH = 4   # R449: the NASA ladder stops asking when this many usable pictures were found
+
+
+def nasa_plan(query: str, alt: str, narration: str, topic: str, ents: Sequence[qr.Entity]) -> Tuple[List[Tuple[str, List[str], Optional[Tuple[int, int]]]], str]:
+    """R449: the questions to ask the NASA library for a beat: [(phrase, names the record must say, (year_start, year_end) or None)], and why ("mission", "year", "" for the R427 order).
+      mission  the video is about a numbered mission (Apollo 11) and the beat is about it: the mission with the beat's own names and the library's word for the event, most specific first, the year of the video as the
+               library's own filter ("Apollo 11 Saturn V", "Apollo 11 liftoff", "Apollo 11 lunar module", ...: what returns the photographs of THAT mission; a long query of every word of the beat found 2 records)
+      year     the beat names a year ("Kennedy addressing Congress 1961"): its names and nouns, the year as the filter
+    """
+    from . import qa_defects_r449 as q9
+
+    if not topic:   # (the beat step always passes the video's topic; a caller that does not gets the questions of R427)
+        return [], ""
+    anc = q9.anchor(topic)
+    beat_text = f"{query} {alt} {narration}"
+    if anc and q9.applies(anc, beat_text):
+        yr = q9.year_range(anc)
+        return [(r, [anc["name"]], yr) for r in q9.ladder(query, alt, narration, anc)], "mission"
+    yrs = q9.beat_years(f"{query} {alt}")
+    terms = q9.scene_terms(query, alt)
+    if yrs and terms:
+        names = _name_in(terms, ents)
+        short = " ".join(terms.split()[:2])
+        out = [(terms, names, yrs)] + ([(short, _name_in(short, ents), yrs)] if short != terms and len(short.split()) >= 2 else [])
+        return out, "year"
+    return [], ""
+
+
 def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: bool = False, smithsonian_key: str = "", fetch: Optional[Callable[..., Any]] = None,
-               client: Optional[Client] = None, limit: int = MAX_CANDIDATES) -> List[Dict[str, Any]]:
-    """The archive candidates of a picture beat (see the module's text): [] without a single request for a scene no route is for. Never raises; the trace gets one line per route."""
+               client: Optional[Client] = None, limit: int = MAX_CANDIDATES, topic: str = "") -> List[Dict[str, Any]]:
+    """The archive candidates of a picture beat (see the module's text): [] without a single request for a scene no route is for. Never raises; the trace gets one line per route.
+    `topic` (R449): the video's title and description; a video about a numbered space mission opens the NASA route for every beat that is about it (the beat's own words may not say "NASA" or "Apollo")."""
     from . import stock
 
     try:
         routes = route(query, alt)
+        ents = qr.entities(query, alt, narration)
+        plan9, why9 = nasa_plan(query, alt, narration, topic, ents)
+        if why9 and "nasa" not in routes and (why9 == "mission" or _space_topic(topic)):   # a space video asks the NASA library for its beats about a year too (Kennedy's 1961 speech)
+            routes = ["nasa"] + routes
         if not routes:
             return []
         cl = client or client_for(fetch)
         orient = stock.frame_orientation(aspect)
-        ents = qr.entities(query, alt, narration)
         vs = qr.variants(query, alt, narration)
         order = ([vs[1]] if len(vs) > 1 else []) + [vs[0]] if vs else []   # the specific variant first, then the original
         per_route: Dict[str, List[Dict[str, Any]]] = {}
@@ -514,28 +569,42 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
             why: Dict[str, int] = {}
             raw = 0
             out = "none"
-            for phrase in order[:MAX_SEARCHES]:
-                names = _name_in(phrase, ents)
+            ladder_mode = name == "nasa" and bool(plan9)   # R449: the mission / year ladder of the NASA library; every other route is the R427 one
+            steps: List[Tuple[str, List[str], Optional[Tuple[int, int]]]] = plan9 if ladder_mode else [(ph, _name_in(ph, ents), None) for ph in order[:MAX_SEARCHES]]
+            seen_ids: set = set()
+            for phrase, names, yrs in steps:
                 try:
                     if name == "nasa":
-                        got, why, raw = nasa_search(cl, phrase, names, orient, big)
+                        g, w, r = nasa_search(cl, phrase, names, orient, big, yrs) if ladder_mode else nasa_search(cl, phrase, names, orient, big)
                     elif name == "smithsonian":
-                        got, why, raw = si_search(cl, phrase, names, orient, smithsonian_key)
+                        g, w, r = si_search(cl, phrase, names, orient, smithsonian_key)
                     else:
-                        got, why, raw = loc_search(cl, phrase, names)
+                        g, w, r = loc_search(cl, phrase, names)
                 except (FetchError, ValueError, KeyError, TypeError, AttributeError) as e:
                     logging.warning("archive %s failed for %r: %s", name, phrase, type(e).__name__)   # never the URL: it can carry a key
                     out = "blocked" if int(getattr(e, "status", 0) or 0) in (403, 429) else "error"
                     got = []
                     break
-                if got:
-                    out = "hit"
-                    break
+                if ladder_mode:
+                    raw += r
+                    for k, v in w.items():
+                        why[k] = why.get(k, 0) + v
+                    media_trace.query(phrase)
+                    got += [c for c in g if c["id"] not in seen_ids]
+                    seen_ids.update(c["id"] for c in g)
+                    if len(got) >= NASA_ENOUGH:
+                        break
+                else:
+                    got, why, raw = g, w, r
+                    if got:
+                        break
+            if got:
+                out = "hit"
             if out == "none" and raw:
                 out = "no_free_item"
             if got:
-                per_route[name] = got
-            media_trace.note(name, out=out, raw=raw, cands=len(got), **({"why": ",".join(sorted(why))[:40]} if why else {}))
+                per_route[name] = got[:PER_ROUTE.get(name, 5) + (3 if ladder_mode else 0)]
+            media_trace.note(name, out=out, raw=raw, cands=len(got), **({"why": ",".join(sorted(why))[:40]} if why else {}), **({"ladder": why9} if ladder_mode else {}))
         merged: List[Dict[str, Any]] = []
         lists = [per_route[r] for r in routes if per_route.get(r)]
         for i in range(max((len(l) for l in lists), default=0)):   # one from each route in turn: a route does not crowd the others out of the reviewer's small pool

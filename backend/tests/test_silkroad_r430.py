@@ -26,6 +26,8 @@ import silkroad_replay_r430 as replay  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def reset(monkeypatch):
+    from engine import qa_defects_r449 as q9
+    monkeypatch.setattr(q9, "PACE_MAX_S", 1e9)   # R449: the pacing repair (a title scene becomes a picture) is tested in test_qa_defects_r449.py; this replay counts the text cards of the video as R430 made them
     ai_knobs.set({})
     monkeypatch.setattr(R, "_http_json", lambda *a, **k: (_ for _ in ()).throw(R.ResolveError("no network in tests")))
     yield

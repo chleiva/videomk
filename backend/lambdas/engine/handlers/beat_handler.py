@@ -212,6 +212,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
         out.update({"asset": key, "credit": result["credit"], "ledger": result["entry"], "chosen": result["chosen"]})
         if result.get("pic_kind"):   # R430: the reviewer's second choice (an illustration, a diagram, a map, a drawing): marked, so it is shown once and never reused as a backdrop
             out["pic_kind"] = result["pic_kind"]
+        if result.get("guard") and ai_knobs.on("sourcing_v2_on"):   # R449: why the guard demoted it (another programme than the beat's): a gallery drops such a shot when it has others
+            out["guard"] = result["guard"]
     else:
         out["no_photo"] = True  # nothing suitable: the timeline degrades this scene to a title card; the editor can still offer candidates
     return out
@@ -243,7 +245,12 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
 
     with ThreadPoolExecutor(max_workers=min(4, len(queries))) as ex:
         results = list(ex.map(one, range(len(queries))))
-    shots = [{"asset": r["asset"], "credit": r.get("credit", ""), "ledger": r.get("ledger"), "chosen": r.get("chosen"), "query": queries[i]} for i, r in enumerate(results) if r.get("asset")]
+    v2 = ai_knobs.on("sourcing_v2_on")
+    shots = [{"asset": r["asset"], "credit": r.get("credit", ""), "ledger": r.get("ledger"), "chosen": r.get("chosen"), "query": queries[i],
+              **({"pic_kind": r["pic_kind"]} if v2 and r.get("pic_kind") else {}), **({"guard": r["guard"]} if v2 and r.get("guard") else {})}   # R449: a second choice says so (the gallery shows the notice), and a shot the guard demoted is dropped below
+             for i, r in enumerate(results) if r.get("asset")]
+    if v2 and any(g.get("guard") for g in shots) and not all(g.get("guard") for g in shots):   # R449: a Skylab double exposure for a Saturn V launch is shown only when it is the gallery's only picture
+        shots = [g for g in shots if not g.get("guard")]
     out: Dict[str, Any] = {"query": "|".join(queries), "pick": None, "gallery": shots}
     if not shots:
         out["no_photo"] = True

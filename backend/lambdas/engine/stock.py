@@ -617,14 +617,24 @@ def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool,
         return []
 
 
-def _archive_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any], smithsonian_key: str) -> List[Candidate]:
+def _archive_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any], smithsonian_key: str, topic: str = "") -> List[Candidate]:
     """Tier 2: public-domain archives (NASA, Library of Congress, Smithsonian Open Access; engine/archive_media.py, slice S6) for the scenes whose subject they know (space, science, history, culture);
     an unrelated scene makes no request. Their licence is read from each record. Never raises."""
     from . import archive_media
     try:
-        return archive_media.candidates(query, alt, narration, aspect=aspect, big=big, smithsonian_key=smithsonian_key, fetch=fetch)
+        return archive_media.candidates(query, alt, narration, aspect=aspect, big=big, smithsonian_key=smithsonian_key, fetch=fetch, **({"topic": topic} if topic else {}))
     except Exception:   # noqa: BLE001
         logging.exception("archive group failed for %r", query)
+        return []
+
+
+def _related_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any], topic: str = "") -> List[Candidate]:
+    """R449, the second chance: the article inside a long name, the video's mission with its Commons category and its own files (engine/wiki_media.related_candidates). Never raises."""
+    from . import wiki_media
+    try:
+        return wiki_media.related_candidates(query, alt, narration, aspect=aspect, big=big, allow_by_sa=ai_knobs.on("sourcing_allow_by_sa"), fetch=fetch, topic=topic)
+    except Exception:   # noqa: BLE001
+        logging.exception("related group failed for %r", query)
         return []
 
 
@@ -638,7 +648,9 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     from . import query_rewrite
 
     try:
-        variants = query_rewrite.variants(query, alt, narration, broaden=True)   # R430: with a long run of names the third variant is its shortest sub-name ("Great Wall"); otherwise as before
+        from . import qa_defects_r449 as q9
+        anc = q9.anchor(topic)
+        variants = query_rewrite.variants(query, alt, narration, broaden=True, **({"anchor_name": anc["name"]} if anc and q9.applies(anc, " ".join([query, alt, narration])) else {}))   # R430: with a long run of names the third variant is its shortest sub-name ("Great Wall"); otherwise as before (R449: a beat of the video's mission asks for the mission by name second; a run of five names is two queries)
     except Exception:   # noqa: BLE001 - a rewrite never loses the search
         variants = [query]
     for v in variants:
@@ -652,12 +664,18 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     from . import qa_defects_r440 as qd
     beat_text = " ".join([query, alt, narration])
 
+    from . import qa_defects_r449 as q9
+
     def guard(c: Candidate) -> str:
         """R440 (D3, D4): why the candidate names another mission, year, ship or event than the beat does ("" when it does not)."""
         try:
             return qd.mismatch(beat_text, qd.candidate_text(c), topic)
         except Exception:   # noqa: BLE001 - a guard never loses the search
             return ""
+
+    def wrong(c: Candidate) -> bool:
+        """R449: a HARD mismatch (another mission number, year, ship or event): the picture is never shown to the reviewer and never used, not even as a second choice (Apollo XIII for Apollo 11)."""
+        return q9.severity(guard(c)) == "hard"
 
     def remember(group: List[Candidate]) -> List[Candidate]:
         fresh = [c for c in group if candidate_key(c) not in seen]
@@ -672,6 +690,12 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         if not group:
             return None
         group = photos_first(group)
+        refused = [c for c in group if wrong(c)]
+        if refused:   # R449: the wrong mission, year, ship or event is not a second choice: it goes
+            group = [c for c in group if not wrong(c)]
+            media_trace.note("guard", search=False, refused=len(refused), why=guard(refused[0])[:40])
+            if not group:
+                return None
         group = sorted(group, key=lambda c: 1 if guard(c) else 0)   # R440: a picture that names another mission, year or ship goes after the rest (stable): the reviewer is shown six at most
         order = list(range(len(group)))
         if review:
@@ -696,20 +720,22 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
                 return None
             order = [idx]    # only what the reviewer chose is downloaded
             second = verdict_kind(group[idx].get("_verdict"))   # R430: "" for an exact photograph (and always with the old reviewer)
+            gwhy = ""
             if not second:
                 why = guard(group[idx])
                 if why:   # R440: the reviewer called it exact, but its own title names another mission, year or ship than the beat: a second choice, whatever the reviewer said
                     second = "illustrative"
+                    gwhy = why
                     media_trace.note("guard", search=False, why=why[:40])
             if second:   # a diagram, a map, a drawing or only an illustration of the kind of thing (wrong place or period): kept as a second choice, the next group is looked at first
                 held = state.get("second")
-                if held is None or SECOND_RANK[second] < SECOND_RANK[held["kind"]]:
-                    state["second"] = {"c": group[idx], "kind": second, "via": name}
+                if held is None or SECOND_RANK[second] < SECOND_RANK[held["kind"]] or (SECOND_RANK[second] == SECOND_RANK[held["kind"]] and held.get("guard") and not gwhy):   # R449: a second choice nobody's guard flagged is better than one the guard flagged
+                    state["second"] = {"c": group[idx], "kind": second, "via": name, **({"guard": gwhy} if gwhy else {})}
                 media_trace.note("review", search=False, out="second_choice", via=name, cands=len(group), kind=second)
                 return None
         return download(group, order, name, "")
 
-    def download(group: List[Candidate], order: List[int], name: str, kind: str) -> Optional[Dict[str, Any]]:
+    def download(group: List[Candidate], order: List[int], name: str, kind: str, gflag: str = "") -> Optional[Dict[str, Any]]:
         for i in order:
             c = group[i]
             try:
@@ -723,7 +749,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
             track_download(c, unsplash_key, fetch_json_fn)
             media_trace.note("review", search=False, out="picked" if not kind else "picked_second", cands=len(pool), via=name, **({"kind": kind} if kind else {}))
             return {"jpeg": jpeg, "entry": ledger_entry(c), "credit": credit_line(c), "chosen": candidate_key(c), "candidates": [public_meta(x) for x in pool], "review": dict(state["info"]),
-                    **({"pic_kind": kind} if kind else {})}
+                    **({"pic_kind": kind} if kind else {}), **({"guard": gflag} if gflag else {})}
         return None
 
     def done(res: Dict[str, Any]) -> Dict[str, Any]:
@@ -742,13 +768,24 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         return done(got)
     # 2. public-domain archives (NASA, Library of Congress, Smithsonian) for the subjects they know: one group, one review of its own on top of the cap (an unrelated scene has no archive group)
     try:
-        archive = remember(_archive_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, smithsonian_key=smithsonian_key))
+        archive = remember(_archive_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, smithsonian_key=smithsonian_key, topic=topic))
     except Exception:   # noqa: BLE001
         logging.exception("archive route crashed for %r", query)
         archive = []
     if archive:
         state["cap"] = WATERFALL_MAX_REVIEWS + 1
     got = judge(archive, "archive")
+    if got:
+        return done(got)
+    # 2b. R449, the second chance: nothing the reviewer accepted so far; the article inside a long name, the video's mission with its category and its own files (one group, one review of its own on top of the cap)
+    try:
+        related = remember(_related_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, topic=topic)) if topic else []
+    except Exception:   # noqa: BLE001
+        logging.exception("related route crashed for %r", query)
+        related = []
+    if related:
+        state["cap"] += 1
+    got = judge(related, "related")
     if got:
         return done(got)
     # 3. Openverse, relaxed, one variant after the other (the next only when the one before found nothing the reviewer accepted)
@@ -788,7 +825,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         return done(got)
     held = state.get("second")
     if held:   # R430: nothing exact anywhere: the second choice is used, marked (an illustration or a diagram: shown once, never reused as a backdrop)
-        got = download([held["c"]], [0], held["via"], held["kind"])
+        got = download([held["c"]], [0], held["via"], held["kind"], held.get("guard", ""))
         if got:
             return done(got)
     if not pool:
