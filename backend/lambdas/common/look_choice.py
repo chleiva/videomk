@@ -108,7 +108,24 @@ def stage_languages() -> List[str]:
         return [x for x in ready if x in asked] or ["en", "es"]
 
 
-def parse(body: Dict[str, Any]) -> Dict[str, Any]:
+def _human_allowed(cid: Any, extra_ids: Optional[Any] = None) -> bool:
+    """R436 (common/presenter_humans.py): a hidden human presenter is accepted only while the knob `presenter_humans_on` is on. `extra_ids` (the ids visible now) when the caller knows them, else the plans
+    config is read, and only when the request really names one of the five (so the ordinary request never touches the config here)."""
+    from common import presenter_humans as ph
+
+    if not ph.is_human(cid):
+        return False
+    if extra_ids is not None:
+        return cid in extra_ids
+    try:
+        from common import plans
+
+        return cid in ph.visible_ids(plans.config())
+    except Exception:   # noqa: BLE001 - the config is never a reason to fail a request check: hidden stays hidden
+        return False
+
+
+def parse(body: Dict[str, Any], extra_ids: Optional[Any] = None) -> Dict[str, Any]:
     """The look part of a create request, normalised: {} when nothing was chosen, else {"look": id, "cast"?: [ids], "cast_languages"?: {id: language}, "extras"?: [ids]},
     and `translation` ("on" | "off") when chosen. Absent or `auto` values are left out (so a request that chooses nothing is stored and fingerprinted exactly as before).
     A `cast` entry is an id or {"id", "language"}. Raises `Invalid`."""
@@ -133,7 +150,7 @@ def parse(body: Dict[str, Any]) -> Dict[str, Any]:
                 cid, lang = entry["id"], entry.get("language")
             else:
                 cid, lang = entry, None
-            if not isinstance(cid, str) or cid not in CAST_IDS:
+            if not isinstance(cid, str) or (cid not in CAST_IDS and not _human_allowed(cid, extra_ids)):   # R436: the hidden human presenters only while the knob is on
                 raise Invalid(bad)
             ids.append(cid)
             if lang is not None and lang != "auto":

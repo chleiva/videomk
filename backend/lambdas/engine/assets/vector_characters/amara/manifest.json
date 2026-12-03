@@ -1,0 +1,138 @@
+{
+ "id": "amara",
+ "parts": {
+  "head": {
+   "file": "head.svg",
+   "w": 880,
+   "h": 840,
+   "svg_bytes": 6100,
+   "pivot": [
+    440.0,
+    840.0
+   ]
+  },
+  "torso": {
+   "file": "torso.svg",
+   "w": 700,
+   "h": 920,
+   "svg_bytes": 2570,
+   "pivot": [
+    350.0,
+    920.0
+   ]
+  },
+  "upper_arm": {
+   "file": "upper_arm.svg",
+   "w": 170,
+   "h": 460,
+   "svg_bytes": 273,
+   "pivot": [
+    85.0,
+    78.0
+   ],
+   "end": [
+    85.0,
+    393.0
+   ]
+  },
+  "lower_arm": {
+   "file": "lower_arm.svg",
+   "w": 160,
+   "h": 540,
+   "svg_bytes": 1294,
+   "pivot": [
+    80.0,
+    69.0
+   ],
+   "end": [
+    80.0,
+    354.0
+   ]
+  },
+  "upper_leg": {
+   "file": "upper_leg.svg",
+   "w": 204,
+   "h": 560,
+   "svg_bytes": 274,
+   "pivot": [
+    102.0,
+    28.0
+   ],
+   "end": [
+    102.0,
+    560.0
+   ]
+  },
+  "lower_leg": {
+   "file": "lower_leg.svg",
+   "w": 360,
+   "h": 600,
+   "svg_bytes": 1308,
+   "pivot": [
+    175.0,
+    0.0
+   ],
+   "end": [
+    175.0,
+    600.0
+   ]
+  },
+  "eyes_open": {
+   "file": "eyes_open.svg",
+   "w": 400,
+   "h": 140,
+   "svg_bytes": 1670,
+   "pivot": [
+    200.0,
+    140.0
+   ]
+  },
+  "eyes_closed": {
+   "file": "eyes_closed.svg",
+   "w": 400,
+   "h": 140,
+   "svg_bytes": 603,
+   "pivot": [
+    200.0,
+    140.0
+   ]
+  },
+  "mouth_closed": {
+   "file": "mouth_closed.svg",
+   "w": 240,
+   "h": 140,
+   "svg_bytes": 629,
+   "pivot": [
+    120.0,
+    140.0
+   ]
+  },
+  "mouth_half": {
+   "file": "mouth_half.svg",
+   "w": 240,
+   "h": 140,
+   "svg_bytes": 717,
+   "pivot": [
+    120.0,
+    140.0
+   ]
+  },
+  "mouth_wide": {
+   "file": "mouth_wide.svg",
+   "w": 240,
+   "h": 140,
+   "svg_bytes": 749,
+   "pivot": [
+    120.0,
+    140.0
+   ]
+  }
+ },
+ "face": {
+  "eyes_w": 0.4545,
+  "mouth_w": 0.2727,
+  "eyes_y": 0.5536,
+  "mouth_y": 0.8095,
+  "eyes_x": 0.5
+ }
+}

@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "lambdas"))
 os.environ["WHITEBOARD_DIR"] = os.path.join(HERE, "fixtures", "whiteboard")
 os.environ["PRESENTERS"] = "1"
 
-from common import ai_knobs, plans  # noqa: E402
+from common import ai_knobs, plans, presenter_humans as PH  # noqa: E402
 from engine import cartoon_hero as CH, cartoon_layout as CL, sketchboard_layout as SB, vector_presenter as vp, watermark_spec as ws  # noqa: E402
 from engine.frame import ASPECTS, Frame  # noqa: E402
 from engine.scenes.base import SceneCtx  # noqa: E402
@@ -261,7 +261,7 @@ def test_library_drawings_are_vector_strokes_so_a_larger_board_never_blurs_them(
 def test_every_shoe_of_the_kit_is_drawn_in_side_view_toe_to_the_right():
     """The cause of 'each of them faces the other side': the artwork. One side-view shoe per character (toe right); the rig uses it for the right leg and its mirror for the left (toes turned out)."""
     from PIL import Image
-    ids = [d for d in os.listdir(vp.DIR) if os.path.exists(os.path.join(vp.DIR, d, "presenter.json"))]
+    ids = [d for d in os.listdir(vp.DIR) if os.path.exists(os.path.join(vp.DIR, d, "presenter.json")) and d not in PH.IDS]   # (R436: the five human presenters are front-view by design: tests/test_presenter_humans_r436.py)
     assert len(ids) == 10
     for cid in ids:
         im = vp._raster(os.path.join(vp.DIR, cid), "lower_leg.svg", 240, 300)
@@ -272,7 +272,7 @@ def test_every_shoe_of_the_kit_is_drawn_in_side_view_toe_to_the_right():
         assert cols.min() >= l0 - 0.2 * (l1 - l0), cid                               # nothing sticks out to the left: it is one side view, not a front view
 
 
-@pytest.mark.parametrize("cid", sorted(d for d in os.listdir(vp.DIR) if os.path.exists(os.path.join(vp.DIR, d, "presenter.json"))))
+@pytest.mark.parametrize("cid", sorted(d for d in os.listdir(vp.DIR) if os.path.exists(os.path.join(vp.DIR, d, "presenter.json")) and d not in PH.IDS))
 def test_the_front_shoe_keeps_the_leg_and_shortens_the_toe(cid):
     side = vp.Presenter(os.path.join(vp.DIR, cid), 2.0, 1.0, "side")
     front = vp.Presenter(os.path.join(vp.DIR, cid), 2.0, 1.0, "front")

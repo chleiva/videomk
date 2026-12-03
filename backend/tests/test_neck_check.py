@@ -29,7 +29,7 @@ def _fresh_cache():
 
 # ----------------------------------------------------------------------------- the geometry check: every character, every pose
 def test_the_library_has_fourteen_characters_and_the_ten_presenters_are_among_them():
-    assert len(ALL) == 14
+    assert len(ALL) == 14 + 5   # R436: plus the five human presenters (every one of them passes the neck check below)
     assert set(pe.CAST) <= set(ALL)
 
 

@@ -104,6 +104,9 @@ def wishes(prompt: Any) -> List[str]:
 PRESENTER_WORDS = {"fox": r"fox|zorr[oa]", "owl": r"owl|b[uú]ho|lechuza", "bear": r"bear|os[oa]|osit[oa]", "cat": r"cat|kitten|gat[oa]|gatit[oa]", "parrot": r"parrot|macaw|loro|lorit[oa]|papagayo|guacamay[oa]",
                    "turtle": r"turtle|tortoise|tortuga", "ines": r"teacher|professor|profesor(?:a)?|maestr[oa]", "david": r"engineer|programmer|developer|ingenier[oa]|programador(?:a)?",
                    "priya": r"doctor(?:a)?|scientist|m[eé]dic[oa]|cient[ií]fic[oa]", "mateo": r"chef|cook|cociner[oa]"}
+from common import presenter_humans as _presenter_humans  # noqa: E402  R436
+
+_HUMAN_IDS = _presenter_humans.IDS   # hidden presenters: NOT in PRESENTER_WORDS (no words ever name them), but a chosen id is a selection
 _BY_RE = (r"(?:(?:explained|presented|narrated|hosted|told) by|(?:with|featuring) (?:an? |the )?(?:animated |cartoon |friendly |talking |funny |cute |wise |little )*(?=\w+ (?:as )?(?:the )?(?:presenter|host|character|mascot))"
           r"|(?:explicad[oa]s?|presentad[oa]s?|narrad[oa]s?|contad[oa]s?) por|con (?:una? |el |la )?(?=\w+ (?:como )?(?:presentador|presentadora|personaje|mascota|animad)))"
           r"\s*(?:an? |the |una? |el |la )?(?:(?:animated|cartoon|talking|friendly|funny|cute|wise|little) )*")
@@ -193,7 +196,7 @@ def resolve(prompt: Any, option: Any = None, lang: Optional[str] = None, *, mode
         asked = [w for w in asked if w != "characters"]
     elif isinstance(presenter, str) and presenter not in ("", "auto") and "characters" not in asked:
         asked.append("characters")
-    selected = option == "cartoon" or (isinstance(presenter, str) and presenter in PRESENTER_WORDS)   # R323: the form, never the words (PRESENTER_WORDS has the ten character ids)
+    selected = option == "cartoon" or (isinstance(presenter, str) and (presenter in PRESENTER_WORDS or presenter in _HUMAN_IDS))   # (R436: a human presenter id, only reachable while the knob is on) R323: the form, never the words (PRESENTER_WORDS has the ten character ids)
     serious = about_news(prompt) or bool(model and model.get("serious"))
     photos = bool(deck)   # R246: was `media_count > 0`; the name stays because the notes (`*_photos`) are the deck's too
     style, adapted, note, presenter = "auto", [], None, False

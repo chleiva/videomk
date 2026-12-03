@@ -250,7 +250,11 @@ def test_every_character_has_its_feet_on_the_line_not_the_sprite_box_and_fits_th
         assert abs(m["below"]) <= 1.0, (cid, m)                  # the lowest pixel of the sprite is the sole of the foot: no padding under the line
         # the height at size 1 (it was 280 or more for everyone). R234: the doctor's head used to float 13 units above her chin (the ponytail made the drawing's bottom edge
         # lower than the chin); it now hangs from the chin, she is 273 units at size 1 and her size factor is 1.04, so she is drawn as tall as before (284)
-        assert 270 <= m["above"] <= sp.TALLEST, (cid, m)
+        from common import presenter_humans as PH   # R436: the human presenters draw a smaller head (84 units): 263 to 267 at size 1, drawn at size 1.07 they are as tall as the others (about 285)
+
+        assert (262 if cid in PH.IDS else 270) <= m["above"] <= sp.TALLEST, (cid, m)
+        if cid in PH.IDS:
+            assert 280 <= m["above"] * pe.CAST[cid]["size"] <= sp.TALLEST, (cid, m)
         assert -m["left"] <= sp.BODY_L and m["right"] <= sp.BODY_R, (cid, m)   # the body box of the plans holds the silhouette at rest
 
 

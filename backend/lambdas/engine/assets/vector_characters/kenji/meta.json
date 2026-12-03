@@ -1,0 +1,46 @@
+{
+ "name": "Kenji",
+ "role": "Product lead",
+ "species": "human",
+ "age_group": "young adult",
+ "tags": [
+  "presenter",
+  "product",
+  "business-casual",
+  "friendly",
+  "modern",
+  "energetic"
+ ],
+ "voice_hint": {
+  "en": [
+   "Matthew",
+   "Stephen"
+  ],
+  "es": [
+   "Carlos",
+   "Pedro"
+  ]
+ },
+ "personality": "friendly, quick, curious",
+ "suitable_topics": [
+  "technology",
+  "product",
+  "startups",
+  "design",
+  "how it works"
+ ],
+ "outfit": "sky-blue open-collar shirt with rolled sleeves, stone trousers, white sneakers",
+ "skin": "light warm",
+ "hair": "black, swept to the side",
+ "id": "kenji",
+ "style": "casual",
+ "gender": "m",
+ "hidden": true,
+ "rig": "biped front-facing cut-out (head, torso, upper/lower arm, upper/lower leg, 2 eye sets, 3 mouths), flat-vector corporate illustration family R436",
+ "provenance": {
+  "model": "none (drawn as code)",
+  "generated": "2026-12-03",
+  "script": "backend/scripts/presenter_humans_r436.py",
+  "registry": "backend/lambdas/common/presenter_humans.py"
+ }
+}

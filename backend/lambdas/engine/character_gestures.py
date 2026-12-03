@@ -595,6 +595,10 @@ PERSONALITY: Dict[str, Tuple[float, float, float]] = {
     "ines": (1.00, 1.00, 1.00), "david": (0.90, 0.95, 0.95), "priya": (1.00, 0.95, 1.00), "mateo": (1.15, 1.05, 1.05), "fox": (1.20, 1.04, 1.15),
     "owl": (0.80, 0.92, 0.85), "bear": (0.90, 1.05, 0.80), "cat": (1.00, 0.94, 1.05), "parrot": (1.25, 1.05, 1.20), "turtle": (0.72, 0.90, 0.75),
 }
+from common import presenter_humans as _PH   # noqa: E402  R436: the human presenters (hidden behind a knob): their own energy, size and tempo; their hands meet in front while they listen
+for _cid, _h in _PH.HUMANS.items():
+    PERSONALITY[_cid] = tuple(_h["energy"])
+FOLDERS = frozenset(FOLDERS | set(_PH.HUMANS))
 V2 = {
     "max_busy": 1.10,          # share of the talk the hands may be away from rest: no cap beyond the per-minute one (v1: 0.70; holds were cut and gestures dropped to keep it)
     "per_minute": 22.0,        # meaningful gestures a minute at energy 1 (v1: 13)

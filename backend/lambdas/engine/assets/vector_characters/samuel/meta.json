@@ -1,0 +1,46 @@
+{
+ "name": "Samuel",
+ "role": "Mentor",
+ "species": "human",
+ "age_group": "senior",
+ "tags": [
+  "presenter",
+  "mentor",
+  "business-casual",
+  "glasses",
+  "calm",
+  "wise"
+ ],
+ "voice_hint": {
+  "en": [
+   "Brian",
+   "Stephen"
+  ],
+  "es": [
+   "Carlos",
+   "Pedro"
+  ]
+ },
+ "personality": "calm, thoughtful, reassuring",
+ "suitable_topics": [
+  "history",
+  "careers",
+  "education",
+  "ethics",
+  "stories"
+ ],
+ "outfit": "burgundy sweater over a pale shirt collar, charcoal trousers, brown shoes, rectangular glasses",
+ "skin": "medium-dark brown",
+ "hair": "short white-grey hair and a short beard",
+ "id": "samuel",
+ "style": "casual",
+ "gender": "m",
+ "hidden": true,
+ "rig": "biped front-facing cut-out (head, torso, upper/lower arm, upper/lower leg, 2 eye sets, 3 mouths), flat-vector corporate illustration family R436",
+ "provenance": {
+  "model": "none (drawn as code)",
+  "generated": "2026-12-03",
+  "script": "backend/scripts/presenter_humans_r436.py",
+  "registry": "backend/lambdas/common/presenter_humans.py"
+ }
+}
