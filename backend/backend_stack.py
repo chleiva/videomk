@@ -546,6 +546,10 @@ class BackendStack(Stack):
         pool_extra: Dict[str, Any] = {"deletion_protection": True} if is_prod else {}
         _ses_ctx = self.node.try_get_context("userPoolSesFrom")
         ses_from = str(_ses_ctx if _ses_ctx is not None else (stage_cfg.get("userPoolSesFrom") or "")).strip()
+        # 3 Dec 2026: while the SES account is still in the sandbox (production access denied), a stage can ask for Cognito's built-in sender with `userPoolEmail: "cognito_default"` (stages.json or -c userPoolEmail=...).
+        # Cap: about 50 e-mails a day for the whole account. Revert by removing the key once SES production access is granted (userPoolSesFrom stays in stages.json for that).
+        if str(self.node.try_get_context("userPoolEmail") or stage_cfg.get("userPoolEmail") or "").strip().lower() == "cognito_default":
+            ses_from = ""
         if ses_from:
             pool_extra["email"] = cognito.UserPoolEmail.with_ses(from_email=ses_from, from_name="VideoMK", reply_to=str(stage_cfg.get("userPoolReplyTo") or "hello@videomk.com"), ses_verified_domain=ses_from.split("@", 1)[1],
                                                                   ses_region=str(self.node.try_get_context("userPoolSesRegion") or self.region))

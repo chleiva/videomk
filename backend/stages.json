@@ -80,6 +80,7 @@
     "alertTopicArn": "arn:aws:sns:eu-west-1:552357225438:videomk-prod-guard-alerts",
     "userPoolSesFrom": "no-reply@videomk.com",
     "userPoolReplyTo": "hello@videomk.com",
+    "userPoolEmail": "cognito_default",
     "deletionProtection": true,
     "production": true
   }
