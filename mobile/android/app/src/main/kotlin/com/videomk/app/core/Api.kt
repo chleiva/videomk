@@ -71,7 +71,7 @@ class ApiClient(
     private val timeZone: () -> String = { java.util.TimeZone.getDefault().id },
     /** `en` or `es`, the effective app language (docs/I18N.md): the server answers its messages, capability labels and notes in it. */
     private val locale: () -> String = { Txt.localeTag },
-) : AccountApi, FeedbackApi, DictationService, AiConsentApi, ConsentsApi, ReportApi, ShareLinkApi {
+) : AccountApi, FeedbackApi, DictationService, AiConsentApi, ConsentsApi, ReportApi, ShareLinkApi, FixWordApi {
     suspend fun requestUploads(count: Int): List<UploadSlot> {
         val body = buildJsonObject { put("count", count) }
         val o = send("POST", listOf("uploads"), body = body)
@@ -222,6 +222,28 @@ class ApiClient(
         }
         return send("POST", listOf("videos", videoId, "edits"), body = body, conflictIsEdit = true).requireInt("rev")
     }
+
+    // R406: "A word or name is wrong" (docs/FIX_A_WORD_R406.md): the editor call with the typed op `fix_word`; every refusal is a [FixWordError] with the server's stable code.
+    private suspend fun fixCall(videoId: String, body: JsonObject): JsonObject {
+        val (code, text) = try { authed("POST", listOf("videos", videoId, "edits"), body, callTimeoutSeconds = 60) }
+        catch (e: CancellationException) { throw e }
+        catch (e: ApiError.Network) { throw FixWordError(0, "network", "") }
+        catch (e: AuthException) { throw FixWordError(if (e.kind == AuthException.Kind.Network) 0 else 401, if (e.kind == AuthException.Kind.Network) "network" else "unauthorized", "") }
+        if (code in 200..299) return if (text.isBlank()) JsonObject(emptyMap()) else parseObject(text)
+        val o = runCatching { parseObject(text) }.getOrNull()
+        val overflow = o?.arr("overflow")?.mapNotNull { e -> e.asObject()?.let { x -> FixWordError.Overflow(x.str("where").orEmpty(), x.int("limit") ?: 0, x.str("text").orEmpty()) } } ?: emptyList()
+        throw FixWordError(code, o?.str("code") ?: "error", o?.str("message").orEmpty(), overflow)
+    }
+    override suspend fun fixPreview(videoId: String, wrong: String, right: String): FixWord.Preview =
+        FixWord.parsePreview(fixCall(videoId, FixWord.previewBody(wrong, right))) ?: throw FixWordError(500, "error", "")
+    override suspend fun fixConfirm(videoId: String, p: FixWord.Preview, remember: Boolean): FixDone {
+        val o = fixCall(videoId, FixWord.confirmBody(p, remember))
+        return FixDone(o.int("rev") ?: 0, o.obj("fix_word")?.bool("remembered") == true)
+    }
+    override suspend fun fixUndo(videoId: String, rev: Int): Int = fixCall(videoId, FixWord.undoBody(rev)).int("rev") ?: 0
+    override suspend fun fixSpellings(): List<SavedSpelling> = try { SavedSpelling.list(library("GET", listOf("summary"))) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    override suspend fun fixRemoveSpelling(wrong: String): Boolean = try { library("POST", listOf("prefs"), buildJsonObject { put("spellings", buildJsonObject { put("remove", wrong) }) }); true } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+    override suspend fun fixClearSpellings(): Boolean = try { library("POST", listOf("prefs"), buildJsonObject { put("spellings", buildJsonObject { put("clear", true) }) }); true } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
 
     /** R269: GET / PUT / DELETE `/users/{me}/ai-consent` (see [AiConsentRules]). Never throws but for a cancelled coroutine: every outcome is a typed result. */
     private suspend fun consentCall(method: String, body: JsonObject = JsonObject(emptyMap())): AiConsentResult {

@@ -203,6 +203,9 @@ class AppContainer(
     /** "Report this video": the feedback route with kind `content_report`. Null when the app has no server address. */
     val reportApi: com.videomk.app.core.ReportApi? by lazy { DebugHooks.fakeReport(appContext) ?: accountApi as? com.videomk.app.core.ReportApi }
 
+    /** R406: "A word or name is wrong" (docs/FIX_A_WORD_R406.md): the editor call with the typed op `fix_word`, and the saved spellings. Null when the app has no server address. */
+    val fixWordApi: com.videomk.app.core.FixWordApi? by lazy { accountApi as? com.videomk.app.core.FixWordApi }
+
     /** R349: "Share link" (docs/SHARE_LINK_R349.md). Null when the build has no share-link service address: the sheet then offers the file and Download only. */
     val shareLinkApi: com.videomk.app.core.ShareLinkApi? by lazy { if (config?.shareBase != null) accountApi as? com.videomk.app.core.ShareLinkApi else null }
 

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R406 "A word or name is wrong" (docs/FIX_A_WORD_R406.md section 9). Same words as frontend/src/i18n/app-library.es.json (fix.*). -->
+<resources>
+    <string name="fix_menu">Una palabra o nombre está mal</string>
+    <string name="fix_title">Arreglar una palabra o nombre</string>
+    <string name="fix_intro">Dinos lo que muestra el video y lo que debería decir. Lo cambiamos en todos los sitios donde aparece y volvemos a hacer solo las partes que cambian.</string>
+    <string name="fix_wrong_label">Mal</string>
+    <string name="fix_right_label">Bien</string>
+    <string name="fix_wrong_ph">Matías</string>
+    <string name="fix_right_ph">Mattia</string>
+    <string name="fix_case_note">Lo escribimos tal como lo pongas, mayúsculas incluidas. Donde el video muestra la palabra en mayúsculas, sigue en mayúsculas. Los acentos no importan para encontrar la palabra.</string>
+    <string name="fix_remember">Recordar esta ortografía para mis próximos videos</string>
+    <string name="fix_remember_note">Desactivado por defecto. Si lo activas, guardamos este par, y solo este par, ligado a tu cuenta, para corregir la transcripción de tus videos posteriores. Puedes verlo y borrarlo en tus ajustes, y se borra al eliminar tu cuenta.</string>
+    <string name="fix_preview">Ver qué va a cambiar</string>
+    <string name="fix_working">Buscando la palabra…</string>
+    <plurals name="fix_places">
+        <item quantity="one">%1$d sitio va a cambiar</item>
+        <item quantity="other">%1$d sitios van a cambiar</item>
+    </plurals>
+    <string name="fix_in_captions">%1$d en subtítulos</string>
+    <string name="fix_in_board">%1$d en el texto de la pizarra</string>
+    <string name="fix_in_titles">%1$d en títulos</string>
+    <string name="fix_in_narration">%1$d en la narración</string>
+    <string name="fix_in_cards">%1$d en tarjetas</string>
+    <string name="fix_in_other">%1$d en otros sitios</string>
+    <string name="fix_sound_kept">Tu propio sonido no cambia: solo el texto en pantalla.</string>
+    <plurals name="fix_voice_lines">
+        <item quantity="one">%1$d frase se vuelve a locutar.</item>
+        <item quantity="other">%1$d frases se vuelven a locutar.</item>
+    </plurals>
+    <string name="fix_voice_kept">Suena igual, así que se mantiene la voz.</string>
+    <string name="fix_dub_note">La voz traducida lo sigue diciendo como antes.</string>
+    <plurals name="fix_free_left">
+        <item quantity="one">Gratis. %1$d arreglo gratis más en este video después de este.</item>
+        <item quantity="other">Gratis. %1$d arreglos gratis más en este video después de este.</item>
+    </plurals>
+    <string name="fix_free_last">Gratis. Es el último arreglo gratis de este video.</string>
+    <plurals name="fix_price">
+        <item quantity="one">Este arreglo cuesta %1$d crédito. Los arreglos gratis de este video ya están usados.</item>
+        <item quantity="other">Este arreglo cuesta %1$d créditos. Los arreglos gratis de este video ya están usados.</item>
+    </plurals>
+    <string name="fix_confirm">Arreglarlo</string>
+    <plurals name="fix_confirm_paid">
+        <item quantity="one">Arreglarlo por %1$d crédito</item>
+        <item quantity="other">Arreglarlo por %1$d créditos</item>
+    </plurals>
+    <string name="fix_back">Cambiar las palabras</string>
+    <string name="fix_cancel">Cancelar</string>
+    <string name="fix_started">Listo. Estamos rehaciendo solo lo que cambió. La versión anterior se conserva por si quieres recuperarla.</string>
+    <string name="fix_saved">Guardado para tus próximos videos.</string>
+    <string name="fix_undo">Deshacer este arreglo</string>
+    <string name="fix_undone">Deshecho. Vuelve el texto anterior.</string>
+    <string name="fix_err_empty">Escribe la palabra.</string>
+    <string name="fix_err_chars">Usa solo letras, números, espacios, guiones y apóstrofos.</string>
+    <string name="fix_err_long">Es demasiado largo: 40 caracteres como máximo.</string>
+    <string name="fix_err_same">Las dos son iguales.</string>
+    <string name="fix_err_not_found">No encontramos esa palabra en este video.</string>
+    <string name="fix_err_too_long">El texto nuevo es demasiado largo para caber en pantalla. Prueba con uno más corto.</string>
+    <string name="fix_err_blocked">No podemos usar ese texto.</string>
+    <string name="fix_err_busy">El video se está actualizando. Espera a que termine.</string>
+    <string name="fix_err_stale">El video cambió. Cierra esto e inténtalo de nuevo.</string>
+    <string name="fix_err_credits">Necesitas más créditos para este arreglo.</string>
+    <string name="fix_err_generic">No funcionó. Inténtalo de nuevo.</string>
+    <string name="fix_spellings_title">Ortografías guardadas</string>
+    <string name="fix_spellings_empty">No hay ortografías guardadas.</string>
+    <string name="fix_spellings_delete">Borrar %1$s</string>
+    <string name="fix_spellings_clear">Borrar todas</string>
+</resources>

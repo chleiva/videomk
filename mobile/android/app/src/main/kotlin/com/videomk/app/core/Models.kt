@@ -58,6 +58,8 @@ data class VideoItem(
     val resolution: String? = null,
     /** The server's answer to "is Try again worth offering" (retries left, not a presentation); null from a server that does not say (older ones). */
     val canRetry: Boolean? = null,
+    /** R406: the server says "A word or name is wrong" can be offered on this finished video (it has a saved plan). Null/false: no menu entry. */
+    val canFixWord: Boolean? = null,
     /** While it is being made, once the plan exists: scenes, the live line, the narration line (docs/CREATE_API.md "Making status"). Null from an older server. */
     val making: MakingInfo? = null,
     /** The look the video was made in and why (docs/CREATE_API.md "Video look", the video record). Null from an older server or before the plan exists. */
@@ -115,7 +117,7 @@ data class VideoItem(
             previewGifUrl = o.str("preview_gif_url"),
             rejectReason = o.str("reject_reason"),
             editable = o.bool("editable") ?: false,
-            aspect = o.str("aspect"), resolution = o.str("resolution"), canRetry = o.bool("can_retry"),
+            aspect = o.str("aspect"), resolution = o.str("resolution"), canRetry = o.bool("can_retry"), canFixWord = o.bool("can_fix_word"),
             making = MakingInfo.fromJson(o.obj("making")),
             look = AppliedLook.fromJson(o.obj("look")),
             experimental = o.bool("experimental") == true,
