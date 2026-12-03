@@ -1,0 +1,232 @@
+[
+ {
+  "name": "D1 chips are plain words for all six scenes",
+  "ok": true,
+  "detail": "['Picture', 'Title', 'Video clip', 'Map', 'Picture', 'Whiteboard']"
+ },
+ {
+  "name": "D1 no raw key anywhere on the page",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D3 Draft tab reads 'No draft yet', is disabled and not selected",
+  "ok": true,
+  "detail": "No draft yet"
+ },
+ {
+  "name": "D3 Published tab is the selected one and has no revision number",
+  "ok": true,
+  "detail": "Published"
+ },
+ {
+  "name": "D3 no 'r1' / '(r3)' / 'Revision' leak in the page or tooltips",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D3 the stage plays the published video",
+  "ok": true,
+  "detail": "https://media.test/wide.mp4"
+ },
+ {
+  "name": "D4 16:9 stage is about 1.78",
+  "ok": true,
+  "detail": "1.778 360x202"
+ },
+ {
+  "name": "D4 first frame is a poster, not white",
+  "ok": true,
+  "detail": "https://media.test/poster_wide.png"
+ },
+ {
+  "name": "D6 silent pause card says so",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D6 Preview is enabled with a silent pause in the video",
+  "ok": true,
+  "detail": "Preview 1 change"
+ },
+ {
+  "name": "D6 no 'fix the highlighted scenes' hint",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D6 the silent scene is not marked 'needs attention'",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D6 silent scene inspector: note instead of a narration box",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D5 clip scene has no layout select",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D5 read-only layout label shows 'Video clip' (not 'Title' or any wrong value)",
+  "ok": true,
+  "detail": "Video clip"
+ },
+ {
+  "name": "D5 plain note: the scene is made from your words",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D5 only the words are sent for the clip scene (no set_scene, scene not replaced)",
+  "ok": true,
+  "detail": "[('set_narration', 'aaaaaaa2'), ('set_narration', 'aaaaaaa3')]"
+ },
+ {
+  "name": "existing: 40-ops cap and base_rev are untouched in the request",
+  "ok": true,
+  "detail": "{'base_rev': 3, 'ops': [{'op': 'set_narration', 'id': 'aaaaaaa2', 'text': 'Fishing here is older than any map of the coa"
+ },
+ {
+  "name": "D5 map scene has no layout select either",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "an editable scene keeps its layout select with the right value",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "the select lists 8 plain labels",
+  "ok": true,
+  "detail": "['Title', 'List', 'Steps', 'Chart', 'Timeline', 'Key number', 'Quote', 'Picture']"
+ },
+ {
+  "name": "the label is 'Layout' not 'Visual'",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D2 five tiles: some loading, some loaded, some failed at the same time",
+  "ok": true,
+  "detail": "['loaded', 'error', 'loading', 'loaded', 'error']"
+ },
+ {
+  "name": "D2 no file name / alt text on screen",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D2 failed tiles say 'Couldn’t show this picture' and have no <img>",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D2 every tile shows its credit line in every state",
+  "ok": true,
+  "detail": "['tidewatch · CC BY 4.0', 'quillmaker · CC BY-SA 3.0', 'northpier · CC0', 'Mara Quill · Unsplash', 'reefreader · CC BY 4.0']"
+ },
+ {
+  "name": "D2 every tile keeps its 16:9 box in all states",
+  "ok": true,
+  "detail": "[1.78, 1.78, 1.78, 1.78, 1.78]"
+ },
+ {
+  "name": "D2 a failed tile can still be chosen",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D2 the slow picture ends loaded",
+  "ok": true,
+  "detail": "['loaded', 'error', 'loaded', 'loaded', 'error']"
+ },
+ {
+  "name": "D2 wording: 'Describe the picture' and 'Find another picture'",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D2 choosing the failed tile sends pick_image",
+  "ok": true,
+  "detail": "['pick_image', 'set_narration', 'set_narration']"
+ },
+ {
+  "name": "no page errors in S1",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "D4 9:16 stage has the video's shape",
+  "ok": true,
+  "detail": "0.562 stage 360x640 in pane 360"
+ },
+ {
+  "name": "D4 1:1 stage has the video's shape",
+  "ok": true,
+  "detail": "1.000 stage 360x360 in pane 360"
+ },
+ {
+  "name": "D4 4:5 stage has the video's shape",
+  "ok": true,
+  "detail": "0.800 stage 360x450 in pane 360"
+ },
+ {
+  "name": "D4 9:16 stage is a tall box of the video's own shape (not a thin strip in a wide box)",
+  "ok": true,
+  "detail": "360x640 in pane 360"
+ },
+ {
+  "name": "D4 poster is the selected scene's picture",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D3 with a draft the first tab reads 'Draft' (no revision number) and is enabled",
+  "ok": true,
+  "detail": "Draft"
+ },
+ {
+  "name": "D3 with a draft it is the selected tab and plays the draft",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D3 switching to Published selects it",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D4 9:16 draft/published stage keeps its shape",
+  "ok": true,
+  "detail": "0.562"
+ },
+ {
+  "name": "no page errors in S2",
+  "ok": true,
+  "detail": "[]"
+ },
+ {
+  "name": "D1 Spanish chips",
+  "ok": true,
+  "detail": "['Imagen', 'Título', 'Clip de video', 'Mapa', 'Imagen', 'Pizarra']"
+ },
+ {
+  "name": "D3 Spanish: 'Aún no hay borrador' / 'Publicado'",
+  "ok": true,
+  "detail": "Aún no hay borrador"
+ },
+ {
+  "name": "D1 no raw key in Spanish",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "name": "D5 Spanish read-only note",
+  "ok": true,
+  "detail": ""
+ }
+]
