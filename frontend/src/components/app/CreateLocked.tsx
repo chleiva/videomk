@@ -1,6 +1,5 @@
 // Create for an account that cannot make a video right now (docs/PLANS.md section 3; R443 docs/WEB_FREE_LOCK_R443.md). The commonest case on production is a FREE account on the web: free videos need a real
-// device, which only the phone apps can prove (reason `app_only`). The screen says so in plain words and shows the way out: the app (badge for a store that is live, QR on wide screens, or a plain line
-// when no store is live), the plans page, the credits the person has and when the free ones arrive, and the showcase of videos made with VideoMK (`GET /gallery`).
+// device, which only the phone apps can prove (reason `app_only`). The screen says so in plain words and shows the way out: the app (badge for a store that is live, QR on wide screens, or, while no store is live, the plain sentence that the app is coming soon: no badge, no QR, nothing to open), the plans page, the credits the person has and when the free ones arrive, and the showcase of videos made with VideoMK (`GET /gallery`).
 // Other reasons (used up, paused, not offered) keep the server's own sentence under a headline that fits them. No dark patterns: no timer, no pressure, nothing pre-selected, every action says what it does.
 import "../../styles/app-b.css";
 import { useEffect, useState } from "react";
@@ -41,10 +40,14 @@ function ShowcaseTile({ v, t }: { v: GalleryVideo; t: T }) {
   );
 }
 
-/** The headline for a lock: the app message for `app_only`, one that fits the reason for the others. */
-export function lockHeadKey(reason?: string): string {
-  return reason === "app_only" ? "create.locked_head_app" : reason === "used" || reason === "monthly_cap" ? "create.locked_head_used" : reason === "paused" ? "create.locked_head_paused" : "create.locked_head_off";
+/** The headline for a lock: for `app_only` "Get the VideoMK app" when a store is live, "Free videos will be made in the app" while none is (R445: never tell people to get something that does not exist);
+ *  one that fits the reason for the others. */
+export function lockHeadKey(reason?: string, storeLive = true): string {
+  return reason === "app_only" ? (storeLive ? "create.locked_head_app" : "create.locked_head_soon") : reason === "used" || reason === "monthly_cap" ? "create.locked_head_used" : reason === "paused" ? "create.locked_head_paused" : "create.locked_head_off";
 }
+
+/** The sentence under the headline of an `app_only` lock: the plain reason when a store is live, the "coming soon" sentence while none is. */
+export function lockWhyKey(storeLive: boolean): string { return storeLive ? "create.locked_why" : "create.locked_why_soon"; }
 
 /** "You have 0 credits now. 30 free credits arrive on December 10." from the wallet's own fields (the date is the server's, written in the person's language). Empty without a wallet. */
 export function creditsStatus(c: LockCredits | null | undefined, t: T, locale: string): string {
@@ -64,10 +67,10 @@ export function LockedView({ lock, credits = null, videos, t, locale = "en", sto
   const plansPrimary = !appOnly || stores.length === 0;   // with a store to open, the app is the one main action; otherwise the plans page is
   return (
     <>
-      <div className="compose-head"><h1 className="compose-title">{t(lockHeadKey(lock.reason))}</h1></div>
+      <div className="compose-head"><h1 className="compose-title">{t(lockHeadKey(lock.reason, stores.length > 0))}</h1></div>
       <div className="composer-card create-locked lock-card" data-reason={lock.reason ?? "unknown"}>
         <span className="locked-badge" aria-hidden="true"><Icon name={appOnly ? "phone" : "lock"} size={22} /></span>
-        <p className="locked-msg">{appOnly ? t("create.locked_why") : lock.message || t("create.locked_fallback")}</p>
+        <p className="locked-msg">{appOnly ? t(lockWhyKey(stores.length > 0)) : lock.message || t("create.locked_fallback")}</p>
         {appOnly && <GetTheApp stores={stores} files={files} locale={locale} home={home} t={t} />}
         {status && <p className="locked-credits" role="status">{status}</p>}
         <div className="locked-actions">
@@ -91,8 +94,8 @@ export function LockedEmpty({ lock, credits = null, t, locale = "en", stores = [
   const status = creditsStatus(credits, t, locale);
   return (
     <EmptyState
-      title={t(lockHeadKey(lock.reason))}
-      body={appOnly ? t("create.locked_why") : lock.message || t("create.locked_fallback")}
+      title={t(lockHeadKey(lock.reason, stores.length > 0))}
+      body={appOnly ? t(lockWhyKey(stores.length > 0)) : lock.message || t("create.locked_fallback")}
       action={(
         <div className="lock-empty" data-reason={lock.reason ?? "unknown"}>
           {appOnly && <GetTheApp stores={stores} files={files} locale={locale} home={home} t={t} />}

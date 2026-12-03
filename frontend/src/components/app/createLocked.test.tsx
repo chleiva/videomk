@@ -22,12 +22,14 @@ const view = (o: Partial<Parameters<typeof LockedView>[0]> = {}) => html(<Locked
 
 describe("free account on the web, no store live yet (today on production)", () => {
   const m = view();
-  it("a short headline, one plain sentence why, and no promise of a store", () => {
-    expect(m).toContain("Your free videos are made in the app");
-    expect(m).toContain("To keep free videos fair for everyone, free accounts create on a phone.");
-    expect(m).toContain("Open VideoMK on your phone and sign in with the same account.");
-    expect(m).not.toMatch(/App Store|Google Play|TestFlight|early access|data-store=|<img|<svg class="qr"/);   // no badge, no QR, no link to a page that does not exist
+  it("R445: the app is coming soon, said plainly; nothing to download, nothing to open, no date", () => {
+    expect(m).toContain("Free videos will be made in the app");
+    expect(m).toContain("The VideoMK app is coming soon to the App Store and Google Play. Free videos and paid plans will be available there.");
+    expect(m).not.toMatch(/data-store=|<img|<svg class="qr"|class="getapp"|href="https?:\/\/(apps\.apple|play\.google)|TestFlight|early access/);   // no badge, no QR, no link to a page that does not exist
+    expect(m).not.toMatch(/sign in with the same account|on your phone|Get the app|Get the VideoMK app|Open the App Store|Download on/i);   // nothing tells people to go and get an app that is not public
+    expect(m).not.toMatch(/\b(January|February|March|April|May|June|July|August|September|October|November) \d|Q[1-4] 20|in 20\d\d|next week|next month/);   // no launch date promised (the only date is the free credits on 10 December)
     expect(m).not.toContain("Paid plans are coming soon");                                          // the old sentence is gone
+    expect(m).not.toContain("Your free videos are made in the app");                                // the R443 sentence is gone
   });
   it("the credits in plain words, the date from the server, localised", () => {
     expect(m).toContain("You have 0 credits now. You get 30 free credits on December 10.");
@@ -51,7 +53,8 @@ describe("free account on the web, with stores live", () => {
     expect(m).toContain('alt="Download on the App Store"'); expect(m).toContain('alt="Get it on Google Play"');
     expect(m).toContain(`href="${IOS}"`); expect(m).toContain(`href="${PLAY}"`);
     expect(m).toContain(`data-qr="${HOME}"`); expect(m).toContain("Scan with your phone’s camera"); expect(m).toContain('role="img"');
-    expect(m).toContain("Then sign in with the same account."); expect(m).not.toContain("Open VideoMK on your phone");
+    expect(m).toContain("Then sign in with the same account."); expect(m).not.toContain("Open VideoMK on your phone"); expect(m).not.toContain("coming soon");
+    expect(m).toContain("Get the VideoMK app"); expect(m).toContain("To keep free videos fair for everyone, free accounts create in the app.");
     expect(m).toMatch(/<a class="btn btn-tonal" href="\/wallet\/plans"/);   // the app is the main action now
   });
   it("only the store that is live: one badge, and the QR opens that store's page", () => {
@@ -124,12 +127,14 @@ describe("a paid account, an unlimited account or an account with credits it can
 describe("the Videos page with no videos, for a locked account", () => {
   const m = html(<LockedEmpty lock={APP_ONLY} credits={FREE_NOW} t={en} locale="en" stores={liveStores(IOS, "")} files={ART} home={HOME} />);
   it("the same guidance instead of a Make my first video button that leads to a lock", () => {
-    expect(m).toContain("Your free videos are made in the app"); expect(m).toContain("free accounts create on a phone"); expect(m).toContain('data-store="app-store"');
+    expect(m).toContain("Get the VideoMK app"); expect(m).toContain("free accounts create in the app"); expect(m).toContain('data-store="app-store"');
     expect(m).toContain("You have 0 credits now."); expect(m).toContain('href="/wallet/plans"');
     expect(m).not.toContain('href="/new"'); expect(m).not.toContain("Make my first video");
   });
-  it("with no store live it says the plain line", () => {
-    expect(html(<LockedEmpty lock={APP_ONLY} credits={FREE_NOW} t={en} />)).toContain("Open VideoMK on your phone and sign in with the same account.");
+  it("with no store live it says the app is coming soon, and offers no badge or QR", () => {
+    const n = html(<LockedEmpty lock={APP_ONLY} credits={FREE_NOW} t={en} />);
+    expect(n).toContain("Free videos will be made in the app"); expect(n).toContain("The VideoMK app is coming soon to the App Store and Google Play. Free videos and paid plans will be available there.");
+    expect(n).not.toMatch(/data-store=|<img|on your phone|sign in with the same account/); expect(n).toContain('href="/wallet/plans"'); expect(n).not.toContain('href="/new"');
   });
   it("the page keeps the button for accounts that can create, and shows none while the wallet is being read", () => {
     const src = readFileSync(new URL("./VideosPage.tsx", import.meta.url), "utf8");
@@ -163,8 +168,8 @@ describe("stores: only those that exist", () => {
 
 describe("words: both languages, no empty line, 14 px or more", () => {
   it("every new line exists in English and in Spanish", () => {
-    for (const k of ["create.locked_head_app", "create.locked_head_used", "create.locked_head_paused", "create.locked_head_off", "create.locked_why", "create.locked_get", "create.locked_stores_a11y", "create.locked_store_ios", "create.locked_store_play", "create.locked_qr", "create.locked_qr_a11y",
-      "create.locked_open_phone", "create.locked_same_account", "create.locked_plans", "create.locked_gallery"]) { expect(en(k), k).not.toBe(k); expect(es(k), k).not.toBe(k); expect(es(k), k).not.toBe(en(k)); }
+    for (const k of ["create.locked_head_app", "create.locked_head_soon", "create.locked_why_soon", "create.locked_head_used", "create.locked_head_paused", "create.locked_head_off", "create.locked_why", "create.locked_get", "create.locked_stores_a11y", "create.locked_store_ios", "create.locked_store_play", "create.locked_qr", "create.locked_qr_a11y",
+      "create.locked_same_account", "create.locked_plans", "create.locked_gallery"]) { expect(en(k), k).not.toBe(k); expect(es(k), k).not.toBe(k); expect(es(k), k).not.toBe(en(k)); }
   });
   it("the new styles never go below 14 px (0.875rem) and use only tokens for colour", () => {
     const css = readFileSync(new URL("../../styles/app-b.css", import.meta.url), "utf8").split("\n").filter((l) => /getapp|store-badge|locked-|lock-/.test(l)).join("\n");

@@ -8,7 +8,13 @@ import { PLAN_FACTS } from "../lib/planFacts";
 import { confirmWithdraw, checkoutBody, getOptions, getPlanView, money, openPortal, planReady, price, quoteWithdraw, skuFor, startCheckout, stateLine } from "../lib/pay";
 import type { PayConsent, PayOptions, PlanCard, PlanOption, PlanView, Withdraw } from "../lib/pay";
 import { useLocale } from "../lib/useLocale";
+import { BADGE_FILES, liveStores } from "../lib/stores";
+import type { LiveStore } from "../lib/stores";
+import { siteUrl } from "../lib/links";
+import type { Locale } from "../lib/i18n";
+import GetTheApp from "./app/GetTheApp";
 import { Skeleton } from "./ui/Skeleton";
+import "../styles/app-b.css";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 
@@ -123,7 +129,7 @@ const seconds = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.round((s
 /** Where a paid plan can be bought today, as the server says: the web, the apps, or nowhere yet. */
 export function buyState(view: PlanView): "web" | "app" | "soon" { return view.webOn ? "web" : view.channels.apple || view.channels.google ? "app" : "soon"; }
 
-function Card({ t, locale, c, view, free }: { t: T; locale: string; c: PlanCard; view: PlanView; free: FreeLine }) {
+function Card({ t, locale, c, view, free, storeLive }: { t: T; locale: string; c: PlanCard; view: PlanView; free: FreeLine; storeLive: boolean }) {
   const isFree = c.id === "free";
   const mine = view.current?.id === c.id;
   const buy = buyState(view);
@@ -138,24 +144,29 @@ function Card({ t, locale, c, view, free }: { t: T; locale: string; c: PlanCard;
         {c.maxSeconds !== null && <li>{t("wallet.plan_length", { length: seconds(c.maxSeconds) })}</li>}
         {c.maxResolution && <li>{t("wallet.cmp_res", { res: c.maxResolution })}</li>}
       </ul>
-      <p className="plan-card-buy">{isFree ? t("wallet.cmp_free_where") : t(buy === "web" ? "wallet.cmp_buy_web" : buy === "app" ? "wallet.cmp_buy_app" : "wallet.cmp_buy_soon")}</p>
+      <p className="plan-card-buy">{isFree ? t(storeLive ? "wallet.cmp_free_where" : "wallet.cmp_free_where_soon") : t(buy === "web" ? "wallet.cmp_buy_web" : buy === "app" ? "wallet.cmp_buy_app" : "wallet.cmp_buy_soon")}</p>
     </li>
   );
 }
 
-/** The plans page while nothing can be bought on the web (R443): Free, Pro and Max with the server's own numbers, and ONE honest sentence about when they can be bought. No checkout, no notify button
- *  (there is no such mechanism), no date we do not have. */
-export function PlansOverview({ t, locale, view, free }: { t: T; locale: string; view: PlanView; free: FreeLine }) {
+/** The plans page while nothing can be bought on the web (R443, R445): Free, Pro and Max with the server's own numbers, and ONE honest state. No checkout, no notify button (there is no such mechanism),
+ *  no date we do not have. Three states of the app: no store live ("Plans will be available in the app when it launches"; nothing to download), a store live but nothing on sale yet ("Plans will open in the app" and
+ *  the official badges), and the apps selling (`purchases.apple` / `google`: "bought in the app, not on the web"). The stores come from the build (lib/stores.ts), so a store going live changes this page by itself. */
+export function PlansOverview({ t, locale, view, free, stores = [], files = [], home = "" }: { t: T; locale: string; view: PlanView; free: FreeLine; stores?: readonly LiveStore[]; files?: readonly string[]; home?: string }) {
   const buy = buyState(view);
+  const storeLive = stores.length > 0;
   return (
     <section className="page page-narrow credits plans">
       <h1 className="h1">{t("wallet.pay_title")}</h1>
       <CurrentLine t={t} locale={locale} view={view} />
-      <div className="plan-state" role="status" data-state={buy}>
-        {buy === "soon" ? <><strong>{t("wallet.cmp_soon_title")}</strong><p>{t("wallet.cmp_soon_body")}</p></> : <p>{t("wallet.cmp_state_app")}</p>}
+      <div className="plan-state" role="status" data-state={buy} data-stores={storeLive ? "live" : "none"}>
+        {buy === "soon"
+          ? <><strong>{t(storeLive ? "wallet.cmp_live_title" : "wallet.cmp_soon_title")}</strong><p>{t(storeLive ? "wallet.cmp_live_body" : "wallet.cmp_soon_body")}</p></>
+          : <p>{t("wallet.cmp_state_app")}</p>}
+        {storeLive && <GetTheApp stores={stores} files={files} locale={locale} home={home} t={t} />}
       </div>
       <ul className="plan-cards" aria-label={t("wallet.cmp_list")}>
-        {view.catalog.map((c) => <Card key={c.id} t={t} locale={locale} c={c} view={view} free={free} />)}
+        {view.catalog.map((c) => <Card key={c.id} t={t} locale={locale} c={c} view={view} free={free} storeLive={storeLive} />)}
       </ul>
       <p><a href="/wallet">{t("wallet.pay_back")}</a></p>
     </section>
@@ -190,7 +201,7 @@ export default function PlansPage() {
 
   const view2 = view ?? null;
   if (view === undefined) return <section className="page page-narrow credits" role="status" aria-label={t("gen.loading")}><Skeleton width="10rem" height="3rem" /></section>;
-  if (view2 && !view2.webOn && view2.catalog.length > 0) return <PlansOverview t={t} locale={locale} view={view2} free={freeLine(walletFree)} />;   // R443: the plans with the server's numbers and the honest state
+  if (view2 && !view2.webOn && view2.catalog.length > 0) return <PlansOverview t={t} locale={locale} view={view2} free={freeLine(walletFree)} stores={liveStores()} files={BADGE_FILES} home={siteUrl("/", locale as Locale)} />;   // R443: the plans with the server's numbers and the honest state
   if (!view2 || !view2.webOn || !view2.apiBase) {   // the switch is off (or the page could not be read): nothing can be bought here
     return <section className="page page-narrow credits"><h1 className="h1">{t("wallet.pay_title")}</h1><p className="credits-line" role="status">{view2 ? t("wallet.pay_off") : t("wallet.pay_load_error")}</p><p><a href="/wallet">{t("wallet.pay_back")}</a></p></section>;
   }

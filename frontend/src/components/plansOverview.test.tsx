@@ -24,9 +24,9 @@ describe("the plans overview", () => {
     expect(m).toContain("$20.00 a month"); expect(m).toContain("$100.00 a month"); expect(m).toContain("$0.00 a month");   // Free is said as a price too
     expect(m).toContain("300 credits a month"); expect(m).toContain("2000 credits a month");   // 30 and 200 at the server's ledger scale 10: never typed here
     expect(m).toContain("30 free credits a week"); expect(m).toContain("Videos up to 5 min"); expect(m).toContain("Videos up to 12 min"); expect(m).toContain("Up to 2160p");
-    expect(m).toContain("Paid plans are opening soon"); expect(m).toContain("Nothing is on sale yet, so nothing can be charged.");
-    expect(m).toContain('data-state="soon"'); expect(count(m, /Opening soon/g)).toBe(2);
-    expect(m).toContain("Free videos are made in the VideoMK app.");
+    expect(m).toContain("Plans will be available in the app when it launches"); expect(m).toContain("Nothing is on sale yet, so nothing can be charged.");
+    expect(m).toContain('data-state="soon"'); expect(count(m, /In the app, when it launches/g)).toBe(2);
+    expect(m).toContain("Free videos will be made in the VideoMK app, coming soon.");
     expect(m).not.toMatch(/<form|<input|<button|Continue to payment|checkbox|notify|Notify|get notified/i);
   });
   it("credits follow the server's scale (scale 1: 30 and 200), never a copy of ours", () => {
@@ -43,14 +43,14 @@ describe("the plans overview", () => {
     const v = view({ web: false, apple: true, google: false });
     expect(buyState(v)).toBe("app");
     const m = page(v);
-    expect(m).toContain("Paid plans are bought in the VideoMK app, not on the web."); expect(m).toContain("In the VideoMK app"); expect(m).not.toContain("Opening soon");
+    expect(m).toContain("Paid plans are bought in the VideoMK app, not on the web."); expect(m).toContain("In the VideoMK app"); expect(m).not.toContain("when it launches");
   });
   it("the current plan is marked", () => {
     expect(page(view(off, 10, { id: "free", name: "Free", state: "active" }))).toMatch(/data-plan="free"[^>]*><div class="plan-card-head"><h2 class="h3">Free<\/h2><span class="plan-chip">Your plan<\/span>/);
   });
   it("Spanish", () => {
     const m = page(view(off), es, "es", freeLine(30));
-    expect(m).toContain("Los planes de pago abrirán pronto"); expect(m).toContain("30 créditos gratis a la semana"); expect(m).toContain("300 créditos") ; expect(m).toContain("Próximamente"); expect(m).toMatch(/0,00\s*US\$ al mes/);
+    expect(m).toContain("Los planes estarán disponibles en la app cuando se lance"); expect(m).toContain("30 créditos gratis a la semana"); expect(m).toContain("300 créditos") ; expect(m).toContain("En la app, cuando se lance"); expect(m).toMatch(/0,00\s*US\$ al mes/);
   });
   it("with the web switch ON the page is the checkout page and says so in one line", () => {
     const v = view({ web: true, api_base: "https://pay.example.com" });
