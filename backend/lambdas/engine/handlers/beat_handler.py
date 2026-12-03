@@ -192,6 +192,7 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
         smithsonian_key = stock.optional_secret(stock.SMITHSONIAN_KEY_PARAM, get_secret_param) if ai_knobs.on("sourcing_v2_on") else ""   # R427 S6: the owner's free api.data.gov key for Smithsonian Open Access; without it that route is skipped (knob off: not even asked)
         result = stock.scout_reviewed(query, _context(beat), props.get("alt", ""), unsplash_key=unsplash_key, **({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {}),
                                      **({"aspect": str((plan.get("frame") or {}).get("aspect") or "16:9")} if ai_knobs.on("sourcing_v2_on") else {}),   # R427: the waterfall needs the frame's shape (knob off: the call is what it was)
+                                     **({"topic": (str(plan.get("title") or "") + ". " + str(plan.get("description") or ""))[:400]} if ai_knobs.on("sourcing_v2_on") else {}),   # R440: the video's title and description: the year or mission named once for the whole video (engine/qa_defects_r440.mismatch)
                                      **({"smithsonian_key": smithsonian_key} if smithsonian_key else {}))
         if result:
             costs.add_cost(video_id, float(result.get("review", {}).get("cost_usd", 0.0)), field=cost_field, part="stock")
@@ -203,6 +204,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             if mine:
                 costs.add_cost(video_id, float(mine["review"].get("cost_usd", 0.0)), field=cost_field, part="stock")
                 result = mine
+                if ai_knobs.on("sourcing_v2_on"):   # R440 (D8): the picture of the library replaced the one the search picked: the trace says where the chosen picture really came from
+                    media_trace.note("review", search=False, out="library", via=str((mine.get("entry") or {}).get("source") or "videomk-library")[:40])
     if result and result.get("jpeg"):
         key = f"{pfx}assets/img_{beat['id']}_{hashlib.sha1(result['jpeg']).hexdigest()[:8]}.jpg"
         awsio.put_bytes(key, result["jpeg"], "image/jpeg")

@@ -259,6 +259,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if isinstance(mb, dict):
             media_rec["text_backdrops"] = max(0, int(mb.get("assigned") or 0) - int(media_rec.get("backdropped") or 0))
             media_rec["backdrop_tiers"] = mb.get("tiers") or {}
+        mp = tl.get("media_pacing")   # R440 (D6): the longest stretch without a picture, only when it is over the pacing bar
+        if isinstance(mp, dict) and mp.get("over"):
+            media_rec["max_gap_s"] = mp.get("longest_s")
         media_contract.report(video_id, media_rec, rev=rev)
     except Exception:   # noqa: BLE001
         logging.exception("MEDIA_CONTRACT telemetry failed")

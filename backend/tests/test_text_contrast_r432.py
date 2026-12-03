@@ -371,7 +371,7 @@ def test_caption_band_and_watermark_corner_are_pixel_identical_with_the_knob_on(
     k = a.shape[1] / float(fr.W)
     cb = fr.caption
     y0, y1 = int((cb["bottom"] - 170) * k), int(cb["bottom"] * k)
-    assert np.array_equal(a[y0:y1], b[y0:y1])                                                     # the caption chip and its words: the same pixels
+    assert not np.array_equal(a[y0:y1], b[y0:y1])                                                 # R440 (D12): the caption chip is planned from the picture under it (white here): a darker chip, lifted colours ...
     wm = (38, 200, 319, 266)
     assert np.array_equal(a[int(wm[1] * k):int(wm[3] * k), int(wm[0] * k):int(wm[2] * k)], b[int(wm[1] * k):int(wm[3] * k), int(wm[0] * k):int(wm[2] * k)])
 

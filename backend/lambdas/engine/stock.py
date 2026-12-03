@@ -234,6 +234,9 @@ def openverse_search(query: str, fetch: Callable[..., Any] = fetch_json, key: st
         else:
             ok = lic in assets.ALLOWED_LICENSES and url.startswith("https://") and thumb.startswith("https://") and w >= assets.MIN_WIDTH and h > 0 and w / h >= 1.3
         if ok:
+            if relaxed:   # R440 (D11): an Openverse title can carry markup ("<div class='fn'> Canale Grande</div>"): plain text in the ledger, the credit and the reviewer's list
+                from . import qa_defects_r440 as qd
+                r = {**r, "title": qd.clean_text(r.get("title")), "attribution": qd.clean_text(r.get("attribution"))}
             e = assets.ledger_entry(r)
             c: Candidate = {
                 "provider": "openverse", "id": str(r.get("id", "")), "thumb_url": thumb, "full_url": url, "width": w, "height": h,
@@ -338,6 +341,7 @@ Prefer: the subject clearly matches the narration; a REAL PHOTOGRAPH or film sti
 (captions sit there); natural, non-staged look.
 A photograph always beats a diagram, chart, map, line drawing, painting, engraving or technical drawing, above all for an event (a launch, a landing, a battle, a crossing, a journey): choose a diagram or drawing only when no photograph is suitable.
 Place and period must fit: a modern hotel, resort, theme park, replica, museum model or modern city standing in for an ancient or historic place, or a different country's version of the thing, is not an exact match.
+Names must fit too: the year, mission, vehicle, ship, battle or event named in a picture's title must be the one in the narration. A picture of another mission (Apollo 13 for Apollo 11), another year, another vehicle or programme (a Skylab photograph for a Saturn V launch) or another ship is NOT exact: answer "illustrative", or choose another picture. The titles listed with the images come from the source and may be wrong or empty: judge the picture first and use a title only to rule a picture out.
 Choose it only when nothing better is shown and it still shows the right KIND of thing, and then say so in "fit".
 Reject any photo with: visible text, logos, watermarks or brand names; identifiable private individuals as the main subject; graphic or
 sensitive content; a subject that does not match (a generic or misleading image is worse than none).
@@ -421,7 +425,11 @@ def llm_review(candidates: Sequence[Candidate], narration: str, alt: str, query:
             continue
     if not thumbs:
         raise FetchError("no thumbnails could be loaded")
-    user = f"Narration for this moment: {narration[:400]}\nIntended subject: {alt or query}\nSearch query: {query}\n\nChoose the best of the {len(thumbs)} {noun}s above."
+    titles = ""
+    if system is REVIEW_SYSTEM_V2:   # R440: the source's own title of every picture shown (the reviewer rules a picture out by its year, mission or ship), numbered as the images are
+        from . import qa_defects_r440 as qd
+        titles = "Titles from the source:\n" + "\n".join("%d. %s" % (k + 1, (qd.clean_text(candidates[i].get("alt"), 110) or "(none)")) for k, i in enumerate(shown)) + "\n\n"
+    user = f"Narration for this moment: {narration[:400]}\nIntended subject: {alt or query}\nSearch query: {query}\n\n{titles}Choose the best of the {len(thumbs)} {noun}s above."
     text, meta = complete(system, user, images=thumbs, max_tokens=800, temperature=0.0, model=llm.REVIEW_MODEL, effort="medium", **ai_knobs.thinking_kw())   # R308 (F8): a pick of one number needs no thinking first (422 output tokens for a 35-token answer, live)
     cost = float(meta.get("cost_usd", 0.0))
     try:
@@ -506,12 +514,13 @@ def scout_reviewed(
     openverse_key: str = "",
     aspect: str = "",
     smithsonian_key: str = "",
+    topic: str = "",
 ) -> Optional[Dict[str, Any]]:
     """Find, review, download and normalise one photo. `big` (a 4K video) asks for and keeps a larger picture (assets.MAX_SIDE_4K). Never raises. Returns
     {jpeg, entry, credit, chosen, candidates, review:{reason,cost_usd,source}} or None when nothing suitable exists.
     `aspect` (the video's, "9:16") and `smithsonian_key` are read only by the sourcing waterfall of R427 (knob `sourcing_v2_on`)."""
     if ai_knobs.on("sourcing_v2_on"):   # R427 (docs/SOURCING_V2_R427.md): the waterfall below; with the knob off nothing after this line differs from before
-        return scout_waterfall(query, narration, alt, unsplash_key=unsplash_key, fetch_json_fn=fetch_json_fn, fetch_bytes_fn=fetch_bytes_fn, review=review, big=big, openverse_key=openverse_key, aspect=aspect, smithsonian_key=smithsonian_key)
+        return scout_waterfall(query, narration, alt, unsplash_key=unsplash_key, fetch_json_fn=fetch_json_fn, fetch_bytes_fn=fetch_bytes_fn, review=review, big=big, openverse_key=openverse_key, aspect=aspect, smithsonian_key=smithsonian_key, topic=topic)
     kw = {**({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {})}   # the 720p/1080p anonymous calls stay exactly as they were
     try:
         cands = gather(query, unsplash_key=unsplash_key, fetch=fetch_json_fn, **kw)
@@ -598,11 +607,11 @@ WATERFALL_MAX_REVIEWS = 4      # reviewer calls for ONE picture: the Wikipedia/C
 POOL_CAP = 40                  # candidates kept for the editor's "choose another picture" list
 
 
-def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any]) -> List[Candidate]:
+def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any], topic: str = "") -> List[Candidate]:
     """Tier 1: pictures of the NAMED thing of the scene from Wikipedia and Wikimedia Commons (engine/wiki_media.py, slice S5), their licence read from the file's own metadata. Never raises."""
     from . import wiki_media
     try:
-        return wiki_media.candidates(query, alt, narration, aspect=aspect, big=big, allow_by_sa=ai_knobs.on("sourcing_allow_by_sa"), fetch=fetch)
+        return wiki_media.candidates(query, alt, narration, aspect=aspect, big=big, allow_by_sa=ai_knobs.on("sourcing_allow_by_sa"), fetch=fetch, **({"topic": topic} if topic else {}))
     except Exception:   # noqa: BLE001
         logging.exception("wiki group failed for %r", query)
         return []
@@ -620,7 +629,8 @@ def _archive_group(query: str, narration: str, alt: str, *, aspect: str, big: bo
 
 
 def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: str = "", fetch_json_fn: Callable[..., Any] = fetch_json, fetch_bytes_fn: Callable[..., bytes] = fetch_bytes,
-                    review: Optional[Callable[..., Tuple[Optional[int], str, float, List[int]]]] = review_photos, big: bool = False, openverse_key: str = "", aspect: str = "", smithsonian_key: str = "") -> Optional[Dict[str, Any]]:
+                    review: Optional[Callable[..., Tuple[Optional[int], str, float, List[int]]]] = review_photos, big: bool = False, openverse_key: str = "", aspect: str = "", smithsonian_key: str = "",
+                    topic: str = "") -> Optional[Dict[str, Any]]:
     """The picture search of a beat, in the order of docs/MEDIA_SOURCING_FALLBACK_R422.md (the catalog came first, in the beat step): 1. Wikipedia and Wikimedia Commons by the named thing in the
     scene, 2. Openverse with relaxed filters and up to three query variants (engine/query_rewrite.py), the next variant only when the one before gave nothing the reviewer accepted, 3. the last-resort
     source. Every group is shown to the reviewer on its own, in that order; the first picture the reviewer accepts wins and is downloaded (only the one it chose: nothing nobody looked at is used).
@@ -639,6 +649,16 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     seen: set = set()
     state: Dict[str, Any] = {"spent": 0.0, "reviews": 0, "info": {"source": "first-result", "reason": "", "cost_usd": 0.0}, "failed": False, "rejected": False, "cap": WATERFALL_MAX_REVIEWS}
 
+    from . import qa_defects_r440 as qd
+    beat_text = " ".join([query, alt, narration])
+
+    def guard(c: Candidate) -> str:
+        """R440 (D3, D4): why the candidate names another mission, year, ship or event than the beat does ("" when it does not)."""
+        try:
+            return qd.mismatch(beat_text, qd.candidate_text(c), topic)
+        except Exception:   # noqa: BLE001 - a guard never loses the search
+            return ""
+
     def remember(group: List[Candidate]) -> List[Candidate]:
         fresh = [c for c in group if candidate_key(c) not in seen]
         for c in fresh:
@@ -652,6 +672,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         if not group:
             return None
         group = photos_first(group)
+        group = sorted(group, key=lambda c: 1 if guard(c) else 0)   # R440: a picture that names another mission, year or ship goes after the rest (stable): the reviewer is shown six at most
         order = list(range(len(group)))
         if review:
             if state["reviews"] >= state["cap"]:
@@ -675,6 +696,11 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
                 return None
             order = [idx]    # only what the reviewer chose is downloaded
             second = verdict_kind(group[idx].get("_verdict"))   # R430: "" for an exact photograph (and always with the old reviewer)
+            if not second:
+                why = guard(group[idx])
+                if why:   # R440: the reviewer called it exact, but its own title names another mission, year or ship than the beat: a second choice, whatever the reviewer said
+                    second = "illustrative"
+                    media_trace.note("guard", search=False, why=why[:40])
             if second:   # a diagram, a map, a drawing or only an illustration of the kind of thing (wrong place or period): kept as a second choice, the next group is looked at first
                 held = state.get("second")
                 if held is None or SECOND_RANK[second] < SECOND_RANK[held["kind"]]:
@@ -707,7 +733,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
 
     # 1. Wikipedia and Wikimedia Commons, by the named thing
     try:
-        wiki = _wiki_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn)
+        wiki = _wiki_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, topic=topic)
     except Exception:   # noqa: BLE001
         logging.exception("wiki route crashed for %r", query)
         wiki = []

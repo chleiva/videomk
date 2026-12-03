@@ -72,6 +72,7 @@ def _nearest(i: int, pool: Dict[int, str], chapters: List[int], used_chapter_onl
 
 
 MAX_USES = 2          # R430: one picture backs at most this many scenes of a video (1 when the video has 2 pictures of its own, none when it has 1: with one picture it would be every backdrop, a blur and unblur of the same photo)
+PREF_GAP = 3          # R440: a backdrop picture is taken from one that was on screen sharp at least this many scenes away when there is one (a title after a flow scene did not repeat the picture shown two scenes before)
 SHARP_GAP = 2         # R430: a picture is not blurred under a scene next to the scene that shows it sharp (and never right after its own previous use)
 
 
@@ -122,16 +123,25 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
     n_pictures = len(set(photos.values()) | set(clips.values()))
     cap = MAX_USES if n_pictures >= 3 else (1 if n_pictures == 2 else 0)
     uses: Dict[str, int] = {}
-    prev_asset: Optional[str] = None     # the picture behind the previous scene that got a backdrop (and the scene index it was at)
-    prev_i = -10
+    at: Dict[str, List[int]] = {}        # asset -> the scenes it already backs (R440: also those of an earlier pass, e.g. the text scenes when the flow scenes are assigned after them)
+    if policy:
+        for k, sc0 in enumerate(scenes):
+            b0 = (sc0.get("props") or {}).get("backdrop")
+            if isinstance(b0, dict) and b0.get("kind") in ("photo", "clip") and b0.get("asset"):
+                uses[str(b0["asset"])] = uses.get(str(b0["asset"]), 0) + 1
+                at.setdefault(str(b0["asset"]), []).append(k)
     total = 0
     side = -1   # flipped before each use: the first backdrop drifts one way (+1), the next the other
 
     def spare(pool: Dict[int, str], i: int) -> Optional[int]:
         if not policy:
             return _nearest(i, pool, chapters)
-        ok = {j: a for j, a in pool.items() if uses.get(a, 0) < cap and not (a == prev_asset and i - prev_i <= 1) and all(abs(i - k) >= SHARP_GAP for k in sharp.get(a, [j]))}
-        return _nearest(i, ok, chapters)
+        for gap in (PREF_GAP, SHARP_GAP):   # R440: a picture that was on screen sharp at least PREF_GAP scenes away is preferred; SHARP_GAP is the least
+            ok = {j: a for j, a in pool.items() if uses.get(a, 0) < cap and all(abs(i - k) > 1 for k in at.get(a, [])) and all(abs(i - k) >= gap for k in sharp.get(a, [j]))}
+            got = _nearest(i, ok, chapters)
+            if got is not None:
+                return got
+        return None
 
     for i, sc in enumerate(scenes):
         props = sc.get("props") or {}
@@ -155,7 +165,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
                     bd = {"kind": "gradient", "style": MOOD_STYLE.get(mood, "aurora"), "seed": seed, "t0": round(t0 % 12.0, 2), **({"palette": pal} if pal else {})}
         if bd["kind"] in ("photo", "clip"):
             uses[bd["asset"]] = uses.get(bd["asset"], 0) + 1
-            prev_asset, prev_i = bd["asset"], i
+            at.setdefault(bd["asset"], []).append(i)
         sc["props"] = {**props, "backdrop": bd}
         tiers[bd["kind"]] = tiers.get(bd["kind"], 0) + 1
         total += 1

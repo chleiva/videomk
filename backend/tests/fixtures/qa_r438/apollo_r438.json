@@ -1,0 +1,1240 @@
+{
+ "media_stats": "{\"actions\":[{\"a\":\"backdrop\",\"from\":\"image\",\"id\":\"98115664\"}],\"att\":{\"catalog\":12,\"nasa\":6,\"openverse\":10,\"rewrite\":6,\"unsplash\":3,\"wiki\":12},\"backdrop_tiers\":{\"gradient\":1,\"photo\":3},\"backdropped\":1,\"beats\":9,\"cands\":{\"catalog\":18,\"nasa\":21,\"openverse\":3,\"unsplash\":27,\"wiki\":14},\"catalog_best_of_misses\":[0.227,0.311,0.231,0.256,0.281],\"found\":4,\"lost\":1,\"lost_ids\":[\"98115664\"],\"merged\":0,\"mode\":\"enforce\",\"planned\":5,\"retyped\":0,\"review\":{\"picked\":2,\"picked_second\":2,\"rejected_all\":1},\"searches\":37,\"text_backdrops\":3,\"v\":1}",
+ "plan": {
+  "ai": {
+   "ai_describe_schema": true,
+   "ai_parallel_finish": true,
+   "ai_parallel_prep": true,
+   "ai_parallel_props": true,
+   "ai_repair_as_new_request": true,
+   "ai_s1_cache_staged_only": true,
+   "ai_sentence_trim": true,
+   "ai_skip_encyclopedia_personal": true,
+   "ai_thinking_off": true,
+   "ai_word_target_bias": 0.12,
+   "board_scenes_in_any_video": true,
+   "flow_v2_on": true,
+   "maps_v2_on": true,
+   "media_invariant_on": true,
+   "sketchboard_layout_v3_on": true,
+   "sourcing_v2_on": true,
+   "stock_clip_pool": 18.0,
+   "stock_clip_tries": 5.0,
+   "stock_images_per_minute": 14.0,
+   "stock_photo_pool": 9.0,
+   "stock_verify_min_score": 6.0,
+   "text_backdrops_on": true,
+   "text_contrast_on": true,
+   "visual_style_on": true
+  },
+  "background": {
+   "by": "director",
+   "intensity": 0.8,
+   "loop": "gas-brand-dark",
+   "loop_palette": "brand",
+   "loop_seconds": 10.0,
+   "mode": "dark",
+   "palette": "midnight",
+   "seed": 1505,
+   "speed": 0.7,
+   "style": "gas"
+  },
+  "beats": [
+   {
+    "chapter": "A world watching",
+    "id": "118aa9b7",
+    "media": {
+     "duration": 6.983,
+     "voice": "Amy"
+    },
+    "narration": "About 650 million people watched the first human step onto the Moon. How did three men get there?",
+    "scene": {
+     "props": {
+      "label": "watched the first Moon landing on television, 1969",
+      "value": "650 million"
+     },
+     "type": "stat"
+    }
+   },
+   {
+    "chapter": "Leaving Earth",
+    "id": "a4f2fdf0",
+    "media": {
+     "asset": "generation/v2/VID/assets/img_a4f2fdf0_4ae4bdc2.jpg",
+     "chosen": "nasa:S73-25654",
+     "credit": "Photo: NASA (Public domain)",
+     "duration": 6.517,
+     "ledger": {
+      "attribution": "\"Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/S73-25654",
+      "creator": "NASA",
+      "entity": "Saturn V launch kennedy",
+      "id": "S73-25654",
+      "landing_url": "https://images.nasa.gov/details/S73-25654",
+      "license": "Public domain",
+      "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "rank": "A",
+      "source": "nasa",
+      "title": "Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC"
+     },
+     "pick": null,
+     "query": "Saturn V launch Kennedy Space Center",
+     "search": {
+      "att": 4,
+      "out": "found",
+      "q": [
+       "Saturn V launch Kennedy Space Center",
+       "Saturn V launch kennedy",
+       "Saturn V launch"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.227,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 1,
+        "cands": 3,
+        "out": "hit",
+        "raw": 20,
+        "why": "size_or_shape,third_party"
+       },
+       "review": {
+        "calls": 2,
+        "cands": 7,
+        "out": "picked",
+        "via": "archive"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 2,
+        "ent": "Saturn V",
+        "out": "hit",
+        "why": "by_sa_off,not_bitmap,restricted,size_or_"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "On July 16, a Saturn V lifted Neil Armstrong, Buzz Aldrin and Michael Collins from Florida.",
+    "scene": {
+     "props": {
+      "alt": "Saturn V lifting off, Florida",
+      "image_query": "Saturn V launch Kennedy Space Center",
+      "ken_burns": "in",
+      "locator": {
+       "e": {
+        "c": "USA",
+        "id": "USA-3542",
+        "n": "Florida",
+        "t": "admin1"
+       },
+       "n": "Florida"
+      }
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "bb6cf66c",
+    "media": {
+     "duration": 4.615,
+     "voice": "Amy"
+    },
+    "narration": "On top rode Columbia, the service module, and the lunar module Eagle.",
+    "scene": {
+     "props": {
+      "accent": "indigo",
+      "edges": [
+       [
+        "cm",
+        "sm"
+       ],
+       [
+        "sm",
+        "lm"
+       ]
+      ],
+      "emphasis": 0,
+      "nodes": [
+       {
+        "icon": "pill-bottle",
+        "id": "cm",
+        "label": "Command module Columbia"
+       },
+       {
+        "icon": "engine",
+        "id": "sm",
+        "label": "Service module"
+       },
+       {
+        "icon": "loader",
+        "id": "lm",
+        "label": "Lunar module Eagle"
+       }
+      ],
+      "style": "cards",
+      "title": "Apollo 11 spacecraft"
+     },
+     "type": "diagram"
+    }
+   },
+   {
+    "chapter": "Landing and walking",
+    "id": "98115664",
+    "media": {
+     "duration": 4.973,
+     "no_photo": true,
+     "pick": null,
+     "query": "Apollo lunar module above Moon",
+     "search": {
+      "att": 8,
+      "out": "lost",
+      "q": [
+       "Apollo lunar module above Moon",
+       "Moon apollo lunar",
+       "Moon"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.311,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 1,
+        "cands": 1,
+        "out": "hit",
+        "raw": 20,
+        "why": "size_or_shape,third_party"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 1,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 5,
+        "cands": 27,
+        "out": "rejected_all",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 9
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 3,
+        "ent": "Moon",
+        "out": "hit",
+        "why": "size_or_shape"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "Three days later, Armstrong and Aldrin took Eagle down while Collins circled above.",
+    "scene": {
+     "props": {
+      "alt": "Eagle lunar module above Moon",
+      "image_query": "Apollo lunar module above Moon",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "d9bc7f15",
+    "media": {
+     "duration": 4.512,
+     "voice": "Amy"
+    },
+    "narration": "In the Sea of Tranquility, Armstrong radioed, \"The Eagle has landed.\"",
+    "scene": {
+     "props": {
+      "attribution": "Neil Armstrong, July 20, 1969",
+      "text": "The Eagle has landed."
+     },
+     "type": "quote"
+    }
+   },
+   {
+    "id": "88369637",
+    "media": {
+     "duration": 4.194,
+     "gallery": [
+      {
+       "asset": "generation/v2/VID/assets/img_88369637g0_8a7dd8be.jpg",
+       "chosen": "unsplash:UeSpvB0Qo88",
+       "credit": "Photo: NASA / Unsplash",
+       "ledger": {
+        "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+        "creator": "NASA",
+        "id": "UeSpvB0Qo88",
+        "landing_url": "https://unsplash.com/photos/buzz-aldrin-on-the-moon-in-front-of-the-us-flag-UeSpvB0Qo88?utm_source=explainer-engine&utm_medium=referral",
+        "license": "Unsplash License",
+        "license_url": "",
+        "source": "unsplash",
+        "title": "Buzz Aldrin on the moon in front of the US flag"
+       },
+       "query": "Neil Armstrong on the Moon"
+      },
+      {
+       "asset": "generation/v2/VID/assets/img_88369637g1_6889304c.jpg",
+       "chosen": "openverse:403fcf18-5c04-440f-b704-51e7bea0d6b6",
+       "credit": "Photo: themet (CC0 1.0)",
+       "ledger": {
+        "attribution": "\"Buzz Aldrin Walking Surface Moon\" by themet is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/.",
+        "creator": "themet",
+        "id": "403fcf18-5c04-440f-b704-51e7bea0d6b6",
+        "landing_url": "https://www.rawpixel.com/image/9086440/photo-image-astronaut-moon-art",
+        "license": "CC0 1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "rank": "A",
+        "source": "openverse",
+        "title": "Buzz Aldrin Walking Surface Moon"
+       },
+       "query": "Buzz Aldrin on the Moon"
+      }
+     ],
+     "pick": null,
+     "query": "Neil Armstrong on the Moon|Buzz Aldrin on the Moon",
+     "search": {
+      "att": 13,
+      "out": "found",
+      "q": [
+       "Neil Armstrong on the Moon",
+       "Neil Armstrong moon",
+       "Neil Armstrong",
+       "Buzz Aldrin on the Moon",
+       "Buzz Aldrin moon",
+       "Buzz Aldrin"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.231,
+        "calls": 4,
+        "cands": 6,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 2,
+        "cands": 7,
+        "out": "hit",
+        "raw": 20,
+        "why": "size_or_shape"
+       },
+       "openverse": {
+        "calls": 4,
+        "cands": 2,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 7,
+        "cands": 46,
+        "kind": "illustrative",
+        "out": "picked_second",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 2,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 8
+       },
+       "wiki": {
+        "calls": 4,
+        "cands": 7,
+        "ent": "Moon",
+        "living": 1,
+        "out": "hit",
+        "why": "by_sa_off,licence_not_allowed,size_or_sh"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "Hours later Armstrong stepped onto the surface, and Aldrin followed.",
+    "scene": {
+     "props": {
+      "alt": "Armstrong on lunar surface",
+      "image_queries": [
+       "Neil Armstrong on the Moon",
+       "Buzz Aldrin on the Moon"
+      ]
+     },
+     "type": "gallery"
+    }
+   },
+   {
+    "chapter": "Coming home",
+    "id": "992ae48a",
+    "media": {
+     "asset": "generation/v2/VID/assets/img_992ae48a_e0e2830b.jpg",
+     "chosen": "nasa:KSC-as11-44-6642",
+     "credit": "Photo: NASA (Public domain)",
+     "duration": 3.28,
+     "ledger": {
+      "attribution": "\"JOHNSON SPACE CENTER, HOUSTON, TEXAS - With a half-Earth in the background, the Lunar Module ascent stage with\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-as11-44-6642",
+      "creator": "NASA",
+      "entity": "Apollo ascent stage",
+      "id": "KSC-as11-44-6642",
+      "landing_url": "https://images.nasa.gov/details/KSC-as11-44-6642",
+      "license": "Public domain",
+      "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "rank": "A",
+      "source": "nasa",
+      "title": "JOHNSON SPACE CENTER, HOUSTON, TEXAS - With a half-Earth in the background, the Lunar Module ascent stage with"
+     },
+     "pick": null,
+     "query": "Apollo 11 ascent stage lunar orbit",
+     "search": {
+      "att": 4,
+      "out": "found",
+      "q": [
+       "Apollo 11 ascent stage lunar orbit",
+       "Apollo ascent stage",
+       "Apollo 11"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.256,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 1,
+        "cands": 5,
+        "out": "hit",
+        "raw": 20,
+        "why": "size_or_shape,third_party"
+       },
+       "review": {
+        "calls": 2,
+        "cands": 7,
+        "out": "picked",
+        "via": "archive"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 1,
+        "ent": "Apollo 11",
+        "out": "hit",
+        "why": "size_or_shape"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "Then Eagle's ascent stage rejoined Collins in orbit.",
+    "scene": {
+     "props": {
+      "alt": "Eagle ascent stage near Columbia",
+      "image_query": "Apollo 11 ascent stage lunar orbit",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "38f70195",
+    "media": {
+     "asset": "generation/v2/VID/assets/img_38f70195_b368ea24.jpg",
+     "chosen": "nasa:s70-35652",
+     "credit": "Photo: NASA (Public domain)",
+     "duration": 3.609,
+     "ledger": {
+      "attribution": "\"Apollo XIII Spacecraft - Splashdown - South Pacific Ocean\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/s70-35652",
+      "creator": "NASA",
+      "entity": "Apollo capsule pacific",
+      "id": "s70-35652",
+      "landing_url": "https://images.nasa.gov/details/s70-35652",
+      "license": "Public domain",
+      "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "rank": "A",
+      "source": "nasa",
+      "title": "Apollo XIII Spacecraft - Splashdown - South Pacific Ocean"
+     },
+     "pic_kind": "illustrative",
+     "pick": null,
+     "query": "Apollo 11 capsule Pacific splashdown",
+     "search": {
+      "att": 8,
+      "out": "found",
+      "q": [
+       "Apollo 11 capsule Pacific splashdown",
+       "Apollo capsule pacific",
+       "Apollo 11"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.281,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 1,
+        "cands": 5,
+        "out": "hit",
+        "raw": 20,
+        "why": "size_or_shape"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 0,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 4,
+        "cands": 32,
+        "kind": "illustrative",
+        "out": "picked_second",
+        "via": "archive"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 10
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 1,
+        "ent": "Apollo 11",
+        "out": "hit",
+        "why": "size_or_shape"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "On July 24, Columbia splashed down in the Pacific.",
+    "scene": {
+     "props": {
+      "alt": "Columbia splashdown, Pacific Ocean",
+      "image_query": "Apollo 11 capsule Pacific splashdown",
+      "ken_burns": "in",
+      "locator": {
+       "e": {
+        "box": [
+         120.0,
+         -50.0,
+         240.0,
+         55.0
+        ],
+        "n": "Pacific",
+        "t": "frame"
+       },
+       "n": "Pacific"
+      }
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "817e8027",
+    "media": {
+     "duration": 5.462,
+     "voice": "Amy"
+    },
+    "narration": "So Kennedy's 1961 promise was kept: a man on the Moon, home safely.",
+    "scene": {
+     "props": {
+      "emphasis": "home safely",
+      "text": "Kennedy's 1961 promise was kept: a man on the Moon, home safely."
+     },
+     "type": "kinetic_text"
+    }
+   }
+  ],
+  "captions": true,
+  "cartoon_layout": "v2",
+  "description": "Apollo 11 carried Neil Armstrong, Buzz Aldrin and Michael Collins to the Moon in July 1969. This explainer follows the Saturn V launch, the Eagle landing, the first steps and the return to Earth.",
+  "frame": {
+   "aspect": "16:9",
+   "height": 1080,
+   "orientation": "landscape",
+   "platform": "other",
+   "resolution": "1080p",
+   "width": 1920
+  },
+  "language": "en",
+  "legit": true,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "candidates": [
+    "footage"
+   ],
+   "cast": [],
+   "chosen": "auto",
+   "extras": [],
+   "families": {
+    "graphics": 0.484,
+    "media": 0.516
+   },
+   "min_share": 1.0,
+   "ok": true,
+   "reason": null,
+   "recipe": "footage",
+   "repaired": 0,
+   "repairs": [],
+   "share": 1.0,
+   "share_written": 1.0,
+   "systems": 2,
+   "why": "Real pictures tell this topic best."
+  },
+  "maps_v2": {
+   "considered": 2,
+   "insets_added": 2,
+   "maps_added": 0,
+   "skipped": {
+    "first_beat": 1,
+    "last_beat": 1
+   }
+  },
+  "mood": "calm",
+  "music": {
+   "changes": [
+    {
+     "beat": 2,
+     "track": "cinematic-rise"
+    },
+    {
+     "beat": 4,
+     "track": "history-solemn"
+    }
+   ],
+   "track": "soft-piano-memory"
+  },
+  "planner": "v3",
+  "presenter": {
+   "asked": false,
+   "decision": "no",
+   "reason": "direction:footage"
+  },
+  "region": "GB",
+  "scene_checks": {
+   "flows_kept": 1
+  },
+  "skills": [
+   "history-story",
+   "biography-profile"
+  ],
+  "sources": [
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo 11",
+    "url": "https://en.wikipedia.org/wiki/Apollo_11"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo program",
+    "url": "https://en.wikipedia.org/wiki/Apollo_program"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Saturn V",
+    "url": "https://en.wikipedia.org/wiki/Saturn_V"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Lunar Module Eagle",
+    "url": "https://en.wikipedia.org/wiki/Lunar_Module_Eagle"
+   }
+  ],
+  "target_seconds": 60,
+  "theme": "midnight",
+  "title": "Apollo 11: launch, landing and return",
+  "tts": {
+   "engine": "generative",
+   "provider": "polly",
+   "rate": 24000,
+   "region": "us-east-1",
+   "style": "Say in a clear, warm, engaging explainer voice",
+   "voice": ""
+  },
+  "vector": {
+   "aspect": "16:9",
+   "beats": 9,
+   "candidates": [],
+   "cap": 0,
+   "decision": "never",
+   "reason": "direction:footage",
+   "share": 0.0,
+   "style": "real",
+   "used": []
+  },
+  "visual_style": "editorial",
+  "voices": {
+   "narrator": "Amy"
+  },
+  "watermark": {
+   "end_card": true,
+   "mode": "videomk",
+   "opacity": 0.9,
+   "position": "auto",
+   "presence": "always",
+   "size": "small",
+   "style": "lockup"
+  },
+  "whiteboard": {
+   "asked": false,
+   "board_scenes": true,
+   "decision": "no",
+   "reason": "direction:footage",
+   "scenes": {
+    "kept": 0,
+    "written": 0
+   }
+  }
+ },
+ "prompt": "The Apollo 11 mission in 1969: the Saturn V launch, the lunar module landing, the first steps on the Moon, and the return to Earth. Mention Neil Armstrong, Buzz Aldrin and Michael Collins.",
+ "timeline": {
+  "background": {
+   "by": "director",
+   "intensity": 0.8,
+   "loop": "gas-brand-dark",
+   "loop_palette": "brand",
+   "loop_seconds": 10.0,
+   "mode": "dark",
+   "palette": "midnight",
+   "seed": 1505,
+   "speed": 0.7,
+   "style": "gas"
+  },
+  "captions": true,
+  "cartoon_layout": "v2",
+  "cartoon_media_layout": "hero",
+  "chapters": [
+   {
+    "start": 0.0,
+    "title": "A world watching"
+   },
+   {
+    "start": 8.7,
+    "title": "Leaving Earth"
+   },
+   {
+    "start": 23.267,
+    "title": "Landing and walking"
+   },
+   {
+    "start": 42.097,
+    "title": "Coming home"
+   }
+  ],
+  "description": "Apollo 11 carried Neil Armstrong, Buzz Aldrin and Michael Collins to the Moon in July 1969. This explainer follows the Saturn V launch, the Eagle landing, the first steps and the return to Earth.",
+  "duration": 61.0,
+  "flow_v2": {
+   "backdrops": 1,
+   "calm": false,
+   "kinds": {
+    "chain": 1
+   },
+   "scenes": 1,
+   "style": "editorial"
+  },
+  "fps": 30,
+  "frame": {
+   "aspect": "16:9",
+   "height": 1080,
+   "orientation": "landscape",
+   "platform": "other",
+   "resolution": "1080p",
+   "width": 1920
+  },
+  "height": 1080,
+  "intro_s": 0.0,
+  "language": "en",
+  "ledger": [
+   {
+    "attribution": "\"Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/S73-25654",
+    "creator": "NASA",
+    "entity": "Saturn V launch kennedy",
+    "id": "S73-25654",
+    "landing_url": "https://images.nasa.gov/details/S73-25654",
+    "license": "Public domain",
+    "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rank": "A",
+    "source": "nasa",
+    "title": "Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC"
+   },
+   {
+    "attribution": "\"JOHNSON SPACE CENTER, HOUSTON, TEXAS - With a half-Earth in the background, the Lunar Module ascent stage with\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-as11-44-6642",
+    "creator": "NASA",
+    "entity": "Apollo ascent stage",
+    "id": "KSC-as11-44-6642",
+    "landing_url": "https://images.nasa.gov/details/KSC-as11-44-6642",
+    "license": "Public domain",
+    "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rank": "A",
+    "source": "nasa",
+    "title": "JOHNSON SPACE CENTER, HOUSTON, TEXAS - With a half-Earth in the background, the Lunar Module ascent stage with"
+   },
+   {
+    "attribution": "\"Apollo XIII Spacecraft - Splashdown - South Pacific Ocean\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/s70-35652",
+    "creator": "NASA",
+    "entity": "Apollo capsule pacific",
+    "id": "s70-35652",
+    "landing_url": "https://images.nasa.gov/details/s70-35652",
+    "license": "Public domain",
+    "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rank": "A",
+    "source": "nasa",
+    "title": "Apollo XIII Spacecraft - Splashdown - South Pacific Ocean"
+   },
+   {
+    "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+    "creator": "NASA",
+    "id": "UeSpvB0Qo88",
+    "landing_url": "https://unsplash.com/photos/buzz-aldrin-on-the-moon-in-front-of-the-us-flag-UeSpvB0Qo88?utm_source=explainer-engine&utm_medium=referral",
+    "license": "Unsplash License",
+    "license_url": "",
+    "source": "unsplash",
+    "title": "Buzz Aldrin on the moon in front of the US flag"
+   },
+   {
+    "attribution": "\"Buzz Aldrin Walking Surface Moon\" by themet is marked with CC0 1.0. To view the terms, visit https://creativecommons.org/publicdomain/zero/1.0/.",
+    "creator": "themet",
+    "id": "403fcf18-5c04-440f-b704-51e7bea0d6b6",
+    "landing_url": "https://www.rawpixel.com/image/9086440/photo-image-astronaut-moon-art",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "rank": "A",
+    "source": "openverse",
+    "title": "Buzz Aldrin Walking Surface Moon"
+   }
+  ],
+  "media_backdrops": {
+   "assigned": 4,
+   "tiers": {
+    "gradient": 1,
+    "photo": 3
+   }
+  },
+  "media_contract": {
+   "actions": [
+    {
+     "a": "backdrop",
+     "from": "image",
+     "id": "98115664"
+    }
+   ],
+   "backdropped": 1,
+   "checked": 5,
+   "merged": 0,
+   "retyped": 0,
+   "text_backdrops": 0,
+   "violations": 1
+  },
+  "media_invariant": true,
+  "mood": "calm",
+  "music": {
+   "segments": [
+    {
+     "start": 0.0,
+     "track": "soft-piano-memory"
+    },
+    {
+     "start": 23.267,
+     "track": "history-solemn"
+    }
+   ]
+  },
+  "outro_s": 1.4,
+  "scenes": [
+   {
+    "bg_t0": 0.0,
+    "cues": [
+     0.2,
+     1.5
+    ],
+    "duration": 8.7002,
+    "id": "118aa9b7",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "kind": "gradient",
+      "palette": "midnight",
+      "seed": 3510,
+      "style": "aurora",
+      "t0": 0.0
+     },
+     "cues": [
+      0.6
+     ],
+     "label": "watched the first Moon landing on television, 1969",
+     "overlay": {
+      "kicker": "Key number",
+      "style": "editorial"
+     },
+     "value": "650 million"
+    },
+    "start": 0.0,
+    "transition": "fade",
+    "type": "stat"
+   },
+   {
+    "bg_t0": 8.7,
+    "cues": [
+     0.0
+    ],
+    "duration": 8.2342,
+    "id": "a4f2fdf0",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Saturn V lifting off, Florida",
+     "asset": "generation/v2/VID/assets/img_a4f2fdf0_4ae4bdc2.jpg",
+     "credit": "Photo: NASA (Public domain)",
+     "image_query": "Saturn V launch Kennedy Space Center",
+     "ken_burns": "in",
+     "locator": {
+      "e": {
+       "c": "USA",
+       "id": "USA-3542",
+       "n": "Florida",
+       "t": "admin1"
+      },
+      "n": "Florida"
+     },
+     "overlay": {
+      "ch": {
+       "k": "Chapter 2",
+       "n": 2,
+       "s": 2.6,
+       "t": "Leaving Earth",
+       "v": "plate"
+      },
+      "lt": {
+       "a": "Saturn V lifting off",
+       "t0": 0.7,
+       "v": "plain"
+      },
+      "style": "editorial"
+     }
+    },
+    "start": 8.7002,
+    "transition": "fade",
+    "type": "image"
+   },
+   {
+    "bg_t0": 6.934,
+    "cues": [
+     1.12,
+     2.22,
+     3.63
+    ],
+    "duration": 6.3322,
+    "id": "bb6cf66c",
+    "narration_offset": 0.4,
+    "props": {
+     "accent": "indigo",
+     "backdrop": {
+      "asset": "generation/v2/VID/assets/img_a4f2fdf0_4ae4bdc2.jpg",
+      "kind": "photo",
+      "x": 1
+     },
+     "cues": [
+      1.12,
+      2.22,
+      3.63
+     ],
+     "edges": [
+      [
+       "cm",
+       "sm"
+      ],
+      [
+       "sm",
+       "lm"
+      ]
+     ],
+     "emphasis": 0,
+     "flow_v2": {
+      "st": "editorial"
+     },
+     "nodes": [
+      {
+       "icon": "pill-bottle",
+       "id": "cm",
+       "label": "Command module Columbia"
+      },
+      {
+       "icon": "engine",
+       "id": "sm",
+       "label": "Service module"
+      },
+      {
+       "icon": "loader",
+       "id": "lm",
+       "label": "Lunar module Eagle"
+      }
+     ],
+     "style": "cards",
+     "title": "Apollo 11 spacecraft"
+    },
+    "start": 16.9344,
+    "transition": "fade",
+    "type": "diagram"
+   },
+   {
+    "bg_t0": 3.267,
+    "cues": [
+     0.15
+    ],
+    "duration": 6.6902,
+    "id": "98115664",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/VID/assets/img_a4f2fdf0_4ae4bdc2.jpg",
+      "kind": "photo",
+      "x": -1
+     },
+     "overlay": {
+      "kicker": "Chapter 3",
+      "style": "editorial",
+      "title": "left"
+     },
+     "subtitle": "",
+     "title": "Three days later"
+    },
+    "start": 23.2667,
+    "transition": "fade",
+    "type": "title"
+   },
+   {
+    "bg_t0": 9.957,
+    "cues": [
+     0.2
+    ],
+    "duration": 6.2292,
+    "id": "d9bc7f15",
+    "narration_offset": 0.4,
+    "props": {
+     "attribution": "Neil Armstrong, July 20, 1969",
+     "backdrop": {
+      "asset": "generation/v2/VID/assets/img_992ae48a_e0e2830b.jpg",
+      "kind": "photo",
+      "x": 1
+     },
+     "overlay": {
+      "kicker": "In their words",
+      "style": "editorial"
+     },
+     "text": "The Eagle has landed."
+    },
+    "start": 29.9569,
+    "transition": "fade",
+    "type": "quote"
+   },
+   {
+    "bg_t0": 6.186,
+    "cues": [],
+    "duration": 5.9112,
+    "id": "88369637",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Armstrong on lunar surface",
+     "assets": [
+      "generation/v2/VID/assets/img_88369637g0_8a7dd8be.jpg",
+      "generation/v2/VID/assets/img_88369637g1_6889304c.jpg"
+     ],
+     "credits": [
+      "Photo: NASA / Unsplash",
+      "Photo: themet (CC0 1.0)"
+     ],
+     "cuts": [
+      0.0,
+      3.81
+     ],
+     "image_queries": [
+      "Neil Armstrong on the Moon",
+      "Buzz Aldrin on the Moon"
+     ]
+    },
+    "start": 36.1861,
+    "transition": "fade",
+    "type": "gallery"
+   },
+   {
+    "bg_t0": 2.097,
+    "cues": [
+     0.0
+    ],
+    "duration": 4.9972,
+    "id": "992ae48a",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Eagle ascent stage near Columbia",
+     "asset": "generation/v2/VID/assets/img_992ae48a_e0e2830b.jpg",
+     "credit": "Photo: NASA (Public domain)",
+     "image_query": "Apollo 11 ascent stage lunar orbit",
+     "ken_burns": "in",
+     "overlay": {
+      "ch": {
+       "k": "Chapter 4",
+       "n": 4,
+       "s": 2.6,
+       "t": "Coming home",
+       "v": "plate"
+      },
+      "lt": {
+       "a": "Eagle ascent stage near Columbia",
+       "t0": 0.7,
+       "v": "plain"
+      },
+      "style": "editorial"
+     }
+    },
+    "start": 42.0973,
+    "transition": "fade",
+    "type": "image"
+   },
+   {
+    "bg_t0": 7.095,
+    "cues": [
+     0.0
+    ],
+    "duration": 5.3262,
+    "id": "38f70195",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Columbia splashdown, Pacific Ocean",
+     "asset": "generation/v2/VID/assets/img_38f70195_b368ea24.jpg",
+     "credit": "Photo: NASA (Public domain)",
+     "image_query": "Apollo 11 capsule Pacific splashdown",
+     "ken_burns": "in",
+     "locator": {
+      "e": {
+       "box": [
+        120.0,
+        -50.0,
+        240.0,
+        55.0
+       ],
+       "n": "Pacific",
+       "t": "frame"
+      },
+      "n": "Pacific"
+     },
+     "pic_kind": "illustrative"
+    },
+    "start": 47.0946,
+    "transition": "fade",
+    "type": "image"
+   },
+   {
+    "bg_t0": 2.421,
+    "cues": [
+     0.05
+    ],
+    "duration": 8.5792,
+    "id": "817e8027",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/VID/assets/img_992ae48a_e0e2830b.jpg",
+      "kind": "photo",
+      "x": -1
+     },
+     "emphasis": "home safely",
+     "text": "Kennedy's 1961 promise was kept: a man on the Moon, home safely."
+    },
+    "start": 52.4208,
+    "transition": "fade",
+    "type": "kinetic_text"
+   }
+  ],
+  "sources": [
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo 11",
+    "url": "https://en.wikipedia.org/wiki/Apollo_11"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo program",
+    "url": "https://en.wikipedia.org/wiki/Apollo_program"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Saturn V",
+    "url": "https://en.wikipedia.org/wiki/Saturn_V"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Lunar Module Eagle",
+    "url": "https://en.wikipedia.org/wiki/Lunar_Module_Eagle"
+   }
+  ],
+  "sync": {
+   "aligned_beats": 9,
+   "anchored": 4,
+   "early": 0,
+   "items": 6,
+   "late": 0,
+   "mean_abs_delta": 0.15,
+   "ok": true
+  },
+  "text_contrast": true,
+  "theme": "midnight",
+  "title": "Apollo 11: launch, landing and return",
+  "version": 2,
+  "video_id": "VID",
+  "visual_style": {
+   "ch": 2,
+   "kicker": 2,
+   "lt": 2,
+   "panel": 0,
+   "scenes": 5,
+   "style": "editorial",
+   "title": 1
+  },
+  "watermark": {
+   "end_card": true,
+   "mode": "videomk",
+   "opacity": 0.9,
+   "position": "auto",
+   "presence": "always",
+   "size": "small",
+   "style": "lockup"
+  },
+  "width": 1920
+ }
+}

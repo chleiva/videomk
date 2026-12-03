@@ -1,0 +1,1299 @@
+{
+ "media_stats": "{\"actions\":[{\"a\":\"backdrop\",\"from\":\"image\",\"id\":\"c5184438\"}],\"att\":{\"catalog\":10,\"clip\":2,\"loc\":1,\"openverse\":14,\"rewrite\":5,\"smithsonian\":1,\"unsplash\":4,\"wiki\":6},\"backdrop_tiers\":{\"clip\":1,\"photo\":1},\"backdropped\":1,\"beats\":9,\"cands\":{\"catalog\":15,\"loc\":0,\"openverse\":6,\"smithsonian\":0,\"unsplash\":40,\"wiki\":3},\"catalog_best_of_misses\":[0.279,0.23,0.354,0.335,0.256],\"found\":5,\"lost\":1,\"lost_ids\":[\"c5184438\"],\"merged\":0,\"mode\":\"enforce\",\"planned\":6,\"retyped\":0,\"review\":{\"picked\":1,\"picked_second\":3,\"rejected_all\":1},\"searches\":32,\"text_backdrops\":1,\"v\":1}",
+ "plan": {
+  "ai": {
+   "ai_describe_schema": true,
+   "ai_parallel_finish": true,
+   "ai_parallel_prep": true,
+   "ai_parallel_props": true,
+   "ai_repair_as_new_request": true,
+   "ai_s1_cache_staged_only": true,
+   "ai_sentence_trim": true,
+   "ai_skip_encyclopedia_personal": true,
+   "ai_thinking_off": true,
+   "ai_word_target_bias": 0.12,
+   "board_scenes_in_any_video": true,
+   "flow_v2_on": true,
+   "maps_v2_on": true,
+   "media_invariant_on": true,
+   "sketchboard_layout_v3_on": true,
+   "sourcing_v2_on": true,
+   "stock_clip_pool": 18.0,
+   "stock_clip_tries": 5.0,
+   "stock_images_per_minute": 14.0,
+   "stock_photo_pool": 9.0,
+   "stock_verify_min_score": 6.0,
+   "text_backdrops_on": true,
+   "text_contrast_on": true,
+   "visual_style_on": true
+  },
+  "background": {
+   "by": "director",
+   "intensity": 0.8,
+   "loop": "gas-brand-light",
+   "loop_palette": "brand",
+   "loop_seconds": 10.0,
+   "mode": "light",
+   "palette": "ocean",
+   "seed": 1189,
+   "speed": 0.7,
+   "style": "gas"
+  },
+  "beats": [
+   {
+    "chapter": "A road built for silk",
+    "id": "2a55f4b4",
+    "media": {
+     "duration": 6.025,
+     "voice": "Amy"
+    },
+    "narration": "Over 6,400 kilometres of road, and silk paid for it. It began in Xi'an.",
+    "scene": {
+     "props": {
+      "decimals": 0,
+      "label": "Silk Road length on land",
+      "unit": "km",
+      "value": "6400"
+     },
+     "type": "counter"
+    }
+   },
+   {
+    "id": "36d79912",
+    "media": {
+     "asset": "generation/v2/VID/assets/img_36d79912_45cbb801.jpg",
+     "chosen": "wikimedia:Great Wall of China July 2006.JPG",
+     "credit": "Photo: Velatrix (CC0)",
+     "duration": 7.747,
+     "ledger": {
+      "attribution": "\"Great Wall of China July 2006\" by Velatrix, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en), via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_July_2006.JPG",
+      "creator": "Velatrix",
+      "entity": "Great Wall of China",
+      "id": "Great Wall of China July 2006.JPG",
+      "landing_url": "https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_July_2006.JPG",
+      "license": "CC0",
+      "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "rank": "A",
+      "source": "wikimedia",
+      "title": "Great Wall of China July 2006"
+     },
+     "pic_kind": "illustrative",
+     "pick": null,
+     "query": "Great Wall section desert",
+     "search": {
+      "att": 7,
+      "out": "found",
+      "q": [
+       "Great Wall section desert",
+       "Han Great Wall Gansu China section desert",
+       "Han Great Wall Gansu China"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.279,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 0,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 3,
+        "cands": 22,
+        "kind": "illustrative",
+        "out": "picked_second",
+        "via": "wiki"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 10
+       },
+       "wiki": {
+        "broad": 1,
+        "calls": 2,
+        "cands": 1,
+        "ent": "Great Wall of China",
+        "out": "hit"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "Around 114 BCE, Han envoy Zhang Qian opened the west, and the Great Wall grew to protect caravans.",
+    "scene": {
+     "props": {
+      "alt": "Han Great Wall, Gansu, China",
+      "image_query": "Great Wall section desert",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "chapter": "Cities and empires",
+    "id": "0050dd4a",
+    "media": {
+     "duration": 6.839,
+     "element": {
+      "resolved": {
+       "point|Baghdad": {
+        "lat": 33.3406,
+        "lon": 44.3919,
+        "n": "Baghdad",
+        "s": "ne",
+        "t": "point"
+       },
+       "point|Constantinople": {
+        "lat": 41.01,
+        "lon": 28.98,
+        "n": "Constantinople",
+        "s": "marine",
+        "t": "point"
+       },
+       "point|Dunhuang": {
+        "lat": 40.1427,
+        "lon": 94.662,
+        "n": "Dunhuang",
+        "s": "ne",
+        "t": "point"
+       },
+       "point|Samarkand": {
+        "lat": 39.67,
+        "lon": 66.945,
+        "n": "Samarkand",
+        "s": "ne",
+        "t": "point"
+       },
+       "point|Venice": {
+        "lat": 45.4387,
+        "lon": 12.335,
+        "n": "Venice",
+        "s": "ne",
+        "t": "point"
+       },
+       "point|Xi'an": {
+        "lat": 34.27,
+        "lon": 108.94,
+        "n": "Xi'an",
+        "s": "marine",
+        "t": "point"
+       }
+      },
+      "v2": true
+     },
+     "voice": "Amy"
+    },
+    "narration": "Caravans passed Dunhuang, Samarkand, Baghdad and Constantinople, then reached Venice.",
+    "scene": {
+     "props": {
+      "caption": "From Xi'an to Venice",
+      "mode": "route",
+      "stops": [
+       "Xi'an",
+       "Dunhuang",
+       "Samarkand",
+       "Baghdad",
+       "Constantinople",
+       "Venice"
+      ],
+      "title": "Main Silk Road route"
+     },
+     "type": "map"
+    }
+   },
+   {
+    "id": "fc4589e7",
+    "media": {
+     "chosen": "pixabay:248445",
+     "clip_asset": "generation/v2/VID/assets/clip_fc4589e7_e75a3509.mp4",
+     "credit": "Video: TungArt7 / Pixabay",
+     "duration": 3.835,
+     "ledger": {
+      "attribution": "Video by TungArt7 on Pixabay (https://pixabay.com/videos/id-248445/)",
+      "creator": "TungArt7",
+      "id": "248445",
+      "landing_url": "https://pixabay.com/videos/id-248445/",
+      "license": "Pixabay Content License",
+      "license_url": "",
+      "source": "pixabay",
+      "title": "camels, desert, sunset, silhouette, sand, sun, animal, nature, travel, dunes, sahara, egypt, safari, sky, caravan, wild,"
+     },
+     "pick": null,
+     "query": "camel caravan desert dunes",
+     "search": {
+      "att": 1,
+      "out": "found",
+      "q": [],
+      "src": {
+       "clip": {
+        "calls": 1,
+        "out": "found"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "Camels carried silk and spices, and ideas rode along.",
+    "scene": {
+     "props": {
+      "alt": "camels walking across sand dunes at dusk",
+      "clip_query": "camel caravan desert dunes"
+     },
+     "type": "clip"
+    }
+   },
+   {
+    "id": "c5184438",
+    "media": {
+     "duration": 4.748,
+     "no_photo": true,
+     "pick": null,
+     "query": "ancient ruins Hatra Iraq",
+     "search": {
+      "att": 7,
+      "out": "lost",
+      "q": [
+       "ancient ruins Hatra Iraq",
+       "Hatra Iraq ruins",
+       "Hatra Iraq"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.23,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "loc": {
+        "calls": 1,
+        "cands": 0,
+        "out": "blocked",
+        "raw": 0
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 1,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 3,
+        "cands": 22,
+        "out": "rejected_all",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "smithsonian": {
+        "calls": 1,
+        "cands": 0,
+        "out": "no_key"
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 10
+       },
+       "wiki": {
+        "calls": 1,
+        "cands": 0,
+        "ent": "Hatra Iraq",
+        "out": "missing"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "The road crossed Han China, the Parthian Empire, then Roman lands.",
+    "scene": {
+     "props": {
+      "alt": "Parthian-era ruins, Hatra, Iraq",
+      "image_query": "ancient ruins Hatra Iraq",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "chapter": "Why the sea won",
+    "id": "4420e6d4",
+    "media": {
+     "asset": "generation/v2/VID/assets/img_4420e6d4_75847156.jpg",
+     "chosen": "videomk-library:0e9d6192a684ab9cd27bcd280aad66f413e54fcc5a65a4026e390b1da8e40938",
+     "credit": "",
+     "duration": 2.538,
+     "ledger": {
+      "attribution": "",
+      "creator": "videomk",
+      "id": "0e9d6192a684ab9cd27bcd280aad66f413e54fcc5a65a4026e390b1da8e40938",
+      "landing_url": "",
+      "license": "videomk library",
+      "license_url": "",
+      "source": "videomk-library",
+      "title": "old wooden sailing vessel with billowing sails crossing open sea swells under soft morning light"
+     },
+     "pick": null,
+     "query": "wooden sailing ship ocean",
+     "search": {
+      "att": 6,
+      "out": "found",
+      "q": [
+       "wooden sailing ship ocean",
+       "wooden sailing ship",
+       "sailing vessel"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.354,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "rejected"
+       },
+       "clip": {
+        "calls": 1,
+        "out": "none"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 2,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 3,
+        "cands": 24,
+        "kind": "illustrative",
+        "out": "picked_second",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 10
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "But ships could carry far more than camels.",
+    "scene": {
+     "props": {
+      "alt": "old sailing vessel on open sea swells",
+      "clip_query": "wooden sailing ship ocean"
+     },
+     "type": "clip"
+    }
+   },
+   {
+    "id": "c85da69c",
+    "media": {
+     "duration": 5.566,
+     "element": {
+      "resolved": {
+       "point|Aden": {
+        "lat": 12.7797,
+        "lon": 45.0095,
+        "n": "Aden",
+        "s": "ne",
+        "t": "point"
+       },
+       "point|Calicut": {
+        "lat": 11.2524,
+        "lon": 75.768,
+        "n": "Kozhikode",
+        "s": "ne",
+        "t": "point"
+       },
+       "point|Java": {
+        "lat": -7.31167,
+        "lon": 109.41833,
+        "n": "Java",
+        "s": "wd",
+        "t": "point"
+       },
+       "point|Venice": {
+        "lat": 45.4387,
+        "lon": 12.335,
+        "n": "Venice",
+        "s": "ne",
+        "t": "point"
+       }
+      },
+      "v2": true
+     },
+     "voice": "Amy"
+    },
+    "narration": "Austronesian, Arab, Persian and Tamil sailors linked Asia to Europe by sea.",
+    "scene": {
+     "props": {
+      "arcs": [
+       [
+        "Java",
+        "Calicut"
+       ],
+       [
+        "Calicut",
+        "Aden"
+       ],
+       [
+        "Aden",
+        "Venice"
+       ]
+      ],
+      "caption": "Sea lanes linking Asia and Europe",
+      "mode": "arcs",
+      "title": "Maritime Silk Road"
+     },
+     "type": "map"
+    }
+   },
+   {
+    "id": "7d1498cf",
+    "media": {
+     "asset": "generation/v2/VID/assets/img_7d1498cf_df3512da.jpg",
+     "chosen": "unsplash:zyg41c0z5dw",
+     "credit": "Photo: Brett Jordan / Unsplash",
+     "duration": 4.718,
+     "ledger": {
+      "attribution": "Photo by Brett Jordan (https://unsplash.com/@brett_jordan?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+      "creator": "Brett Jordan",
+      "id": "zyg41c0z5dw",
+      "landing_url": "https://unsplash.com/photos/black-sail-boat-on-sea-under-gray-sky-zyg41c0z5dw?utm_source=explainer-engine&utm_medium=referral",
+      "license": "Unsplash License",
+      "license_url": "",
+      "source": "unsplash",
+      "title": "black sail boat on sea under gray sky"
+     },
+     "pic_kind": "illustrative",
+     "pick": null,
+     "query": "traditional dhow under sail",
+     "search": {
+      "att": 6,
+      "out": "found",
+      "q": [
+       "traditional dhow under sail",
+       "Arabian Sea traditional dhow",
+       "Arabian Sea"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.335,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 2,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 4,
+        "cands": 26,
+        "kind": "illustrative",
+        "out": "picked_second",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 10
+       },
+       "wiki": {
+        "calls": 1,
+        "cands": 1,
+        "ent": "Arabian Sea",
+        "out": "hit",
+        "why": "by_sa_off,not_bitmap,size_or_shape"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "By the mid-15th century, sea routes had largely replaced the overland road.",
+    "scene": {
+     "props": {
+      "alt": "Arab dhow, Arabian Sea",
+      "image_query": "traditional dhow under sail",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "d369d042",
+    "media": {
+     "asset": "generation/v2/VID/assets/img_d369d042_f1a35f95.jpg",
+     "chosen": "openverse:412fc127-24ce-4050-bcff-13672c0ad14c",
+     "credit": "Photo: Francisco Anzola (BY 3.0)",
+     "duration": 5.436,
+     "ledger": {
+      "attribution": "\"<div class='fn'> Canale Grande</div>\" by Francisco Anzola is licensed under CC BY 3.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/3.0/.",
+      "creator": "Francisco Anzola",
+      "id": "412fc127-24ce-4050-bcff-13672c0ad14c",
+      "landing_url": "https://commons.wikimedia.org/w/index.php?curid=71442227",
+      "license": "BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0/",
+      "rank": "B",
+      "source": "openverse",
+      "title": "<div class='fn'> Canale Grande</div>"
+     },
+     "pick": null,
+     "query": "Venice Grand Canal moored boats",
+     "search": {
+      "att": 5,
+      "out": "found",
+      "q": [
+       "Venice Grand Canal moored boats",
+       "Venice Grand Canal moored",
+       "Venice Grand Canal"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.256,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "openverse": {
+        "calls": 2,
+        "cands": 1,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 2,
+        "cands": 3,
+        "out": "picked",
+        "via": "openverse"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 1,
+        "ent": "Grand Canal (Venice)",
+        "out": "hit",
+        "why": "by_sa_off"
+       }
+      }
+     },
+     "voice": "Amy"
+    },
+    "narration": "So silk's long road to Venice faded, but the trade and ideas it carried never stopped.",
+    "scene": {
+     "props": {
+      "alt": "Grand Canal, Venice, Italy",
+      "image_query": "Venice Grand Canal moored boats",
+      "ken_burns": "in",
+      "word": "Venice"
+     },
+     "type": "image"
+    }
+   }
+  ],
+  "captions": true,
+  "cartoon_layout": "v2",
+  "description": "A short history of the Silk Road, following its main route from Xi'an to Venice and the empires it crossed. It also explains why sea routes, the Maritime Silk Road, eventually replaced it.",
+  "frame": {
+   "aspect": "16:9",
+   "height": 1080,
+   "orientation": "landscape",
+   "platform": "other",
+   "resolution": "1080p",
+   "width": 1920
+  },
+  "language": "en",
+  "legit": true,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "candidates": [
+    "footage"
+   ],
+   "cast": [],
+   "chosen": "auto",
+   "extras": [],
+   "families": {
+    "graphics": 0.328,
+    "media": 0.672
+   },
+   "min_share": 1.0,
+   "ok": true,
+   "reason": null,
+   "recipe": "footage",
+   "repaired": 0,
+   "repairs": [],
+   "share": 1.0,
+   "share_written": 1.0,
+   "systems": 2,
+   "why": "Real pictures tell this topic best."
+  },
+  "maps_v2": {
+   "considered": 1,
+   "insets_added": 0,
+   "maps_added": 0,
+   "skipped": {
+    "first_beat": 1,
+    "last_beat": 1,
+    "spacing": 1
+   }
+  },
+  "mood": "calm",
+  "music": {
+   "changes": [
+    {
+     "beat": 3,
+     "track": "history-solemn"
+    },
+    {
+     "beat": 6,
+     "track": "soft-piano-memory"
+    }
+   ],
+   "track": "nature-strings"
+  },
+  "planner": "v3",
+  "presenter": {
+   "asked": false,
+   "decision": "no",
+   "reason": "direction:footage"
+  },
+  "region": "GB",
+  "skills": [
+   "history-story",
+   "travel-places"
+  ],
+  "sources": [
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Silk Road",
+    "url": "https://en.wikipedia.org/wiki/Silk_Road"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Maritime Silk Road",
+    "url": "https://en.wikipedia.org/wiki/Maritime_Silk_Road"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Protectorate of the Western Regions",
+    "url": "https://en.wikipedia.org/wiki/Protectorate_of_the_Western_Regions"
+   }
+  ],
+  "target_seconds": 60,
+  "theme": "paper",
+  "title": "The Silk Road: From Xi'an to Venice",
+  "tts": {
+   "engine": "generative",
+   "provider": "polly",
+   "rate": 24000,
+   "region": "us-east-1",
+   "style": "Say in a clear, warm, engaging explainer voice",
+   "voice": ""
+  },
+  "vector": {
+   "aspect": "16:9",
+   "beats": 9,
+   "candidates": [],
+   "cap": 0,
+   "decision": "never",
+   "reason": "direction:footage",
+   "share": 0.0,
+   "style": "real",
+   "used": []
+  },
+  "visual_style": "documentary",
+  "voices": {
+   "narrator": "Amy"
+  },
+  "watermark": {
+   "end_card": true,
+   "mode": "videomk",
+   "opacity": 0.9,
+   "position": "auto",
+   "presence": "always",
+   "size": "small",
+   "style": "lockup"
+  },
+  "whiteboard": {
+   "asked": false,
+   "board_scenes": true,
+   "decision": "no",
+   "reason": "direction:footage",
+   "scenes": {
+    "kept": 0,
+    "written": 0
+   }
+  }
+ },
+ "prompt": "The Silk Road: how silk, spices and ideas travelled from Xi'an to Venice. Follow the main route city by city, say which empires it crossed, and explain why the sea routes eventually replaced it.",
+ "timeline": {
+  "background": {
+   "by": "director",
+   "intensity": 0.8,
+   "loop": "gas-brand-light",
+   "loop_palette": "brand",
+   "loop_seconds": 10.0,
+   "mode": "light",
+   "palette": "ocean",
+   "seed": 1189,
+   "speed": 0.7,
+   "style": "gas"
+  },
+  "captions": true,
+  "cartoon_layout": "v2",
+  "cartoon_media_layout": "hero",
+  "chapters": [
+   {
+    "start": 0.0,
+    "title": "A road built for silk"
+   },
+   {
+    "start": 16.472,
+    "title": "Cities and empires"
+   },
+   {
+    "start": 35.943,
+    "title": "Why the sea won"
+   }
+  ],
+  "description": "A short history of the Silk Road, following its main route from Xi'an to Venice and the empires it crossed. It also explains why sea routes, the Maritime Silk Road, eventually replaced it.",
+  "duration": 61.0,
+  "fps": 30,
+  "frame": {
+   "aspect": "16:9",
+   "height": 1080,
+   "orientation": "landscape",
+   "platform": "other",
+   "resolution": "1080p",
+   "width": 1920
+  },
+  "height": 1080,
+  "intro_s": 0.0,
+  "language": "en",
+  "ledger": [
+   {
+    "attribution": "\"Great Wall of China July 2006\" by Velatrix, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en), via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_July_2006.JPG",
+    "creator": "Velatrix",
+    "entity": "Great Wall of China",
+    "id": "Great Wall of China July 2006.JPG",
+    "landing_url": "https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_July_2006.JPG",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "rank": "A",
+    "source": "wikimedia",
+    "title": "Great Wall of China July 2006"
+   },
+   {
+    "attribution": "Video by TungArt7 on Pixabay (https://pixabay.com/videos/id-248445/)",
+    "creator": "TungArt7",
+    "id": "248445",
+    "landing_url": "https://pixabay.com/videos/id-248445/",
+    "license": "Pixabay Content License",
+    "license_url": "",
+    "source": "pixabay",
+    "title": "camels, desert, sunset, silhouette, sand, sun, animal, nature, travel, dunes, sahara, egypt, safari, sky, caravan, wild,"
+   },
+   {
+    "attribution": "",
+    "creator": "videomk",
+    "id": "0e9d6192a684ab9cd27bcd280aad66f413e54fcc5a65a4026e390b1da8e40938",
+    "landing_url": "",
+    "license": "videomk library",
+    "license_url": "",
+    "source": "videomk-library",
+    "title": "old wooden sailing vessel with billowing sails crossing open sea swells under soft morning light"
+   },
+   {
+    "attribution": "Photo by Brett Jordan (https://unsplash.com/@brett_jordan?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+    "creator": "Brett Jordan",
+    "id": "zyg41c0z5dw",
+    "landing_url": "https://unsplash.com/photos/black-sail-boat-on-sea-under-gray-sky-zyg41c0z5dw?utm_source=explainer-engine&utm_medium=referral",
+    "license": "Unsplash License",
+    "license_url": "",
+    "source": "unsplash",
+    "title": "black sail boat on sea under gray sky"
+   },
+   {
+    "attribution": "\"<div class='fn'> Canale Grande</div>\" by Francisco Anzola is licensed under CC BY 3.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/3.0/.",
+    "creator": "Francisco Anzola",
+    "id": "412fc127-24ce-4050-bcff-13672c0ad14c",
+    "landing_url": "https://commons.wikimedia.org/w/index.php?curid=71442227",
+    "license": "BY 3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "rank": "B",
+    "source": "openverse",
+    "title": "<div class='fn'> Canale Grande</div>"
+   }
+  ],
+  "media_backdrops": {
+   "assigned": 2,
+   "tiers": {
+    "clip": 1,
+    "photo": 1
+   }
+  },
+  "media_contract": {
+   "actions": [
+    {
+     "a": "backdrop",
+     "from": "image",
+     "id": "c5184438"
+    }
+   ],
+   "backdropped": 1,
+   "checked": 6,
+   "merged": 0,
+   "retyped": 0,
+   "text_backdrops": 0,
+   "violations": 1
+  },
+  "media_invariant": true,
+  "mood": "calm",
+  "music": {
+   "segments": [
+    {
+     "start": 0.0,
+     "track": "nature-strings"
+    },
+    {
+     "start": 16.472,
+     "track": "history-solemn"
+    },
+    {
+     "start": 35.943,
+     "track": "soft-piano-memory"
+    }
+   ]
+  },
+  "outro_s": 1.4,
+  "scenes": [
+   {
+    "bg_t0": 0.0,
+    "cues": [
+     0.05
+    ],
+    "duration": 7.3748,
+    "id": "2a55f4b4",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/VID/assets/clip_fc4589e7_e75a3509.mp4",
+      "kind": "clip",
+      "x": 1
+     },
+     "cues": [
+      0.75
+     ],
+     "decimals": 0,
+     "label": "Silk Road length on land",
+     "overlay": {
+      "kicker": "By the numbers",
+      "style": "documentary"
+     },
+     "unit": "km",
+     "value": "6400"
+    },
+    "start": 0.0,
+    "transition": "fade",
+    "type": "counter"
+   },
+   {
+    "bg_t0": 7.375,
+    "cues": [
+     0.0
+    ],
+    "duration": 9.0968,
+    "id": "36d79912",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Han Great Wall, Gansu, China",
+     "asset": "generation/v2/VID/assets/img_36d79912_45cbb801.jpg",
+     "credit": "Photo: Velatrix (CC0)",
+     "image_query": "Great Wall section desert",
+     "ken_burns": "in",
+     "overlay": {
+      "ch": {
+       "k": "Chapter 1",
+       "n": 1,
+       "s": 3.0,
+       "t": "A road built for silk",
+       "v": "full"
+      },
+      "lt": {
+       "a": "Han Great Wall",
+       "b": "Illustrative image",
+       "t0": 0.7,
+       "v": "strap"
+      },
+      "style": "documentary"
+     },
+     "pic_kind": "illustrative"
+    },
+    "start": 7.3748,
+    "transition": "fade",
+    "type": "image"
+   },
+   {
+    "bg_t0": 6.472,
+    "cues": [
+     0.65,
+     1.45,
+     2.38,
+     3.58,
+     4.33,
+     6.49
+    ],
+    "duration": 8.1888,
+    "id": "0050dd4a",
+    "narration_offset": 0.4,
+    "props": {
+     "caption": "From Xi'an to Venice",
+     "cues": [
+      0.65,
+      1.45,
+      2.38,
+      3.58,
+      4.33,
+      6.49
+     ],
+     "mode": "route",
+     "resolved": {
+      "point|Baghdad": {
+       "lat": 33.3406,
+       "lon": 44.3919,
+       "n": "Baghdad",
+       "s": "ne",
+       "t": "point"
+      },
+      "point|Constantinople": {
+       "lat": 41.01,
+       "lon": 28.98,
+       "n": "Constantinople",
+       "s": "marine",
+       "t": "point"
+      },
+      "point|Dunhuang": {
+       "lat": 40.1427,
+       "lon": 94.662,
+       "n": "Dunhuang",
+       "s": "ne",
+       "t": "point"
+      },
+      "point|Samarkand": {
+       "lat": 39.67,
+       "lon": 66.945,
+       "n": "Samarkand",
+       "s": "ne",
+       "t": "point"
+      },
+      "point|Venice": {
+       "lat": 45.4387,
+       "lon": 12.335,
+       "n": "Venice",
+       "s": "ne",
+       "t": "point"
+      },
+      "point|Xi'an": {
+       "lat": 34.27,
+       "lon": 108.94,
+       "n": "Xi'an",
+       "s": "marine",
+       "t": "point"
+      }
+     },
+     "stops": [
+      "Xi'an",
+      "Dunhuang",
+      "Samarkand",
+      "Baghdad",
+      "Constantinople",
+      "Venice"
+     ],
+     "title": "Main Silk Road route",
+     "v2": true
+    },
+    "start": 16.4716,
+    "transition": "fade",
+    "type": "map"
+   },
+   {
+    "bg_t0": 4.66,
+    "cues": [
+     0.0
+    ],
+    "duration": 5.1848,
+    "id": "fc4589e7",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "camels walking across sand dunes at dusk",
+     "asset": "generation/v2/VID/assets/clip_fc4589e7_e75a3509.mp4",
+     "credit": "Video: TungArt7 / Pixabay",
+     "overlay": {
+      "ch": {
+       "k": "Chapter 2",
+       "n": 2,
+       "s": 3.0,
+       "t": "Cities and empires",
+       "v": "full"
+      },
+      "lt": {
+       "a": "camels walking across sand dunes at dusk",
+       "t0": 0.7,
+       "v": "strap"
+      },
+      "style": "documentary"
+     }
+    },
+    "start": 24.6603,
+    "transition": "fade",
+    "type": "clip"
+   },
+   {
+    "bg_t0": 9.845,
+    "cues": [
+     0.15
+    ],
+    "duration": 6.0978,
+    "id": "c5184438",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/VID/assets/img_d369d042_f1a35f95.jpg",
+      "kind": "photo",
+      "x": -1
+     },
+     "overlay": {
+      "style": "documentary",
+      "title": "left"
+     },
+     "subtitle": "",
+     "title": "The road crossed Han China"
+    },
+    "start": 29.8451,
+    "transition": "fade",
+    "type": "title"
+   },
+   {
+    "bg_t0": 5.943,
+    "cues": [
+     0.0
+    ],
+    "duration": 3.8878,
+    "id": "4420e6d4",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "old sailing vessel on open sea swells",
+     "asset": "generation/v2/VID/assets/img_4420e6d4_75847156.jpg",
+     "ken_burns": "in",
+     "overlay": {
+      "ch": {
+       "k": "Chapter 3",
+       "n": 3,
+       "s": 3.0,
+       "t": "Why the sea won",
+       "v": "full"
+      },
+      "style": "documentary"
+     }
+    },
+    "start": 35.9429,
+    "transition": "fade",
+    "type": "image"
+   },
+   {
+    "bg_t0": 9.831,
+    "cues": [
+     0.44,
+     2.879,
+     5.318
+    ],
+    "duration": 6.9158,
+    "id": "c85da69c",
+    "narration_offset": 0.4,
+    "props": {
+     "arcs": [
+      [
+       "Java",
+       "Calicut"
+      ],
+      [
+       "Calicut",
+       "Aden"
+      ],
+      [
+       "Aden",
+       "Venice"
+      ]
+     ],
+     "caption": "Sea lanes linking Asia and Europe",
+     "cues": [
+      0.44,
+      2.8788,
+      5.3176000000000005
+     ],
+     "mode": "arcs",
+     "resolved": {
+      "point|Aden": {
+       "lat": 12.7797,
+       "lon": 45.0095,
+       "n": "Aden",
+       "s": "ne",
+       "t": "point"
+      },
+      "point|Calicut": {
+       "lat": 11.2524,
+       "lon": 75.768,
+       "n": "Kozhikode",
+       "s": "ne",
+       "t": "point"
+      },
+      "point|Java": {
+       "lat": -7.31167,
+       "lon": 109.41833,
+       "n": "Java",
+       "s": "wd",
+       "t": "point"
+      },
+      "point|Venice": {
+       "lat": 45.4387,
+       "lon": 12.335,
+       "n": "Venice",
+       "s": "ne",
+       "t": "point"
+      }
+     },
+     "title": "Maritime Silk Road",
+     "v2": true
+    },
+    "start": 39.8307,
+    "transition": "fade",
+    "type": "map"
+   },
+   {
+    "bg_t0": 6.746,
+    "cues": [
+     0.0
+    ],
+    "duration": 6.0678,
+    "id": "7d1498cf",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Arab dhow, Arabian Sea",
+     "asset": "generation/v2/VID/assets/img_7d1498cf_df3512da.jpg",
+     "credit": "Photo: Brett Jordan / Unsplash",
+     "image_query": "traditional dhow under sail",
+     "ken_burns": "in",
+     "overlay": {
+      "lt": {
+       "a": "Arab dhow, Arabian Sea",
+       "b": "Illustrative image",
+       "t0": 0.7,
+       "v": "strap"
+      },
+      "style": "documentary"
+     },
+     "pic_kind": "illustrative"
+    },
+    "start": 46.7464,
+    "transition": "fade",
+    "type": "image"
+   },
+   {
+    "bg_t0": 2.814,
+    "cues": [
+     0.0
+    ],
+    "duration": 8.1858,
+    "id": "d369d042",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Grand Canal, Venice, Italy",
+     "asset": "generation/v2/VID/assets/img_d369d042_f1a35f95.jpg",
+     "credit": "Photo: Francisco Anzola (BY 3.0)",
+     "image_query": "Venice Grand Canal moored boats",
+     "ken_burns": "in",
+     "word": "Venice"
+    },
+    "start": 52.8142,
+    "transition": "fade",
+    "type": "image"
+   }
+  ],
+  "sources": [
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Silk Road",
+    "url": "https://en.wikipedia.org/wiki/Silk_Road"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Maritime Silk Road",
+    "url": "https://en.wikipedia.org/wiki/Maritime_Silk_Road"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Protectorate of the Western Regions",
+    "url": "https://en.wikipedia.org/wiki/Protectorate_of_the_Western_Regions"
+   }
+  ],
+  "sync": {
+   "aligned_beats": 9,
+   "anchored": 6,
+   "early": 0,
+   "items": 10,
+   "late": 0,
+   "mean_abs_delta": 0.15,
+   "ok": true
+  },
+  "text_contrast": true,
+  "theme": "paper",
+  "title": "The Silk Road: From Xi'an to Venice",
+  "version": 2,
+  "video_id": "VID",
+  "visual_style": {
+   "ch": 3,
+   "kicker": 1,
+   "lt": 3,
+   "panel": 0,
+   "scenes": 6,
+   "style": "documentary",
+   "title": 1
+  },
+  "watermark": {
+   "end_card": true,
+   "mode": "videomk",
+   "opacity": 0.9,
+   "position": "auto",
+   "presence": "always",
+   "size": "small",
+   "style": "lockup"
+  },
+  "width": 1920
+ }
+}
