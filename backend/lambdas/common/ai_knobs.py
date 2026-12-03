@@ -59,6 +59,10 @@ R437 (docs/PRESENTER_BACKDROPS_R437.md) rides on the same road, read by the plan
 R447 (docs/SCENE_I18N_R447.md) rides on the same road, read by the timeline step (engine/timeline.py, written into the timeline as `scene_i18n`):
     scene_i18n_on                  the labels engine scenes draw (definition footer ORIGIN / EXAMPLE, chart, table, timeline, versus and other captions) are in the video's language (EN ES FR DE PT IT, English for the rest), and a definition's `example` / `origin` that is not one is shown under a neutral label ("Note") or dropped; off = today's frames, byte for byte
 
+docs/AI_FLOW_REDESIGN.md (slices 1 and 2) rides on the same road, read by the plan step (engine/handlers/plan_handler.py):
+    delivery_record_on             slice 1: the delivery record (asked, delivered, why) is built from what the plan step already did, stored with the plan and on the video row, returned by GET video. OFF by default
+    creative_brief_on              slice 2: the Creative Brief (common/creative_brief.py): one negation-aware reading of the request's words, resolved with the form by code, read by every stage. OFF by default: the old readers
+
 R428 (docs/SFX_LIBRARY_R428.md) rides on the same road, read by the timeline step (engine/handlers/timeline_handler.py) and the audio step (engine/pipeline.py):
     sfx_library_on                 the sparse sound-effects library (engine/sfx_library.py): a few clean effects at chapter starts and visible events, quiet and ducked under speech. OFF everywhere until the owner has listened
 
@@ -79,6 +83,7 @@ BOOL += ("sfx_library_on",)   # R428 (a statement of its own)
 BOOL += ("presenter_backdrops_on",)   # R437 (a statement of its own)
 BOOL += ("scene_i18n_on",)   # R447 (a statement of its own)
 BOOL += ("grounding_all_beats_on",)   # R461 (a statement of its own)
+BOOL += ("delivery_record_on",)   # slice 1 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the plan step builds and stores the delivery record (common/delivery.py)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),

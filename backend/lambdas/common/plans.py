@@ -263,6 +263,9 @@ KNOBS: Dict[str, tuple] = {
     "sfx_library_on": (False, "bool", None, None),               # R428: True: a video gets a few clean library effects (a soft impact or transition at a chapter start; with the Social style also a tick, a shutter, a pin, a marker stroke, typing) at most one per 12 s, never in the first 2 s, never in loud speech, 8 dB under the speech level and ducked 12 dB under narration; Editorial style, reduced motion and "effects off" are silence. Off: the sound of today, byte for byte
     # ---- R461 (docs/FACT_CHECK_COVERAGE_R461.md): the grounding check on EVERY beat. OFF everywhere: it adds paid model calls (one Haiku call, and at most one Sonnet rewrite, per 14 beats past the first 14) and R358 wants its credit price settled first. Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set grounding_all_beats_on true`.
     "grounding_all_beats_on": (False, "bool", None, None),       # R461: True: the grounding check covers every beat of the script in batches of 14 (it was: the 14 beats with the most candidates, the rest unchecked)
+    # ---- docs/AI_FLOW_REDESIGN.md slices 1 and 2. Both OFF on QA and in production until the lead flips them. They travel with the `ai_*` knobs. No deploy: `plans_admin.py config set delivery_record_on true`.
+    "delivery_record_on": (False, "bool", None, None),           # slice 1: True: the plan step builds the delivery record (asked, delivered, why; common/delivery.py), stores it with the plan and on the video row; GET video returns `delivery`. False: nothing is built or returned
+    "creative_brief_on": (False, "bool", None, None),            # slice 2: True: the request's wishes are read ONCE into the Creative Brief (common/creative_brief.py; negation understood, background colour and motion separate), resolved with the form by code and read by every stage. False: the old keyword readers, byte for byte
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

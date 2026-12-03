@@ -12,6 +12,7 @@ from .scenes.style_kit import clean_icon, sanitize_style_props
 from .scenes.diagram_fit import EDGE_LABEL_MAX, NODE_LABEL_MAX, clamp_words
 from .theme import THEMES
 from common import ai_knobs as _ai_knobs
+from common.delivery import note as _note   # slice 1 of docs/AI_FLOW_REDESIGN.md: a warning is the same sentence as before and also carries a typed code
 from . import library as library_mod
 from . import pronounce
 from . import numfmt
@@ -535,10 +536,10 @@ def enforce_elements(beats: List[Dict[str, Any]], short: Optional[bool] = None) 
             used[t] = used.get(t, 0) + 1
             if t != "vector_scene" and limit is not None and used[t] > limit:   # vector_scene has its own share cap (vector_policy.enforce)
                 b["scene"] = _fallback_scene(b["narration"])
-                warns.append(f"beat {i}: {t} replaced by a title card (at most {limit} per video)")
+                warns.append(_note("scene_over_element_budget", f"beat {i}: {t} replaced by a title card (at most {limit} per video)", scene=i, asked=t))
                 t = "title"
             elif t == prev:
-                warns.append(f"beat {i}: {t} twice in a row")
+                warns.append(_note("repeat_in_a_row", f"beat {i}: {t} twice in a row", scene=i, asked=t))
         prev = t
     return warns
 
@@ -620,7 +621,7 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
     beats: List[Dict[str, Any]] = []
     for i, b in enumerate(beats_in[:max_beats]):
         if not isinstance(b, dict):
-            warnings.append(f"beat {i}: not an object, dropped")
+            warnings.append(_note("beat_dropped", f"beat {i}: not an object, dropped", scene=i))
             continue
         narration = _s(b.get("narration"), 700)
         nwords = len(narration.split())
@@ -628,7 +629,7 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
         if silent:
             narration, nwords = "", MIN_BEAT_WORDS
         if nwords < MIN_BEAT_WORDS:
-            warnings.append(f"beat {i}: narration too short, dropped")
+            warnings.append(_note("beat_dropped", f"beat {i}: narration too short, dropped", scene=i))
             continue
         if nwords > MAX_BEAT_WORDS:
             if _ai_knobs.on("ai_sentence_trim"):   # R308 (audit F4): cut at a sentence end (or a clause break), not in the middle of a thought at word 70
@@ -636,7 +637,7 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
                 narration = _length.trim_to_words(narration, MAX_BEAT_WORDS)
             else:
                 narration = " ".join(narration.split()[:MAX_BEAT_WORDS])
-            warnings.append(f"beat {i}: narration truncated")
+            warnings.append(_note("narration_truncated", f"beat {i}: narration truncated", scene=i))
         scene_in = b.get("scene") if isinstance(b.get("scene"), dict) else {}
         stype = str(scene_in.get("type", ""))
         try:
@@ -654,28 +655,28 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
             else:
                 scene = {"type": stype, "props": sanitize_props(stype, props_in)}
         except (ValueError, TypeError, AttributeError) as e:
-            warnings.append(f"beat {i}: scene replaced ({e})")
+            warnings.append(_note("scene_replaced", f"beat {i}: scene replaced ({e})", scene=i, asked=stype if stype in SCENE_TYPES else None))
             if rejects is not None and not silent:
                 rejects.append({"narration": narration, "scene": scene_in, "error": str(e)[:200]})
             scene = _fallback_scene(narration)
         if scene["type"] == "clip" and not allow_clips and not scene["props"].get("user_clip"):  # current events: generic footage would mislead, so the beat becomes a photograph of the same subject
             q = scene["props"]["clip_query"]
             scene = {"type": "image", "props": {"image_query": q, "alt": scene["props"].get("alt") or q, "ken_burns": "in"}}
-            warnings.append(f"beat {i}: clip replaced by an image (no stock footage for current events)")
+            warnings.append(_note("clip_to_image_news", f"beat {i}: clip replaced by an image (no stock footage for current events)", scene=i))
         if scene["type"] == "clip" and not silent and not scene["props"].get("user_clip"):
             qs = clip_queries(scene["props"])
             if len(qs) >= 2 and nwords < 2 * WORDS_PER_MONTAGE_CLIP:   # too little narration for a sequence: one clip
                 scene["props"].pop("clip_queries", None)
-                warnings.append(f"beat {i}: montage reduced to one clip (narration too short)")
+                warnings.append(_note("montage_reduced", f"beat {i}: montage reduced to one clip (narration too short)", scene=i))
             elif len(qs) >= 2 and nwords < len(qs) * WORDS_PER_MONTAGE_CLIP:   # about 6 spoken words (2.5 s) behind each clip
                 keep = max(2, nwords // WORDS_PER_MONTAGE_CLIP)
                 scene["props"]["clip_queries"] = qs[:keep]
-                warnings.append(f"beat {i}: montage reduced to {keep} clips (narration too short)")
+                warnings.append(_note("montage_reduced", f"beat {i}: montage reduced to {keep} clips (narration too short)", scene=i))
             limit = MAX_MONTAGE_NARRATION_WORDS if len(clip_queries(scene["props"])) >= 2 else MAX_CLIP_NARRATION_WORDS
             if nwords > limit:   # footage is never looped and a long scene would freeze on its last frame: long narration gets a photograph
                 q = scene["props"]["clip_query"]
                 scene = {"type": "image", "props": {"image_query": q, "alt": scene["props"].get("alt") or q, "ken_burns": "in"}}
-                warnings.append(f"beat {i}: clip replaced by an image (narration of {nwords} words is too long for stock footage)")
+                warnings.append(_note("clip_to_image_long", f"beat {i}: clip replaced by an image (narration of {nwords} words is too long for stock footage)", scene=i))
         if scene["type"] == "image" and scene["props"].get("photo") and scene["props"]["photo"] not in (photo_ids or []):
             scene["props"].pop("photo")  # the model named a photo that doesn't exist: it becomes an ordinary stock-photo scene
         if scene["type"] == "gallery" and scene["props"].get("photos"):
@@ -687,23 +688,23 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
                 scene = {"type": "image", "props": {"image_query": caps[0], "alt": caps[0][:70], "ken_burns": "in", "photo": ids[0]}}
             else:
                 scene = _fallback_scene(narration)
-                warnings.append(f"beat {i}: gallery named photos that do not exist, replaced")
+                warnings.append(_note("photo_missing", f"beat {i}: gallery named photos that do not exist, replaced", scene=i, asked="gallery"))
         if scene["type"] in ELEMENTS and (scene["props"].get("photos") or scene["props"].get("photo")):   # an element about the user's photos: only real ones, with their captions (they time the reveals)
             ps = [x for x in (scene["props"].get("photos") or []) if x in (photo_ids or [])]
             if scene["props"].get("photos"):
                 if len(ps) < 2:
                     scene = _fallback_scene(narration) if not ps else {"type": "image", "props": {"image_query": ((photo_captions or {}).get(ps[0]) or ps[0])[:80], "alt": ((photo_captions or {}).get(ps[0]) or "")[:70], "ken_burns": "in", "photo": ps[0]}}
-                    warnings.append(f"beat {i}: {b.get('scene', {}).get('type')} named photos that do not exist, replaced")
+                    warnings.append(_note("photo_missing", f"beat {i}: {b.get('scene', {}).get('type')} named photos that do not exist, replaced", scene=i))
                 else:
                     scene["props"]["photos"] = ps
                     scene["props"]["captions"] = [((photo_captions or {}).get(x) or "")[:80] for x in ps]
             elif scene["props"].get("photo") not in (photo_ids or []):
                 scene = _fallback_scene(narration)
-                warnings.append(f"beat {i}: {b.get('scene', {}).get('type')} named a photo that does not exist, replaced")
+                warnings.append(_note("photo_missing", f"beat {i}: {b.get('scene', {}).get('type')} named a photo that does not exist, replaced", scene=i))
             else:
                 scene["props"]["captions"] = [((photo_captions or {}).get(scene["props"]["photo"]) or "")[:80]]
         if silent and scene["type"] not in SILENT_SCENES:
-            warnings.append(f"beat {i}: silent beat dropped (a {scene['type']} scene needs narration)")
+            warnings.append(_note("beat_dropped", f"beat {i}: silent beat dropped (a {scene['type']} scene needs narration)", scene=i))
             continue
         beat = {"id": new_beat_id(b.get("id")), "narration": narration, "scene": scene}
         if silent:
@@ -732,8 +733,8 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
     cast, voice_notes = voice_mod.cast_voices(plan.get("voices"), language, region)   # what the director wanted for each speaker -> the closest voice there is
     asked = plan.get("voices") if isinstance(plan.get("voices"), dict) else {}
     if len({voice_mod.speaker_id(k) for k in asked if voice_mod.speaker_id(k)}) > len(cast):
-        warnings.append("voices adjusted (more than 3 speakers)")
-    warnings += [f"voice: {n}" for n in voice_notes]
+        warnings.append(_note("voices_adjusted", "voices adjusted (more than 3 speakers)"))
+    warnings += [_note("voices_adjusted", f"voice: {n}") for n in voice_notes]
     for b in beats:  # a speaker with no voice speaks as the narrator
         if b.get("speaker") not in cast:
             b.pop("speaker", None)
@@ -822,15 +823,15 @@ def enforce_image_budget(beats: List[Dict[str, Any]], budget: int) -> List[str]:
         if sc["type"] == "gallery" and left >= 2:
             sc["props"]["image_queries"] = sc["props"]["image_queries"][:left]
             used += left
-            warns.append(f"beat {i}: gallery trimmed to {left} photographs (image budget)")
+            warns.append(_note("gallery_trimmed", f"beat {i}: gallery trimmed to {left} photographs (image budget)", scene=i))
         elif sc["type"] == "gallery" and left == 1:
             q = sc["props"]["image_queries"][0]
             b["scene"] = {"type": "image", "props": {"image_query": q, "alt": sc["props"].get("alt") or q, "ken_burns": "in"}}
             used += 1
-            warns.append(f"beat {i}: gallery reduced to one photograph (image budget)")
+            warns.append(_note("gallery_trimmed", f"beat {i}: gallery reduced to one photograph (image budget)", scene=i))
         else:
             b["scene"] = _fallback_scene(b["narration"])
-            warns.append(f"beat {i}: scene replaced (image budget of {budget} reached)")
+            warns.append(_note("scene_over_image_budget", f"beat {i}: scene replaced (image budget of {budget} reached)", scene=i, asked=sc["type"]))
     return warns
 
 

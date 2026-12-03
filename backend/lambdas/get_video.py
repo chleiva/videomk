@@ -8,7 +8,7 @@ import boto3
 from botocore.exceptions import ClientError
 from botocore.config import Config
 
-from common import eta, experimental, experimental_refund, grace, i18n, making, recovery
+from common import delivery, eta, experimental, experimental_refund, grace, i18n, making, recovery
 
 try:
     # Reuse validation semantics from generation flow
@@ -209,6 +209,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             **({"can_fix_word": True} if item.get("plan_key") and status == "COMPLETE" else {}),   # R406: a finished video with a saved plan can have a word or name fixed (docs/FIX_A_WORD_R406.md): the app offers "A word or name is wrong"
             **({"treatment": "on"} if item.get("treatment") == "on" else {}),   # planner v3 wrote a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md); absent = off
             **making.prepare_view(item, loc),   # R192: skipped_media (library videos left out of this video: the app says "Made without 1 clip")
+            **delivery.view(item, loc),   # docs/AI_FLOW_REDESIGN.md slice 1: `delivery` [{field, asked?, delivered?, status, reason?, source?, evidence?, scene?, n?, line?}]: what was asked, what the video got and why (absent: no record, the knob `delivery_record_on` is off)
             **making.used_view(item, loc),   # R243: used {photos, clips, total}, left_out {count} and the server text left_out_line (only when some were not used), shown once, after the video
         },
     )

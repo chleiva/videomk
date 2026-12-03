@@ -1,0 +1,348 @@
+"""The delivery record of a video: what was asked, what was delivered, and why (docs/AI_FLOW_REDESIGN.md sections 4.8 and 7, slice 1).
+
+Until now the plan step described every swap it made as a free-text sentence in a `warnings` list that only reached the server log ("beat 4: scene replaced (...)"). Nothing could
+count, translate or show those sentences. This module gives them TYPED CODES and builds one list per video from what already happens:
+
+    {"field": "elements.chart", "asked": "chart", "delivered": "text card", "status": "adapted", "reason": "scene_invalid", "code": "scene_replaced", "scene": 4}
+    {"field": "music", "asked": "none", "source": "form", "delivered": "none", "status": "applied"}
+    {"field": "facts", "status": "not_checked", "reason": "fact_check_own_media"}
+
+Three pieces:
+  * `note(code, text, **data)` makes a warning that is still the same sentence (a `str`, so every caller, filter and test that reads the text is unchanged) and also carries its
+    code and data. `classify` reads the code of any warning: a typed note directly, an older free-text sentence through the pattern table `PATTERNS`. Nothing is ever dropped:
+    a sentence nobody typed yet is `other`.
+  * `build(...)` composes the record of a plan from the typed notes, the typed switches of the request (music, captions, language, own media only), the look the video got, and
+    (slice 2) the resolved Creative Brief. `dumps` / `loads` keep it on the video row; the plan file carries the same list as `plan["delivery"]`.
+  * `view(item, locale)` is what the API returns for a FINISHED video: the same entries plus one plain line each in English or Spanish (`line`), composed here from the reason key.
+
+Status is one of: applied, adapted, not_available, not_checked, ignored. Pure: no model, no AWS, no clock.
+Knob: `delivery_record_on` (common/plans.py, travels with the `ai` knobs). Off: no record is built or stored and the API answer is what it was. The typed notes themselves are
+always produced (they are the same strings as before).
+"""
+import json
+import re
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+KNOB = "delivery_record_on"
+STATUSES = ("applied", "adapted", "not_available", "not_checked", "ignored")
+MAX_ENTRIES = 40          # the row keeps a compact list: the first 40 entries (a video has rarely more than ten)
+MAX_ROW_CHARS = 12000     # and never more than this as JSON (a DynamoDB row is small)
+_TEXT_CAP = 160
+
+
+class Note(str):
+    """A plan-step warning with a typed code. It IS the sentence (`str`), so `"twice in a row" in w`, `w.startswith("look ")`, logging and JSON all work as before."""
+    code: str
+    data: Dict[str, Any]
+
+    def __new__(cls, text: str, code: str, **data: Any) -> "Note":
+        obj = super().__new__(cls, text)
+        obj.code = code
+        obj.data = {k: v for k, v in data.items() if v is not None}
+        return obj
+
+
+def note(code: str, text: str, **data: Any) -> Note:
+    return Note(text, code, **data)
+
+
+# code -> (field, status, reason, delivered). `field` may contain {asked}: the scene type the note names ("elements.chart"). status None = information only, not part of the record.
+CODES: Dict[str, Tuple[str, Optional[str], Optional[str], Optional[str]]] = {
+    "scene_replaced":            ("elements.{asked}", "adapted", "scene_invalid", "text card"),
+    "scene_over_element_budget": ("elements.{asked}", "adapted", "element_budget", "text card"),
+    "scene_over_image_budget":   ("pictures", "adapted", "image_budget", "text card"),
+    "gallery_trimmed":           ("pictures", "adapted", "image_budget", "fewer photographs"),
+    "clip_to_image_news":        ("elements.clip", "adapted", "no_footage_current_events", "photograph"),
+    "clip_to_image_long":        ("elements.clip", "adapted", "narration_too_long_for_footage", "photograph"),
+    "montage_reduced":           ("elements.clip", "adapted", "narration_too_short_for_montage", "fewer clips"),
+    "photo_missing":             ("pictures", "adapted", "photo_not_found", "another scene"),
+    "beat_dropped":              ("script", "adapted", "scene_dropped", "scene removed"),
+    "narration_truncated":       ("script", "adapted", "scene_over_word_limit", "shortened"),
+    "silence_adjusted":          ("script", "adapted", "pause_limit", "fewer pauses"),
+    "voices_adjusted":           ("voice", "adapted", "voice_closest", "closest voice"),
+    "length_extended":           ("length_s", "adapted", "script_lengthened", "lengthened"),
+    "length_cut":                ("length_s", "adapted", "script_shortened", "shortened"),
+    "facts_rewritten":           ("facts", "adapted", "fact_not_supported", "stated generally"),
+    "opening_changed":           ("pictures", "adapted", "opening_picture", "opening picture"),
+    "look_converted":            ("look", "adapted", "look_kept", "scenes converted"),
+    "look_repair_failed":        ("look", "adapted", "look_repair_failed", "left as written"),
+    "cartoon_dropped":           ("look", "adapted", "cartoon_select_in_form", "real"),
+    "board_written":             ("elements.{asked}", "adapted", "written_on_board", "written on the board"),
+    "board_labels":              ("elements.drawing", "adapted", "drawing_not_in_library", "written label"),
+    "board_other_type":          ("look", "adapted", "board_kept_other_scene", "another scene type"),
+    "board_to_normal":           ("board_scenes", "adapted", "board_limits", "normal scene"),
+    "presenter_adjusted":        ("look", "adapted", "presenter_placed", "presenter scene"),
+    "language_line_kept":        ("language", "adapted", "line_in_other_language", "line kept"),
+    "polyglot_note":             ("language", "adapted", "languages_adapted", "adapted"),
+    "own_media_converted":       ("pictures", "adapted", "own_media_only", "your own media"),
+    "own_media_repaired":        ("pictures", "adapted", "own_media_missing_repaired", "your media added"),
+    "own_media_placed":          ("pictures", "adapted", "own_media_placed", "placed by the rules"),
+    "timeline_order":            ("pictures", "adapted", "capture_time_order", "ordered by time"),
+    "vector_adjusted":           ("look", "adapted", "cartoon_scene_limit", "another scene"),
+    "repeat_in_a_row":           ("", None, None, None),    # information for the writer's checks, not something the creator asked for
+    "other":                     ("other", "adapted", "other", None),
+}
+
+# Older free-text sentences -> code (first match wins). `scene` is read from "beat N:" (0-based in the sentence, 1-based in the record); `asked` from the named group.
+_B = r"^beat (?P<scene>\d+): "
+PATTERNS: List[Tuple[str, "re.Pattern[str]"]] = [(code, re.compile(rx, re.I)) for code, rx in (
+    ("scene_over_image_budget", _B + r"scene replaced \(image budget"),
+    ("scene_replaced", _B + r"scene replaced"),
+    ("scene_over_element_budget", _B + r"(?P<asked>\w+) replaced by a title card"),
+    ("repeat_in_a_row", r"twice in a row"),
+    ("gallery_trimmed", _B + r"gallery (?:trimmed|reduced)"),
+    ("clip_to_image_news", _B + r"clip replaced by an image \(no stock footage"),
+    ("clip_to_image_long", _B + r"clip replaced by an image"),
+    ("montage_reduced", _B + r"montage reduced"),
+    ("photo_missing", _B + r"(?P<asked>\w+) named (?:a photo|photos) that do(?:es)? not exist"),
+    ("beat_dropped", _B + r"(?:not an object, dropped|narration too short, dropped|silent beat dropped)"),
+    ("narration_truncated", _B + r"narration truncated"),
+    ("board_written", _B + r"(?P<asked>\w+) written on the board"),
+    ("board_labels", r"^whiteboard: .*not in the library"),
+    ("board_other_type", r"^whiteboard video: "),
+    ("board_to_normal", r"^board scenes: "),
+    ("voices_adjusted", r"^voices adjusted|^voice: "),
+    ("length_extended", r"^length: .*lengthened"),
+    ("length_cut", r"^length: .*cut "),
+    ("facts_rewritten", r"^grounding: "),
+    ("look_repair_failed", r"^look: the repair failed"),
+    ("look_converted", r"^look "),
+    ("cartoon_dropped", r"cartoon.*(?:not asked|dropped)"),
+    ("presenter_adjusted", r"^presenter: "),
+    ("language_line_kept", r"^language: "),
+    ("polyglot_note", r"^polyglot: "),
+    ("own_media_repaired", r"^own media missing"),
+    ("own_media_converted", r"own media only|became (?:the person's|your) own"),
+    ("silence_adjusted", r"silen(?:t|ce)|pause"),
+    ("opening_changed", r"^opening"),
+    ("timeline_order", r"timeline|capture[- ]time"),
+)]
+
+
+def classify(warning: Any) -> Dict[str, Any]:
+    """{"code", and when known "scene" (1-based), "asked", "n"} for one warning of the plan step. A typed `Note` answers for itself; an older sentence goes through `PATTERNS`."""
+    if isinstance(warning, Note):
+        out = {"code": warning.code if warning.code in CODES else "other", **warning.data}
+        if isinstance(out.get("scene"), int):
+            out["scene"] = out["scene"] + 1   # notes carry the plan's 0-based index, like their text
+        return out
+    text = str(warning or "")
+    for code, rx in PATTERNS:
+        m = rx.search(text)
+        if m:
+            g = m.groupdict()
+            out: Dict[str, Any] = {"code": code}
+            if g.get("scene") is not None:
+                out["scene"] = int(g["scene"]) + 1
+            if g.get("asked"):
+                out["asked"] = g["asked"].lower()
+            return out
+    return {"code": "other"}
+
+
+def codes(warnings: Optional[Iterable[Any]]) -> List[Dict[str, Any]]:
+    """The typed list of a warnings list, in order (what the plan step logs beside the sentences)."""
+    return [classify(w) for w in (warnings or [])]
+
+
+def _entry(field: str, status: str, *, asked: Any = None, delivered: Any = None, source: Optional[str] = None, evidence: Optional[str] = None, reason: Optional[str] = None,
+           code: Optional[str] = None, scene: Optional[int] = None, n: Optional[int] = None) -> Dict[str, Any]:
+    e: Dict[str, Any] = {"field": field, "status": status if status in STATUSES else "adapted"}
+    for k, v in (("asked", asked), ("delivered", delivered), ("source", source), ("evidence", evidence), ("reason", reason), ("code", code), ("scene", scene), ("n", n)):
+        if v is not None and v != "":
+            e[k] = v[:_TEXT_CAP] if isinstance(v, str) else v
+    return e
+
+
+def from_warnings(warnings: Optional[Iterable[Any]], plan: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """The record entries of the plan step's notes: one entry per (code, asked), with how many times it happened (`n`) and the scene when it happened once and the finished plan
+    still shows it (a scene that was repaired in a later round is not blamed: the scene number is given only when that scene really is a text card in the finished plan)."""
+    beats = (plan or {}).get("beats") or []
+    grouped: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for c in codes(warnings):
+        field, status, reason, delivered = CODES[c["code"]]
+        if status is None:
+            continue
+        asked = str(c.get("asked") or "")
+        key = (c["code"], asked)
+        g = grouped.setdefault(key, {"n": 0, "scenes": [], "field": field.format(asked=asked or "scene"), "status": status, "reason": c.get("reason") or reason, "delivered": c.get("delivered") or delivered, "asked": asked})
+        g["n"] += int(c.get("n") or 1)
+        if isinstance(c.get("scene"), int):
+            g["scenes"].append(c["scene"])
+    out = []
+    for (code, _), g in grouped.items():
+        scene = None
+        if g["n"] == 1 and len(g["scenes"]) == 1 and g["delivered"] == "text card":
+            i = g["scenes"][0] - 1
+            if 0 <= i < len(beats) and ((beats[i].get("scene") or {}).get("type") == "title"):
+                scene = g["scenes"][0]
+        out.append(_entry(g["field"], g["status"], asked=g["asked"] or None, delivered=g["delivered"], reason=g["reason"], code=code, scene=scene, n=g["n"] if g["n"] > 1 else None))
+    return out
+
+
+FACT_CHECK_CAP = 14   # engine/quality.MAX_BEATS_CHECKED: at most this many scenes are fact-checked today (slice 9 changes it)
+
+
+def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]] = None, info: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """The entries of the typed switches the form sent and the engine obeyed (they already work end to end), the look the video got, and what the fact check did not cover."""
+    ev, plan, info = event or {}, plan or {}, info or {}
+    out: List[Dict[str, Any]] = []
+    if ev.get("music") == "off":
+        out.append(_entry("music", "applied" if not plan.get("music") else "adapted", asked="none", delivered="none" if not plan.get("music") else "music", source="form"))
+    if ev.get("captions") is False:
+        out.append(_entry("captions", "applied" if plan.get("captions") is False else "adapted", asked="off", delivered="off" if plan.get("captions") is False else "on", source="form"))
+    lang = ev.get("language")
+    if isinstance(lang, str) and lang not in ("", "auto"):
+        got = str(plan.get("language") or "")
+        out.append(_entry("language", "applied" if got[:2] == lang[:2] else "adapted", asked=lang, delivered=got or None, source="form", reason=None if got[:2] == lang[:2] else "language_of_the_script"))
+    if ev.get("own_media_only") is True:
+        out.append(_entry("pictures", "applied", asked="own media only", delivered="own media only", source="form"))
+    look = info.get("look") if isinstance(info.get("look"), dict) else {}
+    chosen, applied = look.get("chosen"), look.get("applied")
+    if chosen and chosen != "auto":
+        same = chosen == applied or (applied == "mix" and chosen in ("real", "whiteboard"))
+        out.append(_entry("look", "applied" if same and not look.get("reason") else ("not_available" if look.get("reason") == "not_available" else "adapted"), asked=chosen, delivered=applied,
+                          source="form" if look.get("by") == "you" else "words", reason=None if same and not look.get("reason") else "look_" + str(look.get("reason") or "adapted")))
+    own = bool(ev.get("media") or ev.get("video_assets") or plan.get("media_items") or plan.get("video_assets"))
+    n_beats = len(plan.get("beats") or [])
+    if plan.get("kind") != "recording" and n_beats:
+        g = info.get("grounding") if isinstance(info.get("grounding"), dict) else None
+        if g is None:
+            out.append(_entry("facts", "not_checked", reason="fact_check_own_media" if own else "fact_check_off"))
+        elif n_beats > FACT_CHECK_CAP and int(g.get("checked") or 0) >= FACT_CHECK_CAP:
+            out.append(_entry("facts", "not_checked", reason="fact_check_cap", n=n_beats - FACT_CHECK_CAP))
+    return out
+
+
+def build(*, event: Optional[Dict[str, Any]] = None, plan: Optional[Dict[str, Any]] = None, warnings: Optional[Iterable[Any]] = None, info: Optional[Dict[str, Any]] = None,
+          brief_entries: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """The delivery record of one planned video. `brief_entries` (slice 2): the lines of the resolved Creative Brief (common/creative_brief.delivery_entries): they come first
+    and a request entry about the same field is left out (the brief already says it, with its source and evidence)."""
+    first = [dict(e) for e in (brief_entries or []) if isinstance(e, dict) and e.get("field")]
+    said = {e["field"] for e in first}
+    rest = [e for e in from_request(event, plan, info) if e["field"] not in said or e["status"] == "not_checked"]
+    return compact(first + rest + from_warnings(warnings, plan))
+
+
+def compact(record: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """At most MAX_ENTRIES entries and MAX_ROW_CHARS of JSON: the later entries are dropped first (the creator's own wishes come first in `build`)."""
+    out = list(record or [])[:MAX_ENTRIES]
+    while out and len(json.dumps(out, ensure_ascii=False, separators=(",", ":"))) > MAX_ROW_CHARS:
+        out.pop()
+    return out
+
+
+def dumps(record: List[Dict[str, Any]]) -> str:
+    return json.dumps(compact(record), ensure_ascii=False, separators=(",", ":"))
+
+
+def loads(raw: Any) -> List[Dict[str, Any]]:
+    """The record of a video row (`delivery`, a JSON string), cleaned: only entries with a field and a known status. [] for anything else."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return []
+    if not isinstance(raw, list):
+        return []
+    return [e for e in raw if isinstance(e, dict) and isinstance(e.get("field"), str) and e.get("status") in STATUSES][:MAX_ENTRIES]
+
+
+def summary(record: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Counts by status (the quality measure of section 4.8 item 3: share of wishes applied, adaptations). No model."""
+    out = {s: 0 for s in STATUSES}
+    for e in record or []:
+        if e.get("status") in out:
+            out[e["status"]] += 1
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ the creator's line (English, Spanish)
+REASON_TEXT: Dict[str, Dict[str, str]] = {
+    "scene_invalid": {"en": "A {asked} scene could not be drawn correctly and is shown as a text card.", "es": "Una escena de tipo {asked} no se pudo dibujar bien y se muestra como tarjeta de texto."},
+    "element_budget": {"en": "The video had more {asked} scenes than fit; the extra ones are text cards.", "es": "El video tenía más escenas de tipo {asked} de las que caben; las demás son tarjetas de texto."},
+    "image_budget": {"en": "The video reached its number of stock photographs; the rest is shown another way.", "es": "El video alcanzó su número de fotografías de archivo; el resto se muestra de otra forma."},
+    "no_footage_current_events": {"en": "For current events a photograph is shown where stock footage could mislead.", "es": "En temas de actualidad se muestra una fotografía donde un video de archivo podría confundir."},
+    "narration_too_long_for_footage": {"en": "A long scene shows a photograph, because stock footage would freeze.", "es": "Una escena larga muestra una fotografía, porque el video de archivo se quedaría congelado."},
+    "narration_too_short_for_montage": {"en": "A short scene shows fewer clips.", "es": "Una escena corta muestra menos clips."},
+    "photo_not_found": {"en": "A scene named a photo that was not found and is shown another way.", "es": "Una escena nombraba una foto que no se encontró y se muestra de otra forma."},
+    "scene_dropped": {"en": "A scene with too little to say was removed.", "es": "Se quitó una escena con muy poco que decir."},
+    "scene_over_word_limit": {"en": "A scene was longer than one scene can hold and was shortened.", "es": "Una escena era más larga de lo que cabe en una escena y se acortó."},
+    "pause_limit": {"en": "The video has fewer pauses than were written.", "es": "El video tiene menos pausas de las escritas."},
+    "voice_closest": {"en": "The closest available voice was used.", "es": "Se usó la voz disponible más parecida."},
+    "script_lengthened": {"en": "The script was lengthened to reach the length you asked for.", "es": "El guion se alargó para llegar a la duración pedida."},
+    "script_shortened": {"en": "The script was shortened to fit the length you asked for.", "es": "El guion se acortó para caber en la duración pedida."},
+    "fact_not_supported": {"en": "Some specific claims could not be confirmed and are stated more generally.", "es": "Algunas afirmaciones concretas no se pudieron confirmar y se dicen de forma más general."},
+    "opening_picture": {"en": "The opening scene was changed to start on a picture.", "es": "La primera escena se cambió para empezar con una imagen."},
+    "look_kept": {"en": "Some scenes were converted to keep the look of the video.", "es": "Algunas escenas se convirtieron para mantener el estilo del video."},
+    "look_repair_failed": {"en": "Some scenes may not match the look of the video.", "es": "Algunas escenas pueden no coincidir con el estilo del video."},
+    "cartoon_select_in_form": {"en": "Cartoon: choose the Cartoon style to get it.", "es": "Dibujos animados: elige el estilo Dibujos animados para obtenerlo."},
+    "written_on_board": {"en": "A {asked} scene was written on the board.", "es": "Una escena de tipo {asked} se escribió en la pizarra."},
+    "drawing_not_in_library": {"en": "Some drawings are not in the library yet and are written as labels.", "es": "Algunos dibujos aún no están en la biblioteca y se escriben como etiquetas."},
+    "board_kept_other_scene": {"en": "Some scenes are not drawn on the board.", "es": "Algunas escenas no se dibujan en la pizarra."},
+    "board_limits": {"en": "Some board scenes became normal scenes.", "es": "Algunas escenas de pizarra pasaron a ser escenas normales."},
+    "presenter_placed": {"en": "The presenter was placed where a scene could show it.", "es": "El presentador se colocó donde una escena podía mostrarlo."},
+    "line_in_other_language": {"en": "A line stayed in another language.", "es": "Una línea quedó en otro idioma."},
+    "languages_adapted": {"en": "The languages of the characters were adapted.", "es": "Se adaptaron los idiomas de los personajes."},
+    "own_media_only": {"en": "Only your own photos and videos are shown.", "es": "Solo se muestran tus propias fotos y videos."},
+    "own_media_missing_repaired": {"en": "Your photos were added to the video.", "es": "Tus fotos se añadieron al video."},
+    "own_media_placed": {"en": "Some of your media was placed by our rules.", "es": "Parte de tu material se colocó según nuestras reglas."},
+    "capture_time_order": {"en": "Your photos and videos are shown in the order they were taken.", "es": "Tus fotos y videos se muestran en el orden en que se tomaron."},
+    "cartoon_scene_limit": {"en": "Some cartoon scenes are shown another way.", "es": "Algunas escenas de dibujos se muestran de otra forma."},
+    "fact_check_own_media": {"en": "Facts were not checked: the video tells your own story from your own media.", "es": "No se comprobaron los datos: el video cuenta tu propia historia con tu propio material."},
+    "fact_check_off": {"en": "Facts were not checked for this video.", "es": "No se comprobaron los datos de este video."},
+    "fact_check_cap": {"en": "Facts were checked in the scenes with the most claims; the other scenes were not checked.", "es": "Se comprobaron los datos de las escenas con más afirmaciones; las demás no se comprobaron."},
+    "language_of_the_script": {"en": "The video is in the language the script was written in.", "es": "El video está en el idioma en que se escribió el guion."},
+    "look_not_available": {"en": "The look you asked for is not available here yet.", "es": "El estilo que pediste aún no está disponible aquí."},
+    "look_serious": {"en": "A topic about real events is shown with real pictures.", "es": "Un tema sobre hechos reales se muestra con imágenes reales."},
+    "look_too_short": {"en": "The video is too short for the look you asked for.", "es": "El video es demasiado corto para el estilo que pediste."},
+    "look_deck": {"en": "A presentation keeps its own pages as the look.", "es": "Una presentación mantiene sus propias páginas como estilo."},
+    # ---- slice 2: the Creative Brief's own reasons (common/creative_brief.py)
+    "form_choice_wins": {"en": "Your choice in the form was used, not the words of the request.", "es": "Se usó tu elección del formulario, no las palabras de la petición."},
+    "not_sure": {"en": "We were not sure about this wish, so nothing was changed.", "es": "No estábamos seguros de este deseo, así que no se cambió nada."},
+    "whiteboard_soon": {"en": "The whiteboard look is not available here yet.", "es": "El estilo pizarra aún no está disponible aquí."},
+    "no_narration_soon": {"en": "A video without narration is not possible yet.", "es": "Un video sin narración aún no es posible."},
+    "voice_choice_soon": {"en": "Choosing the voice in words is not possible yet; the closest voice is chosen for you.", "es": "Elegir la voz con palabras aún no es posible; se elige la voz más parecida."},
+    "script_mode_soon": {"en": "Using your text word for word is not possible yet for text in the request.", "es": "Usar tu texto palabra por palabra aún no es posible para el texto de la petición."},
+    "platform_in_form": {"en": "Choose the platform or shape in the form to change the shape of the video.", "es": "Elige la plataforma o el formato en el formulario para cambiar el formato del video."},
+    "sound_effects_fixed": {"en": "Sound effects cannot be changed in words yet.", "es": "Los efectos de sonido aún no se pueden cambiar con palabras."},
+    "structure_noted": {"en": "The structure you asked for was passed to the writer.", "es": "La estructura que pediste se pasó al guionista."},
+    "background_not_shown": {"en": "This video has no text backgrounds to change.", "es": "Este video no tiene fondos de texto que cambiar."},
+    "not_possible_yet": {"en": "This wish is not possible yet.", "es": "Este deseo aún no es posible."},
+    "other": {"en": "", "es": ""},
+}
+APPLIED_TEXT = {"en": "{field}: {delivered}.", "es": "{field}: {delivered}."}
+FIELD_NAMES: Dict[str, Dict[str, str]] = {
+    "music": {"en": "Music", "es": "Música"}, "captions": {"en": "Captions", "es": "Subtítulos"}, "language": {"en": "Language", "es": "Idioma"}, "look": {"en": "Look", "es": "Estilo"},
+    "pictures": {"en": "Pictures", "es": "Imágenes"}, "narration": {"en": "Narration", "es": "Narración"}, "voice": {"en": "Voice", "es": "Voz"}, "board_scenes": {"en": "Board scenes", "es": "Escenas de pizarra"},
+    "background_motion": {"en": "Background", "es": "Fondo"}, "background_colour": {"en": "Background colour", "es": "Color de fondo"}, "platform": {"en": "Platform", "es": "Plataforma"},
+    "length_s": {"en": "Length", "es": "Duración"}, "script_mode": {"en": "Your text", "es": "Tu texto"}, "sound_effects": {"en": "Sound effects", "es": "Efectos de sonido"}, "structure": {"en": "Structure", "es": "Estructura"},
+    "facts": {"en": "Facts", "es": "Datos"}, "script": {"en": "Script", "es": "Guion"},
+}
+
+
+def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
+    """One plain sentence for an entry, in English or Spanish ('' when there is nothing to say: an unknown code is counted, never worded)."""
+    loc = "es" if str(locale or "")[:2].lower() == "es" else "en"
+    reason = entry.get("reason")
+    if reason in REASON_TEXT:
+        return REASON_TEXT[reason][loc].format(asked=str(entry.get("asked") or "").replace("_", " ") or ("escena" if loc == "es" else "scene"))
+    if entry.get("status") == "applied" and entry.get("delivered") is not None:
+        name = (FIELD_NAMES.get(str(entry.get("field"))) or {}).get(loc) or str(entry.get("field"))
+        return APPLIED_TEXT[loc].format(field=name, delivered=str(entry.get("delivered")).replace("_", " "))
+    return ""
+
+
+def view(item: Optional[Dict[str, Any]], locale: Optional[str] = None) -> Dict[str, Any]:
+    """What the API adds to a FINISHED video: {"delivery": [entry + "line"]}; {} for a video without a record (made before this, the knob off, not finished)."""
+    it = item or {}
+    if str(it.get("status") or "").upper() not in ("COMPLETE", "COMPLETED"):
+        return {}
+    rec = loads(it.get("delivery"))
+    if not rec:
+        return {}
+    out = []
+    for e in rec:
+        text = line(e, locale)
+        out.append({**e, **({"line": text} if text else {})})
+    return {"delivery": out}

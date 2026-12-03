@@ -27,6 +27,7 @@ from .. import (art_direction, background, board_scenes, media_plan, own_media, 
                 voices, whiteboard_policy)
 from .. import language as lang_mod
 from common import ai_knobs
+from common.delivery import note as _note   # slice 1 of docs/AI_FLOW_REDESIGN.md: typed codes on the plan step's notes
 from ..netsafe import quality_fixes
 from . import checkpoint as checkpoint_mod, hooks, prompts, stages
 
@@ -349,7 +350,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         g = hooks.grounding_check_and_rewrite(plan, written_from, calls.role_structured("grounding_flag", "ground_flag", 1200), calls.role_structured("grounding_rewrite", "ground_rewrite", 2000), request=prompt, brief=" ".join(str(v) for v in brief.values() if v), review_claims="product-marketing" in skill_ids)
         info["grounding"] = g
         if g["flagged"]:
-            warnings.append(f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten")
+            warnings.append(_note("facts_rewritten", f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten", n=int(g['flagged'])))
         if g.get("unverified"):   # R461: what no rewrite removed is kept with the plan (a sentence dropped by code, or a specific that stays unverified): never shipped unseen
             plan["unverified_claims"] = g["unverified"]
             warnings.append(f"grounding: {g.get('softened', 0)} beat(s) had the unverified sentence dropped by code, {g.get('kept_unverified', 0)} unverified specific(s) stay in the narration (recorded in the plan)")
@@ -393,13 +394,13 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         ext = hooks.length_extension(plan, minutes * 60.0, calls.role("length_extension", "length_extension", 4000), max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n))
         if ext["asked"]:
             info["length_extended"] = ext
-            warnings.append(f"length: estimated {ext['before']:.0f} s for {ext['target']:.0f} s asked, {ext['extended']} of {ext['asked']} beats lengthened by {ext['added_words']} words to {ext['after']:.0f} s")
+            warnings.append(_note("length_extended", f"length: estimated {ext['before']:.0f} s for {ext['target']:.0f} s asked, {ext['extended']} of {ext['asked']} beats lengthened by {ext['added_words']} words to {ext['after']:.0f} s"))
     if fit_to_target():
         fit = length_mod.fit_script(plan, minutes * 60.0, min_beat_words=plan_mod.MIN_BEAT_WORDS, min_beats=plan_mod.expected_beats(minutes, len(photos or [])), drop_beats=not photos)
         if fit["cut_words"] or not fit["fits"]:
             info["length"] = fit
         if fit["cut_words"]:
-            warnings.append(f"length: estimated {fit['before']:.0f} s for {fit['target']:.0f} s asked, cut {fit['cut_sentences']} sentences and {fit['cut_beats']} beats ({fit['cut_words']} words) to {fit['after']:.0f} s")
+            warnings.append(_note("length_cut", f"length: estimated {fit['before']:.0f} s for {fit['target']:.0f} s asked, cut {fit['cut_sentences']} sentences and {fit['cut_beats']} beats ({fit['cut_words']} words) to {fit['after']:.0f} s"))
     if region:
         plan["region"] = region
     if photos:
@@ -436,7 +437,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         seen = clip_capacity.used_media(plan)
         if not seen["photos"] and not seen["clips"]:
             logging.warning("OWN_MEDIA_MISSING_REPAIRED look=%s photos=%d clips=%d beats=%d", direction.look, len(photos), len(video_assets or []), len(plan.get("beats") or []))
-            warnings.append("own media missing from the plan: repaired before the render (OWN_MEDIA_MISSING_REPAIRED)")
+            warnings.append(_note("own_media_repaired", "own media missing from the plan: repaired before the render (OWN_MEDIA_MISSING_REPAIRED)"))
             warnings += stages.add_unused_photos(plan, run, force=True)
             if not clip_capacity.used_media(plan)["photos"]:
                 logging.error("OWN_MEDIA_MISSING_UNREPAIRED look=%s photos=%d", direction.look, len(photos))

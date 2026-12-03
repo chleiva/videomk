@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import ai_knobs, drawing_misses, exec_input, prompt_limits, prompt_tap, treatment_switch
+from common import delivery   # slice 1 of docs/AI_FLOW_REDESIGN.md: the delivery record (asked, delivered, why), knob `delivery_record_on`
 from common.secrets import get_secret_param
 
 from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, narration_language, pronounce, researcher, usermedia, visual_style, voices, websearch
@@ -190,6 +191,18 @@ def _v3_attributes(research: Dict[str, Any], steps: Optional[Dict[str, float]] =
     except Exception:   # noqa: BLE001 - bookkeeping never fails the plan
         logger.exception("V3_ATTRIBUTES_FAILED")
         return {}
+
+
+def _delivery_record(event: Dict[str, Any], plan: Dict[str, Any], result: Dict[str, Any], info: Dict[str, Any]) -> Optional[list]:
+    """Slice 1 of docs/AI_FLOW_REDESIGN.md: the delivery record of this plan (common/delivery.py), or None while the knob `delivery_record_on` is off. Information only: any
+    trouble leaves the video without a record, never without a plan."""
+    if not ai_knobs.on(delivery.KNOB):
+        return None
+    try:
+        return delivery.build(event=event, plan=plan, warnings=result.get("warnings"), info=info) or None
+    except Exception:   # noqa: BLE001
+        logger.exception("DELIVERY_RECORD_FAILED")
+        return None
 
 
 def _look_attribute(plan: Dict[str, Any]) -> Dict[str, Any]:
@@ -644,6 +657,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         logging.warning("research: %s", {k: r.get(k) for k in ("mode", "decided", "searches", "reads", "iterations", "seconds", "error", "fallback", "escalated", "fetch_errors_n", "grounding")})
     if result.get("warnings"):
         logging.warning("plan warnings: %s", result["warnings"][:10])  # WARNING level: Lambda drops INFO by default
+        logging.warning("PLAN_NOTE_CODES %s", sorted({c["code"] for c in delivery.codes(result["warnings"])}))   # the same notes as typed codes (common/delivery.py): countable, no request text
     if not result["legit"]:
         return {**base, "plot": {"legit": False, "reason": result.get("reason", "")}}
     plan, region = result["plan"], result["plan"].get("region")
@@ -729,6 +743,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         plan["story_ids"] = curate.story_ids(story)   # the story the planner was given, as ids only (a check judges it from here)
         if story.get("moments_bound"):
             plan["story_ids"]["moments_bound"] = story["moments_bound"]   # R256: how many moments the story had to lose for the length (counts only)
+    record = _delivery_record(event, plan, result, r)   # slice 1: what was asked, what was delivered and why, from what this step already did (None: the knob is off, or nothing to say)
+    if record:
+        plan["delivery"] = record   # kept with the plan (edits copy the plan) and, compact, on the video row for the API
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     drawing_misses.record(plan, video_id, user_id, found=miss_found)   # R385: ONE small write per video, best effort (never raises); test accounts and personal wording are left out
@@ -739,6 +756,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
-    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {})},
-                   remove=[k for k in ("v3_stages", "v3_calls", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]))   # a re-plan (Try again) leaves no stale v3 record
+    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {}), **({"delivery": delivery.dumps(record)} if record else {})},
+                   remove=[k for k in ("v3_stages", "v3_calls", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]) + ([] if record else ["delivery"]))   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]], **({"cut_moments": cut_ids} if cut_ids else {})}
