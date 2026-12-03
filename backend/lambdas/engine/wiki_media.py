@@ -380,6 +380,7 @@ def mission_files(cl: Client, anc: Dict[str, Any], rungs: Sequence[str], *, orie
         for _, _, p in ranked:
             c, _why = _candidate(p, rung, orient, big, allow_by_sa)
             if c is not None:
+                c["mission"] = True   # read by the waterfall (the mission's own pictures lead the group); never stored, never shown
                 out.append(c)
                 if len(out) >= limit:
                     break

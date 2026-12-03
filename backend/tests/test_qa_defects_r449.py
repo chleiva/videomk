@@ -117,7 +117,7 @@ def test_a_the_landing_beat_was_one_query_and_is_now_a_ladder_of_the_names_and_t
     assert qr.variants(q, alt, narr, broaden=True, anchor_name="Apollo 11")[1] == "Apollo 11 Lunar Module Eagle"
 
 
-def test_a_the_landing_beat_of_the_live_video_gets_a_picture_of_the_lunar_module(monkeypatch):
+def test_a_the_landing_beat_of_the_live_video_gets_a_picture_of_the_lunar_module(monkeypatch):   # red on R440: the beat was lost
     lv = Live(monkeypatch)
     m = lv.beat(LANDING)
     tr = m["search"]
@@ -128,22 +128,81 @@ def test_a_the_landing_beat_of_the_live_video_gets_a_picture_of_the_lunar_module
     assert lv.replay.misses == [], lv.replay.misses
 
 
-def test_b_the_skylab_double_exposure_is_never_the_saturn_v_launch_and_the_gallery_says_what_it_shows(monkeypatch):
+def pool_waterfall(monkeypatch, slot, query, narration, alt):
+    """The beat's search of the LIVE video, from the candidate pool the live search showed (cands_*.json: what Wikipedia, NASA, Openverse and Unsplash really answered), with the reviewer's own choice of that video
+    (the saved plan's `chosen`: Skylab for the launch, Apollo XIII for the splashdown) taken whenever it is in the group shown, and a group without it rejected: what the live model did."""
+    pool = FIX["pools"][slot]["candidates"]
+    live_pick = {BEAT[SPLASH]["media"]["chosen"]} if slot == SPLASH else {BEAT[GALLERY]["media"]["gallery"][0]["chosen"]}   # the saved plan's `chosen` of this search
+    by = lambda prov: [dict(c, rank=c.get("rank") or "A") for c in pool if c["provider"] == prov]   # noqa: E731
+    ai_knobs.set(FIX["plan"]["ai"])
+    monkeypatch.setattr(stock, "_wiki_group", lambda *a, **k: by("wikimedia"))
+    monkeypatch.setattr(stock, "_archive_group", lambda *a, **k: by("nasa"))
+    monkeypatch.setattr(stock, "_related_group", lambda *a, **k: [])
+    monkeypatch.setattr(stock, "openverse_search", lambda *a, **k: by("openverse"))
+    monkeypatch.setattr(stock, "unsplash_search", lambda *a, **k: by("unsplash"))
+    monkeypatch.setattr(stock, "track_download", lambda *a, **k: True)
+    shown = []
+
+    def review(group, narr, alt_, q, *, fetch_bytes_fn=None):
+        shown.append([stock.candidate_key(c) for c in group])
+        for i, c in enumerate(group):
+            if stock.candidate_key(c) in live_pick:
+                c["_verdict"] = {"fit": "exact", "kind": "photo"}   # the live model called the Skylab frame and the Apollo XIII splashdown exact
+                return i, "live pick", 0.0, list(range(len(group)))
+        return None, "nothing fits", 0.0, []
+    media_trace.begin()
+    out = stock.scout_waterfall(query, narration, alt, review=review, fetch_bytes_fn=lambda u, **k: JPEG, aspect="16:9", topic=FIX["plan"]["title"] + ". " + FIX["plan"]["description"])
+    return out, shown, media_trace.end(bool(out and out.get("jpeg")))
+
+
+def test_b_the_skylab_double_exposure_is_a_marked_last_resort_the_gallery_drops_and_is_never_a_backdrop(monkeypatch):
+    q = "Saturn V launch Kennedy Space Center"
+    out, shown, tr = pool_waterfall(monkeypatch, "044e688cg0", q, BEAT[GALLERY]["narration"], q)
+    assert out["chosen"] == "nasa:S73-25654" and out["pic_kind"] == "illustrative"   # the live result: nothing exact in the pool, the second choice is used
+    assert out["guard"].startswith("mission:skylab")                              # R449: and it says WHY, so the gallery can drop it (a Saturn V launch is not a Skylab double exposure) and the timeline never makes it a backdrop
+    live = FIX["timeline"]["scenes"]
+    assert live[0]["props"]["backdrop"]["asset"] == live[2]["props"]["assets"][0]   # the live video: that picture was the stat scene's blurred backdrop and nobody said it was a second choice
+
+
+def test_g_the_apollo_xiii_splashdown_is_refused_and_the_beat_falls_to_the_title_over_a_backdrop(monkeypatch):
+    out, shown, tr = pool_waterfall(monkeypatch, SPLASH, "Apollo 11 capsule parachutes Pacific", BEAT[SPLASH]["narration"], BEAT[SPLASH]["scene"]["props"]["alt"])
+    assert not out.get("jpeg") and out.get("rejected_all")                          # live: nasa:s70-35652 "Apollo XIII Spacecraft - Splashdown" was used for Apollo 11 (a second choice)
+    assert all("nasa:s70-35652" not in grp for grp in shown) and tr["src"]["guard"]["refused"] >= 1   # refused before the reviewer sees it (the 2018 Orion recovery tests of the pool too: another year)
+    assert BEAT[SPLASH]["media"]["chosen"] == "nasa:s70-35652"
+
+
+def test_b_with_the_new_questions_the_launch_of_the_gallery_is_an_apollo_11_photograph(monkeypatch):
     lv = Live(monkeypatch)
     m = lv.beat(GALLERY)
     ids = [g["ledger"]["id"] for g in m["gallery"] if g.get("ledger")]
-    assert "S73-25654" not in ids   # the live gallery showed it (and used it as the first scene's backdrop)
+    assert "S73-25654" not in ids and len(m["gallery"]) == 4
     first = m["gallery"][0]
-    assert first["ledger"]["id"] != "S73-25654" and (first.get("pic_kind") in (None, "") or first["pic_kind"] == "illustrative")
-    shown_for_launch = next(s for s in lv.shown if s[0].startswith("Saturn V launch"))[1]
-    assert shown_for_launch and "S73-25654" not in [c["id"] for c in shown_for_launch[:1]]
+    assert not first.get("pic_kind") and not first.get("guard")
+    seen = next(s for s in lv.shown if s[0].startswith("Saturn V launch"))[1]
+    assert any("Apollo 11" in (c["alt"] or "") or (c.get("taken") or "").startswith("1969") for c in seen)   # Apollo 11 photographs reach the reviewer
+    assert all(not (c.get("taken") or "1969").startswith(("1973", "2019")) for c in seen)
+    assert lv.replay.misses == [], lv.replay.misses
 
 
-def test_g_the_apollo_xiii_splashdown_is_never_used_for_apollo_11(monkeypatch):
+def test_g_with_the_new_questions_the_splashdown_group_holds_apollo_11_recovery_photographs(monkeypatch):
     lv = Live(monkeypatch)
     m = lv.beat(SPLASH)
-    assert m.get("chosen") != "nasa:s70-35652"
-    shown = [c["id"] for _, grp in lv.shown for c in grp]
-    assert "s70-35652" not in shown   # refused before the reviewer sees it (a wrong mission number is not a second choice)
-    assert m.get("asset") and "XIII" not in m["ledger"]["title"] and "13" not in m["ledger"]["title"].replace("Apollo 11", "")
+    shown = [c for _, grp in lv.shown for c in grp]
+    assert "s70-35652" not in [c["id"] for c in shown]
+    assert any("Apollo 11" in (c["alt"] or "") or (c.get("taken") or "").startswith("1969-07-24") for c in shown)
+    assert m.get("asset") and "XIII" not in m["ledger"]["title"] and lv.replay.misses == [], lv.replay.misses
+
+
+# ============================================================================= density (c): the five picture beats of the live video
+def test_c_every_picture_beat_of_the_live_video_has_pictures_that_say_the_mission_or_the_event_in_its_first_group(monkeypatch):
+    live_found = sum(1 for b in FIX["plan"]["beats"] if b["scene"]["type"] in ("image", "gallery") and (b["media"].get("asset") or b["media"].get("gallery")))
+    assert live_found == 3 and sum(1 for b in FIX["plan"]["beats"] if b["scene"]["type"] in ("image", "gallery")) == 5   # live: found 3 of 5 (33 percent of the video's scenes)
+    lv = Live(monkeypatch)
+    got = {}
+    for bid in (KENNEDY, GALLERY, LANDING, ALDRIN, SPLASH):
+        m = lv.beat(bid)
+        got[bid] = bool(m.get("asset") or [g for g in m.get("gallery") or [] if g.get("asset")])
+    assert all(got.values()), got   # found 5 of 5 on the recorded answers with a reviewer that takes the first picture that shares a name (the live model may turn some down)
+    mission = [c for _, grp in lv.shown for c in grp if (c.get("taken") or "").startswith("1969") or "Apollo 11" in (c["alt"] or "")]
+    assert len(mission) >= 12   # the first groups are full of pictures of THAT mission
     assert lv.replay.misses == [], lv.replay.misses

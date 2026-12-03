@@ -173,12 +173,18 @@ def ladder(query: str, alt: str, narration: str, anc: Dict[str, Any]) -> List[st
 def scene_terms(query: str, alt: str, years: Sequence[str] = ()) -> str:
     """The scene's own words for a text search of Wikimedia Commons or the NASA library: names and nouns, no verbs in -ing, no mood words, at most four, then the year ("Kennedy Congress 1961" for "Kennedy addressing
     Congress 1961"). "" when the scene says nothing more than a name."""
-    words: List[str] = []
-    for w in qr.content_words(query) + qr.content_words(alt):
-        if w not in words and not _ING.match(w) and w not in qr.COMMON_INITIAL and len(w) > 2:
-            words.append(w)
+    def pick(text: str) -> List[str]:
+        out: List[str] = []
+        for w in qr.content_words(text):
+            if w not in out and not _ING.match(w) and w not in qr.COMMON_INITIAL and len(w) > 2:
+                out.append(w)
+        return out
+
+    words = pick(query)
+    if len(words) < 2:   # the query alone says too little: the alt's words too
+        words += [w for w in pick(alt) if w not in words]
     ys = [y for y in years][:1]
-    return " ".join(words[:4] + ys) if words else ""
+    return " ".join(words[:3] + ys) if words else ""
 
 
 # ----------------------------------------------------------------------------- guard: hard or soft

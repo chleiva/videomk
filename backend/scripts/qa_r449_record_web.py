@@ -30,8 +30,7 @@ def searches(plan):
             out.append((b["id"], sc["props"]["image_query"], sc["props"].get("alt", ""), b["narration"]))
         elif sc["type"] == "gallery":
             for i, q in enumerate(sc["props"]["image_queries"]):
-                if i in (0, 2):   # the Saturn V slot and the Buzz Aldrin slot: the portraits of the other two are the same route
-                    out.append((f"{b['id']}g{i}", q, q, b["narration"]))
+                out.append((f"{b['id']}g{i}", q, q, b["narration"]))
     return out
 
 

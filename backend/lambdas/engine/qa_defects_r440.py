@@ -62,6 +62,8 @@ _MISSION = re.compile(r"\b(apollo|soyuz|vostok|voskhod|artemis|skylab|salyut|spu
 _NEEDS_NUMBER = frozenset({"gemini", "sts"})
 _NASA_FRAME = re.compile(r"\bas(\d{2})[\-_]\d", re.I)          # NASA frame ids of the Apollo years: AS11-40-5903 is Apollo 11
 _NASA_YEAR = re.compile(r"(?<![a-z0-9])[sS](\d{2})[\-_]\d{3,}")   # S73-25654: a Kennedy frame of 1973
+_KSC_YEAR = re.compile(r"(?<![a-z0-9])(?:ksc[-_ ]?)?(\d{2})p[cdh]?[-_]?\d{2,}", re.I)   # R449: KSC-69PC-377, ksc-69pc-382, 69PC-0412, KSC-98pc1004: the Kennedy Space Center's frame ids carry the year
+_DATE8 = re.compile(r"(?<![0-9])((?:19|20)\d{2})(?=[01]\d[0-3]\d(?![0-9]))")   # KSC-20190716-PH_KLS01_0245: a date in the id
 _SHIP = re.compile(r"\b(?:USS|HMS|RMS|USNS|HMAS|SS|MS|SMS|KMS)\s+([A-Z][A-Za-z]+)|\b(Titanic|Lusitania|Bismarck|Mayflower|Santa Maria|Victory|Endeavour|Beagle)\b")
 _EVENT = re.compile(r"\b((?i:battle|siege|treaty|massacre|assassination|bombing|fall|surrender|sack|storming|coronation))\s+of\s+(?:the\s+)?([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)?)")
 _YEAR = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)")
@@ -86,10 +88,19 @@ def missions(text: str) -> Dict[str, set]:
     return out
 
 
+def _yy(two: str) -> int:
+    n = int(two)
+    return 2000 + n if n <= 29 else 1900 + n
+
+
 def years_of(text: str) -> set:
     ys = {int(y) for y in _YEAR.findall(str(text or ""))}
     for m in _NASA_YEAR.finditer(str(text or "")):
         ys.add(1900 + int(m.group(1)))
+    for m in _KSC_YEAR.finditer(str(text or "")):   # R449
+        ys.add(_yy(m.group(1)))
+    for m in _DATE8.finditer(str(text or "")):
+        ys.add(int(m.group(1)))
     return ys
 
 
@@ -124,8 +135,9 @@ def mismatch(beat_text: str, cand_text: str, topic: str = "") -> str:
 
 
 def candidate_text(c: Dict[str, object]) -> str:
-    """What a candidate says about itself: its title and its id (NASA frame ids carry the mission and the year)."""
-    return " ".join(clean_text(c.get(k)) for k in ("alt", "id") if c.get(k))
+    """What a candidate says about itself: its title and its id (NASA frame ids carry the mission and the year); R449: also the date of its record and the start of its caption (a title of "Saturn Apollo Program" says nothing,
+    its caption says Apollo 10)."""
+    return " ".join(clean_text(c.get(k)) for k in ("alt", "id", "taken", "desc") if c.get(k))
 
 
 # ----------------------------------------------------------------------------- D7: a label that names more than the photograph

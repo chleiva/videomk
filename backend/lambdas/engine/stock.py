@@ -603,6 +603,7 @@ def photos_first(group: List[Candidate]) -> List[Candidate]:
 
 
 SECOND_RANK = {"illustrative": 0, "drawing": 1, "diagram": 2, "map": 3}   # R430: which second choice is kept when the reviewer names several (an illustrative photograph before any drawing)
+MISSION_ARCHIVE_LEAD = 3      # R449: archive pictures that lead the first group of a beat of the video's mission
 WATERFALL_MAX_REVIEWS = 4      # reviewer calls for ONE picture: the Wikipedia/Commons group, up to two Openverse variants, and one for the last-resort source (always kept in reserve)
 POOL_CAP = 40                  # candidates kept for the editor's "choose another picture" list
 
@@ -647,6 +648,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     At most WATERFALL_MAX_REVIEWS reviewer calls (one more when an archive group was shown, S6). Never raises. Same result shape as scout_reviewed."""
     from . import query_rewrite
 
+    anc: Dict[str, Any] = {}
     try:
         from . import qa_defects_r449 as q9
         anc = q9.anchor(topic)
@@ -763,17 +765,32 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     except Exception:   # noqa: BLE001
         logging.exception("wiki route crashed for %r", query)
         wiki = []
-    got = judge(remember(wiki), "wiki")
+    wiki_new = remember(wiki)
+    mission_beat = bool(anc) and q9.applies(anc, beat_text)   # R449: a beat of the video's mission
+    archive: List[Candidate] = []
+    if mission_beat:   # the mission's own pictures of BOTH sources (Commons files that say "Apollo 11", the NASA library's answers to the mission's questions) lead ONE group: the reviewer compares them (one review instead of two), the other pictures of the route follow
+        try:
+            archive = remember(_archive_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, smithsonian_key=smithsonian_key, topic=topic))
+        except Exception:   # noqa: BLE001
+            logging.exception("archive route crashed for %r", query)
+            archive = []
+        if archive:
+            state["cap"] = WATERFALL_MAX_REVIEWS + 1
+        lead = [c for c in wiki_new if c.get("mission")] + archive[:MISSION_ARCHIVE_LEAD]
+        wiki_new = lead + [c for c in wiki_new if not c.get("mission")]
+        archive = archive[MISSION_ARCHIVE_LEAD:]
+    got = judge(wiki_new, "wiki")
     if got:
         return done(got)
     # 2. public-domain archives (NASA, Library of Congress, Smithsonian) for the subjects they know: one group, one review of its own on top of the cap (an unrelated scene has no archive group)
-    try:
-        archive = remember(_archive_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, smithsonian_key=smithsonian_key, topic=topic))
-    except Exception:   # noqa: BLE001
-        logging.exception("archive route crashed for %r", query)
-        archive = []
-    if archive:
-        state["cap"] = WATERFALL_MAX_REVIEWS + 1
+    if not mission_beat:
+        try:
+            archive = remember(_archive_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, smithsonian_key=smithsonian_key, topic=topic))
+        except Exception:   # noqa: BLE001
+            logging.exception("archive route crashed for %r", query)
+            archive = []
+        if archive:
+            state["cap"] = WATERFALL_MAX_REVIEWS + 1
     got = judge(archive, "archive")
     if got:
         return done(got)
