@@ -124,10 +124,15 @@ gyms or trades; no Spanish-speaking market data on adoption; most cost figures a
 
 ## 5. Platform rules a creator using VideoMK must know (and the product should tell them)
 
-From the research on YouTube, TikTok and Meta (policy pages read where they opened; some TikTok and Meta pages only through search snippets, marked so in the notes):
+**Short answer: no platform blocks these videos.** YouTube, TikTok and Meta all allow video made with AI tools, an AI narrator, stock footage and the creator's own pictures. What the rules do is narrower:
+1. **Payment, not publishing.** YouTube (and Meta, for Facebook) can stop paying a *channel* that posts many near-identical, templated or re-read videos. The video can still be uploaded and watched.
+2. **Labels.** TikTok and Meta require a label on *realistic* AI-generated images, audio or video; YouTube only on realistic synthetic media. Labels do not remove a video, and YouTube says a label does not affect monetisation.
+3. **The risk is a pattern, not a single video.** A creator who posts one original VideoMK video now and then is not affected; one who automates a daily channel of look-alike videos is exposed.
+
+The detail below is from the research on YouTube, TikTok and Meta (policy pages read where they opened; some TikTok and Meta pages only through search snippets, marked so in the notes):
 
 * **Originality is the entry ticket.** YouTube renamed its rule to "inauthentic content" in July 2025 and restated it in July 2026. Not monetisable: image slideshows or templated storylines with minimal narrative, AI content from
-  generic templates that looks mass-produced, similar videos with minimal variation, content that only reads out other material. In January 2026 YouTube terminated 16 channels with about 35 million subscribers.
+  generic templates that looks mass-produced, similar videos with minimal variation, content that only reads out other material. The press reported that in January 2026 YouTube terminated 16 channels with about 35 million subscribers under this policy (a press report; not checked against YouTube).
   Enforcement is per channel. Faceless creators using no AI report being hit too. Meta and Instagram made parallel moves; TikTok's creator fund excludes reproduced content and Photo Mode.
 * **What this means for VideoMK:** the creator's own idea, photos, clips, slides or text is the strongest protection. "Automate a daily channel" is the wrong promise. Variety of look, structure, length and music per video is
   both a quality feature and a compliance feature.
