@@ -1,0 +1,3940 @@
+{
+ "note": "The negation corpus of docs/AI_FLOW_REDESIGN.md section 5.1. Each row: the request, the fields a careful human reads in it (`expect`: field -> [stance, value?]) and the fields that must NOT be read as a sure wish (`absent`: the thing is only the topic, or is not mentioned). Hand-written; generated once by a script, edited by hand afterwards. Used against the keyword reader now (slice 2) and against recorded model answers from slice 3 on.",
+ "rows": [
+  {
+   "id": "en-001",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain photosynthesis. No whiteboard please.",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-002",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation on a plain white background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ],
+    "background_colour": [
+     "want",
+     "light"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-003",
+   "lang": "en",
+   "kind": "asked",
+   "text": "explain taxes, plain background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-004",
+   "lang": "en",
+   "kind": "asked",
+   "text": "The history of the Roman aqueducts and how they carried water across valleys for hundreds of kilometres, who built them and why they lasted. Make it a funny top 5",
+   "expect": {
+    "structure": [
+     "want",
+     "list of 5"
+    ]
+   },
+   "absent": [
+    "music",
+    "captions",
+    "look"
+   ]
+  },
+  {
+   "id": "en-005",
+   "lang": "en",
+   "kind": "refused",
+   "text": "A 30 second video about bees, no music, no captions, plain white background, not a whiteboard, for TikTok",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "captions": [
+     "refuse"
+    ],
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "background_motion": [
+     "want",
+     "still"
+    ],
+    "background_colour": [
+     "want",
+     "light"
+    ],
+    "platform": [
+     "want",
+     "tiktok"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-006",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How volcanoes erupt. No music.",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-007",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How volcanoes erupt, no music please",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-008",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How volcanoes erupt without music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-009",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How volcanoes erupt without any background music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-010",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain tides. Don't add music.",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-011",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain tides. Do not use any music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-012",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain tides, and please don't use music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-013",
+   "lang": "en",
+   "kind": "refused",
+   "text": "I don't want music in this one. Topic: the water cycle",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-014",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Skip the music. Explain how planes fly",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-015",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain how planes fly with no music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-016",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain how planes fly, music off",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-017",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Remove the music and explain how planes fly",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-018",
+   "lang": "en",
+   "kind": "refused",
+   "text": "A video on compound interest. No background music at all",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-019",
+   "lang": "en",
+   "kind": "refused",
+   "text": "A short on compound interest (no soundtrack)",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-020",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Compound interest explained - no songs, thanks",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-021",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain black holes; leave out the music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-022",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Black holes in one minute. Music: none",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-023",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Make it music-free: how bread rises",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-024",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain how bread rises. There should be no music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-025",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Zero music please. The life of Marie Curie",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-026",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How volcanoes erupt, with calm music",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-027",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Add some upbeat music to a video about recycling",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-028",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain tides with relaxing background music",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-029",
+   "lang": "en",
+   "kind": "asked",
+   "text": "A video about Paris, include soft music",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-030",
+   "lang": "en",
+   "kind": "asked",
+   "text": "I want epic music for the story of Apollo 11",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-031",
+   "lang": "en",
+   "kind": "topic",
+   "text": "A video about film music",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-032",
+   "lang": "en",
+   "kind": "topic",
+   "text": "The history of jazz music in New Orleans",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-033",
+   "lang": "en",
+   "kind": "topic",
+   "text": "How music affects the brain",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-034",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Why there is no music in space",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-035",
+   "lang": "en",
+   "kind": "topic",
+   "text": "What would a world without music be like?",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-036",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Life without music: a short essay",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-037",
+   "lang": "en",
+   "kind": "topic",
+   "text": "The day the music died: what happened in 1959",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-038",
+   "lang": "en",
+   "kind": "topic",
+   "text": "How deaf people experience music",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-039",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Explain why some films have no music at all",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-040",
+   "lang": "en",
+   "kind": "absent",
+   "text": "How volcanoes erupt",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look",
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-041",
+   "lang": "en",
+   "kind": "absent",
+   "text": "The life of Marie Curie in one minute",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look",
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-042",
+   "lang": "en",
+   "kind": "absent",
+   "text": "Three tips for better sleep",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look",
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-043",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo entran en erupción los volcanes. Sin música.",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-044",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo entran en erupción los volcanes, sin música por favor",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-045",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Explica las mareas sin música de fondo",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-046",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Explica las mareas. No quiero música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-047",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Explica las mareas, no pongas música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-048",
+   "lang": "es",
+   "kind": "refused",
+   "text": "No uses música. Tema: el ciclo del agua",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-049",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Quita la música y explica cómo vuelan los aviones",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-050",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Un video sobre el interés compuesto, nada de música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-051",
+   "lang": "es",
+   "kind": "refused",
+   "text": "El interés compuesto explicado sin ninguna música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-052",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Explica los agujeros negros. Música no, gracias",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-053",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Agujeros negros en un minuto, que no tenga música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-054",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo sube el pan, sin banda sonora",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-055",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Evita la música: la vida de Marie Curie",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-056",
+   "lang": "es",
+   "kind": "refused",
+   "text": "No añadas música al video del reciclaje",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-057",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Un video del ciclo del agua. No incluyas música.",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-058",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Cómo entran en erupción los volcanes, con música tranquila",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-059",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Añade música alegre a un video sobre reciclaje",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-060",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Un video de París con música suave",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-061",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Quiero música épica para la historia del Apolo 11",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-062",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Un video sobre la música de cine",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-063",
+   "lang": "es",
+   "kind": "topic",
+   "text": "La historia de la música jazz en Nueva Orleans",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-064",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Cómo afecta la música al cerebro",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-065",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Por qué no hay música en el espacio",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-066",
+   "lang": "es",
+   "kind": "topic",
+   "text": "¿Cómo sería un mundo sin música?",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-067",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Vivir sin música: un ensayo corto",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-068",
+   "lang": "es",
+   "kind": "absent",
+   "text": "Cómo entran en erupción los volcanes",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look",
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-069",
+   "lang": "es",
+   "kind": "absent",
+   "text": "Tres consejos para dormir mejor",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look",
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-070",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How magnets work. No captions.",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-071",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How magnets work, no subtitles please",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-072",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How magnets work without captions",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-073",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain magnets. Don't add subtitles",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-074",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain magnets, captions off",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-075",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Turn off the captions. Explain how rainbows form",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-076",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain how rainbows form with no subtitles",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-077",
+   "lang": "en",
+   "kind": "refused",
+   "text": "I don't want captions on this video about rainbows",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-078",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Rainbows in 30 seconds. Skip the subtitles",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-079",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Do not include captions. How glass is made",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-080",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How glass is made (no subs)",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-081",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How glass is made. Subtitles: off",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-082",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How magnets work, with captions",
+   "expect": {
+    "captions": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-083",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Add subtitles to a video about rainbows",
+   "expect": {
+    "captions": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-084",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How glass is made, captions on",
+   "expect": {
+    "captions": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-085",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Why Netflix has no captions on some old films",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "en-086",
+   "lang": "en",
+   "kind": "topic",
+   "text": "The history of subtitles in cinema",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "en-087",
+   "lang": "en",
+   "kind": "topic",
+   "text": "How closed captions are made for live TV",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "en-088",
+   "lang": "en",
+   "kind": "topic",
+   "text": "A video about why some people watch everything with subtitles",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "en-089",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Films without subtitles: how to learn a language",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "es-090",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo funcionan los imanes. Sin subtítulos.",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-091",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo funcionan los imanes, sin subtítulos por favor",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-092",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Explica los imanes. No quiero subtítulos",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-093",
+   "lang": "es",
+   "kind": "refused",
+   "text": "No pongas subtítulos. Explica cómo se forma el arcoíris",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-094",
+   "lang": "es",
+   "kind": "refused",
+   "text": "El arcoíris en 30 segundos, quita los subtítulos",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-095",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo se hace el vidrio, nada de subtítulos",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-096",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo se hace el vidrio. Subtítulos desactivados",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-097",
+   "lang": "es",
+   "kind": "refused",
+   "text": "No incluyas subtítulos en el video del vidrio",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-098",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Cómo funcionan los imanes, con subtítulos",
+   "expect": {
+    "captions": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-099",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Añade subtítulos a un video sobre el arcoíris",
+   "expect": {
+    "captions": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-100",
+   "lang": "es",
+   "kind": "topic",
+   "text": "La historia de los subtítulos en el cine",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "es-101",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Por qué algunas películas antiguas no tienen subtítulos",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "es-102",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Películas sin subtítulos: cómo aprender un idioma",
+   "expect": {},
+   "absent": [
+    "captions"
+   ]
+  },
+  {
+   "id": "en-103",
+   "lang": "en",
+   "kind": "refused",
+   "text": "A calm video of the ocean. No narration.",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-104",
+   "lang": "en",
+   "kind": "refused",
+   "text": "The ocean at sunrise, without narration",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-105",
+   "lang": "en",
+   "kind": "refused",
+   "text": "The ocean at sunrise. No voiceover please",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-106",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Mountains in winter, no voice-over, just music",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-107",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Don't add narration. Mountains in winter",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-108",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Mountains in winter with no narrator",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-109",
+   "lang": "en",
+   "kind": "refused",
+   "text": "I don't want a narrator. A day in Tokyo",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-110",
+   "lang": "en",
+   "kind": "refused",
+   "text": "A day in Tokyo, skip the narration",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-111",
+   "lang": "en",
+   "kind": "refused",
+   "text": "A day in Tokyo. No talking please",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-112",
+   "lang": "en",
+   "kind": "topic",
+   "text": "The history of radio narration",
+   "expect": {},
+   "absent": [
+    "narration"
+   ]
+  },
+  {
+   "id": "en-113",
+   "lang": "en",
+   "kind": "topic",
+   "text": "How voice-over actors work",
+   "expect": {},
+   "absent": [
+    "narration"
+   ]
+  },
+  {
+   "id": "en-114",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Why silent films had no narration",
+   "expect": {},
+   "absent": [
+    "narration"
+   ]
+  },
+  {
+   "id": "en-115",
+   "lang": "en",
+   "kind": "topic",
+   "text": "A video about my grandmother's voice",
+   "expect": {},
+   "absent": [
+    "narration"
+   ]
+  },
+  {
+   "id": "es-116",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Un video tranquilo del océano. Sin narración.",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-117",
+   "lang": "es",
+   "kind": "refused",
+   "text": "El océano al amanecer, sin voz en off",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-118",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Montañas en invierno, sin narrador, solo música",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-119",
+   "lang": "es",
+   "kind": "refused",
+   "text": "No quiero narración. Un día en Tokio",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-120",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Un día en Tokio, sin locución por favor",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-121",
+   "lang": "es",
+   "kind": "refused",
+   "text": "No pongas narración en el video de Tokio",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-122",
+   "lang": "es",
+   "kind": "topic",
+   "text": "La historia de la narración en la radio",
+   "expect": {},
+   "absent": [
+    "narration"
+   ]
+  },
+  {
+   "id": "es-123",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Cómo trabajan los actores de voz",
+   "expect": {},
+   "absent": [
+    "narration"
+   ]
+  },
+  {
+   "id": "en-124",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain photosynthesis, no whiteboard",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-125",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain photosynthesis without a whiteboard",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-126",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Explain photosynthesis. Don't use a whiteboard",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-127",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Photosynthesis explained, not a whiteboard video",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-128",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Photosynthesis explained. Do not make it a whiteboard video",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-129",
+   "lang": "en",
+   "kind": "refused",
+   "text": "No whiteboard style please: how vaccines work",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-130",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How vaccines work. I don't want a whiteboard",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-131",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How vaccines work, anything but a whiteboard",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-132",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How vaccines work, not as a whiteboard animation please",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-133",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How vaccines work without drawings",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-134",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How vaccines work. No hand-drawn style",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-135",
+   "lang": "en",
+   "kind": "refused",
+   "text": "Skip the whiteboard. How credit cards work",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-136",
+   "lang": "en",
+   "kind": "refused",
+   "text": "How credit cards work, no whiteboard look",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-137",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain photosynthesis as a whiteboard video",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-138",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Photosynthesis, whiteboard style",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-139",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How vaccines work, drawn on a whiteboard",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-140",
+   "lang": "en",
+   "kind": "asked",
+   "text": "A hand-drawn explainer about credit cards",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-141",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How credit cards work in a whiteboard animation",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-142",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Whiteboard explainer: compound interest",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-143",
+   "lang": "en",
+   "kind": "topic",
+   "text": "The history of the whiteboard",
+   "expect": {},
+   "absent": [
+    "look",
+    "board_scenes"
+   ]
+  },
+  {
+   "id": "en-144",
+   "lang": "en",
+   "kind": "topic",
+   "text": "A video about whiteboard markers and why they dry out",
+   "expect": {},
+   "absent": [
+    "look",
+    "board_scenes"
+   ]
+  },
+  {
+   "id": "en-145",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Who invented the whiteboard?",
+   "expect": {},
+   "absent": [
+    "look",
+    "board_scenes"
+   ]
+  },
+  {
+   "id": "en-146",
+   "lang": "en",
+   "kind": "topic",
+   "text": "How to clean a whiteboard properly",
+   "expect": {},
+   "absent": [
+    "look",
+    "board_scenes"
+   ]
+  },
+  {
+   "id": "es-147",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Explica la fotosíntesis, sin pizarra",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-148",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Explica la fotosíntesis. No quiero pizarra",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-149",
+   "lang": "es",
+   "kind": "refused",
+   "text": "La fotosíntesis explicada, no uses pizarra",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-150",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo funcionan las vacunas sin pizarra blanca por favor",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-151",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo funcionan las vacunas. Nada de pizarra",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-152",
+   "lang": "es",
+   "kind": "refused",
+   "text": "No estilo pizarra: cómo funcionan las tarjetas de crédito",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-153",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Cómo funcionan las tarjetas de crédito, que no sea estilo pizarra",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-154",
+   "lang": "es",
+   "kind": "refused",
+   "text": "Las vacunas explicadas sin dibujos a mano",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-155",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la fotosíntesis estilo pizarra",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-156",
+   "lang": "es",
+   "kind": "asked",
+   "text": "La fotosíntesis en un video de pizarra",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-157",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Cómo funcionan las vacunas, dibujado a mano",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-158",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Las tarjetas de crédito explicadas en pizarra blanca",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-159",
+   "lang": "es",
+   "kind": "topic",
+   "text": "La historia de la pizarra blanca",
+   "expect": {},
+   "absent": [
+    "look",
+    "board_scenes"
+   ]
+  },
+  {
+   "id": "es-160",
+   "lang": "es",
+   "kind": "topic",
+   "text": "Un video sobre la pizarra y la tiza en las escuelas",
+   "expect": {},
+   "absent": [
+    "look",
+    "board_scenes"
+   ]
+  },
+  {
+   "id": "en-161",
+   "lang": "en",
+   "kind": "asked",
+   "text": "The water cycle with real footage only",
+   "expect": {
+    "look": [
+     "want",
+     "real"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-162",
+   "lang": "en",
+   "kind": "refused",
+   "text": "The water cycle, no cartoons",
+   "expect": {
+    "look": [
+     "want",
+     "real"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-163",
+   "lang": "en",
+   "kind": "asked",
+   "text": "The water cycle as a cartoon",
+   "expect": {
+    "look": [
+     "want",
+     "cartoon"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-164",
+   "lang": "es",
+   "kind": "asked",
+   "text": "El ciclo del agua con imágenes reales",
+   "expect": {
+    "look": [
+     "want",
+     "real"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-165",
+   "lang": "es",
+   "kind": "refused",
+   "text": "El ciclo del agua sin dibujos",
+   "expect": {
+    "look": [
+     "want",
+     "real"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-166",
+   "lang": "es",
+   "kind": "asked",
+   "text": "El ciclo del agua en dibujos animados",
+   "expect": {
+    "look": [
+     "want",
+     "cartoon"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-167",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with a white background",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ]
+   },
+   "absent": [
+    "background_motion"
+   ]
+  },
+  {
+   "id": "en-168",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation on a plain background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-169",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation on a white plain background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ],
+    "background_colour": [
+     "want",
+     "light"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-170",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with a solid black background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ],
+    "background_colour": [
+     "want",
+     "dark"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-171",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with a dark background",
+   "expect": {
+    "background_colour": [
+     "want",
+     "dark"
+    ]
+   },
+   "absent": [
+    "background_motion"
+   ]
+  },
+  {
+   "id": "en-172",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with a purple 3D background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "3d"
+    ],
+    "background_colour": [
+     "want",
+     "brand"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-173",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with an animated background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "moving"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-174",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with a moving background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "moving"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-175",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation, no animated background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-176",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation without a moving background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-177",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with a static background",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-178",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with a warm background",
+   "expect": {
+    "background_colour": [
+     "want",
+     "warm"
+    ]
+   },
+   "absent": [
+    "background_motion"
+   ]
+  },
+  {
+   "id": "en-179",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation, background in white",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ]
+   },
+   "absent": [
+    "background_motion"
+   ]
+  },
+  {
+   "id": "en-180",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation, no background animation",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-181",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Explain inflation with no background music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-182",
+   "lang": "en",
+   "kind": "topic",
+   "text": "The background of the French Revolution",
+   "expect": {},
+   "absent": [
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-183",
+   "lang": "en",
+   "kind": "topic",
+   "text": "A video about white noise and sleep",
+   "expect": {},
+   "absent": [
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-184",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con fondo blanco",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ]
+   },
+   "absent": [
+    "background_motion"
+   ]
+  },
+  {
+   "id": "es-185",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con fondo liso",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-186",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con fondo blanco liso",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ],
+    "background_colour": [
+     "want",
+     "light"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-187",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con fondo liso blanco",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ],
+    "background_colour": [
+     "want",
+     "light"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-188",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con un fondo fijo",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-189",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con fondo oscuro",
+   "expect": {
+    "background_colour": [
+     "want",
+     "dark"
+    ]
+   },
+   "absent": [
+    "background_motion"
+   ]
+  },
+  {
+   "id": "es-190",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con fondo animado",
+   "expect": {
+    "background_motion": [
+     "want",
+     "moving"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-191",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con un fondo 3D morado",
+   "expect": {
+    "background_motion": [
+     "want",
+     "3d"
+    ],
+    "background_colour": [
+     "want",
+     "brand"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-192",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación sin fondo animado",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-193",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación con fondo sin movimiento",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": [
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-194",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Explica la inflación sin música de fondo",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "es-195",
+   "lang": "es",
+   "kind": "topic",
+   "text": "El trasfondo de la Revolución Francesa",
+   "expect": {},
+   "absent": [
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-196",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How to fold a paper plane, for TikTok",
+   "expect": {
+    "platform": [
+     "want",
+     "tiktok"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-197",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How to fold a paper plane for my Instagram Reels",
+   "expect": {
+    "platform": [
+     "want",
+     "reels"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-198",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How to fold a paper plane, for YouTube Shorts",
+   "expect": {
+    "platform": [
+     "want",
+     "shorts"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-199",
+   "lang": "en",
+   "kind": "asked",
+   "text": "How to fold a paper plane, vertical video",
+   "expect": {
+    "aspect": [
+     "want",
+     "9:16"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-200",
+   "lang": "en",
+   "kind": "topic",
+   "text": "Why TikTok changed how teenagers watch video",
+   "expect": {},
+   "absent": [
+    "platform"
+   ]
+  },
+  {
+   "id": "es-201",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Cómo doblar un avión de papel, para TikTok",
+   "expect": {
+    "platform": [
+     "want",
+     "tiktok"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-202",
+   "lang": "en",
+   "kind": "asked",
+   "text": "5 tips for better sleep",
+   "expect": {
+    "structure": [
+     "want",
+     "list of 5"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-203",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Los 3 errores más comunes al ahorrar: top 3",
+   "expect": {
+    "structure": [
+     "want",
+     "list of 3"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-204",
+   "lang": "en",
+   "kind": "asked",
+   "text": "The French Revolution. Speak slowly, with a female voice",
+   "expect": {
+    "voice": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-205",
+   "lang": "es",
+   "kind": "asked",
+   "text": "La Revolución Francesa, con voz femenina",
+   "expect": {
+    "voice": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-206",
+   "lang": "en",
+   "kind": "asked",
+   "text": "Use my script word for word: Rain begins as vapour. It rises and cools.",
+   "expect": {
+    "script_mode": [
+     "want",
+     "creator_text"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-207",
+   "lang": "es",
+   "kind": "asked",
+   "text": "Usa mi guion palabra por palabra: La lluvia empieza como vapor.",
+   "expect": {
+    "script_mode": [
+     "want",
+     "creator_text"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-208",
+   "lang": "en",
+   "kind": "refused",
+   "text": "The French Revolution, no sound effects",
+   "expect": {
+    "sound_effects": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-209",
+   "lang": "es",
+   "kind": "refused",
+   "text": "La Revolución Francesa, sin efectos de sonido",
+   "expect": {
+    "sound_effects": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-210",
+   "lang": "fr",
+   "kind": "refused",
+   "text": "Comment naissent les volcans, sans musique",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-211",
+   "lang": "fr",
+   "kind": "refused",
+   "text": "Les volcans. Pas de musique s'il vous plaît",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-212",
+   "lang": "fr",
+   "kind": "refused",
+   "text": "Les volcans, sans sous-titres",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-213",
+   "lang": "fr",
+   "kind": "refused",
+   "text": "Les volcans, pas de sous-titres",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-214",
+   "lang": "fr",
+   "kind": "refused",
+   "text": "Les volcans, sans narration",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-215",
+   "lang": "fr",
+   "kind": "refused",
+   "text": "Les volcans, sans tableau blanc",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-216",
+   "lang": "fr",
+   "kind": "asked",
+   "text": "Les volcans, style tableau blanc",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fr-217",
+   "lang": "fr",
+   "kind": "topic",
+   "text": "Une vidéo sur la musique de film",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look"
+   ]
+  },
+  {
+   "id": "de-218",
+   "lang": "de",
+   "kind": "refused",
+   "text": "Wie Vulkane ausbrechen, ohne Musik",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "de-219",
+   "lang": "de",
+   "kind": "refused",
+   "text": "Vulkane. Keine Musik bitte",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "de-220",
+   "lang": "de",
+   "kind": "refused",
+   "text": "Vulkane, ohne Untertitel",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "de-221",
+   "lang": "de",
+   "kind": "refused",
+   "text": "Vulkane, keine Untertitel",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "de-222",
+   "lang": "de",
+   "kind": "refused",
+   "text": "Vulkane, ohne Sprecher",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "de-223",
+   "lang": "de",
+   "kind": "refused",
+   "text": "Vulkane, ohne Whiteboard",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "de-224",
+   "lang": "de",
+   "kind": "asked",
+   "text": "Vulkane im Whiteboard-Stil",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "de-225",
+   "lang": "de",
+   "kind": "topic",
+   "text": "Ein Video über Filmmusik",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look"
+   ]
+  },
+  {
+   "id": "it-226",
+   "lang": "it",
+   "kind": "refused",
+   "text": "Come eruttano i vulcani, senza musica",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "it-227",
+   "lang": "it",
+   "kind": "refused",
+   "text": "Vulcani. Niente musica per favore",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "it-228",
+   "lang": "it",
+   "kind": "refused",
+   "text": "Vulcani, senza sottotitoli",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "it-229",
+   "lang": "it",
+   "kind": "refused",
+   "text": "Vulcani, senza narrazione",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "it-230",
+   "lang": "it",
+   "kind": "refused",
+   "text": "Vulcani, senza lavagna",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "it-231",
+   "lang": "it",
+   "kind": "asked",
+   "text": "Vulcani, stile lavagna",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "it-232",
+   "lang": "it",
+   "kind": "topic",
+   "text": "Un video sulla musica da film",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look"
+   ]
+  },
+  {
+   "id": "pt-233",
+   "lang": "pt",
+   "kind": "refused",
+   "text": "Como os vulcões entram em erupção, sem música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pt-234",
+   "lang": "pt",
+   "kind": "refused",
+   "text": "Vulcões. Não use música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pt-235",
+   "lang": "pt",
+   "kind": "refused",
+   "text": "Vulcões, sem legendas",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pt-236",
+   "lang": "pt",
+   "kind": "refused",
+   "text": "Vulcões, sem narração",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pt-237",
+   "lang": "pt",
+   "kind": "refused",
+   "text": "Vulcões, sem quadro branco",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pt-238",
+   "lang": "pt",
+   "kind": "asked",
+   "text": "Vulcões, estilo quadro branco",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pt-239",
+   "lang": "pt",
+   "kind": "topic",
+   "text": "Um vídeo sobre a música de cinema",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look"
+   ]
+  },
+  {
+   "id": "nl-240",
+   "lang": "nl",
+   "kind": "refused",
+   "text": "Hoe vulkanen uitbarsten, zonder muziek",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "nl-241",
+   "lang": "nl",
+   "kind": "refused",
+   "text": "Vulkanen. Geen muziek alsjeblieft",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "nl-242",
+   "lang": "nl",
+   "kind": "refused",
+   "text": "Vulkanen, zonder ondertitels",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "nl-243",
+   "lang": "nl",
+   "kind": "refused",
+   "text": "Vulkanen, geen ondertiteling",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "nl-244",
+   "lang": "nl",
+   "kind": "refused",
+   "text": "Vulkanen, zonder whiteboard",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "nl-245",
+   "lang": "nl",
+   "kind": "asked",
+   "text": "Vulkanen in whiteboard-stijl",
+   "expect": {
+    "look": [
+     "want",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "nl-246",
+   "lang": "nl",
+   "kind": "topic",
+   "text": "Een video over filmmuziek",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look"
+   ]
+  },
+  {
+   "id": "pl-247",
+   "lang": "pl",
+   "kind": "refused",
+   "text": "Jak wybuchają wulkany, bez muzyki",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pl-248",
+   "lang": "pl",
+   "kind": "refused",
+   "text": "Wulkany, bez napisów",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pl-249",
+   "lang": "pl",
+   "kind": "refused",
+   "text": "Wulkany, bez narracji",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pl-250",
+   "lang": "pl",
+   "kind": "refused",
+   "text": "Wulkany, bez tablicy",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "pl-251",
+   "lang": "pl",
+   "kind": "topic",
+   "text": "Film o muzyce filmowej",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look"
+   ]
+  },
+  {
+   "id": "fi-252",
+   "lang": "fi",
+   "kind": "refused",
+   "text": "Miten tulivuoret purkautuvat, ilman musiikkia",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fi-253",
+   "lang": "fi",
+   "kind": "refused",
+   "text": "Tulivuoret. Ei musiikkia kiitos",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fi-254",
+   "lang": "fi",
+   "kind": "refused",
+   "text": "Tulivuoret, ilman tekstityksiä",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fi-255",
+   "lang": "fi",
+   "kind": "refused",
+   "text": "Tulivuoret, ilman selostusta",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fi-256",
+   "lang": "fi",
+   "kind": "refused",
+   "text": "Tulivuoret, ilman valkotaulua",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "fi-257",
+   "lang": "fi",
+   "kind": "topic",
+   "text": "Video elokuvamusiikista",
+   "expect": {},
+   "absent": [
+    "music",
+    "captions",
+    "narration",
+    "look"
+   ]
+  },
+  {
+   "id": "en-258",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Make a video about the Roman empire without music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-259",
+   "lang": "en",
+   "kind": "hard",
+   "text": "A documentary about a town with no music",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-260",
+   "lang": "en",
+   "kind": "hard",
+   "text": "No music in space: explain why sound needs air",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-261",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Please make the video silent, no music or narration",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-262",
+   "lang": "en",
+   "kind": "hard",
+   "text": "The rain cycle. No captions or music",
+   "expect": {
+    "captions": [
+     "refuse"
+    ],
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-263",
+   "lang": "en",
+   "kind": "hard",
+   "text": "The rain cycle, neither music nor subtitles",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-264",
+   "lang": "en",
+   "kind": "hard",
+   "text": "The rain cycle. I'd rather not have music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-265",
+   "lang": "en",
+   "kind": "hard",
+   "text": "The rain cycle. Can you leave the subtitles off?",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-266",
+   "lang": "en",
+   "kind": "hard",
+   "text": "The rain cycle. Music isn't necessary",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-267",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Explain DNS. Whiteboard? No thanks.",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-268",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Explain DNS, not whiteboard style, use real footage",
+   "expect": {
+    "look": [
+     "want",
+     "real"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-269",
+   "lang": "en",
+   "kind": "hard",
+   "text": "How pianos make music",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "en-270",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Explain DNS on a white background, no motion",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ],
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-271",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Explain DNS, keep the background still and white",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ],
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-272",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Black and white photos of old Paris",
+   "expect": {},
+   "absent": [
+    "background_colour",
+    "background_motion"
+   ]
+  },
+  {
+   "id": "en-273",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Explain DNS with subtitles but no music",
+   "expect": {
+    "captions": [
+     "want"
+    ],
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-274",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Explain DNS. Mute the music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-275",
+   "lang": "en",
+   "kind": "hard",
+   "text": "Explain DNS with a narrator but without music",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "narration"
+   ]
+  },
+  {
+   "id": "es-276",
+   "lang": "es",
+   "kind": "hard",
+   "text": "El ciclo de la lluvia, que no lleve música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-277",
+   "lang": "es",
+   "kind": "hard",
+   "text": "El ciclo de la lluvia. Preferiría que no tuviera música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-278",
+   "lang": "es",
+   "kind": "hard",
+   "text": "El ciclo de la lluvia, ni música ni subtítulos",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-279",
+   "lang": "es",
+   "kind": "hard",
+   "text": "El ciclo de la lluvia, sin música ni subtítulos",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-280",
+   "lang": "es",
+   "kind": "hard",
+   "text": "Explica el DNS, mejor sin pizarra",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-281",
+   "lang": "es",
+   "kind": "hard",
+   "text": "Un pueblo sin música: la historia de Footloose",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-282",
+   "lang": "es",
+   "kind": "hard",
+   "text": "Explica el DNS con fondo blanco, sin animación",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ],
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-283",
+   "lang": "es",
+   "kind": "hard",
+   "text": "Explica el DNS con subtítulos pero sin música",
+   "expect": {
+    "captions": [
+     "want"
+    ],
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-284",
+   "lang": "es",
+   "kind": "hard",
+   "text": "Cómo hacen música los pianos",
+   "expect": {},
+   "absent": [
+    "music"
+   ]
+  },
+  {
+   "id": "es-285",
+   "lang": "es",
+   "kind": "hard",
+   "text": "Explica el DNS. La música no hace falta",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-286",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up. No music, captions on",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "captions": [
+     "want"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-287",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up without music, subtitles in Spanish",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-288",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up. Lose the soundtrack",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-289",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up. I hate background music, leave it out",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-290",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up. The video shouldn't have subtitles",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-291",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up, silent video with text only",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-292",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up. Please, no whiteboards this time",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-293",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up. Avoid the whiteboard look",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-294",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How noise-cancelling headphones remove background noise",
+   "expect": {},
+   "absent": [
+    "music",
+    "background_motion",
+    "background_colour"
+   ]
+  },
+  {
+   "id": "en-295",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "Why some songs have no words",
+   "expect": {},
+   "absent": [
+    "music",
+    "narration"
+   ]
+  },
+  {
+   "id": "en-296",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up. Simple white backdrop",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ],
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "en-297",
+   "lang": "en",
+   "kind": "held_out",
+   "text": "How bridges stay up, for LinkedIn",
+   "expect": {
+    "platform": [
+     "want",
+     "linkedin"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-298",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Cómo se sostienen los puentes. Nada de música ni de subtítulos",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-299",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Cómo se sostienen los puentes, no le pongas música",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-300",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Cómo se sostienen los puentes. Odio la música de fondo, quítala",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-301",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Cómo se sostienen los puentes, por favor sin pizarras",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-302",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Cómo se sostienen los puentes. El video no debe tener subtítulos",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-303",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Por qué algunas canciones no tienen letra",
+   "expect": {},
+   "absent": [
+    "music",
+    "narration"
+   ]
+  },
+  {
+   "id": "es-304",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Cómo se sostienen los puentes, fondo sencillo y blanco",
+   "expect": {
+    "background_colour": [
+     "want",
+     "light"
+    ],
+    "background_motion": [
+     "want",
+     "still"
+    ]
+   },
+   "absent": []
+  },
+  {
+   "id": "es-305",
+   "lang": "es",
+   "kind": "held_out",
+   "text": "Cómo se sostienen los puentes, para Instagram Reels",
+   "expect": {
+    "platform": [
+     "want",
+     "reels"
+    ]
+   },
+   "absent": []
+  }
+ ]
+}
