@@ -230,7 +230,7 @@ def test_the_headline_is_clear_of_the_panel_and_the_captions_overlay_the_recordi
     assert hl["x"] == bd["x"] and hl["w"] == bd["w"]                   # the headline sits over the board only: the panel uses the frame's whole height
     assert all(0 <= v <= (1920 if i % 2 == 0 else 1080) for r in (pn, bd, hl) for i, v in enumerate(box(r)))
     assert (pn["x"] < bd["x"]) == (side == "left")                     # the recording is on the asked side
-    # R416: the panel is anchored to the frame: flush with its bottom edge and its outer side edge, the frame's whole height; the board takes ALL the rest of the width
+    # R417: the panel is anchored to the frame: flush with its bottom edge and its outer side edge, the frame's whole height; the board takes ALL the rest of the width
     assert (pn["x"] == 0) if side == "left" else (pn["x"] + pn["w"] == 1920)
     assert pn["y"] == 0 and pn["y"] + pn["h"] == 1080 and (pn["w"], pn["h"]) == (608, 1080)
     assert abs((bd["x"] + bd["w"] if side == "left" else bd["x"]) - (1920 - rs.BOARD_EDGE if side == "left" else rs.BOARD_EDGE)) == 0   # the board reaches its edge margin
@@ -489,7 +489,7 @@ def test_the_split_timeline_carries_geometry_boards_and_the_caption_column_and_e
     p, _ = plan_of(model=True)
     tl = _timeline(p)
     sv = tl["split"]
-    assert sv["geo"]["captions"] is not None and sv["geo"]["panel"]["h"] == 1080 and sv["geo"]["panel"]["y"] == 0 and tl["captions"] is True   # R416: captions reserve no space: the panel keeps its full height
+    assert sv["geo"]["captions"] is not None and sv["geo"]["panel"]["h"] == 1080 and sv["geo"]["panel"]["y"] == 0 and tl["captions"] is True   # R417: captions reserve no space: the panel keeps its full height
     assert sv["panels"]["R1"]["mode"] == "fill"
     pages = tl["recording"]["captions"]["pages"]
     assert pages and all(len(p_["words"]) <= 8 for p_ in pages)         # the column under a panel holds six words a page (the engine's pagination may add a short tail of two), not eleven
@@ -650,7 +650,7 @@ def test_the_panel_shows_the_source_frame_at_the_mapped_time(render):
     g = render["tl"]["split"]["geo"]["panel"]
     crop = render["tl"]["split"]["panels"]["R1"]
     assert crop["mode"] == "fill"
-    px, py, pw, ph = g["x"] + 40, g["y"] + 40, g["w"] - 80, int(g["h"] * 0.6)             # inside the frame edges and above the caption band (R416: the captions overlay the lower third of the picture)
+    px, py, pw, ph = g["x"] + 40, g["y"] + 40, g["w"] - 80, int(g["h"] * 0.6)             # inside the frame edges and above the caption band (R417: the captions overlay the lower third of the picture)
     ref = f"scale={g['w']}:{g['h']}:flags=lanczos,crop={pw}:{ph}:40:40"                    # the WHOLE source frame scaled to the panel: no crop
     for t in (2.0, 7.0, 13.4):
         got = _gray(render["final"], t, f"crop={pw}:{ph}:{px}:{py}")
@@ -678,7 +678,7 @@ def test_the_boards_draw_in_step_and_the_headline_stays_clear_of_the_panel(rende
     assert float(band.std(axis=(0, 1)).max()) < 12.0
     assert hl["y"] + hl["h"] < by and hl["x"] == bx
     assert not (hl["x"] < pn["x"] + pn["w"] and pn["x"] < hl["x"] + hl["w"])
-    # R416: the panel is flush with the frame (its top, bottom and outer side edges ARE the frame's): its corner pixels are the picture, not the background, and no background row is left above or below it
+    # R417: the panel is flush with the frame (its top, bottom and outer side edges ARE the frame's): its corner pixels are the picture, not the background, and no background row is left above or below it
     bgc = np.array(rs.LOOKS["paper"]["bg_top"])
     assert pn["y"] == 0 and pn["y"] + pn["h"] == 1080 and pn["x"] == 0
     for cx, cy in ((pn["x"], 0), (pn["x"] + pn["w"] - 2, 0), (pn["x"], 1078), (pn["x"] + pn["w"] - 2, 1078)):

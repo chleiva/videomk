@@ -1,8 +1,8 @@
-"""R416: the recording-split layout is ANCHORED to the frame (owner feedback 3 Dec 2026): the speaker's recording is flush with the frame's bottom edge (and its outer side edge), runs the frame's whole height
+"""R417: the recording-split layout is ANCHORED to the frame (owner feedback 3 Dec 2026): the speaker's recording is flush with the frame's bottom edge (and its outer side edge), runs the frame's whole height
 when its own shape allows (portrait and square), is never cropped and has no floating card, no shadow, no band under it; the captions OVERLAY the picture in the lower third and reserve no space; a cut-out torso
 reaches the bottom edge; the board takes all the rest. Everything here is local: an INVENTED clip (no person), the engine's own render of one chunk in draft size, no model, no network, USD 0.
 
-Plain (non-split) recordings are pinned by perceptual hashes taken BEFORE the change (tests/fixtures/split_flush_r416/golden.json, "plain"): they must not move. The split stills moved on purpose ("split_before" is
+Plain (non-split) recordings are pinned by perceptual hashes taken BEFORE the change (tests/fixtures/split_flush_r417/golden.json, "plain"): they must not move. The split stills moved on purpose ("split_before" is
 what they were, "split" is what they are now); the checks on them are GEOMETRY (pixel bboxes in the render), with a tolerant perceptual hash as a second net, never an exact hash (the encoder differs between machines).
 """
 import json
@@ -11,11 +11,11 @@ import os
 import numpy as np
 import pytest
 
-from tests import split_stills_r416 as S
+from tests import split_stills_r417 as S
 from engine import recording_split as rs
 
 HERE = os.path.dirname(__file__)
-GOLD = json.load(open(os.path.join(HERE, "fixtures", "split_flush_r416", "golden.json")))
+GOLD = json.load(open(os.path.join(HERE, "fixtures", "split_flush_r417", "golden.json")))
 TOL = 14   # bits of 256 (16 x 16 difference hash): a different encoder moves a few, a moved panel or caption moves dozens
 PLAIN = {"plain_9x16": dict(aspect="9:16", src=(1080, 1920)), "plain_16x9": dict(aspect="16:9", src=(1920, 1080)), "plain_1x1": dict(aspect="1:1", src=(1080, 1080))}
 SPLIT = {"split_16x9_src9x16": dict(aspect="16:9", src=(1080, 1920), layout="split_right"),
@@ -43,7 +43,7 @@ def stills(work):
 @pytest.mark.parametrize("name", list(PLAIN))
 def test_plain_recordings_do_not_move(stills, name):
     im = stills(name, **PLAIN[name])
-    assert S.hamming(S.dhash(im), int(GOLD["plain"][name], 16)) <= TOL, name   # the golden was taken before R416; the plain recording, its captions and its crop are untouched
+    assert S.hamming(S.dhash(im), int(GOLD["plain"][name], 16)) <= TOL, name   # the golden was taken before R417; the plain recording, its captions and its crop are untouched
 
 
 @pytest.mark.parametrize("name", list(SPLIT))

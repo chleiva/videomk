@@ -34,17 +34,21 @@ def test_there_is_no_second_lightboard_look_in_the_split_render_and_an_old_plan_
     assert '"cutout": "off|key|person"' in intake._EDIT_SHAPE and '"look": "paper|night|neon"' in intake._EDIT_SHAPE
 
 
-def test_the_panel_of_a_cutout_has_no_card_shadow_and_a_plain_panel_keeps_it():
+def test_the_panel_of_a_cutout_has_no_card_shadow_and_a_plain_panel_has_none_either_it_is_flush_with_the_frame():
+    # R417: the recording panel is flush with the frame's edges, so NO panel (cut-out or plain) throws a card shadow; the board's own card keeps its soft shadow
     geo = rs.geometry("left", False, "paper", 9 / 16.0)
     base = {"geo": {**geo, "look": "paper"}, "headline": "", "panels": {}, "boards": []}
     plain = rs._static_layer(base, (1280, 720))
     cut = rs._static_layer({**base, "cutout": "person"}, (1280, 720))
     s = 1280 / float(rs.W_D)
-    p = geo["panel"]
-    below = (int((p["y"] + p["h"]) * s) + 4, int((p["x"] + p["w"] / 2) * s))                  # just under the panel: the card's soft shadow falls here
-    assert plain[below].astype(int).sum() < cut[below].astype(int).sum() - 30                  # the plain card throws a soft shadow there; the cut-out does not
+    p, b = geo["panel"], geo["board"]
+    assert (plain == cut).all()                                                                # the same ground whether or not the person is cut out
+    assert p["y"] + p["h"] == 1080 and p["x"] == 0                                             # nothing under the panel to shadow
+    under_board = (int((b["y"] + b["h"]) * s) + 6, int((b["x"] + b["w"] / 2) * s))             # just under the board card: its soft shadow falls here
+    ground = plain[3, plain.shape[1] // 2].astype(int).sum()
+    assert plain[under_board].astype(int).sum() < ground - 12
     neon = rs._static_layer({**base, "geo": {**geo, "look": "neon"}, "cutout": "person"}, (1280, 720))
-    assert neon[: int(p["y"] * s) + int(p["h"] * s)][:, : int(p["x"] * s)].max() <= 1           # the black frame beside the person: nothing drawn
+    assert neon[:, int((p["x"] + p["w"]) * s): int(b["x"] * s)].max() <= 1                       # the black ground between the person and the board: nothing drawn
 
 
 # ---------------------------------------------------------------------------------------------- 2. price: the cut-out is its own line, nothing else moves

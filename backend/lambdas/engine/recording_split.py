@@ -58,14 +58,14 @@ NOTE_UNAVAILABLE = "split_unavailable"  # edit_intent.NOTES: the layout could no
 MARGIN_X = 56
 GAP = 40
 TOP = 168                               # the board card starts under the headline (the headline sits in y 24 .. 152, over the board column only)
-PANEL_TOP = 36                          # (R416: no longer the panel's top: the recording panel is anchored to the frame's bottom edge and, when its shape allows, runs the frame's whole height. Kept for the insert board's card.)
+PANEL_TOP = 36                          # (R417: no longer the panel's top: the recording panel is anchored to the frame's bottom edge and, when its shape allows, runs the frame's whole height. Kept for the insert board's card.)
 BOTTOM = 1044                           # the board card's bottom (and the insert card's)
 PANEL_MAX_SHARE = 0.52                  # a wide recording (16:9) never takes more than this share of the frame's width: the board keeps the rest
 PANEL_SQUARE_SHARE = 0.57               # a portrait or square recording (aspect <= 1) may take this much, so that a 1:1 recording runs the whole height (1080 x 1080 = 56 %)
-BOARD_EDGE = 40                         # R416: the board card's margin on the frame's edge side (the panel took the other edge), and
+BOARD_EDGE = 40                         # R417: the board card's margin on the frame's edge side (the panel took the other edge), and
 SPLIT_GAP = 32                          # the gap between the panel and the board card: the board must keep the room it had when the panel floated (a card is laid out for ITS size)
 PANEL_MIN_SCALE = 0.5                   # the typed `panel_scale` (smaller panel) range: 0.5 .. 1.0 of the biggest panel that fits
-CAPTION_H = 156                         # (R416: captions overlay the picture and reserve NO space; this is only the height of the caption box, two lines of 36-unit type)
+CAPTION_H = 156                         # (R417: captions overlay the picture and reserve NO space; this is only the height of the caption box, two lines of 36-unit type)
 CAPTION_BOTTOM = H_D - 50               # the baseline of the caption box: the lower third of the frame, 50 design units (4.6 %) above the edge, inside the platform safe area
 CORNER = 30
 SHADOW = (26, 0.30, 14)                 # blur radius, opacity, y offset (design units)
@@ -140,7 +140,7 @@ def clean_scale(v: Any) -> float:
 
 def geometry(side: str, captions: bool, look: str = DEFAULT_LOOK, src_aspect: float = 9.0 / 16.0, panel_scale: float = 1.0) -> Dict[str, Any]:
     """Where everything sits, in design units: {panel, board, headline, captions, side}. `side` is the recording's: "left" or "right".
-    R416: the panel is ANCHORED to the frame: its bottom edge is the frame's bottom edge and its outer side is the frame's side edge (no margin, no floating card, no rounded corner, no shadow), and it runs the
+    R417: the panel is ANCHORED to the frame: its bottom edge is the frame's bottom edge and its outer side is the frame's side edge (no margin, no floating card, no rounded corner, no shadow), and it runs the
     frame's WHOLE height (top edge to bottom edge) whenever the recording's own shape allows: a 9:16 recording is 608 x 1080, a 1:1 one 1080 x 1080. A wide recording (16:9) is at most PANEL_MAX_SHARE of the
     frame's width and sits on the bottom edge, the board keeping the rest. The panel has the recording's OWN shape (`src_aspect` = width / height, the whole picture, no crop, no face), times `panel_scale`.
     Captions reserve NO space: they overlay the picture, in the panel's column, in the lower third (`captions` only says whether the plan has any). The board card is ALL the rest: from the panel to the
@@ -538,7 +538,7 @@ class BoardFrame(Frame):
 
 
 class _SplitCaptions(Frame):
-    """The 16:9 frame whose caption zone is the panel's column, OVER the picture in the lower third (R416; the side is set by the subclass `caption_frame` makes)."""
+    """The 16:9 frame whose caption zone is the panel's column, OVER the picture in the lower third (R417; the side is set by the subclass `caption_frame` makes)."""
     px: int = 0
     pw: int = 0
     bottom: int = CAPTION_BOTTOM
@@ -642,7 +642,7 @@ def _static_layer(sv: Dict[str, Any], size: Tuple[int, int]) -> np.ndarray:
         m = m.filter(ImageFilter.GaussianBlur(blur * s))
         base.paste(Image.new("RGB", (W, H), tuple(look["shadow"])), (0, 0), m)
 
-    # R416: the recording panel is flush with the frame's edges (and a cut-out person stands straight on the ground, R360): no card and no shadow under it; the board's own card keeps its
+    # R417: the recording panel is flush with the frame's edges (and a cut-out person stands straight on the ground, R360): no card and no shadow under it; the board's own card keeps its
     shadow(geo["board"])
     # the headline: the person's own words, left aligned in the band above both cards, two lines at most, with a short rule under it
     hl, ss = geo["headline"], 2
@@ -831,7 +831,7 @@ def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp
 def segment_graph(props: Dict[str, Any], crop: Dict[str, Any], panel_xy: Tuple[int, int, int, int], *, seconds: float, fade_at: Optional[float], tags: Dict[str, str], fps: int = 30,
                   anim: Optional[PanelAnim] = None, t0: float = 0.0, inserts: Sequence[Dict[str, Any]] = (), matte: Optional[Dict[str, Any]] = None,
                   anchor: Optional[str] = None, caps: Optional[Tuple[int, int, int, int]] = None) -> str:
-    """The whole graph of a split chunk, ending in `[v]`. R416: `anchor` ("left" | "right", the panel's side) keeps the breathing card on the frame's bottom edge and its outer side edge (it never floats); None centres it
+    """The whole graph of a split chunk, ending in `[v]`. R417: `anchor` ("left" | "right", the panel's side) keeps the breathing card on the frame's bottom edge and its outer side edge (it never floats); None centres it
     on its place as before. `caps` = (W, H, y, band_h) in output pixels: input 1 is then the STACKED frames of `layer_frames(stacked=True)` (the frame, then the caption band as RGB, then its alpha) and the
     band is laid over the finished picture at row y, so the captions overlay the recording. Inputs: 0 the original, 1 the raw RGB frames of everything but the recording, 2 the panel's corner mask, and (R344, only with `matte`) 3 the person's alpha
     video: then the panel is the person cut out (no rounded card), its alpha is that mask, over the board's ground."""
@@ -855,7 +855,7 @@ def segment_graph(props: Dict[str, Any], crop: Dict[str, Any], panel_xy: Tuple[i
     if anim and anim.zoom > 0:   # R354: the whole card (picture and rounded corners) breathes a little, centred on its place; nothing inside it is cropped
         sc = anim.expr(t0)
         g.append(f"[pan0]scale=w='trunc({pw}*{sc}/2)*2':h='trunc({ph}*{sc}/2)*2':eval=frame:flags=bicubic[pan]")
-        ox = f"'{px}+({pw}-overlay_w)/2'" if anchor not in ("left", "right") else (f"{px}" if anchor == "left" else f"'{px + pw}-overlay_w'")   # R416: anchored to the frame's side edge ...
+        ox = f"'{px}+({pw}-overlay_w)/2'" if anchor not in ("left", "right") else (f"{px}" if anchor == "left" else f"'{px + pw}-overlay_w'")   # R417: anchored to the frame's side edge ...
         oy = f"'{py}+({ph}-overlay_h)/2'" if anchor not in ("left", "right") else f"'{py + ph}-overlay_h'"                                       # ... and its bottom edge
         g.append(f"[base][pan]overlay=x={ox}:y={oy}:format=yuv420:eof_action=pass[ov]")
     else:
@@ -899,7 +899,7 @@ def panel_factor_expr(inserts: Sequence[Dict[str, Any]], t0: float) -> str:
 
 
 def caption_strip(ct: Dict[str, Any], size: Tuple[int, int], f0: int, draft: bool) -> Any:
-    """R416: the caption strip of a split chunk (None when the plan has no captions): the band of the panel's column, in the lower third, drawn by the engine's own caption drawer."""
+    """R417: the caption strip of a split chunk (None when the plan has no captions): the band of the panel's column, in the lower third, drawn by the engine's own caption drawer."""
     from . import recording_render as rr
 
     sv = ct["split"]
@@ -914,7 +914,7 @@ def caption_strip(ct: Dict[str, Any], size: Tuple[int, int], f0: int, draft: boo
 
 def layer_frames(ct: Dict[str, Any], size: Tuple[int, int], f0: int, f1: int, draft: bool, *, stacked: bool = False) -> Iterator[bytes]:
     """The raw RGB frames of everything that is not the recording for frames [f0, f1) of the chunk: the static layer and the board card (rounded).
-    The captions go ABOVE the recording (R416: they overlay the picture), which ffmpeg lays on the frame, so they cannot be part of the frame: with `stacked` each yielded frame is the W x H frame followed by
+    The captions go ABOVE the recording (R417: they overlay the picture), which ffmpeg lays on the frame, so they cannot be part of the frame: with `stacked` each yielded frame is the W x H frame followed by
     the caption band as W x band_h RGB rows and then its alpha as W x band_h grey-as-RGB rows (nothing but the frame when the plan has no captions); without it (a caller that composes the recording
     itself, scripts/neon_look_stills.py) the band is blended into the frame, as before."""
     from . import recording_render as rr
@@ -989,7 +989,7 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
     sv = ct["split"]
     s = size[0] / float(W_D)
     px, py, pw, ph = Region.of(sv["geo"]["panel"]).scaled(s)
-    py = size[1] - ph                                           # R416: flush with the frame's bottom edge at EVERY output size (the even-pixel rounding of a scaled region must not leave a row of ground under it) ...
+    py = size[1] - ph                                           # R417: flush with the frame's bottom edge at EVERY output size (the even-pixel rounding of a scaled region must not leave a row of ground under it) ...
     px = size[0] - pw if sv["geo"].get("side") == "right" else 0   # ... and with its outer side edge
     crop = sv["panels"].get(sc["props"]["src"]) or {"mode": "fit"}
     fade_at = None
@@ -1001,8 +1001,8 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
     enc = media.encode_settings(size[0], size[1], draft)
     with tempfile.TemporaryDirectory() as tmp:
         mask = os.path.join(tmp, "mask.png")
-        mask_png(mask, pw, ph, 0)   # R416: the panel is flush with the frame's edges: square corners
-        strip = caption_strip(ct, size, f0, draft)   # R416: the captions go over the picture, in a band laid on top by the graph
+        mask_png(mask, pw, ph, 0)   # R417: the panel is flush with the frame's edges: square corners
+        strip = caption_strip(ct, size, f0, draft)   # R417: the captions go over the picture, in a band laid on top by the graph
         matte = matte_for(sv, source, float(props["src_start"]), n / float(fps), tmp, crop)   # R344: this chunk's own span of the person's alpha (None = off, or it could not be made: the plain panel)
         from . import soften   # R392: "Soften skin": a softened copy of this span of the recording replaces the original as the picture's source (fail-soft: the plain recording)
         sof = soften.prepare(ct, props, source, n, fps, tmp, matte["path"] if matte and not (crop and crop.get("box")) else None, draft, crop)   # (the matte is the person's own shape; a padding-cropped mask has the content's shape: skin blobs then)

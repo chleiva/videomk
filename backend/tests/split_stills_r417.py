@@ -1,4 +1,4 @@
-"""R416 helper: local stills of the recording layouts from an INVENTED clip (no person, no model, no network, USD 0).
+"""R417 helper: local stills of the recording layouts from an INVENTED clip (no person, no model, no network, USD 0).
 
 `make_clip(path, w, h)` draws a flat sky-blue clip with a white "shirt" block at the bottom edge, a skin-coloured square "head", a red frame line on its four edges (so the tests can find the picture's edges in the render) and a
 moving square. `still(...)` plans a recording of the invented bread transcript (tests/fixtures/edit_director), renders ONE chunk with the engine's own `render_chunk` in draft size and returns one frame as an RGB array.

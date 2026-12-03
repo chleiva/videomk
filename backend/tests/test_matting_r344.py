@@ -282,9 +282,10 @@ def test_the_green_screen_person_stands_on_black_in_a_real_render(clips, tmp_pat
     # no crop: the panel keeps the source's own shape (270 x 480)
     assert abs(pw / ph - 270 / 480) < 0.02
     # the ground around the panel is black in a cut-out video (the lightboard look), not paper
-    ground = _still(ok, 0.8, "16:16:2:2")
+    gx = 1280 - 18   # R417: the panel is flush with the left edge: the ground is read at the top right corner (above the board card, beside the headline column)
+    ground = _still(ok, 0.8, f"16:16:{gx}:2")
     assert ground.max() < 12
-    assert _still(oo, 0.8, "16:16:2:2").min() > 150
+    assert _still(oo, 0.8, f"16:16:{gx}:2").min() > 150
 
 
 @needs_litert
