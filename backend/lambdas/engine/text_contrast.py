@@ -281,7 +281,7 @@ def avoid_rects(cv: Any, fr: Any, captions: bool, props: Dict[str, Any]) -> List
                 out.append(lay["rect"])
         ch = ov.get("ch")
         if isinstance(ch, dict):
-            lay = overlays.layout_chapter(mb, mr, fr, captions, str(ch.get("k") or ""), str(ch.get("t") or ""), str(ch.get("v") or "plate"))
+            lay = overlays.layout_chapter(mb, mr, fr, captions, str(ch.get("k") or ""), str(ch.get("t") or ""), str(ch.get("v") or "plate"), str(ch.get("side") or ""))
             if lay:
                 out.append(lay["rect"])
     return out

@@ -149,7 +149,7 @@ def _lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str
     return out
 
 
-def layout_chapter(measure_b, measure_r, fr: Frame, captions: bool, kicker: str, title: str, variant: str = "plate") -> Optional[Dict[str, Any]]:
+def layout_chapter(measure_b, measure_r, fr: Frame, captions: bool, kicker: str, title: str, variant: str = "plate", side: str = "") -> Optional[Dict[str, Any]]:
     """The chapter header: {rect, kicker, title lines}. Plate (editorial): top left, at most half the width (landscape); full (documentary): wide, large type; sticker (social): a centred chip near the top."""
     title = " ".join(str(title or "").split())
     kicker = " ".join(str(kicker or "").split())
@@ -192,7 +192,7 @@ def layout_chapter(measure_b, measure_r, fr: Frame, captions: bool, kicker: str,
         h += (8.0 if kk else 0.0) + res.height
         wmax = max(wmax, res.width)
     w = min(max_w, lead + bar + gap + wmax + pad)
-    x = x0
+    x = x1 - w if side == "r" else x0   # R440 (D9): a map scene draws its own title chip at the top left: its chapter header sits at the top right
     y = y0 + (_w(fr, 18.0, 28.0) if not full else _w(fr, 36.0, 48.0))
     out.update({"rect": (x, y, x + w, y + h), "kicker": kk, "title": res, "pad": pad, "bar": bar, "gap": gap, "lead": lead, "tx": x + lead + bar + gap, "ty": y + pad})
     return out
@@ -346,7 +346,7 @@ def paint_over(cv: Canvas, ov: Dict[str, Any], lt: float, dur: float, th: Theme,
             _draw_lower_third(cv, lay, th, lt, dur, calm, float(lt_ov.get("t0") or 0.6))
     ch = ov.get("ch")
     if isinstance(ch, dict):
-        lay = layout_chapter(mb, mr, fr, cap, str(ch.get("k") or ""), str(ch.get("t") or ""), str(ch.get("v") or "plate"))
+        lay = layout_chapter(mb, mr, fr, cap, str(ch.get("k") or ""), str(ch.get("t") or ""), str(ch.get("v") or "plate"), str(ch.get("side") or ""))
         if lay:
             _draw_chapter(cv, lay, th, lt, dur, calm, float(ch.get("s") or 2.6))
 
@@ -507,7 +507,7 @@ def problems(ov: Dict[str, Any], props: Dict[str, Any], cv_measure_b, cv_measure
                         out.append("lower third contrast")
     ch = ov.get("ch")
     if isinstance(ch, dict):
-        lay = layout_chapter(cv_measure_b, cv_measure_r, fr, captions, str(ch.get("k") or ""), str(ch.get("t") or ""), str(ch.get("v") or "plate"))
+        lay = layout_chapter(cv_measure_b, cv_measure_r, fr, captions, str(ch.get("k") or ""), str(ch.get("t") or ""), str(ch.get("v") or "plate"), str(ch.get("side") or ""))
         if lay:
             check("chapter", lay["rect"])
     if ov.get("panel"):

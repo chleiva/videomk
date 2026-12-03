@@ -198,6 +198,8 @@ def build_timeline(
                     props["credit"] = info["credit"]
                 if info.get("pic_kind"):   # R430: an illustration, a diagram, a map or a drawing: never a backdrop under another scene (engine/backdrop_plan.py)
                     props["pic_kind"] = info["pic_kind"]
+                if info.get("pic_meta"):   # R440 (D7): what the picture says about itself, for the label of its lower third (engine/style_plan.py)
+                    props["pic_meta"] = info["pic_meta"]
             else:  # scout found nothing usable: degrade to a clean title card instead of a hole
                 stype, props = "title", {"title": props.get("alt") or props.get("image_query", ""), "subtitle": ""}
         if stype in ("image", "clip", "gallery") and beat["scene"]["props"].get("locator"):   # R425 (maps v2): the locator inset of a picture scene survives the rebuilds above (absent: nothing is added)
@@ -254,7 +256,7 @@ def build_timeline(
     if ai_knobs.on("flow_v2_on"):   # R431 (docs/FLOW_V2_R431.md): every diagram scene of a chain, star or loop is drawn as a journey, ribbon, staircase, hub or loop, story cards or glass chips (engine/flow_plan.py marks them, engine/scenes/flow_v2.py draws); knob off: nothing here runs
         from . import flow_plan
 
-        flow_rec = flow_plan.assign(scenes, orig_plan, loops=_dark_loops())
+        flow_rec = flow_plan.assign(scenes, orig_plan, loops=_dark_loops(), spread=ai_knobs.on("sourcing_v2_on"))
     dyn_grid = None
     if plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion"):   # R341 (dynamic motion style): the beat grid, and the cuts between silent scenes snapped onto it (video length unchanged)
         from . import dynamic_kit
@@ -332,7 +334,8 @@ def beat_info_from_plan(plan: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []
     for b in plan["beats"]:
         m = b.get("media") or {}
-        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {})})
+        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {}),
+                    **({"pic_meta": str((m.get("ledger") or {}).get("title") or "")[:120]} if m.get("asset") and (m.get("ledger") or {}).get("title") and ai_knobs.on("sourcing_v2_on") else {})})   # R440: the photograph's own title, read by the lower third (a label never names more than it)
     return out
 
 

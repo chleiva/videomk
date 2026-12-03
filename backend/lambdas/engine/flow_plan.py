@@ -21,7 +21,7 @@ def style_of(plan: Dict[str, Any]) -> str:
     return st if st in STYLES else DEFAULT_STYLE
 
 
-def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], loops: Optional[Sequence[Any]] = None) -> Dict[str, Any]:
+def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], loops: Optional[Sequence[Any]] = None, spread: bool = False) -> Dict[str, Any]:
     """Write `props.flow_v2` on every diagram scene that has a variant; -> {"style", "scenes": n, "calm": bool, "backdrops": n, "kinds": {topology: n}} (counts; {} scenes = 0 when nothing applies)."""
     from . import backdrop_plan
 
@@ -50,6 +50,6 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], loops: Optional[S
         rec["scenes"] += 1
         rec["kinds"][feat["topology"]] = rec["kinds"].get(feat["topology"], 0) + 1
     if want_bd:
-        got = backdrop_plan.assign(scenes, plan, all_text=False, loops=loops)
+        got = backdrop_plan.assign(scenes, plan, all_text=False, loops=loops, spread=spread)   # R440: with `spread` (the knob sourcing_v2_on) the R430 reuse policy covers the flow backdrop too
         rec["backdrops"] = int(got.get("assigned", 0))
     return rec

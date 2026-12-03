@@ -16,6 +16,8 @@ Only the footage look with the paper board (engine/backdrop_plan.applies): a whi
 """
 from typing import Any, Dict, List, Optional, Sequence
 
+from common import ai_knobs
+
 from . import visual_style
 
 LIST_TYPES = frozenset({"bullets", "checklist", "ranking", "steps", "versus"})
@@ -104,6 +106,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
     if not backdrop_plan.applies(plan):
         return {**stats, "style": ""}
     lang = str(plan.get("language") or "en")[:2].lower()
+    v2 = ai_knobs.on("sourcing_v2_on")   # R440: the picture notices and the chapter header on a map (a plan made without the knob is drawn as before)
+    header_types = HEADER_TYPES | {"map"} if v2 else HEADER_TYPES
     calm = bool(plan.get("reduced_motion"))
     starts = _chapter_starts(scenes, plan)
     last_lt = -1e9
@@ -142,14 +146,24 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
         elif typ in PICTURE_TYPES and not props.get("word") and not own:
             lab = label_of(props, int(pre["label_words"]))
             start = float(sc.get("start") or 0.0)
-            if lab and dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"]):
+            illus = props.get("pic_kind") == "illustrative"
+            note = ""
+            if v2:
+                from . import qa_defects_r440 as qd
+                note = qd.illustrative_text(lang) if illus else ""
+                meta = str(props.get("pic_meta") or "")
+                if meta and lab and qd.label_conflict(lab, meta, illus):   # R440 (D7): the label names a period or people the photograph's own title does not ("Han Great Wall" on a Ming wall): the photograph's own caption, else the neutral notice
+                    lab = qd.real_caption(meta, int(pre["label_words"])) or note
+                if illus and not lab:
+                    lab = note
+            if lab and ((v2 and illus and dur >= 2.0) or (dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"]))):   # R440 (D2): the notice of an illustration is never held back by the gap between two lower thirds
                 ov["lt"] = {"v": pre["lower_third"], "a": lab, **({"b": second_line(props)} if second_line(props) else {}), "t0": 0.7}
-                if props.get("pic_kind") == "illustrative" and lang == "en" and "b" not in ov["lt"]:   # R430: a picture that only illustrates the kind of thing (not the place or period) says so
-                    ov["lt"]["b"] = "Illustrative image"
+                if illus and "b" not in ov["lt"] and (v2 or lang == "en") and lab != (note or "Illustrative image"):   # R430: a picture that only illustrates the kind of thing (not the place or period) says so (R440: in the video's language)
+                    ov["lt"]["b"] = note or "Illustrative image"
                 stats["lt"] += 1
                 last_lt = start
-        if pending and i > 0 and typ in HEADER_TYPES and dur >= MIN_CH_S and "title" not in ov and "panel" not in ov and not own:
-            ov["ch"] = {"v": pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"])}
+        if pending and i > 0 and typ in header_types and dur >= MIN_CH_S and "title" not in ov and "panel" not in ov and not own:
+            ov["ch"] = {"v": pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"]), **({"side": "r"} if typ == "map" else {})}
             stats["ch"] += 1
             ov.pop("kicker", None)
             pending = None
