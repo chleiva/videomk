@@ -5,6 +5,7 @@ import { apiGateway } from "./config";
 import { currentLocaleHeaders, t, translate } from "./i18n";
 import type { Locale } from "./i18n";
 
+/** The scene types the web edits as forms. The server sends about 40 (see sceneKinds.ts): a Beat's scene type is any string, `SceneType` is only what `emptyScene` can make. */
 export type SceneType = "title" | "bullets" | "diagram" | "chart" | "timeline" | "stat" | "quote" | "image";
 export const SCENE_TYPES: SceneType[] = ["title", "bullets", "diagram", "chart", "timeline", "stat", "quote", "image"];
 
@@ -19,10 +20,16 @@ export interface Candidate {
   height: number;
 }
 
+/** R260: the pictures of one scene in the PUBLISHED video (`small` for lists, `large` for the stage) and where the scene sits in it. */
+export interface ScenePoster { small?: string | null; large?: string | null; t0?: number | null; t1?: number | null; w?: number | null; h?: number | null }
+
 export interface Beat {
   id: string;
   narration: string;
-  scene: { type: SceneType; props: Record<string, any> };
+  scene: { type: SceneType | string; props: Record<string, any> };
+  silent?: boolean; // a silent pause: no words, the picture stays `hold` seconds
+  hold?: number | null;
+  poster?: ScenePoster | null;
   chapter?: string | null;
   pick?: string | null;
   duration?: number | null;
@@ -90,10 +97,11 @@ export interface PlanView {
   mood: string;
   voice: string;
   beats: Beat[];
+  frame?: { aspect?: string | null; resolution?: string | null; width?: number | null; height?: number | null } | null;
   final: { url: string | null; rev?: number | null };
   preview: { url: string | null; rev?: number | null };
   limits: { max_beats: number; min_words: number; max_words: number };
-  scene_types: SceneType[];
+  scene_types: string[];
 }
 
 export type Op = Record<string, any>;
@@ -137,6 +145,36 @@ export function stable(v: unknown): string {
 
 export const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
+/** A silent pause (the server's `silent` flag and no words): nothing is said, so the min and max word rules do not apply. */
+export const isSilentPause = (b: Pick<Beat, "silent" | "narration">): boolean => !!b.silent && !b.narration.trim();
+
+/** D4: the video's shape as width / height from the server's `frame` ("9:16", "16:9", "1:1", "4:5", or width and height); 16:9 when it is not known. */
+export function frameRatio(frame: PlanView["frame"] | undefined): number {
+  const fallback = 16 / 9;
+  if (!frame) return fallback;
+  const m = /^\s*(\d+(?:\.\d+)?)\s*[:x/]\s*(\d+(?:\.\d+)?)\s*$/.exec(String(frame.aspect ?? ""));
+  if (m && Number(m[1]) > 0 && Number(m[2]) > 0) return Number(m[1]) / Number(m[2]);
+  if (frame.width && frame.height && frame.width > 0 && frame.height > 0) return frame.width / frame.height;
+  return fallback;
+}
+
+export type VideoTab = "preview" | "final";
+
+/** D3: which video the stage plays. The Draft tab counts only when there is a draft; with none, the stage plays the published video AND the Published tab is the selected one (never a selected, disabled Draft that plays something else). */
+export function stageVideo(tab: VideoTab, plan: Pick<PlanView, "preview" | "final">): { tab: VideoTab; url: string | null; hasDraft: boolean } {
+  const hasDraft = !!plan.preview.url;
+  const eff: VideoTab = tab === "preview" && hasDraft ? "preview" : "final";
+  return { tab: eff, url: eff === "preview" ? plan.preview.url : plan.final.url, hasDraft };
+}
+
+/** D4: the first frame of the stage, so it is never white. Published video: the selected scene's picture (or the first scene that has one). Draft video: only the picture of a scene that was not edited (an edited scene's published picture would show the old look). */
+export function stagePoster(beats: Beat[], selId: string | null, tab: VideoTab, edited: (b: Beat) => boolean): string | null {
+  const pic = (b: Beat | undefined) => (b && b.poster ? b.poster.large || b.poster.small || null : null);
+  const sel = beats.find((b) => b.id === selId);
+  if (tab === "final") return pic(sel) || pic(beats.find((b) => !!pic(b)));
+  return sel && !edited(sel) && !sel.stale ? pic(sel) : null;
+}
+
 export function emptyScene(type: SceneType, narration = ""): Beat["scene"] {
   const first = narration.trim().split(/\s+/).slice(0, 6).join(" ");
   switch (type) {
@@ -156,8 +194,10 @@ export function validateBeat(b: Beat, limits: { min_words: number; max_words: nu
   const errs: string[] = [];
   const tr = (key: string, params?: Record<string, string | number>) => translate(key, locale, params);
   const n = wordCount(b.narration);
-  if (n < limits.min_words) errs.push(tr("val.narr_min", { min: limits.min_words }));
-  if (n > limits.max_words) errs.push(tr("val.narr_max", { max: limits.max_words }));
+  if (!isSilentPause(b)) {   // D6: a silent pause has no words by design, so the word rules are for spoken scenes only
+    if (n < limits.min_words) errs.push(tr("val.narr_min", { min: limits.min_words }));
+    if (n > limits.max_words) errs.push(tr("val.narr_max", { max: limits.max_words }));
+  }
   const p = b.scene.props;
   const filled = (a: any) => (Array.isArray(a) ? a.filter((x) => String(x).trim()).length : 0);
   switch (b.scene.type) {

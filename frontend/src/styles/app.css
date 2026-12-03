@@ -152,7 +152,24 @@ a.srow:hover, button.srow:hover { background: var(--surface-2); }
 .add-end { margin-top: var(--space-2); border-style: dashed; }
 .editor-preview { display: flex; flex-direction: column; gap: var(--space-3); }
 .editor-video { position: relative; display: flex; justify-content: center; }
-.editor-video .player { width: 100%; }
+/* R429 W0 (D4): the stage takes the video's own shape (--ar from the server's frame): a 9:16 video is a tall, narrow box, not a thin strip in a wide black pane. The running-edit overlay is inside it so it covers the video, not the empty sides. */
+.editor-stage { position: relative; width: min(100%, calc(72dvh * var(--ar, 1.7778))); }
+.editor-stage .player { width: 100%; }
+.editor-stage > .watch-state { aspect-ratio: var(--ar, 1.7778); display: flex; align-items: center; justify-content: center; border-radius: var(--radius-video); background: var(--surface-2); }
+.scene-readonly { margin: var(--space-1) 0 0; }
+/* R429 W0 (D2): one picture option. A reserved 16:9 box, a quiet skeleton while loading, a labelled tile when it cannot be shown; the credit line is always there. Never alt text. */
+.pic-tile { display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-align: left; border-radius: var(--radius-card); border: 1px solid var(--outline); background: var(--surface-2); color: var(--text); }
+.pic-tile:hover { border-color: var(--text-tertiary); }
+.pic-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pic-tile.is-on { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.pic-box { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-3); }
+.pic-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; color: transparent; font-size: 0; transition: opacity var(--dur-select) var(--ease); }
+.pic-img[data-loaded="true"] { opacity: 1; }
+.pic-skeleton { position: absolute; inset: 0; background: linear-gradient(100deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); background-size: 200% 100%; animation: vmk-shimmer var(--dur-shimmer) linear infinite; }
+.pic-missing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); padding: var(--space-2); text-align: center; font-size: var(--fs-footnote); line-height: 1.3; color: var(--text-secondary); }
+.pic-credit { display: block; min-height: 2.5rem; padding: var(--space-1) var(--space-2); font-size: var(--fs-footnote); line-height: 1.35; color: var(--text-secondary); overflow-wrap: anywhere; }
+@keyframes vmk-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .pic-skeleton { animation: none; } .pic-img { transition: none; } }
 .editor-rendering { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-3); border-radius: var(--radius-video); background: var(--overlay); color: var(--on-making); font-weight: 600; padding: var(--space-4); }
 .editor-rendering-box { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; max-width: 28rem; }
 .editor-rendering-title { display: inline-flex; align-items: center; gap: var(--space-3); font-size: 1.1em; }
