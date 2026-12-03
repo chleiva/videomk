@@ -159,7 +159,7 @@ def kinetic_sanitize(props: Props) -> Props:
 def _kinetic_layout(words: Tuple[str, ...], flags: Tuple[bool, ...], ss: int, max_h: int, max_w: int = 1560, start: int = 136):
     """Largest size at which the sentence fits; returns (size, lines, total_h) with lines = [(line_h, [(word index, x, width, font size)])], x centred on 0.
     Keyed by the frame's width and starting size too (the same sentence lays out differently in each shape)."""
-    for size in range(start, 44, -4):
+    for size in list(range(start, 44, -4)) + list(range(44, 17, -2)):   # R408: below 44 only when a word is still wider than the frame (engine/text_fit.py: width is never let to overflow)
         base = load_font("bold", int(size * ss))
         space = base.getlength(" ") / ss
         lines: List[Tuple[float, List[Tuple[int, float, float, float]]]] = []
@@ -182,9 +182,9 @@ def _kinetic_layout(words: Tuple[str, ...], flags: Tuple[bool, ...], ss: int, ma
             lh = max(it[3] for it in items) * 1.2
             out.append((lh, [(i, ox - lw / 2, ww, fs) for i, ox, ww, fs in items]))
             total += lh
-        if total <= max_h and all(it[2] <= max_w for _, items in lines for it in items):   # (a word wider than the frame forces a smaller size)
+        if (total <= max_h or size <= 44) and all(it[2] <= max_w for _, items in lines for it in items):   # (a word wider than the frame forces a smaller size)
             return size, out, total
-    return 44, out, total
+    return 18, out, total
 
 
 def kinetic_cues(props: Props, dur: float) -> List[float]:

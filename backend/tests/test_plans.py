@@ -417,7 +417,7 @@ def test_pro_may_remove_the_mark_but_own_logo_is_max(launcher, plans_on):
     assert launch(launcher, target_minutes=1, watermark={"mode": "videomk", "style": "mark"})["statusCode"] == 202 and started(launcher)["watermark"]["style"] == "mark"
     r = launch(launcher, target_minutes=1, watermark={"mode": "custom"})
     assert r["statusCode"] == 403 and body_of(r)["code"] == "watermark_premium" and body_of(r)["requires_plan"] == "max"
-    give_plan(USER, "max")
+    give_plan(USER, "max", source="web")   # a paying Max (an admin-written Max is the owner's tester account: always the name, tests/test_watermark_r408.py)
     assert launch(launcher, target_minutes=1, watermark={"mode": "custom"})["statusCode"] == 202 and started(launcher)["watermark"]["mode"] == "custom"
 
 
@@ -432,7 +432,7 @@ def test_the_storage_flag_no_longer_gives_the_logo_but_the_admin_override_and_te
     assert launch(launcher, target_minutes=0.5, watermark={"mode": "custom"})["statusCode"] == 202
     flags.put_item(Item={"user_id": OTHER, "unlimited": True})                               # a staff account: the rights of Max
     wr = store.rights(OTHER)
-    assert wr["plan"] == "max" and wr["premium"] and not wr["forced"]
+    assert wr["plan"] == "max" and wr["premium"] and wr["forced"] and wr["test"]   # R408: a staff / test account always carries the VideoMK name (the rights of Max otherwise)
     put_logo(plans_on, OTHER)
     assert launch(launcher, user=OTHER, target_minutes=12, watermark={"mode": "custom"}, platform=None)["statusCode"] == 202    # 12 minutes, from the web, never charged
     assert plans_on.ddb.Table("Videos").get_item(Key={"video_id": started(launcher)["video_id"]})["Item"]["plan"] == "test"
