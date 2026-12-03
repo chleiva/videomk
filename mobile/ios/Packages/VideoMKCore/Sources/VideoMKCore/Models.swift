@@ -319,9 +319,33 @@ public struct WalletInfo: Sendable, Equatable, Decodable {
     public func canAfford(_ credits: Int) -> Bool { unlimited || balance >= credits }
 }
 
+/// R407: the longest request text is ONE runtime number, `capabilities.prompt_max_chars` (2,000 to 50,000); the built-in 10,000 is only the fallback of an older server.
+/// `paste_to_file_chars` (default 5,000) is the paste length over which the text becomes an attached file.
+public enum PromptLimits {
+    public static let fallbackMax = 10_000
+    public static let fallbackPaste = 5_000
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var _max = fallbackMax
+    nonisolated(unsafe) private static var _paste = fallbackPaste
+    /// Tests: `PromptLimits.$override.withValue((max: 3_000, paste: 1_000)) { ... }` runs a block with other limits without touching the shared numbers (parallel-safe).
+    @TaskLocal public static var override: (max: Int, paste: Int)?
+    public static var max: Int { override?.max ?? lock.withLock { _max } }
+    public static var paste: Int { override?.paste ?? lock.withLock { _paste } }
+    /// An absent or unusable number is the fallback (never smaller than 2,000, never above 50,000; the paste threshold stays below the prompt limit).
+    public static func resolve(max m: Int?, paste p: Int?) -> (max: Int, paste: Int) {
+        let mx = m.map { Swift.min(50_000, Swift.max(2_000, $0)) } ?? fallbackMax
+        return (mx, Swift.min(p.map { Swift.max(1, $0) } ?? fallbackPaste, Swift.max(1, mx - 1)))
+    }
+    /// Follows the server's answer.
+    public static func follow(max m: Int?, paste p: Int?) {
+        let r = resolve(max: m, paste: p)
+        lock.withLock { _max = r.max; _paste = r.paste }
+    }
+}
+
 public enum Brief {
     public static let minLength = 10
-    public static let maxLength = 2000
+    public static var maxLength: Int { PromptLimits.max }
     /// Mirrors the server's whitespace collapse so the counter matches what is sent.
     public static func normalized(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     public static func isValid(_ text: String) -> Bool { (minLength...maxLength).contains(normalized(text).count) }

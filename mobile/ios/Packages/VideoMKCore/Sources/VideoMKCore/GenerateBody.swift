@@ -3,15 +3,16 @@ import Foundation
 /// The body of `POST /videos/generate` (pure, so it is unit-tested: LookAwareOptionsTests). It sends what the options hold; which options APPLY to the chosen look is decided
 /// before, by `OptionsRules.forRequest` (a hidden or ignored choice never gets here).
 public enum GenerateBody {
-    public static func fields(prompt: String, clientRequestID: String, options: CreateOptions, media: [String], mediaMeta: [String: PhotoMeta], libraryMedia: [String], libraryChoices: [String: LibraryChoice], brief: [String: String]?, deck: String?, sendMinutes: Bool, dictationIDs: [String], videoAssets: [String], priceToken: String? = nil) -> [String: Any] {
+    public static func fields(prompt: String, clientRequestID: String, options: CreateOptions, media: [String], mediaMeta: [String: PhotoMeta], libraryMedia: [String], libraryChoices: [String: LibraryChoice], brief: [String: String]?, deck: String?, sendMinutes: Bool, dictationIDs: [String], videoAssets: [String], priceToken: String? = nil, documents: [DocRef] = []) -> [String: Any] {
         var fields: [String: Any] = ["client_request_id": clientRequestID]
         // a presentation: the prompt is optional (who it is for) and the length is only sent when the person chose one (absent: the deck's own, charged exactly that)
         // a background wish is asked for in words: the server's own phrase goes at the end of the description (docs/CREATE_API.md "Looks"); OptionsRules.forRequest already left it out when
         // something of the person's own is attached
-        let wish = deck == nil && media.isEmpty && libraryMedia.isEmpty && videoAssets.isEmpty ? options.backgroundWish : nil
-        if deck == nil || Brief.isValid(prompt) { fields["prompt"] = String(Brief.normalized([prompt, wish].compactMap { $0 }.joined(separator: " ")).prefix(Brief.maxLength)) }
+        let wish = deck == nil && documents.isEmpty && media.isEmpty && libraryMedia.isEmpty && videoAssets.isEmpty ? options.backgroundWish : nil
+        if (deck == nil && documents.isEmpty) || Brief.isValid(prompt) { fields["prompt"] = String(Brief.normalized([prompt, wish].compactMap { $0 }.joined(separator: " ")).prefix(Brief.maxLength)) }
         if sendMinutes { fields["target_minutes"] = options.autoLength == true && deck == nil ? "auto" : options.minutes }   // R283: Auto is resolved by the server with the function the quote used; the price token below binds the number the person saw
         if let deck { fields["deck"] = deck }
+        if !documents.isEmpty { fields["documents"] = documents.map(\.json) }      // R408: the attached text: id, role and the person's mode (auto lets the server decide); the same field the quote and the review carry, so the price token binds
         if !media.isEmpty { fields["media"] = media }
         // photos and videos of My media: an id, or {id, start, sound} for a video whose 5 seconds and sound were chosen (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)
         if !libraryMedia.isEmpty {

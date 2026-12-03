@@ -68,6 +68,8 @@ public struct QuoteResult: Sendable, Equatable {
     /// Templates (R387): the server's notes about the template (`template.notes`) and its one suggestion (`template_suggestion`). nil when the answer has none.
     public let template: TemplateRules.Answer?
     public let templateSuggestion: TemplateRules.Suggestion?
+    /// R408: the server's reading of the attached document (role, mode, pages, credits); empty when none was sent.
+    public var documents: [QuoteDocument] = []
 
     public init(credits: Int, balance: Int? = nil, enough: Bool? = nil, unlimited: Bool = false, etaLowSeconds: Double? = nil, etaHighSeconds: Double? = nil, capacity: QuoteCapacity? = nil, limits: QuoteLimits? = nil,
                 allowed: Bool = true, issues: [QuoteIssue] = [], notReady: Int = 0, priceToken: String? = nil, creditScale: Int = 1, model: String? = nil, minutes: Double? = nil, auto: AutoQuote? = nil, template: TemplateRules.Answer? = nil, templateSuggestion: TemplateRules.Suggestion? = nil) {
@@ -92,10 +94,12 @@ public struct QuoteResult: Sendable, Equatable {
         }
         let eta = o["eta_seconds"] as? [String: Any]
         let token = (o["price_token"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let docs = QuoteDocument.parse(o["documents"])
         self.init(credits: credits, balance: Quote.int(o["balance"]), enough: o["enough"] as? Bool, unlimited: (o["unlimited"] as? Bool) ?? false, etaLowSeconds: Quote.num(eta?["low"]), etaHighSeconds: Quote.num(eta?["high"]),
                   capacity: cap, limits: lim, allowed: (o["allowed"] as? Bool) ?? issues.isEmpty, issues: issues, notReady: (((o["attachments"] as? [String: Any])?["not_ready"]) as? [Any])?.count ?? 0,
                   priceToken: token, creditScale: max(1, Quote.int(o["credit_scale"]) ?? 1), model: o["model"] as? String, minutes: Quote.num(o["minutes"]), auto: AutoQuote(json: o["auto"] as? [String: Any]),
                   template: TemplateRules.answer(o["template"]), templateSuggestion: TemplateRules.suggestion(o["template_suggestion"]))
+        self.documents = docs
     }
 }
 
@@ -143,6 +147,8 @@ public struct QuoteInputs: Sendable, Equatable {
     /// R283: ask for the Auto length (`target_minutes: "auto"`); `prompt` is the request text, which can name a length ("a 2 minute video"). `minutes` is then only the fallback shown until the answer is in.
     public var auto = false
     public var prompt: String?
+    /// R408: the attached document as the typed `documents` field (the server resolves its role and mode and prices its pages; the words steer the mode, so the prompt is sent with it).
+    public var documents: [DocRef] = []
     /// R333: `cold_open: true` only when the toggle is on.
     public var coldOpen = false
     /// R364: the person's cut-out (`key`, `person`) and split layout (`split`): sent in the quote body and in `credits_for` so the price and its token bind to the choice. nil = not chosen.
@@ -162,7 +168,8 @@ public struct QuoteInputs: Sendable, Equatable {
 
     public var json: [String: Any] {
         var o: [String: Any] = ["target_minutes": auto ? "auto" : (minutes.isFinite ? minutes : CreateOptions.defaultMinutes), "resolution": resolution]
-        if auto, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(1500)) }
+        if auto || !documents.isEmpty, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(documents.isEmpty ? 1500 : 10_000)) }
+        if !documents.isEmpty { o["documents"] = documents.map(\.json) }
         if let style { o["style"] = style }
         if coldOpen { o["cold_open"] = true }
         if let cutout { o["cutout"] = cutout }

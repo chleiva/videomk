@@ -77,7 +77,7 @@ private func touchedNames(_ b: [String: Any]) -> [String] { ((b["template"] as? 
         #expect(items().prefix(6).map(\.id) == ["lightboard", "family_trip", "slides", "explainer", "quick_tips", "promo"])
         #expect(get("lightboard").experimental && !get("slides").experimental)
         #expect(get("lightboard").slots[0].kind == "video_own" && get("lightboard").slots[0].required)
-        #expect(get("lightboard").changeable == ["sketch_style", "cutout"])
+        #expect(get("lightboard").changeable == ["sketch_style", "cutout", "music"], "R411: music is the last Change this row of every template")
         #expect(get("explainer").keywords.contains { $0.hasPrefix("pizarra") })       // both languages of the keywords are read
     }
 
@@ -119,7 +119,7 @@ private func touchedNames(_ b: [String: Any]) -> [String] { ((b["template"] as? 
         let b = generate(options(formFor("lightboard")))
         for k in governed("lightboard") { #expect(b[k] == nil, "\(k) must not be sent untouched") }
         let t = b["template"] as? [String: Any]
-        #expect(t?["id"] as? String == "lightboard" && t?["version"] as? Int == 1 && (t?["touched"] as? [String]) == [])
+        #expect(t?["id"] as? String == "lightboard" && t?["version"] as? Int == 2 && (t?["touched"] as? [String]) == [])
     }
 
     @Test func aTouchedSettingIsSentAsThePersonChoseAndNamedInTouched() {
@@ -168,7 +168,7 @@ private func touchedNames(_ b: [String: Any]) -> [String] { ((b["template"] as? 
         let f = formFor("lightboard")
         #expect(f.lookChoice.look == "whiteboard" && f.v2.ingredients == ["sketch"] && f.v2.sketchStyle == "neon")
         #expect(f.v2.split && f.v2.cutout == "person" && f.v2.polish && !f.v2.tighten)
-        #expect(f.aspect == "16:9" && f.captions && !f.v2.musicOff && f.template?.id == "lightboard" && f.template?.touched == [])
+        #expect(f.aspect == "16:9" && f.captions && f.v2.musicOff && f.template?.id == "lightboard" && f.template?.touched == [])
         let q = formFor("quick_tips")
         #expect(q.aspect == "9:16" && q.platform == "other" && q.lookChoice.look == "auto")
         // a template that does not set a look leaves the person's own
@@ -316,8 +316,8 @@ private func touchedNames(_ b: [String: Any]) -> [String] { ((b["template"] as? 
     // MARK: the scaffold, what is missing, slots
 
     @Test func theScaffoldFillsAnEmptyPromptNeverOverwritesWhatWasTypedAndIsRemovedOnlyWhileUntouched() {
-        let sc = get("explainer").scaffold
-        #expect(sc.contains("["))
+        let sc = "Explain [topic] clearly with simple drawings."      // R411: the shipped catalog has no brackets any more; the insert rules are the same for a scaffold that has some
+        #expect(get("explainer").scaffold.isEmpty == false && !get("explainer").scaffold.contains("["), "R411: plain, bracket-free scaffolds")
         #expect(TemplateRules.scaffoldInsert(text: "", scaffold: sc, previous: nil) == .init(text: sc, inserted: sc))
         #expect(TemplateRules.scaffoldInsert(text: "My own words", scaffold: sc, previous: nil) == .init(text: "My own words", inserted: nil))
         #expect(TemplateRules.scaffoldInsert(text: sc, scaffold: "other", previous: sc) == .init(text: "other", inserted: "other"))
@@ -325,8 +325,16 @@ private func touchedNames(_ b: [String: Any]) -> [String] { ((b["template"] as? 
         #expect(TemplateRules.scaffoldInsert(text: "x", scaffold: "", previous: nil) == .init(text: "x", inserted: nil))
     }
 
-    @Test func anUnreplacedPlaceholderOfTheScaffoldBlocksCreateABracketThePersonTypedNeverDoes() {
+    @Test func aBracketFreeScaffoldNeverBlocksCreate() {
         let item = get("explainer")
+        #expect(TemplateRules.placeholders(of: item.scaffold).isEmpty)
+        let blocked = TemplateRules.block(item, .init(photos: 0, videos: 0, total: 0, deck: false, text: item.scaffold))
+        if case .placeholder? = blocked { Issue.record("no brackets, no placeholder block") }
+    }
+
+    @Test func anUnreplacedPlaceholderOfTheScaffoldBlocksCreateABracketThePersonTypedNeverDoes() {
+        var item = get("explainer")
+        item.scaffold = "I explain [topic] to [audience]."      // R411: a bracket-free catalog never blocks; a scaffold that still has brackets does, until they are replaced
         let ph = TemplateRules.placeholders(of: item.scaffold)
         #expect(!ph.isEmpty)
         #expect(TemplateRules.block(item, .init(photos: 0, videos: 0, total: 0, deck: false, text: item.scaffold)) == .placeholder(ph[0]))
