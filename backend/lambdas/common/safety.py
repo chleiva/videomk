@@ -125,12 +125,16 @@ _SCREEN_RE = [(cat, re.compile(pat)) for cat, pat in _SCREEN]
 
 
 def screen(text: str) -> Optional[str]:
-    """The category id of an obviously harmful request, or None. Deterministic, English and Spanish; used only when the model check could not run."""
+    """The category id of an obviously harmful request, or None. Deterministic; used only when the model check could not run. The English and Spanish rules above run first and
+    decide alone when they hit (unchanged); only when they find nothing do the rules of the other seven languages run (R455, common/safety_screen_i18n.py: French, German, Italian,
+    Portuguese, Dutch, Polish, Finnish), answering in the same category order."""
     t = _norm(text or "")
     for cat, rx in _SCREEN_RE:
         if rx.search(t):
             return cat
-    return None
+    from common import safety_screen_i18n
+    hit = safety_screen_i18n.screen(text or "", order=[cat for cat, _ in _SCREEN])
+    return hit[0] if hit else None
 
 
 # ----------------------------------------------------------------------------- the record
