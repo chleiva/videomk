@@ -36,18 +36,13 @@ def sanitize(raw: Any) -> Optional[Dict[str, Any]]:
 
 
 # ----------------------------------------------------------------------------- where it sits
-_WM_FALLBACK = {"16:9": (1618, 993, 1898, 1058), "9:16": (38, 200, 319, 266), "1:1": (38, 38, 319, 104), "4:5": (38, 38, 319, 104)}
+_WM_RECTS = {"16:9": (1618, 993, 1898, 1058), "9:16": (38, 200, 319, 266), "1:1": (38, 38, 319, 104), "4:5": (38, 38, 319, 104)}
 
 
 def watermark_rect(fr) -> Rect:
-    """The rectangle of the forced VideoMK lockup (the widest case of the mark) for this frame: where it always sat (watermark_spec.layout, pinned by tests/test_watermark_r408.py)."""
-    try:
-        from ... import watermark_spec as ws
-        spec = {"mode": "videomk", "style": "lockup", "presence": "always", "end_card": True, "position": "auto", "size": "small", "opacity": ws.DEFAULT_OPACITY}
-        r = ws.layout(ws.parse(spec, strict=False), fr, None, True)["rect"]
-        return (float(r[0]), float(r[1]), float(r[2]), float(r[3]))
-    except Exception:   # noqa: BLE001 - the pinned numbers are the fallback
-        return tuple(float(v) for v in _WM_FALLBACK[fr.aspect])   # type: ignore[return-value]
+    """The rectangle of the forced VideoMK lockup (the widest case of the mark) for this frame: where it always sat. The numbers are pinned by tests/test_watermark_r408.py (the watermark is a final layer:
+    no engine module but the final stage reads its code, tests/test_watermark_decoupled.py), and this test also checks that these numbers are what the layout of the mark computes."""
+    return tuple(float(v) for v in _WM_RECTS[fr.aspect])   # type: ignore[return-value]
 
 
 def avoid_rects(fr) -> List[Rect]:

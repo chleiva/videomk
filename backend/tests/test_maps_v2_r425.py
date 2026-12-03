@@ -349,6 +349,9 @@ def test_the_inset_sits_in_a_corner_away_from_the_watermark_the_credit_and_the_c
         assert r[2] <= fr.W - 130
     # the pinned placement really is what watermark_spec computes (the test pins the numbers elsewhere too)
     assert tuple(round(v) for v in _locator.watermark_rect(fr)) == WATERMARK[aspect]
+    from engine import watermark_spec as ws
+    spec = {"mode": "videomk", "style": "lockup", "presence": "always", "end_card": True, "position": "auto", "size": "small", "opacity": ws.DEFAULT_OPACITY}
+    assert tuple(round(v) for v in ws.layout(ws.parse(spec, strict=False), fr, None, True)["rect"]) == WATERMARK[aspect]
     # captions off: the box is taller and the inset still keeps clear of the mark
     r2 = _locator.inset_rect(fr, tuple(float(x) for x in fr.box(False)))
     assert r2 is not None and not overlap(r2, WATERMARK[aspect], 20)
