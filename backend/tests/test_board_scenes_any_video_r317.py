@@ -337,7 +337,8 @@ def _saved(rel: str, recipe: str, scenes: bool = False):
 
 
 @pytest.mark.parametrize("rel,recipe", [(k, "whiteboard" if v[3] else "footage") for k, v in GOLDEN_MAIN.items() if isinstance(v, list)])
-def test_saved_plans_come_out_of_the_deterministic_steps_exactly_as_on_main(rel, recipe):
+def test_saved_plans_come_out_of_the_deterministic_steps_exactly_as_on_main(rel, recipe, monkeypatch):
+    monkeypatch.setenv("WB_LABEL_GUARD", "0")      # R417: the guard changes picks on purpose (fr_sea_salt: a river beside 'sels minéraux'); this test pins everything ELSE
     ai_knobs.set(None)
     assert _saved(rel, recipe) == GOLDEN_MAIN[rel]
     if recipe == "footage":   # a general plan in which no board was chosen is the same plan with the knob on

@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lambdas"))
 
 PARTITION = "drawmiss:"
-SOURCES = ("board", "card", "ondemand")
+SOURCES = ("board", "card", "ondemand", "pick")
 
 
 def library_hits(term: str) -> List[str]:
@@ -34,6 +34,7 @@ def library_hits(term: str) -> List[str]:
     from engine.whiteboard import library, retrieval
 
     found: List[str] = []
+    term = term.split("~")[0].strip()      # R417 'pick' terms are "<label> ~ <object>": the gap is the label
     oid = library.by_name(term)
     if oid:
         found.append(oid)

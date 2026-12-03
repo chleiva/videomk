@@ -25,6 +25,14 @@ from engine.whiteboard import score  # noqa: E402
 from tests.test_v3_director import env as v3_env, restore_research, run as run_director  # noqa: E402,F401  (autouse fixtures: the look flags on; the director run)
 
 HERE = os.path.dirname(__file__)
+
+
+@pytest.fixture(autouse=True)
+def _picks_as_recorded(monkeypatch):
+    """R417: these tests score and review the RECORDED boards (a label guard that turns a recorded river into a boxed label changes the item count they assert on): the picks are as they were."""
+    monkeypatch.setenv("WB_LABEL_GUARD", "0")
+
+
 PLANS = os.path.join(HERE, "fixtures", "whiteboard_plans")
 REVIEW_COST = os.path.join(PLANS, "review_cost_qa_2026-11-28.json")
 NAMES = ("p3_fr_sel", "p4_de_zins", "p5_it_mutuo", "p7_nl_batterij")

@@ -187,10 +187,14 @@ def score_plan(plan: Dict[str, Any], aspect: str = "16:9") -> List[Dict[str, Any
             free = whiteboard_policy.free_zones([beats[i]["scene"]["props"] for i in g])
 
             # A board one thing short of its count whose pictures and writing already cover 40 % or more says the same thing twice: it passes (round 2)
-            accepted = len(solid) == need - 1 and rep["coverage"] >= COUNT_PASS_COVERAGE
+            # R417: a drawing the label guard swapped for its label in a box (item["pick_miss"]) stood for two things (picture + label) and is one now:
+            # it must never make a board fail for count, which would pay for a director re-review of a board that was fine
+            swapped = sum(1 for i in g for it in (beats[i]["scene"]["props"].get("items") or []) if isinstance(it, dict) and it.get("pick_miss"))
+            n_solid = len(solid) + swapped
+            accepted = n_solid == need - 1 and rep["coverage"] >= COUNT_PASS_COVERAGE
             if accepted:
                 sc["notes"].append(f"{len(solid)} drawings and writings for {total:.0f} s (bar {need}) accepted: they cover {rep['coverage'] * 100:.0f} % of the picture")
-            if len(solid) < need and not accepted:
+            if n_solid < need and not accepted:
                 add("count", f"only {len(solid)} drawings and written phrases for about {total:.0f} s: it needs at least {need}. Add drawings (with a written label near each) or key words"
                                         + (f" in the free zones ({', '.join(free)})" if free else ""))
             elif rep["coverage"] < MIN_COVERAGE:
