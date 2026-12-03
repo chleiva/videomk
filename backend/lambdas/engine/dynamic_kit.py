@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "1"               # part of the chunk hash of a dynamic video only; bump when dynamic pixels change
+VERSION = "2"               # part of the chunk hash of a dynamic video only; bump when dynamic pixels change
 STYLES = ("calm", "dynamic")
 DEFAULT_BPM = 120.0         # the fixed grid used when there is no music (or the track has no beat list)
 
@@ -221,8 +221,24 @@ def move_for(scene_no: int, shot_no: int) -> str:
     return MOVES[(scene_no + shot_no) % len(MOVES)]
 
 
-def camera(move: str, p: float) -> Tuple[float, float, float, float]:
-    """(scale multiplier, dx, dy as fractions of the frame width, roll in degrees) of a camera move at progress p of its shot (before punch and pulse): small, eased, never still."""
+def ramp(p: float) -> float:
+    """The speed ramp (a velocity edit) as a time remap of a shot: slow crawl (0.25x) for the first 55 percent, then a fast eased push that arrives exactly at the end. u(0) = 0, u(1) = 1,
+    u never goes down, so the shot lasts exactly as long as planned (D1 test)."""
+    p = clamp01(p)
+    return 0.2 * (p / 0.55) if p < 0.55 else 0.2 + 0.8 * ease_in_out_cubic((p - 0.55) / 0.45)
+
+
+def ramp_shot(scene_no: int, shot_no: int, length_s: float) -> bool:
+    """Which shots of a scene are speed ramps: every third, and only when the shot is long enough (1.2 s) for the slow part to read."""
+    return (scene_no + shot_no) % 3 == 2 and length_s >= 1.2
+
+
+def camera(move: str, p: float, ramped: bool = False) -> Tuple[float, float, float, float]:
+    """(scale multiplier, dx, dy as fractions of the frame width, roll in degrees) of a camera move at progress p of its shot (before punch and pulse): small, eased, never still.
+    `ramped`: the progress goes through the speed ramp, and the move is the push whatever the move was (a ramp is a push on a beat)."""
+    if ramped:
+        u = ramp(p)
+        return 1.0 + 0.16 * u, 0.012 * u, 0.0, -1.6 * u
     e = ease_in_out_cubic(p)
     if move == "push":
         return 1.0 + 0.07 * e, 0.0, 0.0, 0.0
@@ -248,12 +264,51 @@ def pulse(grid: BeatGrid, T: float, shot_start: float) -> float:
     return 1.0 + PULSE * (1.0 - ease_out_cubic((T - tb) / PULSE_S))
 
 
-def shot_scale(move: str, T: float, start: float, end: float, first: bool, grid: BeatGrid) -> Tuple[float, float, float, float]:
+def shot_scale(move: str, T: float, start: float, end: float, first: bool, grid: BeatGrid, ramped: bool = False) -> Tuple[float, float, float, float]:
     """(scale multiplier clamped to [1, SCALE_MAX], dx, dy, roll) of a shot at global time T: camera move x punch settle x downbeat pulse."""
     p = clamp01((T - start) / max(1e-6, end - start))
-    s, dx, dy, rot = camera(move, p)
+    s, dx, dy, rot = camera(move, p, ramped)
     s *= punch(T - start, first) * pulse(grid, T, start)
     return max(1.0, min(SCALE_MAX, s)), dx, dy, rot
+
+
+# ------------------------------------------------------------------------------------------------ transitions (D1)
+TRANSITION_S = 0.22          # a transition runs for this long AFTER the cut, in the incoming scene's chunk (the outgoing scene is the chunk's lead scene, so no chunk edge ever splits one)
+MIN_TRANSITION_SCENE_S = 1.0
+GLITCH_BUCKET_S = 10.0       # at most one glitch per ten seconds
+TRANSITIONS = ("cut", "whip", "zoom", "glitch")
+_MIX = (("cut", 40), ("whip", 25), ("zoom", 25), ("glitch", 10))
+
+
+def transition_for(scene_id: Any, T0: float, prev_dur: float, dur: float) -> str:
+    """The transition INTO a scene, a pure function of its id and place: `cut` (hard cut and flash), `whip`, `zoom` (zoom-through) or `glitch` (RGB split). A scene shorter than a second or
+    after one shorter than a second only cuts; a glitch is allowed only for the first cut of each ten-second bucket and after a scene of at least 2.8 s (strobing limit)."""
+    import zlib
+
+    if dur < MIN_TRANSITION_SCENE_S or prev_dur < MIN_TRANSITION_SCENE_S:
+        return "cut"
+    v = zlib.crc32(("t|%s" % scene_id).encode()) % 100
+    acc, kind = 0, "cut"
+    for k, w in _MIX:
+        acc += w
+        if v < acc:
+            kind = k
+            break
+    if kind == "glitch" and not (prev_dur >= 2.8 and int(T0 // GLITCH_BUCKET_S) > int((T0 - prev_dur) // GLITCH_BUCKET_S)):
+        return "cut"
+    return kind
+
+
+def transition_flash(kind: str, lt: float, dur: float, prev_dur: float) -> float:
+    """The flash alpha of the first TRANSITION_S of a scene: cut and glitch the normal decay at the cut, zoom a peak in the middle of the zoom-through, whip none."""
+    if dur < FLASH_MIN_GAP_S or prev_dur < FLASH_MIN_GAP_S or lt < 0:
+        return 0.0
+    if kind == "whip":
+        return 0.0
+    if kind == "zoom":
+        p = clamp01(lt / TRANSITION_S)
+        return min(FLASH_CAP, 0.35) * (1.0 - abs(2 * p - 1)) ** 2 if p < 1 else 0.0
+    return flash_alpha(lt)
 
 
 # ------------------------------------------------------------------------------------------------ flash
