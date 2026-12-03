@@ -97,9 +97,31 @@ def looks(loc: str) -> Dict[str, Any]:
 _THUMBS: Dict[str, str] = {}
 
 
-def presenter(loc: str, on: bool) -> Dict[str, Any]:
+_HUMAN_THUMBS: Dict[str, str] = {}
+
+
+def _human_cast(lang: str, humans: Any) -> list:
+    """R483: the human presenters a person may pick now (`humans` = common/presenter_humans.visible_ids: the five while the knob `presenter_humans_on` is on, none while it is off), listed after the
+    ten of the first cast with their own face pictures (common/presenter_human_thumbs.json, scripts/presenter_thumbs.py --humans). Nothing casts them by itself: they are only picked."""
+    import json
+    import os
+
+    from common import presenter_humans as ph
+
+    ids = [cid for cid in (humans or ()) if ph.is_human(cid)]
+    if ids and not _HUMAN_THUMBS:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(i18n.__file__)), "presenter_human_thumbs.json"), encoding="utf-8") as fh:
+                _HUMAN_THUMBS.update(json.load(fh))
+        except Exception:   # noqa: BLE001 - a missing picture never stops the creation options
+            logger.exception("CAPABILITIES_PRESENTER_HUMAN_THUMBS_FAILED")
+    return [{"id": cid, "name": ph.HUMANS[cid]["name"], "role": ph.HUMANS[cid]["role"][lang], "thumbnail": _HUMAN_THUMBS.get(cid)} for cid in ph.IDS if cid in ids]
+
+
+def presenter(loc: str, on: bool, humans: Any = ()) -> Dict[str, Any]:
     """The presenter characters (docs/PRESENTERS.md): the create option `presenter` (auto | none | a character id), the words that ask for one, and the cast with a
-    small face picture each (a PNG data URI, 112 px). `available` follows the server switch PRESENTERS; where it is off the cast is still listed, for a "coming soon"."""
+    small face picture each (a PNG data URI, 112 px). `available` follows the server switch PRESENTERS; where it is off the cast is still listed, for a "coming soon".
+    `humans` (R483): the human presenters visible now (the knob `presenter_humans_on`); empty = the answer of before, byte for byte."""
     import json
     import os
 
@@ -115,7 +137,7 @@ def presenter(loc: str, on: bool) -> Dict[str, Any]:
     return {"param": "presenter", "default": "auto", "available": on,
             "options": [{"id": "auto", "label": i18n.t("cap.presenter.auto", loc), "note": i18n.t("cap.presenter.auto_note", loc)},
                         {"id": "none", "label": i18n.t("cap.presenter.none", loc), "note": i18n.t("cap.presenter.none_note", loc)}],
-            "cast": [{"id": cid, "name": pp.CAST[cid]["name"], "role": pp.CAST[cid]["role"][lang], "thumbnail": _THUMBS.get(cid)} for cid in pp.ORDER],
+            "cast": [{"id": cid, "name": pp.CAST[cid]["name"], "role": pp.CAST[cid]["role"][lang], "thumbnail": _THUMBS.get(cid)} for cid in pp.ORDER] + _human_cast(lang, humans),
             "say": i18n.t("cap.presenter.say", loc), "note": i18n.t("cap.presenter.note" if on else "cap.presenter.soon", loc)}
 
 
@@ -141,7 +163,13 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             pass
     body["looks"] = looks(loc)
     try:
-        body["looks"]["presenter"] = presenter(loc, look_flags.flags()["presenters"])
+        try:   # R483: the human presenters are listed only while the knob `presenter_humans_on` is on (a config that cannot be read lists none: hidden stays hidden)
+            from common import presenter_humans
+            humans = presenter_humans.visible_ids(plans.config())
+        except Exception:   # noqa: BLE001
+            logger.exception("CAPABILITIES_PRESENTER_HUMANS_FAILED")
+            humans = []
+        body["looks"]["presenter"] = presenter(loc, look_flags.flags()["presenters"], humans)
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_PRESENTER_FAILED")
     plan_max_s = None

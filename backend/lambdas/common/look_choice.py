@@ -34,6 +34,8 @@ CONVERSATION_MIN_SECONDS = 20                        # two or three characters n
 BEST_ASPECTS = {"auto": ["16:9", "9:16", "1:1", "4:5"], "real": ["16:9", "9:16", "1:1", "4:5"], "whiteboard": ["16:9", "1:1"], "cartoon": ["16:9", "1:1", "4:5"]}
 # Topics each character suits (shown under the face in the cast picker; the automatic casting uses the same idea: engine/presenter_policy.CAST words)
 TOPICS = {"ines": "school", "david": "technology", "priya": "health", "mateo": "food", "fox": "kids", "owl": "science", "bear": "feelings", "cat": "gadgets", "parrot": "travel", "turtle": "nature"}
+# R483: the human presenters (common/presenter_humans.py) are not in CAST_IDS: nothing casts them by itself. Capabilities lists one only when the caller passes it (the knob `presenter_humans_on`).
+HUMAN_TOPICS = {"amara": "business", "elena": "research", "daniel": "economy", "kenji": "product", "samuel": "careers"}
 # R197 (docs/LOOK_AWARE_OPTIONS_DESIGN.md 3): the Options a look can SHOW; a client hides the others (never greys them). Pinned to the engine by tests/test_look_aware_options.py:
 # whiteboard forces the paper theme and draws no moving background; cartoon paints a backdrop over the background but its scenes follow the colors.
 HONOURS = {"auto": ["colors", "background"], "real": ["colors", "background"], "whiteboard": [], "cartoon": ["colors"]}
@@ -384,8 +386,8 @@ def capabilities(loc: str, cast: List[Dict[str, Any]], *, f: Optional[Dict[str, 
         "cast": {"param": "cast", "default": "auto", "min": 1, "max": MAX_CAST, "available": available("cartoon", f),
                  "auto": {"id": "auto", "label": i18n.t("cap.cast.auto", loc), "note": i18n.t("cap.cast.auto_note", loc)},
                  "conversation": {"from": 2, "min_seconds": CONVERSATION_MIN_SECONDS, "note": i18n.t("cap.cast.conversation_note", loc)},
-                 "members": [{**m, "kind": "animal" if m["id"] in ANIMALS else "person", "topic": i18n.t(f"cap.cast.topic.{TOPICS[m['id']]}", loc),
-                              "languages": member_languages(m["id"], loc)} for m in cast if m["id"] in CAST_IDS],
+                 "members": [{**m, "kind": "animal" if m["id"] in ANIMALS else "person", "topic": i18n.t(f"cap.cast.topic.{TOPICS.get(m['id']) or HUMAN_TOPICS[m['id']]}", loc),
+                              "languages": member_languages(m["id"], loc)} for m in cast if m["id"] in CAST_IDS or m["id"] in HUMAN_TOPICS],
                  "languages": language_options(loc, f)},
     }
 
