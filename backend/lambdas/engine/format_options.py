@@ -162,6 +162,8 @@ def capabilities(locale: Optional[str] = None) -> Dict[str, Any]:
         "max_photos": MAX_PHOTOS,
         "intake": os.environ.get("INTAKE_ENABLED") == "1",
     }
+    from common import prompt_limits   # R407: the request text limit and the paste-to-file threshold, ONE server knob each; the apps read these, the numbers in an app are only a fallback
+    body.update(prompt_limits.capabilities())
     if os.environ.get("DECKS_ENABLED") == "1":   # the apps show "make a video from a presentation" only when the server says so
         from common import deck_limits
         body["deck"] = deck_limits.limits()

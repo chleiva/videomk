@@ -145,7 +145,7 @@ def test_validation_and_identity(tables):
     other = ev(user=U)
     other["pathParameters"]["user_id"] = V
     assert video_brief.handler(other, None)["statusCode"] == 403
-    for bad in ({"prompt": "short"}, {"prompt": "x" * 2001}, {"prompt": 5}, {"prompt": CLEAR, "answers": "x"}, {"prompt": CLEAR, "answers": [{"id": "weird", "option": "a"}]},
+    for bad in ({"prompt": "short"}, {"prompt": "x" * 10001}, {"prompt": 5}, {"prompt": CLEAR, "answers": "x"}, {"prompt": CLEAR, "answers": [{"id": "weird", "option": "a"}]},
                 {"prompt": CLEAR, "answers": [{"id": "tone", "option": "bad option!"}]}, {"prompt": CLEAR, "answers": [{"id": "tone", "text": 5}]}):
         r = video_brief.handler({**ev(), "body": json.dumps(bad)}, None, ask=FakeModel())
         assert r["statusCode"] == 400, bad

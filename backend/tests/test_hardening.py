@@ -82,7 +82,7 @@ def test_launcher_forbids_other_users_path(launcher):
     assert launcher.handler(_event(user="u1", path_user="u2"), None)["statusCode"] == 403
 
 
-@pytest.mark.parametrize("prompt", ["", "short", "x" * 2001, 123, None])
+@pytest.mark.parametrize("prompt", ["", "short", "x" * 10001, 123, None])
 def test_launcher_rejects_bad_prompts(launcher, prompt):
     r = launcher.handler(_event(body={"prompt": prompt}), None)
     assert r["statusCode"] == 400

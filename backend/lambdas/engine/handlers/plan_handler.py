@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional
 
 from generate_video.db import get_video_item, set_attributes, update_status
 
-from common import ai_knobs, drawing_misses, exec_input, prompt_tap, treatment_switch
+from common import ai_knobs, drawing_misses, exec_input, prompt_limits, prompt_tap, treatment_switch
 from common.secrets import get_secret_param
 
 from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, narration_language, pronounce, researcher, usermedia, voices, websearch
@@ -418,7 +418,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if any(k not in event for k in exec_input.PERSONAL):   # R353: the workflow input carries no request text or coordinates (they would stay in AWS history 90 days): read them from the video's own record
         event = exec_input.hydrate(event, get_video_item(video_id))
     user_id = str(event.get("user_id", ""))
-    prompt = str(event.get("prompt", ""))[:2000]
+    prompt = str(event.get("prompt", ""))[:prompt_limits.MAX_ALLOWED]   # R407: whole (the launcher enforced the server knob); only a hard backstop here
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
     prompt_tap.arm(event.get("prompt_tap") is True, video_id=video_id, user_id=user_id, phase="plan")   # R305: only True as the launcher wrote it (an allow-listed test account); anything else switches the tap off

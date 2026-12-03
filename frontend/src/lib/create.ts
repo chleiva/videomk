@@ -29,6 +29,7 @@ export interface Platform { id: string; label: string; aspect: string; resolutio
 export interface Capabilities {
   aspects: Aspect[]; resolutions: Resolution[]; platforms: Platform[]; languages: { id: string; label: string }[];
   lengths: { min_minutes: number; max_minutes: number; presets: number[]; auto?: boolean }; max_photos?: number; plan_max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
+  prompt_max?: number; paste_to_file?: number;   // R407: the longest request text and the paste length that becomes an attached text file (server knobs; absent on an older server: DEFAULT_PROMPT_MAX / DEFAULT_PASTE_TO_FILE)
   looks?: LooksCaps;        // the chosen, enforced look (docs/CREATE_API.md "Video look"); absent on a server without it: the Look pill is then the colour theme, as before
   experimental?: ExperimentalCaps;   // R275: the looks that carry the small "Experimental" tag; absent: the bundled list (cartoon). Label only
   limits?: LengthLimits;    // the plan's longest video and the lengths over it (docs/PLANS.md); absent: no plan limit
@@ -294,13 +295,19 @@ export interface SoftenCaps { available: true }
 export function parseSoftenCaps(raw: any): SoftenCaps | undefined {
   return raw && typeof raw === "object" && raw.available === true ? { available: true } : undefined;
 }
+/** R407: `prompt_max_chars` and `paste_to_file_chars` of the capabilities (positive whole numbers only; anything else: the built-in fallback applies). */
+export const DEFAULT_PROMPT_MAX = 10000, DEFAULT_PASTE_TO_FILE = 5000;
+export function parsePromptCaps(b: any): { prompt_max?: number; paste_to_file?: number } {
+  const ok = (n: any) => typeof n === "number" && Number.isInteger(n) && n >= 1000 && n <= 100000;
+  return { ...(ok(b?.prompt_max_chars) ? { prompt_max: b.prompt_max_chars } : {}), ...(ok(b?.paste_to_file_chars) ? { paste_to_file: b.paste_to_file_chars } : {}) };
+}
 export function parseCapabilities(b: any): Capabilities | null {
   if (!Array.isArray(b?.aspects) || !Array.isArray(b?.resolutions) || !b?.lengths?.presets?.length) return null;
   const limits = parseLengthLimits(b.lengths), plans = parsePlanState(b);
   setPhotoLimit(b.max_photos, b.plan_max_photos);   // every path that reads the capabilities (network or the copy on this device) sets the one photo limit of the page
   return {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
-    max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
+    max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, ...parsePromptCaps(b), deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
     video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };

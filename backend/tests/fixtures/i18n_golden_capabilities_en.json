@@ -53,6 +53,7 @@
    ]
   },
   "max_photos": 500,
+  "paste_to_file_chars": 5000,
   "platforms": [
    {
     "aspect": "16:9",
@@ -175,6 +176,7 @@
     "supports_4k": true
    }
   ],
+  "prompt_max_chars": 10000,
   "resolutions": [
    {
     "aspects": [
@@ -266,6 +268,7 @@
    ]
   },
   "max_photos": 500,
+  "paste_to_file_chars": 5000,
   "platforms": [
    {
     "aspect": "16:9",
@@ -388,6 +391,7 @@
     "supports_4k": true
    }
   ],
+  "prompt_max_chars": 10000,
   "resolutions": [
    {
     "aspects": [

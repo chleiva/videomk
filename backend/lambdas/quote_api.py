@@ -21,7 +21,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
-from common import edit_fields, edit_split, templates, template_suggest
+from common import edit_fields, edit_split, prompt_limits, templates, template_suggest
 from common import auto_length, deletion, digest_client, entitlements, experimental, fanout, free_grants, i18n, library, media_state as MS, plans, price_floor, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -267,7 +267,7 @@ def resolve_auto(facts: Facts, prompt: str, cfg: Dict[str, Any], resolution: Opt
     cannot pay is lowered to the longest it covers (`capped_by: "balance"`). The quote and the launcher both call this, with the same facts: the number the person saw is the number Create resolves.
     `deck_minutes`: the length the deck's own rule suggests (common/deck_limits.auto_minutes), for a request with a presentation."""
     afford = make_afford(facts, cfg, resolution, balance, unlimited, look)   # R321: a length the balance cannot pay AT THIS LOOK'S PRICE is lowered
-    out = auto_length.recommend(photos=facts.photos, videos=facts.videos, text=str(prompt or "")[:2000], plan_max_minutes=plan_max_minutes, default_minutes=float(os.environ.get("DEFAULT_TARGET_MINUTES", "3")),
+    out = auto_length.recommend(photos=facts.photos, videos=facts.videos, text=str(prompt or "")[:prompt_limits.MAX_ALLOWED], plan_max_minutes=plan_max_minutes, default_minutes=float(os.environ.get("DEFAULT_TARGET_MINUTES", "3")),
                                 cfg=cfg, understands=understand_media.enabled(cfg), afford=afford)
     if deck_minutes and out["enabled"]:
         out = auto_length.for_deck(out, deck_minutes, plan_max_minutes=plan_max_minutes, afford=afford)

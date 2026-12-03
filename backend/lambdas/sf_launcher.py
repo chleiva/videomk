@@ -24,6 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
+from common import prompt_limits
 from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
@@ -36,7 +37,7 @@ logger.setLevel(logging.INFO)
 
 DEFAULT_DECK_PROMPT = "Explain this presentation clearly for a general audience."
 MIN_PROMPT_CHARS = 10
-MAX_PROMPT_CHARS = 2000
+MAX_PROMPT_CHARS = prompt_limits.DEFAULT_MAX_CHARS   # R407: kept for old imports; the check reads prompt_limits.max_chars() (server knob PROMPT_MAX_CHARS)
 _NAMESPACE = uuid.UUID("6f1d2f0e-6c1b-4a53-9a57-5c1b8d7c2a11")
 
 _sfn = boto3.client("stepfunctions")
@@ -103,8 +104,8 @@ def validate_prompt(body: Dict[str, Any]) -> str:
     prompt = " ".join(prompt.split())  # collapse whitespace/control chars
     if len(prompt) < MIN_PROMPT_CHARS:
         raise BadRequest(i18n.Localized("create.prompt_min", min=MIN_PROMPT_CHARS))
-    if len(prompt) > MAX_PROMPT_CHARS:
-        raise BadRequest(i18n.Localized("create.prompt_max", max=MAX_PROMPT_CHARS))
+    if len(prompt) > prompt_limits.max_chars():
+        raise BadRequest(i18n.Localized("create.prompt_max", max=prompt_limits.max_chars()))
     return prompt
 
 

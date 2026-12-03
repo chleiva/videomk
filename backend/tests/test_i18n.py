@@ -87,7 +87,7 @@ ENGLISH_BEFORE = [
     ("err.unauthorized", {}, "Unauthorized"), ("err.forbidden", {}, "Forbidden"), ("err.generic", {}, "Something went wrong. Please try again."),
     ("err.server_config", {}, "Server configuration error"), ("err.not_found", {}, "not found"), ("err.busy", {}, "Busy, please try again."),
     ("create.prompt_required", {}, "'prompt' is required"), ("create.prompt_min", {"min": 10}, "'prompt' must be at least 10 characters"),
-    ("create.prompt_max", {"max": 2000}, "'prompt' must be at most 2000 characters"), ("create.language_unavailable", {}, "This language is not available yet"),
+    ("create.prompt_max", {"max": 10000}, "'prompt' must be at most 10000 characters"), ("create.language_unavailable", {}, "This language is not available yet"),
     ("create.format_unavailable", {}, "This format is not available yet"), ("create.resolution_unavailable", {}, "This resolution is not available yet"),
     ("create.photo_unfinished", {}, "One of your photos didn't finish uploading. Please try again."),
     ("create.photo_missing", {}, "One of the photos you chose is no longer in your library."), ("create.photo_prepare", {}, "Could not prepare your photos. Please try again."),

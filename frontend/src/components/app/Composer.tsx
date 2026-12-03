@@ -53,7 +53,7 @@ import { filesFromDrop } from "../../lib/droppedFiles";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
 import {
-  FALLBACK_CAPS, LOOKS, buildOptions, cachedCapabilities, checkRequest, creditsFor, defaultForm, fetchCapabilities, fourKAdvice, freshCapsCount, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
+  DEFAULT_PROMPT_MAX, FALLBACK_CAPS, LOOKS, buildOptions, cachedCapabilities, checkRequest, creditsFor, defaultForm, fetchCapabilities, fourKAdvice, freshCapsCount, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
   normalize, overPlatformLimit, photoCapacity, pillValues, platformOf, qualityChoices, resolutionOf, saveChoices, selectPlatform,
 } from "../../lib/create";
 import type { Answer, Capabilities, Form, Question } from "../../lib/create";
@@ -300,6 +300,7 @@ export default function Composer() {
 
   formNow.current = form;
   const c = caps ?? FALLBACK_CAPS;
+  const promptMax = c.prompt_max ?? DEFAULT_PROMPT_MAX;   // R407: the server's one prompt limit (capabilities.prompt_max_chars), never a number of this page
   const firstRun = c.first_video?.active === true;
   const f = form;
   textNow.current = f?.text ?? "";
@@ -599,7 +600,7 @@ export default function Composer() {
       setListening(true); setVoice("better");
       const h = await startBetter({
         lang: speechLang(locale), languages: [locale === "es" ? "es" : "en"], getText: () => textNow.current,
-        setText: (text) => setForm((x) => (x ? { ...x, text } : x)), maxLength: 1500, maxSeconds: limitS || dc.maxClipSeconds, maxBytes: dc.maxClipBytes,
+        setText: (text) => setForm((x) => (x ? { ...x, text } : x)), maxLength: promptMax, maxSeconds: limitS || dc.maxClipSeconds, maxBytes: dc.maxClipBytes,
         onLevel: (l) => meter.current.push(l),
         onWorking: () => { setListening(false); setWorking(true); fbDispatch({ type: "stop", nowMs: Date.now() }); fbDispatch({ type: "retry", nowMs: Date.now() }); },
         onRetryable: (kind) => { fbDispatch({ type: "fail", kind }); buzz(20); },
@@ -622,7 +623,7 @@ export default function Composer() {
       lang: speechLang(locale),
       getText: () => textNow.current,
       setText: (text) => setForm((x) => (x ? { ...x, text } : x)),
-      maxLength: 1500,
+      maxLength: promptMax,
       onEnd: (why) => { setListening(false); fbDispatch({ type: "cancel" }); if (why === "denied") setMicError("denied"); else if (why === "language") setMicError("language"); area.current?.focus(); },
     });
     if (d) { dict.current = d; setListening(true); fbDispatch({ type: "granted", nowMs: Date.now(), limitS: 300 }); buzz(10); } else { setMicError("denied"); fbDispatch({ type: "denied" }); }
@@ -932,7 +933,7 @@ export default function Composer() {
         {tplOn && !tpl && !deckActive && <StartFromLink t={t} onOpen={() => setTplOpen(true)} />}
         {tplItem && <TemplateStrip item={tplItem} t={t} fieldLabel={(fl) => t(`tpl.field.${fl}`)} onChange={(fl) => { setTplJump(sectionOf(fl)); setSheetOpen(true); }} onRemove={() => removeTemplate()} />}
         <label htmlFor="create-text" className="sr-only-vmk">{t("create.prompt_label")}</label>
-        <textarea id="create-text" ref={area} data-autofocus autoFocus rows={3} className={`compose-text ${inserted ? "is-inserted" : ""}`} value={f.text} readOnly={listening} maxLength={1500} placeholder={ready ? t("deck.placeholder") : tplItem?.scaffold || t("create.placeholder")} aria-describedby="create-hint"
+        <textarea id="create-text" ref={area} data-autofocus autoFocus rows={3} className={`compose-text ${inserted ? "is-inserted" : ""}`} value={f.text} readOnly={listening} maxLength={promptMax} placeholder={ready ? t("deck.placeholder") : tplItem?.scaffold || t("create.placeholder")} aria-describedby="create-hint"
           onChange={(e) => { setHint(null); set({ text: e.target.value }); }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); }
