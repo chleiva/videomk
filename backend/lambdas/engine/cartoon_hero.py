@@ -129,6 +129,10 @@ SIL: Dict[str, Tuple[float, float]] = {
 ABOVE: Dict[str, float] = {"bear": 282.0, "cat": 286.0, "david": 285.0, "fox": 286.0, "ines": 286.0, "mateo": 285.0, "owl": 285.0, "parrot": 285.0, "priya": 273.0, "turtle": 285.0}
 SIZE = {"ines": 1.0, "david": 1.02, "priya": 1.04, "mateo": 1.03, "fox": 0.95, "owl": 0.95, "bear": 1.04, "cat": 0.96, "parrot": 0.94, "turtle": 0.97}   # = presenter.CAST sizes (a test keeps it honest)
 
+from common import presenter_humans as _PH   # noqa: E402  R436: the human presenters (hidden behind the knob `presenter_humans_on`; the engine can always draw them): their measured numbers come from the registry
+for _cid, _h in _PH.HUMANS.items():
+    SIL[_cid], ABOVE[_cid], SIZE[_cid] = tuple(_h["sil"]), float(_h["above"]), float(_h["size"])
+
 
 def orient(r: Optional[float], aspect: str) -> str:
     """tall / square / wide for a picture shape (width / height); an unknown shape takes the natural one of the frame."""

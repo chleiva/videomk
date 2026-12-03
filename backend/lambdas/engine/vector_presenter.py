@@ -473,8 +473,9 @@ class Presenter:
         self.folder = folder
         self.ppu = u = ppu * size
         P = self.man["parts"]
-        hw = P["head"]["w"] * HEAD_U / P["head"]["h"]
-        sc = {"head": HEAD_U / P["head"]["h"], "torso": TORSO_U / P["torso"]["h"], "upper_arm": UARM_U / P["upper_arm"]["h"], "lower_arm": LARM_U / P["lower_arm"]["h"],
+        head_u = float(cfg.get("head_u", HEAD_U))     # R436: a character may draw its head smaller than the old cast's 100 units (the human presenters: 84); absent = 100, every other character unchanged
+        hw = P["head"]["w"] * head_u / P["head"]["h"]
+        sc = {"head": head_u / P["head"]["h"], "torso": TORSO_U / P["torso"]["h"], "upper_arm": UARM_U / P["upper_arm"]["h"], "lower_arm": LARM_U / P["lower_arm"]["h"],
               "upper_leg": ULEG_U / P["upper_leg"]["h"], "lower_leg": LLEG_U / P["lower_leg"]["h"]}
         face = self.man.get("face", {})           # optional, per character: where the eyes and the mouth sit on the head and how wide they are (animal faces differ)
         es = face.get("eyes_w", 0.50) * hw / P["eyes_open"]["w"]
@@ -516,7 +517,7 @@ class Presenter:
         # legs
         ll_p = P["lower_leg"]
         k_ll = raw["lower_leg"].width / ll_p["w"]
-        leg = fuse_leg(raw["upper_leg"], front_shoe(raw["lower_leg"]) if feet == "front" else raw["lower_leg"], ll_p["pivot"][0] * k_ll, ll_p["pivot"][0] * k_ll)   # R434: feet="front" (sketchboard v3) turns the side-view shoe toward the viewer
+        leg = fuse_leg(raw["upper_leg"], front_shoe(raw["lower_leg"]) if (feet == "front" and not cfg.get("shoe_front")) else raw["lower_leg"], ll_p["pivot"][0] * k_ll, ll_p["pivot"][0] * k_ll)   # R434: feet="front" (sketchboard v3) turns the side-view shoe toward the viewer
         self.pieces["leg_r"] = leg
         self.pieces["leg_l"] = leg.flipped()
         # arms
@@ -588,7 +589,7 @@ class Presenter:
         self.g = g
         self.hw, self.tw = hw, tw
         self.rise_limits = self._neck_limits()
-        self.height = g.hip_h - WAIST_UP + g.neck_y - self.neck_drop + HEAD_U - self.chin_pad     # ground to the top of the head, units
+        self.height = g.hip_h - WAIST_UP + g.neck_y - self.neck_drop + head_u - self.chin_pad    # ground to the top of the head, units
 
     # --- the neck (docs/CHARACTER_NECK_AND_BOARD_GAP_2026-11-29.md)
     def head_rise(self, p: Dict[str, Any], sk: Dict[str, Any]) -> float:

@@ -37,6 +37,9 @@ R425 (docs/VISUAL_QUALITY_R423.md, slice S3) rides on the same road:
 R434 (docs/SKETCHBOARD_LAYOUT_R434.md) rides on the same road, read by the timeline step (engine/timeline.py), which writes `sketchboard_layout: "v3"` into the timeline of a sketchboard video:
     sketchboard_layout_v3_on       one stable, larger stage for sketchboard videos (characters of one size low on one baseline, a bigger board, front-facing shoes); off = today's layout
 
+R436 (docs/PRESENTER_CHARACTERS_R436.md) rides on the same road, read by the launcher (which ids a request may name) and by the plan step (engine/presenter_policy.clean_option):
+    presenter_humans_on            the five human presenters (amara, elena, daniel, kenji, samuel) may be named in `presenter` / `cast`; off = refused as unknown values, not listed (hidden until the owner approves)
+
 R431 (docs/FLOW_V2_R431.md) rides on the same road, read by the timeline step (engine/flow_plan.py):
     flow_v2_on                     flow scenes (the `diagram` scene) are drawn as a journey path, ribbon timeline, staircase, hub or loop, story cards or glass chips, chosen from the content, the frame and the style; off = today's diagram, byte for byte
 
@@ -61,6 +64,7 @@ BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sh
 BOOL += ("sourcing_v2_on", "sourcing_allow_by_sa")   # R427 (a separate statement: no overlap with the other slices' lines)
 BOOL += ("text_contrast_on",)   # R432 (a separate statement, same reason)
 BOOL += ("sketchboard_layout_v3_on",)   # R434 (a separate statement)
+BOOL += ("presenter_humans_on",)   # R436 (a statement of its own)
 BOOL += ("flow_v2_on",)   # R431 (a separate statement)
 BOOL += ("sfx_library_on",)   # R428 (a statement of its own)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),

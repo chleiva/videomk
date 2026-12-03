@@ -314,7 +314,8 @@ def test_capabilities_lists_the_cast_with_labels_in_both_languages(monkeypatch):
     assert en["say"] == "with a presenter" and es["say"] == "con un presentador" and es["options"][1]["label"] == "Sin presentador"
     off = capabilities_api.presenter("en", False)
     assert off["available"] is False and off["note"] == "Presenter characters are coming soon." and len(off["cast"]) == len(pp.ORDER)
-    assert set(pp.CAST) == set(el.CAST) == set(pp.ORDER) and set(pp.ANIMALS) < set(pp.ORDER) and set(pp.KIDS_TOPICS) < set(pp.ANIMALS)
+    from common import presenter_humans as PH   # R436: the five human presenters are in the render and policy tables (voices, size) but HIDDEN: not in ORDER, OPTIONS or the capabilities list
+    assert set(pp.CAST) == set(el.CAST) == set(pp.ORDER) | set(PH.IDS) and not set(PH.IDS) & set(pp.ORDER) and set(pp.ANIMALS) < set(pp.ORDER) and set(pp.KIDS_TOPICS) < set(pp.ANIMALS)
     assert {c for c, v in el.CAST.items() if v.get("tail")} == {c for c in pp.ORDER if "tail" in json.load(open(os.path.join(vp.DIR, c, "presenter.json")))}   # the tail sways only where there is one
     import sf_launcher
     assert sf_launcher.PRESENTER_OPTIONS == ("auto", "none") + pp.ORDER

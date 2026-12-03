@@ -39,6 +39,8 @@ from ..registry import Element, PrepareCtx
 CAST: Dict[str, Dict[str, Any]] = {"ines": {"size": 1.0}, "david": {"size": 1.02}, "priya": {"size": 1.04}, "mateo": {"size": 1.03}, "fox": {"size": 0.95, "tail": True},
                                    "owl": {"size": 0.95, "tail": True}, "bear": {"size": 1.04}, "cat": {"size": 0.96, "tail": True},
                                    "parrot": {"size": 0.94, "tail": True}, "turtle": {"size": 0.97, "tail": True}}
+from common import presenter_humans as _PH   # noqa: E402  R436: the human presenters can always be DRAWN (a saved plan, the tests); whether a person may PICK them is the knob `presenter_humans_on` (common/presenter_humans.py)
+CAST.update({_cid: {"size": _h["size"]} for _cid, _h in _PH.HUMANS.items()})
 DEFAULT_CHARACTER = "ines"
 SIDES = ("left", "right")
 FRAMINGS = ("auto",) + vp.FRAMINGS

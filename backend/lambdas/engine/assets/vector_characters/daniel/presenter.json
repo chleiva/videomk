@@ -1,0 +1,72 @@
+{
+ "hands": {
+  "open": {
+   "file": "hand_open.svg",
+   "w": 200,
+   "h": 260,
+   "svg_bytes": 1231,
+   "pivot": [
+    86.0,
+    245.0
+   ],
+   "wrist_w": 100.0,
+   "scale": 1.0
+  },
+  "one": {
+   "file": "hand_one.svg",
+   "w": 200,
+   "h": 260,
+   "svg_bytes": 1034,
+   "pivot": [
+    86.0,
+    245.0
+   ],
+   "wrist_w": 100.0,
+   "scale": 1.0
+  },
+  "two": {
+   "file": "hand_two.svg",
+   "w": 200,
+   "h": 260,
+   "svg_bytes": 1095,
+   "pivot": [
+    86.0,
+    245.0
+   ],
+   "wrist_w": 100.0,
+   "scale": 1.0
+  },
+  "three": {
+   "file": "hand_three.svg",
+   "w": 200,
+   "h": 260,
+   "svg_bytes": 1162,
+   "pivot": [
+    86.0,
+    245.0
+   ],
+   "wrist_w": 100.0,
+   "scale": 1.0
+  },
+  "thumb": {
+   "file": "hand_thumb.svg",
+   "w": 200,
+   "h": 260,
+   "svg_bytes": 762,
+   "pivot": [
+    86.0,
+    245.0
+   ],
+   "wrist_w": 100.0,
+   "scale": 1.0
+  }
+ },
+ "relaxed_thumb": -1,
+ "sheet_thumb": "left",
+ "head_u": 84.0,
+ "shoe_front": true,
+ "hip_x": 11.0,
+ "stance_out": 3.5,
+ "shoulder_x": 27.0,
+ "wrist": 0.6667
+}

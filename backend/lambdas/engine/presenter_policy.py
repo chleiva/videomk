@@ -82,6 +82,14 @@ KIDS_DEFAULT = {"es": "parrot"}                                   # no topic dec
 DEFAULT = "ines"
 OPTIONS = ("auto", "none") + ORDER
 
+# R436 (docs/PRESENTER_CHARACTERS_R436.md): the five human presenters of the corporate-illustration family are in CAST (voices, role: the registry contract) but NOT in ORDER and NOT in OPTIONS: nothing
+# casts them by itself (no topic, no `auto`), `capabilities` and the launcher do not list them, and `clean_option` takes one only while the knob `presenter_humans_on` is on for this run (QA on, production off).
+from common import presenter_humans as _PH  # noqa: E402
+
+HUMANS = _PH.IDS
+for _cid, _h in _PH.HUMANS.items():
+    CAST[_cid] = {"name": _h["name"], "role": _h["role"], "voices": _h["voices"], "skills": set(), "words": r"(?!x)x"}   # `words` can never match: only a person who names the character gets it
+
 # The producer's kinds of video (engine/skills.py). On `auto` only these get a presenter by themselves.
 AUTO_SKILLS = {"kids-family", "funny-light", "tutorial-howto", "coding-tutorial"}
 # Never, not even when asked: a cartoon presenter does not belong in these.
@@ -101,6 +109,10 @@ def enabled() -> bool:
 
 
 def clean_option(v: Any) -> str:
+    if isinstance(v, str) and v in HUMANS:   # R436: hidden until the owner approves: only while the knob is on for this run
+        from common import ai_knobs
+
+        return v if ai_knobs.on(_PH.KNOB) else "auto"
     return v if isinstance(v, str) and v in OPTIONS else "auto"
 
 

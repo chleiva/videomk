@@ -1,0 +1,46 @@
+{
+ "name": "Elena",
+ "role": "Senior analyst",
+ "species": "human",
+ "age_group": "senior",
+ "tags": [
+  "presenter",
+  "analyst",
+  "business-casual",
+  "calm",
+  "experienced",
+  "warm"
+ ],
+ "voice_hint": {
+  "en": [
+   "Ruth",
+   "Amy"
+  ],
+  "es": [
+   "Lupe",
+   "Mia"
+  ]
+ },
+ "personality": "patient, precise, kind",
+ "suitable_topics": [
+  "research",
+  "data",
+  "education",
+  "health",
+  "planning"
+ ],
+ "outfit": "ochre knit sweater over a pale shirt collar, slate trousers, dark shoes",
+ "skin": "fair",
+ "hair": "silver-grey bob with a side part",
+ "id": "elena",
+ "style": "casual",
+ "gender": "f",
+ "hidden": true,
+ "rig": "biped front-facing cut-out (head, torso, upper/lower arm, upper/lower leg, 2 eye sets, 3 mouths), flat-vector corporate illustration family R436",
+ "provenance": {
+  "model": "none (drawn as code)",
+  "generated": "2026-12-03",
+  "script": "backend/scripts/presenter_humans_r436.py",
+  "registry": "backend/lambdas/common/presenter_humans.py"
+ }
+}

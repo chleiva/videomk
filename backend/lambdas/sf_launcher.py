@@ -29,6 +29,7 @@ from common import documents   # R408: attached documents (role, mode, price, pl
 from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, motion_style, style_choice, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
+from common import presenter_humans   # R436: the hidden human presenters (common/presenter_humans.py)
 from common import upload_optimise   # R435: the phone-side optimised copy of a video attached to one Create: support field only (common/upload_optimise.py)
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
 from common import first_video   # R196: the first-video experience (common/first_video.py); every hook below does nothing unless FIRST_VIDEO_POLICY=1
@@ -228,12 +229,13 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
             raise BadRequest("'theme' must be one of: " + ", ".join(THEMES))
         out["theme"] = body["theme"]
     if "presenter" in body and body["presenter"] is not None:   # a presenter character (docs/PRESENTERS.md): 'auto' (only where it fits), 'none', or a character id from capabilities
-        if not isinstance(body["presenter"], str) or body["presenter"] not in PRESENTER_OPTIONS:
+        ok_ids = tuple(PRESENTER_OPTIONS) + tuple(presenter_humans.visible_ids(plans.config()))   # R436: the human presenters only while the knob `presenter_humans_on` is on (hidden until the owner approves)
+        if not isinstance(body["presenter"], str) or body["presenter"] not in ok_ids:
             raise BadRequest("'presenter' must be one of: " + ", ".join(PRESENTER_OPTIONS))
         if body["presenter"] != "auto":
             out["presenter"] = body["presenter"]
     try:   # the chosen video look: `look`, `cast`, `extras` (docs/CREATE_API.md "Video look (chosen and enforced)"); enforced by the engine (engine/art_direction.py)
-        out.update(look_choice.parse(body))
+        out.update(look_choice.parse(body))   # (R436: the hidden human presenters are accepted in `cast` only while the knob `presenter_humans_on` is on: look_choice._human_allowed)
     except look_choice.Invalid as e:
         raise BadRequest(str(e)) from e
     try:   # R363: the background music, `auto` (nothing stored: today's behaviour) or `off` (docs/MUSIC_FLAG_R363.md)
