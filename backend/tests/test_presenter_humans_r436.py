@@ -158,6 +158,10 @@ def test_assets_are_complete_and_the_generator_is_deterministic(cid):
 def test_one_shared_body_and_swappable_heads_hair_outfits_and_palettes(tmp_path):
     mans = {c: json.load(open(os.path.join(folder(c), "manifest.json")))["parts"] for c in IDS}
     for part in ("head", "torso", "upper_arm", "lower_arm", "upper_leg", "lower_leg", "eyes_open", "eyes_closed", "mouth_closed", "mouth_half", "mouth_wide"):
+        if part.startswith("mouth"):                                                                    # R436c: the mouth canvas belongs to the face style (classic 24 x 14 units, contrast 24 x 18), one per style
+            for style in PH.FACE_STYLES:
+                assert len({(mans[c][part]["w"], mans[c][part]["h"]) for c in IDS if PH.face_style(c) == style}) <= 1, (part, style)
+            continue
         assert len({(mans[c][part]["w"], mans[c][part]["h"]) for c in IDS}) == 1, part               # ONE rig: every piece has the same canvas for all five
     cfgs = [json.load(open(os.path.join(folder(c), "presenter.json"))) for c in IDS]
     assert all({k: v for k, v in c.items() if k != "hands"} == {k: v for k, v in cfgs[0].items() if k != "hands"} for c in cfgs)     # and the same joints and offsets

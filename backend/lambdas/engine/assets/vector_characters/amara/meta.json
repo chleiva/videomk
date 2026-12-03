@@ -37,6 +37,7 @@
  "gender": "f",
  "hidden": true,
  "rig": "biped front-facing cut-out (head, torso, upper/lower arm, upper/lower leg, 2 eye sets, 3 mouths), flat-vector corporate illustration family R436",
+ "face_style": "contrast",
  "provenance": {
   "model": "none (drawn as code)",
   "generated": "2026-12-03",

@@ -106,6 +106,17 @@ def mouth_metrics(folder: str, kind: str, skin: str, head_px: float) -> Dict[str
             "lip_median_de": float(np.median(de[ring])) if ring.any() else 0.0, "width_px": width, "k": k}
 
 
+def lip_pixels(folder: str, kind: str, skin: str, lip: str, head_px: float, tol: float = 8.0) -> Dict[str, float]:
+    """R436c: how many rendered pixels of the mouth sprite are the lip colour (within `tol` delta E of `lip` once composited on the skin), and the delta E and WCAG ratio of the lip colour against the skin.
+    The lips of a contrast face carry a darker rim, so the outer ring is the rim; this counts the lip FILL itself."""
+    u = head_px / HEAD_U
+    rgba = raster(os.path.join(folder, f"mouth_{kind}.svg"), u)
+    comp = over(rgba, hex_rgb(skin))
+    near = delta_e(comp, np.array(hex_rgb(lip), float)) < tol
+    sk, lp = np.array(hex_rgb(skin), float), np.array(hex_rgb(lip), float)
+    return {"px": int(near.sum()), "de": float(delta_e(lp, sk)), "ratio": float(wcag(lp, sk))}
+
+
 def head_pixels(folder: str, skin: str, head_px: float) -> Tuple[np.ndarray, float]:
     u = head_px / HEAD_U
     return over(raster(os.path.join(folder, "head.svg"), u), hex_rgb(skin)), u

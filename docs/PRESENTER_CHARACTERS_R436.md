@@ -140,3 +140,42 @@ Owner screenshots: on Amara's deep brown skin the mouth line and nose were barel
 * **Where:** scratchpad `/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/presenters_r436b/index.html` (before and after: heads at 60, 120, 400 px, three mouths, light and
   dark backdrop; v3 scenes in 9:16 and 16:9, light and dark, one presenter each and two trios), built by `backend/scripts/presenter_faces_sheets_r436b.py`.
 
+
+## 9. R436c (tracker R443c): classic faces for four, the contrast face for Amara, a warmer lip (3 Dec 2026)
+
+The owner looked at the R436b before and after faces and prefers the ORIGINAL faces for every character except one: "the young black man", the character whose mouth and nose were invisible. That is **Amara** (deep brown
+skin, short dark curls; the registry calls her a woman, the owner reads her as a young man; the id is `amara`). For her he prefers the new face (visible lips and nose) but "the lips look a bit too white".
+
+* **`face_style` is a per-character setting** (`common/presenter_humans.py`, in each recipe; `PH.face_style(cid)`, `PH.FACE_STYLES`): `classic` | `contrast`. Defaults: `classic` for Elena, Daniel, Kenji and Samuel,
+  `contrast` for Amara. The generator draws from it (`palette` -> `P["face_style"]`; `mouth_svg` picks `mouth_svg_classic` or `mouth_svg_contrast`; the nose, the brows, the beard patch, the mouth height and the mouth
+  centre follow it; `face_geometry(style)`). Classic = the exact pre-R436b drawing and colours: thin warm lips, a soft nose line, brows as the recipe has them, the mouth at y 68 in a 24 x 14 sprite. Contrast = the R436b
+  drawing (filled lips with a cupid's bow, nose shadow, wings, nostrils, tip highlight; mouth at y 69 in a 24 x 18 sprite). Adding a face style later is a new value of one key.
+* **The four classic characters are byte for byte what they were before R436b** (commit 3b4eecff): all 19 files of each (SVG pieces, manifest, presenter, meta; `meta.json` only gets a `face_style` key for contrast
+  faces). Pinned by sha256 in `backend/tests/fixtures/presenter_classic_faces_r436c_sha256.json` and tested against both the committed assets and a fresh run of the generator.
+* **The chroma lip** (`lip_colors`, `chroma_lip`, `lch_hex` in the generator): the R436b lip on Amara was the lightest tone that reached 3:1, L\* 69 and C\* 25, a pale grey-pink that reads as white. A lip is a coloured
+  feature, so it is now a warm hue at a real chroma (C\* 44 to 50; floor 30 asserted), and only its lightness moves, as little as needed from the skin's own: the first lightness (lighter than the skin for skin under L\* 55,
+  darker above) that stands delta E 26 and a 2.2:1 WCAG ratio off the skin (R436b: 32 and 3.1). The legibility given up is paid back by: a darker lip line between the lips (delta E 34 from the lips, was 25), a darker rim
+  above the upper and under the lower lip (13 L\* darker, same hue), the cupid's bow and a same-hue highlight instead of a white one. The rule holds on the 183-tone sweep (very light to very deep skin).
+* **Four candidates** on Amara's skin (#7a4a35, L\* 36.5, C\* 27.7), the picture is the review page (below):
+
+| candidate | lip | L\* | C\* | hue | dE vs skin | ratio |
+|---|---|---|---|---|---|---|
+| 0 R436b (too white) | #d49c8d | 69 | 25 | 40 | 33.1 | 3.13 |
+| A rose | #d86c71 | 58.5 | 46.0 | 22 | 33.3 | 2.21 |
+| **B coral (default)** | **#d96e5c** | 58.7 | 49.9 | 36 | 32.5 | 2.22 |
+| C terracotta | #cf775a | 59.2 | 44.1 | 44 | 28.1 | 2.25 |
+| D raspberry | #d56c84 | 58.5 | 44.1 | 8 | 36.9 | 2.21 |
+
+  **Chosen: B coral** (`LIP_DEFAULT`; `lip_kind` in a recipe picks another). It is the most saturated, reads as a natural lip at 60, 120 and 400 px on light and dark backdrops, in 9:16 and 16:9 scenes; rose and
+  raspberry read as lipstick, terracotta has the least separation from the skin (dE 28). Measured on rendered pixels (resvg) for coral at a head of 60 / 120 / 400 px: the closed mouth reaches delta E 32.5 and 2.22:1
+  (60 px), 34.9 and 2.70:1 (120 px), 35.3 and 2.78:1 (400 px); half and wide mouths are above 53 and 4.9:1 (teeth); the lip fill itself is 19 / 96 / 1146 pixels (closed).
+* **Tests:** `test_presenter_faces_r436b.py` (211) now applies to contrast faces only: the sweep, the chroma floor (C\* >= 30, delta E 26, ratio 2.2, lip line 34, rim 8), "not white" (the old lip pale and grey, every
+  candidate darker and C\* >= 40, the default coral hue 30 to 42), rendered pixels at 60, 120, 400 (mouth floors lowered from 30 and 3.0 to 24 and 2.1 for anti-aliasing slack; lip pixels counted instead of the outer
+  ring, which is now the rim), thickness, no stroke; the three-mouth and manifest tests cover all five by style. New `test_presenter_classic_faces_r436c.py` (12): the classic set, the byte pins, the generator
+  reproducing them, the classic mouth is the original drawing, Amara's files are the contrast face, and the documented lower contrast of the classic faces (Samuel's classic mouth is delta E 19 at 120 px, under the
+  contrast floor of 24: **intentional, by the owner's taste**; the others are 42 to 47). `test_presenter_humans_r436.py`: the "one rig" test allows one mouth canvas per face style. The four calm pins pass, each in its
+  own process.
+* **Say plainly:** the classic faces keep their weak nose and lips (Samuel's lips are close to his skin, the nose is a hairline), that is the owner's choice; if Samuel's face is ever reported as hard to read, flip his
+  `face_style` to `contrast` and regenerate (one key). Spend: USD 0.
+* **Where:** scratchpad `/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/presenters_r436c/index.html` (the five as they ship; the four candidates and the R436b lip at
+  60, 120, 400 px on light and dark; scenes in 9:16 and 16:9), built by `backend/scripts/presenter_faces_sheets_r436c.py`.
