@@ -253,12 +253,19 @@ WALL_MAX = 9
 _STILLS: Dict[str, Image.Image] = {}     # the finished pictures of other panels (the previous one for the pan, all of them for the last pull-back): small, at most WALL_MAX + 1
 
 
+def _box(ctx: SceneCtx) -> Tuple[int, int, int, int]:
+    """The content box of a board: the frame's (above the captions), or, in a v3 sketchboard video (R434, engine/sketchboard_layout.py), the larger one from the watermark zone to the caption band."""
+    from ... import sketchboard_layout as SB
+
+    return SB.board_box(ctx.frame, ctx.captions) if SB.active(ctx) else ctx.box
+
+
 def geometry(ctx: SceneCtx, w: int, h: int) -> Dict[str, Any]:
     """The board for this frame: the content box (above the captions) becomes the board, the rest of the frame is paper around it.
     The board is BOARD_K design units wide per design unit of the box: smaller than the standalone demos' 2.0, because the whole board is the picture (one
     framing per board, no close views): drawings and writing must be a good size seen whole."""
     fr = ctx.frame
-    x0, y0, x1, y1 = ctx.box
+    x0, y0, x1, y1 = _box(ctx)
     bw, bh = float(x1 - x0), float(y1 - y0)
     ppd = w / float(fr.W)                                  # real pixels per design unit
     k = float(getattr(fr, "board_k", BOARD_K))   # R354: a split layout's board card sets its own units-per-design-unit (smaller = larger writing for the card)
@@ -334,7 +341,7 @@ def _paper(props: Dict[str, Any]) -> Tuple[int, int, int]:
 
 def _still(lite: Dict[str, Any], ctx: SceneCtx, w: int, h: int) -> Image.Image:
     """Another panel of the big board, finished: its items laid out exactly as its own scene lays them out (layout does not depend on timing)."""
-    key = hashlib.sha1(json.dumps([lite, w, h, ctx.frame.aspect, bool(ctx.captions)], sort_keys=True, default=str).encode()).hexdigest()
+    key = hashlib.sha1(json.dumps([lite, w, h, ctx.frame.aspect, bool(ctx.captions)] + (["sb3"] if getattr(ctx, "sketchboard_layout", None) else []), sort_keys=True, default=str).encode()).hexdigest()
     im = _STILLS.get(key)
     if im is None:
         try:
@@ -392,7 +399,7 @@ def _wall(frame: Image.Image, props: Dict[str, Any], u: float, ctx: SceneCtx) ->
     m = len(others) + 1
     cols, rows = grid(m, _portrait(ctx))
     fr = ctx.frame
-    x0, y0, x1, y1 = ctx.box
+    x0, y0, x1, y1 = _box(ctx)
     box = (float(x0), float(y0), float(x1 - x0), float(y1 - y0))
     origins, first, end = wall_views(m, cols, rows, box, (float(fr.W), float(fr.H)))
     u = bd.ease(u)
@@ -425,7 +432,7 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, theme: Theme
     w, h = max(2, cv.im.width // 2), max(2, cv.im.height // 2)
     lt = max(0.0, lt)
     core_props = {k: v for k, v in props.items() if k not in ("prev", "wall", "panel")}
-    key = hashlib.sha1(json.dumps([core_props, len(props.get("wall") or []), bool(props.get("prev")), round(dur, 3), w, h, ctx.frame.aspect, bool(ctx.captions)], sort_keys=True, default=str).encode()).hexdigest()
+    key = hashlib.sha1(json.dumps([core_props, len(props.get("wall") or []), bool(props.get("prev")), round(dur, 3), w, h, ctx.frame.aspect, bool(ctx.captions)] + (["sb3"] if getattr(ctx, "sketchboard_layout", None) else []), sort_keys=True, default=str).encode()).hexdigest()
     try:
         if _STATE.get("key") != key:
             _STATE.clear()

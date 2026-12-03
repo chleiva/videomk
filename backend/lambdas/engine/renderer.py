@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from PIL import Image
 
-from . import backdrop, card_style, cartoon_hero, cartoon_layout, numfmt, overlays
+from . import backdrop, card_style, cartoon_hero, cartoon_layout, numfmt, overlays, sketchboard_layout
 from .canvas import Canvas
 from .frame import Frame
 from .scenes import SCENES
@@ -96,6 +96,8 @@ class Renderer:
         self.ss = 1 if draft else (SS_4K if self.big else 2)  # draft: no supersampling, half-size output (the downscale antialiases)
         if cartoon_layout.norm(timeline.get("cartoon_layout")) == "v2":   # R306: the platform's own zones and the one-line captions of a 9:16 video (v2 timelines only)
             self.frame = cartoon_layout.stage_frame(self.frame, (fr or {}).get("platform") if isinstance(fr, dict) else None)
+        if sketchboard_layout.norm(timeline.get(sketchboard_layout.FLAG)) == "v3":   # R434: a sketchboard video lays out against the platform's own zones with one-line captions, as cartoon layout v2 does (the same function)
+            self.frame = cartoon_layout.stage_frame(self.frame, (fr or {}).get("platform") if isinstance(fr, dict) else None)
         self.out_w, self.out_h = output_size(timeline, draft)
         self.fallbacks: Dict[str, Dict[str, Any]] = {}   # scene id -> framed-fallback report (scale, min_text_px, readable), for the preview tooling
         self.theme = theme_for(timeline.get("theme", "midnight"), timeline.get("sketch_style"))   # R366: neon | night sketch style: the cards wear the board's dark theme
@@ -108,7 +110,7 @@ class Renderer:
         self.total = float(timeline.get("duration") or (float(last["start"]) + float(last["duration"])))
         self.total_frames = int(round(self.total * self.fps))
         self.ctx = SceneCtx(resolve_image=self._load_image, resolve_clip=self._load_clip, captions=bool(timeline.get("captions", True)), frame=self.frame, language=numfmt.norm_lang(timeline.get("language")),
-                             cartoon_media_layout=cartoon_hero.norm(timeline.get("cartoon_media_layout")), cartoon_layout=cartoon_layout.norm(timeline.get("cartoon_layout")),
+                             cartoon_media_layout=cartoon_hero.norm(timeline.get("cartoon_media_layout")), cartoon_layout=cartoon_layout.norm(timeline.get("cartoon_layout")), sketchboard_layout=sketchboard_layout.norm(timeline.get(sketchboard_layout.FLAG)),
                              card_style=card_style.norm_style(timeline.get("card_style")) or None, media_invariant=bool(timeline.get("media_invariant")), text_contrast=bool(timeline.get("text_contrast")))
         self._clip_loader = clip_loader
         self._clips: Dict[str, Any] = {}

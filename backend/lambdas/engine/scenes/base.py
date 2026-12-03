@@ -29,6 +29,7 @@ class SceneCtx:
     cartoon_media_layout: Optional[str] = None   # R274: "hero" | "classic" | None (the environment / the default): how a cartoon scene stages the person's media (engine/cartoon_hero.py)
     card_style: Optional[str] = None   # R376: "photo" | "illustration" | "type" | None: how the cards of an `icons` scene are illustrated (engine/card_style.py); None = the legacy disc, with the confidence rule
     cartoon_layout: Optional[str] = None   # R306: "v1" | "v2" | None (the environment / the default v1): the cartoon layout table and character motion (engine/cartoon_layout.py)
+    sketchboard_layout: Optional[str] = None   # R434: "v3" | None: the sketchboard layout v3 (engine/sketchboard_layout.py): one stable stage, a larger board, front-facing shoes. None = today's layout, byte for byte
     media_invariant: bool = False   # R424: the timeline was built with the media invariant: a picture or clip that cannot be read draws NO placeholder card (the alt text of a picture on a plain card is what the owner saw); the timeline step has already checked every asset exists
     text_contrast: bool = False   # R432: the timeline was built with the knob `text_contrast_on`: text drawn over a picture gets the contrast guarantee of engine/text_contrast.py (a soft scrim, a frosted blur where the picture is busy, the big word in the calmest third); False = every frame as before
 
