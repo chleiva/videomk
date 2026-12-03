@@ -27,7 +27,7 @@
      0.0,
      0.0
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      5.91,
      15.89
@@ -36,13 +36,30 @@
     "median_luminance_before": 0.4594,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.065,
+      4.43
+     ],
+     "before": [
+      0.582,
+      4.77
+     ],
+     "box": [
+      1664,
+      1024,
+      2048,
+      1152
+     ],
+     "sigma_px": 24.6
+    },
     "y_max_board": 0.72
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 126270,
+    "bytes": 153441,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_16x9/bg.jpg",
-    "sha256": "3f40a9e1da772380e411c6cae101a7c472d1554526dcb28706467049162da2a1",
+    "sha256": "6daf12ad14f911c7d4f4e358dfa5da5a35d2cd1500df3482b6db673499e903fa",
     "size": [
      2048,
      1152
@@ -81,7 +98,7 @@
      -1.23,
      -1.47
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      7.86,
      18.08
@@ -90,13 +107,30 @@
     "median_luminance_before": 0.4732,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.266,
+      15.61
+     ],
+     "before": [
+      2.542,
+      34.32
+     ],
+     "box": [
+      7,
+      7,
+      500,
+      194
+     ],
+     "sigma_px": 41.5
+    },
     "y_max_board": 0.72
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 119677,
+    "bytes": 140221,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_1x1/bg.jpg",
-    "sha256": "9a511a9a870bea73055d41ff77b51c804fe68187a62eba8997b9d3572c2dff75",
+    "sha256": "356a8b15b98acdc5252b179ec11a15cccfed484c349683d49e7e152b87a852b3",
     "size": [
      1536,
      1536
@@ -135,7 +169,7 @@
      -0.49,
      -0.12
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      6.64,
      15.82
@@ -144,13 +178,30 @@
     "median_luminance_before": 0.4544,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.125,
+      13.73
+     ],
+     "before": [
+      2.339,
+      35.71
+     ],
+     "box": [
+      6,
+      0,
+      417,
+      172
+     ],
+     "sigma_px": 116.6
+    },
     "y_max_board": 0.72
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 115934,
+    "bytes": 136880,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_4x5/bg.jpg",
-    "sha256": "31329bfe674bbb2d5c43be1fcb568f044d73e967a1b41c99bc7840819a712b1c",
+    "sha256": "6984ac50cd723df657e838028e799f94361890d7567152b27bd70ce953e844bf",
     "size": [
      1280,
      1600
@@ -189,7 +240,7 @@
      -0.4,
      -1.35
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      6.49,
      17.87
@@ -198,13 +249,30 @@
     "median_luminance_before": 0.4928,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.388,
+      12.7
+     ],
+     "before": [
+      2.175,
+      26.98
+     ],
+     "box": [
+      5,
+      151,
+      375,
+      346
+     ],
+     "sigma_px": 31.1
+    },
     "y_max_board": 0.72
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 131590,
+    "bytes": 156102,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_9x16/bg.jpg",
-    "sha256": "d0263d4a3a7bc7e406a7a1bd839f87ea299c448a73dcd7e94f127c0b1fb9d7e2",
+    "sha256": "662d11e6e25480a2ae300a0e80641a3a21f8ff984ea0b8ccd64582fcb99ca6c8",
     "size": [
      1152,
      2048
@@ -243,7 +311,7 @@
      0.0,
      0.0
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      6.41,
      22.31
@@ -252,13 +320,30 @@
     "median_luminance_before": 0.6488,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.049,
+      3.88
+     ],
+     "before": [
+      1.197,
+      4.7
+     ],
+     "box": [
+      1664,
+      1024,
+      2048,
+      1152
+     ],
+     "sigma_px": 24.6
+    },
     "y_max_board": 0.72
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 103524,
+    "bytes": 120645,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_16x9/bg.jpg",
-    "sha256": "455072e7dca7bb82547777f585dae0448da9f3af34c8cf1aa389e2d8f7da3029",
+    "sha256": "e302210c5951788ef1a0abf0989ef9fcb0571d0d30816f7af88f6040cd7f1ac3",
     "size": [
      2048,
      1152
@@ -297,7 +382,7 @@
      -0.51,
      -0.51
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      7.16,
      22.76
@@ -306,13 +391,30 @@
     "median_luminance_before": 0.5987,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.103,
+      15.15
+     ],
+     "before": [
+      1.627,
+      46.99
+     ],
+     "box": [
+      7,
+      7,
+      500,
+      194
+     ],
+     "sigma_px": 210.0
+    },
     "y_max_board": 0.72
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 110994,
+    "bytes": 128316,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_1x1/bg.jpg",
-    "sha256": "566647c8bfb6aa460688cf25c5436c298248f190c1ab21bd25d3007966c81824",
+    "sha256": "140afd97c492fcfe9ec6877383e6d98216e7ec0c5a830b9f863ce812e479b27b",
     "size": [
      1536,
      1536
@@ -351,7 +453,7 @@
      0.6,
      1.75
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      5.31,
      19.0
@@ -360,13 +462,30 @@
     "median_luminance_before": 0.6562,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.144,
+      14.08
+     ],
+     "before": [
+      1.582,
+      40.4
+     ],
+     "box": [
+      6,
+      0,
+      417,
+      172
+     ],
+     "sigma_px": 116.6
+    },
     "y_max_board": 0.72
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 96668,
+    "bytes": 111002,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_4x5/bg.jpg",
-    "sha256": "256e9f6fa76d351ef88bd784fba0efe04ff6065bb5374de43c104a1e507383e5",
+    "sha256": "4136aea02aac1c9da503af9f6f7fb9e9e88f87fcdc47fdec28cf0583df7dc6dc",
     "size": [
      1280,
      1600
@@ -405,7 +524,7 @@
      -0.21,
      -1.38
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      6.65,
      24.23
@@ -414,13 +533,30 @@
     "median_luminance_before": 0.5787,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.133,
+      13.53
+     ],
+     "before": [
+      2.698,
+      33.1
+     ],
+     "box": [
+      5,
+      151,
+      375,
+      346
+     ],
+     "sigma_px": 157.5
+    },
     "y_max_board": 0.72
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 131721,
+    "bytes": 149475,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_9x16/bg.jpg",
-    "sha256": "994d3e2ea3a9f6a12f4326eea926dbfbd66bc2dba5d0b7391305acffb4733297",
+    "sha256": "1f9668f1aea2e9089d74e45e45a813077d45fc6c2050cd578cd8dfee1a09d6e5",
     "size": [
      1152,
      2048
@@ -459,7 +595,7 @@
      0.0,
      0.0
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      -0.78,
      -2.84
@@ -468,13 +604,30 @@
     "median_luminance_before": 0.7045,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.121,
+      10.45
+     ],
+     "before": [
+      0.618,
+      11.11
+     ],
+     "box": [
+      1664,
+      1024,
+      2048,
+      1152
+     ],
+     "sigma_px": 24.6
+    },
     "y_max_board": 0.72
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 100761,
+    "bytes": 119565,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_16x9/bg.jpg",
-    "sha256": "b16d85b6b9e828214e9aed6497e517a8ade158c1cf59d330224766876f9971f2",
+    "sha256": "62dc4475439862ba4fd8a6624bc08680ef72fdfa02273fc3d1307212b850c10f",
     "size": [
      2048,
      1152
@@ -513,7 +666,7 @@
      -0.21,
      -0.34
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      -0.42,
      -2.24
@@ -527,13 +680,30 @@
      ]
     ],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.28,
+      15.74
+     ],
+     "before": [
+      1.408,
+      30.52
+     ],
+     "box": [
+      7,
+      7,
+      500,
+      194
+     ],
+     "sigma_px": 41.5
+    },
     "y_max_board": 0.72
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 91854,
+    "bytes": 112521,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_1x1/bg.jpg",
-    "sha256": "691b213e0d9ccd6e552dd8ec03313b866dc7e6448129cb4e7bdc9f99f87d418f",
+    "sha256": "1cc3af7791c613a9ce5fdd1ce01d64b447d067b7110235a921761f359f3e4991",
     "size": [
      1536,
      1536
@@ -572,7 +742,7 @@
      -0.22,
      0.59
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      -0.41,
      -3.78
@@ -586,13 +756,30 @@
      ]
     ],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.342,
+      14.46
+     ],
+     "before": [
+      1.412,
+      28.78
+     ],
+     "box": [
+      6,
+      0,
+      417,
+      172
+     ],
+     "sigma_px": 34.6
+    },
     "y_max_board": 0.72
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 83536,
+    "bytes": 102984,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_4x5/bg.jpg",
-    "sha256": "872a9126e22b54fe0878b5ed57da04adc8e206a26ba71bde03da0de50b198a35",
+    "sha256": "e71480bcd3e72a42e5ffac160c99e0977e373c1750225bdeead9e8225567ffe1",
     "size": [
      1280,
      1600
@@ -631,7 +818,7 @@
      -0.01,
      -0.12
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      -0.76,
      -2.6
@@ -645,13 +832,30 @@
      ]
     ],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.204,
+      14.32
+     ],
+     "before": [
+      1.441,
+      32.57
+     ],
+     "box": [
+      5,
+      151,
+      375,
+      346
+     ],
+     "sigma_px": 70.0
+    },
     "y_max_board": 0.72
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 117495,
+    "bytes": 137501,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_9x16/bg.jpg",
-    "sha256": "0cf78670fe8dad3f62c67774731ad23867a570964ac149119957d7ab6c52cf71",
+    "sha256": "07cbb08b2f79f3fdc7d72cda040e880edf3975b32cdd34d6bf3f72f3773fbff1",
     "size": [
      1152,
      2048
@@ -690,7 +894,7 @@
      0.0,
      0.0
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      0.55,
      5.88
@@ -699,13 +903,30 @@
     "median_luminance_before": 0.6399,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.068,
+      4.88
+     ],
+     "before": [
+      0.485,
+      5.26
+     ],
+     "box": [
+      1664,
+      1024,
+      2048,
+      1152
+     ],
+     "sigma_px": 24.6
+    },
     "y_max_board": 0.72
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 97886,
+    "bytes": 116229,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_16x9/bg.jpg",
-    "sha256": "198ca324f755cd914e7d666464756bb332e76f5de794f0fbc8d3c952f40acd91",
+    "sha256": "dfc37fedb6bcadc92c8aff87b08a149c4e01382a259dcf1e28e835544ebce653",
     "size": [
      2048,
      1152
@@ -744,7 +965,7 @@
      0.03,
      1.17
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      0.48,
      3.82
@@ -758,13 +979,30 @@
      ]
     ],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.398,
+      14.36
+     ],
+     "before": [
+      1.209,
+      20.55
+     ],
+     "box": [
+      7,
+      7,
+      500,
+      194
+     ],
+     "sigma_px": 18.4
+    },
     "y_max_board": 0.72
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 71906,
+    "bytes": 87384,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_1x1/bg.jpg",
-    "sha256": "f29ac30d42f8d8ff4bed8a05f497f33b640532809c7788cef6314379c8b90256",
+    "sha256": "12a8dcdfb135e607772c758231bfe4b1e7adca13bd320149c21e4c1e8113a8ca",
     "size": [
      1536,
      1536
@@ -803,7 +1041,7 @@
      -0.64,
      -0.05
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      1.61,
      5.85
@@ -812,13 +1050,30 @@
     "median_luminance_before": 0.5605,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.303,
+      11.81
+     ],
+     "before": [
+      2.36,
+      33.16
+     ],
+     "box": [
+      6,
+      0,
+      417,
+      172
+     ],
+     "sigma_px": 34.6
+    },
     "y_max_board": 0.72
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 87326,
+    "bytes": 101916,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_4x5/bg.jpg",
-    "sha256": "30dadfaf70167ad61e4caf81dbf154fa859524b96ed4e33ad3d62d269c49a409",
+    "sha256": "a7708f2ecfd3fc9170c2428a4f8e058e770e1665360d9c23abde292b828983cd",
     "size": [
      1280,
      1600
@@ -857,7 +1112,7 @@
      0.57,
      0.49
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      -0.41,
      4.95
@@ -866,13 +1121,30 @@
     "median_luminance_before": 0.6072,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.231,
+      9.4
+     ],
+     "before": [
+      1.36,
+      20.83
+     ],
+     "box": [
+      5,
+      151,
+      375,
+      346
+     ],
+     "sigma_px": 31.1
+    },
     "y_max_board": 0.72
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 97553,
+    "bytes": 114986,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_9x16/bg.jpg",
-    "sha256": "01906c96fefe31e3179fb3e63c67ac10cfae3f3a2468342bac390e57fbfe1271",
+    "sha256": "19df0adbf2e3724cf693647902085f2444c4189fca7781e2a5611922e9672bbc",
     "size": [
      1152,
      2048
@@ -911,7 +1183,7 @@
      0.0,
      0.0
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      3.07,
      9.19
@@ -920,13 +1192,30 @@
     "median_luminance_before": 0.4866,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.046,
+      1.86
+     ],
+     "before": [
+      0.175,
+      2.12
+     ],
+     "box": [
+      1664,
+      1024,
+      2048,
+      1152
+     ],
+     "sigma_px": 24.6
+    },
     "y_max_board": 0.72
    },
    "shape": "16:9",
    "shipped": {
-    "bytes": 56514,
+    "bytes": 68858,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_16x9/bg.jpg",
-    "sha256": "0b66b9693558c31c3ac8ceb45e4a87f10481b40ca3ad56fcb816baac3dad7773",
+    "sha256": "a63947cfd57c9156e8a984ba7060bced63d05e7b4d4f23e8eaf272a502dee1c1",
     "size": [
      2048,
      1152
@@ -965,7 +1254,7 @@
      0.15,
      -0.01
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      2.78,
      9.05
@@ -974,13 +1263,30 @@
     "median_luminance_before": 0.4783,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.167,
+      14.11
+     ],
+     "before": [
+      0.72,
+      25.02
+     ],
+     "box": [
+      7,
+      7,
+      500,
+      194
+     ],
+     "sigma_px": 62.2
+    },
     "y_max_board": 0.72
    },
    "shape": "1:1",
    "shipped": {
-    "bytes": 57661,
+    "bytes": 68040,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_1x1/bg.jpg",
-    "sha256": "222f19d9163dce59fd800c155193be025699d3f0d13ae78c37c257585315d020",
+    "sha256": "3bbf5d5cd651656860a1b72144434eeef8cb9b18cd0712e58fd2455ffc0772ad",
     "size": [
      1536,
      1536
@@ -1019,7 +1325,7 @@
      0.4,
      0.61
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      2.36,
      8.01
@@ -1028,13 +1334,30 @@
     "median_luminance_before": 0.4866,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.293,
+      14.73
+     ],
+     "before": [
+      0.82,
+      19.38
+     ],
+     "box": [
+      6,
+      0,
+      417,
+      172
+     ],
+     "sigma_px": 15.4
+    },
     "y_max_board": 0.72
    },
    "shape": "4:5",
    "shipped": {
-    "bytes": 46414,
+    "bytes": 55598,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_4x5/bg.jpg",
-    "sha256": "b58304708001f2b3e806b02de5effc34e555860e73077bb415554895ba3a75cd",
+    "sha256": "111fa58db6262b60479a6cd56ec36a484c6da2b78fa94e06fd1dc368f31b84f6",
     "size": [
      1280,
      1600
@@ -1073,7 +1396,7 @@
      -0.07,
      -0.64
     ],
-    "jpeg_quality": 84,
+    "jpeg_quality": 90,
     "mean_ab_before": [
      3.14,
      10.1
@@ -1082,13 +1405,30 @@
     "median_luminance_before": 0.449,
     "seams_softened_at_rows": [],
     "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.366,
+      14.45
+     ],
+     "before": [
+      1.241,
+      24.28
+     ],
+     "box": [
+      5,
+      151,
+      375,
+      346
+     ],
+     "sigma_px": 31.1
+    },
     "y_max_board": 0.72
    },
    "shape": "9:16",
    "shipped": {
-    "bytes": 60059,
+    "bytes": 69041,
     "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_9x16/bg.jpg",
-    "sha256": "c2646970bfa2f48a86e480e44584c895c2ffb5ae15c133048108a277f49b8e28",
+    "sha256": "6278c9821d927ecae7a6dbc87edfe65f96e9b3b6bd8358a9908680ff02c9934e",
     "size": [
      1152,
      2048

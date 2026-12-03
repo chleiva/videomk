@@ -8,9 +8,11 @@ For every (backdrop, shape) of `docs/presenter_backdrops_r437/selection.json`:
   2. a hard horizontal SEAM in the floor (a patch of foreground floor the model painted against the far floor) is softened into a ramp (`soften_seams`);
   3. one grade per backdrop: hue pulled to the 16:9 master of the same backdrop, a light blur everywhere and a stronger one in the middle where the board hangs (calm), the exposure
      brought down just enough that the board paper keeps an edge against the wall, a soft vignette;
-  4. saved as an optimised JPEG next to a manifest, in `backend/lambdas/engine/assets/presenter_backdrops/<id>/` (id = `<backdrop>_<w>x<h>`), the format `engine/vector_scene.py` draws
+  4. the calm patch: the rectangle the pinned VideoMK lockup is drawn in (engine/scenes/elements/_locator._WM_RECTS, tests/test_watermark_r408.py), grown by a margin for the push-in and the pan,
+     is replaced by a heavily blurred copy of itself (feathered edge) until its mean gradient is under 0.5 grey levels per pixel and its luma standard deviation under 19, so the mark never sits on an edge;
+  5. saved as an optimised JPEG next to a manifest, in `backend/lambdas/engine/assets/presenter_backdrops/<id>/` (id = `<backdrop>_<w>x<h>`), the format `engine/vector_scene.py` draws
      (one raster layer, the same push-in and pan as every catalog scene);
-  5. the ground (the clean floor, found from the picture's pixels) is written to `common/vector_stand_zones.json`, the (hidden, vector-less) catalog items to `common/vector_catalog_index.json`,
+  6. the ground (the clean floor, found from the picture's pixels) is written to `common/vector_stand_zones.json`, the (hidden, vector-less) catalog items to `common/vector_catalog_index.json`,
      and `vector_stage_build.py` recomputes the stage plans (feet row, figure sizes, board rectangle for 1 to 4 characters) exactly as for every other backdrop.
 The provenance (prompt, model, size, cost, date, sha256 of the source and of the shipped picture, every grading number) goes to `docs/presenter_backdrops_r437/manifest.json`.
 Re-running is idempotent: the same sources give the same bytes.
@@ -44,7 +46,7 @@ INDEX = os.path.join(ROOT, "backend", "lambdas", "common", "vector_catalog_index
 KNOB = "presenter_backdrops_on"
 SHAPES = {"16:9": (2048, 1152), "9:16": (1152, 2048), "1:1": (1536, 1536), "4:5": (1280, 1600)}
 SUFFIX = {"16:9": "16x9", "9:16": "9x16", "1:1": "1x1", "4:5": "4x5"}
-JPEG_QUALITY = 84
+JPEG_QUALITY = 90
 
 # Per backdrop: title and catalog words, and the blur of the calm middle (pixels at a 2048 wide picture; the picture's own sharpness differs: the brick wall needs the most)
 META: Dict[str, Dict[str, Any]] = {
@@ -223,6 +225,59 @@ def mean_ab(rgb: np.ndarray) -> Tuple[float, float]:
     return float(lab[..., 1].mean()), float(lab[..., 2].mean())
 
 
+# ----------------------------------------------------------------------------- the calm patch under the watermark
+WM_MARGIN = 0.03           # share of the picture's width and height added around the pinned lockup rectangle (push-in 1.03 at the end and the pan move the picture under the mark)
+WM_FEATHER = 0.012         # share of the width: the soft edge of the patch
+WM_GRAD_MAX, WM_STD_MAX = 0.5, 19.0
+WM_GRAD_TARGET, WM_STD_TARGET = 0.42, 16.0   # the build aims under these so the pinned limits keep a margin after the JPEG
+
+
+def watermark_box(shape: str, w: int, h: int, margin: float = WM_MARGIN) -> Tuple[int, int, int, int]:
+    """The pinned lockup rectangle of this frame (design px) as pixels of a w x h picture, grown by `margin`."""
+    from engine.frame import _DESIGN
+    from engine.scenes.elements._locator import _WM_RECTS
+    dw, dh = _DESIGN[shape]
+    x0, y0, x1, y1 = _WM_RECTS[shape]
+    return (max(0, int((x0 / dw - margin) * w)), max(0, int((y0 / dh - margin) * h)), min(w, int(np.ceil((x1 / dw + margin) * w))), min(h, int(np.ceil((y1 / dh + margin) * h))))
+
+
+def patch_stats(rgb: np.ndarray, box: Tuple[int, int, int, int]) -> Tuple[float, float]:
+    """(mean gradient magnitude in grey levels per pixel, luma standard deviation) of the box."""
+    x0, y0, x1, y1 = box
+    y = np.asarray(Image.fromarray(rgb[y0:y1, x0:x1]).convert("L"), dtype=np.float64)
+    gy, gx = np.gradient(y)
+    return float(np.hypot(gx, gy).mean()), float(y.std())
+
+
+def calm_patch(rgb: np.ndarray, shape: str) -> Tuple[np.ndarray, Dict[str, Any]]:
+    h, w = rgb.shape[:2]
+    box = watermark_box(shape, w, h)
+    x0, y0, x1, y1 = box
+    before = patch_stats(rgb, box)
+    pad = int(0.12 * w)
+    ex = (max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad))
+    sub = Image.fromarray(rgb[ex[1]:ex[3], ex[0]:ex[2]])
+    fw = max(2.0, WM_FEATHER * w)
+    yy, xx = np.mgrid[0:h, 0:w]
+    dxo = np.maximum(np.maximum(x0 - xx, xx - (x1 - 1)), 0).astype(np.float32)   # distance outside the pinned box (0 inside it)
+    dyo = np.maximum(np.maximum(y0 - yy, yy - (y1 - 1)), 0).astype(np.float32)
+    t = np.clip(1.0 - np.hypot(dxo, dyo) / fw, 0.0, 1.0)                           # 1 on the whole box, falling to 0 over `fw` pixels around it
+    mask = (t * t * (3 - 2 * t))[..., None]
+    sigma = 0.012 * w
+    out = rgb
+    for _ in range(12):
+        blur = np.asarray(sub.filter(ImageFilter.GaussianBlur(sigma)), dtype=np.float32)
+        full = rgb.astype(np.float32).copy()
+        full[ex[1]:ex[3], ex[0]:ex[2]] = blur
+        out = np.clip(rgb.astype(np.float32) * (1 - mask) + full * mask + 0.5, 0, 255).astype(np.uint8)
+        g, s = patch_stats(out, box)
+        if g <= WM_GRAD_TARGET and s <= WM_STD_TARGET:
+            break
+        sigma *= 1.5
+    g_all, s_all = patch_stats(out, box)
+    return out, {"box": [x0, y0, x1, y1], "before": [round(before[0], 3), round(before[1], 2)], "after": [round(g_all, 3), round(s_all, 2)], "sigma_px": round(sigma, 1)}
+
+
 # ----------------------------------------------------------------------------- the ground (the clean floor, from the pixels)
 def floor_profile(rgb: np.ndarray, thr: float = 7.0, lo: float = 0.40) -> np.ndarray:
     """For 192 columns: the highest row (share of the height) from which the floor runs unbroken down to the bottom edge: going up from the bottom, the first place where the colour at row y differs from the colour a
@@ -288,6 +343,7 @@ def build(src: str, only: Optional[List[str]] = None, review: Optional[str] = No
             out, info = grade(rgb, META[bid]["calm"], ref)
             if shape == "16:9":
                 refs[bid] = mean_ab(out)
+            out, wm = calm_patch(out, shape)
             buf = io.BytesIO()
             Image.fromarray(out).save(buf, "JPEG", quality=JPEG_QUALITY, optimize=True, progressive=True, subsampling=2)
             jpg = buf.getvalue()
@@ -306,7 +362,7 @@ def build(src: str, only: Optional[List[str]] = None, review: Optional[str] = No
                 "generation": {k: meta.get(k) for k in ("provider", "model", "size", "quality", "seed", "seed_note", "prompt_version", "date", "usd", "prompt")},
                 "chosen_because": sel[bid][shape].get("why", ""),
                 "post": {"seams_softened_at_rows": [[int(y), round(float(s), 2)] for y, s in seams], "calm_blur_px_at_2048": META[bid]["calm"], "global_blur_px_at_2048": GLOBAL_BLUR, "vignette": VIGNETTE,
-                         "hue_pull": HUE_PULL if ref else 0.0, "y_max_board": Y_MAX_BOARD, **info, "jpeg_quality": JPEG_QUALITY},
+                         "hue_pull": HUE_PULL if ref else 0.0, "y_max_board": Y_MAX_BOARD, **info, "watermark_patch": wm, "jpeg_quality": JPEG_QUALITY},
                 "shipped": {"file": f"backend/lambdas/engine/assets/presenter_backdrops/{pid}/bg.jpg", "bytes": len(jpg), "sha256": sha(jpg), "size": list(SHAPES[shape])},
                 "floor_line": zone["floor_line"], "hazards": len(zone["hazards"]),
             }
