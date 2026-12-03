@@ -21,8 +21,8 @@ describe("subscription copy (purchase screens)", () => {
 		}
 	});
 	it("describes a plan as an allowance, never as credits you buy each month", () => {
-		expect(en.includes.pro).toContain("30 credits a month");
-		expect(en.includes.max).toContain("120 credits a month");
-		expect(en.allowance.max).toContain("240");
+		expect(en.includes.pro).toContain("300 credits a month");
+		expect(en.includes.max).toContain("2,000 credits a month");
+		expect(en.allowance.max).toContain("4,000");
 	});
 });

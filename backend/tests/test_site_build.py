@@ -128,7 +128,7 @@ def test_home_page_states_the_numbers_of_the_plans_and_nothing_else(site):
             assert bad not in html, bad
         # every "N credits" on the page is one of the plan's own numbers
         for n in re.findall(r"(\d+) (?:free )?(?:credits?|créditos?)", html):
-            assert int(n) in (w, r, 1), n
+            assert int(n) in (w, r, 1, f["credits_per_minute"]), n
 
 
 def test_navigation_menu_footer_and_store_links(site):

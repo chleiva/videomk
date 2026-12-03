@@ -8,7 +8,7 @@ export function esTerms(): LegalContent {
 		`VideoMK lo ofrece ${COMPANY}. Debes tener al menos ${MIN_AGE} años.`,
 		"Los videos los crea la IA a partir de lo que pides. Eres responsable de lo que pides, de las fotos que adjuntas y de revisar y etiquetar el resultado antes de publicarlo.",
 		"Eres dueño de tus descripciones y fotos y, entre tú y nosotros, de tus videos. Solo usamos tu contenido para prestar el servicio, como explica la Política de privacidad.",
-		`Los créditos pagan los videos, según la lista pública de precios de la sección 5: ${PRICE.perMinute} crédito por cada minuto iniciado en 1080p y ${PRICE.k4} en 4K. El precio que se muestra antes de pulsar Crear es el precio que pagas. Si un video falla por nuestra parte, o lo cancelas mientras se está creando, sus créditos se devuelven. Los créditos no tienen valor en efectivo.`,
+		`Los créditos pagan los videos, según la lista pública de precios de la sección 5: ${PRICE.perMinute} créditos por cada minuto iniciado en 1080p y ${PRICE.k4} en 4K. El precio que se muestra antes de pulsar Crear es el precio que pagas. Si un video falla por nuestra parte, o lo cancelas mientras se está creando, sus créditos se devuelven. Los créditos no tienen valor en efectivo.`,
 		`Pro y Max son planes de pago. Todavía no están a la venta. Cuando lo estén, se renuevan hasta que los canceles, en el lugar donde los compraste, y los créditos del plan son una asignación incluida en el plan (Pro ${PLAN.proCredits} al mes, Max ${PLAN.maxCredits}), no créditos que hayas comprado. La sección 8 explica cómo cancelar y los reembolsos.`,
 		"Algunas imágenes y clips proceden de la biblioteca de contenido generado con IA de VideoMK, que puedes usar dentro de tus videos. Las imágenes y clips de archivo proceden de otros proveedores bajo sus propias licencias: si publicas el video, conserva los créditos que indicamos en su descripción.",
 		"Nada de videos dañinos, engañosos o ilegales, ni nada que ponga palabras en boca de una persona real. La sección 11 enumera lo que no está permitido. La sección 12 explica qué podemos hacer al respecto, hasta cerrar una cuenta, y cómo reclamar.",
@@ -27,7 +27,7 @@ export function esTerms(): LegalContent {
 		{ title: "Créditos y lista de precios", paras: [
 			"Los videos se pagan con créditos. Esta sección es la lista pública de precios. La app muestra el precio exacto antes de crear un video, y el precio que se muestra antes de pulsar Crear es el precio que se cobra. Un cambio posterior de la lista no cambia el precio de un video que ya has empezado."],
 			table: { head: ["Qué pagas", "Créditos"], rows: [
-				["Video en 1080p", `${PRICE.perMinute} crédito por cada minuto iniciado, hasta ${PRICE.maxMinutes} minutos`],
+				["Video en 1080p", `${PRICE.perMinute} créditos por cada minuto iniciado, hasta ${PRICE.maxMinutes} minutos`],
 				["Video en 4K (plan Max)", `${PRICE.k4} créditos por cada minuto iniciado`],
 				["Fotos y videos que adjuntas", "Sin créditos adicionales"],
 				["Editar un video terminado", "Gratis. Se aplica un límite diario al número de ediciones"],

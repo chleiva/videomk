@@ -11,15 +11,15 @@ export const POLLY_REGION = { en: "AWS US East (N. Virginia)", es: "AWS US East 
 // The public price list as it is charged today (pricing model v1, ledger scale 1: backend/lambdas/common/pricing.py, wallet.py): one credit per started minute,
 // 4K times engine/format_options.MULTIPLIER_4K. Attachments, long source videos and edits cost nothing extra today. When the price list changes, change the Terms with it.
 export const PRICE = {
-	perMinute: 60 / planFacts.credit_unit_seconds,   // credits for a started minute of 1080p
-	k4: planFacts.multiplier_4k,                     // credits for a started minute of 4K
+	perMinute: planFacts.credits_per_minute,   // ledger credits for a started minute of 1080p (1 x the ledger scale, 10 on production)
+	k4: planFacts.multiplier_4k * planFacts.credits_per_minute,   // ledger credits for a started minute of 4K
 	maxMinutes: planFacts.max_minutes,               // the longest video that is priced
 };
 // Free credits (plans.py knobs welcome_credits, free_weekly_credits, welcome_valid_days)
 export const FREE = { welcome: planFacts.free.welcome_credits, weekly: planFacts.free.recurring_credits };
 
 // Plans: credits a month and the one carry-over rule (plans.PLANS; Max rollover 1 month, cap 240). Storage per plan: plans.PLANS storage_bytes (Pro 100 GB, Max 300 GB).
-export const PLAN = { proCredits: planFacts.plans.pro.credits_per_month, maxCredits: planFacts.plans.max.credits_per_month, maxCap: 240,
+export const PLAN = { proCredits: planFacts.plans.pro.credits_per_month, maxCredits: planFacts.plans.max.credits_per_month, maxCap: planFacts.max_plan_credits,
 	proMinutes: planFacts.plans.pro.max_seconds / 60, maxMinutes: planFacts.plans.max.max_seconds / 60, proStorageGb: 100, maxStorageGb: 300 };
 
 // The one-time credits back for an experimental video (common/experimental_refund.py; knobs experimental_refund_days, refund bucket 30 days)

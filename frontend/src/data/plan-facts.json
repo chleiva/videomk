@@ -1,13 +1,16 @@
 {
  "_generated": "by backend/scripts/gen_plan_facts.py from backend/lambdas/common/plans.py: do not edit by hand",
  "credit_unit_seconds": 60,
+ "credit_scale": 10,
+ "credits_per_minute": 10,
+ "max_plan_credits": 4000,
  "max_minutes": 12,
  "multiplier_4k": 3,
  "free": {
-  "welcome_credits": 2,
+  "welcome_credits": 30,
   "welcome_valid_days": 30,
   "cadence": "weekly",
-  "recurring_credits": 4
+  "recurring_credits": 30
  },
  "plans": {
   "free": {
@@ -21,7 +24,7 @@
   },
   "pro": {
    "name": "Pro",
-   "credits_per_month": 30,
+   "credits_per_month": 300,
    "max_seconds": 300,
    "max_resolution": "1080p",
    "attachments_per_video": 200,
@@ -30,7 +33,7 @@
   },
   "max": {
    "name": "Max",
-   "credits_per_month": 120,
+   "credits_per_month": 2000,
    "max_seconds": 720,
    "max_resolution": "2160p",
    "attachments_per_video": 500,

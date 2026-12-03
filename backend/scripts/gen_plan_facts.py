@@ -13,6 +13,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lambdas"))
+# What PRODUCTION runs (SSM /videomk/prod/plans/config, read 3 Dec 2026: credit_scale 10, welcome_credits 30, free_weekly_credits 30). The public site is the prod site, and every
+# credit number on it is in ledger credits, so these override the code defaults below. Change a prod knob -> change it here, run this script, rebuild the site.
+PROD_KNOBS = {"credit_scale": 10, "welcome_credits": 30, "free_weekly_credits": 30}
 OUT = os.path.join(HERE, "..", "..", "frontend", "src", "data", "plan-facts.json")
 
 
@@ -21,14 +24,19 @@ def facts() -> dict:
     from engine import format_options
 
     knob = {k: v[0] for k, v in plans.KNOBS.items()}
+    knob.update(PROD_KNOBS)
+    scale = int(knob["credit_scale"])
     weekly = bool(knob["weekly_allowance"])
     def plan(pid: str) -> dict:
         p = plans.PLANS[pid]
-        return {"name": p["name"], "credits_per_month": p["credits_per_month"], "max_seconds": p["max_seconds"], "max_resolution": p["resolutions"][-1],
+        return {"name": p["name"], "credits_per_month": p["credits_per_month"] * scale, "max_seconds": p["max_seconds"], "max_resolution": p["resolutions"][-1],
                 "attachments_per_video": int(knob[f"photos_per_video_{pid}"]), "watermark_forced": bool(p["watermark_forced"]), "commercial_use": bool(p["commercial_use"])}
     return {
         "_generated": "by backend/scripts/gen_plan_facts.py from backend/lambdas/common/plans.py: do not edit by hand",
         "credit_unit_seconds": 60,
+        "credit_scale": scale,
+        "credits_per_minute": scale,
+        "max_plan_credits": int(plans.PLANS["max"]["credits_cap"]) * scale,
         "max_minutes": int(pricing.MAX_MINUTES),
         "multiplier_4k": int(format_options.MULTIPLIER_4K),
         "free": {"welcome_credits": int(knob["welcome_credits"]), "welcome_valid_days": int(knob["welcome_valid_days"]),

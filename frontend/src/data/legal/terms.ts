@@ -9,7 +9,7 @@ function en(): LegalContent {
 		`VideoMK is provided by ${COMPANY}. You must be at least ${MIN_AGE}.`,
 		"Videos are made by AI from what you ask for. You are responsible for what you ask for, for the photos you attach and for checking and labelling the result before you publish it.",
 		"You own your prompts and photos and, between you and us, your videos. We only use your content to run the service, as the Privacy Policy explains.",
-		`Credits pay for videos, at the public price list in section 5: ${PRICE.perMinute} credit for each started minute in 1080p and ${PRICE.k4} in 4K. The price shown before you tap Create is the price you pay. If a video fails on our side, or you cancel it while it is being made, its credits come back. Credits have no cash value.`,
+		`Credits pay for videos, at the public price list in section 5: ${PRICE.perMinute} credits for each started minute in 1080p and ${PRICE.k4} in 4K. The price shown before you tap Create is the price you pay. If a video fails on our side, or you cancel it while it is being made, its credits come back. Credits have no cash value.`,
 		`Pro and Max are paid plans. They are not on sale yet. When they are, they renew until you cancel, in the place where you bought them, and plan credits are an allowance included in the plan (Pro ${PLAN.proCredits} a month, Max ${PLAN.maxCredits}), not credits you bought. Section 8 explains cancelling and refunds.`,
 		"Some pictures and clips come from VideoMK’s own AI-generated library, which you may use inside your videos. Stock pictures and clips come from other providers under their own licences: keep the credits we list in the video description if you post it.",
 		"No harmful, deceptive or unlawful videos, and nothing that puts words in a real person’s mouth. Section 11 lists what is not allowed. Section 12 says what we may do about it, up to closing an account, and how to appeal.",
@@ -28,7 +28,7 @@ function en(): LegalContent {
 		{ title: "Credits and the price list", paras: [
 			"Videos are paid for with credits. This section is the public price list. The app shows the exact price before you make a video, and the price shown before you tap Create is the price you are charged. A later change to the list does not change the price of a video you have already started."],
 			table: { head: ["What you pay for", "Credits"], rows: [
-				["Video in 1080p", `${PRICE.perMinute} credit for each started minute, up to ${PRICE.maxMinutes} minutes`],
+				["Video in 1080p", `${PRICE.perMinute} credits for each started minute, up to ${PRICE.maxMinutes} minutes`],
 				["Video in 4K (Max plan)", `${PRICE.k4} credits for each started minute`],
 				["Photos and videos you attach", "No extra credits"],
 				["Editing a finished video", "Free. A daily limit on the number of edits applies"],
