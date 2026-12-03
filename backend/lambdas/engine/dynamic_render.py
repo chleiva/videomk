@@ -254,11 +254,11 @@ def place(rw: int, rh: int, cx: float, cy: float, s: float, dx: float, dy: float
     return rw * s2, rh * s2, px, py, s2
 
 
-def photo_frame_image(src: Image.Image, frame, W: int, H: int, T: float, shot: Tuple[float, float], first: bool, move: str, grid: K.BeatGrid, captions: bool) -> Image.Image:
+def photo_frame_image(src: Image.Image, frame, W: int, H: int, T: float, shot: Tuple[float, float], first: bool, move: str, grid: K.BeatGrid, captions: bool, ramped: bool = False) -> Image.Image:
     """One frame of a still picture shot: blurred backdrop moving under the picture, the picture whole with its outline and shadow. Output size W x H."""
     S = W / float(frame.W)
     a, b = shot
-    s_mult, dx, dy, rot = K.shot_scale(move, T, a, b, first, grid)
+    s_mult, dx, dy, rot = K.shot_scale(move, T, a, b, first, grid, ramped)
     # backdrop: the same move at half amplitude, the other way (depth)
     bd = _bd_small(src, W, H)
     zb = 1.0 + 0.5 * (s_mult - 1.0)
@@ -323,7 +323,25 @@ class DynRender:
         return self.items(sc)[0]
 
     # ----- one scene at local time lt (past its end it holds its last state)
-    def scene_image(self, sc: Dict[str, Any], lt: float, T0: float, with_flash: bool) -> Tuple[Image.Image, Optional[str]]:
+    def scene_image(self, sc: Dict[str, Any], lt: float, T0: float, with_flash: bool, flash_override: Optional[float] = None) -> Tuple[Image.Image, Optional[str]]:
+        """The finished scene frame (picture, grade, flash, its own text). `flash_override`: a transition's own flash value instead of the cut flash."""
+        img, kind, info = self.raw_scene(sc, lt, T0)
+        if kind is None:
+            return img, None
+        fl = 0.0
+        if flash_override is not None:
+            fl = flash_override
+        elif with_flash and not (T0 - self.t0 <= 1e-6 and self.r.lead is None):   # the very first scene of the video does not flash (there is nothing to cut from)
+            fl = self.flash(sc, kind, T0 + lt, T0, info["shot_start"], info["shot"])
+        return self.post(img, sc, kind, lt, T0, fl), kind
+
+    def post(self, img: Image.Image, sc: Dict[str, Any], kind: str, lt: float, T0: float, flash: float) -> Image.Image:
+        img = K.finish(img, T0 + lt, self.fps, flash)
+        self.extras(img, sc, kind, lt, float(sc["duration"]))
+        return img
+
+    def raw_scene(self, sc: Dict[str, Any], lt: float, T0: float) -> Tuple[Image.Image, Optional[str], Dict[str, Any]]:
+        """The picture of a scene at local time lt before the grade, the flash and the text: (image, kind or None for a calm scene, {"shot", "shot_start"})."""
         r = self.r
         W, H = r.out_w, r.out_h
         kind, ims = self.items(sc)
@@ -331,7 +349,7 @@ class DynRender:
             img = r._draw_spec(sc, lt)
             if img.size != (W, H):
                 img = img.resize((W, H), Image.BILINEAR if r.draft else Image.LANCZOS)
-            return img, None
+            return img, None, {}
         dur = float(sc["duration"])
         p = sc.get("props") or {}
         sno = zlib.crc32(str(sc.get("id", "")).encode()) % 4
@@ -345,17 +363,15 @@ class DynRender:
             frames = r.ctx.resolve_clip(str(p["asset"]))
             if frames is None:                                   # unreadable footage: the calm placeholder
                 img = r._draw_spec(sc, lt)
-                return (img if img.size == (W, H) else img.resize((W, H), Image.LANCZOS)), None
-            s, dx, dy, rot = K.shot_scale(move, T, a, b, first, self.grid)
-            img = cover_clip_image(frames.frame(int(max(0.0, min(lt, dur)) * frames.fps)), W, H, s, dx, dy, rot)
+                return (img if img.size == (W, H) else img.resize((W, H), Image.LANCZOS)), None, {}
+            ramped = kind == "clip" and sno % 2 == 0 and dur >= 1.2
+            s, dx, dy, rot = K.shot_scale(move, T, a, b, first, self.grid, K.ramp_shot(sno, j, b - a) if not ramped else False)
+            L = min(dur, len(frames) / float(frames.fps))
+            src_t = L * K.ramp(max(0.0, lt) / L) if ramped and lt < L else max(0.0, min(lt, dur))   # a speed ramp of the footage: slow, fast, arriving at the clip's end exactly when the scene would have used all of it
+            img = cover_clip_image(frames.frame(int(src_t * frames.fps)), W, H, s, dx, dy, rot)
         else:
-            img = photo_frame_image(ims[item], r.frame, W, H, T, (a, b), first, move, self.grid, r.ctx.captions)
-        fl = 0.0
-        if with_flash and not (T0 - self.t0 <= 1e-6 and r.lead is None):   # the very first scene of the video does not flash (there is nothing to cut from)
-            fl = self.flash(sc, kind, T, T0, a, j)
-        img = K.finish(img, T, self.fps, fl)
-        self.extras(img, sc, kind, lt, dur)
-        return img, kind
+            img = photo_frame_image(ims[item], r.frame, W, H, T, (a, b), first, move, self.grid, r.ctx.captions, K.ramp_shot(sno, j, b - a))
+        return img, kind, {"shot": j, "shot_start": a}
 
     def flash(self, sc: Dict[str, Any], kind: str, T: float, T0: float, shot_start: float, j: int) -> float:
         """The white flash of this instant: on the cut into the scene, and on each picture change of a gallery. Never under reduced motion; at most three a second by construction
@@ -490,18 +506,84 @@ class DynRender:
         return img
 
     # ----- the frame
+    # ----- transitions (D1): the first TRANSITION_S after a cut, drawn from the outgoing scene held at its last state (the chunk's lead scene) and the incoming scene
+    def held_scene(self, prev: Dict[str, Any], T0: float) -> Image.Image:
+        """The outgoing scene at its last state, before the grade (cached for the few frames a transition lasts)."""
+        key = ("held", id(prev), prev.get("id"), self.r.out_w, round(T0, 4))
+        got = _CACHE.get(key)
+        if got is None:
+            pd = float(prev["duration"])
+            img, _, _ = self.raw_scene(prev, pd, T0 - pd)
+            got = _put(key, (img, prev))
+        return got[0]
+
+    def transition_image(self, kind_t: str, held: Image.Image, inc: Image.Image, lt: float) -> Image.Image:
+        """The frame of a whip, a zoom-through or a glitch between `held` (outgoing) and `inc` (incoming at the same instant), both at the output size."""
+        W, H = inc.size
+        p = K.clamp01(lt / K.TRANSITION_S)
+        if kind_t == "whip":
+            n, acc = 12, None
+            for i in range(n):
+                q = K.clamp01(p + (i - (n - 1) / 2.0) * 0.022)
+                o = K.ease_in_out_cubic(q)
+                dx = int(round(o * W))
+                comp = Image.new("RGB", (W, H))
+                comp.paste(held, (-dx, 0))
+                comp.paste(inc, (W - dx, 0))
+                acc = comp if acc is None else Image.blend(acc, comp, 1.0 / (i + 1))
+            return acc
+        if kind_t == "zoom":
+            n, acc = 3, None
+            for i in range(n):
+                q = K.clamp01(p + (i - 1) * 0.06)
+                if q < 0.5:
+                    base, sc = held, 1.0 + 1.1 * K.ease_in_out_cubic(q / 0.5) ** 2
+                else:
+                    base, sc = inc, 1.0 + 0.9 * (1.0 - K.ease_out_expo((q - 0.5) / 0.5))
+                vw, vh = W / sc, H / sc
+                z = base.resize((W, H), Image.BILINEAR, box=((W - vw) / 2, (H - vh) / 2, (W + vw) / 2, (H + vh) / 2))
+                acc = z if acc is None else Image.blend(acc, z, 1.0 / (i + 1))
+            return acc
+        if kind_t == "glitch" and lt < 0.1:                      # three frames at 30 fps: the red and blue channels slide apart, a couple of scanlines jump
+            import numpy as np
+
+            a = np.asarray(inc).copy()
+            sh = max(2, int(W * 0.018 * (1.0 - lt / 0.1)))
+            a[:, :, 0] = np.roll(a[:, :, 0], sh, axis=1)
+            a[:, :, 2] = np.roll(a[:, :, 2], -sh, axis=1)
+            for k in range(3):
+                y0 = int(H * (0.18 + 0.27 * k + 0.05 * (lt * 30 % 3)))
+                a[y0:y0 + max(2, H // 90)] = np.roll(a[y0:y0 + max(2, H // 90)], sh * 2, axis=1)
+            return Image.fromarray(a)
+        return inc
+
     def compose(self, t: float) -> Image.Image:
         r = self.r
         idx = r.scene_index(t)
         sc = r.scenes[idx]
         lt = t - r.starts[idx]
         T0 = self.t0 + r.starts[idx]
-        img, kind = self.scene_image(sc, lt, T0, True)
+        prev = r.scenes[idx - 1] if idx > 0 else r.lead
+        kind = self.kind(sc)
+        kt, fl = "cut", None
+        if kind is not None and prev is not None:
+            pd = float(prev["duration"])
+            kt = K.transition_for(sc.get("id", ""), T0, pd, float(sc["duration"]))
+            if kt != "cut" or lt < K.TRANSITION_S:
+                fl = K.transition_flash(kt, lt, float(sc["duration"]), pd) if kt != "cut" else None
+        if kind is not None and prev is not None and kt in ("whip", "zoom") and lt < K.TRANSITION_S:
+            inc, _, info = self.raw_scene(sc, lt, T0)
+            img = self.transition_image(kt, self.held_scene(prev, T0), inc, lt)
+            img = self.post(img, sc, kind, lt, T0, fl or 0.0)
+        elif kind is not None and prev is not None and kt == "glitch" and lt < 0.1:
+            inc, _, info = self.raw_scene(sc, lt, T0)
+            img = self.post(self.transition_image("glitch", None, inc, lt), sc, kind, lt, T0, self.flash(sc, kind, T0 + lt, T0, info["shot_start"], info["shot"]))
+        else:
+            img, kind = self.scene_image(sc, lt, T0, True)
         if kind is not None:
             img = self.captions(img, sc, lt)
         tr = min(TRANSITION_S, float(sc["duration"]) * 0.4)
         if kind is None and lt < tr and sc.get("transition", "fade") != "none":
-            prev = r.scenes[idx - 1] if idx > 0 else r.lead
             if prev is not None:                                 # a cut into a calm scene keeps today's crossfade (the outgoing scene holds its last state)
                 pd = float(prev["duration"])
                 held, pk = self.scene_image(prev, pd + lt, T0 - pd, False)
