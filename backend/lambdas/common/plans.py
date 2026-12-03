@@ -240,6 +240,9 @@ KNOBS: Dict[str, tuple] = {
     # ---- R424 (docs/MEDIA_INVARIANT_R424.md): a scene that needs a picture never renders as a bare text card. None = the stage default (PLANS_MEDIA_INVARIANT_DEFAULT / PLANS_TEXT_BACKDROPS_DEFAULT: "1" on QA, "0" in production until the lead flips them). Travel with the `ai_*` knobs. No deploy: `plans_admin.py config set media_invariant_on true`
     "media_invariant_on": (None, "bool", None, None),            # R424 S1/S2: the pre-render check lists every picture scene without verified media (before any render money is spent) and repairs it without a model: a place becomes the map element, else it merges with a neighbour's verified picture, else it carries a real backdrop. Off: today's timeline (a missing picture becomes a title card)
     "text_backdrops_on": (None, "bool", None, None),             # R424 S3: a real, darkened, blurred background (the video's own verified media, else a shipped 3D loop, else a moving procedural one) under title, quote, stat, definition, list, table, timeline, chart and kinetic-text scenes. Off: today's pale backgrounds, byte for byte
+    # ---- R427 (docs/SOURCING_V2_R427.md): more real, correctly licensed pictures for videos with no upload. sourcing_v2_on: None = the stage default (PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sourcing_v2_on true`
+    "sourcing_v2_on": (None, "bool", None, None),                # R427 S4/S5: a picture is looked for in this order: our catalog, Wikipedia/Wikimedia Commons by the NAMED thing in the scene (machine-readable licence, author kept), Openverse with relaxed filters and 2-3 deterministic query variants, the other stock sources; the reviewer stays the gate. Off: today's search, byte for byte
+    "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
@@ -393,7 +396,7 @@ def clean_config(raw: Any) -> Dict[str, Any]:
                 logger.error("PLANS_CONFIG_INVALID %s (the default is used)", e)
     if out["require_device_proof"] is None:
         out["require_device_proof"] = os.environ.get("PLANS_REQUIRE_DEVICE_PROOF_DEFAULT", "1") != "0"   # unset: the strict answer
-    for knob, env in (("media_invariant_on", "PLANS_MEDIA_INVARIANT_DEFAULT"), ("text_backdrops_on", "PLANS_TEXT_BACKDROPS_DEFAULT")):   # R424: unset = the stage default; no variable at all = off (production, tests, scripts)
+    for knob, env in (("media_invariant_on", "PLANS_MEDIA_INVARIANT_DEFAULT"), ("text_backdrops_on", "PLANS_TEXT_BACKDROPS_DEFAULT"), ("sourcing_v2_on", "PLANS_SOURCING_V2_DEFAULT")):   # R424: unset = the stage default; no variable at all = off (production, tests, scripts)
         if out[knob] is None:
             out[knob] = os.environ.get(env, "0") == "1"
     return out

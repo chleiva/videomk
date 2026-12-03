@@ -24,12 +24,17 @@ R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md) rides on the same road (config -> req
 R424 (docs/MEDIA_INVARIANT_R424.md) rides on the same road, read by the timeline step (engine/timeline.py):
     media_invariant_on             a picture scene never renders as a bare text card: the pre-render check lists the ones without verified media and repairs them (map, merge, backdrop)
     text_backdrops_on              a real background under title-like scenes (engine/backdrop_plan.py, engine/backdrop.py)
+
+R427 (docs/SOURCING_V2_R427.md) rides on the same road, read by the beat step (engine/stock.py):
+    sourcing_v2_on                 picture sourcing waterfall: Wikipedia/Commons by named entity, Openverse relaxed with query variants, then the other stock sources
+    sourcing_allow_by_sa           also CC BY-SA pictures (OFF everywhere pending counsel; only read with sourcing_v2_on)
 """
 import threading
 from typing import Any, Dict, Optional
 
 BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sheets", "ai_parallel_props", "ai_parallel_prep", "ai_parallel_finish", "ai_sentence_trim",
-        "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video", "media_invariant_on", "text_backdrops_on")
+        "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video", "media_invariant_on", "text_backdrops_on",
+        "sourcing_v2_on", "sourcing_allow_by_sa")
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),

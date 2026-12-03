@@ -15,7 +15,7 @@ import threading
 from typing import Any, Dict, Optional
 
 _local = threading.local()
-MAX_QUERIES = 4
+MAX_QUERIES = 6   # R427: a search with the sourcing waterfall tries up to three variants (the legacy search never wrote more than two)
 MAX_SOURCES = 12
 
 
