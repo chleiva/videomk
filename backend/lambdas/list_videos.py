@@ -281,7 +281,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         for it in enriched:
             out = {k: v for k, v in it.items() if k in allowed_keys}
             out.update(experimental.of_item(it))   # R275: `experimental: true` when the look this video got is marked experimental (absent otherwise)
-            out.update(experimental_refund.of_item(it))   # R277: `experimental_refund` (offer | refunded); absent with the knob off
+            out.update(experimental_refund.of_item(it, loc=loc))   # R277: `experimental_refund` (offer | refunded); absent with the knob off
             out["editable"] = bool(it.get("plan_key")) and it.get("plan_kind") != "recording"  # made by the v2 engine: has an editable plan (R314: a recording-led video, `plan_kind: recording`, is not opened by the editor yet)
             if str(it.get("status") or "") == "COMPLETE" and it.get("plan_key"):   # R406: "A word or name is wrong" (docs/FIX_A_WORD_R406.md): offered on a finished video that has a saved plan, recording-led or not
                 out["can_fix_word"] = True
