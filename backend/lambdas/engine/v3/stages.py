@@ -973,6 +973,35 @@ def beat_repair_user(run: "Run", unit: "Unit", sheet: Dict[str, Any], problems: 
     return "\n\n".join(p for p in parts if p)
 
 
+def settle_unrepaired(unit: "Unit", sheet: Dict[str, Any], problems: Sequence[Dict[str, Any]]) -> Tuple[Dict[str, Any], List[str]]:
+    """R461 (docs/FACT_CHECK_COVERAGE_R461.md): what the repair rounds left of the ONE per-beat problem that is hard, a beat with no narration that is not a pause. Such a beat cannot be
+    spoken, and it used to fail the whole stage (and, after the one automatic retry, the video). It is settled by code instead: a beat that names the person's own pictures becomes a silent
+    hold of them (their media is never dropped), any other one is dropped and its chapter title moves to the next beat. Nothing is invented and no other beat changes.
+    Left to fail as before: a sheet where more than HARD_SHARE of the beats are like that, or where fewer than two beats would be left (the writer did not write a script).
+    -> (the sheet, a copy when changed; one line per beat settled)."""
+    beats = sheet.get("beats") or []
+    empty = sorted({p["beat"] for p in problems if p.get("hard") and isinstance(p.get("beat"), int) and p.get("field") == "narration" and 1 <= p["beat"] <= len(beats)
+                    and not str(beats[p["beat"] - 1].get("narration") or "").strip() and not beats[p["beat"] - 1].get("pause")})
+    drop = [n for n in empty if not (beats[n - 1].get("media") or [])]
+    if not empty or len(empty) > HARD_SHARE * len(beats) or len(beats) - len(drop) < 2:
+        return sheet, []
+    out = copy.deepcopy(sheet)
+    done: List[str] = []
+    for n in empty:
+        b = out["beats"][n - 1]
+        if b.get("media"):
+            b["narration"] = ""
+            b["pause"] = {"hold": float(min(plan_mod.MAX_HOLD_S, max(plan_mod.MIN_HOLD_S, 3.0))), "why": "the person's own picture, shown without narration"}
+            done.append(f"beat {n}: no narration after the repair rounds, kept as a silent hold of the person's own picture")
+    for n in sorted(drop, reverse=True):
+        b = out["beats"][n - 1]
+        if b.get("chapter") and n < len(out["beats"]) and not out["beats"][n].get("chapter"):
+            out["beats"][n]["chapter"] = b["chapter"]
+        del out["beats"][n - 1]
+        done.append(f"beat {n}: no narration after the repair rounds, dropped")
+    return out, sorted(done)
+
+
 @dataclass
 class SheetResult:
     sheet: Dict[str, Any]
@@ -1046,6 +1075,12 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
                 run.calls.ledger.note("board_scene_demoted")
             logging.warning("BOARD_SCENE_DEMOTED stage=%s beats=%s reason=limits", stage, [i + 1 for i in demoted])
             problems = sheet_problems(run, unit, sheet)
+    sheet, settled = settle_unrepaired(unit, sheet, problems)   # R461: a beat the rounds left without narration is dropped (or held silent on the person's picture) by code, not a failed video
+    if settled:
+        for line in settled:
+            run.calls.ledger.note("s1_beat_degraded")
+        logging.warning("V3_DEGRADED stage=%s %s", stage, "; ".join(settled))
+        problems = sheet_problems(run, unit, sheet)
     hard = [p for p in problems if p["hard"]]
     if hard and all(p["field"] == "length" and p["beat"] is None for p in hard):   # R255: the only hard problem is the total length
         target = plan_mod.expected_words(unit.minutes, run.slots, run.language, *run.own_sound_for(unit.minutes))

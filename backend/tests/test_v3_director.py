@@ -535,7 +535,7 @@ def test_a_stage_that_cannot_deliver_raises_with_what_it_cost_and_where_it_stopp
         run(fx, Fake(fx, s1=lambda rec: "I cannot write a beat sheet for this."))
     e = ei.value
     assert e.v3_spend["parts"]["script"] > 0 and e.v3_stage == "s1"   # nothing is thrown away: the failed calls are counted, and the stage is named
-    fx2 = broken("en_3min", lambda sh: sh["beats"][3].__setitem__("narration", ""))
+    fx2 = broken("en_3min", lambda sh: [b.__setitem__("narration", "") for b in sh["beats"][3:12]])   # half of the beats have no narration: not a script (R461: ONE such beat is dropped by code and the video is made, tests/test_fact_check_coverage_r461.py)
     fake = Fake(fx2, s1r=lambda rec: {"beats": [{"n": 4, "narration": "  "}]})
     with pytest.raises(stages.V3Failure, match="after 2 round"):
         run(fx2, fake)

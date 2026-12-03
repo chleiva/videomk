@@ -61,6 +61,9 @@ R447 (docs/SCENE_I18N_R447.md) rides on the same road, read by the timeline step
 
 R428 (docs/SFX_LIBRARY_R428.md) rides on the same road, read by the timeline step (engine/handlers/timeline_handler.py) and the audio step (engine/pipeline.py):
     sfx_library_on                 the sparse sound-effects library (engine/sfx_library.py): a few clean effects at chapter starts and visible events, quiet and ducked under speech. OFF everywhere until the owner has listened
+
+R461 (docs/FACT_CHECK_COVERAGE_R461.md) rides on the same road, read by the plan step (engine/v3/small.py `grounding_check_and_rewrite`, engine/quality.py `ground_check`):
+    grounding_all_beats_on         the grounding check covers EVERY beat, in batches of 14 (off = the 14 beats with the most candidates, as before). OFF everywhere: it adds paid calls on long videos and has no credit price yet (R358)
 """
 import threading
 from typing import Any, Dict, Optional
@@ -75,6 +78,7 @@ BOOL += ("flow_v2_on",)   # R431 (a separate statement)
 BOOL += ("sfx_library_on",)   # R428 (a statement of its own)
 BOOL += ("presenter_backdrops_on",)   # R437 (a statement of its own)
 BOOL += ("scene_i18n_on",)   # R447 (a statement of its own)
+BOOL += ("grounding_all_beats_on",)   # R461 (a statement of its own)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),

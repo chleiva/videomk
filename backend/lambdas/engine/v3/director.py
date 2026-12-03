@@ -350,6 +350,9 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         info["grounding"] = g
         if g["flagged"]:
             warnings.append(f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten")
+        if g.get("unverified"):   # R461: what no rewrite removed is kept with the plan (a sentence dropped by code, or a specific that stays unverified): never shipped unseen
+            plan["unverified_claims"] = g["unverified"]
+            warnings.append(f"grounding: {g.get('softened', 0)} beat(s) had the unverified sentence dropped by code, {g.get('kept_unverified', 0)} unverified specific(s) stay in the narration (recorded in the plan)")
     if quality_fixes() and not own and direction.look == "real":
         opened = plan_mod.enforce_opening(plan["beats"], plan_mod.image_budget(minutes, rate))
         if opened:

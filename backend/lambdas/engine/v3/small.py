@@ -159,12 +159,15 @@ def rewrite_schema() -> Dict[str, Any]:
 
 
 def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str], ask_flag: AskStructured, ask_rewrite: AskStructured, *, request: str, brief: str, review_claims: bool,
-                                max_beats: int = _quality.MAX_BEATS_CHECKED) -> Dict[str, Any]:
+                                max_beats: int = _quality.MAX_BEATS_CHECKED, all_beats: Optional[bool] = None) -> Dict[str, Any]:
     """v2's check, in two steps. The candidates (numbers, names, quotes the notes do not contain, a reference to the writer's own notes) are found by code, as in v2. FLAG: one Haiku call gives a verdict
     per candidate. REWRITE: one Sonnet call, only when a beat has an unsupported candidate or a leak, rewrites those beats; a rewrite is used only if v2's `_safe_rewrite` accepts it. No beat flagged: no
-    Sonnet call. Never raises, a failure keeps the narration. -> the counts v2 returns, plus `flag_calls` and `rewrite_calls`."""
+    Sonnet call. Never raises, a failure keeps the narration. -> the counts v2 returns, plus `flag_calls` and `rewrite_calls`.
+    R461 (docs/FACT_CHECK_COVERAGE_R461.md): `all_beats` (None = the knob `grounding_all_beats_on`, OFF by default because it adds paid calls) checks EVERY beat, `max_beats` per FLAG call (and
+    one REWRITE call per group that has a flagged beat); `unchecked` counts the beats with candidates no call saw. A flagged beat whose rewrite is not usable is degraded by code
+    (`quality.degrade_unrepaired`: the sentence that carries the specific is dropped when that is safe; `softened`, `kept_unverified` and the list `unverified` record it)."""
     stats: Dict[str, Any] = {"beats": 0, "candidates": 0, "checked": 0, "flagged": 0, "repaired": 0, "unsupported": 0, "common": 0, "supported": 0, "skipped_on_screen": 0, "leaks": 0, "calls": 0,
-                             "flag_calls": 0, "rewrite_calls": 0}
+                             "flag_calls": 0, "rewrite_calls": 0, "unchecked": 0, "softened": 0, "kept_unverified": 0, "unverified": []}
     q = _quality
     try:
         beats = plan.get("beats") or []
@@ -193,47 +196,56 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
         stats["candidates"] = sum(len(x["cands"]) for x in items)
         if not items:
             return stats
-        items.sort(key=lambda x: -(len(x["cands"]) + (1 if x["leak"] else 0)))
-        items = sorted(items[:max_beats], key=lambda x: x["i"])
-        stats["checked"] = len(items)
-        bad_by_beat: Dict[int, List[Dict[str, str]]] = {}
-        asked = [x for x in items if x["cands"]]
-        if asked:   # FLAG
-            lines = [f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + "; ".join(f"{k + 1}) [{c['kind']}] {c['text']}" for k, c in enumerate(x["cands"])) for x in asked]
-            user = (f"REQUEST: {request[:1500]}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{q.relevant_notes(written_from, [x['narration'] for x in asked]) or '(none)'}\n\n"
-                    "BEATS TO CHECK:\n\n" + "\n\n".join(lines))
-            stats["flag_calls"] = 1
-            d = _json(ask_flag(FLAG_SYSTEM, user, flag_schema(), 1200))
-            by_beat = {int(r["beat"]): r for r in (d.get("beats") or []) if isinstance(r, dict) and str(r.get("beat", "")).lstrip("-").isdigit()}
-            for x in asked:
-                r = by_beat.get(x["i"] + 1)
-                verdicts = [str(v).lower() for v in ((r or {}).get("verdicts") or [])][:len(x["cands"])]
-                for v in verdicts:
-                    if v in ("notes", "common", "unsupported"):
-                        stats[{"notes": "supported"}.get(v, v)] += 1
-                bad = [c for c, v in zip(x["cands"], verdicts) if v == "unsupported"]
-                if bad:
-                    bad_by_beat[x["i"]] = bad
-        todo = [x for x in items if x["i"] in bad_by_beat or x["leak"]]
-        stats["flagged"] = len(todo)
-        if todo:   # REWRITE: only the flagged beats
-            rows = []
-            for x in todo:
-                what = [f"[{c['kind']}] {c['text']}" for c in bad_by_beat.get(x["i"], [])] + ([f"the reference to the writer's own notes: {x['leak']}"] if x["leak"] else [])
-                rows.append(f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nRemove or state generally: " + "; ".join(what))
-            stats["rewrite_calls"] = 1
-            d = _json(ask_rewrite(REWRITE_SYSTEM, "\n\n".join(rows), rewrite_schema(), 600 + 220 * len(todo)))
-            new_by_beat = {int(r["beat"]): r.get("text") for r in (d.get("beats") or []) if isinstance(r, dict) and str(r.get("beat", "")).lstrip("-").isdigit()}
-            for x in todo:
-                new = new_by_beat.get(x["i"] + 1)
-                gone = bad_by_beat.get(x["i"], []) + ([{"kind": "leak", "text": x["leak"]}] if x["leak"] else [])
-                if _quality._safe_rewrite(x["narration"], new, gone, corpus, entities):
-                    beats[x["i"]]["narration"] = new.strip()
-                    stats["repaired"] += 1
+        groups = q.batches(items, max_beats, q.all_beats_on() if all_beats is None else bool(all_beats), lambda x: len(x["cands"]) + (1 if x["leak"] else 0))
+        stats["checked"] = sum(len(g) for g in groups)
+        stats["unchecked"] = len(items) - stats["checked"]
+        for group in groups:   # one group unless the every-beat mode is on (R461)
+            bad_by_beat: Dict[int, List[Dict[str, str]]] = {}
+            asked = [x for x in group if x["cands"]]
+            if asked:   # FLAG
+                lines = [f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + "; ".join(f"{k + 1}) [{c['kind']}] {c['text']}" for k, c in enumerate(x["cands"])) for x in asked]
+                user = (f"REQUEST: {request[:1500]}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{q.relevant_notes(written_from, [x['narration'] for x in asked]) or '(none)'}\n\n"
+                        "BEATS TO CHECK:\n\n" + "\n\n".join(lines))
+                stats["flag_calls"] += 1
+                d = _json(ask_flag(FLAG_SYSTEM, user, flag_schema(), 1200))
+                by_beat = {int(r["beat"]): r for r in (d.get("beats") or []) if isinstance(r, dict) and str(r.get("beat", "")).lstrip("-").isdigit()}
+                for x in asked:
+                    r = by_beat.get(x["i"] + 1)
+                    verdicts = [str(v).lower() for v in ((r or {}).get("verdicts") or [])][:len(x["cands"])]
+                    for v in verdicts:
+                        if v in ("notes", "common", "unsupported"):
+                            stats[{"notes": "supported"}.get(v, v)] += 1
+                    bad = [c for c, v in zip(x["cands"], verdicts) if v == "unsupported"]
+                    if bad:
+                        bad_by_beat[x["i"]] = bad
+            todo = [x for x in group if x["i"] in bad_by_beat or x["leak"]]
+            stats["flagged"] += len(todo)
+            if todo:   # REWRITE: only the flagged beats
+                rows = []
+                for x in todo:
+                    what = [f"[{c['kind']}] {c['text']}" for c in bad_by_beat.get(x["i"], [])] + ([f"the reference to the writer's own notes: {x['leak']}"] if x["leak"] else [])
+                    rows.append(f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nRemove or state generally: " + "; ".join(what))
+                stats["rewrite_calls"] += 1
+                new_by_beat: Dict[int, Any] = {}
+                try:
+                    d = _json(ask_rewrite(REWRITE_SYSTEM, "\n\n".join(rows), rewrite_schema(), 600 + 220 * len(todo)))
+                    new_by_beat = {int(r["beat"]): r.get("text") for r in (d.get("beats") or []) if isinstance(r, dict) and str(r.get("beat", "")).lstrip("-").isdigit()}
+                except Exception:   # noqa: BLE001 - R461: a rewrite call that failed still leaves the flagged beats to the deterministic fallback below
+                    logging.exception("v3 grounding rewrite failed")
+                for x in todo:
+                    new = new_by_beat.get(x["i"] + 1)
+                    gone = bad_by_beat.get(x["i"], []) + ([{"kind": "leak", "text": x["leak"]}] if x["leak"] else [])
+                    if _quality._safe_rewrite(x["narration"], new, gone, corpus, entities):
+                        beats[x["i"]]["narration"] = new.strip()
+                        stats["repaired"] += 1
+                    else:   # R461: no usable rewrite: the sentence goes by code when that is safe, and what stays unverified is recorded
+                        q.degrade_unrepaired(beats, x["i"], x["narration"], gone, stats)
         stats["calls"] = stats["flag_calls"] + stats["rewrite_calls"]
     except Exception:   # a check is an improvement, never a requirement: the original script stands
         logging.exception("v3 grounding check failed")
-    logging.warning("GROUNDING flagged=%s repaired=%s candidates=%s checked=%s calls=%s", stats["flagged"], stats["repaired"], stats["candidates"], stats["checked"], stats["calls"])
+    stats["calls"] = stats["flag_calls"] + stats["rewrite_calls"]   # (also after a failure part of the way: what was asked is what was paid)
+    logging.warning("GROUNDING flagged=%s repaired=%s candidates=%s checked=%s calls=%s unchecked=%s softened=%s kept_unverified=%s", stats["flagged"], stats["repaired"], stats["candidates"], stats["checked"],
+                    stats["calls"], stats["unchecked"], stats["softened"], stats["kept_unverified"])
     return stats
 
 

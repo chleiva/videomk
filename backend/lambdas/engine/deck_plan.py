@@ -348,6 +348,8 @@ def direct_deck(deck: Dict[str, Any], images: Sequence[bytes], *, prompt: str, m
     g = quality.ground_check(plan, [corpus], lambda s, u, n=4500: ask_small(s, u, n), request=prompt, brief=brief_txt, review_claims=True)   # every beat without a number is also reviewed for causes, results and claims the deck does not make
     if g.get("flagged"):
         warnings.append(f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten")
+    if g.get("unverified"):   # R461: what no rewrite removed is kept with the plan
+        plan["unverified_claims"] = g["unverified"]
     if theme in ("midnight", "paper", "sunrise"):
         plan["theme"] = theme
     plan["narration"] = {k: decision[k] for k in ("language", "source", "asked", "material")}   # R394: what decided the language (kept with the plan, no text)
