@@ -225,6 +225,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val docPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) composer.addDeck(com.videomk.app.data.DeckPicker.pickOf(context.contentResolver, uri), replacePhotos = true)
     }
+    val docsOffered = composer.docCaps != null
     fun launchDeckPicker() { val types = caps.deck?.mimeTypes ?: return; if (types.isNotEmpty()) docPicker.launch(types) }
     // "From your phone": ONE system picker for photos and videos (videos go the clip way: sound question, first seconds, resumable upload)
     val pickFromPhone = rememberPhoneMediaPicker(composer, caps.videoUpload, capsKnown = caps.fromServer) { container?.undo?.say(it) }
@@ -243,7 +244,15 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         if (uris.isEmpty()) return
         val picks = uris.associateWith { com.videomk.app.data.DeckPicker.pickOf(context.contentResolver, it) }
         val mimeOf = { u: android.net.Uri -> picks.getValue(u).mime ?: runCatching { context.contentResolver.getType(u) }.getOrNull() }
-        when (val plan = com.videomk.app.core.AttachRoute.plan(uris, caps.deck, composer.attachedTotal, deckState.attached, { picks.getValue(it).name }, mimeOf)) {
+        when (val plan = com.videomk.app.core.AttachRoute.plan(uris, caps.deck, composer.attachedTotal, deckState.attached, { picks.getValue(it).name }, mimeOf, composer.docCaps, composer.docState.attached)) {
+            is com.videomk.app.core.AttachRoute.Plan.Doc -> {   // R408: a text: never a question; the photos of the same selection go in as usual
+                val pick = picks.getValue(plan.file)
+                composer.docHint = if (plan.replaced) context.getString(R.string.deck_doc_replaced, pick.name ?: "") else null
+                composer.addDoc(pick)
+                rootView.announceForAccessibility(context.getString(R.string.deck_doc_a11y_attached, pick.name ?: ""))
+                if (plan.media.isNotEmpty()) pickFromPhone.add(plan.media)
+            }
+            is com.videomk.app.core.AttachRoute.Plan.DocBlockedByDeck -> { sayLine(context.getString(R.string.deck_doc_with_deck)); if (plan.media.isNotEmpty()) pickFromPhone.add(plan.media) }
             is com.videomk.app.core.AttachRoute.Plan.Media -> pickFromPhone.add(plan.files)
             is com.videomk.app.core.AttachRoute.Plan.Deck -> useDeck(picks.getValue(plan.file), plan.replaced)
             is com.videomk.app.core.AttachRoute.Plan.Ask -> askMixed = picks.getValue(plan.file) to plan.media
@@ -252,13 +261,26 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         }
     }
     val filesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> routeFiles(uris) }
-    fun launchFilesPicker() { runCatching { filesPicker.launch(com.videomk.app.core.AttachRoute.pickerTypes(caps.deck)) } }
+    fun launchFilesPicker() { runCatching { filesPicker.launch(com.videomk.app.core.AttachRoute.pickerTypes(caps.deck, composer.docCaps)) } }
     askMixed?.let { (deckPick, media) ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { askMixed = null },
             text = { Text(stringResource(R.string.deck_one_mixed), modifier = Modifier.testTag("attachMixedAsk")) },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { askMixed = null; useDeck(deckPick, false) }, modifier = Modifier.testTag("attachUseDeck")) { Text(stringResource(R.string.deck_one_use_deck)) } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { askMixed = null; pickFromPhone.add(media) }, modifier = Modifier.testTag("attachUseMedia")) { Text(stringResource(R.string.deck_one_use_media)) } },
+        )
+    }
+    if (composer.mixedDoc && composer.docReady != null) {   // R408: a PDF that reads as slides while photos are attached: the presentation, the photos, or the text as the script with the photos as pictures
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { composer.resolveMixedDoc(ComposerViewModel.MixedDoc.Media) },
+            text = { Text(stringResource(R.string.deck_one_mixed), modifier = Modifier.testTag("attachMixedDocAsk")) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (composer.docReady?.info?.doc?.hasText == true) androidx.compose.material3.TextButton(onClick = { composer.resolveMixedDoc(ComposerViewModel.MixedDoc.Script) }, modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("attachDocScript")) { Text(stringResource(R.string.deck_doc_one_script)) }
+                    androidx.compose.material3.TextButton(onClick = { composer.resolveMixedDoc(ComposerViewModel.MixedDoc.Deck) }, modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("attachDocDeck")) { Text(stringResource(R.string.deck_one_use_deck)) }
+                    androidx.compose.material3.TextButton(onClick = { composer.resolveMixedDoc(ComposerViewModel.MixedDoc.Media) }, modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("attachDocMedia")) { Text(stringResource(R.string.deck_one_use_media)) }
+                }
+            },
         )
     }
     LaunchedEffect(composer.focusRequests) { if (composer.focusRequests > 0) { runCatching { focus.requestFocus() }; keyboard?.show() } }
@@ -277,7 +299,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val price = composer.price
     val serverPrice = price.fromServer && price.result != null && !deckState.attached
     val statusBalance = if (serverPrice) (if (price.result!!.unlimited) null else price.result.balance ?: balance) else balance
-    val status = ComposerLogic.status(composer.text, effective, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, restoring = composer.restoring, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
+    val status = ComposerLogic.status(composer.text, effective, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, restoring = composer.restoring, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0 || composer.activeDoc != null, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
     // "not enough credits" comes with its fix ON the button: one tap makes the longest video the balance pays for
     val offer = status.fix?.minutes?.takeIf { status.kind == StatusKind.NotAffordable }
     // a Free account with nothing to spend and no free video available: the plans and the showcase instead of a form that cannot work
@@ -543,7 +565,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     )
                     // the quiet line about the last pick (six seconds) comes first; otherwise the one calm line
                     val polite = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
-                    if (composer.notice != null && !(v2On && imeOpen)) Text(composer.notice!!, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = polite.testTag("photosNotice"))
+                    if (composer.notice != null) Text(composer.notice!!, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = polite.testTag("photosNotice"))
                     else when (extra) {
                         2 -> CalmLine(Modifier.testTag("quoteFailedLine"), action = { TextAction(stringResource(R.string.cx_up_retry), { composer.retryQuote() }, Modifier.heightIn(min = Vmk.minTouch).testTag("quoteRetry")) }) {
                             Text(stringResource(R.string.cx_quote_failed), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = polite)
@@ -579,12 +601,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // the attach icon opens a menu of exactly two rows (spec 3.3): From your phone, From VideoMK library. It is a popup in its own layer, 8 dp above the button (a bottom sheet at large text)
                         if (!deckState.attached) Box {
-                            GlassIconButton(Sym.AddPhotoAlternate, stringResource(if (caps.deck != null) R.string.create_add_any else R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening)
+                            GlassIconButton(Sym.AddPhotoAlternate, stringResource(if (caps.deck != null || docsOffered) R.string.create_add_any else R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening)
                             AttachMenuPopup(
                                 photoMenu, { photoMenu = false }, asSheet = isLargeText(), offline = !(container?.isOnline() ?: true), total = composer.attachedTotal, cap = com.videomk.app.core.VideoCap.MAX,
                                 phoneReason = phoneReason(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.attachedTotal, known = caps.fromServer), caps.videoUpload),
                                 onPhone = { photoMenu = false; pickFromPhone() }, onLibrary = { photoMenu = false; composer.openAddPhotos(1) },
-                                filesOffered = caps.deck != null, onFiles = { photoMenu = false; launchFilesPicker() },
+                                filesOffered = caps.deck != null || docsOffered, onFiles = { photoMenu = false; launchFilesPicker() },
                             )
                         }
                         GlassIconButton(if (listening) Sym.Stop else Sym.Mic, stringResource(if (listening) R.string.create_stop_dictation else R.string.create_dictate_desc), ::onMic, Modifier.testTag("micButton"), danger = listening)
@@ -637,6 +659,14 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     betterNote?.let { n -> betterNoteHint(n) }
                     if (deckState.attached) DeckCard(
                         deckState, caps.deck, onRemove = { composer.removeDeck() }, onPickAgain = { composer.removeDeck(); launchDeckPicker() }, onRetry = { composer.deck.retry() }, onKeepWaiting = { composer.deck.keepWaiting() },
+                    )
+                    // R408: the attached text: ONE quiet chip (what it is, Script / Notes, preview, edit, remove); a PDF that reads as slides while photos are attached asks its one question below
+                    composer.docHint?.takeIf { composer.docState.attached }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().testTag("docHintLine")) }
+                    if (docsOffered && composer.docState.attached && !(composer.mixedDoc && composer.docReady != null) && !(composer.docReady?.info?.kind == "deck" && !composer.docScript)) DocChip(
+                        composer.docState, composer.pastedText, composer.docPreview, composer.docMode, price.result?.documents?.firstOrNull()?.mode, onMode = { composer.docMode = it },
+                        canSlides = (composer.docReady?.info?.slides ?: 0) > 0 && composer.docReady?.info?.doc?.canDeck == true && composer.attachedTotal == 0 && !deckState.attached,
+                        onSlides = { composer.docToSlides() }, onRemove = { composer.removeDoc() }, onRetry = { composer.docs.retry() }, onChooseOther = { launchFilesPicker() }, onKeepWaiting = { composer.docs.keepWaiting() },
+                        onSaveText = { composer.attachPasted(it) },
                     )
                     tip?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { contentDescription = it }) }
                     // only when there is something to say: slides are wide, a platform's limit, what the photos can fill
@@ -906,7 +936,7 @@ private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: 
     var lastLength by remember { mutableStateOf(composer.text.length) }
     BasicTextField(
         value = composer.text,
-        onValueChange = { v -> composer.text = v },
+        onValueChange = { v -> composer.onTextEdited(v) },   // R407: a paste longer than the server's threshold becomes an attached text; the box keeps the person's own words
         readOnly = listening,
         onTextLayout = { l ->
             lastLayout = l

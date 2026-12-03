@@ -142,7 +142,7 @@ fun DeckCard(
 }
 
 @Composable
-private fun Working(text: String, progress: Float?, hint: String?, onCancel: () -> Unit) {
+internal fun Working(text: String, progress: Float?, hint: String?, onCancel: () -> Unit) {
     Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("deckWorking"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (progress != null) LinearProgressIndicator(progress = { progress }, Modifier.fillMaxWidth().heightIn(min = 4.dp), color = Vmk.colors.primary, trackColor = Vmk.colors.surface3)
         else LinearProgressIndicator(Modifier.fillMaxWidth().heightIn(min = 4.dp), color = Vmk.colors.primary, trackColor = Vmk.colors.surface3)
@@ -155,7 +155,7 @@ private fun Working(text: String, progress: Float?, hint: String?, onCancel: () 
 }
 
 @Composable
-private fun PillButton(label: String, onClick: () -> Unit, tag: String) {
+internal fun PillButton(label: String, onClick: () -> Unit, tag: String) {
     Box(
         Modifier.heightIn(min = Vmk.minTouch).clip(CircleShape).background(Vmk.gradientNow).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 22.dp).testTag(tag),
         contentAlignment = Alignment.Center,

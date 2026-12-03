@@ -36,7 +36,7 @@ data class DeckCaps(val maxMb: Int, val maxSlides: Int, val formats: List<String
     val mimeTypes: Array<String> get() = formats.mapNotNull { f -> DeckFormat.entries.firstOrNull { it.wire == f }?.mime }.toTypedArray()
 
     companion object {
-        private val KNOWN = DeckFormat.entries.map { it.wire }
+        private val KNOWN = listOf("pptx", "pdf")
         fun fromJson(o: JsonObject): DeckCaps = DeckCaps(
             maxMb = o.int("max_mb")?.takeIf { it > 0 } ?: 50,
             maxSlides = o.int("max_slides")?.takeIf { it > 0 } ?: 60,
@@ -47,7 +47,12 @@ data class DeckCaps(val maxMb: Int, val maxSlides: Int, val formats: List<String
 
 enum class DeckFormat(val wire: String, val mime: String) {
     Pptx("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
-    Pdf("pdf", "application/pdf");
+    Pdf("pdf", "application/pdf"),
+    // R408: text documents read by the same converter (script or notes); a deck's own caps never list them (DeckCaps keeps pptx and pdf)
+    Docx("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    Txt("txt", "text/plain"),
+    Md("md", "text/markdown"),
+    Rtf("rtf", "application/rtf");
 
     companion object {
         fun ofExtension(name: String?): DeckFormat? = extension(name)?.let { e -> entries.firstOrNull { it.wire == e } }
@@ -65,6 +70,8 @@ enum class DeckProblem(val titleRes: Int, val bodyRes: Int, val action: DeckActi
     Corrupt(R.string.deck_err_corrupt_title, R.string.deck_err_corrupt_body, DeckAction.PickAgain),
     Unsupported(R.string.deck_err_unsupported_title, R.string.deck_err_unsupported_body, DeckAction.PickAgain),
     Empty(R.string.deck_err_empty_title, R.string.deck_err_empty_body, DeckAction.PickAgain),
+    /** R408: a PDF that is a picture of text (`doc_no_text`); only the document chip words it. */
+    NoText(R.string.deck_err_empty_title, R.string.deck_err_empty_body, DeckAction.PickAgain),
     Unsafe(R.string.deck_err_unsafe_title, R.string.deck_err_unsafe_body, DeckAction.PickAgain),
     Timeout(R.string.deck_err_timeout_title, R.string.deck_err_timeout_body, DeckAction.PickAgain),
     ConvertFailed(R.string.deck_err_convert_title, R.string.deck_err_convert_body, DeckAction.PickAgain),
@@ -80,7 +87,14 @@ enum class DeckProblem(val titleRes: Int, val bodyRes: Int, val action: DeckActi
     companion object {
         /** The server's stable codes (a `failed` deck, or a 400 from the deck calls and generate). */
         fun fromCode(code: String?): DeckProblem = when (code) {
-            "deck_too_large" -> TooLarge
+            "deck_too_large", "doc_too_large" -> TooLarge
+            "doc_no_text" -> NoText
+            "doc_empty" -> Empty
+            "doc_encrypted" -> Encrypted
+            "doc_macro" -> Macro
+            "doc_unsafe" -> Unsafe
+            "doc_corrupt" -> Corrupt
+            "doc_unsupported" -> Unsupported
             "deck_too_many_slides" -> TooManySlides
             "deck_encrypted" -> Encrypted
             "deck_macro" -> Macro
@@ -137,7 +151,8 @@ object DeckRules {
     fun sniff(format: DeckFormat, head: ByteArray): DeckProblem? {
         fun starts(vararg b: Int) = head.size >= b.size && b.indices.all { (head[it].toInt() and 0xFF) == b[it] }
         if (format == DeckFormat.Pdf && starts('%'.code, 'P'.code, 'D'.code, 'F'.code)) return null
-        if (format == DeckFormat.Pptx && starts('P'.code, 'K'.code)) return null
+        if ((format == DeckFormat.Pptx || format == DeckFormat.Docx) && starts('P'.code, 'K'.code)) return null
+        if (format == DeckFormat.Txt || format == DeckFormat.Md || format == DeckFormat.Rtf) return null   // text has no signature: the server reads it by content
         return if (starts(0xD0, 0xCF, 0x11, 0xE0)) DeckProblem.Unsupported else DeckProblem.Corrupt
     }
 }
@@ -155,8 +170,14 @@ sealed interface DeckStatus {
         fun fromJson(id: String, o: JsonObject): DeckStatus = when (o.str("status")) {
             "uploading" -> Uploading
             "ready" -> {
-                val minutes = o.num("suggested_minutes")?.takeIf { it > 0 } ?: 1.0
-                Ready(DeckReady(id, o.int("slides") ?: 0, minutes, o.int("suggested_credits")?.takeIf { it > 0 } ?: Lengths.credits(minutes)))
+                val slides = o.int("slides") ?: 0
+                val kind = o.str("kind")?.takeIf { it == "document" || it == "deck" }
+                val doc = DocInfo.fromJson(o.obj("doc"))
+                if (slides <= 0 && !(kind == "document" && doc != null)) Processing   // nothing usable yet: keep waiting, never a ready card with nothing in it
+                else {
+                    val minutes = o.num("suggested_minutes")?.takeIf { it > 0 } ?: 1.0
+                    Ready(DeckReady(id, slides, minutes, o.int("suggested_credits")?.takeIf { it > 0 } ?: Lengths.credits(minutes), kind, doc))
+                }
             }
             "failed" -> Failed(o.str("code"), o.str("message"))
             else -> Processing
@@ -164,8 +185,20 @@ sealed interface DeckStatus {
     }
 }
 
-/** A ready presentation: its id for `generate`, what it holds and what the server suggests (length and its price at the default resolution). */
-data class DeckReady(val id: String, val slides: Int, val suggestedMinutes: Double, val suggestedCredits: Int)
+/** R408: what the converter read of a file: the role it suggests (`deck`, `reference`, `ask`), pages, words, characters, whether it has text, whether its pages can be slides, and the credits of its pages (the first 10 are free). */
+data class DocInfo(val roleSuggested: String, val pages: Int, val words: Int, val chars: Int, val hasText: Boolean, val canDeck: Boolean, val credits: Int) {
+    companion object {
+        fun fromJson(o: JsonObject?): DocInfo? {
+            o ?: return null
+            fun n(k: String) = (o.num(k) ?: 0.0).let { if (it.isFinite() && it > 0) minOf(it, 1e8).toInt() else 0 }
+            val role = o.str("role_suggested").let { if (it == "deck" || it == "ask") it else "reference" }
+            return DocInfo(role, n("pages"), n("words"), n("chars"), o.bool("has_text") == true, o.bool("can_deck") == true, n("credits"))
+        }
+    }
+}
+
+/** A ready presentation: its id for `generate`, what it holds and what the server suggests (length and its price at the default resolution). [kind] and [doc] are set for a document (R408). */
+data class DeckReady(val id: String, val slides: Int, val suggestedMinutes: Double, val suggestedCredits: Int, val kind: String? = null, val doc: DocInfo? = null)
 
 /** The three calls, behind an interface so tests and the debug build can fake them. */
 interface DeckApi {
@@ -275,6 +308,8 @@ class DeckJourney(
     private val wait: suspend (Long) -> Unit = { delay(it) },
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
+    /** R408: the document slot checks with its own rules (text types, the document limits). */
+    private val check: (name: String?, mime: String?, size: Long?, caps: DeckCaps) -> DeckCheck = DeckRules::check,
 ) {
     @Volatile var state: DeckState = DeckState.Idle
         private set
@@ -299,7 +334,7 @@ class DeckJourney(
         cancel()
         this.caps = caps
         val name = pick.name?.take(120) ?: ""
-        when (val c = DeckRules.check(pick.name, pick.mime, pick.size, caps)) {
+        when (val c = check(pick.name, pick.mime, pick.size, caps)) {
             is DeckCheck.Rejected -> { set(DeckState.Failed(name, DeckFailure(c.problem))); return }
             is DeckCheck.Ok -> format = c.format
         }
@@ -417,6 +452,13 @@ class DeckJourney(
         job = scope.launch {
             try { api?.process(id); poll(s.name ?: "", id) } catch (e: CancellationException) { throw e } catch (e: Exception) { set(DeckState.Failed(s.name, failureOf(e))) }
         }
+    }
+
+    /** R408: a PDF the server read as slides moves to this slot without a second upload. */
+    fun adopt(id: String, name: String, info: DeckReady) {
+        job?.cancel(); job = null; dropFile()
+        deckId = id
+        set(DeckState.Ready(name, info))
     }
 
     /** Cancel an upload, remove a ready or failed presentation: everything stops, the copy is deleted, the state is [DeckState.Idle]. */

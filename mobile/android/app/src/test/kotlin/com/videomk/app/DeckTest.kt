@@ -416,7 +416,7 @@ class DeckTest {
         assertEquals(StatusKind.TooShort, st("for kids", ready).kind); assertFalse(st("for kids", ready).sendReady)   // the server wants 10 characters or none
         for (s in listOf(DeckState.Copying("a"), DeckState.Uploading("a", 1, 2), DeckState.Processing("a"))) { assertEquals(StatusKind.DeckWaiting, st("", s).kind); assertFalse(st("", s).sendReady) }
         assertEquals(StatusKind.DeckWaiting, st("", DeckState.Failed("a", DeckFailure(DeckProblem.Macro))).kind)
-        assertEquals(StatusKind.TooLong, st("x".repeat(2100), ready).kind)
+        assertEquals(StatusKind.TooLong, st("x".repeat(Brief.MAX_LENGTH + 100), ready).kind)
         // without a presentation nothing changed: an empty description still blocks
         assertEquals(StatusKind.TooShort, st("", null, CreateOptions()).kind)
     }

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R407 / R408: text documents as script or notes and the paste that becomes an attached text (docs/PROMPT_PASTE_ATTACH_R407.md). Same words as frontend/src/i18n/app-create.es.json (deck.doc.*). -->
+<resources>
+    <string name="deck_doc_reading">Leyendo tu texto…</string>
+    <string name="deck_doc_pasted">Texto pegado, %1$s caracteres</string>
+    <string name="deck_doc_facts">%1$s palabras, unas %2$s páginas</string>
+    <string name="deck_doc_included">Documento: %1$s páginas, incluido</string>
+    <string name="deck_doc_cost">Documento: %1$s páginas, %2$s créditos por las páginas después de las 10 primeras</string>
+    <string name="deck_doc_mode_label">¿Cómo lo usamos?</string>
+    <string name="deck_doc_script">Usar como guion</string>
+    <string name="deck_doc_notes">Usar como notas</string>
+    <string name="deck_doc_script_hint">Lo narramos tal cual está escrito. Tus fotos son las imágenes.</string>
+    <string name="deck_doc_notes_hint">Contamos la historia a partir de él. Tus fotos son las imágenes.</string>
+    <string name="deck_doc_as_slides">Usar como diapositivas</string>
+    <string name="deck_doc_preview">Vista previa</string>
+    <string name="deck_doc_hide">Ocultar</string>
+    <string name="deck_doc_edit">Editar</string>
+    <string name="deck_doc_save">Guardar cambios</string>
+    <string name="deck_doc_edit_label">Editar el texto pegado</string>
+    <string name="deck_doc_remove">Quitar</string>
+    <string name="deck_doc_replaced">%1$s reemplaza el texto que adjuntaste antes.</string>
+    <string name="deck_doc_with_deck">Una presentación es su propio video: quítala primero para añadir un texto.</string>
+    <string name="deck_doc_pasted_hint">Tu texto era largo, así que lo adjuntamos. Escribe tu propia instrucción en el cuadro si quieres.</string>
+    <string name="deck_doc_a11y_attached">%1$s adjuntado como texto</string>
+    <string name="deck_doc_one_script">Usar el texto como guion y las fotos como imágenes</string>
+    <string name="deck_doc_err_too_large">Este archivo es demasiado grande (límite 20 MB, 200 páginas). Envía una parte más corta.</string>
+    <string name="deck_doc_err_no_text">Este PDF es una imagen de texto y todavía no podemos leerlo. Expórtalo con texto desde Word o Pages, o pega las palabras en el cuadro.</string>
+    <string name="deck_doc_err_empty">No encontramos texto en este archivo.</string>
+    <string name="deck_doc_err_encrypted">Este archivo tiene contraseña. Quítala y vuelve a añadirlo.</string>
+    <string name="deck_doc_err_macro">Este archivo contiene scripts, por eso no lo abrimos, por tu seguridad.</string>
+    <string name="deck_doc_err_unsafe">No pudimos aceptar este archivo porque parece poco seguro.</string>
+    <string name="deck_doc_err_corrupt">No pudimos leer este archivo. Puede estar dañado. Prueba a guardarlo de nuevo como Word (.docx) o PDF.</string>
+    <string name="deck_doc_err_unsupported">No podemos abrir este tipo. Guárdalo como Word (.docx) o PDF e inténtalo de nuevo.</string>
+</resources>

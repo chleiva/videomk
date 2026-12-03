@@ -286,6 +286,7 @@ object QueueCodec {
             put("cast", JsonArray(o.lookChoice.cast.map { JsonPrimitive(it) })); put("extras", JsonArray(o.lookChoice.extras.map { JsonPrimitive(it) }))
         })
         o.ownMediaOnly?.let { put("ownMediaOnly", it) }
+        if (o.documents.isNotEmpty()) put("documents", DocRef.list(o.documents))   // R408: the attached text goes with the saved request
         if (o.coldOpen) put("coldOpen", true)   // R333
         if (o.autoLength) put("autoLength", true)   // R283
         if (!o.v2.isDefault) put("v2", buildJsonObject {   // R363: the send-ready choices of the Video settings sheet (a queued request starts later, with the same fields)
@@ -312,6 +313,7 @@ object QueueCodec {
             watermarkMode = o.str("watermarkMode"), watermarkPresence = o.str("watermarkPresence"), creditsMultiplier = o.int("creditsMultiplier") ?: 1,
             lookChoice = LookChoice(lc?.str("look") ?: LookChoice.AUTO, lc?.arr("cast")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(), lc?.arr("extras")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()),
             ownMediaOnly = o.bool("ownMediaOnly"), autoLength = o.bool("autoLength") ?: false, coldOpen = o.bool("coldOpen") ?: false,
+            documents = o.arr("documents")?.mapNotNull { DocRef.fromJson(it) } ?: emptyList(),
             v2 = o.obj("v2")?.let { v -> V2Choice(v.arr("ingredients")?.mapNotNull { (it as? JsonPrimitive)?.content }, v.str("sketchStyle"), v.str("cutout") ?: "off", v.bool("split") ?: false, v.bool("musicOff") ?: false, v.str("dub"), v.bool("polish") ?: false, v.bool("tighten") ?: false, v.bool("soften") ?: false) } ?: V2Choice(),
             template = o.obj("template")?.let { t -> t.str("id")?.let { id -> TemplateChoice(id, t.int("version") ?: 1, t.arr("touched")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(), t.arr("governs")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()) } },
         )

@@ -82,7 +82,7 @@ class TemplatesTest {
         assertEquals(listOf("lightboard", "family_trip", "slides", "explainer", "quick_tips", "promo"), items.take(6).map { it.id })
         assertTrue(get("lightboard").experimental); assertFalse(get("slides").experimental)
         assertEquals("video_own", get("lightboard").slots[0].kind); assertTrue(get("lightboard").slots[0].required)
-        assertEquals(listOf("sketch_style", "cutout"), get("lightboard").changeable)
+        assertEquals(listOf("sketch_style", "cutout", "music"), get("lightboard").changeable)   // R411: music is the last row of every template
         assertTrue("both languages of the keywords are read", get("slides").keywords.size > get("slides").keywords.distinct().size / 2 && get("explainer").keywords.any { it.startsWith("pizarra") })
     }
 
@@ -128,7 +128,7 @@ class TemplatesTest {
         val o = optionsFor("lightboard")
         val b = generate(o, haveMedia = true)
         for (k in governedBy("lightboard")) assertFalse("$k must not be sent untouched", b.containsKey(k))
-        assertEquals(buildJsonObject { put("id", "lightboard"); put("version", 1); put("touched", JsonArray(emptyList())) }, b["template"])
+        assertEquals(buildJsonObject { put("id", "lightboard"); put("version", get("lightboard").version); put("touched", JsonArray(emptyList())) }, b["template"])
     }
 
     @Test fun `a touched setting is sent as the person chose it and named in touched`() {
@@ -176,7 +176,7 @@ class TemplatesTest {
         val o = optionsFor("lightboard")
         assertEquals("whiteboard", o.lookChoice.look); assertEquals(listOf("sketch"), o.v2.ingredients); assertEquals("neon", o.v2.sketchStyle)
         assertTrue(o.v2.split); assertEquals("person", o.v2.cutout); assertTrue(o.v2.polish); assertFalse(o.v2.tighten)
-        assertEquals("16:9", o.aspect); assertTrue(o.captions); assertFalse(o.v2.musicOff)
+        assertEquals("16:9", o.aspect); assertTrue(o.captions); assertTrue("R411: the person's voice carries a lightboard video", o.v2.musicOff)
         val q = optionsFor("quick_tips")
         assertEquals("9:16", q.aspect); assertEquals("other", q.platform); assertEquals("auto", q.lookChoice.look)
         // a template that does not set a look leaves the person's own
@@ -296,7 +296,7 @@ class TemplatesTest {
     // ---- the scaffold, what is missing, slots
     @Test fun `the scaffold fills an empty prompt, never overwrites what was typed, and is removed only while untouched`() {
         val sc = get("explainer").scaffold
-        assertTrue(sc.contains("["))
+        assertFalse("R411: the catalog's scaffolds are plain sentences, no brackets", sc.contains("["))
         assertEquals(TemplateRules.Inserted(sc, sc), TemplateRules.scaffoldInsert("", sc, null))
         assertEquals(TemplateRules.Inserted("My own words", null), TemplateRules.scaffoldInsert("My own words", sc, null))
         assertEquals(TemplateRules.Inserted("other", "other"), TemplateRules.scaffoldInsert(sc, "other", sc))   // the previous template's untouched scaffold is replaced
@@ -305,7 +305,9 @@ class TemplatesTest {
     }
 
     @Test fun `an unreplaced placeholder of the scaffold blocks Create, a bracket the person typed never does`() {
-        val item = get("explainer")
+        // R411: the real catalog has no brackets, so it never blocks; a scaffold that still has one (an older catalog) does, as before
+        assertNull(TemplateRules.block(get("explainer"), TemplateRules.AttachCounts(0, 0, 0, false, get("explainer").scaffold)))
+        val item = get("explainer").copy(scaffold = "Explain [topic] to [audience] in one minute.")
         val ph = TemplateRules.placeholdersOf(item.scaffold)
         assertTrue(ph.isNotEmpty())
         val b = TemplateRules.block(item, TemplateRules.AttachCounts(0, 0, 0, false, item.scaffold))

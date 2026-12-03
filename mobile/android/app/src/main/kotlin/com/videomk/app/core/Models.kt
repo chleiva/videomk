@@ -241,6 +241,8 @@ data class CreateOptions(
     val v2: V2Choice = V2Choice(),
     /** Templates: the template this Create started from, with the settings the PERSON changed since (HARD). Null: no template, and every request is exactly what it always was (core/Templates.kt). */
     val template: TemplateChoice? = null,
+    /** R408: the attached text (a pasted text, a .txt/.md/.rtf/.docx, a PDF that reads as text) as the typed `documents` field of quote, review and Create (the price token binds to it). Empty: nothing is sent. */
+    val documents: List<DocRef> = emptyList(),
 ) {
     /** 1 credit per started minute, at least 1, at most 12 (matches the server; the server's number is the one that is charged). A presentation at its suggested length shows the server's price. */
     val credits: Int get() = suggestedCredits ?: (Lengths.credits(minutes) * maxOf(1, creditsMultiplier))
@@ -307,7 +309,12 @@ data class WalletInfo(
 
 object Brief {
     const val MIN_LENGTH = 10
-    const val MAX_LENGTH = 2000
+    /**
+     * R407: the request text limit is ONE server knob (`capabilities.prompt_max_chars`); the built-in 10,000 is only the fallback of an older server. The composer sets it when the
+     * capabilities arrive (see [ComposerViewModel]); everything that counts or cuts a request reads it from here.
+     */
+    @Volatile var maxLength: Int = Docs.DEFAULT_PROMPT_MAX
+    val MAX_LENGTH: Int get() = maxLength
 
     /** Mirrors the server's whitespace collapse so the counter matches what is sent. */
     fun normalized(text: String): String = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
