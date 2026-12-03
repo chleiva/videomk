@@ -163,7 +163,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                 stats["lt"] += 1
                 last_lt = start
         if pending and i > 0 and typ in header_types and dur >= MIN_CH_S and "title" not in ov and "panel" not in ov and not own:
-            ov["ch"] = {"v": pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"]), **({"side": "r"} if typ == "map" else {})}
+            ov["ch"] = {"v": "plate" if (typ == "map" and pre["chapter"] != "sticker") else pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"]), **({"side": "r"} if typ == "map" else {})}
             stats["ch"] += 1
             ov.pop("kicker", None)
             pending = None

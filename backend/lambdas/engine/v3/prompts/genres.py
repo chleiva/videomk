@@ -61,7 +61,9 @@ def _visual_note(case: Case) -> str:
     if ai_knobs.on("sourcing_v2_on"):   # R430: the density, said once and plainly (the owner's Silk Road video: 2 pictures in 6 scenes, a row of pills for five empires, a timeline with one date twice)
         return ("VISUAL TOPIC: at least two beats in three carry a real picture, about one new picture every 7 seconds: " + " and ".join(parts) + ". Name something concrete in the narration of each of these beats "
                 "(a place, a building, a person, an object, a landscape: 'the walls of Xi'an', not 'the city') so there is a picture to find. A map only for where things are or a route, with the cities in order named "
-                "in the narration; a diagram only for a real mechanism or structure, never for a list of places or empires; a timeline only for three or more different dates; charts, counters and cards only for a number or an idea.")
+                "in the narration; a diagram only for a real mechanism or structure, never for a list of places or empires, never for the parts of one thing stacked or nested; a timeline only for three or more different dates; charts, counters and cards only for a number or an idea. "
+                "For a history, an event or a journey make three beats in four carry a picture. A beat that names two or three things or people (the three astronauts, the empires of a route) can carry a gallery of two or three photographs instead of one. "
+                "Never more than two beats in a row without a real picture: a title, quote, statistic, kinetic text, diagram or timeline between pictures is fine, three in a row (ten seconds of story with nothing to look at) is not.")
     return "VISUAL TOPIC: most beats carry a real picture: " + " and ".join(parts) + "; charts, counters and cards only for the few beats about a number or an idea."
 
 

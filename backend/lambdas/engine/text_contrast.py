@@ -18,6 +18,7 @@ here runs unless the timeline carries `text_contrast` (the knob `text_contrast_o
 Animation: the scrim and the blur fade in and out with the text (their strength is the text's own alpha), at rest position (the small rise of the entrance does not move them).
 Text fit: the rectangles come from the text that `engine/text_fit.py` laid out (the callers pass the fitted lines); this module draws no text of its own.
 """
+import math
 import zlib
 from dataclasses import dataclass
 from functools import lru_cache
@@ -410,7 +411,7 @@ def solve_chip(worst: Sequence[float], chip_rgb: Sequence[float], a0: float, ink
         if ratio(lum_rgb(cur), lum_rgb(bg)) >= need:
             break
     s, c, u = chip_states(bg, ink, cur, up)
-    return ChipPlan(round(a, 3), tuple(int(round(v)) for v in cur), round(up, 3), min(s, c, u) >= target, tuple(float(v) for v in worst))   # type: ignore[arg-type]
+    return ChipPlan(math.ceil(a * 1000.0 - 1e-9) / 1000.0, tuple(int(round(v)) for v in cur), round(up, 3), min(s, c, u) >= target, tuple(float(v) for v in worst))   # type: ignore[arg-type]
 
 
 def chip_plan_for(im: Image.Image, box: Tuple[float, float, float, float], unit: float, chip_rgba: Sequence[int], ink: Sequence[int], accent: Sequence[int], up0: float = 0.5) -> ChipPlan:

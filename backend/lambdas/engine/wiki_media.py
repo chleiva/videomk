@@ -446,8 +446,8 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
                 done.add(article["title"])
                 try:
                     got, why = files(cl, article, phrase, yrs, rel_quals, orient=orient, big=big, allow_by_sa=allow_by_sa)
-                    have = {c["id"] for c in got}
-                    got += [c for c in category_files(cl, article, rel_quals, orient=orient, big=big, allow_by_sa=allow_by_sa) if c["id"] not in have]
+                    cat = category_files(cl, article, rel_quals, orient=orient, big=big, allow_by_sa=allow_by_sa)   # the files of the category that say the scene's words come first (the lead image of "Apollo 11" is its insignia)
+                    got = cat + [c for c in got if c["id"] not in {x["id"] for x in cat}]
                 except FetchError as err:
                     logging.warning("commons lookup failed for %r: %s", article["title"], err)
                     media_trace.note("commons", out="error", err=1)

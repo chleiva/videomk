@@ -22,8 +22,9 @@ def clean_text(value: object, limit: int = 0) -> str:
     t = html.unescape(html.unescape(str(value or "")))
     t = _TAG.sub(" ", t)
     t = re.sub(r"\s+", " ", t).strip()
-    t = re.sub(r'(^|[\s(])"\s+', r'\1"', t)
-    t = re.sub(r'\s+"(?=\s|$|[,.;)])', '"', t) if t.count('"') % 2 == 0 else t
+    if t.count('"') % 2 == 0:
+        t = re.sub(r'\s+"(?=\s|$|[,.;)])', '"', t)    # a space inside a closing quote ...
+    t = re.sub(r'(^|[\s(])"\s+(?=\S)', r'\1"', t)   # ... and inside an opening one
     return t[:limit] if limit else t
 
 
@@ -62,7 +63,7 @@ _NEEDS_NUMBER = frozenset({"gemini", "sts"})
 _NASA_FRAME = re.compile(r"\bas(\d{2})[\-_]\d", re.I)          # NASA frame ids of the Apollo years: AS11-40-5903 is Apollo 11
 _NASA_YEAR = re.compile(r"(?<![a-z0-9])[sS](\d{2})[\-_]\d{3,}")   # S73-25654: a Kennedy frame of 1973
 _SHIP = re.compile(r"\b(?:USS|HMS|RMS|USNS|HMAS|SS|MS|SMS|KMS)\s+([A-Z][A-Za-z]+)|\b(Titanic|Lusitania|Bismarck|Mayflower|Santa Maria|Victory|Endeavour|Beagle)\b")
-_EVENT = re.compile(r"\b(battle|siege|treaty|massacre|assassination|bombing|fall|surrender|sack|storming|coronation)\s+of\s+(?:the\s+)?([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)?)")
+_EVENT = re.compile(r"\b((?i:battle|siege|treaty|massacre|assassination|bombing|fall|surrender|sack|storming|coronation))\s+of\s+(?:the\s+)?([A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+)?)")
 _YEAR = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)")
 YEAR_GAP = 3   # years: a photograph this far from every year the beat names is another event (a restored print is a year or two off at most)
 
@@ -171,7 +172,28 @@ def real_caption(meta: str, max_words: int = 5) -> str:
         if i >= 8:
             cut = min(cut, i)
     t = re.sub(r"\s+-\s+.*$", "", t[:cut]) if " - " in t[:cut] else t[:cut]
+    t = re.sub(r"\s+(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?(?:\d{1,2},?\s+)?(?:1[0-9]{3}|20[0-9]{2})$", "", t, flags=re.I)   # a camera date at the end is not part of a name
     words = t.split()[:max(1, max_words)]
     while len(words) > 1 and words[-1].lower() in qr.STOP:
         words.pop()
     return " ".join(words).strip(" ,.;:-–—") if len(words) >= 2 else ""
+
+
+# ----------------------------------------------------------------------------- D6: pacing
+PACE_MAX_S = 10.0
+_SHARP = frozenset({"image", "photo_frame", "clip", "gallery", "photo_collage", "map", "presenter"})
+
+
+def pacing(scenes: Sequence[Dict[str, object]]) -> Dict[str, object]:
+    """The longest stretch of the video with no picture scene (a photograph, a gallery, a clip or a map; a text scene over a blurred backdrop does not count): {"longest_s", "at": the scene id it starts at, "over": bool (more than PACE_MAX_S)}."""
+    best, best_at, run, run_at = 0.0, "", 0.0, ""
+    for sc in scenes:
+        if sc.get("type") in _SHARP:
+            run, run_at = 0.0, ""
+            continue
+        if not run_at:
+            run_at = str(sc.get("id") or "")
+        run += float(sc.get("duration") or 0.0)
+        if run > best:
+            best, best_at = run, run_at
+    return {"longest_s": round(best, 1), "at": best_at, "over": best > PACE_MAX_S}
