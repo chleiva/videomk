@@ -31,6 +31,12 @@ export interface Quote {
   issues: QuoteIssue[]; allowed: boolean; enough: boolean | null; balance: number | null; token: string | null; unlimited: boolean;
   /** R398: what the server expanded for a template request (notes such as `template_hard_kept`), and its quiet suggestion; both only when present */
   template?: TemplateAnswer; templateSuggestion?: Suggestion;
+  /** R408: what the server decided for the attached document (role and mode with their source) and what its pages cost: the chip shows the mode and the calculator line the credits */
+  documents?: { id: string; role: "deck" | "reference"; mode: "verbatim" | "brief" | null; pages: number; words: number; credits: number }[];
+}
+function parseDocuments(raw: any): NonNullable<Quote["documents"]> {
+  return (Array.isArray(raw) ? raw : []).flatMap((d: any) => (d && typeof d.id === "string" && (d.role === "deck" || d.role === "reference")
+    ? [{ id: d.id, role: d.role, mode: d.mode === "verbatim" || d.mode === "brief" ? d.mode : null, pages: Math.max(0, Math.round(num(d.pages) ?? 0)), words: Math.max(0, Math.round(num(d.words) ?? 0)), credits: Math.max(0, Math.round(num(d.credits) ?? 0)) }] : [])).slice(0, 1) as NonNullable<Quote["documents"]>;
 }
 /** The quote answer, read leniently: anything without a usable `credits` is not a quote (the page then keeps the last good one or the local price). */
 export function parseQuote(b: any): Quote | null {
@@ -44,6 +50,7 @@ export function parseQuote(b: any): Quote | null {
     maxTotal: num(b?.limits?.max_total), maxMinutes: num(b?.limits?.max_minutes), plan: typeof b?.limits?.plan === "string" ? b.limits.plan : null,
     issues, allowed: b?.allowed !== false && issues.length === 0, enough: typeof b?.enough === "boolean" ? b.enough : null, balance: num(b?.balance),
     token: typeof b?.price_token === "string" && b.price_token ? b.price_token : null, unlimited: b?.unlimited === true,
+    ...(parseDocuments(b?.documents).length ? { documents: parseDocuments(b?.documents) } : {}),
     ...(parseTemplateAnswer(b?.template) ? { template: parseTemplateAnswer(b?.template)! } : {}), ...(parseSuggestion(b?.template_suggestion) ? { templateSuggestion: parseSuggestion(b?.template_suggestion)! } : {}),
   };
 }
@@ -53,6 +60,8 @@ export interface QuoteInput {
   minutes: number; resolution: string;
   /** R283: ask for the Auto length (`target_minutes: "auto"`); `prompt` is the request text, which can name a length ("a 2 minute video"). `minutes` is then only the fallback shown while the answer is on its way. */
   auto?: boolean; prompt?: string;
+  /** R408: the attached document as the typed `documents` field (the server resolves its role and mode and prices its pages; the words steer the mode, so the prompt is sent with it). */
+  documents?: { id: string; role: "reference"; mode: string }[];
   /** Ready photo ids (direct uploads), the My media entries, the ready clip ids. */
   media: string[]; library: unknown[]; clips: string[];
   /** Attachments the server cannot read yet (still uploading): their count and the seconds of each video. */
@@ -69,7 +78,7 @@ export interface QuoteInput {
 /** The body of POST .../videos/quote. Same fields Create takes; `declared` only when something is still on its way. */
 export function quoteBody(i: QuoteInput): Record<string, unknown> {
   return {
-    target_minutes: i.auto ? "auto" : i.minutes, resolution: i.resolution, ...(i.auto && i.prompt?.trim() ? { prompt: i.prompt.trim().slice(0, 1500) } : {}),
+    target_minutes: i.auto ? "auto" : i.minutes, resolution: i.resolution, ...((i.auto || i.documents?.length) && i.prompt?.trim() ? { prompt: i.prompt.trim().slice(0, 10000) } : {}), ...(i.documents?.length ? { documents: i.documents } : {}),
     ...(i.media.length ? { media: i.media } : {}), ...(i.library.length ? { library_media: i.library } : {}), ...(i.clips.length ? { video_assets: i.clips } : {}),
     ...(i.cutout ? { cutout: i.cutout } : {}), ...(i.layout ? { layout: i.layout } : {}), ...(i.voice_polish ? { voice_polish: i.voice_polish } : {}), ...(i.voice_polish_tighten ? { voice_polish_tighten: i.voice_polish_tighten } : {}), ...(i.soften ? { soften: i.soften } : {}),
     ...(i.declaredPhotos > 0 || i.declaredVideos.length ? { declared: { photos: i.declaredPhotos, videos: i.declaredVideos.map((s) => Math.max(0, Math.round(s))) } } : {}),

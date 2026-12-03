@@ -39,6 +39,7 @@
 .tpl-strip { display: flex; flex-direction: column; gap: var(--space-1); margin: 0 0 var(--space-2); }
 .tpl-started { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin: 0; padding: var(--space-1) var(--space-3); border-radius: var(--radius-field); background: var(--primary-container); color: var(--primary); font-size: var(--fs-subhead); font-weight: 600; }
 .tpl-started > span { min-width: 0; overflow-wrap: anywhere; }
+.tpl-sound { margin: var(--space-1) 0 0; padding: 0 var(--space-3); color: var(--on-surface-variant, inherit); font-size: var(--fs-caption, 0.8125rem); }
 .tpl-remove { margin-left: auto; min-height: var(--min-touch); padding: 0 var(--space-2); color: var(--text-secondary); font-size: var(--fs-footnote); font-weight: 600; cursor: pointer; }
 .tpl-change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .tpl-change-h { font-size: var(--fs-footnote); color: var(--text-secondary); }

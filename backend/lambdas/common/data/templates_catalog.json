@@ -1,6 +1,6 @@
 {
  "schema": "vmk.templates.v1",
- "note": "R393 slice 1: served at runtime by common/templates.py (S3 copy per stage, this file is the bundled fallback). Active settings are typed fields the engine supports today; `planned` holds the slice 2 fields (narration, structure, titles, card_style), reserved and NOT active.",
+ "note": "R393 slice 1: served at runtime by common/templates.py (S3 copy per stage, this file is the bundled fallback). Active settings are typed fields the engine supports today; `planned` holds the slice 2 fields (narration, structure, titles, card_style), reserved and NOT active. R409: scaffolds are short plain sentences with no [placeholders] (the recording or attachments say what the video is about); music and background are soft defaults.",
  "fields": {
   "structure": [
    "auto",
@@ -55,7 +55,7 @@
  "templates": [
   {
    "id": "lightboard",
-   "version": 1,
+   "version": 2,
    "order": 1,
    "name": {
     "en": "Talking head on black",
@@ -112,16 +112,17 @@
     "voice_polish": "on",
     "aspect": "16:9",
     "length": "recording",
-    "music": "auto",
+    "music": "off",
     "captions": true
    },
    "changeable": [
     "sketch_style",
-    "cutout"
+    "cutout",
+    "music"
    ],
    "scaffold": {
-    "en": "I explain [topic] to [audience]. Draw the key words and numbers beside me.",
-    "es": "Explico [tema] a [público]. Dibuja a mi lado las palabras y cifras clave."
+    "en": "Use my recording. Show what I say next to me and keep my voice.",
+    "es": "Usa mi grabación. Muestra a mi lado lo que digo y conserva mi voz."
    },
    "keywords": {
     "en": [
@@ -170,7 +171,9 @@
     "loop": "previews/lightboard-v1.mp4",
     "placeholder": false
    },
-   "accepts": [],
+   "accepts": [
+    1
+   ],
    "adaptable": [
     "look",
     "ingredients",
@@ -231,11 +234,12 @@
     "captions": true
    },
    "changeable": [
-    "length"
+    "length",
+    "music"
    ],
    "scaffold": {
-    "en": "Our trip to [place] in [month]. Tell it as a story, the way we remember it.",
-    "es": "Nuestro viaje a [lugar] en [mes]. Cuéntalo como una historia, como lo recordamos."
+    "en": "Tell the story of these photos and videos in the order they happened.",
+    "es": "Cuenta la historia de estas fotos y vídeos en el orden en que ocurrieron."
    },
    "keywords": {
     "en": [
@@ -344,8 +348,8 @@
     "music"
    ],
    "scaffold": {
-    "en": "Explain this to [audience] so they can [goal].",
-    "es": "Explícalo a [público] para que puedan [objetivo]."
+    "en": "Turn this presentation into a video with a clear narration.",
+    "es": "Convierte esta presentación en un vídeo con una narración clara."
    },
    "keywords": {
     "en": [
@@ -442,11 +446,12 @@
    },
    "changeable": [
     "sketch_style",
-    "length"
+    "length",
+    "music"
    ],
    "scaffold": {
-    "en": "Explain [topic] to [audience] in one minute.",
-    "es": "Explica [tema] a [público] en un minuto."
+    "en": "Explain this idea clearly with simple drawings.",
+    "es": "Explica esta idea con claridad y dibujos sencillos."
    },
    "keywords": {
     "en": [
@@ -551,11 +556,12 @@
     "captions": true
    },
    "changeable": [
-    "length"
+    "length",
+    "music"
    ],
    "scaffold": {
-    "en": "[Number] tips to [goal].",
-    "es": "[Número] consejos para [objetivo]."
+    "en": "Give a few short, useful tips, one idea each.",
+    "es": "Da unos consejos cortos y útiles, una idea cada uno."
    },
    "keywords": {
     "en": [
@@ -618,7 +624,7 @@
   },
   {
    "id": "promo",
-   "version": 1,
+   "version": 2,
    "order": 6,
    "name": {
     "en": "Product promo",
@@ -630,9 +636,19 @@
    },
    "slots": [
     {
-     "id": "name",
+     "id": "about",
      "kind": "text",
      "required": true,
+     "max_chars": 200,
+     "label": {
+      "en": "What you are promoting",
+      "es": "Qué promocionas"
+     }
+    },
+    {
+     "id": "name",
+     "kind": "text",
+     "required": false,
      "max_chars": 40,
      "label": {
       "en": "Product or business name",
@@ -642,7 +658,7 @@
     {
      "id": "cta",
      "kind": "text",
-     "required": true,
+     "required": false,
      "max_chars": 60,
      "label": {
       "en": "Call to action",
@@ -669,11 +685,12 @@
     "captions": true
    },
    "changeable": [
-    "length"
+    "length",
+    "music"
    ],
    "scaffold": {
-    "en": "[Product] helps [customer] [benefit]. End with: [call to action].",
-    "es": "[Producto] ayuda a [cliente] a [beneficio]. Termina con: [llamada a la acción]."
+    "en": "Make a short ad for my product or business.",
+    "es": "Haz un anuncio corto de mi producto o negocio."
    },
    "keywords": {
     "en": [
@@ -729,7 +746,9 @@
     "loop": "previews/promo-v1.mp4",
     "placeholder": false
    },
-   "accepts": [],
+   "accepts": [
+    1
+   ],
    "adaptable": [
     "look",
     "aspect",
@@ -740,7 +759,7 @@
   },
   {
    "id": "slideshow_recording",
-   "version": 1,
+   "version": 2,
    "order": 7,
    "name": {
     "en": "Slideshow recording",
@@ -770,15 +789,16 @@
     "cutout": "off",
     "voice_polish": "on",
     "length": "recording",
-    "music": "auto",
+    "music": "off",
     "captions": true
    },
    "changeable": [
-    "voice_polish"
+    "voice_polish",
+    "music"
    ],
    "scaffold": {
-    "en": "This is my talk about [topic] for [audience]. Keep it as it is and add captions.",
-    "es": "Esta es mi charla sobre [tema] para [público]. Déjala como está y añade subtítulos."
+    "en": "Keep my recording whole and add captions.",
+    "es": "Deja mi grabación entera y añade subtítulos."
    },
    "keywords": {
     "en": [
@@ -832,12 +852,14 @@
     "loop": "previews/slideshow_recording-v1.mp4",
     "placeholder": false
    },
-   "accepts": [],
+   "accepts": [
+    1
+   ],
    "adaptable": [
     "music",
     "captions"
    ]
   }
  ],
- "catalog_version": 3
+ "catalog_version": 4
 }

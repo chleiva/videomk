@@ -66,7 +66,7 @@ def test_refuses_a_change_without_version_bumps(tmp_path, capsys):
     assert "version must go up" in out and "catalog_version must go up" in out
     new["catalog_version"] += 1
     assert run(["--file", write(tmp_path, new)], s) == 1                                     # catalog_version up, template version not
-    new["templates"][0]["version"] = 2
+    new["templates"][0]["version"] += 1
     assert run(["--file", write(tmp_path, new)], s) == 0
 
 

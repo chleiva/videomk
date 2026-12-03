@@ -29,6 +29,7 @@ export interface Platform { id: string; label: string; aspect: string; resolutio
 export interface Capabilities {
   aspects: Aspect[]; resolutions: Resolution[]; platforms: Platform[]; languages: { id: string; label: string }[];
   lengths: { min_minutes: number; max_minutes: number; presets: number[]; auto?: boolean }; max_photos?: number; plan_max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
+  documents?: DocCaps;   // R408: texts that can be attached as script or notes (docx, txt, md, rtf, and a PDF whose role the server decides); absent: no document attach
   prompt_max?: number; paste_to_file?: number;   // R407: the longest request text and the paste length that becomes an attached text file (server knobs; absent on an older server: DEFAULT_PROMPT_MAX / DEFAULT_PASTE_TO_FILE)
   looks?: LooksCaps;        // the chosen, enforced look (docs/CREATE_API.md "Video look"); absent on a server without it: the Look pill is then the colour theme, as before
   experimental?: ExperimentalCaps;   // R275: the looks that carry the small "Experimental" tag; absent: the bundled list (cartoon). Label only
@@ -86,6 +87,16 @@ export function parseDeckCaps(raw: any): DeckCaps | undefined {
   const max_mb = Number(raw.max_mb), max_slides = Number(raw.max_slides);
   if (!formats.length || !Number.isFinite(max_mb) || max_mb <= 0 || !Number.isFinite(max_slides) || max_slides <= 0) return undefined;
   return { max_mb, max_slides, formats };
+}
+
+/** `capabilities.documents` (R408): present only when the server enables decks (the same converter reads documents). */
+export interface DocCaps { formats: string[]; max_mb: number; max_pages: number; max_chars: number }
+export function parseDocCaps(raw: any): DocCaps | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const formats = Array.isArray(raw.formats) ? raw.formats.filter((f: unknown) => typeof f === "string" && ["docx", "txt", "md", "rtf", "pdf"].includes(f)) : [];
+  const n = (v: any) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  if (!formats.length || !n(raw.max_mb) || !n(raw.max_pages)) return undefined;
+  return { formats, max_mb: n(raw.max_mb), max_pages: n(raw.max_pages), max_chars: n(raw.max_chars) || 300000 };
 }
 
 /** What the form offers when the server cannot say (not deployed yet, offline): 16:9, 1080p, a few lengths, no request check. */
@@ -313,7 +324,7 @@ export function parseCapabilities(b: any): Capabilities | null {
   setPhotoLimit(b.max_photos, b.plan_max_photos);   // every path that reads the capabilities (network or the copy on this device) sets the one photo limit of the page
   return {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
-    max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, ...parsePromptCaps(b), deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
+    max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, ...parsePromptCaps(b), deck: parseDeckCaps(b.deck), ...(parseDocCaps(b.documents) ? { documents: parseDocCaps(b.documents)! } : {}), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
     video_upload: parseVideoUploadCaps(b.video_upload), ...(parseMotionStyleCaps(b.motion_style) ? { motion_style: parseMotionStyleCaps(b.motion_style) } : {}), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };

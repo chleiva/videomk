@@ -64,3 +64,36 @@ def test_slot_kinds_known():
         for sl in t["slots"]:
             assert sl["kind"] in ("video_own", "photos_clips", "deck", "text", "number")
             assert sl["label"]["en"] and sl["label"]["es"]
+
+
+# ---- R409 (owner, 3 Dec 2026): scaffolds are plain, general, never ask to fill a blank
+def test_scaffolds_have_no_placeholders_and_are_short_in_both_languages():
+    for t in D["templates"]:
+        assert set(t["scaffold"]) == {"en", "es"}
+        for lang, text in t["scaffold"].items():
+            assert "[" not in text and "]" not in text, (t["id"], lang)
+            assert 10 <= len(text) <= 160, (t["id"], lang, len(text))
+            assert text.endswith("."), (t["id"], lang)
+
+
+def test_scaffolds_do_not_bias_what_appears_beside_the_person():
+    for t in D["templates"]:
+        for text in t["scaffold"].values():
+            assert "key words" not in text.lower() and "palabras y cifras" not in text.lower(), t["id"]
+
+
+def test_names_and_calls_to_action_never_block_and_at_most_one_text_is_required():
+    for t in D["templates"]:
+        assert len([s for s in t["slots"] if s["kind"] == "text" and s["required"]]) <= 1, t["id"]
+        for s in t["slots"]:
+            if s["id"] in ("name", "cta", "role", "where"):
+                assert s["required"] is False, (t["id"], s["id"])
+
+
+def test_music_is_a_soft_typed_default_and_a_change_this_row_everywhere():
+    by = {t["id"]: t for t in D["templates"]}
+    for t in D["templates"]:
+        assert t["settings"]["music"] in ("auto", "off"), t["id"]
+        assert "music" in t["changeable"] and len(t["changeable"]) <= 3, t["id"]
+    assert by["lightboard"]["settings"]["music"] == "off" and by["slideshow_recording"]["settings"]["music"] == "off"   # the person's own voice carries the video
+    assert all(by[i]["settings"]["music"] == "auto" for i in ("family_trip", "slides", "explainer", "quick_tips", "promo"))

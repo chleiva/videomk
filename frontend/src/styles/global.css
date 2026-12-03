@@ -245,6 +245,10 @@ textarea.field { resize: vertical; line-height: var(--lh-body); }
 .deck-title { font-weight: 700; font-size: var(--fs-body); }
 .deck-card { padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface-2); display: flex; flex-direction: column; gap: var(--space-3); }
 .deck-card:focus-visible, .deck-drop:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* R407/R408: the attached text chip (DocChip) reuses the deck card; the switch is two buttons side by side, the preview is a quiet block */
+.doc-mode { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.doc-preview { margin: 0; padding: var(--space-3); border-radius: var(--radius-card); background: var(--surface-1, transparent); border: 1px solid var(--line, currentColor); font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.doc-edit textarea { width: 100%; }
 .deck-file { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .deck-file strong { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-body); }
 .deck-bar { height: 0.5rem; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }

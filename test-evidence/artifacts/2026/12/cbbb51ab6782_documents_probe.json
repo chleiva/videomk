@@ -1,0 +1,172 @@
+{
+ "at": "2026-12-03T01:17:51Z",
+ "checks": [
+  {
+   "check": "capabilities answer",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "prompt_max_chars is 10,000 and paste_to_file_chars 5,000",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "documents listed (docx txt md rtf pdf, 20 MB, 200 pages)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "the API edge and the quote take a 9,000 character prompt",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "Create refuses 10,001 characters before any charge",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": ".txt is read as a reference with pages and words",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": ".md is read as a reference with pages and words",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": ".rtf is read as a reference with pages and words",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": ".docx is read as a reference with pages and words",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a text PDF (A4, Word) is a reference with no pictures",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a slide PDF (landscape, few words, PowerPoint) is a deck with 12 slides and keeps its text",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a macro .docx is refused with doc_macro",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a fake .docx is refused (doc_unsupported)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a PDF with no text and no slide look says doc_no_text",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "the quote resolves the document (reference, notes by default) and prices the pages after 10",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "the price is the video plus a `documents` line of the pages after 10 (ledger = reference x scale / 10)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "words like 'read my script word for word' make it Use as script",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a different mode gives a different price token (the choice is bound)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a document that does not exist is refused (nothing priced)",
+   "pass": true,
+   "detail": ""
+  }
+ ],
+ "status": {
+  "txt": {
+   "doc": {
+    "role_suggested": "reference",
+    "pages": 47,
+    "words": 20986,
+    "chars": 108319,
+    "has_text": true,
+    "can_deck": false,
+    "credits": 4
+   },
+   "status": "ready",
+   "code": null
+  },
+  "md": {
+   "doc": {
+    "role_suggested": "reference",
+    "pages": 47,
+    "words": 20988,
+    "chars": 108327,
+    "has_text": true,
+    "can_deck": false,
+    "credits": 4
+   },
+   "status": "ready",
+   "code": null
+  },
+  "rtf": {
+   "doc": {
+    "role_suggested": "reference",
+    "pages": 47,
+    "words": 20986,
+    "chars": 108319,
+    "has_text": true,
+    "can_deck": false,
+    "credits": 4
+   },
+   "status": "ready",
+   "code": null
+  },
+  "docx": {
+   "doc": {
+    "role_suggested": "reference",
+    "pages": 10,
+    "words": 4240,
+    "chars": 18508,
+    "has_text": true,
+    "can_deck": false,
+    "credits": 0
+   },
+   "status": "ready",
+   "code": null
+  },
+  "text_pdf": {
+   "role_suggested": "reference",
+   "pages": 8,
+   "words": 384,
+   "chars": 1902,
+   "has_text": true,
+   "can_deck": false,
+   "credits": 0
+  },
+  "slide_pdf": {
+   "role_suggested": "deck",
+   "pages": 12,
+   "words": 60,
+   "chars": 324,
+   "has_text": true,
+   "can_deck": true,
+   "credits": 1
+  }
+ }
+}

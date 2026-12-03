@@ -161,11 +161,16 @@ def triage_pdf(raw: bytes, out_put, max_slides: int) -> Dict[str, Any]:
     doc = {**{k: cls[k] for k in ("role_suggested", "score", "pages", "words", "has_text")}, "can_deck": can_deck}
     if role == "deck":
         res = process(raw, "pdf", out_put, max_slides)
-        return {**res, "kind": "deck", "doc": {**doc, "chars": 0}}
-    if not cls["has_text"]:
-        if role == "ask" and can_deck:   # a scanned file of a few pages with no strong sign either way: pictures are all it has, today's deck path
-            res = process(raw, "pdf", out_put, max_slides)
-            return {**res, "kind": "deck", "doc": {**doc, "role_suggested": "deck", "chars": 0}}
+        chars = 0
+        if cls["has_text"]:   # the text too, so "use the text as the script, the photos as pictures" (R404 2.3) needs no second upload; a failure here never touches the deck
+            try:
+                t = doc_extract.extract_pdf_text(texts)
+                out_put("text.json", json.dumps(t, ensure_ascii=False).encode("utf-8"), "application/json")
+                chars, doc["words"] = t["chars"], t["words"]
+            except DeckError:
+                pass
+        return {**res, "kind": "deck", "doc": {**doc, "chars": chars}}
+    if not cls["has_text"]:   # a picture of text that does not look like slides (a landscape scan scores as a deck above and keeps today's path): v1 says so plainly (R404 section 3; reading by picture is slice 5)
         raise DeckError("doc_no_text", "scanned or without a text layer")
     t = doc_extract.extract_pdf_text(texts)
     out_put("text.json", json.dumps(t, ensure_ascii=False).encode("utf-8"), "application/json")
