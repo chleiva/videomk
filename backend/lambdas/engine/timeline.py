@@ -7,6 +7,7 @@ from common import ai_knobs
 
 from . import cartoon_hero
 from . import cartoon_layout
+from . import sketchboard_layout
 from . import length as length_mod
 from . import own_media
 from . import plan_langs
@@ -287,6 +288,7 @@ def build_timeline(
         "mood": plan.get("mood", "calm"),
         "captions": bool(plan.get("captions", True)),
         "language": str(plan.get("language") or "en"),   # numbers are written the way this language does (engine/numfmt.py)
+        **({sketchboard_layout.FLAG: sketchboard_layout.MODE} if ai_knobs.on(sketchboard_layout.KNOB) and sketchboard_layout.wanted(scenes) else {}),   # R434: the sketchboard layout v3 (engine/sketchboard_layout.py), only for a video that is mostly boards and only with the knob on; absent = every frame is what it was
         **({"cartoon_layout": "v2"} if cartoon_layout.resolve(plan.get("cartoon_layout")) == "v2" else {}),   # R306: the cartoon layout table and motion v2 (engine/cartoon_layout.py). Written ONLY when v2, so a v1 timeline and its chunk hashes are byte for byte what they were
         "cartoon_media_layout": cartoon_hero.resolve(plan.get("cartoon_media_layout")),   # R274: how a cartoon scene stages the person's media ("hero" | "classic"): resolved ONCE here (plan knob, else CARTOON_MEDIA_LAYOUT, else hero), so a render never depends on the renderer's environment
         "sync": {"items": sync_items, "anchored": sync_anchored, "aligned_beats": sum(1 for b in beat_info if b.get("words"))},
@@ -381,6 +383,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
             **({"cs": timeline["card_style"], "csv": card_style.VERSION} if timeline.get("card_style") and any(x.get("type") == "icons" for x in scenes[lo:hi]) else {}),   # R376: only a chunk that draws cards depends on their style
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
+            **({"sb": sketchboard_layout.VERSION} if timeline.get(sketchboard_layout.FLAG) == sketchboard_layout.MODE else {}),   # R434: a v3 sketchboard render has its own version (written only then: every other chunk hash is unchanged)
             **({"mi": 1} if timeline.get("media_invariant") else {}),   # R424: a render with the invariant never draws a placeholder card (written only when on: every other chunk hash is unchanged)
             **({"cl": "v2", "clv": CARTOON_V2_VERSION, "plat": (timeline.get("frame") or {}).get("platform")} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched
             **({"dynv": _dyn_version(), "dyn": timeline.get("dyn"), "t0": round(float(scenes[lo]["start"]), 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: a dynamic chunk depends on the beat grid and on where it sits in the video (its beats and grain are global)
@@ -416,6 +419,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         **({"cartoon_media_layout": timeline["cartoon_media_layout"]} if timeline.get("cartoon_media_layout") else {}),
         **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
         **({"media_invariant": True} if timeline.get("media_invariant") else {}),   # R424
+        **({sketchboard_layout.FLAG: sketchboard_layout.MODE} if timeline.get(sketchboard_layout.FLAG) == sketchboard_layout.MODE else {}),   # R434
         **({"sketch_style": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),   # R376: the chunk renderer never received it (R366's neon | night cards only showed in whole-timeline renders); the chunk hash already carries `sk`
         **({"card_style": timeline["card_style"]} if timeline.get("card_style") else {}),   # R376: how the cards of an `icons` scene are illustrated
         **({"motion_style": "dynamic", "dyn": timeline.get("dyn"), "t0": round(base, 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: the beat grid and this chunk's place in the video (frames are a function of global time)

@@ -245,6 +245,8 @@ KNOBS: Dict[str, tuple] = {
     "visual_style_on": (None, "bool", None, None),               # R426: the visual style of a no-upload video (glass panels under lists, lower thirds on pictures, chapter headers, kickers, title layouts) and `capabilities.visual_style.available`. Off: today's look, byte for byte
     # ---- R427 (docs/SOURCING_V2_R427.md): more real, correctly licensed pictures for videos with no upload. sourcing_v2_on: None = the stage default (PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sourcing_v2_on true`
     "sourcing_v2_on": (None, "bool", None, None),                # R427 S4/S5: a picture is looked for in this order: our catalog, Wikipedia/Wikimedia Commons by the NAMED thing in the scene (machine-readable licence, author kept), Openverse with relaxed filters and 2-3 deterministic query variants, the other stock sources; the reviewer stays the gate. Off: today's search, byte for byte
+    # ---- R434 (docs/SKETCHBOARD_LAYOUT_R434.md): the sketchboard layout v3 (one stable, larger stage for every sketchboard video, with a cast and without; the shoes turned to the front). None = the stage default (PLANS_SKETCHBOARD_V3_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sketchboard_layout_v3_on true`
+    "sketchboard_layout_v3_on": (None, "bool", None, None),      # R434: a video that is mostly boards (whiteboard scenes, or cartoon scenes with a board) is laid out by engine/sketchboard_layout.py: characters of ONE size on one baseline at the bottom, one larger board, front-facing shoes; no cast: a larger board box. Off: today's layout, byte for byte
     "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
 }
 CADENCES = ("daily", "weekly")
@@ -402,6 +404,8 @@ def clean_config(raw: Any) -> Dict[str, Any]:
     for knob, env in (("media_invariant_on", "PLANS_MEDIA_INVARIANT_DEFAULT"), ("text_backdrops_on", "PLANS_TEXT_BACKDROPS_DEFAULT"), ("maps_v2_on", "PLANS_MAPS_V2_DEFAULT"), ("visual_style_on", "PLANS_VISUAL_STYLE_DEFAULT")):   # (R425: maps_v2_on the same way)   # R424: unset = the stage default; no variable at all = off (production, tests, scripts)
         if out[knob] is None:
             out[knob] = os.environ.get(env, "0") == "1"
+    if out["sketchboard_layout_v3_on"] is None:   # R434: the same, as a statement of its own (the stage default PLANS_SKETCHBOARD_V3_DEFAULT: "1" on QA, "0" in production)
+        out["sketchboard_layout_v3_on"] = os.environ.get("PLANS_SKETCHBOARD_V3_DEFAULT", "0") == "1"
     if out["sourcing_v2_on"] is None:   # R427: the same, as a statement of its own (the stage default PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production)
         out["sourcing_v2_on"] = os.environ.get("PLANS_SOURCING_V2_DEFAULT", "0") == "1"
     return out

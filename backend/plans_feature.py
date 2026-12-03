@@ -68,6 +68,7 @@ class Plans(Construct):
                "PLANS_VISUAL_STYLE_DEFAULT": "0" if is_prod else "1"}
 
         env["PLANS_SOURCING_V2_DEFAULT"] = "0" if is_prod else "1"   # R427 (docs/SOURCING_V2_R427.md): the sourcing waterfall on QA, off in production until the lead flips `sourcing_v2_on` with `plans_admin.py config set` (a stored value always wins)
+        env["PLANS_SKETCHBOARD_V3_DEFAULT"] = "0" if is_prod else "1"   # R434 (docs/SKETCHBOARD_LAYOUT_R434.md): sketchboard layout v3 on QA, off in production until the lead flips `sketchboard_layout_v3_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_MAPS_V2_DEFAULT"] = "0" if is_prod else "1"   # R425 (docs/MAPS_V2_R425.md): maps v2 on QA, off in production until the lead flips `maps_v2_on` with `plans_admin.py config set`
 
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])

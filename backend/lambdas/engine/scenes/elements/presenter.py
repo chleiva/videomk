@@ -27,6 +27,7 @@ from ... import vector_presenter as vp
 from ... import own_media
 from ... import cartoon_hero as CH
 from ... import cartoon_layout as CL
+from ... import sketchboard_layout as SB
 from ...canvas import Canvas, with_alpha
 from ...easing import ease_out_cubic, progress, reveal_times, smoothstep
 from ...theme import Theme
@@ -409,6 +410,10 @@ def layout(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
     figure and the board's rectangle are stored per backdrop, shape and cast size, never decided here and never by the planner (`side`, positions and any board placement the plan carries are
     ignored for a conversation over a backdrop). `unplaced` is set when the backdrop has no plan for this cast (the backdrop is then not drawn, the plain background stays).
     Without a backdrop: the plain layouts below, the card starts at CARD_TOP at the earliest."""
+    if SB.active(ctx) and not _media_on_board(props):   # R434: a sketchboard video (knob `sketchboard_layout_v3_on`): ONE stage for every scene, whoever speaks and whatever the card holds (engine/sketchboard_layout.py); None: keep the layout below
+        lay3 = _layout_v3(props, ctx)
+        if lay3 is not None:
+            return lay3
     lay = _layout_v2(props, ctx) if CL.mode(ctx) == "v2" else None   # R306: the layout table of engine/cartoon_layout.py (knob `cartoon_layout`; None: no candidate passed its checks -> the v1 layout below)
     if lay is None:
         lay = _stand(props, ctx) if props.get("backdrop") else _layout_plain(props, ctx)
@@ -434,6 +439,38 @@ def content_kind(props: Dict[str, Any]) -> str:
     if props.get("points"):
         return "text"
     return "title" if props.get("heading") else "none"
+
+
+def _layout_v3(props: Dict[str, Any], ctx: SceneCtx) -> Optional[Dict[str, Any]]:
+    """R434 sketchboard layout v3: the characters of ONE size on one baseline low in the frame, the board (or card, picture, chart) one rectangle for the whole video, from engine/sketchboard_layout.py.
+    Over a catalog backdrop the baseline is as low as the backdrop's ground holds every foot, never above its stage plan's line. `paper` is the board as drawn (it runs a little behind the heads, nothing is
+    written there), `content` is what it holds. None: no candidate passed its checks, the layout of before is used."""
+    from ... import stage_plan as sp
+    from ... import stand_zone as sz_mod
+
+    fr = ctx.frame
+    cast = [c for c in (props.get("cast") or []) if c in CAST][:MAX_CAST] if len(props.get("cast") or []) >= 2 else [props.get("character") if props.get("character") in CAST else DEFAULT_CHARACTER]
+    ground, on_ground, extra = None, None, {}
+    bd = props.get("backdrop")
+    if bd:
+        plan = sp.plan(bd, fr.aspect, len(cast), props.get("side") if len(cast) == 1 else None)
+        if plan is None:
+            extra["unplaced"] = True
+        else:
+            ground = plan["y"] * fr.H
+            extra["stage_mode"] = "v3"
+            if bd not in sz_mod.DRAWN:   # (a drawn ground is ground everywhere under its line)
+                on_ground = lambda x, y, ppu: sz_mod.feet_on_ground(bd, fr.aspect, x / fr.W, min(y / fr.H, 0.9999), sp.foot_half(ppu, fr.aspect))   # noqa: E731
+    st = SB.stage({"cast": cast, "speaker": props.get("character")}, fr.aspect, ctx.captions, ground, on_ground, fr)
+    if st is None:
+        return None
+    figs = st["figures"]
+    me = next((f for f in figs if f["character"] == props.get("character")), figs[0])
+    out: Dict[str, Any] = {"ppu": st["ppu"], "x": me["x"], "ground": st["baseline"], "content": st["content"], "paper": st["paper"], "preset": "group" if len(figs) > 1 else "full",
+                           "side": "right" if me["content_side"] < 0 else "left", "lift": 0.0, "floor": st["baseline"], "layout_id": st["id"], "layout_v": "v3", "fig_h": st["fig_h"], **extra}
+    if len(figs) > 1:
+        out["figures"] = figs
+    return out
 
 
 def _layout_v2(props: Dict[str, Any], ctx: SceneCtx) -> Optional[Dict[str, Any]]:
@@ -722,7 +759,7 @@ def _glow(cv: Canvas, cx: float, cy: float, rx: float, ry: float, color: Tuple[i
     cv.im.paste(tuple(color[:3]), (int(cx * ss) - w // 2, int(cy * ss) - h // 2), _glow_mask(w, h, int(255 * strength)))
 
 
-def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, lay: Dict[str, Any], fig: Optional[Dict[str, Any]] = None, style: str = "v1") -> None:
+def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, lay: Dict[str, Any], fig: Optional[Dict[str, Any]] = None, style: str = "v1", feet: str = "side") -> None:
     cid = fig["character"] if fig else props.get("character", DEFAULT_CHARACTER)
     if cid in _BROKEN:
         return
@@ -737,7 +774,7 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
     # with NEAREST, so the 2x reduce gives the very same pixels back (the vector scenes do the same).
     k = cv.im.width / 2.0 / cv.W
     try:
-        ch = vp.load_cached(cid, round(lay["ppu"] * k, 4), CAST[cid]["size"])
+        ch = vp.load_cached(cid, round(lay["ppu"] * k, 4), CAST[cid]["size"], feet=feet)   # (R434: feet="front" in a v3 sketchboard: the shoes of the kit are drawn in side view)
         room = rooms(lay, fig, ch.g, CAST[cid]["size"], cv.W, 0.0 if (props.get("board") or props.get("asset") or _media_on_board(props)) else CARD_PAD, strict=style == "v2")
         perf = performance(props, dur, lay["lift"], lay["side"], cid, fig["slot"], fig["toward"], fig["content_side"], room=room, geom=ch.g, style=style) if fig else performance(props, dur, lay["lift"], lay["side"], room=room, geom=ch.g, style=style)
         pose, ex = perf.pose(lt, ch.g)
@@ -927,13 +964,13 @@ _BOARD: Dict[str, Any] = {}      # the one hand-drawn board being shown beside a
 class _Sub:
     """What the whiteboard element reads from a scene context, for a board that is only a part of the picture."""
 
-    def __init__(self, w: float, h: float, pad: float):
+    def __init__(self, w: float, h: float, pad: float, below: float = 0.0):
         self.frame = type("F", (), {"W": w, "H": h, "aspect": "board"})()
-        self.box = (pad, pad, w - pad, h - pad)
+        self.box = (pad, pad, w - pad, h - pad - below)      # (R434: `below`, the strip of paper that runs behind the characters' heads: nothing is placed on it)
         self.captions = False
 
 
-def _draw_board(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme) -> bool:
+def _draw_board(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme, below: float = 0.0) -> bool:
     """The whiteboard renderer's board as the content beside the character: drawn and written by the marker in time with the words (docs/WHITEBOARD.md). False when
     it cannot be built (the caller then shows a card)."""
     import hashlib
@@ -946,11 +983,11 @@ def _draw_board(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
     k = cv.im.width / 2.0 / cv.W                           # the finished picture's pixels per design unit (the canvas is twice that)
     w, h = max(8, int(round((x1 - x0) * k))), max(8, int(round((y1 - y0) * k)))
     bprops = {"items": props["board"]["items"], **({"cues": props["cues"]} if isinstance(props.get("cues"), list) and not props.get("held") else {})}
-    key = hashlib.sha1(json.dumps([bprops, round(dur, 3), w, h], sort_keys=True, default=str).encode()).hexdigest()
+    key = hashlib.sha1(json.dumps([bprops, round(dur, 3), w, h] + ([round(below, 2)] if below else []), sort_keys=True, default=str).encode()).hexdigest()
     try:
         if _BOARD.get("key") != key:
             _BOARD.clear()
-            board, cam, geo, _ = wbe.build(bprops, 1e6 if props.get("held") else dur, _Sub(x1 - x0, y1 - y0, 0.045 * min(x1 - x0, y1 - y0)), w, h)
+            board, cam, geo, _ = wbe.build(bprops, 1e6 if props.get("held") else dur, _Sub(x1 - x0, y1 - y0, 0.045 * min(x1 - x0, y1 - y0 - below), below), w, h)
             _BOARD.update(key=key, board=board, cam=cam, geo=geo)
         t = 1e6 - 1.0 if props.get("held") else max(0.0, lt)
         frame = _BOARD["board"].frame(t, wbe.full_view(_BOARD["cam"].at(t), _BOARD["geo"]), (w, h), tip=not props.get("held"))
@@ -1057,7 +1094,8 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
     if _media_on_board(props):
         drawn = _draw_media(cv, props, lay.get("screen") or rect, lt, dur, th, ctx, lay.get("screens"), grow=lay.get("media_layout") == "hero")
     elif props.get("board"):
-        drawn = _draw_board(cv, props, rect, lt, dur, th)
+        paper = lay.get("paper")
+        drawn = _draw_board(cv, props, paper or rect, lt, dur, th, below=(paper[3] - rect[3]) if paper else 0.0)
     elif props.get("asset"):
         drawn = _draw_picture(cv, props, rect, lc, th, ctx, ts)
     if not drawn and not (props.get("talk") and not (props.get("heading") or props.get("points") or props.get("chart"))):
@@ -1068,7 +1106,7 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
             p = props if (props.get("heading") or props.get("points")) else {**props, "heading": props.get("alt") or props.get("image_query") or next((it["write"].split("\n")[0] for it in (props.get("board") or {}).get("items", []) if it.get("write")), "")}
             _draw_points(cv, p, rect, lc, dur, th, ts)
     for fig in sorted(figures, key=lambda f: (f is not None and f["toward"] == 0.0)):   # the speaker last: its gestures are in front of the listeners
-        _draw_character(cv, props, lt, dur, lay, fig, style=CL.mode(ctx))
+        _draw_character(cv, props, lt, dur, lay, fig, style=CL.mode(ctx), feet="front" if SB.active(ctx) else "side")
 
 
 def _as_figures(lay: Dict[str, Any], props: Dict[str, Any]) -> List[Dict[str, Any]]:

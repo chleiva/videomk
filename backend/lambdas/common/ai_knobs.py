@@ -31,6 +31,9 @@ R426 (docs/STYLE_ROW_R426.md) rides on the same road, read by the plan step (eng
 R425 (docs/VISUAL_QUALITY_R423.md, slice S3) rides on the same road:
     maps_v2_on                     maps v2: `map` on the menu of short-form videos, caps of 5 (long) and 2 (short) map scenes, the place-noun pass (engine/place_nouns.py) that adds a map scene or a locator inset, and the map element's v2 look
 
+R434 (docs/SKETCHBOARD_LAYOUT_R434.md) rides on the same road, read by the timeline step (engine/timeline.py), which writes `sketchboard_layout: "v3"` into the timeline of a sketchboard video:
+    sketchboard_layout_v3_on       one stable, larger stage for sketchboard videos (characters of one size low on one baseline, a bigger board, front-facing shoes); off = today's layout
+
 R427 (docs/SOURCING_V2_R427.md) rides on the same road, read by the beat step (engine/stock.py):
     sourcing_v2_on                 picture sourcing waterfall: Wikipedia/Commons by named entity, Openverse relaxed with query variants, then the other stock sources
     sourcing_allow_by_sa           also CC BY-SA pictures (OFF everywhere pending counsel; only read with sourcing_v2_on)
@@ -41,6 +44,7 @@ from typing import Any, Dict, Optional
 BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sheets", "ai_parallel_props", "ai_parallel_prep", "ai_parallel_finish", "ai_sentence_trim",
         "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video", "media_invariant_on", "text_backdrops_on", "maps_v2_on", "visual_style_on")
 BOOL += ("sourcing_v2_on", "sourcing_allow_by_sa")   # R427 (a separate statement: no overlap with the other slices' lines)
+BOOL += ("sketchboard_layout_v3_on",)   # R434 (a separate statement)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),

@@ -399,6 +399,27 @@ def fuse_leg(ul: Image.Image, ll: Image.Image, ll_pivot_x: float, sole_x: float)
     return Piece(out, (left + (t0 + t1) / 2, ul.height * 0.05), (lx + sole_x, float(H)))
 
 
+FEET = ("side", "front")  # R434: "side" (every shoe of the kit is drawn in SIDE view, toe to the right; the left leg is its mirror: toes turned out, the look until now) | "front"
+FRONT_TOE = 0.35           # R434 "front": the share of the toe's overhang (what sticks out past the leg's outer edge) that is kept: a side-view boot becomes a short, blunt, three-quarter-front boot
+
+
+def front_shoe(ll: Image.Image, keep: float = FRONT_TOE) -> Image.Image:
+    """R434: the lower-leg drawing with its side-view shoe turned toward the viewer, deterministically and without new art: everything left of the leg's outer edge (the leg, the heel, the
+    back of the shoe) is kept as drawn and the toe that sticks out to the right is squeezed to `keep` of its length (the same outline, the same colours, only foreshortened). The leg and its
+    pivot are untouched, so the rig, the sole point and every pose are those of the side look."""
+    a = _alpha(ll)
+    l0, l1 = _span(a, int(ll.height * 0.10))
+    xc = int(round(l1 + 2))
+    if keep >= 0.999 or xc >= ll.width - 4:
+        return ll
+    right = ll.crop((xc, 0, ll.width, ll.height))
+    nw = max(1, int(round(right.width * keep)))
+    out = Image.new("RGBA", (xc + nw, ll.height), (0, 0, 0, 0))
+    out.paste(ll.crop((0, 0, xc, ll.height)), (0, 0))
+    out.alpha_composite(right.resize((nw, ll.height), Image.LANCZOS), (xc, 0))
+    return out
+
+
 class TurnCache:
     """Turned (and scaled) pieces kept between frames, for the real renders (engine/scenes/elements/presenter.py; docs/PRESENTERS.md "Render cost").
 
@@ -440,7 +461,7 @@ class Presenter:
 
     cache: Optional[TurnCache] = None    # set by `load_cached`: turned pieces are kept and angles snapped (see TurnCache); None = exact angles, nothing kept (the demos and pin tests)
 
-    def __init__(self, folder: str, ppu: float, size: float = 1.0):
+    def __init__(self, folder: str, ppu: float, size: float = 1.0, feet: str = "side"):
         with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
             self.man = json.load(f)
         cfg: Dict[str, Any] = {}
@@ -495,7 +516,7 @@ class Presenter:
         # legs
         ll_p = P["lower_leg"]
         k_ll = raw["lower_leg"].width / ll_p["w"]
-        leg = fuse_leg(raw["upper_leg"], raw["lower_leg"], ll_p["pivot"][0] * k_ll, ll_p["pivot"][0] * k_ll)
+        leg = fuse_leg(raw["upper_leg"], front_shoe(raw["lower_leg"]) if feet == "front" else raw["lower_leg"], ll_p["pivot"][0] * k_ll, ll_p["pivot"][0] * k_ll)   # R434: feet="front" (sketchboard v3) turns the side-view shoe toward the viewer
         self.pieces["leg_r"] = leg
         self.pieces["leg_l"] = leg.flipped()
         # arms
@@ -704,21 +725,21 @@ def _paste_clip(frame: Image.Image, im: Image.Image, at: Tuple[int, int]) -> Non
 
 
 @lru_cache(maxsize=16)
-def load(cid: str, ppu: float, size: float = 1.0) -> Presenter:
+def load(cid: str, ppu: float, size: float = 1.0, feet: str = "side") -> Presenter:
     folder = os.path.join(DIR, cid)
     if not os.path.isfile(os.path.join(folder, "manifest.json")):
         raise ValueError(f"unknown vector character {cid!r}")
-    return Presenter(folder, ppu, size)
+    return Presenter(folder, ppu, size, feet)
 
 
 @lru_cache(maxsize=4)
-def load_cached(cid: str, ppu: float, size: float = 1.0, max_mb: int = 48) -> Presenter:
+def load_cached(cid: str, ppu: float, size: float = 1.0, max_mb: int = 48, feet: str = "side") -> Presenter:
     """A presenter of its own (not the shared one of `load`) that keeps its turned pieces: for rendering real videos. At most 4 are kept (a video has one presenter,
     a dialogue two), each with at most `max_mb` of turned pieces."""
     folder = os.path.join(DIR, cid)
     if not os.path.isfile(os.path.join(folder, "manifest.json")):
         raise ValueError(f"unknown vector character {cid!r}")
-    p = Presenter(folder, ppu, size)
+    p = Presenter(folder, ppu, size, feet)
     p.cache = TurnCache(max_mb << 20)
     return p
 
