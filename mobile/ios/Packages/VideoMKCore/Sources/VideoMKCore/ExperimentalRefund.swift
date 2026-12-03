@@ -24,9 +24,28 @@ public struct RefundCaps: Sendable, Equatable {
     }
 }
 
+/// R412: the server's own words for an offer (in the request language): which features made the video experimental (`features`, their `names`), the row's `body` and the dialog's `confirm_body`.
+/// The row is drawn only when ALL of them are present and non-empty (an older server sends none of it, and then no button is the right answer).
+public struct RefundText: Sendable, Equatable {
+    public var features: [String]
+    public var names: String
+    public var body: String
+    public var confirmBody: String
+    public init(features: [String], names: String, body: String, confirmBody: String) { self.features = features; self.names = names; self.body = body; self.confirmBody = confirmBody }
+
+    init?(json o: [String: AnyJSON]) {
+        func text(_ k: String) -> String { if case .string(let s)? = o[k] { return s.trimmingCharacters(in: .whitespacesAndNewlines) }; return "" }
+        var features: [String] = []
+        if case .array(let a)? = o["features"] { features = a.compactMap { if case .string(let s) = $0, !s.isEmpty { s } else { nil } } }
+        let names = text("names"), body = text("body"), confirm = text("confirm_body")
+        guard !features.isEmpty, !names.isEmpty, !body.isEmpty, !confirm.isEmpty else { return nil }
+        self.init(features: features, names: names, body: body, confirmBody: confirm)
+    }
+}
+
 /// The video record's `experimental_refund`: an offer for this video, or the fact that it was refunded.
 public enum VideoRefund: Sendable, Equatable {
-    case offer(credits: Int, until: String?)
+    case offer(credits: Int, until: String?, text: RefundText? = nil)
     case refunded(credits: Int, at: String)
 
     init?(json: AnyJSON?) {
@@ -35,7 +54,8 @@ public enum VideoRefund: Sendable, Equatable {
         switch state {
         case "offer":
             guard let credits else { return nil }
-            if case .string(let u)? = o["until"], ExperimentalRefundRules.isISO(u) { self = .offer(credits: credits, until: u) } else { self = .offer(credits: credits, until: nil) }
+            let until: String? = { if case .string(let u)? = o["until"], ExperimentalRefundRules.isISO(u) { return u }; return nil }()
+            self = .offer(credits: credits, until: until, text: RefundText(json: o))
         case "refunded":
             guard case .string(let at)? = o["at"], ExperimentalRefundRules.isISO(at) else { return nil }
             self = .refunded(credits: credits ?? 0, at: at)
@@ -46,12 +66,13 @@ public enum VideoRefund: Sendable, Equatable {
 
 /// What the Info sheet shows: the offer row, the "used on {date}" line, or nothing (nil).
 public enum RefundView: Sendable, Equatable {
-    case offer(credits: Int)
+    case offer(credits: Int, text: RefundText)
     case used(at: String)
 }
 
 public enum RefundResult: Sendable, Equatable {
-    case done(credits: Int, at: String?)
+    /// `message`: the server's own sentence for the success (R412: it names the features); nil from an older server.
+    case done(credits: Int, at: String?, message: String? = nil)
     /// Another video used the one refund (or this one is not on offer any more): the server's own sentence.
     case refused(message: String, used: Bool)
     case unsupported
@@ -70,7 +91,7 @@ public enum ExperimentalRefundRules {
         guard experimental, let caps else { return nil }
         if case .refunded(_, let at)? = video { return .used(at: at) }
         if let used = caps.used ?? local { return .used(at: used.at) }
-        if case .offer(let credits, _)? = video { return .offer(credits: credits) }
+        if case .offer(let credits, _, let text?)? = video { return .offer(credits: credits, text: text) }      // R412: no row without the server's words
         return nil
     }
 
@@ -82,8 +103,10 @@ public enum ExperimentalRefundRules {
         switch status {
         case 200 where (o?["ok"] as? Bool) == true:
             let at = (o?["at"] as? String).flatMap { isISO($0) ? $0 : nil }
-            return .done(credits: (o?["credits"] as? Int) ?? 0, at: at)
+            let said = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return .done(credits: (o?["credits"] as? Int) ?? 0, at: at, message: said.isEmpty ? nil : said)
         case 409 where code == "already_used": return .refused(message: message ?? tr("xref.error"), used: true)
+        case 409 where code == "not_experimental": return .refused(message: message ?? tr("xref.error"), used: false)      // R412: like the other 409s: the row goes, the server's sentence is shown
         case 404 where code == "not_found": return .refused(message: message ?? tr("xref.error"), used: false)
         case 409: return .refused(message: message ?? tr("xref.error"), used: false)
         case 403, 404, 405: return .unsupported

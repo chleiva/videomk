@@ -128,7 +128,8 @@ private func utcCalendar(_ tz: String = "UTC") -> Calendar { var c = Calendar(id
         let counter = HitCounter()
         let d = SearchDebouncer(delay: .milliseconds(60))
         for q in ["b", "be", "bea", "beach"] { d.schedule { await counter.hit(q) } }
-        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<300 where await counter.hits.isEmpty { try await Task.sleep(for: .milliseconds(10)) }      // wait for the one job (a loaded machine can be slow); then give a wrong second job time to show
+        try await Task.sleep(for: .milliseconds(150))
         let h1 = await counter.hits
         #expect(h1 == ["beach"])
         d.schedule { await counter.hit("x") }; d.cancel()

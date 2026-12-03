@@ -20016,23 +20016,6 @@
         }
       }
     },
-    "xref.body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartoon is still experimental. We will give you the credits for this video back, one time."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Animado todavía es experimental. Te devolvemos los créditos de este video, una sola vez."
-          }
-        }
-      }
-    },
     "xref.action" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20091,23 +20074,6 @@
         }
       }
     },
-    "xref.confirm_body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is a one-time courtesy for the experimental Cartoon style. Your video stays in your library. After this, Cartoon videos use credits like any other video."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es un gesto de una sola vez por el estilo Animado, que es experimental. Tu video se queda en tu biblioteca. Después, los videos Animado usan créditos como cualquier otro video."
-          }
-        }
-      }
-    },
     "xref.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20151,13 +20117,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Done. %lld credit is back in your balance. Thank you for trying Cartoon while we improve it."
+                  "value" : "Done. %lld credit is back in your balance."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Done. %lld credits are back in your balance. Thank you for trying Cartoon while we improve it."
+                  "value" : "Done. %lld credits are back in your balance."
                 }
               }
             }
@@ -20169,13 +20135,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Listo. %lld crédito volvió a tu saldo. Gracias por probar Animado mientras lo mejoramos."
+                  "value" : "Listo. %lld crédito volvió a tu saldo."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Listo. %lld créditos volvieron a tu saldo. Gracias por probar Animado mientras lo mejoramos."
+                  "value" : "Listo. %lld créditos volvieron a tu saldo."
                 }
               }
             }
@@ -20189,13 +20155,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One-time Cartoon refund used on %@."
+            "value" : "One-time refund for an experimental feature used on %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Devolución única de Animado usada el %@."
+            "value" : "Devolución única por una función experimental usada el %@."
           }
         }
       }
