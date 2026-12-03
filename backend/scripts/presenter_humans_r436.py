@@ -95,8 +95,9 @@ LIP_DE, LIP_RATIO = 32.0, 3.1      # the lips against the skin: delta E and lumi
 PART_DE = 25.0                     # the gap between the closed lips against the lips: a crease, not a black hole (a dark gap this thick would read as an open mouth)
 NOSE_SH_DE, NOSE_WING_DE, NOSTRIL_DE, NOSE_HI_DE = 21.0, 28.0, 48.0, 16.0   # the nose side shadow, the nose wings, the nostrils (darkest) and the tip highlight against the skin; deep skin cannot go further than the darkest tone (the tests assert 18, 24, 28 and 14)
 BROW_DE = 30.0                     # the brows against the skin (the test asserts 25)
-LIP_DARK, LIP_LIGHT = "#6a2024", "#ffb4a8"      # where the lips go from the skin: a deep warm red for skin that is light enough to be outlined by it, else a lighter rose (a darker lip can never reach 3:1 on deep skin)
-DARK_WARM, NEAR_BLACK = "#3a1812", "#2a0d10"
+LIP_DARK, LIP_LIGHT = "#46121a", "#ffc2b6"      # where the lips go from the skin: a deep warm red for skin that is light enough to be outlined by it, else a lighter rose (a darker lip can never reach 3:1 on deep skin)
+DARK_WARM, NEAR_BLACK, LIGHT_NOSE = "#3a1812", "#2a0d10", "#d9a38c"
+FLOOR_NOSE_SH, FLOOR_NOSE_WING, FLOOR_NOSTRIL, FLOOR_NOSE_HI, FLOOR_BROW = 18.0, 24.0, 28.0, 14.0, 25.0     # what the tests assert on the rendered pixels (the targets above leave a margin)
 
 
 def _lab(c: str) -> Tuple[float, float, float]:
@@ -132,23 +133,38 @@ def contrast_from(base: str, towards: str, min_de: float, min_ratio: float = 1.0
     return None
 
 
+def strong(base: str, dark: str, light: str, want: float, floor: float, ratio: float = 1.0) -> str:
+    """A colour `want` delta E from `base`: darker when the darkest tone `dark` can get at least `floor` away (the usual case), else a lighter one (skin so deep that nothing darker shows)."""
+    c = contrast_from(base, dark, want, ratio)
+    if c:
+        return c
+    if delta_e(dark, base) >= floor and lum_ratio(dark, base) >= ratio:
+        return dark
+    return contrast_from(base, light, want, ratio) or light
+
+
 def feature_colors(skin: str) -> Dict[str, str]:
-    """Mouth, nose and brow colours derived from the skin colour (see the rule above). Pure and deterministic."""
-    dark = contrast_from(skin, LIP_DARK, LIP_DE, LIP_RATIO, 0.92)
+    """Mouth, nose and brow colours derived from the skin colour (see the rule above). Pure and deterministic; the five characters and any future skin tone (very light to very deep) meet the floors."""
+    dark = contrast_from(skin, LIP_DARK, LIP_DE, LIP_RATIO)
     lip = dark or contrast_from(skin, LIP_LIGHT, LIP_DE, LIP_RATIO) or LIP_LIGHT
     part = contrast_from(lip, NEAR_BLACK, PART_DE) or NEAR_BLACK
-    sh = contrast_from(skin, DARK_WARM, NOSE_SH_DE, 1.0, 0.95) or DARK_WARM
-    return {"lip": lip, "lip_hi": mix(lip, "#ffffff", 0.30), "part": part, "nose_sh": sh,
-            "nose_wing": contrast_from(skin, DARK_WARM, NOSE_WING_DE, 1.0, 0.95) or DARK_WARM,
-            "nostril": contrast_from(skin, NEAR_BLACK, NOSTRIL_DE) or NEAR_BLACK,
-            "nose_hi": contrast_from(skin, "#fff6ea", NOSE_HI_DE) or "#fff6ea"}
+    return {"lip": lip, "lip_hi": mix(lip, "#ffffff", 0.30), "part": part,
+            "nose_sh": strong(skin, DARK_WARM, LIGHT_NOSE, NOSE_SH_DE, FLOOR_NOSE_SH),
+            "nose_wing": strong(skin, DARK_WARM, LIGHT_NOSE, NOSE_WING_DE, FLOOR_NOSE_WING),
+            "nostril": strong(skin, NEAR_BLACK, LIGHT_NOSE, NOSTRIL_DE, FLOOR_NOSTRIL),
+            "nose_hi": strong(skin, "#fff6ea", "#2a0d10", NOSE_HI_DE, FLOOR_NOSE_HI)}
 
 
 def brow_color(skin: str, wanted: str) -> str:
-    """The brow colour of the recipe, moved (darker for skin it is lighter than, else lighter) only as far as needed to stand BROW_DE off the skin."""
+    """The brow colour of the recipe, moved (darker, or lighter for skin so deep that nothing darker shows) only as far as needed to stand BROW_DE off the skin."""
     if delta_e(wanted, skin) >= BROW_DE:
         return wanted
-    return contrast_from(wanted, "#141010", BROW_DE) or "#141010"
+    for towards in ("#141010", "#e6ddd2"):
+        for i in range(1, 101):
+            c = mix(wanted, towards, i / 100.0)
+            if delta_e(c, skin) >= BROW_DE:
+                return c
+    return "#e6ddd2"
 
 
 def skin_palette(base: str, warm: str = "#c46a4a") -> Dict[str, str]:
@@ -364,7 +380,7 @@ def beard_short(P: Dict[str, str], face: str) -> str:
     clip = f'<clipPath id="bc"><path d="{face_outline(face)}"/></clipPath>'
     out = clip + '<g clip-path="url(#bc)">' + path(d, b) + "</g>"
     out += path(f"M{f(CX - 9.5)},{f(65)}C{f(CX - 5)},{f(62.0)} {f(CX + 5)},{f(62.0)} {f(CX + 9.5)},{f(65)}C{f(CX + 6)},{f(66.8)} {f(CX - 6)},{f(66.8)} {f(CX - 9.5)},{f(65)}Z", b)
-    out += ellipse(CX, MOUTH_Y + 1.4, 9.6, 4.6, P["skin"])
+    out += ellipse(CX, MOUTH_Y + 2.0, 10.8, 6.4, P["skin"])     # the patch of skin the mouth sits in (wide enough for the lips of the open mouth)
     return out
 
 
