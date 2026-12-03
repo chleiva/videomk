@@ -249,6 +249,11 @@ def build_timeline(
         from . import style_plan
 
         style_rec = style_plan.assign(scenes, orig_plan)
+    flow_rec = None
+    if ai_knobs.on("flow_v2_on"):   # R431 (docs/FLOW_V2_R431.md): every diagram scene of a chain, star or loop is drawn as a journey, ribbon, staircase, hub or loop, story cards or glass chips (engine/flow_plan.py marks them, engine/scenes/flow_v2.py draws); knob off: nothing here runs
+        from . import flow_plan
+
+        flow_rec = flow_plan.assign(scenes, orig_plan, loops=_dark_loops())
     dyn_grid = None
     if plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion"):   # R341 (dynamic motion style): the beat grid, and the cuts between silent scenes snapped onto it (video length unchanged)
         from . import dynamic_kit
@@ -302,6 +307,7 @@ def build_timeline(
         **({"pace": {"lead": LEAD_S, "tail": TAIL_S}} if (LEAD_S, TAIL_S) != (LEAD, TAIL) else {}),   # only when the silences were shortened to keep the length (engine/length.py)
         **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),
+        **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
         **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
     }
 

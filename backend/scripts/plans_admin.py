@@ -97,6 +97,7 @@ def config_cmd(a) -> None:
     session, _ = stage_session(a.stage, a.verb != "show")
     os.environ["PLANS_SOURCING_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R427: the stage default of sourcing_v2_on (plans_feature.py)
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the stage default of maps_v2_on (plans_feature.py), so `config show` says what the functions do
+    os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the stage default of flow_v2_on (plans_feature.py)
     ssm, name = session.client("ssm"), f"/videomk/{a.stage}/plans/config"
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
     os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), ("0" if a.stage == "prod" else "1")   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
@@ -224,6 +225,7 @@ def report_cmd(a) -> None:
     ddb = session.resource("dynamodb")
     os.environ["PLANS_SOURCING_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R427: the same for the sourcing waterfall
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the same for maps v2
+    os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the same for flow v2
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
     os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), ("0" if a.stage == "prod" else "1")   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
     os.environ["PLANS_VISUAL_STYLE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R426: the same for the Style row
