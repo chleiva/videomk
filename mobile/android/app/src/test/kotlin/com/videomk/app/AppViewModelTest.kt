@@ -608,7 +608,15 @@ class AppViewModelTest {
         a.await { it.refundUsed != null && !it.refundBusy }
         assertEquals(listOf("x"), backend.refundCalls)
         assertEquals(com.videomk.app.core.RefundUsed("2026-12-01T09:30:00Z", 3), a.state.value.refundUsed)
-        assertEquals("Done. 3 credits are back in your balance. Thank you for trying Cartoon while we improve it.", undo.current.value!!.text)
+        assertEquals("Done. 3 credits are back in your balance.", undo.current.value!!.text)   // R412: the app's own short line, only without a server message
+    }
+
+    @Test fun `R412 after the refund the line is the servers own message`() = runBlocking {
+        backend.videos = listOf(VideoItem("z", VideoStatus.Complete, experimental = true, experimentalRefund = com.videomk.app.core.VideoRefund.Offer(3, null, listOf("cutout_person"), "Person cut-out", "b", "c")))
+        backend.refundResult = com.videomk.app.core.RefundResult.Done(3, "2026-12-01T09:30:00Z", "Done. 3 credits are back for the Person cut-out."); val a = vm(); a.start(); a.refresh()
+        a.takeRefund(a.state.value.video("z")!!)
+        a.await { it.refundUsed != null && !it.refundBusy }
+        assertEquals("Done. 3 credits are back for the Person cut-out.", undo.current.value!!.text)
     }
 
     @Test fun `a refusal says the server's own sentence and takes the offer away`() = runBlocking {

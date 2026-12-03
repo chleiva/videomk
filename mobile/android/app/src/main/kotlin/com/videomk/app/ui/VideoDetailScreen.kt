@@ -315,7 +315,7 @@ private fun PlayerSection(
         var refundAsk by rememberSaveable { mutableStateOf(false) }
         if (refundAsk && refund is com.videomk.app.core.RefundView.Offer) androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!refundBusy) refundAsk = false },
-            title = { Text(Txt.n(R.plurals.xref_confirm_title, refund.credits)) }, text = { Text(stringResource(R.string.xref_confirm_body)) },
+            title = { Text(Txt.n(R.plurals.xref_confirm_title, refund.credits)) }, text = { Text(refund.confirmBody, modifier = Modifier.testTag("refundConfirmBody")) },   // R412: the server's text
             confirmButton = { TextAction(stringResource(R.string.xref_confirm), { refundAsk = false; onRefund() }, Modifier.testTag("refundConfirm")) },
             dismissButton = { TextAction(stringResource(R.string.xref_keep), { refundAsk = false }, Modifier.testTag("refundKeep")) },
         )
@@ -356,7 +356,7 @@ private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<Stri
             when (refund) {
                 is com.videomk.app.core.RefundView.Offer -> Column(Modifier.semantics(mergeDescendants = true) { }.testTag("infoRefund"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
                     Text(stringResource(R.string.xref_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
-                    Text(stringResource(R.string.xref_body), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+                    Text(refund.body, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("refundBody"))   // R412: the server's text, never a Cartoon line of ours
                     TonalButton(stringResource(R.string.xref_action), { if (!refundBusy) onRefundAsk() }, Modifier.testTag("refundAction").alpha(if (refundBusy) 0.5f else 1f))
                 }
                 is com.videomk.app.core.RefundView.Used -> Text(stringResource(R.string.xref_used, com.videomk.app.core.ExperimentalRefundRules.date(refund.at)), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("infoRefundUsed"))
