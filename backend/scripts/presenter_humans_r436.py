@@ -143,12 +143,82 @@ def strong(base: str, dark: str, light: str, want: float, floor: float, ratio: f
     return contrast_from(base, light, want, ratio) or light
 
 
-def feature_colors(skin: str) -> Dict[str, str]:
+# R436c: THE CHROMA LIP. The owner on the contrast face (Amara): "the lips look a bit too white". The R436b lip was the lightest tone that reached 3:1 on deep skin: a pale pink (L* 69, C* 25), which reads as white.
+# A lip is a COLOURED feature, so it is now found on a fixed warm hue at a fixed real chroma and only its lightness moves, as little as needed: the lip is the first lightness (from the skin's own, going lighter on
+# deep skin and darker on light skin) that stands LIP_DE_C off the skin in CIELAB and LIP_RATIO_C in WCAG luminance. 2.2:1 and delta E 26 is lower than the 3:1 of R436b: the legibility that gives up is paid back by
+# the darker lip line (the gap between the lips, PART_DE_C from the lips), a darker rim under the lower lip and above the upper lip (LIP_EDGE_DL lower in lightness), the cupid's bow and a same-hue highlight.
+LIP_CHROMA_MIN = 30.0                          # the floor the tests assert on every lip colour (the rule aims at the chroma of its hue below and only gives up chroma to stay inside the sRGB gamut)
+LIP_DE_C, LIP_RATIO_C = 26.0, 2.2
+PART_DE_C = 34.0                               # the lip line against the lips (R436b: 25)
+LIP_EDGE_DL = 13.0
+LIP_HUES = {"rose": (22.0, 46.0), "coral": (36.0, 50.0), "terracotta": (44.0, 44.0), "raspberry": (8.0, 44.0)}      # name: (CIELAB hue angle, chroma). Skin is hue 45 to 60: every lip is a red-er hue than skin, except terracotta
+LIP_DEFAULT = "coral"
+
+
+def lch_hex(L: float, C: float, h: float) -> Optional[str]:
+    """CIELAB (D65) lightness, chroma and hue angle to an sRGB hex, None when the colour is outside the sRGB gamut."""
+    a, b = C * math.cos(math.radians(h)), C * math.sin(math.radians(h))
+    fy = (L + 16) / 116
+    fx, fz = fy + a / 500, fy - b / 200
+    inv = lambda t: t ** 3 if t ** 3 > 0.008856 else (t - 16 / 116) / 7.787
+    x, y, z = inv(fx) * 0.95047, inv(fy), inv(fz) * 1.08883
+    lin = (3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.2040 * y + 1.0570 * z)
+    out = []
+    for v in lin:
+        if v < -0.002 or v > 1.002:
+            return None
+        v = min(1.0, max(0.0, v))
+        out.append(round(255 * (12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055)))
+    return "#%02x%02x%02x" % tuple(out)
+
+
+def lch_of(c: str) -> Tuple[float, float, float]:
+    L, a, b = _lab(c)
+    return L, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
+
+
+def chroma_lip(skin: str, hue: float, chroma: float, min_de: float = LIP_DE_C, min_ratio: float = LIP_RATIO_C) -> Optional[Tuple[str, float, float]]:
+    """(hex, lightness, chroma) of the lip of this hue closest in lightness to the skin that meets both minimums, or None. Lighter than the skin first for skin under L* 50, else darker first."""
+    L0 = _lab(skin)[0]
+    signs = (1, -1) if L0 < 50 else (-1, 1)
+    d = 6.0
+    while d <= 70.0:
+        for sg in signs:
+            L = L0 + sg * d
+            if not 4.0 <= L <= 96.0:
+                continue
+            C = chroma
+            while C >= LIP_CHROMA_MIN:
+                c = lch_hex(L, C, hue)
+                if c:
+                    if delta_e(c, skin) >= min_de and lum_ratio(c, skin) >= min_ratio:
+                        return c, L, C
+                    break
+                C -= 1.0
+        d += 0.5
+    return None
+
+
+def lip_colors(skin: str, kind: str = LIP_DEFAULT) -> Optional[Dict[str, str]]:
+    r = chroma_lip(skin, *LIP_HUES[kind])
+    if not r:
+        return None
+    lip, L, C = r
+    h = LIP_HUES[kind][0]
+    part = contrast_from(lip, NEAR_BLACK, PART_DE_C) or NEAR_BLACK
+    hi = lch_hex(min(96.0, L + 7.0), C * 0.92, h) or mix(lip, "#ffe3d6", 0.25)
+    edge = lch_hex(max(4.0, L - LIP_EDGE_DL), C * 0.9, h) or mix(lip, NEAR_BLACK, 0.3)
+    return {"lip": lip, "lip_hi": hi, "lip_edge": edge, "part": part}
+
+
+def feature_colors(skin: str, lip_kind: str = LIP_DEFAULT) -> Dict[str, str]:
     """Mouth, nose and brow colours derived from the skin colour (see the rule above). Pure and deterministic; the five characters and any future skin tone (very light to very deep) meet the floors."""
-    dark = contrast_from(skin, LIP_DARK, LIP_DE, LIP_RATIO)
-    lip = dark or contrast_from(skin, LIP_LIGHT, LIP_DE, LIP_RATIO) or LIP_LIGHT
-    part = contrast_from(lip, NEAR_BLACK, PART_DE) or NEAR_BLACK
-    return {"lip": lip, "lip_hi": mix(lip, "#ffffff", 0.30), "part": part,
+    lc = lip_colors(skin, lip_kind)
+    if lc is None:                                      # no chroma lip fits (never for a human skin tone; the tests sweep them): the R436b derived lip
+        dark = contrast_from(skin, LIP_DARK, LIP_DE, LIP_RATIO)
+        lip = dark or contrast_from(skin, LIP_LIGHT, LIP_DE, LIP_RATIO) or LIP_LIGHT
+        lc = {"lip": lip, "lip_hi": mix(lip, "#ffffff", 0.30), "lip_edge": mix(lip, NEAR_BLACK, 0.3), "part": contrast_from(lip, NEAR_BLACK, PART_DE) or NEAR_BLACK}
+    return {**lc,
             "nose_sh": strong(skin, DARK_WARM, LIGHT_NOSE, NOSE_SH_DE, FLOOR_NOSE_SH),
             "nose_wing": strong(skin, DARK_WARM, LIGHT_NOSE, NOSE_WING_DE, FLOOR_NOSE_WING),
             "nostril": strong(skin, NEAR_BLACK, LIGHT_NOSE, NOSTRIL_DE, FLOOR_NOSTRIL),
@@ -167,12 +237,12 @@ def brow_color(skin: str, wanted: str) -> str:
     return "#e6ddd2"
 
 
-def skin_palette(base: str, warm: str = "#c46a4a", style: str = "contrast") -> Dict[str, str]:
+def skin_palette(base: str, warm: str = "#c46a4a", style: str = "contrast", lip_kind: str = LIP_DEFAULT) -> Dict[str, str]:
     P = {"skin": base, "skin_sh": mix(base, "#5a2f25", 0.22), "skin_deep": mix(base, "#4a2018", 0.38), "blush": mix(base, warm, 0.42), "skin_hi": mix(base, "#ffffff", 0.14)}
     if style == "classic":
         P["lip"] = mix(base, "#8c3a3a", 0.5)                      # the original lip colour (a soft warm line), unchanged since R436
     else:
-        P.update(feature_colors(base))
+        P.update(feature_colors(base, lip_kind))
     return P
 
 
@@ -238,6 +308,8 @@ def mouth_svg_contrast(P: Dict[str, str], kind: str, smile: float = 1.0, w: floa
     the gap between them is a dark lens at least MIN_STROKE_U thick, no hairline; every part of the mouth is at least MIN_STROKE_U (2.8 units = 2 px at a head of 60 px) thick."""
     cx, cy = w / 2, h / 2
     lip, hi, part, inside, tongue = P["lip"], P["lip_hi"], P["part"], "#3a1a1c", "#c25b5e"
+    edge = P["lip_edge"]
+    up, down = 'transform="translate(0 -0.8)"', 'transform="translate(0 0.9)"'      # R436c: a darker rim above the upper lip and under the lower one (drawn first, the lips cover all but the rim)
     k = MIN_STROKE_U
     if kind == "closed":
         hw, ya = 7.4, cy - 0.6
@@ -248,7 +320,7 @@ def mouth_svg_contrast(P: Dict[str, str], kind: str, smile: float = 1.0, w: floa
         upper = f"M{f(cx - hw)},{f(ya)}" + _bow(cx, ya, hw, mid - 4.0, mid - 3.0) + gap + f"{f(cx - hw)},{f(ya)}Z"
         lower = f"M{f(cx - hw)},{f(ya)}" + gap + f"{f(cx + hw)},{f(ya)}" + _chin(cx, ya, hw, mid + 3.4) + "Z"
         lens = f"M{f(cx - hw)},{f(ya)}Q{f(cx)},{f(ctrl - k)} {f(cx + hw)},{f(ya)}Q{f(cx)},{f(ctrl + k)} {f(cx - hw)},{f(ya)}Z"
-        out = path(upper, lip) + path(lower, lip) + ellipse(cx - 0.4, mid + 2.5, 2.4, 0.7, hi) + path(lens, part)
+        out = path(upper, edge, extra=up) + path(lower, edge, extra=down) + path(upper, lip) + path(lower, lip) + ellipse(cx - 0.4, mid + 2.5, 2.4, 0.7, hi) + path(lens, part)
         return svg(w, h, out)
     if kind == "half":
         hw, ty, by = 7.0, cy - 1.0, cy + 4.4
@@ -257,7 +329,7 @@ def mouth_svg_contrast(P: Dict[str, str], kind: str, smile: float = 1.0, w: floa
         inner = f"M{f(cx - hw)},{f(ty)}Q{f(cx)},{f(ctrl_top)} {f(cx + hw)},{f(ty)}C{f(cx + hw - 0.4)},{f(by - 1.2)} {f(cx + 3.8)},{f(by)} {f(cx)},{f(by)}C{f(cx - 3.8)},{f(by)} {f(cx - hw + 0.4)},{f(by - 1.2)} {f(cx - hw)},{f(ty)}Z"
         ow = hw + 0.9
         outer = f"M{f(cx - ow)},{f(ty + 0.3)}" + _bow(cx, ty + 0.3, ow, top_mid - 4.0, top_mid - 3.0) + _chin(cx, ty + 0.3, ow, by + 3.4) + "Z"
-        out = path(outer, lip) + path(inner, inside)
+        out = path(outer, edge, extra=up) + path(outer, edge, extra=down) + path(outer, lip) + path(inner, inside)
         out += f'<clipPath id="m"><path d="{inner}"/></clipPath><g clip-path="url(#m)">' + rrect(cx - 6.6, ty - 0.2, 13.2, 2.1, 0.8, "#fbf8f4") + ellipse(cx, by + 0.4, 4.2, 1.9, tongue) + "</g>"
         out += ellipse(cx - 0.4, by + 1.6, 2.6, 0.7, hi)
         return svg(w, h, out)
@@ -267,7 +339,7 @@ def mouth_svg_contrast(P: Dict[str, str], kind: str, smile: float = 1.0, w: floa
     inner = f"M{f(cx - hw)},{f(ty)}Q{f(cx)},{f(ctrl_top)} {f(cx + hw)},{f(ty)}C{f(cx + hw + 0.2)},{f(by - 1.4)} {f(cx + 4.5)},{f(by + 1.2)} {f(cx)},{f(by + 1.2)}C{f(cx - 4.5)},{f(by + 1.2)} {f(cx - hw - 0.2)},{f(by - 1.4)} {f(cx - hw)},{f(ty)}Z"
     ow = hw + 0.7
     outer = f"M{f(cx - ow)},{f(ty + 0.3)}" + _bow(cx, ty + 0.3, ow, top_mid - 4.0, top_mid - 3.0) + _chin(cx, ty + 0.3, ow, by + 1.2 + 3.4) + "Z"
-    out = path(outer, lip) + path(inner, inside)
+    out = path(outer, edge, extra=up) + path(outer, edge, extra=down) + path(outer, lip) + path(inner, inside)
     out += f'<clipPath id="m"><path d="{inner}"/></clipPath><g clip-path="url(#m)">' + rrect(cx - 7.6, ty - 0.3, 15.2, 2.7, 1.0, "#fbf8f4") + ellipse(cx, by + 1.0, 5.2, 2.7, tongue) + "</g>"
     out += ellipse(cx - 0.4, by + 2.8, 2.8, 0.7, hi)
     return svg(w, h, out)
@@ -777,7 +849,7 @@ def palette(c: Dict[str, Any]) -> Dict[str, str]:
     P: Dict[str, str] = {}
     style = c.get("face_style", "classic")
     assert style in FACE_STYLES, style
-    P.update(skin_palette(c["skin"], style=style))
+    P.update(skin_palette(c["skin"], style=style, lip_kind=c.get("lip_kind", LIP_DEFAULT)))
     P["face_style"] = style
     P.update(hair_palette(c["hair_c"], c.get("hair_hi")))
     brow = c.get("brow", c["hair_c"])
