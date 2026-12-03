@@ -138,6 +138,7 @@ BEAT_OVERHEAD_S = 0.95        # lead-in and tail of every spoken beat
 MIN_LENGTH_SHARE = 0.93       # a script under this share of the words the length needs is sent back, then accepted (the timeline makes up the rest, never shorter than asked)
 
 
+BEAT_S_VISUAL = 7.0           # R430 (knob `sourcing_v2_on`, a video of no uploaded photos, a minute or more): one beat, one new picture or scene, per about 7 seconds. The owner's Silk Road video had 6 beats in 63 s and 2 picture scenes.
 BEAT_S = 10.0                 # one beat (one scene) per about 10 seconds from a minute up: it was 14, and a new picture only every 13 to 15 s was the main brake on visual change (docs/QUALITY_REVIEW.md backlog 1)
 PHOTO_BEAT_S = 14.0           # videos of the person's own photos: unchanged
 SHORT_FORM_MINUTES = 1.0      # under a minute (15, 30, 45 s) the video is "short-form": its own beat and word budgets, framing and repair thresholds (docs/SHORT_VIDEOS.md)
@@ -154,7 +155,7 @@ def expected_beats(target_minutes: float, n_photos: int = 0) -> int:
     if is_short(target_minutes):
         return max(2, round(target_minutes * 60 / SHORT_BEAT_S), n_photos)
     # a video of the person's photos keeps the calmer rhythm (the pictures set the pace; fewer photos than beats would only add cards between them)
-    return max(4, round(target_minutes * 60 / (PHOTO_BEAT_S if n_photos else BEAT_S)), n_photos)
+    return max(4, round(target_minutes * 60 / (PHOTO_BEAT_S if n_photos else (BEAT_S_VISUAL if _ai_knobs.on("sourcing_v2_on") else BEAT_S))), n_photos)
 
 
 PHOTO_FRAME_S = 6.0           # a video of the person's photos opens and ends on music alone (director.PHOTO_INTRO_S + PHOTO_OUTRO_S): that time is not narration

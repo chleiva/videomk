@@ -138,7 +138,7 @@ def _loop_spec(bd: Dict[str, Any]):
 
 
 def gradient_spec(bd: Dict[str, Any]):
-    raw = {**_FALLBACK, **({"style": bd["style"]} if isinstance(bd.get("style"), str) else {}), "seed": int(bd.get("seed") or 1)}
+    raw = {**_FALLBACK, **({"style": bd["style"]} if isinstance(bd.get("style"), str) else {}), **({"palette": bd["palette"]} if isinstance(bd.get("palette"), str) and bd["palette"] in bg_animated.PALETTES else {}), "seed": int(bd.get("seed") or 1)}   # R430: a palette fitted to the topic (absent: midnight, as before)
     return bg_animated.sanitize(raw, "midnight")
 
 

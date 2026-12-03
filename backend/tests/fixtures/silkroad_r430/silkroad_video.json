@@ -1,0 +1,647 @@
+{
+ "element_failed_log": {
+  "4e319bdf": "Ambiguous: 'Xi'an' matches several places on Wikidata (offline: NotFound)",
+  "89b3a421": "Ambiguous: 'Hexi Corridor' matches several places on Wikidata (offline: NotFound)"
+ },
+ "media_stats": {
+  "actions": [
+   {
+    "a": "backdrop",
+    "from": "image",
+    "id": "cb46acc8"
+   }
+  ],
+  "att": {
+   "catalog": 4,
+   "openverse": 5,
+   "rewrite": 2,
+   "unsplash": 1,
+   "wiki": 3
+  },
+  "backdrop_tiers": {
+   "photo": 4
+  },
+  "backdropped": 1,
+  "beats": 6,
+  "cands": {
+   "catalog": 6,
+   "openverse": 3,
+   "unsplash": 9,
+   "wiki": 0
+  },
+  "catalog_best_of_misses": [
+   0.313,
+   0.304
+  ],
+  "found": 1,
+  "lost": 1,
+  "lost_ids": [
+   "cb46acc8"
+  ],
+  "merged": 0,
+  "mode": "enforce",
+  "planned": 2,
+  "retyped": 0,
+  "review": {
+   "picked": 1,
+   "rejected_all": 1
+  },
+  "searches": 11,
+  "text_backdrops": 3,
+  "v": 1
+ },
+ "plan": {
+  "ai": {
+   "ai_describe_schema": true,
+   "ai_parallel_finish": true,
+   "ai_parallel_prep": true,
+   "ai_parallel_props": true,
+   "ai_repair_as_new_request": true,
+   "ai_s1_cache_staged_only": true,
+   "ai_sentence_trim": true,
+   "ai_skip_encyclopedia_personal": true,
+   "ai_thinking_off": true,
+   "ai_word_target_bias": 0.12,
+   "board_scenes_in_any_video": true,
+   "maps_v2_on": true,
+   "media_invariant_on": true,
+   "sourcing_v2_on": true,
+   "stock_clip_pool": 18.0,
+   "stock_clip_tries": 5.0,
+   "stock_images_per_minute": 14.0,
+   "stock_photo_pool": 9.0,
+   "stock_verify_min_score": 6.0,
+   "text_backdrops_on": true,
+   "visual_style_on": true
+  },
+  "background": {
+   "by": "director",
+   "intensity": 0.8,
+   "loop": "gas-brand-light",
+   "loop_palette": "brand",
+   "loop_seconds": 10.0,
+   "mode": "light",
+   "palette": "ocean",
+   "seed": 1189,
+   "speed": 0.7,
+   "style": "gas"
+  },
+  "beats": [
+   {
+    "chapter": "A road of 6,400 kilometres",
+    "id": "4e319bdf",
+    "media": {
+     "duration": 8.904,
+     "element_failed": true
+    },
+    "narration": "Silk crossed more than 6,400 kilometres of desert and mountain to reach Europe. Its journey began in Chang'an, now Xi'an.",
+    "scene": {
+     "props": {
+      "caption": "Over 6,400 km on land",
+      "mode": "route",
+      "stops": [
+       "Xi'an",
+       "Venice"
+      ],
+      "title": "Silk Road, Xi'an to Venice"
+     },
+     "type": "map"
+    }
+   },
+   {
+    "id": "cb46acc8",
+    "media": {
+     "duration": 9.207,
+     "no_photo": true,
+     "pick": null,
+     "query": "Han Great Wall Gansu desert",
+     "search": {
+      "att": 5,
+      "out": "lost",
+      "q": [
+       "Han Great Wall Gansu desert",
+       "Han Great Wall Gansu"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.313,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "openverse": {
+        "calls": 2,
+        "cands": 0,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 2,
+        "cands": 18,
+        "out": "rejected_all",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 2
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 9
+       },
+       "wiki": {
+        "calls": 1,
+        "cands": 0,
+        "ent": "Han Great Wall Gansu",
+        "out": "missing"
+       }
+      }
+     }
+    },
+    "narration": "Around 114 BCE, the Han envoy Zhang Qian opened the way west. The Han then extended the Great Wall to protect the trade.",
+    "scene": {
+     "props": {
+      "alt": "Han Great Wall, Gansu desert",
+      "image_query": "Han Great Wall Gansu desert",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "chapter": "Across the empires",
+    "id": "89b3a421",
+    "media": {
+     "duration": 9.537,
+     "element_failed": true
+    },
+    "narration": "From Chang'an, caravans followed the Hexi Corridor, skirted the Taklamakan Desert, and climbed the Pamir Mountains into Bactria and Sogdia.",
+    "scene": {
+     "props": {
+      "caption": "From Chang'an westward",
+      "mode": "points",
+      "points": [
+       {
+        "name": "Hexi Corridor"
+       },
+       {
+        "name": "Taklamakan Desert"
+       },
+       {
+        "name": "Pamir Mountains"
+       },
+       {
+        "name": "Bactria"
+       },
+       {
+        "name": "Sogdia"
+       }
+      ],
+      "title": "Northern Silk Road"
+     },
+     "type": "map"
+    }
+   },
+   {
+    "id": "c628c050",
+    "media": {
+     "duration": 8.169
+    },
+    "narration": "So goods crossed the Han, Kushan and Parthian empires, then Rome's eastern provinces, before ports like Venice took over.",
+    "scene": {
+     "props": {
+      "accent": "amber",
+      "edges": [
+       [
+        "han",
+        "kushan"
+       ],
+       [
+        "kushan",
+        "parthia"
+       ],
+       [
+        "parthia",
+        "rome"
+       ],
+       [
+        "rome",
+        "venice"
+       ]
+      ],
+      "emphasis": 4,
+      "nodes": [
+       {
+        "id": "han",
+        "label": "Han"
+       },
+       {
+        "id": "kushan",
+        "label": "Kushan"
+       },
+       {
+        "id": "parthia",
+        "label": "Parthia"
+       },
+       {
+        "id": "rome",
+        "label": "Rome's eastern provinces"
+       },
+       {
+        "id": "venice",
+        "label": "Venice"
+       }
+      ],
+      "style": "pills",
+      "title": "Empires along the Silk Road"
+     },
+     "type": "diagram"
+    }
+   },
+   {
+    "chapter": "Why the sea won",
+    "id": "1250ba74",
+    "media": {
+     "asset": "generation/v2/fc4a120b-370a-551f-b540-be096d45ab21/assets/img_1250ba74_69890f09.jpg",
+     "chosen": "openverse:c36909c2-e0a8-4451-9f9a-c75ec7e5cdc7",
+     "credit": "Photo: Peter Dowley from Dubai, United Arab Emirates (BY 2.0)",
+     "duration": 9.007,
+     "ledger": {
+      "attribution": "\"File:Madinat Jumeirah dhow (3050971546).jpg\" by Peter Dowley from Dubai, United Arab Emirates is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/.",
+      "creator": "Peter Dowley from Dubai, United Arab Emirates",
+      "id": "c36909c2-e0a8-4451-9f9a-c75ec7e5cdc7",
+      "landing_url": "https://commons.wikimedia.org/w/index.php?curid=32187808",
+      "license": "BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "rank": "B",
+      "source": "openverse",
+      "title": "File:Madinat Jumeirah dhow (3050971546).jpg"
+     },
+     "pick": null,
+     "query": "traditional Arab dhow Arabian Sea",
+     "search": {
+      "att": 6,
+      "out": "found",
+      "q": [
+       "traditional Arab dhow Arabian Sea",
+       "Arab traditional dhow",
+       "Arab dhow"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.304,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 3,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 1,
+        "cands": 3,
+        "out": "picked",
+        "via": "openverse"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 0,
+        "ent": "Arabian Sea Indian Ocean",
+        "out": "missing"
+       }
+      }
+     }
+    },
+    "narration": "But ships could carry more, and avoid the deserts. Austronesian, Arab, Persian and Tamil sailors already ran the Maritime Silk Road.",
+    "scene": {
+     "props": {
+      "alt": "Dhow, Arabian Sea, Indian Ocean trade",
+      "image_query": "traditional Arab dhow Arabian Sea",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "f46df07c",
+    "media": {
+     "duration": 4.624
+    },
+    "narration": "So by the mid-15th century the sea had won, and the land road faded.",
+    "scene": {
+     "props": {
+      "events": [
+       {
+        "date": "Mid-15th c.",
+        "label": "The sea had won"
+       },
+       {
+        "date": "Mid-15th c.",
+        "label": "The land road faded"
+       }
+      ],
+      "title": "The sea wins, the land road fades"
+     },
+     "type": "timeline"
+    }
+   }
+  ],
+  "frame": {
+   "aspect": "16:9",
+   "height": 1080,
+   "orientation": "landscape",
+   "platform": "other",
+   "resolution": "1080p",
+   "width": 1920
+  },
+  "language": "en",
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "candidates": [
+    "footage"
+   ],
+   "cast": [],
+   "chosen": "auto",
+   "extras": [],
+   "families": {
+    "graphics": 0.628,
+    "media": 0.372
+   },
+   "min_share": 1.0,
+   "ok": true,
+   "reason": null,
+   "recipe": "footage",
+   "repaired": 0,
+   "repairs": [],
+   "share": 1.0,
+   "share_written": 1.0,
+   "systems": 2,
+   "why": "Real pictures tell this topic best."
+  },
+  "maps_v2": {
+   "considered": 1,
+   "insets_added": 0,
+   "maps_added": 0,
+   "skipped": {
+    "last_beat": 1,
+    "spacing": 1
+   }
+  },
+  "mood": "calm",
+  "region": "GB",
+  "skills": [
+   "history-story",
+   "travel-places"
+  ],
+  "target_seconds": 60,
+  "theme": "paper",
+  "title": "The Silk Road: From Xi'an to Venice",
+  "visual_style": "documentary"
+ },
+ "planner_replies": {
+  "s1": "{\"legit\":true,\"title\":\"The Silk Road: From Xi'an to Venice\",\"description\":\"This video follows the Silk Road from Chang'an, now Xi'an, across Central Asia and the Han, Kushan, Parthian and Roman worlds. It also explains why the Maritime Silk Road and sea routes eventually replaced the land road.\",\"mood\":\"calm\",\"theme\":\"paper\",\"voices\":[{\"id\":\"narrator\"}],\"sources_used\":[\"Silk Road\",\"Northern Silk Road\",\"Maritime Silk Road\"],\"beats\":[{\"narration\":\"Silk crossed more than 6,400 kilometres of desert and mountain to reach Europe. Its journey began in Chang'an, now Xi'an.\",\"scene_type\":\"map\",\"intent\":\"Route line drawn from Xi'an westward to Venice, with distance shown. Alt: Silk Road, Xi'an to Venice\",\"chapter\":\"A road of 6,400 kilometres\"},{\"narration\":\"Around 114 BCE, the Han envoy Zhang Qian opened the way west. The Han then extended the Great Wall to protect the trade.\",\"scene_type\":\"image\",\"intent\":\"Photograph of a Great Wall section in the Gansu desert. Alt: Han Great Wall, Gansu desert\"},{\"narration\":\"From Chang'an, caravans followed the Hexi Corridor, skirted the Taklamakan Desert, and climbed the Pamir Mountains into Bactria and Sogdia.\",\"scene_type\":\"map\",\"intent\":\"Map pins appear in order: Hexi Corridor, Taklamakan Desert, Pamir Mountains, Bactria, Sogdia. Alt: Northern Silk Road, Central Asia\",\"chapter\":\"Across the empires\"},{\"narration\":\"So goods crossed the Han, Kushan and Parthian empires, then Rome's eastern provinces, before ports like Venice took over.\",\"scene_type\":\"diagram\",\"intent\":\"Nodes in order: Han, Kushan, Parthia, Rome, Venice, joined by arrows. Alt: Empires along the Silk Road\"},{\"narration\":\"But ships could carry more, and avoid the deserts. Austronesian, Arab, Persian and Tamil sailors already ran the Maritime Silk Road.\",\"scene_type\":\"image\",\"intent\":\"Photograph of a traditional Arab dhow sailing the Arabian Sea. Alt: Dhow, Arabian Sea, Indian Ocean trade\",\"chapter\":\"Why the sea won\"},{\"narration\":\"So by the mid-15th century the sea had won, and the land road faded.\",\"scene_type\":\"timeline\",\"intent\":\"Timeline: 114 BCE Zhang Qian opens the west; 2nd century BCE sea route begins; mid-15th century land road fades. Alt: Silk Road timeline, 114 BCE to 1400s\"}]}",
+  "s2": "{\"beats\":[{\"n\":1,\"scene_type\":\"map\",\"props\":{\"mode\":\"route\",\"title\":\"Silk Road, Xi'an to Venice\",\"caption\":\"Over 6,400 km on land\",\"stops\":[\"Xi'an\",\"Venice\"]}},{\"n\":2,\"scene_type\":\"image\",\"props\":{\"image_query\":\"Han Great Wall Gansu desert\",\"alt\":\"Han Great Wall, Gansu desert\"}},{\"n\":3,\"scene_type\":\"map\",\"props\":{\"mode\":\"points\",\"title\":\"Northern Silk Road\",\"caption\":\"From Chang'an westward\",\"points\":[\"Hexi Corridor\",\"Taklamakan Desert\",\"Pamir Mountains\",\"Bactria\",\"Sogdia\"]}},{\"n\":4,\"scene_type\":\"diagram\",\"props\":{\"title\":\"Empires along the Silk Road\",\"nodes\":[{\"id\":\"han\",\"label\":\"Han\"},{\"id\":\"kushan\",\"label\":\"Kushan\"},{\"id\":\"parthia\",\"label\":\"Parthia\"},{\"id\":\"rome\",\"label\":\"Rome's eastern provinces\"},{\"id\":\"venice\",\"label\":\"Venice\"}],\"edges\":[[\"han\",\"kushan\"],[\"kushan\",\"parthia\"],[\"parthia\",\"rome\"],[\"rome\",\"venice\"]],\"style\":\"pills\",\"accent\":\"amber\",\"emphasis\":4}},{\"n\":5,\"scene_type\":\"image\",\"props\":{\"image_query\":\"traditional Arab dhow Arabian Sea\",\"alt\":\"Dhow, Arabian Sea, Indian Ocean trade\"}},{\"n\":6,\"scene_type\":\"timeline\",\"props\":{\"title\":\"From land road to sea route\",\"events\":[{\"date\":\"114 BCE\",\"label\":\"Zhang Qian opens the west\"},{\"date\":\"2nd c. BCE\",\"label\":\"Sea route begins\"},{\"date\":\"Mid-15th c.\",\"label\":\"Land road fades\"}]}}]}",
+  "s2r": "{\"beats\":[{\"n\":6,\"scene_type\":\"timeline\",\"props\":{\"title\":\"The sea wins, the land road fades\",\"events\":[{\"date\":\"Mid-15th c.\",\"label\":\"The sea had won\"},{\"date\":\"Mid-15th c.\",\"label\":\"The land road faded\"}]}}]}"
+ },
+ "prompt": "The Silk Road: how silk, spices and ideas travelled from Xi'an to Venice. Follow the main route city by city, say which empires it crossed, and explain why the sea routes eventually replaced it.",
+ "timeline": {
+  "chapters": [
+   {
+    "start": 0.0,
+    "title": "A road of 6,400 kilometres"
+   },
+   {
+    "start": 21.495,
+    "title": "Across the empires"
+   },
+   {
+    "start": 42.585,
+    "title": "Why the sea won"
+   }
+  ],
+  "duration": 61.0,
+  "media_backdrops": {
+   "assigned": 4,
+   "tiers": {
+    "photo": 4
+   }
+  },
+  "media_contract": {
+   "actions": [
+    {
+     "a": "backdrop",
+     "from": "image",
+     "id": "cb46acc8"
+    }
+   ],
+   "backdropped": 1,
+   "checked": 2,
+   "merged": 0,
+   "retyped": 0,
+   "text_backdrops": 0,
+   "violations": 1
+  },
+  "scenes": [
+   {
+    "bg_t0": 0.0,
+    "duration": 10.596,
+    "id": "4e319bdf",
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/fc4a120b-370a-551f-b540-be096d45ab21/assets/img_1250ba74_69890f09.jpg",
+      "kind": "photo",
+      "x": 1
+     },
+     "overlay": {
+      "style": "documentary",
+      "title": "left"
+     },
+     "title": "Silk Road, Xi'an to Venice"
+    },
+    "start": 0.0,
+    "transition": "fade",
+    "type": "title"
+   },
+   {
+    "bg_t0": 0.596,
+    "duration": 10.899,
+    "id": "cb46acc8",
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/fc4a120b-370a-551f-b540-be096d45ab21/assets/img_1250ba74_69890f09.jpg",
+      "kind": "photo",
+      "x": -1
+     },
+     "overlay": {
+      "style": "documentary",
+      "title": "left"
+     },
+     "subtitle": "",
+     "title": "Around 114 BCE"
+    },
+    "start": 10.596,
+    "transition": "fade",
+    "type": "title"
+   },
+   {
+    "bg_t0": 1.495,
+    "duration": 11.229,
+    "id": "89b3a421",
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/fc4a120b-370a-551f-b540-be096d45ab21/assets/img_1250ba74_69890f09.jpg",
+      "kind": "photo",
+      "x": 1
+     },
+     "overlay": {
+      "kicker": "Chapter 2",
+      "style": "documentary",
+      "title": "left"
+     },
+     "title": "Northern Silk Road"
+    },
+    "start": 21.495,
+    "transition": "fade",
+    "type": "title"
+   },
+   {
+    "bg_t0": 2.724,
+    "duration": 9.861,
+    "id": "c628c050",
+    "props": {
+     "accent": "amber",
+     "cues": [
+      1.33,
+      2.13,
+      3.395,
+      4.66,
+      7.31
+     ],
+     "edges": [
+      [
+       "han",
+       "kushan"
+      ],
+      [
+       "kushan",
+       "parthia"
+      ],
+      [
+       "parthia",
+       "rome"
+      ],
+      [
+       "rome",
+       "venice"
+      ]
+     ],
+     "emphasis": 4,
+     "nodes": [
+      {
+       "id": "han",
+       "label": "Han"
+      },
+      {
+       "id": "kushan",
+       "label": "Kushan"
+      },
+      {
+       "id": "parthia",
+       "label": "Parthia"
+      },
+      {
+       "id": "rome",
+       "label": "Rome's eastern provinces"
+      },
+      {
+       "id": "venice",
+       "label": "Venice"
+      }
+     ],
+     "style": "pills",
+     "title": "Empires along the Silk Road"
+    },
+    "start": 32.724,
+    "transition": "fade",
+    "type": "diagram"
+   },
+   {
+    "bg_t0": 2.585,
+    "duration": 10.699,
+    "id": "1250ba74",
+    "props": {
+     "alt": "Dhow, Arabian Sea, Indian Ocean trade",
+     "asset": "generation/v2/fc4a120b-370a-551f-b540-be096d45ab21/assets/img_1250ba74_69890f09.jpg",
+     "credit": "Photo: Peter Dowley from Dubai, United Arab Emirates (BY 2.0)",
+     "image_query": "traditional Arab dhow Arabian Sea",
+     "ken_burns": "in",
+     "overlay": {
+      "ch": {
+       "k": "Chapter 3",
+       "n": 3,
+       "s": 3.0,
+       "t": "Why the sea won",
+       "v": "full"
+      },
+      "lt": {
+       "a": "Dhow, Arabian Sea, Indian Ocean trade",
+       "t0": 0.7,
+       "v": "strap"
+      },
+      "style": "documentary"
+     }
+    },
+    "start": 42.585,
+    "transition": "fade",
+    "type": "image"
+   },
+   {
+    "bg_t0": 3.284,
+    "duration": 7.716,
+    "id": "f46df07c",
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/fc4a120b-370a-551f-b540-be096d45ab21/assets/img_1250ba74_69890f09.jpg",
+      "kind": "photo",
+      "x": -1
+     },
+     "cues": [
+      0.79,
+      3.97
+     ],
+     "events": [
+      {
+       "date": "Mid-15th c.",
+       "label": "The sea had won"
+      },
+      {
+       "date": "Mid-15th c.",
+       "label": "The land road faded"
+      }
+     ],
+     "title": "The sea wins, the land road fades"
+    },
+    "start": 53.284,
+    "transition": "fade",
+    "type": "timeline"
+   }
+  ],
+  "visual_style": {
+   "ch": 1,
+   "kicker": 0,
+   "lt": 1,
+   "panel": 0,
+   "scenes": 4,
+   "style": "documentary",
+   "title": 3
+  }
+ }
+}

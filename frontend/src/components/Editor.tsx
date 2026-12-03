@@ -5,8 +5,9 @@ import Player from "./Player";
 import { PIcon } from "./PlayerIcons";
 import { Spinner } from "./ui";
 import { IconButton } from "./ui/IconButton";
-import { ApiError, SCENE_TYPES, diffOps, emptyScene, getPlan, postEdits, progressView, validateBeat, wordCount } from "../lib/editor";
-import type { Beat, Meta, PlanView, SceneType } from "../lib/editor";
+import { ApiError, SCENE_TYPES, diffOps, emptyScene, frameRatio, getPlan, isSilentPause, postEdits, progressView, stagePoster, stageVideo, validateBeat, wordCount } from "../lib/editor";
+import type { Beat, Meta, PlanView, SceneType, VideoTab } from "../lib/editor";
+import { isEditableScene, sceneLabel } from "../lib/sceneKinds";
 import { useLocale } from "../lib/useLocale";
 
 const btn = "btn btn-sm";
@@ -36,7 +37,7 @@ let refCounter = 0;
 
 export default function Editor() {
   const { t, locale } = useLocale();
-  const typeLabel = (type: SceneType) => t(`editor.scene_type.${type}`);
+  const typeLabel = (type: string) => sceneLabel(type, t);   // D1: a plain label for every server type, never a raw key
   const videoId = useMemo(() => new URLSearchParams(location.search).get("id") || "", []);
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [beats, setBeats] = useState<Beat[]>([]);
@@ -45,7 +46,7 @@ export default function Editor() {
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [tab, setTab] = useState<"preview" | "final">("preview");
+  const [tab, setTab] = useState<VideoTab>("preview");
   const dirtyRef = useRef(false);
   const past = useRef<{ beats: Beat[]; meta: Meta }[]>([]);
   const lastSnap = useRef<{ beats: Beat[]; meta: Meta } | null>(null);
@@ -99,7 +100,7 @@ export default function Editor() {
     return out;
   }, [beats, plan, locale]);
   const blocked = Object.keys(errors).length > 0;
-  const narrationIssue = (b: Beat) => !!plan && (wordCount(b.narration) < plan.limits.min_words || wordCount(b.narration) > plan.limits.max_words);
+  const narrationIssue = (b: Beat) => !!plan && !isSilentPause(b) && (wordCount(b.narration) < plan.limits.min_words || wordCount(b.narration) > plan.limits.max_words);
 
   useEffect(() => {   // one undo step per pause in editing (500 ms), so a sentence typed is one step, not one per letter
     if (!meta || !plan) return;
@@ -159,7 +160,11 @@ export default function Editor() {
 
   const current = beats.find((b) => b.id === sel) || null;
   const previewFresh = !!plan.preview.url && plan.preview.rev === plan.rev;
-  const showUrl = tab === "preview" && plan.preview.url ? plan.preview.url : plan.final.url;
+  const stage = stageVideo(tab, plan);   // D3: no draft means the Published tab is the selected one
+  const showUrl = stage.url;
+  const edited = (b: Beat) => !!b.ref || (!!plan.beats.find((s) => s.id === b.id) && ops.some((o) => o.id === b.id));
+  const poster = stagePoster(beats, sel, stage.tab, edited);   // D4: the first frame is the scene's picture, never white
+  const ratio = frameRatio(plan.frame);
   const canPublish = !hasChanges && !rendering && plan.final.rev !== plan.rev;
   const stateLabel = rendering ? t("editor.state.rendering") : plan.edit_state === "FAILED" ? t("editor.state.failed") : t("editor.state.ok");
 
@@ -175,7 +180,7 @@ export default function Editor() {
           <option value="calm">{t("editor.mood.calm")}</option><option value="bright">{t("editor.mood.bright")}</option><option value="tense">{t("editor.mood.tense")}</option>
         </select>
         <IconButton label={t("editor.undo")} onClick={undo} disabled={!canUndo || rendering}><PIcon name="replay" size={20} /></IconButton>
-        <span className={`badge ${rendering ? "badge-primary" : plan.edit_state === "FAILED" ? "badge-bad" : "badge-neutral"}`} aria-live="polite" title={t("editor.revision", { rev: plan.rev, state: stateLabel })}>{rendering && <Spinner />}{stateLabel}</span>
+        <span className={`badge ${rendering ? "badge-primary" : plan.edit_state === "FAILED" ? "badge-bad" : "badge-neutral"}`} aria-live="polite">{rendering && <Spinner />}{stateLabel}</span>
       </header>
 
       {error && <p role="alert" className="notice notice-bad mt-3">{error}</p>}
@@ -186,7 +191,7 @@ export default function Editor() {
         <section aria-label={t("editor.scenes")} className="editor-scenes">
           <ol>
             {beats.map((b, i) => {
-              const changed = !!b.ref || (plan.beats.find((s) => s.id === b.id) && ops.some((o) => o.id === b.id));
+              const changed = edited(b);
               return (
                 <li key={b.id}>
                   <div className={`scene-card${sel === b.id ? " is-on" : ""}`}>
@@ -198,7 +203,7 @@ export default function Editor() {
                         {changed && <span className="badge badge-warn">{t("editor.edited")}</span>}
                         {errors[b.id] && <span className="badge badge-bad">{t("editor.needs_attention")}</span>}
                       </span>
-                      <span className="scene-text">{b.narration || <em>{t("editor.write_narration")}</em>}</span>
+                      <span className="scene-text">{b.narration || (isSilentPause(b) ? <em>{b.hold ? t("editor.pause_len", { seconds: Math.round(b.hold) }) : t("editor.pause_s")}</em> : <em>{t("editor.write_narration")}</em>)}</span>
                     </button>
                     {sel === b.id && !rendering && (
                       <div className="scene-tools">
@@ -219,13 +224,15 @@ export default function Editor() {
         {/* ---- preview and actions */}
         <section aria-label={t("editor.preview_section")} className="editor-preview">
           <div className="tabs" role="tablist">
-            <button role="tab" className="tab" aria-selected={tab === "preview"} disabled={!plan.preview.url} onClick={() => setTab("preview")}>{plan.preview.rev ? t("editor.tab_preview_rev", { rev: plan.preview.rev }) : t("editor.tab_preview")}</button>
-            <button role="tab" className="tab" aria-selected={tab === "final"} onClick={() => setTab("final")}>{plan.final.rev ? t("editor.tab_published_rev", { rev: plan.final.rev }) : t("editor.tab_published")}</button>
+            <button role="tab" className="tab" aria-selected={stage.tab === "preview"} disabled={!stage.hasDraft} onClick={() => setTab("preview")}>{stage.hasDraft ? t("editor.tab_preview") : t("editor.draft_none")}</button>
+            <button role="tab" className="tab" aria-selected={stage.tab === "final"} onClick={() => setTab("final")}>{t("editor.tab_published")}</button>
           </div>
-          {tab === "preview" && plan.preview.url && !previewFresh && <p className="caption">{t("editor.older")}</p>}
-          <div className="editor-video">
-            {showUrl ? <Player key={showUrl} src={showUrl} title={meta.title || t("gen.untitled")} newVideoHref="/new" /> : <div className="watch-state">{t("editor.no_video_yet")}</div>}
-            {rendering && <RenderingOverlay plan={plan} />}
+          {stage.tab === "preview" && !previewFresh && <p className="caption">{t("editor.older")}</p>}
+          <div className="editor-video" style={{ ["--ar" as any]: String(ratio) }} data-aspect={plan.frame?.aspect || undefined}>
+            <div className="editor-stage">
+              {showUrl ? <Player key={showUrl} src={showUrl} poster={poster} title={meta.title || t("gen.untitled")} newVideoHref="/new" /> : <div className="watch-state">{t("editor.no_video_yet")}</div>}
+              {rendering && <RenderingOverlay plan={plan} />}
+            </div>
           </div>
           <div className="editor-actions">
             <button type="button" className={`${btn} btn-tonal`} disabled={!hasChanges || blocked || rendering || submitting} onClick={() => submit("preview", true)} title={t("editor.preview_note")}>
@@ -244,17 +251,37 @@ export default function Editor() {
           {!current ? <p className="muted">{t("editor.select_scene")}</p> : (
             <fieldset disabled={rendering} className="editor-fields">
               <div>
-                <label htmlFor="narr" className="label">{t("editor.narration")}</label>
-                <textarea id="narr" rows={5} className={input} value={current.narration} onChange={(e) => update(current.id, { narration: e.target.value })} />
-                <p className={`hint ${narrationIssue(current) ? "hint-bad" : ""}`}>
-                  {t("editor.words", { words: wordCount(current.narration), seconds: Math.max(1, Math.round(wordCount(current.narration) / 2.5)), min: plan.limits.min_words, max: plan.limits.max_words })}
-                </p>
+                {isSilentPause(current) ? (
+                  <>
+                    <span className="label">{current.hold ? t("editor.pause_len", { seconds: Math.round(current.hold) }) : t("editor.pause_s")}</span>
+                    <p className="hint" data-testid="silent-note">{t("editor.silent_note")}</p>
+                  </>
+                ) : (
+                  <>
+                    <label htmlFor="narr" className="label">{t("editor.narration")}</label>
+                    <textarea id="narr" rows={5} className={input} value={current.narration} onChange={(e) => update(current.id, { narration: e.target.value })} />
+                    <p className={`hint ${narrationIssue(current) ? "hint-bad" : ""}`}>
+                      {t("editor.words", { words: wordCount(current.narration), seconds: Math.max(1, Math.round(wordCount(current.narration) / 2.5)), min: plan.limits.min_words, max: plan.limits.max_words })}
+                    </p>
+                  </>
+                )}
               </div>
               <div>
-                <label htmlFor="stype" className="label">{t("editor.visual")}</label>
-                <select id="stype" className={input} value={current.scene.type} onChange={(e) => changeType(current, e.target.value as SceneType)}>
-                  {SCENE_TYPES.map((st) => <option key={st} value={st}>{typeLabel(st)}</option>)}
-                </select>
+                {isEditableScene(current.scene.type) ? (
+                  <>
+                    <label htmlFor="stype" className="label">{t("editor.visual")}</label>
+                    <select id="stype" className={input} value={current.scene.type} onChange={(e) => changeType(current, e.target.value as SceneType)}>
+                      {SCENE_TYPES.map((st) => <option key={st} value={st}>{typeLabel(st)}</option>)}
+                    </select>
+                    <p className="hint">{t("editor.layout_note")}</p>
+                  </>
+                ) : (   // D5: no select for a type the web cannot edit: choosing any option would replace the scene and lose its details
+                  <>
+                    <span className="label">{t("editor.visual")}</span>
+                    <p className="scene-readonly" data-testid="scene-readonly"><span className="badge badge-neutral">{typeLabel(current.scene.type)}</span></p>
+                    <p className="hint">{t("editor.readonly_scene")}</p>
+                  </>
+                )}
               </div>
               <SceneForm beat={current} onChange={(props) => update(current.id, { scene: { ...current.scene, props } })} onPick={(key) => update(current.id, { pick: key })} />
               <div>

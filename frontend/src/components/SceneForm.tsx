@@ -2,6 +2,7 @@ import { useState } from "react";
 import { bulletsToText, chartToText, diagramToText, textToBullets, textToChart, textToDiagram, textToTimeline, timelineToText } from "../lib/editor";
 import type { Beat } from "../lib/editor";
 import { useLocale } from "../lib/useLocale";
+import PictureTile from "./PictureTile";
 
 const input = "field";
 const label = "label";
@@ -74,14 +75,7 @@ export default function SceneForm({ beat, onChange, onPick }: { beat: Beat; onCh
               <div className="grid grid-cols-2 gap-2">
                 {cands.map((c) => {
                   const key = `${c.provider}:${c.id}`;
-                  const active = (beat.pick || beat.photo?.chosen) === key;
-                  return (
-                    <button key={key} type="button" onClick={() => onPick(key)} aria-pressed={active} title={t("scene.photo_by", { alt: c.alt || t("scene.photo_default"), creator: c.creator })}
-                      className={`group relative overflow-hidden rounded-xl border bg-surface2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${active ? "border-primary ring-2 ring-primary" : "border-line hover:border-neutral-400"}`}>
-                      <img src={c.thumb_url} alt={c.alt || t("scene.candidate_alt")} loading="lazy" className="aspect-video w-full object-cover" referrerPolicy="no-referrer" />
-                      <span className="block truncate px-2 py-1 text-sm text-fg2">{c.creator} · {c.provider === "unsplash" ? "Unsplash" : c.license}</span>
-                    </button>
-                  );
+                  return <PictureTile key={key} pic={c} active={(beat.pick || beat.photo?.chosen) === key} onPick={() => onPick(key)} />;
                 })}
               </div>
             </fieldset>
@@ -90,5 +84,7 @@ export default function SceneForm({ beat, onChange, onPick }: { beat: Beat; onCh
         </div>
       );
     }
+    default:
+      return null;   // D5: a type the web has no form for (clip, map, whiteboard, ...): the editor shows it read-only, the narration stays editable
   }
 }

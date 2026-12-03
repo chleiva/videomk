@@ -324,39 +324,55 @@ def _prepare(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
     p = sanitize(props)
     resolved = dict(p.get("resolved") or {})
     t0, lookups = time.monotonic(), 0
+    v2_run = p.get("v2") is True or _v2_knob()
+    skipped: List[str] = []     # R430 (v2): a pin or stop that cannot be placed is left out when the map keeps at least two places, instead of losing the whole map
     for role, name in needed(p):
         key = MD.entity_key(role, name)
         if key in resolved:
             continue
         try:
-            e = R.resolve_offline(name, role)
-        except R.Ambiguous:
-            raise
-        except R.NotFound:
-            if role == "shape":
-                raise
             try:
-                if not (p.get("v2") is True or _v2_knob()):
-                    raise R.NotFound(name)
-                e = R.resolve_marine(name, role)       # v2: a strait, canal or sea of the offline gazetteer needs no network
+                e = R.resolve_offline(name, role)
+            except R.Ambiguous:
+                raise
             except R.NotFound:
-                lookups += 1
-                if lookups > WD_MAX_LOOKUPS or time.monotonic() - t0 > WD_BUDGET_S:
-                    raise R.ResolveError("too many places to look up")
-                e = R.wikidata_lookup(name)
+                if role == "shape":
+                    raise
+                try:
+                    if not v2_run:
+                        raise R.NotFound(name)
+                    e = R.resolve_marine(name, role)       # v2: a strait, canal or sea of the offline gazetteer needs no network (R430: nor a place of history)
+                except R.NotFound:
+                    lookups += 1
+                    if lookups > WD_MAX_LOOKUPS or time.monotonic() - t0 > WD_BUDGET_S:
+                        raise R.ResolveError("too many places to look up")
+                    e = R.wikidata_lookup(name)
+        except R.ResolveError:
+            if not (v2_run and role == "point" and p["mode"] in ("points", "route")):
+                raise
+            skipped.append(name)
+            continue
         if role == "point" and e["t"] != "point":
             raise R.ResolveError(f"{name} is not a place that can be pinned")
         resolved[key] = e
+    extra: Dict[str, Any] = {}
+    if skipped:
+        field = "points" if p["mode"] == "points" else "stops"
+        kept = [x for x in p[field] if (x["name"] if isinstance(x, dict) else x) not in skipped]
+        if len(kept) < 2:
+            raise R.ResolveError("too few places could be placed")
+        extra[field] = kept
+        p = dict(p, **{field: kept})
     check = dict(p, resolved=resolved)
     clean = sanitize(check)
-    v2 = p.get("v2") is True or _v2_knob()
+    v2 = v2_run
     if len(clean.get("resolved", {})) < len(needed(clean)):
         if v2:
             sig = retype_signal(dict(clean, v2=True)) or {"retype": True, "from": "map", "reason": "unresolved_place", "unresolved": [], "kind": "unknown", "options": ["title_over_backdrop"],
                                                           "image_query": "", "title": ""}
             raise MapUnresolved("some places could not be resolved", sig)
         raise R.ResolveError("some places could not be resolved")
-    return {"resolved": clean["resolved"], **({"v2": True} if v2 else {})}
+    return {"resolved": clean["resolved"], **extra, **({"v2": True} if v2 else {})}
 
 
 def fallback(props: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:

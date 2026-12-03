@@ -447,6 +447,14 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
             lost = timeline_plan.not_lost_by_twin(lost, plan, video_assets)   # R404: the second take of a moment the timeline pass showed once is not a lost clip
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
+    if ai_knobs.on("media_invariant_on"):   # R430 (docs/SILKROAD_FINDINGS_R430.md): a timeline with one date twice is merged or becomes a title; a chain of places or empires is a route map, not pills (deterministic, offline names only)
+        try:
+            from .. import scene_checks_r430
+            checks = scene_checks_r430.settle(plan["beats"], short=plan_mod.is_short(minutes), route=bool(ai_knobs.on("maps_v2_on") and direction.look == "real" and not photos and not video_assets and not own_only))
+            if any(checks.values()):
+                plan["scene_checks"] = {k: v for k, v in checks.items() if v}
+        except Exception:   # noqa: BLE001 - a pass that fails leaves the plan as it is: never a failed video
+            logging.exception("SCENE_CHECKS_R430_FAILED")
     if ai_knobs.on("maps_v2_on") and direction.look == "real" and not photos and not video_assets and not own_only:   # R425 (slice S3): where the narration names a place, a map scene or a locator inset (deterministic, no model, offline names only)
         try:
             from .. import place_nouns

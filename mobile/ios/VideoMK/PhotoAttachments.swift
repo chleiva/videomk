@@ -62,13 +62,19 @@ final class PhotoAttachments {
     var notice: String? { let t = [photoNotice, videoNotice].compactMap { $0 }.joined(separator: " "); return t.isEmpty ? nil : t }
     /// The one place photos go up from. nil only in tests that do not need the network.
     @ObservationIgnored var queue: PhotoUploadQueue?
-    @ObservationIgnored private var waiting: [(item: PhotosPickerItem, seq: Int?)] = []
+    /// What hands over one picked photo's original bytes (nil: unreadable, or an iCloud original that did not come). The picker's items become loaders, so tests drive the real intake with fake ones.
+    typealias Loader = @Sendable () async -> Data?
+    @ObservationIgnored private var waiting: [(load: Loader, seq: Int?)] = []
     @ObservationIgnored private var running = false
     @ObservationIgnored private var held: [String: (photo: AttachedPhoto, index: Int)] = [:]
 
     func add(_ picked: [PhotosPickerItem], seqs: [Int?] = []) {
-        guard !picked.isEmpty else { return }
-        for (i, p) in picked.enumerated() { waiting.append((p, i < seqs.count ? seqs[i] : nil)) }
+        add(loaders: picked.map { item in { try? await item.loadTransferable(type: Data.self) } }, seqs: seqs)
+    }
+
+    func add(loaders: [Loader], seqs: [Int?] = []) {
+        guard !loaders.isEmpty else { return }
+        for (i, l) in loaders.enumerated() { waiting.append((l, i < seqs.count ? seqs[i] : nil)) }
         if !running { Task { await drain() } }
     }
 
@@ -172,7 +178,7 @@ final class PhotoAttachments {
                 loading -= 1
                 if let photo = result.0, items.count < PhotoLimits.maxPhotos { append(photo) }   // appended as each finishes: the strip fills while preparing
             }) { (_, entry) async -> (AttachedPhoto?, Int?) in
-                guard let raw = try? await entry.item.loadTransferable(type: Data.self) else { return (nil, entry.seq) }
+                guard let raw = await entry.load() else { return (nil, entry.seq) }
                 var p = await Self.prepare(raw)
                 p?.seq = entry.seq
                 return (p, entry.seq)
@@ -200,10 +206,31 @@ final class PhotoAttachments {
     }
 
     #if DEBUG
+    /// A large original (4032 x 3024 gradient with some noise-like bands) as JPEG bytes, built off the main thread like a picker's file read.
+    nonisolated static func debugOriginal(seed: Int) -> Data {
+        let size = CGSize(width: 4032, height: 3024)
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = true
+        let img = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+            let hue = CGFloat(seed % 12) / 12
+            UIColor(hue: hue, saturation: 0.6, brightness: 0.9, alpha: 1).setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            for b in 0..<40 { UIColor(hue: fmod(hue + CGFloat(b) / 40, 1), saturation: 0.8, brightness: 0.5 + CGFloat(b % 5) / 10, alpha: 1).setFill(); ctx.fill(CGRect(x: CGFloat(b) * 100, y: 0, width: 60, height: size.height)) }
+        }
+        return img.jpegData(compressionQuality: 0.9) ?? Data()
+    }
+
     func debugAppend(_ p: AttachedPhoto) { append(p) }
 
     /// UI tests: `VMK_DEBUG_PHOTO_FILES=/path/a.jpg:/path/b.jpg` attaches those files at launch (the system picker can't be driven from a test).
     func loadDebugFiles() async {
+        // R434: `VMK_DEBUG_PICK_FAKE=30` feeds 30 generated 12-megapixel-class JPEGs (every 7th unreadable) through the REAL picker intake (`add(loaders:)` > `drain` > bounded preparation > queue), the road that trapped on a real
+        // iPhone (a main-actor queue called from a background thread). The system picker itself can't be driven from a test.
+        if let n = ProcessInfo.processInfo.environment["VMK_DEBUG_PICK_FAKE"].flatMap(Int.init), items.isEmpty, n > 0 {
+            let loaders: [Loader] = (0..<min(n, PhotoLimits.maxPhotos)).map { i in
+                { i % 7 == 6 ? nil : Self.debugOriginal(seed: i) }
+            }
+            add(loaders: loaders, seqs: Array(0..<loaders.count).map { Optional($0) })
+            return
+        }
         if let n = ProcessInfo.processInfo.environment["VMK_DEBUG_FAKE_PHOTOS"].flatMap(Int.init), items.isEmpty {
             for i in 0..<min(n, PhotoLimits.maxPhotos) {
                 let img = MediaModel.fakeImage(seed: "attached\(i)", size: CGSize(width: 192, height: 192))
