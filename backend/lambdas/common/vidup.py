@@ -547,7 +547,7 @@ def frame_size(aspect: str, resolution: Optional[str]) -> Tuple[int, int]:
 
 
 MAX_UPSCALE = 1.5      # a clip is never enlarged more than 1.5x (beyond that it is visibly soft)
-MAX_CROP_LOSS = 0.03   # R456 (owner rule "never crop": the uploaded video plays whole at its own shape): a clip fills the frame only when it has the frame's shape (the crop loses at most 3 %); it was 0.35, which cut a quarter off a 4:3 clip in a 16:9 video
+MAX_CROP_LOSS = 0.03   # R459 (owner rule "never crop": the uploaded video plays whole at its own shape): a clip fills the frame only when it has the frame's shape (the crop loses at most 3 %); it was 0.35, which cut a quarter off a 4:3 clip in a 16:9 video
 
 
 def placement_rule(cw: int, ch: int, aspect: str = "16:9", resolution: Optional[str] = "1080p") -> Dict[str, Any]:

@@ -450,12 +450,12 @@ def focus_point(src: Image.Image) -> Tuple[float, float]:
     return out
 
 
-USER_WHOLE_TOL = 0.03   # R456 (owner rule "never crop"): a person's own photo fills the frame only when its shape is the frame's within this share; any other photo is shown whole
+USER_WHOLE_TOL = 0.03   # R459 (owner rule "never crop"): a person's own photo fills the frame only when its shape is the frame's within this share; any other photo is shown whole
 USER_ZOOM = 1.03        # ... and a photo that fills the frame is pushed in by at most this much (a stock picture keeps its 1.14 / 1.12 camera move)
 
 
 def _user_photo_fits(src: Image.Image, frame, tw: int, tht: int) -> bool:
-    """R456: may a person's own photo FILL the frame? Only when its shape is the frame's (the crop loses at most USER_WHOLE_TOL along one side). Every other photo of theirs is shown whole,
+    """R459: may a person's own photo FILL the frame? Only when its shape is the frame's (the crop loses at most USER_WHOLE_TOL along one side). Every other photo of theirs is shown whole,
     at its own shape, over a blurred copy of itself (`_contained_image`): never cropped, in any frame shape. It was "a crop that loses up to 28 %" in the tall shapes and "anything wider than
     1.3" in landscape, so a 4:3 photo lost a quarter of its height (and the heads at its top edge) in a 16:9 video."""
     sa, fa = src.width / src.height, tw / tht
@@ -463,7 +463,7 @@ def _user_photo_fits(src: Image.Image, frame, tw: int, tht: int) -> bool:
 
 
 def user_photo_view(sw: int, sh: int, tw: int, tht: int, z: float = 1.0) -> Dict[str, Any]:
-    """Pure geometry of a person's own photo of sw x sh pixels in a frame of tw x tht (R456; the tests read it): {"mode": "fill" | "whole", "lost": the largest share of the photo's width
+    """Pure geometry of a person's own photo of sw x sh pixels in a frame of tw x tht (R459; the tests read it): {"mode": "fill" | "whole", "lost": the largest share of the photo's width
     or height that is not on screen at zoom `z`, "rect": where the photo is drawn (x, y, w, h in frame pixels; the whole frame for "fill")}. "whole" never loses anything: the picture is
     scaled to at most the frame (see `_contained_image`), so `lost` is 0 at every zoom. "fill" loses at most the shape tolerance plus the slight push-in (under 6 % of one side)."""
     sa, fa = sw / sh, tw / tht
@@ -477,7 +477,7 @@ def user_photo_view(sw: int, sh: int, tw: int, tht: int, z: float = 1.0) -> Dict
 
 
 def _contained_scale(sw: int, sh: int, tw: int, tht: int, z: float) -> float:
-    """The scale of a picture shown whole: 90 % of the frame's width or 94 % of its height at rest, growing with the gentle zoom `z`, and NEVER past the frame itself (R456: the zoom of an
+    """The scale of a picture shown whole: 90 % of the frame's width or 94 % of its height at rest, growing with the gentle zoom `z`, and NEVER past the frame itself (R459: the zoom of an
     `image` scene reaches 1.14, which used to push the edges of a "whole" photo a few percent out of the frame)."""
     return min(min(tw * 0.9 / sw, tht * 0.94 / sh) * z, tw / sw, tht / sh)
 
@@ -503,7 +503,7 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
         return
     motion = str(props.get("ken_burns", "in"))
     p = ease_in_out_cubic(progress(lt, 0.0, max(dur, 0.5)))
-    own = bool(props.get("photo"))   # the person's own photo (R456): whole at its own shape unless it has the frame's shape; never a saliency crop, never more than a slight push-in
+    own = bool(props.get("photo"))   # the person's own photo (R459): whole at its own shape unless it has the frame's shape; never a saliency crop, never more than a slight push-in
     zmax = USER_ZOOM if own else 1.14
     z = lerp(1.0, zmax, p) if motion != "out" else lerp(zmax, 1.0, p)
     sw, sh = src.size
@@ -514,7 +514,7 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
         return
     base = max(tw / sw, tht / sh)
     vw, vh = tw / (base * z), tht / (base * z)
-    centred = fr.landscape or own   # (R456: the person's own photo is never re-framed on a "focus point")
+    centred = fr.landscape or own   # (R459: the person's own photo is never re-framed on a "focus point")
     cx, cy = (sw / 2, sh / 2) if centred else (focus_point(src)[0] * sw, focus_point(src)[1] * sh)
     pan = (sw - vw) / 2 * 0.8
     if motion == "left":
@@ -664,7 +664,7 @@ def draw_gallery(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: T
             return None
         local = (t - bounds[k]) / max(0.2, bounds[k + 1] - bounds[k])
         p = ease_in_out_cubic(min(1.0, max(0.0, local)))
-        if props.get("user"):   # R456: the person's own photos: whole at their own shape; one that has the frame's shape fills it, centred, with a slight push-in only
+        if props.get("user"):   # R459: the person's own photos: whole at their own shape; one that has the frame's shape fills it, centred, with a slight push-in only
             if not _user_photo_fits(srcs[k], fr, tw, tht):
                 return _contained_image(srcs[k], tw, tht, lerp(1.0, 1.06, p))
             return _cover(srcs[k], tw, tht, lerp(1.0, USER_ZOOM, p), motions[k % 4], p, None, cv.ss)

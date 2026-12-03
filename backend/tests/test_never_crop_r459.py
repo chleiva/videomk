@@ -1,4 +1,4 @@
-"""R456: a creator's own photo (and clip) is shown WHOLE at its own shape; it fills the frame only when it has the frame's shape (owner rule "never crop", 1 Dec 2026).
+"""R459: a creator's own photo (and clip) is shown WHOLE at its own shape; it fills the frame only when it has the frame's shape (owner rule "never crop", 1 Dec 2026).
 
 Before: `draw_image` and `draw_gallery` showed a photo whole in a landscape frame only when it was narrower than 1.3 (a 4:3 photo is 1.333: it lost a quarter of its height, heads first), and in the
 tall shapes a crop of up to 28 % was accepted; the camera move of a "whole" photo (zoom to 1.14) also pushed its edges a few percent out of the frame; an own clip filled the frame with up to 35 % cut off.

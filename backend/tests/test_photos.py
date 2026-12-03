@@ -187,8 +187,11 @@ def test_portrait_user_photos_are_shown_whole_over_a_dark_blurred_backdrop_not_c
     assert centre[1] > 150 and corner[1] < 120 and corner[1] > 20       # the photo in the middle; the sides are its own colour, darkened and blurred
     crop_centre, crop_corner = _center_and_corner(portrait, {})         # a stock photo of the same shape is still cropped to fill (unchanged behaviour)
     assert crop_corner[1] > 150
-    wide = Image.new("RGB", (2400, 1400), (10, 200, 10))
-    assert _center_and_corner(wide, {"photo": "P1"})[1][1] > 150          # a landscape user photo already fills the frame: no backdrop needed
+    wide = Image.new("RGB", (1920, 1080), (10, 200, 10))
+    assert _center_and_corner(wide, {"photo": "P1"})[1][1] > 150          # a user photo of the frame's own shape fills the frame: no backdrop needed
+    four_three = Image.new("RGB", (1600, 1200), (10, 200, 10))            # R459 (owner rule "never crop"): any other shape is shown whole, also a landscape one (a 4:3 photo lost a quarter of its height)
+    centre, corner = _center_and_corner(four_three, {"photo": "P1"})
+    assert centre[1] > 150 and 20 < corner[1] < 120
 
 
 # ---------------------------------------------------------------- the upload endpoint
