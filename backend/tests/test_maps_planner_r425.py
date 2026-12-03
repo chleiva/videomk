@@ -55,7 +55,7 @@ def test_the_stage_default_of_the_knob_is_on_for_qa_and_off_for_production(monke
     monkeypatch.setenv("PLANS_MAPS_V2_DEFAULT", "0")
     assert plans.clean_config({})["maps_v2_on"] is False and plans.clean_config({"maps_v2_on": True})["maps_v2_on"] is True
     src = open(os.path.join(os.path.dirname(__file__), "..", "plans_feature.py")).read()
-    assert '"PLANS_MAPS_V2_DEFAULT": "0" if is_prod else "1"' in src
+    assert 'env["PLANS_MAPS_V2_DEFAULT"] = "0" if is_prod else "1"' in src
 
 
 def test_the_repair_path_makes_a_v2_map_only_with_the_knob():
