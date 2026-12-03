@@ -138,7 +138,7 @@ def get(user: str, deck_id: str, bucket: str, s3, loc: str) -> Dict[str, Any]:
         if st.get("doc") is not None or st.get("kind"):   # R408: what the converter read (typed); `credits` is the price of the pages (first 10 free), shown on the chip
             from common import documents, plans
             doc = L.clean_doc(st.get("doc"))
-            out.update({"kind": "document" if st.get("kind") == "document" else "deck", "doc": {**doc, "credits": documents.credits_for_pages(doc["pages"], plans.config()) if st.get("kind") == "document" else 0}})
+            out.update({"kind": "document" if st.get("kind") == "document" else "deck", "doc": {**doc, "credits": documents.credits_for_pages(doc["pages"], plans.config()) if doc["chars"] > 0 else 0}})
     elif status == "failed":
         code = st.get("code") if st.get("code") in L.ERROR_CODES else "deck_corrupt"
         out.update({"code": code, "message": i18n.t(f"deck.err.{code}", loc, max_mb=L.MAX_MB, max_slides=L.MAX_SLIDES, doc_mb=L.DOC_MAX_MB, doc_pages=L.DOC_MAX_PAGES)})

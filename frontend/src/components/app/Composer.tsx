@@ -9,6 +9,9 @@ import { AIcon as Icon, shapeGlyph } from "./icons";
 import { hasFinishedVideo } from "./firstVideo";
 import { Menu, Popover, Segmented } from "./Menu";
 import DeckPicker, { useDeck } from "../DeckPicker";
+import DocChip from "../DocChip";
+import { afterPaste, docCheck, documentsField, pastedFile, shouldConvertPaste } from "../../lib/docs";
+import type { DocMode } from "../../lib/docs";
 import MediaPicker from "./MediaPicker";
 import LookPicker from "./LookPicker";
 import { SettingsSheet } from "./SettingsSheet";
@@ -53,7 +56,7 @@ import { filesFromDrop } from "../../lib/droppedFiles";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
 import {
-  DEFAULT_PROMPT_MAX, FALLBACK_CAPS, LOOKS, buildOptions, cachedCapabilities, checkRequest, creditsFor, defaultForm, fetchCapabilities, fourKAdvice, freshCapsCount, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
+  DEFAULT_PASTE_TO_FILE, DEFAULT_PROMPT_MAX, FALLBACK_CAPS, LOOKS, buildOptions, cachedCapabilities, checkRequest, creditsFor, defaultForm, fetchCapabilities, fourKAdvice, freshCapsCount, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
   normalize, overPlatformLimit, photoCapacity, pillValues, platformOf, qualityChoices, resolutionOf, saveChoices, selectPlatform,
 } from "../../lib/create";
 import type { Answer, Capabilities, Form, Question } from "../../lib/create";
@@ -310,7 +313,27 @@ export default function Composer() {
   const deckId = ready?.id;
   useEffect(() => { setPicked(null); if (deckId) setForm((x) => (x ? normalize({ ...x, aspect: DECK_ASPECT }, c) : x)); }, [deckId]); // eslint-disable-line react-hooks/exhaustive-deps
   const deckActive = deck.state.k !== "idle";
-  const busyDeck = deck.state.k === "uploading" || deck.state.k === "processing";
+  // R408: the attached TEXT (a paste turned into a file, a .txt/.md/.rtf/.docx, a PDF that reads as text): its own slot with the same journey; the server reads it and decides what a PDF is
+  const docCaps = live ? c.documents : undefined;
+  const docs = useDeck(docCaps ? { max_mb: Math.max(docCaps.max_mb, c.deck?.max_mb ?? 0), max_slides: docCaps.max_pages, formats: docCaps.formats } : undefined, docCheck);
+  const [docMode, setDocMode] = useState<DocMode>("auto");
+  const [pasted, setPasted] = useState<{ text: string } | null>(null);
+  const [docPreview, setDocPreview] = useState<string | null>(null);
+  const [docScript, setDocScript] = useState(false);   // the person chose "use the text as the script" for a PDF the server read as slides
+  const [mixedDoc, setMixedDoc] = useState(false);     // a PDF read as slides while photos are attached: the one question
+  const docState = docs.state;
+  const docReady = docState.k === "ready" ? docState : null;
+  const activeDoc = docReady && (docReady.kind === "document" || docScript) ? docReady : null;   // the text that goes with this request (a deck-looking PDF only after the person said so)
+  const busyDoc = docState.k === "uploading" || docState.k === "processing";
+  const busyDeck = deck.state.k === "uploading" || deck.state.k === "processing" || busyDoc;
+  const docDocs = documentsField(activeDoc, docMode);   // the typed `documents` field of quote and generate
+  const docId = docReady?.id ?? "";
+  useEffect(() => { setDocMode("auto"); setDocScript(false); setMixedDoc(false); }, [docId]);
+  useEffect(() => {   // a PDF the server read as slides: with nothing attached it simply becomes the presentation (today's card); with photos attached the person is asked (below)
+    if (!docReady || docReady.kind !== "deck" || docScript) return;
+    if (attachedNRef.current === 0) { deck.adopt(docReady.id, docReady.name, docReady); docs.cancel(); setPasted(null); setDocPreview(null); return; }
+    setMixedDoc(true);
+  }, [docId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- everything attached: one list, one counter, one cap (the server's number for this account, photos and videos together)
   const libChoice = (p: LibPick, on = soundOn) => ({ start: 0, sound: on && p.hasAudio !== false });
@@ -380,6 +403,7 @@ export default function Composer() {
   useEffect(() => { if (tpl && !tplItem) setTpl(null); }, [tpl, tplItem]);              // the server withdrew it (knob off, version gone): back to a plain Create
   useEffect(() => { if (!tplOn) return; const id = setTimeout(() => setSugText(f?.text ?? ""), 600); return () => clearTimeout(id); }, [tplOn, f?.text]);
   useEffect(() => { setTplNote(null); }, [tpl?.id, tpl?.touched.join(",")]);
+  const attachedNRef = useRef(0); attachedNRef.current = attachedN;
   const tplCounts: AttachCounts = { photos: totalPhotos, videos: videoCount, total: attachedN, deck: deckActive, text: f?.text ?? "" };
   const tplBlock = tplItem ? templateBlock(tplItem, tplCounts) : null;
   /** The request as the server wants it for a template: only what the person changed, plus `template`. With no template it is the very same object (nothing changes). */
@@ -467,12 +491,52 @@ export default function Composer() {
   function addFiles(all: File[]) {
     if (!all.length) return;
     // R371: ONE attach control: photos, videos and a presentation come through the same door and are routed by type
-    const plan = planFiles(all, live ? c.deck : undefined, { attached: attachedN, deckActive });
+    const plan = planFiles(all, live ? c.deck : undefined, { attached: attachedN, deckActive, docActive: docState.k !== "idle" }, docCaps);
+    if (plan.k === "doc") {   // R408: a text: never a question; the photos of the same selection go in as usual
+      setMixed(null); setPasted(null); setDocPreview(null);
+      setHint(plan.replaced ? { text: t("deck.doc.replaced", { name: plan.file.name }), soft: true, calm: true } : null); setAnnounce(t("deck.doc.a11y_attached", { name: plan.file.name }));
+      void docs.begin(plan.file); readPreview(plan.file);
+      if (plan.media.length) addMedia(plan.media);
+      return;
+    }
+    if (plan.k === "doc_blocked_by_deck") { setHint({ text: t("deck.doc.with_deck"), soft: true }); setAnnounce(t("deck.doc.with_deck")); return; }
     if (plan.k === "deck") { setMixed(null); setHint(plan.replaced ? { text: t("deck.one_deck_replaced", { name: plan.file.name }), soft: true, calm: true } : null); setAnnounce(t("deck.one_deck_recognised.a11y", { name: plan.file.name })); void deck.begin(plan.file); return; }
     if (plan.k === "ask") { setHint(null); setMixed({ file: plan.file, media: plan.media }); setAnnounce(t("deck.one_mixed", { n: plan.media.length })); return; }
     if (plan.k === "blocked_by_media") { setHint({ text: t("deck.one_deck_needs_empty"), soft: true }); setAnnounce(t("deck.one_deck_needs_empty")); return; }
     if (plan.k === "deck_blocks_media") { setHint({ text: t("deck.one_media_with_deck"), soft: true }); setAnnounce(t("deck.one_media_with_deck")); return; }
     addMedia(plan.files);
+  }
+  /** The first part of a plain text file, for the chip's preview (read in the browser, never uploaded for this). Word and PDF have none. */
+  function readPreview(file: File) {
+    setDocPreview(null);
+    if (!/\.(txt|md)$/i.test(file.name)) return;
+    void file.slice(0, 4096).text().then((x) => setDocPreview(x)).catch(() => undefined);
+  }
+  /** R407: a paste longer than the server's threshold becomes an attached text (the box keeps the person's own words, short for their own instruction). */
+  function onPasteText(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const text = e.clipboardData?.getData("text/plain") ?? "";
+    if (!text || e.clipboardData.files?.length) return;
+    if (!shouldConvertPaste(text, c.paste_to_file ?? DEFAULT_PASTE_TO_FILE, !!docCaps)) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const rest = afterPaste(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length);
+    if (rest !== el.value) set({ text: rest });
+    attachPasted(text);
+    setAnnounce(t("deck.doc.pasted", { n: text.length.toLocaleString() }));
+  }
+  function attachPasted(text: string) {
+    setMixed(null); setDocPreview(null); setPasted({ text });
+    setHint(docState.k !== "idle" ? { text: t("deck.doc.replaced", { name: t("deck.doc.pasted", { n: text.length.toLocaleString() }) }), soft: true, calm: true } : { text: t("deck.doc.pasted_hint"), soft: true, calm: true });
+    void docs.begin(pastedFile(text));
+  }
+  function removeDoc() { docs.cancel(); setPasted(null); setDocPreview(null); setDocScript(false); setMixedDoc(false); }
+  function docToSlides() { if (docReady && docReady.slides > 0) { deck.adopt(docReady.id, docReady.name, docReady); removeDoc(); } }
+  /** The one question when a PDF reads as slides and photos are attached (R404 2.3): the presentation, the photos, or the text as the script with the photos as pictures. */
+  function resolveMixedDoc(choice: "deck" | "media" | "script") {
+    setMixedDoc(false);
+    if (choice === "script") { setDocScript(true); return; }
+    if (choice === "media") { removeDoc(); return; }
+    if (docReady) { removeIds(shown.map((i) => i.id)); deck.adopt(docReady.id, docReady.name, docReady); removeDoc(); }
   }
   /** The person chose: the presentation alone, or the photos and videos. */
   function resolveMixed(useDeck: boolean) {
@@ -647,9 +711,9 @@ export default function Composer() {
   const softenOffered = softenShown(softenCtx);
   const softenField = softenRequest(extra.soften === true, softenCtx);   // `soften: "on"` only when chosen
   const editFields: { cutout?: "key" | "person"; layout?: "split"; voice_polish?: "on"; voice_polish_tighten?: "on"; soften?: "on" } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}), ...polishField, ...softenField };   // R364: the typed `cutout` / `layout` (only what the person chose); R378: `voice_polish`
-  const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
+  const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields, ...docDocs });   // R408: the attached text rides in the quote as the typed `documents` field   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
   const quoteBodyNow = (): Record<string, unknown> => (tplItem && tpl ? shape({ ...touchedFields(options(), tplItem, tpl.touched), ...quoteBody(quoteInput()) }) : quoteBody(quoteInput()));   // R398: a template quote carries the touched settings (aspect, subtitles ...) like Create, so the price token matches
-  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
+  const qKey = [activeDoc ? `doc:${activeDoc.id}:${docMode}:${askedText.trim()}` : "", autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
     qc.ask(quoteBodyNow());
@@ -703,7 +767,7 @@ export default function Composer() {
     const { target_minutes: _len, ...rest } = options();
     const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : autoOn ? { ...rest, target_minutes: "auto" } : options();   // R283: Auto is resolved by the server, with the same function as the quote the token belongs to
     const token = reviewToken;   // R340: only the token of the review the person just saw ("This video will use N credits"); a price from before the review is never sent
-    const sent = shape({ ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...(token ? { price_token: token } : {}) });   // R398: with a template only the touched settings stay, plus `template`
+    const sent = shape({ ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...docDocs, ...(token ? { price_token: token } : {}) });   // R398: with a template only the touched settings stay, plus `template`
     const key = requestKey(text, sent, brief);
     if (req.current.key !== key) req.current = { key, id: newRequestId() };   // same request, same id: a retry cannot bill twice
     try {
@@ -729,6 +793,7 @@ export default function Composer() {
         if (r.kind === "invalid" && templateFailed(r.code ?? "", r.message)) return;   // R398: template_* (400): one plain line, inline
         if (r.kind === "consent") { aiConsentRefused(); setHint({ text: r.message }); return; }   // R269: 403 ai_consent_required: never a sign-out; the next Create shows the sheet
         if (ready && r.kind === "invalid" && r.code?.startsWith("deck_") && r.code !== "deck_not_ready") { deck.reportError(r.code, ready.name); return; }
+        if (activeDoc && r.kind === "invalid" && r.code && (r.code.startsWith("doc_") || r.code === "deck_missing" || r.code === "deck_corrupt" || r.code === "deck_encrypted")) { docs.reportError(r.code, activeDoc.name); return; }   // R408: the text could not be used: its own chip says why, nothing was charged
         if (r.kind === "blocked" || r.kind === "paused") setStage({ k: "stop", kind: r.kind, message: r.message });
         else setHint({ text: r.message, credits: r.kind === "credits" });   // a plan refusal (403 plan_*, 429 free_budget_spent) is the server's own sentence, shown here; the draft stays as it is
         return;
@@ -763,8 +828,8 @@ export default function Composer() {
       return;
     }
     const text = f.text.trim();
-    if (!ready && !hasWords(text, shown)) { setHint({ text: t("create.need_text"), soft: true }); area.current?.focus(); return; }   // the inactive Create stays tappable: it says what is missing
-    if (!ready && attachedN === 0 && text.length < 15) { setHint({ text: t("gen.more_detail") }); area.current?.focus(); return; }
+    if (!ready && !activeDoc && !hasWords(text, shown)) { setHint({ text: t("create.need_text"), soft: true }); area.current?.focus(); return; }   // the inactive Create stays tappable: it says what is missing
+    if (!ready && !activeDoc && attachedN === 0 && text.length < 15) { setHint({ text: t("gen.more_detail") }); area.current?.focus(); return; }
     if (!ready && wholeStops()) return;
     if (!aiConsent.isGranted && !(await askConsent())) return;   // R269: the first Create asks permission to send the request to AI services (once). Not now: nothing is sent, Create stays as it is and asks again next time
     if (flying) { setHint(null); setQueued(true); return; }
@@ -901,7 +966,7 @@ export default function Composer() {
   };
   const questionTitle = stage.k === "questions" ? t("create.questions_title") : stage.k === "stop" ? t(stopTitleKey(stage.kind, stage.reason)) : "";   // R314: "Attach your recording" when the check says `reason: "needs_media"`
   const locked = sending || queued || stage.k === "checking" || stage.k === "confirm" || stage.k === "short";   // from the tap until the answer: nothing on the form can change, and it says what is happening
-  const canSend = !sending && !queued && !busyDeck && stage.k === "form" && (ready ? true : hasWords(f.text, shown));   // media is enough: with an empty prompt Create makes the video from it
+  const canSend = !sending && !queued && !busyDeck && stage.k === "form" && (ready ? true : activeDoc ? true : hasWords(f.text, shown));   // media (or an attached text) is enough: with an empty prompt Create makes the video from it
   const inactive = !canSend || listening || !!tplBlock;   // Create stays tappable: the tap says what is missing (opaque fill, no glow)
   const why = listening ? "create.state_listening" : busyDeck ? "create.state_wait" : tplBlock ? "tpl.state_blocked" : "create.state_need_text";
   // R398: the one suggestion line (the server's from the quote, else the page's own pure rules over what is attached and typed); never while a template is chosen, a setting was changed, or an upload is going
@@ -935,6 +1000,7 @@ export default function Composer() {
         <label htmlFor="create-text" className="sr-only-vmk">{t("create.prompt_label")}</label>
         <textarea id="create-text" ref={area} data-autofocus autoFocus rows={3} className={`compose-text ${inserted ? "is-inserted" : ""}`} value={f.text} readOnly={listening} maxLength={promptMax} placeholder={ready ? t("deck.placeholder") : tplItem?.scaffold || t("create.placeholder")} aria-describedby="create-hint"
           onChange={(e) => { setHint(null); set({ text: e.target.value }); }}
+          onPaste={onPasteText}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); }
             else if (e.key === "Tab" && !e.shiftKey && tplItem?.scaffold) {   // R398: Tab goes to the next [blank] while one is left after the cursor; with none left it moves on as usual
@@ -964,6 +1030,20 @@ export default function Composer() {
         )}
 
         {deckActive && c.deck && live && <DeckPicker caps={c.deck} deck={deck} />}
+
+        {mixedDoc && docReady && (
+          <div className="hint attach-mixed" role="group" aria-label={t("deck.one_mixed", { n: attachedN })} data-testid="attach-mixed-doc">
+            <span>{t("deck.one_mixed", { n: attachedN })}</span>{" "}
+            {docReady.doc?.has_text && <><button type="button" className="btn btn-primary btn-sm" onClick={() => resolveMixedDoc("script")}>{t("deck.doc.one_script")}</button>{" "}</>}
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => resolveMixedDoc("deck")}>{t("deck.one_use_deck")}</button>{" "}
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => resolveMixedDoc("media")}>{t("deck.one_use_media")}</button>
+          </div>
+        )}
+        {docCaps && docState.k !== "idle" && !(mixedDoc && docReady) && !(docReady && docReady.kind === "deck" && !docScript) && (
+          <DocChip state={docState} pasted={pasted} preview={docPreview} mode={docMode} resolved={quote?.documents?.[0]?.mode ?? null} onMode={setDocMode}
+            canSlides={!!docReady && docReady.slides > 0 && !!docReady.doc?.can_deck && attachedN === 0 && !deckActive} onSlides={docToSlides} onRemove={removeDoc}
+            onRetry={docs.retry} onChooseOther={() => files.current?.click()} onKeepWaiting={docs.keepWaiting} onSaveText={(x) => attachPasted(x)} />
+        )}
 
         {/* status: only what there is to say (nothing persistent: the placeholder says what to do) */}
         <div className="sr-only-vmk" role="status" aria-live="polite">{announce}</div>
@@ -1087,7 +1167,7 @@ export default function Composer() {
             {caption && <p className="compose-balance">{caption}</p>}
           </div>
         )}
-        <input ref={files} type="file" hidden tabIndex={-1} accept={attachAccept(!!vcaps, live ? c.deck : undefined)} multiple onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+        <input ref={files} type="file" hidden tabIndex={-1} accept={attachAccept(!!vcaps, live ? c.deck : undefined, docCaps)} multiple onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       </form>
 
       {/* the example chips are a first-run help: only while the field is empty and the account has no finished video */}

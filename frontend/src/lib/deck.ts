@@ -8,9 +8,10 @@ import type { Capabilities, DeckCaps } from "./create";
 
 export type { DeckCaps } from "./create";
 export { parseDeckCaps } from "./create";
-export type DeckFormat = "pptx" | "pdf";
+export type DeckFormat = "pptx" | "pdf" | "docx" | "txt" | "md" | "rtf";   // R408: the document types ride the same upload, status and converter
 
-const MIME: Record<DeckFormat, string> = { pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", pdf: "application/pdf" };
+const MIME: Record<DeckFormat, string> = { pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", txt: "text/plain", md: "text/markdown", rtf: "application/rtf" };
 const LEGACY = ["ppt", "pptm", "pps", "ppsx", "key", "odp", "pot", "potx"];
 
 /** The `accept` attribute of the hidden input: extensions and MIME types of the formats the server lists. */
@@ -68,7 +69,17 @@ export function problemFor(code: string, caps?: DeckCaps): DeckProblem {
 // ---------------------------------------------------------------- the journey (state machine)
 /** R401: the converter's quiet "may not look exactly like PowerPoint" finding (typed; the sentence comes from the i18n catalog). Absent on decks processed before R401. */
 export interface DeckFidelity { warn: boolean; fonts_missing: string[]; slides_at_risk: number[]; animations: boolean }
-export interface DeckReady { slides: number; suggested_minutes: number; suggested_credits: number; fidelity?: DeckFidelity }
+/** R408: what the converter read of a file (typed): the role it suggests (a PDF: deck, reference or ask), pages, words, whether it has text, whether its pages can be shown as slides, and the credits of its pages (first 10 free). */
+export interface DocInfo { role_suggested: "deck" | "reference" | "ask"; pages: number; words: number; chars: number; has_text: boolean; can_deck: boolean; credits: number }
+export interface DeckReady { slides: number; suggested_minutes: number; suggested_credits: number; fidelity?: DeckFidelity; kind?: "document" | "deck"; doc?: DocInfo }
+
+/** Pure: the `doc` part of the status answer, forced to its types. Anything else: undefined (an old server, or a deck prepared before documents). */
+export function parseDocInfo(b: any): DocInfo | undefined {
+  if (!b || typeof b !== "object") return undefined;
+  const n = (v: any) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(Math.round(Number(v)), 1e8) : 0);
+  const role = b.role_suggested === "deck" || b.role_suggested === "ask" ? b.role_suggested : "reference";
+  return { role_suggested: role, pages: n(b.pages), words: n(b.words), chars: n(b.chars), has_text: b.has_text === true, can_deck: b.can_deck === true, credits: n(b.credits) };
+}
 
 /** Pure: the `fidelity` part of the status answer, forced to its types (a font name is text only: letters, digits, a few marks, 40 characters). Anything else is no warning. */
 export function parseFidelity(b: any): DeckFidelity | undefined {
@@ -97,6 +108,7 @@ export type DeckEvent =
   | { t: "failed"; code: string; message?: string }
   | { t: "waited_too_long" }
   | { t: "resume"; now: number }
+  | { t: "adopt"; id: string; name: string; info: DeckReady }   // R408: a PDF read as slides moves from the document slot to the presentation slot without a second upload
   | { t: "rejected"; code: string; name?: string }
   | { t: "cancel" }
   | { t: "reset" };
@@ -112,6 +124,7 @@ export function deckReducer(s: DeckState, e: DeckEvent): DeckState {
     case "waited_too_long": return s.k === "processing" ? { k: "error", code: "poll_timeout", name: s.name, id: s.id } : s;
     case "resume": return s.k === "error" && s.id ? { k: "processing", name: s.name ?? "", id: s.id, since: e.now } : s;
     case "rejected": return { k: "error", code: e.code, name: e.name };
+    case "adopt": return { k: "ready", name: e.name, id: e.id, ...e.info };
     case "cancel": case "reset": return { k: "idle" };
   }
 }
@@ -218,7 +231,7 @@ export type DeckStatus =
 
 /** Pure: the GET .../decks/{id} body to a typed status (anything unexpected counts as still processing). */
 export function parseDeckStatus(b: any): DeckStatus {
-  if (b?.status === "ready" && Number(b.slides) > 0) return { status: "ready", slides: Number(b.slides), suggested_minutes: Number(b.suggested_minutes) || 1, suggested_credits: Number(b.suggested_credits) || 0, ...(parseFidelity(b.fidelity) ? { fidelity: parseFidelity(b.fidelity) } : {}) };
+  if (b?.status === "ready" && (Number(b.slides) > 0 || (b.kind === "document" && parseDocInfo(b.doc)))) return { status: "ready", slides: Number(b.slides) || 0, ...(b.kind === "document" || b.kind === "deck" ? { kind: b.kind } : {}), ...(parseDocInfo(b.doc) ? { doc: parseDocInfo(b.doc) } : {}), suggested_minutes: Number(b.suggested_minutes) || 1, suggested_credits: Number(b.suggested_credits) || 0, ...(parseFidelity(b.fidelity) ? { fidelity: parseFidelity(b.fidelity) } : {}) };
   if (b?.status === "failed") return { status: "failed", code: typeof b.code === "string" ? b.code : "deck_convert_failed", message: typeof b.message === "string" ? b.message : undefined };
   return { status: b?.status === "uploading" ? "uploading" : "processing" };
 }

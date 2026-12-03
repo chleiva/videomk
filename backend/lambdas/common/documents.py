@@ -79,10 +79,9 @@ def resolve(entry: Dict[str, str], status: Optional[Dict[str, Any]], prompt: str
         raise DocumentError("deck_not_ready", "deck.not_ready")
     doc = status.get("doc") if isinstance(status.get("doc"), dict) else {}
     slides = int(status.get("slides") or 0)
-    is_text = status.get("kind") == "document" and int(doc.get("chars") or 0) > 0
-    suggested = doc.get("role_suggested")
+    is_text = int(doc.get("chars") or 0) > 0   # the converter left a text.json (a deck-looking PDF has one too, for "use the text as the script")
     if entry["role"] == "auto":
-        if is_text and suggested in ("reference", "ask", None) or (is_text and not slides):
+        if status.get("kind") == "document" and is_text:
             role, src = "reference", ("type" if status.get("format") != "pdf" else "signals")
         else:
             role, src = "deck", ("type" if not doc else "signals")
@@ -94,7 +93,7 @@ def resolve(entry: Dict[str, str], status: Optional[Dict[str, Any]], prompt: str
         raise DocumentError("doc_no_text", "deck.err.doc_no_text")
     pages = int(doc.get("pages") or slides or 0)
     out = {"id": entry["id"], "role": role, "role_source": src, "mode": None, "mode_source": None, "pages": pages, "words": int(doc.get("words") or 0),
-           "chars": int(doc.get("chars") or 0), "kind": "document" if is_text else "deck", "format": status.get("format") or ""}
+           "chars": int(doc.get("chars") or 0), "kind": "document" if status.get("kind") == "document" else "deck", "format": status.get("format") or ""}
     if role == "reference":
         if entry["mode"] in ("verbatim", "brief"):
             out.update(mode=entry["mode"], mode_source="user")

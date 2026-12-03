@@ -99,6 +99,8 @@ def test_role_resolution_table():
     with pytest.raises(D.DocumentError) as x:
         D.resolve({**e, "role": "reference"}, deck, "")
     assert x.value.code == "doc_no_text"
+    deck_with_text = {**deck, "doc": {**deck["doc"], "chars": 9000, "pages": 12}}                                                            # a deck-looking PDF that also has text: "use the text as the script"
+    assert D.resolve(e, deck_with_text, "")["role"] == "deck" and D.resolve({**e, "role": "reference"}, deck_with_text, "")["role"] == "reference"
     for status, code in ((None, "deck_missing"), ({"status": "processing"}, "deck_not_ready"), ({"status": "failed", "code": "doc_macro"}, "doc_macro"), ({"status": "failed", "code": "weird"}, "deck_corrupt")):
         with pytest.raises(D.DocumentError) as x:
             D.resolve(e, status, "")
