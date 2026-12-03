@@ -1,4 +1,4 @@
-# R427: sourcing v2, more real and correctly licensed pictures for videos with no upload (build log of slices S4 and S5)
+# R427: sourcing v2, more real and correctly licensed pictures for videos with no upload (build log of slices S4, S5 and S6)
 
 Owner order (R422/R424 follow-up, 3 Dec 2026): more real, correctly licensed pictures when the person uploads nothing, with copyright awareness. The design is `docs/MEDIA_SOURCING_FALLBACK_R422.md` (tiers 1 and 3 of the
 waterfall); the safety net that exists when sourcing still finds nothing is `docs/MEDIA_INVARIANT_R424.md` (retype, merge, backdrop). Sourcing slices reduce how many scenes need that repair.
@@ -15,11 +15,13 @@ Knobs (runtime, `plans_admin.py config set <knob> true|false`, no deploy; they t
 ## The waterfall (per picture beat, `stock.scout_waterfall`)
 1. Our catalog (beat step, unchanged: `catalog_pick.try_catalog`).
 2. Wikipedia and Wikimedia Commons by the NAMED thing of the scene (S5, `engine/wiki_media.py`).
-3. Openverse with relaxed filters and up to three deterministic query variants (S4, `engine/query_rewrite.py`), one variant after the other, the next only when the one before gave nothing the reviewer accepted.
-4. The last-resort source (Unsplash, on-frame credit), exactly as before.
-5. Nothing verified: the R424 repair (map, merge, backdrop) takes over.
+3. Public-domain archives for the subjects they know (S6, `engine/archive_media.py`): NASA Image and Video Library, Library of Congress, Smithsonian Open Access; a scene no route is for never touches them.
+4. Openverse with relaxed filters and up to three deterministic query variants (S4, `engine/query_rewrite.py`), one variant after the other, the next only when the one before gave nothing the reviewer accepted.
+5. The last-resort source (Unsplash, on-frame credit), exactly as before.
+6. Nothing verified: the R424 repair (map, merge, backdrop) takes over.
 Each group is shown to the existing reviewer (`stock.review_photos`, Haiku vision) on its own, in that order; the first picture the reviewer accepts wins; only the picture it chose is downloaded (nothing nobody looked at is used; a
-failing reviewer fails closed). At most 4 reviewer calls per picture (`WATERFALL_MAX_REVIEWS`), the last one kept in reserve for the last-resort source. Candidates of every group are kept (40 at most) for the editor's "choose another".
+failing reviewer fails closed). At most 4 reviewer calls per picture (`WATERFALL_MAX_REVIEWS`), the last one kept in reserve for the last-resort source; 5 when an archive group was shown (S6: the archive group has a review of its own on top, so
+a routed scene does not lose an Openverse variant). Candidates of every group are kept (40 at most) for the editor's "choose another".
 
 ## S4 query rewrite and relaxed Openverse filters
 **Rewrite** (`engine/query_rewrite.py`, a pure function, no model): `variants(query, alt, narration)` gives at most three queries, the original first.

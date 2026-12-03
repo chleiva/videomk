@@ -218,6 +218,8 @@ def world(monkeypatch):
     w.wiki = []
     w.wiki_calls = []
     monkeypatch.setattr(stock, "_wiki_group", lambda q, n, a, **kw: (w.wiki_calls.append((q, kw)), [dict(c) for c in w.wiki])[1])   # the Wikipedia route has its own tests (test_sourcing_wiki_r427.py): no network here
+    w.archive, w.archive_calls = [], []
+    monkeypatch.setattr(stock, "_archive_group", lambda q, n, a, **kw: (w.archive_calls.append((q, kw)), [dict(c) for c in w.archive])[1])   # the archives (S6) have their own tests (test_sourcing_archives_r427.py): no network here
     monkeypatch.setattr(stock, "openverse_search", openverse)
     monkeypatch.setattr(stock, "unsplash_search", lambda q, key, fetch, **kw: (w.asked.append(("unsplash", q)), [dict(c) for c in w.unsplash])[1])
     monkeypatch.setattr(stock, "track_download", lambda *a, **k: True)
