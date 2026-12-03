@@ -215,6 +215,16 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             out["pic_kind"] = result["pic_kind"]
         if result.get("guard") and ai_knobs.on("sourcing_v2_on"):   # R449: why the guard demoted it (another programme than the beat's): a gallery drops such a shot when it has others
             out["guard"] = result["guard"]
+        if ai_knobs.on("sourcing_v2_on"):   # R464 (D2, D5): the picture's small grey signature (another scan of one photograph is the same picture), and the spare the reviewer also accepted, stored beside it
+            from .. import qa_defects_r464 as q64
+            got_sig = q64.sig(result["jpeg"])
+            if got_sig:
+                out["sig"] = got_sig
+            sp = result.get("spare")
+            if isinstance(sp, dict) and sp.get("jpeg") and not beat.get("shot_of"):
+                skey = f"{pfx}assets/img_{beat['id']}x_{hashlib.sha1(sp['jpeg']).hexdigest()[:8]}.jpg"
+                awsio.put_bytes(skey, sp["jpeg"], "image/jpeg")
+                out["spare"] = {"asset": skey, "credit": sp.get("credit", ""), "ledger": sp.get("entry"), "chosen": sp.get("chosen"), **({"sig": sp["sig"]} if sp.get("sig") else {}), **({"caption": sp["caption"]} if sp.get("caption") else {}), **({"genuine": True} if sp.get("genuine") else {})}
         if result.get("caption") and ai_knobs.on("sourcing_v2_on"):   # R451 (N5): the file's own caption (the lower third never says "liftoff" over a photograph whose caption says rollout)
             out["caption"] = str(result["caption"])[:240]
     else:
@@ -250,13 +260,15 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
         results = list(ex.map(one, range(len(queries))))
     v2 = ai_knobs.on("sourcing_v2_on")
     shots = [{"asset": r["asset"], "credit": r.get("credit", ""), "ledger": r.get("ledger"), "chosen": r.get("chosen"), "query": queries[i],
-              **({"pic_kind": r["pic_kind"]} if v2 and r.get("pic_kind") else {}), **({"guard": r["guard"]} if v2 and r.get("guard") else {})}   # R449: a second choice says so (the gallery shows the notice), and a shot the guard demoted is dropped below
+              **({"pic_kind": r["pic_kind"]} if v2 and r.get("pic_kind") else {}), **({"guard": r["guard"]} if v2 and r.get("guard") else {}), **({"sig": r["sig"]} if v2 and r.get("sig") else {})}   # R449: a second choice says so (the gallery shows the notice), and a shot the guard demoted is dropped below
              for i, r in enumerate(results) if r.get("asset")]
     if v2 and any(g.get("guard") for g in shots) and not all(g.get("guard") for g in shots):   # R449: a Skylab double exposure for a Saturn V launch is shown only when it is the gallery's only picture
         shots = [g for g in shots if not g.get("guard")]
     if v2:   # R451 (N1): a gallery never shows the same file twice (the crew portrait was chosen for each of the three astronauts)
         from .. import qa_defects_r451
         shots = qa_defects_r451.dedupe_shots(shots)
+        from .. import qa_defects_r464
+        shots = qa_defects_r464.distinct_shots(shots)   # R464 (D2): nor two scans of one photograph (the official crew portrait from two sources)
     out: Dict[str, Any] = {"query": "|".join(queries), "pick": None, "gallery": shots}
     if not shots:
         out["no_photo"] = True

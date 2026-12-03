@@ -46,17 +46,23 @@ def dedupe_infos(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]]) -> Tuple
     pictures with a content hash count (see `file_id`)."""
     beats = list(plan.get("beats") or [])
     out = [dict(x) for x in infos]
+    try:   # R464 (D2): another scan of one photograph (the crew portrait from two sources) is the same picture: engine/qa_defects_r464.clusters reads the signatures the beat step stored ({} when there are none)
+        from . import qa_defects_r464
+        twin = qa_defects_r464.clusters(plan)
+    except Exception:   # noqa: BLE001 - never loses the timeline
+        twin = {}
+    file_of = (lambda a: twin.get(file_id(a), file_id(a))) if twin else file_id
     uses: Dict[str, List[Tuple[int, Optional[int]]]] = {}
     for i, (b, info) in enumerate(zip(beats, out)):
         sc = b.get("scene") or {}
         t, p = sc.get("type"), sc.get("props") or {}
         if t in ("image", "clip") and not p.get("photo") and not p.get("user_clip") and not (t == "clip" and info.get("clip_asset")):
-            f = file_id(info.get("asset"))
+            f = file_of(info.get("asset"))
             if f:
                 uses.setdefault(f, []).append((i, None))
         elif t == "gallery" and not p.get("photos") and isinstance(info.get("gallery"), list):
             for k, g in enumerate(info["gallery"]):
-                f = file_id((g or {}).get("asset")) if isinstance(g, dict) and not g.get("photo") else ""
+                f = file_of((g or {}).get("asset")) if isinstance(g, dict) and not g.get("photo") else ""
                 if f:
                     uses.setdefault(f, []).append((i, k))
     chosen_by_hand = {i for i, b in enumerate(beats) if b.get("pick") or (infos[i] if i < len(infos) else {}).get("pick")}
@@ -72,7 +78,7 @@ def dedupe_infos(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]]) -> Tuple
             if k is None:
                 return (0, _exact(out[i].get("pic_kind")), i, 0)
             shots = [g for g in (out[i].get("gallery") or []) if isinstance(g, dict) and g.get("asset")]
-            others = {ident(g["asset"]) for g in shots} - {f}
+            others = {file_of(g["asset"]) or ident(g["asset"]) for g in shots} - {f}
             return (1 if len(others) >= 2 else 0, _exact((out[i]["gallery"][k] or {}).get("pic_kind")), i, k)
 
         keep = min(us, key=rank)

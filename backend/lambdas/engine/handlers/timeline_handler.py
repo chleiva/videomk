@@ -286,6 +286,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if cover.timeline_cover(tl):
             tl["cover"] = cover.timeline_cover(tl)
     tl["ledger"] = credits_ledger(plan)
+    if ai_knobs.on("sourcing_v2_on"):   # R464 (D5): a spare picture the pacing repair shows is credited like any other
+        from .. import qa_defects_r464
+        tl["ledger"] = tl["ledger"] + qa_defects_r464.spare_ledgers(plan, tl.get("scenes") or [])
     tl["sources"] = plan.get("sources", [])
     tl["description"] = plan.get("description", "")
     tl["language"] = plan.get("language", "en")

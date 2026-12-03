@@ -171,9 +171,16 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                 cap = str(props.get("pic_caption") or "")
                 if lab and (meta or cap):   # R451 (N5): "Saturn V liftoff" over a photograph whose own title or caption says rollout, checkout or assembly (and no launch): the label says what the photograph shows
                     lab = q51.stage_label(lab, f"{meta}. {cap}") or lab
+                if lab and (meta or cap):   # R464 (D1): "Astronaut on Moon" over a photograph whose own title and caption name no person: the rest of what the planner wrote
+                    from . import qa_defects_r464 as q64
+                    swapped = q64.people_label(lab, f"{meta}. {cap}", str(props.get("alt") or ""), strict=bool(props.get("spare_of")))
+                    lab = lab if swapped is None else swapped
                 if illus and not lab:
                     lab = note
             regular = dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"])
+            if v2 and not regular and dur >= MIN_LT_S:   # R464 (D3): the gap between two lower thirds only stops crowding: a picture whose neighbour carries no label gets its own
+                from . import qa_defects_r464 as q64
+                regular = q64.label_due(scenes, i, start, last_lt)
             if lab and ((v2 and illus and dur >= 2.0) or regular):   # R440 (D2): the notice of an illustration is never held back by the gap between two lower thirds
                 ov["lt"] = {"v": pre["lower_third"], "a": lab, **({"b": second_line(props)} if second_line(props) else {}), "t0": 0.7}
                 if illus and "b" not in ov["lt"] and (v2 or lang == "en") and lab != (note or "Illustrative image"):   # R430: a picture that only illustrates the kind of thing (not the place or period) says so (R440: in the video's language)

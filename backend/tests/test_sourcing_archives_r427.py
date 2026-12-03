@@ -414,7 +414,7 @@ def world(monkeypatch):
         w.shown.append([c["id"] for c in group])
         return w.verdict(group), "because", 0.001, list(range(len(group)))
 
-    w.run = lambda query="Pearl Harbor", **kw: stock.scout_reviewed(query, "Narration.", "", unsplash_key="k", fetch_bytes_fn=lambda u, **k: w.bytes, review=review, aspect="16:9", **kw)
+    w.run = lambda query="Pearl Harbor", **kw: stock.scout_reviewed(query, "Narration.", "", unsplash_key="k", fetch_bytes_fn=lambda u, **k: w.bytes(u) if callable(w.bytes) else w.bytes, review=review, aspect="16:9", **kw)
     return w
 
 
@@ -475,7 +475,7 @@ def test_an_archive_picture_of_unknown_size_is_checked_on_the_picture_itself(wor
     on()
     world.archive = [acand("loc", 1, dims_unknown=True, width=0, height=0)]
     world.ov = [acand("openverse", 1)]
-    world.bytes = small_jpeg()
+    world.bytes = lambda u: small_jpeg() if "loc" in u else JPEG   # (R464: only the archive's file is the small one; a 640x400 file from any source is now refused, it would be enlarged three times)
     media_trace.begin()
     out = world.run()
     tr = media_trace.end()
