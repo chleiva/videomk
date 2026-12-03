@@ -178,24 +178,22 @@ def lch_of(c: str) -> Tuple[float, float, float]:
 
 
 def chroma_lip(skin: str, hue: float, chroma: float, min_de: float = LIP_DE_C, min_ratio: float = LIP_RATIO_C) -> Optional[Tuple[str, float, float]]:
-    """(hex, lightness, chroma) of the lip of this hue closest in lightness to the skin that meets both minimums, or None. Lighter than the skin first for skin under L* 50, else darker first."""
+    """(hex, lightness, chroma) of the lip of this hue closest in lightness to the skin that meets both minimums, or None. Lighter than the skin first for skin under L* 55, else darker first."""
     L0 = _lab(skin)[0]
-    signs = (1, -1) if L0 < 50 else (-1, 1)
-    d = 6.0
-    while d <= 70.0:
-        for sg in signs:
+    for sg in ((1, -1) if L0 < 55 else (-1, 1)):       # natural lips are lighter than mid-deep skin and deeper than light skin: the preferred direction is searched whole before the other one is tried
+        d = 6.0
+        while d <= 70.0:
             L = L0 + sg * d
-            if not 4.0 <= L <= 96.0:
-                continue
-            C = chroma
-            while C >= LIP_CHROMA_MIN:
-                c = lch_hex(L, C, hue)
-                if c:
-                    if delta_e(c, skin) >= min_de and lum_ratio(c, skin) >= min_ratio:
-                        return c, L, C
-                    break
-                C -= 1.0
-        d += 0.5
+            if 4.0 <= L <= 96.0:
+                C = chroma
+                while C >= LIP_CHROMA_MIN:
+                    c = lch_hex(L, C, hue)
+                    if c:
+                        if delta_e(c, skin) >= min_de and lum_ratio(c, skin) >= min_ratio:
+                            return c, L, C
+                        break
+                    C -= 1.0
+            d += 0.5
     return None
 
 
