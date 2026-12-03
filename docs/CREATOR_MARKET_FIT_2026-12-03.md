@@ -171,20 +171,30 @@ Prices are as researched on 3 Dec 2026 (several are third-party or sale-week fig
 
 ---
 
-## 7. Product gaps that block good fits (from the guide, ranked by how many segments they touch)
+## 7. Product gaps that block good fits, ranked (decided 3 Dec 2026)
 
-| Gap | Segments affected | What it would take (not scoped) |
-|---|---|---|
-| No brand kit (colours, fonts, intro/outro, logo on every plan) | agencies, B2B, local business, e-commerce, anyone with a brand | A saved brand preset used by every look |
-| Web address not read | newsletter, blog, publishers, B2B | Fetch and read a link (with the safety and prompt-injection care that needs) |
-| Shape, language, look fixed after rendering; no "make this video in another shape or language" | everyone who publishes on more than one platform (76% adjust aspect ratio per platform) | Re-render from the saved plan at another shape; translated script |
-| No voice or music choice | creators who care about sound identity, agencies | A voice picker (the casting system exists) and a music picker |
-| Free cannot create on production; Free is watermarked and non-commercial | all first-time users | Ship the phone builds to production, or let web Free create |
-| Seven languages cannot be forced in the form; per-character languages have no control | non-English markets | Add the languages to the form |
-| No batch, team or per-client library | agencies, publishers | Multi-video creation, workspaces |
-| No screen recording or clipping | SaaS, podcasters, webinars, churches | A different product line |
-| No avatars | L&D, corporate, coaches | Out of scope by design |
-| Editing depth (voice, music, effects, scene regenerate) only through the API or not at all | everyone who wants control | Editor controls on all clients |
+**How the ranking was made.** Three questions, in this order: (1) does the gap stop a first-time creator completely; (2) how many of the eight beachheads in section 8 does it touch; (3) how much of
+the work already exists in the code, according to the guide. Effort is the reviewer's **relative** reading (S small, M medium, L large) from what the guide says exists; it is not an engineering
+estimate, and nothing here has been scoped.
+
+| Rank | Gap | Beachheads it touches | What already exists (from the guide) | Effort | Why it sits here |
+|---|---|---|---|---|---|
+| 1 | **Free cannot create on production**, and Free is watermarked and non-commercial | all of them: every first-time creator | The Free plan, welcome credits and the 30-second first video work on QA and in the phone builds; web Free is deliberately sent to the apps | S to M, mostly release and settings work | Nothing else matters if a new person cannot make a first video. Also say in the product that Free is a trial, not a way to publish |
+| 2 | **Seven languages cannot be chosen in the form** (French, German, Italian, Portuguese, Dutch, Polish, Finnish) | educators (1), Spanish and multilingual (7), non-profits (6) | The server already narrates all nine languages and has the voices; only English and Spanish are in the form and the API | S, client work | The cheapest way to widen the market that the product already serves |
+| 3 | **No voice or music choice** (and the web editor's "Music mood" changes nothing audible) | almost every segment; agencies and creators who care about sound identity | `set_voice` and `set_music` already work through the API; the editor already receives the list of 40 tracks; 55 voices with a casting system | S to M | Most-requested control in the complaint patterns (robotic voice); the work is mostly screens. Fix or remove the "Music mood" label at the same time |
+| 4 | **Shape, language and look fixed after rendering; no "this video in another shape"** | every beachhead that posts on more than one platform (76% of teams adjust the ratio per platform) | The plan stores its frame; all 43 scene types lay out in all four shapes | M, plus a credits decision (a re-render costs render, not a new script) | Turns "four videos, four prices" into one idea in several shapes. "Another language" is rank 9, a bigger job |
+| 5 | **A web address is not read** | written-first creators (4), publishers, B2B | Documents are already read (docx, txt, md, rtf, text PDF); a paste over 5,000 characters becomes a document | M (fetching a link safely, and ignoring instructions hidden in the page, is the care it needs) | Unlocks "article to video", the fourth beachhead, with one paste instead of a file |
+| 6 | **No brand kit** (colours, fonts, intro and outro, logo on every plan) | agencies (8), B2B, local business, e-commerce; indirectly all paying users | Three colour themes; the watermark logo on Max only | L | Highest value per paying account but not needed by beachheads 1 to 7. Start minimal: logo, one colour, one font |
+| 7 | **Editing depth**: only 8 of 43 scene types editable visually, no "make this scene again", no version history | everyone who wants control | A solid editor for words, photos, order, titles; fix-a-word | M to L | Keeps people who would otherwise leave for CapCut at the last step |
+| 8 | **No batch creation, team seats or per-client library** | agencies (8), publishers | One video at a time | L | Only matters once agencies are a chosen segment |
+| 9 | **No "translate this video"** (the same video in another language, same pictures and timing) | Spanish and multilingual businesses (7) | Writing the request in the second language gives a native video with its own script | M to L | A second-language video works today; this makes it faster and keeps the two versions in step |
+| Not now | **Screen recording and clipping; avatars** | SaaS demos, podcasters, webinars, churches; L&D and coaches | A recording can be kept whole with pictures built around it | Different products | Decide to say no on the website and in sales conversations, so these buyers are not disappointed. Revisit only as new product lines |
+
+**What would change the order.** If the first segment you chase is agencies and social-media managers (beachhead 8), ranks 6 and 8 move to 2 and 3, because they cannot buy without a brand kit and a way
+to produce many videos. If the first segment is written-first creators, rank 5 moves to 2. Ranks 1 to 3 hold for every choice.
+
+**Not in this list but cheap and worth doing with rank 3:** the guide's smaller creator-facing fixes (the apps' 4K note says 3x while production charges 6x; "Premium looks" is sold as a Max benefit and
+nothing uses it; the web "Subtitles" setting is a dead switch; the iPhone has no plan locks or watermark control). They are in section 5 of the guide.
 
 ---
 
