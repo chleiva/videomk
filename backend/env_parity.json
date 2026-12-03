@@ -1,0 +1,189 @@
+{
+ "qa_deploy_context": {
+  "engine": "v2",
+  "planner": "v3",
+  "readyAspects": "16:9,9:16,1:1,4:5",
+  "betaAspects": "9:16,1:1,4:5",
+  "intakeEnabled": "1",
+  "readyResolutions": "720p,1080p,2160p",
+  "deckToVideo": "1",
+  "imageCatalog": "1",
+  "socialGoogle": "1",
+  "socialApple": "1",
+  "clipsOnDemand": "1",
+  "httpUserAgent": "videomk/1.0 (hello@videomk.com)",
+  "videoUpload": "1",
+  "videoDigest": "1",
+  "lvDeletion": "1"
+ },
+ "allow": [
+  {
+   "key": "env:ALLOW_UNLIMITED_ACCOUNTS",
+   "qa": "1",
+   "prod": "0",
+   "decision": "keep",
+   "why": "Production ignores the 'unlimited' test-account flag; QA needs it for testing without credits. Does not change a video."
+  },
+  {
+   "key": "env:FEEDBACK_FROM",
+   "qa": "",
+   "prod": "hello@videomk.com",
+   "decision": "keep",
+   "why": "Production sends feedback mail from its own domain; QA has no sender. Does not change a video."
+  },
+  {
+   "key": "env:LV_STAGE",
+   "qa": "qa",
+   "prod": "prod",
+   "decision": "keep",
+   "why": "The stage's own name (long-video stack)."
+  },
+  {
+   "key": "env:METRIC_STAGE",
+   "qa": "(not set)",
+   "prod": "prod",
+   "decision": "keep",
+   "why": "QA keeps its old metric names (legacyNames); production's carry the stage. Does not change a video."
+  },
+  {
+   "key": "env:SCRIPT_EFFORT",
+   "qa": "high",
+   "prod": "(not set)",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO: the script writer thinks harder on QA (high) than on production (unset = medium), so QA scripts do not predict production's. Pick one value for both. 'high' costs more model tokens per video: price it first (R358). Set in stages.json context scriptEffort."
+  },
+  {
+   "key": "fn:ReservedConcurrentExecutions",
+   "qa": "20",
+   "prod": "10",
+   "decision": "keep",
+   "why": "Capacity of the clip-analysis worker (vidupConcurrency), sized per stage. Changes speed, not the video."
+  },
+  {
+   "key": "function:lv/CustomS3AutoDeleteObjectsCustomResourceProviderHandler",
+   "qa": "exists",
+   "prod": "absent",
+   "decision": "keep",
+   "why": "QA buckets are emptied when their stack is deleted; production buckets are retained. Does not change a video."
+  },
+  {
+   "key": "function:lvd/CustomS3AutoDeleteObjectsCustomResourceProviderHandler",
+   "qa": "exists",
+   "prod": "absent",
+   "decision": "keep",
+   "why": "QA buckets are emptied when their stack is deleted; production buckets are retained. Does not change a video."
+  },
+  {
+   "key": "function:main/CustomS3AutoDeleteObjectsCustomResourceProviderHandler",
+   "qa": "exists",
+   "prod": "absent",
+   "decision": "keep",
+   "why": "QA buckets are emptied when their stack is deleted; production buckets are retained. Does not change a video."
+  },
+  {
+   "key": "function:vidup/CustomS3AutoDeleteObjectsCustomResourceProviderHandler",
+   "qa": "exists",
+   "prod": "absent",
+   "decision": "keep",
+   "why": "QA buckets are emptied when their stack is deleted; production buckets are retained. Does not change a video."
+  },
+  {
+   "key": "function:main/DeviceApiFunction",
+   "qa": "absent",
+   "prod": "exists",
+   "decision": "align",
+   "why": "Production has the device-proof API (deviceProof=1), QA does not, so that path is never exercised on QA. Low priority: add deviceProof=1 to the QA deploy flags. Does not change a video."
+  },
+  {
+   "key": "knob:flow_v2_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R431): flow diagrams as journeys, ribbons, stairs, hubs on QA; the old diagram in production. Turn on in production once it runs the current code."
+  },
+  {
+   "key": "knob:maps_v2_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R425): maps in short videos, more of them, full-bleed on QA only. Turn on in production once it runs the current code."
+  },
+  {
+   "key": "knob:media_invariant_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R424): a picture scene never shows as a bare text card. The DEFAULT differs, but production already stores true (live values equal on 3 Dec): make the code default the same so a lost stored value cannot bring the difference back."
+  },
+  {
+   "key": "knob:presenter_backdrops_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "keep",
+   "why": "R437: presenter backdrops stay hidden in production until the owner approves them (the code says so). Owner approval, then align."
+  },
+  {
+   "key": "knob:presenter_humans_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "keep",
+   "why": "R436: the five human presenters stay hidden in production until the owner approves them (the code says so). Owner approval, then align."
+  },
+  {
+   "key": "knob:require_device_proof",
+   "qa": "false",
+   "prod": "true",
+   "decision": "keep",
+   "why": "Free credits need a device proof by default in production, not on QA. Production stores false today (live values equal on 3 Dec). Does not change a video."
+  },
+  {
+   "key": "knob:scene_i18n_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R447): THE LOCALIZED-LABELS FLAG. On QA 'EXAMPLE' / 'ORIGIN' and the other fixed scene words are in the video's language; in production they stay English in a Spanish video. Turn on in production once it runs code that has R447: plans_admin.py config set scene_i18n_on true."
+  },
+  {
+   "key": "knob:sketchboard_layout_v3_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R434): sketchboard layout v3 (one stable, larger stage) on QA only. Turn on in production once it runs the current code."
+  },
+  {
+   "key": "knob:sourcing_v2_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO MOST (R427/R430): on QA one scene per about 7 s (9 scenes in a minute) and the new picture search; in production one per 10 s (6 scenes) and the old search. More scenes and more picture checks cost more per video: measure and price first (R358), then turn on in production."
+  },
+  {
+   "key": "knob:text_backdrops_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R424): real backgrounds under text scenes. The DEFAULT differs, but production already stores true (live values equal on 3 Dec): make the code default the same."
+  },
+  {
+   "key": "knob:text_contrast_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R432): text over pictures keeps its contrast guarantee on QA only. Turn on in production once it runs the current code."
+  },
+  {
+   "key": "knob:upload_optimise_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "R435: the phone-side upload optimiser is offered on QA only. No phone build talks to production yet, so no effect today; align when one does."
+  },
+  {
+   "key": "knob:visual_style_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R426): the Style row (Editorial / Documentary / Social overlays) on QA only. Turn on in production once it runs the current code."
+  }
+ ]
+}
