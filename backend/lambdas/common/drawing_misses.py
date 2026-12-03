@@ -25,7 +25,7 @@ RETENTION_DAYS = 90
 MAX_CHARS = 40
 MAX_WORDS = 4
 MAX_TERMS = 60            # per video: a row stays far below the 400 KB item limit
-SOURCES = ("board", "card", "ondemand")
+SOURCES = ("board", "card", "ondemand", "pick")      # pick (R417): a drawing named by the planner that did not belong to its label and was not drawn: "<label> ~ <object>"
 PARTITION = "drawmiss:"
 
 _BAD = re.compile(r"\d|@|://|www\.|\.(com|org|net|io)\b", re.I)
@@ -68,6 +68,19 @@ def _board_items(plan: Dict[str, Any]) -> Iterable[Dict[str, Any]]:
             for it in (sc.get("props") or {}).get("items") or []:
                 if isinstance(it, dict):
                     yield it
+    split = ((plan.get("layers") or {}).get("split") or {}) if isinstance(plan.get("layers"), dict) else {}      # R417: the sketchboards beside a recording
+    for bd in (split.get("boards") or []) if isinstance(split, dict) else []:
+        for it in ((bd or {}).get("props") or {}).get("items") or []:
+            if isinstance(it, dict):
+                yield it
+
+
+def pick_term(miss: Any) -> Optional[str]:
+    """R417: '<label> ~ <object>' for a drawing dropped because it did not belong to its label (both parts cleaned like any term), or None."""
+    if not isinstance(miss, dict):
+        return None
+    label, obj = clean_term(miss.get("label")), clean_term(miss.get("object"))
+    return f"{label} ~ {obj}" if label and obj else None
 
 
 def _card_scenes(plan: Dict[str, Any]) -> Iterable[List[Dict[str, Any]]]:
@@ -94,7 +107,12 @@ def collect(plan: Any, match=None) -> Dict[str, Any]:
 
     try:
         for it in _board_items(plan):
-            if it.get("boxed") and it.get("write"):
+            if it.get("pick_miss") and pick_term(it["pick_miss"]):
+                term = pick_term(it["pick_miss"])
+                if ("pick", term) not in seen and len(seen) < MAX_TERMS:
+                    seen.add(("pick", term))
+                    out["t"].append(("pick", term))
+            elif it.get("boxed") and it.get("write"):
                 add("board", it["write"])
             elif it.get("draw") and it.get("asked"):
                 add("ondemand", it["asked"])

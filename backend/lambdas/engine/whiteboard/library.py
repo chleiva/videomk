@@ -102,7 +102,13 @@ def shares_keyword(asked: str, oid: str) -> bool:
 def accepts(asked: str, hit: Dict[str, Any]) -> bool:
     """The minimum-match rule for a drawing found by MEANING: it is used only when the search is sure (score >= SURE_SCORE) or the drawing is known by at least one of the asked
     words. Otherwise the item is written as a label: a wrong picture is worse than none (a stop sign for a honeycomb, a tap for 'runny')."""
-    return float(hit.get("score") or 0.0) >= SURE_SCORE or shares_keyword(asked, str(hit.get("id") or ""))
+    score = float(hit.get("score") or 0.0)
+    if score >= SURE_SCORE:
+        return True
+    from . import coherence      # R417: a shared keyword is not enough under the floor (DRAWING_MIN_SCORE, default 0.40; 0 = the old rule)
+
+    oid = str(hit.get("id") or "")
+    return score >= coherence.min_score() and shares_keyword(asked, oid) and coherence.fits(asked, oid)      # 'peel potatoes' shares 'peel' with the banana: not the banana
 
 
 def search(phrase: str, k: int = 3, embed=None) -> List[Dict[str, Any]]:

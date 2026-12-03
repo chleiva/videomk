@@ -73,10 +73,18 @@ def _drawing_fits(oid: str, name: str, say: str, raw: List[Any], iid: str) -> bo
     return drawing_allowed(oid, " ".join(t for t in (say, beside) if t.strip()) or name)
 
 
+def _label_beside(raw: List[Any], iid: str) -> Optional[Dict[str, Any]]:
+    """R417: the written label that sits beside the drawing item `iid` (a `write` item with `near` = iid), or None."""
+    for x in raw:
+        if isinstance(x, dict) and x.get("write") and not x.get("draw") and _ID.sub("", str(x.get("near") or "").lower()) == iid and str(x.get("write")).strip():
+            return x
+    return None
+
+
 def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     """Director items -> clean items. Unknown drawings become written labels (by exact name first, then by meaning, see engine/whiteboard/library.py);
     items that point at nothing are dropped; a board with nothing on it is refused (the beat then falls back to an ordinary scene)."""
-    from ...whiteboard import library
+    from ...whiteboard import coherence, library
 
     raw = (props or {}).get("items")
     if not isinstance(raw, list):
@@ -85,11 +93,14 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     ids: set = set()
     used_zones: Dict[str, int] = {}
     boxed_names: set = set()
+    absorbed: set = set()       # R417: ids of labels written beside a drawing that was swapped for that same label in a box
     solid = 0
     for k, it in enumerate(raw[:MAX_ITEMS * 2]):
         if not isinstance(it, dict) or len(out) >= MAX_ITEMS:
             continue
         iid = _ID.sub("", str(it.get("id") or f"i{k}").lower())[:24] or f"i{k}"
+        if iid in absorbed:
+            continue
         if iid in ids:
             iid = f"{iid}_{k}"
         o: Dict[str, Any] = {"id": iid}
@@ -128,6 +139,13 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                     guess = hit[0]["score"] if hit else None
                 if oid is not None and not _drawing_fits(oid, name, say, raw, iid):    # R384: an alarm drawing (stop sign, warning ...) only for words that ask for it (R376 rule, engine/card_style.py): no picture, not a wrong one
                     continue
+                miss = None
+                if oid is not None:
+                    label_item = _label_beside(raw, iid)
+                    if label_item is not None and not coherence.fits(_clean_text(label_item.get("write"), MAX_LABEL), oid):    # R417: the drawing shares nothing with its own label (bread for 'Tostar semillas'): the label in a box, not a wrong picture
+                        miss = {"label": _clean_text(label_item.get("write"), MAX_LABEL), "object": oid, "score": guess if guess is not None else 1.0}
+                        absorbed.add(_ID.sub("", str(label_item.get("id") or "").lower()))
+                        oid = None
                 if oid is not None:
                     if oid in _CAST_FIGURES and _board_video():   # R319: a board never shows a presenter or cast figure: the plain standing figure is drawn
                         oid = _PLAIN_FIGURE if library.has(_PLAIN_FIGURE) else oid
@@ -139,7 +157,9 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                     if it.get("fill") is False:
                         o["fill"] = False
                 else:                                  # not in the library (or only something that is not it): its name, written in a box, once per board (R215)
-                    o["write"], o["boxed"] = name.replace("_", " ")[:28], True
+                    o["write"], o["boxed"] = (miss["label"] if miss else name.replace("_", " "))[:28], True
+                    if miss:
+                        o["pick_miss"] = miss
                     if o["write"].lower() in boxed_names:
                         continue
                     boxed_names.add(o["write"].lower())
@@ -152,6 +172,9 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                 if not text:
                     continue
                 o["write"] = text
+                pm = it.get("pick_miss")
+                if isinstance(pm, dict) and pm.get("label") and pm.get("object"):      # R417: kept through a second sanitize (the miss log reads it)
+                    o["pick_miss"] = {"label": _clean_text(pm["label"], MAX_LABEL), "object": _clean_text(pm["object"], 48), "score": float(pm.get("score") or 0.0)}
             if "write" in o:
                 for f, allowed in (("hand", ("neat", "casual")), ("tool", ("pen", "marker")), ("ink", INKS), ("align", ("left", "center"))):
                     if it.get(f) in allowed:
