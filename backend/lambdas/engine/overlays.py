@@ -39,6 +39,8 @@ INK_DARK = (14, 16, 24)
 MIN_CONTRAST = 4.5
 EDGE = (255, 255, 255)
 LT_BOTTOM_GAP = 14.0      # design units between a lower third and the bottom of the safe box (the caption band starts below it)
+LT_AVOID_GAP = 20.0       # clear space between a lower third and the locator inset of the same scene
+LT_MIN_W = 320.0          # the narrowest lower third worth drawing
 ENTER_S = 0.45
 EXIT_S = 0.35
 Rect = Tuple[float, float, float, float]
@@ -95,15 +97,28 @@ def _fits(measure, lines: List[str], size: float, max_w: float) -> bool:
     return all(measure(l, size) <= max_w + 0.5 for l in lines)
 
 
-def layout_lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str = "", variant: str = "strap") -> Optional[Dict[str, Any]]:
+def layout_lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str = "", variant: str = "strap", avoid: Optional[Rect] = None) -> Optional[Dict[str, Any]]:
     """The lower third: {rect, bar, pad, l1, l2}. `a` is the name line, `b` the place or date under it. Bottom left of the safe box, just above the caption band; at most 62 percent of the width in
-    landscape, the whole safe width otherwise. None when there is nothing to say."""
+    landscape, the whole safe width otherwise. None when there is nothing to say, or when `avoid` (the R425 locator inset and its label, in the same corner) leaves it less than LT_MIN_W of room."""
+    lay = _lower_third(measure_b, measure_r, fr, captions, a, b, variant, None)
+    if lay is None or avoid is None or not text_fit.overlaps(lay["rect"], avoid, gap=LT_AVOID_GAP):
+        return lay
+    room = avoid[0] - LT_AVOID_GAP - safe_box(fr, captions)[0]
+    if room < LT_MIN_W:
+        return None
+    lay = _lower_third(measure_b, measure_r, fr, captions, a, b, variant, room)
+    return None if lay is None or text_fit.overlaps(lay["rect"], avoid, gap=LT_AVOID_GAP - 1.0) else lay
+
+
+def _lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str, variant: str, max_w: Optional[float]) -> Optional[Dict[str, Any]]:
     a = " ".join(str(a or "").split())
     b = " ".join(str(b or "").split())
     if not a:
         return None
     x0, y0, x1, y1 = safe_box(fr, captions)
     avail = (x1 - x0) * _w(fr, 0.62, 1.0)
+    if max_w is not None:
+        avail = min(avail, max_w)
     chip = variant == "chip"
     pad = 22.0 if not chip else 24.0
     bar = 8.0 if variant == "strap" else 0.0
@@ -303,8 +318,21 @@ def _measurers(cv: Canvas):
     return mb, mr
 
 
-def paint_over(cv: Canvas, ov: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: Any) -> None:
-    """What is drawn ON the scene: the kicker, the lower third and the chapter header (each only when the overlay has it)."""
+def locator_rect(fr: Frame, box: Rect, props: Optional[Dict[str, Any]]) -> Optional[Rect]:
+    """Where the R425 locator inset (a small globe with its place label above it) sits on this scene, or None: a lower third keeps clear of it."""
+    if not props or not props.get("locator") or props.get("word"):
+        return None
+    try:
+        from .scenes.elements import _locator
+
+        r = _locator.inset_rect(fr, tuple(float(v) for v in box))
+    except Exception:   # noqa: BLE001 - no inset module, no inset
+        return None
+    return None if r is None else (r[0] - 12.0, r[1] - 52.0, r[2] + 12.0, r[3])
+
+
+def paint_over(cv: Canvas, ov: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: Any, props: Optional[Dict[str, Any]] = None) -> None:
+    """What is drawn ON the scene: the kicker, the lower third and the chapter header (each only when the overlay has it). `props` are the scene's own (the locator inset of R425 is kept clear of)."""
     fr, cap, calm = ctx.frame, ctx.captions, bool(ov.get("calm"))
     mb, mr = _measurers(cv)
     if ov.get("kicker"):
@@ -313,7 +341,7 @@ def paint_over(cv: Canvas, ov: Dict[str, Any], lt: float, dur: float, th: Theme,
             _draw_kicker(cv, lay, th, lt, calm)
     lt_ov = ov.get("lt")
     if isinstance(lt_ov, dict) and lt_ov.get("a"):
-        lay = layout_lower_third(mb, mr, fr, cap, str(lt_ov.get("a") or ""), str(lt_ov.get("b") or ""), str(lt_ov.get("v") or "strap"))
+        lay = layout_lower_third(mb, mr, fr, cap, str(lt_ov.get("a") or ""), str(lt_ov.get("b") or ""), str(lt_ov.get("v") or "strap"), avoid=locator_rect(fr, tuple(ctx.box), props))
         if lay:
             _draw_lower_third(cv, lay, th, lt, dur, calm, float(lt_ov.get("t0") or 0.6))
     ch = ov.get("ch")

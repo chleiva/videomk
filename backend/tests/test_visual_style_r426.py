@@ -518,3 +518,24 @@ def test_the_persons_own_pictures_are_never_labelled_or_covered():
     style_plan.assign(scenes, plan, "documentary")
     assert "overlay" not in scenes[0]["props"] and "overlay" not in scenes[1]["props"]
     assert scenes[2]["props"]["overlay"]["lt"]["a"] == "Waves rolling" and scenes[2]["props"]["overlay"]["ch"]["t"] == "One"   # the chapter's header waits for a picture the system found
+
+
+@pytest.mark.parametrize("aspect", ASPECTS)
+def test_a_lower_third_keeps_clear_of_the_locator_inset_of_the_same_scene(aspect):
+    """R425's locator inset (a small globe with its label, in a corner of the content box) and a lower third are both on picture scenes: they never overlap, the strap gives way (narrower, or dropped)."""
+    fr = Frame.parse(aspect, "1080p")
+    mb, mr = measures(fr)
+    box = tuple(float(v) for v in fr.box(True))
+    props = {"locator": {"n": "Lisbon", "e": {"t": "point", "lon": -9.1, "lat": 38.7}}}
+    inset = overlays.locator_rect(fr, box, props)
+    assert inset is not None and overlays.locator_rect(fr, box, {}) is None and overlays.locator_rect(fr, box, {**props, "word": "WOW"}) is None
+    for style in STYLES:
+        label = "Sandy beach in the Andaman Islands and a very long second part of the label"
+        lay = overlays.layout_lower_third(mb, mr, fr, True, label, "Goa", vs.PRESETS[style]["lower_third"], avoid=inset)
+        free = overlays.layout_lower_third(mb, mr, fr, True, label, "Goa", vs.PRESETS[style]["lower_third"])
+        assert free is not None
+        if lay is not None:
+            assert not overlays.text_fit.overlaps(lay["rect"], inset, gap=19.0), (aspect, style)
+            assert lay["rect"][2] - lay["rect"][0] <= free["rect"][2] - free["rect"][0] + 0.5
+        if aspect == "16:9":
+            assert lay is not None and lay["rect"] == free["rect"]    # landscape: the strap already ends before the corner, nothing changes

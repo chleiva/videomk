@@ -190,7 +190,7 @@ class Renderer:
                 rep = draw_framed(cv, draw[0], sc.get("props") or {}, max(0.0, lt), float(sc["duration"]), th, self.ctx, bg_t=bg_t, ambience=amb)
             self.fallbacks[str(sc.get("id", ""))] = dict(rep, type=sc["type"])
         if ov is not None:
-            overlays.paint_over(cv, ov, max(0.0, lt), float(sc["duration"]), th, self.ctx)
+            overlays.paint_over(cv, ov, max(0.0, lt), float(sc["duration"]), th, self.ctx, sc.get("props"))
         loc = (sc.get("props") or {}).get("locator")
         if loc and sc["type"] in ("image", "clip", "gallery") and not (sc.get("props") or {}).get("word"):   # R425 (maps v2): a small globe that says where the place of the narration is (a scene without the prop draws as before)
             from .scenes.elements import _locator
