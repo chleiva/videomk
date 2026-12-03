@@ -32,7 +32,7 @@ def reset():
 # ----------------------------------------------------------------------------- the mission anchor
 def test_the_anchor_is_the_numbered_mission_of_the_title_and_ignores_the_question_word():
     assert q9.anchor(TOPIC) == {"name": "Apollo 11", "prog": "apollo", "num": 11, "years": [1969]}
-    assert q9.anchor("The Silk Road: trade across Asia") == {} and q9.anchor("") == {}
+    assert q9.anchor("The Silk Road: trade across Asia") == {} and q9.anchor("") == {} and q9.anchor("Sputnik 1957: the first satellite") == {}   # (1957 is a year, not mission 195)
     assert q9.anchor("Apollo 13: the failure that became a triumph. April 1970, Apollo 13 and Apollo XIII.")["num"] == 13
     assert q9.anchor("Gemini 7 and Gemini 6 in December 1965")["name"] == "Gemini 7"
     assert q9.anchor("Soyuz 19 and Apollo 18 meet, July 1975") == {}   # two missions of two programmes equally often: a comparison, no anchor

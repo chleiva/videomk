@@ -1,5 +1,5 @@
 """R449: stills of the R448 Apollo 11 timeline rebuilt by the code of this branch (offline: invented pictures, no network, USD 0): the chapter header on the flow scene (drawn at the chapter's first scene, top right), a repaired
-scene (a title scene made a picture scene, its words and the notice as lower third), the gallery's notice, and the two lower thirds that were cut mid-phrase. Run: python backend/scripts/qa_defects_stills_r449.py [outdir]"""
+scene (a title scene made a picture scene, its words and the notice as lower third), and the two lower thirds that were cut mid-phrase. Run: python backend/scripts/qa_defects_stills_r449.py [outdir]"""
 import copy
 import json
 import os
@@ -41,9 +41,9 @@ def main(out: str = ".") -> None:
     for tag, off in (("after", False), ("before", True)):
         tl = build(off)
         r = Renderer(tl, image_loader=lambda k: picture(len(k) % 3), clip_loader=lambda k: None)
-        for sid, name in (("a43e9a04", "flow_chapter"), ("0bf1380a", "repaired_scene"), ("044e688c", "gallery"), ("6b7eb792", "lower_third_aldrin"), ("f8b1bca0", "lower_third_columbia")):
+        for sid, name in (("a43e9a04", "flow_chapter"), ("0bf1380a", "repaired_scene"), ("6b7eb792", "lower_third_aldrin"), ("f8b1bca0", "lower_third_columbia")):
             sc = next(s for s in tl["scenes"] if s["id"] == sid)
-            r.frame_at(sc["start"] + 1.8).save(os.path.join(out, f"{name}_{tag}.png"))
+            r.frame_at(sc["start"] + 1.8).resize((1280, 720)).save(os.path.join(out, f"{name}_{tag}.jpg"), "JPEG", quality=82)
             print(tag, name, sc["type"], round(sc["start"] + 1.8, 1))
 
 

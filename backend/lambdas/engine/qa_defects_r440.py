@@ -58,7 +58,7 @@ def _num(tok: str) -> Optional[int]:
 
 
 # Programmes and missions: a picture that names one the beat never names is another event ("Skylab" for a Saturn V launch). Gemini and STS need a number (the zodiac, a shuttle's abbreviation).
-_MISSION = re.compile(r"\b(apollo|soyuz|vostok|voskhod|artemis|skylab|salyut|sputnik|voyager|challenger|gemini|sts)\b[\s\-–]*(?:no\.?\s*)?(\d{1,3}|[ivxl]{1,5}(?![a-z]))?", re.I)
+_MISSION = re.compile(r"\b(apollo|soyuz|vostok|voskhod|artemis|skylab|salyut|sputnik|voyager|challenger|gemini|sts)\b[\s\-–]*(?:no\.?\s*)?(\d{1,3}(?!\d)|[ivxl]{1,5}(?![a-z]))?", re.I)   # (R449: "Sputnik 1957" is not mission 195)
 _NEEDS_NUMBER = frozenset({"gemini", "sts"})
 _NASA_FRAME = re.compile(r"\bas(\d{2})[\-_]\d", re.I)          # NASA frame ids of the Apollo years: AS11-40-5903 is Apollo 11
 _NASA_YEAR = re.compile(r"(?<![a-z0-9])[sS](\d{2})[\-_]\d{3,}")   # S73-25654: a Kennedy frame of 1973
