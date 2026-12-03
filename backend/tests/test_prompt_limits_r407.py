@@ -77,3 +77,10 @@ def test_a_10k_prompt_fits_the_video_record():
     from common import exec_input
     item = {"prompt": "é" * 10_000}
     assert len(json.dumps(item, ensure_ascii=False).encode()) < exec_input.REQUEST_BYTES
+
+
+def test_the_api_edge_does_not_keep_the_old_limit():
+    """The API Gateway request model rejected a prompt over 2,000 characters before any Lambda ran: it now holds only the hard ceiling of prompt_limits (the knob is the launcher's)."""
+    src = (LAMBDAS.parent / "backend_stack.py").read_text()
+    m = re.search(r'"prompt": apigw\.JsonSchema\(type=apigw\.JsonSchemaType\.STRING, min_length=10, max_length=(\d+)\)', src)
+    assert m and int(m.group(1)) == prompt_limits.MAX_ALLOWED
