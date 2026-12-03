@@ -61,8 +61,10 @@ class Stop(Exception):
 
 
 class Recorder:
-    def __init__(self, store: dict, gap: float = 1.5):
-        self.store, self.gap, self.last, self.stopped, self.asked, self.log = store, gap, 0.0, set(), 0, []
+    """`gap`: seconds between two requests to the same host (Wikipedia and Commons answer 429 to a faster pace from an unregistered client: `wiki_gap` for them)."""
+
+    def __init__(self, store: dict, gap: float = 1.5, wiki_gap: float = 5.0):
+        self.store, self.gap, self.wiki_gap, self.last, self.stopped, self.asked, self.log = store, gap, wiki_gap, {}, set(), 0, []
 
     def __call__(self, url: str, headers=None):
         k, host = key(url), urllib.parse.urlsplit(url).netloc
@@ -73,11 +75,12 @@ class Recorder:
             return rec["body"]
         if host in self.stopped:
             raise Stop(f"{host} stopped")
-        wait = self.gap - (time.monotonic() - self.last)
+        gap = self.wiki_gap if ("wikipedia" in host or "wikimedia" in host) else self.gap
+        wait = gap - (time.monotonic() - self.last.get(host, -1e9))
         if wait > 0:
             time.sleep(wait)
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", **(headers or {})})
-        self.last = time.monotonic()
+        self.last[host] = time.monotonic()
         self.asked += 1
         try:
             with urllib.request.urlopen(req, timeout=25) as r:

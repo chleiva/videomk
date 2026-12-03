@@ -41,6 +41,8 @@ def main(argv):
     topic = (str(plan.get("title") or "") + ". " + str(plan.get("description") or ""))[:400]
     ai_knobs.set(plan["ai"])
     store = web.load()
+    for k in [k for k, v in store.items() if v.get("status") == 429 or int(v.get("status") or 0) >= 500]:   # a rate limit is not an answer: asked again on a later run (a refusal, 403, is kept: it is what the host said)
+        del store[k]
     gap = float(next((a.split('=')[1] for a in argv if a.startswith('--gap=')), 1.5))
     rec = web.Recorder(store, gap=gap)
     stock.openverse_search = lambda *a, **k: []
