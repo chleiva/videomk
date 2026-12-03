@@ -47,7 +47,8 @@ public enum PhotoLimits {
 /// isolation as each one finishes (for progress).
 public func boundedMap<T: Sendable, R: Sendable>(_ items: [T], concurrency: Int, onEach: (Int, R) -> Void = { _, _ in }, isolation: isolated (any Actor)? = #isolation, _ op: @escaping @Sendable (Int, T) async -> R) async -> [R] {
     var results = [R?](repeating: nil, count: items.count)
-    await withTaskGroup(of: (Int, R).self) { group in
+    await withTaskGroup(of: (Int, R).self, isolation: isolation) { group in
+        _ = isolation   // a closure is isolated to the actor parameter only when it captures it: without this line the loop (and `onEach`) ran on a background thread (R434)
         var next = 0
         func launch() {
             guard next < items.count else { return }
