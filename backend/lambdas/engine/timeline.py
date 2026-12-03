@@ -300,6 +300,7 @@ def build_timeline(
         **({"pace": {"lead": LEAD_S, "tail": TAIL_S}} if (LEAD_S, TAIL_S) != (LEAD, TAIL) else {}),   # only when the silences were shortened to keep the length (engine/length.py)
         **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),
+        **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
     }
 
@@ -381,6 +382,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
             **({"cs": timeline["card_style"], "csv": card_style.VERSION} if timeline.get("card_style") and any(x.get("type") == "icons" for x in scenes[lo:hi]) else {}),   # R376: only a chunk that draws cards depends on their style
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
+            **({"tc": 1} if timeline.get("text_contrast") else {}),   # R432: text over pictures gets the contrast guarantee (only when on: every other chunk hash is unchanged)
             **({"mi": 1} if timeline.get("media_invariant") else {}),   # R424: a render with the invariant never draws a placeholder card (written only when on: every other chunk hash is unchanged)
             **({"cl": "v2", "clv": CARTOON_V2_VERSION, "plat": (timeline.get("frame") or {}).get("platform")} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched
             **({"dynv": _dyn_version(), "dyn": timeline.get("dyn"), "t0": round(float(scenes[lo]["start"]), 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: a dynamic chunk depends on the beat grid and on where it sits in the video (its beats and grain are global)
@@ -416,6 +418,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         **({"cartoon_media_layout": timeline["cartoon_media_layout"]} if timeline.get("cartoon_media_layout") else {}),
         **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
         **({"media_invariant": True} if timeline.get("media_invariant") else {}),   # R424
+        **({"text_contrast": True} if timeline.get("text_contrast") else {}),   # R432
         **({"sketch_style": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),   # R376: the chunk renderer never received it (R366's neon | night cards only showed in whole-timeline renders); the chunk hash already carries `sk`
         **({"card_style": timeline["card_style"]} if timeline.get("card_style") else {}),   # R376: how the cards of an `icons` scene are illustrated
         **({"motion_style": "dynamic", "dyn": timeline.get("dyn"), "t0": round(base, 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: the beat grid and this chunk's place in the video (frames are a function of global time)

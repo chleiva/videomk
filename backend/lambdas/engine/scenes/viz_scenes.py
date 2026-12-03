@@ -487,28 +487,42 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     cy = min(max(cy, vh / 2), sh - vh / 2)
     img = _fill(src, tw, tht, _box(cx, cy, vw, vh, sw, sh), cv.ss)
     cv.im.paste(img)
+    view = None
+    if getattr(ctx, "text_contrast", False) and props.get("word"):   # R432: the picture at the middle of its camera move, small: where the big word is calmest is decided on it (the same whole scene long)
+        from .. import text_contrast as tcn
+        mz = lerp(1.0, 1.14, 0.5) if motion != "out" else lerp(1.14, 1.0, 0.5)
+        mvw, mvh = tw / (base * mz), tht / (base * mz)
+        mcx, mcy = min(max((sw / 2 if fr.landscape else focus_point(src)[0] * sw), mvw / 2), sw - mvw / 2), min(max((sh / 2 if fr.landscape else focus_point(src)[1] * sh), mvh / 2), sh - mvh / 2)
+        view = tcn.mid_view(src, _box(mcx, mcy, mvw, mvh, sw, sh))
     # bottom scrim so captions stay legible over any photo
     scrim = _scrim(tw, tht, fr)
     cv.im.paste(Image.new("RGB", scrim.size, (0, 0, 0)), (0, tht - scrim.height), scrim)
     credit = str(props.get("credit", "")).strip()
     if credit:
         a = ease_out_cubic(progress(lt, 0.4, 0.6))
-        _credit_line(cv, cv.W - 40, _credit_y(fr), credit, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0))
-    _draw_word(cv, props, lt, dur, ctx)
+        _credit_line(cv, cv.W - 40, _credit_y(fr), credit, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0), ctx)
+    _draw_word(cv, props, lt, dur, ctx, view=view)
 
 
 def _credit_y(fr) -> float:
     return fr.credit_y
 
 
-def _credit_line(cv: Canvas, x: float, y: float, text: str, size: float, fill, anchor: str, max_w: float) -> None:
-    """A credit line (clip, photo): shrunk, then cut with an ellipsis, to fit `max_w` (engine/text_fit.py): never wider than its box, never past the frame."""
+def _credit_line(cv: Canvas, x: float, y: float, text: str, size: float, fill, anchor: str, max_w: float, ctx: Optional[SceneCtx] = None, peak: float = 0.7) -> None:
+    """A credit line (clip, photo): shrunk, then cut with an ellipsis, to fit `max_w` (engine/text_fit.py): never wider than its box, never past the frame.
+    R432: with `ctx.text_contrast` the picture under it is first made to carry it (engine/text_contrast.py: a soft scrim, a frosted blur where the picture is busy); `peak` is the alpha of its ink at rest."""
     from .. import text_fit
     s, shown, _ = text_fit.fit_line(lambda t, z: cv.measure(t, "regular", z), text, max_w=max_w, size=size, min_size=16.0, where="credit")
+    if ctx is not None and getattr(ctx, "text_contrast", False) and shown.strip():
+        from .. import text_contrast as tcn
+        strength = min(1.0, (int(fill[3]) / 255.0) / peak) if len(fill) == 4 else 1.0
+        if strength > 0.01:
+            l, t, r, b = cv.font("regular", s).getbbox(shown, anchor=anchor)
+            tcn.treat_canvas(cv, [(x + l / cv.ss, y + t / cv.ss, x + r / cv.ss, y + b / cv.ss)], s, False, strength, ink_alpha=peak)
     cv.text(x, y, shown, "regular", s, fill, anchor=anchor)
 
 
-def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Optional[SceneCtx] = None, over: Optional[Tuple[float, float, float]] = None) -> None:
+def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Optional[SceneCtx] = None, over: Optional[Tuple[float, float, float]] = None, view: Optional[Image.Image] = None) -> None:
     """One big word over a picture (a silent beat's punchline): fades in, holds, fades out, with a soft shadow so it reads on any photograph."""
     word = str(props.get("word") or "").strip()
     if not word:
@@ -533,6 +547,13 @@ def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Op
     size = res.size
     d = hm.dy(rise, size)
     top = base_y - res.height / 2.0
+    if ctx is not None and getattr(ctx, "text_contrast", False):   # R432 (engine/text_contrast.py): the word is readable over ANY picture: first the calmest place (a still picture only), then a soft scrim and a frosted blur under it
+        from .. import text_contrast as tcn
+        if view is not None and fr is not None and over is None:
+            own = bool(props.get("photo") or props.get("user") or props.get("user_clip"))
+            base_y = tcn.choose_y(view, fr, tuple(float(v) for v in ctx.box), cx, base_y, res.width, res.height, tcn.avoid_rects(cv, fr, ctx.captions, props), own)
+            top = base_y - res.height / 2.0
+        tcn.treat_canvas(cv, tcn.line_rects(cv, res.lines, "bold", size, cx, [top + (k + 0.5) * res.line_h for k in range(len(res.lines))]), size, True, a)
     for k, line in enumerate(res.lines):
         y = top + (k + 0.5) * res.line_h
         cv.text(cx + 4, y + 7, line, "bold", size, (0, 0, 0, int(140 * a)), anchor="mm", dy=d)
@@ -614,7 +635,7 @@ def draw_gallery(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: T
     shown = credits[cur_k] if credits and cur_k < len(credits) else ""
     if shown.strip():
         a = ease_out_cubic(progress(t - bounds[cur_k], 0.15, 0.5))
-        _credit_line(cv, cv.W - 40, _credit_y(fr), shown, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0))
+        _credit_line(cv, cv.W - 40, _credit_y(fr), shown, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0), ctx)
     _draw_word(cv, props, lt, dur, ctx)
 
 
@@ -770,7 +791,7 @@ def draw_clip(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Them
     credit = str(props.get("credit", "")).strip()
     if credit:
         a = ease_out_cubic(progress(lt, 0.4, 0.6))
-        _credit_line(cv, cv.W - 40, _credit_y(fr), credit, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0))
+        _credit_line(cv, cv.W - 40, _credit_y(fr), credit, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0), ctx)
     _draw_word(cv, props, lt, dur, ctx)
 
 

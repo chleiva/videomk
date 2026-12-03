@@ -28,6 +28,9 @@ R424 (docs/MEDIA_INVARIANT_R424.md) rides on the same road, read by the timeline
 R426 (docs/STYLE_ROW_R426.md) rides on the same road, read by the plan step (engine/visual_style.py `for_request`) and stored in the plan as `visual_style`:
     visual_style_on                the visual style of the video (Style row): overlays on pictures and text scenes, planner line; off = today's look
 
+R432 (docs/TEXT_CONTRAST_R432.md) rides on the same road, read by the timeline step (engine/timeline.py, written into the timeline as `text_contrast`):
+    text_contrast_on               text drawn over a picture (big word, credit line, dynamic pop word and captions) gets a contrast guarantee: a soft local scrim, a frosted blur where the picture is busy, the big word in the calmest third
+
 R425 (docs/VISUAL_QUALITY_R423.md, slice S3) rides on the same road:
     maps_v2_on                     maps v2: `map` on the menu of short-form videos, caps of 5 (long) and 2 (short) map scenes, the place-noun pass (engine/place_nouns.py) that adds a map scene or a locator inset, and the map element's v2 look
 
@@ -41,6 +44,7 @@ from typing import Any, Dict, Optional
 BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sheets", "ai_parallel_props", "ai_parallel_prep", "ai_parallel_finish", "ai_sentence_trim",
         "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video", "media_invariant_on", "text_backdrops_on", "maps_v2_on", "visual_style_on")
 BOOL += ("sourcing_v2_on", "sourcing_allow_by_sa")   # R427 (a separate statement: no overlap with the other slices' lines)
+BOOL += ("text_contrast_on",)   # R432 (a separate statement, same reason)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),

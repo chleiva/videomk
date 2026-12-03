@@ -458,11 +458,15 @@ class DynRender:
         d = ImageDraw.Draw(img, "RGBA")
         credit = str(p.get("credit", "")).strip()
         if credit:
-            a = int(255 * 0.7 * K.ease_out_cubic((lt - 0.4) / 0.6))
+            k_in = K.ease_out_cubic((lt - 0.4) / 0.6)
+            a = int(255 * 0.7 * k_in)
             size = max(10, int(round((22 if r.frame.landscape else 26) * S)))
             f = load_font("regular", size)
             txt = credit[:90]
             x1 = W - 40 * S
+            if getattr(r.ctx, "text_contrast", False):   # R432 (engine/text_contrast.py): the credit line is readable over any picture (a soft scrim, a frosted blur where the picture is busy)
+                from . import text_contrast as tcn
+                tcn.treat(img, [d.textbbox((x1, r.frame.credit_y * S), txt, font=f, anchor="ra", stroke_width=max(1, size // 14))], S, size / S, False, k_in, ink_alpha=0.7)
             d.text((x1, r.frame.credit_y * S), txt, font=f, fill=(255, 255, 255, a), anchor="ra", stroke_width=max(1, size // 14), stroke_fill=(0, 0, 0, int(a * 0.6)))
         word = str(p.get("word") or "").strip()
         if word and latin(word):
@@ -494,10 +498,14 @@ class DynRender:
         ImageDraw.Draw(layer).text((4 - bb[0], 4 - bb[1]), text, font=f, fill=(255, 255, 255, 255), stroke_width=stroke, stroke_fill=INK + (255,))
         sc = max(0.05, K.spring(since, 0.45, 3.0))
         fade = K.clamp01(until / 0.35)
+        lw0, lh0 = layer.size
         layer = layer.resize((max(1, int(layer.width * sc)), max(1, int(layer.height * sc))), Image.BILINEAR)
         if fade < 1.0:
             layer.putalpha(layer.getchannel("A").point(lambda v: int(v * fade)))
         cx, cy = (x0 + x1) / 2, y0 + (y1 - y0) * 0.5
+        if getattr(r.ctx, "text_contrast", False):   # R432: the pop word is readable over any picture; the scrim is the settled size of the word and grows in with the pop
+            from . import text_contrast as tcn
+            tcn.treat(img, [(cx - lw0 / 2 + 4, cy - lh0 / 2 + 4, cx + lw0 / 2 - 4, cy + lh0 / 2 - 4)], S, size / S, True, min(1.0, sc) * fade)
         img.paste(layer, (int(cx - layer.width / 2), int(cy - layer.height / 2)), layer)
 
     def calendar(self, img: Image.Image, date: str, since: float) -> None:
@@ -584,6 +592,10 @@ class DynRender:
         out = pop_caption_layer(c, lt - (c["t0"] - 0.04), r.frame, S, emphatic=key_index(c["tokens"]) != len(c["tokens"]) - 1 or len(c["tokens"]) == 1)
         if out is not None:
             layer, pos = out
+            if getattr(r.ctx, "text_contrast", False):   # R432: the pop caption is readable over any picture (fades in with the pop)
+                from . import text_contrast as tcn
+                tcn.treat(img, [(pos[0] + layer.width * 0.04, pos[1] + layer.height * 0.04, pos[0] + layer.width * 0.96, pos[1] + layer.height * 0.96)], S,
+                          float(r.frame.caption["size"]) * CAPTION_SCALE, True, min(1.0, max(0.0, (lt - (c["t0"] - 0.04)) / 0.12)))
             img.paste(layer, pos, layer)
         return img
 
