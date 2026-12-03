@@ -120,7 +120,7 @@ def index(out, tmp_roots, measures, ship_scenes, lip_scenes, before_root):
     h.append("<h2>Lip colour candidates for the contrast face <small>(Amara)</small></h2>")
     h.append("<p>One rule, four hues. Each lip is the lightness closest to the skin that stands at least 26 CIELAB units and 2.2:1 (WCAG luminance) off the skin, at a real chroma (C* 44 to 50, floor 30). "
              "The darker lip line, the dark rims above and under the lips, the cupid's bow and a same-hue highlight carry the rest of the legibility. Row 0 is the R436b lip the owner called too white.</p>")
-    h.append("<div class='card'><table><tr><th>candidate</th><th>lip</th><th>L*</th><th>C*</th><th>h</th><th>dE vs skin</th><th>ratio</th><th>lip line dE</th><th>rendered lip dE @60/120/400</th><th>rendered ratio @60</th></tr>")
+    h.append("<div class='card'><table><tr><th>candidate</th><th>lip</th><th>L*</th><th>C*</th><th>h</th><th>dE vs skin</th><th>ratio</th><th>lip line dE</th><th>rendered mouth dE @60/120/400</th><th>rendered mouth ratio @60</th></tr>")
     for k in ["r436b"] + CAND:
         row = measures[k]
         lip = row["lip"]
@@ -129,8 +129,8 @@ def index(out, tmp_roots, measures, ship_scenes, lip_scenes, before_root):
         r60, r120, r400 = (row["m"][s]["closed"] for s in ("60", "120", "400"))
         name = "0 R436b (too white)" if k == "r436b" else LABEL[k] + (" (default)" if k == chosen else "")
         h.append(f"<tr><td{pick}>{html.escape(name)}</td><td><span class='sw' style='background:{lip}'></span> {lip}</td><td>{L:.1f}</td><td>{C:.1f}</td><td>{hh:.0f}</td><td>{gen.delta_e(lip, skin):.1f}</td><td>{gen.lum_ratio(lip, skin):.2f}</td>"
-                 f"<td>{gen.delta_e(row['part'], lip):.1f}</td><td>{r60['lip_de']:.1f} / {r120['lip_de']:.1f} / {r400['lip_de']:.1f}</td><td>{r60['lip_ratio']:.2f}</td></tr>")
-    h.append("</table><p>Skin #7a4a35 (L* 36.5, C* 27.7). Rendered values: the outer ring of the closed mouth, composited on the flat skin colour (resvg).</p></div>")
+                 f"<td>{gen.delta_e(row['part'], lip):.1f}</td><td>{r60['feature_de']:.1f} / {r120['feature_de']:.1f} / {r400['feature_de']:.1f}</td><td>{r60['feature_ratio']:.2f}</td></tr>")
+    h.append("</table><p>Skin #7a4a35 (L* 36.5, C* 27.7). Rendered values: the strongest contrast reached by a third of a mouth width of pixels of the closed mouth (lips, lip line, rim), composited on the flat skin colour (resvg).</p></div>")
     for k in ["r436b"] + CAND:
         title = "0 R436b (too white)" if k == "r436b" else LABEL[k] + (" (default)" if k == chosen else "")
         h.append(f"<h3>{html.escape(title)}</h3><div class='card'><img src='lips_{k}.png' alt='{k}'></div>")
