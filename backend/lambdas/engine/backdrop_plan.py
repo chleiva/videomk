@@ -71,7 +71,7 @@ def _nearest(i: int, pool: Dict[int, str], chapters: List[int], used_chapter_onl
     return best
 
 
-MAX_USES = 2          # R430: one picture backs at most this many scenes of a video (1 when the video has fewer than 3 pictures of its own: with one picture it would be every backdrop, a blur and unblur of the same photo)
+MAX_USES = 2          # R430: one picture backs at most this many scenes of a video (1 when the video has 2 pictures of its own, none when it has 1: with one picture it would be every backdrop, a blur and unblur of the same photo)
 SHARP_GAP = 2         # R430: a picture is not blurred under a scene next to the scene that shows it sharp (and never right after its own previous use)
 
 
@@ -102,8 +102,7 @@ def _palette_of(plan: Dict[str, Any]) -> Optional[str]:
 
 def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool, loops: Optional[Sequence[Any]] = None, spread: bool = False) -> Dict[str, Any]:
     """Write `props.backdrop` on every scene that needs one; -> {"assigned": n, "tiers": {kind: n}}. Scenes are changed in place (their props dict is replaced, never mutated in place).
-    With `spread` (the knob `sourcing_v2_on`, passed by engine/timeline.py) the REUSE POLICY of R430 applies (docs/SILKROAD_FINDINGS_R430.md): a picture backs at most MAX_USES scenes (1 when the video has under 3
-    pictures), never two scenes in a row, never a scene next to the one that shows it sharp, and never when it is a diagram, a map or an illustration; when no spare picture is left the shipped
+    With `spread` (the knob `sourcing_v2_on`, passed by engine/timeline.py) the REUSE POLICY of R430 applies (docs/SILKROAD_FINDINGS_R430.md): a picture backs at most MAX_USES scenes (1 when the video has 2 pictures, none with 1), never two scenes in a row, never a scene next to the one that shows it sharp, and never when it is a diagram, a map or an illustration; when no spare picture is left the shipped
     loop or the procedural background (in the palette of the video's own background) is used. Without it: the nearest picture, as before."""
     tiers: Dict[str, int] = {}
     if not applies(plan):
@@ -120,7 +119,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
 
         loop = bg_loops.pick(list(loops), mood=mood, palette=pal, mode="dark")
     sharp = _sharp_scenes(scenes) if policy else {}
-    cap = MAX_USES if len(set(photos.values()) | set(clips.values())) >= 3 else 1
+    n_pictures = len(set(photos.values()) | set(clips.values()))
+    cap = MAX_USES if n_pictures >= 3 else (1 if n_pictures == 2 else 0)
     uses: Dict[str, int] = {}
     prev_asset: Optional[str] = None     # the picture behind the previous scene that got a backdrop (and the scene index it was at)
     prev_i = -10

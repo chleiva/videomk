@@ -34,6 +34,12 @@ R425 (docs/VISUAL_QUALITY_R423.md, slice S3) rides on the same road:
 R427 (docs/SOURCING_V2_R427.md) rides on the same road, read by the beat step (engine/stock.py):
     sourcing_v2_on                 picture sourcing waterfall: Wikipedia/Commons by named entity, Openverse relaxed with query variants, then the other stock sources
     sourcing_allow_by_sa           also CC BY-SA pictures (OFF everywhere pending counsel; only read with sourcing_v2_on)
+
+R430 (docs/SILKROAD_FINDINGS_R430.md) adds no knob; it rides on the existing ones:
+    sourcing_v2_on                 also: the backdrop reuse policy (engine/backdrop_plan.py), the reviewer's place/period/photograph-over-diagram rules and second choices (engine/stock.py), the name ladder
+                                   (engine/query_rewrite.py, engine/wiki_media.py), 7 s beats and the density note of the visual-topic prompt (engine/plan.py, engine/v3/prompts/genres.py)
+    maps_v2_on                     also: the gazetteer of places of history and the tolerant pins of a v2 map (engine/scenes/elements/_resolve.py, maps.py)
+    media_invariant_on             also: the timeline and flow checks of a finished plan (engine/scene_checks_r430.py)
 """
 import threading
 from typing import Any, Dict, Optional
