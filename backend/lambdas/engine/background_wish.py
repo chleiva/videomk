@@ -36,6 +36,9 @@ WISH_WORDS: Dict[str, Tuple[str, ...]] = {
 def request_wish(prompt: Any) -> Optional[Dict[str, Any]]:
     """What the request text says about the background, or None when it says nothing: {"kind": "none"} (no moving background), {"kind": "animated"} (a moving one,
     whichever), {"kind": "loop"} (a 3D one), each with an optional "look" (brand, ember, aurora, light) when a colour or mood word sits right at the word background."""
+    from common import creative_brief   # slice 2 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_on`): colour and motion are two fields, so "plain white background" is a STILL background
+    if creative_brief.enabled():           # that is light, never a 3D loop. A colour alone is {"kind": "colour"}: the theme follows it, the motion is chosen as if nothing was asked
+        return creative_brief.background_wish(prompt)
     text = " ".join(str(prompt or "").split())
     if not text or not re.search(_BG, text, re.I):
         return None

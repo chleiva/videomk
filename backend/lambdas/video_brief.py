@@ -193,6 +193,11 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     held = ai_consent.refusal(user_id, loc)   # R351: the request text goes to an AI model here: the AI data consent is enforced on this path too (knob `ai_consent_required`, off by default; the apps ask before Create)
     if held:
         return held
+    try:   # slice 2 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_on`): the look note before Create comes from the same reading of the words as the video (a note can no longer contradict it)
+        from common import creative_brief, plans
+        creative_brief.use(plans.config().get(creative_brief.KNOB) is True)
+    except Exception:   # noqa: BLE001 - the knob can never stop a review
+        logger.exception("CREATIVE_BRIEF_KNOB_FAILED")
     try:
         body = _body(event)
         prompt = intake.clean_prompt(body.get("prompt"))

@@ -89,9 +89,13 @@ def wishes(prompt: Any) -> List[str]:
     """The look wishes written in the request, in a fixed order: any of 'real', 'whiteboard', 'cartoon', 'characters'."""
     text = " ".join(str(prompt or "").split())
     out = []
+    from common import creative_brief   # slice 2 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_on`): ONE reading of the whiteboard wish for every stage, refusals understood ("no whiteboard please")
+    brief_on = creative_brief.enabled()
+    if brief_on:
+        text = creative_brief.own_words(text)   # the creator's own words (an attached document asks for nothing)
     if _REAL_RE.search(text):
         out.append("real")
-    if _WHITEBOARD_RE.search(text) and "real" not in out:
+    if (creative_brief.whiteboard_stance(text) == "want" if brief_on else _WHITEBOARD_RE.search(text)) and "real" not in out:
         out.append("whiteboard")
     if _CARTOON_RE.search(text) and "real" not in out:
         out.append("cartoon")

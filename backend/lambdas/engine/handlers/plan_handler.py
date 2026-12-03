@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import ai_knobs, drawing_misses, exec_input, prompt_limits, prompt_tap, treatment_switch
+from common import creative_brief   # slice 2 of docs/AI_FLOW_REDESIGN.md: the Creative Brief, knob `creative_brief_on`
 from common import delivery   # slice 1 of docs/AI_FLOW_REDESIGN.md: the delivery record (asked, delivered, why), knob `delivery_record_on`
 from common.secrets import get_secret_param
 
@@ -193,13 +194,26 @@ def _v3_attributes(research: Dict[str, Any], steps: Optional[Dict[str, float]] =
         return {}
 
 
-def _delivery_record(event: Dict[str, Any], plan: Dict[str, Any], result: Dict[str, Any], info: Dict[str, Any]) -> Optional[list]:
+def _creative_brief(event: Dict[str, Any], own_prompt: str, full_prompt: str) -> Optional[Dict[str, Any]]:
+    """Slice 2 of docs/AI_FLOW_REDESIGN.md: the resolved Creative Brief of this request (common/creative_brief.py), or None while the knob `creative_brief_on` is off. The plan
+    step's longer text (the request plus an attached document) is bound to the creator's own words, so every reader of this run answers from the one reading. Never fails a plan."""
+    creative_brief.use(None)   # this run's `ai` knobs decide (a warm function never keeps another request's answer)
+    if not creative_brief.enabled():
+        return None
+    try:
+        return creative_brief.for_event(event, own_prompt, full_prompt)
+    except Exception:   # noqa: BLE001
+        logger.exception("CREATIVE_BRIEF_FAILED")
+        return None
+
+
+def _delivery_record(event: Dict[str, Any], plan: Dict[str, Any], result: Dict[str, Any], info: Dict[str, Any], cbrief: Optional[Dict[str, Any]] = None) -> Optional[list]:
     """Slice 1 of docs/AI_FLOW_REDESIGN.md: the delivery record of this plan (common/delivery.py), or None while the knob `delivery_record_on` is off. Information only: any
     trouble leaves the video without a record, never without a plan."""
     if not ai_knobs.on(delivery.KNOB):
         return None
     try:
-        return delivery.build(event=event, plan=plan, warnings=result.get("warnings"), info=info) or None
+        return delivery.build(event=event, plan=plan, warnings=result.get("warnings"), info=info, brief_entries=creative_brief.delivery_entries(cbrief, plan) if cbrief else None) or None
     except Exception:   # noqa: BLE001
         logger.exception("DELIVERY_RECORD_FAILED")
         return None
@@ -459,6 +473,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         event = exec_input.hydrate(event, get_video_item(video_id))
     user_id = str(event.get("user_id", ""))
     prompt = str(event.get("prompt", ""))[:prompt_limits.MAX_ALLOWED]   # R407: whole (the launcher enforced the server knob); only a hard backstop here
+    own_prompt = prompt   # the creator's own words: what the Creative Brief reads (an attached document asks for nothing)
     prompt = attach_documents(prompt, event, user_id)   # R408: an attached text document, fenced, after the person's own words
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
@@ -478,6 +493,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     from common import edit_intent
     if edit_intent.is_recording(event):   # R314: the request keeps the person's recording as the video (the route Create stored in `edit_route`): an edit decision list, not a script
         return _recording_result(event, video_id, user_id, prompt, base)
+    cbrief = _creative_brief(event, own_prompt, prompt)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the request's wishes read ONCE and resolved with the form by code (None: the knob `creative_brief_on` is off, everything as before)
+    if cbrief:
+        event = creative_brief.apply(event, cbrief)   # a sure "no music" / "no captions" in words takes the path of the typed switches below (`music: off`, `captions: false`)
     spent: Dict[str, float] = {}   # what was spent, by what it paid for (costs.PARTS)
     tokens: Dict[str, int] = {}    # prompt-cache tokens read and written by the script calls
 
@@ -743,7 +761,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         plan["story_ids"] = curate.story_ids(story)   # the story the planner was given, as ids only (a check judges it from here)
         if story.get("moments_bound"):
             plan["story_ids"]["moments_bound"] = story["moments_bound"]   # R256: how many moments the story had to lose for the length (counts only)
-    record = _delivery_record(event, plan, result, r)   # slice 1: what was asked, what was delivered and why, from what this step already did (None: the knob is off, or nothing to say)
+    if cbrief:
+        plan["creative_brief"] = cbrief   # kept with the plan: what the creator asked, field by field, with its source and evidence (a later version or edit knows what was theirs)
+    record = _delivery_record(event, plan, result, r, cbrief)   # slice 1: what was asked, what was delivered and why, from what this step already did (None: the knob is off, or nothing to say)
     if record:
         plan["delivery"] = record   # kept with the plan (edits copy the plan) and, compact, on the video row for the API
     key = awsio.prefix(video_id) + "plan_r1.json"

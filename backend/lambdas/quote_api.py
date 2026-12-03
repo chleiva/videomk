@@ -392,6 +392,7 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     except ValueError as e:
         return json_response(400, {"message": str(e)})
     cfg = plans.config()
+    sl.creative_brief.use(cfg.get(sl.creative_brief.KNOB) is True)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the quote reads the words exactly as Create will (the price class must agree)
     doc_resolved, bad_doc = sl.resolve_documents(user, options, str(body.get("prompt") or ""), loc)   # R408: the SAME function Create calls: a deck becomes options["deck"], a reference stays in options["documents"]
     if bad_doc:
         return bad_doc

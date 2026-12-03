@@ -48,6 +48,13 @@ def wish(option: Any, prompt: str) -> str:
     if option in ("cartoon", "real"):
         return "no"
     text = prompt or ""
+    from common import creative_brief   # slice 2 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_on`): the same reading as common/looks.wishes, so the two can never disagree again
+    if creative_brief.enabled():
+        text = creative_brief.own_words(text)
+        stance = creative_brief.whiteboard_stance(text)
+        if stance == "refuse" or _NOT_RE.search(text):
+            return "no"
+        return STYLE if stance == "want" else "auto"
     if _NOT_RE.search(text):
         return "no"
     return STYLE if _WISH_RE.search(text) else "auto"

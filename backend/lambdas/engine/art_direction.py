@@ -251,6 +251,9 @@ def _without_held(cands: List[str], options: Dict[str, Any]) -> List[str]:
 def _honouring_choices(cands: List[str], options: Dict[str, Any], prompt: str) -> List[str]:
     """R197 (docs/LOOK_AWARE_OPTIONS_DESIGN.md 2b, 3): under Auto a chosen Colors or a moving/3D Background only allows the looks that can show it, so the choice is never
     dropped: Colors -> no whiteboard (it is always on paper); a moving or 3D background -> footage only. 'Still background' and no choice exclude nothing. No model call."""
+    from common import creative_brief
+    if creative_brief.enabled() and creative_brief.refuses(prompt, "board_scenes"):   # slice 2 of docs/AI_FLOW_REDESIGN.md: "no whiteboard please" is a refusal: Auto does not offer the look
+        cands = [c for c in cands if c != "whiteboard"]
     wish = background.request_wish(prompt) if background.enabled() else None
     if wish and wish.get("kind") in ("loop", "animated"):
         return ["footage"]

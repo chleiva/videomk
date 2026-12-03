@@ -25,6 +25,7 @@ import understand_media   # R251: the long library videos are understood (a dige
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
 from common import prompt_limits
+from common import creative_brief   # slice 2 of docs/AI_FLOW_REDESIGN.md: the Creative Brief (common/creative_brief.py), knob `creative_brief_on`
 from common import documents   # R408: attached documents (role, mode, price, planner text): common/documents.py
 from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, motion_style, style_choice, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
@@ -993,6 +994,7 @@ def handler(event: Dict[str, Any], context: Any):
     # R248: what the price may depend on, read BEFORE the library videos and clips are turned into clip ids. v1 (default) charges by length alone: no read, nothing changes for a released app. v2 reads the
     # person's own library items and clip records (16 at a time) to know their durations; the token the quote gave is checked at the charge below.
     pcfg = plans.config()
+    creative_brief.use(pcfg.get(creative_brief.KNOB) is True)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the look note, the price class and the first-video look read the request's words through the brief's one reading (off: the old readers)
     doc_resolved, bad_doc = resolve_documents(user_id, options, prompt, loc)   # R408: a deck becomes options["deck"], a reference stays in options["documents"]; nothing is charged for any refusal
     if bad_doc:
         return bad_doc

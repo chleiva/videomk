@@ -83,6 +83,7 @@ BOOL += ("sfx_library_on",)   # R428 (a statement of its own)
 BOOL += ("presenter_backdrops_on",)   # R437 (a statement of its own)
 BOOL += ("scene_i18n_on",)   # R447 (a statement of its own)
 BOOL += ("grounding_all_beats_on",)   # R461 (a statement of its own)
+BOOL += ("creative_brief_on",)   # slice 2 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the Creative Brief (common/creative_brief.py)
 BOOL += ("delivery_record_on",)   # slice 1 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the plan step builds and stores the delivery record (common/delivery.py)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.

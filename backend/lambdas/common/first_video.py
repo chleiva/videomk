@@ -228,6 +228,12 @@ def _experimental_looks() -> List[str]:
     return experimental.looks()
 
 
+def _refuses_first_look(prompt: str) -> bool:
+    """Slice 2 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_on`; False without it): the words refuse hand-drawn boards ("no whiteboard please"), so the first video is not given that look."""
+    from common import creative_brief
+    return creative_brief.enabled() and creative_brief.refuses(prompt, "board_scenes")
+
+
 def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, followup: Optional[Dict[str, Any]] = None, query: Any = None) -> Optional[Dict[str, Any]]:
     """The one hook in the launcher. Returns None (nothing changes) or the decision {"kind": "first" | "second", "starter": id | None}, having settled `options` in place:
     the length (30 s unless the person chose one), the sketch look (unless the person or the words ask for another look), no web research, and the stamps `first_video` / `fv_followup`.
@@ -249,7 +255,7 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
         kind = "first"
         if options.get("target_minutes") is None:
             options["target_minutes"] = FIRST_MINUTES
-        if "style" not in options and "look" not in options and not looks.wishes(prompt) and looks.flags().get("whiteboard") and FIRST_LOOK not in _experimental_looks():   # R278: the product never picks an experimental look for the person
+        if "style" not in options and "look" not in options and not looks.wishes(prompt) and not _refuses_first_look(prompt) and looks.flags().get("whiteboard") and FIRST_LOOK not in _experimental_looks():   # R278: the product never picks an experimental look for the person
             options["style"] = FIRST_LOOK
     options["no_web_research"] = True
     return {"kind": kind, "starter": starter_for_prompt(prompt), "first_budget": kind == "first" or options.get("fv_first_budget") is True}

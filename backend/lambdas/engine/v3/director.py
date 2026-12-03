@@ -26,7 +26,7 @@ import os
 from .. import (art_direction, background, board_scenes, media_plan, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
                 voices, whiteboard_policy)
 from .. import language as lang_mod
-from common import ai_knobs
+from common import ai_knobs, creative_brief
 from common.delivery import note as _note   # slice 1 of docs/AI_FLOW_REDESIGN.md: typed codes on the plan step's notes
 from ..netsafe import quality_fixes
 from . import checkpoint as checkpoint_mod, hooks, prompts, stages
@@ -252,6 +252,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     # R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md): a general video may have hand-drawn board scenes. The decision is data (the knob, the look, the length, no own media): the planner then reads
     # one more line in its scene menu, and the whiteboard policy of this video lets `whiteboard` scenes through without making it a whiteboard video (no paper theme, no board for every beat).
     boards_ok = board_scenes.offered(look=direction.look, minutes=minutes, own=own, deck=bool((options or {}).get("deck")) or "deck-explainer" in skill_ids, speakers=bool(poly is not None and poly.speakers), mix=direction.mix)   # R359: a MIX (sketch with real ingredients) offers the board whatever the knob says, with the person's own media too
+    if boards_ok and creative_brief.enabled() and creative_brief.refuses(prompt, "board_scenes"):   # slice 2 of docs/AI_FLOW_REDESIGN.md: the words refuse hand-drawn boards: none is offered
+        boards_ok = False
     if boards_ok:
         wpolicy = whiteboard_policy.Policy(False, wpolicy.reason, flag=wpolicy.flag, aspect=wpolicy.aspect, scenes=True)
     if wpolicy.allowed or boards_ok:
@@ -371,9 +373,11 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     together = ai_knobs.on("ai_parallel_finish")   # R308 (F7): the background and music choices and the caller's last step run at the same time, at the end
     late_background: Optional[Callable[[], Dict[str, Any]]] = None
     bg_wish = None if photos or wpolicy.allowed else background.request_wish(prompt)
-    if bg_wish and background.enabled() and theme not in ("midnight", "paper", "sunrise") and background.wish_theme(bg_wish):
-        plan["theme"] = background.wish_theme(bg_wish)
-    if background.enabled() and not photos and not wpolicy.allowed and (bg_wish or {}).get("kind") != "none" and (bg_wish or not background.data_heavy(plan)):
+    bg_theme = (background.wish_theme(bg_wish) or creative_brief.background_theme(bg_wish)) if bg_wish else None   # (slice 2, knob `creative_brief_on`: the wish may carry the brief's own colour, e.g. dark; without the knob it never does)
+    if bg_wish and background.enabled() and theme not in ("midnight", "paper", "sunrise") and bg_theme:
+        plan["theme"] = bg_theme
+    bg_motion_asked = bool(bg_wish) and bg_wish.get("kind") != "colour"   # slice 2: a colour alone asks for no moving background (the kind `colour` exists only with the knob `creative_brief_on`)
+    if background.enabled() and not photos and not wpolicy.allowed and (bg_wish or {}).get("kind") != "none" and (bg_motion_asked or not background.data_heavy(plan)):
         bg_menu = None
         if background.loops_enabled():
             from .. import bg_loops
@@ -385,7 +389,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         else:
             plan["background"] = hooks.background_choice(prompt, plan, calls.role("background", "background", 300), bg_menu, bg_wish)
             info["background"] = {k: plan["background"][k] for k in ("style", "palette", "by", "loop") if k in plan["background"]}
-    elif bg_wish and background.enabled():
+    elif bg_wish and background.enabled() and bg_wish.get("kind") != "colour":
         info["background"] = {"by": "request", "style": "none"}
     if photos and direction.look == "real":   # (R246: a cartoon or whiteboard video that shows the person's photos starts with its character, not with music over silence)
         plan["intro_s"], plan["outro_s"] = ((SHORT_PHOTO_INTRO_S, SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
