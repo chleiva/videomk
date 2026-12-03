@@ -5,7 +5,7 @@ import { API_BASE } from "./config";
 import { getLocale } from "./i18n";
 
 export interface PlanInfo { id: string; name: string; maxSeconds: number | null; resolutions: string[]; names: Record<string, string> }
-export interface FreeInfo { available: boolean; reason?: string; message?: string; resumesAt?: string }
+export interface FreeInfo { available: boolean; reason?: string; message?: string; resumesAt?: string; creditsLeft?: number }
 export interface PlanState { plan: PlanInfo | null; free: FreeInfo | null; freeCreation: string | null; canUpgrade: boolean }
 export const NO_PLAN: PlanState = { plan: null, free: null, freeCreation: null, canUpgrade: false };
 
@@ -26,7 +26,8 @@ export function parsePlanState(body: unknown): PlanState {
     resolutions: Array.isArray(p?.limits?.resolutions) ? p.limits.resolutions.filter((r: unknown) => typeof r === "string") : [], names,
   } : null;
   const f = b.free && typeof b.free === "object" ? b.free : null;
-  const free: FreeInfo | null = f ? { available: f.available !== false, reason: text(f.reason, 40), message: text(f.message, 300), resumesAt: text(f.resumes_at, 40) } : null;
+  const left = f && f.credits_left !== null && f.credits_left !== "" && Number.isFinite(Number(f.credits_left)) && Number(f.credits_left) >= 0 ? Number(f.credits_left) : undefined;
+  const free: FreeInfo | null = f ? { available: f.available !== false, reason: text(f.reason, 40), message: text(f.message, 300), resumesAt: text(f.resumes_at, 40), ...(left !== undefined ? { creditsLeft: left } : {}) } : null;
   return { plan, free, freeCreation: text(b.free_creation, 20) ?? null, canUpgrade: b.can_upgrade === true };
 }
 
@@ -80,7 +81,10 @@ export function createLock(wallet: { balance: number; unlimited: boolean; plans?
   const off = (wallet?.plans?.freeCreation ?? caps?.freeCreation) === "none";
   if (plan && plan.id !== "free") return null;
   if (!(free ? !free.available : off && !!plan)) return null;
-  if ((wallet?.balance ?? 0) > 0) return null;   // credits that can be spent here: Create works
+  // Credits that can be spent here: Create works. On a web that free accounts may not use (`app_only`) the FREE credits cannot be spent, so they do not open Create: only credits of another kind do
+  // (the server's own count `free.credits_left`; a server that does not send it keeps the old rule). Without this a free account with its 30 credits met a form that the server then refused.
+  const spendable = (wallet?.balance ?? 0) - (free?.reason === "app_only" && free.creditsLeft !== undefined ? free.creditsLeft : 0);
+  if (spendable > 0) return null;
   return { message: free?.message, reason: free?.reason ?? (off ? "off" : undefined), resumesAt: free?.resumesAt };
 }
 

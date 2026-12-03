@@ -930,7 +930,7 @@ export default function Composer() {
 
   // ---- screens
   if (!f || !caps) return <section className="page compose"><p className="muted" role="status"><Spinner /> {t("gen.loading")}</p></section>;
-  if (gate) return <CreateLocked lock={gate} plan={(wallet?.plans ?? c.plans)?.plan?.name ?? null} />;
+  if (gate) return <CreateLocked lock={gate} credits={wallet} />;   // R443: the same clear screen for every way into Create (header button, Make another, templates, editor links)
 
   const pv = pillValues(f, c, t("create.other_platform"));
   const lookLabel = (l: string) => t(`create.look_${l}`);

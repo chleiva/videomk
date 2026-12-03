@@ -9,7 +9,10 @@ import Shortcuts from "./Shortcuts";
 import { useVideos } from "./useVideos";
 import { AiConsentHost } from "./AiConsent";
 import { aiConsentRefused, requestAiConsent } from "../../lib/aiConsentApi";
-import { APP_PATHS, appUrl } from "../../lib/links";
+import { APP_PATHS, appUrl, siteUrl } from "../../lib/links";
+import { LockedEmpty } from "./CreateLocked";
+import { useCreateGate } from "./useCreateGate";
+import { BADGE_FILES, liveStores } from "../../lib/stores";
 import FilmStrip from "./FilmStrip";
 import FixWordSheet from "./FixWordSheet";
 import { agoParts, cardChips, cardTitle, editAndSendUrl, failedCardModel, filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
@@ -116,7 +119,8 @@ function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete, onFix
 }
 
 export default function VideosPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const gate = useCreateGate();
   const { items, thumbs, sceneThumbs, state, reload, retry, resume, remove, cancel, hide, unhide, destroy } = useVideos();
   const [fixing, setFixing] = useState<string | null>(null);                               // R406: the video whose "A word or name is wrong" sheet is open
   const [stopping, setStopping] = useState<{ v: TaskItem; busy: boolean } | null>(null);   // "Stop making this video?"
@@ -187,7 +191,9 @@ export default function VideosPage() {
   } else if (state === "error" && items.length === 0) {
     body = <EmptyState title={t("gen.load_error")} action={<button type="button" className="btn btn-primary" onClick={reload}>{t("gen.retry")}</button>} />;
   } else if (items.length === 0) {
-    body = <EmptyState title={t("gen.empty_title")} body={t("gen.empty_body")} action={<a href="/new" className="btn btn-primary">{t("gen.empty_cta")}</a>} />;
+    body = gate.state === "locked" && gate.lock
+      ? <LockedEmpty lock={gate.lock} credits={gate.wallet} t={t} locale={locale} stores={liveStores()} files={BADGE_FILES} home={siteUrl("/", locale)} />   // R443: a free web account is told what to do, not sent to a button that leads to a lock
+      : <EmptyState title={t("gen.empty_title")} body={t("gen.empty_body")} action={gate.state === "open" ? <a href="/new" className="btn btn-primary">{t("gen.empty_cta")}</a> : undefined} />;   // no button until the wallet is read: it would flash and then change
   } else {
     body = (
       <>

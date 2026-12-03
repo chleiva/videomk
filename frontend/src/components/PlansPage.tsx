@@ -3,8 +3,10 @@
 // Calm and short: one decision, no timers, no pre-ticked boxes. The price shown is the catalogue's; Stripe's page shows the price charged. The server decides every right.
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { getWallet } from "../lib/api";
+import { PLAN_FACTS } from "../lib/planFacts";
 import { confirmWithdraw, checkoutBody, getOptions, getPlanView, money, openPortal, planReady, price, quoteWithdraw, skuFor, startCheckout, stateLine } from "../lib/pay";
-import type { PayConsent, PayOptions, PlanOption, PlanView, Withdraw } from "../lib/pay";
+import type { PayConsent, PayOptions, PlanCard, PlanOption, PlanView, Withdraw } from "../lib/pay";
 import { useLocale } from "../lib/useLocale";
 import { Skeleton } from "./ui/Skeleton";
 
@@ -51,6 +53,7 @@ export function PlansView(p: ViewProps) {
     <section className="page page-narrow credits plans">
       <h1 className="h1">{t("wallet.pay_title")}</h1>
       <CurrentLine t={t} locale={locale} view={view} />
+      {buyable && view.options.length > 0 && <p className="plan-state" role="status" data-state="web">{t("wallet.cmp_state_web")}</p>}
       {p.error && <p className="notice notice-bad mt-6" role="alert">{p.error}</p>}
       {p.withdrawn && <p className="notice mt-6" role="status">{p.withdrawn}</p>}
 
@@ -111,6 +114,54 @@ export function PlansView(p: ViewProps) {
   );
 }
 
+/** The Free plan's line: what the server says it gives (the wallet's next free credits), else the generated plan facts (the numbers the server enforces: lib/planFacts.ts). */
+export interface FreeLine { n: number; cadence: "week" | "day" }
+export const freeLine = (walletFree: number | null | undefined, f = PLAN_FACTS): FreeLine => ({ n: walletFree && walletFree > 0 ? walletFree : f.free.recurring_credits, cadence: f.free.cadence === "daily" ? "day" : "week" });
+
+const seconds = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.round((s / 60) * 10) / 10} min`);
+
+/** Where a paid plan can be bought today, as the server says: the web, the apps, or nowhere yet. */
+export function buyState(view: PlanView): "web" | "app" | "soon" { return view.webOn ? "web" : view.channels.apple || view.channels.google ? "app" : "soon"; }
+
+function Card({ t, locale, c, view, free }: { t: T; locale: string; c: PlanCard; view: PlanView; free: FreeLine }) {
+  const isFree = c.id === "free";
+  const mine = view.current?.id === c.id;
+  const buy = buyState(view);
+  const credits = isFree ? t(free.cadence === "day" ? "wallet.cmp_free_day" : "wallet.cmp_free_week", { n: free.n }) : c.creditsPerMonth !== null ? t("wallet.pay_credits_month", { n: c.creditsPerMonth }) : null;
+  const p = isFree ? null : price(c.priceMonth, locale);
+  return (
+    <li className={`plan-card${mine ? " is-mine" : ""}`} data-plan={c.id} data-buy={isFree ? "free" : buy}>
+      <div className="plan-card-head"><h2 className="h3">{c.name}</h2>{mine && <span className="plan-chip">{t("wallet.cmp_yours")}</span>}</div>
+      <p className="plan-card-price">{isFree ? t("wallet.cmp_price_free") : p ? t("wallet.pay_price_month", { price: p }) : ""}</p>
+      <ul className="plan-card-facts">
+        {credits && <li>{credits}</li>}
+        {c.maxSeconds !== null && <li>{t("wallet.plan_length", { length: seconds(c.maxSeconds) })}</li>}
+        {c.maxResolution && <li>{t("wallet.cmp_res", { res: c.maxResolution })}</li>}
+      </ul>
+      <p className="plan-card-buy">{isFree ? t("wallet.cmp_free_where") : t(buy === "web" ? "wallet.cmp_buy_web" : buy === "app" ? "wallet.cmp_buy_app" : "wallet.cmp_buy_soon")}</p>
+    </li>
+  );
+}
+
+/** The plans page while nothing can be bought on the web (R443): Free, Pro and Max with the server's own numbers, and ONE honest sentence about when they can be bought. No checkout, no notify button
+ *  (there is no such mechanism), no date we do not have. */
+export function PlansOverview({ t, locale, view, free }: { t: T; locale: string; view: PlanView; free: FreeLine }) {
+  const buy = buyState(view);
+  return (
+    <section className="page page-narrow credits plans">
+      <h1 className="h1">{t("wallet.pay_title")}</h1>
+      <CurrentLine t={t} locale={locale} view={view} />
+      <div className="plan-state" role="status" data-state={buy}>
+        {buy === "soon" ? <><strong>{t("wallet.cmp_soon_title")}</strong><p>{t("wallet.cmp_soon_body")}</p></> : <p>{t("wallet.cmp_state_app")}</p>}
+      </div>
+      <ul className="plan-cards" aria-label={t("wallet.cmp_list")}>
+        {view.catalog.map((c) => <Card key={c.id} t={t} locale={locale} c={c} view={view} free={free} />)}
+      </ul>
+      <p><a href="/wallet">{t("wallet.pay_back")}</a></p>
+    </section>
+  );
+}
+
 export default function PlansPage() {
   const { t, locale } = useLocale();
   const [view, setView] = useState<PlanView | null | undefined>(undefined);
@@ -122,11 +173,13 @@ export default function PlansPage() {
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [withdrawn, setWithdrawn] = useState<string | null>(null);
+  const [walletFree, setWalletFree] = useState<number | null>(null);
 
   const load = async () => {
     setView(undefined);
     const v = await getPlanView();
     setView(v);
+    if (!v.webOn) void getWallet().then((w) => setWalletFree(w?.next_free_credits ?? null));
     if (v.webOn && v.apiBase) { const o = await getOptions(v.apiBase); if (o.ok) setOptions(o.data); else if (o.code !== "purchases_unavailable") setError(o.message ?? t("wallet.pay_load_error")); }
     if (v.options.length && !selected) setSelected(v.options[0].id);
   };
@@ -137,6 +190,7 @@ export default function PlansPage() {
 
   const view2 = view ?? null;
   if (view === undefined) return <section className="page page-narrow credits" role="status" aria-label={t("gen.loading")}><Skeleton width="10rem" height="3rem" /></section>;
+  if (view2 && !view2.webOn && view2.catalog.length > 0) return <PlansOverview t={t} locale={locale} view={view2} free={freeLine(walletFree)} />;   // R443: the plans with the server's numbers and the honest state
   if (!view2 || !view2.webOn || !view2.apiBase) {   // the switch is off (or the page could not be read): nothing can be bought here
     return <section className="page page-narrow credits"><h1 className="h1">{t("wallet.pay_title")}</h1><p className="credits-line" role="status">{view2 ? t("wallet.pay_off") : t("wallet.pay_load_error")}</p><p><a href="/wallet">{t("wallet.pay_back")}</a></p></section>;
   }

@@ -1,9 +1,8 @@
 // Credits (docs/UX_2026_REDESIGN.md 4.4): the balance, one line about the next free credit, a small "how credits work" table, what you have (history by bucket).
-// No paragraphs. Buying is not open yet: "Get more" is shown, disabled, with "Coming soon" (R279: it becomes a link to Plans only when the server says the web may buy).
+// No paragraphs. "See plans" always opens the plans page (R443): that page says plainly whether a plan can be bought on the web, in the app, or not yet (a disabled "Coming soon" button said nothing).
 import { useEffect, useRef, useState } from "react";
 import { getWallet } from "../lib/api";
 import type { Wallet } from "../lib/api";
-import { getPlanView } from "../lib/pay";
 import { multiplier4k, nextFreeLine } from "../lib/credits";
 import { fetchCapabilities } from "../lib/create";
 import { PIcon } from "./PlayerIcons";
@@ -17,12 +16,11 @@ export default function WalletPage() {
   const { t, locale } = useLocale();
   const [wallet, setWallet] = useState<Wallet | null | undefined>(undefined);
   const [how, setHow] = useState(false);
-  const [webBuy, setWebBuy] = useState(false);   // R279: the server says the web may buy (GET .../plan purchases.web); false = the page is exactly what it was
 
   const pop = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [k4, setK4] = useState<number | null>(null);   // the 4K multiplier the server charges (capabilities); null = the row is left out, never guessed
-  useEffect(() => { getWallet().then(setWallet); getPlanView().then((v) => setWebBuy(v.webOn)); fetchCapabilities().then((c) => setK4(multiplier4k(c))).catch(() => setK4(null)); }, []);
+  useEffect(() => { getWallet().then(setWallet); fetchCapabilities().then((c) => setK4(multiplier4k(c))).catch(() => setK4(null)); }, []);
   useEffect(() => {
     if (!how) return;
     const away = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setHow(false); };
@@ -61,9 +59,7 @@ export default function WalletPage() {
 
           <div className="credits-actions">
             <a className="btn btn-primary" href="/new"><PIcon name="plus" size={18} />{t("credits.new_video")}</a>
-            {webBuy
-              ? <a className="btn btn-tonal" href="/wallet/plans">{t("credits.get_more")}</a>
-              : <button type="button" className="btn btn-tonal" disabled aria-disabled="true" title={t("credits.soon")}>{t("credits.get_more")}<span className="soon">{t("credits.soon")}</span></button>}
+            <a className="btn btn-tonal" href="/wallet/plans">{t("credits.see_plans")}</a>
           </div>
 
           <div className="credits-how">

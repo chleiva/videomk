@@ -8,8 +8,12 @@ import { apiGateway } from "./config";
 
 export interface PlanOption { id: string; name: string; creditsPerMonth: number | null; maxSeconds: number | null; priceMonth: number | null; priceYear: number | null; skuMonth: string | null; skuYear: string | null }
 export interface CurrentPlan { id: string; name: string; state: string; managedBy: string | null; renews: boolean; periodEnd: string | null; interval: string | null }
-export interface PlanView { webOn: boolean; apiBase: string | null; current: CurrentPlan | null; options: PlanOption[] }
-export const NO_VIEW: PlanView = { webOn: false, apiBase: null, current: null, options: [] };
+/** One plan of the server's catalogue for the comparison (R443): all three, Free included, whether or not anything can be bought. Credits are what the server sends (already in the ledger unit: `credit_scale` applied). */
+export interface PlanCard { id: string; name: string; creditsPerMonth: number | null; maxSeconds: number | null; maxResolution: string | null; priceMonth: number | null; priceYear: number | null }
+/** Where a plan can be bought right now, as the server says (`purchases` of GET .../plan): the web needs the pay address too (webOn), the stores are the apps' own. */
+export interface Channels { web: boolean; apple: boolean; google: boolean }
+export interface PlanView { webOn: boolean; apiBase: string | null; current: CurrentPlan | null; options: PlanOption[]; catalog: PlanCard[]; channels: Channels }
+export const NO_VIEW: PlanView = { webOn: false, apiBase: null, current: null, options: [], catalog: [], channels: { web: false, apple: false, google: false } };
 
 const text = (v: unknown, max = 200): string | null => { const s = typeof v === "string" ? v.trim() : ""; return s ? s.slice(0, max) : null; };
 const num = (v: unknown): number | null => { const n = Number(v); return v !== null && v !== "" && Number.isFinite(n) && n >= 0 ? n : null; };
@@ -36,7 +40,15 @@ export function parsePlanView(body: unknown): PlanView {
     if (!pid || pid === "free" || !web) return [];
     return [{ id: pid, name: text(x.name, 40) ?? pid, creditsPerMonth: num(x.limits?.credits_per_month), maxSeconds: num(x.limits?.max_seconds), priceMonth: num(x.price_usd?.monthly), priceYear: num(x.price_usd?.yearly), skuMonth: text(web.monthly, 40), skuYear: text(web.yearly, 40) }];
   });
-  return { webOn, apiBase, current, options: webOn ? options : [] };
+  const RES = ["720p", "1080p", "2160p"];
+  const catalog: PlanCard[] = (Array.isArray(b.plans) ? b.plans : []).flatMap((x: any): PlanCard[] => {
+    const pid = text(x?.id, 40);
+    if (!pid) return [];
+    const res = (Array.isArray(x.limits?.resolutions) ? x.limits.resolutions : []).filter((r: unknown): r is string => typeof r === "string").sort((a: string, c: string) => RES.indexOf(a) - RES.indexOf(c));
+    return [{ id: pid, name: text(x.name, 40) ?? pid, creditsPerMonth: num(x.limits?.credits_per_month), maxSeconds: num(x.limits?.max_seconds), maxResolution: res.length ? res[res.length - 1] : null, priceMonth: num(x.price_usd?.monthly), priceYear: num(x.price_usd?.yearly) }];
+  });
+  const channels: Channels = { web: webOn, apple: b.purchases?.apple === true, google: b.purchases?.google === true };
+  return { webOn, apiBase, current, options: webOn ? options : [], catalog, channels };
 }
 
 /** Where may the person be sent to pay or to manage? Only Stripe's own hosts, over https: a bad answer never becomes a redirect. */

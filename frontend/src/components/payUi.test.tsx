@@ -102,11 +102,10 @@ describe("the catalogue, the switch and the wallet page", () => {
       expect(e[k] + s[k], k).not.toContain("—");
     }
   });
-  it("the wallet page keeps its disabled Coming soon button unless the server says the web may buy", () => {
+  it("R443: the wallet page always links to the plans page (which says honestly where a plan can be bought); no disabled Coming soon button", () => {
     const src = readFileSync(new URL("./WalletPage.tsx", import.meta.url), "utf8");
-    expect(src).toContain('disabled aria-disabled="true" title={t("credits.soon")}');
-    expect(src).toMatch(/webBuy\s*\?\s*<a className="btn btn-tonal" href="\/wallet\/plans">/);
-    expect(src).toContain("useState(false)");                                            // the switch starts OFF
+    expect(src).toContain('<a className="btn btn-tonal" href="/wallet/plans">{t("credits.see_plans")}</a>');
+    expect(src).not.toContain("credits.soon"); expect(src).not.toContain("aria-disabled");
   });
   it("no code of the apps or the plans page mentions a store, a web price comparison or a link out", () => {
     for (const f of ["./PlansPage.tsx", "./PayReturn.tsx", "../lib/pay.ts"]) {

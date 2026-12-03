@@ -120,7 +120,7 @@ describe("the app: one sentence about the next free credits, one source for the 
     expect(nextFreeLine({ unlimited: false, next_daily_at: null }, t, "en")).toBe("");
     expect(nextFreeLine({ unlimited: false, next_daily_at: at, next_free_credits: 4 }, (k, p) => translate(k, "es", p), "es")).toBe("4 créditos gratis el 8 de diciembre");
     const layout = readFileSync(join(__dirname, "../layouts/AppLayout.astro"), "utf8"), page = readFileSync(join(__dirname, "../components/WalletPage.tsx"), "utf8");
-    expect(layout).toContain("nextFreeLine(w, t, getLocale())");
+    expect(layout).toContain("railCard(w, t, getLocale())");   // R443: the rail card is lib/credits.ts railCard, which uses nextFreeLine for everyone but a Free account with nothing to spend (credits.test.ts)
     expect(page).toContain("nextFreeLine(wallet, t, locale)");
   });
   it("4K = N× comes from capabilities; no answer, no row", () => {

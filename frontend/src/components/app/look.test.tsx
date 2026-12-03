@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { LookPanel } from "./LookPicker";
-import { LockedView } from "./CreateLocked";
 import { lookSummary } from "../WatchPage";
 import { AUTO, lookRequest, normalizeChoice, parseLooks, tiles } from "../../lib/looks";
 import type { LookChoice, LookContext, LooksCaps } from "../../lib/looks";
@@ -121,7 +120,7 @@ describe("Look picker: the cast, in the same surface", () => {
 describe("words: few, and in both languages", () => {
   const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
   const KEYS = ["create.pick_a11y", "create.pick_cast", "create.pick_cast_none", "create.pick_not_photos", "create.pick_not_deck", "create.pick_plan", "create.pick_use_shape", "create.pick_reset_photos", "create.pick_reset_deck", "create.pick_min", "create.pick_use", "create.pick_talk_min", "create.pick_best",
-    "create.plan_needs", "create.plan_locked", "create.colors", "create.locked_fallback", "create.locked_plan", "create.locked_soon", "create.showcase", "making.cancel", "making.cancel_title", "making.cancel_body", "making.cancel_keep", "making.cancel_stop",
+    "create.plan_needs", "create.plan_locked", "create.colors", "create.locked_fallback", "create.showcase", "making.cancel", "making.cancel_title", "making.cancel_body", "making.cancel_keep", "making.cancel_stop",
     "making.cancelled", "making.cancel_done", "making.cancel_error", "making.cancel_unsupported", "gen.cancelled_detail", "gen.delete", "gen.deleted", "gen.undo", "gen.delete_error", "watch.look", "watch.look_auto", "watch.delete", "wallet.plan", "wallet.plan_length", "wallet.bucket.plan"];
   it("every new line exists in English and in Spanish", () => {
     for (const k of KEYS) { expect(en(k), k).not.toBe(k); expect(es(k), k).not.toBe(k); }
@@ -137,21 +136,6 @@ describe("words: few, and in both languages", () => {
     const c = parseLooks({ ...LOOKS_FIXTURE, look: { ...LOOKS_FIXTURE.look, options: LOOKS_FIXTURE.look.options.map((o) => (o.id === "cartoon" ? { ...o, label: "Dibujos animados", note: "Personajes de dibujos lo explican." } : o)) } })!;
     const m = panel({ look: "cartoon", cast: "auto", extras: [] }, c, { photos: false, deck: false }, es);
     expect(m).toContain("Dibujos animados"); expect(m).toContain('aria-label="Personajes"'); expect(m).toContain("Elegimos por ti. O elige hasta 3.");
-  });
-});
-
-describe("Create when the account cannot make a video right now", () => {
-  const videos = [{ id: "forest", title: "How a forest breathes", video_url: "https://cdn/x.mp4", poster_url: "https://cdn/x.jpg", aspect: "16:9", seconds: 28 }, { id: "short", title: "Three focus tips", video_url: "https://cdn/y.mp4", poster_url: null, aspect: "9:16", seconds: 15 }];
-  it("the server's sentence, the plan's name, the showcase, and no buy button", () => {
-    const m = html(<LockedView lock={{ message: "Free videos are made in the VideoMK app.", reason: "app_only" }} plan="Free" videos={videos} t={en} />);
-    expect(m).toContain("Free videos are made in the VideoMK app."); expect(m).toContain("Free plan · Paid plans are coming soon.");
-    expect(m).toContain("Made with VideoMK"); expect(count(m, /class="show-tile"/g)).toBe(2);
-    expect(m).toContain('aria-label="Watch How a forest breathes"'); expect(m).toContain("0:28");
-    expect(m).not.toContain("<form"); expect(m).not.toContain("<textarea"); expect(m).not.toMatch(/upgrade|buy|subscribe/i);
-  });
-  it("without a message or a showcase it still says something true", () => {
-    const m = html(<LockedView lock={{}} plan={null} videos={[]} t={es} />);
-    expect(m).toContain("Crear videos no está disponible en esta cuenta por ahora."); expect(m).toContain("Los planes de pago llegarán pronto."); expect(m).not.toContain("showcase");
   });
 });
 

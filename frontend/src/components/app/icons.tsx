@@ -23,6 +23,7 @@ const EXTRA: Record<string, ReactNode> = {
   folderplus: <path {...P} d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10.5v5M9.5 13h5" />,
   lock: <path {...P} d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1z" />,
   clock: <path {...P} d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />,
+  phone: <path {...P} d="M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM11 18h2" />,
   "shape-wide": <rect {...P} x="3" y="6.5" width="18" height="11" rx="2.5" />,
   "shape-tall": <rect {...P} x="7.5" y="3" width="9" height="18" rx="2.5" />,
   "shape-square": <rect {...P} x="5" y="5" width="14" height="14" rx="2.5" />,

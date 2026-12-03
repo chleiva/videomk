@@ -36,7 +36,7 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 				const { getTokensIfAvailable } = await import("../lib/auth");
 				const { getWallet } = await import("../lib/api");
 				const { t, getLocale } = await import("../lib/i18n");
-				const { nextFreeLine } = await import("../lib/credits");
+				const { railCard } = await import("../lib/credits");
 				const tok = await getTokensIfAvailable();
 				if (!tok) return;
 				try {
@@ -49,8 +49,10 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 					const w = await getWallet();
 					const box = document.querySelector<HTMLElement>("[data-credits]");
 					if (!w || !box) return;
-					box.querySelector("[data-credits-n]")!.textContent = w.unlimited ? t("credits.unlimited") : w.balance > 0 ? t("shell.credits_n", { n: w.balance }) : t("shell.credits_none");   // never a bare zero
-					box.querySelector("[data-credits-sub]")!.textContent = nextFreeLine(w, t, getLocale());   // the same sentence as the Credits page (lib/credits.ts)
+					const card = railCard(w, t, getLocale());   // lib/credits.ts: two lines, and where the card goes (a Free account with nothing to spend: the plans page)
+					box.querySelector("[data-credits-n]")!.textContent = card.n;
+					box.querySelector("[data-credits-sub]")!.textContent = card.sub;
+					(box as HTMLAnchorElement).href = card.href;
 					box.hidden = false;
 				};
 				void paint();
