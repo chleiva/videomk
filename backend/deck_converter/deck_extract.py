@@ -196,5 +196,8 @@ def extract_pdf(pages_text: List[str]) -> Dict[str, Any]:
                        "alts": [], "pictures": 0, "layout": "", "role": ""})
     n = len(slides)
     for i, sl in enumerate(slides):
-        sl["role"] = _role(i, n, sl["title"], sl["blocks"], [], [], 0, "", len(sl["title"]) + sum(len(b["t"]) for b in sl["blocks"]))
+        chars = len(sl["title"]) + sum(len(b["t"]) for b in sl["blocks"])
+        # a page with no text layer (a scanned or exported-as-picture deck) is NOT a section divider: its content is the picture, so it keeps a beat (golden run, 2 Dec 2026: slides 2-5 of
+        # an image-only PDF were read as "section", skipped by the writer and left without a beat)
+        sl["role"] = "picture" if chars == 0 else _role(i, n, sl["title"], sl["blocks"], [], [], 0, "", chars)
     return {"format": "pdf", "aspect": 0.0, "slides": slides, "hidden": 0}
