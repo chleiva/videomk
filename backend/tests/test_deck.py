@@ -654,3 +654,31 @@ def test_the_plan_handler_deck_path_reads_the_prepared_deck_checks_safety_and_st
     verdict["block"] = "other_harm"
     r2 = ph._deck_result(ev, vid, UID, "x" * 12, 3.0, {}, lambda s, u, n=100: "{}", lambda s, u: "{}", [])
     assert r2["legit"] is False and "presentación" in r2["reason"] and store == {}
+
+
+# ----------------------------------------------------------------------------- an image-only PDF keeps every slide (golden run 2 Dec 2026: 2 beats for 6 slides)
+def _image_only_pdf():
+    return deck_extract.extract_pdf([""] * 6)
+
+
+def test_a_pdf_without_a_text_layer_is_pictures_not_section_dividers():
+    assert [s["role"] for s in _image_only_pdf()["slides"]] == ["picture"] * 6
+
+
+def test_every_slide_of_an_image_only_deck_gets_a_beat_in_order_even_when_the_writer_skips_them():
+    saved = lambda s, u: json.dumps({"title": "t", "beats": [{"slide": n, "narration": "word " * 12} for n in (1, 6)], "skip": [2, 3, 4, 5]})   # the writer's answer of the golden run
+    r = _direct(_image_only_pdf(), saved, vision=_vision(zones=False))
+    assert [b["scene"]["props"]["n"] for b in r["plan"]["beats"]] == [1, 2, 3, 4, 5, 6]
+    assert all(len(b["narration"].split()) >= 6 for b in r["plan"]["beats"])
+
+
+def test_a_picture_only_slide_is_narrated_from_its_reading_when_the_writer_fails():
+    vision = lambda sy, u, im: json.dumps({"slides": [{"n": n, "visual": f"Goal {n}: a plain reading of what this picture says about the plan", "zones": []} for n in range(1, 7)]})
+    r = _direct(_image_only_pdf(), lambda s, u: json.dumps({"title": "t", "beats": [], "skip": list(range(1, 7))}), vision=vision)
+    beats = r["plan"]["beats"]
+    assert [b["scene"]["props"]["n"] for b in beats] == [1, 2, 3, 4, 5, 6] and beats[1]["narration"].startswith("Goal 2")
+
+
+def test_the_writer_is_told_when_a_slide_has_no_text_and_no_reading():
+    r = _direct(_image_only_pdf(), lambda s, u: json.dumps({"title": "t", "beats": [{"slide": n, "narration": "word " * 12} for n in range(1, 7)], "skip": []}), vision=lambda sy, u, im: "{}")
+    assert "no text could be extracted" in r["prompts"][0][1]
