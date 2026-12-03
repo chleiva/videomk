@@ -10,6 +10,7 @@ from PIL import Image
 from . import media
 from . import music as music_mod
 from . import music_pick
+from . import sfx_library
 from .audio import MIX_SR, SFX_KINDS, SR, build_clip_audio_track, build_narration, build_sfx_track, level_speech, write_wav
 from .renderer import Renderer
 from .timeline import GOP_SECONDS
@@ -105,14 +106,22 @@ def make_audio(
         if outro >= 2.4:   # and a music-only ending, up while the last picture is held
             swells.append((duration - outro + 0.3, duration - 0.2))
         nar = os.path.join(tmp, "nar.wav")
-        write_wav(nar, build_narration(beats, duration, SR), SR)
+        nar_samples = build_narration(beats, duration, SR)
+        write_wav(nar, nar_samples, SR)
         if not music_path:
             samples = music_mod.render(timeline.get("music"), duration, track_loader)   # a library recording, or None: then there is no background music
             if samples is not None:
                 music_path = os.path.join(tmp, "music.wav")
                 write_wav(music_path, samples, MIX_SR, channels=2)
         sfx = os.path.join(tmp, "sfx.wav")
-        write_wav(sfx, build_sfx_track(sfx_events(timeline), duration), MIX_SR, channels=2)
+        if timeline.get("sfx_library"):   # R428 (knob `sfx_library_on`, OFF by default; docs/SFX_LIBRARY_R428.md): the sparse library effects replace the old per-scene whooshes; silence when the policy says so (editorial, reduced motion, effects off)
+            lib_track = sfx_library.build_track(timeline, nar_samples, duration, MIX_SR, SR, media.ffmpeg_bin())
+            if lib_track is None:
+                sfx = None
+            else:
+                write_wav(sfx, lib_track, MIX_SR, channels=2)
+        else:
+            write_wav(sfx, build_sfx_track(sfx_events(timeline), duration), MIX_SR, channels=2)
         clip_wav = None
         if clip_audio_loader is not None:
             items = []
