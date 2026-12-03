@@ -108,6 +108,19 @@ final class CreateModel {
     }
     /// "Add a presentation": the deck being uploaded and read. A video is made from a deck or from photos, never both.
     let deck: DeckJourney
+    /// R407 / R408: the attached TEXT of the video (a long paste turned into a file, a .txt/.md/.rtf/.docx, a PDF that reads as text): its own journey, the same server flow as a presentation.
+    let docs: DeckJourney
+    /// What the person chose for the text ("Use as script" / "Use as notes"); `.auto` shows the server's reading from the quote.
+    var docMode: DocMode = .auto
+    /// The pasted text itself (kept in memory for the preview and the edit); nil for a file the person chose.
+    var pastedText: String?
+    /// The first part of a plain text file, read on the phone for the preview.
+    var docPreview: String?
+    /// The person chose "Use the text as the script" for a PDF the server read as slides.
+    var docScript = false
+    /// A PDF read as slides while photos are attached: the one question (three answers).
+    var mixedDoc = false
+    @ObservationIgnored var docID = ""
     /// The person's own short video clips: picked, asked about their sound, uploaded and checked. Photos and clips share the strip.
     let clips: ClipsModel
     /// Videos of My media attached to the draft: once per video, which 5 seconds and whether to use the sound; the server prepares that cut (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6).
@@ -143,6 +156,7 @@ final class CreateModel {
         photoQueue.onCancelled = { id in BackgroundPhotoUploader.shared.cancel(key: "draft/\(id)") }
         photos.queue = photoQueue
         deck = DeckJourney(api: api as? any DeckServing, uploader: deckUploader ?? (fake ? FakeDeckUploader(Self.fakeScript) : DeckS3Uploader()), store: deckStore, timing: timing)
+        docs = DeckJourney(api: api as? any DeckServing, uploader: deckUploader ?? (fake ? FakeDeckUploader(Self.fakeScript) : DeckS3Uploader()), store: deckStore, timing: timing)
         wireDuplicateGuard()
     }
 
@@ -299,7 +313,7 @@ final class CreateModel {
 
     func clearPhotos(library: inout [LibraryPhoto]) { photos.clear(); library = [] }
 
-    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || !clips.isEmpty || !(whole?.isEmpty ?? true) }
+    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || docs.isActive || !clips.isEmpty || !(whole?.isEmpty ?? true) }
 
     // MARK: whole phone videos (R315)
 
@@ -365,7 +379,7 @@ final class CreateModel {
 
     var deckComposer: DeckComposer {
         switch deck.state {
-        case .idle: .none
+        case .idle: docs.isWorking ? .working : .none      // R408: a text still being read holds Create like a presentation does
         case .uploading, .processing: .working
         case .failed: .problem
         case .ready: .ready
@@ -492,6 +506,8 @@ final class CreateModel {
         var quoteOptions = form.options; quoteOptions.v2 = sentV2; quoteOptions.template = activeTemplate      // R364: the cut-out and the split layout are in the quote body, so the price token binds to the choice
         var inputs = QuoteRules.inputs(options: quoteOptions, libraryIDs: lib.ids, libraryChoices: lib.choices, readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds, pendingWholeSeconds: wholePending)
         if autoOn { inputs.auto = true; inputs.prompt = Brief.normalized(form.text) }   // R283: the quote answers the length Auto picks (the request text can name one)
+        let refs = docRefs
+        if !refs.isEmpty { inputs.documents = refs; inputs.prompt = Brief.normalized(form.text) }      // R408: the attached text rides in the quote as the typed `documents` field; the words steer its mode
         return inputs
     }
 

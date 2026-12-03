@@ -399,7 +399,7 @@ final class AppModel {
         await media?.wipe()      // another account must never see this one's cached photos or queued uploads
         createModel.stopCapsLoading()      // R218: the quiet tries of this account's options stop with the session
         CapsCache().clear()      // the saved Create options are per account too
-        createModel.deck.wipe()  // a presentation copy left in the temp folder
+        createModel.deck.wipe(); createModel.docs.wipe()  // a presentation copy left in the temp folder
         await createModel.whole?.wipe()      // R315: whole videos on their way for a Create of this account
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
@@ -584,8 +584,8 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil, replacing: String? = nil, waits: [MediaWait] = []) -> String {
-        let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], documents: [DocRef] = [], documentName: String? = nil, restore: RestoreSnapshot? = nil, replacing: String? = nil, waits: [MediaWait] = []) -> String {
+        let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief).isEmpty && !documents.isEmpty ? (documentName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
         if !libraryMedia.isEmpty { libraryIDs[p.id] = libraryMedia }
@@ -600,7 +600,7 @@ final class AppModel {
         if runner != nil {
             // R205: the request is saved on the phone at once (photos as files), then sent through the durable queue; the card is already on screen
             var job = QueuedCreate(id: p.id, owner: queueOwner.value, brief: Brief.normalized(brief), shownTitle: title, options: options, library: libraryMedia, choices: libraryChoices, intake: intake,
-                                   deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs, priceToken: priceToken)
+                                   deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs, priceToken: priceToken, documents: documents)
             if held { job.holdOnPriceChange = true }      // R340: the Create screen is open on this request: a 409 gives the new number back to its confirmation card
             if !waits.isEmpty { job.waits = waits }      // R315: whole phone videos of the request; generate is sent when every one of them is ready
             if photos.isEmpty { pending[0].state = .waiting }

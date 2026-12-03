@@ -110,8 +110,13 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var v2 = V2Caps.none
     /// Templates (R387): `capabilities.templates`. nil unless the server says `enabled: true` with at least one usable item: then nothing about templates is drawn and no request changes.
     public var templates: TemplatesCaps?
+    /// R407: the longest request text (`prompt_max_chars`, 2,000 to 50,000) and the paste length over which a text becomes an attached file (`paste_to_file_chars`). nil: the built-in 10,000 and 5,000 of an older server.
+    public var promptMaxChars: Int?
+    public var pasteToFileChars: Int?
+    /// R408: the text types that can be attached as script or notes. nil: no document attach, and a PDF stays a presentation.
+    public var documents: DocumentCaps?
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout, voicePolish = "voice_polish", soften, templates }
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout, voicePolish = "voice_polish", soften, templates, promptMaxChars = "prompt_max_chars", pasteToFileChars = "paste_to_file_chars", documents }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -144,6 +149,9 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         var root: [String: AnyJSON] = [:]
         for k in [LenientKeys.looks, .music, .voice, .experimental, .cutout, .layout, .voicePolish, .soften] { if let v = try? lenient?.decode(AnyJSON.self, forKey: k) { root[k.rawValue] = v } }
         v2 = V2Caps(root: root)      // lenient: a malformed block is the same as none
+        promptMaxChars = Quote.int((try? lenient?.decode(AnyJSON.self, forKey: .promptMaxChars))?.foundationObject)
+        pasteToFileChars = Quote.int((try? lenient?.decode(AnyJSON.self, forKey: .pasteToFileChars))?.foundationObject)
+        documents = DocumentCaps(json: (try? lenient?.decode(AnyJSON.self, forKey: .documents))?.foundationObject)      // lenient; present only where the server enables them
         templates = TemplateParse.fromJSON(try? lenient?.decode(AnyJSON.self, forKey: .templates))      // lenient: a malformed block is the same as none (no templates)
     }
 

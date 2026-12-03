@@ -168,7 +168,7 @@ struct AppQueueTransport: CreateQueueTransport {
     func startVideo(_ job: QueuedCreate, media: [String], mediaMeta: [String: PhotoMeta]) async throws -> StartedVideo {
         do {
             return try await api.startVideo(prompt: job.brief, clientRequestID: job.id, options: job.options, media: media, mediaMeta: mediaMeta, libraryMedia: job.library, libraryChoices: job.choices,
-                                            brief: job.intake, deck: job.deckID, sendMinutes: job.deckSendsMinutes, dictationIDs: job.dictation, videoAssets: job.clips, priceToken: job.priceToken)
+                                            brief: job.intake, deck: job.deckID, sendMinutes: job.deckSendsMinutes, dictationIDs: job.dictation, videoAssets: job.clips, priceToken: job.priceToken, documents: job.documents ?? [])
         }
         catch let e as AuthError { throw e == .signedOut ? APIError.unauthorized : APIError.network }
     }
@@ -179,6 +179,7 @@ struct AppQueueTransport: CreateQueueTransport {
         req.creditsFor = QuoteInputs(minutes: job.options.minutes, resolution: job.options.resolution, style: job.options.lookChoice.look == LookChoice.auto ? nil : job.options.lookChoice.look,
                                      libraryIDs: job.library, libraryChoices: job.choices.filter { job.library.contains($0.key) }, clipIDs: job.clips, declaredPhotos: media.count,
                                      auto: job.options.autoLength == true, prompt: job.brief, coldOpen: job.options.coldOpen == true)
+        req.creditsFor?.documents = job.documents ?? []      // R408: the text is part of the priced request, so a re-review binds the same token
         guard !job.brief.isEmpty, job.deckID == nil, let answer = try? await api.checkRequest(req) else { return .unavailable }
         switch answer {
         case .ok(_, let credits?): return credits.isShort ? .needsCredits(needed: credits.credits, balance: credits.balance ?? 0) : (credits.token.map(PriceRefresh.token) ?? .unavailable)

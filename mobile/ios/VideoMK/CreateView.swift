@@ -66,7 +66,7 @@ struct CreateView: View {
     private var wholeCount: Int { create.whole?.counted ?? 0 }
     private var capsule: CreateCapsule { create.capsule }
     private var locked: Bool { capsule.isLocked }
-    private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening, hasMedia: mediaAttached, price: price.credits) }
+    private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening, hasMedia: mediaAttached || create.docActive, price: price.credits) }      // R408: an attached text is enough, like media
     /// Photos or videos are attached (from the phone or from VideoMK): the words become optional.
     private var mediaAttached: Bool { totalPhotos > 0 || create.photos.loading > 0 || attachedTotal > 0 }
     private var attachItems: [AttachedItem] { board.items(create: create, library: model.composerLibrary) }
@@ -108,6 +108,7 @@ struct CreateView: View {
                             attachNotices
                             libraryHint
                             deckSection
+                            docSection
                             if locked { chosen.transition(.opacity) }
                             notice
                         }
@@ -122,6 +123,7 @@ struct CreateView: View {
                     fingerTask = Task { try? await Task.sleep(for: .milliseconds(900)); if !Task.isCancelled { fingerOnPage = false } }      // the page may still be gliding
                 })
                 .onChange(of: create.form.text) { old, new in
+                    create.textChanged(old: old, new: new)      // R407: a long paste becomes an attached text
                     guard follow.shouldScroll(textChanged: old != new, active: followActive) else { return }
                     Task { try? await Task.sleep(for: .milliseconds(30)); proxy.scrollTo("promptEnd", anchor: .bottom) }      // after the field has grown
                 }
@@ -134,6 +136,9 @@ struct CreateView: View {
                 .onChange(of: keyboardTopY) { _, y in      // R327: the keyboard came up: the whole sentence field is brought into the room above the bar
                     guard y != nil else { return }
                     Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation(reduceMotion ? nil : Theme.Motion.select) { proxy.scrollTo("prompt", anchor: .top) } }
+                }
+                .onChange(of: create.docs.state) { _, state in
+                    switch state { case .ready, .failed: withAnimation(reduceMotion ? nil : Theme.Motion.spring) { proxy.scrollTo("doc", anchor: .bottom) }; default: break }
                 }
                 .onChange(of: create.deck.state) { _, state in
                     // a result (ready or a problem) is brought fully into view: on a small phone its buttons start under the bottom bar
@@ -238,6 +243,12 @@ struct CreateView: View {
             Button(tr("deck.replace_deck.keep"), role: .cancel) {}
         } message: { Text(tr("deck.replace_deck.message")) }
         .onChange(of: create.deck.state, initial: true) { _, _ in create.syncDeck() }
+        .onChange(of: create.docs.state, initial: true) { _, _ in create.syncDocs() }
+        .alert(tr("deck.one_mixed"), isPresented: $create.mixedDoc) {      // R408: a PDF that reads as slides, together with photos: the one question, three answers
+            if create.docReady?.doc?.hasText == true { Button(tr("deck.doc.one_script")) { create.resolveMixedDoc(.script, clearPhotos: {}) } }
+            Button(tr("deck.one_use_deck")) { create.resolveMixedDoc(.deck, clearPhotos: { clearAttachedPhotos() }) }
+            Button(tr("deck.one_use_media")) { create.resolveMixedDoc(.media, clearPhotos: {}) }
+        }
         .sheet(isPresented: $create.showMore) {
             CreateOptionsSheet(create: create, ownMediaAttached: ownMediaAttached, attached: attached, videosAttached: videoCount > 0)
         }
@@ -490,7 +501,11 @@ struct CreateView: View {
     // R371: Files (photos, videos, presentations)
 
     /// Pictures, videos and, where the server offers them, the presentation types (pptx, pdf).
-    private var filesContentTypes: [UTType] { [.image, .movie] + (create.deckAvailable ? deckContentTypes(create.caps.deck) : []) }
+    private var filesContentTypes: [UTType] {
+        var types: [UTType] = [.image, .movie]
+        for t in (create.deckAvailable ? deckContentTypes(create.caps.deck) : []) + documentContentTypes(create.caps.documents) where !types.contains(t) { types.append(t) }      // R408: .txt .md .rtf .docx and text PDFs
+        return types
+    }
 
     private func openFiles() { focused = false; create.photos.clearNotice(); importerAny = true; showingImporter = true }
 
@@ -499,7 +514,7 @@ struct CreateView: View {
     /// Each picked file goes where its TYPE says (`AttachRoute.plan`, the same rules as web and Android). Never silent: every refusal is one plain line, shown and announced.
     private func filesPicked(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
-        let plan = AttachRoute.plan(urls, caps: create.deckAvailable ? create.caps.deck : nil, attached: attachedTotal + create.photos.loading, deckActive: create.deck.isActive,
+        let plan = AttachRoute.plan(urls, caps: create.deckAvailable ? create.caps.deck : nil, docs: create.caps.documents, attached: attachedTotal + create.photos.loading, deckActive: create.deck.isActive, docActive: create.docs.isActive,
                                     name: { $0.lastPathComponent }, mime: { UTType(filenameExtension: $0.pathExtension)?.preferredMIMEType })
         switch plan {
         case .media(let files): attachFiles(files)
@@ -507,10 +522,24 @@ struct CreateView: View {
         case .ask(let url, let media): mixedPick = MixedPick(deck: url, media: media)
         case .blockedByMedia: tell(tr("deck.one_needs_empty"))
         case .deckBlocksMedia: tell(tr("deck.one_media_with_deck"))
+        case .doc(let url, let media, let replaced):      // R408: a text: never a question; the photos of the same selection go in as usual
+            useDocument(url, replaced: replaced)
+            if !media.isEmpty { attachFiles(media) }
+        case .docBlockedByDeck(let media):
+            tell(tr("deck.doc.with_deck"))
+            if !media.isEmpty { attachFiles(media) }
         }
     }
 
     private func tell(_ line: String) { Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: line); create.photos.sayBriefly(line) }
+
+    /// A text from Files: its own journey; a second one replaces the first.
+    private func useDocument(_ url: URL, replaced: Bool) {
+        create.pickDocument(url); Haptics.play(.selection)
+        let name = DeckFileCheck.displayName(url.lastPathComponent)
+        UIAccessibility.post(notification: .announcement, argument: tr("deck.doc.a11y_attached", name))
+        if replaced { create.photos.sayBriefly(tr("deck.doc.replaced", name)) }
+    }
 
     /// A presentation from Files: the deck flow as before (`pickDeck`), a second one replaces the first.
     private func useDeck(_ url: URL, replaced: Bool) {
@@ -573,6 +602,11 @@ struct CreateView: View {
 
     @ViewBuilder private var deckSection: some View {
         if create.deck.isActive { DeckCard(create: create) { startDeckPick() }.id("deck") }
+    }
+
+    /// R408: the attached text. Not drawn while a PDF read as slides waits for its question or is being adopted as the presentation.
+    @ViewBuilder private var docSection: some View {
+        if create.docs.isActive, !(create.mixedDoc && create.docReady != nil), !(create.docReady?.kind == .deck && !create.docScript) { DocCard(create: create) { openFiles() }.id("doc") }
     }
 
     // three choices already made: platform, length, look. Values only, no key labels.
@@ -1180,14 +1214,14 @@ struct CreateView: View {
         // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
         let options = OptionsRules.forRequest(create.effectiveOptions, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
         let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), photoServerIDs: create.photos.items.map { create.photoQueue.readyID($0.id) }, priceToken: create.startToken, libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
-                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary), replacing: create.replacesPending, waits: waits)
+                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], documents: create.docRefs, documentName: create.docActive ? create.docTitleName : nil, restore: create.restoreSnapshot(library: model.composerLibrary), replacing: create.replacesPending, waits: waits)
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
             case .accepted, .handedOff:
                 model.releaseStart(id); dictation.clearIDs()      // those clips now belong to this video
                 create.started(); create.remember()
                 create.photos.clearAfterSend(); model.composerLibrary = []; create.clips.clearAfterSend(); create.libraryClips.clear(); create.whole?.clearAfterSend()
-                create.deck.consume(); create.form.clearDeck()
+                create.deck.consume(); create.form.clearDeck(); create.consumeDoc()
                 create.form.text = ""
                 dismiss()
             case .failed(let message):

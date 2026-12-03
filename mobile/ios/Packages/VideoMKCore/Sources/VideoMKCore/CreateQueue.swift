@@ -52,6 +52,8 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     public var choices: [String: LibraryChoice]
     public var intake: [String: String]?
     public var deckID: String?
+    /// R408: the attached text (a pasted text, a text file, a PDF read as text): sent as the typed `documents` field. Optional: an older saved request has none.
+    public var documents: [DocRef]?
     /// What the person typed next to a presentation (the card may show the file name instead).
     public var deckPrompt: String?
     public var deckSendsMinutes: Bool
@@ -84,7 +86,8 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     public var videoNote: VideoNote?
 
     public init(id: String = UUID().uuidString, owner: String? = nil, brief: String, shownTitle: String? = nil, options: CreateOptions, files: [QueuedFile] = [], library: [String] = [], choices: [String: LibraryChoice] = [:], intake: [String: String]? = nil,
-                deckID: String? = nil, deckPrompt: String? = nil, deckSendsMinutes: Bool = true, dictation: [String] = [], clips: [String] = [], priceToken: String? = nil, createdAt: Date = .now, status: QueueStatus = .waiting) {
+                deckID: String? = nil, deckPrompt: String? = nil, deckSendsMinutes: Bool = true, dictation: [String] = [], clips: [String] = [], priceToken: String? = nil, documents: [DocRef] = [], createdAt: Date = .now, status: QueueStatus = .waiting) {
+        self.documents = documents.isEmpty ? nil : documents
         self.id = id; self.owner = owner; self.brief = brief; self.shownTitle = shownTitle ?? brief; self.options = options; self.files = files; self.library = library; self.choices = choices; self.intake = intake
         self.deckID = deckID; self.deckPrompt = deckPrompt; self.deckSendsMinutes = deckSendsMinutes; self.dictation = dictation; self.clips = clips; self.priceToken = priceToken; self.createdAt = createdAt; self.status = status
         attempts = 0; networkFailures = 0; nextAttemptAt = nil; message = nil; editable = false; videoID = nil; firstVideo = false; note = nil
@@ -392,7 +395,7 @@ public actor CreateQueueRunner {
             let videos = try await takeVideos(job)
             job = videos.job
             if videos.waiting { watch(id); return .retry(job, after: 2) }      // R315: generate waits for the whole videos; the watcher runs the request again when one is ready
-            if job.files.isEmpty, job.library.isEmpty, job.deckID == nil, job.clips.isEmpty, job.brief.isEmpty { return fail(job, message: tr("queue.nothing_left"), editable: false, error: nil) }
+            if job.files.isEmpty, job.library.isEmpty, job.deckID == nil, (job.documents ?? []).isEmpty, job.clips.isEmpty, job.brief.isEmpty { return fail(job, message: tr("queue.nothing_left"), editable: false, error: nil) }
             let ids = job.files.map { $0.serverID ?? "" }
             var meta: [String: PhotoMeta] = [:]
             for (f, id) in zip(job.files, ids) { if let m = f.meta { meta[id] = m } }

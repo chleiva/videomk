@@ -544,8 +544,8 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
     }
 
     @Test func tooLongBeatsEverything() {
-        let st = s(String(repeating: "a ", count: 1100), balance: 0)
-        #expect(st.kind == .tooLong && st.message.hasSuffix("Please shorten it.") && st.message.contains("2,000") && !st.canSend)
+        let st = s(String(repeating: "a ", count: 5100), balance: 0)      // R407: the limit is the server's number, 10,000 until it says otherwise
+        #expect(st.kind == .tooLong && st.message.hasSuffix("Please shorten it.") && st.message.contains("10,000") && !st.canSend)
     }
 
     @Test func photoHintReplacesThePriceAndOffersTheLengthFix() {

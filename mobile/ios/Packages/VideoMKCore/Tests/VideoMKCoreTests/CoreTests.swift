@@ -68,7 +68,7 @@ struct FixedAuth: AuthorizationProviding {
         #expect(!Brief.isValid("too short"))
         #expect(Brief.isValid("A tour of Paris landmarks"))
         #expect(Brief.normalized("  a \n\n b\tc ") == "a b c")
-        #expect(!Brief.isValid(String(repeating: "x", count: 2001)))
+        #expect(!Brief.isValid(String(repeating: "x", count: 10_001)))
     }
 
     // MARK: API
