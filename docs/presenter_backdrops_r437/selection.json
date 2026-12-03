@@ -5,13 +5,7 @@
    "why": "master: floor from 62 percent of the height, clear plants and glass at the sides, calm white wall in the middle",
    "ground": {
     "top": 0.7,
-    "hazards": [
-     [
-      0.0,
-      0.11,
-      0.74
-     ]
-    ]
+    "hazards": []
    }
   },
   "9:16": {
@@ -59,13 +53,7 @@
    "why": "master: hazy daytime skyline through floor-to-ceiling glass, empty pale floor from 64 percent",
    "ground": {
     "top": 0.7,
-    "hazards": [
-     [
-      0.0,
-      0.12,
-      0.74
-     ]
-    ]
+    "hazards": []
    }
   },
   "9:16": {

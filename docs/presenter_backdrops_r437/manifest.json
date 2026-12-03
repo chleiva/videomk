@@ -585,7 +585,7 @@
     "size": "2048x1152",
     "usd": 0.038375
    },
-   "hazards": 1,
+   "hazards": 0,
    "post": {
     "calm_blur_px_at_2048": 3.0,
     "exposure_gain_linear": 1.0,
@@ -900,7 +900,7 @@
     "size": "2048x1152",
     "usd": 0.03835
    },
-   "hazards": 1,
+   "hazards": 0,
    "post": {
     "calm_blur_px_at_2048": 2.5,
     "exposure_gain_linear": 1.0,

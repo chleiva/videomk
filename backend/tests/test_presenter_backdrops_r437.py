@@ -294,3 +294,23 @@ def test_the_build_script_is_reproducible_from_its_selection():
         assert hashlib.sha256(open(jp, "rb").read()).hexdigest() == rec["shipped"]["sha256"]
         assert rec["post"]["jpeg_quality"] == 90 and rec["post"]["watermark_patch"]["after"][0] < 0.5 and rec["post"]["watermark_patch"]["after"][1] < 19
         assert rec["generation"]["model"] and rec["generation"]["prompt"]
+
+
+# ----------------------------------------------------------------------------- the sketchboard v3 stage fits every backdrop
+@pytest.mark.parametrize("b,s", CASES)
+@pytest.mark.parametrize("cast", [["ines"], ["ines", "david"], ["ines", "david", "priya"]])
+def test_the_v3_sketchboard_stage_is_found_for_one_to_three_characters(b, s, cast):
+    """The real layout (engine/sketchboard_layout.stage, the call engine/scenes/elements/presenter.py makes) finds a stage over every backdrop and shape with the feet on the ground mask
+    (a ground hazard at the frame's edge once refused the 16:9 office and glass room with one character)."""
+    from engine import cartoon_layout as CL
+    from engine import sketchboard_layout as SB
+    from engine import stage_plan as sp
+    from engine.frame import Frame
+
+    p = pid(b, s)
+    fr = CL.stage_frame(Frame.parse(s, "1080p"), "tiktok")
+    plan = sp.plan(p, s, len(cast), None)
+    assert plan is not None
+    on_ground = lambda x, y, ppu: sz.feet_on_ground(p, s, x / fr.W, min(y / fr.H, 0.9999), sp.foot_half(ppu, s))   # noqa: E731
+    st = SB.stage({"cast": cast, "speaker": cast[0]}, s, True, plan["y"] * fr.H, on_ground, fr)
+    assert st is not None and st["share"] >= SB.MIN_SHARE[s]
