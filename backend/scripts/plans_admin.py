@@ -95,9 +95,11 @@ def write_raw(ssm, name: str, raw: dict) -> None:
 
 def config_cmd(a) -> None:
     session, _ = stage_session(a.stage, a.verb != "show")
+    os.environ["PLANS_SOURCING_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R427: the stage default of sourcing_v2_on (plans_feature.py)
+    os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the stage default of maps_v2_on (plans_feature.py), so `config show` says what the functions do
     ssm, name = session.client("ssm"), f"/videomk/{a.stage}/plans/config"
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
-    os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"], os.environ["PLANS_SOURCING_V2_DEFAULT"] = (("0" if a.stage == "prod" else "1"),) * 3   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
+    os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), ("0" if a.stage == "prod" else "1")   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
     raw = read_raw(ssm, name)
     if a.verb == "set":
         if a.knob not in plans.KNOBS or a.value is None:
@@ -219,8 +221,10 @@ def report_cmd(a) -> None:
     session, _ = stage_session(a.stage, False)
     t = tables(session, a.stage)
     ddb = session.resource("dynamodb")
+    os.environ["PLANS_SOURCING_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R427: the same for the sourcing waterfall
+    os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the same for maps v2
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
-    os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"], os.environ["PLANS_SOURCING_V2_DEFAULT"] = (("0" if a.stage == "prod" else "1"),) * 3   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
+    os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), ("0" if a.stage == "prod" else "1")   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
     cfg = plans.clean_config(read_raw(session.client("ssm"), f"/videomk/{a.stage}/plans/config"))
     last = datetime.datetime.strptime(a.day, "%Y-%m-%d").date() if a.day else datetime.datetime.now(datetime.timezone.utc).date()
     usage, total_free, total_paid = ddb.Table(t["usage"]), 0.0, 0

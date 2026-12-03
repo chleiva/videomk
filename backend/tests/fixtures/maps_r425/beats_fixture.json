@@ -1,0 +1,1512 @@
+{
+"note": "Per-beat type, narration and chapter of saved no-upload QA plans (R423 cohort); no ids, no user data",
+"plans": [
+{
+"language": "en",
+"beats": [
+{
+"type": "stat",
+"narration": "At dawn on 1 September 1939, more than 2,000 German tanks rolled into Poland. There was no declaration of war.",
+"chapter": "The morning Poland was invaded"
+},
+{
+"type": "clip",
+"narration": "Nearly 900 bombers flew overhead, and about 1.5 million soldiers followed. Fast armour and air power struck together, a tactic called Blitzkrieg."
+},
+{
+"type": "image",
+"narration": "Germany's leader, Adolf Hitler, claimed Poland had provoked him. It was a lie. The SS had staged a fake attack on a German radio station."
+},
+{
+"type": "title",
+"narration": "But why did Hitler think he could get away with it? Because a week earlier, he had made a deal with an enemy."
+},
+{
+"type": "image",
+"narration": "On 23 August, Germany and the Soviet Union signed the Molotov-Ribbentrop Pact, promising not to fight each other. A secret protocol went further."
+},
+{
+"type": "title",
+"narration": "It split eastern Europe into German and Soviet spheres of influence, and it planned a partition of Poland along the Narew, Vistula and San rivers."
+},
+{
+"type": "diagram",
+"narration": "Britain and France had promised to stand by Poland. They sent an ultimatum: withdraw, or face war. Berlin gave no answer."
+},
+{
+"type": "quote",
+"narration": "At 11:15 on 3 September, Prime Minister Neville Chamberlain told Britons by radio, \"This country is at war with Germany.\" France followed that day."
+},
+{
+"type": "timeline",
+"narration": "Yet Poland was already collapsing. On 17 September, Soviet troops crossed from the east, just as the secret protocol allowed."
+},
+{
+"type": "image",
+"narration": "Warsaw surrendered on 28 September. Poland was divided between two invaders, but its government carried on in exile."
+},
+{
+"type": "counter",
+"narration": "So a local invasion became a European war. It would last until 2 September 1945, and become the deadliest conflict in history."
+},
+{
+"type": "stat",
+"narration": "But the war did not come from nowhere. It grew out of the last one, which ended on 11 November 1918 with 17 million dead.",
+"chapter": "How a peace turned into another war"
+},
+{
+"type": "image",
+"narration": "The peace that followed was harsh. The 1919 Treaty of Versailles made Germany accept blame for the damage and pay reparations."
+},
+{
+"type": "bullets",
+"narration": "In the new Weimar Republic, that caused deep anger. Many Germans felt humiliated, and that resentment was waiting for someone to use it."
+},
+{
+"type": "image",
+"narration": "Hitler used it. In 1933, he and the Nazi Party took political control of Germany, promising to overturn the treaty."
+},
+{
+"type": "map",
+"narration": "Germany was not alone. In 1931, Japan invaded Manchuria, and in 1937 a full war with China began."
+},
+{
+"type": "map",
+"narration": "Italy attacked Ethiopia. Then in Spain, a civil war from 1936 to 1939 became a testing ground for the powers watching."
+},
+{
+"type": "whiteboard",
+"narration": "The League of Nations, meant to keep peace, could not stop any of it. So aggressors learned that conquest carried little cost."
+},
+{
+"type": "timeline",
+"narration": "In 1938, Germany annexed Austria. Months later, Britain and France let Hitler take the Sudetenland, hoping to avoid war. That was appeasement."
+},
+{
+"type": "clip",
+"narration": "It did not work. Each concession made Hitler bolder, and by 1939 the road led straight to Poland."
+},
+{
+"type": "diagram",
+"narration": "By late 1939, two camps had formed. On one side stood the Axis: Germany, Italy and Japan, which had signed the Tripartite Pact in Berlin in September 1940.",
+"chapter": "Two sides and a widening war"
+},
+{
+"type": "icons",
+"narration": "Against them stood the Allies. At the start that meant the United Kingdom, France and Poland."
+},
+{
+"type": "gallery",
+"narration": "Britain's dominions soon joined them: Canada, Australia, New Zealand and South Africa. So the war already reached far beyond Europe."
+},
+{
+"type": "bullets",
+"narration": "Then Axis forces swept through northern Europe and the Balkans. The Netherlands, Belgium, Norway, Greece and Yugoslavia were all invaded, and all of them joined the Allied cause."
+},
+{
+"type": "timeline",
+"narration": "The next turn came in June 1941. Germany invaded the Soviet Union, which had signed a non-aggression pact with it. Overnight, Moscow became an Ally."
+},
+{
+"type": "clip",
+"narration": "What about the United States? Since September 1940 it had been sending material support to the Allies, but it stayed formally out of the war."
+},
+{
+"type": "image",
+"narration": "That changed in December 1941, when Japan attacked Pearl Harbor. Germany and Italy then declared war on America, and the conflict was truly global."
+},
+{
+"type": "icons",
+"narration": "China had been fighting Japan since 1937, long before most others. Together with Britain, the Soviet Union and the United States, it became one of the Big Four."
+},
+{
+"type": "definition",
+"narration": "In 1942, the Allies even took a new name: the United Nations. A coalition of rivals was now fighting as one."
+},
+{
+"type": "image",
+"narration": "By now, nearly every country on Earth was involved. And many of them were fighting what historians call total war, on a scale the world had never seen.",
+"chapter": "Total war and its human cost"
+},
+{
+"type": "bullets",
+"narration": "Total war means a nation throws everything into the fight: its factories, its workers, its food, and its cities. Nothing stays outside the war."
+},
+{
+"type": "counter",
+"narration": "So how many people died? Somewhere between 60 and 75 million. It is the deadliest conflict in history."
+},
+{
+"type": "chart",
+"narration": "To picture that, think of World War I, which left 17 million dead. The second war killed several times as many."
+},
+{
+"type": "pie",
+"narration": "And here is the grim turn. Most of the dead were not soldiers. They were civilians."
+},
+{
+"type": "bullets",
+"narration": "Some were killed in massacres. Others starved, or died of disease. Millions more were murdered in genocides."
+},
+{
+"type": "clip",
+"narration": "Take Leningrad. During the siege, about 800,000 civilians starved to death."
+},
+{
+"type": "stat",
+"narration": "Then there was the Holocaust, the systematic murder of about 11 million people. That is more than all the civilians who died in World War I."
+},
+{
+"type": "gallery",
+"narration": "Bombing reached homes, too. Cities burned, and in August 1945 the atomic bombs fell on Hiroshima and Nagasaki."
+},
+{
+"type": "kinetic_text",
+"narration": "This was a war fought not only on battlefields, but in streets, homes and kitchens, and civilians paid the highest price."
+},
+{
+"type": "clip",
+"narration": "Within half an hour of the signing, American ships steamed into Tokyo Bay and landed 13,000 troops. The war was over.",
+"chapter": "How it ended and why it still matters"
+},
+{
+"type": "image",
+"narration": "The signing took place on 2 September 1945, aboard the battleship USS Missouri. Japan's foreign minister signed for his government, and General Douglas MacArthur accepted for the Allies."
+},
+{
+"type": "timeline",
+"narration": "But Japan was the last to fall. The surrender followed the atomic bombs on Hiroshima and Nagasaki, and the Soviet Union's declaration of war on 8 August."
+},
+{
+"type": "map",
+"narration": "So what came next? Occupation. Germany, Austria, Japan and Korea were all occupied by the victors, and Japan's military was disbanded."
+},
+{
+"type": "gallery",
+"narration": "Then came a question no war had faced on this scale: who answers for it? German leaders were tried at Nuremberg, and Japanese leaders in Tokyo."
+},
+{
+"type": "bullets",
+"narration": "Those trials defined crimes against peace, war crimes and crimes against humanity in an international document for the first time. Later tribunals, for Yugoslavia and Rwanda, built on them."
+},
+{
+"type": "definition",
+"narration": "The Allies built something lasting too. Their wartime coalition was formally called the United Nations from 1942."
+},
+{
+"type": "stat",
+"narration": "The war had killed between 60 and 75 million people, most of them civilians."
+},
+{
+"type": "clip",
+"narration": "",
+"silent": true
+},
+{
+"type": "diagram",
+"narration": "This war grew from a peace that left anger unsettled, and from aggression that nobody stopped in time."
+},
+{
+"type": "kinetic_text",
+"narration": "The lesson is plain. When grievances are left to fester and aggression goes unchecked, a peace can become a far larger war."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "stat",
+"narration": "In 1920, one empire covered about a quarter of all the land on Earth. That was Britain, and it ruled 412 million people.",
+"chapter": "An empire that covered a quarter of the map"
+},
+{
+"type": "map",
+"narration": "It was called the empire on which the sun never sets. So how did a small island end up running so much of the world?"
+},
+{
+"type": "definition",
+"narration": "First, a plain definition. Colonialism is one people dominating another people's land from far away, in politics, economy and culture, while claiming to be superior."
+},
+{
+"type": "diagram",
+"narration": "The ruling homeland is called the metropole. The colony stays separate from it, and its interests come second to the metropole's."
+},
+{
+"type": "chart",
+"narration": "Britain was not alone. European empires already held 35 percent of Earth's land by 1800."
+},
+{
+"type": "chart",
+"narration": "By the start of World War One, that share had climbed to 84 percent. Almost the whole planet answered to a European capital."
+},
+{
+"type": "gallery",
+"narration": "Britain became the biggest of them. It was the largest empire in human history, and its Parliament made the law for every possession."
+},
+{
+"type": "image",
+"narration": "Some colonies went further. In settler colonialism, newcomers moved in to replace the Indigenous peoples, in some cases possibly amounting to genocide."
+},
+{
+"type": "clip",
+"narration": "So the question is not just how big the empire was. It is what that rule did to the people living under it, and it begins with trade."
+},
+{
+"type": "clip",
+"narration": "Britain's first foothold in India was not an army. It was a trading firm, the East India Company, chasing profit for distant owners.",
+"chapter": "Trade first: how a company became a ruler"
+},
+{
+"type": "bullets",
+"narration": "That fits mercantilism, the idea that a country grows rich by selling more than it buys. Colonies existed to feed the home country's wealth."
+},
+{
+"type": "diagram",
+"narration": "So colonies were organised around the interests of a distant metropole, the home power, not around the people who lived there."
+},
+{
+"type": "bullets",
+"narration": "Often, influence came first. Money, treaties and backing for friendly rulers worked quietly, long before any flag went up."
+},
+{
+"type": "map",
+"narration": "Bengal was the turning point. At Plassey in 1757, Robert Clive installed a puppet Nawab and tapped the region's revenue."
+},
+{
+"type": "versus",
+"narration": "Then came Buxar, on 22 October 1764. About 7,000 Company soldiers faced roughly 40,000 allied troops, and won."
+},
+{
+"type": "kinetic_text",
+"narration": "Plassey gave the Company influence. Buxar gave it sovereignty."
+},
+{
+"type": "timeline",
+"narration": "In 1765, the Treaty of Allahabad granted the Diwani, the right to collect revenue, over Bengal, Bihar and Odisha."
+},
+{
+"type": "stat",
+"narration": "A trading firm had become a territorial power. It ruled large parts of India, years before the Crown took over."
+},
+{
+"type": "chart",
+"narration": "The cost showed fast. In 1770 famine hit Bengal, and rice prices tripled while tax collection pressed on. Relief was little."
+},
+{
+"type": "image",
+"narration": "In 1857 a rumour spread through the Company's army: new rifle cartridges were greased with animal fat. For Indian soldiers, that was an insult to faith.",
+"chapter": "1857 and the birth of the British Raj"
+},
+{
+"type": "bullets",
+"narration": "But the cartridges were only the spark. Under them lay low pay, heavy taxes, and the Doctrine of Lapse, which annexed states without male heirs."
+},
+{
+"type": "map",
+"narration": "So the sepoys rose, and the revolt shook Company rule. Yet it failed. Punjab and the south stayed loyal, and the rebels had no shared plan."
+},
+{
+"type": "clip",
+"narration": "The British answered with brutal force: military campaigns, massacres and executions. Bahadur Shah II, the last Mughal emperor, was exiled, and the Mughal Empire was over."
+},
+{
+"type": "kinetic_text",
+"narration": "Now Britain asked a hard question. How could a trading company be trusted to rule millions of people? Its answer was to take the power away."
+},
+{
+"type": "timeline",
+"narration": "On 28 June 1858, rule passed from the East India Company to the Crown, under Queen Victoria. The British Raj had begun."
+},
+{
+"type": "diagram",
+"narration": "The Company's armies were absorbed into the British Army. A Secretary of State in London and a Viceroy in India replaced the Company's old institutions."
+},
+{
+"type": "image",
+"narration": "Then, in 1876, Victoria was proclaimed Empress of India. Direct rule now had a crown, and a title to match."
+},
+{
+"type": "versus",
+"narration": "The Raj had two parts. British India was ruled directly, while the princely states kept their own rulers, under British paramountcy. Either way, Britain held power until 1947."
+},
+{
+"type": "timeline",
+"narration": "Once the Crown took over, direct rule lasted from 1858 to 1947. So who was the colony's economy really built to serve?",
+"chapter": "What the Raj took and how it governed"
+},
+{
+"type": "bullets",
+"narration": "Mostly people far away. Colonialism means running a territory in pursuit of interests defined in a distant capital, and in India that capital was London."
+},
+{
+"type": "bullets",
+"narration": "The rulers also drew a line between themselves and the governed, and claimed to be superior. That claim justified who made the rules."
+},
+{
+"type": "stat",
+"narration": "The money followed that line. In 1867, Dadabhai Naoroji argued nearly a quarter of India's revenues left the country every year."
+},
+{
+"type": "flowchart",
+"narration": "Indian producers were paid in rupees from India's own budget, not from the gold and foreign currency their exports earned. So the profits quietly went abroad."
+},
+{
+"type": "stat",
+"narration": "Economist Utsa Patnaik tried to put a price on it."
+},
+{
+"type": "scale_compare",
+"narration": "That is about 17 times the yearly economic output of the United Kingdom today. But not everyone accepts the figure."
+},
+{
+"type": "bullets",
+"narration": "Some historians say India's internal factors held it back more. Niall Ferguson argues British rule even helped development. The scale is still argued over."
+},
+{
+"type": "image",
+"narration": "Yet policy could be deadly. The 1943 Bengal famine killed up to 3 million people, and critics blame wartime decisions like diverting food to the military."
+},
+{
+"type": "kinetic_text",
+"narration": "So the Raj governed from afar, for distant interests. Its human cost is clear, even where the exact economic bill is still disputed."
+},
+{
+"type": "image",
+"narration": "India was only part of the story. In the late nineteenth century, Europe turned its hunger for territory on a whole continent: Africa.",
+"chapter": "The Scramble for Africa"
+},
+{
+"type": "icons",
+"narration": "Seven powers joined the race: Belgium, France, Germany, Italy, Portugal, Spain and the United Kingdom."
+},
+{
+"type": "clip",
+"narration": "Why then? Industry. The Second Industrial Revolution made factories hungry for palm oil, rubber, copper, gold and diamonds, and for protected markets."
+},
+{
+"type": "bullets",
+"narration": "Pride mattered too. Newly unified Germany and Italy wanted colonies, and Britain wanted to guard its sea route to India. Historians call this mood New Imperialism."
+},
+{
+"type": "versus",
+"narration": "At first, Europe relied on informal imperialism: military influence and economic dominance, without full rule. But as rivalry sharpened, that gave way to direct control."
+},
+{
+"type": "image",
+"narration": "Rivals risked war with each other."
+},
+{
+"type": "bullets",
+"narration": "They wrote the rules for carving up Africa. Claims needed effective occupation, real control on the ground. No African ruler was invited."
+},
+{
+"type": "title",
+"narration": "The rule set off a frenzy. Britain pushed for a Cape to Cairo chain, promoted by Cecil Rhodes, while France aimed for an east to west belt."
+},
+{
+"type": "stat",
+"narration": "The two collided at Fashoda in 1898. France backed down, and Britain kept the Nile. By 1921, Britain held about a third of Africa."
+},
+{
+"type": "image",
+"narration": "The Somali people live across five different countries. Nobody asked them. Their borders were drawn far away, by European powers watching each other.",
+"chapter": "Lines on a map, people on the ground"
+},
+{
+"type": "stat",
+"narration": "No African representatives were invited to the Berlin Conference. So the lines followed European rivalries, not language or kinship. Over 2,000 ethnic groups were divided."
+},
+{
+"type": "icons",
+"narration": "Other lines did the opposite. In Nigeria, Hausa, Yoruba and Igbo were lumped under one colonial government."
+},
+{
+"type": "diagram",
+"narration": "Rulers then used those divisions. Colonial officials sorted people into rigid tribal identities, and sometimes played groups against each other to keep control, as in Rwanda."
+},
+{
+"type": "definition",
+"narration": "Settler colonialism went further. Settlers arrived intending to partly or wholly replace the Indigenous people living there. Some scholars say this can amount to genocide."
+},
+{
+"type": "image",
+"narration": "India shows what a hurried line can do. In 1947, Cyril Radcliffe, a British lawyer who had never visited India, got five weeks."
+},
+{
+"type": "timeline",
+"narration": "The Raj became two sovereign dominions, India and Pakistan. The line appeared on 17 August, two days after independence, so many were unsure where they belonged."
+},
+{
+"type": "counter",
+"narration": "Then came the crossing. Violence in Punjab lasted for months."
+},
+{
+"type": "clip",
+"narration": "Lines drawn in a few weeks, or a few meetings, took generations to undo. And some, like Kashmir, still are not settled."
+},
+{
+"type": "image",
+"narration": "By 1947, Britain was exhausted by war, and the empire began to come apart. In India, power passed to two new states on 14 and 15 August.",
+"chapter": "The end of empire and the borders that stayed"
+},
+{
+"type": "stat",
+"narration": "Partition cut British India along religious lines into India and Pakistan. Between one and two million people were killed, and many millions more were forced from their homes."
+},
+{
+"type": "timeline",
+"narration": "Palestine followed in 1948. Then came Ghana in 1957, the first sub-Saharan African country to win independence. By 1967, more than twenty British territories were free."
+},
+{
+"type": "title",
+"narration": "Most of Africa's colonies became independent during the Cold War. But the new leaders inherited a problem: borders drawn in European capitals decades earlier."
+},
+{
+"type": "image",
+"narration": "So what would they do with those lines? In July 1964, African leaders met in Cairo, at the Organisation of African Unity, to decide."
+},
+{
+"type": "quote",
+"narration": "They chose to keep them. Every member state pledged to respect the borders it had on the day of its independence."
+},
+{
+"type": "diagram",
+"narration": "Why keep lines that Europeans drew? The leaders feared that redrawing the map would set off civil wars and regional instability, with every border a new fight."
+},
+{
+"type": "clip",
+"narration": "Not everyone agreed. Somalia and Morocco resisted the resolution, but it was adopted anyway, and that choice still shapes Africa's map today."
+},
+{
+"type": "stat",
+"narration": "So what does all this leave behind? In 2014, 59 percent of Britons called the empire something to be proud of. Only 19 percent said shame.",
+"chapter": "Debating the legacy of empire today"
+},
+{
+"type": "stat",
+"narration": "But that pride has slipped. By 2016, only 44 percent felt proud of Britain's colonial history."
+},
+{
+"type": "chart",
+"narration": "Elsewhere the damage is argued differently. Shashi Tharoor told the Oxford Union in 2015 that India's share of the world economy fell from 23 percent to under 4."
+},
+{
+"type": "versus",
+"narration": "Defenders disagree. Oxford's Nigel Biggar says the empire was not essentially evil, but a mixture of good and bad."
+},
+{
+"type": "bullets",
+"narration": "Even the claimed benefits are contested. Railways, legal reforms and medicine did arrive. Yet critics, from Dadabhai Naoroji onward, argue that wealth flowed to Britain and native manufacturing was undermined."
+},
+{
+"type": "clip",
+"narration": "Historians still argue over how large those effects were, and how they worked. The evidence matters more than the slogans."
+},
+{
+"type": "image",
+"narration": "The legacy also sits in the map."
+},
+{
+"type": "definition",
+"narration": "The debate even travels. Some commentators, like Niall Ferguson, call the United States an empire too, because it has shaped other countries through trade, alliances and pressure rather than conquest."
+},
+{
+"type": "title",
+"narration": "So what do we take away? Empire was domination run for distant interests. Historians may weigh the costs and benefits differently, but its borders, economies and politics still shape our world."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "clip",
+"narration": "A forest breathes, and scientists can measure it. Every leaf takes in carbon dioxide from the air, and no lungs are needed."
+},
+{
+"type": "image",
+"narration": "Here's how. Sunlight powers photosynthesis, which turns that carbon dioxide and water into sugar, and the leaves release oxygen as they go."
+},
+{
+"type": "image",
+"narration": "Eddy covariance tracks the gas moving up and down."
+},
+{
+"type": "clip",
+"narration": "So a forest inhales carbon by day and exhales water vapour, and it's a living pump we can actually measure."
+}
+]
+},
+{
+"language": "es",
+"beats": [
+{
+"type": "clip",
+"narration": "Amad a vuestros enemigos. Jesús lo dijo hace unos dos mil años, y sigue siendo de las frases más difíciles que existen.",
+"chapter": "Qué dijo exactamente"
+},
+{
+"type": "bullets",
+"narration": "Aparece en dos evangelios: Mateo, capítulo 5, y Lucas, capítulo 6. Y los estudiosos actuales lo consideran auténtico de Jesús."
+},
+{
+"type": "title",
+"narration": "Pero ¿cómo se ama a quien te hace daño? Antes de responder, veamos qué pedía Jesús, y qué no."
+},
+{
+"type": "versus",
+"narration": "Primero, el contexto. La ley antigua decía: ojo por ojo, diente por diente. Era un límite a la venganza: no más daño del recibido."
+},
+{
+"type": "quote",
+"narration": "Jesús va más allá. Responde: «Si alguien te golpea en la mejilla derecha, ofrécele también la otra»."
+},
+{
+"type": "definition",
+"narration": "Dar la otra mejilla no es dejarse pisotear. Es no responder al mal con otro mal, y romper así la cadena de venganza."
+},
+{
+"type": "diagram",
+"narration": "Piensa en una discusión que escala. Cada golpe pide otro golpe. Alguien tiene que parar, y quien para no pierde: decide."
+},
+{
+"type": "bullets",
+"narration": "Segundo, qué es amar. No es sentir cariño por quien te hiere. Eso no se puede mandar. Es querer su bien y actuar en consecuencia."
+},
+{
+"type": "quote",
+"narration": "Por eso Jesús añade: «Orad por los que os persiguen». Rezar, o simplemente desear el bien, cambia primero la mirada de quien lo hace."
+},
+{
+"type": "diagram",
+"narration": "Y da una razón: el sol sale sobre buenos y malos. Imitar esa generosidad es la medida que propone, no la del trato recíproco."
+},
+{
+"type": "kinetic_text",
+"narration": "Para quien no cree, el mensaje sigue en pie. Es una ética: no dejar que el rencor decida quién eres.",
+"chapter": "Perdonar, creyente o no"
+},
+{
+"type": "definition",
+"narration": "La palabra perdón viene del latín: pasar por encima, y también donar. Perdonar es regalar la deuda, no fingir que no dolió."
+},
+{
+"type": "bullets",
+"narration": "Perdonar no es olvidar, ni excusar, ni volver a exponerse al abuso. Es soltar el deseo de venganza."
+},
+{
+"type": "stat",
+"narration": "Pedro le preguntó cuántas veces perdonar. ¿Siete? Jesús respondió: setenta veces siete. Es decir, sin llevar la cuenta."
+},
+{
+"type": "sequence",
+"narration": "Y contó una parábola, en Mateo 18. Un siervo, perdonado de una deuda enorme, ahogó a un compañero por una deuda mínima."
+},
+{
+"type": "diagram",
+"narration": "La enseñanza: perdonamos a otros porque nosotros también hemos sido perdonados. Recibir gracia obliga a darla."
+},
+{
+"type": "versus",
+"narration": "Lo más radical es que Jesús no pone excepciones. Amar al amigo es fácil. Lo nuevo era amar al extranjero y al rival."
+},
+{
+"type": "bullets",
+"narration": "Así que amar al enemigo no es debilidad. Es negarse a copiar el daño, y desear el bien incluso a quien te lo hizo."
+},
+{
+"type": "title",
+"narration": "Por eso sigue siendo tan difícil. Y por eso, quien lo logra, rompe una cadena que otros solo repiten."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "image",
+"narration": "Jesus opened his most famous sermon by calling the wrong people happy. The poor in spirit. Those who mourn. The meek. Why would he begin there?",
+"chapter": "The simple words we skip past"
+},
+{
+"type": "definition",
+"narration": "These are the Beatitudes, in Matthew chapter five. Each one names people the world sees as unfortunate, and calls them blessed."
+},
+{
+"type": "stat",
+"narration": "The Greek word is makarioi, meaning blessed. In Latin it becomes beati, which gives us the word beatitudes. Most scholars count eight blessings in Matthew."
+},
+{
+"type": "bullets",
+"narration": "Luke tells it differently, on a level plain. There he gives four blessings, followed by four warnings, called woes, that mirror them."
+},
+{
+"type": "quote",
+"narration": "Start with the first. Blessed are the poor in spirit, for theirs is the kingdom of heaven. Notice the order: emptiness comes before fullness."
+},
+{
+"type": "diagram",
+"narration": "Poor in spirit means humble: no pride, no pretending we have it all together. That is the doorway, and everything else walks through it."
+},
+{
+"type": "quote",
+"narration": "Then the line many believers rush past. Blessed are the merciful, for they will be shown mercy. The mercy we give returns to us."
+},
+{
+"type": "image",
+"narration": "But humility is hard to practise. Even Peter, Jesus's closest friend, failed. At the Last Supper, Jesus told him he would deny him."
+},
+{
+"type": "steps",
+"narration": "Peter denied knowing him three times. Then a rooster crowed, Jesus turned and looked at him, and Peter wept bitterly."
+},
+{
+"type": "definition",
+"narration": "That is repentance: not excuses, but tears and a turning back. Jesus asks the same of us: humble, merciful, honest about where we fall."
+},
+{
+"type": "quote",
+"narration": "So what does that humility look like when someone hurts you? Jesus says: \"If anyone slaps you on the right cheek, turn to him the other also.\"",
+"chapter": "Love your enemy, forgive again and again"
+},
+{
+"type": "versus",
+"narration": "The old rule was an eye for an eye. It limited revenge. Jesus removes it altogether, and then he goes further: go the second mile, give to the one who asks."
+},
+{
+"type": "kinetic_text",
+"narration": "Then comes the line that is hardest to live. \"Love your enemies and pray for those who persecute you.\""
+},
+{
+"type": "clip",
+"narration": "Why? Because loving only those who love you is nothing remarkable. Even tax collectors do that. God sends sun and rain on the evil and the good alike."
+},
+{
+"type": "stat",
+"narration": "But how often must we forgive? Peter thought he was being generous. Seven times, he asked. Jewish tradition at the time said three."
+},
+{
+"type": "counter",
+"narration": "Jesus answers: \"Not seven times, but seventy-seven times.\" Some translations say seventy times seven. Either way, he is not setting a target. He is telling us to stop counting."
+},
+{
+"type": "stat",
+"narration": "",
+"silent": true
+},
+{
+"type": "quote",
+"narration": "And Jesus did not only teach it. Nailed to a cross, he said, \"Father, forgive them, for they know not what they do.\""
+},
+{
+"type": "timeline",
+"narration": "Peter knew this mercy personally. He denied Jesus three times, wept bitterly, and was restored."
+},
+{
+"type": "definition",
+"narration": "Psychologists describe forgiveness as changing your feelings toward someone who hurt you, and letting go of resentment. It is not the same as excusing what they did."
+},
+{
+"type": "bullets",
+"narration": "Scholars differ on whether forgiving also means reconciling. Jesus asks us to release the grudge, and to love the enemy, whether or not they ever change."
+},
+{
+"type": "quote",
+"narration": "A lawyer asks Jesus a question we still ask today: \"And who is my neighbour?\" He wants a limit. Jesus gives him a story instead.",
+"chapter": "The stranger you walk past could be him"
+},
+{
+"type": "diagram",
+"narration": "A man is beaten by robbers and left half dead on the road to Jericho. A priest passes by on the other side. So does a Levite."
+},
+{
+"type": "versus",
+"narration": "Then a Samaritan stops. Samaritans and Jews were bitter rivals, so he could have walked on. He doesn't. He treats the man as a neighbour."
+},
+{
+"type": "bullets",
+"narration": "Now notice how Jesus turns the question around. He asks which man was a neighbour, and the lawyer answers: \"The one who showed mercy.\""
+},
+{
+"type": "kinetic_text",
+"narration": "Jesus replies with just four words: \"Go and do likewise.\" Not agree with it. Not admire it. Do it."
+},
+{
+"type": "checklist",
+"narration": "Then he goes further. In Matthew 25, he describes a judgment: \"I was hungry and you gave me food. I was thirsty, and you gave me a drink.\""
+},
+{
+"type": "clip",
+"narration": "I was a stranger and you welcomed me. I was in prison, and you visited me. The people he praises are surprised. They never saw him."
+},
+{
+"type": "quote",
+"narration": "So he explains: \"Whatever you did for one of the least of these, you did for me.\""
+},
+{
+"type": "bullets",
+"narration": "But the opposite is just as true. What we fail to do for the least, we fail to do for him: the homeless, the lonely colleague."
+},
+{
+"type": "title",
+"narration": "That is why \"Good Samaritan\" now means anyone who helps a stranger, and why laws exist to protect those who do. Following Jesus means mercy in action, for whoever is in front of you today."
+}
+]
+},
+{
+"language": "es",
+"beats": [
+{
+"type": "stat",
+"narration": "El país que más paga a un ingeniero de IA no es necesariamente donde mejor vivirá tu familia. Entonces, ¿dónde sale la cuenta de verdad?",
+"chapter": "Qué país paga más"
+},
+{
+"type": "stat",
+"narration": "Primero, el dinero. En Estados Unidos, un ingeniero de IA gana de media unos 126.000 dólares al año, el sueldo base más alto de trece países."
+},
+{
+"type": "chart",
+"narration": "Suiza le sigue con unos 121.000. Europa occidental, entre 50.000 y 70.000."
+},
+{
+"type": "bullets",
+"narration": "Pero el sueldo bruto engaña. Lo que importa es cuánto compra después de impuestos y precios, y ahí el orden cambia."
+},
+{
+"type": "ranking",
+"narration": "En nivel medio, Polonia sale primera, con un neto equivalente a unos 191.000 dólares."
+},
+{
+"type": "bullets",
+"narration": "Hay una advertencia. Esos cálculos mezclan salarios de años distintos y precios de 2021, así que sirven de orientación, no de promesa."
+},
+{
+"type": "chart",
+"narration": "Con ese mismo método, Estados Unidos queda en 124.000, Corea del Sur en 120.000, España en 118.000 y Francia en 115.000, marcada como punto dulce."
+},
+{
+"type": "stat",
+"narration": "Segunda pregunta: ¿hay trabajo? Sí. Una encuesta a 39.063 empleadores en 41 países sitúa la IA como la capacidad más difícil de encontrar.",
+"chapter": "Demanda y destinos"
+},
+{
+"type": "map",
+"narration": "Una guía de emigración cita como destinos líderes a Estados Unidos, Canadá, Alemania, Reino Unido, Australia, Singapur, Países Bajos, Suiza, Emiratos e Irlanda."
+},
+{
+"type": "bullets",
+"narration": "Sus salarios son menores, pero la ventaja se estrecha."
+},
+{
+"type": "title",
+"narration": "Ahora, tu lista de deseos: ayuda doméstica cada día laborable. Ahí el país cambia mucho el precio, porque no es igual de accesible en todas partes.",
+"chapter": "Ayuda en casa"
+},
+{
+"type": "table",
+"narration": "En Emiratos, una empleada doméstica interna cobra entre 1.200 y 1.800 dirhams al mes, una gobernanta entre 1.800 y 3.000, y una niñera entre 1.400 y 2.000."
+},
+{
+"type": "bullets",
+"narration": "A tiempo completo, desde unos 2.000."
+},
+{
+"type": "checklist",
+"narration": "Con salarios de IA, esa ayuda puede entrar en el presupuesto. Pero suma contrato, visado y seguro médico, además del sueldo."
+},
+{
+"type": "bullets",
+"narration": "Tercera pieza: seguridad y vida para los niños, y la escuela privada. Aquí no tengo cifras fiables de matrículas ni de criminalidad por país."
+},
+{
+"type": "diagram",
+"narration": "Lo razonable es mirar cada candidato así: sueldo neto, coste de la escuela, coste de ayuda doméstica, y requisitos de residencia familiar según su autoridad de inmigración."
+},
+{
+"type": "icons",
+"narration": "Sobre el papel, destacan tres perfiles. España ofrece ayuda asequible y un régimen fiscal para relocalizados. Europa central rinde mucho poder adquisitivo. Emiratos combina demanda y servicio doméstico."
+},
+{
+"type": "bullets",
+"narration": "Si priorizas el sueldo bruto, mira Estados Unidos o Suiza. Si priorizas lo que queda al mes, Polonia, Chequia o España. Es información general, no un consejo personal."
+},
+{
+"type": "kinetic_text",
+"narration": "Así que no existe un país perfecto. Elige donde el sueldo neto cubra escuela y ayuda en casa, y confirma visado y seguridad con fuentes oficiales."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "clip",
+"narration": "Somewhere, a parent just carried their child for the very last time. Nobody told them. Nobody took a photo.",
+"chapter": "The moments that slip by"
+},
+{
+"type": "kinetic_text",
+"narration": "That's the strange thing about last times. The first time gets a camera and a celebration. The last one just slips away."
+},
+{
+"type": "image",
+"narration": "The last time your mum or dad lifted you onto their shoulders. You were tired, they were too, and you simply fell asleep."
+},
+{
+"type": "clip",
+"narration": "The last time you played outside with your childhood friends, until the streetlights came on. Nobody said goodbye, because nobody knew."
+},
+{
+"type": "image",
+"narration": "Their legs dangle a little lower. Next week, they ask to walk."
+},
+{
+"type": "title",
+"narration": "So what do we do with that? We can't know which time is the last. But we can notice the ordinary ones."
+},
+{
+"type": "quote",
+"narration": "Tonight, stay a moment longer. Hold the hug. Listen to the story again. One day, you'll be glad you did."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "stat",
+"narration": "Three billion people use an app named after a pun on \"what's up\". That's its whole job: saying hello, constantly, to nearly everyone.",
+"chapter": "Who is talking to whom"
+},
+{
+"type": "counter",
+"narration": "LinkedIn has more than 1.3 billion members. It's the professional version of hello, which roughly translates as: please hire me."
+},
+{
+"type": "map",
+"narration": "Then there's Tell Me on a Sunday, a one-woman musical. An ordinary girl from Muswell Hill chases love to New York, then Hollywood, then, calmly, back to Manhattan."
+},
+{
+"type": "image",
+"narration": "Even villains want a say. In 2024, Gravity Falls creator Alex Hirsch published The Book of Bill, told by Bill Cipher, who is credited as co-writer."
+},
+{
+"type": "stat",
+"narration": "And LeBron James is still playing. Twenty-four seasons, an NBA record, and the all-time leading scorer simply declines to leave."
+},
+{
+"type": "bullets",
+"narration": "Everyone is trying to be heard. Say hello, and keep showing up."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "clip",
+"narration": "A lump of dough sits on the counter, and an hour later it has doubled. Nobody touched it. So what is pushing it up?",
+"chapter": "What lifts the dough"
+},
+{
+"type": "whiteboard",
+"narration": "The answer is tiny living things. Yeast is a fungus, and when it is mixed into dough, it starts feeding on the sugars in the flour."
+},
+{
+"type": "whiteboard",
+"narration": "This is called fermentation. Without oxygen, yeast turns sugar into energy, and leaves two by-products behind: ethanol and carbon dioxide gas."
+},
+{
+"type": "kinetic_text",
+"narration": "But gas alone would just escape. So why doesn't it? Because of gluten."
+},
+{
+"type": "whiteboard",
+"narration": "Flour contains two proteins, glutenin and gliadin.",
+"chapter": "The net that holds the gas"
+},
+{
+"type": "whiteboard",
+"narration": "Each bubble of carbon dioxide stretches the network a little."
+},
+{
+"type": "steps",
+"narration": "Then the oven. Heat makes the gas expand even more, and the yeast works faster for a few minutes, so the loaf springs upward.",
+"chapter": "What the oven does"
+},
+{
+"type": "definition",
+"narration": "Soon the heat kills the yeast. The starch gelatinizes and sets, locking the bubbles in place as the holes in your bread."
+},
+{
+"type": "clip",
+"narration": "So bread rises because yeast makes gas, gluten traps it, and the oven sets it. Next time you slice a loaf, those holes are the bubbles."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "clip",
+"narration": "A rainbow is sunlight split apart inside millions of tiny water droplets, and it always appears opposite the sun.",
+"chapter": "How a rainbow forms"
+},
+{
+"type": "image",
+"narration": "It bounces off the back, then bends again as it leaves."
+},
+{
+"type": "bullets",
+"narration": "Each colour bends by a slightly different angle, so white light spreads out. Red lands on the outer edge, violet on the inside."
+},
+{
+"type": "clip",
+"narration": "So stand with your back to the sun, and the spray or rain in front of you paints the arc."
+}
+]
+},
+{
+"language": "es",
+"beats": [
+{
+"type": "image",
+"narration": "Un sacerdote ve a un hombre malherido en el camino. Lo rodea y sigue. ¿Quién se detiene? Quien nadie esperaba. Es una historia que Jesús contó hace casi dos mil años.",
+"chapter": "La pregunta que provocó la historia"
+},
+{
+"type": "quote",
+"narration": "Jesús cuenta esto en Lucas 10 porque un experto en la ley le pregunta: «¿Y quién es mi prójimo?» Quiere saber hasta dónde llega su obligación de amar."
+},
+{
+"type": "whiteboard",
+"narration": "Un hombre baja de Jerusalén a Jericó por un camino solitario. Unos ladrones lo dejan medio muerto. Lo han golpeado y despojado de todo."
+},
+{
+"type": "gallery",
+"narration": "Pasan un sacerdote y un levita, gente del templo. Ven al herido y dan un rodeo. El texto no explica por qué. Ambos conocían la ley mejor que nadie."
+},
+{
+"type": "clip",
+"narration": "Entonces llega un samaritano. Para quienes escuchaban, eso era un golpe. Nadie esperaba que el rescatador viniera de ese lado."
+},
+{
+"type": "whiteboard",
+"narration": "Los samaritanos eran un grupo étnico y religioso que se creía descendiente de las doce tribus. Tenían su propio Pentateuco, los cinco libros de Moisés. Hoy todavía existen, y sus ceremonias usan el hebreo samaritano.",
+"chapter": "Quiénes eran los samaritanos"
+},
+{
+"type": "map",
+"narration": "Su monte sagrado era el Garizim, cerca de Nablus, no Jerusalén. Para los sectores más ortodoxos eran herejes. Por eso su templo y el de Jerusalén eran rivales."
+},
+{
+"type": "image",
+"narration": "Judíos y samaritanos evitaban tratarse. Según Juan 4, Jesús mismo pide agua a una samaritana. Con ese gesto rompe una barrera que casi nadie cruzaba."
+},
+{
+"type": "whiteboard",
+"narration": "Por eso el héroe incomoda. Dos hombres de religión impecable, contra un supuesto hereje que sí actúa. Jesús invierte justo el orden que sus oyentes daban por seguro.",
+"chapter": "Por qué Jesús eligió a un samaritano"
+},
+{
+"type": "whiteboard",
+"narration": "El samaritano venda sus heridas, lo sube a su animal, lo lleva a una posada y paga. No pregunta su religión. Tampoco pregunta de dónde viene ni quién es."
+},
+{
+"type": "quote",
+"narration": "Jesús pregunta cuál de los tres fue prójimo."
+},
+{
+"type": "kinetic_text",
+"narration": "Y sentencia: «Ve, y haz tú lo mismo.» La pregunta ya no es a quién debo ayudar, sino de quién me hago prójimo. Jesús cambia la pregunta de quien lo interrogaba."
+},
+{
+"type": "whiteboard",
+"narration": "¿Seguía el samaritano a Jesús? El texto no lo dice. Lo que Jesús elogia no es su credo, sino su misericordia. Ningún detalle de su fe entra en el relato.",
+"chapter": "Qué enseña a los creyentes"
+},
+{
+"type": "whiteboard",
+"narration": "Así, el espíritu de la ley, el amor, pesa más que la letra. La fe se demuestra con obras. Lo que el sacerdote sabía no ayudó al hombre herido."
+},
+{
+"type": "clip",
+"narration": "Esto sacude a quien cree que solo su grupo es bueno o se salvará. Jesús elige justo a quien ellos descartaban. Así amplía la definición de prójimo más allá de la propia comunidad."
+},
+{
+"type": "whiteboard",
+"narration": "No dice que la fe sobre ni que todo da igual. Dice que sin misericordia, la fe queda vacía. La creencia sola no cura heridas ni paga posadas."
+},
+{
+"type": "gallery",
+"narration": "Para toda la humanidad, el prójimo no es de mi tribu, mi iglesia o mi país. Es cualquiera que sufre cerca de mí. La cercanía la crea la necesidad, no la pertenencia."
+},
+{
+"type": "image",
+"narration": "Hoy las leyes del buen samaritano protegen a quien ayuda a un herido sin miedo a ser demandado."
+},
+{
+"type": "clip",
+"narration": "Entonces, ¿quién se detuvo? Quien vio a una persona y no a un bando. Ve, y haz tú lo mismo. Esa respuesta sigue abierta para cada persona que hoy pasa por un camino."
+}
+]
+},
+{
+"language": "es",
+"beats": [
+{
+"type": "stat",
+"narration": "Entre los hogares del 1% más rico de patrimonio a mitad de vida, el 91% tuvo un negocio en sus primeros años de trabajo. Ese es el patrón número uno.",
+"chapter": "Qué tienen en común quienes llegaron a millonarios"
+},
+{
+"type": "stat",
+"narration": "Y no hablamos de startups de moda. Unos 1,7 millones de estadounidenses tienen más de 10 millones de dólares gracias a un negocio privado."
+},
+{
+"type": "icons",
+"narration": "Son concesionarios de coches, instaladores de aire acondicionado, dentistas, restauranteros y constructores. Negocios poco glamorosos, lejos del foco tecnológico."
+},
+{
+"type": "bullets",
+"narration": "Primer patrón: tienen un negocio propio, entero, no un trocito de otro. Eso depende de ti, y puedes empezarlo hoy."
+},
+{
+"type": "stat",
+"narration": "Segundo patrón: aguantan. En el estudio Rich Habits, los emprendedores tardaron en promedio 12 años en acumular su patrimonio."
+},
+{
+"type": "pictogram",
+"narration": "Y el 27% fracasó al menos una vez antes de lograrlo. Volvieron a intentarlo. Eso también depende de ti."
+},
+{
+"type": "bullets",
+"narration": "Tercer patrón: una personalidad concreta. Un estudio de 2022 de DIW Berlín y la Universidad de Münster halló más tolerancia al riesgo y estabilidad emocional."
+},
+{
+"type": "definition",
+"narration": "Añade apertura, extroversión y, sobre todo, responsabilidad: ser organizado, disciplinado y constante. Es el mejor predictor de riqueza, y se entrena."
+},
+{
+"type": "versus",
+"narration": "Ahora, lo que no depende de ti. Solo el 5% de la mitad inferior tiene un negocio, frente al 70% del 1% más rico."
+},
+{
+"type": "bullets",
+"narration": "La ventaja de partida es real. Pero quien nace pobre y monta una empresa constituida gana patrimonio casi igual que quien nace con dinero."
+},
+{
+"type": "stat",
+"narration": "Y la edad tampoco te frena: los fundadores de las empresas de más rápido crecimiento tenían 45 años en promedio. Veamos los pasos."
+},
+{
+"type": "bullets",
+"narration": "Empecemos por hoy. Elige un negocio en un sector que ya conoces. La experiencia en tu industria es una de las rutas documentadas hacia la fortuna.",
+"chapter": "El plan paso a paso: qué hacer hoy y qué hacer si funciona"
+},
+{
+"type": "definition",
+"narration": "Segundo paso, también hoy: no renuncies a tu empleo. Tu sueldo es tu primer inversor y no pide participación."
+},
+{
+"type": "bullets",
+"narration": "Quien renuncia sin plan se pone un reloj encima. Y el fundador desesperado fija precios bajos, acepta clientes equivocados y cambia de rumbo cada semana."
+},
+{
+"type": "stat",
+"narration": "Antes de construir nada, habla con 10 clientes potenciales. Confirma que pagarían. Si no pagan, la idea no está lista."
+},
+{
+"type": "whiteboard",
+"narration": "Semana uno: lanza una versión mínima, un MVP. Vende antes de construir todo. Tu meta es cobrar a los primeros clientes lo antes posible."
+},
+{
+"type": "versus",
+"narration": "Y cobra según el valor que das, no según tus costes. No temas cobrar más."
+},
+{
+"type": "bullets",
+"narration": "Todavía no contrates. No amplíes tu tecnología ni inviertas en marketing hasta tener ingresos constantes que prueben que funciona. Si necesitas ayuda, usa freelancers."
+},
+{
+"type": "pie",
+"narration": "Ahora, si funciona. Decide de antemano cuánto reinviertes. Un reparto inicial típico es entre 70 y 80 por ciento, según tu situación personal."
+},
+{
+"type": "diagram",
+"narration": "Reinvierte en lo que ya vende. Vende, cobra, reinvierte, repite, y cada ciclo debe ser más corto que el anterior."
+},
+{
+"type": "steps",
+"narration": "Después, cuando los ingresos sean estables, págate un monto fijo como salario o retiro del dueño."
+},
+{
+"type": "stat",
+"narration": "Y cuando el flujo de caja crezca, ahorra e invierte entre 30 y 50 por ciento de tus ingresos. Así lo hicieron los millonarios del estudio Rich Habits."
+},
+{
+"type": "chart",
+"narration": "El primer error es el más común: no intentarlo. Solo un 5% de las familias de la mitad inferior de patrimonio tiene un negocio. Entre las más ricas, casi el 70%.",
+"chapter": "Qué evitar, qué esperar y tu próximo paso"
+},
+{
+"type": "bullets",
+"narration": "El segundo error: renunciar primero y decidir después. Sin ingresos, tus decisiones tienen fecha límite. Y esa prisa lleva a bajar precios, aceptar malos clientes y cambiar de rumbo cada semana."
+},
+{
+"type": "stat",
+"narration": "Ahora, las probabilidades reales. De los negocios abiertos hasta marzo de 2025, el 78,9% seguía operando un año después."
+},
+{
+"type": "chart",
+"narration": "Pero el camino se estrecha. De los abiertos hasta marzo de 2021, solo el 47,2% seguía vivo a los cinco años. Aproximadamente, uno de cada dos."
+},
+{
+"type": "versus",
+"narration": "¿Y la personalidad? Pesa menos de lo que cuentan las historias. Las correlaciones son modestas, de 0,1 a 0,3. Habilidades, capital, momento y mercado explican mucho más."
+},
+{
+"type": "stat",
+"narration": "Lo que sí se repite es la persistencia. El 27% de los millonarios del estudio fracasó al menos una vez en un negocio, y volvió a intentarlo. El plazo medio fue de 12 años."
+},
+{
+"type": "steps",
+"narration": "Entonces, tu próximo paso es hoy. Primero, elige el negocio. Segundo, escribe tu oferta. Tercero, consigue tu primer cliente que pague."
+},
+{
+"type": "kinetic_text",
+"narration": "Las cifras no prometen nada. Pero el que no empieza no tiene ninguna probabilidad. Consigue ese primer pago y sigue el plan."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "clip",
+"narration": "How does your body fight a germ it has never met? It gets a harmless preview first."
+},
+{
+"type": "image",
+"narration": "A vaccine carries a weakened or killed germ, or just one surface protein. It cannot make you ill, but it looks like the threat."
+},
+{
+"type": "kinetic_text",
+"narration": "Your immune system spots it, makes antibodies, and keeps memory cells. So when the real germ arrives, the response is fast."
+}
+]
+},
+{
+"language": "es",
+"beats": [
+{
+"type": "stat",
+"narration": "Hay tres millones de dueños de negocios con más de cinco millones de dólares. Y la mayoría empezó con casi nada.",
+"chapter": "Quiénes son los millonarios reales"
+},
+{
+"type": "icons",
+"narration": "Casi nadie los conoce. No son estrellas de Silicon Valley. Son gente común con negocios poco glamorosos."
+},
+{
+"type": "stat",
+"narration": "Por cada director de una empresa que cotiza en bolsa, hay más de mil dueños privados con fortunas enormes."
+},
+{
+"type": "kinetic_text",
+"narration": "Entonces, si tú ya lo intentaste todo y no funcionó, ¿qué hicieron distinto ellos? Veamos qué muestran los datos."
+},
+{
+"type": "bullets",
+"narration": "Primero, olvida el mito de la aplicación que te hace rico en cinco segundos. Los economistas Zidar y Zwick dicen que ese no es el modelo.",
+"chapter": "El mito y la realidad"
+},
+{
+"type": "timeline",
+"narration": "El modelo real es un trabajo duro de décadas. Muchas veces primero trabajando en el sector, y luego construyendo poco a poco."
+},
+{
+"type": "area",
+"narration": "Y aquí está la clave: reinvertir. Cada ganancia vuelve al negocio, y con los años ese crecimiento se acumula."
+},
+{
+"type": "bullets",
+"narration": "Además, el típico millonario de estos es autodidacta. Empezó con unos ahorros y quizá algo de ayuda de la familia."
+},
+{
+"type": "image",
+"narration": "Segunda clave: soportar el rechazo. Los fundadores de School of Hard Knocks pedían entrevistas en la calle. Casi todos los ignoraban.",
+"chapter": "Persistencia que sí funciona"
+},
+{
+"type": "stat",
+"narration": "James Dumoulin cuenta que había que hablar con unas cien personas para que alguien siquiera los mirara a los ojos."
+},
+{
+"type": "timeline",
+"narration": "Su salto llegó en 2022, cuando Mark Cuban aceptó una entrevista. Hoy construyeron un negocio de 37 millones de dólares."
+},
+{
+"type": "steps",
+"narration": "Pero persistir no es repetir lo mismo. James Dyson y Tara Bosch, de SmartSweets, mejoraron su producto una y otra vez."
+},
+{
+"type": "image",
+"narration": "Bosch quería un dulce casi sin azúcar que supiera bien. Muchos dudaban de ella. Siguió refinando hasta lograrlo."
+},
+{
+"type": "stat",
+"narration": "Y lo que quizá te preocupa: la edad. Un estudio sobre 2,7 millones de fundadores con empleados mostró que el promedio es 42 años.",
+"chapter": "La edad es una ventaja"
+},
+{
+"type": "chart",
+"narration": "Otro estudio halló que los negocios de más rápido crecimiento se fundan, en promedio, a los 45 años."
+},
+{
+"type": "chart",
+"narration": "Un fundador de 50 años tenía casi el doble de probabilidad de lograr una empresa muy exitosa que uno de 30. A los 60, el triple."
+},
+{
+"type": "diagram",
+"narration": "La razón es que la experiencia, el dinero y los contactos se acumulan con los años. Tus intentos fallidos también cuentan."
+},
+{
+"type": "checklist",
+"narration": "Entonces, ¿qué falla? Quizá cambias de idea demasiado pronto. Elige un sector que conozcas y quédate en él por años."
+},
+{
+"type": "kinetic_text",
+"narration": "Esto es información general, y no hay garantías: muchos intentan y no lo logran. Pero hoy puedes empezar así: elige un negocio que conozcas y reinvierte cada ganancia."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "stat",
+"narration": "People have lived in India for about 55,000 years. So what does a country that old look like today? Start with its shape on the map.",
+"chapter": "The shape of India"
+},
+{
+"type": "image",
+"narration": "It stretches roughly 3,200 kilometres from north to south."
+},
+{
+"type": "clip",
+"narration": "Three seas wrap its southern edge: the Arabian Sea in the west, the Bay of Bengal in the east, and the Indian Ocean below."
+},
+{
+"type": "stat",
+"narration": "Its coastline runs for about 7,500 kilometres. Its land borders are twice as long, around 15,000 kilometres."
+},
+{
+"type": "map",
+"narration": "Those borders touch Pakistan in the west, China, Nepal and Bhutan in the north, and Bangladesh and Myanmar in the east."
+},
+{
+"type": "image",
+"narration": "Far out in the ocean, the Andaman and Nicobar Islands sit about 1,200 kilometres southeast of the mainland, next to Thailand and Indonesia."
+},
+{
+"type": "map",
+"narration": "The mainland ends just south of Kanyakumari. But India's very southernmost point is Indira Point, on an island in that distant chain."
+},
+{
+"type": "timeline",
+"narration": "Now the long story. Settled life began in the Indus river basin about 9,000 years ago, and grew into the Indus Valley Civilisation by 2500 BCE.",
+"chapter": "Ancient roots"
+},
+{
+"type": "clip",
+"narration": "Then drought struck. Early in the second millennium BCE, the great Indus towns emptied as people scattered to villages."
+},
+{
+"type": "definition",
+"narration": "Around 1500 BCE, Indo-Aryan tribes arrived from Central Asia. They brought early Sanskrit, whose oldest hymns hold the roots of Hinduism."
+},
+{
+"type": "bullets",
+"narration": "Between 1500 and 500 BCE, the four Vedas were composed, collections of chants and hymns. Caste hardened, and Buddhism appeared."
+},
+{
+"type": "image",
+"narration": "In the nineteenth century, Britain merged the old presidency armies into one Army of India under the Crown."
+},
+{
+"type": "timeline",
+"narration": "India became independent in 1947, and its armed forces were split with Pakistan. Since then, it has fought several wars with its neighbours."
+},
+{
+"type": "stat",
+"narration": "In 1999, Kargil became the highest-altitude mountain war ever fought. Yet India is also the second-largest troop contributor to United Nations peacekeeping."
+},
+{
+"type": "image",
+"narration": "Not everything India protects is military. Darjeeling tea became its first geographical indication in 2004. Only that region can use the name.",
+"chapter": "India today"
+},
+{
+"type": "definition",
+"narration": "A geographical indication is a legal name tag for a product's home. India's law took effect on 15 September 2003."
+},
+{
+"type": "versus",
+"narration": "Politics is just as lively. A multi-party alliance called INDIA, led by the Indian National Congress, opposes the ruling BJP-led government."
+},
+{
+"type": "title",
+"narration": "So there is the answer. Three seas, vast borders, ancient cities and busy politics."
+},
+{
+"type": "kinetic_text",
+"narration": "A country 55,000 years in the making, and still writing itself."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "image",
+"narration": "Tens of millions of Europeans left home between 1815 and 1930, mostly for the Americas. Why did they go, and where are people going now?",
+"chapter": "Why Europeans left"
+},
+{
+"type": "clip",
+"narration": "Go back to the 1700s. Most people lived and died near their birthplace. Leaving meant a rare, risky journey."
+},
+{
+"type": "gallery",
+"narration": "Then came crowded cities, failed harvests and hunger. In the 1840s, Ireland's potato famine pushed about a million people onto emigrant ships."
+},
+{
+"type": "map",
+"narration": "Ships sailed from Liverpool, Hamburg, Naples and Lisbon. Most carried passengers to the United States, but many went to Argentina, Brazil, Canada and Australia."
+},
+{
+"type": "image",
+"narration": "Steamships changed the odds. A crossing of many weeks shrank to about ten days, and tickets got cheaper."
+},
+{
+"type": "timeline",
+"narration": "Waves came in turns. Peace in 1815 reopened the seas."
+},
+{
+"type": "map",
+"narration": "Not everyone crossed an ocean. Poles moved to the mines of the Ruhr, and Italians headed north to France and Switzerland.",
+"chapter": "Movement inside Europe"
+},
+{
+"type": "clip",
+"narration": "Two world wars then redrew borders and uprooted millions across the continent."
+},
+{
+"type": "gallery",
+"narration": "After 1945, the flow reversed. Western Europe rebuilt, needed workers, and welcomed people from its former colonies and from poorer neighbours.",
+"chapter": "Europe becomes a destination"
+},
+{
+"type": "bullets",
+"narration": "In 2004 the European Union granted freedom of movement. So a Pole working in Germany is not an immigrant; that word now means non-EU citizens."
+},
+{
+"type": "stat",
+"narration": "In 2018 Europe had over 745 million people, about 448 million in the EU. Low birth rates mean immigration drives growth in much of the west."
+},
+{
+"type": "diagram",
+"narration": "Today people move both ways, within Europe and in from outside, still following jobs, safety and affordable travel."
+},
+{
+"type": "kinetic_text",
+"narration": "For three centuries, Europe was where people left. Now it is where many arrive."
+}
+]
+},
+{
+"language": "en",
+"beats": [
+{
+"type": "clip",
+"narration": "A lighthouse lamp is no brighter than a big oil lamp. So how does its glow reach a ship miles out in the dark?",
+"chapter": "Turning a small flame into a beam"
+},
+{
+"type": "diagram",
+"narration": "The answer starts with a problem. A flame shines in every direction, and most of that light is wasted on empty sky and sea."
+},
+{
+"type": "image",
+"narration": "To fix that, you need a lens that gathers the light and pushes it out as one strong beam."
+},
+{
+"type": "diagram",
+"narration": "But a lens big enough for a lighthouse, made as ordinary solid glass, would be enormously thick and heavy."
+},
+{
+"type": "image",
+"narration": "Enter the French physicist Augustin-Jean Fresnel, born in 1788. His idea was to slice the lens into concentric rings."
+},
+{
+"type": "definition",
+"narration": "Each ring keeps the bend of a thick lens, but throws away the bulk of glass in between. The result is thin, light, and powerful."
+},
+{
+"type": "diagram",
+"narration": "Fresnel went further. Prisms around the outside use reflection inside the glass to catch light that would have escaped, and add it to the beam."
+},
+{
+"type": "kinetic_text",
+"narration": "That is why this design has been called the invention that saved a million ships."
+},
+{
+"type": "clip",
+"narration": "Now the beam needs to be a signal. A steady glow could be mistaken for a house window or a harbour light.",
+"chapter": "Making the light a signature"
+},
+{
+"type": "gallery",
+"narration": "So the lens turns slowly around the lamp, on a clockwork mechanism, sweeping the beam across the sea like a spoke on a wheel."
+},
+{
+"type": "sequence",
+"narration": "A sailor sees a flash each time the beam passes. The gap between flashes gives each lighthouse its own pattern, so ships can tell where they are."
+},
+{
+"type": "image",
+"narration": "Of course, someone had to keep all this running. Those people were the lighthouse keepers.",
+"chapter": "The keepers who kept it burning"
+},
+{
+"type": "bullets",
+"narration": "Keepers were nicknamed wickies, because trimming the lamp wicks was a nightly job. A badly trimmed wick meant smoke, and a dimmer light."
+},
+{
+"type": "steps",
+"narration": "They also wound the clockwork that turned the lens, and polished the glass so the beam stayed clean and strong."
+},
+{
+"type": "map",
+"narration": "The work was lonely and sometimes dangerous. In 1900, the three keepers of Flannan Isles Lighthouse, off Scotland, vanished under mysterious circumstances."
+},
+{
+"type": "diagram",
+"narration": "Today, much of that work is done by machines. An automatic lamp changer holds several bulbs on a rotating mount.",
+"chapter": "When machines took over"
+},
+{
+"type": "flowchart",
+"narration": "When the active bulb fails, the changer notices and swings the next one into the exact focal point of the lens."
+},
+{
+"type": "clip",
+"narration": "So a small lamp, a ringed lens and a slow turn become a beam that can be seen from far out at sea."
+}
+]
+}
+]
+}

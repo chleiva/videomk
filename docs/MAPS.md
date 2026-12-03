@@ -1,5 +1,7 @@
 # Maps (the `map` element, phase 1)
 
+> R425: with the knob `maps_v2_on` (QA on, production off) the map is drawn full-bleed with a fly-in camera, outlined subject, coast, rivers, collision-free labels and a locator inset, and the planner adds maps from the place nouns of the narration: see `docs/MAPS_V2_R425.md`. Everything below still describes the card that production draws.
+
 One element, `map`, family Maps, at most 3 per video. The director gives **names**, never coordinates; the engine resolves, projects and draws them in the video's theme.
 
 ## Props

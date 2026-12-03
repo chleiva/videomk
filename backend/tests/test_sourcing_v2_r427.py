@@ -113,7 +113,7 @@ def test_the_knobs_travel_with_the_plan_and_only_a_real_true_switches_anything()
 
 def test_the_stage_default_is_on_for_qa_and_off_for_production():
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plans_feature.py")).read()
-    assert '"PLANS_SOURCING_V2_DEFAULT": "0" if is_prod else "1"' in src
+    assert 'env["PLANS_SOURCING_V2_DEFAULT"] = "0" if is_prod else "1"' in src
     adm = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "plans_admin.py")).read()
     assert adm.count("PLANS_SOURCING_V2_DEFAULT") == 2
 

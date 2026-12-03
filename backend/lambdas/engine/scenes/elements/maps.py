@@ -7,7 +7,7 @@ import json
 import math
 import re
 import time
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from ...easing import reveal_times
 from ..registry import Element, PrepareCtx
@@ -94,6 +94,9 @@ def _resolved(v: Any) -> Dict[str, Dict[str, Any]]:
                 box = [round(float(b), 3) for b in e["box"]]
                 if all(math.isfinite(b) for b in box):
                     out[k] = {"t": "frame", "box": box, "n": _s(e.get("n"), 60)}
+                    pin = e.get("pin")
+                    if isinstance(pin, (list, tuple)) and len(pin) == 2 and -180 <= float(pin[0]) <= 180 and -90 <= float(pin[1]) <= 90:
+                        out[k]["pin"] = [round(float(pin[0]), 4), round(float(pin[1]), 4)]
         except (KeyError, TypeError, ValueError):
             continue
     return out
@@ -156,6 +159,8 @@ def sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     res = _resolved(props.get("resolved"))
     if res:
         out["resolved"] = res
+    if props.get("v2") is True:     # R425 (maps v2): the full-bleed map with the camera, labels and layers of docs/MAPS_V2_R425.md. Written by the knob `maps_v2_on`; absent = the card of before, byte for byte
+        out["v2"] = True
     return out
 
 
@@ -218,10 +223,14 @@ def _spec_key(props: Dict[str, Any]) -> str:
         spec["points"] = [[p["name"], p.get("label", "")] for p in props["points"]]
     keys = {MD.entity_key(role, n) for role, n in needed(props)}
     spec["resolved"] = {k: v for k, v in (props.get("resolved") or {}).items() if k in keys}
+    if props.get("v2") is True:
+        spec["v2"] = 1
     return json.dumps(spec, sort_keys=True, ensure_ascii=False)
 
 
 def draw(cv, props, lt, dur, theme, ctx) -> None:
+    if props.get("v2") is True:
+        return _draw_v2(cv, props, lt, dur, theme, ctx)
     fr = ctx.frame
     pw, ph = MD.panel_size(ctx.bottom, fr, ctx.box)
     k = 1.0 if fr.landscape else fr.type_scale
@@ -230,9 +239,88 @@ def draw(cv, props, lt, dur, theme, ctx) -> None:
     MD.paint_frame(cv, m, theme, times, lt, dur, ctx.bottom, MD.panel_origin(fr, ctx.box))
 
 
+def _draw_v2(cv, props, lt, dur, theme, ctx) -> None:
+    """The v2 map (engine/scenes/elements/_mapdraw2.py). A map with nothing it can draw never shows an empty world: it draws the card the old fallback would (and counts and logs it)."""
+    from . import _mapdraw2 as M2
+    times = [min(dur, c) for c in (reveal_times(_count(props), dur, props.get("cues"), first=0.14, last=0.70) if anchors(props) else [0.45])]
+    if M2.draw(cv, props, lt, dur, theme, ctx, times, _spec_key(props)):
+        return
+    from .. import SCENES
+    SCENES["title"][0](cv, fallback(props)[1], lt, dur, theme, ctx)
+
+
+# ----------------------------------------------------------------------------- the retype signal (R422 repair path)
+class MapUnresolved(R.ResolveError):
+    """`prepare` could not resolve every place of a v2 map: the beat is retyped, never drawn as an empty map. `.signal` is `retype_signal` of the props."""
+
+    def __init__(self, msg: str, signal: Dict[str, Any]):
+        super().__init__(msg)
+        self.signal = signal
+
+
+def unresolved_names(props: Dict[str, Any]) -> List[str]:
+    """The places of a map's props that cannot be drawn: not in its prepared `resolved` patch and not known to the offline data. Pure, offline, fast: the repair path calls it on any map."""
+    p = sanitize(props)
+    res = p.get("resolved") or {}
+    bad: List[str] = []
+    for role, name in needed(p):
+        if MD.entity_key(role, name) in res:
+            continue
+        try:
+            e = R.resolve_offline(name, role)
+            if role == "point" and e["t"] != "point":
+                bad.append(name)
+        except R.ResolveError:
+            bad.append(name)
+    return bad
+
+
+def retype_signal(props: Dict[str, Any], narration: str = "") -> Optional[Dict[str, Any]]:
+    """What the repair path (docs/MEDIA_SOURCING_FALLBACK_R422.md, S2) calls for a map beat: None when every place resolves (keep the map), else a small dict that says why the map cannot be
+    drawn and what to do instead, never an empty world map: {"retype": True, "from": "map", "reason", "unresolved": [names], "kind", "options": [...], "image_query", "title"}.
+    `options` is in order of preference: a photograph of the first place (an `image` beat with `image_query`), a title over a real backdrop (the old fallback), merging with the neighbour.
+    Offline and pure: it never calls Wikidata (the beat stage did that already)."""
+    try:
+        bad = unresolved_names(props)
+    except ValueError:
+        return {"retype": True, "from": "map", "reason": "invalid_props", "unresolved": [], "kind": "unknown", "options": ["title_over_backdrop"], "image_query": "", "title": ""}
+    if not bad:
+        return None
+    title = fallback(props)[1].get("title", "")
+    return {"retype": True, "from": "map", "reason": "unresolved_place", "unresolved": bad, "kind": "unknown",
+            "options": ["image_of_place", "title_over_backdrop", "merge_with_neighbour"], "image_query": _s(bad[0], 60), "title": title}
+
+
 # ----------------------------------------------------------------------------- prepare / fallback
+def _v2_knob() -> bool:
+    """The knob `maps_v2_on` (common/plans.py, written into the plan's `ai` knobs): on for QA, off in production until the lead flips it."""
+    try:
+        from common import ai_knobs
+        return ai_knobs.on("maps_v2_on")
+    except Exception:   # noqa: BLE001 - a missing knob module is "off"
+        return False
+
+
 def prepare(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
-    """Resolve every named place (offline first, Wikidata for the rest). Raises when a place is unknown or ambiguous: the beat then shows `fallback`."""
+    """Resolve every named place (offline first, Wikidata for the rest). Raises when a place is unknown or ambiguous: the beat then shows `fallback`.
+    A v2 map raises `MapUnresolved` (a ResolveError that carries the retype signal of docs/MAPS_V2_R425.md) instead, so the repair path can choose another treatment."""
+    try:
+        return _prepare(props, ctx)
+    except MapUnresolved:
+        raise
+    except R.ResolveError as err:
+        try:
+            v2 = sanitize(props).get("v2") is True or _v2_knob()
+        except ValueError:
+            v2 = False
+        if not v2:
+            raise
+        sig = retype_signal(dict(props, v2=True)) or {"retype": True, "from": "map", "reason": "unresolved_place", "unresolved": [], "kind": "unknown", "options": ["title_over_backdrop"],
+                                                       "image_query": "", "title": ""}
+        raise MapUnresolved(str(err), sig) from err
+
+
+def _prepare(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
     p = sanitize(props)
     resolved = dict(p.get("resolved") or {})
     t0, lookups = time.monotonic(), 0
@@ -247,18 +335,28 @@ def prepare(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
         except R.NotFound:
             if role == "shape":
                 raise
-            lookups += 1
-            if lookups > WD_MAX_LOOKUPS or time.monotonic() - t0 > WD_BUDGET_S:
-                raise R.ResolveError("too many places to look up")
-            e = R.wikidata_lookup(name)
+            try:
+                if not (p.get("v2") is True or _v2_knob()):
+                    raise R.NotFound(name)
+                e = R.resolve_marine(name, role)       # v2: a strait, canal or sea of the offline gazetteer needs no network
+            except R.NotFound:
+                lookups += 1
+                if lookups > WD_MAX_LOOKUPS or time.monotonic() - t0 > WD_BUDGET_S:
+                    raise R.ResolveError("too many places to look up")
+                e = R.wikidata_lookup(name)
         if role == "point" and e["t"] != "point":
             raise R.ResolveError(f"{name} is not a place that can be pinned")
         resolved[key] = e
     check = dict(p, resolved=resolved)
     clean = sanitize(check)
+    v2 = p.get("v2") is True or _v2_knob()
     if len(clean.get("resolved", {})) < len(needed(clean)):
+        if v2:
+            sig = retype_signal(dict(clean, v2=True)) or {"retype": True, "from": "map", "reason": "unresolved_place", "unresolved": [], "kind": "unknown", "options": ["title_over_backdrop"],
+                                                          "image_query": "", "title": ""}
+            raise MapUnresolved("some places could not be resolved", sig)
         raise R.ResolveError("some places could not be resolved")
-    return {"resolved": clean["resolved"]}
+    return {"resolved": clean["resolved"], **({"v2": True} if v2 else {})}
 
 
 def fallback(props: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:

@@ -504,19 +504,37 @@ def clamp_hold(raw: Any, top: float = MAX_HOLD_S) -> float:
         return DEFAULT_HOLD_S
 
 
-def enforce_elements(beats: List[Dict[str, Any]]) -> List[str]:
-    """Heavy elements have a budget per video (`max_per_video`): the extra ones become title cards. The same element twice in a row only earns a warning."""
+def map_cap(short: bool) -> int:
+    """R425: how many `map` scenes a video may have (3 as always; 5 long and 2 short-form with the knob `maps_v2_on`). See engine/place_nouns.py."""
+    from . import place_nouns
+    return place_nouns.map_cap(short)
+
+
+SHORT_WORDS = 150   # about a minute of narration: under it a video is short-form when the caller does not say
+
+
+def enforce_elements(beats: List[Dict[str, Any]], short: Optional[bool] = None) -> List[str]:
+    """Heavy elements have a budget per video (`max_per_video`): the extra ones become title cards. The same element twice in a row only earns a warning.
+    R425: the budget of `map` is `map_cap(short)` (3 while the knob `maps_v2_on` is off); a map the v2 pass or the v2 planner made (`props.v2`) never counts against the old budget of an edit."""
     warns: List[str] = []
     used: Dict[str, int] = {}
     prev = ""
+    if short is None:
+        short = sum(len(str(b.get("narration") or "").split()) for b in beats) <= SHORT_WORDS
     for i, b in enumerate(beats):
         t = b["scene"]["type"]
         el = ELEMENTS.get(t)
         if el is not None:
+            limit = el.max_per_video
+            if t == "map":
+                if map_cap(short) == 3 and (b["scene"].get("props") or {}).get("v2"):
+                    limit = None   # knob off (an edit of a v2 video): its v2 maps are kept as they were made
+                else:
+                    limit = map_cap(short)
             used[t] = used.get(t, 0) + 1
-            if t != "vector_scene" and el.max_per_video is not None and used[t] > el.max_per_video:   # vector_scene has its own share cap (vector_policy.enforce)
+            if t != "vector_scene" and limit is not None and used[t] > limit:   # vector_scene has its own share cap (vector_policy.enforce)
                 b["scene"] = _fallback_scene(b["narration"])
-                warns.append(f"beat {i}: {t} replaced by a title card (at most {el.max_per_video} per video)")
+                warns.append(f"beat {i}: {t} replaced by a title card (at most {limit} per video)")
                 t = "title"
             elif t == prev:
                 warns.append(f"beat {i}: {t} twice in a row")
