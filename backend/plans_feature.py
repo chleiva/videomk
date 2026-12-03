@@ -61,7 +61,10 @@ class Plans(Construct):
         param_name = f"/videomk/{stage}/plans/config"
         param_arn = f"arn:aws:ssm:{stack.region}:{stack.account}:parameter{param_name}"
         env = {"PLANS_ENABLED": "1", "ENTITLEMENTS_TABLE": entitlements.table_name, "FREE_CLAIMS_TABLE": claims.table_name, "PLANS_CONFIG_PARAM": param_name,
-               "PLANS_REQUIRE_DEVICE_PROOF_DEFAULT": "1" if is_prod else "0"}   # production: no free creation without a device proof; other stages: testing goes on
+               "PLANS_REQUIRE_DEVICE_PROOF_DEFAULT": "1" if is_prod else "0",   # production: no free creation without a device proof; other stages: testing goes on
+               # R424 (docs/MEDIA_INVARIANT_R424.md): the stage default of the knobs `media_invariant_on` and `text_backdrops_on` (a stored value always wins): QA on, production off until the lead flips them with `plans_admin.py config set`
+               "PLANS_MEDIA_INVARIANT_DEFAULT": "0" if is_prod else "1", "PLANS_TEXT_BACKDROPS_DEFAULT": "0",
+               "PLANS_MAPS_V2_DEFAULT": "0" if is_prod else "1"}   # R425 (docs/MAPS_V2_R425.md): maps v2 on QA, off in production until the lead flips `maps_v2_on`
 
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])
         read_cfg = iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[param_arn])

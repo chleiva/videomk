@@ -15,7 +15,7 @@ from PIL import Image
 from common import catalog, catalog_style
 from common import ai_knobs
 
-from . import assets
+from . import assets, media_trace
 
 VERIFY_SYSTEM = """You check whether ONE picture from our own image library suits a moment in an explainer video.
 Answer yes only if the picture clearly shows what the moment is about (the subject and the mood match the narration and the search phrase) and nothing in it misleads. A generic but fitting
@@ -73,6 +73,7 @@ def try_catalog(query: str, narration: str, alt: str, video_id: str, *, aspect: 
         best = matches[0]["score"] if matches else None
         floor = catalog.min_score()
         cost = 0.0
+        media_trace.note("catalog", cands=len(matches), best=best, floor=floor)   # R424 S0: the numbers the lead reads (how close the catalog came to the floor)
         for m in matches:
             if m["score"] < floor:
                 break
@@ -85,9 +86,11 @@ def try_catalog(query: str, narration: str, alt: str, video_id: str, *, aspect: 
                 continue
             jpeg = prepare_jpeg(catalog.read_object(catalog.key_original(m["id"])), aspect, assets.max_side_for(big))
             catalog.log_demand(query, video_id, "catalog", m["score"])
+            media_trace.note("catalog", search=False, out="hit")
             return {"jpeg": jpeg, "entry": catalog.ledger_entry(item), "credit": "", "chosen": f"{catalog.SOURCE_NAME}:{m['id']}",
                     "review": {"source": "catalog", "reason": f"score {m['score']}", "cost_usd": cost}}
         catalog.log_demand(query, video_id, "rejected" if best is not None and best >= floor else "none", best)
+        media_trace.note("catalog", search=False, out="rejected" if best is not None and best >= floor else "none")
     except Exception:
         logging.exception("catalog lookup failed for %r", query)
     return None

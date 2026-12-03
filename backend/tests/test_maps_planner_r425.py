@@ -41,10 +41,31 @@ def on():
 
 # ----------------------------------------------------------------------------- the knob
 def test_the_knob_exists_defaults_off_and_travels_with_the_ai_knobs():
-    assert plans.KNOBS["maps_v2_on"][:2] == (False, "bool")
+    assert plans.KNOBS["maps_v2_on"][:2] == (None, "bool")   # None: the stage default (QA on, production off)
     assert "maps_v2_on" in ai_knobs.BOOL
     assert ai_knobs.from_config({"maps_v2_on": True}) == {"maps_v2_on": True} and ai_knobs.from_config({"maps_v2_on": False}) == {}
     assert ai_knobs.set({"maps_v2_on": "yes"}) == {} and not ai_knobs.on("maps_v2_on")      # only True switches it on
+
+
+def test_the_stage_default_of_the_knob_is_on_for_qa_and_off_for_production(monkeypatch):
+    monkeypatch.delenv("PLANS_MAPS_V2_DEFAULT", raising=False)
+    assert plans.clean_config({})["maps_v2_on"] is False                        # no variable at all (tests, scripts, a new stage): off
+    monkeypatch.setenv("PLANS_MAPS_V2_DEFAULT", "1")
+    assert plans.clean_config({})["maps_v2_on"] is True and plans.clean_config({"maps_v2_on": False})["maps_v2_on"] is False       # a stored value always wins
+    monkeypatch.setenv("PLANS_MAPS_V2_DEFAULT", "0")
+    assert plans.clean_config({})["maps_v2_on"] is False and plans.clean_config({"maps_v2_on": True})["maps_v2_on"] is True
+    src = open(os.path.join(os.path.dirname(__file__), "..", "plans_feature.py")).read()
+    assert '"PLANS_MAPS_V2_DEFAULT": "0" if is_prod else "1"' in src
+
+
+def test_the_repair_path_makes_a_v2_map_only_with_the_knob():
+    from engine import media_repair
+    ai_knobs.set({})
+    got = media_repair.map_scene({"image_query": "India from space", "alt": "Satellite view of India and South Asia"})
+    assert got is not None and "v2" not in got[0] and "v2" not in got[1]
+    on()
+    got = media_repair.map_scene({"image_query": "India from space", "alt": "Satellite view of India and South Asia"})
+    assert got[0]["v2"] is True and got[1]["v2"] is True
 
 
 # ----------------------------------------------------------------------------- the menu

@@ -1,7 +1,9 @@
 """Plan + measured audio durations -> timeline. Scene length comes from the narration, never from a guess."""
 import hashlib
 import json
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Optional, Sequence
+
+from common import ai_knobs
 
 from . import cartoon_hero
 from . import cartoon_layout
@@ -115,11 +117,20 @@ def build_timeline(
     height: int = 1080,
     min_seconds: float = 0.0,
     fit_seconds: float = 0.0,
+    media_missing: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     """beat_info[i] = {'duration': speech seconds, 'asset': optional key for image scenes}.
     `min_seconds`: the video is never shorter than this (scenes are held longer). `fit_seconds`: the length asked for; when the measured narration would run
     more than a few percent past it, the silences around every spoken beat are shortened (engine/length.py). Without `fit_seconds` the silences are the ones
-    stored in the plan (`pace`, written by the first render) or the normal ones."""
+    stored in the plan (`pace`, written by the first render) or the normal ones.
+    `media_missing`: asset keys the caller found absent from storage (R424: only read when the knob `media_invariant_on` is on)."""
+    orig_plan, media_rec = plan, None
+    invariant = ai_knobs.on("media_invariant_on")   # R424 (docs/MEDIA_INVARIANT_R424.md): a picture scene never becomes a bare text card; with the knob off none of this runs and the timeline is what it always was
+    if invariant:
+        from . import media_contract
+
+        got = media_contract.enforce(plan, beat_info, missing=media_missing or ())   # lists every picture scene without verified media and repairs it; raises MediaContractViolation if one cannot be
+        plan, beat_info, media_rec = got["plan"], got["infos"], got["record"]
     intro = max(0.0, min(6.0, float(plan.get("intro_s") or 0.0)))                    # music and pictures before the first word
     outro = max(END_HOLD, min(8.0, float(plan.get("outro_s") or END_HOLD)))          # music alone after the last word
 
@@ -221,6 +232,11 @@ def build_timeline(
         if beat.get("chapter"):
             chapters.append({"start": round(t, 3), "title": beat["chapter"]})
         t += dur
+    if invariant:   # R424: the assertion behind the check: nothing that needs a picture leaves here as a bare card, a placeholder, or the alt text of a picture
+        media_contract.mark_fallback_titles(scenes, orig_plan)   # a fallback title card (a map that could not be placed, a collage without photos, ...) is marked to carry a real backdrop
+        bad = media_contract.check_scenes(scenes, orig_plan)
+        if bad:
+            raise media_contract.MediaContractViolation(bad)
     dyn_grid = None
     if plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion"):   # R341 (dynamic motion style): the beat grid, and the cuts between silent scenes snapped onto it (video length unchanged)
         from . import dynamic_kit
@@ -272,6 +288,7 @@ def build_timeline(
         **({"watermark": wm} if wm else {}),
         **({"background": bg} if bg else {}),
         **({"pace": {"lead": LEAD_S, "tail": TAIL_S}} if (LEAD_S, TAIL_S) != (LEAD, TAIL) else {}),   # only when the silences were shortened to keep the length (engine/length.py)
+        **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
     }
 
 
@@ -340,6 +357,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
             **({"cs": timeline["card_style"], "csv": card_style.VERSION} if timeline.get("card_style") and any(x.get("type") == "icons" for x in scenes[lo:hi]) else {}),   # R376: only a chunk that draws cards depends on their style
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
+            **({"mi": 1} if timeline.get("media_invariant") else {}),   # R424: a render with the invariant never draws a placeholder card (written only when on: every other chunk hash is unchanged)
             **({"cl": "v2", "clv": CARTOON_V2_VERSION, "plat": (timeline.get("frame") or {}).get("platform")} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched
             **({"dynv": _dyn_version(), "dyn": timeline.get("dyn"), "t0": round(float(scenes[lo]["start"]), 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: a dynamic chunk depends on the beat grid and on where it sits in the video (its beats and grain are global)
             "scenes": [_scene_fingerprint(x) for x in scenes[lo:hi]],
@@ -373,6 +391,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "scenes": sub, "lead": scenes[lo - 1] if lo > 0 else None,
         **({"cartoon_media_layout": timeline["cartoon_media_layout"]} if timeline.get("cartoon_media_layout") else {}),
         **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
+        **({"media_invariant": True} if timeline.get("media_invariant") else {}),   # R424
         **({"sketch_style": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),   # R376: the chunk renderer never received it (R366's neon | night cards only showed in whole-timeline renders); the chunk hash already carries `sk`
         **({"card_style": timeline["card_style"]} if timeline.get("card_style") else {}),   # R376: how the cards of an `icons` scene are illustrated
         **({"motion_style": "dynamic", "dyn": timeline.get("dyn"), "t0": round(base, 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: the beat grid and this chunk's place in the video (frames are a function of global time)

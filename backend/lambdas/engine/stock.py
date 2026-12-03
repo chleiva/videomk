@@ -24,7 +24,7 @@ from PIL import Image
 
 from common import ai_knobs
 
-from . import assets, netsafe
+from . import assets, media_trace, netsafe
 from .netsafe import FetchError, fetch_bytes, fetch_json
 
 UNSPLASH_API = "https://api.unsplash.com"
@@ -247,13 +247,16 @@ def gather(query: str, *, unsplash_key: str = "", fetch: Callable[..., Any] = fe
     in the first is suitable."""
     limit = ai_knobs.stock_photo_pool(MAX_REVIEW_CANDIDATES) if limit is None else limit   # R359: the photo pool is a runtime knob (stock_photo_pool)
     pools: List[List[Candidate]] = []
-    for fn in (lambda: openverse_search(query, fetch, **({"key": openverse_key} if openverse_key else {})),
-               lambda: unsplash_search(query, unsplash_key, fetch, **({"big": True} if big else {}))):
+    media_trace.query(query)
+    for name, fn in (("openverse", lambda: openverse_search(query, fetch, **({"key": openverse_key} if openverse_key else {}))),
+                     ("unsplash", lambda: unsplash_search(query, unsplash_key, fetch, **({"big": True} if big else {})))):
         try:
             pools.append(fn())
+            media_trace.note(name, cands=len(pools[-1]))   # R424 S0: what each source gave back (after its own filters)
         except (FetchError, ValueError, KeyError, TypeError) as e:
             logging.warning("stock provider failed for %r: %s: %s", query, type(e).__name__, e)
             pools.append([])
+            media_trace.note(name, cands=0, err=1)
     both = [c for p in pools for c in p]
     others = _spread([c for c in both if not is_last_resort(c)])[:limit * REVIEW_POOL // MAX_REVIEW_CANDIDATES]
     for c in others:
@@ -429,6 +432,7 @@ def scout_reviewed(
             cands = []
     if not cands:
         logging.warning("no photo candidates for %r", query)
+        media_trace.note("review", search=False, out="no_candidates", cands=0)
         return None
     # Two groups, in order: every other source, then the last-resort one (its on-frame credit is tied to each display). The reviewer sees one group at a time and the
     # second only when it found nothing suitable in the first, so a last-resort photo is used only when no other source has one for this moment.
@@ -448,6 +452,7 @@ def scout_reviewed(
                     if not last:
                         continue
                     logging.warning("reviewer rejected all %d candidates for %r: %s", len(cands), query, reason)
+                    media_trace.note("review", search=False, out="rejected_all", cands=len(cands))
                     return {"jpeg": None, "candidates": [public_meta(c) for c in cands], "review": info, "rejected_all": True}
                 order = [idx] + [i for i in order if i != idx]
                 reviewed = True
@@ -459,6 +464,7 @@ def scout_reviewed(
                 info = {"source": "review_failed", "reason": f"review failed: {type(e).__name__}", "cost_usd": spent}
                 if not last:
                     continue
+                media_trace.note("review", search=False, out="review_failed", cands=len(cands))
                 return {"jpeg": None, "candidates": [public_meta(c) for c in cands], "review": info, "rejected_all": True, "review_failed": True}
         if not last:
             order = order[:1] if reviewed else (order if not review else [])   # before the last group only the photo the reviewer chose is taken (no reviewer at all: provider order, as always)
@@ -470,6 +476,8 @@ def scout_reviewed(
                 logging.warning("photo download failed (%s) for %r: %s", candidate_key(c), query, type(e).__name__)
                 continue
             track_download(c, unsplash_key, fetch_json_fn)
+            media_trace.note("review", search=False, out="picked", cands=len(cands))
             return {"jpeg": jpeg, "entry": ledger_entry(c), "credit": credit_line(c), "chosen": candidate_key(c),
                     "candidates": [public_meta(x) for x in cands], "review": info}
+    media_trace.note("review", search=False, out="download_failed", cands=len(cands))
     return None
