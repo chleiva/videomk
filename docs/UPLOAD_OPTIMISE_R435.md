@@ -4,6 +4,8 @@
 
 **Status (3 Dec 2026): Android built and tested; server contract (knob, capabilities, record) built. iOS and web: contract only (section 9).** Owner order: a video made FROM local files must upload much faster without losing what the engine needs; a file added to MY MEDIA is never touched. Spend: USD 0 (no model, speech, image or render call, no video made on QA or prod). Labels: **M** measured by a record in `docs/` or on this Mac, **R** read in code, **L** public list or spec figure, **E** my estimate (assumption stated).
 
+**Shipped (3 Dec 2026):** merged to main at `7ac35e68`; **QA backend deployed** (stack `videomk-qa`, UPDATE_COMPLETE 15:43Z; `capabilities_api` has `PLANS_UPLOAD_OPTIMISE_DEFAULT=1`, no stored value, so `upload_optimise_on` is ON on QA by the stage default; production stays OFF). **Android QA release build 484784** (versionName 0.1.0, `-PvmkReleaseBackend=qa -PvmkCreateV2=true`) uploaded to **Play internal testing** at 15:47Z ("Successfully finished the upload to Google Play"). Nothing touched production or the production Play draft. No new AWS resource.
+
 ## 1. The rules (owner, binding) and how each is kept
 
 | Rule | How it is kept |
