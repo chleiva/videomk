@@ -23,7 +23,10 @@
     "presenters": true,
     "videoLanguages": "en,es,fr,de,it,pt,nl,pl,fi",
     "polyglot": true,
-    "legacyNames": true
+    "legacyNames": true,
+    "context": {
+      "scriptEffort": "high"
+    }
   },
   "prod": {
     "account": "552357225438",

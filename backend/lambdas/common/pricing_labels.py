@@ -47,8 +47,10 @@ ES.update({"credits.line.edit_scenes": "Escenas rehechas", "credits.line.edit_vo
 
 
 # R321: the line a price floor adds (common/price_floor.py): one per price class, `credits.line.look_<class>`
-EN.update({"credits.line.look_whiteboard": "Sketch look"})
-ES.update({"credits.line.look_whiteboard": "Estilo dibujado"})
+EN.update({"credits.line.look_recording": "Your own recording", "credits.line.look_recording_boards": "Your own recording with sketch scenes"})   # R358: classes of a video that keeps the person's own audio (no row in the default table)
+ES.update({"credits.line.look_recording": "Tu propia grabación", "credits.line.look_recording_boards": "Tu propia grabación con escenas dibujadas"})
+EN.update({"credits.line.look_whiteboard": "Sketch look","credits.line.look_cartoon": "Cartoon look", "credits.line.look_real": "Real footage and photos"})   # R358: cartoon and real are classes too
+ES.update({"credits.line.look_whiteboard": "Estilo dibujado", "credits.line.look_cartoon": "Estilo dibujos animados", "credits.line.look_real": "Imágenes reales y fotos"})
 
 
 def labels() -> Dict[str, Dict[str, str]]:

@@ -441,7 +441,7 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
                 cutout_ref = route_cutout(route)   # R360: the person cut-out is its OWN line
                 dub_ref = route_dub(route)   # R365: the second voice is its OWN line
                 extra_scenes = route_supplement(route)   # R333: the extra-scenes line (the director's pictures, or R346 the split layout's boards)
-                look = None   # R321 + R314: a recording-led video is the person's own recording, never the sketch look: it is priced per started minute of the recording, with no look floor (Create does the same)
+                look = price_floor.recording_class(route, cfg)   # R321 + R314: a recording-led video is the person's own recording, never the sketch look: priced per started minute of the recording, with no look floor (Create does the same). R358: None unless the table has a row for `recording` / `recording_boards` (own audio, priced as its own class)
             route_out = {"edit_route": {"route": route["route"], **({"note": route["note"]} if route["note"] else {})}, **({"edit_note": edit_intent.note_text(route["note"], loc)} if route["note"] else {})}
         if fields_note and not route_out.get("edit_note"):   # R364: a choice that cannot apply: one plain line, never an error, never charged
             route_out = {**route_out, "edit_note": edit_intent.note_text(fields_note, loc), "edit_fields_ignored": fields_note}

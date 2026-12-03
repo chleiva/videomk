@@ -420,6 +420,7 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
             out["row"]["edit_dub"] = quote_api.dub_ledger(out["dub_ref"], plans.credit_scale(cfg))
         if r.get("director"):
             out["row"]["edit_director"] = True
+        out["price_class"] = price_floor.recording_class(r, cfg)   # R358: the own-audio class of the route (None unless the price table has a row for it), the same call the quote makes
         out["fields"] = edit_fields.price_key(choice, r)   # R364: binds the price to the person's explicit choice (the quote computes the same text)
         out.update(recording=True, auto=auto_length.for_recording(auto, r["length_s"]) if auto is not None else None)
     out["row"]["edit_route"] = json.loads(json.dumps(state), parse_float=Decimal)   # (R326: a cut carries `trim.target_s`, a float: DynamoDB takes Decimal only)
@@ -1030,10 +1031,12 @@ def handler(event: Dict[str, Any], context: Any):
     edit_dub_ref = 0
     edit_fields_key = ""
     recording_led = False
+    edit_price_class = None   # R358: the own-audio price class of a recording-led route (None unless the price table has a row)
     try:   # R314: a request that asks to keep the person's recording as the video (docs/RECORDING_LED_SLICE1_PLAN.md). Never a reason to stop a request: on any trouble it is today's video
         routed = settle_edit_route(user_id, prompt, options, pre_split, lib_picks, pcfg, price_facts or auto_facts, auto, bool(fv), prepare_media.wants(body))
         if routed:
             edit_row, recording_led, auto = routed["row"], routed["recording"], routed["auto"]
+            edit_price_class = routed.get("price_class") if routed["recording"] else None
             edit_extra = int(routed.get("supplement") or 0) if routed["recording"] else 0   # R333
             edit_cutout_ref = int(routed.get("cutout_ref") or 0) if routed["recording"] else 0   # R360
             edit_dub_ref = int(routed.get("dub_ref") or 0) if routed["recording"] else 0   # R365
@@ -1062,7 +1065,7 @@ def handler(event: Dict[str, Any], context: Any):
         options["timeline_off"] = True
     options.pop("auto_hold", None)   # never from the body: R278 decides it here (common/experimental.auto_hold): the experimental looks Auto may not pick unless the request asks for them
     hold = experimental.auto_hold(prompt, options, pcfg, look_read)
-    price_look = None if recording_led else price_floor.class_for_request(prompt, options, pcfg, look_read, first_video=bool(fv))   # (R314: a recording-led video is the person's recording, not a look: no look floor, as the quote prices it)   # R321: the price class of this request (None = today's price; always None while the knob price_floor is off)
+    price_look = edit_price_class if recording_led else price_floor.class_for_request(prompt, options, pcfg, look_read, first_video=bool(fv))   # (R314: a recording-led video is the person's recording, not a look: no look floor, as the quote prices it)   # R321: the price class of this request (None = today's price; always None while the knob price_floor is off)
     hold = price_floor.hold(price_look, options, pcfg, hold, first_video=bool(fv))   # R321: Auto is not offered a look with a floor that this request was not priced as
     if hold:
         options["auto_hold"] = hold

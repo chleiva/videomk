@@ -16,6 +16,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "lambdas"))
 # What PRODUCTION runs (SSM /videomk/prod/plans/config, read 3 Dec 2026: credit_scale 10, welcome_credits 30, free_weekly_credits 30). The public site is the prod site, and every
 # credit number on it is in ledger credits, so these override the code defaults below. Change a prod knob -> change it here, run this script, rebuild the site.
 PROD_KNOBS = {"credit_scale": 10, "welcome_credits": 30, "free_weekly_credits": 30}
+# R358 (3 Dec 2026, owner: per-minute credits rounded UP to whole numbers): the per-look price list (plans.KNOBS price_floor_table: whiteboard 3, cartoon 2, real 2 per started minute at scale 1; recording-led
+# and decks 1) is what the site states once production runs `price_floor` on. The lead sets that knob on prod with the owner's yes, in the same step as the site build (docs/COST_LEVERS_2026-11-28.md section 8).
+PROD_PRICE_FLOOR = "on"
 OUT = os.path.join(HERE, "..", "..", "frontend", "src", "data", "plan-facts.json")
 
 
@@ -26,6 +29,8 @@ def facts() -> dict:
     knob = {k: v[0] for k, v in plans.KNOBS.items()}
     knob.update(PROD_KNOBS)
     scale = int(knob["credit_scale"])
+    table = knob["price_floor_table"] if PROD_PRICE_FLOOR == "on" else {}
+    per_look = {look: int(round(float(table.get(look, {}).get("per_min") or 1) * scale)) for look in ("whiteboard", "cartoon", "real")}   # ledger credits for a started minute of 1080p (per_min x the ledger scale)
     weekly = bool(knob["weekly_allowance"])
     def plan(pid: str) -> dict:
         p = plans.PLANS[pid]
@@ -36,6 +41,7 @@ def facts() -> dict:
         "credit_unit_seconds": 60,
         "credit_scale": scale,
         "credits_per_minute": scale,
+        "credits_per_minute_by_look": {**per_look, "recording_and_decks": scale},
         "max_plan_credits": int(plans.PLANS["max"]["credits_cap"]) * scale,
         "max_minutes": int(pricing.MAX_MINUTES),
         "multiplier_4k": int(format_options.MULTIPLIER_4K),

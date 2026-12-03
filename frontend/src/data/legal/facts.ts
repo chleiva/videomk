@@ -11,7 +11,10 @@ export const POLLY_REGION = { en: "AWS US East (N. Virginia)", es: "AWS US East 
 // The public price list as it is charged today (pricing model v1, ledger scale 1: backend/lambdas/common/pricing.py, wallet.py): one credit per started minute,
 // 4K times engine/format_options.MULTIPLIER_4K. Attachments, long source videos and edits cost nothing extra today. When the price list changes, change the Terms with it.
 export const PRICE = {
-	perMinute: planFacts.credits_per_minute,   // ledger credits for a started minute of 1080p (1 x the ledger scale, 10 on production)
+	perMinute: planFacts.credits_per_minute_by_look.real,   // ledger credits for a started minute of 1080p of the standard video (real footage, photos, cartoon at R358: 2 x the ledger scale, 20 on production)
+	sketch: planFacts.credits_per_minute_by_look.whiteboard,   // the sketch (whiteboard) look: 3 x the ledger scale (R358, whole numbers)
+	cartoon: planFacts.credits_per_minute_by_look.cartoon,
+	recording: planFacts.credits_per_minute_by_look.recording_and_decks,   // a video that keeps your recording, and a presentation: 1 x the ledger scale
 	k4: planFacts.multiplier_4k * planFacts.credits_per_minute,   // ledger credits for a started minute of 4K
 	maxMinutes: planFacts.max_minutes,               // the longest video that is priced
 };

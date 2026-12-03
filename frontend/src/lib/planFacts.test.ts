@@ -77,6 +77,14 @@ describe("the marketing copy never types a number of its own", () => {
   });
 });
 
+describe("the per-look price list is the server's price_floor_table (R358: whole numbers per started minute, x the ledger scale)", () => {
+  it("whiteboard 3, cartoon 2, real 2, recording-led and decks 1, times the production ledger scale", () => {
+    const row = (look: string): number => Number(new RegExp(`"${look}":\\s*\\{"mult":\\s*[\\d.]+,\\s*"per_min":\\s*([\\d.]+)`).exec(plansPy)![1]);
+    expect(facts.credits_per_minute_by_look).toEqual({ whiteboard: row("whiteboard") * scale, cartoon: row("cartoon") * scale, real: row("real") * scale, recording_and_decks: scale });
+    for (const v of Object.values(facts.credits_per_minute_by_look)) expect(Number.isInteger(v)).toBe(true);
+  });
+});
+
 describe("what the pages say equals the facts", () => {
   it("the free offer states the server's numbers and cadence, in both languages", () => {
     const e = freeOffer("en"), s = freeOffer("es");
@@ -87,7 +95,7 @@ describe("what the pages say equals the facts", () => {
       expect(s).toContain(`${facts.free.recurring_credits} gratis cada ${facts.free.cadence === "weekly" ? "semana" : "día"}`);
     }
     // the same sentence under every cadence the knobs allow
-    expect(freeOffer("en", { ...facts, free: { ...facts.free, cadence: "daily", recurring_credits: 1, welcome_credits: 1 } })).toBe("10 credits make up to a minute of video. New accounts get 1 credit, then 1 free every day.");
+    expect(freeOffer("en", { ...facts, free: { ...facts.free, cadence: "daily", recurring_credits: 1, welcome_credits: 1 } })).toBe(`${facts.credits_per_minute_by_look.real} credits make up to a minute of video. New accounts get 1 credit, then 1 free every day.`);
     expect(freeOffer("en", { ...facts, free: { ...facts.free, recurring_credits: 0 } })).not.toMatch(/every/);
   });
   it("every marketing string renders with the shared parameters and leaves no placeholder behind", () => {

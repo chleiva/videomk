@@ -18,7 +18,8 @@ PROMPT = "A short explainer about how black holes form"
 SKETCH_WORDS = "Explain how black holes form as a whiteboard video"
 QUOTE = "/users/{user_id}/videos/quote"
 NET = 0.236   # a FIXED example net value of a credit (the tables below were derived from it); pinned in the config so the tests do not move when the live default of net_credit_value_usd does (0.354 since 1 Dec 2026)
-ON = {"price_floor": "on", "net_credit_value_usd": NET}
+LEGACY_TABLE = {"whiteboard": {"mult": 2.0, "hd": 0.29, "4k": 0.38}}   # the R321 table (2x rule, one class): R358 (3 Dec 2026) replaced the DEFAULT with per-minute whole numbers (tests/test_price_round_up_r358.py); these tests pin the R321 table so its arithmetic stays proved
+ON = {"price_floor": "on", "net_credit_value_usd": NET, "price_floor_table": LEGACY_TABLE}
 LENGTHS = (0.5, 1, 2, 3, 5, 8, 12)
 # the table of the design doc (pricing v1, the ledger of today): today's credits and the sketch credits with the floor on
 OLD_HD, NEW_HD = (1, 1, 2, 3, 5, 8, 12), (3, 3, 5, 8, 13, 20, 30)
@@ -76,7 +77,7 @@ def sent(launcher):  # noqa: F811
 # ======================================================================== dark by default
 def test_the_floor_is_off_by_default_and_then_nothing_moves_not_even_a_fingerprint():
     assert plans.KNOBS["price_floor"][0] == "off" and plans.config()["price_floor"] == "off" and plans.KNOBS["price_floor_margin"][0] == 2.0
-    assert plans.KNOBS["price_floor_table"][0] == price_floor.DEFAULT_TABLE == {"whiteboard": {"mult": 2.0, "hd": 0.29, "4k": 0.38}}
+    assert plans.KNOBS["price_floor_table"][0] == price_floor.DEFAULT_TABLE and set(price_floor.DEFAULT_TABLE) == {"whiteboard", "cartoon", "real"}
     for model, scale in (("v1", 1), ("v2", 1), ("v2", 10)):
         c = cfg(pricing_model=model, credit_scale=scale)
         for m in LENGTHS:
@@ -98,7 +99,7 @@ def test_the_sketch_price_table_and_every_other_look_unchanged():
             for res in (None, "720p", "1080p", "2160p"):
                 assert {**p(m, res, other), "rates_version": ""} == {**p(m, res, None, cfg()), "rates_version": ""}   # (the list's version says the floor exists; the price does not move)
     r = p(8, "1080p", "whiteboard")
-    assert r["floor"] == {"class": "whiteboard", "base_credits": 8, "by": "cost", "need": pytest.approx(19.661, abs=1e-3), "p90_usd_per_min": 0.29, "min_multiplier": 2.0, "margin": 2.0, "net_credit_usd": NET}
+    assert r["floor"] == {"class": "whiteboard", "base_credits": 8, "by": "cost", "need": pytest.approx(19.661, abs=1e-3), "per_minute": 0.0, "p90_usd_per_min": 0.29, "min_multiplier": 2.0, "margin": 2.0, "net_credit_usd": NET}
     assert [x["key"] for x in r["lines"]] == ["video", "look_whiteboard"] and r["inputs"]["look"] == "whiteboard" and r["breakdown"]["look"] == "whiteboard"
     assert sum(x["credits"] for x in r["lines"]) + r["rounding"] == pytest.approx(r["credits"]) == 20                # the lines and the single rounding add up to what is charged
     assert p(8, "2160p", "whiteboard")["floor"]["by"] == "multiplier"                                                # at 4K twice today's credits is already above 2x the P90 cost
@@ -122,7 +123,7 @@ def test_the_v2_price_list_gets_the_same_floor_on_the_video_part_only():
 
 # ======================================================================== the 2x property
 def test_every_sketch_price_is_at_least_twice_the_p90_cost_and_twice_todays_credits():
-    table = price_floor.DEFAULT_TABLE["whiteboard"]
+    table = LEGACY_TABLE["whiteboard"]
     for model, scale in (("v1", 1), ("v1", 10), ("v2", 1), ("v2", 10)):
         for long_rate in (0.0, 12.0):
             c = cfg(pricing_model=model, credit_scale=scale, credits_per_output_minute_long=long_rate, **ON)
@@ -135,7 +136,7 @@ def test_every_sketch_price_is_at_least_twice_the_p90_cost_and_twice_todays_cred
                     assert new * NET / scale >= 2.0 * p90 * started - 1e-9, (model, scale, m, res)
                     assert new >= 2 * old, (model, scale, m, res)
     # the rule is the table's, not the look's: another class with another cost gets its floor with no code change, and a margin of 3 is 3x
-    other = cfg(**ON, price_floor_table={"whiteboard": {"mult": 2.0, "hd": 0.29, "4k": 0.38}, "cartoon": {"mult": 1.0, "hd": 0.24, "4k": 0.82}})
+    other = cfg(**{**ON, "price_floor_table": {"whiteboard": {"mult": 2.0, "hd": 0.29, "4k": 0.38}, "cartoon": {"mult": 1.0, "hd": 0.24, "4k": 0.82}}})
     assert p(1, "1080p", "cartoon", other)["credits"] == 3 and p(1, "2160p", "cartoon", other)["credits"] == 7 and p(1, "1080p", "real", other)["credits"] == 1
     assert p(1, "1080p", "whiteboard", cfg(price_floor_margin=3.0, **ON))["credits"] == 4                         # 3 x 0.29 / 0.236 = 3.69
 
@@ -155,7 +156,7 @@ def test_the_measured_alert_case_now_earns_more_than_twice_its_cost():
 # ======================================================================== the knobs
 def test_the_table_knob_is_cleaned_and_a_bad_value_keeps_the_default():
     good = plans._coerce("price_floor_table", '{"whiteboard": {"mult": 2.5, "hd": 0.3, "4k": 0.4}, "cartoon": {"hd": 0.24}}')
-    assert good == {"whiteboard": {"mult": 2.5, "hd": 0.3, "4k": 0.4}, "cartoon": {"mult": 1.0, "hd": 0.24, "4k": 0.0}}
+    assert good == {"whiteboard": {"mult": 2.5, "per_min": 0.0, "hd": 0.3, "4k": 0.4}, "cartoon": {"mult": 1.0, "per_min": 0.0, "hd": 0.24, "4k": 0.0}}
     for bad in ("not json", "[]", {"whiteboard": 2}, {"whiteboard": {"mult": 0.5}}, {"whiteboard": {"hd": -1}}, {"whiteboard": {"hd": True}}, {"whiteboard": {"other": 1}}, {"bad name!": {"hd": 1}}):
         with pytest.raises(ValueError):
             plans._coerce("price_floor_table", bad)

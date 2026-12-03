@@ -3,6 +3,12 @@
  "credit_unit_seconds": 60,
  "credit_scale": 10,
  "credits_per_minute": 10,
+ "credits_per_minute_by_look": {
+  "whiteboard": 30,
+  "cartoon": 20,
+  "real": 20,
+  "recording_and_decks": 10
+ },
  "max_plan_credits": 4000,
  "max_minutes": 12,
  "multiplier_4k": 3,

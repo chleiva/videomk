@@ -135,3 +135,59 @@ Labels: **E** estimate (no live call, USD 0), **R** read from `docs/PRICING_MARG
 | recording-led, deck | 1.0 | 1.0 | 1.0 (unchanged) | 1 | 3 |
 
 Credits are rounded up once per video, so the short videos move by at most one credit; the 3-minute whiteboard goes from 6 to 7 credits. Four 4K rows move by about +0.2 credit per minute (inside the 4K base of 4.0 a minute proposed in R358, no change to it). **Decision for the owner / lead:** (1) if the R358 table is applied as written, add the +0.03 to the `price_floor_table` hd values above (a runtime knob, `plans_admin.py config set price_floor_table ...`, and one row for montage); (2) if R358 is not applied soon, the flat 1 credit stays and the margin of the typical whiteboard video falls from 61 % to 55 %, still positive, so there is no loss at the median. Re-run `backend/scripts/margin_report.py --all-in` after the first QA videos with the new settings: its `c_script` and `cost_usd` fields carry the real figures and replace these estimates.
+
+## 9. Owner decision, 3 Dec 2026: per-minute credits rounded UP to whole numbers (R421; built, QA only)
+
+Owner (pre-launch price changes are approved): "round up to the next integer: when we say 2.11, make it 3". Labels: **R** read in code, **M** measured, **E** estimate; USD 0 spent (no live call).
+
+**Unit (R, `common/pricing.py`, `common/price_floor.py`, SSM config read on QA and prod).** The numbers of section 8 (2.11, 1.78, 1.27, 1.14, 1.0) are **credits per started minute at the x1 ledger scale** ("base units"). What the user sees is that number times `credit_scale`: on prod (`credit_scale` 10, `pricing_model` v2, base 10 reference units, 12 from minute 4) the sketch proposal 2.11 was 21.1 displayed credits a minute and the rounded **3 is 30**. The table therefore stores `per_min` at scale 1 and the code multiplies by the live scale (`price_floor.floor_credits(..., scale)`), then rounds up once per video as always. QA runs the defaults (v1, scale 1): 3 is 3 there.
+
+**Was the R358 table live? No.** The code had only R321's one-class table (`whiteboard`, 2x, hd 0.29), and the knob `price_floor` is `off` on QA and on prod (read with `plans_admin.py config show`). Today's live price is flat: 1 credit per started minute (QA, v1), 10 displayed (prod v2, 12 from minute 4), every class; 4K 3x (v1) or 60 flat (v2). Section 8's "R358 proposal" lived in this document only; no `per_min` field, no `cartoon` or `real` class existed, and `class_for_request` priced only the sketch look.
+
+**What changed (code).** (1) `price_floor_table` default: `whiteboard {per_min 3}`, `cartoon {per_min 2}`, `real {per_min 2}`, with the cost side kept (`hd`/`4k` P90 + 0.03, E) and `mult` 1 (R321's "2x today" is replaced). Rule: `max(today x mult, per_min x scale x started minutes, margin x P90 x minutes / net credit)`. (2) New class `real` = every story look that is not sketch or cartoon: stock footage, photo montage, own media and **Auto with no wish** (the planner is held off the dearer looks by `hold`, so the price shown cannot be undercut). (3) Recording-led (callers pass no class), decks and the free first video have no class: unchanged. (4) The 4K price is not stacked: 4K stays 3x (v1) / 60 flat (v2). One exception, from the cost side: on v1 only (QA), cartoon 4K is lifted from 3 to 5 a minute (its P90 needs 4.9, R358 section 1); prod v2 4K is unaffected. (5) Labels `credits.line.look_cartoon/look_real`; site facts `credits_per_minute_by_look` (whiteboard 30, cartoon 20, real 20, recording and decks 10 at prod scale) and the Terms table rows. The switch stays `off` in code: QA and prod are flipped by knob (below).
+
+**Displayed credits (what the user sees, prod scale 10, 1080p).** 30 s and 60 s are both one started minute.
+
+| Class | Live today | Section 8 proposal (rounded up once at x10) | **After rounding (per_min)** | 30 s / 60 s | 3 min |
+|---|---|---|---|---|---|
+| whiteboard | 10 | 22 (2.11) | **30 (3)** | 10 to **30** | 30 to **90** (proposal 64) |
+| cartoon | 10 | 18 (1.78) | **20 (2)** | 10 to **20** | 30 to **60** (proposal 54) |
+| real stock | 10 | 13 (1.27) | **20 (2)** | 10 to **20** | 30 to **60** (proposal 39) |
+| photo montage | 10 | 12 (1.14) | **20 (2)** | 10 to **20** | 30 to **60** (proposal 35) |
+| recording-led, deck | 10 | 10 | **10 (1)** | 10 | 30 |
+
+On QA (scale 1, v1) the same table reads 10 times smaller (3, 2, 2, 1; 3 min: 9, 6, 6, 3). 8 minutes at prod: whiteboard 240, cartoon and real 160 (today 90; the long rate 12 stays under the class rate, so the class rate runs flat from minute 1).
+
+**Margin effect (E: `margin_report.margin()` on the measured cost per started minute of docs/PRICING_MARGIN_R358.md section 1 plus 0.027 for Haiku and SCRIPT_EFFORT=high; offline, no table scan).** Max monthly net 0.425 a credit, Pro monthly 0.567. Median / P90 cost per minute, margin at that cost (target 65 % Max, 74 % Pro):
+
+| Class | cost / min (median / P90) | today (1) Max | proposal Max | **rounded Max** | **rounded Pro** |
+|---|---|---|---|---|---|
+| whiteboard | 0.191 / 0.280 | 55 % / 34 % | 79 % / 69 % (2.11) | **85 % / 78 %** (3) | 89 % / 84 % |
+| cartoon | 0.181 / 0.263 | 57 % / 38 % | 76 % / 65 % (1.78) | **79 % / 69 %** (2) | 84 % / 77 % |
+| real stock | 0.112 / 0.180 | 74 % / 58 % | 79 % / 67 % (1.27) | **87 % / 79 %** (2) | 90 % / 84 % |
+| photo montage | 0.131 / 0.171 | 69 % / 60 % | 73 % / 65 % (1.14) | **85 % / 80 %** (2) | 88 % / 85 % |
+| recording-led | under 0.05 | about 95 % | unchanged | unchanged | unchanged |
+
+**Rounding up raises the price more than the cost rise needs**: whiteboard +42 % over the proposal (3 vs 2.11) and +9 points of P90 margin over target (78 % vs 65 %); real stock +57 % (2 vs 1.27) and montage +75 % (2 vs 1.14), both about 15 points above target at P90. Cartoon is closest to the proposal (+12 %, 69 % at P90). The cheapest correction if the owner wants less: set `per_min` to one decimal (2.2 / 1.8 / 1.3) with `plans_admin.py config set price_floor_table ...`; no code change (the `per_min` field takes decimals, and the credit is rounded up once per video).
+
+**Turn it on (QA now, prod by the lead).** `python3 backend/scripts/plans_admin.py config set price_floor on --stage <stage>` (the code default table is the owner's). It is a runtime knob: instant, reversible with `off`. Apps that price on the phone (v1, no quote) get a 409 `price_changed` with the new number and keep the request (R321 machinery); apps that call the quote show it first. **Prod:** set `price_floor on` only after the QA check, in the same step as the website build (`gen_plan_facts.py` already states the new per-look rates, `PROD_PRICE_FLOOR`), and tell the owner that the marketing line "N credits make up to a minute of video" now names the standard rate (20) while the sketch look is 30 and a recording-led video 10 (the Terms table lists all four). Pre-existing, not changed here: the Terms still say 4K is 30 a minute (prod charges 60) and do not state the 12-credit rate from minute 4.
+
+**SCRIPT_EFFORT=high on QA.** `backend/stages.json` qa `context.scriptEffort = "high"` (R405's `scriptEffort` context -> `SCRIPT_EFFORT` env on the plan step); `app.py` lays the stage context over every `-c stage=qa` deploy. Not set for prod. Test: `backend/tests/test_script_effort_qa_cdk.py` (synthesizes the real main stack: all plan-step functions carry `SCRIPT_EFFORT=high` on qa, none without the context; no resource added).
+
+Tests: `backend/tests/test_price_round_up_r358.py` (13), R321's file now pins its own legacy table, `frontend/src/lib/planFacts.test.ts` (per-look facts equal the server table x scale).
+
+### 9.1 Three simple tiers and the own-audio sketch class (lead and owner, 3 Dec 2026; E, offline from `margin_report.margin()`, USD 0)
+
+Owner: revenue and margin clearly safe, no odd numbers, classes may differ. The mapping is **data-driven**: the price class of a request is a row of `price_floor_table`; a class without a row keeps tier 1. New class names `recording` and `recording_boards` (a video that keeps the person's OWN recording and voice; `recording_boards` = the own audio carries sketchboard scenes, a split layout or the director's cutaways) are chosen by `price_floor.recording_class(route, cfg)` in the quote and in Create, and priced only if the table has a row (the default has none, so nothing moves). To price the own-audio sketch separately: `plans_admin.py config set price_floor_table '{... , "recording_boards": {"per_min": 1, "hd": 0.05, "4k": 0.1}}'`, no code change.
+
+| Class (tier) | cost / started min, median / P90 (E: M figures + 0.027 where a script call exists) | price / min | Max margin median / P90 | Pro margin median / P90 |
+|---|---|---|---|---|
+| whiteboard, generated script and voice (3) | 0.191 / 0.280 | 3 (30) | 85 % / 78 % | 89 % / 84 % |
+| cartoon (2) | 0.181 / 0.263 | 2 (20) | 79 % / 69 % | 84 % / 77 % |
+| real stock (2) | 0.112 / 0.180 | 2 (20) | 87 % / 79 % | 90 % / 84 % |
+| photo / own-media montage (2) | 0.131 / 0.171 | 2 (20) | 85 % / 80 % | 88 % / 85 % |
+| recording-led plain (1) | 0.021 / 0.026 | 1 (10) | 95 % / 94 % | 96 % / 95 % |
+| **own-audio sketch** (split layout, n = 4; +0.01 for board generation) | 0.030 / 0.049 | 1 (10) | **93 % / 88 %** | 95 % / 91 % |
+| own-audio director extras (n = 3) | 0.026 / 0.037 | 1 (10) | 94 % / 91 % | 95 % / 93 % |
+
+Cartoon supports tier 2: at P90 it keeps 69 % on Max (target 65 %) and 77 % on Pro (target 74 %); the margin is thinner than the others, so it is the first class to re-check when the cartoon P90 moves. **Recommendation for the own-audio sketch: tier 1.** Its cost is near recording-led (0.03 to 0.05 a minute, no generated script or voice), not near the narrated sketch (0.19 to 0.28): at 1 credit a minute it keeps 88 % at P90 on Max, and the boards are already charged apart as the extra-scenes line. Putting it at tier 3 would charge about 6 times its cost-plus-target for a video whose expensive parts are the person's own. Caveat: n is 4 and 3, so re-run `margin_report.py --all-in` after 5 or more rows; the cheap fix if it drifts is a one-line table row at tier 2 (still 94 % at P90).

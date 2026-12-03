@@ -198,7 +198,7 @@ def test_price_class_of_a_mix_is_the_sketch_class(monkeypatch):
     from common import price_floor
     cfg = {"price_floor": "on"}
     assert price_floor.class_for_request("x", {"look": "real", "ingredients": ["stock_video", "sketch"]}, cfg) == "whiteboard"
-    assert price_floor.class_for_request("x", {"look": "real", "ingredients": ["stock_video"]}, cfg) is None
+    assert price_floor.class_for_request("x", {"look": "real", "ingredients": ["stock_video"]}, cfg) == "real"   # R358: a real look without sketch is the class `real` (it was no class before the table had that row)
 
 
 # ------------------------------------------------------------------ generosity knobs (runtime, off = today)

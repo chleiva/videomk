@@ -121,12 +121,12 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
                "rates_version": rates_version(k),
                "breakdown": {"minutes": mins, "multiplier": v1m, "scale": scale}, "inputs": {"minutes": mins, "multiplier": v1m}}
         if floor_rule:
-            fl = price_floor.floor_credits(credits, mins, v1m != 1, floor_rule, net)
+            fl = price_floor.floor_credits(credits, mins, v1m != 1, floor_rule, net, scale)
             total = max(credits, _ceil(fl["credits"]))
             extra = fl["credits"] - credits
             out.update({"credits": total, "total": total, "parts": [{"kind": "video", "credits": float(credits)}, {"kind": f"look_{look}", "credits": round(extra, 2)}],
                         "lines": [line, _line(f"look_{look}", mins, "minute", 1, extra / mins, extra, detail={"by": fl["by"]})], "rounding": round(total - fl["credits"], 4),
-                        "floor": {"class": look, "base_credits": credits, **{x: fl[x] for x in ("by", "need", "p90_usd_per_min", "min_multiplier", "margin", "net_credit_usd")}}})
+                        "floor": {"class": look, "base_credits": credits, **{x: fl[x] for x in ("by", "need", "per_minute", "p90_usd_per_min", "min_multiplier", "margin", "net_credit_usd")}}})
             out["breakdown"]["look"], out["inputs"]["look"] = look, look
         return out
     four_k = float(multiplier) != 1.0
@@ -139,9 +139,9 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
     factor = scale / float(REFERENCE_SCALE)
     floor_info, floor_units = None, 0.0
     if floor_rule:   # R321: the video part is lifted to the floor; sources and attachments are priced as always and added on top
-        fl = price_floor.floor_credits(out_units * factor, mins, four_k, floor_rule, net)
+        fl = price_floor.floor_credits(out_units * factor, mins, four_k, floor_rule, net, scale)
         floor_units = max(0.0, fl["credits"] / factor - out_units)
-        floor_info = {"class": look, "base_credits": round(out_units * factor, 4), **{x: fl[x] for x in ("by", "need", "p90_usd_per_min", "min_multiplier", "margin", "net_credit_usd")}}
+        floor_info = {"class": look, "base_credits": round(out_units * factor, 4), **{x: fl[x] for x in ("by", "need", "per_minute", "p90_usd_per_min", "min_multiplier", "margin", "net_credit_usd")}}
     free_s, per_min, floor, cap_min = _f(k, "source_free_seconds"), _f(k, "source_minute_credits"), _f(k, "source_min_credits"), int(_f(k, "source_max_minutes"))
     sources: List[Dict[str, Any]] = []
     for s in videos:
