@@ -134,14 +134,24 @@ object UploadOptimise {
         return OptimiseDecision.Optimise(OptimisePlan("$resolution-$codec", codec, ow, oh, fps, bps, estBytes, Math.round(estS * 10) / 10.0, Math.round(origS * 10) / 10.0, facts.durationS / rt))
     }
 
+    private val ORDER = listOf("720p", "1080p", "2160p")
+    fun rank(resolution: String?): Int = ORDER.indexOf(resolution)
+
     /**
-     * The output resolution the copy must serve: the HIGHEST resolution this account can choose in Create (4K only where the server offers it), so a later switch of the output never finds the source
-     * too small. The person's current choice is not used on purpose: it can change after the upload started and the copy is made once. Falls back to 1080p.
+     * The output resolution the copy must serve: the one the person has SELECTED in Create when the copy is made (default 1080p; 4K only where the server offers it and the person picked it), else the highest
+     * this account can choose, else 1080p. The copy is made once, so if the person later picks a HIGHER output the app says so ([outgrown]) and "Original" is the way to a full 4K source.
+     * Only a recording kept whole in a 4K video draws more than 1920 pixels of a person's video (the story path never uses more than 1920 on the long side), so this is the rare case.
      */
-    fun outputResolution(available: List<String>): String {
-        val order = listOf("720p", "1080p", "2160p")
-        return available.filter { it in order }.maxByOrNull { order.indexOf(it) } ?: "1080p"
+    fun profileResolution(selected: String?, available: List<String>): String {
+        val ok = available.filter { it in ORDER }
+        return selected?.takeIf { it in ok } ?: ok.maxByOrNull { ORDER.indexOf(it) } ?: "1080p"
     }
+
+    /** The highest resolution on offer for the account (the older rule: serve it whatever is selected). */
+    fun outputResolution(available: List<String>): String = profileResolution(null, available)
+
+    /** The output now selected is higher than the profile a copy in the draft was made for: that copy is smaller than this output needs (the person is told, once). [profiles] are "<res>-<codec>" of the copies in the draft. */
+    fun outgrown(selected: String?, profiles: List<String>): Boolean = rank(selected) >= 0 && profiles.any { rank(it.substringBefore('-')).let { r -> r >= 0 && r < rank(selected) } }
 
     /** Seconds of video the encoder handled per second of work, from one finished copy; the app keeps a moving average so the decision learns THIS phone. Null for a run too short to say. */
     fun learnRealtime(prev: Double?, videoSeconds: Double, workMillis: Long): Double? {
