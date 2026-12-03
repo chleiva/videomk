@@ -35,7 +35,7 @@ def test_there_is_no_second_lightboard_look_in_the_split_render_and_an_old_plan_
 
 
 def test_the_panel_of_a_cutout_has_no_card_shadow_and_a_plain_panel_has_none_either_it_is_flush_with_the_frame():
-    # R417: the recording panel is flush with the frame's edges, so NO panel (cut-out or plain) throws a card shadow; the board's own card keeps its soft shadow
+    # R418: the recording panel is flush with the frame's edges, so NO panel (cut-out or plain) throws a card shadow; the board's own card keeps its soft shadow
     geo = rs.geometry("left", False, "paper", 9 / 16.0)
     base = {"geo": {**geo, "look": "paper"}, "headline": "", "panels": {}, "boards": []}
     plain = rs._static_layer(base, (1280, 720))

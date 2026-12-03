@@ -1,5 +1,5 @@
 {
-  "_note": "R417 perceptual pins (16x16 difference hash, draft size, invented clips, no real people). plain = taken BEFORE the change and unchanged after (byte-identical hashes). split_before = the floating-card split before R417. split = the anchored split after R417 (changed on purpose, recording split only).",
+  "_note": "R418 perceptual pins (16x16 difference hash, draft size, invented clips, no real people). plain = taken BEFORE the change and unchanged after (byte-identical hashes). split_before = the floating-card split before R418. split = the anchored split after R418 (changed on purpose, recording split only).",
   "plain": {
     "plain_9x16": "0x8000800080008e008e008e008e008420803080008000110612160d0680008000",
     "plain_16x9": "0x8000800080008e008e008e008e008c008c008c00840080008000805c847c801c",
