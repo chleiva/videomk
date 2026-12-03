@@ -9,7 +9,7 @@ What to put on the website, what to say in messages, and which message goes to w
 * **Claims must stay true on launch day.** Some gaps are being fixed right now (voice and music choice, all nine languages in the form, "use my text as written", words such as "no music"). Section 8 says which claims wait for which fix.
 * **Statistics** come from the market research and many are vendor figures. Re-check any number before it appears on a public page, or leave it out.
 * **No ad spend is assumed.** The plan is organic first: site, samples, email, communities, partners.
-* **Contents:** 1 Positioning · 2 Message house · 3 Reconcile the current site · 4 Niches and their messages · 5 The website · 6 Channels · 7 Proof assets · 8 Claims guardrails · 9 Measurement and 30/60/90 · 10 Decisions · 11 The 3-second showcase · 12 App copy plan · 13 Pricing · 14 Decisions (updated).
+* **Contents:** 1 Positioning · 2 Message house · 3 Reconcile the current site · 4 Niches and their messages · 5 The website · 6 Channels · 7 Proof assets · 8 Claims guardrails · 9 Measurement and 30/60/90 · 10 Decisions · 11 The 3-second showcase · 12 App copy plan · 13 Pricing · 14 Decisions (updated) · 15 The top 10 niches · 16 Decisions taken.
 
 ---
 
@@ -77,7 +77,7 @@ These are places where today's copy and today's product do not match. They are m
 
 ## 4. Who to target, and with what
 
-**Order of attack** (from the market research, section 8 of the market-fit document):
+**Order of attack.** *Section 15 supersedes this order with niche-sizing evidence: educators, real estate and small-business training first; written-first creators and personal photo stories are demoted.* The cards below stay valid as message drafts. Original order (from the market research, section 8 of the market-fit document):
 
 | Tier | Niches | Why |
 |---|---|---|
@@ -404,3 +404,61 @@ Sections 11 to 13 add four decisions to the seven in section 10:
 9. **App copy:** approve section 12.2 as the list of text changes for the agents, and who owns the ownership and licence wording (12.3)?
 10. **Pricing:** turn the per-look floor on in production before launch? Re-run the margin report now? Test USD 20 against USD 29 with the waitlist?
 11. **Closing card:** add the web address and "Describe it. Get the video." to the closing card of Free videos?
+
+---
+
+## 15. The top 10 niches, ranked on evidence (supersedes the order in section 4)
+
+**How they were ranked.** Five questions: (1) does the product fit, with little editing; (2) is there a real alternative to beat; (3) how big is the niche; (4) who pays, and how much; (5) can it be reached, and is there a repeating reason to buy. The niche research (notes R4a and R4b in `docs/video_guide/market/`) supplied size, spend and triggers; the guide supplied fit. Where the two research passes ranked differently, the order below is my judgment, with the reason stated. Figures are the researchers' and many come from search summaries, vendor pages or secondary sources: **re-check any number before it appears on a public page.**
+
+| # | Niche | Size and money (from the research) | **Value proposition** | The 3-second clip | When |
+|---|---|---|---|---|---|
+| 1 | **Course creators, tutors and teachers who teach** | About 5.4 million US teachers, 5.3 million in the EU, 2.1 million in Mexico, 0.8 million in Spain. A teacher pays about USD 100 a year; the **paying core is course creators**, who already spend USD 39 to 499 a month on platforms (Udemy about 85,000 instructors; Teachable claims 150,000+) | *Turn a lesson into a video without recording or drawing: a whiteboard explainer, or your slides narrated, in English or Spanish.* | The whiteboard draws as the voice speaks | **Now** |
+| 2 | **Real-estate agents and small brokerages** | 1.44 million US agents (NAR members), each paying for their own tools: 36% spend USD 50 to 250 a month, 19% USD 251 to 500, 22% over USD 500; 54% want generative AI for content; social media is the top lead source (39%). A reason to buy with every listing. Mexico about 103,000 agents; Spain not found | *A listing video from your own photos, narrated and captioned, in the shape Instagram or LinkedIn wants. No editing software.* | Twelve photos become a narrated 4:5 listing | **Now** |
+| 3 | **Small-business training and internal communications** (HR, L&D, operations in firms of 20 to 499 staff) | About 654,500 US firms of 20 to 499 staff (a secondary reading of the census file, to re-check) and about 247,000 EU medium firms. They pay USD 19 to 99 a month for video tools and USD 770 to 1,750 a year for authoring; complaints about the leaders are "limitations" and "expensive" | *Your slides become a narrated training video. No studio, no recording, and processes drawn on a whiteboard.* | A slide deck turns into a narrated video | **Now** (say plainly: no avatar, no LMS export) |
+| 4 | **Independent professional services** (advisers, accountants, insurance agents, clinics, coaches, small law practices) | Hundreds of thousands of practices; only 26% of US law firms made marketing video in 2024 (17% of solos); a 60-second agency explainer costs USD 2,500 to 15,000. The barrier is compliance, not price | *Explain what you do in plain words, in 60 seconds, and read every word before it goes out.* | A short "what we do" video with the script beside it | **After the "use my text as written" fix**, then a pilot of three or four practices |
+| 5 | **Marketing agencies and social-media managers** (the multiplier) | About 105,000 US advertising agencies and 87,000 digital ones; each makes video weekly for several clients and brings end businesses with it (in Spain also the route to subsidised small firms). They need brand kits, workspaces and client approval | *Explainers and announcements for your clients, in every shape, without an editor.* | One idea in four shapes | **After a brand look exists**; pilot two or three agencies first |
+| 6 | **Spanish-speaking creators and small businesses** (cross-cutting) | About 3 million small firms in Spain, 5.5 million in Mexico, 1.7 million in Colombia; about 1 million active creators in Mexico. "Spanish interface" is not a gap (Canva and CapCut are localised; Canva Pro in Mexico about USD 8 a month). The gap is inferred: native-sounding accents by country, local price, Spanish support | *Videos that sound native in Spanish, made from a sentence written in Spanish.* | Spanish voice with Spanish captions, on mute | **Now, in Spanish**, aimed first at Spain and US Hispanic owners (they pay more), and layered onto niches 1 to 5 |
+| 7 | **Independent explainer creators** (science, history, finance, how-it-works; they write their own scripts) | No source counts them; up to 4.8 million channels over 10,000 subscribers across all topics. Education and science has the best ad rate (median about USD 10 per 1,000 views), but over half of creators earn under USD 15,000 a year, and a video takes 20 to 58 hours (vendor estimates) | *Spend your hours on the idea, not the editing: your script, drawn and narrated, a different look for every video.* | A chart or map builds from a sentence | **Ambassadors, not a marketing spend**: their videos are the best proof; position "make each video different" because of the platform's "inauthentic content" rule |
+| 8 | **Travel, tourism and events** (tour operators, guides, small hotels, venues, organisers) | About 1 million tour and activity operators (a four-year-old figure); 71% of travellers say video influenced a booking (vendor survey) yet only 22% of operators rate their marketing effective and they use TikTok and YouTube least. Small budgets, seasonal | *Turn an itinerary or an event into a video with a map and your own photos.* | A five-stop route draws on a map | After the core |
+| 9 | **SaaS and startups** (concept explainers, pitch decks) | 30,000 to 80,000 SaaS companies depending on the source; the anchor is USD 2,500 to 15,000 for an agency explainer. Partial fit: no screen recording | *Explain the idea or the pitch in about 75 seconds without an agency.* | A deck becomes a narrated pitch | Opportunistic, through deck-to-video |
+| 10 | **Non-profits and community organisations** | 1.5 to 1.9 million in the US; about 40% of online one-time giving arrives in December; USD 4.0 billion given on GivingTuesday 2025. The price anchor is free (over a million hold a free Canva plan); tool buying happens September to November and a discount programme is expected | *Tell your cause with your own pictures and your numbers, ready before GivingTuesday.* | An impact number draws as a chart over a real photo | Aim at the **September to November window**; use as case studies and reputation more than revenue |
+
+### 15.1 Why this order (where my judgment differs from the research)
+* **Educators first, though training ranked first on size.** Training buyers often ask for avatars and LMS export, which VideoMK does not offer, and the leaders there are strong. Course creators have the clearest fit (whiteboard, decks, Spanish), the paying core is identifiable, and this is the niche you named. Training stays at number 3 and starts now with honest limits.
+* **Real estate second.** The best ability to pay of the three starters, a reason to buy with every listing, and photos are what the product turns into video best. The competition is many cheap listing-video tools, so the message is "your photos, narrated, in the right shape", not "walkthrough".
+* **Professional services fourth.** The highest ability to pay and little competition for video, but only after "use my text as written" exists, because experts review the words first.
+* **Agencies fifth by size of prize, but later in time.** They multiply every other niche; they cannot buy without a brand look.
+* **Spanish is a layer as much as a niche.** Apply it to niches 1 to 5 in Spanish; do not treat it as a separate market with a low price.
+
+### 15.2 Not in the top 10, and what to do with them
+| Niche | Why not | What to do |
+|---|---|---|
+| **Written-first creators** (newsletters, blogs, small publishers) | Smallest and poorest: about 8,000 US local outlets in a shrinking sector; budgets of tens of dollars a month; the money sits with larger publishers. Also waits for the web-address and "use my text" fixes | Welcome them; do not market to them yet. Revisit with larger publishers |
+| **Personal photo stories** (tributes, weddings, birthdays) | Largest raw demand, but free phone features reach over a billion users and repeat purchase is low | A single-purchase memorial and celebration offer (USD 25 to 99 is what people pay today), or reach it through funeral homes |
+| **Local service businesses** (restaurants, salons, gyms) | Best-performing content is face-to-camera or the owner's own footage; partial fit | Serve those who already have photos; no campaign |
+| **E-commerce sellers** | Large, but the best ads are UGC-style | Only if product-photo-to-ad becomes a strength |
+| **Kids' content creators** | Highest risk: the 2025 children's privacy rule (compliance due 22 April 2026) and the platform's "inauthentic content" rule | Do not target |
+| **Gaming, podcast clipping, screen-demo software, avatar buyers** | Different products | Say plainly it is not for them |
+
+---
+
+## 16. Decisions taken (by my judgment, 3 Dec 2026, as you asked)
+
+These answer sections 10 and 14. Nothing here spends money or changes production; where an action needs your explicit go, it says so.
+
+| Decision | My answer |
+|---|---|
+| Which niches first | **Course creators and educators, real-estate agents, small-business training.** Then the Spanish layer, then professional services (after the "use my text" fix), then agencies (after a brand look) |
+| Website button before the apps are in the stores | **"Get early access"** (one email field and a one-tap niche question). After the apps ship: "Make your first video, free in the app" |
+| Statistics on the site | **None at launch.** Add only figures re-checked at their primary source |
+| Samples | **Reuse the existing QA videos and the current gallery now.** A showcase budget of USD 20 is my recommendation, but I will not spend it: your no-live-spend rule stands until you lift it |
+| Ownership and Free commercial-use wording | **You and whoever owns the terms decide.** The draft wording in section 12.3 is a starting point, not legal text |
+| "Nine languages" on the site | **Wait** for the form change and a native-speaker check; say "English and Spanish, with seven more written in your request" |
+| Voice of the brand | **Plain, concrete, no hype** (as in the guide) |
+| App copy changes (section 12.2) | **Yes: hand the list to the agents** already working on the gaps; Spanish checked by a native speaker |
+| Per-look price floor on production | **Yes, recommended before launch.** I have not applied it: changing production prices needs your explicit go |
+| Margin report | **Re-run now**; it is read-only |
+| Price test | **Yes, with the waitlist**: USD 20 against USD 29 for Pro, plus the four price-sensitivity questions |
+| Closing card text | **Yes:** add the web address and "Describe it. Get the video." |
+| Max yearly price | **Decide before launch** (it nets least per credit); no answer from me without the yearly numbers |
