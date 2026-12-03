@@ -350,7 +350,7 @@ EN: Dict[str, str] = {
     "rec.note.split_done": "Your recording and a sketchboard that explains it are shown side by side.",   # R337b (the full line is composed from the row: common/edit_note.split_line)
     "rec.split.boards": "{n} hand-drawn sketchboards on the {other} explain what you say, drawn as you speak, while your recording plays on the {side}.",   # R337b: what a split video really holds
     "rec.split.headline": "A headline at the top names the topic.",
-    "rec.split.captions": "Subtitles sit under your recording.",
+    "rec.split.captions": "Subtitles appear over the bottom of your recording.",   # R418: your recording runs the full height of the frame; the subtitles are laid over it, not under it
     "rec.split.motion": "Your recording moves slowly (a gentle zoom and a small turn).",
     "rec.split.side.left": "left",
     "rec.split.side.right": "right",
@@ -860,7 +860,7 @@ ES: Dict[str, str] = {
     "rec.note.split_done": "Tu grabación y una pizarra que la explica se ven una al lado de la otra.",   # R337b
     "rec.split.boards": "{n} pizarras dibujadas a mano en el lado {other} explican lo que dices, a medida que hablas, mientras tu grabación se ve en el lado {side}.",   # R337b
     "rec.split.headline": "Un titular arriba nombra el tema.",
-    "rec.split.captions": "Los subtítulos van debajo de tu grabación.",
+    "rec.split.captions": "Los subtítulos aparecen sobre la parte inferior de tu grabación.",   # R418
     "rec.split.motion": "Tu grabación se mueve despacio (un zoom suave y un pequeño giro).",
     "rec.split.side.left": "izquierdo",
     "rec.split.side.right": "derecho",
