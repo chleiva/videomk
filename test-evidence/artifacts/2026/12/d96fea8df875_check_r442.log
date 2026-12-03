@@ -1,0 +1,14 @@
+PASS another sign-in's session: the person is sent to sign in https://videomk-qa-225438.auth.eu-west-1.amazoncognito.com/oauth2/authorize
+PASS another sign-in's session: no list request carried its token 
+PASS 401 on the list: refreshed once and asked again lists=2
+PASS 401 on the list: the picture is on the card 
+PASS picture fallback (gif ok) {"src":"https://img.example.test/g.gif","ok":true}
+PASS picture fallback (gif gone, cover ok) {"src":"https://img.example.test/c.jpg","ok":true}
+PASS picture fallback (both gone) null
+PASS 9:16 error pane is tall and narrow (ratio 0.5625) {"x":296,"y":76,"width":364.5,"height":648}
+PASS Try again asks the server again asks=2
+PASS unknown shape keeps the 16:9 pane {"x":296,"y":76,"width":668,"height":375.75}
+PASS real QA account: every card has its picture 2 cards
+PASS real QA account: the player gets a frame {"ready":4,"w":1920,"h":1080,"err":null}
+PASS real QA account: no 4xx/5xx answers 
+13/13 passed

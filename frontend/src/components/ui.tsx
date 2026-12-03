@@ -100,12 +100,13 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
 }
 
 // ---------------------------------------------------------------- thumbnail: the preview when there is one, else a calm gradient with a play glyph (never a grey box)
-export function Thumb({ id, src, duration, alt }: { id: string; src?: string | null; duration?: string | null; alt?: string }) {
-  const [broken, setBroken] = useState(false);
+export function Thumb({ id, src, fallback, duration, alt }: { id: string; src?: string | null; fallback?: (string | null | undefined) | (string | null | undefined)[]; duration?: string | null; alt?: string }) {
+  const [broken, setBroken] = useState<string[]>([]);   // R442: a link that did not load (expired, missing) hands over to the next one (the list's fresh link, the designed cover), then to the gradient
+  const shown = [src, ...(Array.isArray(fallback) ? fallback : [fallback])].find((u): u is string => !!u && !broken.includes(u));
   return (
     <div className="thumb">
       <div className={`thumb-ph h${placeholderTone(id)}`}><Icon name="play" size={28} /></div>
-      {src && !broken && <img src={src} alt={alt ?? ""} loading="lazy" onError={() => setBroken(true)} />}
+      {shown && <img key={shown} src={shown} alt={alt ?? ""} loading="lazy" onError={() => setBroken((b) => [...b, shown])} />}
       {duration && <span className="duration">{duration}</span>}
     </div>
   );

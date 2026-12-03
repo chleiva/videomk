@@ -105,3 +105,38 @@ hides its seam), a shared body, and iterating on contact sheets at the real on-v
 Scratchpad `/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/presenters_r436/`: `index.html` (review page), `stills/` (scene, listening-duo and pose sheets for every
 character in 9:16 and 16:9 on the drawn ground in the light and dark themes), `family.png`, `mouths.png`, `hands.png`, `img/`. Scripts: `backend/scripts/presenter_humans_r436.py build [--only id] [--out DIR]`,
 `backend/scripts/presenter_humans_stills_r436.py OUTDIR [--only id]`.
+
+## 8. R436b (tracker R443): the face-contrast fix (3 Dec 2026)
+
+Owner screenshots: on Amara's deep brown skin the mouth line and nose were barely visible large and gone small; on the others the nose was hard to see. Cause: the mouth and nose were hairline strokes (0.55 to 1.2 units, under
+1 px at a head of 60 px) in colours mixed from the skin itself (a 22 to 50 % mix towards a shade), so the distance from the skin was a delta E of 2 to 8 on the nose and 8 to 13 on Amara's and Samuel's mouth.
+
+* **The rule** (`presenter_humans_r436.py`, `feature_colors`, `brow_color`): lips, the gap between the lips, nose shadow, nose wings, nostrils, tip highlight and brows are DERIVED from the skin colour: the first colour on
+  a straight mix from the skin towards a target tone that meets a minimum CIELAB delta E (CIE76) and, for the lips, a WCAG luminance ratio. Lips: delta E 32 and 3.1:1 (tests assert 30 and 3.0 on rendered pixels). Light
+  skin gets a deep warm red; a darker lip can never reach 3:1 on deep skin (the relative luminance of Amara's skin is 0.09), so deep skin gets a lighter rose lip (`LIP_LIGHT`), which is the rule's own answer, not a
+  per-character choice. Nose shadow 21 (asserted 18), wings 28 (24), nostrils up to 48 (28; Amara's darkest possible is 34), highlight 16 (14), brows 30 (25). Any future skin tone, very light to very deep, meets the
+  floors (a test sweeps 183 tones; very deep skin falls back to lighter nose tones and brows).
+* **Shapes that survive a small head:** `MIN_STROKE_U = 2.8` units (2 px at a head of 60 px). The mouth is now filled: an upper lip with a cupid's bow, a fuller lower lip with a highlight, and between them a
+  tapered gap of at least 2.8 units (a crease colour 25 delta E from the lip, deliberately not black: a black gap this thick reads as an open mouth); the half and wide mouths have the same lips round the dark inside.
+  The nose is a filled shadow down the right of the bridge, a soft wing on each side of the tip, two nostrils and a small tip highlight; it ends at y 63 above the moustache. Brows are at least 2.8 units thick.
+  No stroke is left in the mouth sprites. The mouth sprite is 24 x 18 units (was 14 high, the open mouth needed the room), the mouth sits at y 69 (was 68), Samuel's skin patch under the moustache is larger.
+* **Unchanged:** body, hair, outfits, eyes, the rig, the three mouth names and the blink. The ten animals are byte for byte what they were (the four calm pins).
+* **Measured on rendered pixels (resvg, skin colour as reference; `scripts/presenter_face_contrast_r436b.py`)**, closed smile, lips = the outer ring of the mouth, nose = the strongest darker feature:
+
+| character | mouth dE before, head 60 | after | mouth luminance ratio before | after | nose dE before | after |
+|---|---|---|---|---|---|---|
+| amara | 8.1 | 33.1 | 1.25 | 3.13 | 2.2 | 21.1 |
+| elena | 28.3 | 50.3 | 2.33 | 5.09 | 7.3 | 29.2 |
+| daniel | 26.5 | 49.7 | 2.25 | 5.09 | 7.1 | 29.0 |
+| kenji | 29.8 | 51.6 | 2.37 | 5.10 | 7.6 | 28.9 |
+| samuel | 12.8 | 35.5 | 1.42 | 3.12 | 2.7 | 25.7 |
+
+  At head 120 and 400 px every figure is higher (Amara's lips 36 and 44, her nose 34; the full table with the three mouth shapes is in `measure_before.json` / `measure_after.json` next to the review page).
+* **Tests** (`backend/tests/test_presenter_faces_r436b.py`, 265): the rule on 183 skin tones and the five; for every character, mouth shape and head size 60, 120 and 400 px the lips, nose and brows against the skin on
+  rendered pixels; lip thickness at 60 px; no stroke under the minimum; the three mouths share a canvas, are centred, clear of the nostrils and the chin, and are three pictures; the blink; the engine draws four
+  different poses at the three sizes. The 75 contract tests and the four calm pins pass unchanged.
+* **Say plainly:** the deep-skin rule gives Amara and Samuel a light rose lip (a lipstick look on Samuel), because that is the only way to meet 3:1; if the owner prefers a natural darker lip on deep skin, lower the
+  luminance floor (`LIP_RATIO`) for it and accept a lower number. The faces are still simple flat vector faces.
+* **Where:** scratchpad `/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/presenters_r436b/index.html` (before and after: heads at 60, 120, 400 px, three mouths, light and
+  dark backdrop; v3 scenes in 9:16 and 16:9, light and dark, one presenter each and two trios), built by `backend/scripts/presenter_faces_sheets_r436b.py`.
+
