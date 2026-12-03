@@ -38,6 +38,7 @@ public enum DeckProblem: Sendable, Equatable {
     case unsupported
     case exportFirst(ext: String)      // .ppt, .pptm, .key, .odp: export as .pptx or PDF
     case corrupt, encrypted, macro, empty, unsafe
+    case noText                        // R408: a PDF that is a picture of text
     case convertTimeout, convertFailed
     case stillWorking                  // the app stopped waiting; the server may still finish
     case network, tooManyDecks, server
@@ -45,7 +46,14 @@ public enum DeckProblem: Sendable, Equatable {
 
     public static func from(code: String, message: String? = nil, caps: DeckCapabilities = DeckCapabilities()) -> DeckProblem {
         switch code {
-        case "deck_too_large": .tooLarge(maxMB: caps.maxMB)
+        case "deck_too_large", "doc_too_large": .tooLarge(maxMB: caps.maxMB)
+        case "doc_no_text": .noText
+        case "doc_unsupported": .unsupported
+        case "doc_corrupt": .corrupt
+        case "doc_encrypted": .encrypted
+        case "doc_macro": .macro
+        case "doc_empty": .empty
+        case "doc_unsafe": .unsafe
         case "deck_too_many_slides": .tooManySlides(max: caps.maxSlides)
         case "deck_unsupported": .unsupported
         case "deck_corrupt": .corrupt
@@ -70,6 +78,7 @@ public enum DeckProblem: Sendable, Equatable {
         case .macro: tr("deck.err.macro.title")
         case .empty: tr("deck.err.empty.title")
         case .unsafe: tr("deck.err.unsafe.title")
+        case .noText: tr("deck.err.empty.title")
         case .convertTimeout, .convertFailed: tr("deck.err.convert.title")
         case .stillWorking: tr("deck.err.slow.title")
         case .network: tr("deck.err.network.title")
@@ -89,6 +98,7 @@ public enum DeckProblem: Sendable, Equatable {
         case .macro: tr("deck.err.macro.message")
         case .empty: tr("deck.err.empty.message")
         case .unsafe: tr("deck.err.unsafe.message")
+        case .noText: tr("deck.doc.err.no_text")
         case .convertTimeout: tr("deck.err.convert_timeout.message")
         case .convertFailed: tr("deck.err.convert_failed.message")
         case .stillWorking: tr("deck.err.slow.message")
@@ -145,7 +155,7 @@ public struct DeckSlot: Sendable, Equatable, Decodable {
     public let fields: [String: String]
     public init(id: String, format: String, url: URL, fields: [String: String] = [:]) { self.id = id; self.format = format; self.url = url; self.fields = fields }
 
-    public var contentType: String { format == "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.presentationml.presentation" }
+    public var contentType: String { DocRules.mimeByFormat[format] ?? "application/vnd.openxmlformats-officedocument.presentationml.presentation" }
 }
 
 struct DeckSlotResponse: Decodable { let deck: DeckSlot }
@@ -155,6 +165,9 @@ public struct DeckReady: Sendable, Equatable, Decodable {
     public let slides: Int
     public let suggestedMinutes: Double
     public let suggestedCredits: Int
+    /// R408: what the server read the file as (`kind`) and its reading of it (`doc`). A presentation answer from before documents is `.deck` with no `doc`. A text document has 0 slides and no suggested length.
+    public var kind: DocKind = .deck
+    public var doc: DocInfo?
     enum CodingKeys: String, CodingKey { case slides, suggestedMinutes = "suggested_minutes", suggestedCredits = "suggested_credits" }
     public init(slides: Int, suggestedMinutes: Double, suggestedCredits: Int) { self.slides = slides; self.suggestedMinutes = suggestedMinutes; self.suggestedCredits = suggestedCredits }
     public var price: DeckPrice { DeckPrice(suggestedMinutes: suggestedMinutes, suggestedCredits: suggestedCredits) }
@@ -166,14 +179,21 @@ public enum DeckStatus: Sendable, Equatable {
     case failed(code: String, message: String?)
 
     public static func decode(_ data: Data) -> DeckStatus? {
-        struct Raw: Decodable { let status: String; let slides: Int?; let suggested_minutes: Double?; let suggested_credits: Int?; let code: String?; let message: String? }
+        struct Raw: Decodable { let status: String; let slides: Int?; let suggested_minutes: Double?; let suggested_credits: Int?; let code: String?; let message: String?; let kind: String? }
         guard let r = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
+        let doc = DocInfo(json: (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["doc"])
         switch r.status {
         case "uploading": return .uploading
         case "processing": return .processing
         case "ready":
+            if r.kind == "document" {      // R408: a text document: 0 or more slides, a length only when it can also be slides
+                var d = DeckReady(slides: max(0, r.slides ?? 0), suggestedMinutes: max(0, r.suggested_minutes ?? 0), suggestedCredits: max(0, r.suggested_credits ?? 0))
+                d.kind = .document; d.doc = doc
+                return .ready(d)
+            }
             guard let s = r.slides, s > 0, let m = r.suggested_minutes, m > 0, let c = r.suggested_credits, c > 0 else { return nil }
-            return .ready(DeckReady(slides: s, suggestedMinutes: m, suggestedCredits: c))
+            var d = DeckReady(slides: s, suggestedMinutes: m, suggestedCredits: c); d.doc = doc
+            return .ready(d)
         case "failed": return .failed(code: r.code ?? "deck_corrupt", message: r.message)
         default: return nil
         }
@@ -345,6 +365,18 @@ public struct DeckTempStore: Sendable {
         return Imported(url: dest, name: name, bytes: copied, format: format)
     }
 
+    /// R407: a pasted text written as a `.txt` copy (random name, protected, not backed up), exactly like a picked file. Nothing is ever written under the person's own words as a name.
+    public func importText(_ text: String) throws -> Imported {
+        let data = Data(text.utf8)
+        guard !data.isEmpty else { throw DeckError(.empty) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        var dest = directory.appendingPathComponent("\(UUID().uuidString).txt")
+        do { try data.write(to: dest, options: [.atomic, .completeFileProtection]) } catch { throw DeckError(.corrupt) }
+        var values = URLResourceValues(); values.isExcludedFromBackup = true
+        try? dest.setResourceValues(values)
+        return Imported(url: dest, name: DocRules.pastedName, bytes: data.count, format: "txt")
+    }
+
     public func remove(_ url: URL?) { if let url { try? FileManager.default.removeItem(at: url) } }
     /// Everything this app ever copied here.
     public func removeAll() { try? FileManager.default.removeItem(at: directory) }
@@ -418,6 +450,33 @@ public final class DeckJourney {
             self.local = imported
             await self.run(imported, gen)
         }
+    }
+
+    /// R407: a long paste becomes an attached text: written to a temporary `.txt`, then the same journey as a picked file (upload, read, ready).
+    public func pickText(_ text: String, caps: DeckCapabilities) {
+        discard()
+        self.caps = caps
+        fileName = DocRules.pastedName
+        state = .uploading(0)
+        generation += 1
+        let gen = generation
+        let store = self.store
+        task = Task { [weak self] in
+            let imported: DeckTempStore.Imported
+            do { imported = try store.importText(text) }
+            catch let e as DeckError { self?.fail(e.problem, gen); return }
+            catch { self?.fail(.corrupt, gen); return }
+            guard let self, gen == self.generation, !Task.isCancelled else { store.remove(imported.url); return }
+            self.local = imported
+            await self.run(imported, gen)
+        }
+    }
+
+    /// R408: a PDF the server read as slides (while no photos are attached) becomes the presentation: the same server file, now in the presentation slot.
+    public func adopt(id: String, name: String, ready: DeckReady) {
+        discard()
+        deckID = id; fileName = name
+        state = .ready(ready)
     }
 
     /// The file was refused before any copy (for a test or a debug fixture that has no real file).

@@ -281,8 +281,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         for it in enriched:
             out = {k: v for k, v in it.items() if k in allowed_keys}
             out.update(experimental.of_item(it))   # R275: `experimental: true` when the look this video got is marked experimental (absent otherwise)
-            out.update(experimental_refund.of_item(it))   # R277: `experimental_refund` (offer | refunded); absent with the knob off
+            out.update(experimental_refund.of_item(it, loc=loc))   # R277: `experimental_refund` (offer | refunded); absent with the knob off
             out["editable"] = bool(it.get("plan_key")) and it.get("plan_kind") != "recording"  # made by the v2 engine: has an editable plan (R314: a recording-led video, `plan_kind: recording`, is not opened by the editor yet)
+            if str(it.get("status") or "") == "COMPLETE" and it.get("plan_key"):   # R406: "A word or name is wrong" (docs/FIX_A_WORD_R406.md): offered on a finished video that has a saved plan, recording-led or not
+                out["can_fix_word"] = True
             if str(it.get("status") or "") in ("FAILED", "CANCELLED"):   # "Try again" reuses this very video (POST .../videos/{id}/retry): worth offering unless it was retried enough or its presentation is used up
                 out["can_retry"] = int(it.get("retries") or 0) < int(os.environ.get("MAX_VIDEO_RETRIES", "3")) and not (it.get("deck") or str(it.get("stage") or "").startswith("deck"))
             out.update(eta.fields(it, loc, cfg=eta_cfg))   # a video being made: eta_seconds_p50 / _p90 / eta_seconds / eta_overrun / eta_long / eta_note, from the length and resolution asked (common/eta.py)

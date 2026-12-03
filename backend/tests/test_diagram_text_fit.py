@@ -310,7 +310,7 @@ def test_family_scenes_keep_every_word_inside_their_shapes(stype, aspect):
     if aspect not in el.formats:
         pytest.skip("not native")
     for sm in el.samples:
-        props = el.sanitize(_grow(copy.deepcopy(sm)))
+        props = el.sanitize(_grow(copy.deepcopy(sm), n=48 if stype == "steps" else 70))   # R407: steps cards carry words inside their card at 22 px or more; a 70+70 character card on a square is trimmed with an ellipsis (tests/test_steps_fit_r407.py)
         assert probe.probe(stype, props, aspect) == [], (stype, aspect)
         assert probe.probe_words(stype, props, aspect) == [], (stype, aspect)
 

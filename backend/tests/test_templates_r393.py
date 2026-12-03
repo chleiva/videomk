@@ -54,6 +54,12 @@ def mut(fn):
     return templates.validate_catalog(cat)
 
 
+def mut_strict(fn):
+    cat = copy.deepcopy(templates.bundled())
+    fn(cat)
+    return templates.validate_catalog(cat, strict_previews=True)
+
+
 def test_validation_refuses_plain_mistakes():
     assert any("planned ones go under" in e for e in mut(lambda c: c["templates"][0]["settings"].update(structure="hook_first")))
     assert any("'look' must be one of" in e for e in mut(lambda c: c["templates"][0]["settings"].update(look="neon")))
@@ -70,7 +76,8 @@ def test_validation_refuses_plain_mistakes():
     assert any("aspect" in e for e in mut(lambda c: c["templates"][0]["settings"].update(aspect="3:2")))
     assert any("video_own" in e for e in mut(lambda c: c["templates"][2]["settings"].update(layout="split")))
     assert any("schema" in e for e in templates.validate_catalog({}))
-    assert any("preview is still a placeholder" in e for e in templates.validate_catalog(templates.bundled(), strict_previews=True))
+    assert any("preview is still a placeholder" in e for e in mut_strict(lambda c: c["templates"][0]["preview"].update(image=None, loop=None, placeholder=True)))
+    assert templates.validate_catalog(templates.bundled(), strict_previews=True) == []   # the golden previews are real (templates-golden, 2 Dec 2026)
 
 
 def test_version_must_go_up_when_settings_or_slots_change_but_not_for_strings():
@@ -81,7 +88,7 @@ def test_version_must_go_up_when_settings_or_slots_change_but_not_for_strings():
     assert templates.version_problems(new, old) == []
     new["templates"][0]["settings"]["aspect"] = "1:1"
     assert any("version must go up" in e for e in templates.version_problems(new, old))
-    new["templates"][0]["version"] = 2
+    new["templates"][0]["version"] = old["templates"][0]["version"] + 1
     assert templates.version_problems(new, old) == []
     new["templates"][0]["version"] = 0
     assert any("lower" in e for e in templates.version_problems(new, old))
@@ -159,7 +166,7 @@ def test_capabilities_shape_in_both_languages_and_planned_fields_are_not_active(
         assert a["id"] == b["id"] and a["version"] == b["version"] and a["name"] != b["name"] and a["promise"] != b["promise"]
         assert set(a) >= {"id", "version", "name", "promise", "slots", "settings", "changeable", "planned", "scaffold", "preview", "gated", "order", "request"}
         assert not (set(a["settings"]) & set(templates.PLANNED)) and a["planned_active"] is False and a["planned"]["structure"]
-        assert a["preview"]["placeholder"] is True and a["preview"]["image"] is None
+        assert a["preview"]["placeholder"] is False
         assert all(s["label"] for s in a["slots"])
     assert [i["order"] for i in en["items"]] == sorted(i["order"] for i in en["items"])
     assert next(i for i in en["items"] if i["id"] == "lightboard")["experimental"] is True
@@ -184,14 +191,15 @@ def test_capabilities_handler_carries_templates(launcher):   # noqa: F811
 
 
 # ------------------------------------------------------------------------------------------ expansion and precedence
-def req(tid="lightboard", version=1, touched=(), **fields):
+def req(tid="lightboard", version=None, touched=(), **fields):
+    version = version if version is not None else next((t["version"] for t in templates.bundled()["templates"] if t["id"] == tid), 1)   # the catalog's current version
     return {"template": {"id": tid, "version": version, "touched": list(touched)}, **fields}
 
 
 def test_soft_values_fill_and_hard_touched_values_always_win():
     body, info = templates.expand(req(), cfg=cfg())
     assert "template" not in body and body["look"] == "whiteboard" and body["ingredients"] == ["sketch"] and body["sketch_style"] == "neon" and body["layout"] == "split" and body["cutout"] == "person"
-    assert body["voice_polish"] == "on" and body["aspect"] == "16:9" and body["music"] == "auto" and body["captions"] is True and "target_minutes" not in body   # length `recording`: nothing sent
+    assert body["voice_polish"] == "on" and body["aspect"] == "16:9" and body["music"] == "off" and body["captions"] is True and "target_minutes" not in body   # length `recording`: nothing sent
     assert info["hard"] == {} and info["touched"] == [] and set(info["soft"]) == set(tpl("lightboard")["settings"])
     body, info = templates.expand(req(touched=["sketch_style", "cutout"], sketch_style="paper", cutout="key"), cfg=cfg())
     assert body["sketch_style"] == "paper" and body["cutout"] == "key" and body["layout"] == "split" and info["hard"] == {"sketch_style": "paper", "cutout": "key"} and "cutout" not in info["soft"]
@@ -227,7 +235,7 @@ def test_a_hard_value_that_breaks_a_soft_one_drops_the_soft_one_never_the_person
     ({"prompt": "x", "template": {"id": "lightboard", "version": 1, "touched": [], "x": 1}}, "template_invalid"),
     (req("nope"), "template_unknown"),
     (req("quick_tips"), "template_unknown"),                      # gated and not switched on: looks like an unknown id
-    (req(version=2), "template_unknown"),                          # newer than the server
+    (req(version=3), "template_unknown"),                          # newer than the server
     (req(touched=["structure"]), "template_touched_invalid"),     # planned fields are not touchable yet
     (req(aspect="1:1"), "template_untouched_value"),              # a value for a setting that was not touched
     (req(target_minutes=2), "template_untouched_value"),
@@ -243,13 +251,13 @@ def test_master_knob_off_refuses_every_template_and_old_versions_have_a_document
         templates.expand(req(), cfg=plans.clean_config({}))
     assert e.value.code == "template_unknown"
     cat = copy.deepcopy(templates.bundled())
-    cat["templates"][0]["version"] = 2
+    cat["templates"][0]["version"] = 3
     templates.set_override(cat)
     with pytest.raises(templates.TemplateError) as e:
-        templates.expand(req(version=1), cfg=cfg())
-    assert e.value.code == "template_version_old" and e.value.body("en")["current_version"] == 2
-    cat["templates"][0]["accepts"] = [1]                            # the catalog says old apps stay valid: configuration only
-    assert templates.expand(req(version=1), cfg=cfg())[1]["version"] == 2
+        templates.expand(req(version=2), cfg=cfg())
+    assert e.value.code == "template_version_old" and e.value.body("en")["current_version"] == 3
+    cat["templates"][0]["accepts"] = [2]                            # the catalog says old apps stay valid: configuration only
+    assert templates.expand(req(version=2), cfg=cfg())[1]["version"] == 3
 
 
 def test_no_template_means_the_body_is_untouched():
@@ -296,7 +304,7 @@ def test_the_price_key_binds_id_version_touched_and_expanded_settings_and_change
     _, a = templates.expand(req(touched=["cutout"], cutout="key"), cfg=cfg())
     _, b = templates.expand(req(touched=["cutout"], cutout="person"), cfg=cfg())
     _, d = templates.expand(req(), cfg=cfg())
-    assert a["key"].startswith("template=lightboard@1;touched=cutout;expanded=") and len({a["key"], b["key"], d["key"]}) == 3
+    assert a["key"].startswith("template=lightboard@2;touched=cutout;expanded=") and len({a["key"], b["key"], d["key"]}) == 3
     plain = quote_api.price_of(1, None, None, c)
     pa, pb = quote_api.price_of(1, None, None, c, fields=a["key"]), quote_api.price_of(1, None, None, c, fields=b["key"])
     assert plain["credits"] == pa["credits"] == pb["credits"]                       # NO credit change
@@ -308,7 +316,7 @@ def test_the_price_key_binds_id_version_touched_and_expanded_settings_and_change
 def test_decided_block_is_short_typed_and_never_holds_the_persons_words():
     _, info = templates.expand(req(touched=["sketch_style"], sketch_style="paper"), cfg=cfg())
     blk = templates.decided_block(info)
-    assert len(blk) < 700 and blk.startswith('DECIDED SETTINGS (template "Talking head on black" v1)') and "locked by the person (never change): sketch_style=paper" in blk and "layout=split" in blk
+    assert len(blk) < 700 and blk.startswith('DECIDED SETTINGS (template "Talking head on black" v2)') and "locked by the person (never change): sketch_style=paper" in blk and "layout=split" in blk
     assert "prompt" not in blk and "x" != blk
     assert len(intake._EDIT_READ) < 2250                                              # the guard was not touched
     u = intake.build_user("a prompt", {}, 0, [], decided=blk)
@@ -338,9 +346,9 @@ def test_adaptation_record_shape_and_validation_ready_for_slice_2():
 # ------------------------------------------------------------------------------------------ the video row and the statistics
 def test_row_fields_and_counts_only_statistics():
     _, info = templates.expand(req(touched=["cutout"], cutout="key"), cfg=cfg())
-    assert templates.row_fields(info) == {"template_id": "lightboard", "template_version": 1, "template_touched": ["cutout"]} and templates.row_fields(None) == {}
+    assert templates.row_fields(info) == {"template_id": "lightboard", "template_version": 2, "template_touched": ["cutout"]} and templates.row_fields(None) == {}
     row = templates.stats_row(info, "create_started", "video-123", "es-ES", "ios", now=1_800_000_000)
-    assert row["user_id"].startswith("tpl:20") and row["tpl"] == "lightboard" and row["tpl_v"] == 1 and row["touched"] == ["cutout"] and row["loc"] == "es" and row["pf"] == "ios" and row["ttl"] > 1_800_000_000
+    assert row["user_id"].startswith("tpl:20") and row["tpl"] == "lightboard" and row["tpl_v"] == 2 and row["touched"] == ["cutout"] and row["loc"] == "es" and row["pf"] == "ios" and row["ttl"] > 1_800_000_000
     assert "video-123" not in json.dumps(row)
     assert set(row) == {"user_id", "day", "ttl", "tpl", "tpl_v", "ev", "touched", "loc", "pf"}   # nothing else: no account, prompt, file names, name or role text
     put = []
@@ -379,7 +387,7 @@ def test_quote_prices_the_template_as_the_same_settings_and_the_token_binds_it(r
     assert code == 200, typed
     assert via["credits"] == typed["credits"] and via["credits_lines"] == typed["credits_lines"]          # NO credit change: what the same settings priced before
     assert via["price_token"] != typed["price_token"]                                                      # the token binds the template id and version too
-    assert via["template"]["id"] == "lightboard" and via["template"]["version"] == 1 and via["template"]["notes"] == [] and via["template"]["adaptation"] == "planned" and "template_suggestion" not in via
+    assert via["template"]["id"] == "lightboard" and via["template"]["version"] == 2 and via["template"]["notes"] == [] and via["template"]["adaptation"] == "planned" and "template_suggestion" not in via
     code, hard = ev_quote(rec, {"prompt": PROMPT, **req(touched=["cutout"], library_media=[REC], cutout="key")})
     assert code == 200 and hard["edit_cutout"]["mode"] == "key" and hard["credits"] == via["credits"] and hard["price_token"] != via["price_token"] and hard["template"]["touched"] == ["cutout"]
 
@@ -419,9 +427,9 @@ def test_create_expands_once_records_the_row_charges_the_quote_and_keeps_templat
     st = sent(rec)
     assert "template" not in st and "cutout" not in st and "layout" not in st and "voice_polish" not in st and st["look"] == "whiteboard" and st["sketch_style"] == "neon"
     row = video_row(rec, st["video_id"])
-    assert row["template_id"] == "lightboard" and int(row["template_version"]) == 1 and list(row["template_touched"]) == ["cutout"]
+    assert row["template_id"] == "lightboard" and int(row["template_version"]) == 2 and list(row["template_touched"]) == ["cutout"]
     assert row["edit_cutout_mode"] == "key" and int(row["credits_charged"]) == q["credits"]                # the price shown is the price charged
-    assert made["template"] == {"id": "lightboard", "version": 1, "touched": ["cutout"], "notes": [], "adaptation": "planned"}
+    assert made["template"] == {"id": "lightboard", "version": 2, "touched": ["cutout"], "notes": [], "adaptation": "planned"}
     code, bad = ev_create(rec, {"prompt": PROMPT, **req()})
     assert code == 400 and bad["code"] == "template_slot_missing"
     code, bad = ev_create(rec, {"prompt": PROMPT, **req("nope", library_media=[REC])})

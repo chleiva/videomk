@@ -93,6 +93,32 @@ public struct EditFieldCaps: Sendable, Equatable {
     public func option(_ id: String) -> ChoiceOption? { options.first { $0.id == id } }
 }
 
+/// R378 / R388: `capabilities.voice_polish` ("Polish my voice", Experimental, free) and its sub-toggle `tighten` ("Trim pauses and fillers"). `available` follows the server's knob; the switch is shown only with the
+/// person's own recording whose sound is kept.
+public struct PolishCaps: Sendable, Equatable {
+    public var available: Bool
+    public var title: String?, note: String?
+    public var tightenAvailable: Bool
+    public var tightenTitle: String?, tightenNote: String?
+    public init(available: Bool = false, title: String? = nil, note: String? = nil, tightenAvailable: Bool = false, tightenTitle: String? = nil, tightenNote: String? = nil) {
+        self.available = available; self.title = title; self.note = note; self.tightenAvailable = tightenAvailable; self.tightenTitle = tightenTitle; self.tightenNote = tightenNote
+    }
+}
+/// R392: `capabilities.soften` ("Soften skin", Experimental, free). Shown only with the person's own recording.
+public struct SoftenCaps: Sendable, Equatable {
+    public var available: Bool
+    public var title: String?, note: String?
+    public init(available: Bool = false, title: String? = nil, note: String? = nil) { self.available = available; self.title = title; self.note = note }
+}
+
+/// R341: `capabilities.motion_style` ({param, available, default, options: [{id, label, note}], reduced_motion_param}): the row `Motion: Calm / Dynamic` is drawn only when `available` is true.
+/// The server's labels and notes are used when it sends them (the app's own words otherwise). `dynamic` is the only value ever sent.
+public struct MotionCaps: Sendable, Equatable {
+    public var calmLabel: String?, dynamicLabel: String?
+    public var calmNote: String?, dynamicNote: String?
+    public init(calmLabel: String? = nil, dynamicLabel: String? = nil, calmNote: String? = nil, dynamicNote: String? = nil) { self.calmLabel = calmLabel; self.dynamicLabel = dynamicLabel; self.calmNote = calmNote; self.dynamicNote = dynamicNote }
+}
+
 /// What the Video settings sheet reads from the server; every part is optional and a missing part simply hides its row (an older server shows the sheet it can).
 public struct V2Caps: Sendable, Equatable {
     public var ingredients: IngredientCaps?
@@ -104,10 +130,16 @@ public struct V2Caps: Sendable, Equatable {
     /// The cut-out modes that carry the Experimental tag (`experimental.cutouts`, else the `experimental` flags of `cutout.options`, else Person only).
     public var experimentalCutouts: Set<String>
     public var cutoutNote: String?
+    /// R378 / R388 / R392: "Polish my voice" (with "Trim pauses and fillers") and "Soften skin"; nil from an older server (the rows are not drawn).
+    public var polish: PolishCaps?
+    public var soften: SoftenCaps?
+    /// R341: the Dynamic motion style; nil when the server does not offer it (`available` not true): the row is not drawn and nothing is sent.
+    public var motion: MotionCaps?
 
     public static let none = V2Caps()
 
-    public init(ingredients: IngredientCaps? = nil, sketchStyle: SketchStyleCaps? = nil, music: MusicCaps? = nil, voice: VoiceCaps? = nil, cutout: EditFieldCaps? = nil, layout: EditFieldCaps? = nil, experimentalCutouts: Set<String> = ["person"], cutoutNote: String? = nil) {
+    public init(ingredients: IngredientCaps? = nil, sketchStyle: SketchStyleCaps? = nil, music: MusicCaps? = nil, voice: VoiceCaps? = nil, cutout: EditFieldCaps? = nil, layout: EditFieldCaps? = nil, experimentalCutouts: Set<String> = ["person"], cutoutNote: String? = nil, polish: PolishCaps? = nil, soften: SoftenCaps? = nil, motion: MotionCaps? = nil) {
+        self.polish = polish; self.soften = soften; self.motion = motion
         self.ingredients = ingredients; self.sketchStyle = sketchStyle; self.music = music; self.voice = voice; self.cutout = cutout; self.layout = layout; self.experimentalCutouts = experimentalCutouts; self.cutoutNote = cutoutNote
     }
 
@@ -154,7 +186,19 @@ public struct V2Caps: Sendable, Equatable {
         if let e = obj(root["experimental"]), case .array(let list)? = e["cutouts"] { exp = Set(list.compactMap(\.word)) }
         else if let c = cut, !c.experimental.isEmpty { exp = c.experimental }
         else { exp = ["person"] }
-        self.init(ingredients: ing, sketchStyle: style, music: music, voice: voice, cutout: cut, layout: lay, experimentalCutouts: exp, cutoutNote: obj(root["experimental"])?["cutout_note"]?.line ?? cut?.note)
+        var polish: PolishCaps?
+        if let p = obj(root["voice_polish"]) {
+            let t = obj(p["tighten"])
+            polish = PolishCaps(available: p["available"]?.flag ?? false, title: p["title"]?.line, note: p["note"]?.line, tightenAvailable: t?["available"]?.flag ?? false, tightenTitle: t?["title"]?.line, tightenNote: t?["note"]?.line)
+        }
+        let soften = obj(root["soften"]).map { SoftenCaps(available: $0["available"]?.flag ?? false, title: $0["title"]?.line, note: $0["note"]?.line) }
+        var motion: MotionCaps?
+        if let m = obj(root["motion_style"]), case .bool(true)? = m["available"] {      // strictly the boolean true, like the web
+            var labels: [String: String] = [:], notes: [String: String] = [:]
+            for e in arr(m["options"]) ?? [] { if let o = obj(e), let id = o["id"]?.word { if let l = o["label"]?.line { labels[id] = l }; if let n = o["note"]?.line { notes[id] = n } } }
+            motion = MotionCaps(calmLabel: labels["calm"], dynamicLabel: labels["dynamic"], calmNote: notes["calm"], dynamicNote: notes["dynamic"])
+        }
+        self.init(ingredients: ing, sketchStyle: style, music: music, voice: voice, cutout: cut, layout: lay, experimentalCutouts: exp, cutoutNote: obj(root["experimental"])?["cutout_note"]?.line ?? cut?.note, polish: polish, soften: soften, motion: motion)
     }
 }
 
@@ -162,19 +206,36 @@ public struct V2Caps: Sendable, Equatable {
 
 /// What the person chose in the sheet beyond the look tile (which lives in `LookChoice`). nil / false / "off" = untouched = nothing is sent.
 /// `ingredients`: the picked set (nil: the look's defaults). `cutout`: off | key | person. `split`: the video beside the board.
+/// R378 / R388 / R392: `polish` "Polish my voice", `tighten` "Trim pauses and fillers" (only meaningful with polish), `soften` "Soften skin": all default OFF; `"on"` is sent only when chosen.
 public struct V2Choice: Sendable, Equatable, Codable {
     public var ingredients: [String]?
     public var sketchStyle: String?
     public var cutout: String
     public var split: Bool
     public var musicOff: Bool
-    public init(ingredients: [String]? = nil, sketchStyle: String? = nil, cutout: String = "off", split: Bool = false, musicOff: Bool = false) {
-        self.ingredients = ingredients; self.sketchStyle = sketchStyle; self.cutout = cutout; self.split = split; self.musicOff = musicOff
+    public var polish: Bool
+    public var tighten: Bool
+    public var soften: Bool
+    /// R341: Motion Dynamic (default Calm: nothing is sent). `motionReduced` is set only in a send-ready choice: the person chose Dynamic but the phone asks for reduced motion, so `reduced_motion: true` is sent instead (the server makes a calm video).
+    public var motionDynamic: Bool
+    public var motionReduced: Bool
+    public init(ingredients: [String]? = nil, sketchStyle: String? = nil, cutout: String = "off", split: Bool = false, musicOff: Bool = false, polish: Bool = false, tighten: Bool = false, soften: Bool = false, motionDynamic: Bool = false, motionReduced: Bool = false) {
+        self.ingredients = ingredients; self.sketchStyle = sketchStyle; self.cutout = cutout; self.split = split; self.musicOff = musicOff; self.polish = polish; self.tighten = tighten; self.soften = soften
+        self.motionDynamic = motionDynamic; self.motionReduced = motionReduced
+    }
+    private enum CodingKeys: String, CodingKey { case ingredients, sketchStyle, cutout, split, musicOff, polish, tighten, soften, motionDynamic, motionReduced }
+    /// A request saved before polish and soften existed has no such keys: they read as off.
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        self.init(ingredients: try c.decodeIfPresent([String].self, forKey: .ingredients), sketchStyle: try c.decodeIfPresent(String.self, forKey: .sketchStyle), cutout: try c.decodeIfPresent(String.self, forKey: .cutout) ?? "off",
+                  split: try c.decodeIfPresent(Bool.self, forKey: .split) ?? false, musicOff: try c.decodeIfPresent(Bool.self, forKey: .musicOff) ?? false, polish: try c.decodeIfPresent(Bool.self, forKey: .polish) ?? false,
+                  tighten: try c.decodeIfPresent(Bool.self, forKey: .tighten) ?? false, soften: try c.decodeIfPresent(Bool.self, forKey: .soften) ?? false,
+                  motionDynamic: try c.decodeIfPresent(Bool.self, forKey: .motionDynamic) ?? false, motionReduced: try c.decodeIfPresent(Bool.self, forKey: .motionReduced) ?? false)
     }
     public var isDefault: Bool { self == V2Choice() }
 
-    /// The top-level request fields of a send-ready choice (see `V2Rules.sendReady`): `ingredients`, `sketch_style`, `music: "off"`, `cutout`, `layout: "split"`. Nothing at all for a default.
-    /// `editFields` false: the cut-out and layout are left out (contract not live).
+    /// The top-level request fields of a send-ready choice (see `V2Rules.sendReady`): `ingredients`, `sketch_style`, `music: "off"`, `cutout`, `layout: "split"`, `voice_polish: "on"`, `voice_polish_tighten: "on"` (only with
+    /// polish), `soften: "on"`. Nothing at all for a default, never anything inside `edit`. `editFields` false: the cut-out and layout are left out (contract not live).
     public func fields(editFields: Bool = EDIT_FIELDS_ON) -> [String: Any] {
         var f: [String: Any] = [:]
         if let ingredients { f["ingredients"] = ingredients }
@@ -184,6 +245,11 @@ public struct V2Choice: Sendable, Equatable, Codable {
             if cutout != "off" { f["cutout"] = cutout }
             if split { f["layout"] = "split" }
         }
+        if polish { f["voice_polish"] = "on" }
+        if polish && tighten { f["voice_polish_tighten"] = "on" }      // never without polish
+        if soften { f["soften"] = "on" }
+        // R341: only "dynamic" is ever sent (`motion_style`), and never while the phone asks for reduced motion: then `reduced_motion: true` is sent instead. Calm sends nothing.
+        if motionDynamic { f["motion_style"] = "dynamic" } else if motionReduced { f["reduced_motion"] = true }
         return f
     }
 }
@@ -281,21 +347,33 @@ public enum V2Rules {
 
     /// What may go on the wire: a hidden choice is dropped, a value equal to the default is dropped. Returns a copy of `v2` holding only what is sent (ingredients when picked and different from the look's
     /// defaults, style when the sketchboard is on, cut-out and split only with a recording and the sketchboard, music off only when the server lists music).
-    public static func sendReady(_ v2: V2Choice, _ choice: LookChoice, caps: V2Caps, ownAttached: Bool, video: Bool) -> V2Choice {
+    public static func sendReady(_ v2: V2Choice, _ choice: LookChoice, caps: V2Caps, ownAttached: Bool, video: Bool, soundKept: Bool = true, reducedMotion: Bool = false) -> V2Choice {
         let look = choice.look
         let picked = (look == "real" || look == "whiteboard") ? v2.ingredients : nil
         let eff = effective(choice, v2, caps: caps, ownAttached: ownAttached)
         // compare without own_media (the server adds it when media is attached and drops it when none is)
         let sameAsDefault = picked.map { Set($0.filter { $0 != ownMedia }) == Set(defaults(look, caps: caps).filter { $0 != ownMedia }) } ?? false
         let cut = showsCutout(choice, v2, caps: caps, ownAttached: ownAttached, video: video)
+        let polish = v2.polish && polishShown(caps, video: video, soundKept: soundKept)
         return V2Choice(ingredients: picked == nil || sameAsDefault ? nil : eff,
                         sketchStyle: (eff.contains(sketch) || look == "whiteboard") ? v2.sketchStyle : nil,
-                        cutout: cut ? v2.cutout : "off", split: cut && v2.split, musicOff: v2.musicOff && caps.music != nil)
+                        cutout: cut ? v2.cutout : "off", split: cut && v2.split, musicOff: v2.musicOff && caps.music != nil, polish: polish, tighten: polish && v2.tighten && caps.polish?.tightenAvailable == true, soften: v2.soften && softenShown(caps, video: video),
+                        motionDynamic: v2.motionDynamic && motionShown(caps) && !reducedMotion, motionReduced: v2.motionDynamic && motionShown(caps) && reducedMotion)
     }
+
+    /// R341: the Motion row is drawn only where the server says `capabilities.motion_style.available`; hidden entirely otherwise (and then nothing is sent).
+    public static func motionShown(_ caps: V2Caps) -> Bool { caps.motion != nil }
+
+    /// R378: "Polish my voice" is offered only with the person's own recording WITH its sound kept, and only where the server lists it (`capabilities.voice_polish.available`).
+    public static func polishShown(_ caps: V2Caps, video: Bool, soundKept: Bool) -> Bool { video && soundKept && caps.polish?.available == true }
+    /// R388: the sub-toggle "Trim pauses and fillers" shows only while Polish is on and offered, and only where `capabilities.voice_polish.tighten.available`.
+    public static func tightenShown(_ caps: V2Caps, video: Bool, soundKept: Bool, polishOn: Bool) -> Bool { polishOn && polishShown(caps, video: video, soundKept: soundKept) && caps.polish?.tightenAvailable == true }
+    /// R392: "Soften skin" is offered only with the person's own recording, and only where the server lists it (`capabilities.soften.available`).
+    public static func softenShown(_ caps: V2Caps, video: Bool) -> Bool { video && caps.soften?.available == true }
 
     /// How many choices of the sheet are away from their defaults ("2 changed" on the chip): Extras, Sound and the recording rows. The look and the length are said on the chip itself.
     public static func changedCount(captions: Bool, coldOpen: Bool, resolution: String, language: String, ready: V2Choice, defaultResolution: String = "1080p") -> Int {
-        [!captions, coldOpen, resolution != defaultResolution, language != "auto", ready.musicOff, ready.cutout != "off", ready.split].filter { $0 }.count
+        [!captions, coldOpen, resolution != defaultResolution, language != "auto", ready.musicOff, ready.cutout != "off", ready.split, ready.polish, ready.soften, ready.motionDynamic || ready.motionReduced].filter { $0 }.count
     }
 
     // MARK: the one summary line of the dock chip

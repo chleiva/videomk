@@ -1,0 +1,4 @@
+effort medium: s1.sec1 6.2s out 609 usd 0.0649; s1o 9.1s out 989 usd 0.0184
+effort high:   s1.sec1 19.1s out 1997 usd 0.0752; s1o 15.5s out 1598 usd 0.0209
+first full plan-only run stopped at the clip guard: usd 0.5024
+total live spend usd 0.6824 (no render, no speech, no vidup)

@@ -109,3 +109,25 @@ def test_the_generate_request_model_accepts_a_deck_without_a_prompt(synth):
     # API Gateway (JSON Schema draft 4) rejects an empty 'required' list at deploy time: no model may carry one
     for m in of(t, "AWS::ApiGateway::Model").values():
         assert m["Properties"].get("Schema", {}).get("required", ["x"]) != [], m["Properties"].get("Name")
+
+
+def _env(t, name_prefix):
+    (fnv,) = [v for k, v in of(t, "AWS::Lambda::Function").items() if k.startswith(name_prefix) and "ServiceRole" not in k and "Custom" not in k and len(k) == len(name_prefix) + 8]
+    return fnv["Properties"].get("Environment", {}).get("Variables", {})
+
+
+def test_every_template_availability_lambda_has_decks_enabled(synth):
+    """templates.stage_missing checks DECKS_ENABLED: capabilities, the launcher (Create + quote) and the request check (brief) must all have it, or a template answers template_unknown there."""
+    t = synth(deckToVideo="1", intakeEnabled="1")
+    for prefix in ("CapabilitiesFunction", "VideoGenerationSFLauncher", "VideoBriefFn"):
+        assert _env(t, prefix).get("DECKS_ENABLED") == "1", prefix
+
+
+def test_callers_of_template_availability_are_covered():
+    """A new Lambda module that calls templates.expand/visible*/capabilities must be added here AND get the flag (see deck.enable_decks_flag)."""
+    import glob
+    users = set()
+    for f in glob.glob(os.path.join(ROOT, "lambdas", "*.py")):
+        if re.search(r"templates\.(expand|visible_templates|visible|capabilities|stage_missing)\(", open(f).read()):
+            users.add(os.path.basename(f))
+    assert users == {"quote_api.py", "capabilities_api.py", "sf_launcher.py", "video_brief.py"}

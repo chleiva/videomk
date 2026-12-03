@@ -66,7 +66,7 @@ def test_refuses_a_change_without_version_bumps(tmp_path, capsys):
     assert "version must go up" in out and "catalog_version must go up" in out
     new["catalog_version"] += 1
     assert run(["--file", write(tmp_path, new)], s) == 1                                     # catalog_version up, template version not
-    new["templates"][0]["version"] = 2
+    new["templates"][0]["version"] += 1
     assert run(["--file", write(tmp_path, new)], s) == 0
 
 
@@ -82,6 +82,8 @@ def test_refuses_invalid_catalogs_with_plain_errors(tmp_path, capsys):
 
 def test_previews_must_exist_and_are_uploaded_before_the_catalog(tmp_path, capsys):
     new = copy.deepcopy(templates.bundled())
+    for t in new["templates"]:
+        t["preview"] = {"image": None, "loop": None, "placeholder": True}
     new["templates"][0]["preview"] = {"image": "previews/a.jpg", "loop": "previews/a.mp4", "placeholder": False}
     f = write(tmp_path, new)
     assert run(["--file", f], Fake()) == 1 and "preview image 'previews/a.jpg' not found" in capsys.readouterr().out
@@ -95,5 +97,8 @@ def test_previews_must_exist_and_are_uploaded_before_the_catalog(tmp_path, capsy
     assert templates.validate_catalog(json.loads(s.o[TP.LIVE])) == []
 
 
-def test_strict_refuses_placeholders_for_prod(capsys):
-    assert TP.main(["--offline", "--strict"]) == 1 and "placeholder" in capsys.readouterr().out
+def test_strict_refuses_placeholders_for_prod(tmp_path, capsys):
+    new = copy.deepcopy(templates.bundled())
+    new["templates"][0]["preview"] = {"image": None, "loop": None, "placeholder": True}
+    assert TP.main(["--offline", "--strict", "--file", write(tmp_path, new)]) == 1 and "placeholder" in capsys.readouterr().out
+    assert TP.main(["--offline", "--strict"]) == 0   # the bundled catalog has the real golden previews (templates-golden, 2 Dec 2026)

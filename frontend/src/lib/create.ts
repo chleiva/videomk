@@ -29,6 +29,8 @@ export interface Platform { id: string; label: string; aspect: string; resolutio
 export interface Capabilities {
   aspects: Aspect[]; resolutions: Resolution[]; platforms: Platform[]; languages: { id: string; label: string }[];
   lengths: { min_minutes: number; max_minutes: number; presets: number[]; auto?: boolean }; max_photos?: number; plan_max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
+  documents?: DocCaps;   // R408: texts that can be attached as script or notes (docx, txt, md, rtf, and a PDF whose role the server decides); absent: no document attach
+  prompt_max?: number; paste_to_file?: number;   // R407: the longest request text and the paste length that becomes an attached text file (server knobs; absent on an older server: DEFAULT_PROMPT_MAX / DEFAULT_PASTE_TO_FILE)
   looks?: LooksCaps;        // the chosen, enforced look (docs/CREATE_API.md "Video look"); absent on a server without it: the Look pill is then the colour theme, as before
   experimental?: ExperimentalCaps;   // R275: the looks that carry the small "Experimental" tag; absent: the bundled list (cartoon). Label only
   limits?: LengthLimits;    // the plan's longest video and the lengths over it (docs/PLANS.md); absent: no plan limit
@@ -36,6 +38,7 @@ export interface Capabilities {
   dictation?: DictationCaps;   // Better dictation (Pro, Max): docs/BETTER_DICTATION_CLIENTS_2026-11-28.md
   video_recovery?: VideoRecoveryCaps;   // continue a failed video from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md); absent or not available: the old "Try again" only
   soften?: SoftenCaps;   // R392: "Soften skin" (Experimental, free, own recording only); absent: no switch
+  motion_style?: MotionStyleCaps;   // R341: the Dynamic motion style is offered (only where the server says `available`); absent: no row
   voice_polish?: VoicePolishCaps;   // R378: "Polish my voice" is offered (free, own recording only); absent: no switch
   video_upload?: VideoUploadCaps;   // the person's own clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md); absent: no "Add a video"
   quote?: boolean;                  // R248: POST .../videos/quote exists: the price, the time and the fit come from the server (absent: the local price)
@@ -84,6 +87,16 @@ export function parseDeckCaps(raw: any): DeckCaps | undefined {
   const max_mb = Number(raw.max_mb), max_slides = Number(raw.max_slides);
   if (!formats.length || !Number.isFinite(max_mb) || max_mb <= 0 || !Number.isFinite(max_slides) || max_slides <= 0) return undefined;
   return { max_mb, max_slides, formats };
+}
+
+/** `capabilities.documents` (R408): present only when the server enables decks (the same converter reads documents). */
+export interface DocCaps { formats: string[]; max_mb: number; max_pages: number; max_chars: number }
+export function parseDocCaps(raw: any): DocCaps | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const formats = Array.isArray(raw.formats) ? raw.formats.filter((f: unknown) => typeof f === "string" && ["docx", "txt", "md", "rtf", "pdf"].includes(f)) : [];
+  const n = (v: any) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  if (!formats.length || !n(raw.max_mb) || !n(raw.max_pages)) return undefined;
+  return { formats, max_mb: n(raw.max_mb), max_pages: n(raw.max_pages), max_chars: n(raw.max_chars) || 300000 };
 }
 
 /** What the form offers when the server cannot say (not deployed yet, offline): 16:9, 1080p, a few lengths, no request check. */
@@ -284,6 +297,11 @@ export function parseVideoRecoveryCaps(raw: any): VideoRecoveryCaps | undefined 
   const n = Number(raw.max_resumes);
   return { available: true, max_resumes: Number.isFinite(n) && n > 0 ? Math.floor(n) : 3 };
 }
+/** R341: `capabilities.motion_style` ({param, available, options}): the settings row `Motion: Calm / Dynamic` is shown only when `available` is true. */
+export interface MotionStyleCaps { available: true }
+export function parseMotionStyleCaps(raw: any): MotionStyleCaps | undefined {
+  return raw && typeof raw === "object" && raw.available === true ? { available: true } : undefined;
+}
 /** R378: `capabilities.voice_polish` (free "Polish my voice": a typed `voice_polish` request field, only with the person's own recording). Shown only when the server says `available`; anything else: not offered. */
 export interface VoicePolishCaps { available: true; tighten?: { available: true } }   // R388: `tighten` (typed `voice_polish_tighten`): the second, sub-switch, only when the server lists it
 export function parseVoicePolishCaps(raw: any): VoicePolishCaps | undefined {
@@ -294,15 +312,21 @@ export interface SoftenCaps { available: true }
 export function parseSoftenCaps(raw: any): SoftenCaps | undefined {
   return raw && typeof raw === "object" && raw.available === true ? { available: true } : undefined;
 }
+/** R407: `prompt_max_chars` and `paste_to_file_chars` of the capabilities (positive whole numbers only; anything else: the built-in fallback applies). */
+export const DEFAULT_PROMPT_MAX = 10000, DEFAULT_PASTE_TO_FILE = 5000;
+export function parsePromptCaps(b: any): { prompt_max?: number; paste_to_file?: number } {
+  const ok = (n: any) => typeof n === "number" && Number.isInteger(n) && n >= 1000 && n <= 100000;
+  return { ...(ok(b?.prompt_max_chars) ? { prompt_max: b.prompt_max_chars } : {}), ...(ok(b?.paste_to_file_chars) ? { paste_to_file: b.paste_to_file_chars } : {}) };
+}
 export function parseCapabilities(b: any): Capabilities | null {
   if (!Array.isArray(b?.aspects) || !Array.isArray(b?.resolutions) || !b?.lengths?.presets?.length) return null;
   const limits = parseLengthLimits(b.lengths), plans = parsePlanState(b);
   setPhotoLimit(b.max_photos, b.plan_max_photos);   // every path that reads the capabilities (network or the copy on this device) sets the one photo limit of the page
   return {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
-    max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
+    max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, ...parsePromptCaps(b), deck: parseDeckCaps(b.deck), ...(parseDocCaps(b.documents) ? { documents: parseDocCaps(b.documents)! } : {}), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
+    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseMotionStyleCaps(b.motion_style) ? { motion_style: parseMotionStyleCaps(b.motion_style) } : {}), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
 

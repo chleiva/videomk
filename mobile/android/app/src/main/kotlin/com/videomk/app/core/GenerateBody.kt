@@ -17,8 +17,9 @@ object GenerateBody {
             // a presentation needs no description: an empty one is simply not sent (the server then uses its short default)
             // a background wish is asked for in words: the server's own phrase goes at the end of the description (docs/CREATE_API.md "Looks")
             val text = Brief.normalized(listOfNotNull(prompt, options.backgroundWish?.takeIf { deck == null && !ownAttached }).joinToString(" ")).take(Brief.MAX_LENGTH)
-            if (deck == null || text.isNotEmpty()) put("prompt", text)
+            if ((deck == null && options.documents.isEmpty()) || text.isNotEmpty()) put("prompt", text)
             deck?.let { put("deck", it) }
+            if (options.documents.isNotEmpty()) put("documents", DocRef.list(options.documents))   // R408: the typed field of the attached text; the price token below binds to it
             put("client_request_id", clientRequestId)
             // a presentation made at its suggested length sends no length: the server charges exactly the suggestion it showed
             if (options.autoLength && deck == null) put("target_minutes", "auto")   // R283: the server resolves Auto with the function the quote used; the price token below binds the number the person saw

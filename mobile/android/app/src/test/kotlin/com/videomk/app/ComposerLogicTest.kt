@@ -145,7 +145,7 @@ class ComposerLogicTest {
         assertTrue(Brief.sendable("", true)); assertTrue(Brief.sendable("hi", true)); assertTrue(Brief.sendable(ok, true)); assertFalse(Brief.sendable("x".repeat(Brief.MAX_LENGTH + 1), true))
         assertFalse(Brief.sendable("", false)); assertFalse(Brief.sendable("hi", false)); assertTrue(Brief.sendable(ok, false))
         val vm = java.io.File("src/main/kotlin/com/videomk/app/ui/ComposerViewModel.kt").readText()
-        assertTrue("canSend follows the rule", vm.contains("val canSend: Boolean get() = !restoring && (Brief.sendable(text, attachedTotal > 0)"))   // R257: and never while "Edit and send again" is still bringing the request back
+        assertTrue("canSend follows the rule", vm.contains("val canSend: Boolean get() = !restoring && !docBusy && (Brief.sendable(text, attachedTotal > 0 || activeDoc != null)"))   // R257: and never while "Edit and send again" is still bringing the request back
         assertTrue("no request check for a description too short to classify", vm.contains("|| !Brief.isValid(text)) { goOnWithoutReview(); return }"))   // R340: no review for it: its credits are the quote at the tap, else it goes on without a number
         val screen = java.io.File("src/main/kotlin/com/videomk/app/ui/CreateScreen.kt").readText() + java.io.File("src/main/kotlin/com/videomk/app/ui/CreateSheets.kt").readText()
         assertEquals("both Create status lines know about the media", 2, Regex("media = composer.attachedTotal > 0").findAll(screen).count())

@@ -136,7 +136,7 @@ def check(item: Optional[Dict[str, Any]], user: str, cfg: Dict[str, Any], now: f
         return [], int(item.get("exp_refund_credits") or 0)   # settled: the caller answers with the saved numbers (idempotent)
     if str(item.get("status") or "") != "COMPLETE":
         raise Refused(409, "not_finished", "xref.not_finished")
-    if not experimental.of_item(item, cfg):
+    if not experimental.features_of_item(item, cfg):   # R412: eligibility is read from the video's own record: the list of experimental features it really used. A client cannot make a video eligible
         raise Refused(409, "not_experimental", "xref.not_experimental")
     if item.get("refunded"):
         raise Refused(409, "nothing_to_return", "xref.nothing")
@@ -149,7 +149,7 @@ def check(item: Optional[Dict[str, Any]], user: str, cfg: Dict[str, Any], now: f
     return breakdown, total
 
 
-def of_item(item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None, now: Optional[float] = None) -> Dict[str, Any]:
+def of_item(item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None, now: Optional[float] = None, loc: Optional[str] = None) -> Dict[str, Any]:
     """`experimental_refund` for the video record (list and single video), the part that depends on the VIDEO only:
     {"state": "refunded", "credits": n, "at": ISO} once it was refunded (a fact, shown whatever the knob says), {"state": "offer", "credits": n, "until": ISO} while this video could be refunded
     (the knob is on, the video qualifies, the window is open), else {}. Whether the ACCOUNT has used its one refund is `capabilities.experimental.refund.used`: an app offers only when both agree."""
@@ -157,13 +157,15 @@ def of_item(item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None, now: Opt
         if not isinstance(item, dict):
             return {}
         if item.get("exp_refund_at"):
-            return {"experimental_refund": {"state": "refunded", "credits": int(item.get("exp_refund_credits") or 0), "at": _iso(item["exp_refund_at"])}}
+            return {"experimental_refund": {"state": "refunded", "credits": int(item.get("exp_refund_credits") or 0), "at": _iso(item["exp_refund_at"]),
+                                            **({"features": _saved(item)} if _saved(item) else {})}}
         cfg = plans.config() if cfg is None else cfg
         if not enabled(cfg):
             return {}
         now = time.time() if now is None else now
         _, total = check(item, str(item.get("user_id") or ""), cfg, now)
-        return {"experimental_refund": {"state": "offer", "credits": total, "until": _iso(finished_at(item) + days(cfg) * 86400)}}
+        feats = experimental.features_of_item(item, cfg)
+        return {"experimental_refund": {"state": "offer", "credits": total, "until": _iso(finished_at(item) + days(cfg) * 86400), **_words(feats, total, loc)}}
     except Refused:
         return {}
     except Exception:   # noqa: BLE001 - an offer is information: a problem never stops a video list
@@ -200,20 +202,31 @@ def _claimed(keys: List[str]) -> Optional[int]:
 
 
 # ----------------------------------------------------------------------------- the refund
-def _look_name(item: Optional[Dict[str, Any]], loc: str) -> str:
-    """The name of the look the video got, in the person's language ("Cartoon" / "Animado"); Cartoon when the record does not say."""
-    lk = (item or {}).get("look")
-    applied = lk.get("applied") if isinstance(lk, dict) else None
-    return i18n.t(f"cap.pick.{applied if applied in plans.LOOK_IDS else 'cartoon'}", loc)
+def _saved(item: Optional[Dict[str, Any]]) -> List[str]:
+    """The features written on the video when it was refunded (R412); empty for a refund made before that."""
+    v = (item or {}).get("exp_refund_features")
+    return [str(x) for x in v] if isinstance(v, (list, tuple, set)) else []
 
 
-def _answer(rec_at: int, credits: int, item: Dict[str, Any], loc: str, *, already: bool) -> Dict[str, Any]:
-    return {"ok": True, "already": already, "video_id": str(item.get("video_id")), "credits": credits, "at": _iso(rec_at), "used": {"at": _iso(rec_at), "credits": credits},
-            "message": i18n.t("xref.done", loc, credits=credits, look=_look_name(item, loc))}
+def _words(feats: List[str], n: int, loc: Optional[str]) -> Dict[str, Any]:
+    """R412: what the apps show, in the person's language, naming the REAL experimental feature(s) of THIS video: `features` (ids), `names` (the names), `body` (the sheet row), `confirm_body` (the dialog).
+    Words only when the language is known (the single video and the list know it); the ids always ride."""
+    out: Dict[str, Any] = {"features": list(feats)}
+    if loc is not None and feats:
+        names = experimental.names_text(feats, loc)
+        count = len({experimental.feature_name(f, loc) for f in feats})
+        out.update(names=names, body=i18n.t("xref.sheet_body", loc, names=names, n=count), confirm_body=i18n.t("xref.confirm_body", loc, names=names, n=count))
+    return out
+
+
+def _answer(rec_at: int, credits: int, item: Dict[str, Any], loc: str, *, already: bool, features: Optional[List[str]] = None) -> Dict[str, Any]:
+    feats = features if features is not None else (_saved(item) or experimental.features_of_item(item))
+    return {"ok": True, "already": already, "video_id": str(item.get("video_id")), "credits": credits, "at": _iso(rec_at), "used": {"at": _iso(rec_at), "credits": credits}, "features": list(feats),
+            "message": i18n.t("xref.done", loc, credits=credits, look=experimental.names_text(feats, loc))}
 
 
 def _refused_used(at: Optional[int], loc: str, item: Optional[Dict[str, Any]] = None) -> Refused:
-    return Refused(409, "already_used", "xref.used" if at else "xref.used_undated", date=_date(at, loc) if at else "", look=_look_name(item, loc))
+    return Refused(409, "already_used", "xref.used" if at else "xref.used_undated", date=_date(at, loc) if at else "")
 
 
 def preview(user: str, video_id: str, cfg: Optional[Dict[str, Any]] = None, now: Optional[float] = None, loc: str = "en", ctx: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -232,7 +245,7 @@ def preview(user: str, video_id: str, cfg: Optional[Dict[str, Any]] = None, now:
     at = _claimed(claim_keys(ctx))
     if at is not None:
         raise _refused_used(at, loc, item)
-    return {"ok": True, "available": True, "credits": total, "until": _iso(finished_at(item or {}) + days(cfg) * 86400)}
+    return {"ok": True, "available": True, "credits": total, "until": _iso(finished_at(item or {}) + days(cfg) * 86400), **_words(experimental.features_of_item(item, cfg), total, loc)}
 
 
 def _video(video_id: str) -> Optional[Dict[str, Any]]:
@@ -261,21 +274,23 @@ def give_back(user: str, video_id: str, *, loc: str = "en", cfg: Optional[Dict[s
         at = _claimed(keys)
         if at is not None:
             raise _refused_used(at, loc, item)
-        if _write(user, item, breakdown, total, keys, cfg, now, tz):
+        feats = experimental.features_of_item(item, cfg)
+        if _write(user, item, breakdown, total, keys, cfg, now, tz, feats):
             logger.info("EXPERIMENTAL_REFUND_GIVEN user=%s video=%s credits=%d", hashlib.sha256(f"videomk-xref\0{user}".encode()).hexdigest()[:8], video_id, total)
-            return _answer(int(now), total, item, loc, already=False)
+            return _answer(int(now), total, item, loc, already=False, features=feats)
         # the transaction was cancelled: look again (another tap won, the video went, a bucket changed)
     raise Refused(409, "try_again", "xref.try_again")
 
 
-def _write(user: str, item: Dict[str, Any], breakdown: List[Dict[str, Any]], total: int, keys: List[str], cfg: Dict[str, Any], now: float, tz: Optional[str]) -> bool:
+def _write(user: str, item: Dict[str, Any], breakdown: List[Dict[str, Any]], total: int, keys: List[str], cfg: Dict[str, Any], now: float, tz: Optional[str],
+           features: Optional[List[str]] = None) -> bool:
     """The one transaction. True when written, False when it was cancelled by a condition (the caller reads again)."""
     t = wallet._table()
     tn = t.name
     video_id = str(item["video_id"])
     buckets = ledger._all_buckets(user)
     by_sk = {b["sk"]: b for b in buckets}
-    items: List[Dict[str, Any]] = [{"Put": {"TableName": tn, "Item": {"user_id": user, "sk": SK, "video_id": video_id, "credits": total, "at": int(now)}, "ConditionExpression": "attribute_not_exists(sk)"}}]
+    items: List[Dict[str, Any]] = [{"Put": {"TableName": tn, "Item": {"user_id": user, "sk": SK, "video_id": video_id, "credits": total, "at": int(now), **({"features": list(features)} if features else {})}, "ConditionExpression": "attribute_not_exists(sk)"}}]
     credited: List[Dict[str, Any]] = []
     for x in breakdown:
         n, b = int(x["n"]), by_sk.get(x["sk"])
@@ -299,9 +314,9 @@ def _write(user: str, item: Dict[str, Any], breakdown: List[Dict[str, Any]], tot
     for k in keys:
         items.append({"Put": {"TableName": os.environ["FREE_CLAIMS_TABLE"], "Item": {"pk": k, "kind": "x", "day": time.strftime("%Y-%m-%d", time.gmtime(now)), "n": 1, "ttl": ttl},
                               "ConditionExpression": "attribute_not_exists(pk) OR #t < :now", "ExpressionAttributeNames": {"#t": "ttl"}, "ExpressionAttributeValues": {":now": int(now)}}})
-    items.append({"Update": {"TableName": os.environ.get("VIDEOS_TABLE", "Videos"), "Key": {"video_id": video_id}, "UpdateExpression": "SET exp_refund_at = :at, exp_refund_credits = :c",
+    items.append({"Update": {"TableName": os.environ.get("VIDEOS_TABLE", "Videos"), "Key": {"video_id": video_id}, "UpdateExpression": "SET exp_refund_at = :at, exp_refund_credits = :c" + (", exp_refund_features = :f" if features else ""),
                              "ConditionExpression": "user_id = :u AND #s = :done AND attribute_not_exists(exp_refund_at) AND attribute_not_exists(refunded)", "ExpressionAttributeNames": {"#s": "status"},
-                             "ExpressionAttributeValues": {":at": int(now), ":c": total, ":u": user, ":done": "COMPLETE"}}})
+                             "ExpressionAttributeValues": {":at": int(now), ":c": total, ":u": user, ":done": "COMPLETE", **({":f": list(features)} if features else {})}}})
     try:
         wallet._tx(items)
         return True

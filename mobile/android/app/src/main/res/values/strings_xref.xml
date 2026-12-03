@@ -2,20 +2,18 @@
 <resources>
     <!-- R277: the one-time goodwill refund of an experimental video (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md). Plain words, never blaming. -->
     <string name="xref_title">Not what you hoped for?</string>
-    <string name="xref_body">Cartoon is still experimental. We will give you the credits for this video back, one time.</string>
     <string name="xref_action">Get my credits back</string>
     <plurals name="xref_confirm_title">
         <item quantity="one">Get %1$d credit back?</item>
         <item quantity="other">Get %1$d credits back?</item>
     </plurals>
-    <string name="xref_confirm_body">This is a one-time courtesy for the experimental Cartoon style. Your video stays in your library. After this, Cartoon videos use credits like any other video.</string>
     <string name="xref_confirm">Get my credits back</string>
     <string name="xref_keep">Keep as is</string>
     <plurals name="xref_done">
-        <item quantity="one">Done. %1$d credit is back in your balance. Thank you for trying Cartoon while we improve it.</item>
-        <item quantity="other">Done. %1$d credits are back in your balance. Thank you for trying Cartoon while we improve it.</item>
+        <item quantity="one">Done. %1$d credit is back in your balance.</item>
+        <item quantity="other">Done. %1$d credits are back in your balance.</item>
     </plurals>
-    <string name="xref_used">One-time Cartoon refund used on %1$s.</string>
+    <string name="xref_used">One-time refund for an experimental feature used on %1$s.</string>
     <string name="xref_error">That did not go through. Please try again.</string>
     <string name="xref_line">You have used your one-time Cartoon refund. From here, Cartoon videos use credits like any other video. We keep improving it.</string>
 </resources>

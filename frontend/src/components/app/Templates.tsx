@@ -5,7 +5,7 @@ import "../../styles/templates.css";
 import { useEffect, useRef, useState } from "react";
 import { Sheet } from "../ui";
 import { AIcon as Icon } from "./icons";
-import { settingRows } from "../../lib/templates";
+import { settingRows, soundLine } from "../../lib/templates";
 import type { TplItem, TplSlot } from "../../lib/templates";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
@@ -119,6 +119,7 @@ export function TemplateStrip({ item, t, fieldLabel, onChange, onRemove }: { ite
         {item.experimental && <ExpTag t={t} id={item.id} />}
         <button type="button" className="tpl-remove" data-testid="tpl-remove" onClick={onRemove}>{t("tpl.remove")}</button>
       </p>
+      <p className="tpl-sound" data-testid="tpl-sound">{soundLine(item, t)}</p>
       {item.changeable.length > 0 && (
         <div className="tpl-change" role="group" aria-label={t("tpl.change_this")} data-testid="tpl-change">
           <span className="tpl-change-h">{t("tpl.change_this")}</span>

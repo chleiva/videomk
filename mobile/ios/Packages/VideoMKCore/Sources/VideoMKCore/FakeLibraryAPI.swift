@@ -464,7 +464,7 @@ extension FakeCreateAPI {
 
 /// How the fake server treats a deck. `VMK_DEBUG_DECK=ok|slow|uploading|processing|offline|fail:<code>` (see mobile/ios/README.md).
 public struct FakeDeckScript: Sendable, Equatable {
-    public enum Outcome: Sendable, Equatable { case ready(slides: Int, minutes: Double, credits: Int), failed(code: String) }
+    public enum Outcome: Sendable, Equatable { case ready(slides: Int, minutes: Double, credits: Int), document(DocInfo, slides: Int), failed(code: String) }
     public enum Stall: Sendable, Equatable { case uploading, processing }
     public var outcome: Outcome = .ready(slides: 12, minutes: 4, credits: 4)
     /// How many status calls answer "processing" before the outcome.
@@ -484,6 +484,8 @@ public struct FakeDeckScript: Sendable, Equatable {
         case "ok", "": break
         case "short": s.outcome = .ready(slides: 3, minutes: 1, credits: 1)
         case "long": s.outcome = .ready(slides: 48, minutes: 12, credits: 12)
+        case "doc": s.outcome = .document(DocInfo(roleSuggested: "reference", pages: 3, words: 900, chars: 5400, hasText: true, canDeck: false, credits: 0), slides: 0)      // R408: a text document
+        case "pdf_deck": s.outcome = .document(DocInfo(roleSuggested: "deck", pages: 12, words: 600, chars: 3600, hasText: true, canDeck: true, credits: 0), slides: 12)      // R408: a PDF that reads as slides too
         default:
             if spec.hasPrefix("fail:") { s.outcome = .failed(code: String(spec.dropFirst(5))) }
         }
@@ -504,6 +506,10 @@ extension FakeCreateAPI: DeckServing {
         if deckScript.stall == .processing || n <= deckScript.processingPolls { return .processing }
         switch deckScript.outcome {
         case .ready(let slides, let minutes, let credits): return .ready(DeckReady(slides: slides, suggestedMinutes: minutes, suggestedCredits: credits))
+        case .document(let info, let slides):
+            var d = DeckReady(slides: slides, suggestedMinutes: slides > 0 ? 4 : 0, suggestedCredits: slides > 0 ? 4 : 0)
+            d.kind = info.roleSuggested == "deck" ? .deck : .document; d.doc = info
+            return .ready(d)
         case .failed(let code): return .failed(code: code, message: "Server message for \(code)")
         }
     }

@@ -77,12 +77,18 @@ def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame
 
     text = " ".join(w[0] for w in page)
     size = cap["size"] * WITH_TRANSLATION_SCALE if lift else cap["size"]
-    lines = cv.wrap(text, "semibold", size, max_w - 2 * pad_x if not frame.landscape else max_w)
+    avail = max_w - 2 * pad_x if not frame.landscape else max_w
+    lines = cv.wrap(text, "semibold", size, avail, break_words=False)
     while not frame.landscape and len(lines) > cap["max_lines"] and size > 34:   # two lines at most: shrink a little before ever running to a third
         size -= 2
-        lines = cv.wrap(text, "semibold", size, max_w - 2 * pad_x if not frame.landscape else max_w)
+        lines = cv.wrap(text, "semibold", size, avail, break_words=False)
+    while size > 24 and max(cv.measure(l, "semibold", size) for l in lines) > avail:   # R408 (engine/text_fit.py): a word wider than the box shrinks the page, never runs past the box or the frame
+        size -= 2
+        lines = cv.wrap(text, "semibold", size, avail, break_words=False)
+    if max(cv.measure(l, "semibold", size) for l in lines) > avail:   # still wider at 24 px (a string with no spaces): cut between characters
+        lines = cv.wrap(text, "semibold", size, avail)
     line_h = size * 1.32
-    box_w = max(cv.measure(l, "semibold", size) for l in lines) + 2 * pad_x
+    box_w = min(max(cv.measure(l, "semibold", size) for l in lines) + 2 * pad_x, frame.W - 16.0)
     box_h = len(lines) * line_h + 2 * pad_y - (line_h - size) * 0.4
     appear = ease_out_cubic(progress(lt, page[0][1] - 0.08, 0.18))
     x0 = (cap["x0"] + cap["x1"] - box_w) / 2
@@ -120,7 +126,8 @@ def translation_layout(cv: Canvas, frame: Frame, text: str) -> Tuple[List[str], 
         lines = cv.wrap(text, "regular", size, max_w)
     if len(lines) > 2:   # still longer than two lines at the smallest size: the end is cut, never a third line
         lines = lines[:2]
-        lines[1] = lines[1].rstrip(" ,.;:") + "..."
+        from .. import text_fit
+        lines[1] = text_fit.ellipsize(lambda t, z: cv.measure(t, "regular", z), lines[1].rstrip(" ,.;:") + "...", size, max_w)   # R408: the cut line is never wider than the row
     line_h = size * 1.3
     box_w = max(cv.measure(l, "regular", size) for l in lines) + 2 * pad_x
     return lines, size, min(box_w, float(cap["max_w"])), len(lines) * line_h + 2 * pad_y - (line_h - size) * 0.4

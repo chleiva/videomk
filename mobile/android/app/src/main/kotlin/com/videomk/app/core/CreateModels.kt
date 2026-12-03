@@ -62,6 +62,10 @@ data class Capabilities(
     val minMinutes: Double = 1.0, val maxMinutes: Double = 12.0, val presets: List<Double> = Lengths.OLD_PRESETS, val maxPhotos: Int = 100, val intake: Boolean = false,
     /** Present only when the server has presentations switched on: the whole feature stays hidden otherwise. */
     val deck: DeckCaps? = null,
+    /** R408: texts that can be attached as script or notes; null (older server, or presentations off): no document attach at all. */
+    val documents: DocCaps? = null,
+    /** R407: the one request text limit and the paste length that becomes an attached text (server knobs; the built-in values are the fallback of an older server). */
+    val promptMaxChars: Int = Docs.DEFAULT_PROMPT_MAX, val pasteToFileChars: Int = Docs.DEFAULT_PASTE_TO_FILE,
     /** Scene styles and background wishes, only when the server lists them. */
     val looks: LooksCaps? = null,
     /** The chosen, enforced look (`looks.look` and `looks.cast`). Null from a server that does not have it: Create then keeps its older Look menu and sends nothing new. */
@@ -143,6 +147,8 @@ data class Capabilities(
             presets = o.obj("lengths")?.arr("presets")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull() }?.filter { it > 0 }?.distinct()?.sorted()?.takeIf { it.isNotEmpty() } ?: Lengths.OLD_PRESETS,
             maxPhotos = o.int("max_photos") ?: 100, intake = o.bool("intake") ?: false,
             deck = o.obj("deck")?.let { DeckCaps.fromJson(it) },
+            documents = DocCaps.fromJson(o.obj("documents")),
+            promptMaxChars = Docs.knob(o.int("prompt_max_chars"), Docs.DEFAULT_PROMPT_MAX), pasteToFileChars = Docs.knob(o.int("paste_to_file_chars"), Docs.DEFAULT_PASTE_TO_FILE),
             looks = LooksCaps.fromJson(o.obj("looks")), lookPicker = LookCaps.fromJson(o.obj("looks")), watermark = WatermarkCaps.fromJson(o.obj("watermark")),
             plans = PlanState.fromJson(o), planMaxSeconds = o.obj("lengths")?.int("plan_max_seconds"), planMaxPhotos = o.int("plan_max_photos"),
             longerPlan = o.obj("lengths")?.arr("locked")?.firstNotNullOfOrNull { it.asObject()?.str("requires_plan") },

@@ -148,7 +148,17 @@ def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status
                 raise lib.LibraryError(400, f"'{k}' must be a list of photo ids")
         return lib.change_collection(user, params.get("collection_id"), b.get("add") or [], b.get("remove") or [])
     if res == f"{base}/prefs" and method == "POST":
-        return lib.set_prefs(user, _body(event).get("organize"))
+        b = _body(event)
+        sp = b.get("spellings")
+        if sp is not None:   # R406: the person's saved spellings (common/my_spellings.py): {remove: "<the wrong spelling>"} or {clear: true}; nothing else can be set here
+            from common import my_spellings
+            if not isinstance(sp, dict) or not (isinstance(sp.get("remove"), str) or sp.get("clear") is True):
+                raise lib.LibraryError(400, "'spellings' must be {remove: <word>} or {clear: true}")
+            my_spellings.clear(user) if sp.get("clear") is True else my_spellings.remove(user, sp["remove"])
+            if b.get("organize") is None:
+                return lib.prefs_view(user)
+        got = lib.set_prefs(user, b.get("organize"))
+        return lib.prefs_view(user) if sp is not None else got
     if res == f"{base}/organize/preview" and method == "POST":
         return organize.preview(user, _body(event).get("since"))
     if res == f"{base}/organize/apply" and method == "POST":

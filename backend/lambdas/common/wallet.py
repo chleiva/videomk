@@ -585,7 +585,7 @@ def refund_video(item: Dict[str, Any], keep: int = 0, reason: str = "failed") ->
         return 0
     try:
         done = boto3.resource("dynamodb").Table(os.environ["VIDEOS_TABLE"]).update_item(
-            Key={"video_id": video_id}, UpdateExpression="SET refunded = :t" + (", kept_credits = :k" if keep > 0 else ""), ConditionExpression="attribute_not_exists(refunded)",
+            Key={"video_id": video_id}, UpdateExpression="SET refunded = :t" + (", kept_credits = :k" if keep > 0 else ""), ConditionExpression="attribute_not_exists(refunded) AND attribute_not_exists(exp_refund_at)",   # R412: a charge already returned as the one-time goodwill refund is never returned a second time
             ExpressionAttributeValues={":t": True, **({":k": int(keep)} if keep > 0 else {})}, ReturnValues="ALL_NEW")
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":

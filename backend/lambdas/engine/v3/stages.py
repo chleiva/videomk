@@ -990,7 +990,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     # R308 (audit F25), knob `ai_s1_cache_staged_only`: the prefix is written to the prompt cache (1.25 times its input price) only when a reader is certain: the later sections of a long video.
     # A video written in one call has none (live, 1 December: 0 of 4 prefixes written were ever read; the repair turn cannot read it, its schema is another one).
     cache = not (ai_knobs.on("ai_s1_cache_staged_only") and unit.section is None)
-    reply = run.calls.call(stage, bs.system, messages, schema=schema_for(run, unit), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=max_tokens_for(unit.minutes), cache=cache)
+    reply = run.calls.call(stage, bs.system, messages, schema=schema_for(run, unit), model=llm.PRIMARY_MODEL, effort=llm.script_effort(), max_tokens=max_tokens_for(unit.minutes), cache=cache)
     try:
         sheet = parse_json(reply.text)
     except ValueError as e:
@@ -1017,7 +1017,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             messages = [{"role": "user", "content": beat_repair_user(run, unit, sheet, problems, failing)}]
         else:
             messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": repair_message(problems, failing)}]
-        reply = run.calls.call(f"s1r{unit.tag}", bs.system, messages, schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort="medium",
+        reply = run.calls.call(f"s1r{unit.tag}", bs.system, messages, schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort=llm.script_effort(),
                                max_tokens=min(32000, 1500 + 450 * len(failing)), cache=not own_request)
         try:
             patch = parse_json(reply.text)
@@ -1377,7 +1377,7 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
     stype = sheet["beats"][idxs[0]]["scene_type"]
     own_request = False
     while True:
-        reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + tag, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort="medium", max_tokens=budget, cache=not own_request)
+        reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + tag, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort=llm.script_effort(), max_tokens=budget, cache=not own_request)
         try:
             rows = board_rows(reply.text, [i + 1 for i in wanted])
         except ValueError:   # prose and no JSON (R210): the same as a board nobody could read: the repair rounds ask for ONLY the JSON, and what is still unusable then gets its written title
@@ -1632,18 +1632,18 @@ def add_unused_photos(plan: Dict[str, Any], run: Run, force: bool = False) -> Li
     return out
 
 
-def enforce_timeline(plan: Dict[str, Any], run: Run) -> List[str]:
+def enforce_timeline(plan: Dict[str, Any], run: Run, *, final: bool = False, fit_for: Any = None) -> List[str]:
     """R296 (engine/timeline_plan.py): the plan repaired in code. The counts (never the content) go to the log, to the plan as `timeline_report` and, when something was changed, to the warnings."""
     from .. import timeline_plan
     try:
-        rep = timeline_plan.apply(plan, run.photos or [], run.video_assets or [], run.story)
+        rep = timeline_plan.apply(plan, run.photos or [], run.video_assets or [], run.story, user_text=run.topic or "", fit_for=fit_for)
     except Exception:   # noqa: BLE001 - a repair that fails leaves the plan as the writer made it: never a failed video
         logging.exception("TIMELINE_ENFORCE_FAILED")
         return []
-    plan["timeline_report"] = rep
-    changed = sum(rep[k] for k in ("repeat_swapped", "repeat_dropped", "span_swapped", "span_dropped", "reordered"))
+    plan["timeline_report_final" if final else "timeline_report"] = rep   # R404: `final` is the second pass, after the clips the rules add (plan.ensure_video_clips) are in the plan
+    changed = sum(rep.get(k, 0) for k in ("repeat_swapped", "repeat_dropped", "span_swapped", "span_dropped", "reordered", "clip_swapped", "clip_dropped"))
     kept = sum(rep[k] for k in ("repeat_kept", "span_kept", "reorder_kept_narration"))
-    logging.warning("TIMELINE_ENFORCE %s", json.dumps(rep, separators=(",", ":")))
+    logging.warning("TIMELINE_ENFORCE%s %s", "_FINAL" if final else "", json.dumps(rep, separators=(",", ":")))
     return [f"timeline: {changed} repairs, {kept} left as written (TIMELINE_ENFORCE)"] if changed or kept else []
 
 
@@ -1745,7 +1745,7 @@ def outline_user(run: Run, notes: str, minutes: float, n: int, treatment: str = 
 def write_outline(run: Run, notes: str, minutes: float, n: int, treatment: str = "") -> Dict[str, Any]:
     from .. import staged as staged_mod
     messages = [{"role": "user", "content": outline_user(run, notes, minutes, n, treatment)}]
-    reply = run.calls.call("s1o", OUTLINE_SYSTEM, messages, schema=outline_schema(), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=6000)
+    reply = run.calls.call("s1o", OUTLINE_SYSTEM, messages, schema=outline_schema(), model=llm.PRIMARY_MODEL, effort=llm.script_effort(), max_tokens=6000)
     try:
         raw = parse_json(reply.text)
         if not isinstance(raw, dict):

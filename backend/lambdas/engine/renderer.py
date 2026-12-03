@@ -41,7 +41,8 @@ SS_4K = 4   # 4K supersampling: a canvas 4x the design size reduced 2x, i.e. the
 
 # The dict caches that hold pictures (sprites, composed backgrounds, resized photos), by module: emptied by release_caches. Never clips._CACHE (a provider's search results).
 _PICTURE_DICTS = (("canvas", "_BG_CACHE"), ("scenes.viz_scenes", "_BACKDROP"), ("scenes.viz_scenes", "_SCRIM"), ("scenes.viz_scenes", "_FOCUS"),
-                  ("scenes.elements.people_media", "_PHOTO_CACHE"), ("scenes.elements._photo_kit", "_CACHE"))
+                  ("scenes.elements.people_media", "_PHOTO_CACHE"), ("scenes.elements._photo_kit", "_CACHE"),
+                  ("dynamic_render", "_CACHE"), ("dynamic_kit", "_FINISH"))   # R341: the dynamic style's sprites and its grain/vignette layers (absent, so skipped, in a calm render)
 
 
 def release_caches() -> int:
@@ -115,6 +116,10 @@ class Renderer:
         self._cover_img: Optional[Image.Image] = None
         self._image_loader = image_loader
         self._images: Dict[str, Optional[Image.Image]] = {}
+        self.dyn = None   # R341: the dynamic motion style, only when the timeline asks for it (and the person did not ask for reduced motion); a calm timeline never imports it
+        if timeline.get("motion_style") == "dynamic" and not timeline.get("reduced_motion") and timeline.get("kind") != "recording":
+            from . import dynamic_render
+            self.dyn = dynamic_render.DynRender(self, timeline)
 
     # ----- assets
     def _load_image(self, key: str) -> Optional[Image.Image]:
@@ -203,6 +208,8 @@ class Renderer:
         return img
 
     def _compose(self, t: float) -> Image.Image:
+        if self.dyn is not None:   # R341: the dynamic style (docs/DYNAMIC_MODE_TRENDS_R341.md); calm timelines never get here
+            return self.dyn.compose(t)
         idx = self.scene_index(t)
         sc = self.scenes[idx]
         lt = t - self.starts[idx]

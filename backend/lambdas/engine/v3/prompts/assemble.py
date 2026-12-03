@@ -46,10 +46,10 @@ def _span(photos: Optional[List[Dict[str, Any]]], video_assets: Optional[List[Di
 
 def _timeline(photos: Optional[List[Dict[str, Any]]], video_assets: Optional[List[Dict[str, Any]]], options: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """R296: the moments of the person's photos and videos (common/timeline.build), when the knob is on and most items have a capture time (curate.DATED_SHARE); None otherwise (the catalogue is as it was)."""
-    if not photos or (options or {}).get("timeline_off"):
+    if not (photos or video_assets) or (options or {}).get("timeline_off"):   # R404: a request of videos only has its moments too (it had none: the clips were listed in the order they were attached)
         return None
     from ... import curate
-    tl = curate.timeline_of(photos, video_assets)
+    tl = curate.timeline_of(photos or [], video_assets)
     return tl if tl["dated_share"] >= curate.DATED_SHARE else None
 
 
@@ -88,7 +88,7 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("brief", snippets.brief_snippet(options)),
         ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets), _timeline(photos, video_assets, options),
                                            **({"words": snippets.given_words(minutes, slots, language, own_s, own_n)} if ai_knobs.number("ai_word_target_bias") > 0 else {})) if photos else ""),   # R308 (F4): each chapter's share of the words, as data
-        ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}) if video_assets else ""),
+        ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}, tl=_timeline(photos, video_assets, options), headers=not photos) if video_assets else ""),
         ("media_look", media_slot.look_note(menu_mod.allowed_scene_types(case), bool(photos), bool(video_assets)) if case.look == "cartoon" else ""),   # R246: where the person's media goes in a look without image/clip
         ("treatment", treatment),
         ("notes", snippets.notes_snippet(notes, treatment=bool(treatment))),

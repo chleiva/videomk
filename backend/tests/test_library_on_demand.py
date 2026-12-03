@@ -432,6 +432,7 @@ def test_an_existing_drawing_is_never_overwritten(wb):
 def test_a_drawing_matched_only_by_meaning_is_replaced_by_the_real_thing(wb, monkeypatch):
     from engine.scenes.elements import whiteboard as wbe
     bundled = wblib.ids()[0]
+    monkeypatch.setenv("DRAWING_MIN_SCORE", "0.30")      # R417: the default floor is 0.40; this test is about the on-demand replacement of a weak (0.36) match
     monkeypatch.setattr(wblib, "search", lambda name, k=3, embed=None: [{"id": bundled, "score": 0.36, "title": "x"}])        # the library's closest thing, not the thing
     # R215: a closest thing that shares no word with the name is not drawn at all (a stop sign for a honeycomb): the name is written, and `missing` still wants the real drawing
     props = wbe._sanitize({"items": [{"id": "a", "draw": "honeycomb"}, {"id": "b", "draw": bundled}]})

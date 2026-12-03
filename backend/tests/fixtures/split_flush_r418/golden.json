@@ -1,0 +1,18 @@
+{
+  "_note": "R418 perceptual pins (16x16 difference hash, draft size, invented clips, no real people). plain = taken BEFORE the change and unchanged after (byte-identical hashes). split_before = the floating-card split before R418. split = the anchored split after R418 (changed on purpose, recording split only).",
+  "plain": {
+    "plain_9x16": "0x8000800080008e008e008e008e008420803080008000110612160d0680008000",
+    "plain_16x9": "0x8000800080008e008e008e008e008c008c008c00840080008000805c847c801c",
+    "plain_1x1": "0x8000800080008e008e008e008e0084208030803080008000141314930e030003"
+  },
+  "split_before": {
+    "split_16x9_src9x16": "0x1aa34ca10c05920593c583c583c1828181088008d108a3088108800184418001",
+    "split_16x9_src1x1": "0x35703f723e6739273ae738f27ae07c281c680a080848080808407a007900680",
+    "split_16x9_src16x9": "0x7003701ee01c830d630c730c710c480448060806001f000e007e003e00740"
+  },
+  "split": {
+    "split_16x9_src9x16": "0x12c05ec05600820c92cc83cc93cc9480a00290809498c518c418a2819201c601",
+    "split_16x9_src1x1": "0x80c980f780f6b0e8b0f6b0c7b0c790e486e280e2806080708070876097609712",
+    "split_16x9_src16x9": "0x13003f007c00c400a60087008701e481e4f1c0f1c8b1d8b1e886c006640650"
+  }
+}

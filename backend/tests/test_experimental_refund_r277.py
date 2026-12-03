@@ -124,11 +124,11 @@ def test_a_second_video_is_refused_politely_and_costs_nothing_back(env):  # noqa
     assert post(env, a)[0] == 200 and balance(env) == 23
     code, body = post(env, b)
     assert code == 409 and body["code"] == "already_used" and balance(env) == 23
-    assert body["message"].startswith("You used your one-time Cartoon refund on ") and body["message"].endswith("From here, Cartoon videos use credits like any other video.")
+    assert body["message"].startswith("You used your one-time refund for an experimental feature on ") and body["message"].endswith("use credits like any other video.")
     for banned in ("we won't refund", "on you", "already know the quality", "no refund"):
         assert banned not in body["message"].lower()
     code_es, body_es = post(env, b, locale="es")
-    assert code_es == 409 and body_es["message"].startswith("Usaste tu devolución única de Animado el ")
+    assert code_es == 409 and body_es["message"].startswith("Usaste tu devolución única por una función experimental el ")
     assert "exp_refund_at" not in _item(env, b)
 
 
@@ -372,10 +372,10 @@ def test_the_usage_views_call_it_a_goodwill_refund(env, monkeypatch):  # noqa: F
 # ======================================================================== the words
 def test_the_strings_are_plain_never_blaming_and_have_no_dashes_as_punctuation():
     keys = [k for k in i18n_en() if k.startswith("xref.")]
-    assert len(keys) == 9
+    assert len(keys) == 12
     for loc in ("en", "es"):
         for k in keys:
-            text = i18n_t(k, loc, credits=3, days=14, date="30 Nov 2026", look="Cartoon" if loc == "en" else "Animado")
+            text = i18n_t(k, loc, credits=3, days=14, date="30 Nov 2026", look="Cartoon" if loc == "en" else "Animado", names="Cartoon", n=1)
             low = text.lower()
             assert "{" not in text and " - " not in text and "—" not in text and "–" not in text
             for banned in ("the cost is on you", "we won't refund", "you already know", "no refunds", "no hay reembolsos", "ya conoces la calidad", "corre por tu cuenta"):

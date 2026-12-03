@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R406 "A word or name is wrong" (docs/FIX_A_WORD_R406.md section 9). Same words as frontend/src/i18n/app-library.en.json (fix.*). -->
+<resources>
+    <string name="fix_menu">A word or name is wrong</string>
+    <string name="fix_title">Fix a word or name</string>
+    <string name="fix_intro">Tell us what the video shows and what it should say. We change it everywhere it appears and re-make only the parts that changed.</string>
+    <string name="fix_wrong_label">Wrong</string>
+    <string name="fix_right_label">Right</string>
+    <string name="fix_wrong_ph">Matías</string>
+    <string name="fix_right_ph">Mattia</string>
+    <string name="fix_case_note">We write it exactly as you type it, capitals included. Where the video shows the word in capitals, it stays in capitals. Accents do not matter when finding the word.</string>
+    <string name="fix_remember">Remember this spelling for my future videos</string>
+    <string name="fix_remember_note">Off by default. If on, we keep this pair, and only this pair, tied to your account, to correct the speech-to-text in your later videos. You can see and delete it in your settings, and it goes when you delete your account.</string>
+    <string name="fix_preview">See what will change</string>
+    <string name="fix_working">Looking for the word…</string>
+    <plurals name="fix_places">
+        <item quantity="one">%1$d place will change</item>
+        <item quantity="other">%1$d places will change</item>
+    </plurals>
+    <string name="fix_in_captions">%1$d in captions</string>
+    <string name="fix_in_board">%1$d in board text</string>
+    <string name="fix_in_titles">%1$d in titles</string>
+    <string name="fix_in_narration">%1$d in narration</string>
+    <string name="fix_in_cards">%1$d on cards</string>
+    <string name="fix_in_other">%1$d elsewhere</string>
+    <string name="fix_sound_kept">Your own sound does not change: only the text on screen.</string>
+    <plurals name="fix_voice_lines">
+        <item quantity="one">%1$d spoken line is re-voiced.</item>
+        <item quantity="other">%1$d spoken lines are re-voiced.</item>
+    </plurals>
+    <string name="fix_voice_kept">It sounds the same, so the voice is kept.</string>
+    <string name="fix_dub_note">The translated voice keeps saying it as before.</string>
+    <plurals name="fix_free_left">
+        <item quantity="one">Free. %1$d more free fix on this video after this one.</item>
+        <item quantity="other">Free. %1$d more free fixes on this video after this one.</item>
+    </plurals>
+    <string name="fix_free_last">Free. This is the last free fix on this video.</string>
+    <plurals name="fix_price">
+        <item quantity="one">This fix costs %1$d credit. The free fixes on this video are used.</item>
+        <item quantity="other">This fix costs %1$d credits. The free fixes on this video are used.</item>
+    </plurals>
+    <string name="fix_confirm">Fix it</string>
+    <plurals name="fix_confirm_paid">
+        <item quantity="one">Fix it for %1$d credit</item>
+        <item quantity="other">Fix it for %1$d credits</item>
+    </plurals>
+    <string name="fix_back">Change the words</string>
+    <string name="fix_cancel">Cancel</string>
+    <string name="fix_started">Done. We are re-making only what changed. The earlier version stays in case you want it back.</string>
+    <string name="fix_saved">Saved for your future videos.</string>
+    <string name="fix_undo">Undo this fix</string>
+    <string name="fix_undone">Undone. The earlier text is coming back.</string>
+    <string name="fix_err_empty">Type the word.</string>
+    <string name="fix_err_chars">Use letters, numbers, spaces, hyphens and apostrophes only.</string>
+    <string name="fix_err_long">That is too long: 40 characters at most.</string>
+    <string name="fix_err_same">The two are the same.</string>
+    <string name="fix_err_not_found">We could not find that word in this video.</string>
+    <string name="fix_err_too_long">The new text is too long to fit on screen. Try a shorter one.</string>
+    <string name="fix_err_blocked">We can\'t use that text.</string>
+    <string name="fix_err_busy">The video is being updated. Wait for it to finish.</string>
+    <string name="fix_err_stale">The video changed. Close this and try again.</string>
+    <string name="fix_err_credits">You need more credits for this fix.</string>
+    <string name="fix_err_generic">That did not work. Please try again.</string>
+    <string name="fix_spellings_title">Saved spellings</string>
+    <string name="fix_spellings_empty">No saved spellings.</string>
+    <string name="fix_spellings_delete">Delete %1$s</string>
+    <string name="fix_spellings_clear">Delete all</string>
+</resources>

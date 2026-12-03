@@ -135,7 +135,7 @@ private func fastTiming() -> DeckTiming { var t = DeckTiming(); t.sleep = { _ in
         #expect(!ComposerPlan.status(text: "", balance: 10, options: CreateOptions(minutes: 4), deck: .none).canSend, "without a deck the description is still required")
         let poor = ComposerPlan.status(text: "", balance: 2, options: opts, deck: .ready)
         #expect(poor.kind == .notAffordable && !poor.canSend && poor.fix != nil, "the usual not-enough-credits rule and its fix")
-        #expect(ComposerPlan.status(text: String(repeating: "a", count: 2001), balance: 10, options: opts, deck: .ready).kind == .tooLong)
+        #expect(ComposerPlan.status(text: String(repeating: "a", count: 10_001), balance: 10, options: opts, deck: .ready).kind == .tooLong)
     }
 
     @Test func aRunningDeckVideoCarriesItsStage() throws {

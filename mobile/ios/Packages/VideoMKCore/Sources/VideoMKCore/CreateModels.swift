@@ -108,8 +108,15 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
 
     /// R363: what the one Video settings sheet reads (ingredients, sketch style, music, voice, cut-out, layout). Empty from an older server: those rows are simply absent.
     public var v2 = V2Caps.none
+    /// Templates (R387): `capabilities.templates`. nil unless the server says `enabled: true` with at least one usable item: then nothing about templates is drawn and no request changes.
+    public var templates: TemplatesCaps?
+    /// R407: the longest request text (`prompt_max_chars`, 2,000 to 50,000) and the paste length over which a text becomes an attached file (`paste_to_file_chars`). nil: the built-in 10,000 and 5,000 of an older server.
+    public var promptMaxChars: Int?
+    public var pasteToFileChars: Int?
+    /// R408: the text types that can be attached as script or notes. nil: no document attach, and a PDF stays a presentation.
+    public var documents: DocumentCaps?
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout }
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout, voicePolish = "voice_polish", soften, templates, motionStyle = "motion_style", promptMaxChars = "prompt_max_chars", pasteToFileChars = "paste_to_file_chars", documents }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -140,8 +147,12 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         looksWithMedia = flagTop || flagInside
         looks?.withMedia = looksWithMedia
         var root: [String: AnyJSON] = [:]
-        for k in [LenientKeys.looks, .music, .voice, .experimental, .cutout, .layout] { if let v = try? lenient?.decode(AnyJSON.self, forKey: k) { root[k.rawValue] = v } }
+        for k in [LenientKeys.looks, .music, .voice, .experimental, .cutout, .layout, .voicePolish, .soften, .motionStyle] { if let v = try? lenient?.decode(AnyJSON.self, forKey: k) { root[k.rawValue] = v } }
         v2 = V2Caps(root: root)      // lenient: a malformed block is the same as none
+        promptMaxChars = Quote.int((try? lenient?.decode(AnyJSON.self, forKey: .promptMaxChars))?.foundationObject)
+        pasteToFileChars = Quote.int((try? lenient?.decode(AnyJSON.self, forKey: .pasteToFileChars))?.foundationObject)
+        documents = DocumentCaps(json: (try? lenient?.decode(AnyJSON.self, forKey: .documents))?.foundationObject)      // lenient; present only where the server enables them
+        templates = TemplateParse.fromJSON(try? lenient?.decode(AnyJSON.self, forKey: .templates))      // lenient: a malformed block is the same as none (no templates)
     }
 
     /// The length chips: the server's presets from 15 seconds up, or 1, 2, 3, 5, 8, 12 when it does not say.
@@ -227,6 +238,8 @@ public struct CreateForm: Equatable, Sendable {
     public var lookChoice = LookChoice()
     /// R363: the choices of the Video settings sheet beyond the look tile (ingredients, sketch style, cut-out, split layout, music). Untouched = nothing is sent.
     public var v2 = V2Choice()
+    /// Templates (R387): the chosen template with the settings the person changed since (HARD); nil = none.
+    public var template: TemplateChoice?
     public var captions = true
     /// R333 "Start with the best moment": off by default.
     public var coldOpen = false
@@ -286,7 +299,7 @@ public struct CreateForm: Equatable, Sendable {
     public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false; autoPick = nil }
 
     public var creditsMultiplier: Int { multipliers[resolution] ?? 1 }
-    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil, v2: v2.isDefault ? nil : v2) }
+    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil, v2: v2.isDefault ? nil : v2, template: template) }
 
     /// The resolutions to show for the chosen shape, in the server's order (one that cannot be made in this shape is left out).
     public func resolutionChoices(_ caps: CreateCapabilities) -> [CreateCapabilities.Resolution] { caps.resolutions.filter { $0.supports(aspect: aspect) } }
@@ -513,6 +526,10 @@ public struct BriefRequest: Encodable, Sendable {
     public let videos_pending: Int?
     /// R340: ask the review to price the request too (the same body the quote takes): the answer then carries the final credits and the token Create takes. Added to the body by `APIClient.checkRequest`; nil: the review answers as it always did.
     public var creditsFor: QuoteInputs? = nil
+    /// Templates (R387): `template {id, version, touched}` at the top of the request; the options keep only the touched settings (`checkRequest` shapes them). nil: nothing changes.
+    public let template: TemplateChoice?
+    /// The typed values of the governed settings as the options hold them (`TemplateFields`): the one reading the quote, this request and Create share.
+    public let templateFields: TemplateFields?
     private enum CodingKeys: String, CodingKey { case prompt, options, media_count, answers, video_assets, library_media, videos_pending }
     public init(prompt: String, options: CreateOptions, mediaCount: Int, answers: [IntakeAnswer] = [], videoAssets: [String] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], videosPending: Int = 0) {
         self.prompt = Brief.normalized(prompt); self.media_count = mediaCount; self.answers = answers; self.video_assets = videoAssets.isEmpty ? nil : videoAssets
@@ -526,6 +543,29 @@ public struct BriefRequest: Encodable, Sendable {
             o.cutout = f["cutout"] as? String; o.layout = f["layout"] as? String
         }
         self.options = o
+        self.template = options.template
+        self.templateFields = options.template == nil ? nil : TemplateFields(options, hasMedia: mediaCount > 0 || !videoAssets.isEmpty || !libraryMedia.isEmpty || videosPending > 0)
+    }
+}
+
+public extension BriefRequest {
+    /// The JSON the review is sent with: the request, `credits_for` (R340) and, with a template (R387), `template` at the top with the options holding only the touched settings.
+    func requestBody() throws -> Data {
+        var body = try JSONEncoder().encode(self)
+        if var o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] {
+            var changed = false
+            if let ask = creditsFor, JSONSerialization.isValidJSONObject(ask.json) {
+                o["credits_for"] = ask.json      // R340: the review prices the request with the quote's own body
+                changed = true
+            }
+            if let t = template, let f = templateFields, let opts = o["options"] as? [String: Any] {      // Templates (R387): `template` at the top, the options keep only the touched settings
+                o["options"] = TemplateRules.shape(opts, t, fields: f, withTemplate: false)
+                o["template"] = t.json
+                changed = true
+            }
+            if changed, JSONSerialization.isValidJSONObject(o) { body = try JSONSerialization.data(withJSONObject: o) }
+        }
+        return body
     }
 }
 
@@ -591,11 +631,7 @@ extension APIClient: CreateServing {
     }
 
     public func checkRequest(_ request: BriefRequest) async throws -> BriefResponse {
-        var body = try JSONEncoder().encode(request)
-        if let ask = request.creditsFor, JSONSerialization.isValidJSONObject(ask.json), var o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] {
-            o["credits_for"] = ask.json      // R340: the review prices the request with the quote's own body
-            body = try JSONSerialization.data(withJSONObject: o)
-        }
+        let body = try request.requestBody()
         let (data, http) = try await perform("POST", ["videos", "brief"], body: body)
         if http.statusCode == 429, let r = BriefResponse.decode(data) { return r }
         guard http.statusCode == 200, let r = BriefResponse.decode(data) else { throw APIError.server }

@@ -24,7 +24,9 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import prompt_limits
+from common import documents   # R408: attached documents (role, mode, price, planner text): common/documents.py
+from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, motion_style, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -36,7 +38,7 @@ logger.setLevel(logging.INFO)
 
 DEFAULT_DECK_PROMPT = "Explain this presentation clearly for a general audience."
 MIN_PROMPT_CHARS = 10
-MAX_PROMPT_CHARS = 2000
+MAX_PROMPT_CHARS = prompt_limits.DEFAULT_MAX_CHARS   # R407: kept for old imports; the check reads prompt_limits.max_chars() (server knob PROMPT_MAX_CHARS)
 _NAMESPACE = uuid.UUID("6f1d2f0e-6c1b-4a53-9a57-5c1b8d7c2a11")
 
 _sfn = boto3.client("stepfunctions")
@@ -103,8 +105,8 @@ def validate_prompt(body: Dict[str, Any]) -> str:
     prompt = " ".join(prompt.split())  # collapse whitespace/control chars
     if len(prompt) < MIN_PROMPT_CHARS:
         raise BadRequest(i18n.Localized("create.prompt_min", min=MIN_PROMPT_CHARS))
-    if len(prompt) > MAX_PROMPT_CHARS:
-        raise BadRequest(i18n.Localized("create.prompt_max", max=MAX_PROMPT_CHARS))
+    if len(prompt) > prompt_limits.max_chars():
+        raise BadRequest(i18n.Localized("create.prompt_max", max=prompt_limits.max_chars()))
     return prompt
 
 
@@ -159,7 +161,12 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         raise BadRequest(i18n.Localized("plan.photos_max", max=MAX_PHOTOS, picked=picked))
     if set(out.get("media", [])) & set(out.get("library_media", [])):
         raise BadRequest("a photo cannot be in both 'media' and 'library_media'")
-    if body.get("deck") is not None:   # a prepared deck (POST .../decks, then .../process): its id; checked in the handler. A deck and photos are different stories: not both.
+    if body.get("documents") is not None:   # R408: [{id, role, mode}] of prepared files (POST .../decks, then .../process); the role and mode are resolved in the handler (`resolve_documents`), the old `deck` id is one of them
+        try:
+            out["documents"] = documents.parse(body)
+        except ValueError as e:
+            raise BadRequest(str(e)) from e
+    elif body.get("deck") is not None:   # a prepared deck (POST .../decks, then .../process): its id; checked in the handler. A deck and photos are different stories: not both.
         if not isinstance(body["deck"], str) or not deck_limits.ID_RE.match(body["deck"]):
             raise BadRequest("'deck' must be a deck id")
         if out.get("media") or out.get("library_media"):
@@ -231,6 +238,12 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
     try:   # R363: the background music, `auto` (nothing stored: today's behaviour) or `off` (docs/MUSIC_FLAG_R363.md)
         out.update(music_choice.parse(body))
     except music_choice.Invalid as e:
+        raise BadRequest(str(e)) from e
+    try:   # R341: the motion style, `calm` (nothing stored: today's video) or `dynamic` (only where the knob is on; reduced_motion forces calm)
+        out.update(motion_style.parse(body))
+    except motion_style.Unavailable as e:
+        raise BadRequest(i18n.Localized("cap.motion.unavailable")) from e
+    except motion_style.Invalid as e:
         raise BadRequest(str(e)) from e
     try:   # R364: the person's explicit cut-out (key|person) and layout (split) for their own recording; `off`/`auto`/absent store nothing (docs/EDIT_FIELDS_R364.md). Read by settle_edit_route, never forwarded to the engine
         out.update(edit_fields.parse(body))
@@ -651,6 +664,60 @@ def deck_language(user_id: str, deck_id: str) -> Optional[str]:
         return None
 
 
+def _doc_error(code: str, key: str, loc: str, status: int = 400) -> Dict[str, Any]:
+    return json_response(status, {"code": code, "message": i18n.t(key, loc, max_mb=deck_limits.MAX_MB, max_slides=deck_limits.MAX_SLIDES, doc_mb=deck_limits.DOC_MAX_MB, doc_pages=deck_limits.DOC_MAX_PAGES)})
+
+
+def resolve_documents(user_id: str, options: Dict[str, Any], prompt: str, loc: str) -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """R408 (docs/REFERENCE_DOCUMENTS_R404.md): the role and the mode of every attached document, from what the converter read (status.json of the person's own prefix). Used by Create and by the quote:
+    the SAME function, so the price they compute is the same. (resolved list, the 400/404/409 response or None). A deck becomes today's `options["deck"]` (its own price, length and checks stay as they were);
+    a reference document stays in `options["documents"]` as [{id, mode}] for the planner. A document never blocks photos (only a deck does)."""
+    entries = options.pop("documents", None)
+    if not entries:
+        return [], None
+    if os.environ.get("DECKS_ENABLED") != "1":
+        return [], json_response(404, {"code": "unavailable", "message": i18n.t("deck.unavailable", loc)})
+    resolved: List[Dict[str, Any]] = []
+    for e in entries:
+        try:
+            st = json.loads(_s3.get_object(Bucket=os.environ["ASSETS_BUCKET"], Key=deck_limits.status_key(user_id, e["id"]))["Body"].read())
+        except Exception:   # noqa: BLE001 - not there, not theirs, unreadable: the same plain answer
+            st = None
+        try:
+            resolved.append(documents.resolve(e, st, prompt))
+        except documents.DocumentError as x:
+            return [], _doc_error(x.code, x.key, loc, 409 if x.code == "deck_not_ready" else 400)
+    decks = [r for r in resolved if r["role"] == "deck"]
+    refs = [r for r in resolved if r["role"] == "reference"]
+    if decks:
+        if options.get("media") or options.get("library_media") or options.get("video_assets"):
+            return [], json_response(400, {"message": i18n.t("deck.with_photos", loc)})
+        options["deck"] = decks[0]["id"]
+    if refs:
+        options["documents"] = [{"id": r["id"], "mode": r["mode"]} for r in refs]
+    return resolved, None
+
+
+def document_safety(user_id: str, resolved: List[Dict[str, Any]], prompt: str, lang: str) -> Tuple[Optional[Dict[str, Any]], float]:
+    """R408: the safety gate on the words of an attached reference document (the whole text when short, else eight samples), before any charge. (the 400 response or None, the check's USD).
+    The text is read from the person's own prefix and never logged or stored here; a stop is recorded with the person's own request text like any other."""
+    if not safety.enabled():
+        return None, 0.0
+    cost = 0.0
+    for r in resolved:
+        if r["role"] != "reference":
+            continue
+        try:
+            text = documents.load_text(lambda k: _s3.get_object(Bucket=os.environ["ASSETS_BUCKET"], Key=k)["Body"].read(), user_id, r["id"])
+        except Exception:   # noqa: BLE001 - an unreadable text is reported by the planner step; the gate has nothing to read
+            continue
+        chk = intake.check(documents.safety_sample(documents.fence_clean(text)), options={}, attempts=1, scope="safety")
+        cost += chk.cost_usd
+        if chk.block:
+            return json_response(400, intake.stop(user_id, chk, prompt, lang)), cost
+    return None, cost
+
+
 def check_deck(user_id: str, options: Dict[str, Any], loc: str) -> Optional[Dict[str, Any]]:
     """None when the deck is ready and the length is set (the deck's suggested length unless the person chose one); else the 400 response. Only a deck under the
     caller's own prefix can be found, so another user's id is simply 'missing'."""
@@ -840,6 +907,7 @@ def handler(event: Dict[str, Any], context: Any):
 
     followup = None
     tpl = None
+    doc_default_prompt = False
     try:
         body = parse_body(event)
         body, tpl = templates.expand(body)   # R393: the template laid under the person's touched values, ONCE, by the same function the quote and the brief call (a bad or hidden template is a 400 here, before anything is read or charged)
@@ -849,6 +917,9 @@ def handler(event: Dict[str, Any], context: Any):
             body, followup = first_video.followup_body(user_id, body)
         if body.get("deck") is not None and not body.get("prompt"):   # a deck needs no description: the request only steers audience and tone
             body = {**body, "prompt": DEFAULT_DECK_PROMPT}
+        elif body.get("documents") and len(" ".join(str(body.get("prompt") or "").split())) < MIN_PROMPT_CHARS:   # R408: a document (script or notes) needs no description either: the words only steer
+            body = {**body, "prompt": i18n.t("intake.default_doc_prompt", loc)}
+            doc_default_prompt = True
         elif _has_own_media(body) and len(" ".join(str(body.get("prompt") or "").split())) < MIN_PROMPT_CHARS:   # photos or videos need no description (owner, 30 Nov 2026): Create works with media alone, the media is the brief
             body = {**body, "prompt": i18n.t("intake.default_media_prompt", loc)}
         prompt = validate_prompt(body)
@@ -899,6 +970,12 @@ def handler(event: Dict[str, Any], context: Any):
     # R248: what the price may depend on, read BEFORE the library videos and clips are turned into clip ids. v1 (default) charges by length alone: no read, nothing changes for a released app. v2 reads the
     # person's own library items and clip records (16 at a time) to know their durations; the token the quote gave is checked at the charge below.
     pcfg = plans.config()
+    doc_resolved, bad_doc = resolve_documents(user_id, options, prompt, loc)   # R408: a deck becomes options["deck"], a reference stays in options["documents"]; nothing is charged for any refusal
+    if bad_doc:
+        return bad_doc
+    if doc_default_prompt and any(r["role"] == "deck" for r in doc_resolved):
+        prompt = DEFAULT_DECK_PROMPT   # the words were only our default: a presentation gets the presentation's default
+    doc_ref, doc_key = documents.total_credits(doc_resolved, pcfg), documents.price_key(doc_resolved)   # R408: the pages after the first 10 (reference credits) and the part of the price fingerprint that binds role, mode and pages
     price_token = body.get("price_token")
     n_attach = len(options.get("media") or []) + len(options.get("library_media") or []) + len(options.get("video_assets") or [])
     price_facts = quote_api.collect_facts(user_id, options, None, pcfg) if quote_api.wants_facts(pcfg) else None
@@ -940,6 +1017,10 @@ def handler(event: Dict[str, Any], context: Any):
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
         return gated
+    gated_doc, doc_usd = document_safety(user_id, doc_resolved, prompt, i18n.explicit_locale(event) or safety.guess_language(prompt, options.get("language")))   # R408
+    if gated_doc:
+        return gated_doc
+    intake_usd += doc_usd
     if i18n.explicit_locale(event) and not options.get("locale"):   # R225: the app's language reaches the plan step: the video's language when the text alone cannot tell (engine/language.settle)
         options["locale"] = i18n.explicit_locale(event)
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
@@ -1064,7 +1145,7 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=edit_fields_key, dub_ref=edit_dub_ref)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key, motion_style.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -1074,7 +1155,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=edit_fields_key, dub_ref=edit_dub_ref)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key, motion_style.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)
@@ -1099,7 +1180,7 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **templates.row_fields(tpl), **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **templates.row_fields(tpl), **({"documents_used": [{k: d[k] for k in ("id", "role", "mode", "pages", "words")} for d in doc_resolved]} if doc_resolved else {}), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast

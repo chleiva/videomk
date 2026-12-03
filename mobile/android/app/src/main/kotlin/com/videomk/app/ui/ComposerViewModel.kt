@@ -34,6 +34,7 @@ import com.videomk.app.core.DeckAttachment
 import com.videomk.app.core.DeckJourney
 import com.videomk.app.core.DeckOptions
 import com.videomk.app.core.DeckPick
+import com.videomk.app.core.DeckReady
 import com.videomk.app.core.DeckState
 import com.videomk.app.core.DeckUploader
 import com.videomk.app.core.Txt
@@ -276,7 +277,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun originalFor(uri: Uri): Uri = com.videomk.app.data.MediaOriginal.forReading(getApplication(), uri)
 
     fun addPhotos(resolver: ContentResolver, uris: List<Uri>, order: List<Long>? = null) =
-        enqueue(uris, PickedSource { uri -> resolver.openInputStream(originalFor(uri)) }, order) { uri -> com.videomk.app.data.MediaFacts.query(resolver, uri) }   // R296: the gallery's date and the file name, asked while the pick's grant is valid
+        enqueue(uris, PickedSource { uri -> com.videomk.app.core.PickedRead.open(listOf({ resolver.openInputStream(originalFor(uri)) }, { resolver.openInputStream(uri) })) }, order) { uri -> com.videomk.app.data.MediaFacts.query(resolver, uri) }   // R296: the gallery's date and the file name, asked while the pick's grant is valid
 
     fun addPhotoFiles(paths: List<String>) =
         enqueue(paths, PickedSource { path -> java.io.FileInputStream(path) }, null)
@@ -592,7 +593,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         for ((_, p) in b.photos) photoQueue.remove(p.id)   // R249: the photo's upload stops and its file goes (an upload that already finished stays on the server until the server's own clean-up: there is no delete call for it)
     }
 
-    val canSend: Boolean get() = !restoring && (Brief.sendable(text, attachedTotal > 0) || deckState is DeckState.Ready)
+    val canSend: Boolean get() = !restoring && !docBusy && (Brief.sendable(text, attachedTotal > 0 || activeDoc != null) || deckState is DeckState.Ready)
 
     /** Hands back what to send and clears the composer, ready for the next request. */
     fun takeForSend(): Outgoing { val out = peekForSend(); clearAfterSend(); return out }
@@ -613,7 +614,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val wholeChoices = wholeReady.associate { (com.videomk.app.core.WaitMapping.ofRaw(it) as com.videomk.app.core.WaitState.Ready).serverId to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && it.hasAudio) }
         return Outgoing(
             text, photos.map { p -> com.videomk.app.core.QueueInput(file = p.file, serverId = photoQueue.readyId(p.id), meta = p.meta?.limitedTo(policy)?.takeIf { m -> !m.isEmpty }) }, library.map { it.id } + wholeChoices.keys.filter { id -> library.none { it.id == id } },
-            deckId = ready?.id, deckTitle = ready?.let { DeckOptions.title((deckState as? DeckState.Ready)?.name) ?: Txt.s(R.string.deck_title_fallback) },
+            deckId = ready?.id, deckTitle = ready?.let { DeckOptions.title((deckState as? DeckState.Ready)?.name) ?: Txt.s(R.string.deck_title_fallback) } ?: docTitle(),
             dictationIds = better.ids.list, clipIds = readyClipIds,
             libraryChoices = if (ready != null) emptyMap() else libraryClipper.choices() + wholeChoices,
             waits = wholeWaits + clipWaits, phoneVideos = if (ready != null) 0 else wholeItems.size + clips.size,
@@ -709,7 +710,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         restoreGate.reset(); restoring = false   // R257: an answer of "Edit and send again" that comes after this lands nowhere
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
-        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend(keep = lastWaitClips); lastWaitClips = emptyList()
+        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); removeDoc(); clipper.clearAfterSend(keep = lastWaitClips); lastWaitClips = emptyList()
         draftWhole.clear(); wholeHidden.clear(); wholeIdentities.reset(); refreshWhole()   // R253: the request has the whole videos now (it waits for the ones still going up); nothing is cancelled here
         photoQueue.clear()   // R249: the request has its own copies of the files (and the ids of the photos that were up): the draft's files and uploads go
         seqs.clear(); attachSeq = 0
@@ -755,6 +756,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val quote = com.videomk.app.core.QuoteController(viewModelScope, fetch = { inputs ->
         try { (quoteApi ?: throw ApiError.NotFound).quote(inputs, caps.pricing?.quotePath ?: "videos/quote") }
         catch (e: ApiError.Template) { templateRefused(e.code, e.text); throw e }   // templates: the quote refused the template; one plain line, and the price falls back as for any failed quote
+        catch (e: ApiError.MotionUnavailable) { withdrawMotion(); throw e }   // R341: the Dynamic switch went off on the server: hide the row, ask again without it
     }, onChange = { quoteView = it })
     /** The ONE price on the Create button: the server's number, or the phone's own (see [com.videomk.app.core.QuoteRules.price]). */
     val price: com.videomk.app.core.QuoteRules.Price get() = com.videomk.app.core.QuoteRules.price(caps, quoteView, effectiveOptions.credits)
@@ -767,7 +769,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The length the screen works with: Auto's number from the quote (the last good one stays while a new one is on its way), else the chosen length. */
     val effectiveMinutes: Double get() = com.videomk.app.core.AutoLength.minutes(autoOn, quoteView.result, options.minutes)
     /** The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen. */
-    val effectiveOptions: CreateOptions get() = com.videomk.app.core.AutoLength.forRequest(options, autoOn, effectiveMinutes)
+    val effectiveOptions: CreateOptions get() = com.videomk.app.core.AutoLength.forRequest(options, autoOn, effectiveMinutes).let { if (docRefs.isEmpty()) it else it.copy(documents = docRefs) }
     /** The person picked "Auto" in the Length menu. */
     fun setAutoLength() { lengthPick = true; touched = true; touchTemplate("length") }
     /** The token of the price the person is looking at; null while that price is being refreshed, after a failure, or without a quote (Create then simply charges the price at that moment). */
@@ -778,7 +780,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun quoteInputs(): com.videomk.app.core.QuoteInputs? {
         if (!caps.quote || quoteApi == null || deckState.attached) return null
         if (templateBlock is com.videomk.app.core.TemplateRules.Block.Slot) return null   // a template still missing its recording or photos asks nothing yet ("Nothing is charged until then")
-        val o = com.videomk.app.core.OptionsRules.forRequest(options, caps, attached, ownMediaOnly, videoCount > 0, soundOfVideos)
+        val o = com.videomk.app.core.OptionsRules.forRequest(options.copy(documents = docRefs), caps, attached, ownMediaOnly, videoCount > 0, soundOfVideos)
         val readyIds = if (deck.ready != null) emptyList() else clipper.readyIds
         val pending = clips.filter { it.phase !is ClipPhase.Failed && !(it.ready && it.serverId != null && it.serverId in readyIds) }
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
@@ -789,7 +791,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             pendingVideoSeconds = pending.map { it.durationMs?.let { d -> d / 1000.0 } }, usedSeconds = caps.videoUpload?.usedSeconds ?: com.videomk.app.core.VideoRules.USED_SECONDS,
             pendingWholeSeconds = wholePending.map { it.durationMs?.let { d -> d / 1000.0 } },
         )
-        return if (autoOn) base.copy(auto = true, prompt = Brief.normalized(text)) else base
+        return if (autoOn) base.copy(auto = true, prompt = Brief.normalized(text)) else if (docRefs.isNotEmpty()) base.copy(prompt = Brief.normalized(text)) else base   // R408: the words steer the mode of the attached text, so they ride with it
     }
 
     /** "Try again" on the line that says the price could not be had. */
@@ -1032,6 +1034,16 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun setTighten(on: Boolean) { setV2(options.v2.copy(tighten = on)) }
     fun setSoften(on: Boolean) { setV2(options.v2.copy(soften = on)) }
 
+    // ---- R341: Motion Calm / Dynamic (docs/DYNAMIC_MOTION_BUILD_R341.md section 4). Only where `capabilities.motion_style.available`; the phone's reduced-motion setting keeps the row on Calm.
+    val motionShown: Boolean get() = com.videomk.app.core.V2Rules.motionShown(caps.v2)
+    /** The phone asks for reduced motion (Settings animator scale 0): the row shows Calm with one line of why, and a Dynamic choice goes out as `reduced_motion: true`. */
+    var reducedMotion by mutableStateOf(false)
+        private set
+    fun syncReducedMotion(reduced: Boolean) { reducedMotion = reduced; com.videomk.app.core.DeviceMotion.reduced = reduced }
+    fun setMotion(dynamic: Boolean) { setV2(options.v2.copy(motionDynamic = dynamic)) }
+    /** 400 `cap.motion.unavailable`: the server's switch went off since the capabilities were read: the row goes (the next capabilities read brings it back if it is on again). */
+    private fun withdrawMotion() { caps = caps.copy(v2 = caps.v2.copy(motion = null)); options = options.copy(v2 = options.v2.copy(motionDynamic = false)) }
+
     // ---- Templates (docs/TEMPLATES_R387.md; core/Templates.kt): the gallery is drawn from `capabilities.templates`, a template's values become the Create state (SOFT), what the person changes afterwards is HARD
 
     /** The server lists templates (knob on, at least one usable item). The screen also needs the Create v2 sheet ("Change this" opens it). */
@@ -1181,6 +1193,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         c.videoUpload?.takeIf { it.wholeFile }?.let { wholeController?.setLimits(it.whole) }
         com.videomk.app.core.PhotoLimits.follow(c.maxPhotos, c.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         caps = c; capsLoaded = true
+        com.videomk.app.core.Brief.maxLength = c.promptMaxChars   // R407: the server's one prompt limit
         if (fresh && c.fromServer) { freshCaps++; container?.aiConsent?.adoptIfUnknown(c.aiConsent); container?.consents?.adoptIfUnknown(c.consents) }   // R269: the consent status rides along with the options: no extra call at start
         if (c.fromServer && capsPhase != CapsPhase.Ready) capsPhase = CapsPhase.Ready   // any caller that got a server answer (Library, Media, Create) settles the line
         if (optionsState.template != null && c.fromServer && c.templates?.find(optionsState.template!!.id) == null) removeTemplate(keepText = true)   // the server withdrew it (knob off, id gone): back to a plain Create
@@ -1190,9 +1203,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Anything entered that Cancel should ask about. */
-    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty() || wholeItems.isNotEmpty()
+    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || docState.attached || clips.isNotEmpty() || wholeItems.isNotEmpty()
 
-    fun discardDraft() { handedFrom = null; epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; confirm = null; short = null; reviewToken = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
+    fun discardDraft() { handedFrom = null; epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); removeDoc(); clipper.discard(); discardWhole(); notice = null; confirm = null; short = null; reviewToken = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
     /** Discarding the draft: every whole video of it stops uploading and a transient copy on the server goes. */
     private fun discardWhole() { for (id in draftWhole.toList()) wholeController?.queue?.remove(id); draftWhole.clear(); wholeHidden.clear(); wholeIdentities.reset(); refreshWhole() }
@@ -1291,7 +1304,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             when (r) {
                 is SubmitOutcome.Accepted -> { fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
                 // every other end restores the form exactly as it was: the prompt, the photos and the options are untouched
-                is SubmitOutcome.Stopped -> if (r.error is ApiError.Template) { fire(E.SendFailed); templateRefused(r.error.code, r.error.text) } else if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged() } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
+                is SubmitOutcome.Stopped -> if (r.error is ApiError.Template) { fire(E.SendFailed); templateRefused(r.error.code, r.error.text) } else if (r.error is ApiError.MotionUnavailable) { fire(E.SendFailed); withdrawMotion(); inlineError = r.error.message.ifBlank { ApiError.Server.message } } else if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged() } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
                 is SubmitOutcome.Offline -> { fire(E.SendFailed); sheetKind = CreateSheetKind.None; inlineError = r.message }
             }
         }
@@ -1351,6 +1364,106 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private val deckRoot = java.io.File(app.cacheDir, "deck").also { DeckJourney.cleanLeftovers(it) }   // an app start removes what a killed process left
     val deck = DeckJourney(viewModelScope, deckRoot, onState = { onDeckState(it) })
     private val attachment = DeckAttachment(deck, { totalPhotos }, { photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); cleanupIfIdle(); notice = null })
+
+    // ---- R407 / R408: the attached TEXT (a long paste turned into a file, a .txt/.md/.rtf/.docx, a PDF that reads as text): its own slot with the same journey as a presentation
+    // (upload, the server reads it, a status). It never replaces photos and never asks a question, except a PDF that reads as slides while photos are attached.
+    var docState by mutableStateOf<DeckState>(DeckState.Idle)
+        private set
+    private val docRoot = java.io.File(app.cacheDir, "doc").also { DeckJourney.cleanLeftovers(it) }
+    val docs = DeckJourney(viewModelScope, docRoot, onState = { onDocState(it) }, check = com.videomk.app.core.Docs::check)
+    /** What the person chose for the text (Script / Notes); Auto shows what the server decided in the quote. */
+    var docMode by mutableStateOf(com.videomk.app.core.DocMode.Auto)
+    /** The pasted text (kept in memory for the preview and the edit); null for a file the person chose. */
+    var pastedText by mutableStateOf<String?>(null)
+        private set
+    /** The first part of a plain text file, for the chip's preview (read on the phone; never uploaded for this). */
+    var docPreview by mutableStateOf<String?>(null)
+        private set
+    /** The person chose "use the text as the script" for a PDF the server read as slides. */
+    var docScript by mutableStateOf(false)
+        private set
+    /** A PDF read as slides while photos are attached: the one question. */
+    var mixedDoc by mutableStateOf(false)
+        private set
+    /** One quiet line about the text (pasted, replaced). */
+    var docHint by mutableStateOf<String?>(null)
+    val docReady: DeckState.Ready? get() = docState as? DeckState.Ready
+    /** The text that goes with this request (a deck-looking PDF only after the person said so). */
+    val activeDoc: DeckReady? get() = docReady?.info?.takeIf { it.kind == "document" || docScript }
+    val docBusy: Boolean get() = docState is DeckState.Copying || docState is DeckState.Uploading || docState is DeckState.Processing
+    /** The typed `documents` field of quote, review and Create. */
+    val docRefs: List<com.videomk.app.core.DocRef> get() = com.videomk.app.core.Docs.refs(activeDoc?.id, docMode)
+    private fun docTitle(): String? = activeDoc?.let { if (pastedText != null || docReady?.name == com.videomk.app.core.Docs.PASTED_NAME) Txt.s(R.string.deck_doc_pasted, "%,d".format(pastedText?.length ?: it.doc?.chars ?: 0)) else DeckOptions.title(docReady?.name) }
+    val docCaps: com.videomk.app.core.DocCaps? get() = if (caps.fromServer) caps.documents else null
+    val promptMax: Int get() = caps.promptMaxChars
+
+    /** A picked file (or the pasted text, as a file) goes through the document journey. Photos stay. */
+    fun addDoc(pick: DeckPick, pasted: String? = null): Boolean {
+        val c = docCaps ?: return false
+        dictation.stop()
+        pastedText = pasted; docPreview = null; docScript = false; mixedDoc = false
+        docs.start(pick, com.videomk.app.core.Docs.journeyCaps(c, caps.deck))
+        if (pasted == null && com.videomk.app.core.Docs.hasLocalPreview(pick.name)) viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val head = runCatching { pick.open()?.use { ins -> String(ins.readNBytes(4096), Charsets.UTF_8) } }.getOrNull()
+            if (docs.state.attached) docPreview = head
+        }
+        return true
+    }
+
+    /** A long paste: what the person typed stays, the pasted text becomes an attached `.txt` read by the server. */
+    fun attachPasted(text: String) {
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        docHint = if (docState.attached) Txt.s(R.string.deck_doc_replaced, Txt.s(R.string.deck_doc_pasted, "%,d".format(text.length))) else Txt.s(R.string.deck_doc_pasted_hint)
+        addDoc(DeckPick(com.videomk.app.core.Docs.PASTED_NAME, "text/plain", bytes.size.toLong()) { java.io.ByteArrayInputStream(bytes) }, pasted = text)
+    }
+
+    /** The field changed: a paste longer than the server's threshold becomes the attached text and the box keeps the person's own words. True when it was a paste. */
+    fun onTextEdited(new: String): Boolean {
+        val paste = com.videomk.app.core.Docs.pasteOf(text, new, caps.pasteToFileChars, docCaps != null)
+        if (paste == null) { text = new; return false }
+        text = paste.rest
+        attachPasted(paste.pasted)
+        return true
+    }
+
+    fun removeDoc() { docs.cancel(); pastedText = null; docPreview = null; docScript = false; mixedDoc = false; docHint = null }
+
+    /** A PDF the server read as slides moves to the presentation slot without a second upload. */
+    fun docToSlides() {
+        val r = docReady ?: return
+        if (r.info.slides <= 0) return
+        adoptAsDeck(r)
+    }
+
+    private fun adoptAsDeck(r: DeckState.Ready) {
+        deck.adopt(r.info.id, r.name, r.info)
+        removeDoc()
+        options = DeckOptions.landscape(options, caps); touched = true
+    }
+
+    /** The one question when a PDF reads as slides and photos are attached: the presentation, the photos, or the text as the script with the photos as pictures. */
+    fun resolveMixedDoc(choice: MixedDoc) {
+        mixedDoc = false
+        val r = docReady ?: return
+        when (choice) {
+            MixedDoc.Script -> docScript = true
+            MixedDoc.Media -> removeDoc()
+            MixedDoc.Deck -> { photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); cleanupIfIdle(); notice = null; adoptAsDeck(r) }
+        }
+    }
+    enum class MixedDoc { Script, Deck, Media }
+
+    private fun onDocState(s: DeckState) {
+        val before = docState
+        docState = s
+        val beforeId = (before as? DeckState.Ready)?.info?.id
+        val id = (s as? DeckState.Ready)?.info?.id
+        if (id != beforeId) { docMode = com.videomk.app.core.DocMode.Auto; docScript = false; mixedDoc = false }   // a different text starts with the defaults
+        if (s is DeckState.Ready && s.info.kind == "deck" && !docScript && before !is DeckState.Ready) {
+            // a PDF the server read as slides: with nothing attached it simply becomes the presentation (today's card); with photos attached the person is asked
+            if (attachedTotal == 0 && !deckState.attached) adoptAsDeck(s) else mixedDoc = true
+        }
+    }
 
     /** The real calls (or the debug fakes); the Create screen hands them over when it opens. */
     // ---- the person's own video clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md)
@@ -1478,7 +1591,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Removes every photo of the draft (the grid's "Remove all"). */
     fun removeAllPhotos() { photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); cleanupIfIdle() }
 
-    fun attachDeckApi(api: DeckApi?, uploader: DeckUploader?) = deck.attach(api, uploader)
+    fun attachDeckApi(api: DeckApi?, uploader: DeckUploader?) { deck.attach(api, uploader); docs.attach(api, uploader) }
 
     val deckVerticalWarning: Boolean get() = DeckOptions.verticalWarning(options, deckState.attached)
 
@@ -1532,7 +1645,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         photoQueue.close()   // the files stay; the journal brings the draft back
         quote.cancel()
         if (container?.clipper === clipper) { clipper.onState = {}; clipper.onDuplicate = {}; clipper.otherIdentities = { emptySet() }; clipper.defaultSound = { true } } else clipper.release()   // R253: the app's clip pipeline keeps going
-        deck.release()
+        deck.release(); docs.release()
         cache.endSession()
         dictation.release()
     }

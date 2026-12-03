@@ -47,7 +47,8 @@
   "media",
   "collections",
   "library",
-  "upload"
+  "upload",
+  "fix"
  ],
  "app-player": [
   "watch",

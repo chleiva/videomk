@@ -26,6 +26,10 @@ public enum APIError: Error, Equatable, Sendable {
     case consentRequired
     /// R252: Create said 409 `price_changed`: the price now (`credits`) is above the one shown. Nothing was charged and nothing started: the screen shows the new price and the next tap goes through.
     case priceChanged(credits: Int)
+    /// Templates (R387): the server refused the template of the request (400 with a `template_*` code): the sentence is the server's, in the app's language. A slot error keeps the template; any other drops it (`TemplateRules.clearsTemplate`).
+    case template(code: String, message: String)
+    /// R341: 400 `cap.motion.unavailable`: the server's Dynamic motion switch went off. The request is sent again without the motion field (Calm); the row goes when the capabilities are read again.
+    case motionUnavailable
 
     public var message: String {
         switch self {
@@ -41,6 +45,8 @@ public enum APIError: Error, Equatable, Sendable {
         case .firstVideoBudget: tr("first.err_budget")
         case .notFound: tr("first.err_gone")
         case .priceChanged: tr("create.confirm.recheck_failed")      // R340: never "The price is now N credits"
+        case .template(_, let m): m
+        case .motionUnavailable: tr("err.brief_invalid")
         case .consentRequired: tr("consent.err.required")
         case .network: tr("err.network")
         case .server: tr("err.server")
@@ -104,6 +110,11 @@ public struct APIClient: Sendable {
         let body = try JSONSerialization.data(withJSONObject: inputs.json)
         let segments = path.split(separator: "/").map(String.init)
         let (data, http) = try await perform("POST", segments.isEmpty ? ["videos", "quote"] : segments, body: body)
+        if http.statusCode == 400, Self.code(data) == "cap.motion.unavailable", inputs.motionDynamic || inputs.motionReduced {      // R341: the switch went off: ask again as Calm
+            var calm = inputs; calm.motionDynamic = false; calm.motionReduced = false
+            return try await quote(calm, path: path)
+        }
+        if http.statusCode == 400, let c = Self.code(data), TemplateRules.isError(c) { throw APIError.template(code: c, message: Self.message(data) ?? tr("err.brief_invalid")) }      // Templates (R387): one plain line, the price falls back as for any failed quote
         guard (200..<300).contains(http.statusCode), let result = QuoteResult(data: data) else { throw http.statusCode == 401 || http.statusCode == 403 ? APIError.unauthorized : APIError.server }
         return result
     }
@@ -141,11 +152,17 @@ public struct APIClient: Sendable {
     }
 
     /// The same request, with what the answer says about the look: `look` (what the video gets) and `note` (one sentence when the chosen look had to be adapted).
-    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = [], priceToken: String? = nil) async throws -> StartedVideo {
-        let fields = GenerateBody.fields(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets, priceToken: priceToken)
+    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = [], priceToken: String? = nil, documents: [DocRef] = []) async throws -> StartedVideo {
+        var fields = GenerateBody.fields(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets, priceToken: priceToken, documents: documents)
         guard JSONSerialization.isValidJSONObject(fields) else { throw APIError.invalid(tr("err.brief_invalid")) }      // R289: see `quote`
         let body = try JSONSerialization.data(withJSONObject: fields)
-        let (data, _) = try await send("POST", ["videos", "generate"], body: body)
+        let data: Data
+        do { (data, _) = try await send("POST", ["videos", "generate"], body: body) }
+        catch APIError.motionUnavailable where fields["motion_style"] != nil || fields["reduced_motion"] != nil {      // R341: the server's Dynamic switch went off: the same request as Calm (no motion field)
+            fields["motion_style"] = nil; fields["reduced_motion"] = nil
+            guard JSONSerialization.isValidJSONObject(fields) else { throw APIError.invalid(tr("err.brief_invalid")) }
+            (data, _) = try await send("POST", ["videos", "generate"], body: try JSONSerialization.data(withJSONObject: fields))
+        }
         guard let started = StartedVideo.decode(data) else { throw APIError.server }
         return started
     }
@@ -262,7 +279,9 @@ public struct APIClient: Sendable {
             throw APIError.invalid(Self.message(data) ?? tr("err.brief_invalid"))
         case 401, 403: throw APIError.unauthorized
         case 400:
+            if Self.code(data) == "cap.motion.unavailable" { throw APIError.motionUnavailable }
             if (try? JSONDecoder().decode(MessageResponse.self, from: data))?.status == "blocked" { throw APIError.blocked(Self.message(data) ?? tr("err.blocked")) }
+            if let c = Self.code(data), TemplateRules.isError(c) { throw APIError.template(code: c, message: Self.message(data) ?? tr("err.brief_invalid")) }
             if Self.code(data) == "too_many_video_clips" { throw APIError.tooManyVideos(max: ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["max"] as? Int) ?? VideoCap.max) }
             throw APIError.invalid(Self.message(data) ?? tr("err.brief_invalid"))
         case 409 where conflictIsEdit: throw APIError.conflict(Self.message(data) ?? tr("err.video_changed"))

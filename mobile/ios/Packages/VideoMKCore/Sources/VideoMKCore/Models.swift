@@ -78,6 +78,8 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let experimental: Bool
     /// R277: the one-time goodwill refund of this video (an offer, or refunded); nil with the switch off or from an older server. Set after decoding, so every initialiser stays as it was.
     public var experimentalRefund: VideoRefund? = nil
+    /// R406: the server says a word of this finished video can be fixed (`can_fix_word: true`, a saved plan): the menu entry "A word or name is wrong" is drawn only then. false from a server that does not say.
+    public var canFixWord = false
     /// What the card says this video is: its title, else the first words of the person's own request (the server never sends it empty for new videos). nil from an older server.
     public let titleOrPreview: String?
     /// false once a failed or cancelled video was refunded; nil from a server that does not say.
@@ -110,7 +112,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case videoID = "video_id", status, title, durationS = "duration_s", createdAt = "created_at"
-        case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look, experimental, experimentalRefund = "experimental_refund"
+        case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look, experimental, experimentalRefund = "experimental_refund", canFixWord = "can_fix_word"
         case titleOrPreview = "title_or_preview", charged, requestedMinutes = "requested_minutes", requestedAspect = "requested_aspect", resumable, failedStage = "failed_stage", resumesLeft = "resumes_left"
         case phase, skippedMedia = "skipped_media"
         case firstVideo = "first_video", retryKind = "retry_kind", userMessage = "user_message", gateFailed = "gate_failed"
@@ -150,6 +152,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         look = AppliedLook(json: try? c.decode(AnyJSON.self, forKey: .look))
         experimental = (try? c.decode(Bool.self, forKey: .experimental)) == true
         experimentalRefund = VideoRefund(json: try? c.decode(AnyJSON.self, forKey: .experimentalRefund))      // lenient: a malformed block is the same as none
+        canFixWord = (try? c.decode(Bool.self, forKey: .canFixWord)) == true
         // video recovery (all optional, each one read on its own: a wrong type in one never fails the video)
         titleOrPreview = (try? c.decode(String.self, forKey: .titleOrPreview)).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         charged = try? c.decode(Bool.self, forKey: .charged)
@@ -240,9 +243,11 @@ public struct CreateOptions: Sendable, Equatable, Codable {
     public var coldOpen: Bool?
     /// R363: what the Video settings sheet chose beyond the look tile (ingredients, sketch style, music off, cut-out, split layout). nil = nothing chosen = nothing sent; optional so a request queued before this existed still decodes.
     public var v2: V2Choice?
+    /// Templates (R387): the chosen template and what the PERSON changed after choosing it; nil = no template = nothing is added to any request. Optional so a request queued before this existed still decodes.
+    public var template: TemplateChoice?
 
-    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil, coldOpen: Bool? = nil, v2: V2Choice? = nil) {
-        self.v2 = v2; self.coldOpen = coldOpen; self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
+    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil, coldOpen: Bool? = nil, v2: V2Choice? = nil, template: TemplateChoice? = nil) {
+        self.template = template; self.v2 = v2; self.coldOpen = coldOpen; self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
     }
 }
 
@@ -317,9 +322,33 @@ public struct WalletInfo: Sendable, Equatable, Decodable {
     public func canAfford(_ credits: Int) -> Bool { unlimited || balance >= credits }
 }
 
+/// R407: the longest request text is ONE runtime number, `capabilities.prompt_max_chars` (2,000 to 50,000); the built-in 10,000 is only the fallback of an older server.
+/// `paste_to_file_chars` (default 5,000) is the paste length over which the text becomes an attached file.
+public enum PromptLimits {
+    public static let fallbackMax = 10_000
+    public static let fallbackPaste = 5_000
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var _max = fallbackMax
+    nonisolated(unsafe) private static var _paste = fallbackPaste
+    /// Tests: `PromptLimits.$override.withValue((max: 3_000, paste: 1_000)) { ... }` runs a block with other limits without touching the shared numbers (parallel-safe).
+    @TaskLocal public static var override: (max: Int, paste: Int)?
+    public static var max: Int { override?.max ?? lock.withLock { _max } }
+    public static var paste: Int { override?.paste ?? lock.withLock { _paste } }
+    /// An absent or unusable number is the fallback (never smaller than 2,000, never above 50,000; the paste threshold stays below the prompt limit).
+    public static func resolve(max m: Int?, paste p: Int?) -> (max: Int, paste: Int) {
+        let mx = m.map { Swift.min(50_000, Swift.max(2_000, $0)) } ?? fallbackMax
+        return (mx, Swift.min(p.map { Swift.max(1, $0) } ?? fallbackPaste, Swift.max(1, mx - 1)))
+    }
+    /// Follows the server's answer.
+    public static func follow(max m: Int?, paste p: Int?) {
+        let r = resolve(max: m, paste: p)
+        lock.withLock { _max = r.max; _paste = r.paste }
+    }
+}
+
 public enum Brief {
     public static let minLength = 10
-    public static let maxLength = 2000
+    public static var maxLength: Int { PromptLimits.max }
     /// Mirrors the server's whitespace collapse so the counter matches what is sent.
     public static func normalized(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     public static func isValid(_ text: String) -> Bool { (minLength...maxLength).contains(normalized(text).count) }

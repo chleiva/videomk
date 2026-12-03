@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R407 / R408: text documents as script or notes and the paste that becomes an attached text (docs/PROMPT_PASTE_ATTACH_R407.md). Same words as frontend/src/i18n/app-create.en.json (deck.doc.*). -->
+<resources>
+    <string name="deck_doc_reading">Reading your text…</string>
+    <string name="deck_doc_pasted">Pasted text, %1$s characters</string>
+    <string name="deck_doc_facts">%1$s words, about %2$s pages</string>
+    <string name="deck_doc_included">Document: %1$s pages, included</string>
+    <string name="deck_doc_cost">Document: %1$s pages, %2$s credits for the pages after the first 10</string>
+    <string name="deck_doc_mode_label">How should we use it?</string>
+    <string name="deck_doc_script">Use as script</string>
+    <string name="deck_doc_notes">Use as notes</string>
+    <string name="deck_doc_script_hint">We narrate it as written. Your photos are the pictures.</string>
+    <string name="deck_doc_notes_hint">We tell the story from it. Your photos are the pictures.</string>
+    <string name="deck_doc_as_slides">Use as slides</string>
+    <string name="deck_doc_preview">Preview</string>
+    <string name="deck_doc_hide">Hide</string>
+    <string name="deck_doc_edit">Edit</string>
+    <string name="deck_doc_save">Save changes</string>
+    <string name="deck_doc_edit_label">Edit the pasted text</string>
+    <string name="deck_doc_remove">Remove</string>
+    <string name="deck_doc_replaced">%1$s replaces the text you attached before.</string>
+    <string name="deck_doc_with_deck">A presentation is its own video: remove it first to add a text.</string>
+    <string name="deck_doc_pasted_hint">Your text was long, so we attached it. Write your own instruction in the box if you like.</string>
+    <string name="deck_doc_a11y_attached">%1$s attached as a text</string>
+    <string name="deck_doc_one_script">Use the text as the script and the photos as pictures</string>
+    <string name="deck_doc_err_too_large">This file is too large (limit 20 MB, 200 pages). Send a shorter part.</string>
+    <string name="deck_doc_err_no_text">This PDF is a picture of text, so we cannot read it yet. Export it with text from Word or Pages, or paste the words in the box.</string>
+    <string name="deck_doc_err_empty">We found no text in this file.</string>
+    <string name="deck_doc_err_encrypted">This file is protected with a password. Remove the password and add it again.</string>
+    <string name="deck_doc_err_macro">This file contains scripts, so we did not open it for your safety.</string>
+    <string name="deck_doc_err_unsafe">We couldn\'t accept this file because it looks unsafe.</string>
+    <string name="deck_doc_err_corrupt">We couldn\'t read this file. It may be damaged. Try saving it again as Word (.docx) or PDF.</string>
+    <string name="deck_doc_err_unsupported">We cannot open this type. Save it as Word (.docx) or PDF and try again.</string>
+</resources>

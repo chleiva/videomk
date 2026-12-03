@@ -65,9 +65,15 @@ public struct QuoteResult: Sendable, Equatable {
     public let minutes: Double?
     /// R283: the length the server picked for `target_minutes: "auto"` (and why); nil for a quote of a number of minutes.
     public let auto: AutoQuote?
+    /// Templates (R387): the server's notes about the template (`template.notes`) and its one suggestion (`template_suggestion`). nil when the answer has none.
+    public let template: TemplateRules.Answer?
+    public let templateSuggestion: TemplateRules.Suggestion?
+    /// R408: the server's reading of the attached document (role, mode, pages, credits); empty when none was sent.
+    public var documents: [QuoteDocument] = []
 
     public init(credits: Int, balance: Int? = nil, enough: Bool? = nil, unlimited: Bool = false, etaLowSeconds: Double? = nil, etaHighSeconds: Double? = nil, capacity: QuoteCapacity? = nil, limits: QuoteLimits? = nil,
-                allowed: Bool = true, issues: [QuoteIssue] = [], notReady: Int = 0, priceToken: String? = nil, creditScale: Int = 1, model: String? = nil, minutes: Double? = nil, auto: AutoQuote? = nil) {
+                allowed: Bool = true, issues: [QuoteIssue] = [], notReady: Int = 0, priceToken: String? = nil, creditScale: Int = 1, model: String? = nil, minutes: Double? = nil, auto: AutoQuote? = nil, template: TemplateRules.Answer? = nil, templateSuggestion: TemplateRules.Suggestion? = nil) {
+        self.template = template; self.templateSuggestion = templateSuggestion
         self.credits = credits; self.balance = balance; self.enough = enough; self.unlimited = unlimited; self.etaLowSeconds = etaLowSeconds; self.etaHighSeconds = etaHighSeconds; self.capacity = capacity; self.limits = limits
         self.allowed = allowed; self.issues = issues; self.notReady = notReady; self.priceToken = priceToken; self.creditScale = creditScale; self.model = model; self.minutes = minutes; self.auto = auto
     }
@@ -88,9 +94,12 @@ public struct QuoteResult: Sendable, Equatable {
         }
         let eta = o["eta_seconds"] as? [String: Any]
         let token = (o["price_token"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let docs = QuoteDocument.parse(o["documents"])
         self.init(credits: credits, balance: Quote.int(o["balance"]), enough: o["enough"] as? Bool, unlimited: (o["unlimited"] as? Bool) ?? false, etaLowSeconds: Quote.num(eta?["low"]), etaHighSeconds: Quote.num(eta?["high"]),
                   capacity: cap, limits: lim, allowed: (o["allowed"] as? Bool) ?? issues.isEmpty, issues: issues, notReady: (((o["attachments"] as? [String: Any])?["not_ready"]) as? [Any])?.count ?? 0,
-                  priceToken: token, creditScale: max(1, Quote.int(o["credit_scale"]) ?? 1), model: o["model"] as? String, minutes: Quote.num(o["minutes"]), auto: AutoQuote(json: o["auto"] as? [String: Any]))
+                  priceToken: token, creditScale: max(1, Quote.int(o["credit_scale"]) ?? 1), model: o["model"] as? String, minutes: Quote.num(o["minutes"]), auto: AutoQuote(json: o["auto"] as? [String: Any]),
+                  template: TemplateRules.answer(o["template"]), templateSuggestion: TemplateRules.suggestion(o["template_suggestion"]))
+        self.documents = docs
     }
 }
 
@@ -138,11 +147,23 @@ public struct QuoteInputs: Sendable, Equatable {
     /// R283: ask for the Auto length (`target_minutes: "auto"`); `prompt` is the request text, which can name a length ("a 2 minute video"). `minutes` is then only the fallback shown until the answer is in.
     public var auto = false
     public var prompt: String?
+    /// R408: the attached document as the typed `documents` field (the server resolves its role and mode and prices its pages; the words steer the mode, so the prompt is sent with it).
+    public var documents: [DocRef] = []
     /// R333: `cold_open: true` only when the toggle is on.
     public var coldOpen = false
     /// R364: the person's cut-out (`key`, `person`) and split layout (`split`): sent in the quote body and in `credits_for` so the price and its token bind to the choice. nil = not chosen.
     public var cutout: String?
     public var layout: String?
+    /// R378 / R388 / R392: "Polish my voice", "Trim pauses and fillers" and "Soften skin": `"on"` only when chosen (free: no price line, but the price token binds to the choice).
+    public var polish = false
+    public var tighten = false
+    public var soften = false
+    /// R341: `motion_style: "dynamic"` (or `reduced_motion: true` instead, on a phone that reduces motion): top-level, so the price token binds to the choice (the price does not change).
+    public var motionDynamic = false
+    public var motionReduced = false
+    /// Templates (R387): the template and the governed values as the options hold them; the body keeps the touched ones and adds `template`, so the quote expands exactly as Create will (same price token).
+    public var template: TemplateChoice?
+    public var templateFields: TemplateFields?
     public init(minutes: Double, resolution: String, style: String? = nil, libraryIDs: [String] = [], libraryChoices: [String: LibraryChoice] = [:], clipIDs: [String] = [], declaredPhotos: Int = 0, declaredVideos: [Double] = [], auto: Bool = false, prompt: String? = nil, coldOpen: Bool = false) {
         self.auto = auto; self.prompt = prompt; self.coldOpen = coldOpen
         self.minutes = minutes; self.resolution = resolution; self.style = style; self.libraryIDs = libraryIDs; self.libraryChoices = libraryChoices; self.clipIDs = clipIDs; self.declaredPhotos = declaredPhotos; self.declaredVideos = declaredVideos
@@ -150,14 +171,20 @@ public struct QuoteInputs: Sendable, Equatable {
 
     public var json: [String: Any] {
         var o: [String: Any] = ["target_minutes": auto ? "auto" : (minutes.isFinite ? minutes : CreateOptions.defaultMinutes), "resolution": resolution]
-        if auto, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(1500)) }
+        if auto || !documents.isEmpty, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(documents.isEmpty ? 1500 : 10_000)) }
+        if !documents.isEmpty { o["documents"] = documents.map(\.json) }
         if let style { o["style"] = style }
         if coldOpen { o["cold_open"] = true }
         if let cutout { o["cutout"] = cutout }
         if let layout { o["layout"] = layout }
+        if polish { o["voice_polish"] = "on" }
+        if polish && tighten { o["voice_polish_tighten"] = "on" }      // never without polish
+        if soften { o["soften"] = "on" }
+        if motionDynamic { o["motion_style"] = "dynamic" } else if motionReduced { o["reduced_motion"] = true }
         if !libraryIDs.isEmpty { o["library_media"] = LibraryMediaRequests.entries(libraryIDs, choices: libraryChoices) }
         if !clipIDs.isEmpty { o["video_assets"] = clipIDs }
         if declaredPhotos > 0 || !declaredVideos.isEmpty { o["declared"] = ["photos": declaredPhotos, "videos": declaredVideos.map { $0.isFinite ? ($0 * 10).rounded() / 10 : 0 }] as [String: Any] }
+        if let template { var f = templateFields ?? TemplateFields(); f.auto = auto; f.length = minutes; return TemplateRules.shape(o, template, fields: f) }
         return o
     }
 }
@@ -180,6 +207,12 @@ public enum QuoteRules {
                            libraryIDs: libraryIDs, libraryChoices: libraryChoices.filter { libraryIDs.contains($0.key) }, clipIDs: readyClipIDs,
                            declaredPhotos: phonePhotos, declaredVideos: pendingVideoSeconds.map { max(0, min($0 ?? Double(usedSeconds), Double(usedSeconds))) } + pendingWholeSeconds.map { max(0, $0 ?? Double(usedSeconds)) }, coldOpen: options.coldOpen == true)      // R315: a whole video still on its way is declared at its full length
         q.cutout = edit["cutout"] as? String; q.layout = edit["layout"] as? String
+        q.polish = edit["voice_polish"] != nil; q.tighten = edit["voice_polish_tighten"] != nil; q.soften = edit["soften"] != nil
+        q.motionDynamic = edit["motion_style"] != nil; q.motionReduced = edit["reduced_motion"] != nil
+        if let t = options.template {
+            q.template = t
+            q.templateFields = TemplateFields(options, hasMedia: !libraryIDs.isEmpty || !readyClipIDs.isEmpty || phonePhotos > 0 || !pendingVideoSeconds.isEmpty || !pendingWholeSeconds.isEmpty)
+        }
         return q
     }
 

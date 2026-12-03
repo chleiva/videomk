@@ -14,6 +14,7 @@ export interface TaskItem {
   status: Status;
   stage?: Stage;
   editable?: boolean;
+  can_fix_word?: boolean;   // R406: the server offers "A word or name is wrong" on this video (docs/FIX_A_WORD_R406.md)
   reject_reason?: string | null;
   eta_seconds?: number | null;
   created_at?: string | null;
@@ -183,6 +184,7 @@ export function normalizeItem(it: any): TaskItem | null {
     id, status, stage: status === "queued" || status === "running" ? stage : undefined,
     title: it?.title,
     editable: it?.editable === true,
+    ...(it?.can_fix_word === true ? { can_fix_word: true } : {}),   // R406: "A word or name is wrong" is offered (a finished video with a saved plan, recording-led or not)
     reject_reason: typeof it?.reject_reason === "string" ? it.reject_reason : null,
     download_url: s3ToHttps(it?.video_uri) || it?.download_url || null,
     eta_seconds: typeof it?.eta_seconds === "number" ? it.eta_seconds : null,

@@ -59,6 +59,8 @@ final class AppModel {
     private var heldProblems: [String: CreateProblem] = [:]
     /// R252: a held start the server refused with 409 `price_changed`: Create is still on screen and shows the new price in place.
     var heldPriceChanged: [String: Int] = [:]
+    /// Templates (R387): the server refused the template of a held start (400 `template_*`): the code and its sentence, read by Create.
+    var heldTemplate: [String: (code: String, message: String)] = [:]
     private var liveMaking: [String: MakingInfo] = [:]     // the freshest "making" of a video whose screen is open (the list answer may lag behind)
     private var lookNotes: [String: String] = [:]          // the server's one sentence when the chosen look had to be adapted (shown on Making)
     private var startedLooks: [String: AppliedLook] = [:]  // what the start answer said the video gets, until the video record says it itself
@@ -233,6 +235,15 @@ final class AppModel {
     func consentWasRefused() { aiConsent.serverRefused() }
 
     /// A fresh "Report this video" form for a video of this account. Fake-library runs (screenshots, UI tests) never reach the real backend.
+    /// R406: the sheet "A word or name is wrong" for a finished video (a fake server on fake runs).
+    func makeFixWord(videoID: String) -> FixWordModel {
+        var service: (any FixWordServing)? = api
+        #if DEBUG
+        if media?.isFake == true { service = FakeFixWordAPI(saved: [SavedSpelling(wrong: "Matías", right: "Mattia")]) }
+        #endif
+        return FixWordModel(videoID: videoID, api: service)
+    }
+
     func makeReport(videoID: String) -> ReportComposer {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         var feedbackAPI: (any FeedbackAPI)? = api
@@ -397,7 +408,7 @@ final class AppModel {
         await media?.wipe()      // another account must never see this one's cached photos or queued uploads
         createModel.stopCapsLoading()      // R218: the quiet tries of this account's options stop with the session
         CapsCache().clear()      // the saved Create options are per account too
-        createModel.deck.wipe()  // a presentation copy left in the temp folder
+        createModel.deck.wipe(); createModel.docs.wipe()  // a presentation copy left in the temp folder
         await createModel.whole?.wipe()      // R315: whole videos on their way for a Create of this account
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
@@ -582,8 +593,8 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil, replacing: String? = nil, waits: [MediaWait] = []) -> String {
-        let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], documents: [DocRef] = [], documentName: String? = nil, restore: RestoreSnapshot? = nil, replacing: String? = nil, waits: [MediaWait] = []) -> String {
+        let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief).isEmpty && !documents.isEmpty ? (documentName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
         if !libraryMedia.isEmpty { libraryIDs[p.id] = libraryMedia }
@@ -598,7 +609,7 @@ final class AppModel {
         if runner != nil {
             // R205: the request is saved on the phone at once (photos as files), then sent through the durable queue; the card is already on screen
             var job = QueuedCreate(id: p.id, owner: queueOwner.value, brief: Brief.normalized(brief), shownTitle: title, options: options, library: libraryMedia, choices: libraryChoices, intake: intake,
-                                   deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs, priceToken: priceToken)
+                                   deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs, priceToken: priceToken, documents: documents)
             if held { job.holdOnPriceChange = true }      // R340: the Create screen is open on this request: a 409 gives the new number back to its confirmation card
             if !waits.isEmpty { job.waits = waits }      // R315: whole phone videos of the request; generate is sent when every one of them is ready
             if photos.isEmpty { pending[0].state = .waiting }
@@ -871,11 +882,11 @@ final class AppModel {
             defer { refundBusy = false }
             do {
                 switch try await api.experimentalRefund(videoID: id) {
-                case .done(let credits, let at):
+                case .done(let credits, let at, let message):
                     let when = at ?? ISO8601DateFormatter().string(from: Date())
                     refundUsed = RefundUsed(at: when, credits: credits)
                     if let i = videos.firstIndex(where: { $0.id == id }) { videos[i].experimentalRefund = .refunded(credits: credits, at: when) }
-                    Haptics.play(.selection); say(tr("xref.done", credits))
+                    Haptics.play(.selection); say(message ?? tr("xref.done", credits))      // R412: the server's sentence (it names the features), else the plain one
                     await refresh()          // the server's own item and the credits that came back
                 case .refused(let message, _):
                     if let i = videos.firstIndex(where: { $0.id == id }) { videos[i].experimentalRefund = nil }      // not on offer any more: the row goes
@@ -995,6 +1006,7 @@ final class AppModel {
                 case .blocked: isKind = true
                 case .paused(_, let t): isKind = true; isPaused = true; retryAfter = t
                 case .consentRequired: aiConsent.serverRefused()      // R269: the server wants the consent: the phone asks at the next Create (the line says so)
+                case .template(let code, let m): heldTemplate[id] = (code, m)      // Templates (R387): the server refused the template of this request: Create is still on screen and says so
                 case .priceChanged: heldPriceChanged[id] = 1      // 409 price_changed (R340): Create is still on screen: it reviews again silently and shows the new number in its confirmation
                 case .firstVideoBudget: isKind = true; isPaused = true      // R196: today's first-video budget is spent: the calm "paused" sheet with the app's plain sentence
                 default: break
@@ -1229,6 +1241,15 @@ final class AppModel {
         // R252: `VMK_DEBUG_QUOTE=ok|eta|fit|plan|credits|fail|slow` switches the server quote on in the fake capabilities and scripts its answers; `VMK_DEBUG_LOOKS_MEDIA=1` is `looks_with_media: true`
         if env["VMK_DEBUG_QUOTE"] != nil { caps = caps.withQuote() }
         if env["VMK_DEBUG_LOOKS_MEDIA"] == "1" { caps = caps.withLooksWithMedia() }
+        #if DEBUG
+        // Templates (R387): `VMK_DEBUG_TEMPLATES_FILE=/path/templates_en.json` is a saved `capabilities.templates` answer (VideoMKUITests/Fixtures, made from the real catalog); it also lists Polish my voice (with Trim pauses
+        // and fillers) and Soften skin, as the QA server does. Without it the fake server has none of these and nothing about templates is drawn.
+        if let path = env["VMK_DEBUG_TEMPLATES_FILE"], let data = FileManager.default.contents(atPath: path), let json = try? JSONDecoder().decode(AnyJSON.self, from: data) {
+            caps.templates = TemplateParse.fromJSON(json)
+            caps.v2.polish = PolishCaps(available: true, tightenAvailable: true)
+            caps.v2.soften = SoftenCaps(available: true)
+        }
+        #endif
         // `VMK_DEBUG_CAPS=fail`: the capabilities request fails (offline, a 5xx): the state in which the Create pills fall back to 16:9 only (R207).
         if env["VMK_DEBUG_CAPS"] == "fail" { return FakeCreateAPI(capabilities: .failure(APIError.network), deck: script) }
         return FakeCreateAPI(capabilities: .success(caps), deck: script)

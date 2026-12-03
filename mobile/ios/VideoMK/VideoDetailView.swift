@@ -25,6 +25,8 @@ struct VideoDetailView: View {
     @State private var watcher: PlaybackWatcher?
     @State private var showFeedback = false
     @State private var showReport = false          // R269: "Report this video"
+    @State private var fixWord: FixWordModel?      // R406: "A word or name is wrong"
+    @State private var fixStarted = false          // a fix was confirmed: the new version is read again when the sheet closes
     @State private var showShare = false           // R349: the share sheet (Share link, Share video file, Download)
     @State private var wasMaking = false          // this screen watched the video being made: when it is ready it starts by itself (the reveal)
     @State private var firstReveal = false        // R196: the first video of the person is being revealed (full screen, sound, a gentle haptic); once
@@ -96,6 +98,12 @@ struct VideoDetailView: View {
                                                   refundBusy: model.refundBusy, onRefund: { if let v = model.video(videoID) { model.takeRefund(v) } }) }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.afterVideo)) }
         .sheet(isPresented: $showReport) { ReportSheet(composer: model.makeReport(videoID: videoID)) }
+        .sheet(item: $fixWord, onDismiss: {
+            guard fixStarted else { return }
+            fixStarted = false
+            watcher?.stop(); watcher = nil; player = nil; playbackURL = nil      // the fix makes a new version: read the list and the video again
+            Task { await model.refresh(); await loadPlayerIfReady() }
+        }) { m in FixWordSheet(model: m) }
         .sheet(isPresented: $showShare) {
             if let video {
                 ShareSheet(model: model.makeShareLink(videoID: videoID), title: video.displayTitle, playbackURL: playbackURL, owner: video.editable, linkAvailable: model.shareLinkAvailable, saveState: save,
@@ -220,6 +228,13 @@ struct VideoDetailView: View {
         }
     }
 
+    private func openFixWord(_ video: VideoItem) {
+        player?.pause()
+        let m = model.makeFixWord(videoID: video.id)
+        m.onStarted = { fixStarted = true }
+        fixWord = m
+    }
+
     private func quietIcons(_ video: VideoItem) -> some View {
         HStack(spacing: Theme.Space.s) {
             if let playbackURL {
@@ -231,6 +246,7 @@ struct VideoDetailView: View {
             Menu {
                 Button { dismiss(); model.createRequested = true } label: { Label(tr("create.new_video"), systemImage: "play") }.accessibilityIdentifier("makeAnother")
                 Button { showFeedback = true } label: { Label(tr("feedback.title"), systemImage: "bubble.left") }.accessibilityIdentifier("sendFeedbackLink")
+                if video.canFixWord { Button { openFixWord(video) } label: { Label(tr("fix.menu"), systemImage: "character.cursor.ibeam") }.accessibilityIdentifier("fixWordEntry") }      // R406: only when the server says this video has a plan to fix
                 Button { player?.pause(); showReport = true } label: { Label(tr("report.title"), systemImage: "flag") }.accessibilityIdentifier("reportVideo")
                 Button(role: .destructive) { player?.pause(); dismiss(); model.deleteVideo(video) } label: { Label(tr("common.delete"), systemImage: "trash") }.accessibilityIdentifier("deleteVideo")
             } label: { IconButtonFace(symbol: "ellipsis", size: 46) }
@@ -401,10 +417,10 @@ struct VideoInfoSheet: View {
                     .accessibilityLabel([look.byAuto ? tr("looks.chosen_for_you", title) : title, look.why, experimental.map { ExperimentalRules.label($0) }].compactMap { $0 }.joined(separator: ". "))
                 }
                 switch refund {
-                case .offer(let credits)?:
+                case .offer(let credits, let text)?:
                     VStack(alignment: .leading, spacing: Theme.Space.s) {
                         Text(tr("xref.title")).font(.role(.headline)).foregroundStyle(Theme.text)
-                        Text(tr("xref.body")).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        Text(text.body).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
                         Button { confirmRefund = true } label: { Text(tr("xref.action")).frame(maxWidth: .infinity) }
                             .buttonStyle(TonalButtonStyle()).disabled(refundBusy).accessibilityIdentifier("refundAction")
                     }
@@ -412,7 +428,7 @@ struct VideoInfoSheet: View {
                     .confirmationDialog(tr("xref.confirm_title", credits), isPresented: $confirmRefund, titleVisibility: .visible) {
                         Button(tr("xref.confirm")) { onRefund() }.accessibilityIdentifier("refundConfirm")
                         Button(tr("xref.keep"), role: .cancel) {}.accessibilityIdentifier("refundKeep")
-                    } message: { Text(tr("xref.confirm_body")) }
+                    } message: { Text(text.confirmBody) }
                 case .used(let at)?:
                     Text(tr("xref.used", ExperimentalRefundRules.date(at))).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("infoRefundUsed")
                 case nil: EmptyView()

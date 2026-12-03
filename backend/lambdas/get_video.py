@@ -203,9 +203,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             "download": download_flag,
             **({"look": _plain(item["look"])} if isinstance(item.get("look"), dict) else {}),   # which look the video got, who chose it and why (docs/CREATE_API.md "Video look")
             **experimental.of_item(item),   # R275: `experimental: true` when the look this video got is marked experimental (absent otherwise); the app shows a small "Experimental" tag in the video's details
-            **experimental_refund.of_item(item),   # R277: `experimental_refund` {state: offer | refunded, credits, until | at} (only with the knob on, or once refunded); the app offers when the account has not used it either (capabilities.experimental.refund.used)
+            **experimental_refund.of_item(item, loc=loc),   # R277: `experimental_refund` {state: offer | refunded, credits, until | at} (only with the knob on, or once refunded); the app offers when the account has not used it either (capabilities.experimental.refund.used)
             **({"planner": item["planner"]} if item.get("planner") in ("v2", "v3", "v2-fallback", "deck") else {}),   # which planner made the video (docs/ENGINE_V3_SWITCH.md): v2, v3 or v2-fallback; absent on videos made before the stamp. The v3 stage ledger and the fallback reason stay on the item (v3_stages, v3_fallback_reason): never in this answer
             **({"own_media_only": True} if item.get("own_media_only") is True else {}),   # the video was made from the person's own photos and clips only, no stock pictures (docs/OWN_MEDIA_ONLY.md); absent = off
+            **({"can_fix_word": True} if item.get("plan_key") and status == "COMPLETE" else {}),   # R406: a finished video with a saved plan can have a word or name fixed (docs/FIX_A_WORD_R406.md): the app offers "A word or name is wrong"
             **({"treatment": "on"} if item.get("treatment") == "on" else {}),   # planner v3 wrote a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md); absent = off
             **making.prepare_view(item, loc),   # R192: skipped_media (library videos left out of this video: the app says "Made without 1 clip")
             **making.used_view(item, loc),   # R243: used {photos, clips, total}, left_out {count} and the server text left_out_line (only when some were not used), shown once, after the video

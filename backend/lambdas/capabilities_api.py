@@ -9,7 +9,7 @@ import logging
 import os
 import time
 
-from common import ai_consent, consents, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, music_choice, edit_fields, templates, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
+from common import ai_consent, consents, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, music_choice, motion_style, edit_fields, templates, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -157,6 +157,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         body[look_choice.CAP_FLAG_LOOKS_WITH_MEDIA] = bool(body["looks"].get(look_choice.CAP_FLAG_LOOKS_WITH_MEDIA))   # also at the top level, where the Android client (R245) reads it
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_LOOK_PICKER_FAILED")
+    body.update(motion_style.capabilities(loc))   # R341: `motion_style` {calm|dynamic, available} for the Create settings sheet (docs/DYNAMIC_MODE_TRENDS_R341.md)
     body.update(music_choice.capabilities(loc))   # R363: `music` {auto|off} and `voice` {chosen_for_you} for the Create settings sheet (docs/MUSIC_FLAG_R363.md)
     body.update(edit_fields.capabilities(loc))   # R364: `cutout` {key|person|off, experimental per option} and `layout` {auto|split}: typed top-level request fields for a recording (docs/EDIT_FIELDS_R364.md)
     try:   # R393: the template gallery of this stage, from the catalog (S3 copy per stage, bundled fallback); hidden (gated, off) templates are absent. A failure only leaves the gallery out

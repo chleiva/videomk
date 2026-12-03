@@ -132,6 +132,14 @@ export function settingRows(item: TplItem, t: T, aspectName: (id: string) => str
   if (s.captions !== undefined) row("captions", s.captions === true ? t("tpl.val.on") : t("tpl.val.off"));
   return rows;
 }
+/** R409: "Music: Off · Background: Black with neon drawings": what the template will use, in plain words (a sketch look names its board; any other look says it is chosen for the video). */
+export function soundLine(item: TplItem, t: T): string {
+  const s = item.settings;
+  const music = s.music === "off" ? t("tpl.val.off") : t("tpl.val.music_auto");
+  const board = s.look === "whiteboard" || (Array.isArray(s.ingredients) && s.ingredients.includes("sketch")) || s.sketch_style !== undefined;
+  const bg = board ? t(s.sketch_style === "neon" ? "tpl.bg.neon" : s.sketch_style === "night" ? "tpl.bg.night" : "tpl.bg.paper") : s.look === "real" ? t("tpl.bg.own") : t("tpl.bg.auto");
+  return t("tpl.sound_line", { music, bg });
+}
 /** The settings sheet section a "Change this" row opens. */
 export function sectionOf(field: string): "look" | "recording" | "size" | "sound" | "extras" {
   if (field === "cutout" || field === "layout" || field === "voice_polish") return "recording";

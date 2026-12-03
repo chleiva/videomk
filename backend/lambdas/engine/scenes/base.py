@@ -57,14 +57,21 @@ def heading(cv: Canvas, th: Theme, text: str, lt: float, y: float = 96, size: fl
     else:
         size = size * fr.type_scale
         for _ in range(20):
-            lines = cv.wrap(text, "semibold", size, wmax)
+            lines = cv.wrap(text, "semibold", size, wmax, break_words=False)
             if len(lines) <= 2 or size <= 40:
                 break
             size -= 4
         lines = lines[:2]
         while max(cv.measure(l, "semibold", size) for l in lines) > wmax and size > 28:   # one very long word (hyphenated terms) must still fit the frame
             size -= 4
+            lines = cv.wrap(text, "semibold", size, wmax, break_words=False)[:2]
+        if max(cv.measure(l, "semibold", size) for l in lines) > wmax:   # R408: still wider at the floor: the word is cut (engine/text_fit.py), never drawn past the frame
             lines = cv.wrap(text, "semibold", size, wmax)[:2]
+    lim = fr.W - x - 40.0   # the right edge the frame allows (the landscape heading has always been allowed to run past its 1400 column, up to here)
+    if fr.landscape and cv.measure(text, "semibold", size) > lim:   # R408: the landscape heading is one line: shrink to fit the frame, then wrap, never past the frame
+        while cv.measure(text, "semibold", size) > lim and size > 36:
+            size -= 2
+        lines = [text] if cv.measure(text, "semibold", size) <= lim else cv.wrap(text, "semibold", size, lim)[:2]
     for k, line in enumerate(lines):   # one smooth entrance, line by line at most (engine/headline_motion.py)
         hm.text(cv, x, y + k * size * 1.2, line, "semibold", size, th.text, lt, k, len(lines))
     yl = y + (len(lines) - 1) * size * 1.2

@@ -85,7 +85,7 @@ import java.io.File
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoDetailScreen(
-    app: AppViewModel, detail: VideoDetailViewModel, http: OkHttpClient, onBack: () -> Unit, onEdit: () -> Unit, onMakeAnother: () -> Unit = {}, onFeedback: () -> Unit = {}, onReport: () -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
+    app: AppViewModel, detail: VideoDetailViewModel, http: OkHttpClient, onBack: () -> Unit, onEdit: () -> Unit, onMakeAnother: () -> Unit = {}, onFeedback: () -> Unit = {}, onReport: () -> Unit = {}, onFixWord: (String) -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
     caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind) -> Unit = { _, _ -> }, onEditAndSend: ((String, com.videomk.app.core.RestoreSnapshot) -> Unit)? = null,
 ) {
     val state by app.state.collectAsState()
@@ -140,7 +140,7 @@ fun VideoDetailScreen(
                             // R196: a first video that is opened for the first time is revealed (full screen, sound, a gentle haptic); one suggested next video stands under Share
                             val reveal = remember(video.id, video.status) { FirstRun.shouldReveal(video, state.firstVideoIds, state.revealed) }
                             val second = FirstRun.secondChip(video, caps, state.firstVideoIds, state.secondStarted)
-                            PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, onReport = { detail.pause(); onReport() }, shareApi = shareApi, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
+                            PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, onReport = { detail.pause(); onReport() }, onFixWord = { detail.pause(); onFixWord(video.id) }, shareApi = shareApi, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
                                 reveal = reveal, onRevealed = { app.markRevealed(video.id) }, second = second, secondBusy = video.id in state.startingSecond, onSecond = { app.startSecond(video) { detail.pause(); onBack() } },
                                 refund = com.videomk.app.core.ExperimentalRefundRules.view(video.experimental, caps.experimentalLooks.refund, video.experimentalRefund, state.refundUsed), refundBusy = state.refundBusy, onRefund = { app.takeRefund(video) })
                         }
@@ -163,7 +163,7 @@ private fun captionOf(video: VideoItem): String? = listOfNotNull(video.durationS
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerSection(
-    video: VideoItem, detail: VideoDetailViewModel, playback: PlaybackState, http: OkHttpClient, onEdit: () -> Unit, onMakeAnother: () -> Unit, onFeedback: () -> Unit, onReport: () -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
+    video: VideoItem, detail: VideoDetailViewModel, playback: PlaybackState, http: OkHttpClient, onEdit: () -> Unit, onMakeAnother: () -> Unit, onFeedback: () -> Unit, onReport: () -> Unit = {}, onFixWord: () -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
     remixPrompt: String?, caps: com.videomk.app.core.Capabilities, onRemix: (String, RemixKind) -> Unit, onDelete: () -> Unit = {}, look: com.videomk.app.core.AppliedLook? = null, lookNote: String? = null,
     reveal: Boolean = false, onRevealed: () -> Unit = {}, second: FirstRun.Second? = null, secondBusy: Boolean = false, onSecond: () -> Unit = {},
     refund: com.videomk.app.core.RefundView? = null, refundBusy: Boolean = false, onRefund: () -> Unit = {},
@@ -256,6 +256,8 @@ private fun PlayerSection(
                 GlassIconButton(Sym.MoreHoriz, stringResource(R.string.action_more), { moreOpen = true }, Modifier.testTag("moreButton"))
                 // New video already lives on the end card and the tab bar: More holds what has no other place
                 VmkMenu(moreOpen, { moreOpen = false }) {
+                    // R406: only when the server says this finished video can have a word fixed (`can_fix_word`)
+                    if (com.videomk.app.core.FixWord.offered(video.canFixWord, video.status == VideoStatus.Complete)) VmkMenuItem(stringResource(R.string.fix_menu), Sym.Edit, Modifier.testTag("fixWordMenu")) { moreOpen = false; onFixWord() }
                     VmkMenuItem(stringResource(R.string.feedback_title), Sym.ChatBubbleOutline, Modifier.testTag("feedbackLink")) { moreOpen = false; onFeedback() }
                     VmkMenuItem(stringResource(R.string.report_title), Sym.Warning, Modifier.testTag("reportVideo")) { moreOpen = false; onReport() }   // R269: "Report this video" (docs/AI_CONSENT_AND_REPORT_2026-11-30.md)
                     VmkMenuItem(stringResource(R.string.video_delete), Sym.Delete, Modifier.testTag("deleteVideo"), danger = true) { moreOpen = false; onDelete() }
@@ -313,7 +315,7 @@ private fun PlayerSection(
         var refundAsk by rememberSaveable { mutableStateOf(false) }
         if (refundAsk && refund is com.videomk.app.core.RefundView.Offer) androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!refundBusy) refundAsk = false },
-            title = { Text(Txt.n(R.plurals.xref_confirm_title, refund.credits)) }, text = { Text(stringResource(R.string.xref_confirm_body)) },
+            title = { Text(Txt.n(R.plurals.xref_confirm_title, refund.credits)) }, text = { Text(refund.confirmBody, modifier = Modifier.testTag("refundConfirmBody")) },   // R412: the server's text
             confirmButton = { TextAction(stringResource(R.string.xref_confirm), { refundAsk = false; onRefund() }, Modifier.testTag("refundConfirm")) },
             dismissButton = { TextAction(stringResource(R.string.xref_keep), { refundAsk = false }, Modifier.testTag("refundKeep")) },
         )
@@ -354,7 +356,7 @@ private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<Stri
             when (refund) {
                 is com.videomk.app.core.RefundView.Offer -> Column(Modifier.semantics(mergeDescendants = true) { }.testTag("infoRefund"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
                     Text(stringResource(R.string.xref_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
-                    Text(stringResource(R.string.xref_body), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+                    Text(refund.body, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("refundBody"))   // R412: the server's text, never a Cartoon line of ours
                     TonalButton(stringResource(R.string.xref_action), { if (!refundBusy) onRefundAsk() }, Modifier.testTag("refundAction").alpha(if (refundBusy) 0.5f else 1f))
                 }
                 is com.videomk.app.core.RefundView.Used -> Text(stringResource(R.string.xref_used, com.videomk.app.core.ExperimentalRefundRules.date(refund.at)), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("infoRefundUsed"))

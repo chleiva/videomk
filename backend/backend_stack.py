@@ -384,7 +384,7 @@ class BackendStack(Stack):
         # characters that speak different languages in one video (docs/MULTILINGUAL_CONVERSATIONS_DESIGN_2026-11-27.md): stages.json "polyglot" or -c polyglot=1; off where nothing is set
         if str(self.node.try_get_context("polyglot") or ("1" if stage_cfg.get("polyglot") else "")).lower() in ("1", "true"):
             engine_env["POLYGLOT"] = "1"
-        for ctx_key, env_key in (("editDailyLimit", "EDIT_DAILY_LIMIT"), ("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID"), ("unsplashAppName", "UNSPLASH_APP_NAME"), ("httpUserAgent", "HTTP_USER_AGENT"), ("ttsVoice", "TTS_VOICE"), ("pollyEngine", "POLLY_ENGINE"), ("pollyRegion", "POLLY_REGION")):
+        for ctx_key, env_key in (("editDailyLimit", "EDIT_DAILY_LIMIT"), ("planModelId", "PLAN_MODEL_ID"), ("scriptEffort", "SCRIPT_EFFORT"), ("reviewModelId", "REVIEW_MODEL_ID"), ("unsplashAppName", "UNSPLASH_APP_NAME"), ("httpUserAgent", "HTTP_USER_AGENT"), ("ttsVoice", "TTS_VOICE"), ("pollyEngine", "POLLY_ENGINE"), ("pollyRegion", "POLLY_REGION")):
             if self.node.try_get_context(ctx_key):
                 engine_env[env_key] = str(self.node.try_get_context(ctx_key))
         v2 = EngineV2(
@@ -702,7 +702,7 @@ class BackendStack(Stack):
         # ----------------------------
         # The private photo library: storage, search and its routes (docs/MEDIA_LIBRARY.md). Needs the engine layer (Pillow, numpy).
         # ----------------------------
-        model_env = {env_key: str(self.node.try_get_context(ctx_key)) for ctx_key, env_key in (("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID")) if self.node.try_get_context(ctx_key)}
+        model_env = {env_key: str(self.node.try_get_context(ctx_key)) for ctx_key, env_key in (("planModelId", "PLAN_MODEL_ID"), ("scriptEffort", "SCRIPT_EFFORT"), ("reviewModelId", "REVIEW_MODEL_ID")) if self.node.try_get_context(ctx_key)}
         media = MediaLibrary(
             self, "MediaLibrary", extra_env=model_env, stage=stage, account=self.account, region=self.region, is_prod=is_prod, make_fn=make_fn, engine_layer=engine_layer, flags_table=flags_table,
             usage_table=usage_table, user_id_resource=user_id, cognito_auth=cognito_auth, launcher_fn=launcher_fn, assets_bucket_name=ASSETS_BUCKET,
@@ -732,6 +732,9 @@ class BackendStack(Stack):
         # settings (with the plans block below) and the launcher's names for the upload and understand steps. Rights: see plans_feature (read entitlements, the plans parameter, read the wallet, the signing key).
         for k, v in {**req_options.settings, **quote_env}.items():
             intake.brief_fn.add_environment(k, v)
+        if getattr(self, "deck", None) is not None:   # templates.stage_missing("decks") runs in the brief too: without the flag the slides template answered template_unknown there
+            from deck import enable_decks_flag
+            enable_decks_flag(intake.brief_fn)
         # R399: the runtime template catalog (common/templates.py reads s3://<stage catalog bucket>/templates/catalog.json, cached 60 s; `scripts/templates_publish.py` writes it). Capabilities, the launcher (Create and the
         # quote) and the request check (brief) import it. One variable and ONE read-only statement (templates/* only: no listing, no write) per function; no new resource. Without the catalog bucket
         # (`-c imageCatalog=1` off) nothing is added and the Lambdas serve the copy bundled in the code. TEMPLATES_PREVIEW_BASE is NOT set: the bucket is private (no CloudFront/S3 path serves previews yet).
@@ -749,6 +752,10 @@ class BackendStack(Stack):
         if media is not None:   # the check also reads what a library video shows (stored on the item: lines and summary), so the questions fit it
             media.table.grant_read_data(intake.brief_fn)
             intake.brief_fn.add_environment("MEDIA_TABLE", media.table.table_name)
+            # R406 ("Remember this spelling", common/my_spellings.py): the editor's apply function saves the person's own wrong -> right pair as one row of their partition (`sk = "vocab"`) of the library table, only when the
+            # toggle was on. One variable and one statement (Get, Put and Delete of a single item: no Query, no Scan) on the EXISTING function's role: no new resource (docs/FIX_A_WORD_R406.md).
+            v2.editor_apply_fn.add_environment("MEDIA_TABLE", media.table.table_name)
+            v2.editor_apply_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"], resources=[media.table.table_arn]))
         # The request check and the launcher know the looks of this stage (common/looks.py): the same switches as capabilities and the engine, so the check never claims
         # the product "cannot make cartoons" and a look wish that is adapted gets its note. Environment variables on existing functions only: no new resource.
         for ctx_key, env_key in (("vectorScenes", "VECTOR_SCENES"), ("bgAnimated", "BG_ANIMATED"), ("bgLoops", "BG_LOOPS"), ("whiteboard", "WHITEBOARD"), ("presenters", "PRESENTERS")):
@@ -829,7 +836,7 @@ class BackendStack(Stack):
                 type=apigw.JsonSchemaType.OBJECT,
                 # no "required": a prompt is required unless a deck is given, and the launcher decides (a deck needs no description). An empty list is invalid in JSON Schema draft 4.
                 properties={
-                    "prompt": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=10, max_length=2000),
+                    "prompt": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=10, max_length=50000),   # R407: the edge only keeps the hard ceiling (= common/prompt_limits.MAX_ALLOWED, a test checks it); the real limit is the server knob PROMPT_MAX_CHARS (default 10,000), enforced by the launcher
                     "deck": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),   # a prepared presentation (docs/DECK_TO_VIDEO.md); ownership and readiness: the launcher
                     "client_request_id": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=8, max_length=64),
                     "price_token": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, max_length=600),   # R248: the signed price the quote gave; checked by the launcher (common/pricing.py)
@@ -890,7 +897,7 @@ class BackendStack(Stack):
         edits_model = api.add_model(
             "EditRequestModel", content_type="application/json", model_name="EditRequest",
             schema=apigw.JsonSchema(
-                schema=apigw.JsonSchemaVersion.DRAFT4, type=apigw.JsonSchemaType.OBJECT, required=["base_rev"],
+                schema=apigw.JsonSchemaVersion.DRAFT4, type=apigw.JsonSchemaType.OBJECT,   # (R406: `base_rev` is no longer required HERE: the fix-a-word op may leave it out, a recording-led video has no editor screen to read it from; the handler still answers 400 "base_rev is required" for every other edit)
                 properties={
                     "base_rev": apigw.JsonSchema(type=apigw.JsonSchemaType.INTEGER, minimum=1),
                     "mode": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["preview", "final"]),

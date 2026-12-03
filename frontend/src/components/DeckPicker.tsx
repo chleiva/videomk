@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { Icon, Spinner, CostLine } from "./ui";
 import { acceptAttr, checkFile, deckReducer, fidelityNote, getDeck, pollDelayMs, pollExpired, problemFor, processDeck, requestSlot, uploadToSlot } from "../lib/deck";
-import type { DeckCaps, DeckState } from "../lib/deck";
+import type { DeckCaps, DeckReady, DeckState } from "../lib/deck";
 import { lengthLabel } from "../lib/create";
 import { useLocale } from "../lib/useLocale";
 
-export function useDeck(caps: DeckCaps | undefined) {
+export function useDeck(caps: DeckCaps | undefined, check: (f: File, caps: DeckCaps) => ReturnType<typeof checkFile> = checkFile) {
   const [state, dispatch] = useReducer(deckReducer, { k: "idle" } as DeckState);
   const file = useRef<File | null>(null);
   const run = useRef(0);                       // a new run (or a cancel) invalidates the older one's late answers
@@ -24,7 +24,7 @@ export function useDeck(caps: DeckCaps | undefined) {
       const r = await getDeck(id);
       if (run.current !== my) return;
       if (!r.ok) { dispatch({ t: "failed", code: r.code, message: r.message }); return; }
-      if (r.value.status === "ready") { dispatch({ t: "ready", info: { slides: r.value.slides, suggested_minutes: r.value.suggested_minutes, suggested_credits: r.value.suggested_credits, fidelity: r.value.fidelity } }); return; }
+      if (r.value.status === "ready") { dispatch({ t: "ready", info: { slides: r.value.slides, suggested_minutes: r.value.suggested_minutes, suggested_credits: r.value.suggested_credits, fidelity: r.value.fidelity, kind: r.value.kind, doc: r.value.doc } }); return; }
       if (r.value.status === "failed") { dispatch({ t: "failed", code: r.value.code, message: r.value.message }); return; }
     }
   }, []);
@@ -33,7 +33,7 @@ export function useDeck(caps: DeckCaps | undefined) {
     if (!caps) return;
     stop();
     const my = run.current;
-    const c = checkFile(f, caps);
+    const c = check(f, caps);
     if (!c.ok) { file.current = null; dispatch({ t: "rejected", code: c.problem, name: f.name }); return; }
     file.current = f;
     dispatch({ t: "pick", name: f.name, format: c.format });
@@ -55,8 +55,10 @@ export function useDeck(caps: DeckCaps | undefined) {
   const keepWaiting = useCallback((id: string) => { const my = ++run.current; const now = Date.now(); dispatch({ t: "resume", now }); poll(id, my, now); }, [poll]);
   /** Try again: with the file still in memory the whole journey restarts; without it, the person chooses again. */
   const retry = useCallback(() => { const f = file.current; if (f) begin(f); else dispatch({ t: "reset" }); }, [begin]);
+  /** R408: take a prepared file (already uploaded and read) into this slot without a second upload. */
+  const adopt = useCallback((id: string, name: string, info: DeckReady) => { stop(); file.current = null; dispatch({ t: "adopt", id, name, info }); }, [stop]);
   const reportError = useCallback((code: string, name?: string) => { stop(); file.current = null; dispatch({ t: "rejected", code, name }); }, [stop]);
-  return { state, begin, cancel, keepWaiting, retry, reportError };
+  return { state, begin, cancel, keepWaiting, retry, reportError, adopt };
 }
 
 export default function DeckPicker({ caps, deck }: { caps: DeckCaps; deck: ReturnType<typeof useDeck> }) {

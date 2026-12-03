@@ -106,6 +106,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     var seenCompletions by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(completions) }
     androidx.compose.runtime.LaunchedEffect(completions) { if (completions > seenCompletions) haptics.play(com.videomk.app.core.DesignTokens.Haptic.VideoReady); seenCompletions = completions }
     var feedbackFrom by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<FeedbackContext?>(null) }
+    var fixWordVideo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }      // R406: "A word or name is wrong": the video's id
     var reportVideo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }      // R269: "Report this video": the video's id
     var consentSettings by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }          // R269: the AI data use sheet opened from Settings
     // photos picked in My media and sent to Create stay selected until the video is sent or the draft is discarded: back from Create returns to the same selection
@@ -162,7 +163,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             val detail: VideoDetailViewModel = viewModel(entry, key = "video-$id", factory = viewModelFactory { initializer { VideoDetailViewModel(application, container.backend, id) { container.ratingPrompt.recordCompletion(it) } } })
             // "Make another" needs to know what this server can make (a Short, the other language, a 30-second cut): the same capabilities Create uses
             androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setRecovery(it.videoRecovery); app.setPurchases(it.plans.purchases) } } }
-            VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, shareApi = container.shareLinkApi, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
+            VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, onFixWord = { fixWordVideo = it }, shareApi = container.shareLinkApi, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
                 composer.startFresh(container.createPrefs?.load(email)); nav.navigate("create")
             }, caps = composer.caps, onRemix = { prompt, kind ->
                 composer.startFresh(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")
@@ -208,6 +209,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     // R280: Google Play plans, only reachable from the Credits row that the server's `purchases.google` switch shows
     if (plansOpen) app.state.value.purchases.takeIf { it.googleOn }?.let { p -> container.plansController(p.apiBase!!) { app.refreshWallet() } }?.let { PlansSheet(it, app.state.value.wallet?.plans?.plan?.id, onDismiss = { plansOpen = false }) }
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
+    fixWordVideo?.let { FixWordSheet(container.fixWordApi, it, onClose = { fixWordVideo = null }, onStarted = { app.noteEdited() }) }   // R406: the video is re-made by the usual edit path: the list and the page follow
     reportVideo?.let { ReportSheet(container.reportApi, it, onClose = { reportVideo = null }) }
     if (consentSettings) AiConsentSheet(container.aiConsent, settings = true, onClose = { consentSettings = false })
     AiConsentHost(container.aiConsent)      // R269: the first-use sheet, over whatever screen asked (Create, the mic, adding media)

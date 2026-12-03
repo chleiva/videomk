@@ -41,6 +41,12 @@ def dy(rise: float, size: float) -> float:
     return min(rise * size, HEADLINE_RISE_MAX_PX)
 
 
+def max_excursion(size: float) -> Tuple[float, float, float]:
+    """(scale, dx, dy) of the worst frame of the entrance for text of `size` design units: no scaling, no sideways slide, and at most `dy` DOWN from its place (the rise).
+    engine/text_fit.py reserves this around the text so no frame of the animation leaves the safe box."""
+    return 1.0, 0.0, min(HEADLINE_RISE * size, HEADLINE_RISE_MAX_PX)
+
+
 def text(cv: Canvas, x: float, y: float, s: str, weight: str, size: float, color, lt: float, line: int = 0, n_lines: int = 1, anchor: str = "la") -> None:
     """One whole line of a headline at its place in the entrance: faded in and risen by `enter`, moved at sub-pixel precision (no snapping to pixels)."""
     a, rise = enter(lt, line, n_lines)

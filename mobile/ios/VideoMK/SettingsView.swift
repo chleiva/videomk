@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var showConsent = false
     @State private var aboutTaps = 0                 // R363: seven taps on the version row flip the redesigned Create (the hidden developer setting)
     @State private var v2On = CreateV2App.isOn
+    @State private var devNotice: String?            // the visible confirmation of the hidden switch (a short banner, also spoken)
+    @State private var devNoticeTask: Task<Void, Never>?
     @AppStorage(BetterDictationPreference.key) private var betterOn = true
     @AppStorage(MobilePolicy.defaultsKey) private var mobilePolicy = MobilePolicy.waitForWifi.rawValue
 
@@ -128,6 +130,7 @@ struct SettingsView: View {
             .frame(maxWidth: 640).frame(maxWidth: .infinity)
         }
         .presentationBackground(Theme.background).presentationDragIndicator(.visible)
+        .overlay(alignment: .bottom) { devBanner }
         .sheet(isPresented: $showDelete) { DeleteAccountView() }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.settings)) }
         .sheet(isPresented: $showConsent) { AIConsentSheet(mode: .settings) { _ in showConsent = false } }
@@ -144,10 +147,32 @@ struct SettingsView: View {
     private func tapVersion() {
         let t = CreateV2Flag.tap(count: aboutTaps, current: v2On)
         aboutTaps = t.count
-        guard let on = t.flipTo else { return }
+        guard let on = t.flipTo else {
+            if t.count >= 4 { showDevNotice(tr("v2.dev_taps_left", CreateV2Flag.taps - t.count)) }      // the last three taps say how many are left
+            return
+        }
         CreateV2Flag.set(on); v2On = on; model.createModel.refreshV2()
         Haptics.play(.selection)
+        showDevNotice(tr(on ? "v2.dev_toast_on" : "v2.dev_toast_off"))
         UIAccessibility.post(notification: .announcement, argument: tr(on ? "v2.dev_on" : "v2.dev_off"))
+    }
+
+    private func showDevNotice(_ text: String) {
+        withAnimation(Theme.Motion.select) { devNotice = text }
+        devNoticeTask?.cancel()
+        devNoticeTask = Task { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { withAnimation(Theme.Motion.select) { devNotice = nil } } }
+    }
+
+    /// A short, visible confirmation of the seven-tap switch (it only used to be spoken).
+    @ViewBuilder private var devBanner: some View {
+        if let text = devNotice {
+            Text(text).font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.m)
+                .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radii.card, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radii.card, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1))
+                .padding(.horizontal, Theme.gutter).padding(.bottom, Theme.Space.xl)
+                .transition(.opacity).accessibilityIdentifier("devBanner")
+        }
     }
 
     /// R363: the Better dictation switch (it was on the Options sheet): on by default where the plan has it; a small line about Pro where it does not. Only with the redesigned Create (Options still has it otherwise).

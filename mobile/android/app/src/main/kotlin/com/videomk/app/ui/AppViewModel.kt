@@ -732,7 +732,7 @@ class AppViewModel(
                     is com.videomk.app.core.RefundResult.Done -> {
                         val at = r.at ?: java.time.Instant.now().toString()
                         update { s -> s.copy(refundUsed = com.videomk.app.core.RefundUsed(at, r.credits), videos = s.videos.map { if (it.id == video.id) it.copy(experimentalRefund = com.videomk.app.core.VideoRefund.Refunded(r.credits, at)) else it }) }
-                        undo.say(Txt.n(R.plurals.xref_done, r.credits))
+                        undo.say(r.message ?: Txt.n(R.plurals.xref_done, r.credits))   // R412: the server's sentence names what was used; the app's own line only without one
                         refreshWallet(); refresh()
                     }
                     is com.videomk.app.core.RefundResult.Refused -> {
@@ -862,7 +862,7 @@ class AppViewModel(
                 val e = result.error
                 if (e is ApiError.InsufficientCredits) refreshWallet()
                 if (e is ApiError.ConsentRequired) consent?.serverRefused()   // R269: the server wants the consent: the next Create asks (the line on Create says so)
-                if (id in held && (e is ApiError.ConsentRequired || e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget || e is ApiError.PriceChanged || e is ApiError.Template)) { dismissPending(id, keepWaits = true); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
+                if (id in held && (e is ApiError.ConsentRequired || e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget || e is ApiError.PriceChanged || e is ApiError.Template || e is ApiError.MotionUnavailable)) { dismissPending(id, keepWaits = true); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
                 else SubmitOutcome.Accepted
             }
         }

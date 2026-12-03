@@ -9,7 +9,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 
 
-def load_owned_video(event: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+def load_owned_video(event: Dict[str, Any], allow_recording: bool = False) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """-> (item, error_response). Auth, path match, ownership, and 'editable by the v2 engine' in one place."""
     path = (event or {}).get("pathParameters") or {}
     user_id, video_id = path.get("user_id"), path.get("video_id")
@@ -28,6 +28,6 @@ def load_owned_video(event: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], O
         return None, json_response(403, {"message": i18n.t("err.forbidden", loc)})
     if not item.get("plan_key"):
         return None, json_response(409, {"message": i18n.t("edit.not_editable", loc)})
-    if item.get("plan_kind") == "recording":   # R314: a recording-led video has no beats; the editor does not open it yet (the list also says `editable: false`)
+    if item.get("plan_kind") == "recording" and not allow_recording:   # (R406: only the fix-a-word op passes `allow_recording`: it edits TEXT of the plan, not scenes) R314: a recording-led video has no beats; the editor does not open it yet (the list also says `editable: false`)
         return None, json_response(409, {"code": "not_editable", "message": i18n.t("rec.not_editable", loc)})
     return item, None

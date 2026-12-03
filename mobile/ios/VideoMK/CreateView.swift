@@ -66,7 +66,7 @@ struct CreateView: View {
     private var wholeCount: Int { create.whole?.counted ?? 0 }
     private var capsule: CreateCapsule { create.capsule }
     private var locked: Bool { capsule.isLocked }
-    private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening, hasMedia: mediaAttached, price: price.credits) }
+    private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening, hasMedia: mediaAttached || create.docActive, price: price.credits) }      // R408: an attached text is enough, like media
     /// Photos or videos are attached (from the phone or from VideoMK): the words become optional.
     private var mediaAttached: Bool { totalPhotos > 0 || create.photos.loading > 0 || attachedTotal > 0 }
     private var attachItems: [AttachedItem] { board.items(create: create, library: model.composerLibrary) }
@@ -108,6 +108,7 @@ struct CreateView: View {
                             attachNotices
                             libraryHint
                             deckSection
+                            docSection
                             if locked { chosen.transition(.opacity) }
                             notice
                         }
@@ -122,6 +123,7 @@ struct CreateView: View {
                     fingerTask = Task { try? await Task.sleep(for: .milliseconds(900)); if !Task.isCancelled { fingerOnPage = false } }      // the page may still be gliding
                 })
                 .onChange(of: create.form.text) { old, new in
+                    create.textChanged(old: old, new: new)      // R407: a long paste becomes an attached text
                     guard follow.shouldScroll(textChanged: old != new, active: followActive) else { return }
                     Task { try? await Task.sleep(for: .milliseconds(30)); proxy.scrollTo("promptEnd", anchor: .bottom) }      // after the field has grown
                 }
@@ -134,6 +136,9 @@ struct CreateView: View {
                 .onChange(of: keyboardTopY) { _, y in      // R327: the keyboard came up: the whole sentence field is brought into the room above the bar
                     guard y != nil else { return }
                     Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation(reduceMotion ? nil : Theme.Motion.select) { proxy.scrollTo("prompt", anchor: .top) } }
+                }
+                .onChange(of: create.docs.state) { _, state in
+                    switch state { case .ready, .failed: withAnimation(reduceMotion ? nil : Theme.Motion.spring) { proxy.scrollTo("doc", anchor: .bottom) }; default: break }
                 }
                 .onChange(of: create.deck.state) { _, state in
                     // a result (ready or a problem) is brought fully into view: on a small phone its buttons start under the bottom bar
@@ -238,10 +243,16 @@ struct CreateView: View {
             Button(tr("deck.replace_deck.keep"), role: .cancel) {}
         } message: { Text(tr("deck.replace_deck.message")) }
         .onChange(of: create.deck.state, initial: true) { _, _ in create.syncDeck() }
+        .onChange(of: create.docs.state, initial: true) { _, _ in create.syncDocs() }
+        .alert(tr("deck.one_mixed"), isPresented: $create.mixedDoc) {      // R408: a PDF that reads as slides, together with photos: the one question, three answers
+            if create.docReady?.doc?.hasText == true { Button(tr("deck.doc.one_script")) { create.resolveMixedDoc(.script, clearPhotos: {}) } }
+            Button(tr("deck.one_use_deck")) { create.resolveMixedDoc(.deck, clearPhotos: { clearAttachedPhotos() }) }
+            Button(tr("deck.one_use_media")) { create.resolveMixedDoc(.media, clearPhotos: {}) }
+        }
         .sheet(isPresented: $create.showMore) {
             CreateOptionsSheet(create: create, ownMediaAttached: ownMediaAttached, attached: attached, videosAttached: videoCount > 0)
         }
-        .modifier(V2Hooks(create: create, attached: attached, ownMediaAttached: ownMediaAttached, env: V2Env(own: mediaAttached, video: videoCount > 0), duplicates: duplicatesTotal, showDuplicates: showDuplicates))
+        .modifier(V2Hooks(create: create, attached: attached, ownMediaAttached: ownMediaAttached, env: V2Env(own: mediaAttached, video: videoCount > 0, videos: videoCount, items: attachedTotal), duplicates: duplicatesTotal, showDuplicates: showDuplicates))
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
         .onChange(of: attached, initial: true) { _, a in create.syncLook(attached: a) }
@@ -490,7 +501,11 @@ struct CreateView: View {
     // R371: Files (photos, videos, presentations)
 
     /// Pictures, videos and, where the server offers them, the presentation types (pptx, pdf).
-    private var filesContentTypes: [UTType] { [.image, .movie] + (create.deckAvailable ? deckContentTypes(create.caps.deck) : []) }
+    private var filesContentTypes: [UTType] {
+        var types: [UTType] = [.image, .movie]
+        for t in (create.deckAvailable ? deckContentTypes(create.caps.deck) : []) + documentContentTypes(create.caps.documents) where !types.contains(t) { types.append(t) }      // R408: .txt .md .rtf .docx and text PDFs
+        return types
+    }
 
     private func openFiles() { focused = false; create.photos.clearNotice(); importerAny = true; showingImporter = true }
 
@@ -499,7 +514,7 @@ struct CreateView: View {
     /// Each picked file goes where its TYPE says (`AttachRoute.plan`, the same rules as web and Android). Never silent: every refusal is one plain line, shown and announced.
     private func filesPicked(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
-        let plan = AttachRoute.plan(urls, caps: create.deckAvailable ? create.caps.deck : nil, attached: attachedTotal + create.photos.loading, deckActive: create.deck.isActive,
+        let plan = AttachRoute.plan(urls, caps: create.deckAvailable ? create.caps.deck : nil, docs: create.caps.documents, attached: attachedTotal + create.photos.loading, deckActive: create.deck.isActive, docActive: create.docs.isActive,
                                     name: { $0.lastPathComponent }, mime: { UTType(filenameExtension: $0.pathExtension)?.preferredMIMEType })
         switch plan {
         case .media(let files): attachFiles(files)
@@ -507,10 +522,24 @@ struct CreateView: View {
         case .ask(let url, let media): mixedPick = MixedPick(deck: url, media: media)
         case .blockedByMedia: tell(tr("deck.one_needs_empty"))
         case .deckBlocksMedia: tell(tr("deck.one_media_with_deck"))
+        case .doc(let url, let media, let replaced):      // R408: a text: never a question; the photos of the same selection go in as usual
+            useDocument(url, replaced: replaced)
+            if !media.isEmpty { attachFiles(media) }
+        case .docBlockedByDeck(let media):
+            tell(tr("deck.doc.with_deck"))
+            if !media.isEmpty { attachFiles(media) }
         }
     }
 
     private func tell(_ line: String) { Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: line); create.photos.sayBriefly(line) }
+
+    /// A text from Files: its own journey; a second one replaces the first.
+    private func useDocument(_ url: URL, replaced: Bool) {
+        create.pickDocument(url); Haptics.play(.selection)
+        let name = DeckFileCheck.displayName(url.lastPathComponent)
+        UIAccessibility.post(notification: .announcement, argument: tr("deck.doc.a11y_attached", name))
+        if replaced { create.photos.sayBriefly(tr("deck.doc.replaced", name)) }
+    }
 
     /// A presentation from Files: the deck flow as before (`pickDeck`), a second one replaces the first.
     private func useDeck(_ url: URL, replaced: Bool) {
@@ -573,6 +602,11 @@ struct CreateView: View {
 
     @ViewBuilder private var deckSection: some View {
         if create.deck.isActive { DeckCard(create: create) { startDeckPick() }.id("deck") }
+    }
+
+    /// R408: the attached text. Not drawn while a PDF read as slides waits for its question or is being adopted as the presentation.
+    @ViewBuilder private var docSection: some View {
+        if create.docs.isActive, !(create.mixedDoc && create.docReady != nil), !(create.docReady?.kind == .deck && !create.docScript) { DocCard(create: create) { openFiles() }.id("doc") }
     }
 
     // three choices already made: platform, length, look. Values only, no key labels.
@@ -794,6 +828,7 @@ struct CreateView: View {
                 Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("duplicatesNote").transition(.opacity)
             }
             if level <= 3, showsSuggestionRow { suggestionRow }
+            TemplateDock(level: level, create: create, offeredLink: !locked && !form.hasDeck && !create.deck.isActive, uploading: attachBusy, onAdd: addForSlot, onChange: changeThis)      // Templates (R387): nothing is drawn unless the server lists them; the strip and what is missing stay at every level
             if level <= 1 { calmLine; estimateLine }
             statusLine(s)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -819,6 +854,18 @@ struct CreateView: View {
             if level <= 1 { costCaption(s) }
         }
     }
+
+    /// Photos or a clip are still being prepared or going up: no template is suggested meanwhile.
+    private var attachBusy: Bool { create.photos.loading > 0 || create.clips.entries.contains { switch $0.phase { case .ready, .failed: false; default: true } } }
+
+    /// A dashed slot tile ("A video of you talking"): the one attach control opens, a presentation through Files.
+    private func addForSlot(_ slot: TplSlot) {
+        focused = false; Haptics.play(.selection)
+        if slot.kind == "deck" { openFiles() } else { create.photos.clearNotice(); showingPhonePicker = true }
+    }
+
+    /// A "Change this" row of the template strip: the settings sheet opens at that setting's section.
+    private func changeThis(_ field: String) { create.settingsJump = TemplateRules.sectionOf(field); openSettings() }
 
     private func openSettings() {
         focused = false; Haptics.play(.selection)
@@ -1132,6 +1179,8 @@ struct CreateView: View {
             if s.kind == .tooShort || s.kind == .price { withAnimation { proxy.scrollTo("prompt", anchor: .top) }; focused = true }
             return
         }
+        // Templates (R387): a chosen template still missing its recording, photos or presentation, or holding an unreplaced [blank], asks nothing and charges nothing: its one line is already on screen
+        if let block = create.templateBlock { Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: TemplateWords.blockLine(block)); return }
         if waitingForClips { waitingForClips = false; Haptics.play(.selection); return }      // a second tap while it waits for the videos: not now after all
         // Only ready clips are sent: one that is not must never vanish from the video silently. Create waits (it goes by itself when they are ready) or asks, nothing is lost.
         // R315: the same holds while a picked video is still being handed over by the system. A WHOLE video that is still uploading does not hold the screen: it goes with the saved request, which
@@ -1165,14 +1214,14 @@ struct CreateView: View {
         // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
         let options = OptionsRules.forRequest(create.effectiveOptions, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
         let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), photoServerIDs: create.photos.items.map { create.photoQueue.readyID($0.id) }, priceToken: create.startToken, libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
-                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary), replacing: create.replacesPending, waits: waits)
+                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], documents: create.docRefs, documentName: create.docActive ? create.docTitleName : nil, restore: create.restoreSnapshot(library: model.composerLibrary), replacing: create.replacesPending, waits: waits)
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
             case .accepted, .handedOff:
                 model.releaseStart(id); dictation.clearIDs()      // those clips now belong to this video
                 create.started(); create.remember()
                 create.photos.clearAfterSend(); model.composerLibrary = []; create.clips.clearAfterSend(); create.libraryClips.clear(); create.whole?.clearAfterSend()
-                create.deck.consume(); create.form.clearDeck()
+                create.deck.consume(); create.form.clearDeck(); create.consumeDoc()
                 create.form.text = ""
                 dismiss()
             case .failed(let message):
@@ -1185,6 +1234,7 @@ struct CreateView: View {
                     return
                 }
                 model.abandonStart(id)
+                if let t = model.heldTemplate.removeValue(forKey: id) { create.templateFailed(code: t.code, text: t.message, showLine: false) }      // the server refused the template (the sentence below is its own); a choice that cannot be used is dropped
                 create.startFailed(message); Haptics.play(.warning)
                 UIAccessibility.post(notification: .announcement, argument: message)
             case .refused(let problem):
@@ -1215,7 +1265,7 @@ struct CreateView: View {
 
 /// R363: what the redesign adds around the screen, as one modifier (the screen's `body` is already as big as the compiler takes): the ONE Video settings sheet, what is attached told to the model, and the
 /// short "N duplicates skipped" line.
-struct V2Env: Equatable { var own: Bool; var video: Bool }
+struct V2Env: Equatable { var own: Bool; var video: Bool; var videos = 0; var items = 0 }
 private struct V2Hooks: ViewModifier {
     @Bindable var create: CreateModel
     let attached: LookRules.Attached
@@ -1229,7 +1279,8 @@ private struct V2Hooks: ViewModifier {
             .sheet(isPresented: $create.showSettings) {
                 VideoSettingsSheet(create: create, attached: attached, ownMediaAttached: ownMediaAttached)
             }
-            .onChange(of: env, initial: true) { _, e in create.v2Env = CreateModel.V2Env(ownAttached: e.own, video: e.video) }
+            .sheet(isPresented: $create.showTemplates) { TemplateGallerySheet(create: create) }
+            .onChange(of: env, initial: true) { _, e in create.v2Env = CreateModel.V2Env(ownAttached: e.own, video: e.video, videos: e.videos, items: e.items) }
             .onChange(of: duplicates) { old, new in showDuplicates(new > old) }
     }
 }

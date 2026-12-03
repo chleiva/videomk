@@ -18,6 +18,6 @@ RUN fc-cache -f
 RUN pip install --no-cache-dir awslambdaric==2.2.1 boto3 python-pptx defusedxml Pillow
 ENV HOME=/tmp LANG=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /var/task
-COPY deck_safe.py deck_extract.py deck_timing.py deck_fidelity.py deck_render.py app.py ./
+COPY deck_safe.py deck_extract.py doc_extract.py deck_timing.py deck_fidelity.py deck_render.py app.py ./
 ENTRYPOINT ["/usr/local/bin/python", "-m", "awslambdaric"]
 CMD ["app.handler"]

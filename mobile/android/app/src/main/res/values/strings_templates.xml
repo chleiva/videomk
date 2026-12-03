@@ -85,4 +85,11 @@
     <string name="v2_soften_title">Soften skin</string>
     <string name="v2_soften_hint">Gentle skin smoothing, natural look</string>
     <string name="v2_exp_row_desc">%1$s, %2$s. %3$s</string>
+    <string name="tpl_val_music_auto">Chosen for your video</string>
+    <string name="tpl_bg_neon">Black with neon drawings</string>
+    <string name="tpl_bg_night">Dark board</string>
+    <string name="tpl_bg_paper">White paper</string>
+    <string name="tpl_bg_own">Your own pictures</string>
+    <string name="tpl_bg_auto">Chosen for your video</string>
+    <string name="tpl_sound_line">Music: %1$s · Background: %2$s</string>
 </resources>

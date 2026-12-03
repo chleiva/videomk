@@ -57,13 +57,59 @@ def capabilities(loc: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> Di
             **({"cutouts": cuts, "cutout_note": i18n.t("cap.experimental.cutout_note", loc)} if cuts else {})}
 
 
+def features_of_item(item: Any, cfg: Optional[Dict[str, Any]] = None) -> List[str]:
+    """R412 (docs/EXPERIMENTAL_REFUND_AUDIT_R412.md): the experimental features this video REALLY used, read from its own record (never from a client). Ids, in this order:
+      * the look it got (`look.applied`, stamped by the planner) when that look is in `experimental_looks` -> the look id (`cartoon`);
+      * `cutout_person` / `cutout_key`: the person cut-out line was charged (`edit_cutout_mode`) in a mode the knob `experimental_cutouts` lists, and was not returned (`edit_scenes_refunded`);
+      * `dub`: a second voice was routed (`edit_route.dub`), the knob `dub_experimental` is on, and the voice line was not returned (`edit_dub_refunded`);
+      * `soften`: "Soften skin" was routed (`edit_route.soften`; always Experimental, `edit_fields.soften_capability`).
+    Empty when none. A read problem answers empty (nothing is offered)."""
+    try:
+        if not isinstance(item, dict):
+            return []
+        out: List[str] = []
+        lk = item.get("look")
+        applied = lk.get("applied") if isinstance(lk, dict) else None
+        if applied and applied in looks(cfg):
+            out.append(str(applied))
+        mode = item.get("edit_cutout_mode")
+        if mode and cutout_is(mode, cfg) and not item.get("edit_scenes_refunded"):
+            out.append(f"cutout_{mode}")
+        route = item.get("edit_route") if isinstance(item.get("edit_route"), dict) else {}
+        c = cfg if cfg is not None else plans.config()
+        if route.get("dub") and not item.get("edit_dub_refunded") and c.get("dub_experimental", plans.KNOBS["dub_experimental"][0]) is True:
+            out.append("dub")
+        if route.get("soften") is True:
+            out.append("soften")
+        return out
+    except Exception:   # noqa: BLE001 - information only
+        logger.exception("EXPERIMENTAL_FEATURES_READ_FAILED")
+        return []
+
+
+_NAME_KEYS = {"cutout_person": "cap.cutout.title", "cutout_key": "cap.cutout.title", "dub": "cap.dub.title", "soften": "cap.soften.title"}
+
+
+def feature_name(fid: str, loc: Optional[str]) -> str:
+    """The feature's name in the person's language, from the catalog the pickers already use ("Cartoon", "Person cut-out", "Second voice", "Soften skin")."""
+    return i18n.t(_NAME_KEYS.get(fid) or f"cap.pick.{fid}", loc)
+
+
+def names_text(features: List[str], loc: Optional[str]) -> str:
+    """"A", "A and B", "A, B and C" (Spanish "y"): the named features, no duplicates (key and person cut-out share one name)."""
+    names: List[str] = []
+    for f in features:
+        n = feature_name(f, loc)
+        if n not in names:
+            names.append(n)
+    if len(names) <= 1:
+        return "".join(names)
+    return ", ".join(names[:-1]) + " " + i18n.t("xref.and", loc) + " " + names[-1]
+
+
 def of_item(item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """`{"experimental": True}` when the look this video got is experimental now, else {} (the field is absent, never false)."""
-    lk = item.get("look") if isinstance(item, dict) else None
-    applied = lk.get("applied") if isinstance(lk, dict) else None
-    if applied and applied in looks(cfg):
-        return {"experimental": True}
-    return {"experimental": True} if isinstance(item, dict) and item.get("edit_cutout_mode") and cutout_is(item.get("edit_cutout_mode"), cfg) else {}   # R360: a video made with the person cut-out `person`
+    """`{"experimental": True}` when this video used an experimental feature (the look it got, the person cut-out, a second voice, Soften skin), else {} (the field is absent, never false)."""
+    return {"experimental": True} if features_of_item(item, cfg) else {}
 
 
 # ----------------------------------------------------------------------------- R278: Auto never picks an experimental look unless the request asks for it

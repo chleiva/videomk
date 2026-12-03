@@ -12,7 +12,7 @@
 """
 import bisect
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from common import timeline as TL
 
@@ -67,6 +67,38 @@ def _replace(beat: Dict[str, Any], old: str, new: Optional[str]) -> bool:
     return False
 
 
+def not_lost_by_twin(lost: List[str], plan: Dict[str, Any], clips: Optional[List[Dict[str, Any]]]) -> List[str]:
+    """R404: the clips `plan.clips_missing` reports that are NOT really lost: a clip whose other file of the same moment (`common/timeline.video_clusters`: two takes seconds apart that describe the same thing)
+    is shown. The timeline pass shows one moment once, so the second take may leave the plan on purpose; every other missing clip stays reported."""
+    if not lost:
+        return lost
+    try:
+        twins = TL.build([], clips or []).get("video_clusters") or []
+    except Exception:   # noqa: BLE001 - never a reason to fail a video: the plain list stays
+        return lost
+    shown = {i for b in plan.get("beats") or [] for i in item_ids(b)}
+    ok = {i for ids in twins for i in ids if any(o != i and o in shown for o in ids)}
+    return [i for i in lost if i not in ok]
+
+
+def _swap_clip(beat: Dict[str, Any], new: str, asset: Optional[Dict[str, Any]], fit_for: Optional[Callable[[Dict[str, Any]], Optional[str]]]) -> bool:
+    """The scene shows clip `new` instead of the clip it showed again (same scene type, its own fit and alt). Only a plain clip scene is changed."""
+    pr = _props(beat)
+    sc = beat.get("scene") or {}
+    if sc.get("type") != "clip" or not isinstance(pr.get("user_clip"), str) or asset is None:
+        return False
+    pr["user_clip"] = new
+    if fit_for:
+        f = fit_for(asset)
+        if f:
+            pr["fit"] = f
+    said = str(asset.get("summary") or "").strip().rstrip(".")
+    if said:
+        pr["alt"] = said[:70]
+    beat.pop("media", None)   # whatever was resolved for the old clip (the plan step resolves it again)
+    return True
+
+
 def _lis(ranks: List[int]) -> Set[int]:
     """The positions of a longest non-decreasing run of `ranks` (patience sorting with the predecessors kept), the earliest such run: deterministic."""
     tails: List[int] = []     # tails[k] = index of the last element of the best run of length k+1
@@ -86,17 +118,36 @@ def _lis(ranks: List[int]) -> Set[int]:
     return out
 
 
-def apply(plan: Dict[str, Any], photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+# the person asked for another order than the clock's: the scenes are then never moved (a picture is still shown once)
+_OWN_ORDER = re.compile(r"(not\s+(?:in\s+)?chronolog|non[- ]?chronolog|out of order|random order|reverse order|backwards|flashback|start(?:ing)? with the (?:best|latest|newest|end)|newest first|latest first|"
+                        r"no cronol[oó]gic|sin orden cronol|orden inverso|al rev[eé]s|al azar|empieza(?:s)? por el final|desde el final|m[aá]s reciente primero|"
+                        r"pas chronolog|ordre inverse|dans le d[eé]sordre|nicht chronolog|umgekehrte reihenfolge|non cronolog|ordine inverso|n[aã]o cronol|ordem inversa)", re.I)
+
+
+def asked_other_order(user_text: Any) -> bool:
+    return bool(_OWN_ORDER.search(str(user_text or "")))
+
+
+def apply(plan: Dict[str, Any], photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None, *, user_text: str = "",
+          fit_for: Optional[Callable[[Dict[str, Any]], Optional[str]]] = None) -> Dict[str, Any]:
     """Repairs `plan["beats"]` in place. -> {"groups", "clusters", "scenes", "repeat_swapped", "repeat_dropped", "repeat_kept", "span_swapped", "span_dropped", "span_kept", "reordered", "reorder_kept_narration", "chronological"}. Nothing is changed (all counts 0) when the plan has no pictures of the person's."""
     beats: List[Dict[str, Any]] = plan.get("beats") or []
     tl = TL.build(photos or [], clips or [])
     rep = {"groups": len(tl["groups"]), "clusters": len(tl["clusters"]), "scenes": sum(1 for b in beats if item_ids(b)), "repeat_swapped": 0, "repeat_dropped": 0, "repeat_kept": 0, "span_swapped": 0, "span_dropped": 0,
-           "span_kept": 0, "reordered": 0, "reorder_kept_narration": 0, "chronological": tl["dated_share"] >= TL.DATED_SHARE}
+           "span_kept": 0, "reordered": 0, "reorder_kept_narration": 0, "chronological": tl["dated_share"] >= TL.DATED_SHARE, "clip_swapped": 0, "clip_dropped": 0,
+           "video_clusters": len(tl.get("video_clusters") or [])}
+    own_order = asked_other_order(user_text)
+    if own_order:
+        rep["own_order"] = True
     if not rep["scenes"]:
         return rep
     by_id = {p["id"]: p for p in photos or []}
     order_ix = {i: n for n, i in enumerate(tl["order"])}
     cluster_of: Dict[str, int] = {i: n for n, ids in enumerate(tl["clusters"]) for i in ids}
+    vbase = len(tl["clusters"])
+    for n, ids in enumerate(tl.get("video_clusters") or []):   # two files of one moment (R404): shown once, like the shots of a burst; no alternates
+        for i in ids:
+            cluster_of.setdefault(i, vbase + n)
     alts_story = (story or {}).get("alternates") or {}
     alt_of: Dict[str, List[str]] = {}   # an item -> the other shots of its moment, the representative first
     rep_of: Dict[str, str] = {}         # an item of a moment with several shots -> the shot shown for it
@@ -161,13 +212,39 @@ def apply(plan: Dict[str, Any], photos: List[Dict[str, Any]], clips: Optional[Li
 
     # ------------------------------------------------------------------------------------------ 1. a picture once
     seen: Set[str] = set()
+    drop_beats: List[int] = []
+    remap: Dict[str, str] = {}
+    clip_asset = {a["id"]: a for a in clips or []}
+
+    def pick_clip(old: str, taken: Set[str]) -> Optional[str]:
+        """An unused clip (or moment of a long video) to show instead of a clip shown again: the one closest in time to it; None when every clip is shown or the clip has no time."""
+        here = tl["by_id"].get(old) or {}
+        if not here.get("at"):
+            return None
+        pool = [i for i in tl["order"] if i[:1] == "V" and i in clip_asset and key(i) not in taken and (tl["by_id"].get(i) or {}).get("at")]
+        pool.sort(key=lambda i: (abs((TL._dt(here["at"]) - TL._dt(tl["by_id"][i]["at"])).total_seconds()), order_ix[i]))
+        return pool[0] if pool else None
     for n, b in enumerate(beats):
         exempt = bool(b.get("callback") or _props(b).get("callback"))
-        prev_clips = set(i for i in item_ids(beats[n - 1]) if i[:1] == "V") if n else set()
+        before = next((x for x in reversed(beats[:n]) if item_ids(x)), None)   # the scene before that shows something (a text scene between a lead-in and its clip does not make the clip a repeat)
+        prev_clips = set(i for i in item_ids(before) if i[:1] == "V") if before else set()
         for i in list(item_ids(b)):
             k = key(i)
             if k in seen and not exempt and not (i[:1] == "V" and i in prev_clips):
                 if i[:1] == "V":   # a clip is not swapped for a photo (its beat, its sound and its look are made for the clip)
+                    if remap.get(i) in prev_clips:   # the second beat of a lead-in pair whose first beat was swapped: it follows the same clip
+                        _swap_clip(b, remap[i], clip_asset.get(remap[i]), fit_for)
+                        continue
+                    new_clip = pick_clip(i, used_keys() | seen)
+                    if new_clip and _swap_clip(b, new_clip, clip_asset.get(new_clip), fit_for):
+                        remap[i] = new_clip
+                        rep["clip_swapped"] += 1
+                        seen.add(key(new_clip))
+                        continue
+                    if b.get("silent") and not str(b.get("narration") or "").strip() and len(item_ids(b)) == 1:   # a silent beat that only shows the clip again: gone (never a narrated one)
+                        drop_beats.append(id(b))
+                        rep["clip_dropped"] += 1
+                        continue
                     rep["repeat_kept"] += 1
                     continue
                 taken = used_keys() | seen
@@ -181,6 +258,10 @@ def apply(plan: Dict[str, Any], photos: List[Dict[str, Any]], clips: Optional[Li
                     continue
                 rep["repeat_kept"] += 1
             seen.add(k)
+
+    if drop_beats:
+        gone = set(drop_beats)
+        beats[:] = [b for b in beats if id(b) not in gone]
 
     # ------------------------------------------------------------------------------------------ 2. a scene from one moment, or neighbouring ones
     for b in beats:
@@ -202,7 +283,7 @@ def apply(plan: Dict[str, Any], photos: List[Dict[str, Any]], clips: Optional[Li
                     rep["span_kept"] += 1
 
     # ------------------------------------------------------------------------------------------ 3. the scenes in time order
-    if rep["chronological"]:
+    if rep["chronological"] and not own_order:
         last = len(beats) - 1
         media = [n for n, b in enumerate(beats) if item_ids(b) and n not in (0, last) and not (b.get("callback") or _props(b).get("callback"))]   # the opening and the closing scene and a deliberate callback stay where they are
         rank = {}
@@ -238,4 +319,23 @@ def apply(plan: Dict[str, Any], photos: List[Dict[str, Any]], clips: Optional[Li
                             else:
                                 b.pop("chapter", None)
                     beats[:] = new_beats
+    # ------------------------------------------------------------------------------------------ 4. a lead-in and its clip stay together
+    chapters = {n: b.get("chapter") for n, b in enumerate(beats)}
+    moved = False
+    for j in range(len(beats)):
+        c = next((i for i in item_ids(beats[j]) if i[:1] == "V"), None)
+        if c is None or j < 2 or len(item_ids(beats[j])) != 1:
+            continue
+        k = j - 1
+        while k >= 0 and not item_ids(beats[k]):
+            k -= 1
+        if k >= 0 and k < j - 1 and item_ids(beats[k]) == [c]:   # the same clip, with only scenes without pictures between: the second scene goes right after the first
+            beats.insert(k + 1, beats.pop(j))
+            moved = True
+    if moved:
+        for n, b in enumerate(beats):
+            if chapters.get(n) is not None:
+                b["chapter"] = chapters[n]
+            else:
+                b.pop("chapter", None)
     return rep

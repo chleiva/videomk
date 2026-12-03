@@ -120,11 +120,11 @@ def segmented(tmp_path_factory, plain):
 def test_the_panel_shows_the_whole_source_frame_all_four_edges_and_the_board_gets_the_rest(plain):
     g = plain["tl"]["split"]["geo"]
     pn, bd = g["panel"], g["board"]
-    assert (pn["w"], pn["h"]) == (568, 1008) and bd["x"] == pn["x"] + pn["w"] + rs.GAP and bd["x"] + bd["w"] == 1920 - rs.MARGIN_X and bd["w"] == 1200
+    assert (pn["w"], pn["h"]) == (608, 1080) and bd["x"] == pn["x"] + pn["w"] + rs.SPLIT_GAP and bd["x"] + bd["w"] == 1920 - rs.BOARD_EDGE and bd["w"] == 1240
     for t in (2.0, 7.5):
         got = _gray(plain["final"], t, f"crop={pn['w']}:{pn['h']}:{pn['x']}:{pn['y']}")
         ref = _gray(CLIP, t, f"scale={pn['w']}:{pn['h']}:flags=lanczos")
-        inner = lambda a: a.reshape(pn["h"], pn["w"])[40:-40, 40:-40]   # noqa: E731 - inside the rounded corners
+        inner = lambda a: a.reshape(pn["h"], pn["w"])[40:-300, 40:-40]   # noqa: E731 - inside the frame edges and above the caption band (the captions overlay the lower third)
         assert float(np.abs(inner(got) - inner(ref)).mean()) < 8.0, t      # the same picture as the WHOLE source scaled: nothing is cropped
         g2, r2 = got.reshape(pn["h"], pn["w"]), ref.reshape(pn["h"], pn["w"])
         for name, sl in (("top", (slice(14, 34), slice(60, -60))), ("bottom", (slice(-34, -14), slice(60, -60))), ("left", (slice(60, -60), slice(14, 34))), ("right", (slice(60, -60), slice(-34, -14)))):

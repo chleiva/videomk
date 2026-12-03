@@ -37,7 +37,7 @@ describe("visibility: the gallery exists only where the server lists templates",
     expect(ITEMS.map((i) => i.id)).toEqual(CAT.templates.map((t) => t.id)); expect(ITEMS.slice(0, 6).map((i) => i.id)).toEqual(["lightboard", "family_trip", "slides", "explainer", "quick_tips", "promo"]);
     expect(get("lightboard").experimental).toBe(true); expect(get("slides").experimental).toBe(false);
     expect(get("lightboard").slots[0]).toMatchObject({ id: "video", kind: "video_own", required: true });
-    expect(get("lightboard").changeable).toEqual(["sketch_style", "cutout"]);
+    expect(get("lightboard").changeable).toEqual(["sketch_style", "cutout", "music"]);
   });
   it("enabled false, no items, no `templates` block, or garbage: not offered (undefined)", () => {
     expect(parseTemplates(undefined)).toBeUndefined(); expect(parseTemplates(null)).toBeUndefined(); expect(parseTemplates("x")).toBeUndefined();
@@ -83,7 +83,7 @@ describe("the chip and the rows", () => {
   });
   it("the detail's 'It sets' rows are plain words per setting, in both languages", () => {
     const rows = settingRows(get("lightboard"), en, (a) => (a === "16:9" ? "Landscape" : a));
-    expect(rows.map((r) => [r.label, r.value])).toEqual([["Look", "Sketchboard · Neon"], ["Layout", "You beside the board"], ["Cut me out", "Person"], ["Voice", "Your own, polished"], ["Shape", "Landscape"], ["Length", "your recording's length"], ["Music", "Auto"], ["Subtitles", "On"]]);
+    expect(rows.map((r) => [r.label, r.value])).toEqual([["Look", "Sketchboard · Neon"], ["Layout", "You beside the board"], ["Cut me out", "Person"], ["Voice", "Your own, polished"], ["Shape", "Landscape"], ["Length", "your recording's length"], ["Music", "Off"], ["Subtitles", "On"]]);
     expect(settingRows(get("lightboard"), es, (a) => a)[0]).toEqual({ field: "look", label: "Estilo", value: "Pizarra · Neón" });
     expect(settingRows(get("family_trip"), en, (a) => a).some((r) => r.field === "own_media_only")).toBe(true);
   });
@@ -116,7 +116,11 @@ describe("selection state: what choosing a template sets", () => {
 
 describe("scaffold insertion", () => {
   const sc = get("lightboard").scaffold;
-  it("placeholders are the [bracketed] words of the scaffold", () => { expect(placeholdersOf(sc)).toEqual(["[topic]", "[audience]"]); });
+  const BR = "I explain [topic] to [audience]. Draw.";   // the machinery still handles a bracketed scaffold (an older or custom catalog); the shipped catalog has none (R409)
+  it("R409: no shipped scaffold has a [placeholder], in either language, and none is long", () => {
+    for (const lang of ["en", "es"] as const) for (const t of CAT.templates) { expect(t.scaffold[lang]).not.toMatch(/[\[\]]/); expect(t.scaffold[lang].length).toBeLessThanOrEqual(160); expect(placeholdersOf(t.scaffold[lang])).toEqual([]); }
+  });
+  it("placeholders are the [bracketed] words of a scaffold", () => { expect(placeholdersOf(BR)).toEqual(["[topic]", "[audience]"]); });
   it("an EMPTY prompt gets the scaffold; typed text is never overwritten", () => {
     expect(scaffoldInsert("", sc, null)).toEqual({ text: sc, inserted: sc });
     expect(scaffoldInsert("   ", sc, null)).toEqual({ text: sc, inserted: sc });
@@ -130,15 +134,16 @@ describe("scaffold insertion", () => {
     expect(scaffoldRemove(sc, sc)).toBe(""); expect(scaffoldRemove(sc + "!", sc)).toBe(sc + "!"); expect(scaffoldRemove("hello", null)).toBe("hello");
   });
   it("the first blank is selected, Tab goes to the next, and none is left when all are replaced", () => {
-    const t = "I explain [topic] to [audience]. Draw."; 
-    expect(nextBlank(t, sc, 0)).toEqual({ start: 10, end: 17 });
-    expect(nextBlank(t, sc, 17)).toEqual({ start: 21, end: 31 });
-    expect(nextBlank(t, sc, 31)).toEqual({ start: 10, end: 17 });   // wraps (the page only follows it when it is after the cursor)
-    expect(nextBlank("I explain sleep to teens.", sc, 0)).toBeNull();
+    const t = BR;
+    expect(nextBlank(t, BR, 0)).toEqual({ start: 10, end: 17 });
+    expect(nextBlank(t, BR, 17)).toEqual({ start: 21, end: 31 });
+    expect(nextBlank(t, BR, 31)).toEqual({ start: 10, end: 17 });   // wraps (the page only follows it when it is after the cursor)
+    expect(nextBlank("I explain sleep to teens.", BR, 0)).toBeNull();
+    expect(nextBlank(sc, sc, 0)).toBeNull();   // the shipped scaffold has no blank at all
   });
   it("a bracket the person typed themselves is not a placeholder", () => {
-    expect(unreplaced("see [note] and [topic]", sc)).toBe("[topic]"); expect(unreplaced("see [note]", sc)).toBeNull();
-    expect(nextBlank("[note] only", sc, 0)).toBeNull();
+    expect(unreplaced("see [note] and [topic]", BR)).toBe("[topic]"); expect(unreplaced("see [note]", BR)).toBeNull();
+    expect(nextBlank("[note] only", BR, 0)).toBeNull();
   });
 });
 
@@ -166,11 +171,15 @@ describe("slot validation (inline, never a modal)", () => {
     expect(templateBlock(get("lightboard"), { ...none, videos: 1, total: 1 })).toBeNull();
   });
   it("an unreplaced [placeholder] of the scaffold blocks with 'Fill in [audience]'; replaced, it does not", () => {
-    const sc = get("explainer").scaffold;
-    const b = templateBlock(get("explainer"), { ...none, text: sc })!;
+    const it0 = { ...get("explainer"), scaffold: "Explain [topic] to [audience]." };   // a bracketed scaffold still blocks (older catalog); the shipped one never does
+    const b = templateBlock(it0, { ...none, text: it0.scaffold })!;
     expect(b).toEqual({ kind: "placeholder", token: "[topic]" }); expect(blockLine(b, en)).toBe("Fill in [topic], then create.");
-    expect(templateBlock(get("explainer"), { ...none, text: sc.replace("[topic]", "tides").replace("[audience]", "kids") })).toBeNull();
-    expect(templateBlock(get("explainer"), { ...none, text: sc.replace("[topic]", "tides") })).toEqual({ kind: "placeholder", token: "[audience]" });
+    expect(templateBlock(it0, { ...none, text: "Explain tides to kids." })).toBeNull();
+    expect(templateBlock(it0, { ...none, text: "Explain tides to [audience]." })).toEqual({ kind: "placeholder", token: "[audience]" });
+  });
+  it("R409: every shipped scaffold, untouched, is creatable once its attachments are there (no blank to fill)", () => {
+    const have = { photos: 20, videos: 1, total: 21, deck: true };
+    for (const it of ITEMS) expect(templateBlock(it, { ...have, text: it.scaffold }), it.id).toBeNull();
   });
   it("a missing slot comes before a placeholder; empty attach slots become tiles", () => {
     expect(templateBlock(get("lightboard"), { ...none, text: get("lightboard").scaffold })!.kind).toBe("slot");
@@ -193,8 +202,8 @@ describe("touched tracking and the payload", () => {
     expect(looks).toBeTruthy();
   });
   it("the template object lists only touched setting names the template has, sorted, once", () => {
-    expect(templateObject(lb, ["cutout", "cutout", "sketch_style", "bogus"])).toEqual({ id: "lightboard", version: 1, touched: ["cutout", "sketch_style"] });
-    expect(templateObject(lb, [])).toEqual({ id: "lightboard", version: 1, touched: [] });
+    expect(templateObject(lb, ["cutout", "cutout", "sketch_style", "bogus"])).toEqual({ id: "lightboard", version: 2, touched: ["cutout", "sketch_style"] });
+    expect(templateObject(lb, [])).toEqual({ id: "lightboard", version: 2, touched: [] });
   });
   // the fields the web builds for Talking head on black: buildOptions (aspect, captions, length ...), the typed extras and the media
   const caps0 = { ...FALLBACK_CAPS, looks: undefined };
@@ -207,7 +216,7 @@ describe("touched tracking and the payload", () => {
   });
   it("a touched setting is sent as an ordinary top-level field, and only that one", () => {
     const out = withTemplate(options, lb, ["cutout"]);
-    expect(out).toMatchObject({ cutout: "person", template: { id: "lightboard", version: 1, touched: ["cutout"] } });
+    expect(out).toMatchObject({ cutout: "person", template: { id: "lightboard", version: 2, touched: ["cutout"] } });
     for (const f of ["aspect", "captions", "target_minutes", "look", "ingredients", "sketch_style", "layout", "voice_polish"]) expect(out, f).not.toHaveProperty(f);
   });
   it("a touched value the person turned to the default (nothing sent) stays absent: the server then uses the plain default, not the template's", () => {
@@ -222,7 +231,7 @@ describe("touched tracking and the payload", () => {
   it("the quote carries the template and the touched fields only (same shape as Create and the check)", () => {
     const q = quoteBody({ minutes: 2, resolution: "1080p", auto: true, prompt: "hi", media: [], library: [], clips: ["c1"], declaredPhotos: 0, declaredVideos: [], cutout: "person", layout: "split", voice_polish: "on" });
     const out = withTemplate(q, lb, ["cutout"]) as any;
-    expect(out).toEqual({ resolution: "1080p", prompt: "hi", video_assets: ["c1"], cutout: "person", template: { id: "lightboard", version: 1, touched: ["cutout"] } });
+    expect(out).toEqual({ resolution: "1080p", prompt: "hi", video_assets: ["c1"], cutout: "person", template: { id: "lightboard", version: 2, touched: ["cutout"] } });
   });
   it("with no template the request is the very same object (flag off, or a template removed)", () => {
     const q = quoteBody({ minutes: 2, resolution: "1080p", media: ["a"], library: [], clips: [], declaredPhotos: 0, declaredVideos: [] });

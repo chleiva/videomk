@@ -14,14 +14,19 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from common import ask_effect, i18n, looks, safety
+from common import ask_effect, i18n, looks, prompt_limits, safety
 
 logger = logging.getLogger()
 
 Ask = Callable[[str, str], str]   # (system, user) -> text
 
+<<<<<<< HEAD
 MIN_PROMPT_CHARS, MAX_PROMPT_CHARS = 10, 2000
 MODEL_TIMEOUT_S = 6   # was 4: Haiku at medium effort (owner directive 2 Dec 2026) may think a little first; the brief Lambda still fits two attempts (2 x 6 s) plus the second opinion (5 s) in its 20 s
+=======
+MIN_PROMPT_CHARS, MAX_PROMPT_CHARS = 10, prompt_limits.DEFAULT_MAX_CHARS   # R407: MAX kept for old imports; clean_prompt reads the server knob
+MODEL_TIMEOUT_S = 4
+>>>>>>> origin/main
 CONFIRM_TIMEOUT_S = 5   # the second opinion is rare and runs on the bigger model: a little more room
 MAX_QUESTIONS, MIN_OPTIONS, MAX_OPTIONS = 1, 2, 5   # one question per turn
 MAX_TEXT_ANSWER, MAX_BRIEF_BYTES = 200, 2048
@@ -60,8 +65,8 @@ def clean_prompt(prompt: Any) -> str:
     prompt = " ".join(prompt.split())
     if len(prompt) < MIN_PROMPT_CHARS:
         raise Invalid(i18n.Localized("create.prompt_min", min=MIN_PROMPT_CHARS))
-    if len(prompt) > MAX_PROMPT_CHARS:
-        raise Invalid(i18n.Localized("create.prompt_max", max=MAX_PROMPT_CHARS))
+    if len(prompt) > prompt_limits.max_chars():
+        raise Invalid(i18n.Localized("create.prompt_max", max=prompt_limits.max_chars()))
     return prompt
 
 

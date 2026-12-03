@@ -128,7 +128,8 @@ private func utcCalendar(_ tz: String = "UTC") -> Calendar { var c = Calendar(id
         let counter = HitCounter()
         let d = SearchDebouncer(delay: .milliseconds(60))
         for q in ["b", "be", "bea", "beach"] { d.schedule { await counter.hit(q) } }
-        try await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<300 where await counter.hits.isEmpty { try await Task.sleep(for: .milliseconds(10)) }      // wait for the one job (a loaded machine can be slow); then give a wrong second job time to show
+        try await Task.sleep(for: .milliseconds(150))
         let h1 = await counter.hits
         #expect(h1 == ["beach"])
         d.schedule { await counter.hit("x") }; d.cancel()
@@ -544,8 +545,8 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
     }
 
     @Test func tooLongBeatsEverything() {
-        let st = s(String(repeating: "a ", count: 1100), balance: 0)
-        #expect(st.kind == .tooLong && st.message.hasSuffix("Please shorten it.") && st.message.contains("2,000") && !st.canSend)
+        let st = s(String(repeating: "a ", count: 5100), balance: 0)      // R407: the limit is the server's number, 10,000 until it says otherwise
+        #expect(st.kind == .tooLong && st.message.hasSuffix("Please shorten it.") && st.message.contains("10,000") && !st.canSend)
     }
 
     @Test func photoHintReplacesThePriceAndOffersTheLengthFix() {

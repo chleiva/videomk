@@ -265,7 +265,7 @@ def _clear_attempt(video_id: str, item: Dict[str, Any], charged: Any, credits: i
     if format_options.credits_multiplier(resolution) != 1:
         sets += ["resolution = :res", "credits_multiplier = :cm"]
         vals.update({":res": resolution, ":cm": format_options.credits_multiplier(resolution)})
-    removes = ["refunded"] + [a for a in STALE_ATTRS + COST_ATTRS if a in item]
+    removes = ["refunded"] + [a for a in ("exp_refund_at", "exp_refund_credits", "exp_refund_features") if a in item] + [a for a in STALE_ATTRS + COST_ATTRS if a in item]   # R412: a retry is a NEW charge; the goodwill mark belonged to the old one (the account record still blocks a second goodwill refund)
     for a in removes:
         names[f"#r_{a}"] = a
     expr = "SET " + ", ".join(sets) + (" REMOVE " + ", ".join(f"#r_{a}" for a in removes) if removes else "")

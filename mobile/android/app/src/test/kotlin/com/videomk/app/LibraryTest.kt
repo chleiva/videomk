@@ -75,7 +75,7 @@ class LibraryTest {
     @Test fun `brief validation mirrors the server`() {
         assertFalse(Brief.isValid("too short")); assertTrue(Brief.isValid("Why is the sky blue?"))
         assertFalse(Brief.isValid("   a    b    c   ")); assertEquals("a b c", Brief.normalized("  a \n b\t c "))
-        assertTrue(Brief.isValid("x".repeat(2000))); assertFalse(Brief.isValid("x".repeat(2001)))
+        assertTrue(Brief.isValid("x".repeat(Brief.MAX_LENGTH))); assertFalse(Brief.isValid("x".repeat(Brief.MAX_LENGTH + 1)))   // R407: the limit is the server knob (10,000 until the capabilities say otherwise)
     }
 
     @Test fun `status mapping covers the server's statuses`() {

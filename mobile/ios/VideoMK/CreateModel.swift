@@ -19,7 +19,18 @@ final class CreateModel {
         case paused(message: String?, retryAfter: Int?)
     }
 
-    var form = CreateForm()
+    var form = CreateForm() { didSet { trackTemplate(from: oldValue) } }
+    // Templates (R387, docs/TEMPLATES_R387.md): the gallery sheet, the server's one line about the template, a refusal, the suggestions turned down this session, and what "Remove template" puts back. See CreateModelTemplates.swift.
+    var showTemplates = false
+    /// "Change this" opens the settings sheet at this section (look, recording, size, sound, extras); the sheet reads it once.
+    var settingsJump: String?
+    var templateNote: String?
+    var templateError: String?
+    var templateDismissed: [String] = []
+    @ObservationIgnored var templatePrev: CreateForm?
+    @ObservationIgnored var templatePrevOwnMedia: Bool?
+    @ObservationIgnored var templateInserted: String?
+    @ObservationIgnored var templateApplying = false
     private(set) var caps = CreateCapabilities.fallback
     var stage: Stage = .form
     /// After the Create tap: the button becomes a live capsule ("Checking your request", then "Starting your video") and the form is locked.
@@ -48,7 +59,7 @@ final class CreateModel {
     var showLook = false
     var showCast = false           // the Characters sheet (a look with a cast)
     /// One line under the attachments when photos or a presentation sent the look back to Auto.
-    private(set) var lookNotice: String?
+    var lookNotice: String?
     /// "My holiday in Thailand" opens Add photos straight away, on My media when the library has photos.
     var autoOpenPhotos: AutoOpen?
     struct AutoOpen: Equatable { var library: Bool }
@@ -97,6 +108,19 @@ final class CreateModel {
     }
     /// "Add a presentation": the deck being uploaded and read. A video is made from a deck or from photos, never both.
     let deck: DeckJourney
+    /// R407 / R408: the attached TEXT of the video (a long paste turned into a file, a .txt/.md/.rtf/.docx, a PDF that reads as text): its own journey, the same server flow as a presentation.
+    let docs: DeckJourney
+    /// What the person chose for the text ("Use as script" / "Use as notes"); `.auto` shows the server's reading from the quote.
+    var docMode: DocMode = .auto
+    /// The pasted text itself (kept in memory for the preview and the edit); nil for a file the person chose.
+    var pastedText: String?
+    /// The first part of a plain text file, read on the phone for the preview.
+    var docPreview: String?
+    /// The person chose "Use the text as the script" for a PDF the server read as slides.
+    var docScript = false
+    /// A PDF read as slides while photos are attached: the one question (three answers).
+    var mixedDoc = false
+    @ObservationIgnored var docID = ""
     /// The person's own short video clips: picked, asked about their sound, uploaded and checked. Photos and clips share the strip.
     let clips: ClipsModel
     /// Videos of My media attached to the draft: once per video, which 5 seconds and whether to use the sound; the server prepares that cut (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6).
@@ -132,6 +156,7 @@ final class CreateModel {
         photoQueue.onCancelled = { id in BackgroundPhotoUploader.shared.cancel(key: "draft/\(id)") }
         photos.queue = photoQueue
         deck = DeckJourney(api: api as? any DeckServing, uploader: deckUploader ?? (fake ? FakeDeckUploader(Self.fakeScript) : DeckS3Uploader()), store: deckStore, timing: timing)
+        docs = DeckJourney(api: api as? any DeckServing, uploader: deckUploader ?? (fake ? FakeDeckUploader(Self.fakeScript) : DeckS3Uploader()), store: deckStore, timing: timing)
         wireDuplicateGuard()
     }
 
@@ -262,7 +287,7 @@ final class CreateModel {
             #if DEBUG
             if let m = ProcessInfo.processInfo.environment["VMK_DEBUG_DEFAULT_MINUTES"].flatMap(Double.init) { form.minutes = m }
             #endif
-        } else { form.normalize(caps) }
+        } else { withoutTouching { form.normalize(caps) } }
     }
 
     /// A fresh Create screen with the last used choices (the prompt and the photos are never remembered).
@@ -274,6 +299,7 @@ final class CreateModel {
         if prefill == nil, minutes == nil, platformChip == nil, language == nil, hasEdits { return }
         replacesPending = nil; restoredDictationIDs = []      // R287: a fresh start replaces nothing (a restore sets it again right after)
         form = CreateDefaults.load(userID: userID).form(caps); lookNotice = nil
+        templatePrev = nil; templatePrevOwnMedia = nil; templateInserted = nil; templateNote = nil; templateError = nil; showTemplates = false      // a fresh start has no template
         applyFirstRun()
         if let prefill { form.text = prefill }
         if let platformChip, let chip = PlatformChips.make(caps).first(where: { $0.id == platformChip && $0.supported }) { form.select(chip) }
@@ -287,7 +313,7 @@ final class CreateModel {
 
     func clearPhotos(library: inout [LibraryPhoto]) { photos.clear(); library = [] }
 
-    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || !clips.isEmpty || !(whole?.isEmpty ?? true) }
+    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || docs.isActive || !clips.isEmpty || !(whole?.isEmpty ?? true) }
 
     // MARK: whole phone videos (R315)
 
@@ -353,7 +379,7 @@ final class CreateModel {
 
     var deckComposer: DeckComposer {
         switch deck.state {
-        case .idle: .none
+        case .idle: docs.isWorking ? .working : .none      // R408: a text still being read holds Create like a presentation does
         case .uploading, .processing: .working
         case .failed: .problem
         case .ready: .ready
@@ -382,7 +408,9 @@ final class CreateModel {
 
     /// Photos or a presentation were attached or removed: a look that is not made from them goes back to Auto, with one line saying so.
     func syncLook(attached: LookRules.Attached) {
-        if let line = form.reconcileLook(caps, attached: attached) { lookNotice = line; UIAccessibility.post(notification: .announcement, argument: line) }
+        var reconciled: String?
+        withoutTouching { reconciled = form.reconcileLook(caps, attached: attached) }      // the app's own correction is not the person's choice (templates)
+        if let line = reconciled { lookNotice = line; UIAccessibility.post(notification: .announcement, argument: line) }
         else if !attached.any { lookNotice = nil }
     }
 
@@ -396,7 +424,7 @@ final class CreateModel {
     var effectiveMinutes: Double { AutoLength.minutes(on: autoOn, result: quoteView.result, fallback: form.minutes) }
     /// The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen.
     /// R363: with the redesign on, `v2` is the send-ready choice of the Video settings sheet (a hidden or default choice is nil, so the request is byte for byte today's).
-    var effectiveOptions: CreateOptions { var o = AutoLength.forRequest(form.options, on: autoOn, minutes: effectiveMinutes); o.v2 = sentV2; return o }
+    var effectiveOptions: CreateOptions { var o = AutoLength.forRequest(form.options, on: autoOn, minutes: effectiveMinutes); o.v2 = sentV2; o.template = activeTemplate; return o }
 
     // MARK: the Video settings sheet (R362 / R363, docs/CREATE_UX_R362.md)
 
@@ -406,20 +434,29 @@ final class CreateModel {
     /// The ONE Video settings sheet.
     var showSettings = false
     /// What is attached, as the screen sees it (set by the screen): the ingredient rules and the recording rows read it.
-    struct V2Env: Equatable { var ownAttached = false; var video = false }
+    struct V2Env: Equatable { var ownAttached = false; var video = false; var videos = 0; var items = 0 }
     var v2Env = V2Env()
+    /// R341: the phone's Reduce Motion setting (kept in step by `watchReducedMotion`): a chosen Dynamic is then sent as `reduced_motion: true` instead (the server makes a calm video).
+    var reducedMotion = UIAccessibility.isReduceMotionEnabled
+    @ObservationIgnored private var reducedMotionWatch: NSObjectProtocol?
+    func watchReducedMotion() {
+        guard reducedMotionWatch == nil else { return }
+        reducedMotionWatch = NotificationCenter.default.addObserver(forName: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reducedMotion = UIAccessibility.isReduceMotionEnabled; self?.askQuote(libraryIDs: []) }
+        }
+    }
 
     /// The tile that describes the chosen look (a mix shows as Mix whichever way it was reached).
     var tile: V2Rules.Tile { V2Rules.tileOf(form.lookChoice, form.v2, caps: caps.v2, ownAttached: v2Env.ownAttached) }
     /// What the next request carries from the sheet: hidden choices dropped, values equal to the defaults dropped. nil when nothing was chosen or the redesign is off.
     var sentV2: V2Choice? {
         guard v2On else { return nil }
-        let r = V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video)
+        let r = V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video, soundKept: soundOfVideos, reducedMotion: reducedMotion)
         return r.isDefault ? nil : r
     }
     /// The words of the chip: "Shorts · about 30 s", "YouTube · 2 min · Sketch neon", "Shorts · about 30 s · Mix paper · 2 changed".
     var v2ChangedCount: Int {
-        V2Rules.changedCount(captions: form.captions, coldOpen: form.coldOpen, resolution: form.resolution, language: form.language, ready: V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video),
+        V2Rules.changedCount(captions: form.captions, coldOpen: form.coldOpen, resolution: form.resolution, language: form.language, ready: V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video, soundKept: soundOfVideos, reducedMotion: reducedMotion),
                              defaultResolution: form.chip(caps)?.resolution ?? "1080p")
     }
 
@@ -439,7 +476,10 @@ final class CreateModel {
     }
 
     func setV2(_ v: V2Choice) { form.setV2(v) }
-    func resetSettings() { lookNotice = nil; form.resetSettings(caps); soundOfVideos = true }
+    func resetSettings() {
+        if activeTemplate != nil { resetToTemplate(); return }      // with a template the way back is the template's own values
+        lookNotice = nil; form.resetSettings(caps); soundOfVideos = true
+    }
 
     // MARK: status
 
@@ -457,7 +497,8 @@ final class CreateModel {
         quoteController = QuoteController(fetch: { [weak self] inputs in
             guard let client = api as? APIClient else { if let fake = api as? FakeCreateAPI { return try await fake.quote(inputs, path: "videos/quote") }; throw APIError.server }
             let path = await MainActor.run { self?.caps.pricing?.quotePath } ?? "videos/quote"
-            return try await client.quote(inputs, path: path)
+            do { return try await client.quote(inputs, path: path) }
+            catch let APIError.template(code, message) { await MainActor.run { self?.templateFailed(code: code, text: message) }; throw APIError.template(code: code, message: message) }      // the server refused the template: one plain line, the price falls back as for any failed quote
         }, onChange: { [weak self] v in self?.quoteView = v })
         #if DEBUG
         if let fake = api as? FakeCreateAPI { let script = ProcessInfo.processInfo.environment["VMK_DEBUG_QUOTE"]; Task { await fake.setQuoteScript(script) } }
@@ -467,12 +508,15 @@ final class CreateModel {
     /// What the quote is asked now (nil when the server has no quote).
     func quoteInputs(libraryIDs: [String]) -> QuoteInputs? {
         guard QuoteRules.on(caps) else { return nil }
+        if case .slot? = templateBlock { return nil }      // a template still missing its recording, photos or presentation asks nothing yet ("Nothing is charged until then")
         let pending: [Double?] = clips.entries.filter { e in switch e.phase { case .ready, .failed: false; default: true } }.map { $0.duration }
         let lib = libraryWithWhole(libraryIDs)
         let wholePending: [Double?] = deck.ready == nil ? (whole?.items ?? []).filter { CreateHold.pending(WaitMapping.ofRaw($0)) }.map(\.duration) : []
-        var quoteOptions = form.options; quoteOptions.v2 = sentV2      // R364: the cut-out and the split layout are in the quote body, so the price token binds to the choice
+        var quoteOptions = form.options; quoteOptions.v2 = sentV2; quoteOptions.template = activeTemplate      // R364: the cut-out and the split layout are in the quote body, so the price token binds to the choice
         var inputs = QuoteRules.inputs(options: quoteOptions, libraryIDs: lib.ids, libraryChoices: lib.choices, readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds, pendingWholeSeconds: wholePending)
         if autoOn { inputs.auto = true; inputs.prompt = Brief.normalized(form.text) }   // R283: the quote answers the length Auto picks (the request text can name one)
+        let refs = docRefs
+        if !refs.isEmpty { inputs.documents = refs; inputs.prompt = Brief.normalized(form.text) }      // R408: the attached text rides in the quote as the typed `documents` field; the words steer its mode
         return inputs
     }
 
