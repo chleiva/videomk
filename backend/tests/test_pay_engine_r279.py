@@ -177,6 +177,22 @@ def test_a_refund_of_spent_plan_credits_adds_a_strike_and_a_dispute_won_restores
     assert ent(now=T0 + 210)["plan"] == "pro" and plan_credits(USER, T0 + 210) == start
 
 
+def test_a_won_dispute_restores_only_what_that_dispute_removed_not_credits_revoked_earlier_for_another_reason(pay):
+    """R450 (sandbox: a plan reset by hand and then a won dispute gave the old credits back too)."""
+    eng.apply_update(upd(last_order="in_1", last_payment_ref="pi_1", last_amount_minor=1499), now=T0 + 60)
+    one = plan_credits(USER, T0 + 61)
+    assert one == first_part("pro", pay)
+    wallet.revoke_plan_credits(USER, now=T0 + 70)                                          # an unrelated earlier removal (withdrawn, reset by hand)
+    assert plan_credits(USER, T0 + 71) == 0
+    eng.apply_update(upd(snap=T0 + 8 * DAY, last_order="in_1", last_payment_ref="pi_1", last_amount_minor=1499), now=T0 + 8 * DAY)   # week two is released
+    two = plan_credits(USER, T0 + 8 * DAY + 1)
+    assert two > 0
+    eng.dispute_plan("web", "sub_1", "in_1", "dp_1", now=T0 + 8 * DAY + 100)
+    assert plan_credits(USER, T0 + 8 * DAY + 110) == 0
+    eng.reverse_plan_refund("web", "sub_1", now=T0 + 8 * DAY + 200)                        # won
+    assert plan_credits(USER, T0 + 8 * DAY + 210) == two                                   # not two + one
+
+
 # ----------------------------------------------------------------------------- packs
 def test_a_pack_is_granted_once_per_order_and_follows_the_credit_scale(pay):
     pay_catalog.set_catalog({"skus": {"credits_200": {"active": True}}})

@@ -47,7 +47,7 @@ class Run:
         self.log(f"{'DELETE' if self.apply else 'would DELETE'} {path}  # {what}")
         if not self.apply:
             return {}
-        return self.c._call("DELETE", path, {}, idempotency_key=f"sandbox-del-{int(time.time())}")
+        return self.c.c._call("DELETE", path, {}, idempotency_key=f"sandbox-del-{int(time.time())}")   # R450: self.c is the Setup wrapper, the HTTP client is its .c (clean raised AttributeError)
 
 
 def start(run, client, *, user, sku, now):
@@ -67,8 +67,9 @@ def advance(run, *, clock, days, now):
 
 
 def swap_card(run, *, customer, method):
-    run.post(f"/v1/payment_methods/{method}/attach", {"customer": customer}, "attach the card")
-    return run.post(f"/v1/customers/{customer}", {"invoice_settings": {"default_payment_method": method}}, "make it the default")
+    # R450: attaching a test token (pm_card_...) creates a NEW payment method with its own id: that id is the default, not the token name (Stripe answered 400 for the token name)
+    pm = run.post(f"/v1/payment_methods/{method}/attach", {"customer": customer}, "attach the card")
+    return run.post(f"/v1/customers/{customer}", {"invoice_settings": {"default_payment_method": pm["id"]}}, "make it the default")
 
 
 def main(argv=None, *, boto_session=None, opener=None, log=print):

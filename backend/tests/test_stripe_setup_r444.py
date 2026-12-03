@@ -192,10 +192,19 @@ def test_the_sandbox_helper_puts_the_customer_on_a_clock_with_the_user_id_and_ca
     assert api.writes()[2][2]["metadata[user_id]"] == USER and api.writes()[2][2]["items[0][price]"] == "price_pm"
     api.sent.clear()
     sb.main(["breakcard", "--stage", "qa", "--clock", "clock_1", "--customer", "cus_1", "--apply"], boto_session=sess, opener=api, log=lambda *_: None)
-    assert api.writes()[0][1] == "/v1/payment_methods/pm_card_chargeCustomerFail/attach" and api.writes()[1][2]["invoice_settings[default_payment_method]"] == "pm_card_chargeCustomerFail"
+    assert api.writes()[0][1] == "/v1/payment_methods/pm_card_chargeCustomerFail/attach" and api.writes()[1][2]["invoice_settings[default_payment_method]"] == "new_attach"   # R450: the id Stripe returned for the attached card, not the token name
     api.sent.clear()
     sb.main(["advance", "--stage", "qa", "--clock", "clock_1", "--days", "31", "--apply"], boto_session=sess, opener=api, log=lambda *_: None)
     assert api.writes()[0][1] == "/v1/test_helpers/test_clocks/clock_1/advance" and api.writes()[0][2]["frozen_time"] == str(1_800_000_000 + 31 * 86400)
+
+
+def test_the_sandbox_helper_cleans_a_clock_with_a_delete_call(pay, capsys):
+    import stripe_sandbox as sb
+    api, sess = SandboxApi(), FakeSession(store())
+    sb.main(["clean", "--stage", "qa", "--clock", "clock_1"], boto_session=sess, opener=api)
+    assert api.writes() == [] and "would DELETE /v1/test_helpers/test_clocks/clock_1" in capsys.readouterr().out
+    sb.main(["clean", "--stage", "qa", "--clock", "clock_1", "--apply"], boto_session=sess, opener=api, log=lambda *_: None)   # R450: was an AttributeError
+    assert [(w[0], w[1]) for w in api.writes()] == [("DELETE", "/v1/test_helpers/test_clocks/clock_1")]
 
 
 # ----------------------------------------------------------------------------- pay_admin cancel

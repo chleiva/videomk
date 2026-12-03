@@ -126,6 +126,10 @@ def encode_form(params: Dict[str, Any], prefix: str = "") -> List[Tuple[str, str
     return out
 
 
+class EventRetry(Exception):
+    """R450: raised from the worker's handlers so the queue delivers the event again later (the event is fine, what it points to is not there yet)."""
+
+
 class StripeError(Exception):
     def __init__(self, status: int, code: str = "", message: str = ""):
         super().__init__(f"stripe {status} {code}")
@@ -360,6 +364,17 @@ def _sub_of_charge(client: Any, charge: Dict[str, Any]) -> Optional[Tuple[str, s
     return None
 
 
+def _unknown_charge(charge: Dict[str, Any]) -> Dict[str, Any]:
+    """A refund or dispute on a charge that no payment record or invoice explains. R450: under Managed Payments a charge has NO invoice, and a dispute can arrive seconds after the charge, BEFORE
+    the invoice.paid event has written the payment record (sandbox card 0259): for a customer we know the event is retried later instead of being dropped (five tries, then the dead-letter alarm).
+    A customer we do not know (another product on the same Stripe account) is acknowledged and counted as before."""
+    pay_metrics.emit("RefundUnknownCharge")
+    cus = charge.get("customer") if isinstance(charge.get("customer"), str) else _g(charge, "customer", "id")
+    if cus and eng.user_of_customer(cus):
+        raise EventRetry("charge of a known customer without a payment record yet")
+    return {"applied": False, "reason": "unknown_charge"}
+
+
 def _charge_pi(charge: Dict[str, Any]) -> Optional[str]:
     return charge.get("payment_intent") if isinstance(charge.get("payment_intent"), str) else _g(charge, "payment_intent", "id")
 
@@ -376,8 +391,7 @@ def _refunded(client: Any, charge: Dict[str, Any], *, now: float) -> Dict[str, A
         return {"applied": r.get("applied", False), "removed": r.get("removed"), "shortfall": r.get("shortfall")}
     found = _sub_of_charge(client, charge)
     if not found:
-        pay_metrics.emit("RefundUnknownCharge")
-        return {"applied": False, "reason": "unknown_charge"}
+        return _unknown_charge(charge)
     sub_id, order_id = found
     r = eng.refund_plan("web", sub_id, order_id, f"c{total_refunded}", total_refunded, amount, now=now)
     return {"applied": True, **{k: v for k, v in r.items() if k in ("state", "partial", "used_credits")}}
@@ -396,8 +410,7 @@ def _dispute(client: Any, dispute: Dict[str, Any], *, now: float, closed: bool) 
         return {"applied": r.get("applied", False), "removed": r.get("removed")}
     found = _sub_of_charge(client, charge)
     if not found:
-        pay_metrics.emit("RefundUnknownCharge")
-        return {"applied": False, "reason": "unknown_charge"}
+        return _unknown_charge(charge)
     sub_id, order_id = found
     if closed:
         r = eng.reverse_plan_refund("web", sub_id, now=now)
@@ -488,8 +501,10 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
         params: Dict[str, Any] = {
             "mode": "subscription" if row["kind"] == "plan" else "payment", "customer": customer, "client_reference_id": user, "line_items": [{"price": price, "quantity": 1}],
             "success_url": f"{origin}/wallet/return?result=success&session_id={{CHECKOUT_SESSION_ID}}", "cancel_url": f"{origin}/wallet/return?result=cancel", "locale": pay_consent.lang(locale),
-            "metadata": meta, "custom_text": {"submit": {"message": pay_consent.checkout_note(locale)}}}
+            "metadata": meta}
         managed = cfg["pay_tax_mode"] == "managed"
+        if not managed:   # R450: Stripe refuses custom_text under Managed Payments (sandbox answer: "custom_text cannot be used with Managed Payments"), so the 14-day refund line is on the Checkout page only in the plain mode; the plans page always shows it
+            params["custom_text"] = {"submit": {"message": pay_consent.checkout_note(locale)}}
         if row["kind"] == "plan":
             params["subscription_data"] = {"metadata": meta}
         else:
@@ -503,13 +518,14 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
             # address itself (so billing_address_collection is not sent either). Never an automatic fallback to the other mode: who is the seller is a legal fact, switched only by the knob pay_tax_mode.
             params["managed_payments"] = {"enabled": True}
         else:
-            params.update({"billing_address_collection": "required", "automatic_tax": {"enabled": True}, "tax_id_collection": {"enabled": True}, "customer_update": {"address": "auto", "name": "auto"}})
+            # R450: an account can have Managed Payments ON BY DEFAULT (the sandbox did: "enabled by default on your account"), and then plain Checkout needs it switched off for the request
+            params.update({"managed_payments": {"enabled": False}, "billing_address_collection": "required", "automatic_tax": {"enabled": True}, "tax_id_collection": {"enabled": True}, "customer_update": {"address": "auto", "name": "auto"}})
         # one minute of idempotency per account, product AND parameters (the same key with other parameters is a Stripe error, so a changed locale or country is a new key)
         fingerprint = hashlib.sha256(json.dumps(params, sort_keys=True, default=str).encode()).hexdigest()[:12]
         session = client.create_checkout_session(params, idempotency_key=f"chk-{user}-{sku_id}-{now // 60}-{fingerprint}")
     except StripeError as e:
         pay_metrics.emit("StripeError", dims={"call": "checkout"})
-        logger.warning("PAY_STRIPE_ERROR call=checkout status=%s code=%s", e.status, e.code)
+        logger.warning("PAY_STRIPE_ERROR call=checkout status=%s code=%s message=%s", e.status, e.code, (e.message or "")[:200])
         raise PayError(502, "store_unavailable", "plan.pay.store_unavailable") from None
     eng.record_checkout(session["id"], user, sku_id, ok, locale=pay_consent.lang(locale), country=country, now=now)
     return {"url": session["url"], "session_id": session["id"]}
@@ -523,7 +539,7 @@ def create_portal(client: Any, user: str, *, origin: str) -> Dict[str, Any]:
         return {"url": client.create_portal_session(customer, f"{origin}/wallet")["url"]}
     except StripeError as e:
         pay_metrics.emit("StripeError", dims={"call": "portal"})
-        logger.warning("PAY_STRIPE_ERROR call=portal status=%s code=%s", e.status, e.code)
+        logger.warning("PAY_STRIPE_ERROR call=portal status=%s code=%s message=%s", e.status, e.code, (e.message or "")[:200])
         raise PayError(502, "store_unavailable", "plan.pay.store_unavailable") from None
 
 
@@ -559,7 +575,7 @@ def withdraw(client: Any, user: str, *, order_id: Optional[str] = None, now: Opt
             eng.withdraw_done("web", sub_id, now=now)
     except StripeError as e:
         pay_metrics.emit("StripeError", dims={"call": "withdraw"})
-        logger.warning("PAY_STRIPE_ERROR call=withdraw status=%s code=%s", e.status, e.code)
+        logger.warning("PAY_STRIPE_ERROR call=withdraw status=%s code=%s message=%s", e.status, e.code, (e.message or "")[:200])
         raise PayError(502, "store_unavailable", "plan.pay.store_unavailable") from None
     return {"refunded_minor": int(q["refund_minor"]), "currency": q.get("currency"), "refund_id": refund.get("id")}
 
