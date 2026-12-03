@@ -1,0 +1,4 @@
+knob off drawing    44.8 ms CPU/frame (40 frames)   peak RSS after warm frame  204 MB, after 40 frames  207 MB
+knob on  drawing    77.5 ms CPU/frame (40 frames)   peak RSS after warm frame  229 MB, after 40 frames  234 MB
+knob off white      45.7 ms CPU/frame (40 frames)   peak RSS after warm frame  205 MB, after 40 frames  205 MB
+knob on  white      51.9 ms CPU/frame (40 frames)   peak RSS after warm frame  213 MB, after 40 frames  219 MB

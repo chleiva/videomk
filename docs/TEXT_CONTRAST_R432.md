@@ -12,12 +12,12 @@ Audit (measured on RENDERED pixels, `backend/scripts/text_contrast_audit_r432.py
 | Treatment (what draws it) | white | light drawing | snow | busy texture | mid-grey | dark | Verdict |
 |---|---|---|---|---|---|---|---|
 | Big word (`_draw_word`, shadow only) | 1.0 * | 1.0 * | 1.1 * | 1.2 * | 4.0 | 10.6 | THE BUG: unreadable over anything light or busy |
-| Credit line (`_credit_line`, 0.7 alpha white) | 1.0 * | 1.2 * | 1.1 * | 1.1 * | 2.8 * | 7.0 | same bug, small text |
-| Captions chip (`captions.py`, dark chip 0.80 to 0.88) | 15.6 | 15.9 | 16.2 | 16.4 | 18.0 | 19.5 | fine by construction |
-| Kicker, lower third, chapter header (R426 dark glass 0.78) | 9.5 | 9.5 to 11.9 | 10.1 | 10.6 | 14.6 | 17.9 | fine by construction |
-| Chapter card title over its hero photo (`K.backdrop`, darkened) | 8.2 | 9.8 | 9.0 | 13.8 | 14.7 | 18.8 | fine |
-| Title over an R424 backdrop (`backdrop.CAP`) | 8.1 | 9.3 | 8.8 | 12.7 | 13.5 | 17.7 | fine |
-| Clip card caption and credit (over the darkened glow of the clip) | 5.2 | 6.8 | 5.6 | 10.4 | 11.2 | 16.2 | fine, margin thin on white (4.8 in 9:16) |
+| Credit line (`_credit_line`, 0.7 alpha white) | 1.0 * | 1.0 * | 1.1 * | 1.1 * | 2.9 * (16:9), 3.0 | 7.4 to 8.3 | same bug, small text |
+| Captions chip (`captions.py`, dark chip 0.80 to 0.88) | 12 to 16 | 12 to 16 | 13 to 16 | 13 to 17 | 17 to 18 | 19 to 20 | fine by construction |
+| Kicker, lower third, chapter header (R426 dark glass 0.78) | 9.7 to 10 | 9.5 to 12 | 10.3 to 10.9 | 10.4 to 11 | 14.8 | 17 to 19 | fine by construction |
+| Chapter card title over its hero photo (`K.backdrop`, darkened) | 8.2 | 9.7 | 8.7 to 9.0 | 13.8 | 14.6 | 18.5 | fine |
+| Title over an R424 backdrop (`backdrop.CAP`) | 8.4 to 8.6 | 9.8 to 10.5 | 9.2 | 13.4 | 14.2 | 18.4 | fine |
+| Clip card caption and credit (over the darkened glow of the clip) | 5.3 to 5.8 | 7.7 | 6.3 to 6.5 | 10.8 to 11.9 | 12.3 | 16.5 to 18.9 | fine, margin thin on white |
 | Dynamic pop word, credit, pop captions (outline only) | no ground under the glyphs | | | | | | same bug, fixed the same way |
 | Cover title, "scrim" layout (`cover.compose`: share image, frame 0, poster card; white title on a bottom gradient) | 1.1 to 1.7 * | 1.2 to 1.9 * | 1.4 to 2.2 * | 1.4 to 2.4 * | n/a | n/a | the gradient is still thin where the first line sits: fails on a light photograph (16:9, 9:16, 1:1) |
 

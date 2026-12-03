@@ -1,0 +1,7 @@
+720p   drawing  knob off   59.9 ms CPU/frame   knob on   80.7 ms CPU/frame   (+ 20.8 ms)   plans 18, cache hits 0, scrims 18, blurs 9
+720p   white    knob off   58.3 ms CPU/frame   knob on   67.0 ms CPU/frame   (+  8.7 ms)   plans 2, cache hits 16, scrims 18, blurs 0
+720p   busy     knob off   61.9 ms CPU/frame   knob on   83.0 ms CPU/frame   (+ 21.2 ms)   plans 18, cache hits 0, scrims 18, blurs 18
+1080p  drawing  knob off   42.9 ms CPU/frame   knob on   64.3 ms CPU/frame   (+ 21.4 ms)   plans 18, cache hits 0, scrims 18, blurs 9
+1080p  white    knob off   45.6 ms CPU/frame   knob on   49.1 ms CPU/frame   (+  3.6 ms)   plans 2, cache hits 16, scrims 18, blurs 0
+1080p  busy     knob off   43.9 ms CPU/frame   knob on   67.0 ms CPU/frame   (+ 23.0 ms)   plans 18, cache hits 0, scrims 18, blurs 18
+peak RSS of this process (renders of both modes, 1080p): 1230 MB
