@@ -446,3 +446,33 @@ Paths are under `backend/lambdas/`. Line numbers are from the working tree of 3 
 - Docs read for prior decisions: `docs/VIDEO_CREATION_GUIDE.md` (section 5 and `docs/video_guide/`), `docs/CREATOR_MARKET_FIT_2026-12-03.md` (section 7), `docs/AGENTIC_VIDEO_ARCHITECTURE_R343.md`, `docs/REQUEST_REVIEW_R396.md`, `docs/ASK_WHEN_UNCLEAR.md`, `docs/INTAKE_AND_SAFETY.md`, `docs/CREATE_API.md`, `docs/MUSIC_FLAG_R363.md`, `docs/REFERENCE_DOCUMENTS_R404.md`, `docs/PROMPT_PASTE_ATTACH_R407.md`, `docs/EDIT_FIELDS_R364.md`, `docs/TEMPLATES_R387.md`, `docs/RECORDING_LED_EDIT_ANALYSIS_2026-12-01.md`, `docs/NO_HARD_STOPS_2026-11-30.md`, `docs/COST_CAP_AND_FALLBACK_2026-11-29.md`, `docs/AI_AUDIT_2026-12-01.md`, `docs/ENGINE_V3_REVIEW_2026-11-29.md`, `docs/COST_AND_PRICING_AUDIT_2026-12-01.md`, `docs/PRICING_MARGIN_R358.md`, `docs/CREDIT_CONFIRM_R340.md`, `docs/LANGUAGES.md`.
 - Cost figures used: request check USD 0.0002 to 0.0012 (`docs/INTAKE_EVAL.md`, `docs/ENGINE_V3_REVIEW_2026-11-29.md` section 1b); planner USD 0.157 and whole AI USD 0.30 per video (`docs/AI_AUDIT_2026-12-01.md` sections 5.2, 13); repairs used by 31 % and 24 % of videos (`docs/COST_AND_PRICING_AUDIT_2026-12-01.md` section 2.4); one credit covers about USD 0.15 (`docs/PRICING_MARGIN_R358.md`, `common/plans.py` `cost_per_credit_usd`).
 - Not done here: no tracker row was added (this task was limited to this one file); no evidence was recorded with `scripts/record_test_run.py` because no test or verification suite was run, only two offline calls of pure word-rule functions.
+
+### A7. Status after the owner's decisions (3 Dec 2026)
+
+The owner approved all nine questions of section 8:
+
+1. "We understood" lines before Create and "what we did" on the video: yes, quiet, only when something is non-default or was adapted.
+2. A valid script off the asked length after repair: delivered with a note within 10 %; beyond that one more repair, then fail and refund.
+3. Script mode: the length follows the text and the price is shown before Create; text that looks like a script without saying so: one question.
+4. A pace wish changes the real speaking speed in a narrow band (about plus or minus 15 %), behind a flag, only if length and captions are recomputed from measured audio.
+5. "No narration" is a typed option at the same credit price at launch.
+6. The fact check covers all scenes and lists unchecked claims.
+7. Automatic refund only for items with their own explicit price that were asked and not delivered.
+8. The agentic design (R343) is parked.
+9. Cartoon in words (R323) stays.
+
+Built on main, both behind knobs that are OFF by default on QA and production (no model, no spend):
+
+- **Slice 1, delivery record** (knob `delivery_record_on`): `common/delivery.py`; typed notes in `engine/plan.py` and `engine/v3/director.py`; built and stored by `engine/handlers/plan_handler.py`; returned by `get_video.py`. Tests `tests/test_delivery_record.py`. API: `docs/CREATE_API.md` "Delivery record".
+- **Slice 2, Creative Brief and resolver** (knob `creative_brief_on`): `common/creative_brief.py`; the older readers (`common/looks.wishes`, `engine/whiteboard_policy.wish`, `engine/background_wish.request_wish`) answer from its one reading; Auto (`engine/art_direction.py`), board scenes and the background (`engine/v3/director.py`), the first-video look (`common/first_video.py`), the look note of the review, the quote and Create (`video_brief.py`, `quote_api.py`, `sf_launcher.py`) follow it; the plan step resolves, applies and stores it. Tests `tests/test_creative_brief.py`; corpus `tests/fixtures/creative_brief/negation_corpus.json` (305 requests, nine languages).
+
+Where slice 2 differs from the text above, and why:
+
+- **Keyword readings are enforced when they are sure.** Section 4.3 marks the keyword fallback as "inferred, low confidence" once the model reading exists. In slice 2 there is no model, and the slice is meant to make "no music" and "no whiteboard" work, so an explicit keyword match is `source: words, confidence: high` with its quote; anything the rules doubt (a topic such as "a world without music") is `low` and changes nothing.
+- **The form's default is not a form choice.** The apps send default values too, so a "touched" control cannot be told from an untouched one. Only a non-default form value (`music: off`, `captions: false`, a `style` or `look`, a `theme`, a forced `language`) beats the words.
+- **A platform or shape in words is recorded, not applied** (`platform_in_form`). The shape is shown and priced before Create; words should change it only when the creator sees that before paying (slices 3 and 5).
+- **"plain white background" is a still background in the light theme (`paper`).** The defect was the moving 3D loop; the light theme is the product's only white-ish background, so the colour wish keeps it.
+- **Stages read the brief through views.** The stages that took the raw words still call their old reader functions; with the knob on those functions answer from the brief's one reading (and from the creator's own words when a document is attached). Passing the typed object through every signature is left for slice 4, when the small model calls are folded in.
+- **Recording-led videos** keep their own typed edit intent and note (the pattern this design generalises); they get no brief and no delivery record yet.
+
+What the keyword reader gets wrong is measured, not guessed: `KNOWN_MISSES` in `tests/test_creative_brief.py` (7 of 305; 6 are misses that leave today's behaviour, 1 is a harmless "wants captions"; none reverses a refusal). On the 20 held-out phrasings written after the reader was finished, 14 are read right and 6 are missed. These are the cases slice 3's model reading is for.

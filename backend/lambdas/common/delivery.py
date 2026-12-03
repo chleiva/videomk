@@ -209,8 +209,14 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
         g = info.get("grounding") if isinstance(info.get("grounding"), dict) else None
         if g is None:
             out.append(_entry("facts", "not_checked", reason="fact_check_own_media" if own else "fact_check_off"))
-        elif n_beats > FACT_CHECK_CAP and int(g.get("checked") or 0) >= FACT_CHECK_CAP:
+        elif "unchecked" in g:   # R461: the check counts the scenes with claims that no call saw (0 with the setting `grounding_all_beats_on`)
+            if int(g.get("unchecked") or 0) > 0:
+                out.append(_entry("facts", "not_checked", reason="fact_check_cap", n=int(g["unchecked"])))
+        elif n_beats > FACT_CHECK_CAP and int(g.get("checked") or 0) >= FACT_CHECK_CAP:   # a record made before R461: at most 14 scenes were checked
             out.append(_entry("facts", "not_checked", reason="fact_check_cap", n=n_beats - FACT_CHECK_CAP))
+        kept = plan.get("unverified_claims")
+        if isinstance(kept, list) and kept:   # R461: specifics no rewrite removed, kept with the plan: said, never shipped unseen
+            out.append(_entry("facts.unverified", "not_checked", reason="claims_unverified", n=len(kept)))
     return out
 
 
@@ -220,7 +226,7 @@ def build(*, event: Optional[Dict[str, Any]] = None, plan: Optional[Dict[str, An
     and a request entry about the same field is left out (the brief already says it, with its source and evidence)."""
     first = [dict(e) for e in (brief_entries or []) if isinstance(e, dict) and e.get("field")]
     said = {e["field"] for e in first}
-    rest = [e for e in from_request(event, plan, info) if e["field"] not in said or e["status"] == "not_checked"]
+    rest = [e for e in from_request(event, plan, info) if e["field"] not in said]
     return compact(first + rest + from_warnings(warnings, plan))
 
 
@@ -292,6 +298,7 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "fact_check_own_media": {"en": "Facts were not checked: the video tells your own story from your own media.", "es": "No se comprobaron los datos: el video cuenta tu propia historia con tu propio material."},
     "fact_check_off": {"en": "Facts were not checked for this video.", "es": "No se comprobaron los datos de este video."},
     "fact_check_cap": {"en": "Facts were checked in the scenes with the most claims; the other scenes were not checked.", "es": "Se comprobaron los datos de las escenas con más afirmaciones; las demás no se comprobaron."},
+    "claims_unverified": {"en": "Some specific claims could not be confirmed and stay in the narration.", "es": "Algunas afirmaciones concretas no se pudieron confirmar y siguen en la narración."},
     "language_of_the_script": {"en": "The video is in the language the script was written in.", "es": "El video está en el idioma en que se escribió el guion."},
     "look_not_available": {"en": "The look you asked for is not available here yet.", "es": "El estilo que pediste aún no está disponible aquí."},
     "look_serious": {"en": "A topic about real events is shown with real pictures.", "es": "Un tema sobre hechos reales se muestra con imágenes reales."},

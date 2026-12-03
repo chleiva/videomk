@@ -57,6 +57,7 @@ LEGACY = [
     ("beat 3: stat written on the board", "board_written"), ("whiteboard: 2 drawing(s) not in the library, written as labels", "board_labels"),
     ("whiteboard video: 1 beat(s) kept another scene type", "board_other_type"), ("board scenes: 2 beat(s) over the limits became normal scenes", "board_to_normal"),
     ("presenter: beat 3 became a presenter scene", "presenter_adjusted"), ("grounding: 3 beats had unsupported specifics, 2 rewritten", "facts_rewritten"),
+    ("grounding: 1 beat(s) had the unverified sentence dropped by code, 2 unverified specific(s) stay in the narration (recorded in the plan)", "facts_rewritten"),
     ("length: estimated 80 s for 60 s asked, cut 3 sentences and 1 beats (40 words) to 61 s", "length_cut"),
     ("length: estimated 40 s for 60 s asked, 3 of 4 beats lengthened by 30 words to 58 s", "length_extended"),
     ("own media missing from the plan: repaired before the render (OWN_MEDIA_MISSING_REPAIRED)", "own_media_repaired"),
@@ -114,6 +115,10 @@ def test_what_the_fact_check_did_not_cover_is_said():
     assert delivery.from_request({"media": ["p1"]}, {"beats": beats}, {}) == [{"field": "facts", "status": "not_checked", "reason": "fact_check_own_media"}]
     assert delivery.from_request({}, {"beats": beats}, {"grounding": {"checked": 14}}) == [{"field": "facts", "status": "not_checked", "reason": "fact_check_cap", "n": 6}]
     assert delivery.from_request({}, {"beats": beats[:5]}, {"grounding": {"checked": 3}}) == []
+    assert delivery.from_request({}, {"beats": beats}, {"grounding": {"checked": 14, "unchecked": 3}}) == [{"field": "facts", "status": "not_checked", "reason": "fact_check_cap", "n": 3}]   # R461 counts them
+    assert delivery.from_request({}, {"beats": beats}, {"grounding": {"checked": 17, "unchecked": 0}}) == []                                                                         # every scene checked (R461's setting)
+    kept = delivery.from_request({}, {"beats": beats[:5], "unverified_claims": [{"beat": 2}]}, {"grounding": {"checked": 3, "unchecked": 0}})
+    assert kept == [{"field": "facts.unverified", "status": "not_checked", "reason": "claims_unverified", "n": 1}] and delivery.line(kept[0], "en")
     assert delivery.from_request({}, {"beats": beats, "kind": "recording"}, {}) == []
 
 
