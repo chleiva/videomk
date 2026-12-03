@@ -22,6 +22,7 @@ object MediaOriginal {
     /** The URI to read location from: the original when the app may have it, else [uri] unchanged. A URI the media provider does not own (a document from another app) stays as it is. */
     fun forReading(context: Context, uri: Uri): Uri {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !granted(context)) return uri
+        if (com.videomk.app.core.PickedRead.isPickerUri(uri.authority, uri.pathSegments.firstOrNull())) return uri   // the system photo picker refuses "require original": the picked uri itself is read
         return try { MediaStore.setRequireOriginal(uri) } catch (e: Exception) { uri }
     }
 }

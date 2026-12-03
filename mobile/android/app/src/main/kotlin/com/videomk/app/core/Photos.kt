@@ -177,6 +177,22 @@ class PickedCache(private val root: java.io.File, private val maxBytes: Long = 1
     }
 }
 
+/**
+ * Reading a picked photo. The original (with its place, R352) is only ever a first try: the media provider refuses it for a system PHOTO PICKER uri ("Require Original is not supported for Picker URI"),
+ * and that refusal used to make every picked photo unreadable, so a pick attached nothing. Whatever goes wrong with the original, the picked uri as it was handed over is read instead.
+ */
+object PickedRead {
+    /** A uri of the system photo picker (`content://media/picker/...`, or an authority of the photo picker): it has no "original" to ask for. */
+    fun isPickerUri(authority: String?, firstSegment: String?): Boolean =
+        authority?.contains("photopicker", ignoreCase = true) == true || firstSegment?.startsWith("picker") == true
+
+    /** The first attempt that gives a stream; an attempt that throws or gives nothing is skipped. Null when none does. */
+    fun open(attempts: List<() -> java.io.InputStream?>): java.io.InputStream? {
+        for (a in attempts) { val s = try { a() } catch (e: Exception) { null }; if (s != null) return s }
+        return null
+    }
+}
+
 /** The pure part of photo preparation (the pixels are handled by the platform code in `data/PhotoPrep`). */
 object PhotoGeometry {
     /** Largest power-of-two sample size that still leaves at least [maxPixel] on the longest side (decode small, then scale precisely). */
