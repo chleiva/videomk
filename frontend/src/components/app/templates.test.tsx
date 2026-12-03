@@ -68,7 +68,7 @@ describe("the template detail", () => {
     expect(m).toContain(">Talking head on black<"); expect(m).toContain('data-testid="tpl-preview"'); expect(m).toContain("Preview coming soon");
     expect(m).toMatch(/data-testid="tpl-needs"[\s\S]*?A video of you talking[\s\S]*?Your name \(optional\)[\s\S]*?Your role \(optional\)/);
     expect(m).toMatch(/data-testid="tpl-sets"[\s\S]*?Look[\s\S]*?Sketchboard · Neon[\s\S]*?Cut me out[\s\S]*?Person/);
-    expect(m).toContain("I explain [topic] to [audience]"); expect(m).toContain(">Use this template<"); expect(m).toContain(">Cancel<"); expect(m).toContain(">Experimental<");
+    expect(m).toContain("Use my recording. Show what I say next to me and keep my voice."); expect(m).toContain(">Use this template<"); expect(m).toContain(">Cancel<"); expect(m).toContain(">Experimental<");
     expect(m).toContain("Change anything you like, or ask for it in words.");
   });
   it("Spanish detail", () => {
@@ -91,7 +91,8 @@ describe("the Create screen pieces", () => {
   it("the strip says Started from, the Experimental tag, Remove template, and at most three Change this rows that name their field", () => {
     const m = html(<TemplateStrip item={EN[0]} t={en} fieldLabel={(f) => en(`tpl.field.${f}`)} onChange={noop} onRemove={noop} />);
     expect(m).toContain("Started from Talking head on black"); expect(m).toContain(">Experimental<"); expect(m).toContain(">Remove template<");
-    expect(m).toContain('role="group" aria-label="Change this"'); expect(count(m, /class="tpl-chg"/g)).toBe(2); expect(m).toContain("Change: Sketch style"); expect(m).toContain("Change: Cut me out");
+    expect(m).toContain('role="group" aria-label="Change this"'); expect(count(m, /class="tpl-chg"/g)).toBe(3); expect(m).toContain("Change: Sketch style"); expect(m).toContain("Change: Cut me out"); expect(m).toContain("Change: Music");
+    expect(m).toContain("Music: Off · Background: Black with neon drawings");   // R409: what will be used, in plain words
     for (const it of EN) expect(count(html(<TemplateStrip item={it} t={en} fieldLabel={(f) => f} onChange={noop} onRemove={noop} />), /class="tpl-chg"/g)).toBeLessThanOrEqual(3);
   });
   it("the strip of a template that is not Experimental has no tag", () => {
