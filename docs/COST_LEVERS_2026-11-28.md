@@ -100,3 +100,38 @@ Owner: "For the Haiku model, the minimum we should always use is medium. We cann
 * **max_tokens:** thinking counts against `max_tokens`, and a limit that cuts the answer reads as a refusal (comment in `media_policy.py`). A Haiku call whose thinking is not switched off now carries `HAIKU_THINKING_ROOM` = 2,500 extra tokens (`model_roles.haiku_max_tokens`, applied in the same four builders), so every small limit (120 to 2,500 in the code) keeps its answer budget whatever the thinking uses. It is a ceiling, not a spend. Calls with `thinking="off"` (v3 small roles, digest passes, the R308 pickers when the knob is on, the schema description) are not given room: they cannot think.
 * **Timeout:** the intake check (`common/intake.py`) had a hard 4 s client timeout; at medium the model may think first, so it is 6 s now. The brief Lambda is 20 s: 2 attempts x 6 s + the 5 s second opinion = 17 s fits. The other Haiku callers use the engine client (420 s read timeout) inside Lambdas of minutes; nothing else needed changing.
 * **Cost (E, estimate, no live call):** Haiku 5.5 output is USD 0.50 per million. Calls that already had thinking off pay nothing extra (effort changes only how long the visible answer is). The calls that think by default (replays of 1 Dec, `docs/AI_QUICK_WINS_2026-12-01.md` section 2: stock pick 461 output tokens at low, catalogue pick 140, clip check 55) gain about +200 to +1,000 output tokens at medium, USD 0.0001 to 0.0005 each. A typical 1-minute video has about 10 to 20 such calls with the R308 knobs on QA (fewer where the knob is on), so about **+USD 0.002 to 0.01 per video** (script on Sonnet is about 0.035; the Haiku line of COSTS.md, 0.002, can become 0.004 to 0.012) and about +0.5 to 2 s per thinking call. Measure the real figure with the prompt tap on the first QA video after deploy.
+
+
+## 8. What the Haiku floor and SCRIPT_EFFORT=high do to the credit price (proposal only, no price changed; 3 Dec 2026)
+
+Labels: **E** estimate (no live call, USD 0), **R** read from `docs/PRICING_MARGIN_R358.md`. Rule R358: one credit may cover about USD 0.15 of real cost (Max monthly net 0.425 per credit, typical margin target 65 %).
+
+**Extra cost.** Haiku at medium (section 7): about +USD 0.002 to 0.01 per video (E), take 0.004 per started minute. Script at high effort: +USD 0.07 on a USD 1.21 video (R405 measurement, as given by the lead; about +6 % of the video), which is about 0.023 per minute of video if it scales with length (E; the script call is one Sonnet call, so it grows with words, not linearly: this is the conservative reading). Together **about +USD 0.027 per started minute**.
+
+| Video | Extra cost per video (E) |
+|---|---|
+| 30 s (1 started minute) | +0.015 to 0.03 |
+| 60 s | +0.03 |
+| 3 min | +0.08 |
+
+**Effect on margin (Max monthly, 1 credit per started minute at 1080p, R358 cost per started minute):**
+
+| Class | median cost / min, before to after | margin at the median | P90 cost / min, before to after | margin at P90 |
+|---|---|---|---|---|
+| whiteboard | 0.164 to 0.191 | 61 % to 55 % | 0.253 to 0.280 | 40 % to 34 % |
+| cartoon | 0.154 to 0.181 | 64 % to 57 % | 0.236 to 0.263 | 44 % to 38 % |
+| real stock | 0.085 to 0.112 | 80 % to 74 % | 0.153 to 0.180 | 64 % to 58 % |
+| photo montage | 0.104 to 0.131 | 76 % to 69 % | 0.144 to 0.171 | 66 % to 60 % |
+| recording-led | no script call: unchanged (Haiku only, under 0.01) | | | |
+
+**Recommendation: yes, the table needs a small raise, but only through the R358 price floor, not the base.** Today the live price is 1 credit per started minute for every class (v1), and whiteboard and cartoon were already under target; the change deepens that by 6 to 7 points and puts montage (was exactly on target) under it too. The fix is the same lever R358 already proposes: `price_floor` on, with the P90 cost per minute of each class raised by 0.03 (the floor is `ceil(P90 x minutes / 0.15)`). Credits per started minute, and per video (1080p, 30 s and 60 s are both one started minute; 3 min is flat at these rates):
+
+| Class | Live today (v1) | R358 proposal, as written | **Proposal with this change** | 30 s / 60 s | 3 min |
+|---|---|---|---|---|---|
+| whiteboard | 1.0 | 1.93 per min (hd 0.29) | **2.11 per min (hd 0.32)** | 2 to 3 (R358: 2) | 6.3 to 7 (R358: 6) |
+| cartoon | 1.0 | 1.60 (hd 0.24) | **1.78 (hd 0.27)** | 2 (unchanged) | 5.3 to 6 (R358: 5) |
+| real stock | 1.0 | 1.07 (hd 0.16) | **1.27 (hd 0.19)** | 2 (unchanged) | 3.8 to 4 (R358: 3) |
+| photo montage | 1.0 | 1.00 (no floor) | **1.14 (new row, hd 0.17)** | 2 (was 1) | 3.4 to 4 (R358: 3) |
+| recording-led, deck | 1.0 | 1.0 | 1.0 (unchanged) | 1 | 3 |
+
+Credits are rounded up once per video, so the short videos move by at most one credit; the 3-minute whiteboard goes from 6 to 7 credits. Four 4K rows move by about +0.2 credit per minute (inside the 4K base of 4.0 a minute proposed in R358, no change to it). **Decision for the owner / lead:** (1) if the R358 table is applied as written, add the +0.03 to the `price_floor_table` hd values above (a runtime knob, `plans_admin.py config set price_floor_table ...`, and one row for montage); (2) if R358 is not applied soon, the flat 1 credit stays and the margin of the typical whiteboard video falls from 61 % to 55 %, still positive, so there is no loss at the median. Re-run `backend/scripts/margin_report.py --all-in` after the first QA videos with the new settings: its `c_script` and `cost_usd` fields carry the real figures and replace these estimates.
