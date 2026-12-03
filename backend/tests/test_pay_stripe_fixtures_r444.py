@@ -82,6 +82,24 @@ def test_a_dispute_ends_the_plan_and_a_won_one_is_applied_once(fake):
     run("dispute", fake, twice=True)
 
 
+def test_a_dispute_that_arrives_before_the_payment_record_is_retried_not_dropped_under_managed_payments(fake):
+    """R450 (sandbox card 0259, Managed Payments): the charge has NO invoice and the dispute event came seconds before invoice.paid wrote the payment record. A known customer's event is retried;
+    once the payment is recorded the same event ends the plan. A customer we do not know is acknowledged as before."""
+    from tests.pay_fakes import dispute_obj, event as mk_event
+    st0 = steps("")[0]
+    eng.link_customer(USER, "cus_QfxTest0001")
+    fake.charges["ch_mp"] = {**charge_obj("ch_mp", pi="pi_mp", amount=2400), "customer": "cus_QfxTest0001"}
+    ev = mk_event("charge.dispute.created", dispute_obj("dp_mp", charge="ch_mp", amount=2400), eid="evt_mp_dispute", created=st0["at"] + 30)
+    with pytest.raises(ps.EventRetry):
+        pay_worker.process_event(ev, fake, now=st0["at"] + 30)
+    a_paying_account(fake)                                              # the payment arrives and is recorded
+    eng.remember_payment("pi_mp", "web", "sub_1QfxTestSub0001", "in_mp", 2400, USER)   # what invoice.paid writes
+    assert pay_worker.process_event(ev, fake, now=st0["at"] + 35)["status"] == "processed" and plan_of(st0["at"] + 36)["plan"] == "free"   # the same event, retried, ends the plan
+    fake.charges["ch_other"] = {**charge_obj("ch_other", pi="pi_other", amount=500), "customer": "cus_not_ours"}
+    other = mk_event("charge.dispute.created", dispute_obj("dp_o", charge="ch_other", amount=500), eid="evt_other_dispute", created=st0["at"] + 40)
+    assert pay_worker.process_event(other, fake, now=st0["at"] + 40)["reason"] == "unknown_charge"
+
+
 def test_a_genuine_event_delivered_late_is_refused_by_the_signature_window_not_by_luck(fake):
     st = steps("")[0]
     raw = json.dumps(st["event"], separators=(",", ":")).encode()

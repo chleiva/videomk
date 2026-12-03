@@ -126,6 +126,10 @@ def encode_form(params: Dict[str, Any], prefix: str = "") -> List[Tuple[str, str
     return out
 
 
+class EventRetry(Exception):
+    """R450: raised from the worker's handlers so the queue delivers the event again later (the event is fine, what it points to is not there yet)."""
+
+
 class StripeError(Exception):
     def __init__(self, status: int, code: str = "", message: str = ""):
         super().__init__(f"stripe {status} {code}")
@@ -360,6 +364,17 @@ def _sub_of_charge(client: Any, charge: Dict[str, Any]) -> Optional[Tuple[str, s
     return None
 
 
+def _unknown_charge(charge: Dict[str, Any]) -> Dict[str, Any]:
+    """A refund or dispute on a charge that no payment record or invoice explains. R450: under Managed Payments a charge has NO invoice, and a dispute can arrive seconds after the charge, BEFORE
+    the invoice.paid event has written the payment record (sandbox card 0259): for a customer we know the event is retried later instead of being dropped (five tries, then the dead-letter alarm).
+    A customer we do not know (another product on the same Stripe account) is acknowledged and counted as before."""
+    pay_metrics.emit("RefundUnknownCharge")
+    cus = charge.get("customer") if isinstance(charge.get("customer"), str) else _g(charge, "customer", "id")
+    if cus and eng.user_of_customer(cus):
+        raise EventRetry("charge of a known customer without a payment record yet")
+    return {"applied": False, "reason": "unknown_charge"}
+
+
 def _charge_pi(charge: Dict[str, Any]) -> Optional[str]:
     return charge.get("payment_intent") if isinstance(charge.get("payment_intent"), str) else _g(charge, "payment_intent", "id")
 
@@ -376,8 +391,7 @@ def _refunded(client: Any, charge: Dict[str, Any], *, now: float) -> Dict[str, A
         return {"applied": r.get("applied", False), "removed": r.get("removed"), "shortfall": r.get("shortfall")}
     found = _sub_of_charge(client, charge)
     if not found:
-        pay_metrics.emit("RefundUnknownCharge")
-        return {"applied": False, "reason": "unknown_charge"}
+        return _unknown_charge(charge)
     sub_id, order_id = found
     r = eng.refund_plan("web", sub_id, order_id, f"c{total_refunded}", total_refunded, amount, now=now)
     return {"applied": True, **{k: v for k, v in r.items() if k in ("state", "partial", "used_credits")}}
@@ -396,8 +410,7 @@ def _dispute(client: Any, dispute: Dict[str, Any], *, now: float, closed: bool) 
         return {"applied": r.get("applied", False), "removed": r.get("removed")}
     found = _sub_of_charge(client, charge)
     if not found:
-        pay_metrics.emit("RefundUnknownCharge")
-        return {"applied": False, "reason": "unknown_charge"}
+        return _unknown_charge(charge)
     sub_id, order_id = found
     if closed:
         r = eng.reverse_plan_refund("web", sub_id, now=now)
