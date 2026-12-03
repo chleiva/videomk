@@ -235,6 +235,15 @@ final class AppModel {
     func consentWasRefused() { aiConsent.serverRefused() }
 
     /// A fresh "Report this video" form for a video of this account. Fake-library runs (screenshots, UI tests) never reach the real backend.
+    /// R406: the sheet "A word or name is wrong" for a finished video (a fake server on fake runs).
+    func makeFixWord(videoID: String) -> FixWordModel {
+        var service: (any FixWordServing)? = api
+        #if DEBUG
+        if media?.isFake == true { service = FakeFixWordAPI(saved: [SavedSpelling(wrong: "Matías", right: "Mattia")]) }
+        #endif
+        return FixWordModel(videoID: videoID, api: service)
+    }
+
     func makeReport(videoID: String) -> ReportComposer {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         var feedbackAPI: (any FeedbackAPI)? = api
