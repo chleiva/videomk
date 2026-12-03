@@ -197,6 +197,8 @@ def build_timeline(
                     props["credit"] = info["credit"]
             else:  # scout found nothing usable: degrade to a clean title card instead of a hole
                 stype, props = "title", {"title": props.get("alt") or props.get("image_query", ""), "subtitle": ""}
+        if stype in ("image", "clip", "gallery") and beat["scene"]["props"].get("locator"):   # R425 (maps v2): the locator inset of a picture scene survives the rebuilds above (absent: nothing is added)
+            props["locator"] = beat["scene"]["props"]["locator"]
         # words: measured from the audio when we have them (engine/align.py), else the proportional estimate; both in scene time (after the lead-in)
         if silent:
             words = []

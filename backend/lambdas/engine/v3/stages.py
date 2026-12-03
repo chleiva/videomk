@@ -29,7 +29,7 @@ from botocore.exceptions import ClientError
 
 from common import ai_knobs, model_roles, prompt_tap
 
-from .. import board_scenes, dup_beats, llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
+from .. import board_scenes, dup_beats, llm, place_nouns, plan as plan_mod, quality, sync as sync_mod, vector_policy
 from ..scenes import media_slot
 from . import hooks, prompts as P, schemas as S
 from .prompts import snippets as snip
@@ -829,8 +829,9 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
             el = ELEMENTS.get(t)
             if el is not None and el.max_per_video is not None and t != "vector_scene":
                 seen[t] = seen.get(t, 0) + 1
-                if seen[t] > el.max_per_video:
-                    out.append(_problem(i + 1, "scene_type", f"at most {el.max_per_video} `{t}` per video: choose another type for this beat"))
+                limit = plan_mod.map_cap(run.case.short) if t == "map" else el.max_per_video   # R425: 5 long and 2 short with the knob maps_v2_on, else 3 as always
+                if seen[t] > limit:
+                    out.append(_problem(i + 1, "scene_type", f"at most {limit} `{t}` per video: choose another type for this beat"))
     # stock photographs: v2 turned what went over the budget into plain cards (enforce_image_budget)
     budget = plan_mod.image_budget(unit.minutes, run.rate)
     used = 0
@@ -854,7 +855,7 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
                     out.append(_problem(i + 1, "scene_type", "too many clips: most beats need another picture (a photograph, a chart, bullets, a card); choose another type for this one"))
     # the menu's own rule: specialised types are seasoning, the plain ten (photographs, clips, bullets, diagrams, charts ...) carry the video. Judged on whole videos and on sections of 4 or more beats.
     if run.case.look == "real" and len(beats) >= 4:
-        special = [i for i, b in enumerate(beats) if b["scene_type"] not in P.menu.PLAIN and b["scene_type"] not in P.menu.PHOTO_TYPES and not (run.case.board_scenes and b["scene_type"] == board_scenes.TYPE)]   # (R317: a board has its own limits, below)
+        special = [i for i, b in enumerate(beats) if b["scene_type"] not in P.menu.PLAIN and b["scene_type"] not in P.menu.PHOTO_TYPES and not (run.case.board_scenes and b["scene_type"] == board_scenes.TYPE) and not (b["scene_type"] == "map" and place_nouns.enabled())]   # (R425: with maps v2 a map is seasoning of its own, capped by map_cap; R317: a board has its own limits, below)
         excess = len(special) - int(SPECIAL_MAX_SHARE * len(beats) + 0.999)
         if excess > 0:
             for i in dict.fromkeys(special[int(k * len(special) / excess)] for k in range(excess)):   # spread over the video

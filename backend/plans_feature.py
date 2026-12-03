@@ -67,6 +67,9 @@ class Plans(Construct):
                # R426 (docs/STYLE_ROW_R426.md): the stage default of the knob `visual_style_on` (a stored value always wins): QA on, production off until the lead flips it with `plans_admin.py config set`
                "PLANS_VISUAL_STYLE_DEFAULT": "0" if is_prod else "1"}
 
+        env["PLANS_SOURCING_V2_DEFAULT"] = "0" if is_prod else "1"   # R427 (docs/SOURCING_V2_R427.md): the sourcing waterfall on QA, off in production until the lead flips `sourcing_v2_on` with `plans_admin.py config set` (a stored value always wins)
+        env["PLANS_MAPS_V2_DEFAULT"] = "0" if is_prod else "1"   # R425 (docs/MAPS_V2_R425.md): maps v2 on QA, off in production until the lead flips `maps_v2_on` with `plans_admin.py config set`
+
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])
         read_cfg = iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[param_arn])
         rw_claims = iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], resources=[claims.table_arn])

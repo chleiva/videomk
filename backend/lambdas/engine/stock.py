@@ -164,7 +164,31 @@ def _one_word_less(query: str) -> List[str]:
     return [" ".join(words[:i] + words[i + 1:]) for i in range(len(words) - 1, -1, -1)] if len(words) > 1 else []
 
 
-def openverse_search(query: str, fetch: Callable[..., Any] = fetch_json, key: str = "") -> List[Candidate]:
+# R427 S4 (docs/SOURCING_V2_R427.md): the relaxed Openverse filters of the sourcing waterfall. Everything here is read only when the knob `sourcing_v2_on` is on.
+RELAXED_MIN_LONG, RELAXED_MIN_SHORT = 1400, 800      # long and short side in pixels (the old bar: width 1600)
+BAD_FILETYPES = ("svg", "gif", "tif", "tiff")
+
+
+def frame_orientation(aspect: str) -> str:
+    return "vertical" if str(aspect or "") in ("9:16", "4:5") else "square" if str(aspect or "") == "1:1" else "landscape"
+
+
+def relaxed_fits(w: int, h: int, orientation: str = "landscape") -> bool:
+    """The size and shape bar of a relaxed search. Long side at least 1400 and short side at least 800. A landscape video needs width over height of at least 1.25 (the old bar was 1.3; at 1.25 a 16:9 frame still shows 70 percent of the height; a
+    portrait picture would show as a thin slice); a vertical video takes portrait, square and landscape pictures (0.5 to 2.4); a square video 0.75 to 1.8."""
+    if w <= 0 or h <= 0 or max(w, h) < RELAXED_MIN_LONG or min(w, h) < RELAXED_MIN_SHORT:
+        return False
+    r = w / h
+    return r >= 1.25 if orientation == "landscape" else (0.5 <= r <= 2.4 if orientation == "vertical" else 0.75 <= r <= 1.8)
+
+
+def licence_rank(lic: str) -> str:
+    """A: public domain and CC0 (no credit owed, still recorded); B: CC BY (credit on the frame and in the description); S: CC BY-SA (same, and the share-alike term)."""
+    lic = str(lic or "").lower()
+    return "A" if lic in ("cc0", "pdm", "pd") else "S" if lic == assets.SHARE_ALIKE else "B"
+
+
+def openverse_search(query: str, fetch: Callable[..., Any] = fetch_json, key: str = "", *, relaxed: Optional[Dict[str, Any]] = None) -> List[Candidate]:
     out: List[Candidate] = []
     auth = openverse_auth(key) if key else {}
     # Openverse is slow and answers 504 now and then (8-30 s): a longer timeout and up to 3 attempts are cheaper than losing the beat's photo. Beats run in a 3-minute Lambda.
@@ -177,7 +201,11 @@ def openverse_search(query: str, fetch: Callable[..., Any] = fetch_json, key: st
     asked, variants, fails = query, _one_word_less(query)[:3], 0
     while True:
         try:
-            results = assets.search(asked, fetch=lambda u: call(u, auth or None), limit=OPENVERSE_PAGE)
+            if relaxed:   # R427 S4
+                orient = frame_orientation(relaxed.get("aspect", ""))
+                results = assets.search_relaxed(asked, fetch=lambda u: call(u, auth or None), limit=OPENVERSE_PAGE, licenses=assets.allowed_licenses(bool(relaxed.get("by_sa"))), wide_only=orient == "landscape")
+            else:
+                results = assets.search(asked, fetch=lambda u: call(u, auth or None), limit=OPENVERSE_PAGE)
             break
         except FetchError as e:
             status = int(getattr(e, "status", 0) or 0)
@@ -199,19 +227,28 @@ def openverse_search(query: str, fetch: Callable[..., Any] = fetch_json, key: st
         w, h = int(r.get("width") or 0), int(r.get("height") or 0)
         url = str(r.get("url") or "")
         thumb = str(r.get("thumbnail") or url)
-        if lic in assets.ALLOWED_LICENSES and url.startswith("https://") and thumb.startswith("https://") and w >= assets.MIN_WIDTH and h > 0 and w / h >= 1.3:
+        if relaxed:   # R427 S4: the documented licence set (CC0, PDM, CC BY; CC BY-SA behind its knob), a long side of 1400, the shape that suits the frame, no vector or animated file
+            ok = (lic in assets.allowed_licenses(bool(relaxed.get("by_sa"))) and url.startswith("https://") and thumb.startswith("https://")
+                  and relaxed_fits(w, h, frame_orientation(relaxed.get("aspect", ""))) and str(r.get("filetype") or "").lower() not in BAD_FILETYPES)
+        else:
+            ok = lic in assets.ALLOWED_LICENSES and url.startswith("https://") and thumb.startswith("https://") and w >= assets.MIN_WIDTH and h > 0 and w / h >= 1.3
+        if ok:
             e = assets.ledger_entry(r)
             c: Candidate = {
                 "provider": "openverse", "id": str(r.get("id", "")), "thumb_url": thumb, "full_url": url, "width": w, "height": h,
                 "creator": e["creator"] or "Unknown", "creator_url": "", "landing_url": e["landing_url"], "license": e["license"],
                 "alt": str(r.get("title") or "")[:160], "download_location": "", "attribution": e["attribution"],
             }
+            if relaxed:   # the rights record of the picture: the licence's own page and the rank
+                c["license_url"], c["rank"] = e.get("license_url", ""), licence_rank(lic)
             if _WIKIMEDIA_FILE.match(url):   # a Commons picture: Wikimedia's own standard renderings (Openverse's thumbnail of it answers 424; the original can be 20 MB)
                 c["thumb_url"] = wikimedia_step(url, WIKIMEDIA_THUMB_PX, w) or thumb
                 c["full_url_4k"] = wikimedia_step(url, WIKIMEDIA_FULL_PX_4K, w) or url.split("?")[0]
                 c["full_alt"] = url.split("?")[0]                       # the original, when the rendering cannot be had
                 c["full_url"] = wikimedia_step(url, WIKIMEDIA_FULL_PX, w) or c["full_alt"]
             out.append(c)
+    if relaxed and frame_orientation(relaxed.get("aspect", "")) == "vertical":   # a vertical video: portrait pictures first (each source's own order is kept inside the two groups)
+        out = [c for c in out if c["height"] >= c["width"]] + [c for c in out if c["height"] < c["width"]]
     return out
 
 
@@ -269,7 +306,8 @@ def gather(query: str, *, unsplash_key: str = "", fetch: Callable[..., Any] = fe
 def public_meta(c: Candidate) -> Dict[str, Any]:
     """What the editor needs to show and re-select a candidate (no secrets)."""
     keep = ("provider", "id", "thumb_url", "full_url", "width", "height", "creator", "creator_url", "landing_url", "license", "alt", "download_location", "attribution")
-    return {**{k: c.get(k) for k in keep}, **({"full_alt": c["full_alt"]} if c.get("full_alt") else {})}
+    extra = {k: c[k] for k in ("license_url", "rank", "entity") if c.get(k)}   # R427: the rights record of a sourcing-v2 candidate (a legacy candidate has none of these)
+    return {**{k: c.get(k) for k in keep}, **({"full_alt": c["full_alt"]} if c.get("full_alt") else {}), **extra}
 
 
 def candidate_key(c: Candidate) -> str:
@@ -388,11 +426,16 @@ def track_download(c: Candidate, key: str, fetch: Callable[..., Any] = fetch_jso
 
 
 def ledger_entry(c: Candidate) -> Dict[str, str]:
-    return {
+    e = {
         "source": c["provider"], "id": str(c["id"]), "title": str(c.get("alt") or "")[:120], "creator": str(c.get("creator") or "")[:80],
-        "license": str(c.get("license") or ""), "license_url": "", "landing_url": str(c.get("landing_url") or ""),
+        "license": str(c.get("license") or ""), "license_url": str(c.get("license_url") or ""), "landing_url": str(c.get("landing_url") or ""),
         "attribution": str(c.get("attribution") or "")[:400],
     }
+    if c.get("rank"):   # R427: rights rank (A public domain or CC0, B CC BY, S CC BY-SA) and the entity a Wikipedia/Commons picture was found for; legacy candidates have neither, their entry is unchanged
+        e["rank"] = str(c["rank"])
+    if c.get("entity"):
+        e["entity"] = str(c["entity"])[:80]
+    return e
 
 
 def credit_line(c: Candidate) -> str:
@@ -413,9 +456,13 @@ def scout_reviewed(
     review: Optional[Callable[..., Tuple[Optional[int], str, float, List[int]]]] = review_photos,
     big: bool = False,
     openverse_key: str = "",
+    aspect: str = "",
 ) -> Optional[Dict[str, Any]]:
     """Find, review, download and normalise one photo. `big` (a 4K video) asks for and keeps a larger picture (assets.MAX_SIDE_4K). Never raises. Returns
-    {jpeg, entry, credit, chosen, candidates, review:{reason,cost_usd,source}} or None when nothing suitable exists."""
+    {jpeg, entry, credit, chosen, candidates, review:{reason,cost_usd,source}} or None when nothing suitable exists.
+    `aspect` (the video's, "9:16") is read only by the sourcing waterfall of R427 (knob `sourcing_v2_on`)."""
+    if ai_knobs.on("sourcing_v2_on"):   # R427 (docs/SOURCING_V2_R427.md): the waterfall below; with the knob off nothing after this line differs from before
+        return scout_waterfall(query, narration, alt, unsplash_key=unsplash_key, fetch_json_fn=fetch_json_fn, fetch_bytes_fn=fetch_bytes_fn, review=review, big=big, openverse_key=openverse_key, aspect=aspect)
     kw = {**({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {})}   # the 720p/1080p anonymous calls stay exactly as they were
     try:
         cands = gather(query, unsplash_key=unsplash_key, fetch=fetch_json_fn, **kw)
@@ -481,3 +528,141 @@ def scout_reviewed(
                     "candidates": [public_meta(x) for x in cands], "review": info}
     media_trace.note("review", search=False, out="download_failed", cands=len(cands))
     return None
+
+
+# ----------------------------------------------------------------------------- R427: the sourcing waterfall (knob `sourcing_v2_on`; docs/SOURCING_V2_R427.md)
+WATERFALL_MAX_REVIEWS = 4      # reviewer calls for ONE picture: the Wikipedia/Commons group, up to two Openverse variants, and one for the last-resort source (always kept in reserve)
+POOL_CAP = 40                  # candidates kept for the editor's "choose another picture" list
+
+
+def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any]) -> List[Candidate]:
+    """Tier 1: pictures of the NAMED thing of the scene from Wikipedia and Wikimedia Commons (engine/wiki_media.py, slice S5), their licence read from the file's own metadata. Never raises."""
+    from . import wiki_media
+    try:
+        return wiki_media.candidates(query, alt, narration, aspect=aspect, big=big, allow_by_sa=ai_knobs.on("sourcing_allow_by_sa"), fetch=fetch)
+    except Exception:   # noqa: BLE001
+        logging.exception("wiki group failed for %r", query)
+        return []
+
+
+def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: str = "", fetch_json_fn: Callable[..., Any] = fetch_json, fetch_bytes_fn: Callable[..., bytes] = fetch_bytes,
+                    review: Optional[Callable[..., Tuple[Optional[int], str, float, List[int]]]] = review_photos, big: bool = False, openverse_key: str = "", aspect: str = "") -> Optional[Dict[str, Any]]:
+    """The picture search of a beat, in the order of docs/MEDIA_SOURCING_FALLBACK_R422.md (the catalog came first, in the beat step): 1. Wikipedia and Wikimedia Commons by the named thing in the
+    scene, 2. Openverse with relaxed filters and up to three query variants (engine/query_rewrite.py), the next variant only when the one before gave nothing the reviewer accepted, 3. the last-resort
+    source. Every group is shown to the reviewer on its own, in that order; the first picture the reviewer accepts wins and is downloaded (only the one it chose: nothing nobody looked at is used).
+    At most WATERFALL_MAX_REVIEWS reviewer calls. Never raises. Same result shape as scout_reviewed."""
+    from . import query_rewrite
+
+    try:
+        variants = query_rewrite.variants(query, alt, narration)
+    except Exception:   # noqa: BLE001 - a rewrite never loses the search
+        variants = [query]
+    for v in variants:
+        media_trace.query(v)
+    media_trace.note("rewrite", search=False, n=len(variants))
+    relaxed = {"aspect": aspect, "by_sa": ai_knobs.on("sourcing_allow_by_sa")}
+    pool: List[Candidate] = []
+    seen: set = set()
+    state: Dict[str, Any] = {"spent": 0.0, "reviews": 0, "info": {"source": "first-result", "reason": "", "cost_usd": 0.0}, "failed": False, "rejected": False}
+
+    def remember(group: List[Candidate]) -> List[Candidate]:
+        fresh = [c for c in group if candidate_key(c) not in seen]
+        for c in fresh:
+            seen.add(candidate_key(c))
+            if len(pool) < POOL_CAP:
+                pool.append(c)
+        return fresh
+
+    def judge(group: List[Candidate], name: str) -> Optional[Dict[str, Any]]:
+        """One group to the reviewer; the picture it chose, downloaded; None when nothing in the group is suitable."""
+        if not group:
+            return None
+        order = list(range(len(group)))
+        if review:
+            if state["reviews"] >= WATERFALL_MAX_REVIEWS:
+                return None
+            state["reviews"] += 1
+            try:
+                idx, reason, cost, _ = review(group, narration, alt, query, fetch_bytes_fn=fetch_bytes_fn)
+                state["spent"] += cost
+                state["info"] = {"source": "llm", "reason": reason, "cost_usd": state["spent"]}
+                state["failed"] = False
+            except Exception as e:   # noqa: BLE001 - FAILS CLOSED, as the reviewer always did: a group nobody checked is never used
+                state["spent"] += float(getattr(e, "cost_usd", 0.0) or 0.0)
+                logging.warning("photo review failed for %r (group %s, no photo is used from it): %s: %s", query, name, type(e).__name__, e)
+                state["info"] = {"source": "review_failed", "reason": f"review failed: {type(e).__name__}", "cost_usd": state["spent"]}
+                state["failed"] = True
+                media_trace.note("review", search=False, out="review_failed", via=name)
+                return None
+            if idx is None:
+                state["rejected"] = True
+                media_trace.note("review", search=False, out="rejected", via=name, cands=len(group))
+                return None
+            order = [idx]    # only what the reviewer chose is downloaded
+        for i in order:
+            c = group[i]
+            try:
+                jpeg, _ = assets.to_jpeg(fetch_full(c, fetch_bytes_fn), max_side=assets.max_side_for(big))
+            except (FetchError, OSError, ValueError, Image.DecompressionBombError) as e:
+                logging.warning("photo download failed (%s) for %r: %s", candidate_key(c), query, type(e).__name__)
+                continue
+            track_download(c, unsplash_key, fetch_json_fn)
+            media_trace.note("review", search=False, out="picked", cands=len(pool), via=name)
+            return {"jpeg": jpeg, "entry": ledger_entry(c), "credit": credit_line(c), "chosen": candidate_key(c), "candidates": [public_meta(x) for x in pool], "review": dict(state["info"])}
+        return None
+
+    def done(res: Dict[str, Any]) -> Dict[str, Any]:
+        res["candidates"] = [public_meta(x) for x in pool]
+        res["review"] = dict(state["info"], cost_usd=state["spent"])
+        return res
+
+    # 1. Wikipedia and Wikimedia Commons, by the named thing
+    try:
+        wiki = _wiki_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn)
+    except Exception:   # noqa: BLE001
+        logging.exception("wiki route crashed for %r", query)
+        wiki = []
+    got = judge(remember(wiki), "wiki")
+    if got:
+        return done(got)
+    # 2. Openverse, relaxed, one variant after the other (the next only when the one before found nothing the reviewer accepted)
+    ov_calls = 0
+    for v in variants:
+        if ov_calls >= 3 or state["reviews"] >= WATERFALL_MAX_REVIEWS - 1:
+            break
+        ov_calls += 1
+        try:
+            fresh = remember(_spread(openverse_search(v, fetch_json_fn, **({"key": openverse_key} if openverse_key else {}), relaxed=relaxed))[:REVIEW_POOL])
+            media_trace.note("openverse", cands=len(fresh), relaxed=True)
+        except (FetchError, ValueError, KeyError, TypeError) as e:
+            logging.warning("openverse failed for %r: %s: %s", v, type(e).__name__, e)
+            media_trace.note("openverse", cands=0, err=1, relaxed=True)
+            continue
+        for c in fresh:
+            if big and c.get("full_url_4k"):
+                c["full_url"] = c["full_url_4k"]
+            c.pop("full_url_4k", None)
+        got = judge(fresh, "openverse")
+        if got:
+            return done(got)
+    # 3. the last-resort source (its on-frame credit is tied to every display: only when nothing else suited)
+    last: List[Candidate] = []
+    for v in variants[:2]:
+        try:
+            last = remember(unsplash_search(v, unsplash_key, fetch_json_fn, **({"big": True} if big else {})))
+            media_trace.note("unsplash", cands=len(last))
+        except (FetchError, ValueError, KeyError, TypeError) as e:
+            logging.warning("unsplash failed for %r: %s: %s", v, type(e).__name__, e)
+            media_trace.note("unsplash", cands=0, err=1)
+        if last or not unsplash_key:
+            break
+    state["reviews"] = min(state["reviews"], WATERFALL_MAX_REVIEWS - 1)   # the last-resort group always gets its review
+    got = judge(last, "unsplash")
+    if got:
+        return done(got)
+    if not pool:
+        logging.warning("no photo candidates for %r", query)
+        media_trace.note("review", search=False, out="no_candidates", cands=0)
+        return None
+    media_trace.note("review", search=False, out="review_failed" if state["failed"] else "rejected_all", cands=len(pool))
+    return done({"jpeg": None, "rejected_all": True, **({"review_failed": True} if state["failed"] else {})})

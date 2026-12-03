@@ -14,6 +14,7 @@ from .netsafe import FetchError, fetch_bytes, fetch_json
 
 OPENVERSE = "https://api.openverse.org/v1/images/"
 ALLOWED_LICENSES = ("cc0", "pdm", "by")
+SHARE_ALIKE = "by-sa"      # R427: allowed only behind the knob `sourcing_allow_by_sa` (OFF everywhere pending counsel); NC, ND and GFDL are never allowed
 MIN_WIDTH = 1600
 MAX_SIDE = 2800      # the stored size of a stock photo for 720p and 1080p videos (as always)
 MAX_SIDE_4K = 4400   # ... and for a 4K video: 3840 across plus the 1.14x push-in of an image scene, so the photo is never enlarged when the source is that big (docs/FOUR_K.md)
@@ -31,6 +32,20 @@ def search(query: str, fetch: Callable[[str], Any] = fetch_json, limit: int = 12
         "mature": "false", "aspect_ratio": "wide", "size": "large", "page_size": limit,
     })
     return list(fetch(f"{OPENVERSE}?{q}").get("results") or [])
+
+
+def allowed_licenses(allow_by_sa: bool = False) -> Tuple[str, ...]:
+    """The licences a picture may carry (Openverse's names): CC0, public domain mark, CC BY; CC BY-SA only when `allow_by_sa`. Never NC, never ND."""
+    return ALLOWED_LICENSES + ((SHARE_ALIKE,) if allow_by_sa else ())
+
+
+def search_relaxed(query: str, fetch: Callable[[str], Any] = fetch_json, limit: int = 20, *, licenses: Tuple[str, ...] = ALLOWED_LICENSES, wide_only: bool = True) -> List[Dict[str, Any]]:
+    """R427 S4: the same search with the filters that cost recall removed: no `size=large` (the size floor is checked on the result, long side 1400), no `aspect_ratio=wide` unless the video is
+    landscape (a portrait picture is the right one for a vertical video), JPEG and PNG only (`extension`). The licence set and `license_type=commercial`, `mature=false` stay."""
+    params = {"q": query[:120], "license": ",".join(licenses), "license_type": "commercial", "mature": "false", "extension": "jpg,jpeg,png", "page_size": limit}
+    if wide_only:
+        params["aspect_ratio"] = "wide"
+    return list(fetch(f"{OPENVERSE}?{urllib.parse.urlencode(params)}").get("results") or [])
 
 
 def pick(results: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:

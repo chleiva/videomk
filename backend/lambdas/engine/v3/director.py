@@ -447,6 +447,12 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
             lost = timeline_plan.not_lost_by_twin(lost, plan, video_assets)   # R404: the second take of a moment the timeline pass showed once is not a lost clip
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
+    if ai_knobs.on("maps_v2_on") and direction.look == "real" and not photos and not video_assets and not own_only:   # R425 (slice S3): where the narration names a place, a map scene or a locator inset (deterministic, no model, offline names only)
+        try:
+            from .. import place_nouns
+            plan["maps_v2"] = place_nouns.plan_places(plan["beats"], short=plan_mod.is_short(minutes), language=language)
+        except Exception:   # noqa: BLE001 - a pass that fails leaves the plan as it is: never a failed video
+            logging.exception("MAPS_V2_PASS_FAILED")
     # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue
     ask_music = calls.role_structured("s4_music", "music", 400)
     if together:   # R308 (F7): independent of each other: none reads what another writes (the background was shown the plan as it stood at its place; `finish` writes `plan.say` only)
