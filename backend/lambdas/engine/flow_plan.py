@@ -21,6 +21,33 @@ def style_of(plan: Dict[str, Any]) -> str:
     return st if st in STYLES else DEFAULT_STYLE
 
 
+def meaningful_icon(icon: Any, label: str) -> bool:
+    """R440 (D10): the writer's icon names what the label names (its own words, or the icon table's pick for them), else it is decoration ("pill-bottle" for a command module) and the step is numbered instead."""
+    from .scenes import style_kit
+
+    g = style_kit.clean_icon(icon)
+    if not g:
+        return False
+    if g in (flow_pick.hint_icon(label), style_kit.match_icon(label)):
+        return True
+    toks = {t.rstrip("s") for t in flow_pick._tokens(label)}
+    return any(part.rstrip("s") in toks for part in g.split("-") if len(part) >= 4)
+
+
+def drop_decoration(props: Dict[str, Any]) -> Dict[str, Any]:
+    """The props with every node icon that is not meaningful taken out (the same dict when none is)."""
+    nodes = props.get("nodes")
+    if not isinstance(nodes, list):
+        return props
+    out, changed = [], False
+    for n in nodes:
+        if isinstance(n, dict) and n.get("icon") and not meaningful_icon(n.get("icon"), str(n.get("label") or n.get("id") or "")):
+            n = {k: v for k, v in n.items() if k != "icon"}
+            changed = True
+        out.append(n)
+    return {**props, "nodes": out} if changed else props
+
+
 def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], loops: Optional[Sequence[Any]] = None, spread: bool = False) -> Dict[str, Any]:
     """Write `props.flow_v2` on every diagram scene that has a variant; -> {"style", "scenes": n, "calm": bool, "backdrops": n, "kinds": {topology: n}} (counts; {} scenes = 0 when nothing applies)."""
     from . import backdrop_plan
@@ -42,8 +69,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], loops: Optional[S
         mark: Dict[str, Any] = {"st": style}
         if rec["calm"]:
             mark["calm"] = True
-        new = {**props, "flow_v2": mark}
-        if style == "editorial" and feat["topology"] == "chain" and not props.get("backdrop"):
+        new = {**drop_decoration(props), "flow_v2": mark}   # R440: icons that decorate instead of say something are dropped (numbers instead)
+        if style == "editorial" and feat["topology"] == "chain" and not feat.get("stack") and not props.get("backdrop"):   # (R440: blocks of a stack are not the glass chips the backdrop is for)
             new["backdrop"] = {"kind": "auto"}   # picked below by the R424 picker (the video's own picture, a clip frame, a shipped loop, a procedural background)
             want_bd = True
         sc["props"] = new

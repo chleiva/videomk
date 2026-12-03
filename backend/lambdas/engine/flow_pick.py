@@ -49,6 +49,9 @@ HINTS: Dict[str, str] = {
     "birth": "baby", "born": "baby", "death": "hourglass", "time": "hourglass", "history": "history", "future": "telescope", "goal": "target", "win": "trophy", "victory": "trophy",
 }
 STOP_HINT = frozenset({"the", "of", "and", "to", "in", "a", "an", "for"})
+# R440 (D10): a physical stack, the parts of a thing or a hierarchy is not a chain of steps ("On top rode the command module, the service module and the lunar module" was drawn as an arrow chain with arbitrary icons).
+STACK_WORDS = frozenset("""stack stacked layers layer parts components component anatomy structure hierarchy pyramid assembly composition makeup""".split())
+PART_HEADS = frozenset("module modules section sections component components segment segments unit units layer layers part parts".split())
 
 
 def _tokens(text: str) -> List[str]:
@@ -140,7 +143,9 @@ def features(props: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     words = [len(l.split()) for l in labels]
     toks = _tokens(" ".join(labels) + " " + str(props.get("title") or ""))
     dated = sum(1 for l in labels if split_date(l)[0])
-    return {"n": n, "ids": ids, "labels": labels, "edges": edges, "topology": topo, "order": order,
+    heads = sum(1 for l in labels if any(t in PART_HEADS for t in _tokens(l)))
+    stack = n >= 3 and (any(t in STACK_WORDS for t in _tokens(str(props.get("title") or ""))) or heads * 3 >= n * 2)   # the parts of one thing, or a stack: shown as blocks, never as arrows
+    return {"n": n, "ids": ids, "labels": labels, "edges": edges, "topology": topo, "order": order, "stack": stack,
             "date_frac": dated / n, "growth": props.get("style") == "ladder" or any(t in GROWTH for t in toks),
             "long": max((len(l) for l in labels), default=0) >= 38 or sum(words) / n >= 4.0, "short": max(words, default=0) <= 2 and max((len(l) for l in labels), default=0) <= 22,
             "edge_labels": any(lab for _, _, lab in edges)}
@@ -153,6 +158,8 @@ def candidates(feat: Dict[str, Any], aspect: str, style: str) -> List[str]:
         return ["radial"]
     if topo != "chain":
         return []
+    if feat.get("stack"):   # R440: blocks (labelled, one on the other), never a journey of arrows
+        return ["stairs"] if aspect == "16:9" else ["stairs", "cards"]
     land = aspect == "16:9"
     c: List[str] = []
     if style == "editorial":
