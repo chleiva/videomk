@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ... import numfmt
+from ... import numfmt, scene_i18n
 from ...canvas import Canvas, with_alpha
 from ...easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, progress, reveal_times, smoothstep
 from ...theme import Theme
@@ -329,15 +329,15 @@ def _pg_sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def _pg_text(filled: int, total: int) -> Tuple[str, str]:
+def _pg_text(filled: int, total: int, lang: str = "") -> Tuple[str, str]:
     """(big fraction text, small second line)."""
     g = math.gcd(filled, total) or 1
     a, b = filled // g, total // g
     pct = filled / total * 100
     pct_s = numfmt.localize(f"{pct:.1f}".rstrip("0").rstrip(".") + "%")
     if filled and a == 1 and 2 <= b <= 20:
-        return f"1 in {b}", pct_s
-    return pct_s, ("" if total == 100 else f"{filled} of {total}")
+        return (scene_i18n.text("one_in", lang).format(b=b) if lang else f"1 in {b}"), pct_s
+    return pct_s, ("" if total == 100 else (scene_i18n.text("of", lang).format(a=filled, b=total) if lang else f"{filled} of {total}"))
 
 
 def _pg_grid(total: int, w: float, h: float) -> Tuple[int, int, float]:
@@ -381,7 +381,7 @@ def _pg_draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme
     fr = ctx.frame
     top = _top(cv, th, props, lt, ctx)
     bx0, _, bx1, _ = ctx.box
-    big, small = _pg_text(filled, total)
+    big, small = _pg_text(filled, total, ctx.scene_lang)   # R447: "1 in 5" / "3 of 10" in the video's language (scene_lang is "" with the knob off)
     if fr.landscape:
         gx0, gx1, px, pw, big_max = 140.0, 1090.0, 1180.0, 600.0, 190
     elif fr.vertical:            # fraction and label on top (the headline), the grid of icons below it
@@ -676,7 +676,7 @@ def _pie_draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Them
         if abs(total - 100) < 1e-6 and unit == "%":
             head, sub = _share(values[big], total), labels[big]
         else:
-            head, sub = _fmt(total, unit), "Total"
+            head, sub = _fmt(total, unit), (scene_i18n.text("total", ctx.scene_lang) if ctx.scene_lang else "Total")   # R447
         iw = r_in * 2 * 0.82
         hs = _fit_one(cv, head, "bold", iw, 84, 36)
         ss_ = _fit_one(cv, sub, "regular", iw, 32, 20)

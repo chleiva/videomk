@@ -11,6 +11,7 @@ from . import sketchboard_layout
 from . import length as length_mod
 from . import own_media
 from . import plan_langs
+from . import scene_i18n
 from . import sync as sync_mod
 from . import watermark_spec
 from .align import estimate_words
@@ -270,6 +271,9 @@ def build_timeline(
         from . import style_plan
 
         style_rec = style_plan.assign(scenes, orig_plan)
+    i18n_rec = None
+    if ai_knobs.on("scene_i18n_on") and orig_plan.get("kind") != "recording":   # R447 (docs/SCENE_I18N_R447.md): a definition's footer says what it is (an example only when it is one), and the scenes draw their own words in the video's language; knob off: nothing here runs
+        i18n_rec = scene_i18n.assign(scenes, orig_plan)
     flow_rec = None
     if ai_knobs.on("flow_v2_on"):   # R431 (docs/FLOW_V2_R431.md): every diagram scene of a chain, star or loop is drawn as a journey, ribbon, staircase, hub or loop, story cards or glass chips (engine/flow_plan.py marks them, engine/scenes/flow_v2.py draws); knob off: nothing here runs
         from . import flow_plan
@@ -330,6 +334,7 @@ def build_timeline(
         **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),
         **({"media_pacing": pacing_rec} if pacing_rec else {}),   # R440 (D6): the longest stretch without a picture (only with the knob sourcing_v2_on)
+        **({"scene_i18n": scene_i18n.lang_code(plan.get("language"))} if i18n_rec is not None else {}),   # R447 (docs/SCENE_I18N_R447.md): the video's language for the words scenes draw themselves; written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
         **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
@@ -415,6 +420,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
             **({"tc": 1} if timeline.get("text_contrast") else {}),   # R432: text over pictures gets the contrast guarantee (only when on: every other chunk hash is unchanged)
+            **({"i18n": timeline["scene_i18n"]} if timeline.get("scene_i18n") else {}),   # R447: scene words in the video's language (written only when on: every other chunk hash is unchanged)
             **({"sb": sketchboard_layout.VERSION} if timeline.get(sketchboard_layout.FLAG) == sketchboard_layout.MODE else {}),   # R434: a v3 sketchboard render has its own version (written only then: every other chunk hash is unchanged)
             **({"mi": 1} if timeline.get("media_invariant") else {}),   # R424: a render with the invariant never draws a placeholder card (written only when on: every other chunk hash is unchanged)
             **({"cl": "v2", "clv": CARTOON_V2_VERSION, "plat": (timeline.get("frame") or {}).get("platform")} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched
@@ -452,6 +458,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
         **({"media_invariant": True} if timeline.get("media_invariant") else {}),   # R424
         **({"text_contrast": True} if timeline.get("text_contrast") else {}),   # R432
+        **({"scene_i18n": timeline["scene_i18n"]} if timeline.get("scene_i18n") else {}),   # R447
         **({sketchboard_layout.FLAG: sketchboard_layout.MODE} if timeline.get(sketchboard_layout.FLAG) == sketchboard_layout.MODE else {}),   # R434
         **({"sketch_style": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),   # R376: the chunk renderer never received it (R366's neon | night cards only showed in whole-timeline renders); the chunk hash already carries `sk`
         **({"card_style": timeline["card_style"]} if timeline.get("card_style") else {}),   # R376: how the cards of an `icons` scene are illustrated

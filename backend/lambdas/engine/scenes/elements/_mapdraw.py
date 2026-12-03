@@ -385,6 +385,15 @@ def _place_labels(m: Model, tf) -> None:
         obstacles.append(cands[k])
 
 
+@lru_cache(maxsize=32)
+def note_text(key: str) -> str:
+    """The footnote of a map with regions: "Borders as of today", or the line the spec key carries (R447, knob `scene_i18n_on`: the key then names the video's language line; a key without it is the English one)."""
+    try:
+        return str(json.loads(key).get("note") or "Borders as of today")
+    except (ValueError, AttributeError):
+        return "Borders as of today"
+
+
 @lru_cache(maxsize=6)
 def build_model(key: str, pw: int, ph: int, ts: float = 1.0, wide: bool = True) -> Model:
     """The model for a panel of pw x ph. A world map (Equal Earth, 2:1) on a tall frame gets a panel only as tall as the map needs, centred in the box."""
@@ -585,7 +594,7 @@ def _build_model(key: str, pw: int, ph: int, ts: float = 1.0, wide: bool = True)
     title, caption = spec.get("title", ""), spec.get("caption", "")
     note = bool(regions)
     note_size = NOTE_PX * ts
-    note_w = _measure("Borders as of today", "regular", note_size) if note else 0.0
+    note_w = _measure(note_text(key), "regular", note_size) if note else 0.0
     t_size, t_lines = TITLE_PX, [title]
     f_size, f_lines = CAPTION_PX, [caption]
     if wide:
@@ -889,7 +898,7 @@ def paint_frame(cv: Canvas, m: Model, th: Theme, times: List[float], lt: float, 
             mc.text(x0 + 22, y0 + 10 + li * m.foot_size * 1.2, line, "regular", m.foot_size, with_alpha(th.text, p))
     if m.note:
         p = ease_out_cubic(progress(lt, 0.6, 0.5))
-        _halo_text(mc, m.note_pos[0], m.note_pos[1], "Borders as of today", "regular", m.note_size, th.muted if th.name != "paper" else (80, 88, 104), halo, 0.9 * p, anchor="rd")
+        _halo_text(mc, m.note_pos[0], m.note_pos[1], note_text(m.key), "regular", m.note_size, th.muted if th.name != "paper" else (80, 88, 104), halo, 0.9 * p, anchor="rd")
 
     # onto the page: shadow, the clipped map, a thin frame
     x, y = origin[0], origin[1] + m.y_off

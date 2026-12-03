@@ -101,6 +101,7 @@ def config_cmd(a) -> None:
     os.environ["PLANS_SKETCHBOARD_V3_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R434: the stage default of sketchboard_layout_v3_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_PRESENTER_HUMANS_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R436: the stage default of presenter_humans_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_PRESENTER_BACKDROPS_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R437: the stage default of presenter_backdrops_on (plans_feature.py), so `config show` says what the functions do
+    os.environ["PLANS_SCENE_I18N_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R447: the stage default of scene_i18n_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the stage default of maps_v2_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the stage default of flow_v2_on (plans_feature.py)
     os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the stage default of upload_optimise_on (plans_feature.py)
@@ -234,6 +235,7 @@ def report_cmd(a) -> None:
     os.environ["PLANS_SKETCHBOARD_V3_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R434: the stage default of sketchboard_layout_v3_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_PRESENTER_HUMANS_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R436: the stage default of presenter_humans_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_PRESENTER_BACKDROPS_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R437: the stage default of presenter_backdrops_on (plans_feature.py), so `config show` says what the functions do
+    os.environ["PLANS_SCENE_I18N_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R447: the same for scene i18n
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the same for maps v2
     os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the same for flow v2
     os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the same for the upload optimiser

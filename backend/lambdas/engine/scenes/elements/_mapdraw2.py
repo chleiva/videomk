@@ -405,7 +405,7 @@ def _build(key: str, W: int, H: int, box: Rect, k: float, aspect: str) -> Model2
     note_size = max(22.0, 22 * k)
     note = (0.0, 0.0, 0.0, 0.0)
     if regions_e and any(r[3] != "context" for r in regions_e):
-        nw = _m("Borders as of today", "regular", note_size)
+        nw = _m(MD.note_text(key), "regular", note_size)
         note = (ux1 - nw - 8, uy1 - note_size * 1.2 - 4, ux1, uy1)
     fit_top = uy0 + ((chip[3] - uy0) + 16 if chip[2] > chip[0] else 0.0)
     fit_bot = uy1 - ((uy1 - foot[1]) + 16 if foot[2] > foot[0] else (note_size * 1.2 + 14 if note[2] > note[0] else 0.0))
@@ -1015,7 +1015,7 @@ def draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, theme: Theme,
             cv.text(x0 + 26, y0 + 10 + li * m.foot_size * 1.2, line, "regular", m.foot_size, with_alpha(theme.text, p))
     if m.note[2] > m.note[0]:
         p = ease_out_cubic(progress(lt, 0.6, 0.5))
-        _halo_text(cv, m.note[2], m.note[3] - 2, "Borders as of today", "regular", max(22.0, 22 * m.k), theme.muted if not pal.light else (80, 88, 104), pal.text_halo, 0.9 * p, anchor="rd")
+        _halo_text(cv, m.note[2], m.note[3] - 2, MD.note_text(m.key), "regular", max(22.0, 22 * m.k), theme.muted if not pal.light else (80, 88, 104), pal.text_halo, 0.9 * p, anchor="rd")
     return True
 
 

@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageFilter
 
+from ... import scene_i18n
 from ...canvas import with_alpha
 from ...easing import ease_in_out_cubic, ease_out_cubic, progress
 from ...theme import Theme
@@ -179,7 +180,7 @@ def draw(cv, props: Props, lt: float, dur: float, th: Theme, ctx: SceneCtx) -> N
 
     src: Optional[Image.Image] = ctx.resolve_image(str(props.get("asset", ""))) if props.get("asset") else None
     if src is None:
-        _placeholder(cv, th, ctx, str(props.get("title") or props.get("alt") or "Slide unavailable"))
+        _placeholder(cv, th, ctx, str(props.get("title") or props.get("alt") or (scene_i18n.text("slide_unavailable", ctx.scene_lang) if getattr(ctx, "scene_lang", "") else "Slide unavailable")))
         x0, y0, x1, y1 = window(ctx)
         cv.rrect(x0 + 60, y1 - 40, (x1 - x0 - 120) * progress(lt, 0.0, max(dur, 1.0)), 8, 4, fill=th.accent)   # the picture is missing: a calm card with a progress line, never a blank or broken frame
         return

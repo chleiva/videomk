@@ -14,7 +14,7 @@ from ...easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, progress
 from ...theme import Theme
 from ..base import CONTENT_TOP, SceneCtx, heading
 from ..registry import Element, PrepareCtx
-from ... import card_style
+from ... import card_style, scene_i18n
 from . import _pm_icons
 from ._pm_text import clean, hue_shift, on_color, serif_measure, serif_text, serif_wrap
 
@@ -207,7 +207,7 @@ def draw_headline(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: 
         sy = y + pad + (rh - block) / 2
         for k, line in enumerate(lines):
             serif_text(cv, rx, sy + k * lh, line, size, with_alpha(th.text, ease_out_cubic(progress(lt, times[i] + 0.1 + k * 0.08, 0.5))))
-        credit = f"Source: {it.get('source') or it['outlet']}"
+        credit = f"{scene_i18n.text('source', ctx.scene_lang) if ctx.scene_lang else 'Source: '}{it.get('source') or it['outlet']}"   # R447: "Fuente: ..." in a Spanish video
         cv.text(x + w - 44, y + h_card - pad + 6, credit, "regular", 24, with_alpha(th.muted, ease_out_cubic(progress(lt, times[i] + 0.4, 0.5)) * a), anchor="rb")
 
 
@@ -271,7 +271,7 @@ def _draw_headline_tall(cv: Canvas, items: List[Dict[str, Any]], props: Dict[str
         sy = top_t + max(0.0, (rh - len(lines) * lh) / 2)
         for k, line in enumerate(lines):
             serif_text(cv, lx, sy + k * lh, line, size, with_alpha(th.text, ease_out_cubic(progress(lt, times[i] + 0.1 + k * 0.08, 0.5))))
-        credit = f"Source: {it.get('source') or it['outlet']}"
+        credit = f"{scene_i18n.text('source', ctx.scene_lang) if ctx.scene_lang else 'Source: '}{it.get('source') or it['outlet']}"   # R447: "Fuente: ..." in a Spanish video
         csz = 26.0
         while cv.measure(credit, "regular", csz) > iw and csz > 20:
             csz -= 1
