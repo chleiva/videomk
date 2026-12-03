@@ -123,6 +123,17 @@ class FakeStripe:
             self.subs[sub_id]["status"] = "canceled"
         return {"id": sub_id, "status": "canceled"}
 
+    def list_subscriptions(self, customer):
+        self._maybe_fail("list_subscriptions")
+        return [dict(s) for s in self.subs.values() if s.get("customer") == customer]
+
+    def set_cancel_at_period_end(self, sub_id, *, idempotency_key):
+        self._maybe_fail("cancel_at_period_end")
+        self.period_end_cancels = getattr(self, "period_end_cancels", []) + [sub_id]
+        if sub_id in self.subs:
+            self.subs[sub_id]["cancel_at_period_end"] = True
+        return {"id": sub_id, "cancel_at_period_end": True}
+
 
 # ----------------------------------------------------------------------------- Google Play (R280)
 def iso(epoch: int) -> str:

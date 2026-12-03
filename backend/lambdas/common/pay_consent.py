@@ -27,6 +27,19 @@ REFUND_POLICY = {
 }
 
 
+# The short line Stripe's own Checkout page shows above the pay button (Stripe `custom_text.submit.message`, at most 1200 characters): the 14-day promise and how to cancel, where the money is taken.
+CHECKOUT_NOTE = {
+    "en": ("14-day refund: within 14 days of buying you can get back the credits you have not used (Plan page or hello@videomk.com). "
+           "Cancel any time from Manage subscription: the plan stays active to the end of the period you paid for and does not renew."),
+    "es": ("Reembolso de 14 días: dentro de los 14 días posteriores a la compra puedes recuperar los créditos que no hayas usado (página del plan o hello@videomk.com). "
+           "Cancela cuando quieras desde Gestionar suscripción: el plan sigue activo hasta el final del periodo pagado y no se renueva."),
+}
+
+
+def checkout_note(locale: Optional[str]) -> str:
+    return CHECKOUT_NOTE[lang(locale)]
+
+
 def lang(locale: Optional[str]) -> str:
     return "es" if str(locale or "").lower().startswith("es") else "en"
 

@@ -26,6 +26,7 @@ API_BASE = "https://api.stripe.com"
 API_VERSION = "2025-03-31.basil"   # pinned on purpose (M: confirm the current version in the Stripe Dashboard before the first live call; the readers accept the older shapes too)
 TOLERANCE_S = 300                  # the replay window of a webhook (never 0: that switches the check off)
 CHECKOUT_PER_HOUR = 20
+LIVE_STRIPE_STATUSES = ("active", "trialing", "past_due", "unpaid", "incomplete", "paused")   # a subscription in any of these blocks a second checkout
 
 
 class PayError(Exception):
@@ -187,6 +188,14 @@ class StripeClient:
 
     def cancel_subscription(self, sub_id: str, *, idempotency_key: str) -> Dict[str, Any]:
         return self._call("DELETE", f"/v1/subscriptions/{urllib.parse.quote(sub_id, safe='')}", {}, idempotency_key=idempotency_key)
+
+    def list_subscriptions(self, customer: str) -> List[Dict[str, Any]]:
+        """Every subscription of one customer, any status (the duplicate check reads Stripe's own word, never only our table)."""
+        res = self._call("GET", "/v1/subscriptions", {"customer": customer, "status": "all", "limit": 20})
+        return list(res.get("data") or [])
+
+    def set_cancel_at_period_end(self, sub_id: str, *, idempotency_key: str) -> Dict[str, Any]:
+        return self._call("POST", f"/v1/subscriptions/{urllib.parse.quote(sub_id, safe='')}", {"cancel_at_period_end": True}, idempotency_key=idempotency_key)
 
 
 # ----------------------------------------------------------------------------- reading Stripe's shapes (both generations)
@@ -397,6 +406,11 @@ def handle_event(event: Dict[str, Any], client: Any, *, now: Optional[float] = N
         customer = obj.get("customer") if isinstance(obj.get("customer"), str) else _g(obj, "customer", "id")
         user = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("user_id")
         if customer and user:
+            owner = eng.user_of_customer(customer)
+            if owner and owner != user:   # a customer belongs to ONE account for good: a conflicting claim is counted and never relinks it
+                pay_metrics.emit("CustomerLinkConflict")
+                logger.warning("PAY_CUSTOMER_LINK_CONFLICT customer=%s", customer)
+                return {"applied": False, "reason": "customer_link_conflict"}
             eng.link_customer(user, customer)
         if obj.get("mode") == "payment":
             return _pack_session(client, obj, now=now)
@@ -448,15 +462,19 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
         if not customer:
             customer = client.create_customer(email=email, user=user, idempotency_key=f"cust-{user}")["id"]
             eng.link_customer(user, customer)
+        if row["kind"] == "plan":   # Stripe's own word: a subscription we have not heard about yet (webhook still on its way) or one on hold still counts. One plan per account, managed in the portal.
+            if any(sb.get("status") in LIVE_STRIPE_STATUSES for sb in client.list_subscriptions(customer)):
+                pay_metrics.emit("CheckoutRefusedDuplicate", dims={"channel": "web"})
+                raise PayError(409, "plan_managed_elsewhere", "plan.pay.plan_managed_here", managed_by="web")
         price = client.price_for_lookup_key(row["stripe"])
         if not price:
             pay_metrics.emit("PriceMissing")
             raise PayError(503, "sku_unavailable", "plan.pay.sku_unavailable")
-        meta = {"user_id": user, "sku": sku_id, "consent_v": ok["version"], "consent_at": str(now), "consent_boxes": "11", "consent_country": (country or "")[:2], "locale": pay_consent.lang(locale)}
+        meta = {"user_id": user, "sku": sku_id, "consent_v": ok["version"], "consent_at": str(now // 60 * 60), "consent_boxes": "11", "consent_country": (country or "")[:2], "locale": pay_consent.lang(locale)}
         params: Dict[str, Any] = {
             "mode": "subscription" if row["kind"] == "plan" else "payment", "customer": customer, "client_reference_id": user, "line_items": [{"price": price, "quantity": 1}],
             "success_url": f"{origin}/wallet/return?result=success&session_id={{CHECKOUT_SESSION_ID}}", "cancel_url": f"{origin}/wallet/return?result=cancel", "locale": pay_consent.lang(locale),
-            "billing_address_collection": "required", "metadata": meta}
+            "billing_address_collection": "required", "metadata": meta, "custom_text": {"submit": {"message": pay_consent.checkout_note(locale)}}}
         if row["kind"] == "plan":
             params["subscription_data"] = {"metadata": meta}
         else:
@@ -466,7 +484,9 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
             params["managed_payments"] = {"enabled": True}   # M: Stripe Managed Payments (Stripe is the merchant of record); the exact parameter is to be confirmed against Stripe's page once the account is approved
         else:
             params.update({"automatic_tax": {"enabled": True}, "tax_id_collection": {"enabled": True}, "customer_update": {"address": "auto", "name": "auto"}})
-        session = client.create_checkout_session(params, idempotency_key=f"chk-{user}-{sku_id}-{now // 60}")
+        # one minute of idempotency per account, product AND parameters (the same key with other parameters is a Stripe error, so a changed locale or country is a new key)
+        fingerprint = hashlib.sha256(json.dumps(params, sort_keys=True, default=str).encode()).hexdigest()[:12]
+        session = client.create_checkout_session(params, idempotency_key=f"chk-{user}-{sku_id}-{now // 60}-{fingerprint}")
     except StripeError as e:
         pay_metrics.emit("StripeError", dims={"call": "checkout"})
         logger.warning("PAY_STRIPE_ERROR call=checkout status=%s code=%s", e.status, e.code)
@@ -522,3 +542,42 @@ def withdraw(client: Any, user: str, *, order_id: Optional[str] = None, now: Opt
         logger.warning("PAY_STRIPE_ERROR call=withdraw status=%s code=%s", e.status, e.code)
         raise PayError(502, "store_unavailable", "plan.pay.store_unavailable") from None
     return {"refunded_minor": int(q["refund_minor"]), "currency": q.get("currency"), "refund_id": refund.get("id")}
+
+
+def admin_cancel(client: Any, user: str, *, refund: bool = False, at_period_end: bool = False, strike: bool = False, apply: bool = False, now: Optional[float] = None) -> Dict[str, Any]:
+    """The owner's path (backend/scripts/pay_admin.py cancel): end an account's WEB plan, optionally giving the last payment back in full. It only acts through Stripe: the cancel and the refund come back
+    as the normal webhook events and the engine follows (plan ends, unused plan credits go). A refund made this way is no strike unless `strike` is set (a goodwill refund is not the person's doing).
+    Without `apply` nothing is sent: it says what it would do. Refuses (404) when the account has no web plan that is active, in grace or on hold."""
+    now = time.time() if now is None else now
+    live = [s for s in eng.subs_of(user) if s.get("channel") == "web" and s.get("state") in ("active", "grace", "hold")]
+    if not live:
+        raise PayError(404, "no_web_plan", "plan.pay.withdraw_none")
+    if at_period_end and refund:
+        raise PayError(400, "bad_request", "err.generic")   # a refund ends the plan now: it cannot wait for the period end
+    sub = sorted(live, key=eng._score, reverse=True)[0]
+    sub_id = sub["pk"].split("#", 2)[2]
+    ref, amount = sub.get("last_payment_ref"), int(sub.get("last_amount_minor") or 0)
+    plan = {"user": user, "subscription": sub_id, "plan": sub.get("plan"), "state": sub.get("state"), "action": "cancel at period end" if at_period_end else "cancel now",
+            "refund_minor": amount if refund and ref else 0, "currency": sub.get("currency"), "payment": ref, "strike": bool(refund and strike), "applied": False}
+    if refund and not ref:
+        plan["note"] = "no recorded payment to refund: the cancel would go ahead without a refund"
+    if not apply:
+        return plan
+    try:
+        if refund and ref and amount > 0:
+            if not strike:
+                eng.table().update_item(Key={"pk": sub["pk"], "sk": "META"}, UpdateExpression="SET withdrawn_at = :n", ExpressionAttributeValues={":n": int(now)})   # the refund event that follows is no strike
+            client.create_refund(payment_intent=ref, amount=amount, metadata={"videomk_admin": "1", "user_id": user}, idempotency_key=f"admin-refund-{sub_id}-{ref}")
+        if at_period_end:
+            client.set_cancel_at_period_end(sub_id, idempotency_key=f"admin-cap-{sub_id}")
+        else:
+            try:
+                client.cancel_subscription(sub_id, idempotency_key=f"admin-cancel-{sub_id}")
+            except StripeError as e:
+                if e.status != 404:   # already gone is fine
+                    raise
+    except StripeError as e:
+        pay_metrics.emit("StripeError", dims={"call": "admin_cancel"})
+        raise PayError(502, "store_unavailable", "plan.pay.store_unavailable", stripe_status=e.status, stripe_code=e.code) from None
+    pay_metrics.emit("AdminCancel", dims={"channel": "web"})
+    return {**plan, "applied": True}
