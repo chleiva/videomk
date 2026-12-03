@@ -219,6 +219,12 @@ def build_timeline(
         if beat.get("chapter"):
             chapters.append({"start": round(t, 3), "title": beat["chapter"]})
         t += dur
+    dyn_grid = None
+    if plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion"):   # R341 (dynamic motion style): the beat grid, and the cuts between silent scenes snapped onto it (video length unchanged)
+        from . import dynamic_kit
+
+        dyn_grid = dynamic_kit.grid_of_plan(plan)
+        dynamic_kit.snap_boundaries(scenes, dyn_grid)
     wm = plan_watermark(plan, scenes, t)
     if any(sc["type"] == "whiteboard" for sc in scenes):   # the whiteboard look (docs/WHITEBOARD.md): consecutive boards are panels of one big board
         from . import whiteboard_policy
@@ -249,6 +255,7 @@ def build_timeline(
         "theme": plan.get("theme", "midnight"),
         **({"sketch_style": sk} if (sk := sketch_style_of_plan(plan)) != "paper" else {}),   # R366: neon | night: the cards of the video use the board's dark theme (absent = paper: byte-identical timeline)
         **({"card_style": card_style.style_of_plan(plan)} if card_style.plan_has_cards(plan) else {}),   # R376: how the cards of an `icons` scene are illustrated; written ONLY for a video that has such a scene (every other timeline and chunk hash is byte-identical)
+        **({"motion_style": "dynamic", "dyn": dyn_grid.to_dict()} if dyn_grid is not None else {}),   # R341: written ONLY for a dynamic video (a calm timeline and its chunk hashes are byte-identical)
         "mood": plan.get("mood", "calm"),
         "captions": bool(plan.get("captions", True)),
         "language": str(plan.get("language") or "en"),   # numbers are written the way this language does (engine/numfmt.py)
@@ -273,6 +280,12 @@ def beat_info_from_plan(plan: Dict[str, Any]) -> List[Dict[str, Any]]:
         m = b.get("media") or {}
         out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), "element": m.get("element"), "element_failed": bool(m.get("element_failed"))})
     return out
+
+
+def _dyn_version() -> str:
+    from . import dynamic_kit
+
+    return dynamic_kit.VERSION
 
 
 def _scene_fingerprint(sc: Dict[str, Any]) -> Dict[str, Any]:
@@ -326,6 +339,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
             **({"cl": "v2", "clv": CARTOON_V2_VERSION, "plat": (timeline.get("frame") or {}).get("platform")} if timeline.get("cartoon_layout") == "v2" else {}),   # R306: v2 renders have their own version; v1 hashes (and caches) are untouched
+            **({"dynv": _dyn_version(), "dyn": timeline.get("dyn"), "t0": round(float(scenes[lo]["start"]), 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: a dynamic chunk depends on the beat grid and on where it sits in the video (its beats and grain are global)
             "scenes": [_scene_fingerprint(x) for x in scenes[lo:hi]],
             "lead": _scene_fingerprint(scenes[lo - 1]) if lo > 0 else None, "outro": hi == len(scenes),
             **({"bg": timeline["background"]} if timeline.get("background") else {}),   # the animated background, when the plan has one
@@ -359,6 +373,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
         **({"sketch_style": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),   # R376: the chunk renderer never received it (R366's neon | night cards only showed in whole-timeline renders); the chunk hash already carries `sk`
         **({"card_style": timeline["card_style"]} if timeline.get("card_style") else {}),   # R376: how the cards of an `icons` scene are illustrated
+        **({"motion_style": "dynamic", "dyn": timeline.get("dyn"), "t0": round(base, 4)} if timeline.get("motion_style") == "dynamic" else {}),   # R341: the beat grid and this chunk's place in the video (frames are a function of global time)
         "outro": hi == len(scenes), "duration": round(sum(float(x["duration"]) for x in sub), 6),
         **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
         **({"background": timeline["background"]} if timeline.get("background") else {}),

@@ -682,6 +682,14 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if music_off:   # stored with the plan: the timeline, every render and every later edit of THIS video keep it off (engine/timeline.py)
         plan.pop("music", None)
         plan["music_mode"] = "off"
+    if event.get("motion_style") == "dynamic" and not event.get("reduced_motion"):   # R341: the dynamic motion style is stored with the plan (timeline, every render and later edit keep it); its music is a fast track with a beat grid when the catalogue has one (engine/music_pick.py)
+        plan["motion_style"] = "dynamic"
+        if not music_off and catalog:
+            try:
+                from engine import music_pick
+                music_pick.apply_to_plan(plan, "dynamic", video_id, catalog, mood=plan.get("mood"), duration_s=float(minutes) * 60.0)
+            except Exception:   # noqa: BLE001 - the music choice never fails a plan: the planner's own choice stays
+                logging.exception("DYNAMIC_MUSIC_PICK_FAILED")
     plan["target_seconds"] = round(minutes * 60)   # the length asked and billed: the timeline never comes out shorter
     plan["frame"] = format_options.frame_dict(event.get("aspect"), event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer and every edit read it back
     plan["captions"] = bool(event.get("captions", True))   # the creator's choice: subtitles on (default) or off

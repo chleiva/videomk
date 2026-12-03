@@ -16,7 +16,7 @@ import { SlotTiles, StartFromLink, SuggestionLine, TemplateGallery, TemplateNote
 import { blockLine, chipLabel, emptyAttachSlots, factsOf, findTemplate, nextBlank, noteLine, pickFor, readDismissed, addDismissed, scaffoldInsert, scaffoldRemove, sectionOf, stripUntouched, suggestTemplate, suggestionLine, templateBlock, templateErrorLine, templateObject, requestFor, templatesOffered, touchedFields, touchedFromPick } from "../../lib/templates";
 import type { AttachCounts, TplItem } from "../../lib/templates";
 import type { ExtraRequest } from "../../lib/createV2";
-import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, polishRequest, polishShown, shortName, softenRequest, softenShown, tightenRequest, tightenShown, tileOf } from "../../lib/createV2";
+import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, motionRequest, polishRequest, polishShown, shortName, softenRequest, softenShown, tightenRequest, tightenShown, tileOf } from "../../lib/createV2";
 import type { SettingsExtra } from "../../lib/createV2";
 import CreateLocked from "./CreateLocked";
 import Shortcuts from "./Shortcuts";
@@ -646,10 +646,12 @@ export default function Composer() {
   const softenCtx = { hasVideo: hasVideos, available: caps?.soften?.available === true };   // R392: "Soften skin": Experimental, free, own recording only
   const softenOffered = softenShown(softenCtx);
   const softenField = softenRequest(extra.soften === true, softenCtx);   // `soften: "on"` only when chosen
-  const editFields: { cutout?: "key" | "person"; layout?: "split"; voice_polish?: "on"; voice_polish_tighten?: "on"; soften?: "on" } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}), ...polishField, ...softenField };   // R364: the typed `cutout` / `layout` (only what the person chose); R378: `voice_polish`
+  const motionOffered = v2 && caps?.motion_style?.available === true;   // R341: `Motion: Calm / Dynamic`, only where the server offers it; the device's reduced-motion setting sends `reduced_motion` (a calm video)
+  const motionField = motionRequest(extra, { available: motionOffered });
+  const editFields: { cutout?: "key" | "person"; layout?: "split"; voice_polish?: "on"; voice_polish_tighten?: "on"; soften?: "on"; motion_style?: "dynamic"; reduced_motion?: true } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}), ...polishField, ...softenField, ...motionField };   // R364: the typed `cutout` / `layout` (only what the person chose); R378: `voice_polish`
   const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields });   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
   const quoteBodyNow = (): Record<string, unknown> => (tplItem && tpl ? shape({ ...touchedFields(options(), tplItem, tpl.touched), ...quoteBody(quoteInput()) }) : quoteBody(quoteInput()));   // R398: a template quote carries the touched settings (aspect, subtitles ...) like Create, so the price token matches
-  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
+  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", editFields.motion_style ?? "", ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
     qc.ask(quoteBodyNow());
@@ -691,7 +693,7 @@ export default function Composer() {
   }, [!!f && !!caps, locale, listening, credits, totalPhotos, deckActive, lockedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sending
-  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField });
+  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField, ...motionField });
   const optionsForCheck = () => shapeOptions(autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
@@ -1142,7 +1144,7 @@ export default function Composer() {
           looks={looks} choice={pick} onChoice={choosePickT} isExperimental={(l) => isExperimental(l, c.experimental)} cutoutExperimental={(id) => isCutoutExperimental(id, c.experimental)}
           lookWhy={(st) => t(st === "photos" ? "cx2.look.why_photos" : st === "deck" ? "cx2.look.why_deck" : "cx2.look.why_locked")}
           colors={!looks || colorsApply(pick, looks) ? { title: t("create.colors"), value: f.look, options: LOOKS.map((l) => ({ id: l, label: lookLabel(l) })), onChange: (v) => set({ look: v as Form["look"] }) } : null}
-          hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} polishOffered={polishOffered} tightenOffered={tightenOffered} softenOffered={softenOffered} extra={extra} onExtra={(patch) => { if (tplItem) touch(...Object.keys(patch).flatMap((k) => ({ cutout: ["cutout"], split: ["layout"], polish: ["voice_polish"], music: ["music"] } as Record<string, string[]>)[k] ?? [])); setExtra((x) => ({ ...x, ...patch })); }}
+          hasVideo={hasVideos} soundOn={soundOn} onSound={changeSound} polishOffered={polishOffered} motionOffered={motionOffered} tightenOffered={tightenOffered} softenOffered={softenOffered} extra={extra} onExtra={(patch) => { if (tplItem) touch(...Object.keys(patch).flatMap((k) => ({ cutout: ["cutout"], split: ["layout"], polish: ["voice_polish"], music: ["music"] } as Record<string, string[]>)[k] ?? [])); setExtra((x) => ({ ...x, ...patch })); }}
           formats={[...c.platforms.map((pl) => ({ id: pl.id, label: pl.id === "other" ? t("create.other_platform") : shortName(pl.label), aspect: pl.aspect, checked: f.platform === pl.id && !onShape })), ...extraShapes.map((a) => ({ id: `shape:${a.id}`, label: a.label, aspect: a.id, checked: onShape && f.aspect === a.id }))]}
           onFormat={(id) => { touch("aspect"); id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)); }}
           lengths={lengthItems.map((it) => ({ id: it.id, label: typeof it.label === "string" ? it.label : String(it.id), checked: !!it.checked, disabled: "disabled" in it ? it.disabled : undefined, detail: "detail" in it ? it.detail : undefined }))}

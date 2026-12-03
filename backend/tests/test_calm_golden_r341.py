@@ -53,16 +53,19 @@ class FakeClip:
 
     def __init__(self, n: int = 150, size=(640, 360)):
         self.n, self.size = n, size
+        self._frames = {}    # the same Image object for the same index: the engine keys a backdrop cache on id(), so a recycled id would make a frame depend on what ran before it
 
     def __len__(self):
         return self.n
 
     def frame(self, i):
         i = max(0, min(self.n - 1, i))
-        im = photo(i // 30, *self.size).copy()
-        from PIL import ImageDraw
-        ImageDraw.Draw(im).rectangle([10 + i * 3 % 400, self.size[1] - 40, 50 + i * 3 % 400, self.size[1] - 10], fill=(255, 255, 0))
-        return im
+        if i not in self._frames:
+            im = photo(i // 30, *self.size).copy()
+            from PIL import ImageDraw
+            ImageDraw.Draw(im).rectangle([10 + i * 3 % 400, self.size[1] - 40, 50 + i * 3 % 400, self.size[1] - 10], fill=(255, 255, 0))
+            self._frames[i] = im
+        return self._frames[i]
 
 
 WORDS = [["Hello", 0.2, 0.5], ["there,", 0.5, 0.9], ["this", 0.9, 1.2], ["is", 1.2, 1.4], ["a", 1.4, 1.5], ["calm", 1.5, 1.9], ["video.", 1.9, 2.4]]
@@ -111,6 +114,8 @@ def cases():
 
 def frame_hash(case) -> dict:
     cid, aspect, scenes, ts = case
+    from engine.renderer import release_caches
+    release_caches()    # every case starts cold: the result never depends on the cases or tests that ran before it
     r = renderer(timeline(aspect, scenes))
     return {("%s@%.2f" % (cid, t)): hashlib.sha256(r.frame_at(t).tobytes()).hexdigest() for t in ts}
 

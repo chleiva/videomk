@@ -48,6 +48,7 @@ EN: Dict[str, str] = {
     "create.prompt_max": "'prompt' must be at most {max} characters",
     "create.language_unavailable": "This language is not available yet",
     "create.format_unavailable": "This format is not available yet",
+    "cap.motion.unavailable": "The dynamic motion style is not available yet",
     "create.resolution_unavailable": "This resolution is not available yet",
     "create.photo_unfinished": "One of your photos didn't finish uploading. Please try again.",
     "create.photo_missing": "One of the photos you chose is no longer in your library.",
@@ -432,6 +433,7 @@ EN: Dict[str, str] = {
     "cap.ing.own_media": "Your photos and videos", "cap.ing.own_media_note": "On when you attach media",
     "cap.ing.sketch": "Sketchboard", "cap.ing.sketch_note": "Drawn by hand as it is explained",
     "cap.ing.mix_note": "Mix is experimental: real pictures for what you can see, sketches for how it works.",
+    "cap.motion.title": "Motion", "cap.motion.calm": "Calm", "cap.motion.calm_note": "Gentle, steady motion", "cap.motion.dynamic": "Dynamic", "cap.motion.dynamic_note": "Cuts on the beat, punchy zooms and bold captions (experimental)",
     "cap.music.title": "Music", "cap.music.auto": "Auto", "cap.music.auto_note": "Music that fits the video, when there is a fitting track", "cap.music.off": "Off", "cap.music.off_note": "Voice and sound effects only, no background music",
     "rec.note.fields_no_recording": "The cut-out, the side-by-side layout, the second voice and the voice polish need your own video, so they were not used.",   # R364
     "tpl.err.invalid": "The template in the request is not valid. Choose it again from the gallery.",   # R393
@@ -558,6 +560,7 @@ ES: Dict[str, str] = {
     "create.prompt_max": "La descripción debe tener como máximo {max} caracteres.",
     "create.language_unavailable": "Este idioma aún no está disponible.",
     "create.format_unavailable": "Este formato aún no está disponible.",
+    "cap.motion.unavailable": "El estilo de movimiento dinámico aún no está disponible.",
     "create.resolution_unavailable": "Esta resolución aún no está disponible.",
     "create.photo_unfinished": "Una de tus fotos no terminó de subirse. Inténtalo de nuevo.",
     "create.photo_missing": "Una de las fotos que elegiste ya no está en tu biblioteca.",
@@ -932,6 +935,7 @@ ES: Dict[str, str] = {
     "cap.ing.own_media": "Tus fotos y videos", "cap.ing.own_media_note": "Activo si adjuntas archivos",
     "cap.ing.sketch": "Pizarra de bocetos", "cap.ing.sketch_note": "Dibujada a mano mientras se explica",
     "cap.ing.mix_note": "La mezcla es experimental: imágenes reales para lo que se ve, bocetos para cómo funciona.",
+    "cap.motion.title": "Movimiento", "cap.motion.calm": "Tranquilo", "cap.motion.calm_note": "Movimiento suave y constante", "cap.motion.dynamic": "Dinámico", "cap.motion.dynamic_note": "Cortes al ritmo, zooms con fuerza y subtítulos grandes (experimental)",
     "cap.music.title": "Música", "cap.music.auto": "Automática", "cap.music.auto_note": "Música que va con el vídeo, cuando hay una pista adecuada", "cap.music.off": "Sin música", "cap.music.off_note": "Solo voz y efectos de sonido, sin música de fondo",
     "rec.note.fields_no_recording": "El recorte, el diseño lado a lado, la segunda voz y la mejora de voz necesitan tu propio vídeo, así que no se usaron.",   # R364
     "tpl.err.invalid": "La plantilla de la petición no es válida. Elígela de nuevo en la galería.",   # R393
