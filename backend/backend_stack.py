@@ -897,7 +897,7 @@ class BackendStack(Stack):
         edits_model = api.add_model(
             "EditRequestModel", content_type="application/json", model_name="EditRequest",
             schema=apigw.JsonSchema(
-                schema=apigw.JsonSchemaVersion.DRAFT4, type=apigw.JsonSchemaType.OBJECT, required=["base_rev"],
+                schema=apigw.JsonSchemaVersion.DRAFT4, type=apigw.JsonSchemaType.OBJECT,   # (R406: `base_rev` is no longer required HERE: the fix-a-word op may leave it out, a recording-led video has no editor screen to read it from; the handler still answers 400 "base_rev is required" for every other edit)
                 properties={
                     "base_rev": apigw.JsonSchema(type=apigw.JsonSchemaType.INTEGER, minimum=1),
                     "mode": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["preview", "final"]),

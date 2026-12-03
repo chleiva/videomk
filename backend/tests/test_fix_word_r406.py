@@ -451,6 +451,18 @@ def test_a_long_name_is_refused_with_the_places_that_overflow(flow):
     assert status == 422 and body["code"] == "fix_word_too_long" and body["overflow"] and row()["rev"] == 1
 
 
+def test_a_word_fix_may_leave_the_revision_out_every_other_edit_may_not(flow):
+    ev = {"pathParameters": {"user_id": USER, "video_id": VID}, "requestContext": {"authorizer": {"claims": {"sub": USER}}}, "headers": {}}
+    r = editor_apply.handler({**ev, "body": json.dumps({"ops": [fix()], "mode": "final", "quote": True})}, None)
+    assert r["statusCode"] == 200 and json.loads(r["body"])["rev"] == 1                                                  # answers the revision the confirm must send back
+    r = editor_apply.handler({**ev, "body": json.dumps({"base_rev": 5, "ops": [fix()], "mode": "final", "quote": True})}, None)
+    assert r["statusCode"] == 409                                                                                        # a stale revision is still refused
+    flow.awsio.put_json(f"generation/v2/{VID}/plan_r1.json", beat_plan())
+    boto3.resource("dynamodb", region_name="us-west-2").Table("Videos").update_item(Key={"video_id": VID}, UpdateExpression="REMOVE plan_kind")
+    r = editor_apply.handler({**ev, "body": json.dumps({"ops": [{"op": "set_meta", "title": "x"}], "mode": "final"})}, None)
+    assert r["statusCode"] == 400 and "base_rev" in json.loads(r["body"])["message"]                                     # every other edit still needs it
+
+
 def test_the_word_fix_must_stand_alone_and_other_ops_still_cannot_edit_a_recording(flow):
     status, body = call([fix(), {"op": "set_meta", "title": "x"}])
     assert status == 409 and body["code"] == "not_editable"

@@ -17,6 +17,13 @@ def test_the_editor_apply_function_can_save_one_spelling_row_and_nothing_more(sy
             assert not {"dynamodb:Query", "dynamodb:Scan", "dynamodb:UpdateItem"} & set(s["actions"]), s
 
 
+def test_the_gateway_lets_a_word_fix_leave_the_revision_out_and_the_handler_still_requires_it_for_every_other_edit(synth):  # noqa: F811
+    t = synth(**FLAGS)
+    model = next(v for v in of(t, "AWS::ApiGateway::Model").values() if v["Properties"].get("Name") == "EditRequest")
+    assert "required" not in model["Properties"]["Schema"] and "base_rev" in model["Properties"]["Schema"]["properties"]
+    assert model["Properties"]["Schema"]["properties"]["ops"]["maxItems"] == 40 and model["Properties"]["Schema"]["properties"]["quote"]["type"] == "boolean"
+
+
 def test_the_main_stack_has_no_new_resource_for_it(synth):  # noqa: F811
     t = synth(**FLAGS)
     assert len(t["Resources"]) <= 500, len(t["Resources"])
