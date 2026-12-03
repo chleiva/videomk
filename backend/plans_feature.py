@@ -65,6 +65,8 @@ class Plans(Construct):
                # R424 (docs/MEDIA_INVARIANT_R424.md): the stage default of the knobs `media_invariant_on` and `text_backdrops_on` (a stored value always wins): QA on, production off until the lead flips them with `plans_admin.py config set`
                "PLANS_MEDIA_INVARIANT_DEFAULT": "0" if is_prod else "1", "PLANS_TEXT_BACKDROPS_DEFAULT": "0" if is_prod else "1"}
 
+        env["PLANS_MAPS_V2_DEFAULT"] = "0" if is_prod else "1"   # R425 (docs/MAPS_V2_R425.md): maps v2 on QA, off in production until the lead flips `maps_v2_on` with `plans_admin.py config set`
+
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])
         read_cfg = iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[param_arn])
         rw_claims = iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], resources=[claims.table_arn])

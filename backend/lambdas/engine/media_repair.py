@@ -120,9 +120,19 @@ def map_scene(props: Dict[str, Any]) -> Optional[Tuple[Dict[str, Any], Dict[str,
         clean = maps.sanitize({**p, "resolved": resolved})
         if len(clean.get("resolved", {})) < len(maps.needed(clean)):
             return None
-        return p, {"resolved": clean["resolved"]}
+        v2 = _maps_v2()
+        return ({**p, "v2": True} if v2 else p), {"resolved": clean["resolved"], **({"v2": True} if v2 else {})}
     except Exception:   # noqa: BLE001
         return None
+
+
+def _maps_v2() -> bool:
+    """R425: with the knob `maps_v2_on` a retyped map is a v2 map (full-bleed, camera, labels); off: the map of before, byte for byte."""
+    try:
+        from common import ai_knobs
+        return ai_knobs.on("maps_v2_on")
+    except Exception:   # noqa: BLE001
+        return False
 
 
 def _still_of(beat: Dict[str, Any], info: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -184,6 +194,10 @@ def repair(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]], bad: Sequence[
     plan2 = {**plan, "beats": list(plan["beats"])}
     infos2 = [dict(x) for x in infos]
     max_maps = ELEMENTS["map"].max_per_video if "map" in ELEMENTS and ELEMENTS["map"].max_per_video else 3
+    if _maps_v2():   # R425: the cap of maps v2 (5 in a long video, 2 in a short-form one: engine/place_nouns.map_cap)
+        from . import place_nouns
+        words = sum(len(str(b.get("narration") or "").split()) for b in plan2["beats"])
+        max_maps = place_nouns.map_cap(words <= 150)
     maps_used = sum(1 for b in plan2["beats"] if (b.get("scene") or {}).get("type") == "map")
     used: Dict[str, int] = {}
     actions: List[Dict[str, Any]] = []

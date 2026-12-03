@@ -127,6 +127,34 @@ FRAMES = {
 }
 
 
+# R425 (maps v2 only: `resolve_marine` is called by the v2 map, never by `resolve_offline`, so a v1 map resolves exactly what it always did): straits, channels, canals and seas that Natural Earth
+# has no populated place for. name -> (lon_min, lat_min, lon_max, lat_max, pin_lon, pin_lat)
+MARINE = {
+    "strait of hormuz": (53.0, 24.0, 59.5, 28.0, 56.3, 26.6), "hormuz strait": (53.0, 24.0, 59.5, 28.0, 56.3, 26.6), "strait of gibraltar": (-7.5, 34.5, -3.5, 37.5, -5.6, 35.97),
+    "bosphorus": (27.5, 40.2, 30.5, 42.0, 29.05, 41.12), "bosporus": (27.5, 40.2, 30.5, 42.0, 29.05, 41.12), "strait of malacca": (96.0, 0.5, 105.0, 7.0, 101.0, 3.0),
+    "malacca strait": (96.0, 0.5, 105.0, 7.0, 101.0, 3.0), "suez canal": (31.5, 29.5, 34.0, 31.8, 32.55, 30.5), "panama canal": (-80.8, 8.5, -78.8, 9.8, -79.75, 9.1),
+    "english channel": (-6.5, 48.5, 2.5, 51.5, -1.5, 50.2), "strait of dover": (0.5, 50.3, 2.5, 51.6, 1.45, 51.0), "bering strait": (-175.0, 62.5, -165.0, 69.5, -169.0, 65.8),
+    "strait of magellan": (-76.0, -56.0, -65.0, -51.5, -70.5, -53.6), "taiwan strait": (117.0, 22.0, 122.5, 27.0, 119.5, 24.5), "strait of bab el mandeb": (41.5, 11.0, 44.5, 14.0, 43.3, 12.6),
+    "bab el mandeb": (41.5, 11.0, 44.5, 14.0, 43.3, 12.6), "strait of messina": (14.8, 37.5, 16.5, 38.8, 15.63, 38.2), "dardanelles": (25.5, 39.5, 27.5, 41.0, 26.4, 40.2),
+    "red sea": (32.0, 12.0, 44.0, 30.0, 38.0, 20.0), "black sea": (27.0, 40.5, 42.0, 47.5, 34.0, 43.5), "caspian sea": (46.5, 36.0, 55.0, 47.5, 51.0, 41.5),
+    "gulf of mexico": (-98.0, 18.0, -80.0, 30.5, -90.0, 25.0), "bay of bengal": (80.0, 5.0, 100.0, 23.0, 88.0, 14.0), "arabian sea": (50.0, 5.0, 77.0, 25.0, 64.0, 15.0),
+    "north sea": (-4.0, 51.0, 9.0, 61.0, 3.0, 56.0), "adriatic sea": (12.0, 39.5, 20.0, 46.0, 15.5, 43.0), "aegean sea": (22.5, 35.0, 28.0, 41.0, 25.0, 38.5),
+    "sea of japan": (127.0, 33.0, 142.0, 52.0, 134.0, 40.0), "south china sea": (105.0, 0.0, 121.0, 23.0, 114.0, 12.0), "mozambique channel": (32.0, -26.0, 46.0, -10.0, 40.0, -18.0),
+    "cape of good hope": (17.0, -36.0, 21.0, -33.0, 18.47, -34.36), "drake passage": (-70.0, -66.0, -52.0, -55.0, -62.0, -58.5), "strait of tiran": (34.0, 27.4, 35.0, 28.3, 34.45, 27.95),
+}
+
+
+def resolve_marine(name: str, role: str = "any") -> Entity:
+    """A strait, canal, channel or sea of the small offline gazetteer above: role "any" -> a frame (the camera box) that also carries its pin, role "point" -> the pin. Raises NotFound."""
+    raw = str(name or "").strip()
+    row = MARINE.get(fold(raw.split(",")[0]))
+    if row is None or role == "shape":
+        raise NotFound(raw)
+    if role == "point":
+        return {"t": "point", "lon": row[4], "lat": row[5], "n": raw.split(",")[0].strip(), "s": "marine"}
+    return {"t": "frame", "box": [row[0], row[1], row[2], row[3]], "n": raw.split(",")[0].strip(), "pin": [row[4], row[5]]}
+
+
 # ----------------------------------------------------------------------------- offline index
 @lru_cache(maxsize=1)
 def _index() -> Dict[str, Any]:
