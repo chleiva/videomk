@@ -74,11 +74,17 @@ data class RawItem(
     val src: String? = null, val tz: String? = null, val whenChecked: Boolean = false,
     /** R352: the approximate place read from the original (2 decimals); older saved queues have none. */
     val lat: Double? = null, val lon: Double? = null,
+    /** R435: a smaller copy of this video is being made (memory only: a restart sends the original): the slot is not asked for and nothing is sent until [RawVideoQueue.finishPrep] or [RawVideoQueue.skipPrep]. */
+    val prep: Boolean = false, val prepPercent: Int = 0,
+    /** R435: what this video was before it was replaced by its smaller copy (the support field, the share of the wait the copy took), and the original's uri. Null: sent as it is. */
+    val opt: OptimiseMeta? = null, val origUri: String? = null,
 ) {
     /** Waiting for its next automatic try (or for it to start): not failed, not for the person to act on. */
     val backingOff: Boolean get() = phase == RawPhase.Waiting && retryAt > 0
-    val percent: Int get() = if (size <= 0) 0 else (sent * 100 / size).toInt().coerceIn(0, 100)
-    fun toInit() = RawInit(size, mime, sha, taken, transient, src, tz, lat, lon)
+    private val sentPercent: Int get() = if (size <= 0) 0 else (sent * 100 / size).toInt().coerceIn(0, 100)
+    /** One honest number: for a video that is made smaller first, the copy's making is the first share of the way (R435); for any other, the bytes sent. */
+    val percent: Int get() = if (prep || opt != null) UploadOptimise.combinedPercent(opt?.share ?: 50, prepPercent, sentPercent, prep) else sentPercent
+    fun toInit() = RawInit(size, mime, sha, taken, transient, src, tz, lat, lon, optimised = opt)
 
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("uri", uri); put("size", size); put("mime", mime)
@@ -98,6 +104,7 @@ data class RawItem(
         put("sent", sent); put("reslots", reslots); if (processingSince > 0) put("proc_since", processingSince)
         failure?.let { f -> put("fail", f.problem.name); f.serverText?.let { put("fail_text", it) } }
         if (tries > 0) put("tries", tries); if (failSince > 0) put("fail_since", failSince); if (retryAt > 0) put("retry_at", retryAt)
+        if (!prep) { opt?.let { put("opt", it.toJson()) }; origUri?.let { put("ouri", it) } }   // R435: new optional keys (an older build ignores them); a copy still being made is not saved: after a restart the original is sent
     }
 
     companion object {
@@ -119,6 +126,7 @@ data class RawItem(
                 failure = o.str("fail")?.let { n -> runCatching { RawProblem.valueOf(n) }.getOrNull()?.let { RawFailure(it, o.str("fail_text")) } },
                 tries = o.int("tries") ?: 0, failSince = o.num("fail_since")?.toLong() ?: 0L, retryAt = o.num("retry_at")?.toLong() ?: 0L,
                 src = o.str("tsrc"), tz = o.str("tz"), whenChecked = o.bool("tw") ?: false, lat = o.num("lat"), lon = o.num("lon"),
+                opt = OptimiseMeta.fromJson(o.obj("opt")), origUri = o.str("ouri"),
             )
         }
     }
@@ -371,6 +379,50 @@ class RawVideoQueue(
         kick.set(true)
     }
 
+    // ---- R435: a smaller copy of a video attached to ONE Create. The tile is there at once (as always); while the copy is made the video is "preparing": no slot is asked for and nothing is sent.
+
+    /** A copy of [id] is about to be made: the tile shows the copy's progress as the first [meta].share percent of the way. False when the video is gone or no longer waiting. */
+    fun beginPrep(id: String, meta: OptimiseMeta): Boolean {
+        val x = get(id) ?: return false
+        if (x.phase != RawPhase.Waiting || x.plan != null || x.uploaded || x.serverId != null) return false   // already on its way: it is sent as it is
+        set(id, persist = false) { it.copy(prep = true, prepPercent = 0, opt = meta, origUri = it.uri) }
+        return true
+    }
+
+    /** How far the copy is (0..100). Memory only: no save, at most the progress the screen shows. */
+    fun prepProgress(id: String, percent: Int) { if (get(id)?.prep == true) set(id, persist = false) { it.copy(prepPercent = percent.coerceIn(0, 100)) } }
+
+    /** The copy is made: from now on THIS file is the video (its size, its type; its hash is worked out on it). The original's uri stays in [RawItem.origUri]. Sending starts. */
+    fun finishPrep(id: String, uri: String, size: Long, mime: String = "video/mp4") {
+        val x = get(id) ?: return
+        if (!x.prep) return
+        synchronized(lock) { batchBytes += size - x.size }
+        set(id) { it.copy(prep = false, prepPercent = 100, uri = uri, size = size, mime = mime, sha = null, sent = 0L) }
+        kick.set(true)
+    }
+
+    /** No copy (the decision said skip, the copy failed, was too slow or was cancelled): the original is sent, exactly as before. Safe to call at any time. */
+    fun skipPrep(id: String) {
+        val x = get(id) ?: return
+        if (!x.prep && x.opt == null) return
+        set(id) { it.copy(prep = false, prepPercent = 0, opt = null, origUri = null) }
+        kick.set(true)
+    }
+
+    /**
+     * The smaller copy cannot be read any more (the system cleared it): the ORIGINAL is sent instead, from the start, as a new slot. True when there was a copy to give up (the caller then does not fail the video);
+     * false when the video was never a copy (a real "file gone": the original itself is missing).
+     */
+    private fun revertCopy(id: String): Boolean {
+        val x = get(id) ?: return false
+        val meta = x.opt ?: return false
+        val orig = x.origUri ?: return false
+        synchronized(lock) { batchBytes += meta.origBytes - x.size }
+        set(id) { it.copy(phase = RawPhase.Waiting, uri = orig, size = meta.origBytes, sha = null, serverId = null, plan = null, uploaded = false, etags = emptyMap(), sent = 0L, opt = null, origUri = null, prep = false, failure = null) }
+        liveSent.remove(id); kick.set(true)
+        return true
+    }
+
     /** The phone's own poster and length for a waiting tile (found after the tile appeared). */
     fun annotate(id: String, poster: String?, durationMs: Long?, hasAudio: Boolean) { if (get(id) != null) set(id) { it.copy(poster = poster ?: it.poster, durationMs = durationMs ?: it.durationMs, hasAudio = hasAudio) } }
 
@@ -495,11 +547,11 @@ class RawVideoQueue(
             if (paused) return
             if (!slotPass()) return
             val t = now()
-            val ready = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.retryAt <= t && (it.plan != null || it.uploaded) }
+            val ready = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && !it.prep && it.retryAt <= t && (it.plan != null || it.uploaded) }
             if (ready.isEmpty()) {
-                if (_items.value.any { it.phase == RawPhase.Waiting && !it.held && it.retryAt <= t }) continue
+                if (_items.value.any { it.phase == RawPhase.Waiting && !it.held && !it.prep && it.retryAt <= t }) continue
                 // R294: only videos waiting for their next automatic try are left: ONE sleep until the first is due (Try now, the connection back, Pause and Cancel all wake it)
-                val due = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.retryAt > t }.minOfOrNull { it.retryAt } ?: return
+                val due = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && !it.prep && it.retryAt > t }.minOfOrNull { it.retryAt } ?: return
                 sleepUntil(due); continue
             }
             uploadWave(ready)
@@ -552,15 +604,15 @@ class RawVideoQueue(
      *  the SAME slot (no new slot, no hash of a multi-GB file). */
     private suspend fun slotPass(): Boolean {
         val t0 = now()
-        val waiting = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.retryAt <= t0 && it.plan == null && !it.uploaded }
-        val ahead0 = _items.value.count { it.phase == RawPhase.Waiting && !it.held && (it.plan != null || it.uploaded) }
+        val waiting = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && !it.prep && it.retryAt <= t0 && it.plan == null && !it.uploaded }
+        val ahead0 = _items.value.count { it.phase == RawPhase.Waiting && !it.held && !it.prep && (it.plan != null || it.uploaded) }
         for (it in waiting.filter { it.serverId != null }.take(maxOf(0, RawVideoRules.SLOTS_AHEAD - ahead0))) {   // R272: after a restart the links of thousands are renewed a window at a time
             if (!refreshLinks(it.id) && get(it.id)?.serverId != null && get(it.id)?.phase == RawPhase.Waiting) fail(it.id, RawFailure(RawProblem.Offline))
         }
         // R272: slots (and the hashing that comes before them) are asked for a window at a time, never for the whole list: 2,000 videos must not be read and reserved before the first one goes up
-        val ahead = _items.value.count { it.phase == RawPhase.Waiting && !it.held && (it.plan != null || it.uploaded) }
+        val ahead = _items.value.count { it.phase == RawPhase.Waiting && !it.held && !it.prep && (it.plan != null || it.uploaded) }
         // refill only when the window is half empty (R284: one call for about 15 videos, not one for every three that finished)
-        val need = if (ahead > RawVideoRules.SLOTS_AHEAD / 2) emptyList() else _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.retryAt <= t0 && it.plan == null && !it.uploaded && it.serverId == null }.take(maxOf(0, RawVideoRules.SLOTS_AHEAD - ahead))
+        val need = if (ahead > RawVideoRules.SLOTS_AHEAD / 2) emptyList() else _items.value.filter { it.phase == RawPhase.Waiting && !it.held && !it.prep && it.retryAt <= t0 && it.plan == null && !it.uploaded && it.serverId == null }.take(maxOf(0, RawVideoRules.SLOTS_AHEAD - ahead))
         var gotSlot = false
         var again = 0
         var planFull: RawFailure? = null
@@ -627,7 +679,7 @@ class RawVideoQueue(
     private suspend fun withHash(it: RawItem): RawItem? {
         if (it.sha != null) return it
         val big = it.size > RawVideoRules.HASH_LIMIT_BYTES
-        val h = try { if (big) fingerprinter(it) else hasher(it) } catch (e: CancellationException) { throw e } catch (e: RawSourceGone) { fail(it.id, RawFailure(RawProblem.FileGone)); return null } catch (e: Exception) { null }
+        val h = try { if (big) fingerprinter(it) else hasher(it) } catch (e: CancellationException) { throw e } catch (e: RawSourceGone) { if (!revertCopy(it.id)) fail(it.id, RawFailure(RawProblem.FileGone)); return null } catch (e: Exception) { null }
         if (h != null) set(it.id) { x -> x.copy(sha = h) }
         return get(it.id)
     }
@@ -684,7 +736,7 @@ class RawVideoQueue(
                 }
             } catch (e: CancellationException) { set(id) { it.copy(phase = RawPhase.Waiting) }; throw e
             } catch (e: RawUploadRefused) { reslot(id); return
-            } catch (e: RawSourceGone) { fail(id, RawFailure(RawProblem.FileGone)); return
+            } catch (e: RawSourceGone) { if (!revertCopy(id)) fail(id, RawFailure(RawProblem.FileGone)); return
             } catch (e: ApiError.Network) { fail(id, RawFailure(RawProblem.Offline)); return
             } catch (e: Exception) { fail(id, RawFailure(RawProblem.Upload)); return }
             set(id) { it.copy(uploaded = true, sent = it.size, tries = 0, failSince = 0L) }

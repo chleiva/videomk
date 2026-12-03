@@ -141,6 +141,10 @@ internal fun ItemTile(
                 Box(Modifier.fillMaxWidth(if (st.percent < 0) 1f else st.percent / 100f).fillMaxHeight().background(Vmk.colors.primary.copy(alpha = if (st.percent < 0) 0.7f else 1f)))
             }
             is ItemState.Held -> Icon(if (st.wifi) Sym.WifiOff else Sym.CloudOff, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.align(Alignment.Center).size(22.dp).clearAndSetSemantics { })
+            // R435: a smaller copy is being made first: the same bar, the copy's share of the way
+            is ItemState.Preparing -> Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().size(width = Dp.Unspecified, height = 4.dp).background(Color.Black.copy(alpha = 0.35f)).clearAndSetSemantics { }) {
+                Box(Modifier.fillMaxWidth(st.percent.coerceIn(0, 100) / 100f).fillMaxHeight().background(Vmk.colors.primary))
+            }
             ItemState.Waiting -> Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.align(Alignment.Center).size(22.dp).clearAndSetSemantics { })
             is ItemState.Failed -> Box(Modifier.align(Alignment.Center).size(26.dp).clip(CircleShape).background(Vmk.colors.danger).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
                 Text("!", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)

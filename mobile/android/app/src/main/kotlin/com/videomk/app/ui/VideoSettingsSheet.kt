@@ -593,6 +593,17 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean) {
             m.options.firstOrNull { it.id == if (o.v2.musicOff) "off" else "auto" }?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2MusicNote")) }
         }
     }
+    // R435: Upload quality: Optimised (a smaller copy of a video attached to one Create, faster to send; the default) or Original. A choice of this phone, never sent with the request; My media always keeps the original. Hidden where the server does not offer it.
+    if (caps.uploadOptimise.available) {
+        Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+            Text(stringResource(R.string.v2_upload_quality_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
+            FlowRow(Modifier.fillMaxWidth().selectableGroup().testTag("v2UploadQuality"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                V2Chip(stringResource(R.string.v2_upload_quality_optimised), composer.uploadQuality == com.videomk.app.core.UploadQuality.Optimised, Role.RadioButton, tag = "v2UploadQuality-optimised") { composer.chooseUploadQuality(com.videomk.app.core.UploadQuality.Optimised) }
+                V2Chip(stringResource(R.string.v2_upload_quality_original), composer.uploadQuality == com.videomk.app.core.UploadQuality.Original, Role.RadioButton, tag = "v2UploadQuality-original") { composer.chooseUploadQuality(com.videomk.app.core.UploadQuality.Original) }
+            }
+            Text(stringResource(R.string.v2_upload_quality_note), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth())
+        }
+    }
     // R341: Motion: Calm / Dynamic. Hidden entirely where the server does not offer it. With the phone's reduced-motion setting on the row shows Calm (the choice is kept, a Dynamic goes out as `reduced_motion`) and says why.
     if (composer.motionShown) caps.v2.motion?.let { m ->
         val reduced = composer.reducedMotion

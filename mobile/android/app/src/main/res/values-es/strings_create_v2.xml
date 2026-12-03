@@ -76,4 +76,9 @@
     <string name="v2_motion_calm">Tranquilo</string>
     <string name="v2_motion_dynamic">Dinámico</string>
     <string name="v2_motion_reduced">El movimiento es tranquilo porque tu teléfono tiene activada la reducción de movimiento.</string>
+    <!-- R435: Upload quality (docs/UPLOAD_OPTIMISE_R435.md) -->
+    <string name="v2_upload_quality_title">Calidad de subida</string>
+    <string name="v2_upload_quality_optimised">Optimizada (más rápida, recomendada)</string>
+    <string name="v2_upload_quality_original">Original</string>
+    <string name="v2_upload_quality_note">Optimizada envía una copia más ligera de los videos que adjuntas aquí, para que suban antes y se vean igual en tu video. Tu Biblioteca siempre guarda el original.</string>
 </resources>

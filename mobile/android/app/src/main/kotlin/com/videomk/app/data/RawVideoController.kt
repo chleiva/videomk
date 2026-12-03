@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -243,11 +244,40 @@ class RawVideoController(
         uploader ?: OkRawUploader(http),
         hasher = { item -> hash(item) },
         fingerprinter = { item -> fingerprint(item) },
-        filmed = { item -> if (!PhotoSettings(app).useDates) null else withContext(Dispatchers.IO) { VideoFilmed.read(app, resolver, Uri.parse(item.uri), locations = PhotoSettings(app).useLocations) } },   // the Settings switch for dates covers videos too   // R296: when it was filmed, once per video, one at a time, right before its slot is asked for
+        filmed = { item -> if (!PhotoSettings(app).useDates) null else withContext(Dispatchers.IO) { VideoFilmed.read(app, resolver, Uri.parse(item.origUri ?: item.uri), locations = PhotoSettings(app).useLocations) } },   // R435: the capture time and place come from the ORIGINAL, never from a smaller copy   // the Settings switch for dates covers videos too   // R296: when it was filmed, once per video, one at a time, right before its slot is asked for
         metered = { isMetered() }, speed = speedStore, keepDone = transient, saveEveryMillis = 1000L,
         pace = { devicePace.pace(RawVideoRules.PARALLEL, isMetered()) },
         journal = com.videomk.app.core.QueueJournal(com.videomk.app.core.FileJournal(File(dir, "queue.journal"))), io = writer,
     )
+
+    // ---- R435: the smaller copy of a video attached to ONE Create (never for My media: only the transient controller has one)
+    private val optSpeed = EncodeSpeedStore(app)
+    @Volatile private var optCaps: com.videomk.app.core.UploadOptimiseCaps = com.videomk.app.core.UploadOptimiseCaps.NONE
+    @Volatile private var optResolution: String = "1080p"
+    private val optDir = File(dir, "opt").also { if (transient) it.mkdirs() }
+    internal val prep: com.videomk.app.core.UploadPrep? = if (!transient) null else com.videomk.app.core.UploadPrep(
+        queue, scope, optDir, TransformerEncoder(app), AndroidOptimiseMedia(app),
+        caps = { optCaps }, quality = { UploadQualityStore(app).get() }, resolution = { optResolution },
+        env = { facts, res ->
+            val (w, h) = com.videomk.app.core.UploadOptimise.outSize(facts.w, facts.h, res, optCaps.tuning)
+            val fps = minOf(facts.fps, optCaps.tuning.fpsCap.toDouble()).toInt().coerceAtLeast(1)
+            val bps = com.videomk.app.core.UploadOptimise.targetBitrate(w, h, fps.toDouble(), res, "hevc", optCaps.tuning)
+            // a hot phone, a low battery or battery saver (the rules the upload already follows): no extra work, the original is sent (the decision reads "no encoder")
+            if (devicePace.pace(1, isMetered()).hold) com.videomk.app.core.OptimiseEnv(hevc = false, avc = false)
+            else EncoderProbe.env(w, h, fps, bps, speedStore.load()?.let { it * 8.0 }, optSpeed.load(), runCatching { optDir.usableSpace }.getOrNull())
+        },
+        learned = { optSpeed.load() }, learn = { optSpeed.save(it) },
+        settled = { start() },   // the copy is ready (or the original goes): run the queue, which stopped while the video was preparing
+    )
+
+    /** R435: the server's `upload_optimise` and the resolution the copy must serve (the highest this account can choose). Called when the capabilities load. */
+    fun setOptimise(caps: com.videomk.app.core.UploadOptimiseCaps, resolution: String) { optCaps = caps; optResolution = resolution }
+
+    /** Copies nobody needs any more (the video was sent, removed, or the app was killed in the middle) are deleted: only the ones a queue item still points to stay. */
+    fun cleanCopies() {
+        val keep = queue.items.value.flatMap { it -> listOfNotNull(it.uri.takeIf { u -> u.startsWith("file://") }?.removePrefix("file://"), File(optDir, "${it.id}.mp4").absolutePath.takeIf { _ -> it.prep || it.opt != null }) }.toSet()   // (the copy being written is not in any uri yet)
+        optDir.listFiles()?.filter { it.absolutePath !in keep }?.forEach { runCatching { it.delete() } }
+    }
 
     /** R284: videos that finished are given to the grid in batches, one second apart at most (one grouping and one library refresh for a batch, not for each video). */
     private val ready = kotlinx.coroutines.channels.Channel<com.videomk.app.core.MediaPhoto>(2000, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
@@ -280,9 +310,12 @@ class RawVideoController(
             // a removed transient video that the server already holds is deleted there (a duplicate of a My media video is never ours to delete: `owned` says so)
             queue.discard = { item ->
                 runCatching { item.poster?.let { File(it).delete() } }
+                prep?.cancel(item.id)   // R435: a copy being made stops, a finished copy is deleted
                 val lib = item.libId
                 if (item.owned && lib != null) scope.launch(Dispatchers.IO) { runCatching { api.delete(listOf(lib)) } }
             }
+            // R435: a copy nobody points to any more (sent, removed, or left by a killed app) is deleted when the set of videos changes and at the start; the copy of a video still waiting stays
+            scope.launch(Dispatchers.IO) { queue.items.map { l -> l.map { it.id }.toSet() }.distinctUntilChanged().collect { cleanCopies() } }
         }
         // the bytes still to send count towards the one network rule (spec 3.6: "more than 100 MB in total")
         gate?.let { g -> scope.launch { queue.items.collect { l -> g.report(GATE_KEY, l.filter { it.phase.active || it.phase == RawPhase.Failed && it.failure?.problem?.retry == true && !it.uploaded }.sumOf { (it.size - it.sent).coerceAtLeast(0) }) } } }
@@ -324,7 +357,8 @@ class RawVideoController(
         }
         val ok = made.filterNotNull()
         _skipped.value += made.size - ok.size
-        if (ok.isNotEmpty()) submit(ok, probe = false)
+        val marked = prep?.mark(ok) ?: ok   // R435: the ones that get a smaller copy are "preparing" before the queue sees them (nothing is hashed or sent first)
+        if (marked.isNotEmpty()) { submit(marked, probe = false); prep?.launch(marked) }
         made.map { m -> m?.let { x -> queue.items.value.firstOrNull { it.id == x.id } ?: x } }
     }
 

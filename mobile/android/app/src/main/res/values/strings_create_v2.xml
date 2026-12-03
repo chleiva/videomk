@@ -75,4 +75,9 @@
     <string name="v2_motion_calm">Calm</string>
     <string name="v2_motion_dynamic">Dynamic</string>
     <string name="v2_motion_reduced">Motion is calm because your phone is set to reduce motion.</string>
+    <!-- R435: Upload quality (docs/UPLOAD_OPTIMISE_R435.md) -->
+    <string name="v2_upload_quality_title">Upload quality</string>
+    <string name="v2_upload_quality_optimised">Optimised (faster, recommended)</string>
+    <string name="v2_upload_quality_original">Original</string>
+    <string name="v2_upload_quality_note">Optimised sends a lighter copy of videos you attach here, so they upload faster and look the same in your video. Your Media library always keeps the original.</string>
 </resources>

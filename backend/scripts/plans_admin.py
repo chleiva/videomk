@@ -58,6 +58,7 @@ NOTES = {
     "pay_api_base": "R279: the pay stack's API address (https, from its ApiUrl output)", "pay_tax_mode": "R279: stripe_tax (we are the seller) or managed (Stripe Managed Payments)",
     "past_due_grace_days": "R279: days a failed card payment keeps the plan before it is on hold", "refund_strikes_review": "R279: refunds of spent credits that flag an account for review",
     "refund_strikes_pause": "R279: refunds of spent credits that flag an account for a pause",
+    "upload_optimise_on": "R435: the apps may make a smaller copy of a video attached to ONE Create before sending it (My media stays the original); unset = the stage default (QA on, prod off)",
     "experimental_refund_on": "R277: one goodwill refund per account for an experimental video (default off: nothing offered)", "experimental_refund_days": "R277: days after a video finished that the refund can be asked for (default 14)",
 }
 
@@ -100,6 +101,7 @@ def config_cmd(a) -> None:
     os.environ["PLANS_SKETCHBOARD_V3_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R434: the stage default of sketchboard_layout_v3_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the stage default of maps_v2_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the stage default of flow_v2_on (plans_feature.py)
+    os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the stage default of upload_optimise_on (plans_feature.py)
     ssm, name = session.client("ssm"), f"/videomk/{a.stage}/plans/config"
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
     os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), ("0" if a.stage == "prod" else "1")   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
@@ -230,6 +232,7 @@ def report_cmd(a) -> None:
     os.environ["PLANS_SKETCHBOARD_V3_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R434: the stage default of sketchboard_layout_v3_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the same for maps v2
     os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the same for flow v2
+    os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the same for the upload optimiser
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
     os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), ("0" if a.stage == "prod" else "1")   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
     os.environ["PLANS_VISUAL_STYLE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R426: the same for the Style row

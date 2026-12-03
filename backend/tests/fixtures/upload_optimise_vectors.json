@@ -1,0 +1,591 @@
+{
+ "cases": [
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 9953280,
+    "codec": "hevc",
+    "est_bytes": 105828249,
+    "est_encode_seconds": 28.353333333333335,
+    "est_seconds": 70.7,
+    "fps": 30.0,
+    "h": 1920,
+    "orig_seconds": 260.7,
+    "profile": "1080p-hevc",
+    "w": 1080
+   },
+   "facts": {
+    "duration_s": 85.06,
+    "fps": 30,
+    "h": 3840,
+    "hdr": false,
+    "size_bytes": 651772250,
+    "w": 2160
+   },
+   "name": "owner 4K portrait HEVC 61 Mbps to 1080p",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 24883200,
+    "codec": "hevc",
+    "est_bytes": 264570624,
+    "est_encode_seconds": 28.353333333333335,
+    "est_seconds": 134.2,
+    "fps": 30.0,
+    "h": 3840,
+    "orig_seconds": 260.7,
+    "profile": "2160p-hevc",
+    "w": 2160
+   },
+   "facts": {
+    "duration_s": 85.06,
+    "fps": 30,
+    "h": 3840,
+    "hdr": false,
+    "size_bytes": 651772250,
+    "w": 2160
+   },
+   "name": "owner 4K portrait to 2160p keeps 3840",
+   "options": {},
+   "resolution": "2160p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 4976640,
+    "codec": "hevc",
+    "est_bytes": 52914124,
+    "est_encode_seconds": 28.353333333333335,
+    "est_seconds": 49.5,
+    "fps": 30.0,
+    "h": 1280,
+    "orig_seconds": 260.7,
+    "profile": "720p-hevc",
+    "w": 720
+   },
+   "facts": {
+    "duration_s": 85.06,
+    "fps": 30,
+    "h": 3840,
+    "hdr": false,
+    "size_bytes": 651772250,
+    "w": 2160
+   },
+   "name": "owner 4K portrait to 720p",
+   "options": {},
+   "resolution": "720p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 9953280,
+    "codec": "hevc",
+    "est_bytes": 24883200,
+    "est_encode_seconds": 6.666666666666667,
+    "est_seconds": 16.6,
+    "fps": 30.0,
+    "h": 1080,
+    "orig_seconds": 60.0,
+    "profile": "1080p-hevc",
+    "w": 1920
+   },
+   "facts": {
+    "duration_s": 20,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 150000000,
+    "w": 3840
+   },
+   "name": "4K30 landscape H.264 60 Mbps 20 s to 1080p",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 16739355,
+    "codec": "hevc",
+    "est_bytes": 62772581,
+    "est_encode_seconds": 10.0,
+    "est_seconds": 35.1,
+    "fps": 60.0,
+    "h": 1080,
+    "orig_seconds": 150.0,
+    "profile": "1080p-hevc",
+    "w": 1920
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 60,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 375000000,
+    "w": 3840
+   },
+   "name": "4K60 landscape 100 Mbps 30 s to 1080p (60 fps kept)",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 41848387,
+    "codec": "hevc",
+    "est_bytes": 156931451,
+    "est_encode_seconds": 10.0,
+    "est_seconds": 72.8,
+    "fps": 60.0,
+    "h": 2160,
+    "orig_seconds": 150.0,
+    "profile": "2160p-hevc",
+    "w": 3840
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 60,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 375000000,
+    "w": 3840
+   },
+   "name": "4K60 landscape 100 Mbps to 2160p",
+   "options": {},
+   "resolution": "2160p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "no_gain"
+   },
+   "facts": {
+    "duration_s": 60,
+    "fps": 30,
+    "h": 1080,
+    "hdr": false,
+    "size_bytes": 127500000,
+    "w": 1920
+   },
+   "name": "1080p30 H.264 17 Mbps 60 s to 1080p",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "efficient"
+   },
+   "facts": {
+    "duration_s": 60,
+    "fps": 30,
+    "h": 1080,
+    "hdr": false,
+    "size_bytes": 90000000,
+    "w": 1920
+   },
+   "name": "1080p30 12 Mbps 60 s is already efficient",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 16739355,
+    "codec": "hevc",
+    "est_bytes": 62772581,
+    "est_encode_seconds": 10.0,
+    "est_seconds": 35.1,
+    "fps": 60.0,
+    "h": 1080,
+    "orig_seconds": 60.0,
+    "profile": "1080p-hevc",
+    "w": 1920
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 60,
+    "h": 1080,
+    "hdr": false,
+    "size_bytes": 150000000,
+    "w": 1920
+   },
+   "name": "1080p60 40 Mbps 30 s to 1080p",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "no_gain"
+   },
+   "facts": {
+    "duration_s": 40,
+    "fps": 30,
+    "h": 1920,
+    "hdr": false,
+    "size_bytes": 100000000,
+    "w": 1080
+   },
+   "name": "1080p vertical 9:16 20 Mbps to 1080p",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 4423680,
+    "codec": "hevc",
+    "est_bytes": 33177600,
+    "est_encode_seconds": 20.0,
+    "est_seconds": 33.3,
+    "fps": 30.0,
+    "h": 720,
+    "orig_seconds": 60.0,
+    "profile": "1080p-hevc",
+    "w": 1280
+   },
+   "facts": {
+    "duration_s": 60,
+    "fps": 30,
+    "h": 720,
+    "hdr": false,
+    "size_bytes": 150000000,
+    "w": 1280
+   },
+   "name": "720p source 20 Mbps to 1080p is never upscaled",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 13271040,
+    "codec": "hevc",
+    "est_bytes": 49766400,
+    "est_encode_seconds": 10.0,
+    "est_seconds": 29.9,
+    "fps": 30.0,
+    "h": 1440,
+    "orig_seconds": 120.0,
+    "profile": "1080p-hevc",
+    "w": 1920
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 30,
+    "h": 3000,
+    "hdr": false,
+    "size_bytes": 300000000,
+    "w": 4000
+   },
+   "name": "4:3 4000x3000 to 1080p keeps short side 1440",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 13374720,
+    "codec": "hevc",
+    "est_bytes": 50155200,
+    "est_encode_seconds": 10.0,
+    "est_seconds": 30.1,
+    "fps": 30.0,
+    "h": 1080,
+    "orig_seconds": 120.0,
+    "profile": "1080p-hevc",
+    "w": 2580
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 30,
+    "h": 1440,
+    "hdr": false,
+    "size_bytes": 300000000,
+    "w": 3440
+   },
+   "name": "21:9 3440x1440 to 1080p keeps the 1080 short side",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 16739355,
+    "codec": "hevc",
+    "est_bytes": 41848387,
+    "est_encode_seconds": 6.666666666666667,
+    "est_seconds": 23.4,
+    "fps": 60.0,
+    "h": 1080,
+    "orig_seconds": 80.0,
+    "profile": "1080p-hevc",
+    "w": 1920
+   },
+   "facts": {
+    "duration_s": 20,
+    "fps": 120,
+    "h": 1080,
+    "hdr": false,
+    "size_bytes": 200000000,
+    "w": 1920
+   },
+   "name": "120 fps slow motion is capped at 60",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "hdr"
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 30,
+    "h": 2160,
+    "hdr": true,
+    "size_bytes": 300000000,
+    "w": 3840
+   },
+   "name": "HDR is skipped",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "small"
+   },
+   "facts": {
+    "duration_s": 4,
+    "fps": 30,
+    "h": 1080,
+    "hdr": false,
+    "size_bytes": 6000000,
+    "w": 1920
+   },
+   "name": "small file is skipped",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "unknown"
+   },
+   "facts": {
+    "duration_s": 0,
+    "fps": 30,
+    "h": 0,
+    "size_bytes": 0,
+    "w": 0
+   },
+   "name": "unknown size is skipped",
+   "options": {},
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "off"
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 225000000,
+    "w": 3840
+   },
+   "name": "knob off",
+   "options": {
+    "enabled_": false
+   },
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 15925248,
+    "codec": "avc",
+    "est_bytes": 59719680,
+    "est_encode_seconds": 10.0,
+    "est_seconds": 33.9,
+    "fps": 30.0,
+    "h": 1080,
+    "orig_seconds": 90.0,
+    "profile": "1080p-avc",
+    "w": 1920
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 225000000,
+    "w": 3840
+   },
+   "name": "no hardware HEVC: H.264 at 1.6x",
+   "options": {
+    "hevc": false
+   },
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "no_encoder"
+   },
+   "facts": {
+    "duration_s": 30,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 225000000,
+    "w": 3840
+   },
+   "name": "no hardware encoder at all",
+   "options": {
+    "avc": false,
+    "hevc": false
+   },
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "no_gain"
+   },
+   "facts": {
+    "duration_s": 85,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 648125000,
+    "w": 3840
+   },
+   "name": "fast uplink 200 Mbps: no gain",
+   "options": {
+    "uplink_bps": 200000000
+   },
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "optimise",
+    "bitrate": 24883200,
+    "codec": "hevc",
+    "est_bytes": 264384000,
+    "est_encode_seconds": 28.333333333333332,
+    "est_seconds": 292.7,
+    "fps": 30.0,
+    "h": 2160,
+    "orig_seconds": 648.1,
+    "profile": "2160p-hevc",
+    "w": 3840
+   },
+   "facts": {
+    "duration_s": 85,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 648125000,
+    "w": 3840
+   },
+   "name": "slow uplink 8 Mbps: gain",
+   "options": {
+    "uplink_bps": 8000000
+   },
+   "resolution": "2160p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "no_gain"
+   },
+   "facts": {
+    "duration_s": 60,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 450000000,
+    "w": 3840
+   },
+   "name": "slow encoder 0.5x: no gain at 20 Mbps",
+   "options": {
+    "encode_realtime": 0.5
+   },
+   "resolution": "2160p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "space"
+   },
+   "facts": {
+    "duration_s": 85,
+    "fps": 30,
+    "h": 2160,
+    "hdr": false,
+    "size_bytes": 648125000,
+    "w": 3840
+   },
+   "name": "not enough free space",
+   "options": {
+    "free_bytes": 104857600
+   },
+   "resolution": "1080p"
+  },
+  {
+   "expect": {
+    "action": "skip",
+    "reason": "not_video"
+   },
+   "facts": {
+    "duration_s": 5,
+    "h": 100,
+    "has_video": false,
+    "size_bytes": 104857600,
+    "w": 100
+   },
+   "name": "not a video",
+   "options": {},
+   "resolution": "1080p"
+  }
+ ],
+ "tuning": {
+  "avc_factor": 1.6,
+  "bpp_hevc": {
+   "1080p": 0.16,
+   "2160p": 0.1,
+   "720p": 0.18
+  },
+  "default_encode_realtime": 3.0,
+  "default_uplink_bps": 20000000,
+  "efficient_ratio": 1.3,
+  "fps_cap": 60,
+  "fps_exponent": 0.75,
+  "frames": {
+   "1080p": {
+    "long": 1920,
+    "short": 1080
+   },
+   "2160p": {
+    "long": 3840,
+    "short": 2160
+   },
+   "720p": {
+    "long": 1280,
+    "short": 720
+   }
+  },
+  "min_bytes": 26214400,
+  "min_gain": 0.8,
+  "never_bigger": 0.8,
+  "version": 1
+ },
+ "version": 1
+}
