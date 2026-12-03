@@ -1,0 +1,182 @@
+{
+ "laptop": {
+  "url": "/new",
+  "faces": [
+   {
+    "id": "ines",
+    "text": "Inés",
+    "img": true
+   },
+   {
+    "id": "david",
+    "text": "David",
+    "img": true
+   },
+   {
+    "id": "priya",
+    "text": "Priya",
+    "img": true
+   },
+   {
+    "id": "mateo",
+    "text": "Mateo",
+    "img": true
+   },
+   {
+    "id": "amara",
+    "text": "Amara",
+    "img": true
+   },
+   {
+    "id": "elena",
+    "text": "Elena",
+    "img": true
+   },
+   {
+    "id": "daniel",
+    "text": "Daniel",
+    "img": true
+   },
+   {
+    "id": "kenji",
+    "text": "Kenji",
+    "img": true
+   },
+   {
+    "id": "samuel",
+    "text": "Samuel",
+    "img": true
+   },
+   {
+    "id": "fox",
+    "text": "Fox",
+    "img": true
+   },
+   {
+    "id": "owl",
+    "text": "Otto",
+    "img": true
+   },
+   {
+    "id": "bear",
+    "text": "Bruno",
+    "img": true
+   },
+   {
+    "id": "cat",
+    "text": "Mika",
+    "img": true
+   },
+   {
+    "id": "parrot",
+    "text": "Paco",
+    "img": true
+   },
+   {
+    "id": "turtle",
+    "text": "Tula",
+    "img": true
+   }
+  ],
+  "pressed": [
+   "amara",
+   "kenji"
+  ],
+  "blockedNonGet": [
+   "POST https://backend.videomk.com/users/<id>/videos/quote"
+  ],
+  "consoleErrors": [
+   "Failed to load resource: net::ERR_FAILED"
+  ]
+ },
+ "phone": {
+  "url": "/new",
+  "faces": [
+   {
+    "id": "ines",
+    "text": "Inés",
+    "img": true
+   },
+   {
+    "id": "david",
+    "text": "David",
+    "img": true
+   },
+   {
+    "id": "priya",
+    "text": "Priya",
+    "img": true
+   },
+   {
+    "id": "mateo",
+    "text": "Mateo",
+    "img": true
+   },
+   {
+    "id": "amara",
+    "text": "Amara",
+    "img": true
+   },
+   {
+    "id": "elena",
+    "text": "Elena",
+    "img": true
+   },
+   {
+    "id": "daniel",
+    "text": "Daniel",
+    "img": true
+   },
+   {
+    "id": "kenji",
+    "text": "Kenji",
+    "img": true
+   },
+   {
+    "id": "samuel",
+    "text": "Samuel",
+    "img": true
+   },
+   {
+    "id": "fox",
+    "text": "Fox",
+    "img": true
+   },
+   {
+    "id": "owl",
+    "text": "Otto",
+    "img": true
+   },
+   {
+    "id": "bear",
+    "text": "Bruno",
+    "img": true
+   },
+   {
+    "id": "cat",
+    "text": "Mika",
+    "img": true
+   },
+   {
+    "id": "parrot",
+    "text": "Paco",
+    "img": true
+   },
+   {
+    "id": "turtle",
+    "text": "Tula",
+    "img": true
+   }
+  ],
+  "pressed": [
+   "amara",
+   "kenji"
+  ],
+  "blockedNonGet": [
+   "POST https://backend.videomk.com/users/<id>/videos/quote"
+  ],
+  "consoleErrors": [
+   "Failed to load resource: net::ERR_FAILED"
+  ]
+ }
+}

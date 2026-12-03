@@ -1,0 +1,173 @@
+{
+ "catalog_items_knob_off": 157,
+ "catalog_items_knob_on": 177,
+ "presenter_backdrops_knob_off": 0,
+ "presenter_backdrops_knob_on": 20,
+ "backdrop_ids": [
+  "coworking_loft_16x9",
+  "coworking_loft_1x1",
+  "coworking_loft_4x5",
+  "coworking_loft_9x16",
+  "home_office_cosy_16x9",
+  "home_office_cosy_1x1",
+  "home_office_cosy_4x5",
+  "home_office_cosy_9x16",
+  "meeting_glass_16x9",
+  "meeting_glass_1x1",
+  "meeting_glass_4x5",
+  "meeting_glass_9x16",
+  "office_bright_16x9",
+  "office_bright_1x1",
+  "office_bright_4x5",
+  "office_bright_9x16",
+  "studio_neutral_16x9",
+  "studio_neutral_1x1",
+  "studio_neutral_4x5",
+  "studio_neutral_9x16"
+ ],
+ "backdrop_pictures_load": 20,
+ "backdrops_with_ground_zone": 20,
+ "backdrops_with_stage_plan": 20,
+ "policy_takes_the_five_knob_on": [
+  "amara",
+  "elena",
+  "daniel",
+  "kenji",
+  "samuel"
+ ],
+ "cast_parse_knob_on": {
+  "look": "cartoon",
+  "cast": [
+   "amara",
+   "kenji"
+  ]
+ },
+ "policy_knob_off": [
+  "auto",
+  "auto",
+  "auto",
+  "auto",
+  "auto"
+ ],
+ "cast_parse_knob_off": "refused: 'cast' must be 'auto' or a list of 1 to 3 different character ids (or {\"id\", \"la",
+ "frames": [
+  {
+   "file": "solo_amara_16x9_office_bright.png",
+   "size": [
+    1280,
+    720
+   ],
+   "std": 55.7,
+   "sha": "94c3e1ae9ab0"
+  },
+  {
+   "file": "solo_amara_9x16_office_bright.png",
+   "size": [
+    720,
+    1280
+   ],
+   "std": 53.0,
+   "sha": "e11d5223e96e"
+  },
+  {
+   "file": "solo_elena_16x9_meeting_glass.png",
+   "size": [
+    1280,
+    720
+   ],
+   "std": 50.2,
+   "sha": "dbec6ce56e5e"
+  },
+  {
+   "file": "solo_elena_9x16_meeting_glass.png",
+   "size": [
+    720,
+    1280
+   ],
+   "std": 51.3,
+   "sha": "f16d6a698b65"
+  },
+  {
+   "file": "solo_daniel_16x9_home_office_cosy.png",
+   "size": [
+    1280,
+    720
+   ],
+   "std": 64.1,
+   "sha": "f24dab5342b9"
+  },
+  {
+   "file": "solo_daniel_9x16_home_office_cosy.png",
+   "size": [
+    720,
+    1280
+   ],
+   "std": 59.7,
+   "sha": "1670c9c41565"
+  },
+  {
+   "file": "solo_kenji_16x9_coworking_loft.png",
+   "size": [
+    1280,
+    720
+   ],
+   "std": 55.3,
+   "sha": "e4104314f3d8"
+  },
+  {
+   "file": "solo_kenji_9x16_coworking_loft.png",
+   "size": [
+    720,
+    1280
+   ],
+   "std": 56.5,
+   "sha": "2be75388a9e0"
+  },
+  {
+   "file": "solo_samuel_16x9_studio_neutral.png",
+   "size": [
+    1280,
+    720
+   ],
+   "std": 58.5,
+   "sha": "ae54d88674c7"
+  },
+  {
+   "file": "solo_samuel_9x16_studio_neutral.png",
+   "size": [
+    720,
+    1280
+   ],
+   "std": 54.5,
+   "sha": "f751f47c86b3"
+  },
+  {
+   "file": "cast_amara_daniel_16x9_meeting_glass.png",
+   "size": [
+    1280,
+    720
+   ],
+   "std": 56.6,
+   "sha": "c74aa2a88011"
+  },
+  {
+   "file": "cast_elena_kenji_samuel_1x1_coworking_loft.png",
+   "size": [
+    720,
+    720
+   ],
+   "std": 61.7,
+   "sha": "56e62b6f7620"
+  },
+  {
+   "file": "cast_samuel_fox_4x5_studio_neutral.png",
+   "size": [
+    720,
+    900
+   ],
+   "std": 58.7,
+   "sha": "95421b5f3c50"
+  }
+ ],
+ "frames_all_different": true
+}
