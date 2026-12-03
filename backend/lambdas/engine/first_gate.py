@@ -256,7 +256,8 @@ def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optiona
             out.append(_check("narration_start", lead <= T["narration_start_s"], f"first word at {lead:.1f} s", hard=False))
         if plan:
             want = {str(b.get("id") or f"s{i + 1}"): (b.get("scene") or {}).get("type") for i, b in enumerate(plan.get("beats") or [])}
-            cards = [s.get("id") for s in (tl.get("scenes") or []) if s.get("type") == "title" and want.get(str(s.get("id"))) in ("image", "clip", "gallery", "annotated_image")]
+            cards = [s.get("id") for s in (tl.get("scenes") or []) if s.get("type") == "title" and want.get(str(s.get("id"))) in ("image", "clip", "gallery", "annotated_image")
+                     and not (s.get("props") or {}).get("backdrop")]   # R424: a title over a real backdrop (the repair of a lost picture) is a designed scene, not the bare card this check is about
             out.append(_check("no_fallback_card", not cards, f"{len(cards)} scene(s) became a title card" if cards else "none"))
     return out
 

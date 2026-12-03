@@ -98,8 +98,12 @@ def test_the_knob_off_timeline_is_the_legacy_one_a_bare_title_with_the_alt():
     assert s["scenes"][0]["type"] == "title" and s["scenes"][0]["props"] == {"title": "Satellite view of a large country", "subtitle": ""}   # today's behaviour, pinned with the knob off
 
 
-def test_the_knob_on_stops_before_render_and_lists_the_scene():
+def test_the_knob_on_repairs_the_lost_scene_and_what_cannot_be_repaired_stops_before_render(monkeypatch):
     on()
+    tl = build([IMG], [info(no_photo=True)])   # S2: a lost picture is repaired (retyped, merged or backdropped), never a bare card
+    assert mc.check_scenes(tl["scenes"], plan_of([IMG])) == [] and tl["media_contract"]["violations"] == 1
+    from engine import media_repair
+    monkeypatch.setattr(media_repair, "repair", lambda plan, infos, bad: (plan, list(infos), []))   # a repair that does nothing: the check that follows it still stops the video
     with pytest.raises(mc.MediaContractViolation) as e:
         build([IMG], [info(no_photo=True)])
     assert [(v["id"], v["code"]) for v in e.value.violations] == [("b1", "no_asset")]
@@ -113,11 +117,11 @@ def test_a_healthy_plan_builds_with_the_knob_on_and_says_so():
     assert tl["scenes"][0]["type"] == "image" and tl["scenes"][0]["props"]["asset"] == "assets/i.jpg"
 
 
-def test_an_asset_gone_from_storage_stops_the_build_instead_of_a_placeholder():
+def test_an_asset_gone_from_storage_is_repaired_instead_of_a_placeholder():
     on()
-    with pytest.raises(mc.MediaContractViolation) as e:
-        build([IMG], [info(asset="assets/gone.jpg")], missing=["assets/gone.jpg"])
-    assert e.value.violations[0]["code"] == "asset_missing"
+    assert mc.check(plan_of([IMG]), [info(asset="assets/gone.jpg")], ["assets/gone.jpg"])[0]["code"] == "asset_missing"
+    tl = build([IMG], [info(asset="assets/gone.jpg")], missing=["assets/gone.jpg"])
+    assert tl["scenes"][0]["type"] != "image" and tl["media_contract"]["asset_missing"] == 1 and mc.check_scenes(tl["scenes"], plan_of([IMG])) == []
 
 
 def test_the_invariant_flag_changes_the_chunk_hash_only_when_on():
@@ -165,14 +169,11 @@ def india():
     return json.load(open(os.path.join(FIX, "india_plan.json")))
 
 
-def test_the_owners_india_video_is_stopped_with_the_satellite_scene_listed():
+def test_the_owners_india_video_lists_the_satellite_scene():
     plan = india()
     infos = timeline_mod.beat_info_from_plan(plan)
     got = mc.check(plan, infos)
     assert [(v["id"], v["type"], v["code"], v["query"]) for v in got] == [("3dedf265", "image", "no_asset", "Indian subcontinent from space")]
-    on()
-    with pytest.raises(mc.MediaContractViolation):
-        timeline_mod.build_timeline(plan, infos, video_id="v", width=1080, height=1920)
 
 
 def test_missing_assets_asks_storage_once_per_key_and_never_blocks_on_its_own_failure():
@@ -229,8 +230,10 @@ def stored_plan(beats, ai=None):
     return {"video_id": "vid1", "user_id": "u1", "plan_key": "generation/v2/vid1/plan_r1.json", "rev": 1, "mode": "final", "beats": []}
 
 
-def test_the_timeline_step_fails_fast_with_the_knob_on_and_records_why(handler_env):
+def test_the_timeline_step_fails_fast_when_nothing_can_repair_a_scene_and_records_why(handler_env, monkeypatch):
+    from engine import media_repair
     from engine.handlers import timeline_handler
+    monkeypatch.setattr(media_repair, "repair", lambda plan, infos, bad: (plan, list(infos), []))
     lost = {**IMG, "_media": {"no_photo": True}}
     state = stored_plan([lost, beat("b2", "title", {"title": "x"})], ai={"media_invariant_on": True})
     with pytest.raises(mc.MediaContractViolation) as e:
@@ -261,6 +264,20 @@ def test_the_timeline_step_with_the_knob_on_checks_storage_for_every_asset(handl
     out = timeline_handler.handler(stored_plan([ok], ai={"media_invariant_on": True}), None)
     assert awsio.get_json(out["timeline_key"])["media_invariant"] is True
     gone = {**IMG, "_media": {"asset": "generation/v2/vid1/assets/gone.jpg"}}
-    with pytest.raises(mc.MediaContractViolation) as e:
-        timeline_handler.handler(stored_plan([gone], ai={"media_invariant_on": True}), None)
-    assert e.value.violations[0]["code"] == "asset_missing"
+    out = timeline_handler.handler(stored_plan([gone], ai={"media_invariant_on": True}), None)   # S2: repaired, not a placeholder
+    tl = awsio.get_json(out["timeline_key"])
+    assert tl["scenes"][0]["type"] != "image" and tl["media_contract"]["asset_missing"] == 1
+    row = json.loads(handler_env.Table("Videos").get_item(Key={"video_id": "vid1"})["Item"]["media_stats"])
+    assert row["mode"] == "enforce" and row["backdropped"] + row["merged"] + row["retyped"] == 1
+
+
+def test_the_timeline_step_repairs_a_lost_picture_and_records_the_repair(handler_env):
+    from engine import awsio
+    from engine.handlers import timeline_handler
+    lost = {**IMG, "_media": {"no_photo": True, "search": {"att": 3, "src": {"catalog": {"calls": 1, "cands": 3, "best": 0.255, "floor": 0.35, "out": "none"}}}}}
+    out = timeline_handler.handler(stored_plan([lost, beat("b2", "title", {"title": "x"})], ai={"media_invariant_on": True}), None)
+    tl = awsio.get_json(out["timeline_key"])
+    assert tl["media_invariant"] is True and tl["scenes"][0]["type"] in ("map", "title") and mc.check_scenes(tl["scenes"], plan_of([IMG, beat("b2", "title", {"title": "x"})])) == []
+    row = json.loads(handler_env.Table("Videos").get_item(Key={"video_id": "vid1"})["Item"]["media_stats"])
+    assert (row["planned"], row["found"], row["lost"]) == (1, 0, 1) and row["mode"] == "enforce" and row["retyped"] + row["merged"] + row["backdropped"] == 1
+    assert row["catalog_best_of_misses"] == [0.255] and row["actions"][0]["id"] == "b1"

@@ -126,6 +126,8 @@ def repair_counts(rec: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     out: Dict[str, Any] = {"mode": "enforce"}
     for k in ("retyped", "merged", "backdropped", "text_backdrops"):
         out[k] = int(rec.get(k) or 0)
+    if rec.get("asset_missing"):
+        out["asset_missing"] = int(rec["asset_missing"])
     if rec.get("actions"):
         out["actions"] = rec["actions"][:MAX_LOST_IDS]
     return out
@@ -185,12 +187,47 @@ def check_scenes(scenes: Sequence[Dict[str, Any]], plan: Dict[str, Any]) -> List
 
 
 def enforce(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]], *, missing: Sequence[str] = ()) -> Dict[str, Any]:
-    """The pre-render gate (knob `media_invariant_on`). Lists the violations and, when there are any, raises MediaContractViolation. (S2 repairs them first: a place becomes the map element,
-    the scene merges with a neighbour's verified media, else it gets a backdrop; only what no repair can fix is raised.) Returns {plan, infos, record}."""
-    bad = check(plan, infos, missing)
-    if bad:
-        raise MediaContractViolation(bad)
-    return {"plan": plan, "infos": list(infos), "record": {"checked": len(picture_beats(plan, infos)), "violations": 0, "retyped": 0, "merged": 0, "backdropped": 0, "text_backdrops": 0, "actions": []}}
+    """The pre-render gate (knob `media_invariant_on`). Lists the violations (a picture scene without verified media, or whose file is gone from storage) and REPAIRS each one without a model
+    (engine/media_repair.py: a place becomes the map element, else the scene merges with a neighbour's verified still, else it becomes a title over a real backdrop; the narration is never
+    dropped), then checks again: only what no repair can fix raises MediaContractViolation (it should not happen: the last repair always works). Returns {plan, infos, record}; the plan and infos
+    are COPIES when something was repaired (the plan the timeline step stored is never changed)."""
+    gone = set(missing or ())
+    infos2 = [_without_gone(x, gone) for x in infos]
+    bad = check(plan, infos2)
+    rec: Dict[str, Any] = {"checked": len(picture_beats(plan, infos2)), "violations": len(bad), "retyped": 0, "merged": 0, "backdropped": 0, "text_backdrops": 0, "actions": []}
+    if gone and any(a is not b for a, b in zip(infos2, infos)):
+        rec["asset_missing"] = sum(1 for a, b in zip(infos2, infos) if a is not b)
+    if not bad:
+        return {"plan": plan, "infos": infos2, "record": rec}
+    from . import media_repair
+
+    plan2, infos3, actions = media_repair.repair(plan, infos2, bad)
+    left = check(plan2, infos3)
+    if left:
+        raise MediaContractViolation(left)
+    rec["retyped"] = sum(1 for a in actions if a["a"] == "map")
+    rec["merged"] = sum(1 for a in actions if a["a"] == "merge")
+    rec["backdropped"] = sum(1 for a in actions if a["a"] == "backdrop")
+    rec["actions"] = actions[:MAX_LOST_IDS]
+    log.warning("MEDIA_REPAIR %s", json.dumps(rec["actions"], separators=(",", ":"))[:900])
+    return {"plan": plan2, "infos": infos3, "record": rec}
+
+
+def _without_gone(info: Dict[str, Any], gone: Sequence[str]) -> Dict[str, Any]:
+    """The beat's media with every file that storage no longer has taken out (the same object when nothing was gone): a beat that lost its only picture is then a lost picture like any other."""
+    if not _gone(info, gone):
+        return info
+    out = dict(info)
+    if out.get("asset") in gone:
+        out["asset"] = None
+    if out.get("clip_asset") in gone:
+        out["clip_asset"] = None
+    if isinstance(out.get("gallery"), list):
+        out["gallery"] = [g for g in out["gallery"] if not (isinstance(g, dict) and g.get("asset") in gone)]
+    el = out.get("element")
+    if isinstance(el, dict) and el.get("asset") in gone:
+        out["element"], out["element_failed"] = None, True
+    return out
 
 
 # ----------------------------------------------------------------------------- S0: the numbers

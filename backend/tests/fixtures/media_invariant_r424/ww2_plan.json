@@ -1,0 +1,435 @@
+{
+ "title": "Explain WW2",
+ "language": "en",
+ "theme": "midnight",
+ "mood": "tense",
+ "frame": {
+  "aspect": "16:9",
+  "resolution": "1080p",
+  "width": 1920,
+  "height": 1080,
+  "orientation": "landscape"
+ },
+ "beats": [
+  {
+   "id": "b00",
+   "narration": "The second world war changed the world.",
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "Explain WW2",
+     "subtitle": ""
+    }
+   },
+   "media": {
+    "duration": 4.5
+   }
+  },
+  {
+   "id": "b01",
+   "narration": "In September 1939 Germany invaded Poland and the war began.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Warsaw 1939",
+     "alt": "Warsaw in September 1939",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "no_photo": true
+   }
+  },
+  {
+   "id": "b02",
+   "narration": "A secret pact between Germany and the Soviet Union had been signed days before.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Molotov-Ribbentrop signing",
+     "alt": "Signing of the German Soviet pact",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "no_photo": true
+   }
+  },
+  {
+   "id": "b03",
+   "narration": "France fell within weeks of the attack in the west.",
+   "scene": {
+    "type": "map",
+    "props": {
+     "mode": "regions",
+     "regions": [
+      "Germany",
+      "Poland",
+      "France"
+     ],
+     "title": "Early targets"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "element": {
+     "resolved": {
+      "shape:germany": {
+       "t": "country",
+       "id": "DEU",
+       "n": "Germany"
+      },
+      "shape:poland": {
+       "t": "country",
+       "id": "POL",
+       "n": "Poland"
+      },
+      "shape:france": {
+       "t": "country",
+       "id": "FRA",
+       "n": "France"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "b04",
+   "narration": "The war grew out of the politics of the nineteen thirties.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "1930s dictator speech crowd",
+     "alt": "A dictator speaking to a crowd",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "no_photo": true
+   }
+  },
+  {
+   "id": "b05",
+   "narration": "Hitler had come to power in 1933 promising to rebuild Germany.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Hitler portrait",
+     "alt": "Portrait of Adolf Hitler",
+     "ken_burns": "out"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "no_photo": true
+   }
+  },
+  {
+   "id": "b06",
+   "narration": "Around seventy million people died, most of them civilians.",
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "70 million",
+     "label": "people died in the war"
+    }
+   },
+   "media": {
+    "duration": 4.5
+   }
+  },
+  {
+   "id": "b07",
+   "narration": "Air power shaped every theatre of the war.",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "clip_query": "fighter jet takeoff runway",
+     "alt": "a fighter taking off"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b07.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b08",
+   "narration": "The Battle of Britain was fought in the skies over southern England.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Battle of Britain spitfire",
+     "alt": "A Spitfire in flight",
+     "ken_burns": "left"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b08.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b09",
+   "narration": "The winter of 1941 stopped the German army outside Moscow.",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "clip_query": "empty snowy city street winter",
+     "alt": "an empty snowy street"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b09.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b10",
+   "narration": "At Stalingrad the Red Army turned the tide.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Stalingrad ruins",
+     "alt": "Ruins of Stalingrad",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b10.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b11",
+   "narration": "Three battles turned the war.",
+   "scene": {
+    "type": "timeline",
+    "props": {
+     "title": "The turning points",
+     "events": [
+      {
+       "date": "1941",
+       "label": "Soviet Union invaded"
+      },
+      {
+       "date": "1942",
+       "label": "Midway and Stalingrad"
+      },
+      {
+       "date": "1944",
+       "label": "D-Day"
+      }
+     ]
+    }
+   },
+   "media": {
+    "duration": 4.5
+   }
+  },
+  {
+   "id": "b12",
+   "narration": "On seven December 1941 Japan attacked Pearl Harbor.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Pearl Harbor",
+     "alt": "Pearl Harbor after the attack",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "no_photo": true
+   }
+  },
+  {
+   "id": "b13",
+   "narration": "In June 1944 allied troops landed in Normandy.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "D-Day landing beach",
+     "alt": "Landing craft on a beach",
+     "ken_burns": "right"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b13.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b14",
+   "narration": "Industry, alliances and intelligence decided the result.",
+   "scene": {
+    "type": "bullets",
+    "props": {
+     "heading": "Why the allies won",
+     "items": [
+      "Industrial output",
+      "Alliances",
+      "Codebreaking"
+     ],
+     "style": "rail"
+    }
+   },
+   "media": {
+    "duration": 4.5
+   }
+  },
+  {
+   "id": "b15",
+   "narration": "The first atomic weapons were tested in the summer of 1945.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Manhattan project",
+     "alt": "A test site in the desert",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b15.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b16",
+   "narration": "Japan surrendered aboard a battleship in Tokyo Bay.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "USS Missouri 1945",
+     "alt": "The surrender ceremony on USS Missouri",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "no_photo": true
+   }
+  },
+  {
+   "id": "b17",
+   "narration": "Trials of the leaders followed in Nuremberg and Tokyo.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Tokyo tribunal",
+     "alt": "Judges at the Tokyo war crimes trial",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "no_photo": true
+   }
+  },
+  {
+   "id": "b18",
+   "narration": "Nuremberg set the pattern for international justice.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Nuremberg trials courtroom",
+     "alt": "The Nuremberg courtroom",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b18.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b19",
+   "narration": "Convoys kept Britain supplied across the Atlantic.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Atlantic convoy ships",
+     "alt": "A convoy crossing the Atlantic",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b19.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b20",
+   "narration": "Europe lay in ruins and was divided.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Berlin 1945 ruins",
+     "alt": "Ruins of Berlin",
+     "ken_burns": "out"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b20.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b21",
+   "narration": "American aid helped rebuild the west.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "Marshall plan poster",
+     "alt": "A poster of the recovery programme",
+     "ken_burns": "in"
+    }
+   },
+   "media": {
+    "duration": 4.5,
+    "asset": "generation/v2/fixture/assets/img_b21.jpg",
+    "credit": "Photo: Example Creator (CC0)"
+   }
+  },
+  {
+   "id": "b22",
+   "narration": "The United Nations was founded that same year.",
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "1945",
+     "label": "the year the United Nations was founded"
+    }
+   },
+   "media": {
+    "duration": 4.5
+   }
+  },
+  {
+   "id": "b23",
+   "narration": "Never again was the promise of those who lived through it.",
+   "scene": {
+    "type": "kinetic_text",
+    "props": {
+     "text": "Never again was the promise.",
+     "emphasis": "Never again"
+    }
+   },
+   "media": {
+    "duration": 4.5
+   }
+  }
+ ]
+}

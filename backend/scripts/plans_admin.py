@@ -97,6 +97,7 @@ def config_cmd(a) -> None:
     session, _ = stage_session(a.stage, a.verb != "show")
     ssm, name = session.client("ssm"), f"/videomk/{a.stage}/plans/config"
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
+    os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), "0"   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
     raw = read_raw(ssm, name)
     if a.verb == "set":
         if a.knob not in plans.KNOBS or a.value is None:
@@ -219,6 +220,7 @@ def report_cmd(a) -> None:
     t = tables(session, a.stage)
     ddb = session.resource("dynamodb")
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
+    os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), "0"   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do
     cfg = plans.clean_config(read_raw(session.client("ssm"), f"/videomk/{a.stage}/plans/config"))
     last = datetime.datetime.strptime(a.day, "%Y-%m-%d").date() if a.day else datetime.datetime.now(datetime.timezone.utc).date()
     usage, total_free, total_paid = ddb.Table(t["usage"]), 0.0, 0
