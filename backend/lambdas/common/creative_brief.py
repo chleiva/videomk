@@ -50,6 +50,7 @@ FIELDS: Dict[str, Optional[Tuple[str, ...]]] = {
     "background_motion": ("still", "moving", "3d"), "background_colour": ("light", "dark", "warm", "cool", "brand"),
     "platform": ("youtube", "shorts", "tiktok", "reels", "instagram_feed", "linkedin", "facebook", "x"), "aspect": ("16:9", "9:16", "1:1", "4:5"),
     "voice": None, "script_mode": ("ours", "creator_text", "creator_text_trimmed"), "structure": None, "length_s": None, "language": None,
+    "brand": ("brand",),   # the creator's saved brand kit applies to this video (docs/BRAND_KIT.md; section 4.9 of the design): set by the launcher, never read from words
 }
 
 _forced: Optional[bool] = None
@@ -495,6 +496,8 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         out["language"] = _field(options["language"], "want", None, source="form")
     if options.get("theme") in ("midnight", "paper", "sunrise"):
         out["background_colour"] = _field({"paper": "light", "sunrise": "warm", "midnight": "dark"}[options["theme"]], "want", None, source="form")
+    if isinstance(options.get("brand"), dict):   # docs/BRAND_KIT.md: the launcher settled that this video uses the creator's saved brand (a brand exists and "Use my brand" was not switched off)
+        out["brand"] = _field("brand", "want", None, source="form")
     return out
 
 
@@ -586,6 +589,22 @@ def _asked(f: Dict[str, Any]) -> str:
     return ("no " if f["stance"] == "refuse" else "") + str(v).replace("_", " ")
 
 
+def _brand_delivered(plan: Dict[str, Any]) -> Tuple[Optional[str], bool]:
+    """(what the video got from the brand, whether its colour had to be adjusted for contrast on the plan's theme). Pure (engine/brand_spec.py and the theme table)."""
+    b = plan.get("brand") if isinstance(plan.get("brand"), dict) else None
+    if not b:
+        return None, False
+    try:
+        from engine import brand_spec
+        from engine.theme import theme_for, sketch_style_of_plan
+        th = theme_for(plan.get("theme", "midnight"), sketch_style_of_plan(plan))
+        got = brand_spec.theme_colours(brand_spec.parse_colour(b.get("colour")), bg_top=th.bg_top, bg_bottom=th.bg_bottom, card=th.card, text=th.text, accent=th.accent, accent2=th.accent2, caption_bg=th.caption_bg)
+        adjusted = any(n["what"] in ("accent", "title") for n in got["notes"])
+    except Exception:   # noqa: BLE001 - the record is information: never a failed plan
+        adjusted = False
+    return ("colour, font and closing card" if b.get("closing_card") else "colour and font"), adjusted
+
+
 def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """One delivery-record line per non-default field of the brief (asked, delivered, status, reason; source and evidence), checked against the finished plan where the plan
     can say (music, captions, theme, background, look). Exactly one line per field; then one per unmapped wish (`not_available`, "not possible yet")."""
@@ -619,6 +638,10 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
                     status = "adapted"
             elif name == "board_scenes":
                 delivered = "none"
+            elif name == "brand":   # docs/BRAND_KIT.md: the brand colour is used as given, or moved a little in lightness so titles and accents can be read on this video's theme
+                delivered, adjusted = _brand_delivered(plan)
+                if adjusted:
+                    status, reason = "adapted", "brand_contrast"
             else:
                 delivered = str(f["value"]).replace("_", " ") if not isinstance(f["value"], dict) else None
         e = {"field": name, "status": status, "asked": _asked(f), "source": f["source"]}

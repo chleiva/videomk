@@ -674,3 +674,20 @@ def test_the_stack_gains_no_resource_only_a_variable_and_two_read_statements(syn
     off_pols = json.dumps([v["Properties"]["PolicyDocument"] for v in _of(off, "AWS::IAM::Policy").values()])
     assert "/watermark/*/brand.json" in pols and off_pols.count("/watermark/*/brand.json") <= pols.count("/watermark/*/brand.json") - 1   # capabilities reads the brand file only with the feature on (the data export's read statement does not depend on the switch)
     assert len(on["Resources"]) <= 500
+
+
+# ======================================================================== the Creative Brief and the delivery record (docs/AI_FLOW_REDESIGN.md 4.2, 4.8, 4.9)
+def test_the_brief_carries_the_brand_and_the_delivery_record_says_what_the_video_got():
+    from common import creative_brief as cb, delivery
+    plain = cb.resolve("A short video about bees", {})
+    assert "brand" not in plain["fields"]   # no brand on the request: the brief is what it was
+    brief = cb.resolve("A short video about bees", {"brand": {**BRAND, "closing_card": True}})
+    f = brief["fields"]["brand"]
+    assert f["value"] == "brand" and f["stance"] == "want" and f["source"] == "form" and f["status"] == "applied"
+    assert "brand" not in cb.resolve("Use my brand colours please, make it very on brand", {})["fields"]   # never read from words: the request can switch the saved brand, not invent one
+    ok = [e for e in cb.delivery_entries(brief, {"theme": "midnight", "brand": {"colour": "#ffdd00", "font": "inter", "closing_card": True}}) if e["field"] == "brand"]
+    assert ok == [{"field": "brand", "status": "applied", "asked": ok[0]["asked"], "source": "form", "delivered": "colour, font and closing card"}]
+    assert delivery.line(ok[0], "en") == "Your brand: colour, font and closing card." and delivery.line(ok[0], "es").startswith("Tu marca:")
+    moved = [e for e in cb.delivery_entries(brief, {"theme": "paper", "brand": {"colour": "#ffdd00", "font": "inter", "closing_card": False}}) if e["field"] == "brand"][0]
+    assert moved["status"] == "adapted" and moved["reason"] == "brand_contrast" and moved["delivered"] == "colour and font"   # yellow on paper cannot be read as given: the record says it was adjusted
+    assert "adjusted" in delivery.line(moved, "en") and "Ajustamos" in delivery.line(moved, "es")

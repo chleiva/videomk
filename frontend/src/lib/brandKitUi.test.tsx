@@ -1,4 +1,4 @@
-// Settings > Brand and Create's "Use my brand" row (docs/BRAND_KIT.md section 8): what shows when, labels for assistive tech, both languages, and that screens without a brand are unchanged.
+// Settings > Brand and Create's "Use my brand" row (docs/BRAND_KIT.md section 10): what shows when, labels for assistive tech, both languages, and that screens without a brand are unchanged.
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import BrandSettings, { BrandEditor } from "../components/app/BrandSettings";

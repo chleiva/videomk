@@ -1,4 +1,4 @@
-// Settings > Brand (docs/BRAND_KIT.md section 8): one quiet row that opens in place (no sheet on a sheet, no dialog): colour, font, logo, the closing card and its line.
+// Settings > Brand (docs/BRAND_KIT.md section 10): one quiet row that opens in place (no sheet on a sheet, no dialog): colour, font, logo, the closing card and its line.
 // Nothing is sent until Save; the server checks every field again. The row is absent where the server has no brand kit. Logic in lib/brandKit.ts (tested).
 import { useEffect, useId, useRef, useState } from "react";
 import { PIcon } from "../PlayerIcons";

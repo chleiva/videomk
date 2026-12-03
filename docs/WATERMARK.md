@@ -141,3 +141,12 @@ test account: the `unlimited` flag, or an admin-written Max plan (source `admin`
 it away, and an explicit `none` or `style: mark` is answered with the same lockup. Paying plans keep their rule (Pro and Max may remove it). Placement and artwork are unchanged since commit
 06842e02; `backend/tests/test_watermark_r408.py` pins the rectangle and a golden still per aspect ratio (`UPDATE_WATERMARK_GOLDEN=1` regenerates them, by hand, only when the owner asks for a change).
 Why it was missing: the owner's QA account had an admin Max plan and no unlimited flag (not forced, not a test account), so nothing chosen meant none, and a chosen 'videomk' meant the icon only.
+
+## Brand kit (R474, 3 Dec 2026): what it shares with the watermark
+
+The brand kit (docs/BRAND_KIT.md) lives beside the watermark: its settings are `watermark/<user>/brand.json`, and its logo is the SAME file `watermark/<user>/logo.png` (one logo per
+account, never stored twice). Its API is on these routes with the query `kit=brand`; without the query every answer here is what it was. Uploading a logo through the brand kit is open
+to every plan and gives no watermark right: `custom` stays a plan right. `DELETE /watermark` still removes the logo (the brand's closing card then shows its line alone);
+`DELETE /watermark?kit=brand` keeps the logo while the saved watermark is `custom`. A brand's "logo in the corner" is exactly the `custom` watermark, set by the launcher only when the
+video would otherwise carry no mark. The closing card of a branded video and the "Made with VideoMK" card are one card of 2.4 s.
+

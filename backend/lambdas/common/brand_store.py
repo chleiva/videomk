@@ -6,7 +6,7 @@ account's logo: the brand kit and a custom-logo watermark (docs/WATERMARK.md) us
 back is a 5 minute link to the person's own logo. Everything under `watermark/<user>/` is deleted with the account (common/deletion.py ASSET_USER_PREFIXES) and when the
 person removes the brand.
 
-Who may use it (owner rule, recorded as R464): the brand kit is for EVERY plan and costs no credits (it calls no model and adds no render seconds to the content). What
+Who may use it (owner rule, recorded as R474): the brand kit is for EVERY plan and costs no credits (it calls no model and adds no render seconds to the content). What
 stays a plan right is the watermark: a Free video keeps the VideoMK mark and its 'Made with VideoMK' line (the branded closing card then carries that line too), and the
 logo as a corner mark for the whole video is the custom-logo watermark, which only a plan with that right has (Max).
 """
