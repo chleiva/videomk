@@ -63,7 +63,7 @@ class Stop(Exception):
 class Recorder:
     """`gap`: seconds between two requests to the same host (Wikipedia and Commons answer 429 to a faster pace from an unregistered client: `wiki_gap` for them)."""
 
-    def __init__(self, store: dict, gap: float = 1.5, wiki_gap: float = 5.0):
+    def __init__(self, store: dict, gap: float = 1.5, wiki_gap: float = 8.0):
         self.store, self.gap, self.wiki_gap, self.last, self.stopped, self.asked, self.log = store, gap, wiki_gap, {}, set(), 0, []
 
     def __call__(self, url: str, headers=None):

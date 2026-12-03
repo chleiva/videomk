@@ -240,51 +240,70 @@ def _runs(scenes: Sequence[Dict[str, Any]]) -> List[Tuple[float, int, int]]:
     return out
 
 
-def _picture_of(sc: Dict[str, Any]) -> Optional[Tuple[str, str, str]]:
-    """(asset, credit, kind) of the picture a picture scene shows (a gallery: its first shot that may be reused)."""
+def _pictures_of(sc: Dict[str, Any]) -> List[Tuple[str, str, str]]:
+    """[(asset, credit, kind)] of the pictures a picture scene shows (every shot of a gallery) that may be reused: not a diagram, a map, a drawing or an illustration."""
     p = sc.get("props") or {}
-    if sc.get("type") == "image" and p.get("asset"):
-        return str(p["asset"]), str(p.get("credit") or ""), str(p.get("pic_kind") or "")
+    out: List[Tuple[str, str, str]] = []
+    if sc.get("type") == "image" and p.get("asset") and str(p.get("pic_kind") or "") not in _NO_REUSE:
+        out.append((str(p["asset"]), str(p.get("credit") or ""), str(p.get("pic_kind") or "")))
     if sc.get("type") == "gallery" and p.get("assets"):
-        kinds = list(p.get("pic_kinds") or [])
+        kinds, cr = list(p.get("pic_kinds") or []), list(p.get("credits") or [])
         for k, a in enumerate(p["assets"]):
             kind = kinds[k] if k < len(kinds) else ""
             if a and kind not in _NO_REUSE:
-                cr = list(p.get("credits") or [])
-                return str(a), str(cr[k] if k < len(cr) else ""), kind
-    return None
+                out.append((str(a), str(cr[k] if k < len(cr) else ""), kind))
+    return out
+
+
+def _titles_of_assets(plan: Dict[str, Any]) -> Dict[str, str]:
+    """asset key -> "title id" of the picture, from the plan's measured media (an image beat, the shots of a gallery): what the guard reads."""
+    out: Dict[str, str] = {}
+    for b in plan.get("beats") or []:
+        m = b.get("media") or {}
+        for e in [m] + list(m.get("gallery") or []):
+            led = e.get("ledger") or {}
+            if e.get("asset"):
+                out[str(e["asset"])] = f"{led.get('title') or ''} {led.get('id') or ''}"
+    return out
 
 
 def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[str, Any]:
-    """While a stretch of more than PACE_MAX_S seconds has no picture scene and holds a TITLE scene (the beat whose picture was not found: its words are one line), that title scene becomes a picture scene: the picture of the nearest
-    picture scene of the video (the one nearer first, a picture that may be reused: not a diagram, a map, an illustration), moving the other way than its neighbour, the title's words as its lower third and the
-    notice that it only illustrates (never a backdrop, never labelled as the thing). The title scene nearest to the middle of the stretch goes first. Scenes are changed in place. -> {"converted": [scene ids], "before": s, "after": s}."""
+    """While a stretch of more than PACE_MAX_S seconds has no picture scene and holds a TITLE scene (the beat whose own picture was not found: its words are one line), that title scene becomes a picture scene showing a
+    picture of the video that may be reused (not a diagram, a map, an illustration) and that passes the guard for THIS beat (a Skylab frame is not "Three days later"): one not used by an earlier repair first, then one not
+    next to the scene that shows it, then the nearest; it moves the other way than its source scene, carries the title's words as its lower third and the notice that it only illustrates, and is never a backdrop. The title scene
+    nearest to the middle of the stretch goes first. Scenes are changed in place. -> {"converted": [scene ids], "before": s, "after": s}."""
     before = max([r[0] for r in _runs(scenes)] or [0.0])
     done: List[str] = []
+    beats = {str(b.get("id") or "s%d" % (i + 1)): b for i, b in enumerate(plan.get("beats") or [])}
+    names = _titles_of_assets(plan)
+    topic = (str(plan.get("title") or "") + ". " + str(plan.get("description") or ""))[:400]
+    used: Dict[str, int] = {}
     for _ in range(4):
         runs = [r for r in _runs(scenes) if r[0] > PACE_MAX_S]
         if not runs:
             break
-        tot, a, b = max(runs)
+        _tot, a, b = max(runs)
         mid = (a + b) / 2.0
         titles = [k for k in range(a, b + 1) if scenes[k].get("type") == "title" and (scenes[k].get("props") or {}).get("title") and float(scenes[k].get("duration") or 0.0) >= 2.0]
         if not titles:
             break
-        pics = {k: _picture_of(sc) for k, sc in enumerate(scenes) if sc.get("type") in ("image", "gallery")}
-        pics = {k: v for k, v in pics.items() if v}
+        pics = [(j, pic) for j, sc in enumerate(scenes) if sc.get("type") in ("image", "gallery") for pic in _pictures_of(sc)]
         done_any = False
         for k in sorted(titles, key=lambda k: (abs(k - mid), k)):
-            near = sorted(pics, key=lambda j: (abs(j - k), j > k))
-            if not near:
-                break
-            j = near[0]
-            asset, credit, _kind = pics[j]
+            beat = beats.get(str(scenes[k].get("id"))) or {}
+            beat_text = " ".join([str(beat.get("narration") or ""), str((scenes[k].get("props") or {}).get("title") or "")])
+            ok = [(j, pic) for j, pic in pics if not qd.mismatch(beat_text, names.get(pic[0], ""), topic)]   # reused only where it passes the guard for THIS beat
+            if not ok:
+                continue
+            where: Dict[str, List[int]] = {}
+            for j, pic in pics:
+                where.setdefault(pic[0], []).append(j)
+            j, (asset, credit, _kind) = min(ok, key=lambda t: (used.get(t[1][0], 0), 1 if any(abs(k - x) <= 1 for x in where[t[1][0]]) else 0, abs(t[0] - k), t[0] > k))
+            used[asset] = used.get(asset, 0) + 1
             sc = scenes[k]
             props = sc.get("props") or {}
-            label = str(props.get("title") or "").strip()
             nxt = (scenes[j].get("props") or {}).get("ken_burns") or "in"
-            motion = "right" if nxt in ("left", "in", "out") else "left"
-            new = {"asset": asset, "alt": label, "ken_burns": motion, "pic_kind": "illustrative", "reused": True, **({"credit": credit} if credit else {})}
+            new = {"asset": asset, "alt": str(props.get("title") or "").strip(), "ken_burns": "right" if nxt in ("left", "in", "out") else "left", "pic_kind": "illustrative", "reused": True, **({"credit": credit} if credit else {})}
             if props.get("overlay"):
                 new["overlay"] = props["overlay"]
             sc["type"], sc["props"] = "image", new

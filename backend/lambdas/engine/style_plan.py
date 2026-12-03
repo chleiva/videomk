@@ -163,12 +163,14 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                     lab = qd.real_caption(meta, int(pre["label_words"])) or note
                 if illus and not lab:
                     lab = note
-            if lab and ((v2 and illus and dur >= 2.0) or (dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"]))):   # R440 (D2): the notice of an illustration is never held back by the gap between two lower thirds
+            regular = dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"])
+            if lab and ((v2 and illus and dur >= 2.0) or regular):   # R440 (D2): the notice of an illustration is never held back by the gap between two lower thirds
                 ov["lt"] = {"v": pre["lower_third"], "a": lab, **({"b": second_line(props)} if second_line(props) else {}), "t0": 0.7}
                 if illus and "b" not in ov["lt"] and (v2 or lang == "en") and lab != (note or "Illustrative image"):   # R430: a picture that only illustrates the kind of thing (not the place or period) says so (R440: in the video's language)
                     ov["lt"]["b"] = note or "Illustrative image"
                 stats["lt"] += 1
-                last_lt = start
+                if regular or not (v2 and illus):   # R449: a notice placed past the gap does not hold back the next lower third (the Buzz Aldrin label went missing behind a repaired scene's notice)
+                    last_lt = start
         if pending and i > 0 and typ in header_types and dur >= MIN_CH_S and "title" not in ov and "panel" not in ov and not own:
             ov["ch"] = {"v": "plate" if (typ == "map" and pre["chapter"] != "sticker") else pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"]), **({"side": "r"} if typ in ("map", "diagram") else {})}
             stats["ch"] += 1
