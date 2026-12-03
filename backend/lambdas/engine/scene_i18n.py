@@ -71,9 +71,13 @@ def chapter(lang: Any) -> str:
 
 
 # ============================================================================= the definition footer
+_PLAIN = {ord("ß"): "ss", ord("ł"): "l", ord("Ł"): "l", ord("ø"): "o", ord("Ø"): "o", ord("đ"): "d", ord("æ"): "ae", ord("œ"): "oe", ord("ı"): "i"}   # letters that have no accent to strip
+
+
 def fold(s: Any) -> str:
     """Lower case, no accents, single spaces: what two spellings of a word have in common."""
-    t = unicodedata.normalize("NFKD", str(s or "").replace("ß", "ss")).encode("ascii", "ignore").decode().lower()
+    raw = str(s or "").translate(_PLAIN)
+    t = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", " ", t).strip()
 
 
@@ -128,7 +132,7 @@ _O_CUE = re.compile(
     r"do latim|origem|seculo\w*|vem do|vem de|grego|portugues|"
     r"dal latino|dal greco|secolo\w*|origine|deriva\w*|latino|greco|"
     r"afkomstig|oorsprong|eeuw\w*|afgeleid\w*|latijn\w*|grieks\w*|"
-    r"pochodzi\w*|pochodzenie|wiek\w*|acinsk\w*|grec\w*|"
+    r"pochodzi\w*|pochodzenie|wiek\w*|lacin\w*|grec\w*|"
     r"perai\w*|vuosisata\w*|latina\w*|kreikka\w*|alkuper\w*)\b")
 _YEAR = re.compile(r"\b(?:1[0-9]{3}|20[0-4][0-9])\b|\b[1-9][0-9]{0,2} ?(?:bc|bce|ad|ce|a c|d c)\b")
 
