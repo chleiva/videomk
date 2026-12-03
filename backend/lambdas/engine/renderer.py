@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from PIL import Image
 
-from . import card_style, cartoon_hero, cartoon_layout, numfmt
+from . import backdrop, card_style, cartoon_hero, cartoon_layout, numfmt
 from .canvas import Canvas
 from .frame import Frame
 from .scenes import SCENES
@@ -42,6 +42,7 @@ SS_4K = 4   # 4K supersampling: a canvas 4x the design size reduced 2x, i.e. the
 # The dict caches that hold pictures (sprites, composed backgrounds, resized photos), by module: emptied by release_caches. Never clips._CACHE (a provider's search results).
 _PICTURE_DICTS = (("canvas", "_BG_CACHE"), ("scenes.viz_scenes", "_BACKDROP"), ("scenes.viz_scenes", "_SCRIM"), ("scenes.viz_scenes", "_FOCUS"),
                   ("scenes.elements.people_media", "_PHOTO_CACHE"), ("scenes.elements._photo_kit", "_CACHE"),
+                  ("backdrop", "_CACHE"),   # R424 S3: the blurred, darkened base of a backdrop picture
                   ("dynamic_render", "_CACHE"), ("dynamic_kit", "_FINISH"))   # R341: the dynamic style's sprites and its grain/vignette layers (absent, so skipped, in a calm render)
 
 
@@ -164,15 +165,20 @@ class Renderer:
         # an animated background runs on the video's own clock (the scene's place in the loop, written by the timeline), so it never jumps at a scene change
         bg_t = max(0.0, lt) + (float(sc["bg_t0"]) if self.bg_anim is not None and "bg_t0" in sc else self._ambient_phase(sc))
         amb = sc["type"] != "image"
-        cv.background(self.theme, bg_t, ambience=amb, anim=self.bg_anim)
+        th = self.theme
+        bd = (sc.get("props") or {}).get("backdrop")
+        if backdrop.valid(bd) and amb:   # R424 S3: a real, darkened background under a title-like scene (engine/backdrop.py); it replaces the ambient one and hands the scene its dark palette. Absent: the line below, as it always was
+            th = backdrop.paint(cv, bd, self.theme, max(0.0, lt), self.ctx, float(sc["duration"]))
+        else:
+            cv.background(self.theme, bg_t, ambience=amb, anim=self.bg_anim)
         if draw is None:
             cv.text(fr.W / 2, fr.H / 2, f"unknown scene type: {sc['type']}", "semibold", 48, (255, 255, 255, 255), anchor="mm")
         elif is_native(sc["type"], fr):
             with numfmt.language_scope(self.ctx.language):   # numbers follow the video's language (3,3 in Spanish)
-                draw[0](cv, sc.get("props") or {}, max(0.0, lt), float(sc["duration"]), self.theme, self.ctx)
+                draw[0](cv, sc.get("props") or {}, max(0.0, lt), float(sc["duration"]), th, self.ctx)
         else:   # no layout for this shape yet: the landscape scene as a card on the themed frame (never fails, never blank)
             with numfmt.language_scope(self.ctx.language):
-                rep = draw_framed(cv, draw[0], sc.get("props") or {}, max(0.0, lt), float(sc["duration"]), self.theme, self.ctx, bg_t=bg_t, ambience=amb)
+                rep = draw_framed(cv, draw[0], sc.get("props") or {}, max(0.0, lt), float(sc["duration"]), th, self.ctx, bg_t=bg_t, ambience=amb)
             self.fallbacks[str(sc.get("id", ""))] = dict(rep, type=sc["type"])
         words = sc.get("words") if self.ctx.captions else None
         tr = sc.get("translation")   # a line spoken in another language than the video's (engine/plan_langs.py): its translation row shows even with captions off

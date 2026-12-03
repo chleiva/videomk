@@ -253,6 +253,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         raise
     try:
         media_rec.update(media_contract.repair_counts(tl.get("media_contract")))
+        mb = tl.get("media_backdrops")   # R424 S3: the scenes that got a backdrop, of which kind (the repaired ones are counted as `backdropped`, the rest as `text_backdrops`)
+        if isinstance(mb, dict):
+            media_rec["text_backdrops"] = max(0, int(mb.get("assigned") or 0) - int(media_rec.get("backdropped") or 0))
+            media_rec["backdrop_tiers"] = mb.get("tiers") or {}
         media_contract.report(video_id, media_rec, rev=rev)
     except Exception:   # noqa: BLE001
         logging.exception("MEDIA_CONTRACT telemetry failed")

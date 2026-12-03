@@ -31,7 +31,7 @@ def test_the_knob_on_the_video_completes_and_the_lost_picture_is_a_designed_scen
     state, tl, item = run(env, monkeypatch, {"media_invariant_on": True})
     last = tl["scenes"][-1]
     assert item["status"] == "COMPLETE" and tl["media_invariant"] is True
-    assert last["type"] == "title" and last["props"]["backdrop"] == {"kind": "auto"} and last["props"]["title"] != "A rainbow"   # says the narration, not the alt of the missing picture
+    assert last["type"] == "title" and last["props"]["backdrop"]["kind"] in ("photo", "clip", "loop", "gradient") and last["props"]["title"] != "A rainbow"   # says the narration, not the alt of the missing picture
     stats = json.loads(item["media_stats"])
     assert stats["lost"] == 1 and stats["mode"] == "enforce" and stats["backdropped"] + stats["merged"] + stats["retyped"] == 1
     s3 = boto3.client("s3", region_name="us-west-2")

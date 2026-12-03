@@ -235,6 +235,11 @@ def build_timeline(
         bad = media_contract.check_scenes(scenes, orig_plan)
         if bad:
             raise media_contract.MediaContractViolation(bad)
+    media_backdrops = None
+    if invariant or ai_knobs.on("text_backdrops_on"):   # R424 S3: a real backdrop under the scenes that fell back (always, with the invariant) and under every title-like scene (knob `text_backdrops_on`); chosen here, drawn by engine/backdrop.py
+        from . import backdrop_plan
+
+        media_backdrops = backdrop_plan.assign(scenes, orig_plan, all_text=ai_knobs.on("text_backdrops_on"), loops=_dark_loops() if ai_knobs.on("text_backdrops_on") or invariant else None)
     dyn_grid = None
     if plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion"):   # R341 (dynamic motion style): the beat grid, and the cuts between silent scenes snapped onto it (video length unchanged)
         from . import dynamic_kit
@@ -287,7 +292,20 @@ def build_timeline(
         **({"background": bg} if bg else {}),
         **({"pace": {"lead": LEAD_S, "tail": TAIL_S}} if (LEAD_S, TAIL_S) != (LEAD, TAIL) else {}),   # only when the silences were shortened to keep the length (engine/length.py)
         **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
+        **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
     }
+
+
+def _dark_loops() -> list:
+    """The shipped 3D loops that may sit under a title-like scene: dark mode, a palette that fits the dark theme (engine/background.py `loops_for`). [] when the loops are off (BG_LOOPS) or the index cannot be read."""
+    try:
+        from . import background, bg_loops
+
+        if not background.loops_enabled():
+            return []
+        return background.loops_for("midnight", [lp for lp in bg_loops.load_index() if lp.mode == "dark"])
+    except Exception:   # noqa: BLE001 - no index, no loop: the procedural background
+        return []
 
 
 def beat_info_from_plan(plan: Dict[str, Any]) -> List[Dict[str, Any]]:

@@ -167,7 +167,7 @@ def test_a_picture_is_merged_at_most_twice_then_the_next_lost_scene_is_backdropp
 def test_a_chapter_start_is_never_merged_across():
     on()
     tl = build([img("b1"), img("b2", chapter="Part two")], [info(asset="assets/a.jpg"), info(no_photo=True)])
-    assert tl["scenes"][1]["type"] == "title" and tl["scenes"][1]["props"]["backdrop"] == {"kind": "auto"}
+    assert tl["scenes"][1]["type"] == "title" and tl["scenes"][1]["props"]["backdrop"]["kind"] in ("photo", "clip", "loop", "gradient")   # resolved by S3
     tl = build([img("b1", chapter="Part one"), img("b2", chapter="Part two")], [info(no_photo=True), info(asset="assets/a.jpg")])
     assert tl["scenes"][0]["type"] == "title"   # the next beat starts a chapter: its picture does not run backwards
 
@@ -197,7 +197,7 @@ def test_with_no_neighbour_the_scene_is_a_title_over_a_backdrop_that_says_the_na
     narration = "It stretches roughly three thousand kilometres from north to south. Then it narrows."
     tl = build([img("b1", alt="Boats in a harbour", query="harbour at dawn", narration=narration)], [info(no_photo=True)])
     s = tl["scenes"][0]
-    assert s["type"] == "title" and s["props"]["backdrop"] == {"kind": "auto"}
+    assert s["type"] == "title" and s["props"]["backdrop"]["kind"] in ("photo", "clip", "loop", "gradient")   # resolved by S3
     assert s["props"]["title"] == "It stretches roughly three thousand kilometres from north to south" and "harbour" not in s["props"]["title"].lower()
     assert s["words"] and s["words"][0][0] == "It"   # the narration is still spoken and its words timed
     assert mc.check_scenes(tl["scenes"], plan_of([img("b1", narration=narration)])) == []
@@ -227,7 +227,7 @@ def test_an_asset_gone_from_storage_is_repaired_like_a_lost_picture():
     s = tl["scenes"][1]
     assert s["type"] == "image" and s["props"]["asset"] == "assets/a.jpg" and tl["media_contract"]["asset_missing"] == 1
     tl = build([img("b1")], [info(asset="assets/gone.jpg")], missing=["assets/gone.jpg"])
-    assert tl["scenes"][0]["type"] == "title" and tl["scenes"][0]["props"]["backdrop"] == {"kind": "auto"}
+    assert tl["scenes"][0]["type"] == "title" and tl["scenes"][0]["props"]["backdrop"]["kind"] in ("photo", "clip", "loop", "gradient")   # resolved by S3
 
 
 def test_a_gallery_that_lost_one_shot_keeps_the_other_as_a_picture():
