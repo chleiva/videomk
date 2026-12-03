@@ -385,7 +385,10 @@ def image_cues(props: Dict[str, Any], dur: float) -> List[float]:
 
 
 def _placeholder(cv: Canvas, th: Theme, ctx: SceneCtx, text: str) -> None:
-    """The card shown when a picture or clip is missing or unreadable."""
+    """The card shown when a picture or clip is missing or unreadable. With the media invariant (R424) there is no such card: the timeline step checked every asset, and a file that still cannot be read
+    leaves the scene's own background (never the picture's alt text on a card)."""
+    if getattr(ctx, "media_invariant", False):
+        return
     fr = ctx.frame
     if fr.landscape:
         cv.card(260, 180, 1400, 560, th, r=36)

@@ -29,6 +29,7 @@ class SceneCtx:
     cartoon_media_layout: Optional[str] = None   # R274: "hero" | "classic" | None (the environment / the default): how a cartoon scene stages the person's media (engine/cartoon_hero.py)
     card_style: Optional[str] = None   # R376: "photo" | "illustration" | "type" | None: how the cards of an `icons` scene are illustrated (engine/card_style.py); None = the legacy disc, with the confidence rule
     cartoon_layout: Optional[str] = None   # R306: "v1" | "v2" | None (the environment / the default v1): the cartoon layout table and character motion (engine/cartoon_layout.py)
+    media_invariant: bool = False   # R424: the timeline was built with the media invariant: a picture or clip that cannot be read draws NO placeholder card (the alt text of a picture on a plain card is what the owner saw); the timeline step has already checked every asset exists
 
     @property
     def bottom(self) -> int:

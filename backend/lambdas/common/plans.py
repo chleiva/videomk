@@ -237,6 +237,9 @@ KNOBS: Dict[str, tuple] = {
     "ai_describe_schema": (True, "bool", None, None),            # F18: the clip description on upload is asked for with an output schema and thinking off (no broken JSON, no paid retry)
     # ---- R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md): hand-drawn board scenes inside a general video. Travels with the `ai_*` knobs (common/ai_knobs.py). No deploy: `plans_admin.py config set board_scenes_in_any_video false`
     "board_scenes_in_any_video": (True, "bool", None, None),     # R317: True: the scene menu of a general (real-look) video of a minute or more has the board entry; the beats that choose it go through the board step, inside deterministic limits (engine/board_scenes.py), and fall back to a normal scene when it fails. False: a board exists only in a whiteboard video, as before
+    # ---- R424 (docs/MEDIA_INVARIANT_R424.md): a scene that needs a picture never renders as a bare text card. None = the stage default (PLANS_MEDIA_INVARIANT_DEFAULT / PLANS_TEXT_BACKDROPS_DEFAULT: "1" on QA, "0" in production until the lead flips them). Travel with the `ai_*` knobs. No deploy: `plans_admin.py config set media_invariant_on true`
+    "media_invariant_on": (None, "bool", None, None),            # R424 S1/S2: the pre-render check lists every picture scene without verified media (before any render money is spent) and repairs it without a model: a place becomes the map element, else it merges with a neighbour's verified picture, else it carries a real backdrop. Off: today's timeline (a missing picture becomes a title card)
+    "text_backdrops_on": (None, "bool", None, None),             # R424 S3: a real, darkened, blurred background (the video's own verified media, else a shipped 3D loop, else a moving procedural one) under title, quote, stat, definition, list, table, timeline, chart and kinetic-text scenes. Off: today's pale backgrounds, byte for byte
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
@@ -390,6 +393,9 @@ def clean_config(raw: Any) -> Dict[str, Any]:
                 logger.error("PLANS_CONFIG_INVALID %s (the default is used)", e)
     if out["require_device_proof"] is None:
         out["require_device_proof"] = os.environ.get("PLANS_REQUIRE_DEVICE_PROOF_DEFAULT", "1") != "0"   # unset: the strict answer
+    for knob, env in (("media_invariant_on", "PLANS_MEDIA_INVARIANT_DEFAULT"), ("text_backdrops_on", "PLANS_TEXT_BACKDROPS_DEFAULT")):   # R424: unset = the stage default; no variable at all = off (production, tests, scripts)
+        if out[knob] is None:
+            out[knob] = os.environ.get(env, "0") == "1"
     return out
 
 

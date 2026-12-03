@@ -3,6 +3,8 @@ import logging
 import os
 from typing import Any, Dict
 
+from common import ai_knobs
+
 from .. import awsio, edit_progress, format_options, media_contract
 from .. import sync as sync_mod
 from ..timeline import beat_info_from_plan, build_timeline, chunk_plan, shortest
@@ -225,17 +227,35 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 info["words"] = awsio.get_json(key)["words"]
             except Exception:
                 pass
+    ai_knobs.set(plan.get("ai"))   # R424: the plan's knobs (`media_invariant_on`, `text_backdrops_on`); a plan without them (made before, or on a stage that has them off) runs exactly as before
+    invariant = ai_knobs.on("media_invariant_on")
+    media_rec: Dict[str, Any] = {}
     try:   # R424 S0: how many picture scenes this video planned, found and lost, and what the searches did (log line, metric, video row). Reads only; never stops a video
         media_rec = media_contract.stats(plan, infos)
-        media_contract.report(video_id, media_rec, rev=rev)
     except Exception:   # noqa: BLE001
         logging.exception("MEDIA_CONTRACT telemetry failed")
+    missing: list = []
+    if invariant:   # R424 S1: an asset the beats name that is no longer in storage counts as lost (the render would draw a placeholder for it)
+        missing = media_contract.missing_assets(infos, awsio.head)
     frame = format_options.frame_of(plan)   # a plan made before formats existed has no frame: 16:9 1080p
     first = rev == 1   # only a first render is fitted to the length asked: an edit that removes scenes must be allowed to be shorter, and keeps the pace of its video
     asked = float(plan.get("target_seconds") or 0)
-    tl = build_timeline(plan, infos, video_id=video_id, fps=30, width=frame["width"], height=frame["height"],
-                        min_seconds=asked if rev == 1 and os.environ.get("STRETCH_TO_TARGET", "1") != "0" else 0.0,
-                        fit_seconds=asked if rev == 1 and os.environ.get("FIT_TO_TARGET", "1") != "0" else 0.0)
+    try:
+        tl = build_timeline(plan, infos, video_id=video_id, fps=30, width=frame["width"], height=frame["height"],
+                            min_seconds=asked if rev == 1 and os.environ.get("STRETCH_TO_TARGET", "1") != "0" else 0.0,
+                            fit_seconds=asked if rev == 1 and os.environ.get("FIT_TO_TARGET", "1") != "0" else 0.0,
+                            **({"media_missing": missing} if invariant else {}))
+    except media_contract.MediaContractViolation as e:   # R424 S1: the pre-render check failed: the video stops HERE, before any render money is spent, and the record says which scenes
+        try:
+            media_contract.report(video_id, {**media_rec, "mode": "violation", "violations": [{k: v[k] for k in ("id", "type", "code")} for v in e.violations][:media_contract.MAX_LOST_IDS]}, rev=rev)
+        except Exception:   # noqa: BLE001
+            pass
+        raise
+    try:
+        media_rec.update(media_contract.repair_counts(tl.get("media_contract")))
+        media_contract.report(video_id, media_rec, rev=rev)
+    except Exception:   # noqa: BLE001
+        logging.exception("MEDIA_CONTRACT telemetry failed")
     if first and tl.get("pace") != plan.get("pace"):   # the silences were shortened (or no longer are): the plan remembers, so every later render of this video has the same pace
         if tl.get("pace"):
             plan["pace"] = tl["pace"]

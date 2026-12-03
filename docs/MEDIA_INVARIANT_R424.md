@@ -23,3 +23,18 @@ through the real renderer and pins every frame (exact SHA-256 on the recording s
 - Record fields: `planned`, `found`, `lost`, `retyped`, `merged`, `backdropped`, `text_backdrops`, `lost_ids`, `beats`, `att` (searches per source), `cands` (candidates per source),
   `catalog_best_of_misses`, `review` (verdict counts), `searches`.
 - `scripts/media_fallback_report.py`: read-only rollup over a stage's videos table (fallback share, repair mix, searches per source).
+
+## S1 the contract and the hard pre-render check (knob `media_invariant_on`, default OFF on every stage until S2)
+- `media_contract.check(plan, infos, missing)` lists every picture scene (image, clip, gallery, annotated_image) that would reach the renderer without a picture: code `no_asset` (the search found nothing or nothing passed the
+  check) or `asset_missing` (the beat names a file that storage no longer has: the render would draw a placeholder). `has_media` mirrors exactly the branches of `build_timeline` that degrade to a title.
+- The timeline step (`handlers/timeline_handler.py`) reads the plan's `ai` knobs, asks storage once per asset key (`awsio.head`, an error counts as present), and builds with the knob on:
+  `timeline.build_timeline` calls `media_contract.enforce` first and, after the scenes are built, `check_scenes` as the assertion (bare card, placeholder, alt text of a picture used as the text).
+  Any violation raises `MediaContractViolation` (it lists the scenes) BEFORE the render fan-out, so no render money is spent; the timeline step first writes the record (`mode: violation`, the scene ids and codes) on the video row.
+- A scene that is a title although its beat planned something else (a map whose place could not be resolved, a collage without photos, ...) is marked `props.backdrop = {"kind": "auto"}` (`mark_fallback_titles`): a fallback is
+  a designed text scene over a picture, never a bare card (real-look videos only; a whiteboard or cartoon video draws its own sheet).
+- Render time: a timeline built with the knob on carries `media_invariant: true` (part of the chunk hash only then, so every other chunk hash is unchanged); with it `viz_scenes._placeholder` draws no card: the alt text of
+  a picture on a plain card cannot appear.
+- Knob plumbing: `common/plans.py` (None = stage default from `PLANS_MEDIA_INVARIANT_DEFAULT` / `PLANS_TEXT_BACKDROPS_DEFAULT`, set in `plans_feature.py`; no variable at all = off), `common/ai_knobs.py` (they travel in the request and the
+  plan like the R308 knobs; a request or an edit without them runs exactly as before). No new AWS resource.
+- Tests: `backend/tests/test_media_invariant_r424.py`: every degrade point of the R422 audit that applies at plan/timeline time (rows 1 to 5, 7, 9, 16, 18, 22 as picture scenes, rows 10 to 13, 19 and 20 as not-picture scenes), the knob-off legacy pin, the chunk hash,
+  the owner's India plan, the storage check, the knobs, and the timeline step against moto (violation recorded, knob off unchanged, storage check).

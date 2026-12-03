@@ -57,6 +57,142 @@ def picture_beats(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]]) -> List
     return out
 
 
+# ----------------------------------------------------------------------------- S1: the contract
+class MediaContractViolation(ValueError):
+    """A picture scene reached the timeline with no verified media (and, once S2 is on, nothing repaired it). Raised BEFORE the render fan-out, so no render money is spent on a video that
+    would show a bare text card. `violations`: [{i, id, type, code, query, alt}]."""
+
+    def __init__(self, violations: Sequence[Dict[str, Any]]):
+        self.violations = list(violations)
+        super().__init__("%d picture scene(s) without verified media: %s" % (len(self.violations), "; ".join(
+            "%s (%s %r: %s)" % (v["id"], v["type"], v.get("query") or v.get("alt") or "", v["code"]) for v in self.violations[:6])))
+
+
+def _gone(info: Dict[str, Any], missing: Sequence[str]) -> bool:
+    """True when the asset the beat's media names is not in storage any more (a render could only show a placeholder for it)."""
+    return bool(missing) and any(k in missing for k in asset_keys(info))
+
+
+def check(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]], missing: Sequence[str] = ()) -> List[Dict[str, Any]]:
+    """Every picture scene that would reach the renderer without a picture: [{i, id, type, code, query, alt}]. `code`: `no_asset` (the search found nothing, or nothing passed the check) or
+    `asset_missing` (the beat's media names a file that is not in storage: the render would draw a placeholder). Empty = the contract holds. Pure; reads nothing."""
+    missing = set(missing or ())
+    out: List[Dict[str, Any]] = []
+    for i, (beat, info) in enumerate(zip(plan.get("beats") or [], infos)):
+        h = has_media(beat, info)
+        if h is None:
+            continue
+        code = "no_asset" if not h else ("asset_missing" if _gone(info, missing) else "")
+        if code:
+            p = (beat.get("scene") or {}).get("props") or {}
+            out.append({"i": i, "id": beat_id(beat, i), "type": beat["scene"]["type"], "code": code, "query": str(p.get("image_query") or p.get("clip_query") or "")[:80], "alt": str(p.get("alt") or "")[:80]})
+    return out
+
+
+def asset_keys(info: Dict[str, Any]) -> List[str]:
+    """Every stored file the beat's media names (picture, clip, gallery shots, an element's picture), once each, in order."""
+    keys = [info.get("asset"), info.get("clip_asset")] + [g.get("asset") for g in info.get("gallery") or [] if isinstance(g, dict)]
+    el = info.get("element")
+    if isinstance(el, dict):
+        keys.append(el.get("asset"))
+    out: List[str] = []
+    for k in keys:
+        if isinstance(k, str) and k and k not in out:
+            out.append(k)
+    return out
+
+
+def missing_assets(infos: Sequence[Dict[str, Any]], head: Any) -> List[str]:
+    """The asset keys of the beats that storage no longer has (`head(key)` is None: awsio.head). A key that cannot be asked (any other error) counts as present: the check never blocks on its own failure."""
+    gone: List[str] = []
+    seen = set()
+    for info in infos:
+        for k in asset_keys(info):
+            if k in seen:
+                continue
+            seen.add(k)
+            try:
+                if head(k) is None:
+                    gone.append(k)
+            except Exception:   # noqa: BLE001
+                log.warning("MEDIA_HEAD_FAILED key=%s", k)
+    return gone
+
+
+def repair_counts(rec: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What the repair did, in the fields of the video's record (nothing when the knob was off)."""
+    if not isinstance(rec, dict):
+        return {}
+    out: Dict[str, Any] = {"mode": "enforce"}
+    for k in ("retyped", "merged", "backdropped", "text_backdrops"):
+        out[k] = int(rec.get(k) or 0)
+    if rec.get("actions"):
+        out["actions"] = rec["actions"][:MAX_LOST_IDS]
+    return out
+
+
+def _norm(s: Any) -> str:
+    return " ".join(str(s or "").lower().split())
+
+
+def real_look(plan: Dict[str, Any]) -> bool:
+    """True for the footage look (and a plan with no look): the look whose scenes sit on the director's background and may carry a real backdrop. A whiteboard or cartoon video draws its own sheet and has no picture scenes."""
+    look = plan.get("look") if isinstance(plan.get("look"), dict) else {}
+    return str(look.get("applied") or "real") == "real"
+
+
+def _fell_back(plan: Dict[str, Any], planned_type: Any) -> bool:
+    """A planned scene that became a title card by falling back (any scene type in a real-look video; only the picture types elsewhere)."""
+    return planned_type in PICTURE_TYPES or (planned_type not in (None, "title") and real_look(plan))
+
+
+def mark_fallback_titles(scenes: Sequence[Dict[str, Any]], plan: Dict[str, Any]) -> int:
+    """Every scene that is a title although its beat planned something else (a picture that was not found, a map whose place could not be resolved, a collage with unknown photos, ...) is marked to
+    carry a real backdrop (`props.backdrop = {"kind": "auto"}`, resolved by engine/backdrop_plan.py): a fallback is a designed text scene over a picture, never a bare card. -> how many."""
+    want = {beat_id(b, i): (b.get("scene") or {}).get("type") for i, b in enumerate(plan.get("beats") or [])}
+    n = 0
+    for sc in scenes:
+        if sc.get("type") == "title" and _fell_back(plan, want.get(str(sc.get("id")))) and not (sc.get("props") or {}).get("backdrop"):
+            sc["props"] = {**(sc.get("props") or {}), "backdrop": {"kind": "auto"}}
+            n += 1
+    return n
+
+
+def check_scenes(scenes: Sequence[Dict[str, Any]], plan: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The assertion on the BUILT timeline scenes (what the renderer will receive), against the plan the beats came from:
+      bare_card    a scene that is a title although its beat planned something else (a picture, a map, ...), carrying no backdrop (the owner's screenshot)
+      placeholder  an image, clip or gallery scene with no asset (the renderer could only draw a placeholder)
+      alt_text     a spoken scene retyped from a picture scene whose text is the alt or query of a picture beat (it describes a picture instead of saying anything)
+    -> [{i, id, type, code, query, alt}] (`i` is the scene index). Pure."""
+    want = {beat_id(b, i): (b.get("scene") or {}) for i, b in enumerate(plan.get("beats") or [])}
+    out: List[Dict[str, Any]] = []
+    for i, sc in enumerate(scenes):
+        t, props, sid = sc.get("type"), sc.get("props") or {}, str(sc.get("id"))
+        planned = want.get(sid) or {}
+        ptype, pprops = planned.get("type"), planned.get("props") or {}
+        code = ""
+        if t == "title" and _fell_back(plan, ptype) and not props.get("backdrop"):
+            code = "bare_card"
+        elif t in ("image", "clip") and not props.get("asset"):
+            code = "placeholder"
+        elif t == "gallery" and not props.get("assets"):
+            code = "placeholder"
+        elif t == "title" and ptype in PICTURE_TYPES and not sc.get("silent") and _norm(props.get("title")) and _norm(props.get("title")) in {_norm(pprops.get("alt")), _norm(pprops.get("image_query")), _norm(pprops.get("clip_query"))}:
+            code = "alt_text"
+        if code:
+            out.append({"i": i, "id": sid, "type": str(ptype or t), "code": code, "query": str(pprops.get("image_query") or pprops.get("clip_query") or "")[:80], "alt": str(pprops.get("alt") or "")[:80]})
+    return out
+
+
+def enforce(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]], *, missing: Sequence[str] = ()) -> Dict[str, Any]:
+    """The pre-render gate (knob `media_invariant_on`). Lists the violations and, when there are any, raises MediaContractViolation. (S2 repairs them first: a place becomes the map element,
+    the scene merges with a neighbour's verified media, else it gets a backdrop; only what no repair can fix is raised.) Returns {plan, infos, record}."""
+    bad = check(plan, infos, missing)
+    if bad:
+        raise MediaContractViolation(bad)
+    return {"plan": plan, "infos": list(infos), "record": {"checked": len(picture_beats(plan, infos)), "violations": 0, "retyped": 0, "merged": 0, "backdropped": 0, "text_backdrops": 0, "actions": []}}
+
+
 # ----------------------------------------------------------------------------- S0: the numbers
 def _search_totals(plan: Dict[str, Any]) -> Dict[str, Any]:
     """Searches made per source, the candidates they returned and the catalog's best scores, summed over the beats' stored traces (`media["search"]`, engine/media_trace.py)."""
