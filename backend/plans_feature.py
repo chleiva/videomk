@@ -73,6 +73,7 @@ class Plans(Construct):
         env["PLANS_PRESENTER_HUMANS_DEFAULT"] = "0" if is_prod else "1"   # R436 (docs/PRESENTER_CHARACTERS_R436.md): the human presenters may be named on QA, hidden in production until the owner approves and the lead flips `presenter_humans_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_FLOW_V2_DEFAULT"] = "0" if is_prod else "1"   # R431 (docs/FLOW_V2_R431.md): flow v2 on QA, off in production until the lead flips `flow_v2_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if is_prod else "1"   # R435 (docs/UPLOAD_OPTIMISE_R435.md): the phone-side upload optimiser is offered on QA, off in production until the lead flips `upload_optimise_on` with `plans_admin.py config set` (a stored value always wins)
+        env["PLANS_PRESENTER_BACKDROPS_DEFAULT"] = "0" if is_prod else "1"   # R437 (docs/PRESENTER_BACKDROPS_R437.md): the presenter backdrops are in the catalog on QA, off in production until the owner approves and the lead flips `presenter_backdrops_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_MAPS_V2_DEFAULT"] = "0" if is_prod else "1"   # R425 (docs/MAPS_V2_R425.md): maps v2 on QA, off in production until the lead flips `maps_v2_on` with `plans_admin.py config set`
 
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])

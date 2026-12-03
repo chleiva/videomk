@@ -1,0 +1,1461 @@
+{
+ "built": "2026-12-03",
+ "items": {
+  "coworking_loft_16x9": {
+   "backdrop": "coworking_loft",
+   "chosen_because": "v2 prompt: matte pale floor from 64 percent, brick wall calm in the middle between two shelves",
+   "floor_line": 0.66,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a creative co-working studio in a converted loft. Warm whitewashed and softly blurred exposed brick, a few warm glowing pendant lamps, wooden shelves and green plants far at the sides; the middle of the back wall is calm and plain. Palette: muted terracotta brick, warm amber light, light oak, white. The floor is smooth light polished wood or pale concrete. Wide 16:9 landscape frame. The back wall meets the floor at about 56 percent of the frame height, measured from the top, so the empty floor fills the lower 44 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "2048x1152",
+    "usd": 0.03867
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 5.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.0,
+    "hue_shift_ab": [
+     0.0,
+     0.0
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     5.91,
+     15.89
+    ],
+    "median_luminance_after": 0.4489,
+    "median_luminance_before": 0.4594,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.031,
+      2.8
+     ],
+     "before": [
+      0.57,
+      4.5
+     ],
+     "box": [
+      1674,
+      1030,
+      2048,
+      1152
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "16:9",
+   "shipped": {
+    "bytes": 152940,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_16x9/bg.jpg",
+    "sha256": "e88e942fd334664aa593edc1f3ebf874ff3195b10c1afebb5e519950ee2a2111",
+    "size": [
+     2048,
+     1152
+    ]
+   },
+   "source": {
+    "bytes": 154811,
+    "file": "coworking_loft/16x9_2.jpg",
+    "sha256": "6951706e81f4b2f24f37642b2045086f2d818aa09bc45149f75ac281763ab12c"
+   },
+   "title": "Creative co-working studio"
+  },
+  "coworking_loft_1x1": {
+   "backdrop": "coworking_loft",
+   "chosen_because": "v2 prompt: floor from 60 percent",
+   "floor_line": 0.64,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a creative co-working studio in a converted loft. Warm whitewashed and softly blurred exposed brick, a few warm glowing pendant lamps, wooden shelves and green plants far at the sides; the middle of the back wall is calm and plain. Palette: muted terracotta brick, warm amber light, light oak, white. The floor is smooth light polished wood or pale concrete. Square 1:1 frame. The back wall meets the floor at about 57 percent of the frame height, measured from the top, so the empty floor fills the lower 43 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1536x1536",
+    "usd": 0.064495
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 5.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -1.23,
+     -1.47
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     7.86,
+     18.08
+    ],
+    "median_luminance_after": 0.4625,
+    "median_luminance_before": 0.4732,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.068,
+      3.59
+     ],
+     "before": [
+      2.589,
+      33.93
+     ],
+     "box": [
+      15,
+      15,
+      493,
+      187
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "1:1",
+   "shipped": {
+    "bytes": 138155,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_1x1/bg.jpg",
+    "sha256": "b9b0c40b137509db7bb63affba6cbeb33f1892df27dca9d83714cd114d73b91e",
+    "size": [
+     1536,
+     1536
+    ]
+   },
+   "source": {
+    "bytes": 140015,
+    "file": "coworking_loft/1x1_2.jpg",
+    "sha256": "a8c2e1313e4c386417b6dba6161ff826caa367674a3759749b84a760596d745b"
+   },
+   "title": "Creative co-working studio"
+  },
+  "coworking_loft_4x5": {
+   "backdrop": "coworking_loft",
+   "chosen_because": "v2 prompt (the first candidate's floor was glossy wood from 72 percent; this one matches the other shapes: matte pale floor)",
+   "floor_line": 0.73,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a creative co-working studio in a converted loft. Warm whitewashed and softly blurred exposed brick, a few warm glowing pendant lamps, wooden shelves and green plants far at the sides; the middle of the back wall is calm and plain. Palette: muted terracotta brick, warm amber light, light oak, white. The floor is smooth light polished wood or pale concrete. 4:5 portrait frame. The back wall meets the floor at about 60 percent of the frame height, measured from the top, so the empty floor fills the lower 40 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1280x1600",
+    "usd": 0.048055
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 5.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.49,
+     -0.12
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     6.64,
+     15.82
+    ],
+    "median_luminance_after": 0.4436,
+    "median_luminance_before": 0.4544,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.112,
+      9.68
+     ],
+     "before": [
+      2.332,
+      36.07
+     ],
+     "box": [
+      13,
+      5,
+      411,
+      164
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "4:5",
+   "shipped": {
+    "bytes": 136100,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_4x5/bg.jpg",
+    "sha256": "3f7806f55f7991e537be82a5d21b530943818d9b32a655189359487e50d79a92",
+    "size": [
+     1280,
+     1600
+    ]
+   },
+   "source": {
+    "bytes": 134709,
+    "file": "coworking_loft/4x5_2.jpg",
+    "sha256": "d090889e01fe44164f6e8745c1a92a4e408e365082aae61dd9ad755b830943ba"
+   },
+   "title": "Creative co-working studio"
+  },
+  "coworking_loft_9x16": {
+   "backdrop": "coworking_loft",
+   "chosen_because": "v2 prompt: floor from 60 percent",
+   "floor_line": 0.63,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a creative co-working studio in a converted loft. Warm whitewashed and softly blurred exposed brick, a few warm glowing pendant lamps, wooden shelves and green plants far at the sides; the middle of the back wall is calm and plain. Palette: muted terracotta brick, warm amber light, light oak, white. The floor is smooth light polished wood or pale concrete. Tall 9:16 vertical portrait frame. The back wall meets the floor at about 52 percent of the frame height, measured from the top, so the empty floor fills the lower 48 percent of the frame; the upper half is the softly blurred room, with the main interest high up and at the very sides.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1152x2048",
+    "usd": 0.03878
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 5.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.4,
+     -1.35
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     6.49,
+     17.87
+    ],
+    "median_luminance_after": 0.4822,
+    "median_luminance_before": 0.4928,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.264,
+      13.21
+     ],
+     "before": [
+      1.972,
+      24.48
+     ],
+     "box": [
+      11,
+      162,
+      370,
+      335
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "9:16",
+   "shipped": {
+    "bytes": 155374,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/coworking_loft_9x16/bg.jpg",
+    "sha256": "8d52b4950cdda0b2447e73c9d7198be85ff1b86020fef7dca69933c326f550c8",
+    "size": [
+     1152,
+     2048
+    ]
+   },
+   "source": {
+    "bytes": 148506,
+    "file": "coworking_loft/9x16_2.jpg",
+    "sha256": "f6b7ab898e67ae77415382eb824d1044a79b510171e003df4d6c4897caa00494"
+   },
+   "title": "Creative co-working studio"
+  },
+  "home_office_cosy_16x9": {
+   "backdrop": "home_office_cosy",
+   "chosen_because": "v2 prompt: floor starts at 68 percent, bookshelf left, desk and monstera right, plain cream wall in the middle (the first candidate's floor began at 73 percent)",
+   "floor_line": 0.7,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a cosy, tidy home office in warm daylight. A built-in bookshelf with softly blurred, muted book spines (no readable titles) stands far to one side, a big leafy green plant on the other side, a small wooden desk and a lamp very far behind, a window with sheer curtains; the middle wall is plain warm cream. Palette: warm cream, honey wood, sage green, a hint of terracotta. The floor is a smooth light oak wood floor. Wide 16:9 landscape frame. The back wall meets the floor at about 56 percent of the frame height, measured from the top, so the empty floor fills the lower 44 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "2048x1152",
+    "usd": 0.038775
+   },
+   "hazards": 1,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.0,
+    "hue_shift_ab": [
+     0.0,
+     0.0
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     6.41,
+     22.31
+    ],
+    "median_luminance_after": 0.6353,
+    "median_luminance_before": 0.6488,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.036,
+      3.24
+     ],
+     "before": [
+      1.188,
+      4.57
+     ],
+     "box": [
+      1674,
+      1030,
+      2048,
+      1152
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "16:9",
+   "shipped": {
+    "bytes": 120085,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_16x9/bg.jpg",
+    "sha256": "f7c96ccee019211d869f6e039f56fe8c22ee0ae3d04036ed3693e14adf32b139",
+    "size": [
+     2048,
+     1152
+    ]
+   },
+   "source": {
+    "bytes": 124201,
+    "file": "home_office_cosy/16x9_2.jpg",
+    "sha256": "7a14b63634ca2f3fa0da9655a5d3cbcb489b843267050b0283b8ee1158b6bee3"
+   },
+   "title": "Cosy home office"
+  },
+  "home_office_cosy_1x1": {
+   "backdrop": "home_office_cosy",
+   "chosen_because": "v2 prompt: floor from 69 percent",
+   "floor_line": 0.7,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a cosy, tidy home office in warm daylight. A built-in bookshelf with softly blurred, muted book spines (no readable titles) stands far to one side, a big leafy green plant on the other side, a small wooden desk and a lamp very far behind, a window with sheer curtains; the middle wall is plain warm cream. Palette: warm cream, honey wood, sage green, a hint of terracotta. The floor is a smooth light oak wood floor. Square 1:1 frame. The back wall meets the floor at about 57 percent of the frame height, measured from the top, so the empty floor fills the lower 43 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1536x1536",
+    "usd": 0.0646
+   },
+   "hazards": 1,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.51,
+     -0.51
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     7.16,
+     22.76
+    ],
+    "median_luminance_after": 0.5893,
+    "median_luminance_before": 0.5987,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.153,
+      12.61
+     ],
+     "before": [
+      1.618,
+      47.55
+     ],
+     "box": [
+      15,
+      15,
+      493,
+      187
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "1:1",
+   "shipped": {
+    "bytes": 127482,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_1x1/bg.jpg",
+    "sha256": "fd6c22ad4db32e9871617902f2f35d4bf83dc2ba38de8e9a1bffcfa24204bf2f",
+    "size": [
+     1536,
+     1536
+    ]
+   },
+   "source": {
+    "bytes": 128565,
+    "file": "home_office_cosy/1x1_2.jpg",
+    "sha256": "aa12b00bb095616233a40fdc0046b030a99606014e3dc7a8a0fe5a0466665e00"
+   },
+   "title": "Cosy home office"
+  },
+  "home_office_cosy_4x5": {
+   "backdrop": "home_office_cosy",
+   "chosen_because": "first candidate: floor from 71 percent, which the 4:5 caption band allows",
+   "floor_line": 0.74,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand); the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a cosy, tidy home office in warm daylight. A built-in bookshelf with softly blurred, muted book spines (no readable titles) stands far to one side, a big leafy green plant on the other side, a small wooden desk and a lamp very far behind, a window with sheer curtains; the middle wall is plain warm cream. Palette: warm cream, honey wood, sage green, a hint of terracotta. The floor is a smooth light oak wood floor. 4:5 portrait frame. The empty floor fills roughly the lower 32 percent of the frame.",
+    "prompt_version": null,
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1280x1600",
+    "usd": 0.047855
+   },
+   "hazards": 1,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     0.6,
+     1.75
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     5.31,
+     19.0
+    ],
+    "median_luminance_after": 0.6447,
+    "median_luminance_before": 0.6562,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.13,
+      14.13
+     ],
+     "before": [
+      1.637,
+      40.47
+     ],
+     "box": [
+      13,
+      5,
+      411,
+      164
+     ],
+     "extra_blur_px": 134.2
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "4:5",
+   "shipped": {
+    "bytes": 110829,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_4x5/bg.jpg",
+    "sha256": "599328e7236e379b6082ce67343f4fdcdbf592314d328026137a8fdc5eef28a2",
+    "size": [
+     1280,
+     1600
+    ]
+   },
+   "source": {
+    "bytes": 115187,
+    "file": "home_office_cosy/4x5_1.jpg",
+    "sha256": "9edf05bf27f22b36066ffeaa68dca5f9a2fff95e597e03451e83da1c433db0ec"
+   },
+   "title": "Cosy home office"
+  },
+  "home_office_cosy_9x16": {
+   "backdrop": "home_office_cosy",
+   "chosen_because": "v2 prompt: floor from 58 percent (the first candidate's began at 70 percent)",
+   "floor_line": 0.63,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a cosy, tidy home office in warm daylight. A built-in bookshelf with softly blurred, muted book spines (no readable titles) stands far to one side, a big leafy green plant on the other side, a small wooden desk and a lamp very far behind, a window with sheer curtains; the middle wall is plain warm cream. Palette: warm cream, honey wood, sage green, a hint of terracotta. The floor is a smooth light oak wood floor. Tall 9:16 vertical portrait frame. The back wall meets the floor at about 52 percent of the frame height, measured from the top, so the empty floor fills the lower 48 percent of the frame; the upper half is the softly blurred room, with the main interest high up and at the very sides.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1152x2048",
+    "usd": 0.038885
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.21,
+     -1.38
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     6.65,
+     24.23
+    ],
+    "median_luminance_after": 0.5669,
+    "median_luminance_before": 0.5787,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.178,
+      15.75
+     ],
+     "before": [
+      2.684,
+      32.57
+     ],
+     "box": [
+      11,
+      162,
+      370,
+      335
+     ],
+     "extra_blur_px": 83.9
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "9:16",
+   "shipped": {
+    "bytes": 149240,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/home_office_cosy_9x16/bg.jpg",
+    "sha256": "18f423e9091e70c56c105bdc04848825f1a81aaf068840f319741ba18e9303a3",
+    "size": [
+     1152,
+     2048
+    ]
+   },
+   "source": {
+    "bytes": 148942,
+    "file": "home_office_cosy/9x16_2.jpg",
+    "sha256": "9527d6aec3582c3efc92882fbe34c479b3c12282f62739c3d493c7d114df0a92"
+   },
+   "title": "Cosy home office"
+  },
+  "meeting_glass_16x9": {
+   "backdrop": "meeting_glass",
+   "chosen_because": "master: hazy daytime skyline through floor-to-ceiling glass, empty pale floor from 64 percent",
+   "floor_line": 0.7,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand); the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern glass meeting room. Floor-to-ceiling windows across the far wall show a hazy, softly blurred, bright daytime city skyline (generic towers, no recognisable landmark); far behind, a long pale table and a few empty chairs, very blurred. Palette: cool soft blue-grey, white, light-wood accents. The floor is a smooth light-grey polished surface. Wide 16:9 landscape frame. The empty floor fills roughly the lower 35 percent of the frame.",
+    "prompt_version": null,
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "2048x1152",
+    "usd": 0.038375
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
+    "hue_pull": 0.0,
+    "hue_shift_ab": [
+     0.0,
+     0.0
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     -0.78,
+     -2.84
+    ],
+    "median_luminance_after": 0.6321,
+    "median_luminance_before": 0.7045,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.036,
+      2.91
+     ],
+     "before": [
+      0.496,
+      7.04
+     ],
+     "box": [
+      1674,
+      1030,
+      2048,
+      1152
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "16:9",
+   "shipped": {
+    "bytes": 113133,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_16x9/bg.jpg",
+    "sha256": "dec162b17a85392b4bf391b932d2ab5121df6b47933fc470b630df99f7c7d1de",
+    "size": [
+     2048,
+     1152
+    ]
+   },
+   "source": {
+    "bytes": 118093,
+    "file": "meeting_glass/16x9_1.jpg",
+    "sha256": "238d505ffc28bc7fb95b09f0af5694146547ae3b193d34de181d691abecf6b86"
+   },
+   "title": "Glass meeting room with city skyline"
+  },
+  "meeting_glass_1x1": {
+   "backdrop": "meeting_glass",
+   "chosen_because": "second candidate (v2 prompt); a floor seam remains and is softened in post (both candidates had one)",
+   "floor_line": 0.64,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern glass meeting room. Floor-to-ceiling windows across the far wall show a hazy, softly blurred, bright daytime city skyline (generic towers, no recognisable landmark); far behind, a long pale table and a few empty chairs, very blurred. Palette: cool soft blue-grey, white, light-wood accents. The floor is a smooth light-grey polished surface. Square 1:1 frame. The back wall meets the floor at about 57 percent of the frame height, measured from the top, so the empty floor fills the lower 43 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1536x1536",
+    "usd": 0.064505
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.2,
+     -0.3
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     -0.42,
+     -2.24
+    ],
+    "median_luminance_after": 0.6296,
+    "median_luminance_before": 0.6984,
+    "seams_softened_at_rows": [
+     [
+      944,
+      -15.0
+     ]
+    ],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.124,
+      6.33
+     ],
+     "before": [
+      1.202,
+      23.33
+     ],
+     "box": [
+      15,
+      15,
+      493,
+      187
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "1:1",
+   "shipped": {
+    "bytes": 105093,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_1x1/bg.jpg",
+    "sha256": "473dcf29c6c76bd434710726d6b17a943c731c8b54fcd3c4fd7f685d54f4f6cc",
+    "size": [
+     1536,
+     1536
+    ]
+   },
+   "source": {
+    "bytes": 110320,
+    "file": "meeting_glass/1x1_2.jpg",
+    "sha256": "6bd1d8dc7b4bcfd59916d6bfc13e2553b0acff9d2d30d47a702a89237c266144"
+   },
+   "title": "Glass meeting room with city skyline"
+  },
+  "meeting_glass_4x5": {
+   "backdrop": "meeting_glass",
+   "chosen_because": "second candidate (v2 prompt); a floor seam remains and is softened in post (both candidates had one)",
+   "floor_line": 0.65,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern glass meeting room. Floor-to-ceiling windows across the far wall show a hazy, softly blurred, bright daytime city skyline (generic towers, no recognisable landmark); far behind, a long pale table and a few empty chairs, very blurred. Palette: cool soft blue-grey, white, light-wood accents. The floor is a smooth light-grey polished surface. 4:5 portrait frame. The back wall meets the floor at about 60 percent of the frame height, measured from the top, so the empty floor fills the lower 40 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1280x1600",
+    "usd": 0.048065
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.21,
+     0.63
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     -0.41,
+     -3.78
+    ],
+    "median_luminance_after": 0.6114,
+    "median_luminance_before": 0.6565,
+    "seams_softened_at_rows": [
+     [
+      1040,
+      -6.75
+     ]
+    ],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.082,
+      3.18
+     ],
+     "before": [
+      1.23,
+      22.08
+     ],
+     "box": [
+      13,
+      5,
+      411,
+      164
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "4:5",
+   "shipped": {
+    "bytes": 96786,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_4x5/bg.jpg",
+    "sha256": "88f3341f4f89d3e0c8390936667a24c31113ec9b545387db22de219e971b7245",
+    "size": [
+     1280,
+     1600
+    ]
+   },
+   "source": {
+    "bytes": 102005,
+    "file": "meeting_glass/4x5_2.jpg",
+    "sha256": "25f3a3c60096514f173aba69557c65ac204d452550557e3f60ec8484674ff2d6"
+   },
+   "title": "Glass meeting room with city skyline"
+  },
+  "meeting_glass_9x16": {
+   "backdrop": "meeting_glass",
+   "chosen_because": "same room; skyline in the upper half, floor from 64 percent",
+   "floor_line": 0.66,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand); the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern glass meeting room. Floor-to-ceiling windows across the far wall show a hazy, softly blurred, bright daytime city skyline (generic towers, no recognisable landmark); far behind, a long pale table and a few empty chairs, very blurred. Palette: cool soft blue-grey, white, light-wood accents. The floor is a smooth light-grey polished surface. Tall 9:16 vertical portrait frame. The empty floor fills roughly the lower 30 percent of the frame; the upper two thirds are the softly blurred room, with the main interest high up and at the very sides.",
+    "prompt_version": null,
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1152x2048",
+    "usd": 0.03849
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 3.0,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "highlight_knee": [
+     0.6,
+     0.45
+    ],
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     0.0,
+     -0.08
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     -0.76,
+     -2.6
+    ],
+    "median_luminance_after": 0.6066,
+    "median_luminance_before": 0.6371,
+    "seams_softened_at_rows": [
+     [
+      1292,
+      -6.4
+     ]
+    ],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.189,
+      10.24
+     ],
+     "before": [
+      1.276,
+      25.78
+     ],
+     "box": [
+      11,
+      162,
+      370,
+      335
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "9:16",
+   "shipped": {
+    "bytes": 132536,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/meeting_glass_9x16/bg.jpg",
+    "sha256": "0dba3e91a5e6e759f3edadf90df767687c210116427ad202310fa165417f6b41",
+    "size": [
+     1152,
+     2048
+    ]
+   },
+   "source": {
+    "bytes": 134589,
+    "file": "meeting_glass/9x16_1.jpg",
+    "sha256": "c464510a4232dcf8bd5087ac6d54564bee889bb0792561186fbecd8a7c9ffe09"
+   },
+   "title": "Glass meeting room with city skyline"
+  },
+  "office_bright_16x9": {
+   "backdrop": "office_bright",
+   "chosen_because": "master: floor from 62 percent of the height, clear plants and glass at the sides, calm white wall in the middle",
+   "floor_line": 0.7,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand); the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern, bright open-plan office. Large windows on one side bring in soft white daylight; far behind, blurred white desks, a glass partition and a few leafy green plants; pale light-oak and white surfaces. Palette: warm white, light oak, soft sage green, pale sky blue. The floor is a smooth pale warm-grey polished floor. Wide 16:9 landscape frame. The empty floor fills roughly the lower 35 percent of the frame.",
+    "prompt_version": null,
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "2048x1152",
+    "usd": 0.03835
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 2.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.0,
+    "hue_shift_ab": [
+     0.0,
+     0.0
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     0.55,
+     5.88
+    ],
+    "median_luminance_after": 0.6199,
+    "median_luminance_before": 0.6399,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.033,
+      2.95
+     ],
+     "before": [
+      0.482,
+      5.24
+     ],
+     "box": [
+      1674,
+      1030,
+      2048,
+      1152
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "16:9",
+   "shipped": {
+    "bytes": 115785,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_16x9/bg.jpg",
+    "sha256": "f0fb3fc88a8cd226a191a3787054ff19b84d8bc6e3b81f2c46063806ad49febf",
+    "size": [
+     2048,
+     1152
+    ]
+   },
+   "source": {
+    "bytes": 116051,
+    "file": "office_bright/16x9_1.jpg",
+    "sha256": "08911d448f0802bdfbf320c059c69e6f84c13ed8ac307b99b4a3910bfa6b2a44"
+   },
+   "title": "Bright open office"
+  },
+  "office_bright_1x1": {
+   "backdrop": "office_bright",
+   "chosen_because": "second candidate (v2 prompt); a floor seam remains and is softened in post (both candidates had one)",
+   "floor_line": 0.64,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern, bright open-plan office. Large windows on one side bring in soft white daylight; far behind, blurred white desks, a glass partition and a few leafy green plants; pale light-oak and white surfaces. Palette: warm white, light oak, soft sage green, pale sky blue. The floor is a smooth pale warm-grey polished floor. Square 1:1 frame. The back wall meets the floor at about 57 percent of the frame height, measured from the top, so the empty floor fills the lower 43 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1536x1536",
+    "usd": 0.06448
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 2.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     0.03,
+     1.17
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     0.48,
+     3.82
+    ],
+    "median_luminance_after": 0.6222,
+    "median_luminance_before": 0.6421,
+    "seams_softened_at_rows": [
+     [
+      940,
+      -13.75
+     ]
+    ],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.07,
+      4.01
+     ],
+     "before": [
+      1.238,
+      20.72
+     ],
+     "box": [
+      15,
+      15,
+      493,
+      187
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "1:1",
+   "shipped": {
+    "bytes": 85224,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_1x1/bg.jpg",
+    "sha256": "a03c73edc469c3aa52a5c6d90640059017a0d6e100e9ad98c259f8be4cd42efa",
+    "size": [
+     1536,
+     1536
+    ]
+   },
+   "source": {
+    "bytes": 98682,
+    "file": "office_bright/1x1_2.jpg",
+    "sha256": "4a1c25a8951ce9be5e1a74529f5c7f9822be9414f64d13db485f814e0a3e3714"
+   },
+   "title": "Bright open office"
+  },
+  "office_bright_4x5": {
+   "backdrop": "office_bright",
+   "chosen_because": "second candidate (v2 prompt): no floor seam, floor from 60 percent",
+   "floor_line": 0.65,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern, bright open-plan office. Large windows on one side bring in soft white daylight; far behind, blurred white desks, a glass partition and a few leafy green plants; pale light-oak and white surfaces. Palette: warm white, light oak, soft sage green, pale sky blue. The floor is a smooth pale warm-grey polished floor. 4:5 portrait frame. The back wall meets the floor at about 60 percent of the frame height, measured from the top, so the empty floor fills the lower 40 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1280x1600",
+    "usd": 0.04804
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 2.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.64,
+     -0.05
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     1.61,
+     5.85
+    ],
+    "median_luminance_after": 0.5493,
+    "median_luminance_before": 0.5605,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.097,
+      4.53
+     ],
+     "before": [
+      2.369,
+      33.17
+     ],
+     "box": [
+      13,
+      5,
+      411,
+      164
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "4:5",
+   "shipped": {
+    "bytes": 100519,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_4x5/bg.jpg",
+    "sha256": "edece4a1a451fcf83880a7a30b2c8f413bcc2759a14735cce0ddd1c72433d21d",
+    "size": [
+     1280,
+     1600
+    ]
+   },
+   "source": {
+    "bytes": 108861,
+    "file": "office_bright/4x5_2.jpg",
+    "sha256": "80bea6629393a30d1d3bd0df9ab7e2da0f968f9959b953433d2f95e0507c672a"
+   },
+   "title": "Bright open office"
+  },
+  "office_bright_9x16": {
+   "backdrop": "office_bright",
+   "chosen_because": "same room and palette as the master; floor from about 58 percent; plants and a shelf only at the edges",
+   "floor_line": 0.65,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand); the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a modern, bright open-plan office. Large windows on one side bring in soft white daylight; far behind, blurred white desks, a glass partition and a few leafy green plants; pale light-oak and white surfaces. Palette: warm white, light oak, soft sage green, pale sky blue. The floor is a smooth pale warm-grey polished floor. Tall 9:16 vertical portrait frame. The empty floor fills roughly the lower 30 percent of the frame; the upper two thirds are the softly blurred room, with the main interest high up and at the very sides.",
+    "prompt_version": null,
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1152x2048",
+    "usd": 0.038465
+   },
+   "hazards": 2,
+   "post": {
+    "calm_blur_px_at_2048": 2.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     0.57,
+     0.49
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     -0.41,
+     4.95
+    ],
+    "median_luminance_after": 0.5912,
+    "median_luminance_before": 0.6072,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.137,
+      6.25
+     ],
+     "before": [
+      1.394,
+      20.81
+     ],
+     "box": [
+      11,
+      162,
+      370,
+      335
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "9:16",
+   "shipped": {
+    "bytes": 114380,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/office_bright_9x16/bg.jpg",
+    "sha256": "18cdb981c6b9802b1f50d3e774997661d5489f59580dda60ea3a2eb087ff393f",
+    "size": [
+     1152,
+     2048
+    ]
+   },
+   "source": {
+    "bytes": 116105,
+    "file": "office_bright/9x16_1.jpg",
+    "sha256": "767a857cba089f76eb6b1334048161924b0682dc75d8b3ceb43ef5ad11eb5800"
+   },
+   "title": "Bright open office"
+  },
+  "studio_neutral_16x9": {
+   "backdrop": "studio_neutral",
+   "chosen_because": "v2 prompt: floor from 65 percent (the first candidate's began at 74 percent, below what the 16:9 caption band allows)",
+   "floor_line": 0.68,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a minimal neutral podcast-style studio. A seamless wall with a very soft gradient from light warm grey to a slightly deeper greige, a slender desk lamp with a warm glow on a small low side table at the far edge, otherwise nothing; a hint of soft light falling on the wall. Palette: light warm grey, greige, a touch of warm amber. The floor is a smooth, pale, matte floor with a very soft reflection. Wide 16:9 landscape frame. The back wall meets the floor at about 56 percent of the frame height, measured from the top, so the empty floor fills the lower 44 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "2048x1152",
+    "usd": 0.038745
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 1.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.0,
+    "hue_shift_ab": [
+     0.0,
+     0.0
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     3.07,
+     9.19
+    ],
+    "median_luminance_after": 0.4753,
+    "median_luminance_before": 0.4866,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.008,
+      0.42
+     ],
+     "before": [
+      0.177,
+      2.1
+     ],
+     "box": [
+      1674,
+      1030,
+      2048,
+      1152
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "16:9",
+   "shipped": {
+    "bytes": 68426,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_16x9/bg.jpg",
+    "sha256": "71325d6e51cc46505131015d74f5fd8f27a23d8c2b7f7da03b7fe122905495fa",
+    "size": [
+     2048,
+     1152
+    ]
+   },
+   "source": {
+    "bytes": 89214,
+    "file": "studio_neutral/16x9_2.jpg",
+    "sha256": "40c0803189cd5911cbddf1d822c7db7e50a157c4acb47a86215f9a997aa6d149"
+   },
+   "title": "Minimal neutral studio"
+  },
+  "studio_neutral_1x1": {
+   "backdrop": "studio_neutral",
+   "chosen_because": "only candidate (the first call timed out and returned nothing)",
+   "floor_line": 0.71,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a minimal neutral podcast-style studio. A seamless wall with a very soft gradient from light warm grey to a slightly deeper greige, a slender desk lamp with a warm glow on a small low side table at the far edge, otherwise nothing; a hint of soft light falling on the wall. Palette: light warm grey, greige, a touch of warm amber. The floor is a smooth, pale, matte floor with a very soft reflection. Square 1:1 frame. The back wall meets the floor at about 57 percent of the frame height, measured from the top, so the empty floor fills the lower 43 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1536x1536",
+    "usd": 0.06457
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 1.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     0.15,
+     -0.01
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     2.78,
+     9.05
+    ],
+    "median_luminance_after": 0.4698,
+    "median_luminance_before": 0.4783,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.089,
+      4.38
+     ],
+     "before": [
+      0.737,
+      24.48
+     ],
+     "box": [
+      15,
+      15,
+      493,
+      187
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "1:1",
+   "shipped": {
+    "bytes": 67046,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_1x1/bg.jpg",
+    "sha256": "b60d3bebed044daa090b9af248e5c812a02af5d26ee704931af9b74bc4620239",
+    "size": [
+     1536,
+     1536
+    ]
+   },
+   "source": {
+    "bytes": 89836,
+    "file": "studio_neutral/1x1_1.jpg",
+    "sha256": "d7b4e00fe84d657632595e0ad55b5106c7162bcf6ab77ef0314e57cf6d9d76fb"
+   },
+   "title": "Minimal neutral studio"
+  },
+  "studio_neutral_4x5": {
+   "backdrop": "studio_neutral",
+   "chosen_because": "only candidate",
+   "floor_line": 0.67,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a minimal neutral podcast-style studio. A seamless wall with a very soft gradient from light warm grey to a slightly deeper greige, a slender desk lamp with a warm glow on a small low side table at the far edge, otherwise nothing; a hint of soft light falling on the wall. Palette: light warm grey, greige, a touch of warm amber. The floor is a smooth, pale, matte floor with a very soft reflection. 4:5 portrait frame. The back wall meets the floor at about 60 percent of the frame height, measured from the top, so the empty floor fills the lower 40 percent of the frame.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1280x1600",
+    "usd": 0.04813
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 1.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     0.4,
+     0.61
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     2.36,
+     8.01
+    ],
+    "median_luminance_after": 0.4772,
+    "median_luminance_before": 0.4866,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.074,
+      4.53
+     ],
+     "before": [
+      0.824,
+      19.01
+     ],
+     "box": [
+      13,
+      5,
+      411,
+      164
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "4:5",
+   "shipped": {
+    "bytes": 54419,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_4x5/bg.jpg",
+    "sha256": "5d9293920dbea05c82c871e46e83449560d8f3649f76c2249671da0be6643507",
+    "size": [
+     1280,
+     1600
+    ]
+   },
+   "source": {
+    "bytes": 78576,
+    "file": "studio_neutral/4x5_1.jpg",
+    "sha256": "949094dc1da63518e0c467e1909417156da0e2394f241b88c961a60c553a3e9d"
+   },
+   "title": "Minimal neutral studio"
+  },
+  "studio_neutral_9x16": {
+   "backdrop": "studio_neutral",
+   "chosen_because": "v2 prompt: floor from 61 percent",
+   "floor_line": 0.64,
+   "generation": {
+    "date": "2026-12-03",
+    "model": "gpt-image-2.6-flare",
+    "prompt": "Photorealistic but softly stylised interior photograph used as an empty BACKGROUND PLATE for a video in which a presenter stands in front of a whiteboard. Shot at eye level on a full-frame camera with a 50mm lens at f/2: the room is softly out of focus (a gentle, creamy depth-of-field blur, like a cinematic shallow-focus background), bright, airy and high-key, soft diffused daylight, calm low-contrast tones, a clean modern colour grade that is light and neutral. NOBODY is in the picture: no people, no faces, no hands, no silhouettes. NO text, letters, numbers, logos, brand marks, labels or signs anywhere; screens are off or blank; book spines and posters carry no readable writing; no trademarked products. COMPOSITION RULES: the lower part of the frame is a perfectly EMPTY, clean, even floor surface running from the left edge to the right edge with no furniture, rugs, cables, bags or objects on it (this is where a presenter's feet will stand). The floor is ONE single uniform MATTE surface from the wall line down to the bottom edge: no mirror-like reflections, no seams, no tiles, no stripes, no change of material or brightness; the area in the middle of the frame behind where a whiteboard will hang is calm, low in contrast, evenly lit and free of strong edges or bright spots; the visual interest (furniture, plants, windows, lamps) is pushed softly out of focus towards the far left and far right and the upper edge of the frame. No bright white hot spots, no deep black shadows. SCENE: a minimal neutral podcast-style studio. A seamless wall with a very soft gradient from light warm grey to a slightly deeper greige, a slender desk lamp with a warm glow on a small low side table at the far edge, otherwise nothing; a hint of soft light falling on the wall. Palette: light warm grey, greige, a touch of warm amber. The floor is a smooth, pale, matte floor with a very soft reflection. Tall 9:16 vertical portrait frame. The back wall meets the floor at about 52 percent of the frame height, measured from the top, so the empty floor fills the lower 48 percent of the frame; the upper half is the softly blurred room, with the main interest high up and at the very sides.",
+    "prompt_version": "v2",
+    "provider": "OpenAI Images API",
+    "quality": "medium",
+    "seed": null,
+    "seed_note": "the API has no seed",
+    "size": "1152x2048",
+    "usd": 0.038855
+   },
+   "hazards": 0,
+   "post": {
+    "calm_blur_px_at_2048": 1.5,
+    "exposure_gain_linear": 1.0,
+    "global_blur_px_at_2048": 0.7,
+    "hue_pull": 0.6,
+    "hue_shift_ab": [
+     -0.07,
+     -0.64
+    ],
+    "jpeg_quality": 90,
+    "mean_ab_before": [
+     3.14,
+     10.1
+    ],
+    "median_luminance_after": 0.4414,
+    "median_luminance_before": 0.449,
+    "seams_softened_at_rows": [],
+    "vignette": 0.06,
+    "watermark_patch": {
+     "after": [
+      0.188,
+      10.94
+     ],
+     "before": [
+      1.237,
+      23.6
+     ],
+     "box": [
+      11,
+      162,
+      370,
+      335
+     ],
+     "extra_blur_px": 0.0
+    },
+    "y_max_board": 0.72
+   },
+   "shape": "9:16",
+   "shipped": {
+    "bytes": 68372,
+    "file": "backend/lambdas/engine/assets/presenter_backdrops/studio_neutral_9x16/bg.jpg",
+    "sha256": "e8c0000d42824c300f08edb44e6895ed19d0659bb4d3ca90d956d7c22ff41e0f",
+    "size": [
+     1152,
+     2048
+    ]
+   },
+   "source": {
+    "bytes": 89663,
+    "file": "studio_neutral/9x16_2.jpg",
+    "sha256": "cea05c5358c1f2b91ffb2f98546b6de54238fa26f8a0c0497e785ee67127a39f"
+   },
+   "title": "Minimal neutral studio"
+  }
+ }
+}

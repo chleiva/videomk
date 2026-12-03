@@ -54,7 +54,10 @@ def package_folder(cid: str) -> Optional[str]:
         if not ID_RE.match(cid):
             raise ValueError("bad id")
         final = os.path.join(CACHE_DIR, cid)
-        if os.path.isfile(os.path.join(final, "manifest.json")):
+        local = os.path.join(vs.PRESENTER_DIR, cid)   # R437: the presenter backdrops ship with the code (assets/presenter_backdrops/<id>/): no bucket, no fetch
+        if os.path.isfile(os.path.join(local, "manifest.json")):
+            folder = local
+        elif os.path.isfile(os.path.join(final, "manifest.json")):
             folder = final
         else:
             from common import vector_catalog

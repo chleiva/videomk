@@ -1,0 +1,23 @@
+{
+ "name": "studio_neutral_1x1",
+ "aspect": [
+  1,
+  1
+ ],
+ "source_size": [
+  1536,
+  1536
+ ],
+ "layers": [
+  {
+   "file": "bg.jpg",
+   "name": "backdrop",
+   "z": 0.4,
+   "raster": true
+  }
+ ],
+ "motion": {
+  "push": 0.05,
+  "pan": 0.02
+ }
+}

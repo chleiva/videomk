@@ -1,0 +1,213 @@
+{
+ "office_bright": {
+  "16:9": {
+   "file": "16x9_1",
+   "why": "master: floor from 62 percent of the height, clear plants and glass at the sides, calm white wall in the middle",
+   "ground": {
+    "top": 0.7,
+    "hazards": []
+   }
+  },
+  "9:16": {
+   "file": "9x16_1",
+   "why": "same room and palette as the master; floor from about 58 percent; plants and a shelf only at the edges",
+   "ground": {
+    "top": 0.65,
+    "hazards": [
+     [
+      0.0,
+      0.17,
+      0.69
+     ],
+     [
+      0.8,
+      1.0,
+      0.68
+     ]
+    ]
+   }
+  },
+  "1:1": {
+   "file": "1x1_2",
+   "why": "second candidate (v2 prompt); a floor seam remains and is softened in post (both candidates had one)",
+   "seams": [
+    0.612
+   ],
+   "ground": {
+    "top": 0.64,
+    "hazards": []
+   }
+  },
+  "4:5": {
+   "file": "4x5_2",
+   "why": "second candidate (v2 prompt): no floor seam, floor from 60 percent",
+   "ground": {
+    "top": 0.65,
+    "hazards": []
+   }
+  }
+ },
+ "meeting_glass": {
+  "16:9": {
+   "file": "16x9_1",
+   "why": "master: hazy daytime skyline through floor-to-ceiling glass, empty pale floor from 64 percent",
+   "ground": {
+    "top": 0.7,
+    "hazards": []
+   }
+  },
+  "9:16": {
+   "file": "9x16_1",
+   "why": "same room; skyline in the upper half, floor from 64 percent",
+   "seams": [
+    0.631
+   ],
+   "ground": {
+    "top": 0.66,
+    "hazards": []
+   }
+  },
+  "1:1": {
+   "file": "1x1_2",
+   "why": "second candidate (v2 prompt); a floor seam remains and is softened in post (both candidates had one)",
+   "seams": [
+    0.615
+   ],
+   "ground": {
+    "top": 0.64,
+    "hazards": []
+   }
+  },
+  "4:5": {
+   "file": "4x5_2",
+   "why": "second candidate (v2 prompt); a floor seam remains and is softened in post (both candidates had one)",
+   "seams": [
+    0.63
+   ],
+   "ground": {
+    "top": 0.65,
+    "hazards": []
+   }
+  }
+ },
+ "home_office_cosy": {
+  "16:9": {
+   "file": "16x9_2",
+   "why": "v2 prompt: floor starts at 68 percent, bookshelf left, desk and monstera right, plain cream wall in the middle (the first candidate's floor began at 73 percent)",
+   "ground": {
+    "top": 0.7,
+    "hazards": [
+     [
+      0.86,
+      1.0,
+      0.73
+     ]
+    ]
+   }
+  },
+  "9:16": {
+   "file": "9x16_2",
+   "why": "v2 prompt: floor from 58 percent (the first candidate's began at 70 percent)",
+   "ground": {
+    "top": 0.63,
+    "hazards": []
+   }
+  },
+  "1:1": {
+   "file": "1x1_2",
+   "why": "v2 prompt: floor from 69 percent",
+   "ground": {
+    "top": 0.7,
+    "hazards": [
+     [
+      0.8,
+      1.0,
+      0.72
+     ]
+    ]
+   }
+  },
+  "4:5": {
+   "file": "4x5_1",
+   "why": "first candidate: floor from 71 percent, which the 4:5 caption band allows",
+   "ground": {
+    "top": 0.74,
+    "hazards": [
+     [
+      0.86,
+      1.0,
+      0.76
+     ]
+    ]
+   }
+  }
+ },
+ "coworking_loft": {
+  "16:9": {
+   "file": "16x9_2",
+   "why": "v2 prompt: matte pale floor from 64 percent, brick wall calm in the middle between two shelves",
+   "ground": {
+    "top": 0.66,
+    "hazards": []
+   }
+  },
+  "9:16": {
+   "file": "9x16_2",
+   "why": "v2 prompt: floor from 60 percent",
+   "ground": {
+    "top": 0.63,
+    "hazards": []
+   }
+  },
+  "1:1": {
+   "file": "1x1_2",
+   "why": "v2 prompt: floor from 60 percent",
+   "ground": {
+    "top": 0.64,
+    "hazards": []
+   }
+  },
+  "4:5": {
+   "file": "4x5_2",
+   "why": "v2 prompt (the first candidate's floor was glossy wood from 72 percent; this one matches the other shapes: matte pale floor)",
+   "ground": {
+    "top": 0.73,
+    "hazards": []
+   }
+  }
+ },
+ "studio_neutral": {
+  "16:9": {
+   "file": "16x9_2",
+   "why": "v2 prompt: floor from 65 percent (the first candidate's began at 74 percent, below what the 16:9 caption band allows)",
+   "ground": {
+    "top": 0.68,
+    "hazards": []
+   }
+  },
+  "9:16": {
+   "file": "9x16_2",
+   "why": "v2 prompt: floor from 61 percent",
+   "ground": {
+    "top": 0.64,
+    "hazards": []
+   }
+  },
+  "1:1": {
+   "file": "1x1_1",
+   "why": "only candidate (the first call timed out and returned nothing)",
+   "ground": {
+    "top": 0.71,
+    "hazards": []
+   }
+  },
+  "4:5": {
+   "file": "4x5_1",
+   "why": "only candidate",
+   "ground": {
+    "top": 0.67,
+    "hazards": []
+   }
+  }
+ }
+}

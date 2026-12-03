@@ -403,7 +403,8 @@ def compute_zone(scene_id: str) -> Dict[str, Dict[str, Any]]:
         return {}
     native = (e or {}).get("native", "16:9")
     out = {}
-    for asp in sz.SERVED.get(native, sz.SERVED["16:9"]):
+    served = [a for a in ((e or {}).get("served") or []) if a in SHAPES] or sz.SERVED.get(native, sz.SERVED["16:9"])   # R437: a record may name the shapes it is served in (a picture drawn for ONE shape)
+    for asp in served:
         rec = compute_shape(scene_id, asp)
         if rec:
             out[asp] = rec
