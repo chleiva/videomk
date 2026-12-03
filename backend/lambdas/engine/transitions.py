@@ -1,4 +1,4 @@
-"""R457: the calm transitions between two scenes, and the creator's choice of them (docs/CREATE_API.md "Transitions").
+"""R460: the calm transitions between two scenes, and the creator's choice of them (docs/CREATE_API.md "Transitions").
 
 The calm renderer (engine/renderer.py `_compose`) had ONE transition: a 0.4 s crossfade (`fade`), or none. It always has both pictures at a scene change (the incoming scene and the outgoing
 one holding its last state), so the others below are compositions of those same two pictures: no new render path, no new asset, the same length and the same audio.

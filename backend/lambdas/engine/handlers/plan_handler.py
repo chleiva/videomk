@@ -698,6 +698,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     plan["target_seconds"] = round(minutes * 60)   # the length asked and billed: the timeline never comes out shorter
     plan["frame"] = format_options.frame_dict(event.get("aspect"), event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer and every edit read it back
     plan["captions"] = bool(event.get("captions", True))   # the creator's choice: subtitles on (default) or off
+    for field, clean in (("transitions", format_options.clean_transitions), ("thumbnail", format_options.clean_thumbnail)):   # R460: stored with the plan only when chosen (absent = the crossfade and the automatic poster)
+        try:
+            if clean(event.get(field)) is not None:
+                plan[field] = clean(event.get(field))
+        except ValueError:
+            logging.warning("CREATE_OPTION_IGNORED field=%s", field)
     wm = _watermark(event, video_id, user_id)   # the watermark the launcher settled (docs/WATERMARK.md); a custom logo is copied into this video's own folder
     if wm:
         plan["watermark"] = wm

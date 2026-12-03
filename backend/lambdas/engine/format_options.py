@@ -39,6 +39,38 @@ LANGUAGE_LABELS = {"en": "English", "es": "Español", "fr": "Français", "de": "
 _RATIOS: Dict[str, Tuple[int, int]] = {"16:9": (16, 9), "9:16": (9, 16), "1:1": (1, 1), "4:5": (4, 5)}
 _SHORT = dict(SHORT_SIDE)
 
+# R460: the creator's choice of scene transitions and of the poster frame (docs/CREATE_API.md "Transitions" and "Thumbnail"). Pure data and checks here (the launcher imports this module,
+# never the renderer); the pictures are made by engine/transitions.py and engine/poster_frame.py. Absent = today's video: a crossfade everywhere and the automatic poster.
+TRANSITIONS: Tuple[str, ...] = ("fade", "dip", "push", "wipe", "mix")
+DEFAULT_TRANSITIONS = "fade"
+THUMBNAIL_MAX_SCENE = 400       # a scene number of the finished video, counted from 1
+THUMBNAIL_MAX_S = 7200.0        # a time in seconds from the start of the finished video
+
+
+def clean_transitions(value: Any) -> Optional[str]:
+    """`transitions` as stored: None for absent, null or the default (`fade`); one of TRANSITIONS otherwise. Raises ValueError on anything else."""
+    if value is None or value == DEFAULT_TRANSITIONS:
+        return None
+    if not isinstance(value, str) or value not in TRANSITIONS:
+        raise ValueError("'transitions' must be one of: " + ", ".join(TRANSITIONS))
+    return value
+
+
+def clean_thumbnail(value: Any) -> Optional[Dict[str, Any]]:
+    """`thumbnail` as stored: None for absent, null or "auto" (the automatic poster frame); {"scene": n} (the n-th scene of the finished video, from 1) or {"time_s": seconds} otherwise.
+    Raises ValueError on anything else (both keys, an unknown key, a number out of range)."""
+    if value is None or value == "auto":
+        return None
+    if not isinstance(value, dict) or len(value) != 1:
+        raise ValueError("'thumbnail' must be \"auto\", {\"scene\": n} or {\"time_s\": seconds}")
+    (key, v), = value.items()
+    if key == "scene" and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= THUMBNAIL_MAX_SCENE:
+        return {"scene": v}
+    if key == "time_s" and isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= THUMBNAIL_MAX_S:
+        return {"time_s": round(float(v), 3)}
+    raise ValueError(f"'thumbnail' must be \"auto\", {{\"scene\": 1..{THUMBNAIL_MAX_SCENE}}} or {{\"time_s\": 0..{THUMBNAIL_MAX_S:g}}}")
+
+
 LENGTH_PRESETS: List[float] = [0.25, 0.5, 0.75, 1, 2, 3, 5, 8, 12]   # minutes: 15 s, 30 s, 45 s, 1 min ... (the apps show them; credits are the started minutes, minimum 1)
 MIN_MINUTES, MAX_MINUTES = 0.25, 12
 

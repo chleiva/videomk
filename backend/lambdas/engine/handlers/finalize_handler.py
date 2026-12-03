@@ -152,13 +152,15 @@ def make_poster(tl: Dict[str, Any], mp4: str, base: str, rev: int) -> Dict[str, 
     """R379: the poster is a frame of THIS finished MP4 (engine/poster_frame.py), written next to it; {cover_uri, cover_og_uri, poster_t}. Empty on any problem (copy_cover is the fallback)."""
     try:
         from .. import poster_frame
-        got = poster_frame.from_video(media.ffmpeg_bin(), mp4, media.ffprobe_duration(mp4))
+        dur = media.ffprobe_duration(mp4)
+        asked = poster_frame.chosen_time(tl.get("thumbnail"), tl.get("scenes"), dur)   # R460: the creator's own choice of the poster frame (a scene or a time), None = automatic
+        got = poster_frame.from_video(media.ffmpeg_bin(), mp4, dur, asked) if asked is not None else poster_frame.from_video(media.ffmpeg_bin(), mp4, dur)
         if got is None:
             return {}
         frame, t = got
         aspect = (tl.get("frame") or {}).get("aspect", "16:9")
         out = poster_frame.build(frame, str(tl.get("title") or ""), aspect=aspect, theme=str(tl.get("theme") or "midnight"), layout="scrim", contrast=bool(tl.get("text_contrast")))
-        attrs: Dict[str, Any] = {"poster_t": str(t)}
+        attrs: Dict[str, Any] = {"poster_t": str(t), **({"poster_chosen": "yes" if t == asked else "fallback"} if asked is not None else {})}
         for part, name, attr in POSTER_NAMES:
             awsio.put_bytes(base + name.format(rev=rev), out[part], "image/jpeg", bkt=OUTPUT_BUCKET)
             attrs[attr] = f"s3://{OUTPUT_BUCKET}/{base}{name.format(rev=rev)}"

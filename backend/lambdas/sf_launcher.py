@@ -204,6 +204,13 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(body["captions"], bool):
             raise BadRequest("'captions' must be true or false")
         out["captions"] = body["captions"]
+    for field, clean in (("transitions", format_options.clean_transitions), ("thumbnail", format_options.clean_thumbnail)):   # R460: the creator's choice of calm transitions and of the poster frame; absent, null or the default stores nothing
+        try:
+            picked = clean(body.get(field))
+        except ValueError as e:
+            raise BadRequest(str(e)) from e
+        if picked is not None:
+            out[field] = picked
     if "max_images_per_minute" in body and body["max_images_per_minute"] is not None:
         m = body["max_images_per_minute"]
         if isinstance(m, bool) or not isinstance(m, (int, float)) or not (0 <= m <= MAX_IMAGES_PER_MINUTE):

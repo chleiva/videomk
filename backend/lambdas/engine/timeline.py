@@ -308,6 +308,11 @@ def build_timeline(
         presenter_policy.link(scenes, cartoon_hero.resolve(plan.get("cartoon_media_layout")), **({"stage_v2": True} if cartoon_layout.resolve(plan.get("cartoon_layout")) == "v2" else {}))   # (R274 pass 2: a media scene with no backdrop inherits the nearest one; the layout knob decides whether)
     # the director's animated background (engine/background.py; only in a plan made with BG_ANIMATED on): each scene knows where in the loop it starts, so the
     # background flows on across scene changes and chunks instead of jumping
+    transitions_rec = None
+    if plan.get("transitions") and plan.get("motion_style") != "dynamic" and orig_plan.get("kind") != "recording":   # R460: the creator's choice of calm transitions (engine/transitions.py); absent = the crossfade, byte for byte
+        from . import transitions as transitions_mod
+
+        transitions_rec = transitions_mod.assign(scenes, plan.get("transitions"), [c["start"] for c in chapters]) or None
     bg = plan.get("background") if isinstance(plan.get("background"), dict) else None
     if bg:
         from . import background as background_mod
@@ -330,6 +335,8 @@ def build_timeline(
         **({"motion_style": "dynamic", "dyn": dyn_grid.to_dict()} if dyn_grid is not None else {}),   # R341: written ONLY for a dynamic video (a calm timeline and its chunk hashes are byte-identical)
         "mood": plan.get("mood", "calm"),
         "captions": bool(plan.get("captions", True)),
+        **({"transitions": {"choice": plan["transitions"], **transitions_rec}} if transitions_rec else {}),   # R460: written ONLY when the creator chose other transitions than the crossfade
+        **({"thumbnail": plan["thumbnail"]} if isinstance(plan.get("thumbnail"), dict) else {}),   # R460: the creator's choice of the poster frame ({"scene": n} | {"time_s": s}); read by the Finalize step (engine/poster_frame.py)
         "language": str(plan.get("language") or "en"),   # numbers are written the way this language does (engine/numfmt.py)
         **({sketchboard_layout.FLAG: sketchboard_layout.MODE} if ai_knobs.on(sketchboard_layout.KNOB) and sketchboard_layout.wanted(scenes) else {}),   # R434: the sketchboard layout v3 (engine/sketchboard_layout.py), only for a video that is mostly boards and only with the knob on; absent = every frame is what it was
         **({"cartoon_layout": "v2"} if cartoon_layout.resolve(plan.get("cartoon_layout")) == "v2" else {}),   # R306: the cartoon layout table and motion v2 (engine/cartoon_layout.py). Written ONLY when v2, so a v1 timeline and its chunk hashes are byte for byte what they were

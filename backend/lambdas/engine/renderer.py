@@ -243,7 +243,12 @@ class Renderer:
             if prev is not None:
                 held = self._draw_spec(prev, float(prev["duration"]) + lt)  # outgoing scene holds its final state
                 a = lt / tr
-                img = Image.blend(held, img, a * a * (3 - 2 * a))
+                kind = sc.get("transition", "fade")
+                if kind == "fade":
+                    img = Image.blend(held, img, a * a * (3 - 2 * a))
+                else:   # R460: dip, push, wipe: the same two pictures composed another way (engine/transitions.py)
+                    from . import transitions
+                    img = transitions.blend(kind, held, img, a)
         if self.outro and t > self.total - OUTRO_FADE_S:
             k = max(0.0, min(1.0, (t - (self.total - OUTRO_FADE_S)) / OUTRO_FADE_S))
             img = Image.blend(img, Image.new("RGB", img.size, BLACK), k * k * (3 - 2 * k))   # eased like every other fade (it was linear: a hard-edged start and end)

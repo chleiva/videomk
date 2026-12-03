@@ -10,7 +10,7 @@ The poster keeps the video's own aspect (long side at most 1280), with no blurre
 """
 import io
 import subprocess
-from typing import Callable, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 
 from PIL import Image, ImageStat
 
@@ -62,10 +62,33 @@ def fit(im: Image.Image, long_side: int = LONG_SIDE) -> Image.Image:
     return im.convert("RGB") if (w, h) == im.size else im.convert("RGB").resize((w, h), Image.LANCZOS)
 
 
-def choose(duration: float, grab: Callable[[float], Optional[Image.Image]]) -> Optional[Tuple[Image.Image, float]]:
-    """(frame, time) from `grab(t)` (the picture at t seconds, or None): the first candidate that is not blank, else the one with the most contrast. None when nothing could be read."""
+SCENE_SHARE = 0.6   # R460: a scene the creator picked is shown at this share of its length (its entrance is over, a board or a list is mostly there)
+
+
+def chosen_time(choice: Any, scenes: Any, duration: float) -> Optional[float]:
+    """R460: the moment the creator asked for (timeline `thumbnail`: {"scene": n} from 1, or {"time_s": s}) as a time of the finished video, or None (no choice, an unknown shape, a scene
+    the video does not have: the automatic poster). Kept at least 0.5 s before the end, as every candidate is."""
+    if not isinstance(choice, dict):
+        return None
+    d = max(0.0, float(duration))
+    last = max(0.0, d - 0.5)
+    try:
+        if "time_s" in choice:
+            return round(min(max(0.0, float(choice["time_s"])), last), 3)
+        n = int(choice["scene"])
+        sc = list(scenes or [])[n - 1] if n >= 1 else None
+        if not isinstance(sc, dict):
+            return None
+        return round(min(max(0.0, float(sc["start"]) + SCENE_SHARE * float(sc["duration"])), last), 3)
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+def choose(duration: float, grab: Callable[[float], Optional[Image.Image]], first: Optional[float] = None) -> Optional[Tuple[Image.Image, float]]:
+    """(frame, time) from `grab(t)` (the picture at t seconds, or None): the first candidate that is not blank, else the one with the most contrast. None when nothing could be read.
+    `first` (R460): the creator's own moment (`chosen_time`), tried before the automatic candidates; a blank or unreadable frame there falls back to them."""
     best: Optional[Tuple[float, Image.Image, float]] = None
-    for t in candidates(duration):
+    for t in ([first] if first is not None else []) + candidates(duration):
         im = grab(t)
         if im is None:
             continue
@@ -91,8 +114,8 @@ def ffmpeg_grab(ffmpeg: str, source: str, timeout: int = 60) -> Callable[[float]
     return grab
 
 
-def from_video(ffmpeg: str, source: str, duration: float) -> Optional[Tuple[Image.Image, float]]:
-    return choose(duration, ffmpeg_grab(ffmpeg, source))
+def from_video(ffmpeg: str, source: str, duration: float, first: Optional[float] = None) -> Optional[Tuple[Image.Image, float]]:
+    return choose(duration, ffmpeg_grab(ffmpeg, source), first)
 
 
 def build(frame: Image.Image, title: str, *, aspect: str, theme: str = "midnight", layout: str = "scrim", contrast: bool = False) -> dict:
