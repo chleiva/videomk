@@ -5,6 +5,7 @@ The props of a type are NOT here: they come from `specs.scene_specs`, for the ty
 offers to a director has a line here, so a new element cannot be left out of the menu by accident."""
 from typing import Dict, List
 
+from common import ai_knobs
 from ...scenes import media_slot
 from .case import Case
 
@@ -72,6 +73,15 @@ MENU_INTRO = ("SCENE TYPES. Choose the type of each beat's picture from this lis
               "(many photos, only photos, footage, no text cards) wins over these defaults.")
 
 
+MAP_LINE_V2 = ("named places, a route, a spread or connections; use it when the narration says where something is, how places lie to each other, or a journey between places "
+               "(in a video under a minute a map is a 2 to 4 second insert)")
+
+
+def maps_v2() -> bool:
+    """R425 (slice S3): the knob `maps_v2_on` of this run (common/ai_knobs.py). Off: the menu is exactly what it was."""
+    return ai_knobs.on("maps_v2_on")
+
+
 def _lines(case: Case) -> Dict[str, str]:
     if case.look == "whiteboard":
         return dict(WHITEBOARD)
@@ -96,7 +106,10 @@ def _lines(case: Case) -> Dict[str, str]:
     if not case.clips and not case.video_clips:   # no stock footage (current events, own media only) leaves `clip` on the menu when the person's own clips need it: they can only be placed as `clip` beats (R193)
         out.pop("clip", None)
     if case.short and not case.photos:
-        out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE or k in case.keep}
+        keep_map = maps_v2()   # R425: a short-form video may have a map insert
+        out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE or k in case.keep or (keep_map and k == "map")}
+    if maps_v2() and "map" in out:
+        out["map"] = MAP_LINE_V2
     return out
 
 
