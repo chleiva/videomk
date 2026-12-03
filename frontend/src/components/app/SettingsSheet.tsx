@@ -9,7 +9,7 @@ import { Segmented } from "./Menu";
 import { chooseSketchStyle, castFull, castGroups, toggleCast, toggleExtra, tiles, optionOf } from "../../lib/looks";
 import type { LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { chooseTile, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "../../lib/createV2";
-import type { Cutout, MotionStyle, Music, SettingsExtra, TileId } from "../../lib/createV2";
+import type { Cutout, MotionStyle, Music, SettingsExtra, TileId, VisualStyle } from "../../lib/createV2";
 import { ingredientsOf } from "../../lib/looks";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
@@ -23,7 +23,7 @@ export interface SettingsSheetProps {
   looks?: LooksCaps; choice: LookChoice; onChoice: (c: LookChoice) => void; isExperimental: (look: string) => boolean; cutoutExperimental: (id: string) => boolean; lookWhy: (state: "locked" | "photos" | "deck") => string;
   colors?: { value: string; options: { id: string; label: string }[]; onChange: (v: string) => void; title: string } | null;
   // Your recording
-  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; motionOffered?: boolean; tightenOffered?: boolean; softenOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
+  hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; motionOffered?: boolean; styleOffered?: boolean; tightenOffered?: boolean; softenOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
   // Size and length
   formats: ChoiceItem[]; onFormat: (id: string) => void; lengths: ChoiceItem[]; onLength: (id: string) => void; sizeNote?: string | null;
   // Sound
@@ -269,6 +269,14 @@ export function SettingsSheet(p: SettingsSheetProps) {
               <Segmented<Music> label={t("cx2.sound.music")} value={p.extra.music} onChange={(v) => p.onExtra({ music: v })}
                 options={[{ id: "auto", label: t("cx2.sound.music_auto") }, { id: "off", label: t("cx2.sound.music_off") }]} />
             </div>
+            {p.styleOffered && (
+              <div className="vs-fs" data-testid="style-row">
+                <p className="label" id="vs-style-l">{t("cx2.sound.style")}</p>
+                <Segmented<VisualStyle> label={t("cx2.sound.style")} value={p.extra.style ?? "auto"} onChange={(v) => p.onExtra({ style: v })}
+                  options={[{ id: "auto", label: t("cx2.sound.style_auto") }, { id: "editorial", label: t("cx2.sound.style_editorial") }, { id: "documentary", label: t("cx2.sound.style_documentary") }, { id: "social", label: t("cx2.sound.style_social") }]} />
+                <p className="hint" data-testid="style-note">{t(`cx2.sound.style_${p.extra.style ?? "auto"}_note`)}</p>
+              </div>
+            )}
             {p.motionOffered && (
               <div className="vs-fs" data-testid="motion-row">
                 <p className="label" id="vs-motion-l">{t("cx2.sound.motion")}</p>

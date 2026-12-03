@@ -43,8 +43,16 @@ export function motionRequest(x: { motion?: MotionStyle }, o: { available: boole
   if (o.reduced ?? reducedMotion()) return x.motion === "dynamic" ? { reduced_motion: true } : {};   // calm fallback: the server makes a calm video
   return x.motion === "dynamic" ? { motion_style: "dynamic" } : {};
 }
+/** R426: the visual Style (typed `visual_style`: auto | editorial | documentary | social; docs/STYLE_ROW_R426.md). "auto" and "not offered" send nothing (the server decides from the shape, platform, length and content);
+ * a named style is sent as chosen. The device's reduced-motion setting is passed on as `reduced_motion: true` whenever the row is offered: a style stays, its motion goes. Price-neutral, but bound into the price token. */
+export type VisualStyle = "auto" | "editorial" | "documentary" | "social";
+export const VISUAL_STYLES: VisualStyle[] = ["auto", "editorial", "documentary", "social"];
+export function styleRequest(x: { style?: VisualStyle }, o: { available: boolean; reduced?: boolean }): { visual_style?: Exclude<VisualStyle, "auto">; reduced_motion?: true } {
+  if (!o.available) return {};
+  return { ...(x.style && x.style !== "auto" ? { visual_style: x.style } : {}), ...((o.reduced ?? reducedMotion()) ? { reduced_motion: true as const } : {}) };
+}
 export type Cutout = "off" | "key" | "person";
-export interface SettingsExtra { motion?: MotionStyle; music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean }
+export interface SettingsExtra { motion?: MotionStyle; style?: VisualStyle; music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean }
 export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false, polish: false, tighten: false, soften: false };
 
 /** R392: "Soften skin" (typed top-level `soften`, Experimental, free: no credits, no price change). Offered only when the video includes the person's own recording and the server lists it

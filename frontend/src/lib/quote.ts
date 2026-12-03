@@ -74,13 +74,15 @@ export interface QuoteInput {
   voice_polish_tighten?: "on";
   /** R392: "Soften skin" (only when chosen, Experimental): free, but the price token binds to the choice, so the quote and Create must carry the same field. */
   soften?: "on";
+  /** R426: a named visual style (editorial | documentary | social; never "auto"): free, but the price token binds to the choice, so the quote and Create must carry the same field. */
+  visual_style?: string;
 }
 /** The body of POST .../videos/quote. Same fields Create takes; `declared` only when something is still on its way. */
 export function quoteBody(i: QuoteInput): Record<string, unknown> {
   return {
     target_minutes: i.auto ? "auto" : i.minutes, resolution: i.resolution, ...((i.auto || i.documents?.length) && i.prompt?.trim() ? { prompt: i.prompt.trim().slice(0, 10000) } : {}), ...(i.documents?.length ? { documents: i.documents } : {}),
     ...(i.media.length ? { media: i.media } : {}), ...(i.library.length ? { library_media: i.library } : {}), ...(i.clips.length ? { video_assets: i.clips } : {}),
-    ...(i.cutout ? { cutout: i.cutout } : {}), ...(i.layout ? { layout: i.layout } : {}), ...(i.voice_polish ? { voice_polish: i.voice_polish } : {}), ...(i.voice_polish_tighten ? { voice_polish_tighten: i.voice_polish_tighten } : {}), ...(i.soften ? { soften: i.soften } : {}),
+    ...(i.cutout ? { cutout: i.cutout } : {}), ...(i.layout ? { layout: i.layout } : {}), ...(i.voice_polish ? { voice_polish: i.voice_polish } : {}), ...(i.voice_polish_tighten ? { voice_polish_tighten: i.voice_polish_tighten } : {}), ...(i.soften ? { soften: i.soften } : {}), ...(i.visual_style ? { visual_style: i.visual_style } : {}),
     ...(i.declaredPhotos > 0 || i.declaredVideos.length ? { declared: { photos: i.declaredPhotos, videos: i.declaredVideos.map((s) => Math.max(0, Math.round(s))) } } : {}),
   };
 }

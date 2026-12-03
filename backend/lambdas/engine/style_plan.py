@@ -1,0 +1,165 @@
+"""R426 (docs/STYLE_ROW_R426.md): which overlay goes on which scene, for the video's visual style. Deterministic, no model, no network, decided at PLAN time (the timeline step, after the R424 backdrops) and
+written as one prop that engine/overlays.py draws:
+
+    props["overlay"] = {"style", "calm"?, "title"?, "kicker"?, "panel"?, "lt"?, "ch"?}
+
+It reads only what the planner already wrote (the scene types, the `alt` label of a picture, the `chapter` title of a beat, the title text) and the preset table of engine/visual_style.py, so the planner
+line in the prompt (`visual_style.planner_line`) and this code agree, and when the planner gave no label or no chapter the overlay for it is simply absent: the scene is the one it always was.
+
+  title scene (over its backdrop)       -> `title` layout of the style (left: kicker, title, rule, subtitle / pop: capitals and a chip); the kicker is the chapter label when the scene opens a chapter
+  stat, counter, quote, definition      -> `kicker` (a small label in the video's language: en and es), unless the scene opens a chapter (then the chapter header)
+  bullets, checklist, ranking, steps,   -> `panel` (glass panel) when the list has at most `panel_max` items
+  versus (over a backdrop)
+  image, clip                           -> `lt` lower third from the `alt` label (and a `place` / `date` when the scene has them), at most one per `lt_gap_s` seconds, never over a scene that has its own word
+  the first scene of a chapter          -> `ch` chapter header for the `hold` seconds (never on a list scene: its heading is there, never on the opener)
+Only the footage look with the paper board (engine/backdrop_plan.applies): a whiteboard, cartoon, neon or night video draws its own sheet. A scene that already has an overlay keeps it.
+"""
+from typing import Any, Dict, List, Optional, Sequence
+
+from . import visual_style
+
+LIST_TYPES = frozenset({"bullets", "checklist", "ranking", "steps", "versus"})
+KICKER_TYPES = ("stat", "counter", "quote", "definition")
+PICTURE_TYPES = ("image", "clip")
+HEADER_TYPES = frozenset({"image", "clip", "gallery", "stat", "counter", "quote", "definition", "kinetic_text"})   # scenes a chapter header may sit on (never a list: its heading is at the top)
+KICKERS = {"stat": {"en": "Key number", "es": "Dato clave"}, "counter": {"en": "By the numbers", "es": "En cifras"}, "quote": {"en": "In their words", "es": "Sus palabras"},
+           "definition": {"en": "Definition", "es": "Definición"}}
+CHAPTER = {"en": "Chapter", "es": "Capítulo"}
+MIN_LT_S = 3.0
+MIN_CH_S = 2.0
+CARRY = 2
+LABEL_MAX_CHARS = 80
+_CUT = ",.;:|–—("
+STOP = frozenset({"a", "an", "the", "of", "in", "on", "at", "to", "for", "with", "and", "or", "by", "from", "as", "its", "their", "his", "her",
+                  "el", "la", "los", "las", "un", "una", "de", "del", "en", "y", "o", "con", "por", "para", "sus", "su"})
+
+
+def _text(v: Any) -> str:
+    return " ".join(str(v).split()) if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
+
+
+def label_of(props: Dict[str, Any], max_words: int) -> str:
+    """The short name line of a picture: the planner's `alt` (or `caption` / `label`), cut at the first comma, colon or dash when what is left is still a phrase, at most `max_words` words and
+    LABEL_MAX_CHARS characters, no trailing punctuation. "" when there is none."""
+    for key in ("label", "caption", "alt"):
+        s = _text(props.get(key))
+        if s:
+            break
+    else:
+        return ""
+    cut = len(s)
+    for ch in _CUT:
+        i = s.find(ch)
+        if i >= 12:
+            cut = min(cut, i)
+    words = s[:cut].split()[:max(1, max_words)]
+    while len(words) > 1 and words[-1].lower().strip(",.;:") in STOP:   # a label never ends on "in the" or "de la"
+        words.pop()
+    out = " ".join(words)
+    while len(out) > LABEL_MAX_CHARS and len(words) > 1:
+        words.pop()
+        out = " ".join(words)
+    return out.strip(" ,.;:-–—")[:LABEL_MAX_CHARS]
+
+
+def second_line(props: Dict[str, Any]) -> str:
+    """`place` (or `where`) and `date` (or `taken`) of a picture, joined by a dot: what the scene's own props carry; no such prop, no second line."""
+    parts = [_text(props.get(k)) for k in ("place", "where")][:2]
+    place = next((p for p in parts if p), "")
+    date = next((p for p in (_text(props.get("date")), _text(props.get("taken"))) if p), "")
+    return " · ".join(p for p in (place, date) if p)
+
+
+def _chapter_starts(scenes: Sequence[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[int, Dict[str, Any]]:
+    """scene index -> {"n": chapter number from 1, "title": the beat's chapter title} for every scene whose beat opens a chapter."""
+    beats = {str(b.get("id") or "s%d" % (i + 1)): b for i, b in enumerate(plan.get("beats") or [])}
+    out: Dict[int, Dict[str, Any]] = {}
+    n = 0
+    for i, sc in enumerate(scenes):
+        b = beats.get(str(sc.get("id")))
+        title = _text((b or {}).get("chapter"))[:80]
+        if title:
+            n += 1
+            out[i] = {"n": n, "title": title}
+    return out
+
+
+def _items(props: Dict[str, Any]) -> Optional[int]:
+    for k in ("items", "steps", "rows", "points"):
+        v = props.get(k)
+        if isinstance(v, list):
+            return len(v)
+    return None
+
+
+def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[str] = None) -> Dict[str, Any]:
+    """Write `props.overlay` on every scene the style gives one; -> {"style", "scenes": n, "title", "kicker", "panel", "lt", "ch"} (counts). Scenes are changed in place (their props dict is replaced)."""
+    style = style or str(plan.get("visual_style") or "")
+    stats: Dict[str, Any] = {"style": style, "scenes": 0, "title": 0, "kicker": 0, "panel": 0, "lt": 0, "ch": 0}
+    pre = visual_style.preset(style)
+    if pre is None:
+        return {**stats, "style": ""}
+    from . import backdrop_plan
+
+    if not backdrop_plan.applies(plan):
+        return {**stats, "style": ""}
+    lang = str(plan.get("language") or "en")[:2].lower()
+    calm = bool(plan.get("reduced_motion"))
+    starts = _chapter_starts(scenes, plan)
+    last_lt = -1e9
+    pending: Optional[Dict[str, Any]] = None   # a chapter whose first scene could not carry its header (a list, a map): the next scene of the chapter that can, within CARRY scenes
+    for i, sc in enumerate(scenes):
+        props = sc.get("props") or {}
+        typ = sc.get("type")
+        if props.get("overlay"):
+            continue
+        dur = float(sc.get("duration") or 0.0)
+        has_bd = isinstance(props.get("backdrop"), dict) and props["backdrop"].get("kind") in ("photo", "clip", "loop", "gradient")
+        ov: Dict[str, Any] = {"style": style}
+        own = bool(props.get("photo") or props.get("user_clip"))   # the person's own picture or clip: never labelled or covered by a plate (the style is for the pictures the system found)
+        ch = starts.get(i)
+        if ch:
+            pending = {**ch, "at": i}
+        elif pending is not None and i - pending["at"] > CARRY:
+            pending = None
+        label_ch = ""
+        if pending and lang in CHAPTER:
+            label_ch = f"{CHAPTER[lang]} {pending['n']}"
+        elif pending:
+            label_ch = f"{pending['n']:02d}"
+        if typ == "title" and has_bd and _text(props.get("title")):
+            ov["title"] = pre["title"]
+            if i > 0 and ch and pre["kicker"]:   # (a title that opens a chapter: its kicker is the chapter label, the header is not needed)
+                ov["kicker"] = label_ch
+            if ch:
+                pending = None
+            stats["title"] += 1
+        elif typ in LIST_TYPES and has_bd and pre["panel"]:
+            n = _items(props)
+            if n is None or n <= int(pre["panel_max"]):
+                ov["panel"] = True
+                stats["panel"] += 1
+        elif typ in PICTURE_TYPES and not props.get("word") and not own:
+            lab = label_of(props, int(pre["label_words"]))
+            start = float(sc.get("start") or 0.0)
+            if lab and dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"]):
+                ov["lt"] = {"v": pre["lower_third"], "a": lab, **({"b": second_line(props)} if second_line(props) else {}), "t0": 0.7}
+                stats["lt"] += 1
+                last_lt = start
+        if pending and i > 0 and typ in HEADER_TYPES and dur >= MIN_CH_S and "title" not in ov and "panel" not in ov and not own:
+            ov["ch"] = {"v": pre["chapter"], "n": pending["n"], "k": label_ch, "t": pending["title"], "s": float(pre["chapter_s"])}
+            stats["ch"] += 1
+            ov.pop("kicker", None)
+            pending = None
+        elif typ in KICKER_TYPES and has_bd and pre["kicker"] and "title" not in ov:
+            k = KICKERS.get(typ, {}).get(lang)
+            if k:
+                ov["kicker"] = k
+                stats["kicker"] += 1
+        if len(ov) == 1:
+            continue
+        if calm:
+            ov["calm"] = True
+        sc["props"] = {**props, "overlay": ov}
+        stats["scenes"] += 1
+    return stats

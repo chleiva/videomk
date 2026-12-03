@@ -63,7 +63,9 @@ class Plans(Construct):
         env = {"PLANS_ENABLED": "1", "ENTITLEMENTS_TABLE": entitlements.table_name, "FREE_CLAIMS_TABLE": claims.table_name, "PLANS_CONFIG_PARAM": param_name,
                "PLANS_REQUIRE_DEVICE_PROOF_DEFAULT": "1" if is_prod else "0",   # production: no free creation without a device proof; other stages: testing goes on
                # R424 (docs/MEDIA_INVARIANT_R424.md): the stage default of the knobs `media_invariant_on` and `text_backdrops_on` (a stored value always wins): QA on, production off until the lead flips them with `plans_admin.py config set`
-               "PLANS_MEDIA_INVARIANT_DEFAULT": "0" if is_prod else "1", "PLANS_TEXT_BACKDROPS_DEFAULT": "0" if is_prod else "1"}
+               "PLANS_MEDIA_INVARIANT_DEFAULT": "0" if is_prod else "1", "PLANS_TEXT_BACKDROPS_DEFAULT": "0" if is_prod else "1",
+               # R426 (docs/STYLE_ROW_R426.md): the stage default of the knob `visual_style_on` (a stored value always wins): QA on, production off until the lead flips it with `plans_admin.py config set`
+               "PLANS_VISUAL_STYLE_DEFAULT": "0" if is_prod else "1"}
 
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])
         read_cfg = iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[param_arn])

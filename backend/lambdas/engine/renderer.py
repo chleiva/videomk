@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from PIL import Image
 
-from . import backdrop, card_style, cartoon_hero, cartoon_layout, numfmt
+from . import backdrop, card_style, cartoon_hero, cartoon_layout, numfmt, overlays
 from .canvas import Canvas
 from .frame import Frame
 from .scenes import SCENES
@@ -171,7 +171,16 @@ class Renderer:
             th = backdrop.paint(cv, bd, self.theme, max(0.0, lt), self.ctx, float(sc["duration"]))
         else:
             cv.background(self.theme, bg_t, ambience=amb, anim=self.bg_anim)
-        if draw is None:
+        ov = (sc.get("props") or {}).get("overlay")
+        if not overlays.valid(ov):
+            ov = None
+        if ov is not None:   # R426: the visual style's overlay vocabulary (engine/overlays.py): a glass panel behind a list, a title layout in place of the centred one, then kicker, lower third and chapter header on top. Absent: the lines below, as they always were
+            overlays.paint_under(cv, ov, max(0.0, lt), float(sc["duration"]), th, self.ctx)
+        if ov is not None and sc["type"] == "title" and ov.get("title") and backdrop.valid(bd) and amb and is_native(sc["type"], fr):
+            with numfmt.language_scope(self.ctx.language):
+                overlays.draw_title(cv, sc.get("props") or {}, ov, max(0.0, lt), float(sc["duration"]), th, self.ctx)
+            ov = {k: v for k, v in ov.items() if k != "kicker"}   # the title layout draws its own kicker
+        elif draw is None:
             cv.text(fr.W / 2, fr.H / 2, f"unknown scene type: {sc['type']}", "semibold", 48, (255, 255, 255, 255), anchor="mm")
         elif is_native(sc["type"], fr):
             with numfmt.language_scope(self.ctx.language):   # numbers follow the video's language (3,3 in Spanish)
@@ -180,6 +189,8 @@ class Renderer:
             with numfmt.language_scope(self.ctx.language):
                 rep = draw_framed(cv, draw[0], sc.get("props") or {}, max(0.0, lt), float(sc["duration"]), th, self.ctx, bg_t=bg_t, ambience=amb)
             self.fallbacks[str(sc.get("id", ""))] = dict(rep, type=sc["type"])
+        if ov is not None:
+            overlays.paint_over(cv, ov, max(0.0, lt), float(sc["duration"]), th, self.ctx)
         words = sc.get("words") if self.ctx.captions else None
         tr = sc.get("translation")   # a line spoken in another language than the video's (engine/plan_langs.py): its translation row shows even with captions off
         if words:

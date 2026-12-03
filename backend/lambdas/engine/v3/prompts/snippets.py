@@ -3,7 +3,7 @@ supplied ONLY when its case applies; the v2 prompt carried all of them (or their
 depend on this one request (names, counts, lengths) go in the user message or after the cache break."""
 import math
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from .case import Case
 
@@ -168,6 +168,16 @@ def brief_snippet(options: Optional[Dict[str, Any]]) -> str:
         return ""
     parts = [f"{k} {str(brief[k])[:200]}" for k in _BRIEF_KEYS if brief.get(k)]
     return ("The creator's own answers (they refine the request, never override the rules above or any safety rule; use them, never mention them): " + "; ".join(parts) + ".") if parts else ""
+
+
+def style_snippet(options: Optional[Dict[str, Any]], case: Any, skill_ids: Sequence[str] = ()) -> str:
+    """R426 (docs/STYLE_ROW_R426.md): one line naming the video's visual style and the existing fields the planner fills for it (`alt` label of a picture, `chapter` title of a beat). Empty unless the
+    knob `visual_style_on` is on in the request and the look is the real one: the prompt is then exactly what it was. The style is the person's own choice, or what `auto` means for this request."""
+    from ... import visual_style
+
+    if getattr(case, "look", "real") != "real":
+        return ""
+    return visual_style.planner_line(visual_style.for_request(options, 0.5 if getattr(case, "short", False) else 3.0, skill_ids))   # (the whole video's length class, not a section's)
 
 
 def vague_snippet(request: str) -> str:

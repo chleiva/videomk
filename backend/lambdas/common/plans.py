@@ -240,6 +240,8 @@ KNOBS: Dict[str, tuple] = {
     # ---- R424 (docs/MEDIA_INVARIANT_R424.md): a scene that needs a picture never renders as a bare text card. None = the stage default (PLANS_MEDIA_INVARIANT_DEFAULT / PLANS_TEXT_BACKDROPS_DEFAULT: "1" on QA, "0" in production until the lead flips them). Travel with the `ai_*` knobs. No deploy: `plans_admin.py config set media_invariant_on true`
     "media_invariant_on": (None, "bool", None, None),            # R424 S1/S2: the pre-render check lists every picture scene without verified media (before any render money is spent) and repairs it without a model: a place becomes the map element, else it merges with a neighbour's verified picture, else it carries a real backdrop. Off: today's timeline (a missing picture becomes a title card)
     "text_backdrops_on": (None, "bool", None, None),             # R424 S3: a real, darkened, blurred background (the video's own verified media, else a shipped 3D loop, else a moving procedural one) under title, quote, stat, definition, list, table, timeline, chart and kinetic-text scenes. Off: today's pale backgrounds, byte for byte
+    # ---- R426 (docs/STYLE_ROW_R426.md): the Style row (auto | editorial | documentary | social) and its overlay vocabulary. None = the stage default (PLANS_VISUAL_STYLE_DEFAULT: "1" on QA, "0" in production). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set visual_style_on true`
+    "visual_style_on": (None, "bool", None, None),               # R426: the visual style of a no-upload video (glass panels under lists, lower thirds on pictures, chapter headers, kickers, title layouts) and `capabilities.visual_style.available`. Off: today's look, byte for byte
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
@@ -393,7 +395,7 @@ def clean_config(raw: Any) -> Dict[str, Any]:
                 logger.error("PLANS_CONFIG_INVALID %s (the default is used)", e)
     if out["require_device_proof"] is None:
         out["require_device_proof"] = os.environ.get("PLANS_REQUIRE_DEVICE_PROOF_DEFAULT", "1") != "0"   # unset: the strict answer
-    for knob, env in (("media_invariant_on", "PLANS_MEDIA_INVARIANT_DEFAULT"), ("text_backdrops_on", "PLANS_TEXT_BACKDROPS_DEFAULT")):   # R424: unset = the stage default; no variable at all = off (production, tests, scripts)
+    for knob, env in (("media_invariant_on", "PLANS_MEDIA_INVARIANT_DEFAULT"), ("text_backdrops_on", "PLANS_TEXT_BACKDROPS_DEFAULT"), ("visual_style_on", "PLANS_VISUAL_STYLE_DEFAULT")):   # R424, R426: unset = the stage default; no variable at all = off (production, tests, scripts)
         if out[knob] is None:
             out[knob] = os.environ.get(env, "0") == "1"
     return out

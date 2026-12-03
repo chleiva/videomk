@@ -240,6 +240,11 @@ def build_timeline(
         from . import backdrop_plan
 
         media_backdrops = backdrop_plan.assign(scenes, orig_plan, all_text=ai_knobs.on("text_backdrops_on"), loops=_dark_loops() if ai_knobs.on("text_backdrops_on") or invariant else None)
+    style_rec = None
+    if plan.get("visual_style") in ("editorial", "documentary", "social"):   # R426 (docs/STYLE_ROW_R426.md): the overlay vocabulary of the video's visual style (lower thirds, chapter headers, kickers, glass panels, title layouts), chosen here from what the planner wrote; the plan carries the style only where the knob `visual_style_on` was on when it was made
+        from . import style_plan
+
+        style_rec = style_plan.assign(scenes, orig_plan)
     dyn_grid = None
     if plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion"):   # R341 (dynamic motion style): the beat grid, and the cuts between silent scenes snapped onto it (video length unchanged)
         from . import dynamic_kit
@@ -292,7 +297,8 @@ def build_timeline(
         **({"background": bg} if bg else {}),
         **({"pace": {"lead": LEAD_S, "tail": TAIL_S}} if (LEAD_S, TAIL_S) != (LEAD, TAIL) else {}),   # only when the silences were shortened to keep the length (engine/length.py)
         **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
-        **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
+        **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),
+        **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
     }
 
 

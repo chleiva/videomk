@@ -21,7 +21,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
-from common import documents, edit_fields, motion_style, edit_split, prompt_limits, templates, template_suggest
+from common import documents, edit_fields, motion_style, style_choice, edit_split, prompt_limits, templates, template_suggest
 from common import auto_length, deletion, digest_client, entitlements, experimental, fanout, free_grants, i18n, library, media_state as MS, plans, price_floor, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -450,7 +450,7 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
 
     if tpl:   # R393: the price token binds to the template id and version, the touched names and the expanded settings; no credit change (the price is what the same settings priced before)
         fields_key = templates.join_key(fields_key, tpl["key"])
-    fields_key = templates.join_key(fields_key, documents.price_key(doc_resolved), motion_style.price_key(options))   # R341: motion_style dynamic binds the price token too (no credit change)   # R408: role, mode and pages of a reference document bind the price token (a changed role or mode is re-reviewed, `price_changed`)
+    fields_key = templates.join_key(fields_key, documents.price_key(doc_resolved), motion_style.price_key(options), style_choice.price_key(options))   # R426: a named visual style binds the price token too (no credit change)   # R341: motion_style dynamic binds the price token too (no credit change)   # R408: role, mode and pages of a reference document bind the price token (a changed role or mode is re-reviewed, `price_changed`)
 
     # the plan's limits, reported (never refused here): the same check Create runs, on a copy that has the right counts
     probe = {k: v for k, v in options.items() if k in ("target_minutes", "resolution")}

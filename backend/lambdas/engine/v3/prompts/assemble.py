@@ -79,6 +79,7 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("budget", snippets.photo_budget_snippet(minutes, max_images_per_minute, case)),
         ("today", snippets.today_snippet(today)),
         ("format", snippets.format_snippet(options, minutes, case)),
+        ("style", snippets.style_snippet(options, case, skill_ids)),   # R426: empty unless the Style knob is on (the prompt is then what it was)
         ("language", "" if poly_speakers else snippets.language_snippet(language)),
         ("voices", "" if (own_look and case.conversation) or poly_speakers else snippets.voices_snippet(language, region)),
         ("dialogue", snippets.dialogue_snippet(language) if wants_talk else ""),

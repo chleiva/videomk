@@ -11,7 +11,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 from common import ai_knobs, drawing_misses, exec_input, prompt_limits, prompt_tap, treatment_switch
 from common.secrets import get_secret_param
 
-from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, narration_language, pronounce, researcher, usermedia, voices, websearch
+from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, narration_language, pronounce, researcher, usermedia, visual_style, voices, websearch
 from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
@@ -690,6 +690,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 music_pick.apply_to_plan(plan, "dynamic", video_id, catalog, mood=plan.get("mood"), duration_s=float(minutes) * 60.0)
             except Exception:   # noqa: BLE001 - the music choice never fails a plan: the planner's own choice stays
                 logging.exception("DYNAMIC_MUSIC_PICK_FAILED")
+    vs = visual_style.for_request(event, minutes, plan.get("skills")) if plan.get("kind") != "recording" else ""   # R426: the visual style (the person's choice, or what auto means here); "" = knob off or a look that draws its own sheet: nothing is stored and the video is what it was
+    if vs:
+        plan["visual_style"] = vs
+        if event.get("reduced_motion") is True:
+            plan["reduced_motion"] = True   # reduced motion keeps the style and removes its motion (engine/overlays.py `calm`)
     plan["target_seconds"] = round(minutes * 60)   # the length asked and billed: the timeline never comes out shorter
     plan["frame"] = format_options.frame_dict(event.get("aspect"), event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer and every edit read it back
     plan["captions"] = bool(event.get("captions", True))   # the creator's choice: subtitles on (default) or off
