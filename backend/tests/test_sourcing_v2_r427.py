@@ -153,7 +153,8 @@ def test_the_relaxed_query_drops_the_size_filter_and_the_wide_filter_unless_the_
 
 
 @pytest.mark.parametrize("w,h,orient,ok", [
-    (3000, 2000, "landscape", True), (1400, 800, "landscape", True), (1399, 900, "landscape", False), (1500, 799, "landscape", False),
+    (3000, 2000, "landscape", True), (1400, 800, "landscape", True), (1399, 900, "landscape", False), (1500, 799, "landscape", False), (2000, 1590, "landscape", True), (2000, 1650, "landscape", False),   # 1.26 passes, 1.21 does not
+    
     (1200, 1800, "landscape", False),   # a portrait picture on a landscape video would be a thin slice
     (1200, 1800, "vertical", True), (2000, 2000, "vertical", True), (3000, 2000, "vertical", True), (900, 2400, "vertical", False), (790, 1500, "vertical", False),   # the short side must reach 800, the long side 1400
     (1500, 1500, "square", True), (3000, 1000, "square", False), (0, 0, "vertical", False),
@@ -167,7 +168,7 @@ def test_a_vertical_video_gets_its_portrait_pictures_first_and_no_vector_file_at
     out, _ = run_ov(rs, aspect="9:16")
     assert [c["id"] for c in out] == ["o2", "o4", "o1"]
     out, _ = run_ov(rs, aspect="16:9")
-    assert [c["id"] for c in out] == ["o1"]   # the old shape bar for a landscape video
+    assert [c["id"] for c in out] == ["o1"]   # a landscape video: width over height 1.25 or more
 
 
 def test_the_relaxed_candidate_carries_its_rights_record_and_the_legacy_one_does_not():
@@ -214,6 +215,9 @@ def world(monkeypatch):
             raise r
         return [dict(c) for c in r]
 
+    w.wiki = []
+    w.wiki_calls = []
+    monkeypatch.setattr(stock, "_wiki_group", lambda q, n, a, **kw: (w.wiki_calls.append((q, kw)), [dict(c) for c in w.wiki])[1])   # the Wikipedia route has its own tests (test_sourcing_wiki_r427.py): no network here
     monkeypatch.setattr(stock, "openverse_search", openverse)
     monkeypatch.setattr(stock, "unsplash_search", lambda q, key, fetch, **kw: (w.asked.append(("unsplash", q)), [dict(c) for c in w.unsplash])[1])
     monkeypatch.setattr(stock, "track_download", lambda *a, **k: True)

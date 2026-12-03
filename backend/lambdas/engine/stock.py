@@ -174,12 +174,12 @@ def frame_orientation(aspect: str) -> str:
 
 
 def relaxed_fits(w: int, h: int, orientation: str = "landscape") -> bool:
-    """The size and shape bar of a relaxed search. Long side at least 1400 and short side at least 800. A landscape video keeps the old shape bar (width over height at least 1.3: a portrait
-    picture would show as a thin slice); a vertical video takes portrait, square and landscape pictures (0.5 to 2.4); a square video 0.75 to 1.8."""
+    """The size and shape bar of a relaxed search. Long side at least 1400 and short side at least 800. A landscape video needs width over height of at least 1.25 (the old bar was 1.3; at 1.25 a 16:9 frame still shows 70 percent of the height; a
+    portrait picture would show as a thin slice); a vertical video takes portrait, square and landscape pictures (0.5 to 2.4); a square video 0.75 to 1.8."""
     if w <= 0 or h <= 0 or max(w, h) < RELAXED_MIN_LONG or min(w, h) < RELAXED_MIN_SHORT:
         return False
     r = w / h
-    return r >= 1.3 if orientation == "landscape" else (0.5 <= r <= 2.4 if orientation == "vertical" else 0.75 <= r <= 1.8)
+    return r >= 1.25 if orientation == "landscape" else (0.5 <= r <= 2.4 if orientation == "vertical" else 0.75 <= r <= 1.8)
 
 
 def licence_rank(lic: str) -> str:
@@ -536,8 +536,13 @@ POOL_CAP = 40                  # candidates kept for the editor's "choose anothe
 
 
 def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any]) -> List[Candidate]:
-    """Tier 1: pictures of the NAMED thing of the scene from Wikipedia and Wikimedia Commons (engine/wiki_media.py, slice S5). Never raises."""
-    return []
+    """Tier 1: pictures of the NAMED thing of the scene from Wikipedia and Wikimedia Commons (engine/wiki_media.py, slice S5), their licence read from the file's own metadata. Never raises."""
+    from . import wiki_media
+    try:
+        return wiki_media.candidates(query, alt, narration, aspect=aspect, big=big, allow_by_sa=ai_knobs.on("sourcing_allow_by_sa"), fetch=fetch)
+    except Exception:   # noqa: BLE001
+        logging.exception("wiki group failed for %r", query)
+        return []
 
 
 def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: str = "", fetch_json_fn: Callable[..., Any] = fetch_json, fetch_bytes_fn: Callable[..., bytes] = fetch_bytes,
