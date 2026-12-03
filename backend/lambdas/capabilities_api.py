@@ -9,7 +9,7 @@ import logging
 import os
 import time
 
-from common import ai_consent, consents, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, music_choice, motion_style, style_choice, edit_fields, templates, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
+from common import ai_consent, consents, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, music_choice, motion_style, style_choice, upload_optimise, edit_fields, templates, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -157,6 +157,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         body[look_choice.CAP_FLAG_LOOKS_WITH_MEDIA] = bool(body["looks"].get(look_choice.CAP_FLAG_LOOKS_WITH_MEDIA))   # also at the top level, where the Android client (R245) reads it
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_LOOK_PICKER_FAILED")
+    body.update(upload_optimise.capabilities(loc))   # R435: `upload_optimise` {available, default, options, tuning} for the Create settings row 'Upload quality' (docs/UPLOAD_OPTIMISE_R435.md)
     body.update(style_choice.capabilities(loc))   # R426: `visual_style` {auto|editorial|documentary|social, available} for the Create settings sheet (docs/STYLE_ROW_R426.md)
     body.update(motion_style.capabilities(loc))   # R341: `motion_style` {calm|dynamic, available} for the Create settings sheet (docs/DYNAMIC_MODE_TRENDS_R341.md)
     body.update(music_choice.capabilities(loc))   # R363: `music` {auto|off} and `voice` {chosen_for_you} for the Create settings sheet (docs/MUSIC_FLAG_R363.md)

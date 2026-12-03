@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from common import i18n, plans
+from common import i18n, plans, upload_optimise
 from common import library as lib
 from common import library_video as LV
 from common import vidup as V
@@ -305,6 +305,9 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
         if sha:
             row["hash"] = sha
         row.update(slot_place(user, body))   # R352
+        note = upload_optimise.clean_note(body) if transient else None   # R435: the phone says it sent a smaller COPY of a video attached to one Create (support field only; a kept library upload is never optimised, so the field is ignored there)
+        if note:
+            row["opt"] = note
         if when:
             row["taken"] = when
             tsrc, tz = _time_source(body)   # R296: where the phone's time came from and its zone, so a time the phone sent is never taken for a container's UTC one

@@ -244,6 +244,7 @@ KNOBS: Dict[str, tuple] = {
     # ---- R426 (docs/STYLE_ROW_R426.md): the Style row (auto | editorial | documentary | social) and its overlay vocabulary. None = the stage default (PLANS_VISUAL_STYLE_DEFAULT: "1" on QA, "0" in production). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set visual_style_on true`
     "visual_style_on": (None, "bool", None, None),               # R426: the visual style of a no-upload video (glass panels under lists, lower thirds on pictures, chapter headers, kickers, title layouts) and `capabilities.visual_style.available`. Off: today's look, byte for byte
     # ---- R427 (docs/SOURCING_V2_R427.md): more real, correctly licensed pictures for videos with no upload. sourcing_v2_on: None = the stage default (PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sourcing_v2_on true`
+    "upload_optimise_on": (None, "bool", None, None),            # R435 (docs/UPLOAD_OPTIMISE_R435.md): True: `capabilities.upload_optimise.available` and the apps may make a smaller copy of a video attached to ONE Create before sending it (My media uploads stay the original). None = the stage default (PLANS_UPLOAD_OPTIMISE_DEFAULT: "1" on QA, "0" in production until the lead flips it). Pure client behaviour: the engine, the quote and the price never read it. No deploy: `plans_admin.py config set upload_optimise_on true`
     "sourcing_v2_on": (None, "bool", None, None),                # R427 S4/S5: a picture is looked for in this order: our catalog, Wikipedia/Wikimedia Commons by the NAMED thing in the scene (machine-readable licence, author kept), Openverse with relaxed filters and 2-3 deterministic query variants, the other stock sources; the reviewer stays the gate. Off: today's search, byte for byte
     "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
 }
@@ -402,6 +403,8 @@ def clean_config(raw: Any) -> Dict[str, Any]:
     for knob, env in (("media_invariant_on", "PLANS_MEDIA_INVARIANT_DEFAULT"), ("text_backdrops_on", "PLANS_TEXT_BACKDROPS_DEFAULT"), ("maps_v2_on", "PLANS_MAPS_V2_DEFAULT"), ("visual_style_on", "PLANS_VISUAL_STYLE_DEFAULT")):   # (R425: maps_v2_on the same way)   # R424: unset = the stage default; no variable at all = off (production, tests, scripts)
         if out[knob] is None:
             out[knob] = os.environ.get(env, "0") == "1"
+    if out["upload_optimise_on"] is None:   # R435: the same, as a statement of its own (the stage default PLANS_UPLOAD_OPTIMISE_DEFAULT: "1" on QA, "0" in production)
+        out["upload_optimise_on"] = os.environ.get("PLANS_UPLOAD_OPTIMISE_DEFAULT", "0") == "1"
     if out["sourcing_v2_on"] is None:   # R427: the same, as a statement of its own (the stage default PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production)
         out["sourcing_v2_on"] = os.environ.get("PLANS_SOURCING_V2_DEFAULT", "0") == "1"
     return out

@@ -29,6 +29,7 @@ from common import documents   # R408: attached documents (role, mode, price, pl
 from common import ai_consent, exec_input, consents, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, price_floor, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, music_choice, motion_style, style_choice, edit_fields, templates, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
+from common import upload_optimise   # R435: the phone-side optimised copy of a video attached to one Create: support field only (common/upload_optimise.py)
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
 from common import first_video   # R196: the first-video experience (common/first_video.py); every hook below does nothing unless FIRST_VIDEO_POLICY=1
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta, video_media_id
@@ -435,7 +436,7 @@ def settle_edit_route(user_id: str, prompt: str, options: Dict[str, Any], pre: D
     return out
 
 
-def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer: bool = False) -> Optional[Dict[str, Any]]:
+def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer: bool = False, opt_notes: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
     """`library_media` may name videos of the person's own library as well as photos (docs/MEDIA_VIDEOS_2026-11-28.md). The videos leave `library_media` and join `video_assets` as the clip
     ids that carry them (the clip record is kept while the library holds the video), so everything after this (plan caps, copy, planner, cost carrier) is the clip path: nothing is
     uploaded or analysed again. An id that is not a library item of this person stays where it is (the photo step answers 'no longer in your library'). None, or the 400 response.
@@ -452,6 +453,8 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
     for m in vids:   # R251: a transient video (a phone video of any length attached to this Create) starts its N days again
         if found[m].get("transient"):
             library_video_raw.touch_use(user_id, m, found[m])
+        if opt_notes is not None and (n := upload_optimise.note_of(found[m])):   # R435: the phone sent a smaller copy of this one (support field `src_opt` of the video row; nothing else reads it)
+            opt_notes.append(n)
     if vidup.retired():   # R227: a library video in Create IS the clip path
         return clips_retired_response(user_id, loc, "sf_launcher.split_library_videos")
     if os.environ.get("VIDUP_BUCKET", "") == "":
@@ -998,7 +1001,8 @@ def handler(event: Dict[str, Any], context: Any):
         return clips_retired_response(user_id, loc, "sf_launcher.video_assets")
     pre_split = {k: list(options.get(k) or []) for k in ("media", "library_media", "video_assets")}   # R314: the attachments as the request names them (the route of a recording-led request is decided from these, with the quote's own function)
     lib_asked, lib_picks = list(options.get("library_media") or []), dict(options.get("library_media_opts") or {})   # R257: what the person chose from My media, kept for "Edit and send again" (the videos leave `library_media` below)
-    bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body))   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
+    opt_notes: List[Dict[str, Any]] = []   # R435: which attached phone videos were sent as a smaller copy (support only)
+    bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body), opt_notes=opt_notes)   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:
         plans.log_clip_refusal("sf_launcher.split_library_videos", _body_code(bad_lib), user=user_id, status=bad_lib.get("statusCode"))
         return bad_lib
@@ -1187,7 +1191,7 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **templates.row_fields(tpl), **({"documents_used": [{k: d[k] for k in ("id", "role", "mode", "pages", "words")} for d in doc_resolved]} if doc_resolved else {}), **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **upload_optimise.row_fields(opt_notes), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **templates.row_fields(tpl), **({"documents_used": [{k: d[k] for k in ("id", "role", "mode", "pages", "words")} for d in doc_resolved]} if doc_resolved else {}), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast
