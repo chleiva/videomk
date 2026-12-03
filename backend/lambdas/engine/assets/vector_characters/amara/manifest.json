@@ -101,7 +101,7 @@
    "file": "mouth_closed.svg",
    "w": 240,
    "h": 180,
-   "svg_bytes": 483,
+   "svg_bytes": 800,
    "pivot": [
     120.0,
     180.0
@@ -111,7 +111,7 @@
    "file": "mouth_half.svg",
    "w": 240,
    "h": 180,
-   "svg_bytes": 710,
+   "svg_bytes": 1151,
    "pivot": [
     120.0,
     180.0
@@ -121,7 +121,7 @@
    "file": "mouth_wide.svg",
    "w": 240,
    "h": 180,
-   "svg_bytes": 716,
+   "svg_bytes": 1153,
    "pivot": [
     120.0,
     180.0
