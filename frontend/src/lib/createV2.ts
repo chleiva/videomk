@@ -35,8 +35,16 @@ export const MUSIC_FIELD_ON = true;
 export const EDIT_FIELDS_ON = true;
 
 export type Music = "auto" | "off";
+/** R341: the motion style (typed `motion_style`; only "dynamic" is ever sent, and never while the person's device asks for reduced motion: then `reduced_motion: true` is sent instead). */
+export type MotionStyle = "calm" | "dynamic";
+export const reducedMotion = (): boolean => { try { return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+export function motionRequest(x: { motion?: MotionStyle }, o: { available: boolean; reduced?: boolean }): { motion_style?: "dynamic"; reduced_motion?: true } {
+  if (!o.available) return {};
+  if (o.reduced ?? reducedMotion()) return x.motion === "dynamic" ? { reduced_motion: true } : {};   // calm fallback: the server makes a calm video
+  return x.motion === "dynamic" ? { motion_style: "dynamic" } : {};
+}
 export type Cutout = "off" | "key" | "person";
-export interface SettingsExtra { music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean }
+export interface SettingsExtra { motion?: MotionStyle; music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean }
 export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false, polish: false, tighten: false, soften: false };
 
 /** R392: "Soften skin" (typed top-level `soften`, Experimental, free: no credits, no price change). Offered only when the video includes the person's own recording and the server lists it

@@ -167,7 +167,7 @@ export default function WatchPage() {
       const at = out.at ?? new Date().toISOString();
       setXref({ state: "refunded", credits: out.credits, at });
       setExpCaps((c) => ({ ...(c ?? { looks: [], notes: {} }), refund: { days: c?.refund?.days ?? 14, used: { at, credits: out.credits } } }));
-      toast.show(t("watch.xref_done", { n: out.credits }));
+      toast.show(out.message || t("watch.xref_done", { n: out.credits, names: rv?.kind === "offer" ? rv.names : "" }));   // R412: the server's own sentence names the real feature
       return;
     }
     if (out.kind === "used" || out.kind === "unavailable") setXref(undefined);   // it is not on offer any more: the row goes, the server's own sentence says why
@@ -281,7 +281,7 @@ export default function WatchPage() {
             {rv?.kind === "offer" && (
               <div className="info-refund" data-testid="xref-offer">
                 <p className="info-refund-title">{t("watch.xref_title")}</p>
-                <p className="muted">{t("watch.xref_body")}</p>
+                <p className="muted">{rv.body}</p>
                 <Button variant="tonal" small onClick={() => setXrefAsk("ask")}>{t("watch.xref_action")}</Button>
               </div>
             )}
@@ -295,7 +295,7 @@ export default function WatchPage() {
           </div>
         </Sheet>
       )}
-      {xrefAsk && rv?.kind === "offer" && <Dialog title={t("watch.xref_confirm_title", { n: rv.credits })} confirmLabel={t("watch.xref_confirm")} cancelLabel={t("watch.xref_keep")} busy={xrefAsk === "busy"} onConfirm={() => void takeRefund()} onCancel={() => { if (xrefAsk !== "busy") setXrefAsk(null); }}>{t("watch.xref_confirm_body")}</Dialog>}
+      {xrefAsk && rv?.kind === "offer" && <Dialog title={t("watch.xref_confirm_title", { n: rv.credits })} confirmLabel={t("watch.xref_confirm")} cancelLabel={t("watch.xref_keep")} busy={xrefAsk === "busy"} onConfirm={() => void takeRefund()} onCancel={() => { if (xrefAsk !== "busy") setXrefAsk(null); }}>{rv.confirmBody}</Dialog>}
       {stopping && <Dialog title={t("making.cancel_title")} confirmLabel={t("making.cancel_stop")} cancelLabel={t("making.cancel_keep")} danger busy={stopping === "busy"} onConfirm={() => void stop()} onCancel={() => { if (stopping !== "busy") setStopping(null); }}>{t("making.cancel_body")}</Dialog>}
       {sharing && <ShareSheet videoId={id} title={shown} fileUrl={url} linkAvailable={canLink} owner={info.editable !== false} saving={saving} onSave={save} onClose={() => setSharing(false)} />}
       {reporting && <ReportSheet videoId={id} onClose={() => { setReporting(false); setTimeout(() => moreRef.current?.focus(), 0); }} />}

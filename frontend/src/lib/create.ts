@@ -38,6 +38,7 @@ export interface Capabilities {
   dictation?: DictationCaps;   // Better dictation (Pro, Max): docs/BETTER_DICTATION_CLIENTS_2026-11-28.md
   video_recovery?: VideoRecoveryCaps;   // continue a failed video from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md); absent or not available: the old "Try again" only
   soften?: SoftenCaps;   // R392: "Soften skin" (Experimental, free, own recording only); absent: no switch
+  motion_style?: MotionStyleCaps;   // R341: the Dynamic motion style is offered (only where the server says `available`); absent: no row
   voice_polish?: VoicePolishCaps;   // R378: "Polish my voice" is offered (free, own recording only); absent: no switch
   video_upload?: VideoUploadCaps;   // the person's own clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md); absent: no "Add a video"
   quote?: boolean;                  // R248: POST .../videos/quote exists: the price, the time and the fit come from the server (absent: the local price)
@@ -296,6 +297,11 @@ export function parseVideoRecoveryCaps(raw: any): VideoRecoveryCaps | undefined 
   const n = Number(raw.max_resumes);
   return { available: true, max_resumes: Number.isFinite(n) && n > 0 ? Math.floor(n) : 3 };
 }
+/** R341: `capabilities.motion_style` ({param, available, options}): the settings row `Motion: Calm / Dynamic` is shown only when `available` is true. */
+export interface MotionStyleCaps { available: true }
+export function parseMotionStyleCaps(raw: any): MotionStyleCaps | undefined {
+  return raw && typeof raw === "object" && raw.available === true ? { available: true } : undefined;
+}
 /** R378: `capabilities.voice_polish` (free "Polish my voice": a typed `voice_polish` request field, only with the person's own recording). Shown only when the server says `available`; anything else: not offered. */
 export interface VoicePolishCaps { available: true; tighten?: { available: true } }   // R388: `tighten` (typed `voice_polish_tighten`): the second, sub-switch, only when the server lists it
 export function parseVoicePolishCaps(raw: any): VoicePolishCaps | undefined {
@@ -320,7 +326,7 @@ export function parseCapabilities(b: any): Capabilities | null {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, ...parsePromptCaps(b), deck: parseDeckCaps(b.deck), ...(parseDocCaps(b.documents) ? { documents: parseDocCaps(b.documents)! } : {}), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
+    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseMotionStyleCaps(b.motion_style) ? { motion_style: parseMotionStyleCaps(b.motion_style) } : {}), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
 
