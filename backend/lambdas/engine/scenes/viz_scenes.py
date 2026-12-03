@@ -101,6 +101,11 @@ def _edge_label(cv: Canvas, th: Theme, text: str, run_a: float, run_b: float, y_
 
 def draw_diagram(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> None:
     """The styled flow (scenes/flow_scenes.py): `style` and `accent` props, the default look when they are missing or unknown."""
+    if props.get("flow_v2"):   # R431 (docs/FLOW_V2_R431.md): set by engine/flow_plan.py only where the knob `flow_v2_on` was on; False = no variant fits its text, today's diagram below
+        from . import flow_v2
+
+        if flow_v2.draw(cv, props, lt, dur, th, ctx):
+            return
     from .flow_scenes import draw
 
     draw(cv, props, lt, dur, th, ctx)

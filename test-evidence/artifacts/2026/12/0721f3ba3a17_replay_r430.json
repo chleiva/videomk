@@ -1,0 +1,198 @@
+{
+ "before": {
+  "scenes": [
+   {
+    "type": "title",
+    "title": "Silk Road, Xi'an to Venice",
+    "backdrop": "photo",
+    "dur": 9.9
+   },
+   {
+    "type": "title",
+    "title": "Around 114 BCE",
+    "backdrop": "photo",
+    "dur": 10.2
+   },
+   {
+    "type": "title",
+    "title": "Northern Silk Road",
+    "backdrop": "photo",
+    "dur": 10.5
+   },
+   {
+    "type": "diagram",
+    "title": "Empires along the Silk Road",
+    "backdrop": "",
+    "dur": 9.1
+   },
+   {
+    "type": "image",
+    "title": "Dhow, Arabian Sea, Indian Ocean trade",
+    "backdrop": "",
+    "dur": 10.0
+   },
+   {
+    "type": "timeline",
+    "title": "The sea wins, the land road fades",
+    "backdrop": "photo",
+    "dur": 7.0
+   }
+  ],
+  "distinct_pictures": 1,
+  "photo_backdrops": 4,
+  "backdrop_kinds": {
+   "photo": 4,
+   "-": 2
+  },
+  "maps": 0,
+  "sharp_pictures": 1,
+  "text_cards": 5
+ },
+ "scene_checks": {
+  "timelines_merged": 0,
+  "timelines_retyped": 1,
+  "flows_to_route": 1,
+  "flows_kept": 0
+ },
+ "beat_types_after": [
+  "map",
+  "image",
+  "map",
+  "map",
+  "image",
+  "title"
+ ],
+ "maps_failed_after": [],
+ "after_dhow_exact": {
+  "scenes": [
+   {
+    "type": "map",
+    "title": "Silk Road, Xi'an to Venice",
+    "backdrop": "",
+    "dur": 9.9
+   },
+   {
+    "type": "title",
+    "title": "Around 114 BCE",
+    "backdrop": "gradient",
+    "dur": 10.2
+   },
+   {
+    "type": "map",
+    "title": "Northern Silk Road",
+    "backdrop": "",
+    "dur": 10.5
+   },
+   {
+    "type": "map",
+    "title": "Empires along the Silk Road",
+    "backdrop": "",
+    "dur": 9.1
+   },
+   {
+    "type": "image",
+    "title": "Dhow, Arabian Sea, Indian Ocean trade",
+    "backdrop": "",
+    "dur": 10.0
+   },
+   {
+    "type": "title",
+    "title": "The sea wins, the land road fades",
+    "backdrop": "gradient",
+    "dur": 7.0
+   }
+  ],
+  "distinct_pictures": 1,
+  "photo_backdrops": 0,
+  "backdrop_kinds": {
+   "-": 4,
+   "gradient": 2
+  },
+  "maps": 3,
+  "sharp_pictures": 1,
+  "text_cards": 2
+ },
+ "after_dhow_illustrative": {
+  "scenes": [
+   {
+    "type": "map",
+    "title": "Silk Road, Xi'an to Venice",
+    "backdrop": "",
+    "dur": 9.9
+   },
+   {
+    "type": "title",
+    "title": "Around 114 BCE",
+    "backdrop": "gradient",
+    "dur": 10.2
+   },
+   {
+    "type": "map",
+    "title": "Northern Silk Road",
+    "backdrop": "",
+    "dur": 10.5
+   },
+   {
+    "type": "map",
+    "title": "Empires along the Silk Road",
+    "backdrop": "",
+    "dur": 9.1
+   },
+   {
+    "type": "image",
+    "title": "Dhow, Arabian Sea, Indian Ocean trade",
+    "backdrop": "",
+    "dur": 10.0
+   },
+   {
+    "type": "title",
+    "title": "The sea wins, the land road fades",
+    "backdrop": "gradient",
+    "dur": 7.0
+   }
+  ],
+  "distinct_pictures": 1,
+  "photo_backdrops": 0,
+  "backdrop_kinds": {
+   "-": 4,
+   "gradient": 2
+  },
+  "maps": 3,
+  "sharp_pictures": 1,
+  "text_cards": 2
+ },
+ "queries": {
+  "cb46acc8": {
+   "before": [
+    "Han Great Wall Gansu desert",
+    "Han Great Wall Gansu"
+   ],
+   "after": [
+    "Han Great Wall Gansu desert",
+    "Han Great Wall Gansu",
+    "Great Wall"
+   ],
+   "wiki_broader": [
+    "Han Great Wall",
+    "Great Wall"
+   ]
+  },
+  "1250ba74": {
+   "before": [
+    "traditional Arab dhow Arabian Sea",
+    "Arab traditional dhow",
+    "Arab dhow"
+   ],
+   "after": [
+    "traditional Arab dhow Arabian Sea",
+    "Arab traditional dhow",
+    "Arab dhow"
+   ],
+   "wiki_broader": []
+  }
+ },
+ "expected_beats_60s": {
+  "before": 6,
+  "after": 9
+ }
+}

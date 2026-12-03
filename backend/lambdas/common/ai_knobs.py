@@ -34,9 +34,18 @@ R425 (docs/VISUAL_QUALITY_R423.md, slice S3) rides on the same road:
 R434 (docs/SKETCHBOARD_LAYOUT_R434.md) rides on the same road, read by the timeline step (engine/timeline.py), which writes `sketchboard_layout: "v3"` into the timeline of a sketchboard video:
     sketchboard_layout_v3_on       one stable, larger stage for sketchboard videos (characters of one size low on one baseline, a bigger board, front-facing shoes); off = today's layout
 
+R431 (docs/FLOW_V2_R431.md) rides on the same road, read by the timeline step (engine/flow_plan.py):
+    flow_v2_on                     flow scenes (the `diagram` scene) are drawn as a journey path, ribbon timeline, staircase, hub or loop, story cards or glass chips, chosen from the content, the frame and the style; off = today's diagram, byte for byte
+
 R427 (docs/SOURCING_V2_R427.md) rides on the same road, read by the beat step (engine/stock.py):
     sourcing_v2_on                 picture sourcing waterfall: Wikipedia/Commons by named entity, Openverse relaxed with query variants, then the other stock sources
     sourcing_allow_by_sa           also CC BY-SA pictures (OFF everywhere pending counsel; only read with sourcing_v2_on)
+
+R430 (docs/SILKROAD_FINDINGS_R430.md) adds no knob; it rides on the existing ones:
+    sourcing_v2_on                 also: the backdrop reuse policy (engine/backdrop_plan.py), the reviewer's place/period/photograph-over-diagram rules and second choices (engine/stock.py), the name ladder
+                                   (engine/query_rewrite.py, engine/wiki_media.py), 7 s beats and the density note of the visual-topic prompt (engine/plan.py, engine/v3/prompts/genres.py)
+    maps_v2_on                     also: the gazetteer of places of history and the tolerant pins of a v2 map (engine/scenes/elements/_resolve.py, maps.py)
+    media_invariant_on             also: the timeline and flow checks of a finished plan (engine/scene_checks_r430.py)
 """
 import threading
 from typing import Any, Dict, Optional
@@ -45,6 +54,7 @@ BOOL = ("ai_repair_as_new_request", "ai_thinking_off", "ai_thinking_off_photo_sh
         "ai_schema_prose_off", "ai_s1_cache_staged_only", "ai_skip_encyclopedia_personal", "ai_describe_schema", "board_scenes_in_any_video", "media_invariant_on", "text_backdrops_on", "maps_v2_on", "visual_style_on")
 BOOL += ("sourcing_v2_on", "sourcing_allow_by_sa")   # R427 (a separate statement: no overlap with the other slices' lines)
 BOOL += ("sketchboard_layout_v3_on",)   # R434 (a separate statement)
+BOOL += ("flow_v2_on",)   # R431 (a separate statement)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),
