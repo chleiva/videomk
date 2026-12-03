@@ -144,10 +144,34 @@ MARINE = {
 }
 
 
+# R430 (maps v2 only, like MARINE): places of history that Natural Earth has no populated place for, under the names a history or geography script uses: old city names and spellings with an
+# apostrophe ("Xi'an" is "Xian" in the data), caravan cities, landscapes and the lands and empires of the Silk Road (an empire is pinned on its capital). The owner's Silk Road video lost both of its maps
+# because "Xi'an" was unknown offline and ambiguous on Wikidata, "Hexi Corridor" was ambiguous too. name -> (lon_min, lat_min, lon_max, lat_max, pin_lon, pin_lat)
+HISTORIC = {
+    "xi an": (107.5, 33.7, 110.0, 35.0, 108.94, 34.27), "chang an": (107.5, 33.7, 110.0, 35.0, 108.94, 34.27), "xian": (107.5, 33.7, 110.0, 35.0, 108.94, 34.27),
+    "constantinople": (28.0, 40.6, 29.8, 41.4, 28.98, 41.01), "byzantium": (28.0, 40.6, 29.8, 41.4, 28.98, 41.01), "merv": (61.5, 37.2, 62.9, 38.1, 62.19, 37.66),
+    "palmyra": (37.8, 34.2, 38.8, 34.9, 38.27, 34.55), "ctesiphon": (44.0, 32.8, 45.2, 33.4, 44.58, 33.09), "antioch": (35.8, 35.9, 36.5, 36.5, 36.16, 36.2),
+    "balkh": (66.4, 36.5, 67.4, 37.0, 66.9, 36.76), "khotan": (79.3, 36.7, 80.6, 37.5, 79.92, 37.11), "hotan": (79.3, 36.7, 80.6, 37.5, 79.92, 37.11), "loulan": (89.2, 40.2, 90.6, 40.9, 89.9, 40.5),
+    "turfan": (88.5, 42.5, 89.9, 43.3, 89.19, 42.95), "tashkurgan": (74.5, 37.4, 75.6, 38.0, 75.23, 37.77), "herat": (61.7, 34.1, 62.6, 34.6, 62.2, 34.35),
+    "hexi corridor": (93.0, 36.5, 104.5, 41.0, 100.45, 38.93), "gansu corridor": (93.0, 36.5, 104.5, 41.0, 100.45, 38.93), "taklamakan desert": (77.0, 36.5, 90.0, 41.8, 83.5, 39.0),
+    "taklamakan": (77.0, 36.5, 90.0, 41.8, 83.5, 39.0), "takla makan desert": (77.0, 36.5, 90.0, 41.8, 83.5, 39.0), "gobi desert": (96.0, 38.0, 118.0, 46.0, 105.0, 42.5),
+    "pamir mountains": (70.0, 36.5, 76.0, 40.0, 73.0, 38.3), "the pamirs": (70.0, 36.5, 76.0, 40.0, 73.0, 38.3), "pamirs": (70.0, 36.5, 76.0, 40.0, 73.0, 38.3),
+    "tian shan": (70.0, 39.0, 95.0, 44.5, 80.0, 42.0), "hindu kush": (66.0, 34.0, 73.0, 37.0, 70.0, 35.5), "karakoram": (74.0, 34.5, 80.0, 37.5, 76.5, 35.9),
+    "bactria": (62.0, 35.0, 70.0, 39.0, 66.9, 36.76), "sogdia": (63.0, 38.5, 70.0, 40.6, 66.96, 39.65), "sogdiana": (63.0, 38.5, 70.0, 40.6, 66.96, 39.65),
+    "gandhara": (70.5, 33.0, 73.5, 35.0, 71.57, 34.0), "khorasan": (56.0, 33.0, 64.0, 38.0, 59.6, 36.3), "mesopotamia": (38.0, 29.5, 49.0, 37.5, 44.4, 33.3),
+    "anatolia": (26.0, 36.0, 45.0, 41.5, 33.0, 39.0), "the levant": (34.0, 29.5, 42.0, 37.5, 36.3, 33.5), "levant": (34.0, 29.5, 42.0, 37.5, 36.3, 33.5),
+    "han": (107.5, 33.7, 110.0, 35.0, 108.94, 34.27), "han dynasty": (107.5, 33.7, 110.0, 35.0, 108.94, 34.27), "han empire": (107.5, 33.7, 110.0, 35.0, 108.94, 34.27),
+    "kushan": (69.0, 33.0, 73.0, 36.0, 71.57, 34.0), "kushan empire": (69.0, 33.0, 73.0, 36.0, 71.57, 34.0), "parthia": (44.0, 32.8, 45.2, 33.4, 44.58, 33.09),
+    "parthian empire": (44.0, 32.8, 45.2, 33.4, 44.58, 33.09), "roman empire": (11.9, 41.6, 13.0, 42.2, 12.5, 41.9), "rome s eastern provinces": (35.8, 35.9, 36.5, 36.5, 36.16, 36.2),
+    "eastern roman provinces": (35.8, 35.9, 36.5, 36.5, 36.16, 36.2), "byzantine empire": (28.0, 40.6, 29.8, 41.4, 28.98, 41.01), "mongol empire": (102.0, 46.5, 106.0, 48.5, 103.5, 47.0),
+    "maritime silk road": (68.0, 5.0, 120.0, 25.0, 88.0, 12.0),
+}
+
+
 def resolve_marine(name: str, role: str = "any") -> Entity:
-    """A strait, canal, channel or sea of the small offline gazetteer above: role "any" -> a frame (the camera box) that also carries its pin, role "point" -> the pin. Raises NotFound."""
+    """A strait, canal, channel or sea of the small offline gazetteer above (and, from R430, a place of history of `HISTORIC`): role "any" -> a frame (the camera box) that also carries its pin, role "point" -> the pin. Raises NotFound."""
     raw = str(name or "").strip()
-    row = MARINE.get(fold(raw.split(",")[0]))
+    row = MARINE.get(fold(raw.split(",")[0])) or HISTORIC.get(fold(raw.split(",")[0]))
     if row is None or role == "shape":
         raise NotFound(raw)
     if role == "point":

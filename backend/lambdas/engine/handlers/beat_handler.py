@@ -205,6 +205,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
         key = f"{pfx}assets/img_{beat['id']}_{hashlib.sha1(result['jpeg']).hexdigest()[:8]}.jpg"
         awsio.put_bytes(key, result["jpeg"], "image/jpeg")
         out.update({"asset": key, "credit": result["credit"], "ledger": result["entry"], "chosen": result["chosen"]})
+        if result.get("pic_kind"):   # R430: the reviewer's second choice (an illustration, a diagram, a map, a drawing): marked, so it is shown once and never reused as a backdrop
+            out["pic_kind"] = result["pic_kind"]
     else:
         out["no_photo"] = True  # nothing suitable: the timeline degrades this scene to a title card; the editor can still offer candidates
     return out

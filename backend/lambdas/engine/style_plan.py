@@ -144,6 +144,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
             start = float(sc.get("start") or 0.0)
             if lab and dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"]):
                 ov["lt"] = {"v": pre["lower_third"], "a": lab, **({"b": second_line(props)} if second_line(props) else {}), "t0": 0.7}
+                if props.get("pic_kind") == "illustrative" and lang == "en" and "b" not in ov["lt"]:   # R430: a picture that only illustrates the kind of thing (not the place or period) says so
+                    ov["lt"]["b"] = "Illustrative image"
                 stats["lt"] += 1
                 last_lt = start
         if pending and i > 0 and typ in HEADER_TYPES and dur >= MIN_CH_S and "title" not in ov and "panel" not in ov and not own:

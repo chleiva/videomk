@@ -30,8 +30,13 @@ def applies(plan: Dict[str, Any]) -> bool:
     return media_contract.real_look(plan) and sketch_style_of_plan(plan) == "paper" and plan.get("kind") != "recording"
 
 
+NO_BACKDROP_KINDS = ("diagram", "map", "drawing", "illustrative")   # R430: a picture the reviewer called a diagram, a map or a drawing, or only an illustration of the subject (wrong place or era), is shown once and never reused as a blurred backdrop
+
+
 def _photo_of(sc: Dict[str, Any]) -> Optional[str]:
     t, p = sc.get("type"), sc.get("props") or {}
+    if p.get("pic_kind") in NO_BACKDROP_KINDS:
+        return None
     if t in ("image", "photo_frame") and p.get("asset"):
         return str(p["asset"])
     if t in ("gallery", "photo_collage") and p.get("assets"):
@@ -66,33 +71,79 @@ def _nearest(i: int, pool: Dict[int, str], chapters: List[int], used_chapter_onl
     return best
 
 
-def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool, loops: Optional[Sequence[Any]] = None) -> Dict[str, Any]:
-    """Write `props.backdrop` on every scene that needs one; -> {"assigned": n, "tiers": {kind: n}}. Scenes are changed in place (their props dict is replaced, never mutated in place)."""
+MAX_USES = 2          # R430: one picture backs at most this many scenes of a video (1 when the video has fewer than 3 pictures of its own: with one picture it would be every backdrop, a blur and unblur of the same photo)
+SHARP_GAP = 2         # R430: a picture is not blurred under a scene next to the scene that shows it sharp (and never right after its own previous use)
+
+
+def _sharp_scenes(scenes: Sequence[Dict[str, Any]]) -> Dict[str, List[int]]:
+    """asset -> the scenes that show it as a picture (even one marked as no-backdrop: it is still on screen there)."""
+    out: Dict[str, List[int]] = {}
+    for i, sc in enumerate(scenes):
+        t, p = sc.get("type"), sc.get("props") or {}
+        if t in ("image", "photo_frame", "clip") and p.get("asset"):
+            out.setdefault(str(p["asset"]), []).append(i)
+        elif t in ("gallery", "photo_collage"):
+            for a in p.get("assets") or []:
+                if a:
+                    out.setdefault(str(a), []).append(i)
+    return out
+
+
+def _palette_of(plan: Dict[str, Any]) -> Optional[str]:
+    """The palette the director gave the video's own background (ocean, forest, ...), when the procedural background knows it: a fallback backdrop then keeps to the topic's colour."""
+    try:
+        from .bg_animated import PALETTES
+
+        pal = str((plan.get("background") or {}).get("palette") or "").lower()
+        return pal if pal in PALETTES else None
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool, loops: Optional[Sequence[Any]] = None, spread: bool = False) -> Dict[str, Any]:
+    """Write `props.backdrop` on every scene that needs one; -> {"assigned": n, "tiers": {kind: n}}. Scenes are changed in place (their props dict is replaced, never mutated in place).
+    With `spread` (the knob `sourcing_v2_on`, passed by engine/timeline.py) the REUSE POLICY of R430 applies (docs/SILKROAD_FINDINGS_R430.md): a picture backs at most MAX_USES scenes (1 when the video has under 3
+    pictures), never two scenes in a row, never a scene next to the one that shows it sharp, and never when it is a diagram, a map or an illustration; when no spare picture is left the shipped
+    loop or the procedural background (in the palette of the video's own background) is used. Without it: the nearest picture, as before."""
     tiers: Dict[str, int] = {}
     if not applies(plan):
         return {"assigned": 0, "tiers": tiers}
+    policy = bool(spread)
     photos = {i: a for i, sc in enumerate(scenes) if (a := _photo_of(sc))}
     clips = {i: a for i, sc in enumerate(scenes) if (a := _clip_of(sc))}
     chapters = _chapters(scenes, plan)
     mood = str(plan.get("mood") or "calm")
+    pal = _palette_of(plan) if policy else None
     loop = None
     if loops:
         from . import bg_loops
 
-        loop = bg_loops.pick(list(loops), mood=mood, palette=None, mode="dark")
+        loop = bg_loops.pick(list(loops), mood=mood, palette=pal, mode="dark")
+    sharp = _sharp_scenes(scenes) if policy else {}
+    cap = MAX_USES if len(set(photos.values()) | set(clips.values())) >= 3 else 1
+    uses: Dict[str, int] = {}
+    prev_asset: Optional[str] = None     # the picture behind the previous scene that got a backdrop (and the scene index it was at)
+    prev_i = -10
     total = 0
     side = -1   # flipped before each use: the first backdrop drifts one way (+1), the next the other
+
+    def spare(pool: Dict[int, str], i: int) -> Optional[int]:
+        if not policy:
+            return _nearest(i, pool, chapters)
+        ok = {j: a for j, a in pool.items() if uses.get(a, 0) < cap and not (a == prev_asset and i - prev_i <= 1) and all(abs(i - k) >= SHARP_GAP for k in sharp.get(a, [j]))}
+        return _nearest(i, ok, chapters)
+
     for i, sc in enumerate(scenes):
         props = sc.get("props") or {}
         auto = props.get("backdrop") == {"kind": "auto"}
         if not auto and not (all_text and sc.get("type") in TEXT_TYPES and not props.get("backdrop")):
             continue
         side = -side
-        j = _nearest(i, photos, chapters)
+        j = spare(photos, i)
         if j is not None:
             bd: Dict[str, Any] = {"kind": "photo", "asset": photos[j], "x": side}
         else:
-            j = _nearest(i, clips, chapters)
+            j = spare(clips, i)
             if j is not None:
                 bd = {"kind": "clip", "asset": clips[j], "x": side}
             else:
@@ -101,7 +152,10 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
                     bd = {"kind": "loop", "id": loop.id, "t0": round(t0 % max(1.0, float(loop.seconds)), 2)}
                 else:
                     seed = zlib.crc32(str(sc.get("id", "")).encode()) % 9973
-                    bd = {"kind": "gradient", "style": MOOD_STYLE.get(mood, "aurora"), "seed": seed, "t0": round(t0 % 12.0, 2)}
+                    bd = {"kind": "gradient", "style": MOOD_STYLE.get(mood, "aurora"), "seed": seed, "t0": round(t0 % 12.0, 2), **({"palette": pal} if pal else {})}
+        if bd["kind"] in ("photo", "clip"):
+            uses[bd["asset"]] = uses.get(bd["asset"], 0) + 1
+            prev_asset, prev_i = bd["asset"], i
         sc["props"] = {**props, "backdrop": bd}
         tiers[bd["kind"]] = tiers.get(bd["kind"], 0) + 1
         total += 1

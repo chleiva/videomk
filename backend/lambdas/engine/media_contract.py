@@ -265,6 +265,10 @@ def stats(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]], *, extra: Optio
     lost = [p for p in pics if not p["found"]]
     out: Dict[str, Any] = {"v": 1, "beats": len(plan.get("beats") or []), "planned": len(pics), "found": len(pics) - len(lost), "lost": len(lost), "retyped": 0, "merged": 0, "backdropped": 0,
                            "text_backdrops": 0, "lost_ids": [p["id"] for p in lost][:MAX_LOST_IDS], **_search_totals(plan)}
+    failed = [beat_id(b, i) for i, (b, inf) in enumerate(zip(plan.get("beats") or [], infos)) if inf.get("element_failed") and has_media(b, inf) is None]
+    if failed:   # R430: scenes of an element (a map, a chart, ...) whose prepare step failed and that fell back to a title card: the owner's Silk Road video lost both of its maps and `lost` said 1
+        out["elements_failed"] = len(failed)
+        out["elements_failed_ids"] = failed[:MAX_LOST_IDS]
     if extra:
         out.update(extra)
     return out
