@@ -247,6 +247,7 @@ def test_d2_a_group_portrait_is_looked_at_last():
     cands = [{"alt": "Apollo 11 Crew"}, {"alt": "Neil Armstrong with Jack Reeder"}, {"alt": "The Apollo 11 Prime Crew - GPN-2000-001164"}, {"alt": "PATRICK AFB, Fla."}]
     first, last = q64.split_group(cands, own)
     assert [c["alt"] for c in first] == ["Neil Armstrong with Jack Reeder", "PATRICK AFB, Fla."] and [c["alt"] for c in last] == ["Apollo 11 Crew", "The Apollo 11 Prime Crew - GPN-2000-001164"]
+    assert q64.split_group(cands, []) == (cands, []) and q64.split_group(cands, ["The Beatles band"]) == (cands, [])   # a shot that names nobody, or asks for the group itself: nothing waits
 
 
 def _crew_lover(first):

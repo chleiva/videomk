@@ -228,7 +228,9 @@ def group_picture(text: Any, own: Sequence[str] = ()) -> bool:
 
 
 def split_group(cands: Sequence[Dict[str, Any]], own: Sequence[str]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """(the candidates a shot about one person looks at first, the group pictures it looks at last)."""
+    """(the candidates a shot about one person looks at first, the group pictures it looks at last). A shot that names nobody, or that asks for the group itself ("Apollo 11 crew portrait"), keeps its order."""
+    if not own or any(set(qr.norm(t).split()) & _GROUP for t in own):
+        return list(cands), []
     groups = [c for c in cands if group_picture(f"{c.get('alt') or ''}", own)]
     return [c for c in cands if c not in groups], groups
 
