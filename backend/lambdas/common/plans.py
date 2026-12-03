@@ -252,6 +252,8 @@ KNOBS: Dict[str, tuple] = {
     # ---- R431 (docs/FLOW_V2_R431.md): flow scenes (diagram) as a journey, ribbon, staircase, hub or loop, story cards or glass chips. None = the stage default (PLANS_FLOW_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set flow_v2_on true`
     "flow_v2_on": (None, "bool", None, None),                    # R431: the `diagram` scene is laid out by engine/scenes/flow_v2.py (variant chosen from the content, the frame and the style by engine/flow_plan.py). Off: today's diagram, byte for byte
     "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
+    # ---- R428 (docs/SFX_LIBRARY_R428.md): the sound-effects library. OFF on QA and in production until the owner has listened to a sample. Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sfx_library_on true`
+    "sfx_library_on": (False, "bool", None, None),               # R428: True: a video gets a few clean library effects (a soft impact or transition at a chapter start; with the Social style also a tick, a shutter, a pin, a marker stroke, typing) at most one per 12 s, never in the first 2 s, never in loud speech, 8 dB under the speech level and ducked 12 dB under narration; Editorial style, reduced motion and "effects off" are silence. Off: the sound of today, byte for byte
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

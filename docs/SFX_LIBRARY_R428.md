@@ -1,0 +1,129 @@
+# R428: the sound-effects library (slice S6 of R423)
+
+Owner, 3 Dec 2026: a general-purpose library of real-sounding effects, searchable by text, generated once offline, USD 5 cap on EC2, and above all **"I really want to avoid noise. Nothing weird."** Related: `docs/VISUAL_QUALITY_R423.md` section 6, `docs/MUSIC.md` ("Backlog: sound effects that make sense"), memory note `sound-effects-need-meaning` (bells were removed on 25 Nov and stay removed).
+
+## 0. The short answer
+
+1. **Built, OFF.** A library of **1,441 clips in 302 sound concepts (26 groups)**, 3.3 MB of mono opus (7.6 MB with manifest and search index), shipped in `engine/assets/sfx/`, a text search over it (`sfx_library.search`), a very restrained placement and mixing path wired into the audio step behind the knob `sfx_library_on` (OFF on QA and prod), and a listening page for the owner. Nothing plays until the knob is switched on and the owner has listened.
+2. **Restraint is the headline** (section 1): Editorial style = silence, Documentary = a soft impact or whoosh at a chapter start only, Social = a sparse set; at most one effect per 12 s, never in the first 2 s, never in loud speech, 8 dB under the speech level and ducked 12 dB under narration; reduced motion or "effects off" = silence; knob off = byte-identical mix.
+3. **Quality gate** (section 4): of 12,480 generated candidates only **11.5 %** entered the library (harsh, rough, tonal, glitchy, cut-off, long and unrecognised clips were dropped; 218 of 520 concepts ended with no clean clip and have none). Smaller and clean on purpose; the owner's target of 1,500 to 2,000 is not reached (1,441), by choice.
+4. **Cost**: about USD 0.95 in total (EC2 about USD 0.89, S3 download about USD 0.04, Cohere embeddings about USD 0.01), under the USD 5 cap. Generation itself costs USD 0.03 per 1,000 candidates on the GPU instance.
+5. **Owner actions before switching on**: listen to the review page; register with Stability and add "Powered by Stability AI" (section 6).
+
+## 1. Restraint is the design (code and numbers)
+
+The library is large so the RIGHT sound can be found for a concept. It is not a licence to play more sound. Everything is built so that the default is silence.
+
+| Rule | Where it is enforced |
+|---|---|
+| **OFF by default**: knob `sfx_library_on` is off on QA and prod until the owner has listened to a sample (the review page, section 7) | `common/plans.py` KNOBS (`False`, no stage default), `common/ai_knobs.py`, test `test_knob_is_off_everywhere_by_default` |
+| **Editorial / formal style: no effects at all.** Documentary: only a soft impact or whoosh at a chapter start. Social: the full SPARSE set. Reduced motion or an "effects off" request: silence, always | `sfx_library.sfx_policy(style, reduced_motion, effects_off)`, a pure function; the style agent's row is read only through it |
+| **At most one effect per 12 s** of video, **never in the first 2 s** (nor the last 1.5 s), **never two within 3 s**, never in the louder speech (moves up to 0.8 s to a quiet spot, else it is dropped, never forced) | `sfx_library.place` |
+| **Quiet**: every clip is stored at -24 LUFS (K-weighted, whole clip) and played 8 dB under the speech level (about -26 to -22 LUFS short-term in the finished mix), peak never above -6 dBFS before the mix, and **ducked a further 12 dB** wherever anyone is speaking (30 ms attack, 250 ms release) | `sfx_library.render_track` |
+| **No beds, no loops, no ambience** unless a plan marks a scene as ambient and it is under -30 LUFS (not built: there is no ambient marker in the plan today, the policy fields `ambience` and `loops` are `False`) | `sfx_policy` |
+| **Events only**: an effect belongs to something visible (chapter title, counter, map pin, photo, sketch, list item, typing, a cut). No sprinkling on the beat, no effect chosen by the director's mood | `SCENE_EVENTS`, `EVENT_CONCEPTS` |
+| **A clip enters the library only if it is clean, unambiguous and pleasant**; when in doubt it is dropped; a concept may end with no clip at all | section 4 |
+| With the knob **on** and a silent policy the video gets no effects input at all (not even the old per-scene whooshes); with the knob **off** the mix is byte for byte today's | `pipeline.make_audio`, tests `test_mix_is_byte_identical_with_the_knob_off`, `test_with_the_knob_on_but_silent_policy_the_mix_gets_no_effects_input` |
+
+With the knob on, the library track REPLACES the six synthesised effects (`audio.py` `sfx_whoosh` ...) for that video; those functions and the planner's `sfx` field are untouched and still drive a video with the knob off.
+
+## 2. What we mined to build the taxonomy (no online list was downloaded)
+
+* **Our own plans, read only, free**: the 121 saved QA plans of the R423 audit (`scratchpad/visual_quality_r423/plans`, planner v3 and recording/whiteboard/cartoon plans; no new call, no new video). Scene types by count: presenter 631, clip 328, whiteboard 196, photo_collage 174, image 103, gallery 71, slide 56, bullets 54, stat 51, kinetic_text 36, diagram 24, definition 21, map 20, photo_frame 19, title 16, timeline 16, quote 14, versus 14, icons 14, chart 11, steps 9, checklist 6, counter 5. The on-screen EVENTS that can honestly carry a sound are therefore: a chapter or title card, a counter or stat landing, a map pin, a photograph, a sketch or board stroke, a list item, typed code, a cut. Those are the eight event kinds of `sfx_library.EVENT_PRIORITY`. The topics (28 content skills in `engine/skills/*.md`: travel, history, science, kids, finance, tutorial, news, product, biography ...) and the narration words of the plans (water, rain, village, train, valley, snow, forest, market, family, dog, door, light ...) gave the content groups (nature, transport, household, kitchen, animals, people, money, travel, tools, science).
+* **General sound-design knowledge**: interface and transitions, impacts, risers, paper and stationery, drawing and writing, household, kitchen, tools, office and tech, vehicles, nature and weather, animals, crowds, sport, money, communication, emotion beats (tension, relief, reveal), time and counting, camera, laboratory, travel. Music-ish stingers are NOT in the taxonomy: they are tonal and the owner removed them on 25 Nov.
+* The result is `backend/scripts/sfx_r428/taxonomy.py`: **520 concepts in 26 groups** (242 `core` concepts in 11 groups that the sparse policy may place on an event, 278 `content` concepts in 15 groups that exist to match what a narration is about and are played only when a scene is marked for them, never by default). Every concept has a name, a source description, the on-screen event it stands for, an intensity (soft, medium, firm), mood tags, and a duration class (0.2 to 3 s). 3 prompt wordings per concept (a plain description, a sound designer's brief with the group's production clause, an isolated one-shot request).
+* Restraint at the source: every prompt names what the sound is NOT (no pitch, no ring, no beep, no bell, no chime, no boom, not cartoonish); there is no sci-fi, glitch, scary, comic or tonal concept; ambience beds were not generated.
+
+## 3. How the candidates were made (offline, once, never per video)
+
+* **Model**: `stabilityai/stable-audio-3-small-sfx` (433M parameters, 44.1 kHz, 8 sampling steps), Stability AI Community Licence. The owner accepted it on Hugging Face; the READ token stayed on the Mac (`~/.cache/huggingface/token`) and was used only to download the model (3.5 GB). **No token was sent to AWS**: the model files were copied to a private S3 prefix of the QA bucket (`lab/avatars/sfx_r428/model/`, role limited to that prefix) and the instance read them from there, offline. The S3 prefix is emptied at the end.
+* **Instance** (ad hoc with the CLI, `backend/scripts/sfx_r428/run_ec2.py`, no CDK, no new IAM: the existing role `videomk-gpu-lab-instance` with SSM and S3 limited to `lab/avatars/`): eu-west-1, account QA, one on-demand `g4dn.xlarge` (T4 GPU; the G spot quota is 0 on this account), Ubuntu 22.04 deep-learning image, instance-initiated-shutdown-behaviour = terminate, `shutdown -h +120` as the first line of the boot script plus a second independent timer, tag `expires`, no key pair, default security group (no inbound rule), IMDSv2 required, root volume deleted on termination, explicit termination and a sweep of every region at the end. Worst case at the hard stop (120 min): USD 1.20.
+* **Benchmark** (before sizing the run): CPU `c7i.2xlarge` (8 vCPU): 2.9 s a clip, batch of 8 about 2.35 s a clip: about 1,400 clips an hour = USD 0.27 per 1,000 clips. GPU `g4dn.xlarge` (on demand USD 0.587/h): 0.47 s a clip alone, 0.11 s a clip in a batch of 8 for the model alone; in the real job, with CLAP scoring and writing the files, 0.20 s a clip (about 18,000 candidates an hour = **USD 0.03 per 1,000 candidates**, 8 times cheaper per clip than CPU). The run therefore used the GPU.
+* **Candidates**: 520 concepts x 3 wordings x 8 seeds = **12,480 candidates**. The seed of a clip is the batch seed of its wording (`100000 + concept index * 100 + wording * 10`); its place in the batch (`batch_index`) and `batch_size` are in the manifest, so any clip can be regenerated exactly by repeating the batch.
+* **Prompt-to-audio check**: LAION-CLAP `laion/clap-htsat-unfused` (licence **Apache-2.0**, checked on its card) embedded every candidate (audio) and every concept's description ("the sound of ...") on the instance. The recognisability score of a clip is the rank of ITS OWN concept among all 520 concepts by cosine similarity. This is a proxy, not an ear.
+
+## 4. The quality filter (what got in, what did not)
+
+`backend/scripts/sfx_r428/measure.py` measures every candidate with numpy and scipy only (no model): peak, clipping, K-weighted loudness, head and tail level, brightness (spectral centroid), energy above 5 and 10 kHz, Zwicker-style sharpness, spectral flatness and peakiness (tonality), amplitude-modulation roughness (40 to 150 Hz), dropouts inside held sounds. `select_clips.py` applies the gates in this order, a clip being counted at the FIRST gate it fails (caps in `CAPS`, set from the measured distributions of a 3,400-clip sample, then frozen):
+
+| Gate | Candidates dropped |
+|---|---|
+| unrecognised (LAION-CLAP: own concept not among the 30 closest of 520 and fewer than 3 of the 5 closest concepts of its own group, or in the lowest 15 % of its group) | 3,955 |
+| harsh or shrill (sharpness, share of energy above 10 kHz and 5 kHz over the cap of its group) | 2,778 |
+| rough (buzz, rattle, distortion proxy) | 1,085 |
+| cut-off or noisy end (last 40 ms not 18 dB under the loudest) | 489 |
+| tonal (a persistent narrow peak above 250 Hz in a clip of 0.35 s or more: a bell, a beep, a tone) | 483 |
+| glitch (a hole inside a held sound) | 289 |
+| held sound much shorter than its concept / one-shot far longer than its concept / empty | 114 / 25 / 3 |
+| **passed the gates** | 3,259 |
+| near-duplicates dropped (CLAP embedding closer than 0.96 inside a concept, 0.975 across concepts) and the cap of 6 per concept | 1,818 |
+| **in the library** | **1,441 clips, 302 of 520 concepts** |
+
+* Per group (clips / concepts that have at least one): interface 54 / 12 of 25, whooshes 136 / 25 of 29, impacts 138 / 25 of 29, risers 22 / 5 of 12, paper 123 / 24 of 31, drawing 86 / 19 of 28, pops 85 / 17 of 20, counting 9 / 4 of 18, camera 40 / 11 of 14, typing 56 / 13 of 24, completion 12 / 2 of 12 (the soft-completion family mostly failed the filter: it was the riskiest category, since it sits next to the bells the owner removed; only a safe-door close and a book tap survived and no event uses them), household 78 / 16 of 29, kitchen 104 / 20 of 32, tools 74 / 14 of 22, vehicles 29 / 6 of 21, nature 59 / 17 of 36, animals 50 / 10 of 15, people 36 / 8 of 15, sport 50 / 13 of 15, money 20 / 4 of 13, messages 37 / 7 of 14, digital 26 / 6 of 20, emotion 34 / 6 of 12, percussive 49 / 9 of 10, lab 19 / 6 of 12, luggage 15 / 3 of 12. Core groups 761 clips, content groups 680.
+* Levels: every clip is stored at -24.0 LUFS (K-weighted, whole clip); a spiky click is held under -3 dBFS peak, so 33 clips sit between -30 and -34 LUFS (only quieter). Peak at most -3.0 dBFS (median -3.8). Median length 0.52 s, longest 3.0 s.
+* **Honest limits**: the filter is a proxy, not an ear. CLAP is weak on very short abstract sounds (a plastic tick and a wooden tap look alike to it), so recognisability for the dry sounds rests on the group-level test; the harshness numbers are coarse; nothing here replaces the owner's listening pass, which is the real gate. Spectrogram sheets of random kept clips (wood taps with a fast decay, paper rustles with the page edge, camera mechanics, soft impacts) looked like the physical sounds they claim to be.
+* **A defect found on the way, kept as a lesson**: Stable Audio 3 Small SFX returns noise at amplitude about 20 (or silence) for any requested duration that is not a whole number of seconds (0.3, 0.5, 0.9, 1.2, 1.6 s ...; 1, 2 and 3 s are clean), and its `generate` hard-clamps the output to [-1, 1], which turns that into full-scale square-wave noise. Two runs were lost to it (about 25 GPU minutes, USD 0.25). The run that produced the library asks for whole seconds, switches the final clamp off, peak-normalises each clip and cuts it to its sound (from 10 ms before to 40 ms after the part above -50 dB). A candidate's file is therefore shorter than the requested duration; `gen_seconds` in the log records what was asked.
+
+## 5. How the library is used (events, never the beat)
+
+* The knob adds `timeline["sfx_library"] = {v, plan_id, style, reduced_motion, effects_off}` in the timeline step (`timeline_handler`), nothing when it is off. The audio step (`pipeline.make_audio`) then asks `sfx_library.build_track` for the effects track instead of the six synthesised effects; the result is the same stereo file the mix already takes (no change to `media.mix_audio`: its filter graph is untouched, so the music, the dub and the clip-sound paths are unchanged).
+* Events (first moment of a scene, never the first scene): `chapter_start` (title, chapter card), `counter` (counter, stat), `map_pin` (map), `photo` (image, gallery, photo frame, annotated image), `sketch` (whiteboard, presenter), `list_item` (bullets, checklist, steps, ranking, icons), `typing` (code, equation), and `scene_cut` (every scene change, lowest priority). Priority decides which survive the one-per-12-s limit.
+* What each event may sound like (`EVENT_CONCEPTS`, curated from the clips that survived): chapter start: a muffled mallet or soft low thud, a cloth, air or wind whoosh; counter: a hand-counter, wrist-watch, clock or wooden click; map pin: a felt tap or a wooden clack; photo: a DSLR or film-camera shutter; sketch: a marker underline or circle, a whiteboard stroke, a pencil shading, a page turn or a sketch sheet lifted; list item: a soft tick, a wood tap or block, a select thock; typing: a laptop, soft mechanical or quiet membrane keyboard burst; cut: a short cloth, air or wind whoosh or a sleeve swipe. An event whose concepts have no clip stays silent.
+* The clip is chosen deterministically (`sha256(plan id | event | index)`), never the clip just used. The same video always gets the same sounds.
+* The director's own `sfx` field and the old per-scene whooshes are ignored while the library is on for that video (one source of effects). Nothing in the music, dubbing or recording-led paths changed (`kind == "recording"` timelines return before this code).
+* **Search by text**: `sfx_library.search(text, k, filters, embed=None)`: cosine similarity over `index.npy` (one 1024-d Cohere Embed v4 vector per clip, float16, made from the clip's title, description, mood, intensity and group), filters on group, tier, intensity, concept, mood tag and max length; the query is embedded with the same helper as the rest of the product (`common.library_search.embed_text`, one tiny Bedrock call per query). With no index or no working embedder it falls back to a deterministic keyword match, so the answer never depends on a service. No code path calls it by default today; it is the lookup for a future director that marks a scene with a sound idea.
+* **Style row**: `sfx_policy(style, reduced_motion, effects_off, duration_s)` is the only function that reads the visual style; the other agent's files are untouched. The plan keys it reads are `visual_style` (absent today: the most careful policy, documentary), `reduced_motion` (exists), and `sound_effects == "off"` or `effects_off` (a request field that does not exist yet; the policy and its test are ready).
+
+## 6. What the Stability and Gemma licences require from us (read from `LICENSE.md`, `LICENSE_GEMMA.md` and `NOTICE` in the model repository; not legal advice)
+
+We ship OUTPUT clips only. Neither the model nor its text encoder is distributed, hosted for others or modified; the weights stayed on the owner's Mac, a private S3 prefix (emptied afterwards) and one terminated instance.
+
+**Stability AI Community License (July 2024)**
+* **Outputs are ours** (4.c.iii: "You own any outputs generated from the Models", as far as the law allows) and outputs are expressly NOT "Derivative Works" (definition 5). There is no royalty and no per-output notice.
+* **Commercial use requires registration** with Stability at stability.ai/community-license (section 3). The owner accepted the terms on Hugging Face (that is the gated download); **registering the business is a separate step and is an OWNER ACTION before the library is switched on for customers.**
+* **Revenue ceiling**: if we and our affiliates exceed USD 1,000,000 annual revenue the licence terminates and an enterprise licence is needed (section 3). Termination ends the right to the model; it does not touch outputs already made (4.c.iii, definition 5), but ask counsel before relying on that.
+* **Distribution and attribution (4.a)** is written for distributing "the Stability AI Materials or a Derivative Work ... or a product or service that uses any portion of them": give a copy of the licence, keep the notice "This Stability AI Model is licensed under the Stability AI Community License, Copyright (c) Stability AI Ltd. All Rights Reserved" in a Notice file, and show "Powered by Stability AI" on a related website, interface, blog post, about page or product documentation. Whether a video that merely contains an output counts is not clear from the text. The cheap, safe choice, **recommended**: `engine/assets/sfx/NOTICE.txt` carries the notice (done), and the owner adds "Powered by Stability AI" to the about or credits page of the site and the apps before the knob is switched on (OWNER ACTION, one line).
+* **Use restrictions (4.b)**: comply with law and Stability's Acceptable Use Policy; do not use the outputs to create or improve a foundational generative AI model (so these clips must never go into a training set). No Stability trademark use beyond the required line (4.c.i). We indemnify Stability for claims arising from our use in breach of the licence (4.c.iv); Stability gives no warranty and no indemnity for outputs (4.d, 4.e): the residual training-data risk is the one noted in `docs/VISUAL_QUALITY_R423.md` section 6.1 (Freesound CC0 and CC BY, AudioSparx licensed).
+
+**Gemma Terms of Use (T5Gemma text encoder, `LICENSE_GEMMA.md`, last modified 1 Apr 2026)**
+* The obligations of section 3.1 (copy of the terms, modified-file notices, a Notice file with "Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms") apply to **distributing Gemma or Model Derivatives**. "Outputs are not deemed Model Derivatives" (1.1(e)) and Google "claims no rights in Outputs" (3.3). We distribute neither, so **no Gemma obligation is triggered by shipping the clips.** The Notice line is kept in `assets/sfx/NOTICE.txt` anyway (it costs nothing).
+* Section 3.2 (the Gemma Prohibited Use Policy and applicable law) governs our own generation run: sound effects for explainer videos do not touch it.
+* We are "solely responsible for Outputs and their subsequent uses" (3.3, 4.3): hence the owner's listening pass.
+
+**Summary of what we must do**: register with Stability (owner), add "Powered by Stability AI" somewhere visible (owner, recommended), keep `NOTICE.txt` beside the clips (done), never use the clips to train a model (rule in this document), keep the acceptable-use policy in mind (nothing here approaches it), re-check the licence when revenue nears USD 1M.
+
+**LAION-CLAP** (used only to score candidates): `laion/clap-htsat-unfused`, Apache-2.0 (checked on the model card). Its weights were downloaded on the instance, are not shipped, and no attribution is needed for scores.
+
+## 7. The listening page for the owner
+
+`scratchpad/sfx_r428/review/index.html` (a self-contained folder; open it from a phone or laptop; publish it as an artifact with the folder's files): a text filter (every word must match name, description, event, mood, category), category, use (core or content) and intensity filters, a play button per row (audio is created on the first press, never preloaded), rows drawn 60 at a time as you scroll, light and dark, 16 px gutters. Each row: a human title, a one-sentence description of what it sounds like, the on-screen event, intensity and mood tags, length, LUFS, peak, source, licence, seed and batch position. At the top two 30 s videos made by `backend/scripts/sfx_r428/demo_video.py` from invented content with a local `say` voice and the real engine path (`pipeline.make_audio` with the block): the sparse default (the Social style puts 2 effects in 30 s: a counter click at 12.1 s and a pin-drop clack at 18.0 s) and a showcase with the restraint lifted (4 effects, one per scene), clearly labelled as not how a video plays. Folder size: 4.4 MB of files (1,441 opus clips 3.3 MB, two videos 0.6 MB, page and data 0.5 MB; about 8 MB on disk with block overhead).
+
+## 8. What shipped, how big, and the Lambda limit
+
+* `engine/assets/sfx/`: 1,441 `.ogg` (mono opus 24 kbps, 48 kHz, 0.05 to 3 s, 1 to 5 KB each) = 3.26 MB; `manifest.json` 1.43 MB; `index.npy` 2.95 MB; `NOTICE.txt`. Total **7.64 MB**.
+* The engine ships in the code zip of `Code.from_asset("lambdas")`: 31 MB unzipped, 14.5 MB zipped today; the engine-deps layer is 154.7 MB unzipped (measured from the deployed layer, read only). 31 + 7.6 + 154.7 = **193 MB of the 250 MB** Lambda limit, so the audio stays in the package and needs no S3 lazy fetch and no new AWS resource (the main stack stays at 496/500). A test (`test_the_audio_stays_small`) fails if the folder passes 15 MB.
+* Decoding uses the engine's own ffmpeg (`media.ffmpeg_bin()`, native opus decoder); a clip is decoded once per process.
+* `backend/scripts/sfx_r428/` holds the whole recipe so the library can be rebuilt or extended: `taxonomy.py` (520 concepts), `generate_all.py` and `run_ec2.py` with `ec2_user_data.sh` (offline generation and the instance with its guardrails), `measure.py`, `select_clips.py`, `build_library.py`, `review_page.py`, `demo_video.py`, `bench.py`.
+
+## 9. Cost and the EC2 record
+
+| Item | Cost |
+|---|---|
+| Benchmark on CPU `c7i.2xlarge` (13 min, on demand USD 0.383/h) | USD 0.08 |
+| GPU `g4dn.xlarge` on demand (1 h 21 min, USD 0.587/h): benchmark, two lost runs (about 25 min), the good run of 12,480 candidates (42.5 min, 520 concepts at 4.9 s) | USD 0.80 |
+| 40 GB gp3 root volumes, deleted on termination | under USD 0.01 |
+| S3: model copy (3.5 GB, about 1.5 h) and one 466 MB download to the Mac | about USD 0.04 |
+| Cohere Embed v4 on Bedrock: 1,441 texts, about 85,000 tokens at USD 0.12 per million | about USD 0.01 |
+| **Total (estimate; the bill is the truth)** | **about USD 0.95** (cap USD 5) |
+
+Benchmark in numbers: CPU 2.9 s a clip (batch of 8: 2.35 s), about 1,400 clips an hour, USD 0.27 per 1,000 clips; GPU 0.47 s a clip alone, 0.11 s in a batch of 8 for the model alone, 0.20 s a clip in the real job with CLAP scoring and writing, so about 18,000 candidates an hour and **USD 0.03 per 1,000 candidates**. A 3,000-clip library would need about 25,000 candidates (USD 0.8) if the filter were loosened, which the owner's "nothing weird" rule argues against.
+
+Safety record: instance-initiated shutdown behaviour = terminate, `shutdown -h +120` as the first boot line plus a second timer, tag `expires`, IMDSv2 required, no key pair, default security group, SSM only, the existing IAM role (no new IAM, no new CDK), no secret anywhere (the model copy was read from a private S3 prefix, so the Hugging Face token never left the Mac), explicit termination verified, S3 working prefix emptied, and a sweep of all 17 regions of the QA account after termination found no instance, volume, address or snapshot.
+
+## 10. Open items and owner actions
+
+1. **Listen** to `scratchpad/sfx_r428/review` (the two demos first, then the core groups: interface, whooshes, impacts, paper, drawing, pops, camera, typing). Tell me which clips or whole concepts to drop: dropping is a manifest edit plus removing the row of `index.npy` and the file.
+2. **Register with Stability** and add "Powered by Stability AI" to the about or credits page (section 6).
+3. The soft-completion, counting and riser families kept few clips (12, 9, 22): a second generation pass with new wordings for those concepts costs cents (`run_ec2.py` and `taxonomy.py` are ready), if the owner wants more.
+4. The director does not yet mark scenes with a sound idea or an ambient flag: no ambience, no beds and no content-tier effects are used today, by design.
+5. Switch on with `plans_admin.py config set sfx_library_on true` only after 1 and 2 (the lead decides); the style agent's field `visual_style` and a `sound_effects: off` request field are read through `sfx_policy` when they exist.

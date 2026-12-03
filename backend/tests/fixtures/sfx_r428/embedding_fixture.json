@@ -1,0 +1,14 @@
+{
+  "note": "R428: a tiny hand-recorded embedding fixture (8 dimensions instead of Cohere's 1024) so the search test needs no Bedrock call. Vectors are what a real embedder would put near each other: the tap clips close together, the paper clips close together, the whoosh apart.",
+  "clips": [
+    {"id": "ui_wood_tap__1", "concept": "ui_wood_tap", "group": "ui", "tier": "core", "name": "Wood tap", "description": "A muted finger tap on a smooth wooden desk, one short soft knock.", "event": "a list item appears (warm)", "intensity": "soft", "mood": ["warm", "natural"], "seconds": 0.25, "vector": [0.9, 0.3, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1]},
+    {"id": "ui_soft_tick__1", "concept": "ui_soft_tick", "group": "ui", "tier": "core", "name": "Soft tick", "description": "A tiny plastic tap with a very fast decay.", "event": "a list item or bullet appears", "intensity": "soft", "mood": ["neutral", "clean"], "seconds": 0.2, "vector": [0.8, 0.1, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0]},
+    {"id": "paper_page_turn_thick__1", "concept": "paper_page_turn_thick", "group": "paper", "tier": "core", "name": "Page turn", "description": "A single page of a thick paper book turned slowly.", "event": "a page turns, a sketch page changes", "intensity": "soft", "mood": ["calm", "tactile"], "seconds": 1.0, "vector": [0.0, 0.1, 0.9, 0.3, 0.0, 0.1, 0.0, 0.0]},
+    {"id": "paper_rustle_light__1", "concept": "paper_rustle_light", "group": "paper", "tier": "core", "name": "Paper rustle", "description": "Light rustle of a single sheet held in two hands.", "event": "a card appears", "intensity": "soft", "mood": ["dry", "light"], "seconds": 0.7, "vector": [0.0, 0.0, 0.7, 0.6, 0.0, 0.2, 0.0, 0.0]},
+    {"id": "whoosh_cloth_short__1", "concept": "whoosh_cloth_short", "group": "transition", "tier": "core", "name": "Cloth whoosh", "description": "A sheet of fabric swung quickly through the air.", "event": "a quick cut between scenes", "intensity": "soft", "mood": ["light", "quick", "airy"], "seconds": 0.5, "vector": [0.0, 0.0, 0.0, 0.1, 0.0, 0.9, 0.4, 0.0]}
+  ],
+  "queries": {
+    "a soft tap on a desk": [0.95, 0.25, 0.0, 0.0, 0.1, 0.0, 0.0, 0.05],
+    "paper being turned": [0.0, 0.05, 0.95, 0.25, 0.0, 0.05, 0.0, 0.0]
+  }
+}

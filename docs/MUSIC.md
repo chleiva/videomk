@@ -48,3 +48,5 @@ The owner wants effects back one day, but only if they make sense: the old tonal
 3. **Real, licensed recordings**, not synthesised blips: a small curated library (CC0 or a paid pack, or an effects API), loudness-matched, auto-ducked under the voice and 12 to 18 dB below it, with a short fade.
 4. **Control**: off by default or a clear switch in the options ('Sound effects'), per video.
 5. **Proof before release**: listen to a sample set (the owner), A/B on the audit prompts, and an automatic check that no effect overlaps speech peaks.
+
+**Update 3 Dec 2026 (R428):** the library of rule 3 now exists, built offline (1,441 clean clips in 302 concepts, searchable by text, mono opus in `engine/assets/sfx/`), with the owner's added rule: restraint first (Editorial silent, Documentary a soft impact or whoosh at a chapter start only, Social sparse; one effect per 12 s at most; quiet and ducked 12 dB under speech; reduced motion or effects off = silence). OFF behind the knob `sfx_library_on` until the owner has listened (rule 5). See `docs/SFX_LIBRARY_R428.md`.

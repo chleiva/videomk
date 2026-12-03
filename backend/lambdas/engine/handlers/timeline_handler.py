@@ -5,7 +5,7 @@ from typing import Any, Dict
 
 from common import ai_knobs
 
-from .. import awsio, edit_progress, format_options, media_contract
+from .. import awsio, edit_progress, format_options, media_contract, sfx_library
 from .. import sync as sync_mod
 from ..timeline import beat_info_from_plan, build_timeline, chunk_plan, shortest
 
@@ -251,6 +251,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         except Exception:   # noqa: BLE001
             pass
         raise
+    if ai_knobs.on("sfx_library_on"):   # R428: the block that tells the audio step to use the sparse sound-effects library (docs/SFX_LIBRARY_R428.md). Absent (the knob is off): the timeline is exactly what it was
+        tl["sfx_library"] = sfx_library.timeline_block(plan, video_id)
     try:
         media_rec.update(media_contract.repair_counts(tl.get("media_contract")))
         mb = tl.get("media_backdrops")   # R424 S3: the scenes that got a backdrop, of which kind (the repaired ones are counted as `backdropped`, the rest as `text_backdrops`)
