@@ -118,11 +118,22 @@ def test_while_the_knob_is_off_a_request_naming_one_is_refused_and_while_on_it_i
     assert r.get("note") is None or "presenter" in str(r)
 
 
-def test_the_launcher_validates_the_presenter_against_the_knob(monkeypatch):
+def test_the_launcher_validates_the_presenter_and_the_cast_against_the_knob():
     import sf_launcher
+    from sf_launcher import BadRequest
+    prompt = "How do rainbows form in the sky?"
     assert sf_launcher.PRESENTER_OPTIONS == pp.OPTIONS and "amara" not in sf_launcher.PRESENTER_OPTIONS
-    src = open(os.path.join(HERE, "..", "lambdas", "sf_launcher.py"), encoding="utf-8").read()
-    assert "presenter_humans.visible_ids(plans.config())" in src
+    plans._override = {PH.KNOB: False}
+    with pytest.raises(BadRequest) as e:
+        sf_launcher.validate_options({"prompt": prompt, "presenter": "amara"})
+    assert "amara" not in str(e.value)                                                               # refused as an unknown value: the message does not even say the id exists
+    with pytest.raises(BadRequest):
+        sf_launcher.validate_options({"prompt": prompt, "look": "cartoon", "cast": ["daniel"]})
+    assert sf_launcher.validate_options({"prompt": prompt, "presenter": "fox"})["presenter"] == "fox"          # the old cast is untouched
+    plans._override = {PH.KNOB: True}
+    assert sf_launcher.validate_options({"prompt": prompt, "presenter": "amara"})["presenter"] == "amara"
+    out = sf_launcher.validate_options({"prompt": prompt, "look": "cartoon", "cast": ["daniel", "elena"]})
+    assert out["cast"] == ["daniel", "elena"] and out["look"] == "cartoon"
 
 
 # ----------------------------------------------------------------------------- the assets and the generator
