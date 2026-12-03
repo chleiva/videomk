@@ -1196,7 +1196,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun applyCapabilities(c: Capabilities, fresh: Boolean = true) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
         c.videoUpload?.takeIf { it.wholeFile }?.let { wholeController?.setLimits(it.whole) }
-        wholeController?.setOptimise(c.uploadOptimise, com.videomk.app.core.UploadOptimise.outputResolution(c.resolutions.filter { it.available }.map { it.id }))   // R435: the smaller copy of a video attached to one Create (never My media)
+        wholeController?.setOptimise(c.uploadOptimise, com.videomk.app.core.UploadOptimise.profileResolution(options.resolution, c.resolutions.filter { it.available }.map { it.id }))   // R435: the smaller copy of a video attached to one Create (never My media), for the output selected now
         com.videomk.app.core.PhotoLimits.follow(c.maxPhotos, c.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         caps = c; capsLoaded = true
         com.videomk.app.core.Brief.maxLength = c.promptMaxChars   // R407: the server's one prompt limit
@@ -1636,6 +1636,16 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // R253: the whole videos of the draft follow the app's whole-video queue (progress, held, failed, ready)
         viewModelScope.launch { wholeController?.queue?.items?.collect { refreshWhole() } }
+    }
+
+    init {
+        // R435: the copy of a video attached to one Create serves the output selected NOW; a later pick of a higher output is told once (the copy is made once; "Original" gives a full-size source)
+        viewModelScope.launch {
+            androidx.compose.runtime.snapshotFlow { options.resolution to caps }.collect { (res, c) ->
+                wholeController?.setOptimise(c.uploadOptimise, com.videomk.app.core.UploadOptimise.profileResolution(res, c.resolutions.filter { it.available }.map { it.id }))
+                if (com.videomk.app.core.UploadOptimise.outgrown(res, wholeItems.mapNotNull { it.opt?.profile })) showNotice(getApplication<Application>().getString(R.string.upload_opt_outgrown, res))
+            }
+        }
     }
 
     init {

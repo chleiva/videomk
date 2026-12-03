@@ -81,4 +81,5 @@
     <string name="v2_upload_quality_optimised">Optimizada (más rápida, recomendada)</string>
     <string name="v2_upload_quality_original">Original</string>
     <string name="v2_upload_quality_note">Optimizada envía una copia más ligera de los videos que adjuntas aquí, para que suban antes y se vean igual en tu video. Tu Biblioteca siempre guarda el original.</string>
+    <string name="upload_opt_outgrown">Tus videos adjuntos se optimizaron para una salida menor que %1$s. Para un original completo, elige Original en Calidad de subida, en los ajustes del video, y adjúntalos de nuevo.</string>
 </resources>

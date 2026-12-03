@@ -80,4 +80,5 @@
     <string name="v2_upload_quality_optimised">Optimised (faster, recommended)</string>
     <string name="v2_upload_quality_original">Original</string>
     <string name="v2_upload_quality_note">Optimised sends a lighter copy of videos you attach here, so they upload faster and look the same in your video. Your Media library always keeps the original.</string>
+    <string name="upload_opt_outgrown">Your attached videos were optimised for a smaller output than %1$s. For a full-size source, set Upload quality to Original in the video settings and attach them again.</string>
 </resources>

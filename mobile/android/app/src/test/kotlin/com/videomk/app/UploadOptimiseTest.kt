@@ -116,6 +116,18 @@ class UploadOptimiseTest {
         assertEquals("720p", UploadOptimise.outputResolution(listOf("720p")))
     }
 
+    @Test fun `the copy serves the output selected now, else the highest on offer, and a later higher pick is noticed`() {
+        val offered = listOf("720p", "1080p", "2160p")
+        assertEquals("1080p", UploadOptimise.profileResolution("1080p", offered))     // 4K is offered but not picked: the 6x copy
+        assertEquals("2160p", UploadOptimise.profileResolution("2160p", offered))
+        assertEquals("720p", UploadOptimise.profileResolution("720p", offered))
+        assertEquals("1080p", UploadOptimise.profileResolution("2160p", listOf("720p", "1080p")))   // not offered: the highest on offer
+        assertEquals("1080p", UploadOptimise.profileResolution(null, listOf("720p", "1080p"))); assertEquals("1080p", UploadOptimise.profileResolution(null, emptyList()))
+        assertTrue(UploadOptimise.outgrown("2160p", listOf("1080p-hevc"))); assertTrue(UploadOptimise.outgrown("1080p", listOf("720p-avc", "1080p-hevc")))
+        assertFalse(UploadOptimise.outgrown("1080p", listOf("1080p-hevc"))); assertFalse(UploadOptimise.outgrown("720p", listOf("1080p-hevc"))); assertFalse(UploadOptimise.outgrown("2160p", emptyList()))
+        assertFalse(UploadOptimise.outgrown(null, listOf("720p-hevc")))
+    }
+
     // ---- the tuning from the server is clamped (a bad answer can never make the copy poor), the caps
 
     @Test fun `tuning from the server is clamped and the frame sizes never come from the wire`() {
