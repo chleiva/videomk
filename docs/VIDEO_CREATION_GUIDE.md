@@ -83,33 +83,37 @@ Each recipe says what the code supports; none was run for this guide. Chapter nu
 | No stock pictures at all | `Only use my media` on a phone, or untick the stock ingredients | No words in the request reliably mean "no stock". Ch. 5 |
 | Fix one wrong word later | Video menu on web: "A word or name is wrong" | Prod availability unconfirmed. Ch. 8 |
 
-## 5. The review: what to know and what to fix (ranked)
+## 5. The review: what to know about the videos (ranked)
 
-The most important findings from the audit, for a quality review before and after launch. Each links to the chapter that holds the evidence. "Creator impact"
-is the reviewer's judgement from the audit, not a measured number.
+This review is about **what the videos can and cannot do**: what the settings, the words of a request and the automatic decisions produce. App, plan, pricing and editor findings are
+not in this table; they are parked in 5b. Each finding links to the chapter that holds the evidence. "Creator impact" is the reviewer's judgement from the audit, not a measured number.
 
-| # | Finding | Creator impact | Ch. |
+| # | Finding (video functionality) | Creator impact | Ch. |
 |---|---|---|---|
-| 1 | **Two worlds.** Web = production (older code, fewer quality features); phones = QA. Same request, different video and price. | High | M, 2 |
-| 2 | **Live settings are unknown.** About 150 runtime settings decide behaviour; their live values are not in the repository. | High | M |
-| 3 | **A new Free person cannot make a video on production today.** The web sends Free accounts to an app that is not in the stores. | High | 9 |
-| 4 | **Wishes that do nothing or backfire.** "No music", "no captions", "no narration", platform names, music styles do nothing. "No whiteboard please" makes a whiteboard. "Plain white background" triggers a moving 3D loop and a paper theme. Length words only work with Auto. | High | 3, 4, 7 |
-| 5 | **A pasted script is always rewritten**, and `verbatim` documents are still cut to length. The existing prompt guide implies otherwise. | High | 3 |
-| 6 | **Only the first 600 characters decide the kind of video and the language guess**, although prompts can be 10,000 characters. | Medium | 3 |
-| 7 | **Price differs by server and the apps misstate 4K** (note says 3x; production charges 6x). "Premium looks" is sold as a Max benefit and nothing uses it. Dictation and clip analysis cost money but are not priced in credits. | High | 9 |
-| 8 | **No voice picker, no music choice.** The web sends no region, so the same prompt gets different voices on web and phone. "Slow voice" barely changes anything. The web editor's "Music mood" changes nothing audible. | Medium | 7, 8 |
-| 9 | **Seven languages cannot be chosen in the form**; per-character languages and the translation line have no control in any app. | Medium | 2, 4 |
-| 10 | **Clients behave differently.** Phones default "Only use my media" on, web never sends it; Square cannot be picked in the phones' new sheet; iPhone has no watermark control or plan locks; Android's "Dub my recording" does nothing; the web "Subtitles" setting is dead. | Medium | 2 |
-| 11 | **Scenes can silently turn into text cards**; labels like "EXAMPLE" and "Source:" stay English in a Spanish video on production; one transition (crossfade) and one photo move; no thumbnail control. | Medium | 6 |
-| 12 | **Editing is thin and uneven.** Voice, music, effects cannot be changed in any app; most scene types cannot be edited visually; no "make this scene again"; no version history; turning on paid edits would break Publish. | Medium | 8 |
-| 13 | **Cartoon only through the form; vertical cartoon is thin** (2 backdrops in 9:16, 3 in 4:5); whiteboard with own video clips may fail (not run). | Medium | 4 |
-| 14 | **Photos:** time and place consent is off by default, so no day chapters or place names; "never crop faces" is only partly true (a 4:3 photo is cropped to fill 16:9). | Medium | 5 |
-| 15 | **The fact check is partial** (at most 14 beats, none with own media); a script that cannot be repaired now **fails the video** (refund) where the old planner stepped in. | Medium | 3 |
-| 16 | **Safety fallback knows only English and Spanish**; a blocked person is never told why and has no self-service appeal; some refusals are technical English. | Medium | 10 |
-| 17 | **`?createV2=1` works on production** and unlocks unreleased controls for anyone with the link. | Low | 2 |
-| 18 | **Documentation drift.** Planner, skills, research, short-video, element, music, photos and responsive-layout documents and the requirements tracker describe things that no longer exist or are not current. | Medium | all |
+| 1 | **Production and QA make different videos from the same request.** Writer effort is higher on QA; a 1-minute video has 9 scenes on QA and 6 on production; nine picture features (style overlays, real backgrounds under text, maps v2, localized scene labels, denser picture sourcing and others) are on in QA and off in production by default. The web talks to production; the phone test builds talk to QA. | High | M, 3, 6 |
+| 2 | **Live settings are unknown.** About 150 server settings decide video behaviour; their live values on QA and production are not in the repository, so many items say "prod: unconfirmed". | High | M |
+| 3 | **Wishes that do nothing or backfire.** "No music", "no captions", "no narration", platform names and music styles in the request do nothing. "No whiteboard please" makes a whiteboard. "Plain white background" triggers a moving 3D loop and a paper theme. Length words ("make it 2 minutes") only work when the length is Auto. | High | 3, 4, 7 |
+| 4 | **A pasted script is always rewritten.** The only "use my text" route is an attached document in `verbatim` mode, and even that is cut to fit the length. The existing prompt guide implies otherwise. | High | 3 |
+| 5 | **Only the first 600 characters decide the kind of video and the language guess**, although a request can be 10,000 characters. A long request that ends with "make it a funny top 5" gets a plain explainer. | Medium | 3 |
+| 6 | **No voice choice and no music choice.** Voice follows words, then the subject, then the phone's region (the web sends none, so the same request can get a different accent on web and phone). "Slow" or "fast" barely changes anything. Music follows the script's mood; the music model never sees the request. | Medium | 7 |
+| 7 | **Narration language can only be forced to English or Spanish.** The other seven (French, German, Italian, Portuguese, Dutch, Polish, Finnish) happen only when the request is written in that language. Per-character languages and the translation line are reachable only through the API. | Medium | 2, 3, 4 |
+| 8 | **What you ask for can quietly become something else.** A planned chart, map or equation can turn into a text card; scene labels such as "EXAMPLE" and "Source:" stay English in a Spanish video on production; calm videos have one transition (a crossfade) and one photo move; the thumbnail cannot be chosen. | Medium | 6 |
+| 9 | **Cartoon is chosen only in the form, and vertical cartoon is thin** (2 backdrops in 9:16, 3 in 4:5); a whiteboard video with your own video clips may fail (read from the code, not run). | Medium | 4 |
+| 10 | **Photos:** the time and place consent is off by default, so there are no day chapters or place names; "never crop faces" is only partly true (a 4:3 photo is cropped to fill 16:9). | Medium | 5 |
+| 11 | **The fact check is partial** (at most 14 scenes, none with your own media), and a script that cannot be repaired now **fails the video** (refund) where the old planner stepped in. | Medium | 3 |
+| 12 | **The safety fallback screen knows only English and Spanish.** If the model check cannot run, a harmful request in French or German passes that screen (the director's own check remains). | Medium | 10 |
+| 13 | **Documentation drift about video features.** The planner, skills, research, short-video, element, music, photos and responsive-layout documents describe things that no longer exist; the existing prompt guide promises behaviours the code does not have. | Medium | all |
 
-Each chapter ends with its own "Known gaps in this area" list, which is longer than this table.
+Each chapter ends with its own "Known gaps in this area" list, which is longer than this table and also contains app-side items.
+
+### 5b. Parked: not about video functionality (kept for reference)
+
+* **Free accounts cannot create on production: intentional and known (owner).** Not a gap.
+* Price differs by server; the apps' 4K note says 3x while production charges 6x; "Premium looks" and "priority queue" are listed as Max benefits and do nothing; dictation and clip analysis cost money and are not priced in credits.
+* The clients differ: phones default "Only use my media" on and the web never sends it; Square cannot be picked in the phones' new sheet; the iPhone has no watermark control or plan locks; Android's "Dub my recording" does nothing; the web "Subtitles" setting is a dead switch.
+* Editor: voice, music and effects cannot be changed in any app; "Music mood" changes nothing audible (read from the code, not run); only 8 of 43 scene types are editable visually; no "make this scene again"; no version history; turning on paid edits would break Publish.
+* `?createV2=1` works on production and unlocks unreleased controls for anyone with the link.
+* A blocked person is never told why and has no self-service appeal; some refusals are in technical English.
 
 ## 6. How to read the rest
 

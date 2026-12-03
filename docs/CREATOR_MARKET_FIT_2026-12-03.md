@@ -27,8 +27,8 @@ Statistics come from surveys and vendor reports, tagged by the researchers; many
    not match the words and about credit billing.
 5. **Platform rules are now part of the product promise.** YouTube, Meta, Instagram and TikTok all moved in 2025-2026 against mass-produced, templated and re-read content. A tool that
    starts from the creator's own idea, photos, slides or text is safer than one sold as "automate a daily channel". See section 5.
-6. **Several gaps in the current MVP block fits that would otherwise be strong** (no brand kit, no URL input, no voice or music choice, shape and language fixed after creation, Free cannot
-   create on production). They are listed in section 7.
+6. **Several video-functionality gaps in the current MVP block fits that would otherwise be strong** (no brand look, no web-address input, no voice or music choice, narration language forced only
+   to English or Spanish, shape and language fixed after creation, a pasted script always rewritten). They are ranked in section 7.
 
 ---
 
@@ -55,7 +55,6 @@ Statistics come from surveys and vendor reports, tagged by the researchers; many
 | Voice picker, music picker, choice of pace | No control of the sound identity |
 | Change shape, language or look after rendering; "same video in another shape/language" | Each shape and each language is a new video with its own script and its own credits |
 | Screen recording, webinar clipping, podcast clipping | A recording can be kept whole with pictures built around it; it is not cut into shorts |
-| Batch creation, brand presets, team seats, public API | Volume buyers (agencies, publishers) are served one video at a time |
 | SCORM or LMS export, avatars for training | L&D buyers get an MP4 only |
 
 ---
@@ -98,7 +97,7 @@ gyms or trades; no Spanish-speaking market data on adoption; most cost figures a
 | Podcasters | audiograms, clips | Descript, Opus Clip | WEAK | Recording kept whole with pictures built around it (own-recording options) | Medium | No clipping into shorts |
 | Course creators, coaches, consultants | slide-based lessons, LinkedIn and Instagram posts | PowerPoint, Canva, Loom | STRONG for deck to video and explainer posts | Attach the deck (50 MB, 60 slides), prompt for audience and tone; LinkedIn 4:5 for posts | Low | Animations ignored; no brand kit; the best-performing coach video is face-to-camera |
 | Newsletter and blog writers | article to video | Lumen5, Pictory, InVideo | STRONG in capability | Paste or attach the article (document mode `brief`, or `verbatim` for exact words); Made for the target platform | Low to medium | **A web address is not opened**; a pasted script is rewritten; `verbatim` is still cut to length |
-| Personal and family videos (travel, birthdays, weddings, tributes, annual recaps) | 3 to 8 min from 20 to 60 photos, one-off | Animoto, phone apps, CapCut | STRONG | Attach photos (500 limit), Length Auto, allow time and place for day chapters; own voice options for tributes | Low | Photo time and place consent is off by default; faces: 4:3 photos are cropped to fill 16:9; a one-off buyer prefers a one-time price; Free cannot create on production |
+| Personal and family videos (travel, birthdays, weddings, tributes, annual recaps) | 3 to 8 min from 20 to 60 photos, one-off | Animoto, phone apps, CapCut | STRONG | Attach photos (500 limit), Length Auto, allow time and place for day chapters; own voice options for tributes | Low | Photo time and place consent is off by default; faces: 4:3 photos are cropped to fill 16:9; a one-off buyer prefers a one-time price |
 | Kids' content and storytellers | 1 to 5 min | Vyond, Canva, Animaker | PARTIAL: Cartoon look is Experimental; monetised kids' channels carry the highest platform risk | Look Cartoon, 1 to 3 characters, Spanish or English | Medium | Vertical cartoon backdrops are few; Experimental label |
 | Gaming and entertainment | gameplay, reactions | CapCut, Premiere | NONE | - | - | Not the product |
 | Spanish-language creators (large audience, low ad rates) | all of the above | CapCut, Canva first | STRONG in capability; natural Spanish voice (Lupe, Spain's Sergio and Lucia) | Write the request in Spanish; or force `es` in the form | Low to medium | Ad rates are low (CPM about USD 1.8 in Mexico, 2.8 to 5.6 in Spain); heavy low-quality AI content already; non-English voices not yet judged by a native speaker |
@@ -112,9 +111,9 @@ gyms or trades; no Spanish-speaking market data on adoption; most cost figures a
 | E-commerce and product sellers | product explainers, 3-reasons, ads | UGC creators at USD 150-400, Predis | PARTIAL | Own product photos, product-marketing guide (claims only from what they write), Reels shape | Medium | UGC-style ads are the top performers and are not VideoMK |
 | SaaS and startups | product explainers (median about 75 s), release notes, pitch | screen recorders, Loom, agencies | PARTIAL: concept explainers STRONG; screen demos NONE | Whiteboard or Real explainer of the problem and idea; deck to video for pitches | Low to medium | No screen recording or product UI |
 | B2B marketing, LinkedIn creators, recruiters, HR | LinkedIn posts, 4:5 and 9:16; job ads | Canva, CapCut | PARTIAL to STRONG | Made for LinkedIn; report to video; takeaways | Low to medium | No brand kit; face-to-camera performs best on LinkedIn |
-| Agencies, freelancers, social-media managers | 10 to 15 short videos a month per client | CapCut, Canva, InVideo | PARTIAL: strong accelerator for explainers and announcements; **blocked on brand and volume** | Pro or Max (no watermark) | Medium | **No brand presets or fonts, no batch creation, no team seats, no per-client library**; each shape and language is a separate paid video |
+| Agencies, freelancers, social-media managers | 10 to 15 short videos a month per client | CapCut, Canva, InVideo | PARTIAL: strong accelerator for explainers and announcements; **blocked on brand and volume** | Pro or Max (no watermark) | Medium | **No brand presets, fonts or intro/outro**; each shape and language is a separate video |
 | Training and internal communications (L&D) | policy and process explainers, onboarding, deck to video | Synthesia, HeyGen, PowerPoint, USD 1,000-5,000 per finished minute | STRONG for deck-to-narrated-video and process explainers | Attach the deck; prompt for audience; Whiteboard for processes | Low | Buyers ask for avatars by name; no SCORM or LMS export; animations ignored |
-| Education (teachers, tutors, universities) | lesson summaries, history, geography, science | PowerPoint, Canva, Vyond | STRONG | Whiteboard or Cartoon for young learners; decks; Spanish and English | Low | Cartoon Experimental; Free cannot create on production |
+| Education (teachers, tutors, universities) | lesson summaries, history, geography, science | PowerPoint, Canva, Vyond | STRONG | Whiteboard or Cartoon for young learners; decks; Spanish and English | Low | Cartoon is Experimental |
 | Non-profits, public sector, churches | cause explainers, impact reports with own photos, event promos | volunteers, Canva, Animoto | STRONG for cause explainers and impact summaries; NONE for clipping sermons | Own photos, charts for impact numbers, Spanish and English | Low | Budget-sensitive; Free is watermarked and not for commercial use |
 | Travel, tourism, hotels, events | itineraries, top-5 guides, event promos | Animoto, agencies | STRONG for itineraries and guides with maps; PARTIAL for hotels (own footage needed) | Travel guide, map scene, own photos | Low to medium | No own footage editing; stock may misrepresent the place |
 | Finance, insurance, advisers; health and wellness | explainers (regulated: script review) | agencies, Synthesia | STRONG in principle: the writer explains, never advises; health videos say "general information" | Finance or health guide; review the script words in the editor | Low, **review required** | Fact check is partial (14 beats, none with own media); safety fallback only EN/ES |
@@ -159,11 +158,8 @@ Prices are as researched on 3 Dec 2026 (several are third-party or sale-week fig
 
 | Complaint | VideoMK today |
 |---|---|
-| Credits burn on retries and failed renders; price unknowable | Price shown before start; failed, rejected and cancelled-in-window videos are refunded; edits free. **Weakness: the price differs by server and 4K is misstated in the apps** |
 | Visuals do not match the words | Own media first, vision-model picking of stock, drawn scenes where no picture fits. Quality not measured here |
 | Robotic or faulty voice | Polly generative voices, a casting and re-read system; no voice picker; seven languages not yet judged by a native speaker |
-| Free tier cannot produce a usable video | Free is watermarked and capped at 45 s; **a new Free person cannot create on production today** |
-| Limited control after generation | Editor for words, photos, order, titles; **most scene types cannot be edited visually; shape, language, look fixed** |
 | Generic, same-looking output | Looks, scene variety, per-topic craft guides; calm videos have one transition; a template-machine pattern remains possible |
 | Non-English quality | Nine languages; natural Spanish; regional voices; not yet native-reviewed beyond English and Spanish |
 | Caption errors | Captions are timed from the script's own audio, so names are spelled as written; "fix a word" exists |
@@ -171,30 +167,28 @@ Prices are as researched on 3 Dec 2026 (several are third-party or sale-week fig
 
 ---
 
-## 7. Product gaps that block good fits, ranked (decided 3 Dec 2026)
+## 7. Product gaps that block good fits, ranked (video functionality only; revised 3 Dec 2026)
 
-**How the ranking was made.** Three questions, in this order: (1) does the gap stop a first-time creator completely; (2) how many of the eight beachheads in section 8 does it touch; (3) how much of
-the work already exists in the code, according to the guide. Effort is the reviewer's **relative** reading (S small, M medium, L large) from what the guide says exists; it is not an engineering
-estimate, and nothing here has been scoped.
+**Scope.** Only gaps in what the videos can do. App, plan, pricing, account and editor items are out of scope (parked in the guide, section 5b). Free accounts not creating on production is intentional and is not a gap.
+
+**How the ranking was made.** Three questions, in this order: (1) how many of the eight beachheads in section 8 does the gap touch; (2) how much does it add to the editing a creator needs after the video is made; (3) how much of the
+work already exists in the code, according to the guide. Effort is the reviewer's **relative** reading (S small, M medium, L large) from what the guide says exists; it is not an engineering estimate, and nothing here has been scoped.
 
 | Rank | Gap | Beachheads it touches | What already exists (from the guide) | Effort | Why it sits here |
 |---|---|---|---|---|---|
-| 1 | **Free cannot create on production**, and Free is watermarked and non-commercial | all of them: every first-time creator | The Free plan, welcome credits and the 30-second first video work on QA and in the phone builds; web Free is deliberately sent to the apps | S to M, mostly release and settings work | Nothing else matters if a new person cannot make a first video. Also say in the product that Free is a trial, not a way to publish |
-| 2 | **Seven languages cannot be chosen in the form** (French, German, Italian, Portuguese, Dutch, Polish, Finnish) | educators (1), Spanish and multilingual (7), non-profits (6) | The server already narrates all nine languages and has the voices; only English and Spanish are in the form and the API | S, client work | The cheapest way to widen the market that the product already serves |
-| 3 | **No voice or music choice** (and the web editor's "Music mood" changes nothing audible) | almost every segment; agencies and creators who care about sound identity | `set_voice` and `set_music` already work through the API; the editor already receives the list of 40 tracks; 55 voices with a casting system | S to M | Most-requested control in the complaint patterns (robotic voice); the work is mostly screens. Fix or remove the "Music mood" label at the same time |
-| 4 | **Shape, language and look fixed after rendering; no "this video in another shape"** | every beachhead that posts on more than one platform (76% of teams adjust the ratio per platform) | The plan stores its frame; all 43 scene types lay out in all four shapes | M, plus a credits decision (a re-render costs render, not a new script) | Turns "four videos, four prices" into one idea in several shapes. "Another language" is rank 9, a bigger job |
-| 5 | **A web address is not read** | written-first creators (4), publishers, B2B | Documents are already read (docx, txt, md, rtf, text PDF); a paste over 5,000 characters becomes a document | M (fetching a link safely, and ignoring instructions hidden in the page, is the care it needs) | Unlocks "article to video", the fourth beachhead, with one paste instead of a file |
-| 6 | **No brand kit** (colours, fonts, intro and outro, logo on every plan) | agencies (8), B2B, local business, e-commerce; indirectly all paying users | Three colour themes; the watermark logo on Max only | L | Highest value per paying account but not needed by beachheads 1 to 7. Start minimal: logo, one colour, one font |
-| 7 | **Editing depth**: only 8 of 43 scene types editable visually, no "make this scene again", no version history | everyone who wants control | A solid editor for words, photos, order, titles; fix-a-word | M to L | Keeps people who would otherwise leave for CapCut at the last step |
-| 8 | **No batch creation, team seats or per-client library** | agencies (8), publishers | One video at a time | L | Only matters once agencies are a chosen segment |
-| 9 | **No "translate this video"** (the same video in another language, same pictures and timing) | Spanish and multilingual businesses (7) | Writing the request in the second language gives a native video with its own script | M to L | A second-language video works today; this makes it faster and keeps the two versions in step |
+| 1 | **Wishes in the request that do nothing or backfire**: "no music", "no captions", "no narration", platform names, music styles; "no whiteboard please" makes a whiteboard; only the first 600 characters decide the kind of video | all of them | The request check, the look words and the music switch exist; the words are simply not read, or are read the wrong way round | S to M | Every creator will type these wishes. Each one that fails is an edit or a lost video |
+| 2 | **No voice or music choice** (the voice follows words, subject and region; music follows the script's mood and never sees the request) | almost every segment; agencies and creators who care about sound identity | 55 voices with a casting system; 40 tracks; `set_voice` and `set_music` already work through the API | S to M | The most-cited complaint in the tool landscape is a robotic or wrong voice; the work is mostly choices and screens |
+| 3 | **Narration language can only be forced to English or Spanish**; the other seven only by writing the request in that language | educators (1), Spanish and multilingual (7), non-profits (6) | The server already narrates nine languages and has the voices | S | The cheapest way to widen the market the product already serves |
+| 4 | **"Use my text as written" does not exist**: a pasted script is always rewritten; `verbatim` through a document is still cut to length | educators and course creators (1), written-first creators (4), training (2) | Documents are read (docx, txt, md, rtf, text PDF); `verbatim` is an instruction to the writer | M | Experts and regulated segments review the words first; they want their sentences kept |
+| 5 | **A web address is not read** | written-first creators (4), publishers, B2B | A paste over 5,000 characters already becomes a document | M (fetching a link safely, and ignoring instructions hidden in the page, is the care it needs) | Unlocks "article to video", the fourth beachhead, with one paste instead of a file |
+| 6 | **What you ask for can quietly become something else**: a chart, map or equation that fails a check becomes a text card; English scene labels in a Spanish video on production; one transition; no thumbnail control | every beachhead that uses charts, maps and data (1, 2, 3, 4) | The scenes exist and lay out in all four shapes | S to M | Each silent fallback is an edit the creator did not expect. Make them visible or fix the cause |
+| 7 | **Shape and language fixed after rendering; no "this video in another shape or language"** | every beachhead that posts on more than one platform (76% of teams adjust the ratio per platform) | The plan stores its frame; all 43 scene types lay out in all four shapes | M to L | Turns "several videos" into one idea in several shapes; a second language is a bigger job |
+| 8 | **No brand look** (colours, fonts, intro and outro, logo) | agencies (8), B2B, local business, e-commerce | Three colour themes; a watermark logo on Max only | L | High value per paying account but not needed by beachheads 1 to 7. Start minimal: logo, one colour, one font |
+| 9 | **Vertical cartoon is thin** (2 backdrops in 9:16, 3 in 4:5); whiteboard with your own clips may fail (not run) | educators and kids' creators (1), non-profits (6) | 157 catalog scenes, of which 59 can hold characters | M | Matters only for creators who choose the Cartoon look in vertical |
 | Not now | **Screen recording and clipping; avatars** | SaaS demos, podcasters, webinars, churches; L&D and coaches | A recording can be kept whole with pictures built around it | Different products | Decide to say no on the website and in sales conversations, so these buyers are not disappointed. Revisit only as new product lines |
 
-**What would change the order.** If the first segment you chase is agencies and social-media managers (beachhead 8), ranks 6 and 8 move to 2 and 3, because they cannot buy without a brand kit and a way
-to produce many videos. If the first segment is written-first creators, rank 5 moves to 2. Ranks 1 to 3 hold for every choice.
-
-**Not in this list but cheap and worth doing with rank 3:** the guide's smaller creator-facing fixes (the apps' 4K note says 3x while production charges 6x; "Premium looks" is sold as a Max benefit and
-nothing uses it; the web "Subtitles" setting is a dead switch; the iPhone has no plan locks or watermark control). They are in section 5 of the guide.
+**What would change the order.** If the first segment you chase is agencies and social-media managers (beachhead 8), rank 8 moves to 2. If it is written-first creators or educators, ranks 4 and 5 move to 1 and 2.
+Ranks 1 to 3 are cheap and help every choice.
 
 ---
 
@@ -211,7 +205,7 @@ nothing uses it; the web "Subtitles" setting is a dead switch; the iPhone has no
 | 5 | Personal photo stories (tributes, weddings, travel) | Strong fit; one-off, emotional, own photos; needs a one-time price | Photo-story sample with time and place on |
 | 6 | Non-profits, travel and events | Strong fit with own photos; price-sensitive | Impact-report and itinerary samples |
 | 7 | Spanish-speaking creators and businesses | Strong in capability, low ad rates; win on natural Spanish and price | A Spanish sample next to an English one |
-| 8 | Agencies and social-media managers | Largest volume, but blocked by brand kit, batch and per-client needs | Revisit after brand kit |
+| 8 | Agencies and social-media managers | Largest volume, but blocked by the missing brand look | Revisit once a brand look exists |
 
 **A test that would turn "capability fit" into evidence.** One video per beachhead (8 videos), each made with the settings in section 4, reviewed by a person who counts the edits they would make
 before posting (words, pictures, order, voice, captions), and scored against the "good enough" list the research proposes: natural voice, every picture matches its sentence, accurate captions,
