@@ -199,6 +199,8 @@ Ranks 1 to 3 are cheap and help every choice.
 
 ## 8. Where to start (ranked) and how to test it
 
+> **Superseded order (3 Dec 2026):** the niche-sizing research (`video_guide/market/R4a_sizing.md`, `R4b_sizing.md`) re-ranked the niches. The current top 10, with a value proposition for each, is in section 15 of `MARKETING_MESSAGING_PLAN_2026-12-03.md`. The table below is the first, capability-based order.
+
 **Ranking logic.** Fit (section 4) x size of the need (section 3) x how little VideoMK's current gaps get in the way. This is the author's judgement from the evidence, not a forecast.
 
 | Rank | Beachhead | Why | Do first |
