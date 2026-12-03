@@ -57,6 +57,8 @@ class FakeApi:
         if url.path == "/v1/webhook_endpoints":
             self.endpoints.append({"id": "we_1", "url": body["url"]})
             return _Resp(json.dumps({"id": "we_1", "secret": "whsec_generated_by_stripe_once"}).encode())
+        if url.path.startswith(("/v1/webhook_endpoints/", "/v1/products/")):   # an update of what exists (R444)
+            return _Resp(json.dumps({"id": url.path.rsplit("/", 1)[1]}).encode())
         raise AssertionError(url.path)
 
     def writes(self):
@@ -64,7 +66,7 @@ class FakeApi:
 
 
 def test_the_plan_prices_are_the_catalogue_in_minor_units(pay):
-    assert {k: (p, i, a) for k, p, i, a in setup.plan_prices()} == {"pro_monthly": ("pro", "month", 1499), "pro_yearly": ("pro", "year", 14999), "max_monthly": ("max", "month", 3999), "max_yearly": ("max", "year", 39999)}
+    assert {k: (p, i, a) for k, p, i, a in setup.plan_prices()} == {"pro_monthly": ("pro", "month", 2000), "pro_yearly": ("pro", "year", 20000), "max_monthly": ("max", "month", 10000), "max_yearly": ("max", "year", 100000)}
     pay_catalog.set_catalog({"skus": {"max_yearly": {"active": False}}})
     assert "max_yearly" not in {k for k, *_ in setup.plan_prices()}
 
@@ -81,7 +83,7 @@ def test_apply_creates_products_prices_with_lookup_keys_the_portal_and_the_webho
     paths = [w[1] for w in api.writes()]
     assert paths.count("/v1/products") == 2 and paths.count("/v1/prices") == 4 and paths.count("/v1/billing_portal/configurations") == 1 and paths.count("/v1/webhook_endpoints") == 1
     prices = {w[2]["lookup_key"]: w[2] for w in api.writes() if w[1] == "/v1/prices"}
-    assert prices["pro_monthly"]["unit_amount"] == "1499" and prices["pro_monthly"]["recurring[interval]"] == "month" and prices["max_yearly"]["unit_amount"] == "39999" and prices["max_yearly"]["recurring[interval]"] == "year"
+    assert prices["pro_monthly"]["unit_amount"] == "2000" and prices["pro_monthly"]["recurring[interval]"] == "month" and prices["max_yearly"]["unit_amount"] == "100000" and prices["max_yearly"]["recurring[interval]"] == "year"
     assert all(p["currency"] == "usd" and p["tax_behavior"] == "exclusive" for p in prices.values())
     portal = next(w[2] for w in api.writes() if w[1] == "/v1/billing_portal/configurations")
     assert portal["features[subscription_cancel][mode]"] == "at_period_end" and portal["features[subscription_update][default_allowed_updates][0]"] == "price" and portal["features[invoice_history][enabled]"] == "true"

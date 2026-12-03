@@ -5,6 +5,9 @@
   python backend/scripts/pay_admin.py catalog set pro_monthly '{"active": false}'   change one SKU (checked before it is saved; live within a minute, no deploy)
   python backend/scripts/pay_admin.py status <user id> [--stage qa]          one account: its entitlement, its web subscriptions, strikes and flags (read only)
   python backend/scripts/pay_admin.py strikes [--stage qa]                   accounts flagged for review or pause (a person applies a pause: wallet_admin / safety hold)
+  python backend/scripts/pay_admin.py cancel <user id> [--refund | --at-period-end] [--strike] [--apply] [--stage qa]
+                                                                             end a person's WEB plan through Stripe: dry run unless --apply; --refund gives the last payment back in full and ends the
+                                                                             plan now (no strike unless --strike); --at-period-end keeps it to the end of the paid period. The engine follows from Stripe's events.
 
 The purchase switches themselves are plans knobs: `plans_admin.py config set purchases_web_on true`, and `plans_admin.py config set pay_api_base <PayApiUrl>`.
 """
@@ -74,13 +77,39 @@ def strikes_cmd(a):
         print("nobody is flagged")
 
 
+def cancel_cmd(a, *, client=None, boto_session=None):
+    """End a person's WEB plan through Stripe (the engine follows from the webhook events). Dry run unless --apply."""
+    from common import pay_engine, pay_stripe
+    s = boto_session or session(a.stage, a.apply)
+    if client is None:
+        sm = s.client("secretsmanager")
+        key = json.loads(sm.get_secret_value(SecretId=f"videomk/{a.stage}/pay/stripe")["SecretString"])["secret_key"]
+        client = pay_stripe.StripeClient(str(key))
+        pay_engine.set_resource(s.resource("dynamodb"))
+        os.environ["PAY_TABLE"] = pay_table(s, a.stage).name
+    try:
+        res = pay_stripe.admin_cancel(client, a.user, refund=a.refund, at_period_end=a.at_period_end, strike=a.strike, apply=a.apply)
+    except pay_stripe.PayError as e:
+        sys.exit(f"{e.code}: nothing was changed")
+    print(json.dumps(res, indent=1))
+    if not a.apply:
+        print("dry run: nothing was sent. Add --apply to do it.")
+    else:
+        print("sent to Stripe. The plan changes when Stripe's events arrive (seconds); check with: pay_admin.py status", a.user, "--stage", a.stage)
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("command", choices=["catalog", "status", "strikes"])
+    ap.add_argument("command", choices=["catalog", "status", "strikes", "cancel"])
     ap.add_argument("verb_or_user", nargs="?")
     ap.add_argument("sku", nargs="?")
     ap.add_argument("value", nargs="?")
     ap.add_argument("--stage", default="qa")
+    ap.add_argument("--apply", action="store_true", help="cancel: really do it (default: show what would happen)")
+    ap.add_argument("--refund", action="store_true", help="cancel: give the last payment back in full and end the plan now")
+    ap.add_argument("--at-period-end", action="store_true", help="cancel: keep the plan to the end of the paid period, no renewal (not with --refund)")
+    ap.add_argument("--strike", action="store_true", help="cancel --refund: count the refund as a strike against the account (default: no strike)")
     a = ap.parse_args()
     if a.command == "catalog":
         a.verb = a.verb_or_user or "show"
@@ -88,6 +117,9 @@ def main():
     elif a.command == "status":
         a.user = a.verb_or_user or sys.exit("status <user id>")
         status_cmd(a)
+    elif a.command == "cancel":
+        a.user = a.verb_or_user or sys.exit("cancel <user id>")
+        cancel_cmd(a)
     else:
         strikes_cmd(a)
 
