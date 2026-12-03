@@ -3,7 +3,7 @@
 Owner, 2 Dec 2026 (QA): the video of his son shows the board text "Preguntas a Matías" and captions with "Matías"; the real name is "Mattia" (Italian). The voice says it right; the speech-to-text (Amazon Transcribe, Spanish) wrote it the Spanish way.
 This is the parked "fix a word" idea of `docs/REQUEST_REVIEW_R396.md` (it shares only the principle that a person's correction is HARD), built on the existing edit path. Backend and web are built; Android and iOS are specified in section 9.
 
-Status: built (branch `worktree-agent-a5a6d90cd8440af37`), tests green (section 8). Cost of the build: USD 0 of model spend; the one QA check is in section 8.
+Status: built, merged to main (14b26896) and live on QA; one real QA edit verified (section 8). Not on prod. Cost: USD 0 of model spend for the build; the one QA check cost about USD 0.009.
 
 ## 1. What the person sees
 
@@ -52,7 +52,7 @@ One thing the existing path does not avoid: the chunk that CONTAINS the changed 
 
 ## 5. Cost and credits (R358)
 
-* Real cost of one fix: render of the changed chunks only (QA check: a 23 s 1080p video with the person cut-out re-rendered for about a cent), plus Polly only for re-voiced lines (about USD 0.03 per 1,000 characters, a sentence is a fraction of a cent).
+* Real cost of one fix: render of the changed chunks only (measured on QA: a 21 s 1080p video with the person cut-out, both of its chunks re-rendered, cost USD 0.0088; at the R358 value of USD 0.15 a credit that is 6 percent of one credit), plus Polly only for re-voiced lines (about USD 0.03 per 1,000 characters, a sentence is a fraction of a cent).
 * So the first **3 fixes per video are free** (knob `fix_word_free_per_video`, default 3: the lead can change it without a deploy), and every undo is free and not counted. The quote says so ("Free. 2 more free fixes on this video after this one"). From the 4th fix the usual edit price applies: the minimum of an edit (`edit_min_credits`, 1 credit at today's scale) plus what a voiced video re-makes (scenes at `edit_scene_credits`, voices). A preview is always free.
 * The quote token (`edit_token`) is bound to the video, the revision, the price and `fix_word.done` (how many fixes the video has), so the person is never charged more than shown and a changed count asks again (`price_changed`). Credits are taken before anything starts and returned if the edit cannot start or fails (`edit_failed_handler`, once). A free fix whose render fails does not use up a free slot (`give_back_fix`: the row's `fix_word_n` goes back by one, once, for that revision only).
 * Knob off (`edit_pricing_on` false, the default): every fix is free, as every edit is.
@@ -79,7 +79,12 @@ One thing the existing path does not avoid: the chunk that CONTAINS the changed 
 * `backend/tests/test_fix_word_r406.py` (54 tests, invented content, moto, no model, no render): typed-word checks (accepted names; markup, escapes, address, length, safety screen); one string (accents, capitals, boundaries, phrases, decomposed accents); a recording-led plan and the real saved plan of the golden lightboard QA video (text changes, ids/times/cut/cut-out/sources identical, input never mutated); not found, same, dub kept, overflow refused, undo; voiced plans (narration/cards/title changed, `say` dropped, only changed lines get new audio hashes), capitals-only keeps audio (copy proved, nothing re-voiced); price (3 free, 4th pays the minimum, undo free, quote token bound to the count); the editor call (preview writes nothing; fix starts a new revision, old plan kept, row counters and log; undo; remember toggle on/off, list and delete through the library prefs call; saved pairs applied to a later recording; refusal of bad text in two languages; a free fix whose render fails gets its slot back, a paid one its credit back, once; other ops still refused on a recording; account export covers the row).
 * `backend/tests/test_fix_word_cdk_r406.py`: synth of the main stack: the editor function gets one variable and one Get/Put/Delete statement on the library table, no new resource (500 limit).
 * Web: `frontend/src/lib/fixWord.test.ts` (typed words, preview parse, places line in EN and ES, list flag, saved spellings).
-* One real QA edit check on an existing video of the throwaway QA user: recorded as a manual evidence entry with its spend (see `test-evidence/`).
+* **One real QA edit (3 Dec 2026, main 14b26896 deployed to QA)** on the golden lightboard video of the throwaway QA user (recording-led, split layout, person cut-out, 21 s, 1080p): fix `yeast` -> `Levadura` (invented words). The preview said 4 places (2 board, 2 captions), free, 2 free fixes left; the confirm started the edit workflow on rev 2 and it finished in 91 s. Results:
+  * Audio: the decoded audio stream of rev 2 has the same md5 as rev 1 (`ea1c5f8d...`) and so does the compressed AAC stream (`3f8c9988...`): the recording's own sound is unchanged.
+  * Row: `c_render` went from USD 0.007944 to 0.016704 (the re-render cost **USD 0.0088**); `c_stt`, `c_digest`, `c_script`, `c_intake` and `cost_usd` did not change: no speech-to-text, no model, no re-planning, no voice. `fix_word_n` 1, `fix_word_log` `[{w: yeast, r: Levadura, rev: 2, n: 4}]`. Total live spend of the check: **about USD 0.009** (cap USD 0.50, one render, no retry).
+  * Picture (frames at 1, 6, 11 and 16 s, before and after side by side: `scratchpad/fwqa/before_after.png`, hashed in the evidence entry): the board label and the caption word changed, the cut-out person is intact, the pen writes the new word at the same times, the title and the other boards are the same. The board re-fits its own layout to the longer word (the header and boxes shift a little), so on this short video both of its two render chunks were made again (`cn 2 of ct 2`, scope `whole_video`); on a long video only the chunks that hold the word are.
+  * Not touched: rev 1 (plan, MP4) stays, undo is available (not exercised live: one edit only).
+  * Found on the way: the API Gateway request model of `/edits` required `base_rev`; it no longer does (the handler still requires it for every other edit). That was the only gateway change.
 
 ## 9. Spec for the phones (Android and iOS: later)
 
