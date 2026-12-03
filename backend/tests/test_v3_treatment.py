@@ -29,12 +29,12 @@ D.COST["treatment"] = 0.03
 # What every request body of the beat-sheet stages was before the treatment existed (sha256 over system, messages, schema, model, effort, thinking, max_tokens, kind of every call of the happy path of
 # each scenario, in order, computed on the commit this work package started from). The treatment off must reproduce them exactly.
 GOLDEN_CALLS = {
-    "en_3min": "2d313d52fe284b02d9a1d61360ccaf7cdefc46e34ee02692b5d80391c353a239",
-    "es_3min": "75b713fac84d4ff9f8faab96697ceda7886585f2e1d34d7aa73fe75be343d5b5",
-    "tiktok_30s": "ed8815531c1d45325cfb45a705966647a4ad9d838a5383056acf60637c511705",
+    "en_3min": "ab4f7a517fe526582e04e9b9d6f61e412056ed05e45b994cc18560ab0e40f279",
+    "es_3min": "9d022cfb26c5331ec4ef5b20f2c1d007486821e19bc618e6176b24689d1aa9fc",
+    "tiktok_30s": "5af322b8f3d0a8f84064e6c51d83b678fcb89a0e3bebe3bac2a004edb2b160fc",
     "staged_12min": "4d2e3bf7ce68e935d078ef81ef31d50c010ff18aed435063f9a381915c4cd2fa",
-    "whiteboard_1min": "508b5edad35ab877cfa03c53e60a85cb3257aacf82edcede7b37f86fd0a2ef47",
-    "cartoon_2min": "a1133c62685df5caa82ffe39ece1f50748d85a599e7fd4d4d53001e271dad16c",
+    "whiteboard_1min": "dcc9f8eba85f865d6d2d7ab99fa37ab4299a6e8bb65e1571b3470f9be956c644",
+    "cartoon_2min": "da8c2219a0d5dc88ed4595382e77c6e5a1839ae98ec9c91c0430b98d44da7e5b",
 }
 
 

@@ -773,7 +773,7 @@ def test_the_rewrite_is_a_small_model_call_that_never_raises_and_rejects_nonsens
         calls.append((system, user, kw))
         return '{"query": "tailor sewing fabric"}', {"cost_usd": 0.0002}
     assert clips.rewrite_query("scissors cutting thread", "Cas9 cuts DNA.", "gene editing", ["verify: 3/10"], complete=complete) == ("tailor sewing fabric", 0.0002)
-    assert "scissors cutting thread" in calls[0][1] and "verify: 3/10" in calls[0][1] and kw_effort(calls[0]) == "low"
+    assert "scissors cutting thread" in calls[0][1] and "verify: 3/10" in calls[0][1] and kw_effort(calls[0]) == "medium"
     assert clips.rewrite_query("a", "n", "", [], complete=lambda *a, **k: ("not json", {})) == ("", 0.0)
     assert clips.rewrite_query("a", "n", "", [], complete=lambda *a, **k: ('{"query": "one two three four five six seven eight"}', {"cost_usd": 0.1})) == ("", 0.1)
     def boom(*a, **k):

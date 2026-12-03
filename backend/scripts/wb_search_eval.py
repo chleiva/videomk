@@ -43,7 +43,7 @@ def run_arm(prompt, minutes, notes_cache, on):
     spent, tin, raw = [0.0], [], []
 
     def small(system, user, max_tokens=120):
-        t, m = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low")
+        t, m = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="medium")
         spent[0] += m["cost_usd"]
         return t
 

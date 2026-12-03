@@ -94,7 +94,7 @@ def make_plan(prompt: str, minutes: float, aspect: str, resolution: str, video_i
     spent: dict = {}
 
     def ask_small(system, user, max_tokens=120):
-        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low")
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="medium")
         spent["script"] = spent.get("script", 0.0) + meta["cost_usd"]
         return text
 

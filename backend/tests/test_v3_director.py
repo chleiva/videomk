@@ -138,7 +138,7 @@ def test_the_happy_path_of_each_scenario_makes_a_v3_plan_without_a_patch_round(n
     # the stage costs add up to what the handler is told to add to the video
     stage_cost = res["research"]["v3"]["stages"]
     assert round(sum(s["cost_usd"] for s in stage_cost.values()), 6) == res["spend"]["parts"]["script"] == res["research"]["v3"]["cost_usd"]
-    assert all(c["model"] == REVIEW_MODEL and c["thinking"] == "off" and c["effort"] == "low" for c in fake.calls if c["kind"] in ("s0", "music"))   # small calls: Haiku, thinking OFF
+    assert all(c["model"] == REVIEW_MODEL and c["thinking"] == "off" and c["effort"] == "medium" for c in fake.calls if c["kind"] in ("s0", "music"))   # small calls: Haiku, thinking OFF
     assert all(c["model"] == PRIMARY_MODEL and c["thinking"] is None for c in fake.calls if c["kind"] in ("s1", "s1r", "s2", "s2r", "s1o"))
 
 

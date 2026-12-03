@@ -64,7 +64,7 @@ def test_the_option_labels_are_cut_where_the_prompt_says():
 
 
 def test_the_model_roles_of_the_request_check_are_configurable_in_one_place(monkeypatch):
-    assert model_roles.model_and_effort("intake_check") == (model_roles.haiku(), "low") and model_roles.model_and_effort("intake_confirm") == (model_roles.sonnet(), "low")
+    assert model_roles.model_and_effort("intake_check") == (model_roles.haiku(), "medium") and model_roles.model_and_effort("intake_confirm") == (model_roles.sonnet(), "low")
     monkeypatch.setenv("INTAKE_CHECK_MODEL_ID", "a")
     monkeypatch.setenv("INTAKE_CONFIRM_MODEL_ID", "b")
     assert model_roles.model_and_effort("intake_check")[0] == "a" and model_roles.model_and_effort("intake_confirm")[0] == "b"
@@ -175,7 +175,7 @@ def test_the_real_client_reports_the_cost_of_the_answer(monkeypatch):
     monkeypatch.setattr(intake, "_client", c)
     out = intake.bedrock_ask("s", "u")
     assert str(out) == '{"block": null}' and out.cost_usd == pytest.approx(3000 / 1e6 * 0.10 + 30 / 1e6 * 0.50, rel=1e-3)
-    assert c.kw[1] == model_roles.haiku() and c.kw[0]["output_config"] == {"effort": "low"}
+    assert c.kw[1] == model_roles.haiku() and c.kw[0]["output_config"] == {"effort": "medium"} and c.kw[0]["max_tokens"] == 700 + model_roles.HAIKU_THINKING_ROOM
 
 
 # ----------------------------------------------------------------------------- F17: the media on demand puts its model costs on the video

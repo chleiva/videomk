@@ -74,9 +74,11 @@ def _converse(system: str, messages: List[Dict[str, Any]], *, schema: Optional[D
     """A request with earlier turns (the patch rounds): the system prompt's CACHE_BREAK honoured and a cache checkpoint on the last block, so the whole conversation so far is a cache read.
     The same request fields as llm.complete (WP2's helpers). `cache=False` (R308): no checkpoint anywhere, for a turn nobody will read from the cache (a write costs 1.25 times the input)."""
     mode = llm.STRUCTURED_OUTPUT_MODE
+    effort = model_roles.floor_effort(model, effort)   # Haiku is never below medium
+    sent_max = model_roles.haiku_max_tokens(model, max_tokens, thinking)
 
     def body_for(cache: bool) -> str:
-        body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": llm.system_blocks(system, cache, True),
+        body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": sent_max, "system": llm.system_blocks(system, cache, True),
                                 "messages": llm.history_checkpoint(messages) if cache else messages}
         if llm.is_claude5(model):
             body["output_config"] = {"effort": effort}
@@ -267,10 +269,10 @@ class Calls:
         return str(getattr(self._thread, "stage", "") or "")
 
     def small(self, stage: str) -> Callable[..., str]:
-        """ask(system, user, max_tokens=120) -> text on Haiku 5.5 at low effort, thinking OFF (a one-word answer inside a small limit used to come back empty because the thinking ate it)."""
+        """ask(system, user, max_tokens=120) -> text on Haiku 5.5 at medium effort (the floor), thinking OFF (a one-word answer inside a small limit used to come back empty because the thinking ate it)."""
         def ask(system: str, user: str, max_tokens: int = 120) -> str:
             self.ledger.current = stage
-            reply = self._ask(stage, system, [{"role": "user", "content": user}], schema=None, model=llm.REVIEW_MODEL, effort="low", thinking="off", max_tokens=max_tokens)
+            reply = self._ask(stage, system, [{"role": "user", "content": user}], schema=None, model=llm.REVIEW_MODEL, effort="medium", thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text
         return ask

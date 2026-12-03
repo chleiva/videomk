@@ -9,6 +9,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import boto3
 from botocore.exceptions import ClientError
 
+from common import model_roles   # the Haiku effort floor and thinking room live there (owner directive 2 Dec 2026: never below medium)
+
 # Cross-region inference profiles are prefixed by geography (us./eu./apac.); derive it from the Bedrock region.
 BEDROCK_REGION = os.environ.get("BEDROCK_REGION") or os.environ.get("AWS_REGION") or "us-west-2"
 GEO = "eu" if BEDROCK_REGION.startswith("eu-") else "apac" if BEDROCK_REGION.startswith("ap-") else "us"
@@ -194,7 +196,7 @@ def complete_tools(
     *,
     max_tokens: int = 900,
     model: Optional[str] = None,
-    effort: str = "low",
+    effort: str = "medium",
     tool_choice: Optional[Dict[str, Any]] = None,
     thinking: Any = None,
     output_format: Optional[Dict[str, Any]] = None,
@@ -208,7 +210,8 @@ def complete_tools(
     earlier turns from cache; the meta then also carries cache_read_tokens / cache_write_tokens and the cost counts them)."""
     global _cache_broken
     model_id = model or REVIEW_MODEL
-    body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": system_blocks(system, False), "messages": messages, "tools": tools}
+    effort = model_roles.floor_effort(model_id, effort)
+    body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": model_roles.haiku_max_tokens(model_id, max_tokens, thinking), "system": system_blocks(system, False), "messages": messages, "tools": tools}
     if tool_choice:
         body["tool_choice"] = tool_choice  # {"type": "none"} makes the model answer in text, used for the last turn of a loop
     if is_claude5(model_id):
@@ -274,15 +277,16 @@ def complete(
         blocks.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(raw).decode("ascii")}})
     blocks.append({"type": "text", "text": user})
     def body_for(model_id: str, cache: bool = True) -> str:
+        eff = model_roles.floor_effort(model_id, effort or "medium")
         body: Dict[str, Any] = {
-            "anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens,
+            "anthropic_version": "bedrock-2023-05-31", "max_tokens": model_roles.haiku_max_tokens(model_id, max_tokens, thinking),
             "system": system_blocks(system, cache and PROMPT_CACHE and not _cache_broken, cache_whole_system), "messages": [{"role": "user", "content": blocks}],
         }
         if is_claude5(model_id):  # temperature is rejected on 5.x; effort bounds the (adaptive) thinking that counts against max_tokens
-            body["output_config"] = {"effort": effort or "medium"}
+            body["output_config"] = {"effort": eff}
         else:
             body["temperature"] = temperature
-        th = thinking_param(model_id, thinking, effort or "medium")
+        th = thinking_param(model_id, thinking, eff)
         if th is not None:
             body["thinking"] = th
         if output_format is not None:

@@ -222,7 +222,7 @@ def main() -> None:
     ask = None
     if not a.no_model:
         from engine import llm
-        ask = lambda s, u: llm.complete(s, u, max_tokens=500, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")[0]   # noqa: E731
+        ask = lambda s, u: llm.complete(s, u, max_tokens=500, temperature=0.0, model=llm.REVIEW_MODEL, effort="medium")[0]   # noqa: E731
     out = analyse(rows, embed_queries=lambda ps: embed_texts(ps, "search_query", a.profile, "eu-west-1", a.cache), catalog_vectors=cv, ask=ask, serve=a.serve_threshold, cluster_thr=a.cluster_threshold,
                   min_videos=a.min_videos, min_phrases=a.min_phrases, last_n=a.last_n, max_items=a.max_items, window_days=a.window_days)
     json.dump(out["report"], open(a.report, "w"), ensure_ascii=False, indent=1)

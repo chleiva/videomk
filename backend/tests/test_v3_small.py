@@ -63,7 +63,7 @@ def test_every_small_call_has_a_role_in_one_table_and_the_matrix_of_the_review_h
               "length_extension": sonnet}
     assert set(model_roles.V3_ROLES) == set(expect)
     for role, model in expect.items():
-        assert model_roles.v3_model_and_effort(role) == (model, "low")   # section 5: Haiku low for the easy decisions, Sonnet low for what changes the words or the look
+        assert model_roles.v3_model_and_effort(role) == (model, "medium" if model == haiku else "low")   # section 5: Haiku for the easy decisions (medium since the 2 Dec 2026 floor), Sonnet low for what changes the words or the look
     assert set(model_roles.ROLES) == {"intake_check", "intake_confirm", "upload_safety", "upload_confirm"}   # the safety roles of WP8 are untouched
 
 
@@ -71,7 +71,7 @@ def test_the_model_and_the_effort_of_a_role_are_tunable_by_environment_variable(
     monkeypatch.setenv("V3_LOOK_MODEL_ID", "my-model")
     monkeypatch.setenv("V3_LOOK_EFFORT", "medium")
     assert model_roles.v3_model_and_effort("look") == ("my-model", "medium")
-    assert model_roles.v3_model_and_effort("music") == (model_roles.haiku(), "low")
+    assert model_roles.v3_model_and_effort("music") == (model_roles.haiku(), "medium")
 
 
 def test_calls_role_asks_the_roles_model_with_thinking_off_and_records_the_cost_under_its_stage(monkeypatch):
@@ -86,7 +86,7 @@ def test_calls_role_asks_the_roles_model_with_thinking_off_and_records_the_cost_
     assert calls.role("s0_look", "look", 321)("sys", "usr") == '{"x": 1}'
     assert calls.role_structured("s0", "s0")("sys", "usr", {"type": "object"}, 77) == '{"x": 1}'
     assert (seen[0]["model"], seen[0]["effort"], seen[0]["thinking"], seen[0]["max_tokens"], seen[0]["schema"]) == ("look-model", "low", "off", 321, None)
-    assert (seen[1]["model"], seen[1]["effort"], seen[1]["thinking"], seen[1]["max_tokens"], seen[1]["schema"]) == (model_roles.haiku(), "low", "off", 77, {"type": "object"})
+    assert (seen[1]["model"], seen[1]["effort"], seen[1]["thinking"], seen[1]["max_tokens"], seen[1]["schema"]) == (model_roles.haiku(), "medium", "off", 77, {"type": "object"})
     assert set(ledger.stages) == {"s0_look", "s0"} and ledger.total == pytest.approx(0.02)
 
 
@@ -147,7 +147,7 @@ def test_the_visual_flag_comes_from_a_visual_guide_or_from_s0():
 def test_the_director_makes_exactly_one_s0_call_and_none_of_the_three_v2_small_calls():
     res, fake = run_v3("en_3min")
     s0 = fake.of("s0")
-    assert len(s0) == 1 and s0[0]["model"] == REVIEW_MODEL and s0[0]["thinking"] == "off" and s0[0]["effort"] == "low"
+    assert len(s0) == 1 and s0[0]["model"] == REVIEW_MODEL and s0[0]["thinking"] == "off" and s0[0]["effort"] == "medium"
     assert s0[0]["schema"]["properties"]["language"]["enum"][-1] == "other"
     stage_names = set(res["research"]["v3"]["stages"])
     assert "s0" in stage_names and not stage_names & {"s0_language", "s0_producer", "s0_visual"}
@@ -343,7 +343,7 @@ def test_the_music_catalogue_is_the_cached_prefix_of_the_music_call(bedrock):
     assert out["track"] == TRACKS[0]["id"] and seen["system"].endswith(CACHE_BREAK) and P.compact_catalogue(TRACKS) in seen["system"]
     stages.llm_chat(seen["system"], [{"role": "user", "content": "Video: T"}], schema={"type": "object", "properties": {}, "required": [], "additionalProperties": False}, model=REVIEW_MODEL, effort="low", thinking="off", max_tokens=400)
     body = bedrock.bodies[0]
-    assert body["system"][0]["cache_control"] == {"type": "ephemeral"} and body["thinking"] == {"type": "disabled"} and body["output_config"]["effort"] == "low"
+    assert body["system"][0]["cache_control"] == {"type": "ephemeral"} and body["thinking"] == {"type": "disabled"} and body["output_config"]["effort"] == "medium"   # asked for low: the Haiku floor
 
 
 # ---------------------------------------------------------------------------------------------- the research loop's history cache (v3 only)

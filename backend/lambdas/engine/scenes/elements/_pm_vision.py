@@ -85,7 +85,7 @@ def locate(jpeg: bytes, labels: List[str], alt: str, complete: Callable[..., Tup
     """Returns ({label: (x, y)} for the labels that two looks agree on, cost in dollars). Raises if the model cannot be called at all."""
     looks, cost = [], 0.0
     for grid in (False, True):
-        text, meta = complete(SYSTEM, _prompt(alt, labels, grid), images=[thumbnail_jpeg(jpeg, grid)], max_tokens=700, temperature=0.0, model=model, effort="low")
+        text, meta = complete(SYSTEM, _prompt(alt, labels, grid), images=[thumbnail_jpeg(jpeg, grid)], max_tokens=700, temperature=0.0, model=model, effort="medium")
         cost += float(meta.get("cost_usd", 0.0))
         looks.append(parse(text, labels))
     found: Dict[str, Tuple[float, float]] = {}

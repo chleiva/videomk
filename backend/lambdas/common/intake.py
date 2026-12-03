@@ -21,7 +21,7 @@ logger = logging.getLogger()
 Ask = Callable[[str, str], str]   # (system, user) -> text
 
 MIN_PROMPT_CHARS, MAX_PROMPT_CHARS = 10, prompt_limits.DEFAULT_MAX_CHARS   # R407: MAX kept for old imports; clean_prompt reads the server knob
-MODEL_TIMEOUT_S = 4
+MODEL_TIMEOUT_S = 6   # was 4: Haiku at medium effort (owner directive 2 Dec 2026) may think a little first; the brief Lambda still fits two attempts (2 x 6 s) plus the second opinion (5 s) in its 20 s
 CONFIRM_TIMEOUT_S = 5   # the second opinion is rare and runs on the bigger model: a little more room
 MAX_QUESTIONS, MIN_OPTIONS, MAX_OPTIONS = 1, 2, 5   # one question per turn
 MAX_TEXT_ANSWER, MAX_BRIEF_BYTES = 200, 2048
@@ -437,7 +437,8 @@ def _ask_model(role: str, system: str, user: str, *, max_tokens: int, timeout: i
     from engine import llm
     from common import model_roles
     model, effort = model_roles.model_and_effort(role)
-    body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": [{"type": "text", "text": user}]}]}
+    effort = model_roles.floor_effort(model, effort)   # Haiku is never below medium (an env override of the model id is floored too)
+    body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": model_roles.haiku_max_tokens(model, max_tokens), "system": system, "messages": [{"role": "user", "content": [{"type": "text", "text": user}]}]}
     if llm.is_claude5(model):
         body["output_config"] = {"effort": effort}
     else:
@@ -455,7 +456,7 @@ def _ask_model(role: str, system: str, user: str, *, max_tokens: int, timeout: i
 
 
 def bedrock_ask(system: str, user: str, *, max_tokens: int = 700) -> str:
-    """The request check itself (Haiku, low effort, 4 s)."""
+    """The request check itself (Haiku, medium effort, 6 s)."""
     return _ask_model("intake_check", system, user, max_tokens=max_tokens, timeout=MODEL_TIMEOUT_S)
 
 

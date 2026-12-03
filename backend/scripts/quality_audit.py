@@ -396,7 +396,7 @@ def run_prompt(item: Dict[str, Any], spend: Spend) -> Dict[str, Any]:
         spend.add(usd)
 
     def ask_small(system, user, max_tokens=120):
-        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low")
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="medium")
         calls["small"] += 1
         add("script_small", meta["cost_usd"], meta)
         return text

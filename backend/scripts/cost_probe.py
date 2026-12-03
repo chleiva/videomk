@@ -60,7 +60,7 @@ def main():
         wp.review = keep_then_review
 
     def small(system, user, max_tokens=120):
-        return llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low")[0]
+        return llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="medium")[0]
 
     def big(system, user):
         return llm.complete(system, user, max_tokens=min(32000, int(6000 + 2600 * a.seconds / 60.0)))[0]
