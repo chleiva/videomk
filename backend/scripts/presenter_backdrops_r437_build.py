@@ -9,7 +9,7 @@ For every (backdrop, shape) of `docs/presenter_backdrops_r437/selection.json`:
   3. one grade per backdrop: hue pulled to the 16:9 master of the same backdrop, a light blur everywhere and a stronger one in the middle where the board hangs (calm), the exposure
      brought down just enough that the board paper keeps an edge against the wall, a soft vignette;
   4. the calm patch: the rectangle the pinned VideoMK lockup is drawn in (engine/scenes/elements/_locator._WM_RECTS, tests/test_watermark_r408.py), grown by a margin for the push-in and the pan,
-     is replaced by a heavily blurred copy of itself (feathered edge) until its mean gradient is under 0.5 grey levels per pixel and its luma standard deviation under 19, so the mark never sits on an edge;
+     is replaced by the smoothest picture that meets the colours around it (a harmonic fill, feathered edge, a little blur if needed) until its mean gradient is under 0.5 grey levels per pixel and its luma standard deviation under 19, so the mark never sits on an edge;
   5. saved as an optimised JPEG next to a manifest, in `backend/lambdas/engine/assets/presenter_backdrops/<id>/` (id = `<backdrop>_<w>x<h>`), the format `engine/vector_scene.py` draws
      (one raster layer, the same push-in and pan as every catalog scene);
   6. the ground (the clean floor, found from the picture's pixels) is written to `common/vector_stand_zones.json`, the (hidden, vector-less) catalog items to `common/vector_catalog_index.json`,
@@ -254,33 +254,56 @@ def patch_stats(rgb: np.ndarray, box: Tuple[int, int, int, int]) -> Tuple[float,
     return float(np.hypot(gx, gy).mean()), float(y.std())
 
 
+def _harmonic_fill(rgb: np.ndarray, dom: Tuple[int, int, int, int], cell: int = 4, iters: int = 4000) -> np.ndarray:
+    """The smoothest picture that has the same colours as `rgb` on the ring just outside `dom` (x0, y0, x1, y1): the solution of Laplace's equation (a membrane, no texture and no new edge), solved on a grid
+    of `cell` pixel cells by Jacobi sweeps and enlarged smoothly. A blur of the box would mix a shelf and a wall into a grey mud; this keeps the colours of the edge it meets."""
+    h, w = rgb.shape[:2]
+    x0, y0, x1, y1 = dom
+    low = np.asarray(Image.fromarray(rgb).resize((max(1, w // cell), max(1, h // cell)), Image.BOX), dtype=np.float64)
+    lh, lw = low.shape[:2]
+    cx0, cy0, cx1, cy1 = x0 // cell, y0 // cell, int(np.ceil(x1 / cell)), int(np.ceil(y1 / cell))
+    cx1, cy1 = min(cx1, lw), min(cy1, lh)
+    ry0, ry1, rx0, rx1 = max(0, cy0 - 1), min(lh, cy1 + 1), max(0, cx0 - 1), min(lw, cx1 + 1)   # the domain with a ring of known cells (the sweeps only touch this crop)
+    sub = low[ry0:ry1, rx0:rx1].copy()
+    ys, xs = slice(cy0 - ry0, cy1 - ry0), slice(cx0 - rx0, cx1 - rx0)
+    sub[ys, xs] = sub[max(0, cy0 - ry0 - 1):cy0 - ry0 + 1, :].mean(axis=(0, 1))   # a start: the colour of the top edge
+    for _ in range(iters):
+        pad = np.pad(sub, ((1, 1), (1, 1), (0, 0)), mode="edge")                      # the picture's own edges: no gradient across them
+        avg = 0.25 * (pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:])
+        sub[ys, xs] = avg[ys, xs]
+    u = low.copy()
+    u[ry0:ry1, rx0:rx1] = sub
+    big = Image.fromarray(np.clip(u + 0.5, 0, 255).astype(np.uint8)).resize((lw * cell, lh * cell), Image.BICUBIC)
+    out = np.asarray(big, dtype=np.float32)
+    full = np.zeros((h, w, 3), dtype=np.float32)
+    full[:min(h, out.shape[0]), :min(w, out.shape[1])] = out[:h, :w]
+    return full
+
+
 def calm_patch(rgb: np.ndarray, shape: str) -> Tuple[np.ndarray, Dict[str, Any]]:
     h, w = rgb.shape[:2]
     box = watermark_box(shape, w, h)
     x0, y0, x1, y1 = box
     before = patch_stats(rgb, box)
-    pad = int(0.12 * w)
-    ex = (max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad))
-    sub = Image.fromarray(rgb[ex[1]:ex[3], ex[0]:ex[2]])
     fw = max(2.0, WM_FEATHER * w)
+    dom = (max(0, int(x0 - fw)), max(0, int(y0 - fw)), min(w, int(np.ceil(x1 + fw))), min(h, int(np.ceil(y1 + fw))))
+    fill = _harmonic_fill(rgb, dom)
     yy, xx = np.mgrid[0:h, 0:w]
     dxo = np.maximum(np.maximum(x0 - xx, xx - (x1 - 1)), 0).astype(np.float32)   # distance outside the pinned box (0 inside it)
     dyo = np.maximum(np.maximum(y0 - yy, yy - (y1 - 1)), 0).astype(np.float32)
     t = np.clip(1.0 - np.hypot(dxo, dyo) / fw, 0.0, 1.0)                           # 1 on the whole box, falling to 0 over `fw` pixels around it
     mask = (t * t * (3 - 2 * t))[..., None]
-    sigma = 0.012 * w
+    sigma = 0.0
     out = rgb
-    for _ in range(12):
-        blur = np.asarray(sub.filter(ImageFilter.GaussianBlur(sigma)), dtype=np.float32)
-        full = rgb.astype(np.float32).copy()
-        full[ex[1]:ex[3], ex[0]:ex[2]] = blur
-        out = np.clip(rgb.astype(np.float32) * (1 - mask) + full * mask + 0.5, 0, 255).astype(np.uint8)
-        g, s = patch_stats(out, box)
-        if g <= WM_GRAD_TARGET and s <= WM_STD_TARGET:
+    for _ in range(10):
+        f = fill if sigma == 0 else np.asarray(Image.fromarray(np.clip(fill + 0.5, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(sigma)), dtype=np.float32)
+        out = np.clip(rgb.astype(np.float32) * (1 - mask) + f * mask + 0.5, 0, 255).astype(np.uint8)
+        g, sd = patch_stats(out, box)
+        if g <= WM_GRAD_TARGET and sd <= WM_STD_TARGET:
             break
-        sigma *= 1.5
+        sigma = 8.0 if sigma == 0 else sigma * 1.6
     g_all, s_all = patch_stats(out, box)
-    return out, {"box": [x0, y0, x1, y1], "before": [round(before[0], 3), round(before[1], 2)], "after": [round(g_all, 3), round(s_all, 2)], "sigma_px": round(sigma, 1)}
+    return out, {"box": [x0, y0, x1, y1], "before": [round(before[0], 3), round(before[1], 2)], "after": [round(g_all, 3), round(s_all, 2)], "extra_blur_px": round(sigma, 1)}
 
 
 # ----------------------------------------------------------------------------- the ground (the clean floor, from the pixels)
