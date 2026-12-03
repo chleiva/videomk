@@ -39,6 +39,15 @@ Files: `engine/dynamic_kit.py` (pure: curves, `BeatGrid`, shots, camera, flash, 
 * **Not done**: transition whoosh sounds (R341 decision 4, the owner's sound-effect rules, still open); camera shake and glitch beyond the three frames.
 * **Photosensitivity**: flashes are unchanged (cut and glitch the normal decay, zoom one mid peak, whip none; alpha at most 0.6; cuts at least 0.34 s apart means at most 3 a second); the glitch is not a luminance flash and fires at most once per ten seconds.
 
+## 2c. Slice D2 (merged): sticker stacks, photo grid, calendar card, label stickers, layouts
+
+* **Layouts for a gallery or collage of 2 to 4 pictures** (`dynamic_kit.layout_for`, a pure function of the scene id; one picture or five and more stay the D0 cut-on-the-beat sequence): `stack` (2 to 4 solid white-outlined rounded stickers, tilted -7 to +6 degrees, zig-zag top to bottom in a tall area and left to right in a wide one, each LANDING ON ITS OWN BEAT with a spring, then bobbing 0.8 percent of the height and rolling 1 degree) and `grid` (exactly four pictures, 2x2 tiles, no tilt, popping one per beat). Every picture is whole at its own aspect (contain, no crop, no face detection).
+* **Safe zones.** All stickers live in `sticker_area`: the calm content box with its top pushed below the top watermark corners' zone and its edges 3 percent in; `fit_in` shrinks a sticker, never grows it, and moves it just enough that its whole rotated box (at the spring's overshoot too) is inside the area. The four corner zones where a watermark can sit (0.40 x 0.14 of the short side, the largest mark plus margin) are never entered by a sticker, label or calendar (tested by diffing frames with and without the text and by geometry at 4 aspects). The watermark itself and its code were not touched.
+* **Photo scenes**: the title is a white sticker label, the subtitle a yellow label above it, and `date_label` a tilted calendar card (red header with the weekday, the day big) at the left edge of the picture area; non-Latin text is skipped (the calm engine's own text path is not used in dynamic photo scenes), long words are cut with an ellipsis.
+* **Chunks**: stack and grid scenes equal the whole-video frames when rendered as a chunk (test).
+* **Cost** (1080x1920): stack 63 ms per frame (peak RSS 270 MB), grid 30 ms (261 MB), against calm photo 57 ms (583 MB).
+* **Not built** (listed in R341 as D2 but left out, to keep the slice small and the safe zones provable): split screen and picture-in-picture for clips, count-up plates, bold label stickers on charts and lists. They need real clips to judge.
+
 ## 3. Open points and decisions taken
 
 * Dynamic is opt-in only (the picker); no default by content and no prompt words yet (R341 section 9, decision 2 recommended opt-in first). Templates may set `motion_style` softly later (add it to `templates.ACTIVE`).

@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "2"               # part of the chunk hash of a dynamic video only; bump when dynamic pixels change
+VERSION = "3"               # part of the chunk hash of a dynamic video only; bump when dynamic pixels change
 STYLES = ("calm", "dynamic")
 DEFAULT_BPM = 120.0         # the fixed grid used when there is no music (or the track has no beat list)
 
@@ -270,6 +270,79 @@ def shot_scale(move: str, T: float, start: float, end: float, first: bool, grid:
     s, dx, dy, rot = camera(move, p, ramped)
     s *= punch(T - start, first) * pulse(grid, T, start)
     return max(1.0, min(SCALE_MAX, s)), dx, dy, rot
+
+
+# ------------------------------------------------------------------------------------------------ layouts (D2): sticker stack, photo grid
+CORNER_W, CORNER_H = 0.40, 0.14       # the four corners where a watermark can sit (largest mark + margin), as shares of the short side: no sticker, label or card enters them
+LAYOUTS = ("seq", "stack", "grid")
+TILTS = (-7.0, 5.0, -4.0, 6.0)
+
+
+def layout_for(scene_id: Any, n: int) -> str:
+    """How a picture scene with `n` pictures is laid out: `seq` (one after the other, cut on the beat: D0), `stack` (2 to 4 white-outlined tilted stickers landing one per beat) or `grid`
+    (2x2 tiles popping one per beat, exactly four pictures). One picture or five and more are always `seq`. A pure function of the scene id."""
+    import zlib
+
+    if n < 2 or n > 4:
+        return "seq"
+    v = zlib.crc32(("l|%s" % scene_id).encode()) % 3
+    if v == 0:
+        return "seq"
+    return "grid" if (v == 2 and n == 4) else "stack"
+
+
+def corner_zones(W: int, H: int) -> List[Tuple[float, float, float, float]]:
+    short = float(min(W, H))
+    w, h = CORNER_W * short, CORNER_H * short
+    return [(0.0, 0.0, w, h), (W - w, 0.0, float(W), h), (0.0, H - h, w, float(H)), (W - w, H - h, float(W), float(H))]
+
+
+def sticker_area(box: Tuple[float, float, float, float], W: int, H: int) -> Tuple[float, float, float, float]:
+    """The part of the content box stickers use: the box, with its top pushed below the top corners' zone (a mark can sit there) and its edges 3 percent in."""
+    x0, y0, x1, y1 = box
+    short = float(min(W, H))
+    iy = max(y0, CORNER_H * short + 0.01 * short)
+    ix = 0.03 * (x1 - x0)
+    return x0 + ix, iy, x1 - ix, y1 - 0.01 * (y1 - y0)
+
+
+def sticker_slots(n: int, area: Tuple[float, float, float, float]) -> List[Dict[str, float]]:
+    """Centre, largest width and height and tilt (degrees) of each of `n` stickers (2 to 4) in `area`. A tall area stacks them top to bottom in a zig-zag with overlap; a wide one lays
+    them left to right with alternating heights. Every slot, tilted and at the spring's overshoot, is clamped inside the area by `fit_in`."""
+    x0, y0, x1, y1 = area
+    bw, bh = x1 - x0, y1 - y0
+    out: List[Dict[str, float]] = []
+    tall = bh >= bw * 0.9
+    for k in range(n):
+        if tall:
+            cy = y0 + (k + 0.5) / n * bh
+            cx = x0 + bw * (0.5 + (0.12 if k % 2 == 0 else -0.12))
+            out.append({"cx": cx, "cy": cy, "mw": bw * 0.66, "mh": bh / n * 1.45, "rot": TILTS[k % 4]})
+        else:
+            cx = x0 + (k + 0.5) / n * bw
+            cy = y0 + bh * (0.5 + (0.07 if k % 2 == 0 else -0.07))
+            out.append({"cx": cx, "cy": cy, "mw": bw / n * 1.35, "mh": bh * 0.8, "rot": TILTS[k % 4]})
+    return out
+
+
+def grid_slots(area: Tuple[float, float, float, float]) -> List[Dict[str, float]]:
+    """2x2 cells (no tilt) of `area` with a 3 percent gap."""
+    x0, y0, x1, y1 = area
+    gx, gy = 0.03 * (x1 - x0), 0.03 * (y1 - y0)
+    cw, ch = (x1 - x0 - gx) / 2, (y1 - y0 - gy) / 2
+    return [{"cx": x0 + cw / 2 + (k % 2) * (cw + gx), "cy": y0 + ch / 2 + (k // 2) * (ch + gy), "mw": cw, "mh": ch, "rot": 0.0} for k in range(4)]
+
+
+def fit_in(w: float, h: float, cx: float, cy: float, rot: float, area: Tuple[float, float, float, float]) -> Tuple[float, float, float, float, float]:
+    """(width, height, centre x, centre y, factor) of a w x h sticker rolled by `rot` degrees, shrunk by the factor (never grown) and moved just enough that its whole rotated box is inside `area`."""
+    x0, y0, x1, y1 = area
+    th = math.radians(abs(rot))
+    bw, bh = w * math.cos(th) + h * math.sin(th), w * math.sin(th) + h * math.cos(th)
+    f = min(1.0, (x1 - x0) / bw, (y1 - y0) / bh)
+    bw, bh = bw * f, bh * f
+    cx = min(max(cx, x0 + bw / 2), x1 - bw / 2)
+    cy = min(max(cy, y0 + bh / 2), y1 - bh / 2)
+    return w * f, h * f, cx, cy, f
 
 
 # ------------------------------------------------------------------------------------------------ transitions (D1)
