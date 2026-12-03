@@ -339,7 +339,7 @@ def judge_names(names: Sequence[str], *, complete: Optional[Callable[..., Tuple[
         from engine import llm
 
         complete = complete or llm.complete
-        text, meta = complete(NAMES_SYSTEM, "\n".join(f"{k + 1}. {out[i]['name'][:60]}" for k, i in enumerate(ask)), max_tokens=1500, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")   # the model's own thinking counts against the limit: a short limit cuts the answer, which reads as a refusal
+        text, meta = complete(NAMES_SYSTEM, "\n".join(f"{k + 1}. {out[i]['name'][:60]}" for k, i in enumerate(ask)), max_tokens=1500, temperature=0.0, model=llm.REVIEW_MODEL, effort="medium")   # the model's own thinking counts against the limit: a short limit cuts the answer, which reads as a refusal
         cost = float((meta or {}).get("cost_usd", 0.0))
         d = _json(text)
         rows = d.get("names") if isinstance(d, dict) else None
@@ -380,7 +380,7 @@ def vision_check(images: Sequence[bytes], described: str = "", *, complete: Opti
             return False, "policy:no picture", {}, cost
         complete = complete or llm.complete
         text, meta = complete(VISION_SYSTEM, f"Meant to show: {' '.join(str(described).split())[:200] or '(not said)'}\n\nJudge this asset against the policy.", images=pics[:6],
-                              max_tokens=1000, temperature=0.0, model=model or os.environ.get("POLICY_VISION_MODEL_ID") or llm.REVIEW_MODEL, effort="low")
+                              max_tokens=1000, temperature=0.0, model=model or os.environ.get("POLICY_VISION_MODEL_ID") or llm.REVIEW_MODEL, effort="medium")
         cost = float((meta or {}).get("cost_usd", 0.0))
         d = _json(text)
         why = verdict_reason(d)

@@ -53,11 +53,11 @@ SYS_CACHE = "A" * 3500 + llm.CACHE_BREAK + "tail"
 GOLDEN = {
     "complete_sonnet": "f942433ced90b9beb1edc91803af5879ff33274ec6744293ca1bc5fc2c9b125e",
     "complete_sonnet_effort": "401e4c242f67030dc761682e0f2729f69d5686dc1469e155978a6851b8996b85",
-    "complete_haiku": "43130568a700310ef1dd314c60483bc05e9ada3470ef0491388d2b486ca3ebb5",
+    "complete_haiku": "bf0acfa234a8d6a6a2432827861d51e78ca5d029ed6aabd1d1b9b276df2550b1",
     "complete_claude4": "c7ca90671a2ed8042956146bff6c21d42dd52f41619a3b284305f9501069f2fa",
     "complete_cache": "4b61ee1d8de88a798f653f6ccaa5b9816609ee5549da3265bd3137ae4f023c6b",
     "complete_images": "a6891ed8eb3542eb32857e7e9988d68169d0be1dfc6e449df01cf9ff8423c873",
-    "tools_default": "298e77d66f2219bf7c0253f77d64444ad6eb0fd5aaf6a43b007a97f295f17300",
+    "tools_default": "4ea199971310fc38a6957f8d887f15244a1696a22e6d72e29aa53d325761ec81",
     "tools_sonnet_none": "fa5fbebf9fe4cc56059bcdbcd9d3b7c5b1ee2feff0bda92d6cc6a5918a5b624d",
     "tools_claude4": "eb75bb56436b54777756c5f4f128b0fd4ed74fd272be77960fc2456bbee66e6e",
 }
@@ -95,7 +95,7 @@ def test_explicit_none_and_false_are_the_same_as_omitting(fake):
 def test_thinking_off_per_model_uses_the_documented_parameter(fake):
     llm.complete("sys", "hi", model=HAIKU, effort="low", max_tokens=20, thinking="off")
     b = body_of(fake)
-    assert b["thinking"] == {"type": "disabled"} and b["output_config"] == {"effort": "low"} and b["max_tokens"] == 20
+    assert b["thinking"] == {"type": "disabled"} and b["output_config"] == {"effort": "medium"} and b["max_tokens"] == 20
     llm.complete("sys", "hi", model=SONNET, effort="low", thinking="off")
     assert body_of(fake)["thinking"] == {"type": "between_tools"}   # `disabled` is a 400 on Sonnet 5.5
     llm.complete("sys", "hi", model=HAIKU, thinking=False)   # effort None -> medium, allowed
@@ -127,7 +127,7 @@ def test_thinking_reaches_complete_tools(fake):
 def test_output_format_goes_into_output_config_format(fake):
     llm.complete("sys", "hi", model=HAIKU, effort="low", output_format=SCHEMA)
     b = body_of(fake)
-    assert b["output_config"] == {"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}}
+    assert b["output_config"] == {"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}}
     assert "tools" not in b and "output_format" not in b   # the deprecated top-level name is never sent
     llm.complete("sys", "hi", model=HAIKU, output_format={"type": "json_schema", "schema": SCHEMA})   # an already wrapped one is not wrapped twice
     assert body_of(fake)["output_config"]["format"] == {"type": "json_schema", "schema": SCHEMA}

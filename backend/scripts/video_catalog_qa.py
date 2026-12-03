@@ -278,7 +278,7 @@ def vision_check(path: str, prompt: str, seconds: float, complete: Optional[Comp
         from engine import llm   # lazy: needs boto3 and AWS credentials
 
         def complete(system, user, **kw):
-            return llm.complete(system, user, model=llm.REVIEW_MODEL, effort="low", **kw)
+            return llm.complete(system, user, model=llm.REVIEW_MODEL, effort="medium", **kw)
     user = f"Generation prompt: {prompt[:400]}\n\nThese are {len(frames)} frames in time order (frames 3 and 4 are consecutive, about 0.25 s apart). Score the clip."
     text, meta = complete(VISION_SYSTEM, user, images=frames, max_tokens=600, temperature=0.0)
     v = parse_vision(text)

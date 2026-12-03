@@ -61,7 +61,7 @@ def run_case(c, minutes=1.0):
     spent = [0.0]
 
     def small(system, user, max_tokens=120):
-        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low")
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="medium")
         spent[0] += meta["cost_usd"]
         return text
 

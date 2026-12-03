@@ -75,7 +75,7 @@ def parse(text):
 
 
 def audit_one(png_path, llm, model):
-    text, meta = llm.complete(SYSTEM, "List the implied-motion subjects.", images=[grid(png_path)], max_tokens=900, temperature=0.0, model=model, effort="low")
+    text, meta = llm.complete(SYSTEM, "List the implied-motion subjects.", images=[grid(png_path)], max_tokens=900, temperature=0.0, model=model, effort="medium")
     return parse(text), float(meta.get("cost_usd", 0.0))
 
 

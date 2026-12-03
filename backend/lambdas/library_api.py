@@ -19,7 +19,7 @@ logger = logging.getLogger()
 def _ask_small(system: str, user: str) -> str:
     from engine import llm
 
-    return llm.complete(system, user, max_tokens=300, model=llm.REVIEW_MODEL, effort="low")[0]
+    return llm.complete(system, user, max_tokens=300, model=llm.REVIEW_MODEL, effort="medium")[0]
 
 
 def _body(event: Dict[str, Any]) -> Dict[str, Any]:

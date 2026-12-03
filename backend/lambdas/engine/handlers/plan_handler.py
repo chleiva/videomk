@@ -70,7 +70,7 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
     _remember_photos(video_id, photos)        # what "Try again" needs to give this video its photos back (the originals are gone from here on)
 
     def ask_vision(system: str, user: str, images: Any) -> str:
-        text, meta = llm.complete(system, user, images=images, max_tokens=1800, model=llm.REVIEW_MODEL, effort="low", **ai_knobs.thinking_kw("ai_thinking_off_photo_sheets"))   # R308 (F24): its own knob, OFF by default: this call also gives the photo safety flag
+        text, meta = llm.complete(system, user, images=images, max_tokens=1800, model=llm.REVIEW_MODEL, effort="medium", **ai_knobs.thinking_kw("ai_thinking_off_photo_sheets"))   # R308 (F24): its own knob, OFF by default: this call also gives the photo safety flag
         spent["photos"] = spent.get("photos", 0.0) + meta["cost_usd"]   # (a dict update from several threads: add-and-store of floats, a lost update is a rounding error)
         return text
 
@@ -110,7 +110,7 @@ def _deck_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str
         return {"legit": False, "reason": i18n.t("deck.blocked", loc), "blocked": chk.block}
 
     def ask_vision(system: str, user: str, images_: Any) -> str:
-        out, meta = llm.complete(system, user, images=images_, max_tokens=2500, model=llm.REVIEW_MODEL, effort="low")
+        out, meta = llm.complete(system, user, images=images_, max_tokens=2500, model=llm.REVIEW_MODEL, effort="medium")
         spent["deck"] = spent.get("deck", 0.0) + meta["cost_usd"]
         return out
 
@@ -441,7 +441,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     tokens: Dict[str, int] = {}    # prompt-cache tokens read and written by the script calls
 
     def ask_small(system: str, user: str, max_tokens: int = 120, **kw: Any) -> str:
-        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low", **kw)
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="medium", **kw)
         spent["script"] = spent.get("script", 0.0) + meta["cost_usd"]
         return text
 

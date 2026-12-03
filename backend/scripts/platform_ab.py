@@ -95,7 +95,7 @@ def gen(args):
         cost = [0.0]
 
         def small(s, u, n=120):
-            t, m = llm.complete(s, u, max_tokens=n, model=llm.REVIEW_MODEL, effort="low")
+            t, m = llm.complete(s, u, max_tokens=n, model=llm.REVIEW_MODEL, effort="medium")
             cost[0] += m["cost_usd"]
             return t
 

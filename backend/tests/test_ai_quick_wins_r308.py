@@ -332,7 +332,7 @@ def test_the_listed_pickers_send_no_thinking_field_until_the_knob_is_on_then_thi
         assert "thinking" not in kw, name                                   # knob off: the call is the call it was
     ai_knobs.set({"ai_thinking_off": True})
     for name, kw, _ in _picker_calls():
-        assert kw.get("thinking") == "off" and kw["effort"] == "low", name
+        assert kw.get("thinking") == "off" and kw["effort"] == "medium", name
     assert _picker_calls()[-1][2] is False                                  # the library QA still fails closed on an answer it cannot read
 
 
@@ -342,7 +342,10 @@ def test_thinking_off_reaches_the_request_as_disabled_for_haiku_and_changes_noth
     llm.complete("s", "u", max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")
     llm.complete("s", "u", max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="low", **{"thinking": "off"})
     before, after = client.bodies
-    assert "thinking" not in before and after.pop("thinking") == {"type": "disabled"} and after == before
+    # owner directive 2 Dec 2026: Haiku effort is medium whatever is asked, and a Haiku call that may think carries 2500 tokens of room for it (switched off: no room added)
+    assert "thinking" not in before and before["max_tokens"] == 300 + 2500 and after["max_tokens"] == 300 and before["output_config"] == after["output_config"] == {"effort": "medium"}
+    before["max_tokens"] = 300
+    assert after.pop("thinking") == {"type": "disabled"} and after == before
 
 
 def test_the_photo_sheets_keep_thinking_until_their_own_knob_and_the_safety_calls_are_never_touched():
@@ -931,7 +934,7 @@ def test_the_clip_description_is_asked_with_a_schema_and_no_second_try_only_when
     W._JUDGE.describe_schema = True
     try:
         d, cost = W.describe(b"jpeg", 1, [0.5])
-        assert len(asked) == 1 and asked[0]["output_format"] == W.DESCRIBE_SCHEMA and asked[0]["thinking"] == "off" and asked[0]["max_tokens"] == W.DESCRIBE_MAX_TOKENS and asked[0]["effort"] == "low"
+        assert len(asked) == 1 and asked[0]["output_format"] == W.DESCRIBE_SCHEMA and asked[0]["thinking"] == "off" and asked[0]["max_tokens"] == W.DESCRIBE_MAX_TOKENS and asked[0]["effort"] == "medium"
         assert d == {} and cost == pytest.approx(0.0004)                                       # an answer that still cannot be read is not asked for again
         d, _ = W.describe(b"jpeg", 1, [0.5])
         assert d == {"seconds": ["a beach with two people walking"], "summary": "Two people walk on a beach."}

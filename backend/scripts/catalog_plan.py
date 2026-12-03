@@ -146,7 +146,7 @@ def main() -> None:
     ask = None
     if not a.no_model:
         from engine import llm
-        ask = lambda s, u: llm.complete(s, u, max_tokens=500, temperature=0.0, model=llm.REVIEW_MODEL, effort="low")[0]   # noqa: E731
+        ask = lambda s, u: llm.complete(s, u, max_tokens=500, temperature=0.0, model=llm.REVIEW_MODEL, effort="medium")[0]   # noqa: E731
     plan = plan_from_rows(rows, embed_queries=lambda ps: embed_texts(ps, "search_query", a.profile, "eu-west-1", a.cache), catalog_vectors=cv, ask=ask,
                           covered=a.covered, min_videos=a.min_videos, min_phrases=a.min_phrases, max_items=a.max_items)
     json.dump(plan, open(a.out, "w"), ensure_ascii=False, indent=1)

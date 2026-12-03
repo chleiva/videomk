@@ -58,7 +58,7 @@ def qa_check(jpeg: bytes, item: Dict[str, Any], complete=None) -> Tuple[bool, Di
     complete = complete or llm.complete
     model = os.environ.get("CATALOG_QA_MODEL") or llm.REVIEW_MODEL
     text, meta = complete(QA_SYSTEM, f"Brief: {item['subject']}\nThe picture is meant to be reused in many videos about different topics; no readable text, no logos, no recognisable people.", images=[_thumb(jpeg, 1024)],
-                          max_tokens=1200, temperature=0.0, model=model, effort="low", **ai_knobs.thinking_kw())   # R308 (F8): the quality check of a made picture; the safety look at it is media_policy.vision_check, which is not changed
+                          max_tokens=1200, temperature=0.0, model=model, effort="medium", **ai_knobs.thinking_kw())   # R308 (F8): the quality check of a made picture; the safety look at it is media_policy.vision_check, which is not changed
     cost = float(meta.get("cost_usd", 0.0))
     ok, verdict = judge(text)
     if not verdict:

@@ -530,7 +530,7 @@ def verify(mp4: bytes, narration: str, alt: str, query: str, seconds: float, *, 
             return False, "no frames to check", 0.0
         complete = complete or llm.complete
         user = f"Narration for this moment: {narration[:400]}\nIntended subject: {alt or query} (searched as: {query})\n\nThese are {len(frames)} frame(s) of the clip, in order. Does the footage clearly show the subject?"
-        text, meta = complete(CLIP_VERIFY_SYSTEM, user, images=frames, max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="low", **ai_knobs.thinking_kw())   # R308 (F8)
+        text, meta = complete(CLIP_VERIFY_SYSTEM, user, images=frames, max_tokens=300, temperature=0.0, model=llm.REVIEW_MODEL, effort="medium", **ai_knobs.thinking_kw())   # R308 (F8)
         cost = float(meta.get("cost_usd", 0.0))   # known before anything is parsed: an unreadable answer was still paid for
         try:
             m = re.search(r"\{.*\}", text or "", flags=re.S)
@@ -774,7 +774,7 @@ def rewrite_query(query: str, narration: str, alt: str, reasons: Sequence[str], 
 
         complete = complete or llm.complete
         user = f"Narration at this moment: {narration[:400]}\nIntended subject: {alt or query}\nFailed wording: {query}\nWhy it failed: {'; '.join(reasons)[:400] or 'unknown'}"
-        text, meta = complete(CLIP_REWRITE_SYSTEM, user, max_tokens=120, temperature=0.0, model=llm.REVIEW_MODEL, effort="low", **ai_knobs.thinking_kw())   # R308 (F8)
+        text, meta = complete(CLIP_REWRITE_SYSTEM, user, max_tokens=120, temperature=0.0, model=llm.REVIEW_MODEL, effort="medium", **ai_knobs.thinking_kw())   # R308 (F8)
         m = re.search(r"\{.*\}", text or "", flags=re.S)
         new = " ".join(str(json.loads(m.group(0)).get("query", "")).split())[:60] if m else ""
         return (new if 1 <= len(new.split()) <= 6 else ""), float(meta.get("cost_usd", 0.0))

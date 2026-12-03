@@ -143,7 +143,7 @@ def describe(sheet: bytes, seconds: int, times: Sequence[float] = ()) -> Tuple[D
     strict = describe_with_schema()
     for attempt in ((1,) if strict else (1, 2)):
         text, meta = llm.complete(DESCRIBE_SYSTEM, user, images=[sheet], max_tokens=DESCRIBE_MAX_TOKENS, temperature=0.0,
-                                  model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="low", **({"thinking": "off", "output_format": DESCRIBE_SCHEMA} if strict else {}))
+                                  model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="medium", **({"thinking": "off", "output_format": DESCRIBE_SCHEMA} if strict else {}))
         total += float((meta or {}).get("cost_usd", 0.0))
         d = parse_description(text)
         if d.get("seconds") or d.get("summary"):

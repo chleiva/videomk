@@ -64,7 +64,7 @@ def main():
     calls = []
 
     def ask_small(system, user, max_tokens=120):
-        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="low")
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=llm.REVIEW_MODEL, effort="medium")
         spent["script"] += meta["cost_usd"]
         calls.append(("small", meta["tokens_in"], meta["tokens_out"]))
         return text
@@ -76,7 +76,7 @@ def main():
         return text
 
     def ask_vision(system, user, images):
-        text, meta = llm.complete(system, user, images=images, max_tokens=2500, model=llm.REVIEW_MODEL, effort="low")
+        text, meta = llm.complete(system, user, images=images, max_tokens=2500, model=llm.REVIEW_MODEL, effort="medium")
         spent["deck"] += meta["cost_usd"]
         calls.append(("vision", meta["tokens_in"], meta["tokens_out"]))
         return text

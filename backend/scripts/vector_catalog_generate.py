@@ -93,7 +93,7 @@ def qa(png, brief):
     b = io.BytesIO()
     im.save(b, "JPEG", quality=85)
     model = os.environ.get("CATALOG_QA_MODEL") or llm.REVIEW_MODEL
-    text, meta = llm.complete(QA_SYSTEM, f"Brief: {brief}", images=[b.getvalue()], max_tokens=1200, temperature=0.0, model=model, effort="low")
+    text, meta = llm.complete(QA_SYSTEM, f"Brief: {brief}", images=[b.getvalue()], max_tokens=1200, temperature=0.0, model=model, effort="medium")
     ok, v = judge(text)
     return ok, v or {"unreadable": (text or "")[:300]}, float(meta.get("cost_usd", 0.0))
 

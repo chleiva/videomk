@@ -103,7 +103,7 @@ def main():
         if spent >= a.cap:
             print("budget cap reached", spent)
             break
-        text, meta = llm.complete(SYSTEM, "Find the ground.", images=[grid(os.path.join(a.src, sid, "thumb.jpg"))], max_tokens=1500, temperature=0.0, model=a.model, effort="low")
+        text, meta = llm.complete(SYSTEM, "Find the ground.", images=[grid(os.path.join(a.src, sid, "thumb.jpg"))], max_tokens=1500, temperature=0.0, model=a.model, effort="medium")
         cost = float(meta.get("cost_usd", 0.0))
         spent += cost
         r = parse(text)
