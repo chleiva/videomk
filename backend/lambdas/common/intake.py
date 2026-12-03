@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from common import ask_effect, i18n, looks, prompt_limits, safety
+from common import ask_effect, i18n, lang_names, looks, prompt_limits, safety
 
 logger = logging.getLogger()
 
@@ -70,9 +70,12 @@ def clean_options(options: Any) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     if not isinstance(options, dict):
         return out
-    for k in ("platform", "aspect", "resolution", "language"):
+    for k in ("platform", "aspect", "resolution"):
         if isinstance(options.get(k), str):
             out[k] = _s(options[k], 20)
+    lang = options.get("language")   # R454: the forced narration language: 'auto' or one of the nine (common/lang_names.READY); anything else is dropped here (generate answers 400 for it), so the classifier never reads a made-up value
+    if isinstance(lang, str) and (lang == "auto" or lang_names.has_voice(lang)):
+        out["language"] = lang
     if isinstance(options.get("presenter"), str):   # the presenter the person chose in the form (docs/PRESENTERS.md); generate validates the value
         out["presenter"] = _s(options["presenter"], 12)
     if options.get("style") in looks.STYLES:   # the look the person chose in the form (docs/CREATE_API.md "Looks"); anything else is ignored here (generate validates it)

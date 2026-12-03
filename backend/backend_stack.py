@@ -33,7 +33,7 @@ from social_auth import SocialAuth, flag as social_flag
 from login_branding import cdk as login_branding_cdk
 from auth_cleanup import UnconfirmedCleanup, enabled as unconfirmed_cleanup_enabled, max_age_hours as unconfirmed_max_age_hours
 from request_intake import RequestIntake
-from request_options import RequestOptions
+from request_options import RequestOptions, resolve_ready_languages
 from feedback_loop import FeedbackLoop, enabled as feedback_enabled
 from watermark_feature import WatermarkSettings, enabled as watermark_enabled, forced as watermark_forced
 from plans_feature import Plans, enabled as plans_enabled, device_proof as plans_device_proof
@@ -635,10 +635,13 @@ class BackendStack(Stack):
         ready_resolutions = str(self.node.try_get_context("readyResolutions") or "720p,1080p")
         if "2160p" in [r.strip() for r in ready_resolutions.split(",")] and MEM_CAP < 10240:
             raise ValueError(f"4K (readyResolutions with 2160p) needs 10240 MB render functions; this stage caps Lambda memory at {MEM_CAP} MB (lambdaMemoryCap). See docs/FOUR_K.md.")
+        # R454: the languages the create form may FORCE (`language` in the request, the `languages` list of capabilities) are the languages this stage narrates (videoLanguages), not only English and Spanish.
+        # `-c readyLanguages=en,es` still narrows the list; a language the stage does not narrate is refused here, at synth, because the engine would ignore the choice without saying so.
+        ready_languages = resolve_ready_languages(self.node.try_get_context("readyLanguages"), video_languages)
         req_options = RequestOptions(
             self, "RequestOptions", make_fn=make_fn, user_id_resource=user_id, cognito_auth=cognito_auth, launcher_fn=launcher_fn,
             ready_aspects=str(self.node.try_get_context("readyAspects") or "16:9"), beta_aspects=str(self.node.try_get_context("betaAspects") or ""),
-            ready_languages=str(self.node.try_get_context("readyLanguages") or "en,es"), intake_enabled=str(self.node.try_get_context("intakeEnabled") or "").lower() in ("1", "true"),
+            ready_languages=ready_languages, intake_enabled=str(self.node.try_get_context("intakeEnabled") or "").lower() in ("1", "true"),
             ready_resolutions=ready_resolutions,
             also=[v2.plan_fn],   # R314: the Plan step reads READY_ASPECTS (engine/format_options.ready_aspects) to shape a recording-led plan; without it a 9:16 recording was planned 16:9 (live check, 1 Dec 2026)
         )

@@ -24,7 +24,7 @@ Not-ready formats are refused by `generate` and shown `ready: false` by capabili
 `cdk deploy videomk-qa -c stage=qa -c engine=v2 -c readyAspects=16:9,9:16 -c betaAspects=9:16`
 * `readyAspects`: comma list (default `16:9`) -> env `READY_ASPECTS` on the capabilities and launcher Lambdas.
 * `betaAspects`: ready formats still using a framed fallback for some scenes -> `beta: true`.
-* `readyLanguages`: default `en,es`. `intakeEnabled=1` -> `intake: true`.
+* `readyLanguages`: default = the stage's `videoLanguages` (R454; `en,es` where the stage has none). A language the stage does not narrate fails the synth (`request_options.resolve_ready_languages`). `intakeEnabled=1` -> `intake: true`.
 * `readyResolutions`: comma list (default `720p,1080p`) -> env `READY_RESOLUTIONS`. Add `2160p` to offer 4K: capabilities then lists it and `generate` accepts it (at 3x credits, R202); without it a 4K request is a 400 `This resolution is not available yet`. The deploy refuses 4K on a stage whose functions are capped below 10 GB of memory (`docs/FOUR_K.md`).
 Both Lambdas get the same values from the same context keys, so they cannot disagree. Context keys must be passed on every deploy (cdk.context.json can hold them for a stage).
 

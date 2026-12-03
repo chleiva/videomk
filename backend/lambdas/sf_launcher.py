@@ -129,6 +129,12 @@ MIN_MINUTES, MAX_MINUTES = 0.25, 12.0   # 15 seconds to 12 minutes; credits are 
 MAX_IMAGES_PER_MINUTE = 10.0   # the ceiling a request can ask for; the planner treats it as a maximum, never a target
 
 
+def _narrated_languages() -> List[str]:
+    """R454: the languages this stage narrates (server setting VIDEO_LANGUAGES, the engine's `voices.enabled()`); English and Spanish where nothing is set."""
+    from common import look_choice
+    return look_choice.stage_languages()
+
+
 def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
     """Optional create options. Absent means the server default; present but invalid is a 400, never silently ignored."""
     out: Dict[str, Any] = {}
@@ -207,7 +213,7 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         lang = body["language"]
         if not isinstance(lang, str) or (lang != "auto" and lang not in format_options.LANGUAGE_LABELS):
             raise BadRequest("'language' must be 'auto' or one of: " + ", ".join(format_options.LANGUAGE_LABELS))
-        if lang != "auto" and lang not in format_options.ready_languages():
+        if lang != "auto" and (lang not in format_options.ready_languages() or lang not in _narrated_languages()):   # R454: a forced language must be offered by this stage AND be one it narrates (the engine would otherwise ignore the choice silently)
             raise BadRequest(i18n.Localized("create.language_unavailable"))
         out["language"] = lang
     for field, allowed in (("platform", format_options.PLATFORM_IDS), ("aspect", format_options.ASPECT_IDS), ("resolution", format_options.RESOLUTION_IDS)):

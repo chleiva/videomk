@@ -11,6 +11,17 @@ from aws_cdk import Duration, aws_apigateway as apigw, aws_lambda as _lambda
 from constructs import Construct
 
 
+def resolve_ready_languages(asked, video_languages: str) -> str:
+    """R454: the READY_LANGUAGES of a stage. `asked` is `-c readyLanguages=...` (None or empty: every language the stage narrates); `video_languages` the stage's videoLanguages (empty: English and
+    Spanish, the engine's own default). A language the stage does not narrate is refused at synth: the engine would ignore that choice without saying so."""
+    narrated = [x.strip().lower() for x in (video_languages or "en,es").split(",") if x.strip()]
+    ready = [x.strip().lower() for x in str(asked or "").split(",") if x.strip()] or list(narrated)
+    extra = [x for x in ready if x not in narrated]
+    if extra:
+        raise ValueError(f"readyLanguages lists {', '.join(extra)}, which this stage does not narrate (videoLanguages: {', '.join(narrated)}). See docs/LANGUAGES.md.")
+    return ",".join(ready)
+
+
 class RequestOptions(Construct):
     def __init__(
         self, scope: Construct, construct_id: str, *, make_fn: Callable[..., _lambda.Function], user_id_resource: apigw.IResource, cognito_auth: Dict, launcher_fn: _lambda.Function,
