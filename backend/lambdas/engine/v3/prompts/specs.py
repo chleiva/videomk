@@ -5,6 +5,8 @@ also what sanitizes the props, so there is one definition. The registry stubs of
 look's own spec below; `slide` is for the deck path only and is never offered."""
 from typing import Any, Dict, Iterable, List, Optional
 
+from common import ai_knobs
+
 from ...scenes import ELEMENTS
 from .case import Case
 
@@ -76,10 +78,16 @@ def vector_menu_text(candidates: Optional[List[Dict[str, Any]]]) -> str:
 FIXES = {"chapter_card": ("Never as the video's first scene (use title), for one-chapter videos, or", "Never for one-chapter videos or")}
 
 
+# R447 (docs/SCENE_I18N_R447.md, knob `scene_i18n_on`): what the two optional footer props of a definition are. Appended to the registry text (the schema is read from that text, which is not changed).
+DEFINITION_FOOTER = (" `example`, when you write one, is ONE short sentence that USES the term in context (never the meaning again, never a plot or side fact about the subject); "
+                     "`origin`, when you write one, says where the word or idea comes from (a language, an era, a year, who coined it). Both are optional and in the narration's language: leave either out when the notes give no such text.")
+
+
 def _element_spec(name: str) -> str:
     doc = ELEMENTS[name].doc.rstrip()
     old, new = FIXES.get(name, ("", ""))
-    return doc.replace(old, new) if old else doc
+    doc = doc.replace(old, new) if old else doc
+    return doc + DEFINITION_FOOTER if name == "definition" and ai_knobs.on("scene_i18n_on") else doc
 
 
 def type_spec(name: str, case: Optional[Case] = None, vector_candidates: Optional[List[Dict[str, Any]]] = None) -> str:

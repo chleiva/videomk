@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image
 
-from .. import headline_motion as hm, numfmt
+from .. import headline_motion as hm, numfmt, scene_i18n
 from ..canvas import Canvas, partial_polyline, with_alpha
 from ..easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, lerp, progress, reveal_times
 from ..theme import Theme
@@ -389,6 +389,11 @@ def image_cues(props: Dict[str, Any], dur: float) -> List[float]:
     return [0.0]
 
 
+def _unavailable(ctx: SceneCtx, key: str, english: str) -> str:
+    """R447: the line of a placeholder card in the video's language (ctx.scene_lang is "" with the knob off: the English line as always)."""
+    return scene_i18n.text(key, ctx.scene_lang) if getattr(ctx, "scene_lang", "") else english
+
+
 def _placeholder(cv: Canvas, th: Theme, ctx: SceneCtx, text: str) -> None:
     """The card shown when a picture or clip is missing or unreadable. With the media invariant (R424) there is no such card: the timeline step checked every asset, and a file that still cannot be read
     leaves the scene's own background (never the picture's alt text on a card)."""
@@ -468,7 +473,7 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     tw, tht = cv.W * cv.ss, cv.H * cv.ss
     fr = ctx.frame
     if src is None:  # asset missing: elegant placeholder instead of a crash
-        _placeholder(cv, th, ctx, str(props.get("alt") or props.get("title") or "Image unavailable"))
+        _placeholder(cv, th, ctx, str(props.get("alt") or props.get("title") or _unavailable(ctx, "image_unavailable", "Image unavailable")))
         return
     motion = str(props.get("ken_burns", "in"))
     p = ease_in_out_cubic(progress(lt, 0.0, max(dur, 0.5)))
@@ -609,7 +614,7 @@ def draw_gallery(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: T
     tw, tht = cv.W * cv.ss, cv.H * cv.ss
     fr = ctx.frame
     if not assets or all(s is None for s in srcs):
-        _placeholder(cv, th, ctx, str(props.get("alt") or "Images unavailable"))
+        _placeholder(cv, th, ctx, str(props.get("alt") or _unavailable(ctx, "images_unavailable", "Images unavailable")))
         return
     n = len(assets)
     total = max(dur, 0.5)
@@ -771,7 +776,7 @@ def draw_clip(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Them
     tw, tht = cv.W * cv.ss, cv.H * cv.ss
     fr = ctx.frame
     if frames is None:  # the file is missing or undecodable: the same elegant placeholder as a missing photo
-        _placeholder(cv, th, ctx, str(props.get("alt") or props.get("title") or "Video unavailable"))
+        _placeholder(cv, th, ctx, str(props.get("alt") or props.get("title") or _unavailable(ctx, "video_unavailable", "Video unavailable")))
         return
     t = max(0.0, min(lt, dur))  # an outgoing scene holds its final frame during the crossfade; footage shorter than the scene holds its last frame (never loops)
     if props.get("user_clip"):   # the person's own clip may be a still frame, start later, play backwards or repeat (props freeze / start / reverse / loop: engine/own_media.py); without them this is frame t

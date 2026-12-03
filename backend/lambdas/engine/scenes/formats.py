@@ -85,7 +85,7 @@ def framed_geometry(frame: Frame, captions: bool = True) -> Tuple[float, float, 
 
 def draw_framed(cv: Canvas, fn, props: Dict[str, Any], lt: float, dur: float, th, ctx: SceneCtx, bg_t: float = 0.0, ambience: bool = True) -> Dict[str, Any]:
     """Draws `fn` (a landscape-only scene) as a card inside `cv`'s frame. Returns {'scale', 'min_text_px', 'readable'} for the preview report."""
-    land = SceneCtx(resolve_image=ctx.resolve_image, resolve_clip=ctx.resolve_clip, captions=False, frame=DEFAULT_FRAME, card_style=ctx.card_style)   # captions live outside the card
+    land = SceneCtx(resolve_image=ctx.resolve_image, resolve_clip=ctx.resolve_clip, captions=False, frame=DEFAULT_FRAME, card_style=ctx.card_style, scene_lang=getattr(ctx, "scene_lang", ""))   # captions live outside the card
     off = Canvas(DEFAULT_FRAME.W, DEFAULT_FRAME.H, ss=cv.ss)
     off.background(th, bg_t, ambience=ambience)
     fn(off, props, lt, dur, th, land)
