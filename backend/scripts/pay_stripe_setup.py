@@ -88,7 +88,10 @@ def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None
     portal = {"business_profile": {"headline": "Manage your VideoMK plan"}, "metadata": {"videomk": "pay-v1"}, "default_return_url": None,
               "features": {"customer_update": {"enabled": True, "allowed_updates": ["email", "name", "address", "tax_id"]}, "invoice_history": {"enabled": True}, "payment_method_update": {"enabled": True},
                            "subscription_cancel": {"enabled": True, "mode": "at_period_end", "proration_behavior": "none"},
-                           "subscription_update": {"enabled": True, "default_allowed_updates": ["price"], "proration_behavior": "create_prorations",
+                           # an upgrade is charged at once (always_invoice: the new plan's credits start at once, so the difference is paid at once) and a downgrade or a shorter interval waits for the
+                           # renewal (the engine's anchor rules assume exactly this; without schedule_at_period_end Stripe would apply a downgrade immediately)
+                           "subscription_update": {"enabled": True, "default_allowed_updates": ["price"], "proration_behavior": "always_invoice",
+                                                   "schedule_at_period_end": {"conditions": [{"type": "decreasing_item_amount"}, {"type": "shortening_interval"}]},
                                                    "products": [{"product": v["product"], "prices": v["prices"]} for v in prices_by_product.values() if v["product"]]}}}
     portal = {k: v for k, v in portal.items() if v is not None}
     log("customer portal: cancel at period end, switch among the plans, invoices, update card" + ("" if apply else "  (dry run)"))

@@ -180,7 +180,7 @@ KNOBS: Dict[str, tuple] = {
     "lazy_read_factor": (2.0, "float", 1.0, 20.0),               # R285: with lazy, a request with many unread videos reads at most this many times what the video's length can show (length x 0.85 / 6 s a clip); the person's own picks are always read
     "lazy_read_min": (8, "int", 0, 500),                         # R285: ... and never fewer than this many unread videos (a short video with a few videos still reads them all)
     "pay_api_base": ("", "url", None, None),                     # R279: the pay stack's API address (its ApiUrl output), returned as purchases.api_base so the web knows where to call. Empty = no pay stack
-    "pay_tax_mode": ("stripe_tax", "tax_mode", None, None),      # R279: 'stripe_tax' (automatic tax in Checkout, we are the seller) or 'managed' (Stripe Managed Payments, Stripe is the merchant of record: needs Stripe's approval)
+    "pay_tax_mode": ("managed", "tax_mode", None, None),         # R444 (owner, 3 Dec 2026: Agilegency Ltd UK sells, Stripe Managed Payments): 'managed' = Stripe is the merchant of record (Managed Payments must be active on the Stripe account); 'stripe_tax' = plain Checkout with automatic tax, we are the seller. Never switches by itself
     "past_due_grace_days": (7, "int", 0, 60),                    # R279: a card payment that fails keeps the plan this many days (state grace), then the plan is on hold
     "refund_strikes_review": (2, "int", 1, 100),                 # R279: refunds that found credits already spent: at this many the account is flagged for a person to look at
     "refund_strikes_pause": (3, "int", 1, 100),                  # R279: at this many the account is flagged for a pause (a person applies it: no function may write the flags table)

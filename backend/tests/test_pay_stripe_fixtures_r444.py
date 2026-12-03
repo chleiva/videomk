@@ -165,6 +165,50 @@ def test_a_customer_stays_with_the_first_account_a_conflicting_claim_is_counted_
     assert eng.user_of_customer("cus_QfxTest0001") == USER and eng.customer_of(OTHER) is None
 
 
+# ----------------------------------------------------------------------------- Stripe Managed Payments (owner decision, 3 Dec 2026)
+def test_managed_payments_is_the_default_and_the_fallback_is_only_by_the_knob(fake):
+    from common import plans
+    assert plans.config()["pay_tax_mode"] == "managed"
+    checkout(fake)
+    assert fake.session_params[0]["managed_payments"] == {"enabled": True} and "automatic_tax" not in fake.session_params[0]
+    r = ps.create_checkout(fake, USER, "p@example.org", "pro_monthly", consent={"version": pay_consent.VERSION, "boxes": [True, True]}, locale="en", country="GB", origin="https://app.videomk.com", now=T0 + 600,
+                           cfg={**plans.config(), "pay_tax_mode": "stripe_tax"})
+    p = fake.session_params[1]
+    assert r["url"] and "managed_payments" not in p and p["automatic_tax"] == {"enabled": True} and p["tax_id_collection"] == {"enabled": True}
+
+
+def test_a_refused_managed_session_is_a_plain_502_and_never_retried_in_the_other_mode(fake):
+    attempts = []
+
+    def refuse(params, *, idempotency_key):
+        attempts.append(params)
+        raise ps.StripeError(400, "invalid_request_error", "managed payments is not enabled for this account")
+    fake.create_checkout_session = refuse
+    with pytest.raises(ps.PayError) as e:
+        checkout(fake)
+    assert (e.value.status, e.value.code) == (502, "store_unavailable")
+    assert len(attempts) == 1 and "managed_payments" in attempts[0] and "automatic_tax" not in attempts[0]
+
+
+def test_a_subscription_stripe_deleted_for_a_data_request_ends_the_plan_from_the_event_and_never_loops(fake):
+    sub_id = a_paying_account(fake)
+    gone = json.loads(json.dumps(fake.subs[sub_id]))
+    gone.update({"status": "canceled", "ended_at": T0 + 5 * DAY, "canceled_at": T0 + 5 * DAY})
+    del fake.subs[sub_id]                                                                          # Stripe no longer has it (a 404 on every re-read)
+    res = pay_worker.process_event(event("customer.subscription.deleted", gone, created=T0 + 5 * DAY), fake, now=T0 + 5 * DAY)
+    assert res["status"] == "processed" and plan_of(T0 + 5 * DAY + 10)["plan"] == "free"
+    other = pay_worker.process_event(event("customer.subscription.updated", gone, created=T0 + 6 * DAY), fake, now=T0 + 6 * DAY)
+    assert other["applied"] is False and other["reason"] == "subscription_gone"                    # an update for a subscription that is gone: acknowledged, not retried
+
+
+def test_a_refund_stripe_makes_by_itself_is_applied_like_any_other_and_includes_the_tax(fake):
+    """Under Managed Payments Stripe may refund within 60 days on its own: the event is the same charge.refunded, the amounts include tax on both sides."""
+    a_paying_account(fake)
+    fake.charges["ch_s"] = charge_obj("ch_s", pi="pi_3QfxTestPay0001", amount=2000, refunded=2000, invoice="in_1QfxTestInv0001")
+    res = pay_worker.process_event(event("charge.refunded", fake.charges["ch_s"], created=T0 + 40 * DAY), fake, now=T0 + 40 * DAY)
+    assert res["status"] == "processed" and plan_of(T0 + 40 * DAY + 10)["plan"] == "free"
+
+
 # ----------------------------------------------------------------------------- the owner's cancel and refund path
 def a_paying_account(fake):
     for st in steps("")[:1]:

@@ -355,7 +355,7 @@ def checkout(fake, sku="pro_monthly", **kw):
 
 def test_checkout_builds_the_hosted_session_from_the_design(pay):
     fake = FakeStripe()
-    r = checkout(fake)
+    r = checkout(fake, cfg={**plans.config(), "pay_tax_mode": "stripe_tax"})   # the plain-Checkout (Stripe Tax) fallback; the default is Managed Payments since R444
     p = fake.session_params[0]
     assert r["url"].startswith("https://checkout.stripe.example/") and p["mode"] == "subscription" and p["line_items"] == [{"price": "price_pro_monthly", "quantity": 1}]
     assert p["client_reference_id"] == USER and p["customer"] == eng.customer_of(USER) and p["billing_address_collection"] == "required"
@@ -373,6 +373,10 @@ def test_checkout_in_managed_payments_mode_leaves_tax_to_stripe(pay):
     checkout(fake, cfg={**plans.config(), "pay_tax_mode": "managed"})
     p = fake.session_params[0]
     assert p["managed_payments"] == {"enabled": True} and "automatic_tax" not in p
+    # everything Stripe controls under Managed Payments is absent (docs update-checkout, "Remove unsupported parameters")
+    forbidden = {"automatic_tax", "tax_id_collection", "customer_update", "payment_method_types", "payment_method_configuration", "adaptive_pricing", "shipping_address_collection", "shipping_options",
+                 "invoice_creation", "billing_address_collection", "excluded_payment_method_types"}
+    assert not forbidden & set(p) and not {"invoice_settings", "default_tax_rates", "application_fee_percent", "on_behalf_of", "transfer_data"} & set(p["subscription_data"])
 
 
 def test_a_pack_checkout_is_payment_mode_with_an_invoice_and_needs_the_sku_to_be_on(pay):
@@ -381,9 +385,12 @@ def test_a_pack_checkout_is_payment_mode_with_an_invoice_and_needs_the_sku_to_be
         checkout(fake, "credits_200")
     assert e.value.code == "sku_unavailable"
     pay_catalog.set_catalog({"skus": {"credits_200": {"active": True}}})
-    checkout(fake, "credits_200")
+    checkout(fake, "credits_200", cfg={**plans.config(), "pay_tax_mode": "stripe_tax"})
     p = fake.session_params[0]
     assert p["mode"] == "payment" and p["invoice_creation"]["enabled"] is True and p["payment_intent_data"]["metadata"]["sku"] == "credits_200" and "subscription_data" not in p
+    checkout(fake, "credits_200", now=T0 + 500)                                                   # Managed Payments (the default): Stripe sends the invoice, so none is requested
+    q = fake.session_params[1]
+    assert q["mode"] == "payment" and "invoice_creation" not in q and q["managed_payments"] == {"enabled": True} and q["payment_intent_data"]["metadata"]["sku"] == "credits_200"
 
 
 def test_checkout_needs_both_boxes_on_the_current_text(pay):

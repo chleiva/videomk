@@ -133,12 +133,69 @@ def test_a_price_whose_amount_drifted_is_reported_and_replaced_only_on_request(p
     assert len(new) == 1 and new[0][2]["unit_amount"] == "2000" and new[0][2]["transfer_lookup_key"] == "true"
 
 
+def test_the_portal_charges_an_upgrade_at_once_and_waits_for_the_renewal_on_a_downgrade(pay):
+    api = FakeApi()
+    core.run(core.Setup("rk_test_FAKE", opener=api), webhook_url=URL, apply=True, log=lambda *_: None)
+    portal = next(w[2] for w in api.writes() if w[1] == "/v1/billing_portal/configurations")
+    assert portal["features[subscription_update][proration_behavior]"] == "always_invoice"
+    assert portal["features[subscription_update][schedule_at_period_end][conditions][0][type]"] == "decreasing_item_amount"
+    assert portal["features[subscription_update][schedule_at_period_end][conditions][1][type]"] == "shortening_interval"
+    assert portal["features[subscription_cancel][mode]"] == "at_period_end" and portal["features[payment_method_update][enabled]"] == "true"
+
+
 def test_an_endpoint_with_an_old_event_list_is_brought_in_line(pay):
     api = FakeApi(existing_prices=("pro_monthly", "pro_yearly", "max_monthly", "max_yearly"))
     api.endpoints.append({"id": "we_old", "url": URL, "enabled_events": ["invoice.paid"]})
     core.run(core.Setup("rk_test_FAKE", opener=api), webhook_url=URL, apply=True, log=lambda *_: None)
     upd = [w for w in api.writes() if w[1] == "/v1/webhook_endpoints/we_old"]
     assert len(upd) == 1 and {v for k, v in upd[0][2].items() if k.startswith("enabled_events[")} == set(ps.HANDLED_EVENTS)
+
+
+# ----------------------------------------------------------------------------- the sandbox helper (test clocks)
+class SandboxApi:
+    def __init__(self):
+        self.sent = []
+
+    def __call__(self, req, timeout):
+        import urllib.parse
+        from tests.test_pay_setup_r279 import _Resp
+        url = urllib.parse.urlsplit(req.full_url)
+        body = dict(urllib.parse.parse_qsl((req.data or b"").decode()))
+        self.sent.append((req.get_method(), url.path, body))
+        if req.get_method() == "GET" and url.path == "/v1/prices":
+            return _Resp(json.dumps({"data": [{"id": "price_pm"}]}).encode())
+        if req.get_method() == "GET":
+            return _Resp(json.dumps({"id": "clock_1", "frozen_time": 1_800_000_000}).encode())
+        return _Resp(json.dumps({"id": "new_" + url.path.strip("/").split("/")[-1]}).encode())
+
+    def writes(self):
+        return [s for s in self.sent if s[0] != "GET"]
+
+
+def test_the_sandbox_helper_is_test_mode_only_and_a_dry_run_changes_nothing(pay, capsys):
+    import stripe_sandbox as sb
+    api = SandboxApi()
+    sb.main(["start", "--stage", "qa", "--user", USER], boto_session=FakeSession(store()), opener=api)
+    assert api.writes() == [] and "would POST /v1/test_helpers/test_clocks" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        sb.main(["start", "--stage", "qa", "--user", USER], boto_session=FakeSession(store(key="rk_live_FAKEFAKE")), opener=SandboxApi())
+
+
+def test_the_sandbox_helper_puts_the_customer_on_a_clock_with_the_user_id_and_can_break_and_fix_the_card(pay):
+    import stripe_sandbox as sb
+    api, sess = SandboxApi(), FakeSession(store())
+    sb.main(["start", "--stage", "qa", "--user", USER, "--sku", "max_monthly", "--apply"], boto_session=sess, opener=api, log=lambda *_: None)
+    paths = [w[1] for w in api.writes()]
+    assert paths == ["/v1/test_helpers/test_clocks", "/v1/customers", "/v1/subscriptions"]
+    cust = api.writes()[1][2]
+    assert cust["metadata[user_id]"] == USER and cust["test_clock"] == "new_test_clocks" and cust["payment_method"] == "pm_card_visa"
+    assert api.writes()[2][2]["metadata[user_id]"] == USER and api.writes()[2][2]["items[0][price]"] == "price_pm"
+    api.sent.clear()
+    sb.main(["breakcard", "--stage", "qa", "--clock", "clock_1", "--customer", "cus_1", "--apply"], boto_session=sess, opener=api, log=lambda *_: None)
+    assert api.writes()[0][1] == "/v1/payment_methods/pm_card_chargeCustomerFail/attach" and api.writes()[1][2]["invoice_settings[default_payment_method]"] == "pm_card_chargeCustomerFail"
+    api.sent.clear()
+    sb.main(["advance", "--stage", "qa", "--clock", "clock_1", "--days", "31", "--apply"], boto_session=sess, opener=api, log=lambda *_: None)
+    assert api.writes()[0][1] == "/v1/test_helpers/test_clocks/clock_1/advance" and api.writes()[0][2]["frozen_time"] == str(1_800_000_000 + 31 * 86400)
 
 
 # ----------------------------------------------------------------------------- pay_admin cancel

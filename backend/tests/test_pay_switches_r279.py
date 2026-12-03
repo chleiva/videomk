@@ -17,7 +17,7 @@ def set_knobs(**kv):
 
 def test_every_purchase_switch_is_off_by_default_and_there_is_no_pay_address():
     cfg = plans.clean_config({})
-    assert (cfg["purchases_web_on"], cfg["purchases_google_on"], cfg["purchases_apple_on"], cfg["pay_api_base"], cfg["pay_tax_mode"]) == (False, False, False, "", "stripe_tax")
+    assert (cfg["purchases_web_on"], cfg["purchases_google_on"], cfg["purchases_apple_on"], cfg["pay_api_base"], cfg["pay_tax_mode"]) == (False, False, False, "", "managed")
     assert plans.purchases_view(cfg) == {"apple": False, "google": False, "web": False}
 
 

@@ -274,10 +274,17 @@ def state_of(sub: Dict[str, Any], *, now: float, grace_days: int) -> Tuple[str, 
 
 
 # ----------------------------------------------------------------------------- Stripe subscription -> engine
-def snapshot(client: Any, sub_id: str, *, now: float, event_at: Optional[int] = None, user_hint: Optional[str] = None, cfg: Optional[Dict[str, Any]] = None) -> Optional[eng.SubUpdate]:
-    """Re-read the subscription (the truth) and say what it is now in the engine's normal form. None: a price we do not sell, or an account we cannot find (counted)."""
+def snapshot(client: Any, sub_id: str, *, now: float, event_at: Optional[int] = None, user_hint: Optional[str] = None, cfg: Optional[Dict[str, Any]] = None,
+             gone: Optional[Dict[str, Any]] = None) -> Optional[eng.SubUpdate]:
+    """Re-read the subscription (the truth) and say what it is now in the engine's normal form. None: a price we do not sell, or an account we cannot find (counted).
+    `gone`: the subscription object of a `customer.subscription.deleted` event, used only when Stripe no longer has the subscription (Managed Payments deletes the data of a customer who asks)."""
     cfg = plans.config() if cfg is None else cfg
-    sub = client.retrieve_subscription(sub_id)
+    try:
+        sub = client.retrieve_subscription(sub_id)
+    except StripeError as e:
+        if e.status != 404 or not gone:
+            raise
+        sub = gone
     price = first_item(sub).get("price") or {}
     row = pay_catalog.by_stripe_key(str(price.get("lookup_key") or ""))
     if not row or row.get("kind") != "plan":
@@ -307,8 +314,15 @@ def snapshot(client: Any, sub_id: str, *, now: float, event_at: Optional[int] = 
         paid_at=paid_at_of_invoice(inv) if paid else None, consent=consent_of(sub.get("metadata")))
 
 
-def _apply_sub(client: Any, sub_id: str, *, now: float, event_at: Optional[int] = None, user_hint: Optional[str] = None) -> Dict[str, Any]:
-    upd = snapshot(client, sub_id, now=now, event_at=event_at, user_hint=user_hint)
+def _apply_sub(client: Any, sub_id: str, *, now: float, event_at: Optional[int] = None, user_hint: Optional[str] = None, gone: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    try:
+        upd = snapshot(client, sub_id, now=now, event_at=event_at, user_hint=user_hint, gone=gone)
+    except StripeError as e:
+        if e.status != 404:
+            raise
+        pay_metrics.emit("SubscriptionGone")   # Stripe deleted it (a customer's data-deletion request under Managed Payments): nothing to read, nothing to retry
+        logger.warning("PAY_SUBSCRIPTION_GONE sub=%s", sub_id)
+        return {"applied": False, "reason": "subscription_gone"}
     if upd is None:
         return {"applied": False, "reason": "unknown_price_or_account"}
     res = eng.apply_update(upd, now=now)
@@ -425,7 +439,7 @@ def handle_event(event: Dict[str, Any], client: Any, *, now: Optional[float] = N
             pay_metrics.emit("PaymentFailed", dims={"channel": "web"})
         return _apply_sub(client, sub_id, now=now, event_at=at) if sub_id else {"applied": False, "reason": "invoice_without_subscription"}
     if kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "customer.subscription.paused", "customer.subscription.resumed"):
-        return _apply_sub(client, obj["id"], now=now, event_at=at)
+        return _apply_sub(client, obj["id"], now=now, event_at=at, gone=obj if kind == "customer.subscription.deleted" else None)
     if kind == "charge.refunded":
         return _refunded(client, obj, now=now)
     if kind == "charge.dispute.created":
@@ -474,16 +488,22 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
         params: Dict[str, Any] = {
             "mode": "subscription" if row["kind"] == "plan" else "payment", "customer": customer, "client_reference_id": user, "line_items": [{"price": price, "quantity": 1}],
             "success_url": f"{origin}/wallet/return?result=success&session_id={{CHECKOUT_SESSION_ID}}", "cancel_url": f"{origin}/wallet/return?result=cancel", "locale": pay_consent.lang(locale),
-            "billing_address_collection": "required", "metadata": meta, "custom_text": {"submit": {"message": pay_consent.checkout_note(locale)}}}
+            "metadata": meta, "custom_text": {"submit": {"message": pay_consent.checkout_note(locale)}}}
+        managed = cfg["pay_tax_mode"] == "managed"
         if row["kind"] == "plan":
             params["subscription_data"] = {"metadata": meta}
         else:
             params["payment_intent_data"] = {"metadata": meta}
-            params["invoice_creation"] = {"enabled": True, "invoice_data": {"metadata": meta}}
-        if cfg["pay_tax_mode"] == "managed":
-            params["managed_payments"] = {"enabled": True}   # M: Stripe Managed Payments (Stripe is the merchant of record); the exact parameter is to be confirmed against Stripe's page once the account is approved
+            if not managed:
+                params["invoice_creation"] = {"enabled": True, "invoice_data": {"metadata": meta}}   # under Managed Payments Stripe sends the invoice and receipt itself
+        if managed:
+            # Stripe Managed Payments (docs.stripe.com/payments/managed-payments/set-up and update-checkout, read 3 Dec 2026): Stripe is the merchant of record. API version 2025-03-31.basil or later (ours),
+            # no preview header. The parameters Stripe controls MUST NOT be sent, or the session is refused: automatic_tax, tax_id_collection, customer_update, payment_method_types and
+            # payment_method_configuration, adaptive_pricing, shipping, Connect fields, invoice_creation, subscription_data.invoice_settings/default_tax_rates. Stripe collects the name and billing
+            # address itself (so billing_address_collection is not sent either). Never an automatic fallback to the other mode: who is the seller is a legal fact, switched only by the knob pay_tax_mode.
+            params["managed_payments"] = {"enabled": True}
         else:
-            params.update({"automatic_tax": {"enabled": True}, "tax_id_collection": {"enabled": True}, "customer_update": {"address": "auto", "name": "auto"}})
+            params.update({"billing_address_collection": "required", "automatic_tax": {"enabled": True}, "tax_id_collection": {"enabled": True}, "customer_update": {"address": "auto", "name": "auto"}})
         # one minute of idempotency per account, product AND parameters (the same key with other parameters is a Stripe error, so a changed locale or country is a new key)
         fingerprint = hashlib.sha256(json.dumps(params, sort_keys=True, default=str).encode()).hexdigest()[:12]
         session = client.create_checkout_session(params, idempotency_key=f"chk-{user}-{sku_id}-{now // 60}-{fingerprint}")

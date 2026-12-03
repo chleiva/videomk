@@ -94,6 +94,8 @@ class FakeStripe:
 
     def retrieve_subscription(self, sub_id):
         self._maybe_fail("subscription")
+        if sub_id not in self.subs:
+            raise pay_stripe.StripeError(404, "resource_missing", "No such subscription")
         s = dict(self.subs[sub_id])
         li = s.get("latest_invoice")
         s["latest_invoice"] = self.invoices.get(li) if isinstance(li, str) else li
