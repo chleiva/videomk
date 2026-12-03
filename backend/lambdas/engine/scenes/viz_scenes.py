@@ -450,10 +450,36 @@ def focus_point(src: Image.Image) -> Tuple[float, float]:
     return out
 
 
+USER_WHOLE_TOL = 0.03   # R456 (owner rule "never crop"): a person's own photo fills the frame only when its shape is the frame's within this share; any other photo is shown whole
+USER_ZOOM = 1.03        # ... and a photo that fills the frame is pushed in by at most this much (a stock picture keeps its 1.14 / 1.12 camera move)
+
+
 def _user_photo_fits(src: Image.Image, frame, tw: int, tht: int) -> bool:
-    """A user's own photo is cropped to fill the frame only when the crop loses little (<= ~28% along the cropped side); otherwise it is shown whole over a blur."""
+    """R456: may a person's own photo FILL the frame? Only when its shape is the frame's (the crop loses at most USER_WHOLE_TOL along one side). Every other photo of theirs is shown whole,
+    at its own shape, over a blurred copy of itself (`_contained_image`): never cropped, in any frame shape. It was "a crop that loses up to 28 %" in the tall shapes and "anything wider than
+    1.3" in landscape, so a 4:3 photo lost a quarter of its height (and the heads at its top edge) in a 16:9 video."""
     sa, fa = src.width / src.height, tw / tht
-    return min(sa / fa, fa / sa) >= 0.72
+    return min(sa / fa, fa / sa) >= 1.0 - USER_WHOLE_TOL
+
+
+def user_photo_view(sw: int, sh: int, tw: int, tht: int, z: float = 1.0) -> Dict[str, Any]:
+    """Pure geometry of a person's own photo of sw x sh pixels in a frame of tw x tht (R456; the tests read it): {"mode": "fill" | "whole", "lost": the largest share of the photo's width
+    or height that is not on screen at zoom `z`, "rect": where the photo is drawn (x, y, w, h in frame pixels; the whole frame for "fill")}. "whole" never loses anything: the picture is
+    scaled to at most the frame (see `_contained_image`), so `lost` is 0 at every zoom. "fill" loses at most the shape tolerance plus the slight push-in (under 6 % of one side)."""
+    sa, fa = sw / sh, tw / tht
+    if min(sa / fa, fa / sa) >= 1.0 - USER_WHOLE_TOL:
+        zz = min(max(z, 1.0), USER_ZOOM)
+        base = max(tw / sw, tht / sh) * zz
+        return {"mode": "fill", "lost": round(max(1.0 - tw / base / sw, 1.0 - tht / base / sh), 4), "rect": (0, 0, tw, tht)}
+    s = _contained_scale(sw, sh, tw, tht, z)
+    w, h = max(1, round(sw * s)), max(1, round(sh * s))
+    return {"mode": "whole", "lost": 0.0, "rect": ((tw - w) // 2, (tht - h) // 2, w, h)}
+
+
+def _contained_scale(sw: int, sh: int, tw: int, tht: int, z: float) -> float:
+    """The scale of a picture shown whole: 90 % of the frame's width or 94 % of its height at rest, growing with the gentle zoom `z`, and NEVER past the frame itself (R456: the zoom of an
+    `image` scene reaches 1.14, which used to push the edges of a "whole" photo a few percent out of the frame)."""
+    return min(min(tw * 0.9 / sw, tht * 0.94 / sh) * z, tw / sw, tht / sh)
 
 
 HALF_FILL_SS = 4   # 4K canvases (supersampled 4x, see docs/FOUR_K.md)
@@ -477,17 +503,19 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
         return
     motion = str(props.get("ken_burns", "in"))
     p = ease_in_out_cubic(progress(lt, 0.0, max(dur, 0.5)))
-    z = lerp(1.0, 1.14, p) if motion != "out" else lerp(1.14, 1.0, p)
+    own = bool(props.get("photo"))   # the person's own photo (R456): whole at its own shape unless it has the frame's shape; never a saliency crop, never more than a slight push-in
+    zmax = USER_ZOOM if own else 1.14
+    z = lerp(1.0, zmax, p) if motion != "out" else lerp(zmax, 1.0, p)
     sw, sh = src.size
-    contain = (sw / sh < 1.3) if fr.landscape else not _user_photo_fits(src, fr, tw, tht)
-    if contain and props.get("photo"):  # a photo of the user's that would lose too much to a crop: show all of it, never crop a face off
+    if own and not _user_photo_fits(src, fr, tw, tht):  # a photo of the user's that a crop would cut: show all of it, never crop a face off
         _draw_contained(cv, src, tw, tht, z)
         cv.im.paste(Image.new("RGB", _scrim(tw, tht, fr).size, (0, 0, 0)), (0, tht - _scrim(tw, tht, fr).height), _scrim(tw, tht, fr))
         _draw_word(cv, props, lt, dur, ctx)
         return
     base = max(tw / sw, tht / sh)
     vw, vh = tw / (base * z), tht / (base * z)
-    cx, cy = (sw / 2, sh / 2) if fr.landscape else (focus_point(src)[0] * sw, focus_point(src)[1] * sh)
+    centred = fr.landscape or own   # (R456: the person's own photo is never re-framed on a "focus point")
+    cx, cy = (sw / 2, sh / 2) if centred else (focus_point(src)[0] * sw, focus_point(src)[1] * sh)
     pan = (sw - vw) / 2 * 0.8
     if motion == "left":
         cx += lerp(pan, -pan, p)
@@ -500,9 +528,9 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     view = None
     if getattr(ctx, "text_contrast", False) and props.get("word"):   # R432: the picture at the middle of its camera move, small: where the big word is calmest is decided on it (the same whole scene long)
         from .. import text_contrast as tcn
-        mz = lerp(1.0, 1.14, 0.5) if motion != "out" else lerp(1.14, 1.0, 0.5)
+        mz = lerp(1.0, zmax, 0.5)
         mvw, mvh = tw / (base * mz), tht / (base * mz)
-        mcx, mcy = min(max((sw / 2 if fr.landscape else focus_point(src)[0] * sw), mvw / 2), sw - mvw / 2), min(max((sh / 2 if fr.landscape else focus_point(src)[1] * sh), mvh / 2), sh - mvh / 2)
+        mcx, mcy = min(max((sw / 2 if centred else focus_point(src)[0] * sw), mvw / 2), sw - mvw / 2), min(max((sh / 2 if centred else focus_point(src)[1] * sh), mvh / 2), sh - mvh / 2)
         view = tcn.mid_view(src, _box(mcx, mcy, mvw, mvh, sw, sh))
     # bottom scrim so captions stay legible over any photo
     scrim = _scrim(tw, tht, fr)
@@ -636,9 +664,10 @@ def draw_gallery(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: T
             return None
         local = (t - bounds[k]) / max(0.2, bounds[k + 1] - bounds[k])
         p = ease_in_out_cubic(min(1.0, max(0.0, local)))
-        whole = (srcs[k].width / srcs[k].height < 1.3) if fr.landscape else not _user_photo_fits(srcs[k], fr, tw, tht)
-        if props.get("user") and whole:   # a photo of the user's that a crop would hurt: all of it, never a face cropped off
-            return _contained_image(srcs[k], tw, tht, lerp(1.0, 1.06, p))
+        if props.get("user"):   # R456: the person's own photos: whole at their own shape; one that has the frame's shape fills it, centred, with a slight push-in only
+            if not _user_photo_fits(srcs[k], fr, tw, tht):
+                return _contained_image(srcs[k], tw, tht, lerp(1.0, 1.06, p))
+            return _cover(srcs[k], tw, tht, lerp(1.0, USER_ZOOM, p), motions[k % 4], p, None, cv.ss)
         return _cover(srcs[k], tw, tht, lerp(1.0, 1.12, p), motions[k % 4], p, None if fr.landscape else focus_point(srcs[k]), cv.ss)
 
     cur = frame(i) or next((f for f in (frame(k) for k in range(n)) if f is not None), None)
@@ -834,7 +863,7 @@ def _contained_image(src: Image.Image, tw: int, tht: int, z: float) -> Image.Ima
         bg = small.resize((tw, tht), Image.BILINEAR, box=_cover_box(small.size, tw, tht)).filter(ImageFilter.GaussianBlur(28 * tw / 1920))
         _BACKDROP[key] = Image.eval(bg, lambda v: int(v * 0.45))
     frame = _BACKDROP[key].copy()
-    s = min(tw * 0.9 / src.width, tht * 0.94 / src.height) * z
+    s = _contained_scale(src.width, src.height, tw, tht, z)
     fg = src.resize((max(1, round(src.width * s)), max(1, round(src.height * s))), Image.BILINEAR)
     frame.paste(fg, ((tw - fg.width) // 2, (tht - fg.height) // 2))
     return frame

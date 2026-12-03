@@ -60,7 +60,7 @@ AUDIO_TIMEOUT_S = int(os.environ.get("RECORDING_AUDIO_TIMEOUT_S", "270"))   # un
 
 # How the picture is fitted to the frame: the rule own clips follow today (common/vidup.placement_rule, lifted here because common/vidup imports the whole account layer).
 MAX_UPSCALE = 1.5      # never enlarged more than this
-MAX_CROP_LOSS = 0.35   # filling the frame may crop at most this share of the picture; else it is shown whole over a blurred copy of itself
+MAX_CROP_LOSS = 0.03   # R456 (owner rule "never crop", 1 Dec 2026): by default the recording fills the frame only when it has the frame's shape (at most 3 % lost); else it is shown whole over a blurred copy of itself. It was 0.35. A crop the person ASKED for (framing "fill") is unchanged
 FIT_BOX = (0.90, 0.94)  # the share of the frame a picture shown whole may take (scenes/viz_scenes._contained_image)
 FIT_DARKEN = 0.45       # the blurred copy behind it is darkened to this (same place)
 
