@@ -1,0 +1,2317 @@
+{
+ "note": "R448 QA video a6ed796b (Apollo 11), sanitised: no audio keys, word timings, voices, music, watermark; pools = the candidate lists the live search showed per beat or gallery slot (cands_*.json)",
+ "plan": {
+  "ai": {
+   "ai_describe_schema": true,
+   "ai_parallel_finish": true,
+   "ai_parallel_prep": true,
+   "ai_parallel_props": true,
+   "ai_repair_as_new_request": true,
+   "ai_s1_cache_staged_only": true,
+   "ai_sentence_trim": true,
+   "ai_skip_encyclopedia_personal": true,
+   "ai_thinking_off": true,
+   "ai_word_target_bias": 0.12,
+   "board_scenes_in_any_video": true,
+   "flow_v2_on": true,
+   "maps_v2_on": true,
+   "media_invariant_on": true,
+   "presenter_backdrops_on": true,
+   "presenter_humans_on": true,
+   "sketchboard_layout_v3_on": true,
+   "sourcing_v2_on": true,
+   "stock_clip_pool": 18.0,
+   "stock_clip_tries": 5.0,
+   "stock_images_per_minute": 14.0,
+   "stock_photo_pool": 9.0,
+   "stock_verify_min_score": 6.0,
+   "text_backdrops_on": true,
+   "text_contrast_on": true,
+   "visual_style_on": true
+  },
+  "background": {
+   "by": "director",
+   "intensity": 0.8,
+   "loop": "gas-brand-dark",
+   "loop_palette": "brand",
+   "loop_seconds": 10.0,
+   "mode": "dark",
+   "palette": "midnight",
+   "seed": 5905,
+   "speed": 0.7,
+   "style": "gas"
+  },
+  "beats": [
+   {
+    "chapter": "A promise to the Moon",
+    "id": "53c9f22d",
+    "media": {
+     "duration": 5.191
+    },
+    "narration": "About 650 million people watched the first Moon landing. How was it done?",
+    "scene": {
+     "props": {
+      "label": "watched the landing on television",
+      "value": "650 million"
+     },
+     "type": "stat"
+    }
+   },
+   {
+    "id": "5b8bdef3",
+    "media": {
+     "duration": 4.888,
+     "no_photo": true,
+     "pick": null,
+     "query": "Kennedy addressing Congress 1961",
+     "search": {
+      "att": 8,
+      "out": "lost",
+      "q": [
+       "Kennedy addressing Congress 1961",
+       "Congress kennedy addressing",
+       "Congress"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.218,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "loc": {
+        "calls": 1,
+        "cands": 0,
+        "out": "blocked",
+        "raw": 0
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 1,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 4,
+        "cands": 20,
+        "out": "rejected_all",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "smithsonian": {
+        "calls": 1,
+        "cands": 0,
+        "out": "no_key"
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 6
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 3,
+        "ent": "John F. Kennedy",
+        "out": "hit",
+        "why": "size_or_shape"
+       }
+      }
+     }
+    },
+    "narration": "In 1961, Kennedy promised to land a man on the Moon within the decade.",
+    "scene": {
+     "props": {
+      "alt": "President Kennedy addressing Congress in 1961",
+      "image_query": "Kennedy addressing Congress 1961",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "chapter": "Launch and landing",
+    "id": "044e688c",
+    "media": {
+     "duration": 6.789,
+     "gallery": [
+      {
+       "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_044e688cg0_4ae4bdc2.jpg",
+       "chosen": "nasa:S73-25654",
+       "credit": "Photo: NASA (Public domain)",
+       "ledger": {
+        "attribution": "\"Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/S73-25654",
+        "creator": "NASA",
+        "entity": "Saturn V launch kennedy",
+        "id": "S73-25654",
+        "landing_url": "https://images.nasa.gov/details/S73-25654",
+        "license": "Public domain",
+        "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+        "rank": "A",
+        "source": "nasa",
+        "title": "Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC"
+       },
+       "query": "Saturn V launch Kennedy Space Center"
+      },
+      {
+       "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_044e688cg1_1515a9a5.jpg",
+       "chosen": "wikimedia:Apollo 11 Crew.jpg",
+       "credit": "Photo: NASA (Public domain)",
+       "ledger": {
+        "attribution": "\"Apollo 11 Crew\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+        "creator": "NASA",
+        "entity": "Neil Armstrong",
+        "id": "Apollo 11 Crew.jpg",
+        "landing_url": "https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+        "license": "Public domain",
+        "license_url": "",
+        "rank": "A",
+        "source": "wikimedia",
+        "title": "Apollo 11 Crew"
+       },
+       "query": "Neil Armstrong portrait"
+      }
+     ],
+     "pick": null,
+     "query": "Saturn V launch Kennedy Space Center|Neil Armstrong portrait|Buzz Aldrin portrait|Michael Collins astronaut portrait",
+     "search": {
+      "att": 27,
+      "out": "found",
+      "q": [
+       "Neil Armstrong portrait",
+       "Neil Armstrong",
+       "Michael Collins astronaut portrait",
+       "Michael Collins astronaut",
+       "Michael Collins",
+       "Saturn V launch Kennedy Space Center"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.227,
+        "calls": 8,
+        "cands": 12,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 2,
+        "cands": 8,
+        "out": "hit",
+        "raw": 20,
+        "why": "size_or_shape,third_party"
+       },
+       "openverse": {
+        "calls": 10,
+        "cands": 2,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 15,
+        "cands": 67,
+        "kind": "illustrative",
+        "out": "picked_second",
+        "via": "archive"
+       },
+       "rewrite": {
+        "calls": 4,
+        "n": 2
+       },
+       "unsplash": {
+        "calls": 6,
+        "cands": 19
+       },
+       "wiki": {
+        "calls": 5,
+        "cands": 6,
+        "ent": "Saturn V",
+        "living": 1,
+        "out": "hit",
+        "why": "by_sa_off,not_bitmap,restricted,size_or_"
+       }
+      }
+     }
+    },
+    "narration": "On July 16, a Saturn V launched Neil Armstrong, Buzz Aldrin and Michael Collins from Florida.",
+    "scene": {
+     "props": {
+      "alt": "Saturn V liftoff and the Apollo 11 crew",
+      "image_queries": [
+       "Saturn V launch Kennedy Space Center",
+       "Neil Armstrong portrait",
+       "Buzz Aldrin portrait",
+       "Michael Collins astronaut portrait"
+      ]
+     },
+     "type": "gallery"
+    }
+   },
+   {
+    "id": "0bf1380a",
+    "media": {
+     "duration": 6.817,
+     "no_photo": true,
+     "pick": null,
+     "query": "Lunar Module Eagle Tranquility Base",
+     "search": {
+      "att": 6,
+      "out": "lost",
+      "q": [
+       "Lunar Module Eagle Tranquility Base"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.206,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 1,
+        "cands": 0,
+        "out": "no_free_item",
+        "raw": 2,
+        "why": "size_or_shape"
+       },
+       "openverse": {
+        "calls": 1,
+        "cands": 1,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 3,
+        "cands": 4,
+        "out": "rejected_all",
+        "via": "openverse"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 1
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 0
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 1,
+        "ent": "Selenography",
+        "out": "hit"
+       }
+      }
+     }
+    },
+    "narration": "Three days later, Armstrong and Aldrin landed Eagle in the Sea of Tranquility, while Collins orbited above.",
+    "scene": {
+     "props": {
+      "alt": "Lunar Module Eagle on the Moon's surface",
+      "image_query": "Lunar Module Eagle Tranquility Base",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "15f6e543",
+    "media": {
+     "duration": 4.098
+    },
+    "narration": "On July 20, Armstrong radioed, \"The Eagle has landed.\"",
+    "scene": {
+     "props": {
+      "attribution": "Neil Armstrong, July 20, 1969",
+      "text": "The Eagle has landed."
+     },
+     "type": "quote"
+    }
+   },
+   {
+    "id": "6b7eb792",
+    "media": {
+     "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_6b7eb792_8a7dd8be.jpg",
+     "chosen": "unsplash:UeSpvB0Qo88",
+     "credit": "Photo: NASA / Unsplash",
+     "duration": 4.583,
+     "ledger": {
+      "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+      "creator": "NASA",
+      "id": "UeSpvB0Qo88",
+      "landing_url": "https://unsplash.com/photos/buzz-aldrin-on-the-moon-in-front-of-the-us-flag-UeSpvB0Qo88?utm_source=explainer-engine&utm_medium=referral",
+      "license": "Unsplash License",
+      "license_url": "",
+      "source": "unsplash",
+      "title": "Buzz Aldrin on the moon in front of the US flag"
+     },
+     "pick": null,
+     "query": "Buzz Aldrin standing on Moon",
+     "search": {
+      "att": 8,
+      "out": "found",
+      "q": [
+       "Buzz Aldrin standing on Moon",
+       "Buzz Aldrin standing moon",
+       "Buzz Aldrin standing"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.218,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 1,
+        "cands": 2,
+        "out": "hit",
+        "raw": 20,
+        "why": "off_topic"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 0,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 3,
+        "cands": 9,
+        "out": "picked",
+        "via": "unsplash"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 1
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 2,
+        "ent": "Moon",
+        "living": 1,
+        "out": "hit",
+        "why": "by_sa_off,licence_not_allowed,size_or_sh"
+       }
+      }
+     }
+    },
+    "narration": "Armstrong then became the first human to walk on the Moon, and Aldrin followed.",
+    "scene": {
+     "props": {
+      "alt": "Buzz Aldrin standing on the lunar surface",
+      "image_query": "Buzz Aldrin standing on Moon",
+      "ken_burns": "in"
+     },
+     "type": "image"
+    }
+   },
+   {
+    "chapter": "Coming home",
+    "id": "a43e9a04",
+    "media": {
+     "duration": 3.0
+    },
+    "narration": "Eagle's top half lifted off and rejoined Columbia.",
+    "scene": {
+     "props": {
+      "accent": "sky",
+      "edges": [
+       [
+        "a",
+        "b"
+       ],
+       [
+        "b",
+        "c"
+       ]
+      ],
+      "emphasis": 0,
+      "nodes": [
+       {
+        "icon": "rocket",
+        "id": "a",
+        "label": "Eagle's top half"
+       },
+       {
+        "icon": "moon",
+        "id": "b",
+        "label": "Lifted off"
+       },
+       {
+        "icon": "pill-bottle",
+        "id": "c",
+        "label": "Rejoined Columbia"
+       }
+      ],
+      "style": "pills",
+      "title": "Return to Columbia"
+     },
+     "type": "diagram"
+    }
+   },
+   {
+    "id": "f8b1bca0",
+    "media": {
+     "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_f8b1bca0_b368ea24.jpg",
+     "chosen": "nasa:s70-35652",
+     "credit": "Photo: NASA (Public domain)",
+     "duration": 3.676,
+     "ledger": {
+      "attribution": "\"Apollo XIII Spacecraft - Splashdown - South Pacific Ocean\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/s70-35652",
+      "creator": "NASA",
+      "entity": "Pacific apollo capsule",
+      "id": "s70-35652",
+      "landing_url": "https://images.nasa.gov/details/s70-35652",
+      "license": "Public domain",
+      "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+      "rank": "A",
+      "source": "nasa",
+      "title": "Apollo XIII Spacecraft - Splashdown - South Pacific Ocean"
+     },
+     "pic_kind": "illustrative",
+     "pick": null,
+     "query": "Apollo 11 capsule parachutes Pacific",
+     "search": {
+      "att": 8,
+      "out": "found",
+      "q": [
+       "Apollo 11 capsule parachutes Pacific",
+       "Pacific apollo capsule",
+       "Pacific"
+      ],
+      "src": {
+       "catalog": {
+        "best": 0.195,
+        "calls": 2,
+        "cands": 3,
+        "floor": 0.35,
+        "out": "none"
+       },
+       "nasa": {
+        "calls": 1,
+        "cands": 5,
+        "out": "hit",
+        "raw": 20,
+        "why": "size_or_shape"
+       },
+       "openverse": {
+        "calls": 3,
+        "cands": 0,
+        "relaxed": true
+       },
+       "review": {
+        "calls": 4,
+        "cands": 22,
+        "kind": "illustrative",
+        "out": "picked_second",
+        "via": "archive"
+       },
+       "rewrite": {
+        "calls": 1,
+        "n": 3
+       },
+       "unsplash": {
+        "calls": 1,
+        "cands": 4
+       },
+       "wiki": {
+        "calls": 2,
+        "cands": 2,
+        "ent": "Pacific Ocean",
+        "out": "hit",
+        "why": "size_or_shape"
+       }
+      }
+     }
+    },
+    "narration": "On July 24, Columbia splashed down in the Pacific.",
+    "scene": {
+     "props": {
+      "alt": "Columbia descending under parachutes into the Pacific",
+      "image_query": "Apollo 11 capsule parachutes Pacific",
+      "ken_burns": "in",
+      "locator": {
+       "e": {
+        "box": [
+         120.0,
+         -50.0,
+         240.0,
+         55.0
+        ],
+        "n": "Pacific",
+        "t": "frame"
+       },
+       "n": "Pacific"
+      }
+     },
+     "type": "image"
+    }
+   },
+   {
+    "id": "c52f03c6",
+    "media": {
+     "duration": 3.324
+    },
+    "narration": "Kennedy's promise was kept, and all three men were home.",
+    "scene": {
+     "props": {
+      "subtitle": "",
+      "title": "Kennedy's promise was kept, and all three men were home"
+     },
+     "type": "title"
+    }
+   }
+  ],
+  "captions": true,
+  "cartoon_layout": "v2",
+  "description": "The Apollo 11 mission of July 1969, from the Saturn V launch to the Eagle lunar module landing and splashdown. Neil Armstrong, Buzz Aldrin and Michael Collins made the first crewed trip to walk on the Moon and return.",
+  "frame": {
+   "aspect": "16:9",
+   "height": 1080,
+   "orientation": "landscape",
+   "platform": "other",
+   "resolution": "1080p",
+   "width": 1920
+  },
+  "language": "en",
+  "legit": true,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "candidates": [
+    "footage"
+   ],
+   "cast": [],
+   "chosen": "auto",
+   "extras": [],
+   "families": {
+    "graphics": 0.376,
+    "media": 0.624
+   },
+   "min_share": 1.0,
+   "ok": true,
+   "reason": null,
+   "recipe": "footage",
+   "repaired": 0,
+   "repairs": [],
+   "share": 1.0,
+   "share_written": 1.0,
+   "systems": 2,
+   "why": "Real pictures tell this topic best."
+  },
+  "maps_v2": {
+   "considered": 2,
+   "insets_added": 1,
+   "maps_added": 0,
+   "skipped": {
+    "first_beat": 1,
+    "last_beat": 1,
+    "person_or_has_inset": 1
+   }
+  },
+  "mood": "calm",
+  "music": {
+   "changes": [
+    {
+     "beat": 3,
+     "track": "cinematic-rise"
+    },
+    {
+     "beat": 7,
+     "track": "soft-piano-memory"
+    }
+   ],
+   "track": "soft-piano-memory"
+  },
+  "planner": "v3",
+  "presenter": {
+   "asked": false,
+   "decision": "no",
+   "reason": "direction:footage"
+  },
+  "region": "GB",
+  "say": {
+   "Saturn V": "Saturn Five"
+  },
+  "scene_checks": {
+   "flows_kept": 1
+  },
+  "skills": [
+   "history-story",
+   "biography-profile"
+  ],
+  "sources": [
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo 11",
+    "url": "https://en.wikipedia.org/wiki/Apollo_11"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo program",
+    "url": "https://en.wikipedia.org/wiki/Apollo_program"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Saturn V",
+    "url": "https://en.wikipedia.org/wiki/Saturn_V"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Lunar Module Eagle",
+    "url": "https://en.wikipedia.org/wiki/Lunar_Module_Eagle"
+   }
+  ],
+  "target_seconds": 60,
+  "theme": "midnight",
+  "title": "How Apollo 11 reached the Moon and came home",
+  "tts": {
+   "engine": "generative",
+   "provider": "polly",
+   "rate": 24000,
+   "region": "us-east-1",
+   "style": "Say in a clear, warm, engaging explainer voice",
+   "voice": ""
+  },
+  "vector": {
+   "aspect": "16:9",
+   "beats": 9,
+   "candidates": [],
+   "cap": 0,
+   "decision": "never",
+   "reason": "direction:footage",
+   "share": 0.0,
+   "style": "real",
+   "used": []
+  },
+  "visual_style": "editorial",
+  "watermark": {
+   "end_card": true,
+   "mode": "videomk",
+   "opacity": 0.9,
+   "position": "auto",
+   "presence": "always",
+   "size": "small",
+   "style": "lockup"
+  },
+  "whiteboard": {
+   "asked": false,
+   "board_scenes": true,
+   "decision": "no",
+   "reason": "direction:footage",
+   "scenes": {
+    "kept": 0,
+    "written": 0
+   }
+  }
+ },
+ "pools": {
+  "044e688cg0": {
+   "candidates": [
+    {
+     "alt": "Saturn V Vehicle Configuration",
+     "attribution": "\"Saturn V Vehicle Configuration\" by NASA/MSFC, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Saturn_V_Vehicle_Configuration.jpg",
+     "creator": "NASA/MSFC",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Saturn V",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/0/07/Saturn_V_Vehicle_Configuration.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Saturn_V_Vehicle_Configuration.jpg/1920px-Saturn_V_Vehicle_Configuration.jpg",
+     "height": 2344,
+     "id": "Saturn V Vehicle Configuration.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Saturn_V_Vehicle_Configuration.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Saturn_V_Vehicle_Configuration.jpg/500px-Saturn_V_Vehicle_Configuration.jpg",
+     "width": 3005
+    },
+    {
+     "alt": "Kennedy Space Center Visitor Complex (KSC-20170912-PH SWW01 0357)",
+     "attribution": "\"Kennedy Space Center Visitor Complex (KSC-20170912-PH SWW01 0357)\" by Bill White, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Kennedy_Space_Center_Visitor_Complex_(KSC-20170912-PH_SWW01_0357).jpg",
+     "creator": "Bill White",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Kennedy Space Center",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Kennedy_Space_Center_Visitor_Complex_%28KSC-20170912-PH_SWW01_0357%29.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Kennedy_Space_Center_Visitor_Complex_%28KSC-20170912-PH_SWW01_0357%29.jpg/1920px-Kennedy_Space_Center_Visitor_Complex_%28KSC-20170912-PH_SWW01_0357%29.jpg",
+     "height": 3744,
+     "id": "Kennedy Space Center Visitor Complex (KSC-20170912-PH SWW01 0357).jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Kennedy_Space_Center_Visitor_Complex_(KSC-20170912-PH_SWW01_0357).jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Kennedy_Space_Center_Visitor_Complex_%28KSC-20170912-PH_SWW01_0357%29.jpg/500px-Kennedy_Space_Center_Visitor_Complex_%28KSC-20170912-PH_SWW01_0357%29.jpg",
+     "width": 5616
+    },
+    {
+     "alt": "Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC",
+     "attribution": "\"Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/S73-25654",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Saturn V launch kennedy",
+     "full_url": "https://images-assets.nasa.gov/image/S73-25654/S73-25654~large.jpg",
+     "height": 1503,
+     "id": "S73-25654",
+     "landing_url": "https://images.nasa.gov/details/S73-25654",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/S73-25654/S73-25654~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Saturn Apollo Program",
+     "attribution": "\"Saturn Apollo Program\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/6757907",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Saturn V launch kennedy",
+     "full_url": "https://images-assets.nasa.gov/image/6757907/6757907~large.jpg",
+     "height": 1482,
+     "id": "6757907",
+     "landing_url": "https://images.nasa.gov/details/6757907",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/6757907/6757907~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "This aerial view, looking north, shows the Apollo/Saturn V Center, part of the KSC Visitor Complex.",
+     "attribution": "\"This aerial view, looking north, shows the Apollo/Saturn V Center, part of the KSC Visitor Complex.\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-98pc1004",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Saturn V launch kennedy",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-98pc1004/KSC-98pc1004~orig.jpg",
+     "height": 1722,
+     "id": "KSC-98pc1004",
+     "landing_url": "https://images.nasa.gov/details/KSC-98pc1004",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-98pc1004/KSC-98pc1004~thumb.jpg",
+     "width": 2617
+    },
+    {
+     "alt": "File:Apollo-era Astronaut Van.jpg",
+     "attribution": "\"File:Apollo-era Astronaut Van.jpg\" by Bernt Rostad from Oslo, Norway is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/.",
+     "creator": "Bernt Rostad from Oslo, Norway",
+     "creator_url": "",
+     "download_location": "",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Apollo-era_Astronaut_Van.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Apollo-era_Astronaut_Van.jpg/1920px-Apollo-era_Astronaut_Van.jpg",
+     "height": 1654,
+     "id": "e9d4dcb3-e3b5-4ff1-a7c4-5952e92c7c8c",
+     "landing_url": "https://commons.wikimedia.org/w/index.php?curid=13243922",
+     "license": "BY 2.0",
+     "license_url": "https://creativecommons.org/licenses/by/2.0/",
+     "provider": "openverse",
+     "rank": "B",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Apollo-era_Astronaut_Van.jpg/500px-Apollo-era_Astronaut_Van.jpg",
+     "width": 3259
+    },
+    {
+     "alt": "The nasa vehicle assembly building stands tall",
+     "attribution": "Photo by Yuzhe Dong (https://unsplash.com/@dannnyzi?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Yuzhe Dong",
+     "creator_url": "https://unsplash.com/@dannnyzi?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/w-YKItrq0pk/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1742171085474-990a67ea990f?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 5152,
+     "id": "w-YKItrq0pk",
+     "landing_url": "https://unsplash.com/photos/the-nasa-vehicle-assembly-building-stands-tall-w-YKItrq0pk?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1742171085474-990a67ea990f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 7728
+    },
+    {
+     "alt": "white and orange car showing license plate",
+     "attribution": "Photo by Laurenz Heymann (https://unsplash.com/@lagommedia?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Laurenz Heymann",
+     "creator_url": "https://unsplash.com/@lagommedia?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/78-lJJrG2lc/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1585187012199-269f89f2238f?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3470,
+     "id": "78-lJJrG2lc",
+     "landing_url": "https://unsplash.com/photos/white-and-orange-car-showing-license-plate-78-lJJrG2lc?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1585187012199-269f89f2238f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5205
+    },
+    {
+     "alt": "a crowd of people watching a rocket launch",
+     "attribution": "Photo by Emily Evans (https://unsplash.com/@emmaleaf?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Emily Evans",
+     "creator_url": "https://unsplash.com/@emmaleaf?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/eor-_eykNsc/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1648822232933-95800d6faed4?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2833,
+     "id": "eor-_eykNsc",
+     "landing_url": "https://unsplash.com/photos/a-crowd-of-people-watching-a-rocket-launch-eor-_eykNsc?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1648822232933-95800d6faed4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4278
+    },
+    {
+     "alt": "A spacecraft is on display in the dark",
+     "attribution": "Photo by Chris Boyer (https://unsplash.com/@csgboyer?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Chris Boyer",
+     "creator_url": "https://unsplash.com/@csgboyer?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/Ned5t6H17-A/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1745773620897-e6666b641de3?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3840,
+     "id": "Ned5t6H17-A",
+     "landing_url": "https://unsplash.com/photos/a-spacecraft-is-on-display-in-the-dark-Ned5t6H17-A?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1745773620897-e6666b641de3?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5760
+    },
+    {
+     "alt": "the inside of a building with a bunch of pipes",
+     "attribution": "Photo by Aditya Vyas (https://unsplash.com/@aditya1702?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Aditya Vyas",
+     "creator_url": "https://unsplash.com/@aditya1702?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/YP-e68up4UY/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw1fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1550974162-931b95959305?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw1fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3456,
+     "id": "YP-e68up4UY",
+     "landing_url": "https://unsplash.com/photos/the-inside-of-a-building-with-a-bunch-of-pipes-YP-e68up4UY?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1550974162-931b95959305?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw1fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5184
+    },
+    {
+     "alt": "white and brown ship on dock during daytime",
+     "attribution": "Photo by Marcus Urbenz (https://unsplash.com/@marcusurbenz?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Marcus Urbenz",
+     "creator_url": "https://unsplash.com/@marcusurbenz?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/um0QwiBTzJk/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw2fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1604111969833-dd2055a14090?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw2fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2996,
+     "id": "um0QwiBTzJk",
+     "landing_url": "https://unsplash.com/photos/white-and-brown-ship-on-dock-during-daytime-um0QwiBTzJk?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1604111969833-dd2055a14090?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw2fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5338
+    },
+    {
+     "alt": "A cutaway model of a rocket engine",
+     "attribution": "Photo by Chris Boyer (https://unsplash.com/@csgboyer?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Chris Boyer",
+     "creator_url": "https://unsplash.com/@csgboyer?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/OktjhRngEsM/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw3fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1745774020983-24dc1d372b16?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw3fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3840,
+     "id": "OktjhRngEsM",
+     "landing_url": "https://unsplash.com/photos/a-cutaway-model-of-a-rocket-engine-OktjhRngEsM?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1745774020983-24dc1d372b16?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw3fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5760
+    },
+    {
+     "alt": "white jet plane under blue sky during daytime",
+     "attribution": "Photo by Quick PS (https://unsplash.com/@quickps?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Quick PS",
+     "creator_url": "https://unsplash.com/@quickps?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/h01wOojI4g4/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw4fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1590926412943-06f40cb38431?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw4fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3441,
+     "id": "h01wOojI4g4",
+     "landing_url": "https://unsplash.com/photos/white-jet-plane-under-blue-sky-during-daytime-h01wOojI4g4?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1590926412943-06f40cb38431?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw4fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5299
+    },
+    {
+     "alt": "white and red bus on road during daytime",
+     "attribution": "Photo by Laurenz Heymann (https://unsplash.com/@lagommedia?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Laurenz Heymann",
+     "creator_url": "https://unsplash.com/@lagommedia?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/1lRATvExc0s/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw5fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA",
+     "full_url": "https://images.unsplash.com/photo-1585187012074-270c1ab37e5d?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw5fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3804,
+     "id": "1lRATvExc0s",
+     "landing_url": "https://unsplash.com/photos/white-and-red-bus-on-road-during-daytime-1lRATvExc0s?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1585187012074-270c1ab37e5d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw5fHxTYXR1cm4lMjBWJTIwbGF1bmNoJTIwS2VubmVkeSUyMFNwYWNlJTIwQ2VudGVyfGVufDF8MHx8fDE3OTYzMjg2NTh8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5706
+    },
+    {
+     "alt": "A space station with a rocket on the ground",
+     "attribution": "Photo by Frederick Wallace (https://unsplash.com/@skirebel?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Frederick Wallace",
+     "creator_url": "https://unsplash.com/@skirebel?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/s-v9zflSeks/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxMHx8U2F0dXJuJTIwViUyMGxhdW5jaCUyMEtlbm5lZHklMjBTcGFjZSUyMENlbnRlcnxlbnwxfDB8fHwxNzk2MzI4NjU4fDA",
+     "full_url": "https://images.unsplash.com/photo-1729077578993-3cefa2ffd774?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxMHx8U2F0dXJuJTIwViUyMGxhdW5jaCUyMEtlbm5lZHklMjBTcGFjZSUyMENlbnRlcnxlbnwxfDB8fHwxNzk2MzI4NjU4fDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2244,
+     "id": "s-v9zflSeks",
+     "landing_url": "https://unsplash.com/photos/a-space-station-with-a-rocket-on-the-ground-s-v9zflSeks?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1729077578993-3cefa2ffd774?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxMHx8U2F0dXJuJTIwViUyMGxhdW5jaCUyMEtlbm5lZHklMjBTcGFjZSUyMENlbnRlcnxlbnwxfDB8fHwxNzk2MzI4NjU4fDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 3989
+    }
+   ],
+   "query": "Saturn V launch Kennedy Space Center"
+  },
+  "044e688cg1": {
+   "candidates": [
+    {
+     "alt": "Apollo 11 Crew",
+     "attribution": "\"Apollo 11 Crew\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Neil Armstrong",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Apollo_11_Crew.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Apollo_11_Crew.jpg/1920px-Apollo_11_Crew.jpg",
+     "height": 3300,
+     "id": "Apollo 11 Crew.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Apollo_11_Crew.jpg/500px-Apollo_11_Crew.jpg",
+     "width": 4200
+    },
+    {
+     "alt": "Neil Armstrong with Jack Reeder",
+     "attribution": "\"Neil Armstrong with Jack Reeder\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Neil_Armstrong_with_Jack_Reeder.jpg",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Neil Armstrong",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/4/48/Neil_Armstrong_with_Jack_Reeder.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Neil_Armstrong_with_Jack_Reeder.jpg/1920px-Neil_Armstrong_with_Jack_Reeder.jpg",
+     "height": 2435,
+     "id": "Neil Armstrong with Jack Reeder.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Neil_Armstrong_with_Jack_Reeder.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Neil_Armstrong_with_Jack_Reeder.jpg/500px-Neil_Armstrong_with_Jack_Reeder.jpg",
+     "width": 3188
+    },
+    {
+     "alt": "Neil Armstrong standing at Langley",
+     "attribution": "\"Neil Armstrong standing at Langley\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Neil_Armstrong_standing_at_Langley.jpg",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Neil Armstrong",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Neil_Armstrong_standing_at_Langley.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Neil_Armstrong_standing_at_Langley.jpg/1920px-Neil_Armstrong_standing_at_Langley.jpg",
+     "height": 2376,
+     "id": "Neil Armstrong standing at Langley.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Neil_Armstrong_standing_at_Langley.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Neil_Armstrong_standing_at_Langley.jpg/500px-Neil_Armstrong_standing_at_Langley.jpg",
+     "width": 2988
+    },
+    {
+     "alt": "The Apollo 11 Prime Crew (33112598678)",
+     "attribution": "\"The Apollo 11 Prime Crew (33112598678)\" by Kevin M. Gill is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/.",
+     "creator": "Kevin M. Gill",
+     "creator_url": "",
+     "download_location": "",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/b/bb/The_Apollo_11_Prime_Crew_%2833112598678%29.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/The_Apollo_11_Prime_Crew_%2833112598678%29.jpg/1920px-The_Apollo_11_Prime_Crew_%2833112598678%29.jpg",
+     "height": 2074,
+     "id": "bea9b686-6cdc-4d92-845e-b04e92626dca",
+     "landing_url": "https://commons.wikimedia.org/w/index.php?curid=146928318",
+     "license": "BY 2.0",
+     "license_url": "https://creativecommons.org/licenses/by/2.0/",
+     "provider": "openverse",
+     "rank": "B",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/The_Apollo_11_Prime_Crew_%2833112598678%29.jpg/500px-The_Apollo_11_Prime_Crew_%2833112598678%29.jpg",
+     "width": 3000
+    },
+    {
+     "alt": "man in gray suit jacket in front of microphone with stand",
+     "attribution": "Photo by History in HD (https://unsplash.com/@historyhd?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "History in HD",
+     "creator_url": "https://unsplash.com/@historyhd?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/0B4BECR9nGM/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA",
+     "full_url": "https://images.unsplash.com/photo-1541739358-9f3a2a3b6559?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 5148,
+     "id": "0B4BECR9nGM",
+     "landing_url": "https://unsplash.com/photos/man-in-gray-suit-jacket-in-front-of-microphone-with-stand-0B4BECR9nGM?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1541739358-9f3a2a3b6559?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 6862
+    },
+    {
+     "alt": "Apollo astronauts at a press conference",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/fVOJ-80xabQ/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA",
+     "full_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2821,
+     "id": "fVOJ-80xabQ",
+     "landing_url": "https://unsplash.com/photos/apollo-astronauts-at-a-press-conference-fVOJ-80xabQ?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4308
+    },
+    {
+     "alt": "Apollo astronauts pose in Belgium",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/jQ556tVEeME/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA",
+     "full_url": "https://images.unsplash.com/photo-1614726365766-cd6040e12406?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 1965,
+     "id": "jQ556tVEeME",
+     "landing_url": "https://unsplash.com/photos/apollo-astronauts-pose-in-belgium-jQ556tVEeME?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614726365766-cd6040e12406?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 2842
+    },
+    {
+     "alt": "crescent moon",
+     "attribution": "Photo by Tim Umphreys (https://unsplash.com/@timumphreys?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Tim Umphreys",
+     "creator_url": "https://unsplash.com/@timumphreys?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/npgIpv-1yZQ/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw1fHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA",
+     "full_url": "https://images.unsplash.com/photo-1559919449-79099f7e2966?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw1fHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2331,
+     "id": "npgIpv-1yZQ",
+     "landing_url": "https://unsplash.com/photos/crescent-moon-npgIpv-1yZQ?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1559919449-79099f7e2966?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw1fHxOZWlsJTIwQXJtc3Ryb25nfGVufDF8MHx8fDE3OTYzMjg2Mzl8MA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4142
+    }
+   ],
+   "query": "Neil Armstrong portrait"
+  },
+  "044e688cg2": {
+   "candidates": [
+    {
+     "alt": "Buzz Aldrin on the moon in front of the US flag",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/UeSpvB0Qo88/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxCdXp6JTIwQWxkcmluJTIwcG9ydHJhaXR8ZW58MXwwfHx8MTc5NjMyODYzNXww",
+     "full_url": "https://images.unsplash.com/photo-1614726365930-627c75da663e?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxCdXp6JTIwQWxkcmluJTIwcG9ydHJhaXR8ZW58MXwwfHx8MTc5NjMyODYzNXww&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2025,
+     "id": "UeSpvB0Qo88",
+     "landing_url": "https://unsplash.com/photos/buzz-aldrin-on-the-moon-in-front-of-the-us-flag-UeSpvB0Qo88?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614726365930-627c75da663e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxCdXp6JTIwQWxkcmluJTIwcG9ydHJhaXR8ZW58MXwwfHx8MTc5NjMyODYzNXww&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 2700
+    },
+    {
+     "alt": "Apollo astronauts at a press conference",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/fVOJ-80xabQ/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxCdXp6JTIwQWxkcmluJTIwcG9ydHJhaXR8ZW58MXwwfHx8MTc5NjMyODYzNXww",
+     "full_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxCdXp6JTIwQWxkcmluJTIwcG9ydHJhaXR8ZW58MXwwfHx8MTc5NjMyODYzNXww&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2821,
+     "id": "fVOJ-80xabQ",
+     "landing_url": "https://unsplash.com/photos/apollo-astronauts-at-a-press-conference-fVOJ-80xabQ?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxCdXp6JTIwQWxkcmluJTIwcG9ydHJhaXR8ZW58MXwwfHx8MTc5NjMyODYzNXww&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4308
+    }
+   ],
+   "query": "Buzz Aldrin portrait"
+  },
+  "044e688cg3": {
+   "candidates": [
+    {
+     "alt": "Apollo 11 Crew",
+     "attribution": "\"Apollo 11 Crew\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Michael Collins",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Apollo_11_Crew.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Apollo_11_Crew.jpg/1920px-Apollo_11_Crew.jpg",
+     "height": 3300,
+     "id": "Apollo 11 Crew.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Apollo_11_Crew.jpg/500px-Apollo_11_Crew.jpg",
+     "width": 4200
+    },
+    {
+     "alt": "Return to the Pad: Astronaut Michael Collins Reflects on Apollo",
+     "attribution": "\"Return to the Pad: Astronaut Michael Collins Reflects on Apollo\" by NASA/Kim Shiflett, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-20190716-PH_KLS01_0245",
+     "creator": "NASA/Kim Shiflett",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Michael Collins astronaut",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_KLS01_0245/KSC-20190716-PH_KLS01_0245~large.jpg",
+     "height": 1280,
+     "id": "KSC-20190716-PH_KLS01_0245",
+     "landing_url": "https://images.nasa.gov/details/KSC-20190716-PH_KLS01_0245",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_KLS01_0245/KSC-20190716-PH_KLS01_0245~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Return to the Pad: Astronaut Michael Collins Reflects on Apollo",
+     "attribution": "\"Return to the Pad: Astronaut Michael Collins Reflects on Apollo\" by NASA/Kim Shiflett, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-20190716-PH_KLS01_0242",
+     "creator": "NASA/Kim Shiflett",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Michael Collins astronaut",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_KLS01_0242/KSC-20190716-PH_KLS01_0242~large.jpg",
+     "height": 1280,
+     "id": "KSC-20190716-PH_KLS01_0242",
+     "landing_url": "https://images.nasa.gov/details/KSC-20190716-PH_KLS01_0242",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_KLS01_0242/KSC-20190716-PH_KLS01_0242~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Astronaut Michael Collins during Simultaneous Launch Demonstration",
+     "attribution": "\"Astronaut Michael Collins during Simultaneous Launch Demonstration\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/s66-42704",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Michael Collins astronaut",
+     "full_url": "https://images-assets.nasa.gov/image/s66-42704/s66-42704~large.jpg",
+     "height": 1266,
+     "id": "s66-42704",
+     "landing_url": "https://images.nasa.gov/details/s66-42704",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/s66-42704/s66-42704~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Return to the Pad: Astronaut Michael Collins Reflects on Apollo",
+     "attribution": "\"Return to the Pad: Astronaut Michael Collins Reflects on Apollo\" by NASA/Kim Shiflett, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-20190716-PH_KLS01_0210",
+     "creator": "NASA/Kim Shiflett",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Michael Collins astronaut",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_KLS01_0210/KSC-20190716-PH_KLS01_0210~large.jpg",
+     "height": 1280,
+     "id": "KSC-20190716-PH_KLS01_0210",
+     "landing_url": "https://images.nasa.gov/details/KSC-20190716-PH_KLS01_0210",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_KLS01_0210/KSC-20190716-PH_KLS01_0210~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Apollo 11 50th Anniversary - Michael Collins in Crew Quarters",
+     "attribution": "\"Apollo 11 50th Anniversary - Michael Collins in Crew Quarters\" by NASA/Frank Michaux, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-20190716-PH_FWM01_0005",
+     "creator": "NASA/Frank Michaux",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Michael Collins astronaut",
+     "full_alt": "https://images-assets.nasa.gov/image/KSC-20190716-PH_FWM01_0005/KSC-20190716-PH_FWM01_0005~orig.jpg",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_FWM01_0005/KSC-20190716-PH_FWM01_0005~large.jpg",
+     "height": 1280,
+     "id": "KSC-20190716-PH_FWM01_0005",
+     "landing_url": "https://images.nasa.gov/details/KSC-20190716-PH_FWM01_0005",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-20190716-PH_FWM01_0005/KSC-20190716-PH_FWM01_0005~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Apollo astronauts pose in Belgium",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/jQ556tVEeME/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA",
+     "full_url": "https://images.unsplash.com/photo-1614726365766-cd6040e12406?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 1965,
+     "id": "jQ556tVEeME",
+     "landing_url": "https://unsplash.com/photos/apollo-astronauts-pose-in-belgium-jQ556tVEeME?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614726365766-cd6040e12406?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 2842
+    },
+    {
+     "alt": "man in gray suit jacket in front of microphone with stand",
+     "attribution": "Photo by History in HD (https://unsplash.com/@historyhd?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "History in HD",
+     "creator_url": "https://unsplash.com/@historyhd?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/0B4BECR9nGM/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA",
+     "full_url": "https://images.unsplash.com/photo-1541739358-9f3a2a3b6559?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 5148,
+     "id": "0B4BECR9nGM",
+     "landing_url": "https://unsplash.com/photos/man-in-gray-suit-jacket-in-front-of-microphone-with-stand-0B4BECR9nGM?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1541739358-9f3a2a3b6559?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 6862
+    },
+    {
+     "alt": "Apollo astronauts at a press conference",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/fVOJ-80xabQ/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA",
+     "full_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2821,
+     "id": "fVOJ-80xabQ",
+     "landing_url": "https://unsplash.com/photos/apollo-astronauts-at-a-press-conference-fVOJ-80xabQ?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxNaWNoYWVsJTIwQ29sbGlucyUyMGFzdHJvbmF1dHxlbnwxfDB8fHwxNzk2MzI4NjQyfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4308
+    }
+   ],
+   "query": "Michael Collins astronaut portrait"
+  },
+  "0bf1380a": {
+   "candidates": [
+    {
+     "alt": "Moon's Near- and Far-side Topography",
+     "attribution": "\"Moon's Near- and Far-side Topography\" by FCrameri, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0), via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Moon%27s_Near-_and_Far-side_Topography.png",
+     "creator": "FCrameri",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Selenography",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Moon%27s_Near-_and_Far-side_Topography.png",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Moon%27s_Near-_and_Far-side_Topography.png/1920px-Moon%27s_Near-_and_Far-side_Topography.png",
+     "height": 2410,
+     "id": "Moon's Near- and Far-side Topography.png",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Moon%27s_Near-_and_Far-side_Topography.png",
+     "license": "CC BY 4.0",
+     "license_url": "https://creativecommons.org/licenses/by/4.0",
+     "provider": "wikimedia",
+     "rank": "B",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Moon%27s_Near-_and_Far-side_Topography.png/500px-Moon%27s_Near-_and_Far-side_Topography.png",
+     "width": 4400
+    },
+    {
+     "alt": "The Apollo 11 Prime Crew (33112598678)",
+     "attribution": "\"The Apollo 11 Prime Crew (33112598678)\" by Kevin M. Gill is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/.",
+     "creator": "Kevin M. Gill",
+     "creator_url": "",
+     "download_location": "",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/b/bb/The_Apollo_11_Prime_Crew_%2833112598678%29.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/The_Apollo_11_Prime_Crew_%2833112598678%29.jpg/1920px-The_Apollo_11_Prime_Crew_%2833112598678%29.jpg",
+     "height": 2074,
+     "id": "bea9b686-6cdc-4d92-845e-b04e92626dca",
+     "landing_url": "https://commons.wikimedia.org/w/index.php?curid=146928318",
+     "license": "BY 2.0",
+     "license_url": "https://creativecommons.org/licenses/by/2.0/",
+     "provider": "openverse",
+     "rank": "B",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/The_Apollo_11_Prime_Crew_%2833112598678%29.jpg/500px-The_Apollo_11_Prime_Crew_%2833112598678%29.jpg",
+     "width": 3000
+    }
+   ],
+   "query": "Lunar Module Eagle Tranquility Base"
+  },
+  "5b8bdef3": {
+   "candidates": [
+    {
+     "alt": "John F. Kennedy Inaugural Ball, 20 January 1961",
+     "attribution": "\"John F. Kennedy Inaugural Ball, 20 January 1961\" by Abbie Rowe, National Park Service, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:John_F._Kennedy_Inaugural_Ball,_20_January_1961.jpg",
+     "creator": "Abbie Rowe, National Park Service",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "John F. Kennedy",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/0/05/John_F._Kennedy_Inaugural_Ball%2C_20_January_1961.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/John_F._Kennedy_Inaugural_Ball%2C_20_January_1961.jpg/1920px-John_F._Kennedy_Inaugural_Ball%2C_20_January_1961.jpg",
+     "height": 2337,
+     "id": "John F. Kennedy Inaugural Ball, 20 January 1961.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:John_F._Kennedy_Inaugural_Ball,_20_January_1961.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/John_F._Kennedy_Inaugural_Ball%2C_20_January_1961.jpg/500px-John_F._Kennedy_Inaugural_Ball%2C_20_January_1961.jpg",
+     "width": 2962
+    },
+    {
+     "alt": "President John F. Kennedy with Robert F. Kennedy, Jr. (02)",
+     "attribution": "\"President John F. Kennedy with Robert F. Kennedy, Jr. (02)\" by Abbie Rowe. White House Photographs. John F. Kennedy Presidential Library and Mu, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:President_John_F._Kennedy_with_Robert_F._Kennedy,_Jr._(02).jpg",
+     "creator": "Abbie Rowe. White House Photographs. John F. Kennedy Presidential Library and Mu",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "John F. Kennedy",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/6/6b/President_John_F._Kennedy_with_Robert_F._Kennedy%2C_Jr._%2802%29.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/President_John_F._Kennedy_with_Robert_F._Kennedy%2C_Jr._%2802%29.jpg/1920px-President_John_F._Kennedy_with_Robert_F._Kennedy%2C_Jr._%2802%29.jpg",
+     "height": 2355,
+     "id": "President John F. Kennedy with Robert F. Kennedy, Jr. (02).jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:President_John_F._Kennedy_with_Robert_F._Kennedy,_Jr._(02).jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/President_John_F._Kennedy_with_Robert_F._Kennedy%2C_Jr._%2802%29.jpg/500px-President_John_F._Kennedy_with_Robert_F._Kennedy%2C_Jr._%2802%29.jpg",
+     "width": 3000
+    },
+    {
+     "alt": "President John F. Kennedy and his nephew, Robert F. Kennedy, Jr. (RFK, Jr.) and presented his uncle ",
+     "attribution": "\"President John F. Kennedy and his nephew, Robert F. Kennedy, Jr. (RFK, Jr.) and presented his uncle \" by Abbie Rowe. White House Photographs. John F. Kennedy Presidential Library and Mu, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:President_John_F._Kennedy_and_his_nephew,_Robert_F._Kennedy,_Jr._(RFK,_Jr.)_and_presented_his_uncle_with_a_salamander,_%22Shadrach%22_i",
+     "creator": "Abbie Rowe. White House Photographs. John F. Kennedy Presidential Library and Mu",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "John F. Kennedy",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/9/9f/President_John_F._Kennedy_and_his_nephew%2C_Robert_F._Kennedy%2C_Jr._%28RFK%2C_Jr.%29_and_presented_his_uncle_with_a_salamander%2C_%22Shadrach%22_in_the_White_House_Oval_Office%2C_Washington%2C_D.C._on_11_March_1961_-_%28AR6420-C%29.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/President_John_F._Kennedy_and_his_nephew%2C_Robert_F._Kennedy%2C_Jr._%28RFK%2C_Jr.%29_and_presented_his_uncle_with_a_salamander%2C_%22Shadrach%22_in_the_White_House_Oval_Office%2C_Washington%2C_D.C._on_11_March_1961_-_%28AR6420-C%29.jpg/1920px-thumbnail.jpg",
+     "height": 2352,
+     "id": "President John F. Kennedy and his nephew, Robert F. Kennedy, Jr. (RFK, Jr.) and presented his uncle with a salamander, \"",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:President_John_F._Kennedy_and_his_nephew,_Robert_F._Kennedy,_Jr._(RFK,_Jr.)_and_presented_his_uncle_with_a_salamander,_%22Shadrach%22_in_the_White_House_Oval_Office,_Washington,_D.C._on_11_March_1961_-_(AR6420-C).jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/President_John_F._Kennedy_and_his_nephew%2C_Robert_F._Kennedy%2C_Jr._%28RFK%2C_Jr.%29_and_presented_his_uncle_with_a_salamander%2C_%22Shadrach%22_in_the_White_House_Oval_Office%2C_Washington%2C_D.C._on_11_March_1961_-_%28AR6420-C%29.jpg/500px-thumbnail.jpg",
+     "width": 3000
+    },
+    {
+     "alt": "Space capsule (8639243919)",
+     "attribution": "\"Space capsule (8639243919)\" by scott1346 from Mechanicsville, MD, USA is licensed under CC BY 2.0. To view a copy of this license, visit https://creativecommons.org/licenses/by/2.0/.",
+     "creator": "scott1346 from Mechanicsville, MD, USA",
+     "creator_url": "",
+     "download_location": "",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/d/db/Space_capsule_%288639243919%29.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/db/Space_capsule_%288639243919%29.jpg/1920px-Space_capsule_%288639243919%29.jpg",
+     "height": 1733,
+     "id": "9bfed790-315e-4367-80ce-30fff7f9884a",
+     "landing_url": "https://commons.wikimedia.org/w/index.php?curid=135861262",
+     "license": "BY 2.0",
+     "license_url": "https://creativecommons.org/licenses/by/2.0/",
+     "provider": "openverse",
+     "rank": "B",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/db/Space_capsule_%288639243919%29.jpg/500px-Space_capsule_%288639243919%29.jpg",
+     "width": 2600
+    },
+    {
+     "alt": "a group of people standing outside",
+     "attribution": "Photo by Vladimir Trusov (https://unsplash.com/@trusov_v?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Vladimir Trusov",
+     "creator_url": "https://unsplash.com/@trusov_v?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/8xWE84EWgHs/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA",
+     "full_url": "https://images.unsplash.com/photo-1650718038934-c3ff948bb0f4?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2933,
+     "id": "8xWE84EWgHs",
+     "landing_url": "https://unsplash.com/photos/a-group-of-people-standing-outside-8xWE84EWgHs?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1650718038934-c3ff948bb0f4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4447
+    },
+    {
+     "alt": "Anti-War meeting. Socialist anti-war rally against World War I in Union Square, New York City",
+     "attribution": "Photo by Library of Congress (https://unsplash.com/@libraryofcongress?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Library of Congress",
+     "creator_url": "https://unsplash.com/@libraryofcongress?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/jVyOwpdpeLM/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA",
+     "full_url": "https://images.unsplash.com/photo-1698351913566-65f42dd8a4f7?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3475,
+     "id": "jVyOwpdpeLM",
+     "landing_url": "https://unsplash.com/photos/anti-war-meeting-socialist-anti-war-rally-against-world-war-i-in-union-square-new-york-city-jVyOwpdpeLM?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1698351913566-65f42dd8a4f7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5211
+    },
+    {
+     "alt": "grayscale photo of men in black suit",
+     "attribution": "Photo by Boston Public Library (https://unsplash.com/@bostonpubliclibrary?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Boston Public Library",
+     "creator_url": "https://unsplash.com/@bostonpubliclibrary?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/zVzXgnzzCuc/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA",
+     "full_url": "https://images.unsplash.com/photo-1582140140347-679054fde567?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3290,
+     "id": "zVzXgnzzCuc",
+     "landing_url": "https://unsplash.com/photos/grayscale-photo-of-men-in-black-suit-zVzXgnzzCuc?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1582140140347-679054fde567?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4571
+    },
+    {
+     "alt": "Spectators in vintage clothing watch an event from bleachers",
+     "attribution": "Photo by Museum of New Zealand Te Papa Tongarewa (https://unsplash.com/@tepapa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Museum of New Zealand Te Papa Tongarewa",
+     "creator_url": "https://unsplash.com/@tepapa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/ZZTIze9wRvA/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw3fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA",
+     "full_url": "https://images.unsplash.com/photo-1725531142548-f1c28a205de8?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw3fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 6270,
+     "id": "ZZTIze9wRvA",
+     "landing_url": "https://unsplash.com/photos/spectators-in-vintage-clothing-watch-an-event-from-bleachers-ZZTIze9wRvA?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1725531142548-f1c28a205de8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw3fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 9874
+    },
+    {
+     "alt": "a crowd of people standing in front of a building",
+     "attribution": "Photo by The Royal Danish Library (https://unsplash.com/@danishlibrary?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "The Royal Danish Library",
+     "creator_url": "https://unsplash.com/@danishlibrary?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/RelqpCGm-jI/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw4fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA",
+     "full_url": "https://images.unsplash.com/photo-1697728663422-870e51066577?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw4fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 4409,
+     "id": "RelqpCGm-jI",
+     "landing_url": "https://unsplash.com/photos/a-crowd-of-people-standing-in-front-of-a-building-RelqpCGm-jI?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1697728663422-870e51066577?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw4fHxLZW5uZWR5JTIwYWRkcmVzc2luZyUyMENvbmdyZXNzJTIwMTk2MXxlbnwxfDB8fHwxNzk2MzI4NjQwfDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 5894
+    },
+    {
+     "alt": "Arena sign beside people during day",
+     "attribution": "Photo by The New York Public Library (https://unsplash.com/@nypl?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "The New York Public Library",
+     "creator_url": "https://unsplash.com/@nypl?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/caYUcI9lMcc/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxMHx8S2VubmVkeSUyMGFkZHJlc3NpbmclMjBDb25ncmVzcyUyMDE5NjF8ZW58MXwwfHx8MTc5NjMyODY0MHww",
+     "full_url": "https://images.unsplash.com/photo-1572971763124-f25cf3f60b64?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxMHx8S2VubmVkeSUyMGFkZHJlc3NpbmclMjBDb25ncmVzcyUyMDE5NjF8ZW58MXwwfHx8MTc5NjMyODY0MHww&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 5313,
+     "id": "caYUcI9lMcc",
+     "landing_url": "https://unsplash.com/photos/arena-sign-beside-people-during-day-caYUcI9lMcc?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1572971763124-f25cf3f60b64?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxMHx8S2VubmVkeSUyMGFkZHJlc3NpbmclMjBDb25ncmVzcyUyMDE5NjF8ZW58MXwwfHx8MTc5NjMyODY0MHww&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 7861
+    }
+   ],
+   "query": "Kennedy addressing Congress 1961"
+  },
+  "6b7eb792": {
+   "candidates": [
+    {
+     "alt": "The geologic map of the Moon at 1-2.5M scale",
+     "attribution": "\"The geologic map of the Moon at 1-2.5M scale\" by Jinzhu Ji, Dijun Guo, Jianzhong Liu, Shengbo Chen, Zongcheng Ling, Xiaozhong Din, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0), via Wikimedia Commons https://commons.wikimedia.org/wiki/File:The_geologic_map_of_the_Moon_at_1-2.5M_scale.png",
+     "creator": "Jinzhu Ji, Dijun Guo, Jianzhong Liu, Shengbo Chen, Zongcheng Ling, Xiaozhong Din",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Moon",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/8/8c/The_geologic_map_of_the_Moon_at_1-2.5M_scale.png",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/The_geologic_map_of_the_Moon_at_1-2.5M_scale.png/1920px-The_geologic_map_of_the_Moon_at_1-2.5M_scale.png",
+     "height": 6982,
+     "id": "The geologic map of the Moon at 1-2.5M scale.png",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:The_geologic_map_of_the_Moon_at_1-2.5M_scale.png",
+     "license": "CC BY 4.0",
+     "license_url": "https://creativecommons.org/licenses/by/4.0",
+     "provider": "wikimedia",
+     "rank": "B",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/The_geologic_map_of_the_Moon_at_1-2.5M_scale.png/500px-The_geologic_map_of_the_Moon_at_1-2.5M_scale.png",
+     "width": 14999
+    },
+    {
+     "alt": "Full moon partially obscured by atmosphere",
+     "attribution": "\"Full moon partially obscured by atmosphere\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Full_moon_partially_obscured_by_atmosphere.jpg",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Moon",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/d/df/Full_moon_partially_obscured_by_atmosphere.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Full_moon_partially_obscured_by_atmosphere.jpg/1920px-Full_moon_partially_obscured_by_atmosphere.jpg",
+     "height": 2043,
+     "id": "Full moon partially obscured by atmosphere.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Full_moon_partially_obscured_by_atmosphere.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Full_moon_partially_obscured_by_atmosphere.jpg/500px-Full_moon_partially_obscured_by_atmosphere.jpg",
+     "width": 3064
+    },
+    {
+     "alt": "CAPE CANAVERAL, Fla.",
+     "attribution": "\"CAPE CANAVERAL, Fla.\" by NASA/Kevin O'Connell, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-2014-3250",
+     "creator": "NASA/Kevin O'Connell",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Buzz Aldrin standing moon",
+     "full_alt": "https://images-assets.nasa.gov/image/KSC-2014-3250/KSC-2014-3250~orig.jpg",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-2014-3250/KSC-2014-3250~large.jpg",
+     "height": 1277,
+     "id": "KSC-2014-3250",
+     "landing_url": "https://images.nasa.gov/details/KSC-2014-3250",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-2014-3250/KSC-2014-3250~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "CAPE CANAVERAL, Fla.",
+     "attribution": "\"CAPE CANAVERAL, Fla.\" by NASA/Kim Shiflett, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-2014-3249",
+     "creator": "NASA/Kim Shiflett",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Buzz Aldrin standing moon",
+     "full_alt": "https://images-assets.nasa.gov/image/KSC-2014-3249/KSC-2014-3249~orig.jpg",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-2014-3249/KSC-2014-3249~large.jpg",
+     "height": 1280,
+     "id": "KSC-2014-3249",
+     "landing_url": "https://images.nasa.gov/details/KSC-2014-3249",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-2014-3249/KSC-2014-3249~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Buzz Aldrin on the moon in front of the US flag",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/UeSpvB0Qo88/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxCdXp6JTIwQWxkcmluJTIwc3RhbmRpbmclMjBvbiUyME1vb258ZW58MXwwfHx8MTc5NjMyODYzOHww",
+     "full_url": "https://images.unsplash.com/photo-1614726365930-627c75da663e?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxCdXp6JTIwQWxkcmluJTIwc3RhbmRpbmclMjBvbiUyME1vb258ZW58MXwwfHx8MTc5NjMyODYzOHww&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2025,
+     "id": "UeSpvB0Qo88",
+     "landing_url": "https://unsplash.com/photos/buzz-aldrin-on-the-moon-in-front-of-the-us-flag-UeSpvB0Qo88?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614726365930-627c75da663e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxCdXp6JTIwQWxkcmluJTIwc3RhbmRpbmclMjBvbiUyME1vb258ZW58MXwwfHx8MTc5NjMyODYzOHww&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 2700
+    }
+   ],
+   "query": "Buzz Aldrin standing on Moon"
+  },
+  "f8b1bca0": {
+   "candidates": [
+    {
+     "alt": "ISS034E016601 - Stratocumulus Clouds - Pacific Ocean",
+     "attribution": "\"ISS034E016601 - Stratocumulus Clouds - Pacific Ocean\" by ISS Expedition 34 Crew Image Science & Analysis Laboratory, NASA Johnson Space C, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg",
+     "creator": "ISS Expedition 34 Crew Image Science & Analysis Laboratory, NASA Johnson Space C",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Pacific Ocean",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/5/50/ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg/1920px-ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg",
+     "height": 2832,
+     "id": "ISS034E016601 - Stratocumulus Clouds - Pacific Ocean.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg/500px-ISS034E016601_-_Stratocumulus_Clouds_-_Pacific_Ocean.jpg",
+     "width": 4256
+    },
+    {
+     "alt": "Apollo 11 Crew",
+     "attribution": "\"Apollo 11 Crew\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Apollo 11",
+     "full_alt": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Apollo_11_Crew.jpg",
+     "full_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Apollo_11_Crew.jpg/1920px-Apollo_11_Crew.jpg",
+     "height": 3300,
+     "id": "Apollo 11 Crew.jpg",
+     "landing_url": "https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+     "license": "Public domain",
+     "provider": "wikimedia",
+     "rank": "A",
+     "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Apollo_11_Crew.jpg/500px-Apollo_11_Crew.jpg",
+     "width": 4200
+    },
+    {
+     "alt": "Apollo XIII Spacecraft - Splashdown - South Pacific Ocean",
+     "attribution": "\"Apollo XIII Spacecraft - Splashdown - South Pacific Ocean\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/s70-35652",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Pacific apollo capsule",
+     "full_url": "https://images-assets.nasa.gov/image/s70-35652/s70-35652~large.jpg",
+     "height": 1443,
+     "id": "s70-35652",
+     "landing_url": "https://images.nasa.gov/details/s70-35652",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/s70-35652/s70-35652~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Orion Recovery Preparations",
+     "attribution": "\"Orion Recovery Preparations\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/jsc2022e044216",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Pacific apollo capsule",
+     "full_alt": "https://images-assets.nasa.gov/image/jsc2022e044216/jsc2022e044216~orig.jpg",
+     "full_url": "https://images-assets.nasa.gov/image/jsc2022e044216/jsc2022e044216~large.jpg",
+     "height": 1280,
+     "id": "jsc2022e044216",
+     "landing_url": "https://images.nasa.gov/details/jsc2022e044216",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/jsc2022e044216/jsc2022e044216~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Underway Recovery Test 7 (URT-7) - Day 5 Activities - Morning",
+     "attribution": "\"Underway Recovery Test 7 (URT-7) - Day 5 Activities - Morning\" by NASA/Kim Shiflett, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-20181103-PH_KLS01_0001",
+     "creator": "NASA/Kim Shiflett",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Pacific apollo capsule",
+     "full_alt": "https://images-assets.nasa.gov/image/KSC-20181103-PH_KLS01_0001/KSC-20181103-PH_KLS01_0001~orig.jpg",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-20181103-PH_KLS01_0001/KSC-20181103-PH_KLS01_0001~large.jpg",
+     "height": 1280,
+     "id": "KSC-20181103-PH_KLS01_0001",
+     "landing_url": "https://images.nasa.gov/details/KSC-20181103-PH_KLS01_0001",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-20181103-PH_KLS01_0001/KSC-20181103-PH_KLS01_0001~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Saturn Apollo Program",
+     "attribution": "\"Saturn Apollo Program\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/6901208",
+     "creator": "NASA",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Pacific apollo capsule",
+     "full_url": "https://images-assets.nasa.gov/image/6901208/6901208~large.jpg",
+     "height": 1391,
+     "id": "6901208",
+     "landing_url": "https://images.nasa.gov/details/6901208",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/6901208/6901208~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "Underway Recovery Test 7 (URT-7) - Day 1 Activities",
+     "attribution": "\"Underway Recovery Test 7 (URT-7) - Day 1 Activities\" by NASA/Kim Shiflett, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/KSC-20181030-PH_KLS01_0005",
+     "creator": "NASA/Kim Shiflett",
+     "creator_url": "",
+     "download_location": "",
+     "entity": "Pacific apollo capsule",
+     "full_alt": "https://images-assets.nasa.gov/image/KSC-20181030-PH_KLS01_0005/KSC-20181030-PH_KLS01_0005~orig.jpg",
+     "full_url": "https://images-assets.nasa.gov/image/KSC-20181030-PH_KLS01_0005/KSC-20181030-PH_KLS01_0005~large.jpg",
+     "height": 1280,
+     "id": "KSC-20181030-PH_KLS01_0005",
+     "landing_url": "https://images.nasa.gov/details/KSC-20181030-PH_KLS01_0005",
+     "license": "Public domain",
+     "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+     "provider": "nasa",
+     "rank": "A",
+     "thumb_url": "https://images-assets.nasa.gov/image/KSC-20181030-PH_KLS01_0005/KSC-20181030-PH_KLS01_0005~thumb.jpg",
+     "width": 1920
+    },
+    {
+     "alt": "man in gray suit jacket in front of microphone with stand",
+     "attribution": "Photo by History in HD (https://unsplash.com/@historyhd?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "History in HD",
+     "creator_url": "https://unsplash.com/@historyhd?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/0B4BECR9nGM/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA",
+     "full_url": "https://images.unsplash.com/photo-1541739358-9f3a2a3b6559?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 5148,
+     "id": "0B4BECR9nGM",
+     "landing_url": "https://unsplash.com/photos/man-in-gray-suit-jacket-in-front-of-microphone-with-stand-0B4BECR9nGM?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1541739358-9f3a2a3b6559?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwxfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 6862
+    },
+    {
+     "alt": "Apollo astronauts at a press conference",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/fVOJ-80xabQ/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA",
+     "full_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2821,
+     "id": "fVOJ-80xabQ",
+     "landing_url": "https://unsplash.com/photos/apollo-astronauts-at-a-press-conference-fVOJ-80xabQ?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614728729684-c1b01635aa26?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwyfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4308
+    },
+    {
+     "alt": "Buzz Aldrin on the moon in front of the US flag",
+     "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "NASA",
+     "creator_url": "https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/UeSpvB0Qo88/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA",
+     "full_url": "https://images.unsplash.com/photo-1614726365930-627c75da663e?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 2025,
+     "id": "UeSpvB0Qo88",
+     "landing_url": "https://unsplash.com/photos/buzz-aldrin-on-the-moon-in-front-of-the-us-flag-UeSpvB0Qo88?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1614726365930-627c75da663e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHwzfHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 2700
+    },
+    {
+     "alt": "a space station with gold foil covering it",
+     "attribution": "Photo by Phil Hauser (https://unsplash.com/@pjhauser?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+     "creator": "Phil Hauser",
+     "creator_url": "https://unsplash.com/@pjhauser?utm_source=explainer-engine&utm_medium=referral",
+     "download_location": "https://api.unsplash.com/photos/_s-YSoCnSe0/download?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA",
+     "full_url": "https://images.unsplash.com/photo-1634104659766-69c6e4b16200?ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&w=2400&q=85&fm=jpg&fit=max",
+     "height": 3024,
+     "id": "_s-YSoCnSe0",
+     "landing_url": "https://unsplash.com/photos/a-space-station-with-gold-foil-covering-it-_s-YSoCnSe0?utm_source=explainer-engine&utm_medium=referral",
+     "license": "Unsplash License",
+     "provider": "unsplash",
+     "thumb_url": "https://images.unsplash.com/photo-1634104659766-69c6e4b16200?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w4OTc2MjZ8MHwxfHNlYXJjaHw0fHxBcG9sbG8lMjAxMSUyMGNhcHN1bGUlMjBwYXJhY2h1dGVzJTIwUGFjaWZpY3xlbnwxfDB8fHwxNzk2MzI4NjM5fDA&ixlib=rb-4.1.0&q=80&w=400",
+     "width": 4032
+    }
+   ],
+   "query": "Apollo 11 capsule parachutes Pacific"
+  }
+ },
+ "timeline": {
+  "background": {
+   "by": "director",
+   "intensity": 0.8,
+   "loop": "gas-brand-dark",
+   "loop_palette": "brand",
+   "loop_seconds": 10.0,
+   "mode": "dark",
+   "palette": "midnight",
+   "seed": 5905,
+   "speed": 0.7,
+   "style": "gas"
+  },
+  "captions": true,
+  "cartoon_layout": "v2",
+  "cartoon_media_layout": "hero",
+  "chapters": [
+   {
+    "start": 0.0,
+    "title": "A promise to the Moon"
+   },
+   {
+    "start": 13.909,
+    "title": "Launch and landing"
+   },
+   {
+    "start": 43.855,
+    "title": "Coming home"
+   }
+  ],
+  "description": "The Apollo 11 mission of July 1969, from the Saturn V launch to the Eagle lunar module landing and splashdown. Neil Armstrong, Buzz Aldrin and Michael Collins made the first crewed trip to walk on the Moon and return.",
+  "duration": 61.0,
+  "flow_v2": {
+   "backdrops": 1,
+   "calm": false,
+   "kinds": {
+    "chain": 1
+   },
+   "scenes": 1,
+   "style": "editorial"
+  },
+  "fps": 30,
+  "frame": {
+   "aspect": "16:9",
+   "height": 1080,
+   "orientation": "landscape",
+   "platform": "other",
+   "resolution": "1080p",
+   "width": 1920
+  },
+  "height": 1080,
+  "intro_s": 0.0,
+  "language": "en",
+  "ledger": [
+   {
+    "attribution": "Photo by NASA (https://unsplash.com/@nasa?utm_source=explainer-engine&utm_medium=referral) on Unsplash (https://unsplash.com/?utm_source=explainer-engine&utm_medium=referral)",
+    "creator": "NASA",
+    "id": "UeSpvB0Qo88",
+    "landing_url": "https://unsplash.com/photos/buzz-aldrin-on-the-moon-in-front-of-the-us-flag-UeSpvB0Qo88?utm_source=explainer-engine&utm_medium=referral",
+    "license": "Unsplash License",
+    "license_url": "",
+    "source": "unsplash",
+    "title": "Buzz Aldrin on the moon in front of the US flag"
+   },
+   {
+    "attribution": "\"Apollo XIII Spacecraft - Splashdown - South Pacific Ocean\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/s70-35652",
+    "creator": "NASA",
+    "entity": "Pacific apollo capsule",
+    "id": "s70-35652",
+    "landing_url": "https://images.nasa.gov/details/s70-35652",
+    "license": "Public domain",
+    "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rank": "A",
+    "source": "nasa",
+    "title": "Apollo XIII Spacecraft - Splashdown - South Pacific Ocean"
+   },
+   {
+    "attribution": "\"Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC\" by NASA, Public domain (https://www.nasa.gov/nasa-brand-center/images-and-media/), via NASA Image and Video Library https://images.nasa.gov/details/S73-25654",
+    "creator": "NASA",
+    "entity": "Saturn V launch kennedy",
+    "id": "S73-25654",
+    "landing_url": "https://images.nasa.gov/details/S73-25654",
+    "license": "Public domain",
+    "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rank": "A",
+    "source": "nasa",
+    "title": "Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC"
+   },
+   {
+    "attribution": "\"Apollo 11 Crew\" by NASA, Public domain, via Wikimedia Commons https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+    "creator": "NASA",
+    "entity": "Neil Armstrong",
+    "id": "Apollo 11 Crew.jpg",
+    "landing_url": "https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+    "license": "Public domain",
+    "license_url": "",
+    "rank": "A",
+    "source": "wikimedia",
+    "title": "Apollo 11 Crew"
+   }
+  ],
+  "media_backdrops": {
+   "assigned": 5,
+   "tiers": {
+    "gradient": 3,
+    "photo": 2
+   }
+  },
+  "media_contract": {
+   "actions": [
+    {
+     "a": "backdrop",
+     "from": "image",
+     "id": "5b8bdef3"
+    },
+    {
+     "a": "backdrop",
+     "from": "image",
+     "id": "0bf1380a"
+    }
+   ],
+   "backdropped": 2,
+   "checked": 5,
+   "merged": 0,
+   "retyped": 0,
+   "text_backdrops": 0,
+   "violations": 2
+  },
+  "media_invariant": true,
+  "media_pacing": {
+   "at": "0bf1380a",
+   "longest_s": 14.7,
+   "over": true
+  },
+  "mood": "calm",
+  "outro_s": 1.4,
+  "scenes": [
+   {
+    "bg_t0": 0.0,
+    "cues": [
+     0.2,
+     1.5
+    ],
+    "duration": 7.1059,
+    "id": "53c9f22d",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_044e688cg0_4ae4bdc2.jpg",
+      "kind": "photo",
+      "x": 1
+     },
+     "cues": [
+      0.61
+     ],
+     "label": "watched the landing on television",
+     "overlay": {
+      "kicker": "Key number",
+      "style": "editorial"
+     },
+     "value": "650 million"
+    },
+    "start": 0.0,
+    "transition": "fade",
+    "type": "stat",
+    "words": []
+   },
+   {
+    "bg_t0": 7.106,
+    "cues": [
+     0.15
+    ],
+    "duration": 6.8029,
+    "id": "5b8bdef3",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_6b7eb792_8a7dd8be.jpg",
+      "kind": "photo",
+      "x": -1
+     },
+     "overlay": {
+      "style": "editorial",
+      "title": "left"
+     },
+     "subtitle": "",
+     "title": "In 1961"
+    },
+    "start": 7.1059,
+    "transition": "fade",
+    "type": "title",
+    "words": []
+   },
+   {
+    "bg_t0": 3.909,
+    "cues": [],
+    "duration": 8.7039,
+    "id": "044e688c",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Saturn V liftoff and the Apollo 11 crew",
+     "assets": [
+      "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_044e688cg0_4ae4bdc2.jpg",
+      "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_044e688cg1_1515a9a5.jpg"
+     ],
+     "credits": [
+      "Photo: NASA (Public domain)",
+      "Photo: NASA (Public domain)"
+     ],
+     "cuts": [
+      0.0,
+      3.43
+     ],
+     "image_queries": [
+      "Saturn V launch Kennedy Space Center",
+      "Neil Armstrong portrait"
+     ],
+     "overlay": {
+      "ch": {
+       "k": "Chapter 2",
+       "n": 2,
+       "s": 2.6,
+       "t": "Launch and landing",
+       "v": "plate"
+      },
+      "style": "editorial"
+     }
+    },
+    "start": 13.9088,
+    "transition": "fade",
+    "type": "gallery",
+    "words": []
+   },
+   {
+    "bg_t0": 2.613,
+    "cues": [
+     0.15
+    ],
+    "duration": 8.7319,
+    "id": "0bf1380a",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "kind": "gradient",
+      "palette": "midnight",
+      "seed": 8092,
+      "style": "aurora",
+      "t0": 10.61
+     },
+     "overlay": {
+      "style": "editorial",
+      "title": "left"
+     },
+     "subtitle": "",
+     "title": "Three days later"
+    },
+    "start": 22.6127,
+    "transition": "fade",
+    "type": "title",
+    "words": []
+   },
+   {
+    "bg_t0": 1.345,
+    "cues": [
+     0.2
+    ],
+    "duration": 6.0129,
+    "id": "15f6e543",
+    "narration_offset": 0.4,
+    "props": {
+     "attribution": "Neil Armstrong, July 20, 1969",
+     "backdrop": {
+      "kind": "gradient",
+      "palette": "midnight",
+      "seed": 7102,
+      "style": "aurora",
+      "t0": 7.34
+     },
+     "overlay": {
+      "kicker": "In their words",
+      "style": "editorial"
+     },
+     "text": "The Eagle has landed."
+    },
+    "start": 31.3446,
+    "transition": "fade",
+    "type": "quote",
+    "words": []
+   },
+   {
+    "bg_t0": 7.357,
+    "cues": [
+     0.0
+    ],
+    "duration": 6.4979,
+    "id": "6b7eb792",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Buzz Aldrin standing on the lunar surface",
+     "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_6b7eb792_8a7dd8be.jpg",
+     "credit": "Photo: NASA / Unsplash",
+     "image_query": "Buzz Aldrin standing on Moon",
+     "ken_burns": "in",
+     "overlay": {
+      "lt": {
+       "a": "Buzz Aldrin standing on the lunar",
+       "t0": 0.7,
+       "v": "plain"
+      },
+      "style": "editorial"
+     }
+    },
+    "start": 37.3574,
+    "transition": "fade",
+    "type": "image",
+    "words": []
+   },
+   {
+    "bg_t0": 3.855,
+    "cues": [
+     0.29,
+     0.95,
+     1.99
+    ],
+    "duration": 4.9149,
+    "id": "a43e9a04",
+    "narration_offset": 0.4,
+    "props": {
+     "accent": "sky",
+     "backdrop": {
+      "kind": "gradient",
+      "palette": "midnight",
+      "seed": 6453,
+      "style": "aurora",
+      "t0": 7.86
+     },
+     "cues": [
+      0.29,
+      0.95,
+      1.99
+     ],
+     "edges": [
+      [
+       "a",
+       "b"
+      ],
+      [
+       "b",
+       "c"
+      ]
+     ],
+     "emphasis": 0,
+     "flow_v2": {
+      "st": "editorial"
+     },
+     "nodes": [
+      {
+       "id": "a",
+       "label": "Eagle's top half"
+      },
+      {
+       "id": "b",
+       "label": "Lifted off"
+      },
+      {
+       "id": "c",
+       "label": "Rejoined Columbia"
+      }
+     ],
+     "style": "pills",
+     "title": "Return to Columbia"
+    },
+    "start": 43.8553,
+    "transition": "fade",
+    "type": "diagram",
+    "words": []
+   },
+   {
+    "bg_t0": 8.77,
+    "cues": [
+     0.0
+    ],
+    "duration": 5.5909,
+    "id": "f8b1bca0",
+    "narration_offset": 0.4,
+    "props": {
+     "alt": "Columbia descending under parachutes into the Pacific",
+     "asset": "generation/v2/a6ed796b-1b10-561d-88cf-9882aea72aee/assets/img_f8b1bca0_b368ea24.jpg",
+     "credit": "Photo: NASA (Public domain)",
+     "image_query": "Apollo 11 capsule parachutes Pacific",
+     "ken_burns": "in",
+     "locator": {
+      "e": {
+       "box": [
+        120.0,
+        -50.0,
+        240.0,
+        55.0
+       ],
+       "n": "Pacific",
+       "t": "frame"
+      },
+      "n": "Pacific"
+     },
+     "overlay": {
+      "ch": {
+       "k": "Chapter 3",
+       "n": 3,
+       "s": 2.6,
+       "t": "Coming home",
+       "v": "plate"
+      },
+      "lt": {
+       "a": "Columbia descending under parachutes into",
+       "b": "Illustrative image",
+       "t0": 0.7,
+       "v": "plain"
+      },
+      "style": "editorial"
+     },
+     "pic_kind": "illustrative"
+    },
+    "start": 48.7702,
+    "transition": "fade",
+    "type": "image",
+    "words": []
+   },
+   {
+    "bg_t0": 4.361,
+    "cues": [
+     0.15
+    ],
+    "duration": 6.6389,
+    "id": "c52f03c6",
+    "narration_offset": 0.4,
+    "props": {
+     "backdrop": {
+      "kind": "gradient",
+      "palette": "midnight",
+      "seed": 6791,
+      "style": "aurora",
+      "t0": 6.36
+     },
+     "overlay": {
+      "style": "editorial",
+      "title": "left"
+     },
+     "subtitle": "",
+     "title": "Kennedy's promise was kept, and all three men were home"
+    },
+    "start": 54.3611,
+    "transition": "fade",
+    "type": "title",
+    "words": []
+   }
+  ],
+  "sources": [
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo 11",
+    "url": "https://en.wikipedia.org/wiki/Apollo_11"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Apollo program",
+    "url": "https://en.wikipedia.org/wiki/Apollo_program"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Saturn V",
+    "url": "https://en.wikipedia.org/wiki/Saturn_V"
+   },
+   {
+    "license": "CC BY-SA 4.0",
+    "publisher": "Wikipedia",
+    "title": "Lunar Module Eagle",
+    "url": "https://en.wikipedia.org/wiki/Lunar_Module_Eagle"
+   }
+  ],
+  "sync": {
+   "aligned_beats": 9,
+   "anchored": 4,
+   "early": 0,
+   "items": 6,
+   "late": 0,
+   "mean_abs_delta": 0.15,
+   "ok": true
+  },
+  "text_contrast": true,
+  "theme": "midnight",
+  "title": "How Apollo 11 reached the Moon and came home",
+  "version": 2,
+  "video_id": "a6ed796b-1b10-561d-88cf-9882aea72aee",
+  "visual_style": {
+   "ch": 2,
+   "kicker": 2,
+   "lt": 2,
+   "panel": 0,
+   "scenes": 8,
+   "style": "editorial",
+   "title": 3
+  },
+  "width": 1920
+ },
+ "video_id": "a6ed796b-1b10-561d-88cf-9882aea72aee"
+}
