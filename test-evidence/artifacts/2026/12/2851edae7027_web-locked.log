@@ -1,0 +1,98 @@
+PASS nostores_390x844_light create: headline, why, credits line 
+PASS nostores_390x844_light create: See plans goes to /wallet/plans 
+PASS nostores_390x844_light create: no form, no textarea (never a silent lock) 
+PASS nostores_390x844_light create: no checkout anywhere on the page 
+PASS nostores_390x844_light create: no horizontal scroll 
+PASS nostores_390x844_light create: all text 14 px or more 
+PASS nostores_390x844_light create: no store badge, no QR, no link to a store; the coming-soon sentence 
+PASS nostores_390x844_light create: See plans is in the first screen 
+PASS nostores_390x844_light create: only the mocked API was called GET backend.videomk.com/users/u1/ai-consent,GET backend.videomk.com/users/u1/wallet
+PASS nostores_390x844_light create: no page errors 
+PASS nostores_390x844_light videos: the app guidance instead of Make my first video 
+PASS nostores_390x844_light videos: See plans 
+PASS nostores_390x844_light videos: no horizontal scroll 
+PASS nostores_390x844_light videos: no page errors 
+PASS nostores_390x844_light plans: the honest state for the app (nostores) 
+PASS nostores_390x844_light plans: See plans leads here; back link only, nothing to buy 
+PASS nostores_390x844_light plans: Free, Pro, Max with the server's numbers 
+PASS nostores_390x844_light plans: no checkout (no button, input or form) 
+PASS nostores_390x844_light plans: no horizontal scroll 
+PASS nostores_390x844_light plans: all text 14 px or more 
+PASS nostores_390x844_light plans: no page errors 
+PASS nostores_1440x900_light create: headline, why, credits line 
+PASS nostores_1440x900_light create: See plans goes to /wallet/plans 
+PASS nostores_1440x900_light create: no form, no textarea (never a silent lock) 
+PASS nostores_1440x900_light create: no checkout anywhere on the page 
+PASS nostores_1440x900_light create: no horizontal scroll 
+PASS nostores_1440x900_light create: all text 14 px or more 
+PASS nostores_1440x900_light create: no store badge, no QR, no link to a store; the coming-soon sentence 
+PASS nostores_1440x900_light create: See plans is in the first screen 
+PASS nostores_1440x900_light create: only the mocked API was called GET backend.videomk.com/users/u1/ai-consent,GET backend.videomk.com/users/u1/wallet
+PASS nostores_1440x900_light create: no page errors 
+PASS nostores_1440x900_light chip: two lines "0 credits" / "30 free on Dec 10 · See plans" 0 credits 30 free on Dec 10 · See plans
+PASS nostores_1440x900_light chip: links to the plans page 
+PASS nostores_1440x900_light videos: the app guidance instead of Make my first video 
+PASS nostores_1440x900_light videos: See plans 
+PASS nostores_1440x900_light videos: no horizontal scroll 
+PASS nostores_1440x900_light videos: no page errors 
+PASS nostores_1440x900_light plans: the honest state for the app (nostores) 
+PASS nostores_1440x900_light plans: See plans leads here; back link only, nothing to buy 
+PASS nostores_1440x900_light plans: Free, Pro, Max with the server's numbers 
+PASS nostores_1440x900_light plans: no checkout (no button, input or form) 
+PASS nostores_1440x900_light plans: no horizontal scroll 
+PASS nostores_1440x900_light plans: all text 14 px or more 
+PASS nostores_1440x900_light plans: no page errors 
+PASS nostores_390x844_dark create: headline, why, credits line 
+PASS nostores_390x844_dark create: See plans goes to /wallet/plans 
+PASS nostores_390x844_dark create: no form, no textarea (never a silent lock) 
+PASS nostores_390x844_dark create: no checkout anywhere on the page 
+PASS nostores_390x844_dark create: no horizontal scroll 
+PASS nostores_390x844_dark create: all text 14 px or more 
+PASS nostores_390x844_dark create: no store badge, no QR, no link to a store; the coming-soon sentence 
+PASS nostores_390x844_dark create: See plans is in the first screen 
+PASS nostores_390x844_dark create: only the mocked API was called GET backend.videomk.com/users/u1/ai-consent,GET backend.videomk.com/users/u1/wallet
+PASS nostores_390x844_dark create: no page errors 
+PASS nostores_390x844_dark videos: the app guidance instead of Make my first video 
+PASS nostores_390x844_dark videos: See plans 
+PASS nostores_390x844_dark videos: no horizontal scroll 
+PASS nostores_390x844_dark videos: no page errors 
+PASS nostores_390x844_dark plans: the honest state for the app (nostores) 
+PASS nostores_390x844_dark plans: See plans leads here; back link only, nothing to buy 
+PASS nostores_390x844_dark plans: Free, Pro, Max with the server's numbers 
+PASS nostores_390x844_dark plans: no checkout (no button, input or form) 
+PASS nostores_390x844_dark plans: no horizontal scroll 
+PASS nostores_390x844_dark plans: all text 14 px or more 
+PASS nostores_390x844_dark plans: no page errors 
+PASS nostores_1440x900_dark create: headline, why, credits line 
+PASS nostores_1440x900_dark create: See plans goes to /wallet/plans 
+PASS nostores_1440x900_dark create: no form, no textarea (never a silent lock) 
+PASS nostores_1440x900_dark create: no checkout anywhere on the page 
+PASS nostores_1440x900_dark create: no horizontal scroll 
+PASS nostores_1440x900_dark create: all text 14 px or more 
+PASS nostores_1440x900_dark create: no store badge, no QR, no link to a store; the coming-soon sentence 
+PASS nostores_1440x900_dark create: See plans is in the first screen 
+PASS nostores_1440x900_dark create: only the mocked API was called GET backend.videomk.com/users/u1/wallet,GET backend.videomk.com/users/u1/videos
+PASS nostores_1440x900_dark create: no page errors 
+PASS nostores_1440x900_dark chip: two lines "0 credits" / "30 free on Dec 10 · See plans" 0 credits 30 free on Dec 10 · See plans
+PASS nostores_1440x900_dark chip: links to the plans page 
+PASS nostores_1440x900_dark videos: the app guidance instead of Make my first video 
+PASS nostores_1440x900_dark videos: See plans 
+PASS nostores_1440x900_dark videos: no horizontal scroll 
+PASS nostores_1440x900_dark videos: no page errors 
+PASS nostores_1440x900_dark plans: the honest state for the app (nostores) 
+PASS nostores_1440x900_dark plans: See plans leads here; back link only, nothing to buy 
+PASS nostores_1440x900_dark plans: Free, Pro, Max with the server's numbers 
+PASS nostores_1440x900_dark plans: no checkout (no button, input or form) 
+PASS nostores_1440x900_dark plans: no horizontal scroll 
+PASS nostores_1440x900_dark plans: all text 14 px or more 
+PASS nostores_1440x900_dark plans: no page errors 
+PASS es_390x844 create: Spanish headline, why and credits 
+PASS es_390x844 create: Spanish See plans 
+PASS es_1440x900 create: Spanish headline, why and credits 
+PASS es_1440x900 create: Spanish See plans 
+PASS free account with 30 credits: locked, says so 
+PASS paid account: Create shows the form, no lock 
+PASS paid account: Videos empty state keeps Make my first video 
+PASS paid account: rail card unchanged 120 credits
+PASS web purchases on: plans page offers the checkout and says so 
+97/97 checks passed
