@@ -188,14 +188,20 @@ def scene_terms(query: str, alt: str, years: Sequence[str] = ()) -> str:
 
 
 # ----------------------------------------------------------------------------- guard: hard or soft
+HARD_YEAR_GAP = 10
+
+
 def severity(why: str) -> str:
     """"" (no mismatch), "hard" (another mission NUMBER, year, ship or event than the beat's: a wrong photograph, never used) or "soft" (a programme the beat never names: a second choice, only when nothing else exists)."""
     if not why:
         return ""
     if why.startswith("mission:") and " vs " in why:
         return "hard"
-    if why.startswith(("year:", "ship:", "event:")):
+    if why.startswith(("ship:", "event:")):
         return "hard"
+    if why.startswith("year:"):   # a year 10 or more away is another occasion (an anniversary, a modern photograph); 3 to 9 years away may still illustrate: a second choice
+        m = re.match(r"year:(\d+) vs (\d+)", why)
+        return "hard" if m and abs(int(m.group(1)) - int(m.group(2))) >= HARD_YEAR_GAP else "soft"
     return "soft"
 
 

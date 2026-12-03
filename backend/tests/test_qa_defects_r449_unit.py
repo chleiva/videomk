@@ -74,7 +74,8 @@ def test_the_scenes_own_words_for_a_text_search_are_names_and_nouns_without_verb
     ("Apollo XIII Spacecraft - Splashdown - South Pacific Ocean s70-35652", "mission:apollo 13 vs 11", "hard"),   # Roman numerals
     ("AS13-59-8500 Apollo 13 crew", "mission:apollo 13 vs 11", "hard"),                                         # the frame id prefix says the mission
     ("Apollo 12 Hornet recovery", "mission:apollo 12 vs 11", "hard"),
-    ("KSC-73PC-0123 Pad 39A", "year:1973 vs 1969", "hard"),                                                    # the id's year
+    ("KSC-73PC-0123 Pad 39A", "year:1973 vs 1969", "soft"),                                                    # the id's year: four years away, a second choice
+    ("KSC-20190716-PH_KLS01_0245 Apollo 11 50th anniversary", "year:2019 vs 1969", "hard"),                    # the date in the id: another occasion
     ("Double Exposure - Size Difference Between Skylab (SL)-1 and SL-2 - KSC S73-25654", "mission:skylab", "soft"),   # a programme the beat does not name
     ("KSC-69PC-377 Neil Armstrong suiting up", "", ""),
     ("AS11-40-5903 Buzz Aldrin on the Moon", "", ""),

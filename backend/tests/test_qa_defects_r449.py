@@ -206,3 +206,47 @@ def test_c_every_picture_beat_of_the_live_video_has_pictures_that_say_the_missio
     mission = [c for _, grp in lv.shown for c in grp if (c.get("taken") or "").startswith("1969") or "Apollo 11" in (c["alt"] or "")]
     assert len(mission) >= 12   # the first groups are full of pictures of THAT mission
     assert lv.replay.misses == [], lv.replay.misses
+
+
+# ============================================================================= the whole video: the live plan with the beat step of this code, then the timeline
+def replay_whole_video(monkeypatch, stub=review_stub):
+    lv = Live(monkeypatch, review=stub)
+    plan = copy.deepcopy(FIX["plan"])
+    for b in plan["beats"]:
+        if b["scene"]["type"] in ("image", "gallery"):
+            m = lv.beat(b["id"])
+            keep = {"duration": b["media"]["duration"], "voice": b["media"].get("voice")}
+            b["media"] = {**keep, **{k: v for k, v in m.items() if k != "search"}}
+    ai_knobs.set(plan["ai"])
+    tl = T.build_timeline(plan, T.beat_info_from_plan(plan), video_id="replay", width=1920, height=1080, min_seconds=60.0, fit_seconds=60.0)
+    return plan, tl, lv
+
+
+def sharp_seconds(tl):
+    return round(sum(s["duration"] for s in tl["scenes"] if s["type"] in ("image", "gallery", "clip", "map")), 1)
+
+
+def test_the_whole_live_video_replayed_with_this_code_has_pictures_in_most_scenes_no_gap_over_10_s_and_no_wrong_photograph(monkeypatch):
+    live = FIX["timeline"]
+    live_pics = [s for s in live["scenes"] if s["type"] in ("image", "gallery")]
+    assert (len(live_pics), sharp_seconds(live)) == (3, 20.8) and live["media_pacing"]["longest_s"] == 14.7   # the live video: 3 of 9 scenes, 20.8 s of 61 s sharp, 14.7 s without a picture
+    plan, tl, lv = replay_whole_video(monkeypatch)
+    pics = [s for s in tl["scenes"] if s["type"] in ("image", "gallery")]
+    assert len(pics) >= 5 and sharp_seconds(tl) >= 35.0 and tl["media_pacing"]["longest_s"] <= 10.0 and tl["media_pacing"]["over"] is False
+    ids = [(g.get("ledger") or {}).get("id") for b in plan["beats"] for g in [b["media"]] + list(b["media"].get("gallery") or [])]
+    ledger_titles = " ".join(str((g.get("ledger") or {}).get("title")) for b in plan["beats"] for g in [b["media"]] + list(b["media"].get("gallery") or []))
+    assert "S73-25654" not in ids and "s70-35652" not in ids and "XIII" not in ledger_titles and "Skylab" not in ledger_titles
+    assert lv.replay.misses == [], lv.replay.misses
+    for s in tl["scenes"]:   # a picture that only illustrates carries the notice (single image: lower third; gallery: lower third of the notice) and is never a backdrop
+        p = s["props"]
+        kinds = ([p.get("pic_kind")] if s["type"] == "image" else list(p.get("pic_kinds") or []))
+        if "illustrative" in kinds:
+            assert (p["overlay"]["lt"].get("b") == "Illustrative image" or p["overlay"]["lt"].get("a") == "Illustrative image"), s["id"]
+    chapters = {round(c["start"], 1) for c in tl["chapters"]}
+    assert all(round(s["start"], 1) in chapters for s in tl["scenes"] if (s["props"].get("overlay") or {}).get("ch", {}).get("n", 0) >= 2)
+
+
+def test_a_reviewer_that_turns_down_every_group_leaves_the_beats_to_the_repair_not_to_a_wrong_photograph(monkeypatch):
+    plan, tl, lv = replay_whole_video(monkeypatch, stub=lambda group, *a, **k: (None, "nothing fits", 0.0, []))
+    assert [t for t in (b["media"].get("no_photo") for b in plan["beats"] if b["scene"]["type"] in ("image", "gallery"))] == [True] * 5
+    assert tl["media_pacing"]["longest_s"] > 10.0 and "repaired" not in tl["media_pacing"]   # nothing to repair from: the video is what it is, never a wrong picture
