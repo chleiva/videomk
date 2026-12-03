@@ -5,6 +5,7 @@
   scripts/record_test_run.py --by me --label cdk-synth -- cdk synth             # any command
   scripts/record_test_run.py --by me --label qa-video --manual --result pass \
         --notes "watched 3 videos" --artifact report.png
+  scripts/record_test_run.py --by me --reanchor 1181 --notes "what broke the chain, how it was found"
 Raw output (redacted, gzip) is kept for failures, --keep and --release (or VMK_RELEASE=1) runs; otherwise only the summary.
 """
 import argparse
@@ -21,6 +22,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--by", required=True, help="who/what ran it: a user name or an agent label")
     ap.add_argument("--label", default="backend-pytest", help="suite / verification name")
+    ap.add_argument("--reanchor", type=int, metavar="LINE",
+                    help="acknowledge the chain break at this ledger line with a chained record (needs --notes)")
     ap.add_argument("--keep", action="store_true", help="store the raw output even if it passed")
     ap.add_argument("--release", action="store_true", help="release run: store the raw output (also VMK_RELEASE=1)")
     ap.add_argument("--manual", action="store_true", help="record a non-command verification")
@@ -32,6 +35,15 @@ def main(argv=None):
     ap.add_argument("command", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     cmd = a.command[1:] if a.command[:1] == ["--"] else a.command
+
+    if a.reanchor is not None:
+        try:
+            out = E.append_reanchor(a.root, a.reanchor, a.by, a.notes)
+        except ValueError as e:
+            ap.error(str(e))
+        print(f"re-anchored the chain break at line {a.reanchor} (expected {out['reanchor']['expected_prev'][:12]}, "
+              f"found {str(out['reanchor']['found_prev'])[:12]})")
+        return 0
 
     release = a.release or os.environ.get("VMK_RELEASE") == "1"
     rec = {"by": a.by, "label": a.label, "source": "live", **E.git_info(a.root), **E.env_info(),

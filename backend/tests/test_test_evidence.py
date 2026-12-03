@@ -178,8 +178,120 @@ def test_plugin_off_by_default_and_on_with_flag(tmp_path):
     assert E.verify(str(proj))[0] == []
 
 
+def _fork(root):
+    """Two checkouts record on top of the same line, then a merge keeps both sets of lines: a real fork."""
+    _three(root)
+    p = E.ledger_path(root)
+    base = open(p, "rb").read()
+    rec(root, ["--by", "one", "--label", "a", "--", sys.executable, "-c", "print('one')"])
+    side_one = open(p, "rb").read()[len(base):]
+    open(p, "wb").write(base)
+    rec(root, ["--by", "two", "--label", "a", "--", sys.executable, "-c", "print('two')"])
+    side_two = open(p, "rb").read()[len(base):]
+    open(p, "wb").write(base + side_one + side_two)
+    return p
+
+
+WHY = "two checkouts recorded on line 3 and a merge kept both"
+
+
+def test_reanchor_acknowledges_a_merged_fork_and_keeps_every_line(root, capsys):
+    p = _fork(root)
+    before = open(p, "rb").read()
+    assert verify_test_evidence.main(["--root", root]) == 1
+    assert [(b["line"], b["fork_line"]) for b in E.chain_breaks(E.read_ledger_lines(root))] == [(5, 3)]
+    assert rec(root, ["--by", "auditor", "--reanchor", "5", "--notes", WHY]) == 0
+    after = open(p, "rb").read()
+    assert after.startswith(before) and after.count(b"\n") == before.count(b"\n") + 1  # append only
+    a = E.read_ledger(root)[-1]
+    assert a["kind"] == "chain-reanchor" and a["by"] == "auditor" and a["notes"] == WHY and a["ts"] and a["sha"]
+    assert a["reanchor"]["line"] == 5 and a["reanchor"]["fork_line"] == 3
+    assert a["prev"] == E.sha256_bytes(E.read_ledger_lines(root)[-2])  # the re-anchor is itself chained
+    capsys.readouterr()
+    assert verify_test_evidence.main(["--root", root]) == 0
+    out = capsys.readouterr().out
+    assert "RE-ANCHORED: chain break at line 5" in out and "auditor" in out and WHY in out  # shown on every run
+    errors, n, head, ack = E.verify_detail(root)
+    assert errors == [] and n == 6 and [k["line"] for k in ack] == [5]
+    rec(root, ["--by", "u", "--label", "a", "--", sys.executable, "-c", "print(9)"])  # the chain carries on
+    assert verify_test_evidence.main(["--root", root]) == 0
+
+
+def test_reanchor_is_refused_without_a_break_a_reason_or_twice(root):
+    _fork(root)
+    for argv in (["--by", "a", "--reanchor", "2", "--notes", WHY],      # line 2 is not broken
+                 ["--by", "a", "--reanchor", "5"],                       # no reason
+                 ["--by", "a", "--reanchor", "5", "--notes", "oops"],    # no real reason
+                 ["--by", "a", "--reanchor", "99", "--notes", WHY]):
+        with pytest.raises(SystemExit):
+            rec(root, argv)
+    assert len(E.read_ledger(root)) == 5
+    assert rec(root, ["--by", "a", "--reanchor", "5", "--notes", WHY]) == 0
+    with pytest.raises(SystemExit):
+        rec(root, ["--by", "a", "--reanchor", "5", "--notes", WHY])
+    assert len(E.read_ledger(root)) == 6
+
+
+def test_reanchor_does_not_hide_later_tampering(root):
+    p = _fork(root)
+    rec(root, ["--by", "a", "--reanchor", "5", "--notes", WHY])
+    good = open(p).read()
+    lines = good.splitlines()
+    assert verify_test_evidence.main(["--root", root]) == 0
+
+    def bad(text):
+        open(p, "w").write(text)
+        return verify_test_evidence.main(["--root", root]) == 1
+
+    assert bad(good.replace('"by":"one"', '"by":"xxx"'))          # the line before the break
+    assert bad(good.replace('"by":"two"', '"by":"xxx"'))          # the re-anchored line itself
+    assert bad(good.replace('"by":"u"', '"by":"x"', 1))           # an older line
+    # the re-anchor record itself: like any newest line it is pinned by the next record (README, 'Limit')
+    open(p, "w").write(good)
+    rec(root, ["--by", "u", "--label", "a", "--", sys.executable, "-c", "print(9)"])
+    assert bad(open(p).read().replace(WHY, "nothing to see"))
+    assert bad("\n".join(lines[:3] + lines[4:]) + "\n")           # one side of the fork removed: the anchor is stale
+    assert bad("\n".join(lines[:5] + [lines[5], lines[5]]) + "\n")  # a copied re-anchor
+    forged = json.loads(lines[5])
+    forged["reanchor"]["line"] = 4
+    assert bad("\n".join(lines[:5]) + "\n" + json.dumps(forged, sort_keys=True, separators=(",", ":")) + "\n")
+    hand = {"kind": "chain-reanchor", "by": "x", "notes": WHY, "prev": E.sha256_bytes(lines[4].encode()),
+            "reanchor": {"line": 5}}                                # hand-written, without the hashes
+    assert bad("\n".join(lines[:5]) + "\n" + json.dumps(hand) + "\n")
+
+
+def test_a_last_line_edit_of_the_reanchor_is_caught_by_the_break_it_no_longer_covers(root):
+    p = _fork(root)
+    rec(root, ["--by", "a", "--reanchor", "5", "--notes", WHY])
+    s = open(p).read()
+    open(p, "w").write(s.replace('"line":5', '"line":4'))
+    assert verify_test_evidence.main(["--root", root]) == 1
+
+
+def test_concurrent_writers_keep_one_intact_chain(root):
+    """Several processes recording into the same checkout at once (file lock in append_record)."""
+    code = ("import sys; sys.path.insert(0, %r); import evidence_lib as E\n"
+            "for i in range(15): E.append_record(%r, {'by': sys.argv[1], 'label': 'c', 'sha': 'x' * 40, 'n': i})\n"
+            % (SCRIPTS, root))
+    procs = [subprocess.Popen([sys.executable, "-c", code, f"w{k}"]) for k in range(6)]
+    assert [p.wait() for p in procs] == [0] * 6
+    recs = E.read_ledger(root)
+    assert len(recs) == 90
+    for k in range(6):
+        assert [r["n"] for r in recs if r["by"] == f"w{k}"] == list(range(15))
+    assert E.verify_detail(root)[0] == [] and E.chain_breaks(E.read_ledger_lines(root)) == []
+
+
+# Chain breaks on main that were acknowledged with `record_test_run.py --reanchor`. A new one needs a new line here,
+# in the same commit, so a re-anchor never lands without a reviewed code change. Key: the broken line.
+KNOWN_REANCHORS = {
+    1181: "3 Dec 2026: commit c0c911a1 was rebased onto merge 264d7b8e; two worktrees had both recorded on line 1178",
+}
+
+
 def test_repo_ledger_is_intact():
     """The committed ledger must always verify (this is the tamper alarm in normal test runs)."""
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    errors, _, _ = E.verify(repo)
+    errors, _, _, acknowledged = E.verify_detail(repo)
     assert errors == []
+    assert sorted(k["line"] for k in acknowledged) == sorted(KNOWN_REANCHORS)

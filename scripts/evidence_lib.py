@@ -175,12 +175,94 @@ def append_record(root, record, log_text=None, write_log=False, artifacts=()):
     return record
 
 
-def verify(root):
-    """Return (errors, count, head_hash)."""
+REANCHOR_KIND = "chain-reanchor"
+
+
+def _parse(ln):
+    try:
+        rec = json.loads(ln)
+        return rec if isinstance(rec, dict) else None
+    except ValueError:
+        return None
+
+
+def chain_breaks(lines):
+    """Every line whose `prev` is not the hash of the line before it: {line, line_sha256, expected_prev,
+    found_prev, fork_line}. fork_line is the earlier line `prev` does point at (two ledgers that grew apart in two
+    checkouts and were joined by a merge), or None."""
+    where = {}
+    out = []
+    prev = ZERO
+    for i, ln in enumerate(lines, 1):
+        rec = _parse(ln)
+        h = sha256_bytes(ln)
+        if rec is not None and rec.get("prev") != prev:
+            out.append({"line": i, "line_sha256": h, "expected_prev": prev, "found_prev": rec.get("prev"),
+                        "fork_line": where.get(rec.get("prev"))})
+        where.setdefault(h, i)
+        prev = h
+    return out
+
+
+def reanchors(lines):
+    """[(line number of the re-anchor record, its record)] in file order."""
+    out = []
+    for i, ln in enumerate(lines, 1):
+        rec = _parse(ln)
+        if rec is not None and rec.get("kind") == REANCHOR_KIND:
+            out.append((i, rec))
+    return out
+
+
+def _reanchor_matches(anchor_line, rec, brk):
+    a = rec.get("reanchor") or {}
+    return (anchor_line > brk["line"] and a.get("line") == brk["line"] and a.get("line_sha256") == brk["line_sha256"]
+            and a.get("expected_prev") == brk["expected_prev"] and a.get("found_prev") == brk["found_prev"])
+
+
+def append_reanchor(root, line, by, notes, extra=None):
+    """Acknowledge ONE existing chain break with an explicit, chained record (see README, 'Chain re-anchor').
+
+    Nothing already in the ledger is changed. The record states which line is broken, the hash of that line, the hash
+    the chain expected and the one found, who acknowledged it and why. It is refused when the line is not broken, when
+    it is already re-anchored, or without a reason."""
+    if not (by or "").strip() or len((notes or "").strip()) < 20:
+        raise ValueError("a re-anchor needs --by and --notes with the cause (at least 20 characters)")
+    lines = read_ledger_lines(root)
+    brk = next((b for b in chain_breaks(lines) if b["line"] == line), None)
+    if brk is None:
+        raise ValueError(f"line {line} is not a chain break; nothing to re-anchor")
+    if any(_reanchor_matches(n, r, brk) for n, r in reanchors(lines)):
+        raise ValueError(f"line {line} is already re-anchored")
+    rec = {"by": by, "label": REANCHOR_KIND, "kind": REANCHOR_KIND, "source": "live", "command": None,
+           "result": "reanchor", "exit_code": 0, "notes": redact(notes), "reanchor": brk,
+           **git_info(root), **env_info(), **(extra or {})}
+    return append_record(root, rec)
+
+
+def verify_detail(root):
+    """Return (errors, count, head_hash, acknowledged). `acknowledged` lists chain breaks covered by a re-anchor
+    record: they are not errors, but every verification prints them."""
     errors = []
+    acknowledged = []
     lines = read_ledger_lines(root)
     prev = ZERO
     ev = evidence_dir(root)
+    anchors = reanchors(lines)
+    used = set()
+    breaks = {}
+    for b in chain_breaks(lines):
+        hits = [(n, r) for n, r in anchors if _reanchor_matches(n, r, b)]
+        if len(hits) == 1:
+            used.add(hits[0][0])
+            acknowledged.append({**b, "anchor_line": hits[0][0], "by": hits[0][1].get("by"),
+                                 "ts": hits[0][1].get("ts"), "notes": hits[0][1].get("notes")})
+        else:
+            breaks[b["line"]] = len(hits)
+    for n, _ in anchors:
+        if n not in used:
+            errors.append(f"line {n}: re-anchor record does not match exactly one chain break "
+                          "(the lines it names were altered, or it is a duplicate)")
     for i, ln in enumerate(lines, 1):
         try:
             rec = json.loads(ln)
@@ -188,7 +270,7 @@ def verify(root):
             errors.append(f"line {i}: not valid JSON")
             prev = sha256_bytes(ln)
             continue
-        if rec.get("prev") != prev:
+        if i in breaks:
             errors.append(f"line {i}: hash chain broken (previous line altered, removed or reordered)")
         prev = sha256_bytes(ln)
         log = rec.get("log")
@@ -212,4 +294,10 @@ def verify(root):
                     errors.append(f"line {i}: artifact missing: {a['stored']}")
                 elif sha256_file(p) != a.get("sha256"):
                     errors.append(f"line {i}: artifact hash mismatch: {a['stored']}")
-    return errors, len(lines), prev
+    errors.sort(key=lambda e: int(re.match(r"line (\d+)", e).group(1)))
+    return errors, len(lines), prev, acknowledged
+
+
+def verify(root):
+    """Return (errors, count, head_hash)."""
+    return verify_detail(root)[:3]

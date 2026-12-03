@@ -12,13 +12,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--root", default=E.REPO_ROOT)
     a = ap.parse_args(argv)
-    errors, n, head = E.verify(a.root)
+    errors, n, head, acknowledged = E.verify_detail(a.root)
+    for k in acknowledged:
+        fork = f", a second ledger that grew from line {k['fork_line']}" if k.get("fork_line") else ""
+        print(f"RE-ANCHORED: chain break at line {k['line']}{fork}; acknowledged at line {k['anchor_line']} "
+              f"by {k['by']} on {k['ts']}: {k['notes']}")
     for e in errors:
         print("TAMPERING/ERROR:", e)
     if errors:
         print(f"FAILED: {len(errors)} problem(s) in {n} ledger entries")
         return 1
-    print(f"OK: {n} ledger entries, chain intact. head={head}")
+    state = "chain intact" if not acknowledged else f"chain intact apart from {len(acknowledged)} re-anchored break(s)"
+    print(f"OK: {n} ledger entries, {state}. head={head}")
     return 0
 
 

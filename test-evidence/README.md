@@ -42,13 +42,59 @@ scripts/verify_test_evidence.py      # exit 0 intact, exit 1 on tampering
 scripts/test_evidence_index.py       # regenerate INDEX.md
 ```
 
-Verification checks the hash chain (edited, deleted, inserted or reordered lines), the hash of every stored log and
+Verification checks the hash chain (edited, deleted, inserted or reordered lines; a break is accepted only when a
+matching re-anchor record covers it, see below), the hash of every stored log and
 artifact, and that each log decompresses to its `output_sha256`. `backend/tests/test_test_evidence.py` also checks the
 committed ledger on every normal test run.
 
 Limit: a hash chain cannot detect removal of the newest lines or a full rewrite of the whole chain. Git history is the
 second control: commit evidence with the work, protect the branch, and record the head hash printed by the verifier in
 release notes when you want an external anchor.
+
+## Two checkouts, one ledger (merges and rebases)
+
+The writer takes a file lock, so several processes recording into the SAME checkout at once keep one intact chain
+(`test_concurrent_writers_keep_one_intact_chain`). The lock cannot help across checkouts: two worktrees that both record
+on top of the same last line each have a valid chain, and a merge or rebase that keeps both sets of lines leaves a fork
+(the first line of the second set points at the common line, not at the line now above it). The verifier reports that
+as a broken chain.
+
+- Before you push: `git pull --rebase origin main`. If `ledger.jsonl` conflicts, keep main's file as it is
+  (`git checkout --theirs` during a rebase, i.e. the upstream side), run your recordings again on top of it, and
+  regenerate nothing by hand. Then run `scripts/verify_test_evidence.py` before the push. Keep evidence commits small
+  and push them at once, so the window is short.
+- Never resolve a ledger conflict by keeping both sides, and never re-write `prev` values.
+
+## Chain re-anchor (when a break is already on main)
+
+If a break has already landed on main, the lines around it are evidence and stay exactly as they are. The break is
+acknowledged with one more appended, chained record:
+
+```
+scripts/verify_test_evidence.py                                   # shows the broken line number
+scripts/record_test_run.py --by <who> --reanchor <line> --notes "<what broke the chain, how you know, which commit>"
+```
+
+The record (`kind: chain-reanchor`) holds who and when, the commit, the notes, and under `reanchor` the broken line
+number, the sha256 of that line, the hash the chain expected (the line above it), the hash found in `prev`, and
+`fork_line` when `prev` is the hash of an earlier line (two ledgers joined by a merge). The script refuses a line that
+is not broken, a line already re-anchored, and a missing or empty reason.
+
+What it does and does not do:
+
+- It changes no existing line. Every line on both sides of the break is still hashed into the chain, and the
+  re-anchor pins the hashes of the two lines at the break: editing, removing or moving any of them afterwards makes
+  the re-anchor stale, and a stale, duplicated or hand-written re-anchor is itself reported as an error.
+- It does not make the break disappear. `verify_test_evidence.py` prints every re-anchored break, with who, when and
+  why, on every run.
+- It is a reviewed change: `backend/tests/test_test_evidence.py` lists the re-anchored lines of this repo
+  (`KNOWN_REANCHORS`). A new re-anchor fails that test until the list is extended in the same commit.
+
+Re-anchors so far:
+
+| Broken line | When (UTC) | Cause |
+|---|---|---|
+| 1181 | 2026-12-03 01:00 | Two worktrees recorded on top of line 1178. Merge `264d7b8e` (00:53) put lines 1179 to 1180 (android-attach-fix) on main; the long-prompt-docs worktree, still on the older ledger, recorded line 1181 at 01:00:14 and its commit `c0c911a1` was replayed onto the merged main 13 seconds later (rebase), keeping both sets of lines. Line 1181 points at line 1178. Both sides are complete and unedited: no concurrent write to one file, no edit. |
 
 ## Retention and policy
 
