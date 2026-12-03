@@ -1,7 +1,7 @@
 // The video list's data: first load from the session cache (instant), then the API; polling only while something is being made, backing off, paused when the tab is hidden,
 // and gentle on the screen: unchanged cards keep their object and their first thumbnail link, so a poll never makes the list flash (the owner saw that on Android).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getAuthorizationHeader } from "../../lib/auth";
+import { authedCall, getAuthorizationHeader } from "../../lib/auth";
 import { apiGateway } from "../../lib/config";
 import { currentLocaleHeaders } from "../../lib/i18n";
 import { cancelVideo } from "../../lib/api";
@@ -26,10 +26,9 @@ export function useVideos() {
     window.clearTimeout(timer.current);
     let making = false;
     try {
-      const { Authorization, userId } = await getAuthorizationHeader();
-      if (!userId) throw new Error("no session");
+      // R442: a 401 refreshes the token once and asks again; a session that cannot be renewed goes to sign-in (the cached cards of another sign-in are never left on the screen)
+      const { res, Authorization, userId } = await authedCall((a) => fetch(apiGateway.listVideos(a.userId), { headers: { Authorization: a.Authorization, ...currentLocaleHeaders() } }));
       auth.current = { Authorization, userId };
-      const res = await fetch(apiGateway.listVideos(userId), { headers: { Authorization, ...currentLocaleHeaders() } });
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { items?: unknown[] };
       const next = ((Array.isArray(data.items) ? data.items : []).map(normalizeItem).filter(Boolean) as TaskItem[]).filter((i) => !hidden.current.has(i.id));

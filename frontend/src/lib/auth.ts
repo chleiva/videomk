@@ -65,6 +65,19 @@ function writeTokens(t: Tokens) {
 
 export function signOut() {
   localStorage.removeItem(K.tokens);
+  try { sessionStorage.removeItem("vmk_tasks"); } catch { /* private mode */ }   // R442: the Videos list copy belongs to the person who signed out: never shown to the next sign-in
+}
+
+/** R442: true when the tokens were issued to ANOTHER app client than this build's (`aud` of the id token), for example a session kept in this browser from the QA sign-in while the site now
+ *  talks to the production back end. The server answers 401 to such a token, so it is never sent. A token without an `aud` (older test sessions) is trusted as before. */
+export function tokensAreForeign(t: Pick<Tokens, "id_token">): boolean {
+  if (!COGNITO_CLIENT_ID) return false;
+  try {
+    const aud = JSON.parse(atob(t.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aud;
+    return typeof aud === "string" && aud !== "" && aud !== COGNITO_CLIENT_ID;
+  } catch {
+    return false;
+  }
 }
 
 async function tokenRequest(params: Record<string, string>): Promise<any> {
@@ -213,6 +226,7 @@ export async function handleAuthCodeIfPresent(): Promise<void> {
 export async function getTokensIfAvailable(): Promise<Tokens | null> {
   const t = readTokens();
   if (!t) return null;
+  if (tokensAreForeign(t)) { signOut(); return null; }   // R442: a session from another sign-in (QA vs production) is no session here: sign in again, no ghost list
   if (t.expires_at - SKEW_MS > Date.now()) return t;
   if (!t.refresh_token) {
     signOut();
@@ -264,6 +278,22 @@ export async function getAuthorizationHeader(): Promise<{ Authorization: string;
   const t = await getTokensIfAvailable();
   if (!t) return startLogin();
   return { Authorization: `Bearer ${t.id_token}`, userId: userIdFromIdToken(t.id_token) };
+}
+
+/**
+ * R442: one authorised API call that survives a rejected token. A 401 forces ONE token refresh and repeats the call; when the session cannot be renewed the person is sent to sign in
+ * (never resolves, like `getAuthorizationHeader`). Offline or a sign-in server error THROWS: a connection problem, not a sign-out. Any other answer is returned as it is.
+ */
+export async function authedCall(call: (a: { Authorization: string; userId: string }) => Promise<Response>): Promise<{ res: Response; Authorization: string; userId: string }> {
+  const first = await getAuthorizationHeader();
+  if (!first.userId) throw new Error("no session");
+  const a1 = { Authorization: first.Authorization, userId: first.userId };
+  const res = await call(a1);
+  if (res.status !== 401) return { res, ...a1 };
+  const next = await refreshAuthorizationNow();
+  if (!next?.userId) return startLogin();
+  const a2 = { Authorization: next.Authorization, userId: next.userId };
+  return { res: await call(a2), ...a2 };
 }
 
 /** Called on every protected page: bounce to login when there is no valid session. */
