@@ -292,3 +292,32 @@ Typed `narration`, `structure`, `titles`, `card_style` (reserved only); planner 
 * **Polish my voice** (`voice_polish`), its sub-switch **Trim pauses and fillers** (`voice_polish_tighten`, never without Polish) and **Soften skin** (`soften`): default OFF, Experimental tag, top level, never inside `edit`, in Create, the quote body, the review options and `credits_for`; shown in the Video settings sheet (section "Your recording") only with the person's own recording (Polish also needs its sound kept: "Use the sound of my videos") and where `capabilities.voice_polish.available` / `.tighten.available` / `soften.available` say so. Counted in "N changed".
 * **QA build default (not in a plain release)**: Info.plist key `VMKCreateV2Default` from the build setting `VMK_CREATE_V2_DEFAULT` (`project.yml`: YES for Debug and Beta, the TestFlight configuration on the QA backend; NO for Release; `xcodebuild ... VMK_CREATE_V2_DEFAULT=YES` for any configuration). The person's own switch (seven taps on the version row) still wins, and now shows a visible banner (and still speaks it); the last three taps show how many are left.
 * **Not on iPhone yet** (same as Android): the 6 s preview loop (the still or the drawn placeholder is shown), the scaffold's first `[blank]` selected after Use, and `No thanks` kept beyond the running app (memory only). Local suggestion A2 (a recording of someone talking) needs the server's quote, as on Android: the phone has no transcript, so only the quote's `template_suggestion` can offer it.
+
+## R411 plain prompts, music and background (3 Dec 2026, catalog_version 4, USD 0, no model, no render)
+
+Owner feedback (Android, Talking head on black): the scaffold `I explain [topic] to [audience]. Draw the key words and numbers beside me.` and `Fill in [topic], then create.` are wrong. The recording says what he talks about; what appears beside him just explains what he says; blanks must never stand in the way; music and background were forgotten.
+
+* **Scaffolds (EN / ES)**, short plain sentences, no brackets, no language push, under 160 characters (tests pin this): lightboard `Use my recording. Show what I say next to me and keep my voice.`; family_trip `Tell the story of these photos and videos in the order they happened.`; slides `Turn this presentation into a video with a clear narration.`; explainer `Explain this idea clearly with simple drawings.`; quick_tips `Give a few short, useful tips, one idea each.`; promo `Make a short ad for my product or business.`; slideshow_recording `Keep my recording whole and add captions.`
+* **Blocking**: only attachment slots (video, photos, deck) block, plus ONE required text where nothing else says what the video is about (explainer, quick_tips: the idea; promo: new slot `about`). Product name and call to action of the promo are optional now. The clients block on a `[...]` placeholder only when the scaffold has one, so a bracket-free catalog never blocks (web, Android `Templates.kt`, iPhone `Templates.swift` all key on the scaffold's brackets: no code change needed).
+* **Planner**: the template reaches the engine as the typed soft settings (the DECIDED SETTINGS block, no words of the person) and the prompt is the person's own text (the scaffold). The recording-led route derives the title and the board words from the transcript (`recording_plan.title_of`, `recording_split.headline_of`); the prompt is only a fallback with no speech. So nothing relies on a typed topic for the recording templates.
+* **Music and background defaults** (typed values only: `music` accepts `auto` or `off`; there is no typed background field, the sketch looks use `sketch_style`):
+
+| template | music (soft) | background |
+|---|---|---|
+| lightboard | off (the person's voice carries it) | black with neon drawings (`sketch_style neon`) |
+| family_trip | auto (the director picks a warm bed) | your own pictures |
+| slides | auto | chosen for the video (the deck is the look) |
+| explainer | auto | white paper (`sketch_style paper`) |
+| quick_tips | auto | chosen for the video |
+| promo | auto | your own pictures |
+| slideshow_recording | off | your recording, whole |
+
+  Mood (warm, upbeat) cannot be typed today; the planner picks it from the content (docs/MUSIC.md). A typed `music_mood` would be a new engine field and was not invented.
+* **Versions**: lightboard, promo and slideshow_recording are version 2 with `accepts: [1]` (price unchanged, older apps stay valid). `changeable` now ends with `music` on every template (at most 3 rows).
+* **Web**: the strip shows `Music: Off · Background: Black with neon drawings` (`soundLine` in `lib/templates.ts`) and a `Music` Change this chip that opens the Sound section of the settings sheet.
+
+### Phones follow-up (a separate agent)
+1. Android `Templates.kt` / `TemplatesUi.kt` and iPhone `Templates.swift` / `TemplatesViews.swift`: add the `music` Change this chip (the catalog already sends it; `sectionOf` keeps `sound`), and show the line `Music: X · Background: Y` under "Started from" (strings tpl.sound_line, tpl.val.music_auto, tpl.bg.neon / night / paper / own / auto, EN and ES as in the web i18n).
+2. Show the same line in the quote and review summary (web Composer / CreditConfirm is another agent's file: add it there when free).
+3. Replace the `[topic]`-style sample scaffolds in the phone fixtures (`mobile/android/app/src/debug/assets/templates_en.json`, `mobile/ios/VideoMKUITests/Fixtures/templates_en.json`) and their tests with the new catalog.
+4. A typed `background` field (and `music_mood`) if the owner wants a real picker: engine and validators first.
