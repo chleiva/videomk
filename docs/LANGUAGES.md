@@ -14,7 +14,7 @@ A video can be narrated in a language that the apps themselves are not translate
 
 `VIDEO_LANGUAGES` (comma list) on the engine, the launcher and the request check. Default `en,es`. Only languages in `engine/voices.READY` count, so listing `ko` does nothing yet.
 
-- Stage setting: `stages.json` → `"videoLanguages"` (QA has all nine), or `-c videoLanguages=en,es,fr` at deploy. Production has none, so it stays English and Spanish until the owner adds the line.
+- Stage setting: `stages.json` → `"videoLanguages"` (QA and production both have all nine: `en,es,fr,de,it,pt,nl,pl,fi`), or `-c videoLanguages=en,es,fr` at deploy. A stage without the line stays English and Spanish.
 - `READY_LANGUAGES` (`readyLanguages`) is which languages the create form OFFERS and the `language` field of Create accepts as a forced narration language. Until R454 (3 Dec 2026) it was left at `en,es` everywhere, so the other seven languages worked only when the request itself was written in that language. Since R454 it defaults to the stage's `videoLanguages` (all nine on QA and prod from the next deploy of each stage); `-c readyLanguages=en,es` narrows it again, and a language the stage does not narrate fails the synth. Create also refuses a forced language the stage does not narrate (`sf_launcher._narrated_languages`). The apps need no change: web, iOS and Android build their narration-language picker from capabilities `languages`.
 
 ## What each language needs, and where it stands
