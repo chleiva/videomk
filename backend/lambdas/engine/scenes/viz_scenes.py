@@ -490,12 +490,19 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     credit = str(props.get("credit", "")).strip()
     if credit:
         a = ease_out_cubic(progress(lt, 0.4, 0.6))
-        cv.text(cv.W - 40, _credit_y(fr), credit[:90], "regular", 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), anchor="ra")
+        _credit_line(cv, cv.W - 40, _credit_y(fr), credit, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0))
     _draw_word(cv, props, lt, dur, ctx)
 
 
 def _credit_y(fr) -> float:
     return fr.credit_y
+
+
+def _credit_line(cv: Canvas, x: float, y: float, text: str, size: float, fill, anchor: str, max_w: float) -> None:
+    """A credit line (clip, photo): shrunk, then cut with an ellipsis, to fit `max_w` (engine/text_fit.py): never wider than its box, never past the frame."""
+    from .. import text_fit
+    s, shown, _ = text_fit.fit_line(lambda t, z: cv.measure(t, "regular", z), text, max_w=max_w, size=size, min_size=16.0, where="credit")
+    cv.text(x, y, shown, "regular", s, fill, anchor=anchor)
 
 
 def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Optional[SceneCtx] = None, over: Optional[Tuple[float, float, float]] = None) -> None:
@@ -514,10 +521,19 @@ def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Op
         cx, base_y, mw, start = 960, 500, 1500, 210
     else:
         cx, base_y, mw, start = fr.cx, ctx.top + (ctx.bottom - ctx.top) * 0.55, fr.W - 2 * fr.margin_x, 210 * fr.type_scale
-    size, _ = cv.fit_text(word, "bold", mw, 260, start, 70)
+    # R408 (the owner's 'Amad a vuestros enemigos' cut off on both edges): the phrase is drawn as the LINES the fit made. Before, the size came from a wrapped block but the whole phrase
+    # was drawn on ONE line at that size. The box leaves room for the drop shadow (4, 7) and the rise of the entrance (engine/text_fit.py reserves both for every frame).
+    from .. import text_fit
+    fw = fr.W if fr is not None else cv.W
+    res = text_fit.fit_block(lambda t, z: cv.measure(t, "bold", z), word, max_w=min(mw, fw - 2 * 24.0), max_h=300.0, start=start, min_size=70.0 if len(word.split()) < 3 else 56.0, line_height=1.12,
+                             excursion=text_fit.Excursion(pad_x=6.0, pad_y=4.0, slide_y=hm.max_excursion(start)[2] / 2.0), lang=getattr(ctx, "language", None) if ctx is not None else None, where="word")
+    size = res.size
     d = hm.dy(rise, size)
-    cv.text(cx + 4, base_y + 7, word, "bold", size, (0, 0, 0, int(140 * a)), anchor="mm", dy=d)
-    cv.text(cx, base_y, word, "bold", size, (255, 255, 255, int(255 * a)), anchor="mm", dy=d)
+    top = base_y - res.height / 2.0
+    for k, line in enumerate(res.lines):
+        y = top + (k + 0.5) * res.line_h
+        cv.text(cx + 4, y + 7, line, "bold", size, (0, 0, 0, int(140 * a)), anchor="mm", dy=d)
+        cv.text(cx, y, line, "bold", size, (255, 255, 255, int(255 * a)), anchor="mm", dy=d)
 
 
 # ------------------------------------------------------------------ gallery (several photographs during one beat)
@@ -595,7 +611,7 @@ def draw_gallery(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: T
     shown = credits[cur_k] if credits and cur_k < len(credits) else ""
     if shown.strip():
         a = ease_out_cubic(progress(t - bounds[cur_k], 0.15, 0.5))
-        cv.text(cv.W - 40, _credit_y(fr), shown[:90], "regular", 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), anchor="ra")
+        _credit_line(cv, cv.W - 40, _credit_y(fr), shown, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0))
     _draw_word(cv, props, lt, dur, ctx)
 
 
@@ -672,7 +688,7 @@ def _draw_clip_framed(cv: Canvas, props: Dict[str, Any], src: Image.Image, lt: f
     if caption:
         cv.text(x + 6, ty, caption[:90], "regular", 30, with_alpha((255, 255, 255), 0.9 * a), anchor="lm")
     if credit:
-        cv.text(x + wd - 6, ty, credit[:90], "regular", 22, with_alpha((255, 255, 255), 0.6 * a), anchor="rm")
+        _credit_line(cv, x + wd - 6, ty, credit, 22, with_alpha((255, 255, 255), 0.6 * a), "rm", max(80.0, wd * 0.45))
     _draw_word(cv, props, lt, dur, ctx, over=(x + wd / 2, y + hd * 0.52, wd * 0.84))
 
 
@@ -708,7 +724,7 @@ def _draw_clip_framed_tall(cv: Canvas, props: Dict[str, Any], src: Image.Image, 
         cv.text(cv.W / 2, ty, line, "regular", size, with_alpha((255, 255, 255), 0.9 * a), anchor="mm")
         ty += size * 1.22
     if credit:
-        cv.text(cv.W / 2, ty + (4 if lines else 0), credit[:90], "regular", 22, with_alpha((255, 255, 255), 0.6 * a), anchor="mm")
+        _credit_line(cv, cv.W / 2, ty + (4 if lines else 0), credit, 22, with_alpha((255, 255, 255), 0.6 * a), "mm", min(wd, cv.W - 80.0))
     _draw_word(cv, props, lt, dur, ctx, over=(x + wd / 2, y + hd * 0.52, wd * 0.84))
 
 
@@ -751,7 +767,7 @@ def draw_clip(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Them
     credit = str(props.get("credit", "")).strip()
     if credit:
         a = ease_out_cubic(progress(lt, 0.4, 0.6))
-        cv.text(cv.W - 40, _credit_y(fr), credit[:90], "regular", 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), anchor="ra")
+        _credit_line(cv, cv.W - 40, _credit_y(fr), credit, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0))
     _draw_word(cv, props, lt, dur, ctx)
 
 

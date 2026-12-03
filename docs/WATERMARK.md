@@ -132,3 +132,12 @@ Options (strict and lenient), placement for 4 aspects x 3 resolutions x captions
 
 ## 11. With plans on (2026-11-27, `docs/PLANS.md` section 4)
 The **plan** decides, through `watermark_store.rights()`: Free = the videomk mark with the name (`style: lockup`) and the end card, always (the person keeps the corner and the size; opacity at least 0.65); Pro = may remove it; Max = also its own logo. So section 5 changes where plans are on: an active Pro *storage* flag no longer gives the logo (own logo is Max only), the admin flag `watermark_custom` stays an override (own logo, nothing forced, any plan), an unlimited test account has the rights of Max, and `forceWatermark` is not consulted (Free is always forced). Refusals carry `requires_plan`; an explicit mode the plan lacks is 403 `plan_watermark`; capabilities adds `modes[].requires_plan`. The "moments" mode named in the plans is not in the engine yet (`watermark_spec.MODES`); the rights already list it for Pro and Max.
+
+
+## R413 (3 Dec 2026): the name is on every free and every tester video
+
+The original watermark (the lockup: the mark and the word VideoMK, for the whole video, plus the closing card; `watermark_store.FORCED_SPEC`) is applied to every Free account and to every
+test account: the `unlimited` flag, or an admin-written Max plan (source `admin`, no store product) on a stack that sets `ALLOW_UNLIMITED_ACCOUNTS=1` (QA; never production). They cannot choose
+it away, and an explicit `none` or `style: mark` is answered with the same lockup. Paying plans keep their rule (Pro and Max may remove it). Placement and artwork are unchanged since commit
+06842e02; `backend/tests/test_watermark_r408.py` pins the rectangle and a golden still per aspect ratio (`UPDATE_WATERMARK_GOLDEN=1` regenerates them, by hand, only when the owner asks for a change).
+Why it was missing: the owner's QA account had an admin Max plan and no unlimited flag (not forced, not a test account), so nothing chosen meant none, and a chosen 'videomk' meant the icon only.

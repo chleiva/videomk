@@ -240,7 +240,7 @@ class Canvas:
         ImageDraw.Draw(mask).text((X - box[0], Y - box[1]), s, font=font, fill=255, anchor=anchor)
         self.im.paste(tuple(fill[:3]), box, mask.point(lambda v: v * a // 255))
 
-    def wrap(self, s: str, weight: str, size: float, max_w: float) -> List[str]:
+    def wrap(self, s: str, weight: str, size: float, max_w: float, break_words: bool = True) -> List[str]:
         font = self.font(weight, size)
         s = script_text.to_plain(s)
         limit = max_w * self.ss
@@ -255,23 +255,41 @@ class Canvas:
                 cur = word
         if cur:
             lines.append(cur)
+        if break_words and any(font.getlength(l) > limit and " " not in l for l in lines):   # R408 (engine/text_fit.py): one word wider than the box is cut (hyphen in a word of letters), never drawn past the frame
+            from . import text_fit
+            m = lambda t, _size: font.getlength(t) / self.ss   # noqa: E731
+            out: List[str] = []
+            for l in lines:
+                out += text_fit.break_word(m, l, size, max_w) if (" " not in l and font.getlength(l) > limit) else [l]
+            lines = out
         return lines
 
     def fit_text(self, s: str, weight: str, max_w: float, max_h: float, start: float, min_size: float = 28, line_h: float = 1.18):
         """Largest font size (<= start) whose wrapped block fits max_w x max_h. Returns (size, lines)."""
         size = start
         while size >= min_size:
-            lines = self.wrap(s, weight, size, max_w)
-            if len(lines) * size * line_h <= max_h:
+            lines = self.wrap(s, weight, size, max_w, break_words=False)   # R408: shrink before ever breaking a word
+            if len(lines) * size * line_h <= max_h and all(self.measure(l, weight, size) <= max_w + 0.5 for l in lines):
                 return size, lines
             size -= 4
         size = min_size - 1                       # R235: nothing fits down to `min_size`: the type goes on down to 80 % of it (never below 16) before the block is let to overflow
         while size >= max(16.0, min_size * 0.8):
-            lines = self.wrap(s, weight, size, max_w)
-            if len(lines) * size * line_h <= max_h:
+            lines = self.wrap(s, weight, size, max_w, break_words=False)
+            if len(lines) * size * line_h <= max_h and all(self.measure(l, weight, size) <= max_w + 0.5 for l in lines):
                 return size, lines
             size -= 1
-        return min_size, self.wrap(s, weight, min_size, max_w)
+        plain = self.wrap(s, weight, min_size, max_w, break_words=False)
+        if all(self.measure(l, weight, min_size) <= max_w + 0.5 for l in plain):   # as before R408: the floor size, the block may be taller than asked
+            return min_size, plain
+        # R408 (engine/text_fit.py): a word is wider than the box even at the floor: width is never let to overflow. The type goes to the smallest size R235 allows and the word is cut
+        # there (fewest extra lines); the block may then be taller than asked, never wider.
+        fs = max(16.0, min_size * 0.8)
+        lines = self.wrap(s, weight, fs, max_w)
+        if any(self.measure(l, weight, fs) > max_w + 0.5 for l in lines):   # absurdly narrow box: the generic fit shrinks further and cuts
+            from . import text_fit
+            res = text_fit.fit_block(lambda t, z: self.measure(t, weight, z), s, max_w=max_w, max_h=1e9, start=fs, min_size=fs, line_height=line_h, where="canvas.fit_text")
+            return res.size, res.lines
+        return fs, lines
 
     # ---------- images ----------
     def paste_image(self, img: Image.Image, x: float = 0, y: float = 0, alpha: float = 1.0):
