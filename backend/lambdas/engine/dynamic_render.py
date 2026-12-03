@@ -254,17 +254,54 @@ def place(rw: int, rh: int, cx: float, cy: float, s: float, dx: float, dy: float
     return rw * s2, rh * s2, px, py, s2
 
 
+def backdrop_image(src: Image.Image, W: int, H: int, zoom: float, dx: float, dy: float) -> Image.Image:
+    """The blurred dark backdrop of a picture at the output size, zoomed by `zoom` and moved by (-dx, -dy) frame widths."""
+    bd = _bd_small(src, W, H)
+    kx, ky = bd.width / (1.25 * W), bd.height / (1.25 * H)
+    cxb, cyb = bd.width / 2 - dx * W * kx, bd.height / 2 - dy * W * ky
+    return bd.transform((W, H), Image.AFFINE, (kx / zoom, 0, cxb - kx / zoom * W / 2, 0, ky / zoom, cyb - ky / zoom * H / 2), Image.BILINEAR)
+
+
+def _sticker(src: Image.Image, w: int, h: int) -> Tuple[Image.Image, Image.Image, int]:
+    """(RGBA card, shadow mask, shadow padding) of a picture as a SOLID white-outlined rounded sticker (a 3 percent border, 4 percent corners), the whole picture at its own aspect."""
+    key = ("sticker", id(src), src.size, w, h)
+    got = _CACHE.get(key)
+    if got is None:
+        b = max(4, int(round(0.03 * max(w, h))))
+        photo = src.resize((max(1, w - 2 * b), max(1, h - 2 * b)), Image.LANCZOS if max(src.size) > 2 * max(w, h) else Image.BICUBIC)
+        card = Image.new("RGBA", (w, h), (255, 255, 255, 255))
+        card.paste(photo, (b, b))
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], max(5, int(0.04 * max(w, h))), fill=255)
+        card.putalpha(mask)
+        pad = max(6, int(0.06 * max(w, h)))
+        sh = Image.new("L", (w + 2 * pad, h + 2 * pad), 0)
+        sh.paste(mask, (pad, pad))
+        got = _put(key, (card, sh.filter(ImageFilter.GaussianBlur(pad * 0.45)), pad, src))
+    return got[:3]
+
+
+def paste_sticker(base: Image.Image, card: Image.Image, shadow: Image.Image, cx: float, cy: float, w: float, h: float, rot: float) -> None:
+    """Resize a sticker to w x h, roll it, and paste it (with its soft shadow) centred on (cx, cy)."""
+    iw, ih = max(1, int(round(w))), max(1, int(round(h)))
+    f, g = iw / float(card.width), ih / float(card.height)
+    c2 = card.resize((iw, ih), Image.BILINEAR)
+    s2 = shadow.resize((max(1, int(round(shadow.width * f))), max(1, int(round(shadow.height * g)))), Image.BILINEAR)
+    if rot:
+        c2 = c2.rotate(rot, Image.BICUBIC, expand=True)
+        s2 = s2.rotate(rot, Image.BILINEAR, expand=True)
+    off = int(0.01 * base.height)
+    base.paste((0, 0, 0), (int(round(cx - s2.width / 2)), int(round(cy - s2.height / 2 + off))), s2.point(lambda v: int(v * 0.6)))
+    base.paste(c2, (int(round(cx - c2.width / 2)), int(round(cy - c2.height / 2))), c2)
+
+
 def photo_frame_image(src: Image.Image, frame, W: int, H: int, T: float, shot: Tuple[float, float], first: bool, move: str, grid: K.BeatGrid, captions: bool, ramped: bool = False) -> Image.Image:
     """One frame of a still picture shot: blurred backdrop moving under the picture, the picture whole with its outline and shadow. Output size W x H."""
     S = W / float(frame.W)
     a, b = shot
     s_mult, dx, dy, rot = K.shot_scale(move, T, a, b, first, grid, ramped)
     # backdrop: the same move at half amplitude, the other way (depth)
-    bd = _bd_small(src, W, H)
-    zb = 1.0 + 0.5 * (s_mult - 1.0)
-    kx, ky = bd.width / (1.25 * W), bd.height / (1.25 * H)
-    cxb, cyb = bd.width / 2 - dx * 0.5 * W * kx, bd.height / 2 - dy * 0.5 * W * ky
-    base = bd.transform((W, H), Image.AFFINE, (kx / zb, 0, cxb - kx / zb * W / 2, 0, ky / zb, cyb - ky / zb * H / 2), Image.BILINEAR)
+    base = backdrop_image(src, W, H, 1.0 + 0.5 * (s_mult - 1.0), dx * 0.5, dy * 0.5)
     rw, rh, cx, cy = rest_geometry(src, frame, S, captions)
     w, h, px, py, _ = place(rw, rh, cx, cy, s_mult, dx, dy, rot, W, H)
     card, shadow, pad = _sprite(src, rw, rh)
@@ -355,6 +392,9 @@ class DynRender:
         sno = zlib.crc32(str(sc.get("id", "")).encode()) % 4
         T = T0 + lt
         n = len(ims) if kind == "gallery" else 1
+        lay = K.layout_for(sc.get("id", ""), n) if kind == "gallery" else "seq"
+        if lay != "seq":                                         # D2: the stickers land one per beat (or the 2x2 tiles pop one per beat) and stay
+            return self.multi_image(ims[:4], lay, lt, T0, dur), kind, {"shot": 0, "shot_start": T0}
         shots = K.plan_shots(T0, dur, n, self.grid)
         j, item, a, b = K.shot_at(shots, T)
         first = j == 0 or kind == "gallery"
@@ -372,6 +412,32 @@ class DynRender:
         else:
             img = photo_frame_image(ims[item], r.frame, W, H, T, (a, b), first, move, self.grid, r.ctx.captions, K.ramp_shot(sno, j, b - a))
         return img, kind, {"shot": j, "shot_start": a}
+
+    def multi_image(self, ims: List[Image.Image], lay: str, lt: float, T0: float, dur: float) -> Image.Image:
+        """A sticker stack or a 2x2 pop grid at local time lt: every picture whole inside the content box (away from the watermark corners), landing on its own beat with a spring,
+        bobbing a little after (stack only), over the first picture's blurred backdrop drifting slowly."""
+        r = self.r
+        W, H = r.out_w, r.out_h
+        S = W / float(r.frame.W)
+        area = K.sticker_area(tuple(v * S for v in r.frame.box(r.ctx.captions)), W, H)
+        slots = K.grid_slots(area) if lay == "grid" else K.sticker_slots(len(ims), area)
+        T = T0 + lt
+        base = backdrop_image(ims[0], W, H, 1.0 + 0.05 * K.clamp01(lt / max(dur, 0.5)), 0.0, 0.0)
+        t_first, period = self.grid.nearest(T0), self.grid.period
+        for k, im in enumerate(ims):
+            since = T - (t_first + k * period)
+            if since <= 0:
+                continue
+            sl = slots[k]
+            kk = min(sl["mw"] / im.width, sl["mh"] / im.height)
+            w0, h0 = max(8, int(round(im.width * kk))), max(8, int(round(im.height * kk)))
+            sp = max(0.05, K.spring(since, 0.5, 2.6))
+            bob = 0.0 if lay == "grid" else math.sin(2 * math.pi * (T / 2.4 + k * 0.3)) * 0.008 * H
+            ang = 0.0 if lay == "grid" else sl["rot"] * (0.4 + 0.6 * min(1.0, sp)) + math.sin(2 * math.pi * (T / 3.0 + k * 0.2))
+            w, h, cx, cy, _ = K.fit_in(w0 * sp, h0 * sp, sl["cx"], sl["cy"] + bob, ang, area)
+            card, shadow, _pad = _sticker(im, w0, h0)
+            paste_sticker(base, card, shadow, cx, cy, w, h, ang)
+        return base
 
     def flash(self, sc: Dict[str, Any], kind: str, T: float, T0: float, shot_start: float, j: int) -> float:
         """The white flash of this instant: on the cut into the scene, and on each picture change of a gallery. Never under reduced motion; at most three a second by construction
@@ -402,8 +468,14 @@ class DynRender:
         if word and latin(word):
             self.pop_word(img, word.upper(), lt - 0.3, dur - 0.3 - lt)
         title = str(p.get("title") or "").strip()
+        sub = str(p.get("subtitle") or "").strip()
+        if sub and kind == "photo" and latin(sub):
+            self.label(img, sub, lt - 0.3, sub=True)
         if title and kind == "photo" and latin(title):
             self.label(img, title, lt - 0.18)
+        date = str(p.get("date_label") or "").strip()
+        if date and kind == "photo" and latin(date):
+            self.calendar(img, date, lt - 0.4)
 
     def pop_word(self, img: Image.Image, word: str, since: float, until: float) -> None:
         """One big word in the middle of the content box (a silent beat's punchline): a spring pop in, a short fade out before the scene ends."""
@@ -428,7 +500,37 @@ class DynRender:
         cx, cy = (x0 + x1) / 2, y0 + (y1 - y0) * 0.5
         img.paste(layer, (int(cx - layer.width / 2), int(cy - layer.height / 2)), layer)
 
-    def label(self, img: Image.Image, title: str, since: float) -> None:
+    def calendar(self, img: Image.Image, date: str, since: float) -> None:
+        """A tilted calendar card (a red header with the weekday or month, the day big) landing with a spring at the left edge of the picture area, inside the content box and clear of the corners."""
+        if since < 0:
+            return
+        r = self.r
+        W, H = img.size
+        S = W / float(r.frame.W)
+        area = K.sticker_area(tuple(v * S for v in r.frame.box(r.ctx.captions)), W, H)
+        toks = date.upper().split()
+        head, body = (toks[0], " ".join(toks[1:])) if len(toks) >= 2 else ("", " ".join(toks))
+        cw = max(60.0, 0.2 * (area[2] - area[0]))
+        ch = cw * 1.12
+        bsize, btxt = fit_size(_measure_bold, body[:18], cw * 0.86, cw * 0.34, 10)
+        hsize, htxt = fit_size(_measure_bold, head[:12], cw * 0.8, cw * 0.17, 8)
+        layer = Image.new("RGBA", (int(cw) + 12, int(ch) + 12), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        rad = max(4, int(cw * 0.08))
+        d.rounded_rectangle([8, 8, int(cw) + 7, int(ch) + 7], rad, fill=(0, 0, 0, 190))
+        d.rounded_rectangle([0, 0, int(cw) - 1, int(ch) - 1], rad, fill=(255, 255, 255, 255))
+        d.rounded_rectangle([0, 0, int(cw) - 1, int(ch * 0.3)], rad, fill=(226, 62, 62, 255))
+        d.rectangle([0, int(ch * 0.3) - rad, int(cw) - 1, int(ch * 0.3)], fill=(226, 62, 62, 255))
+        if htxt:
+            d.text((cw / 2, ch * 0.15), htxt, font=load_font("bold", max(8, int(round(hsize)))), fill=(255, 255, 255, 255), anchor="mm")
+        d.text((cw / 2, ch * (0.66 if head else 0.5)), btxt, font=load_font("bold", max(8, int(round(bsize)))), fill=INK + (255,), anchor="mm")
+        sc = max(0.05, K.spring(since, 0.5, 3.0))
+        layer = layer.resize((max(1, int(layer.width * sc)), max(1, int(layer.height * sc))), Image.BILINEAR).rotate(-6.0 + 5.0 * (1 - K.clamp01(since / 0.3)), Image.BILINEAR, expand=True)
+        cx, cy = area[0] + (area[2] - area[0]) * 0.12, area[1] + (area[3] - area[1]) * 0.42
+        w, h, cx, cy, _ = K.fit_in(layer.width, layer.height, cx, cy, 0.0, area)
+        img.paste(layer, (int(round(cx - layer.width / 2)), int(round(cy - layer.height / 2))), layer)
+
+    def label(self, img: Image.Image, title: str, since: float, sub: bool = False) -> None:
         """The photo's title as a white sticker label with a hard shadow, tilted, landing with a spring near the bottom of the content box (inside it, away from the corners)."""
         if since < 0:
             return
@@ -436,7 +538,7 @@ class DynRender:
         W, H = img.size
         S = W / float(r.frame.W)
         x0, y0, x1, y1 = (v * S for v in r.frame.box(r.ctx.captions))
-        size, text = fit_size(_measure_bold, title.upper(), (x1 - x0) * 0.66, 46 * S * r.frame.type_scale, 20 * S)
+        size, text = fit_size(_measure_bold, title.upper(), (x1 - x0) * 0.66, (32 if sub else 46) * S * r.frame.type_scale, 18 * S)
         px = max(8, int(round(size)))
         f = load_font("bold", px)
         padx, pady = int(px * 0.7), int(px * 0.42)
@@ -445,12 +547,12 @@ class DynRender:
         layer = Image.new("RGBA", (lw + 14, lh + 14), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         d.rounded_rectangle([10, 10, lw + 9, lh + 9], int(lh * 0.3), fill=(0, 0, 0, 200))              # hard shadow
-        d.rounded_rectangle([0, 0, lw - 1, lh - 1], int(lh * 0.3), fill=(255, 255, 255, 255), outline=INK + (255,), width=max(2, px // 14))
+        d.rounded_rectangle([0, 0, lw - 1, lh - 1], int(lh * 0.3), fill=ACCENT + (255,) if sub else (255, 255, 255, 255), outline=INK + (255,), width=max(2, px // 14))
         d.text((padx, pady), text, font=f, fill=INK + (255,))
         sc = max(0.05, K.spring(since, 0.5, 3.0))
         rot = 2.5 + 4.0 * (1.0 - K.clamp01(since / 0.3))
         layer = layer.resize((max(1, int(layer.width * sc)), max(1, int(layer.height * sc))), Image.BILINEAR).rotate(rot, Image.BILINEAR, expand=True)
-        cx, cy = (x0 + x1) / 2, y1 - lh * 0.9
+        cx, cy = (x0 + x1) / 2, y1 - lh * (2.3 if sub else 0.9)
         px0 = int(min(max(cx - layer.width / 2, x0), x1 - layer.width))
         py0 = int(min(max(cy - layer.height / 2, y0), y1 - layer.height))
         img.paste(layer, (px0, py0), layer)
