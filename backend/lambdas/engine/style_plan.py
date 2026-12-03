@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from common import ai_knobs
 
-from . import visual_style
+from . import scene_i18n, visual_style
 
 LIST_TYPES = frozenset({"bullets", "checklist", "ranking", "steps", "versus"})
 KICKER_TYPES = ("stat", "counter", "quote", "definition")
@@ -106,6 +106,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
     if not backdrop_plan.applies(plan):
         return {**stats, "style": ""}
     lang = str(plan.get("language") or "en")[:2].lower()
+    i18n = ai_knobs.on("scene_i18n_on")   # R447: the kicker and the chapter word in the video's language (fr, de, pt, it, nl, pl, fi as well as en and es); a plan made without the knob is drawn as before
     v2 = ai_knobs.on("sourcing_v2_on")   # R440: the picture notices and the chapter header on a map (a plan made without the knob is drawn as before)
     header_types = HEADER_TYPES | {"map"} if v2 else HEADER_TYPES
     calm = bool(plan.get("reduced_motion"))
@@ -127,7 +128,9 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
         elif pending is not None and i - pending["at"] > CARRY:
             pending = None
         label_ch = ""
-        if pending and lang in CHAPTER:
+        if pending and i18n and scene_i18n.chapter(lang):
+            label_ch = f"{scene_i18n.chapter(lang)} {pending['n']}"
+        elif pending and lang in CHAPTER:
             label_ch = f"{CHAPTER[lang]} {pending['n']}"
         elif pending:
             label_ch = f"{pending['n']:02d}"
@@ -168,7 +171,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
             ov.pop("kicker", None)
             pending = None
         elif typ in KICKER_TYPES and has_bd and pre["kicker"] and "title" not in ov:
-            k = KICKERS.get(typ, {}).get(lang)
+            k = (scene_i18n.kicker(typ, lang) if i18n else "") or KICKERS.get(typ, {}).get(lang)
             if k:
                 ov["kicker"] = k
                 stats["kicker"] += 1

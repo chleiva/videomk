@@ -31,6 +31,7 @@ class SceneCtx:
     cartoon_layout: Optional[str] = None   # R306: "v1" | "v2" | None (the environment / the default v1): the cartoon layout table and character motion (engine/cartoon_layout.py)
     sketchboard_layout: Optional[str] = None   # R434: "v3" | None: the sketchboard layout v3 (engine/sketchboard_layout.py): one stable stage, a larger board, front-facing shoes. None = today's layout, byte for byte
     media_invariant: bool = False   # R424: the timeline was built with the media invariant: a picture or clip that cannot be read draws NO placeholder card (the alt text of a picture on a plain card is what the owner saw); the timeline step has already checked every asset exists
+    scene_lang: str = ""   # R447: the video's language code ('es', 'fr', 'de' ...) when the timeline was built with the knob `scene_i18n_on` (engine/scene_i18n.py): the words a scene draws by itself (ORIGIN, Total, Source: ...) are in that language; "" = the English words as always
     text_contrast: bool = False   # R432: the timeline was built with the knob `text_contrast_on`: text drawn over a picture gets the contrast guarantee of engine/text_contrast.py (a soft scrim, a frosted blur where the picture is busy, the big word in the calmest third); False = every frame as before
 
     @property
