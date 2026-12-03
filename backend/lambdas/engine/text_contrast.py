@@ -213,18 +213,19 @@ def treat(im: Image.Image, rects_px: Sequence[Rect], unit: float, size: float, b
     w, h = bx1 - bx0, by1 - by0
     rel = tuple((round(r[0] - bx0, 1), round(r[1] - by0, 1), round(r[2] - bx0, 1), round(r[3] - by0, 1)) for r in rects_px)
     mask = _feather(w, h, rel, round(grow, 1), round(sigma, 1))
-    crop = im.crop((bx0, by0, bx1, by1))
-    out = crop
     s = min(1.0, strength)
-    if plan.blur > 0.0:
+    if plan.blur > 0.0:   # the frosted picture first, through the feathered mask (no copy of the whole region is kept: the scrim below is painted straight on the picture)
         k = max(2, _k(unit))
+        crop = im.crop((bx0, by0, bx1, by1))
         soft = crop.reduce(k).filter(ImageFilter.GaussianBlur(max(1.0, BLUR_DESIGN * unit / k))).resize(crop.size, Image.BILINEAR)
-        out = Image.blend(out, soft, plan.blur * s)
+        del crop
+        f = plan.blur * s
+        im.paste(soft, (bx0, by0), mask.point(lambda v: int(v * f)))
         _STATS["blurs"] += 1
     if plan.scrim > 0.0:
-        out = Image.blend(out, Image.new("RGB", crop.size, SCRIM_RGB), plan.scrim * s)
+        a = plan.scrim * s
+        im.paste(SCRIM_RGB, (bx0, by0, bx1, by1), mask.point(lambda v: int(v * a)))
         _STATS["scrims"] += 1
-    im.paste(out, (bx0, by0), mask)
     return plan
 
 

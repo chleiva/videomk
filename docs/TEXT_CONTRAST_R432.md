@@ -47,7 +47,7 @@ Cost model: the plan is a pure function of the reduced pixels and is cached per 
 `backend/tests/test_text_contrast_r432.py` (see the count in the ledger): the numbers (WCAG targets at 1080p scale, the scrim alpha needed over pure white), the plan (pure, cached per region, scrim alone on a calm picture, blur only on a busy one), the knob and its stage default, the timeline flag and chunk hash, and, MEASURED ON RENDERED PIXELS:
 - big word: 6 pictures (white, light technical drawing, snow, busy texture, mid-grey, dark) x 4 aspects x 3 texts (date, a long Spanish sentence, CJK): ink against the p99 of what is under the glyphs at least the target (3:1; the single brightest pixel at least 2.6:1);
 - the bug itself without the knob (white word on the light drawing: under 1.5:1);
-- credit line: 6 pictures x 4 aspects at 4.5:1 (3:1 in the vertical shapes, where it is 26 px), and on a gallery and a clip;
+- credit line: 6 pictures x 4 aspects at 4.5:1 (3:1 in 9:16, 1:1 and 4:5, where it is 26 px), and on a gallery and a clip;
 - R426 kicker, lower third, chapter header and the caption chip, 6 x 4: at least the target (all at 9:1 and more); clip card caption, chapter card hero, title over an R424 backdrop;
 - the word stays in the safe box and clear of every pinned rectangle (watermark, credit, kicker, lower third, chapter), 4 aspects x 4 pictures x 4 texts including a one-word 34-letter string, Spanish and CJK;
 - the calmest third: it leaves a busy middle for a calm third and stays there the whole scene, stays put on a calm picture, never uses the upper third of a person's own media, never lands on a pinned rectangle, still moves with a credit line in the corner;
@@ -57,9 +57,19 @@ Cost model: the plan is a pure function of the reduced pixels and is cached per 
 - the cover title over 4 light pictures x 3 aspects (under 2.6:1 without the knob, at least 3:1 with it; the default cover is byte for byte today's), the OG card, the poster card and the cover hash.
 `backend/tests/test_calm_golden_text_over_picture_r432.py` (new calm pin, recorded BEFORE the engine change in commit `df785373`): 19 cases and 39 frames of picture scenes with text (image + word in 3 aspects and 3 scripts, own photo, gallery, clips, framed card clip, overlay kicker / lower third / chapter, chapter card over its hero, captions over a picture, dynamic image, clip and gallery) byte-identical with the knob off. The older pins `test_calm_golden_r341.py`, `test_calm_golden_text_scenes_r424.py`, `test_maps_calm_golden_r425.py` and `test_watermark_r408.py` stay green, each run in its own pytest process.
 
-## 5. Cost
+## 5. After (knob on) and cost
 
-See `cost.txt` in the review folder and the ledger notes: CPU milliseconds per frame, knob off vs on, and peak memory, measured by `scripts/text_contrast_stills_r432.py` (the machine was shared and heavily loaded, so CPU time, not wall time, is reported).
+Same probe, knob on (16:9 | 9:16 | 1:1 | 4:5; targets 3:1 for the big word, 4.5:1 for the credit at 22 px in 16:9 and 3:1 at 26 px in the other shapes; the plan aims 10 percent above the target):
+
+| Treatment | white | light drawing | snow | busy texture | mid-grey | dark |
+|---|---|---|---|---|---|---|
+| Big word | 3.2 to 3.3 | 3.4 to 3.7 | 3.3 | 3.3 to 3.4 | 4.0 (untouched) | 10.6 (untouched) |
+| Credit line | 5.0 (16:9), 3.5 | 4.8 (16:9), 3.3 to 3.4 | 5.0 (16:9), 3.5 | 5.0 (16:9), 3.5 to 3.7 | 5.1 (16:9), 3.6 | 7.4 to 8.3 (untouched) |
+
+Cost, measured by `scripts/text_contrast_stills_r432.py` and a fresh-process run per mode (CPU time, because the machine was shared and heavily loaded; 1080p, 16:9, a scene with the word and the credit; `cost.txt` and `memory.txt` in the review folder):
+- a frame that shows the word or the credit: +3.6 ms CPU on a still, calm picture (plan cache hit: 45 to 49 ms), +21 to 33 ms where the camera move changes the picture under the text every frame (the analysis runs again: 45 to 64..77 ms); a frame without text: +0;
+- peak memory: +8 to +14 MB (white picture), +25 to +30 MB (busy or drawn picture, where the frosted blur is made) at 1080p; the scrim is painted straight on the picture through a cached feather mask and no whole-region copy is kept (4K canvases are 4x that, transient);
+- nothing changes for a video made with the knob off (no import, no key, no hash).
 
 ## 6. Review stills (invented pictures; a synthetic stand-in for the drawing, never the owner's screenshot)
 
