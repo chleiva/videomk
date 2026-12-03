@@ -92,6 +92,8 @@ data class QuoteInputs(
     val cutout: String = "off", val split: Boolean = false,
     /** R378 / R388 / R392: "Polish my voice", "Trim pauses and fillers" and "Soften skin": `"on"` only when chosen (free: no price line, but the price token binds to the choice). */
     val polish: Boolean = false, val tighten: Boolean = false, val soften: Boolean = false,
+    /** R341: `motion_style: "dynamic"` (or `reduced_motion: true` instead, on a phone that reduces motion): top-level, so the price token binds to the choice (the price does not change). */
+    val motionDynamic: Boolean = false, val motionReduced: Boolean = false,
     /** Templates: the template and the governed fields as the options hold them; the body keeps the touched ones and adds `template`, so the quote expands exactly as Create will (same price token). */
     val template: TemplateChoice? = null, val templateFields: JsonObject = JsonObject(emptyMap()),
     /** R408: the attached text as the typed `documents` field (the server prices its pages and resolves its mode; the words steer the mode, so the prompt goes with it). */
@@ -108,6 +110,7 @@ data class QuoteInputs(
         if (coldOpen) put("cold_open", true)
         V2Rules.putEditFields(this, cutout, split)
         V2Rules.putFlags(this, polish, tighten, soften)
+        V2Rules.putMotion(this, motionDynamic, motionReduced)
         if (libraryIds.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryIds, libraryChoices))
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
         if (declaredPhotos > 0 || declaredVideos.isNotEmpty()) put("declared", buildJsonObject {
@@ -129,7 +132,7 @@ object QuoteRules {
         pendingWholeSeconds: List<Double?> = emptyList(),
     ): QuoteInputs = QuoteInputs(
         minutes = options.minutes, resolution = options.resolution, coldOpen = options.coldOpen, cutout = options.v2.cutout, split = options.v2.split,
-        polish = options.v2.polish, tighten = options.v2.tighten, soften = options.v2.soften, documents = options.documents, template = options.template, templateFields = if (options.template != null) TemplateRules.fieldsOf(options) else JsonObject(emptyMap()),
+        polish = options.v2.polish, tighten = options.v2.tighten, soften = options.v2.soften, motionDynamic = options.v2.motionDynamic, motionReduced = options.v2.motionReduced, documents = options.documents, template = options.template, templateFields = if (options.template != null) TemplateRules.fieldsOf(options) else JsonObject(emptyMap()),
         style = options.style.takeIf { it != "auto" && options.lookChoice.isAuto },
         libraryIds = libraryIds, libraryChoices = libraryChoices.filterKeys { it in libraryIds }, clipIds = readyClipIds,
         declaredPhotos = phonePhotos, declaredVideos = pendingVideoSeconds.map { s -> minOf(s ?: usedSeconds.toDouble(), usedSeconds.toDouble()).coerceAtLeast(0.0) } + pendingWholeSeconds.map { s -> (s ?: usedSeconds.toDouble()).coerceAtLeast(0.0) },

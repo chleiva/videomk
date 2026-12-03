@@ -84,4 +84,11 @@
     <string name="v2_soften_title">Suavizar piel</string>
     <string name="v2_soften_hint">Suavizado discreto, aspecto natural</string>
     <string name="v2_exp_row_desc">%1$s, %2$s. %3$s</string>
+    <string name="tpl_val_music_auto">Elegida para tu video</string>
+    <string name="tpl_bg_neon">Negro con dibujos de neón</string>
+    <string name="tpl_bg_night">Pizarra oscura</string>
+    <string name="tpl_bg_paper">Papel blanco</string>
+    <string name="tpl_bg_own">Tus propias imágenes</string>
+    <string name="tpl_bg_auto">Elegido para tu video</string>
+    <string name="tpl_sound_line">Música: %1$s · Fondo: %2$s</string>
 </resources>

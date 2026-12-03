@@ -1,5 +1,7 @@
 package com.videomk.app.core
 
+import com.videomk.app.R
+
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -211,6 +213,24 @@ object TemplateRules {
         if (s.str("music") != null) rows += SettingRow("music", if (s.str("music") == "off") "off" else "auto")
         if (s.bool("captions") != null) rows += SettingRow("captions", if (s.bool("captions") == true) "on" else "off")
         return rows
+    }
+
+    /** R411: what the template will use for sound and background, as tokens: [musicOff], and [background] one of `neon`, `night`, `paper` (a sketch look names its board), `own` (real look) or `auto` (chosen for the video). */
+    data class SoundLine(val musicOff: Boolean, val background: String)
+
+    fun soundLine(item: TplItem): SoundLine {
+        val s = item.settings
+        val board = s.str("look") == "whiteboard" || (s.arr("ingredients")?.any { (it as? kotlinx.serialization.json.JsonPrimitive)?.content == "sketch" } == true) || s["sketch_style"] != null
+        val bg = if (board) (when (s.str("sketch_style")) { "neon" -> "neon"; "night" -> "night"; else -> "paper" }) else if (s.str("look") == "real") "own" else "auto"
+        return SoundLine(s.str("music") == "off", bg)
+    }
+
+    /** "Music: Off · Background: Black with neon drawings", in the app's words (web `soundLine`, strings tpl.sound_line). */
+    fun soundText(item: TplItem): String {
+        val l = soundLine(item)
+        val music = Txt.s(if (l.musicOff) R.string.tpl_val_off else R.string.tpl_val_music_auto)
+        val bg = Txt.s(when (l.background) { "neon" -> R.string.tpl_bg_neon; "night" -> R.string.tpl_bg_night; "paper" -> R.string.tpl_bg_paper; "own" -> R.string.tpl_bg_own; else -> R.string.tpl_bg_auto })
+        return Txt.s(R.string.tpl_sound_line, music, bg)
     }
 
     /** The settings sheet section a "Change this" row opens. */

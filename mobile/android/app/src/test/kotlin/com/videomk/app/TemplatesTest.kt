@@ -413,4 +413,40 @@ class TemplatesTest {
         assertNull(c.templates)
         assertEquals(generate(CreateOptions()).keys, generate(CreateOptions(template = null)).keys)
     }
+
+    // ---- R411: music chip and the sound line under "Started from"
+    @Test fun `every template of the catalog carries the Music chip last, three at most, and the line names its music and background`() {
+        for (it in items) {
+            assertTrue("${it.id}: music is a Change this chip", "music" in it.changeable)
+            assertEquals("${it.id}: music is the last row", "music", it.changeable.last()); assertTrue(it.changeable.size <= 3)
+            assertEquals("sound", TemplateRules.sectionOf("music"))   // the chip opens the Sound section of the settings sheet
+        }
+        // the table of docs/TEMPLATES_R387.md R411
+        val line = { id: String -> TemplateRules.soundLine(get(id)) }
+        assertEquals(TemplateRules.SoundLine(true, "neon"), line("lightboard"))
+        assertEquals(TemplateRules.SoundLine(false, "own"), line("family_trip"))
+        assertEquals(TemplateRules.SoundLine(false, "auto"), line("slides"))
+        assertEquals(TemplateRules.SoundLine(false, "paper"), line("explainer"))
+        assertEquals("Music: Off · Background: Black with neon drawings", TemplateRules.soundText(get("lightboard")))
+        assertEquals("Music: Chosen for your video · Background: White paper", TemplateRules.soundText(get("explainer")))
+        val real = get("slides").copy(settings = JsonObject(get("slides").settings + ("look" to JsonPrimitive("real"))))
+        assertEquals("Music: Chosen for your video · Background: Your own pictures", TemplateRules.soundText(real))
+        val night = get("explainer").copy(settings = JsonObject(get("explainer").settings + ("sketch_style" to JsonPrimitive("night"))))
+        assertEquals("Music: Chosen for your video · Background: Dark board", TemplateRules.soundText(night))
+        val old = JvmStringProvider("es"); val before = com.videomk.app.core.Txt.provider
+        try { com.videomk.app.core.Txt.provider = old; assertEquals("Música: No · Fondo: Negro con dibujos de neón", TemplateRules.soundText(get("lightboard"))) } finally { com.videomk.app.core.Txt.provider = before }
+    }
+
+    @Test fun `the phone fixtures use the new plain scaffolds, no brackets, and the same catalog version`() {
+        for (lang in listOf("en", "es")) {
+            val fx = Json.parseToJsonElement(File("src/debug/assets/templates_$lang.json").readText()).jsonObject
+            assertEquals(catalog["catalog_version"], fx["catalog_version"])
+            for (it in fx["items"]!!.jsonArray.map { e -> e.jsonObject }) {
+                val sc = it["scaffold"]!!.jsonPrimitive.content
+                assertFalse("$lang ${it["id"]}: $sc", sc.contains("[") || sc.contains("]")); assertTrue(sc.length < 160)
+                assertEquals("music", it["changeable"]!!.jsonArray.last().jsonPrimitive.content)
+                assertEquals(catalog["templates"]!!.jsonArray.first { t -> t.jsonObject["id"] == it["id"] }.jsonObject["version"], it["version"])
+            }
+        }
+    }
 }

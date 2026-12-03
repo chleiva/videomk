@@ -226,6 +226,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         if (uri != null) composer.addDeck(com.videomk.app.data.DeckPicker.pickOf(context.contentResolver, uri), replacePhotos = true)
     }
     val docsOffered = composer.docCaps != null
+    // R341: the phone's "reduce motion" setting keeps Motion on Calm (read when the screen opens and on every return to it)
+    LaunchedEffect(Unit) { composer.syncReducedMotion(reduceMotion(context)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { composer.syncReducedMotion(reduceMotion(context)) }
     fun launchDeckPicker() { val types = caps.deck?.mimeTypes ?: return; if (types.isNotEmpty()) docPicker.launch(types) }
     // "From your phone": ONE system picker for photos and videos (videos go the clip way: sound question, first seconds, resumable upload)
     val pickFromPhone = rememberPhoneMediaPicker(composer, caps.videoUpload, capsKnown = caps.fromServer) { container?.undo?.say(it) }

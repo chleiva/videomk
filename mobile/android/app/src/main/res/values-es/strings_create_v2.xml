@@ -72,4 +72,8 @@
     <string name="v2_dev_on">Rediseño de ajustes del video: activado</string>
     <string name="v2_dev_off">Rediseño de ajustes del video: desactivado</string>
     <string name="v2_better_settings_title">Dictado</string>
+    <string name="v2_motion_title">Movimiento</string>
+    <string name="v2_motion_calm">Tranquilo</string>
+    <string name="v2_motion_dynamic">Dinámico</string>
+    <string name="v2_motion_reduced">El movimiento es tranquilo porque tu teléfono tiene activada la reducción de movimiento.</string>
 </resources>

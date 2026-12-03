@@ -1,11 +1,11 @@
 {
  "enabled": true,
  "available": true,
- "catalog_version": 2,
+ "catalog_version": 4,
  "items": [
   {
    "id": "lightboard",
-   "version": 1,
+   "version": 2,
    "order": 1,
    "name": "Tú hablando sobre negro",
    "promise": "Hablas tú y los dibujos de neón aparecen a tu lado.",
@@ -49,14 +49,15 @@
     "voice_polish": "on",
     "aspect": "16:9",
     "length": "recording",
-    "music": "auto",
+    "music": "off",
     "captions": true
    },
    "changeable": [
     "sketch_style",
-    "cutout"
+    "cutout",
+    "music"
    ],
-   "scaffold": "Explico [tema] a [público]. Dibuja a mi lado las palabras y cifras clave.",
+   "scaffold": "Usa mi grabación. Muestra a mi lado lo que digo y conserva mi voz.",
    "keywords": [
     "hablando a cámara",
     "youtuber",
@@ -126,9 +127,10 @@
     "captions": true
    },
    "changeable": [
-    "length"
+    "length",
+    "music"
    ],
-   "scaffold": "Nuestro viaje a [lugar] en [mes]. Cuéntalo como una historia, como lo recordamos.",
+   "scaffold": "Cuenta la historia de estas fotos y vídeos en el orden en que ocurrieron.",
    "keywords": [
     "viaje",
     "vacaciones",
@@ -197,7 +199,7 @@
     "length",
     "music"
    ],
-   "scaffold": "Explícalo a [público] para que puedan [objetivo].",
+   "scaffold": "Convierte esta presentación en un vídeo con una narración clara.",
    "keywords": [
     "powerpoint",
     "presentación",
@@ -256,9 +258,10 @@
    },
    "changeable": [
     "sketch_style",
-    "length"
+    "length",
+    "music"
    ],
-   "scaffold": "Explica [tema] a [público] en un minuto.",
+   "scaffold": "Explica esta idea con claridad y dibujos sencillos.",
    "keywords": [
     "explica",
     "cómo funciona",
