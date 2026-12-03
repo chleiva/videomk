@@ -41,14 +41,21 @@ def _load(path: str) -> Dict[str, Any]:
     items = []
     for it in raw.get("items", []):
         it = dict(it)
-        it["vi"], it["vt"] = dec(it.pop("vi")), dec(it.pop("vt"))
+        it["vi"], it["vt"] = (dec(it.pop("vi")), dec(it.pop("vt"))) if "vi" in it and "vt" in it else ([], [])   # R437: an item whose search vectors are still pending ("vectors": "pending") scores 0 and is never found by a text
         items.append(it)
     return {"dim": raw.get("dim", 0), "items": items}
 
 
-def load_index(path: Optional[str] = None) -> Dict[str, Any]:
-    """-> {"dim": int, "items": [{id, title, ..., "vi": [float], "vt": [float]}]} (vectors decoded once). An absent index is an empty catalog."""
-    return _load(path or INDEX_PATH)
+def load_index(path: Optional[str] = None, hidden: bool = False) -> Dict[str, Any]:
+    """-> {"dim": int, "items": [{id, title, ..., "vi": [float], "vt": [float]}]} (vectors decoded once). An absent index is an empty catalog.
+    An item that carries `knob` (R437: the presenter backdrops, docs/PRESENTER_BACKDROPS_R437.md) is HIDDEN: it is listed only while that knob is on for this run (common/ai_knobs, set by the plan step from
+    the stored plan's `ai`), or with `hidden=True` (tests, the build scripts). Every reader of the catalog (search, the stand-zone picks, the sea list) goes through here, so one switch hides them all."""
+    idx = _load(path or INDEX_PATH)
+    if hidden or not any(it.get("knob") for it in idx["items"]):
+        return idx
+    from common import ai_knobs
+
+    return {**idx, "items": [it for it in idx["items"] if not it.get("knob") or ai_knobs.on(it["knob"])]}
 
 
 load_index.cache_clear = _load.cache_clear     # type: ignore[attr-defined]

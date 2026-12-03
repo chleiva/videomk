@@ -50,6 +50,9 @@ R430 (docs/SILKROAD_FINDINGS_R430.md) adds no knob; it rides on the existing one
     maps_v2_on                     also: the gazetteer of places of history and the tolerant pins of a v2 map (engine/scenes/elements/_resolve.py, maps.py)
     media_invariant_on             also: the timeline and flow checks of a finished plan (engine/scene_checks_r430.py)
 
+R437 (docs/PRESENTER_BACKDROPS_R437.md) rides on the same road, read by the plan step (common/vector_catalog.load_index lists the presenter backdrops only with it):
+    presenter_backdrops_on         the catalog also offers the five business-casual presenter backdrops (open office, glass meeting room, home office, co-working loft, neutral studio), 4 shapes each; off = the catalog as it was
+
 R428 (docs/SFX_LIBRARY_R428.md) rides on the same road, read by the timeline step (engine/handlers/timeline_handler.py) and the audio step (engine/pipeline.py):
     sfx_library_on                 the sparse sound-effects library (engine/sfx_library.py): a few clean effects at chapter starts and visible events, quiet and ducked under speech. OFF everywhere until the owner has listened
 """
@@ -63,6 +66,7 @@ BOOL += ("text_contrast_on",)   # R432 (a separate statement, same reason)
 BOOL += ("sketchboard_layout_v3_on",)   # R434 (a separate statement)
 BOOL += ("flow_v2_on",)   # R431 (a separate statement)
 BOOL += ("sfx_library_on",)   # R428 (a statement of its own)
+BOOL += ("presenter_backdrops_on",)   # R437 (a statement of its own)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),

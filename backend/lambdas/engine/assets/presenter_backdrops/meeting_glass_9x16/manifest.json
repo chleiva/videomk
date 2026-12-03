@@ -1,0 +1,23 @@
+{
+ "name": "meeting_glass_9x16",
+ "aspect": [
+  9,
+  16
+ ],
+ "source_size": [
+  1152,
+  2048
+ ],
+ "layers": [
+  {
+   "file": "bg.jpg",
+   "name": "backdrop",
+   "z": 0.4,
+   "raster": true
+  }
+ ],
+ "motion": {
+  "push": 0.05,
+  "pan": 0.02
+ }
+}

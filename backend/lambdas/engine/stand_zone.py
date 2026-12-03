@@ -23,11 +23,11 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ZONES_PATH = os.environ.get("STAND_ZONES_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common", "vector_stand_zones.json")
 ASPECT_RATIO = {"16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1.0, "4:5": 0.8}
-NATIVE_RATIO = {"16:9": 16 / 9, "9:16": 9 / 16}
+NATIVE_RATIO = {"16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1.0, "4:5": 0.8}   # R437: the presenter backdrops are drawn for each of the four shapes (a raster picture per shape, no centre crop); the vector catalog has the first two only
 PROC_ID = "ground_floor"     # the DRAWN ground (engine/procedural_ground.py): a backdrop type of its own whose zone is stored like any other (native "any": drawn for every shape)
 BEACH_ID = "ground_beach"   # the drawn ground of a SEA topic: sea and sky above the horizon, a sand floor below it (the same zone geometry; docs/SEA_BACKDROP_2_2026-11-28.md)
 DRAWN = (PROC_ID, BEACH_ID)  # every drawn ground: no package, nothing to fetch, never a pick of the catalog search
-SERVED = {"16:9": ("16:9", "1:1"), "9:16": ("9:16", "4:5"), "any": ("16:9", "9:16", "1:1", "4:5")}   # the video shapes a backdrop is offered for (engine/vector_policy.SCENE_SHAPE): a scene is never stretched to another shape
+SERVED = {"16:9": ("16:9", "1:1"), "9:16": ("9:16", "4:5"), "1:1": ("1:1",), "4:5": ("4:5",), "any": ("16:9", "9:16", "1:1", "4:5")}   # the video shapes a backdrop is offered for (engine/vector_policy.SCENE_SHAPE): a scene is never stretched to another shape. A zone record may carry `served` (R437): the shapes it is served in, when that is fewer than the native shape's pair
 MASK_W = 192                  # the mask is drawn this wide (the other side follows the shape): 0.5 percent of the width per cell
 SNAP_BOTTOM = 0.07           # the same at the bottom: outlines of a model end a little short of the picture edge
 SNAP = 0.04                  # ground within this share of the picture edge is taken to reach the edge

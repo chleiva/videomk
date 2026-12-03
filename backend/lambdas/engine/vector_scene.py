@@ -25,6 +25,7 @@ from . import vector_flag as vf
 from . import vector_motion as vm
 
 DIR = os.path.join(os.path.dirname(__file__), "assets", "vector_scenes")
+PRESENTER_DIR = os.path.join(os.path.dirname(__file__), "assets", "presenter_backdrops")   # R437: business-casual backdrops for presenters, one raster picture per shape (docs/PRESENTER_BACKDROPS_R437.md); they ship with the code, nothing is fetched
 MARGIN = 1.12   # each layer is 12% larger than the frame: room for the parallax travel
 RS = 1.08       # layers are rasterised 8% above the frame scale: room for the push-in at 1:1 sharpness
 
@@ -55,6 +56,11 @@ class VectorScene:
                 lay["tags"] = vm.clean_tags(lay["tags"])
         self.rasters: List[Image.Image] = []
         for lay in self.layers:
+            if lay.get("raster"):   # R437: a picture file (JPEG) instead of an SVG: covers the same canvas, so push-in, pan and the stand-zone maths are those of every other scene
+                with Image.open(os.path.join(folder, lay["file"])) as src:
+                    im = src.convert("RGBA")
+                self.rasters.append(im if im.size == (self.cw, self.ch) else im.resize((self.cw, self.ch), Image.LANCZOS))
+                continue
             with open(os.path.join(folder, lay["file"]), encoding="utf-8") as f:
                 png = resvg_py.svg_to_bytes(svg_string=f.read(), width=self.cw, height=self.ch)
             im = Image.open(io.BytesIO(bytes(png))).convert("RGBA")
