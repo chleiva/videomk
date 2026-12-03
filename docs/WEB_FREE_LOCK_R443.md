@@ -62,3 +62,24 @@ To turn the store block on later: set the two `PUBLIC_*_STORE_URL` values, drop 
 2. Whether to add an early-access or TestFlight link to config: if yes, the no-store line can link to it.
 3. Plans: "Opening soon" stays until `purchases_web_on` (and the pay stack) or the store purchases go live.
 4. Spend: USD 0. No deploy, no prod knob changed, not published to app.videomk.com.
+
+## R445 (3 Dec 2026): the apps are coming soon, not "open VideoMK on your phone"
+
+Owner: web payments stay OFF for now; plans will be sold in the iOS and Android apps (Apple IAP, Google Play Billing) later. No app is public yet (Android in Google Play review, iOS TestFlight only), so the web must not tell anyone to download or open something that does not exist. This section replaces the "no store live" rows above; every other row (stores live, other lock reasons, paid accounts) is unchanged.
+
+| State | Create / Videos (locked free account) | Plans page (`/wallet/plans`, web off) |
+|---|---|---|
+| No store flag (production today) | Headline "Free videos will be made in the app". Body "The VideoMK app is coming soon to the App Store and Google Play. Free videos and paid plans will be available there." Credits line ("You have 0 credits now. You get 30 free credits on December 10.") and **See plans** (primary), gallery link. No badge, no QR, no "sign in on your phone", no date. | "Plans will be available in the app when it launches" plus the same sentence and "Nothing is on sale yet, so nothing can be charged." Free card: "Free videos will be made in the VideoMK app, coming soon."; Pro and Max: "In the app, when it launches". |
+| One or both stores live (flags set) | Headline "Get the VideoMK app", badge of each live store (official artwork, else a text button), QR on wide screens, "Then sign in with the same account." | "Plans will open in the app" and "Get the VideoMK app to make your free videos. ..." with the same badges/QR; cards say "In the VideoMK app". |
+| Apps selling (`purchases.apple/google` true, web off) | unchanged | "Paid plans are bought in the VideoMK app, not on the web." |
+| Server web switch on | unchanged | checkout page |
+
+The switch is automatic: `PUBLIC_APP_STORE_URL` / `PUBLIC_PLAY_STORE_URL` (only `apps.apple.com` / `play.google.com` URLs count) read by `lib/stores.ts`, plus the files in `frontend/public/badges/`. Nobody edits copy when a store goes live. Files: `CreateLocked.tsx` (`lockHeadKey(reason, storeLive)`, `lockWhyKey`), `GetTheApp.tsx` (draws nothing without a store), `PlansPage.tsx` (`PlansOverview` takes the stores, also shows `GetTheApp`), catalogue keys `create.locked_head_soon/why_soon/head_app/why`, `wallet.cmp_*` (EN and ES); `create.locked_open_phone` is deleted. The credits page, the sidebar chip ("0 credits / 30 free on Dec 10 · See plans") and the marketing pages already said nothing about an app without a store.
+
+No checkout while `purchases_web_on` is off (production): `parsePlanView` makes `webOn` false unless the server says `purchases.web` AND sends the pay address, the only code that starts a checkout is `PlansPage.tsx` / `lib/pay.ts` (a test walks `src/` and pins that), and the off states render no button, input, form or payment link.
+
+Tests (all new or updated, vitest, no network): `webAppsComing.test.tsx` (24: no store, iOS only, Play only, both, ES, invalid URL ignored, plans states, apps selling, no checkout in every off state, legal says "not on sale yet", no leftover "open VideoMK on your phone"), `createLocked.test.tsx`, `plansOverview.test.tsx`. `frontend/scripts/check-web-locked.mjs` (Playwright, mocked API): 97 checks without stores, 92 with both stores, 390x844 and 1440x900, light and dark, EN and ES. Screenshots (not committed): scratchpad `web_apps_coming_r445/`. The "stores" run used temporary placeholder badge files (removed). The one failing frontend test (`catalog.test.ts`, `share.title`) is older than this work.
+
+Legal pages: Terms, Privacy, Refunds and the delete page already say "not on sale yet" in both languages and describe the web checkout only as "from the day it is" (no contradiction found, no legal text changed). For counsel: they describe a website checkout, a "Plan page of the website", withdrawal buttons and Stripe as a processor; if web payments may never open, those parts and the "Purchases on our website" refund section may be shortened later. Not changed.
+
+Not changed (server side, flag for the lead): `plan.free.app_only` ("Free videos are made in the VideoMK app. Here you can watch the gallery or choose a plan.") and `lv.err.free_app_only` ("Free credits are used in the VideoMK app. ...") in `backend/lambdas/common/i18n.py` still say the app exists. The app screen no longer shows the first one, but `lv.err.free_app_only` can show if generate is refused on the web. A backend text change needs a deploy: the lead decides. Spend USD 0, no deploy, no knob changed.

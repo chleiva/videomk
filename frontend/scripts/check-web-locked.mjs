@@ -1,4 +1,4 @@
-// R443: real-browser check of the screens a FREE account meets on the web (docs/WEB_FREE_LOCK_R443.md): the locked Create screen, the empty Videos page, the plans page and the rail's credit card.
+// R443 (copy updated in R445: "the app is coming soon" while no store is live, "Get the app" when one is): real-browser check of the screens a FREE account meets on the web (docs/WEB_FREE_LOCK_R443.md): the locked Create screen, the empty Videos page, the plans page and the rail's credit card.
 // The dev server (astro dev) is open on BASE; EVERY API call is mocked in the browser with invented data (nothing leaves this machine, USD 0). System Chrome, no browser download.
 //   usage: node scripts/check-web-locked.mjs   (env: BASE=http://localhost:4333  OUT=<dir for the screenshots>  TAG=nostores|stores  PLAYWRIGHT_DIR=<dir that holds node_modules/playwright>)
 //   TAG says which build the dev server is: "nostores" (no PUBLIC_*_STORE_URL: today on production) or "stores" (both set, badge artwork present: the state after the apps are published).
@@ -14,7 +14,7 @@ if (!chromium) { console.error("playwright not found: set PLAYWRIGHT_DIR"); proc
 
 const BASE = process.env.BASE || "http://localhost:4333";
 const TAG = process.env.TAG || "nostores";
-const OUT = process.env.OUT || "scratchpad/web_locked_r443";
+const OUT = process.env.OUT || "scratchpad/web_apps_coming_r445";
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -69,6 +69,8 @@ async function open(browser, { width, height, scheme = "light", locale = "en-US"
   return { ctx, page, errors, calls };
 }
 
+const SOON = "The VideoMK app is coming soon to the App Store and Google Play. Free videos and paid plans will be available there.";
+const SOON_ES = "La app de VideoMK llegará pronto a la App Store y a Google Play. Los videos gratis y los planes de pago estarán disponibles allí.";
 const results = [];
 const note = (name, ok, extra = "") => { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"} ${name} ${extra}`); };
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -100,14 +102,15 @@ for (const scheme of ["light", "dark"]) {
         await page.waitForSelector(".show-tile", { timeout: 4000 }).catch(() => {});
         await page.waitForTimeout(250);
         const txt = await page.locator("main").innerText();
-        note(`${tag} create: headline, why, credits line`, /Your free videos are made in the app/.test(txt) && /free accounts create on a phone/.test(txt) && /You have 0 credits now\. You get 30 free credits on December 10\./.test(txt), "");
+        note(`${tag} create: headline, why, credits line`, (TAG === "nostores" ? /Free videos will be made in the app/.test(txt) && txt.includes(SOON) && !/sign in with the same account|on your phone/i.test(txt) : /Get the VideoMK app/.test(txt) && /free accounts create in the app/.test(txt) && !/coming soon/i.test(txt)) && /You have 0 credits now\. You get 30 free credits on December 10\./.test(txt), "");
         note(`${tag} create: See plans goes to /wallet/plans`, (await page.locator('[data-act="plans"]').getAttribute("href")) === "/wallet/plans");
         note(`${tag} create: no form, no textarea (never a silent lock)`, (await page.locator("textarea, form").count()) === 0);
+        note(`${tag} create: no checkout anywhere on the page`, (await page.locator("main button:not([aria-label]), main input, a[href*='stripe'], a[href*='checkout']").count()) === 0 && !/checkout|subscribe|buy now/i.test(txt));
         note(`${tag} create: no horizontal scroll`, await noOverflow(page));
         const small = await smallText(page, ".page.compose"); note(`${tag} create: all text 14 px or more`, small.length === 0, small.slice(0, 3).join(" | "));
         const stores = await page.locator("[data-store]").count();
         if (TAG === "nostores") {
-          note(`${tag} create: no store badge, no QR; the plain line`, stores === 0 && (await page.locator(".getapp-qr").count()) === 0 && /Open VideoMK on your phone and sign in with the same account\./.test(txt));
+          note(`${tag} create: no store badge, no QR, no link to a store; the coming-soon sentence`, stores === 0 && (await page.locator(".getapp-qr, .getapp, img[src*='badges'], a[href*='apps.apple.com'], a[href*='play.google.com']").count()) === 0 && txt.includes(SOON));
         } else {
           note(`${tag} create: both badges, App Store first`, stores === 2 && (await page.locator("[data-store]").first().getAttribute("data-store")) === "app-store");
           const qrVisible = await page.locator(".getapp-qr").first().isVisible();
@@ -133,14 +136,13 @@ for (const scheme of ["light", "dark"]) {
       } catch (e) { note(`${tag} create crashed`, false, String(e).split("\n")[0].slice(0, 160)); }
       await ctx.close();
     }
-    if (TAG !== "nostores") continue;
     // ---- Videos empty state
     {
       const { ctx, page, errors } = await open(browser, { width, height, scheme, path: "/generations" });
       try {
         await page.waitForSelector(".lock-empty", { timeout: 6000 });
         const txt = await page.locator("main").innerText();
-        note(`${tag} videos: the app guidance instead of Make my first video`, /Your free videos are made in the app/.test(txt) && !/Make my first video/.test(txt) && (await page.locator('main a[href="/new"].btn').count()) === 0);
+        note(`${tag} videos: the app guidance instead of Make my first video`, (TAG === "nostores" ? /Free videos will be made in the app/.test(txt) && txt.includes(SOON) : /Get the VideoMK app/.test(txt) && (await page.locator(".lock-empty [data-store]").count()) === 2) && !/Make my first video/.test(txt) && (await page.locator('main a[href="/new"].btn').count()) === 0);
         note(`${tag} videos: See plans`, (await page.locator('.lock-empty [data-act="plans"]').getAttribute("href")) === "/wallet/plans");
         note(`${tag} videos: no horizontal scroll`, await noOverflow(page));
         note(`${tag} videos: no page errors`, errors.length === 0, errors.join("|"));
@@ -154,9 +156,13 @@ for (const scheme of ["light", "dark"]) {
       try {
         await page.waitForSelector(".plan-cards", { timeout: 6000 });
         const txt = await page.locator("main").innerText();
+        note(`${tag} plans: the honest state for the app (${TAG})`, TAG === "nostores"
+          ? /Plans will be available in the app when it launches/.test(txt) && txt.includes(SOON) && /Nothing is on sale yet/.test(txt) && !/on the web/i.test(txt) && (await page.locator(".plan-state [data-store]").count()) === 0
+          : /Plans will open in the app/.test(txt) && /Get the VideoMK app/.test(txt) && (await page.locator(".plan-state [data-store]").count()) === 2);
+        note(`${tag} plans: See plans leads here; back link only, nothing to buy`, (await page.locator(".plans a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href")).filter((h) => !/^\/wallet$|apps\.apple\.com|play\.google\.com/.test(h)))).length === 0);
         note(`${tag} plans: Free, Pro, Max with the server's numbers`, /Free/.test(txt) && /300 credits a month/.test(txt) && /2000 credits a month/.test(txt) && /\$20\.00 a month/.test(txt) && /\$100\.00 a month/.test(txt), "");
         const controls = await page.locator(".plans button, .plans input, .plans form").evaluateAll((els) => els.map((e) => e.outerHTML.slice(0, 80)));
-        note(`${tag} plans: honest state, no checkout`, /Paid plans are opening soon/.test(txt) && controls.length === 0, controls.join(" | "));
+        note(`${tag} plans: no checkout (no button, input or form)`, controls.length === 0 && !/checkout|subscribe here|continue to payment/i.test(txt), controls.join(" | "));
         note(`${tag} plans: no horizontal scroll`, await noOverflow(page));
         const small = await smallText(page, "main"); note(`${tag} plans: all text 14 px or more`, small.length === 0, small.slice(0, 3).join(" | "));
         note(`${tag} plans: no page errors`, errors.length === 0, errors.join("|"));
@@ -175,7 +181,7 @@ if (TAG === "nostores") {
       await page.waitForSelector(".lock-card");
       await page.waitForTimeout(300);
       const txt = await page.locator("main").innerText();
-      note(`es_${size} create: Spanish headline, why and credits`, /Tus videos gratis se hacen en la app/.test(txt) && /Para que los videos gratis sean justos para todos/.test(txt) && /Ahora tienes 0 créditos\. Recibes 30 créditos gratis el 10 de diciembre\./.test(txt), "");
+      note(`es_${size} create: Spanish headline, why and credits`, /Los videos gratis se harán en la app/.test(txt) && txt.includes(SOON_ES) && /Ahora tienes 0 créditos\. Recibes 30 créditos gratis el 10 de diciembre\./.test(txt), "");
       note(`es_${size} create: Spanish See plans`, /Ver planes/.test(txt));
       await page.screenshot({ path: path.join(OUT, `create_es_${size}.png`), fullPage: size === "390x844" });
     } catch (e) { note(`es_${size} crashed`, false, String(e).split("\n")[0].slice(0, 160)); }

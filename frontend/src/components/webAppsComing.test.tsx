@@ -113,7 +113,7 @@ describe("state 2, one store live: 'Get the app' by itself, only that store", ()
     const { liveStores } = await build(IOS, "");
     const m = plans(liveStores());
     expect(m).toContain("Plans will open in the app"); expect(m).toContain("Get the VideoMK app to make your free videos."); expect(m).toContain('data-stores="live"');
-    expect(m).toContain('data-store="app-store"'); expect(m).not.toContain("coming soon"); expect(m).toContain("Free videos are made in the VideoMK app."); expect(m).not.toContain("will be made in the VideoMK app");
+    expect(m).toContain('data-store="app-store"'); expect(m).not.toContain("coming soon"); expect(m).toContain("Free videos are made in the VideoMK app."); expect(m).not.toContain("will be made in the VideoMK app"); expect(m).toContain("In the VideoMK app"); expect(m).not.toContain("when it launches");
   });
 });
 

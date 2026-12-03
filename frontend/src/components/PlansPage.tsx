@@ -144,7 +144,7 @@ function Card({ t, locale, c, view, free, storeLive }: { t: T; locale: string; c
         {c.maxSeconds !== null && <li>{t("wallet.plan_length", { length: seconds(c.maxSeconds) })}</li>}
         {c.maxResolution && <li>{t("wallet.cmp_res", { res: c.maxResolution })}</li>}
       </ul>
-      <p className="plan-card-buy">{isFree ? t(storeLive ? "wallet.cmp_free_where" : "wallet.cmp_free_where_soon") : t(buy === "web" ? "wallet.cmp_buy_web" : buy === "app" ? "wallet.cmp_buy_app" : "wallet.cmp_buy_soon")}</p>
+      <p className="plan-card-buy">{isFree ? t(storeLive ? "wallet.cmp_free_where" : "wallet.cmp_free_where_soon") : t(buy === "web" ? "wallet.cmp_buy_web" : buy === "app" || storeLive ? "wallet.cmp_buy_app" : "wallet.cmp_buy_soon")}</p>
     </li>
   );
 }
