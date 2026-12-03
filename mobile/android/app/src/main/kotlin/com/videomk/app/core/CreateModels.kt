@@ -101,6 +101,8 @@ data class Capabilities(
     val experimental: ExperimentalCaps? = null,
     /** R362/R363: ingredients, sketch style, music, voice and the cut-out labels for the Video settings sheet (core/CreateSettingsV2.kt). Everything optional: a missing part hides its row. */
     val v2: V2Caps = V2Caps.NONE,
+    /** R435: `capabilities.upload_optimise` (docs/UPLOAD_OPTIMISE_R435.md): whether the phone may make a smaller copy of a video attached to one Create before sending it, and the server's tuning. Off where the knob is off. */
+    val uploadOptimise: UploadOptimiseCaps = UploadOptimiseCaps.NONE,
     /** `capabilities.templates`: the gallery, from the server. Null where the server does not list templates (knob off, no items, an older server): everything about templates stays hidden. */
     val templates: TemplatesCaps? = null,
     /**
@@ -162,6 +164,7 @@ data class Capabilities(
             consents = ConsentsStatus.fromJson(o.obj("consents")),
             experimental = ExperimentalCaps.fromJson(o.obj("experimental")),
             v2 = V2Caps.fromJson(o),
+            uploadOptimise = UploadOptimiseCaps.fromJson(o.obj("upload_optimise")),
             templates = TemplateParse.fromJson(o.obj("templates")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }

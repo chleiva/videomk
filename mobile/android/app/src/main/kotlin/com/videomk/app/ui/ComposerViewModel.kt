@@ -539,7 +539,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         is com.videomk.app.core.WaitState.Held -> com.videomk.app.core.ItemState.Held(s.wifi)
         is com.videomk.app.core.WaitState.Failed -> com.videomk.app.core.ItemState.Failed(s.canRetry)
         is com.videomk.app.core.WaitState.Backoff -> com.videomk.app.core.ItemState.Waiting   // R294: waiting for its next automatic try (the panel says when)
-        is com.videomk.app.core.WaitState.Busy -> if (w.phase == com.videomk.app.core.RawPhase.Waiting && w.sent == 0L) com.videomk.app.core.ItemState.Waiting else com.videomk.app.core.ItemState.Sending(s.percent)
+        is com.videomk.app.core.WaitState.Busy -> if (w.prep) com.videomk.app.core.ItemState.Preparing(s.percent) else if (w.phase == com.videomk.app.core.RawPhase.Waiting && w.sent == 0L) com.videomk.app.core.ItemState.Waiting else com.videomk.app.core.ItemState.Sending(s.percent)   // R435: a smaller copy is being made
         com.videomk.app.core.WaitState.Lost -> com.videomk.app.core.ItemState.Failed(false)
     }
 
@@ -991,6 +991,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val tile: com.videomk.app.core.V2Rules.Tile get() = com.videomk.app.core.V2Rules.tileOf(options.lookChoice, options.v2, caps.v2, ownAttached)
     fun setV2(v: com.videomk.app.core.V2Choice) { options = options.copy(v2 = v); touched = true }
 
+    /** R435: "Upload quality" in the Create settings: Optimised (a smaller copy of a video attached to one Create, default) or Original. A phone choice, never sent with the request; My media always keeps the original. */
+    var uploadQuality by mutableStateOf(runCatching { com.videomk.app.data.UploadQualityStore(app).get() }.getOrDefault(com.videomk.app.core.UploadQuality.Optimised))
+        private set
+    fun chooseUploadQuality(q: com.videomk.app.core.UploadQuality) { uploadQuality = q; runCatching { com.videomk.app.data.UploadQualityStore(getApplication()).set(q) } }
+
     /** A tap on one of the five tiles. Returns the line to say when the length had to move (Cartoon needs 45 s). Mix is the real look with the sketchboard among its ingredients. */
     fun pickTile(t: com.videomk.app.core.V2Rules.Tile): String? {
         val line = pickLook(com.videomk.app.core.V2Rules.lookIdOf(t))
@@ -1191,6 +1196,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun applyCapabilities(c: Capabilities, fresh: Boolean = true) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
         c.videoUpload?.takeIf { it.wholeFile }?.let { wholeController?.setLimits(it.whole) }
+        wholeController?.setOptimise(c.uploadOptimise, com.videomk.app.core.UploadOptimise.outputResolution(c.resolutions.filter { it.available }.map { it.id }))   // R435: the smaller copy of a video attached to one Create (never My media)
         com.videomk.app.core.PhotoLimits.follow(c.maxPhotos, c.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         caps = c; capsLoaded = true
         com.videomk.app.core.Brief.maxLength = c.promptMaxChars   // R407: the server's one prompt limit

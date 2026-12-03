@@ -32,4 +32,5 @@
     <string name="cx_settings_always">Always upload</string>
     <string name="cx_quote_unavailable_a11y">Price not available</string>
     <string name="cx_tile_uploading_plain">uploading</string>
+    <string name="cx_tile_preparing">preparing %d percent</string>
 </resources>

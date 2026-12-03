@@ -32,4 +32,5 @@
     <string name="cx_settings_always">Subir siempre</string>
     <string name="cx_quote_unavailable_a11y">Precio no disponible</string>
     <string name="cx_tile_uploading_plain">subiendo</string>
+    <string name="cx_tile_preparing">preparando %d por ciento</string>
 </resources>

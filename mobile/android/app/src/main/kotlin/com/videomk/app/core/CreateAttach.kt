@@ -18,6 +18,8 @@ sealed interface ItemState {
     data object Ready : ItemState
     /** Preparing or on its way: [percent] 0..100 (a clip still being cut or checked counts as its share of the way); -1 when the amount is not known (a photo on its way: a small file, no honest percent). */
     data class Sending(val percent: Int) : ItemState
+    /** R435: a smaller copy of the video is being made on the phone before it is sent: [percent] is the one progress number of "make the copy, then send it" (the copy is the first share of the way). */
+    data class Preparing(val percent: Int) : ItemState
     /** Waiting for its turn (at most two videos or three photos are sent at a time). */
     data object Waiting : ItemState
     /** R249: held by the network rule: [wifi] true = waiting for Wi-Fi (mobile data, a lot still to send), false = waiting for a connection. It goes on by itself. */
@@ -82,10 +84,10 @@ object CreateAttach {
         val failed = items.count { it.state is ItemState.Failed }
         if (failed > 0) return Status.Failed(failed)
         if (items.any { it.state is ItemState.Held }) return Status.WaitingConnection
-        val going = items.filter { it.state is ItemState.Sending || it.state is ItemState.Waiting }
+        val going = items.filter { it.state is ItemState.Sending || it.state is ItemState.Preparing || it.state is ItemState.Waiting }
         if (going.isNotEmpty()) {
             val mine = items.count { it.origin == ItemOrigin.PhonePhoto || it.origin == ItemOrigin.PhoneVideo }.coerceAtLeast(going.size)
-            val partial = going.sumOf { (it.state as? ItemState.Sending)?.percent?.coerceAtLeast(0) ?: 0 }
+            val partial = going.sumOf { ((it.state as? ItemState.Sending)?.percent ?: (it.state as? ItemState.Preparing)?.percent)?.coerceAtLeast(0) ?: 0 }
             val pct = ((mine - going.size) * 100 + partial) / mine
             return Status.Uploading(pct.coerceIn(0, 100))
         }
@@ -118,6 +120,7 @@ object CreateAttach {
         val state = when (val st = item.state) {
             ItemState.Ready -> null
             is ItemState.Sending -> if (st.percent < 0) Txt.s(R.string.cx_tile_uploading_plain) else Txt.s(R.string.cx_tile_uploading, st.percent)
+            is ItemState.Preparing -> Txt.s(R.string.cx_tile_preparing, st.percent)
             ItemState.Waiting -> Txt.s(R.string.cx_tile_waiting)
             is ItemState.Held -> Txt.s(if (st.wifi) R.string.cx_tile_wifi else R.string.cx_tile_offline)
             is ItemState.Failed -> Txt.s(if (st.canRetry) R.string.cx_tile_failed else R.string.cx_tile_failed_remove)

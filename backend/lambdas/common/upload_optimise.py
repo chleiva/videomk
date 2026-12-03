@@ -66,7 +66,7 @@ def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
 
 
 def _even(x: float) -> int:
-    return max(2, int(round(x / 2.0)) * 2)
+    return max(2, int(math.floor(x / 2.0 + 0.5)) * 2)   # half up, like every client (Python's round() is half-even)
 
 
 def out_size(w: int, h: int, resolution: str) -> Dict[str, int]:
@@ -82,7 +82,7 @@ def out_size(w: int, h: int, resolution: str) -> Dict[str, int]:
 def target_bitrate(w: int, h: int, fps: float, resolution: str, codec: str) -> int:
     f = min(max(float(fps or 30.0), 1.0), FPS_CAP)
     bpp = BPP_HEVC[resolution] * (AVC_FACTOR if codec == "avc" else 1.0)
-    return int(round(bpp * w * h * 30.0 * (f / 30.0) ** FPS_EXPONENT))
+    return int(math.floor(bpp * w * h * 30.0 * (f / 30.0) ** FPS_EXPONENT + 0.5))
 
 
 def decide(facts: Dict[str, Any], resolution: str, *, enabled_: bool = True, hevc: bool = True, avc: bool = True, uplink_bps: Optional[float] = None,
@@ -120,7 +120,7 @@ def decide(facts: Dict[str, Any], resolution: str, *, enabled_: bool = True, hev
     if free_bytes is not None and free_bytes < est_bytes * 1.25 + 50 * MIB:
         return {"action": "skip", "reason": "space"}
     return {"action": "optimise", "profile": f"{resolution}-{codec}", "codec": codec, "w": sz["w"], "h": sz["h"], "fps": fps, "bitrate": int(bps), "est_bytes": est_bytes,
-            "est_seconds": round(est_s, 1), "orig_seconds": round(orig_s, 1)}
+            "est_seconds": math.floor(est_s * 10 + 0.5) / 10.0, "orig_seconds": math.floor(orig_s * 10 + 0.5) / 10.0, "est_encode_seconds": dur / rt}
 
 
 def clean_note(body: Any) -> Optional[Dict[str, Any]]:
