@@ -248,20 +248,17 @@ def test_a_pro_plan_and_an_unlimited_test_account_are_premium_but_a_lapsed_plan_
     assert not store.is_premium(USER, {"unlimited": True}) and store.is_premium(USER, {"watermark_custom": True})
 
 
-def test_an_unlimited_test_account_carries_the_name_by_default_and_can_remove_it(launcher, wm_on, monkeypatch):
-    """Owner decisions 2026-11-27 and 28: every video made by a test / owner account has the lockup for the WHOLE video plus the closing end card (the 28 Nov decision reverts the earlier 'moments' default) unless the account says otherwise; customers are untouched."""
+def test_an_unlimited_test_account_always_carries_the_name_exactly_like_a_free_account(launcher, wm_on, monkeypatch):
+    """R408 (owner, 3 Dec 2026, reverses the 27-28 Nov 'may remove it'): every test / owner account has the original lockup (mark + the word VideoMK) for the WHOLE video plus the closing card,
+    whatever it asks or saves, exactly what a free account gets (FORCED_SPEC)."""
     _flags(wm_on, USER, unlimited=True)
-    assert _launch(launcher)["statusCode"] == 202
-    wm = sent(launcher)["watermark"]
-    assert wm["mode"] == "videomk" and wm["style"] == "lockup" and wm.get("presence") == "always" and wm["end_card"] is True
-    assert _launch(launcher, watermark={"mode": "none"}, target_minutes=2)["statusCode"] == 202 and "watermark" not in sent(launcher)     # the setting removes it
-    assert _launch(launcher, watermark={"mode": "videomk", "presence": "moments"}, target_minutes=3)["statusCode"] == 202
-    assert sent(launcher)["watermark"]["presence"] == "moments"                                                                       # and can make it come and go
-    store.put_profile(USER, {"mode": "none"})                                                                                          # a saved choice is honoured
-    assert _launch(launcher, target_minutes=1)["statusCode"] == 202 and "watermark" not in sent(launcher)
-    store.put_profile(USER, {"mode": "videomk"})                                                                                       # saved mark without a stated presence: the whole video
-    assert _launch(launcher, target_minutes=2)["statusCode"] == 202 and sent(launcher)["watermark"].get("presence") == "always"
-    assert store.capabilities(USER)["default_presence"] == "always"
+    want = {"mode": "videomk", "style": "lockup", "presence": "always", "end_card": True, "position": "auto", "size": "small", "opacity": ws.DEFAULT_OPACITY}
+    for extra in ({}, {"watermark": {"mode": "none"}}, {"watermark": {"mode": "videomk", "style": "mark"}}, {"watermark": {"mode": "videomk", "presence": "moments"}}):
+        assert _launch(launcher, target_minutes=2, **extra)["statusCode"] == 202
+        assert sent(launcher)["watermark"] == want
+    store.put_profile(USER, {"mode": "none"})                                                                                          # a saved 'none' changes nothing
+    assert _launch(launcher, target_minutes=1)["statusCode"] == 202 and sent(launcher)["watermark"] == want
+    assert store.rights(USER)["forced"] is True and store.capabilities(USER)["forced"] is True
 
 
 def test_get_watermark_shows_the_effective_default_when_nothing_is_saved(launcher, wm_on, monkeypatch):

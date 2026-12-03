@@ -125,12 +125,19 @@ def is_premium(user: str, item: Optional[Dict[str, Any]] = None, now: Optional[f
 FORCED_SPEC: Dict[str, Any] = {"mode": "videomk", "style": "lockup", "presence": "always", "end_card": True, "position": "auto", "size": "small", "opacity": ws.DEFAULT_OPACITY}
 PREMIUM_DEFAULT_PRESENCE = "moments"
 TEST_DEFAULT_SPEC: Dict[str, Any] = dict(FORCED_SPEC)   # test / owner accounts (owner 28 Nov, R171 follow-up): the lockup for the WHOLE video plus the closing card, like a free account; they may still choose 'moments' or none
+def _admin_granted(ent: Dict[str, Any]) -> bool:
+    """A plan written by the admin tool (source 'admin', no store product) on a stack that allows test accounts: the owner's QA account has Max this way and no `unlimited` flag.
+    Never in production (ALLOW_UNLIMITED_ACCOUNTS is not set there), so no paying customer is touched."""
+    return os.environ.get("ALLOW_UNLIMITED_ACCOUNTS", "0") == "1" and ent.get("source") == "admin" and not ent.get("product_id") and ent.get("plan") == "max"   # an admin-written Max: how the owner's QA account has all rights
+
+
 def rights(user: str, item: Optional[Dict[str, Any]] = None, now: Optional[float] = None) -> Dict[str, Any]:
     """{premium (own logo), forced (the videomk mark cannot be removed), modes (the modes the plan allows, None where plans are off), by_plan, plan}."""
     from common import plans
     if not plans.enabled():
         premium = is_premium(user, item, now)
-        return {"premium": premium, "forced": force_policy() and not premium, "modes": None, "by_plan": False, "plan": None, "test": is_test_account(user, item)}
+        test = is_test_account(user, item)
+        return {"premium": premium, "forced": (force_policy() and not premium) or test, "modes": None, "by_plan": False, "plan": None, "test": test}   # R408: a test account always carries the name
     from common import entitlements
     item = flags(user) if item is None else item
     unlimited = item.get("unlimited") is True and os.environ.get("ALLOW_UNLIMITED_ACCOUNTS", "0") == "1"
@@ -140,9 +147,12 @@ def rights(user: str, item: Optional[Dict[str, Any]] = None, now: Optional[float
     modes, forced = list(r["watermark_modes"]), bool(r["watermark_forced"]) and bool(cfg["enforce"])
     if not cfg["enforce"]:
         modes = list(plans.PLANS["pro"]["watermark_modes"]) if "none" not in modes else modes
+    test = unlimited or _admin_granted(ent)
     if item.get("watermark_custom") is True:   # the admin's override: own logo, and the mark is not forced
         modes, forced = sorted(set(modes) | {"none", "videomk", "custom"}), False
-    return {"premium": "custom" in modes, "forced": forced, "modes": modes, "by_plan": True, "plan": ent["plan"], "test": unlimited}
+    if test:   # R408 (owner, 3 Dec 2026): every unlimited / test account carries the VideoMK name in every video, whatever its plan; paying customers keep their plan's rule
+        forced = True
+    return {"premium": "custom" in modes, "forced": forced, "modes": modes, "by_plan": True, "plan": ent["plan"], "test": test}
 
 
 def _plan_for_mode(mode: str) -> Optional[str]:
