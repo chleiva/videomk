@@ -51,6 +51,8 @@ app_build() {
      npx --yes astro build --outDir "$APP_ASTRO_OUT" >/dev/null)
   rm -rf "$APP_OUT" && mkdir -p "$APP_OUT/auth"
   for p in signin generations new media settings wallet watch edit feedback questions delete-account; do mkdir -p "$APP_OUT/$p"; cp "$APP_ASTRO_OUT/$p/index.html" "$APP_OUT/$p/"; done
+  # the wallet's sub-pages (R446): the plans page is the "See plans" target of the free-account screen, /wallet/return the checkout return; without their own file CloudFront answers the app root
+  for p in wallet/plans wallet/return; do mkdir -p "$APP_OUT/$p"; cp "$APP_ASTRO_OUT/$p/index.html" "$APP_OUT/$p/"; done
   mkdir -p "$APP_OUT/es/delete-account"; cp "$APP_ASTRO_OUT/es/delete-account/index.html" "$APP_OUT/es/delete-account/"   # Apple's revoke page returns to /delete-account: its language switch needs the Spanish page too
   mkdir -p "$APP_OUT/auth/callback"; cp "$APP_ASTRO_OUT/auth/callback/index.html" "$APP_OUT/auth/callback/"
   cp -R "$APP_ASTRO_OUT/_astro" "$APP_OUT/_astro"
