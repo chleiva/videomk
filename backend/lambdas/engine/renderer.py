@@ -174,6 +174,10 @@ class Renderer:
             with numfmt.language_scope(self.ctx.language):
                 rep = draw_framed(cv, draw[0], sc.get("props") or {}, max(0.0, lt), float(sc["duration"]), self.theme, self.ctx, bg_t=bg_t, ambience=amb)
             self.fallbacks[str(sc.get("id", ""))] = dict(rep, type=sc["type"])
+        loc = (sc.get("props") or {}).get("locator")
+        if loc and sc["type"] in ("image", "clip", "gallery") and not (sc.get("props") or {}).get("word"):   # R425 (maps v2): a small globe that says where the place of the narration is (a scene without the prop draws as before)
+            from .scenes.elements import _locator
+            _locator.draw_inset(cv, loc, max(0.0, lt), float(sc["duration"]), self.theme, self.ctx)
         words = sc.get("words") if self.ctx.captions else None
         tr = sc.get("translation")   # a line spoken in another language than the video's (engine/plan_langs.py): its translation row shows even with captions off
         if words:
