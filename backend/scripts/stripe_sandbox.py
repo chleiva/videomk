@@ -47,7 +47,7 @@ class Run:
         self.log(f"{'DELETE' if self.apply else 'would DELETE'} {path}  # {what}")
         if not self.apply:
             return {}
-        return self.c._call("DELETE", path, {}, idempotency_key=f"sandbox-del-{int(time.time())}")
+        return self.c.c._call("DELETE", path, {}, idempotency_key=f"sandbox-del-{int(time.time())}")   # R450: self.c is the Setup wrapper, the HTTP client is its .c (clean raised AttributeError)
 
 
 def start(run, client, *, user, sku, now):
