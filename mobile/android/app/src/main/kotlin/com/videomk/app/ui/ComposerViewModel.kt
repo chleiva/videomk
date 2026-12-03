@@ -756,6 +756,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val quote = com.videomk.app.core.QuoteController(viewModelScope, fetch = { inputs ->
         try { (quoteApi ?: throw ApiError.NotFound).quote(inputs, caps.pricing?.quotePath ?: "videos/quote") }
         catch (e: ApiError.Template) { templateRefused(e.code, e.text); throw e }   // templates: the quote refused the template; one plain line, and the price falls back as for any failed quote
+        catch (e: ApiError.MotionUnavailable) { withdrawMotion(); throw e }   // R341: the Dynamic switch went off on the server: hide the row, ask again without it
     }, onChange = { quoteView = it })
     /** The ONE price on the Create button: the server's number, or the phone's own (see [com.videomk.app.core.QuoteRules.price]). */
     val price: com.videomk.app.core.QuoteRules.Price get() = com.videomk.app.core.QuoteRules.price(caps, quoteView, effectiveOptions.credits)
@@ -1033,6 +1034,16 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun setTighten(on: Boolean) { setV2(options.v2.copy(tighten = on)) }
     fun setSoften(on: Boolean) { setV2(options.v2.copy(soften = on)) }
 
+    // ---- R341: Motion Calm / Dynamic (docs/DYNAMIC_MOTION_BUILD_R341.md section 4). Only where `capabilities.motion_style.available`; the phone's reduced-motion setting keeps the row on Calm.
+    val motionShown: Boolean get() = com.videomk.app.core.V2Rules.motionShown(caps.v2)
+    /** The phone asks for reduced motion (Settings animator scale 0): the row shows Calm with one line of why, and a Dynamic choice goes out as `reduced_motion: true`. */
+    var reducedMotion by mutableStateOf(false)
+        private set
+    fun syncReducedMotion(reduced: Boolean) { reducedMotion = reduced; com.videomk.app.core.DeviceMotion.reduced = reduced }
+    fun setMotion(dynamic: Boolean) { setV2(options.v2.copy(motionDynamic = dynamic)) }
+    /** 400 `cap.motion.unavailable`: the server's switch went off since the capabilities were read: the row goes (the next capabilities read brings it back if it is on again). */
+    private fun withdrawMotion() { caps = caps.copy(v2 = caps.v2.copy(motion = null)); options = options.copy(v2 = options.v2.copy(motionDynamic = false)) }
+
     // ---- Templates (docs/TEMPLATES_R387.md; core/Templates.kt): the gallery is drawn from `capabilities.templates`, a template's values become the Create state (SOFT), what the person changes afterwards is HARD
 
     /** The server lists templates (knob on, at least one usable item). The screen also needs the Create v2 sheet ("Change this" opens it). */
@@ -1293,7 +1304,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             when (r) {
                 is SubmitOutcome.Accepted -> { fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
                 // every other end restores the form exactly as it was: the prompt, the photos and the options are untouched
-                is SubmitOutcome.Stopped -> if (r.error is ApiError.Template) { fire(E.SendFailed); templateRefused(r.error.code, r.error.text) } else if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged() } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
+                is SubmitOutcome.Stopped -> if (r.error is ApiError.Template) { fire(E.SendFailed); templateRefused(r.error.code, r.error.text) } else if (r.error is ApiError.MotionUnavailable) { fire(E.SendFailed); withdrawMotion(); inlineError = r.error.message.ifBlank { ApiError.Server.message } } else if (r.error is ApiError.PriceChanged) { fire(E.SendFailed); onPriceChanged() } else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
                 is SubmitOutcome.Offline -> { fire(E.SendFailed); sheetKind = CreateSheetKind.None; inlineError = r.message }
             }
         }

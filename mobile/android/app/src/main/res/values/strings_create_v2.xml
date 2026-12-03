@@ -71,4 +71,8 @@
     <string name="v2_dev_on">Video settings redesign: on</string>
     <string name="v2_dev_off">Video settings redesign: off</string>
     <string name="v2_better_settings_title">Dictation</string>
+    <string name="v2_motion_title">Motion</string>
+    <string name="v2_motion_calm">Calm</string>
+    <string name="v2_motion_dynamic">Dynamic</string>
+    <string name="v2_motion_reduced">Motion is calm because your phone is set to reduce motion.</string>
 </resources>

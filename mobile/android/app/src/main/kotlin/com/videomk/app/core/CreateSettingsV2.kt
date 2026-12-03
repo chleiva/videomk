@@ -65,6 +65,14 @@ data class PolishCaps(val available: Boolean = false, val title: String? = null,
 /** R392: `capabilities.soften` ("Soften skin", Experimental, free). Shown only with the person's own recording. */
 data class SoftenCaps(val available: Boolean = false, val title: String? = null, val note: String? = null)
 
+/**
+ * R341: `capabilities.motion_style` ({param, available, default, options: [{id, label, note}], reduced_motion_param}): the row `Motion: Calm / Dynamic` is drawn only when [available] is true.
+ * The labels and notes are the server's when it sends them (the app's own words otherwise). `dynamic` is the only value ever sent.
+ */
+data class MotionCaps(val available: Boolean = false, val options: List<ChoiceOption> = emptyList()) {
+    fun option(id: String): ChoiceOption? = options.firstOrNull { it.id == id }
+}
+
 /** What the Video settings sheet reads from the server; every part is optional and a missing part simply hides its row (an older server shows the sheet it can). */
 data class V2Caps(
     val ingredients: IngredientCaps? = null, val sketchStyle: SketchStyleCaps? = null, val music: MusicCaps? = null, val voice: VoiceCaps? = null,
@@ -74,6 +82,8 @@ data class V2Caps(
     val cutout: EditCaps? = null, val layout: EditCaps? = null,
     /** R378 / R388 / R392: "Polish my voice" (with "Trim pauses and fillers") and "Soften skin"; null from an older server (the rows are not drawn). */
     val polish: PolishCaps? = null, val soften: SoftenCaps? = null,
+    /** R341: the Dynamic motion style; null when the server does not offer it (the row is not drawn and nothing is sent). */
+    val motion: MotionCaps? = null,
 ) {
     /** The Experimental tag on a cut-out mode: the server's per-option flag, else the `experimental.cutouts` list, else Person only. */
     fun cutoutExperimental(id: String): Boolean = cutout?.option(id)?.experimental ?: (id in experimentalCutouts)
@@ -119,7 +129,10 @@ data class V2Caps(
                 PolishCaps(p.bool("available") ?: false, line(p, "title"), line(p, "note"), t?.bool("available") ?: false, t?.let { line(it, "title") }, t?.let { line(it, "note") })
             }
             val soften = root.obj("soften")?.let { p -> SoftenCaps(p.bool("available") ?: false, line(p, "title"), line(p, "note")) }
-            return V2Caps(ing, style, music, voice, cut ?: setOf("person"), root.obj("experimental")?.let { line(it, "cutout_note") }, edit("cutout"), edit("layout"), polish, soften)
+            val motion = root.obj("motion_style")?.takeIf { it.bool("available") == true }?.let { m ->
+                MotionCaps(true, m.arr("options")?.mapNotNull { e -> e.asObject()?.let { x -> x.str("id")?.let { id -> ChoiceOption(id, line(x, "label") ?: id, line(x, "note")) } } } ?: emptyList())
+            }
+            return V2Caps(ing, style, music, voice, cut ?: setOf("person"), root.obj("experimental")?.let { line(it, "cutout_note") }, edit("cutout"), edit("layout"), polish, soften, motion)
         }
     }
 }
@@ -132,8 +145,15 @@ data class V2Caps(
 data class V2Choice(
     val ingredients: List<String>? = null, val sketchStyle: String? = null, val cutout: String = "off", val split: Boolean = false, val musicOff: Boolean = false, val dub: String? = null,
     val polish: Boolean = false, val tighten: Boolean = false, val soften: Boolean = false,
+    /** R341: Motion Dynamic (default Calm: nothing is sent). [motionReduced] is set only in a send-ready choice: the person chose Dynamic but the phone asks for reduced motion, so `reduced_motion: true` is sent instead (the server makes a calm video). */
+    val motionDynamic: Boolean = false, val motionReduced: Boolean = false,
 ) {
     val isDefault: Boolean get() = this == V2Choice()
+}
+
+/** The phone's own "reduce motion" setting, set by the screen and the composer (Settings animator scale 0). A send-ready Dynamic never goes out while it is on. */
+object DeviceMotion {
+    @Volatile var reduced: Boolean = false
 }
 
 object V2Rules {
@@ -221,6 +241,14 @@ object V2Rules {
     /** R392: "Soften skin" is offered only with the person's own recording, and only where the server lists it (`capabilities.soften.available`). */
     fun softenShown(caps: V2Caps, video: Boolean): Boolean = video && caps.soften?.available == true
 
+    /** R341: the Motion row is drawn only where the server says `capabilities.motion_style.available`. */
+    fun motionShown(caps: V2Caps): Boolean = caps.motion?.available == true
+
+    /** R341: only "dynamic" is ever sent (`motion_style`), and never while the phone asks for reduced motion: then `reduced_motion: true` is sent instead. Calm sends nothing. */
+    fun putMotion(b: JsonObjectBuilder, dynamic: Boolean, reduced: Boolean) {
+        if (dynamic) b.put("motion_style", "dynamic") else if (reduced) b.put("reduced_motion", true)
+    }
+
     /** Cut-out modes the person may pick (the Experimental tag goes on the ones the server lists). */
     val CUTOUTS = listOf("off", "key", "person")
 
@@ -228,7 +256,7 @@ object V2Rules {
      * What may go on the wire: a hidden choice is dropped, a value equal to the default is dropped. Returns a copy of [v2] holding only what is sent
      * (ingredients when picked and different from the look's defaults, style when the sketchboard is on, cut-out and split only with a recording and the sketchboard, dub only with a recording).
      */
-    fun sendReady(v2: V2Choice, choice: LookChoice, caps: V2Caps, ownAttached: Boolean, video: Boolean, soundKept: Boolean = true): V2Choice {
+    fun sendReady(v2: V2Choice, choice: LookChoice, caps: V2Caps, ownAttached: Boolean, video: Boolean, soundKept: Boolean = true, reducedMotion: Boolean = DeviceMotion.reduced): V2Choice {
         val look = choice.look
         val picked = v2.ingredients?.takeIf { look == "real" || look == "whiteboard" }
         val eff = effective(choice, v2, caps, ownAttached)
@@ -242,6 +270,7 @@ object V2Rules {
             ingredients = ingredients, sketchStyle = style, cutout = if (cut) v2.cutout else "off", split = cut && v2.split,
             musicOff = v2.musicOff && caps.music != null, dub = v2.dub?.takeIf { video },
             polish = polish, tighten = polish && v2.tighten && caps.polish?.tightenAvailable == true, soften = v2.soften && softenShown(caps, video),
+            motionDynamic = v2.motionDynamic && motionShown(caps) && !reducedMotion, motionReduced = v2.motionDynamic && motionShown(caps) && reducedMotion,
         )
     }
 
@@ -271,12 +300,13 @@ object V2Rules {
         if (v2.musicOff) b.put("music", "off")
         putEditFields(b, v2.cutout, v2.split)
         putFlags(b, v2.polish, v2.tighten, v2.soften)
+        putMotion(b, v2.motionDynamic, v2.motionReduced)
         editObject(v2)?.let { b.put("edit", it) }
     }
 
     /** How many choices of the sheet are away from their defaults ("2 changed" on the chip): Extras, Sound and the recording rows. The look and the length are said on the chip itself. */
     fun changedCount(o: CreateOptions, sendReady: V2Choice, defaultResolution: String = "1080p"): Int =
-        listOf(!o.captions, o.coldOpen, o.resolution != defaultResolution, o.language != "auto", o.watermarkMode != null, sendReady.musicOff, sendReady.cutout != "off", sendReady.split, sendReady.dub != null, sendReady.polish, sendReady.soften).count { it }
+        listOf(!o.captions, o.coldOpen, o.resolution != defaultResolution, o.language != "auto", o.watermarkMode != null, sendReady.musicOff, sendReady.cutout != "off", sendReady.split, sendReady.dub != null, sendReady.polish, sendReady.soften, sendReady.motionDynamic).count { it }
 
     // ---- the one summary line of the dock chip
 

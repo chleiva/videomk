@@ -42,6 +42,8 @@ sealed class ApiError : Exception() {
      */
     data class Plan(val code: String, val text: String, val requiresPlan: String? = null, val resumesAt: java.time.Instant? = null, val maxSeconds: Int? = null) : ApiError() { override val message: String get() = text }
     /** A template the server refused (HTTP 400 `template_*`: unknown, old, untouched value, a slot not met...). [text] is the server's sentence in the person's language; nothing was charged. See [TemplateRules.clearsTemplate]. */
+    /** R341: 400 `cap.motion.unavailable`: the server's Dynamic motion switch went off. The row goes and the request is sent again without it. */
+    data class MotionUnavailable(val text: String) : ApiError() { override val message: String get() = text }
     data class Template(val code: String, val text: String) : ApiError() { override val message: String get() = text }
     data object Network : ApiError() { override val message: String get() = Txt.s(R.string.err_network) }
     data object Server : ApiError() { override val message: String get() = Txt.s(R.string.err_server) }

@@ -425,6 +425,7 @@ class ApiClient(
                     if (library && (o?.str("code") == "unfinished" || o?.str("code") == "unsupported")) throw ApiError.LibraryVideo(o.str("code")!!, o.str("message") ?: Txt.s(R.string.mvid_add_failed))
                     if (o?.str("status") == "blocked") throw ApiError.Blocked(o.str("message") ?: Txt.s(R.string.err_blocked_default))
                     if (o?.str("code") == "too_many_video_clips") throw ApiError.TooManyVideos(o.int("max") ?: VideoCap.MAX)
+                    if (o?.str("code") == "cap.motion.unavailable") throw ApiError.MotionUnavailable(o.str("message").orEmpty())   // R341: the knob went off: the row goes, no motion field is sent
                     if (TemplateRules.isError(o?.str("code"))) throw ApiError.Template(o!!.str("code")!!, o.str("message").orEmpty())   // templates: the server's own plain sentence
                     if (deck && o?.str("code") != null) throw ApiError.Deck(o.str("code")!!, o.str("message") ?: "")
                     throw ApiError.Invalid(message(text) ?: Txt.s(R.string.err_brief_unusable))

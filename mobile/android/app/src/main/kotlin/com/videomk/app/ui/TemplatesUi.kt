@@ -180,6 +180,8 @@ internal fun TemplateStrip(item: TplItem, experimental: String, onChange: (Strin
                 if (item.experimental) ExperimentalTag(experimental)
             }
         }
+        // R411: what it will use for sound and background, in plain words ("Music: Off · Background: Black with neon drawings")
+        Text(com.videomk.app.core.TemplateRules.soundText(item), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().testTag("tplSoundLine"))
         // "Change this" with at most three rows, then the way out: nothing squeezes the name above, a row wraps at large text
         val change = stringResource(R.string.tpl_change_this)
         FlowRow(Modifier.fillMaxWidth().testTag("tplChange"), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
