@@ -10,7 +10,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
 from ...canvas import Canvas, load_font, partial_polyline, with_alpha
-from ... import headline_motion as hm, numfmt
+from ... import headline_motion as hm, numfmt, scene_i18n, text_fit
 from ...easing import COUNT_FLOOR, count_run, count_up, ease_out_back, ease_out_cubic, ease_out_expo, progress, reveal_times
 from ...theme import Theme
 from ..base import SceneCtx, format_number, heading, parse_number
@@ -257,6 +257,21 @@ def _definition_times(props: Props, dur: float) -> Tuple[float, ...]:
     return tuple(round(t, 3) for t in out)
 
 
+def _footer_label_col(cv: Canvas, props: Props, ctx: SceneCtx, inner: float) -> Tuple[Tuple[str, str], float]:
+    """R447 (knob `scene_i18n_on`, ctx.scene_lang): the footer labels in the video's language and the width of the label column of the landscape card. Off: ("ORIGIN", "EXAMPLE") and the old 200."""
+    if not getattr(ctx, "scene_lang", ""):
+        return ("ORIGIN", "EXAMPLE"), 200
+    labels = scene_i18n.footer_labels(props, ctx.scene_lang)
+    w = max(cv.measure(lb, "bold", 28) for lb, present in zip(labels, (props.get("origin"), props.get("example"))) if present) if (props.get("origin") or props.get("example")) else 0.0
+    return labels, 200 if w + 28 <= 200 else min(w + 28, 0.28 * inner)
+
+
+def _fit_label(cv: Canvas, label: str, max_w: float) -> Tuple[float, str]:
+    """The footer label as one line that fits `max_w` (shrinks from 28 to 18, then cuts): a long word of another language never runs into its text."""
+    size, txt, _ = text_fit.fit_line(lambda t, z: cv.measure(t, "bold", z), label, max_w=max_w, size=28.0, min_size=18.0, where="definition.label")
+    return size, txt
+
+
 def _definition_layout(cv: Canvas, props: Props, ctx: SceneCtx, cw: float):
     """Sizes and wrapped lines of the card; in the narrow frames the card is shrunk (step by step) until it fits the content box height."""
     term, defn = str(props["term"]), str(props["definition"])
@@ -264,10 +279,11 @@ def _definition_layout(cv: Canvas, props: Props, ctx: SceneCtx, cw: float):
     fr = ctx.frame
     if fr.landscape:                                  # the original layout, numerically unchanged
         inner = cw - 180
+        lc = _footer_label_col(cv, props, ctx, inner)[1]
         t_size, t_lines = cv.fit_text(term, "bold", inner, 230, 136, 60)
         d_size, d_lines = cv.fit_text(defn, "semibold", inner, 330, 66, 40, line_h=1.28)
-        o_size, o_lines = (cv.fit_text(origin, "regular", inner - 200, 120, 46, 32) if origin else (0, []))
-        e_size, e_lines = (cv.fit_text(example, "regular", inner - 200, 120, 46, 32) if example else (0, []))
+        o_size, o_lines = (cv.fit_text(origin, "regular", inner - lc, 120, 46, 32) if origin else (0, []))
+        e_size, e_lines = (cv.fit_text(example, "regular", inner - lc, 120, 46, 32) if example else (0, []))
         t_h, d_h = len(t_lines) * t_size * 1.15, len(d_lines) * d_size * 1.28
         o_h, e_h = len(o_lines) * o_size * 1.25, len(e_lines) * e_size * 1.25
         extra = (max(o_h, 48) + 28 if origin else 0) + (max(e_h, 48) + 28 if example else 0)
@@ -310,6 +326,7 @@ def draw_definition(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, 
     cw = 1560 if land else fr.W - 2 * fr.margin_x
     L = _definition_layout(cv, props, ctx, cw)
     pad, inner = L["pad"], L["inner"]
+    labels_t, lc = _footer_label_col(cv, props, ctx, inner)
     t_size, t_lines, t_h = L["t"]
     d_size, d_lines, d_h = L["d"]
     o_size, o_lines, o_h = L["o"]
@@ -340,7 +357,7 @@ def draw_definition(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, 
     y += d_h + (34 if land else 30)
     k = 2
     sy = y
-    for j, (label, size, lines, hh, present) in enumerate( (("ORIGIN", o_size, o_lines, o_h, bool(origin)), ("EXAMPLE", e_size, e_lines, e_h, bool(example)))):
+    for j, (label, size, lines, hh, present) in enumerate( ((labels_t[0], o_size, o_lines, o_h, bool(origin)), (labels_t[1], e_size, e_lines, e_h, bool(example)))):
         if not present:
             continue
         p = ease_out_cubic(progress(lt, t[k], 0.55))
@@ -349,20 +366,23 @@ def draw_definition(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, 
             y = sy
             bx0 = tx + j * (L["ow"] + 36)
             cv.rrect(bx0, y - 6, L["ow"], 2, 1, fill=with_alpha(th.card_outline, p))
-            cv.text(bx0, y + 14, label, "bold", 28, with_alpha(th.accent2, p))
+            lsz, label = _fit_label(cv, label, L["ow"]) if ctx.scene_lang else (28, label)
+            cv.text(bx0, y + 14, label, "bold", lsz, with_alpha(th.accent2, p))
             for i, line in enumerate(lines):
                 cv.text(bx0, y + 44 + i * size * 1.25 + (1 - p) * 14, line, "regular", size, with_alpha(th.muted, p))
             continue
         cv.rrect(tx, y - 6, inner, 2, 1, fill=with_alpha(th.card_outline, p))
         if land:
             y += 14
-            cv.text(tx, y + 8, label, "bold", 28, with_alpha(th.accent2, p))
+            lsz, label = _fit_label(cv, label, lc - 28) if ctx.scene_lang else (28, label)
+            cv.text(tx, y + 8, label, "bold", lsz, with_alpha(th.accent2, p))
             for i, line in enumerate(lines):
-                cv.text(tx + 200, y + i * size * 1.25 + (1 - p) * 14, line, "regular", size, with_alpha(th.muted, p))
+                cv.text(tx + lc, y + i * size * 1.25 + (1 - p) * 14, line, "regular", size, with_alpha(th.muted, p))
             y += max(hh, 48) + 14
         else:
             y += 14
-            cv.text(tx, y, label, "bold", 28, with_alpha(th.accent2, p))
+            lsz, label = _fit_label(cv, label, inner) if ctx.scene_lang else (28, label)
+            cv.text(tx, y, label, "bold", lsz, with_alpha(th.accent2, p))
             y += 30
             for i, line in enumerate(lines):
                 cv.text(tx, y + i * size * 1.25 + (1 - p) * 14, line, "regular", size, with_alpha(th.muted, p))

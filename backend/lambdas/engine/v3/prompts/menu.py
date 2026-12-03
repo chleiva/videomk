@@ -77,6 +77,9 @@ MAP_LINE_V2 = ("named places, a route, a spread or connections; use it when the 
                "(in a video under a minute a map is a 2 to 4 second insert)")
 
 
+DEFINITION_LINE_I18N = "a term and its plain definition, optionally where the word comes from or one short sentence that uses the term"
+
+
 def maps_v2() -> bool:
     """R425 (slice S3): the knob `maps_v2_on` of this run (common/ai_knobs.py). Off: the menu is exactly what it was."""
     return ai_knobs.on("maps_v2_on")
@@ -110,6 +113,8 @@ def _lines(case: Case) -> Dict[str, str]:
         out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE or k in case.keep or (keep_map and k == "map")}
     if maps_v2() and "map" in out:
         out["map"] = MAP_LINE_V2
+    if "definition" in out and ai_knobs.on("scene_i18n_on"):   # R447: the example is a sentence that uses the term, never "an example" of anything loosely related
+        out["definition"] = DEFINITION_LINE_I18N
     return out
 
 

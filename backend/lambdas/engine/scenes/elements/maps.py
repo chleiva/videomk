@@ -213,7 +213,7 @@ def cues(props: Dict[str, Any], dur: float) -> List[float]:
     return [min(dur, c) for c in reveal_times(_count(props), dur, props.get("cues"), first=0.14, last=0.70)]
 
 
-def _spec_key(props: Dict[str, Any]) -> str:
+def _spec_key(props: Dict[str, Any], note: str = "") -> str:
     """What the drawing depends on, as a stable string (the cache key of the projected model)."""
     spec: Dict[str, Any] = {"mode": props["mode"], "title": props.get("title", ""), "caption": props.get("caption", ""), "focus": props.get("focus", [])}
     for k in ("regions", "stops", "arcs"):
@@ -225,7 +225,16 @@ def _spec_key(props: Dict[str, Any]) -> str:
     spec["resolved"] = {k: v for k, v in (props.get("resolved") or {}).items() if k in keys}
     if props.get("v2") is True:
         spec["v2"] = 1
+    if note:   # R447: the footnote in the video's language is part of what the drawing depends on (only with the knob on: every other key is what it was)
+        spec["note"] = note
     return json.dumps(spec, sort_keys=True, ensure_ascii=False)
+
+
+def _note(ctx) -> str:
+    """R447: the footnote of a map with regions in the video's language ("" = the English one as always, and no change to the cache key)."""
+    from ... import scene_i18n
+    lang = getattr(ctx, "scene_lang", "")
+    return scene_i18n.text("borders", lang) if lang and lang != "en" else ""
 
 
 def draw(cv, props, lt, dur, theme, ctx) -> None:
@@ -234,7 +243,7 @@ def draw(cv, props, lt, dur, theme, ctx) -> None:
     fr = ctx.frame
     pw, ph = MD.panel_size(ctx.bottom, fr, ctx.box)
     k = 1.0 if fr.landscape else fr.type_scale
-    m = MD.build_model(_spec_key(props), pw, ph, k, fr.landscape)
+    m = MD.build_model(_spec_key(props, _note(ctx)), pw, ph, k, fr.landscape)
     times = [min(dur, c) for c in (reveal_times(_count(props), dur, props.get("cues"), first=0.14, last=0.70) if anchors(props) else [0.45])]
     MD.paint_frame(cv, m, theme, times, lt, dur, ctx.bottom, MD.panel_origin(fr, ctx.box))
 
@@ -243,7 +252,7 @@ def _draw_v2(cv, props, lt, dur, theme, ctx) -> None:
     """The v2 map (engine/scenes/elements/_mapdraw2.py). A map with nothing it can draw never shows an empty world: it draws the card the old fallback would (and counts and logs it)."""
     from . import _mapdraw2 as M2
     times = [min(dur, c) for c in (reveal_times(_count(props), dur, props.get("cues"), first=0.14, last=0.70) if anchors(props) else [0.45])]
-    if M2.draw(cv, props, lt, dur, theme, ctx, times, _spec_key(props)):
+    if M2.draw(cv, props, lt, dur, theme, ctx, times, _spec_key(props, _note(ctx))):
         return
     from .. import SCENES
     SCENES["title"][0](cv, fallback(props)[1], lt, dur, theme, ctx)
