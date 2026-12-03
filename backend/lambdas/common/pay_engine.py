@@ -479,7 +479,7 @@ def _end_plan(channel: str, store_sub: str, state: str, order_id: Optional[str],
     if not sub:
         return None
     if sub.get("state") != state or (order_id and sub.get("refunded_order") != order_id):
-        table().update_item(Key={"pk": sub["pk"], "sk": "META"}, UpdateExpression="SET #s = :s, renews = :f, updated_at = :n" + (", refunded_order = :o" if order_id else ""),
+        table().update_item(Key={"pk": sub["pk"], "sk": "META"}, UpdateExpression="SET #s = :s, renews = :f, updated_at = :n, ended_at = :n" + (", refunded_order = :o" if order_id else ""),   # R450: ended_at, so a won dispute restores only what THIS ending removed
                             ExpressionAttributeNames={"#s": "state"}, ExpressionAttributeValues={":s": state, ":f": False, ":n": int(now), **({":o": order_id} if order_id else {})})
     project(sub["user_id"], now=now)
     return get_sub(channel, store_sub)
@@ -535,7 +535,7 @@ def reverse_plan_refund(channel: str, store_sub: str, *, now: Optional[float] = 
     live = sub.get("period_end") is None or now < int(sub["period_end"])
     table().update_item(Key={"pk": sub["pk"], "sk": "META"}, UpdateExpression="SET #s = :s, updated_at = :n REMOVE refunded_order", ExpressionAttributeNames={"#s": "state"}, ExpressionAttributeValues={":s": "active" if live else "expired", ":n": int(now)})
     project(sub["user_id"], now=now)
-    return {"restored": wallet.restore_plan_credits(sub["user_id"], now=now)}
+    return {"restored": wallet.restore_plan_credits(sub["user_id"], now=now, since=int(sub["ended_at"]) if sub.get("ended_at") is not None else None)}
 
 
 # ----------------------------------------------------------------------------- the 14-day refund of unused credits (web)

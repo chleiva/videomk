@@ -233,8 +233,8 @@ def revoke_plan_credits(user_id: str, *, now: Optional[float] = None) -> int:
         if b["kind"] != "plan":
             continue
         try:
-            res = _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :z, revoked = :n", ConditionExpression="remaining > :z",
-                                       ExpressionAttributeValues={":z": 0, ":n": int(b["remaining"])}, ReturnValues="UPDATED_OLD")
+            res = _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :z, revoked = :n, revoked_at = :t", ConditionExpression="remaining > :z",
+                                       ExpressionAttributeValues={":z": 0, ":n": int(b["remaining"]), ":t": int(now)}, ReturnValues="UPDATED_OLD")
             removed += int((res.get("Attributes") or {}).get("remaining") or 0)
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
@@ -242,16 +242,19 @@ def revoke_plan_credits(user_id: str, *, now: Optional[float] = None) -> int:
     return removed
 
 
-def restore_plan_credits(user_id: str, *, now: Optional[float] = None) -> int:
+def restore_plan_credits(user_id: str, *, now: Optional[float] = None, since: Optional[int] = None) -> int:
     """R279: undo revoke_plan_credits for the buckets that have not ended yet (a refund was reversed, or a dispute was won). Only a bucket that was revoked and is still empty is touched, so it is
-    idempotent. Returns how many credits came back."""
+    idempotent. R450: `since` (the moment that plan ended) leaves alone buckets revoked EARLIER by another cause (a withdrawn or admin-reset plan): the sandbox gave 7 credits back twice.
+    A bucket revoked before `revoked_at` existed has no time and is still restored. Returns how many credits came back."""
     now = time.time() if now is None else now
     back = 0
     for b in _table().query(KeyConditionExpression=Key("user_id").eq(user_id) & Key("sk").begins_with("B#"), ConsistentRead=True)["Items"]:
         if b.get("kind") != "plan" or int(b.get("revoked") or 0) <= 0 or int(b.get("remaining") or 0) != 0 or int(b.get("expires_at") or 0) <= now:
             continue
+        if since is not None and b.get("revoked_at") is not None and int(b["revoked_at"]) < int(since):
+            continue
         try:
-            _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :r REMOVE revoked", ConditionExpression="remaining = :z AND revoked = :r",
+            _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :r REMOVE revoked, revoked_at", ConditionExpression="remaining = :z AND revoked = :r",
                                  ExpressionAttributeValues={":z": 0, ":r": int(b["revoked"])})
             back += int(b["revoked"])
         except ClientError as e:
