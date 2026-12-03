@@ -725,6 +725,9 @@ def _enforce_whiteboard(plan: Dict[str, Any], repairs: List[Dict[str, Any]], san
         if t == "whiteboard":
             prev_kept = False
             continue
+        if t == "clip" and (sc.get("props") or {}).get("user_clip"):   # R458: the person's OWN clip is never turned into a board, whatever the picture budget says (a narrated own clip at the opening, a third one in a minute or two in a row used to become a board, the clip was then missing from the plan and the video failed with ClipDropped). It counts against the budget of real pictures
+            kept_n, kept_s, prev_kept = kept_n + 1, kept_s + beat_seconds(b), True
+            continue
         why = None
         if t in MEDIA and not b.get("silent"):
             s = beat_seconds(b)

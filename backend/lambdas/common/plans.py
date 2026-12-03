@@ -261,6 +261,8 @@ KNOBS: Dict[str, tuple] = {
     "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
     # ---- R428 (docs/SFX_LIBRARY_R428.md): the sound-effects library. OFF on QA and in production until the owner has listened to a sample. Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sfx_library_on true`
     "sfx_library_on": (False, "bool", None, None),               # R428: True: a video gets a few clean library effects (a soft impact or transition at a chapter start; with the Social style also a tick, a shutter, a pin, a marker stroke, typing) at most one per 12 s, never in the first 2 s, never in loud speech, 8 dB under the speech level and ducked 12 dB under narration; Editorial style, reduced motion and "effects off" are silence. Off: the sound of today, byte for byte
+    # ---- R461 (docs/FACT_CHECK_COVERAGE_R461.md): the grounding check on EVERY beat. OFF everywhere: it adds paid model calls (one Haiku call, and at most one Sonnet rewrite, per 14 beats past the first 14) and R358 wants its credit price settled first. Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set grounding_all_beats_on true`.
+    "grounding_all_beats_on": (False, "bool", None, None),       # R461: True: the grounding check covers every beat of the script in batches of 14 (it was: the 14 beats with the most candidates, the rest unchecked)
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

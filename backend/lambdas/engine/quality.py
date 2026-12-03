@@ -165,11 +165,89 @@ def _safe_rewrite(old: str, new: str, flagged: List[Dict[str, str]], corpus: str
     return not LEAK.search(new)
 
 
-def ground_check(plan: Dict[str, Any], texts: Sequence[str], ask_small: Ask, *, request: str = "", brief: str = "", max_beats: int = MAX_BEATS_CHECKED, review_claims: bool = False) -> Dict[str, Any]:
+MAX_BATCHES = 10            # R461, every-beat mode: at most this many batches of `max_beats` (140 beats: a 12-minute video has about 100); what is past it is counted in `unchecked`
+MAX_UNVERIFIED_KEPT = 40    # R461: the record of unverified specifics kept with the plan (the first ones; the counts are always complete)
+SOFTEN_MIN_SHARE = 0.6      # R461: a beat keeps at least this share of its words when a sentence is dropped by code (the same floor a model rewrite has in `_safe_rewrite`)
+
+
+def all_beats_on() -> bool:
+    """R461: is the every-beat mode on for this run? (knob `grounding_all_beats_on`, common/ai_knobs; OFF by default: it adds paid calls, docs/FACT_CHECK_COVERAGE_R461.md)."""
+    try:
+        from common import ai_knobs
+
+        return ai_knobs.on("grounding_all_beats_on")
+    except Exception:   # noqa: BLE001 - a missing switch is a switch that is off
+        return False
+
+
+def batches(items: List[Dict[str, Any]], max_beats: int, all_beats: bool, weight: Callable[[Dict[str, Any]], int]) -> List[List[Dict[str, Any]]]:
+    """The beats to check, grouped per model call. Default (as always): ONE group, the `max_beats` beats with the most candidates, in script order. `all_beats` (R461): every beat, in script
+    order, `max_beats` per group, at most MAX_BATCHES groups (so one call never carries more than it did, and its answer fits the same token cap)."""
+    size = max(1, int(max_beats))
+    if not all_beats:
+        return [sorted(sorted(items, key=lambda x: -weight(x))[:size], key=lambda x: x["i"])] if items else []
+    ordered = sorted(items, key=lambda x: x["i"])
+    return [ordered[k:k + size] for k in range(0, len(ordered), size)][:MAX_BATCHES]
+
+
+def split_sentences(text: str) -> List[str]:
+    return [x for x in re.split(r"(?<=[.!?…])\s+", str(text or "").strip()) if x.strip()]
+
+
+def _carries(sentence: str, cand: Dict[str, str]) -> bool:
+    ns = norm(sentence)
+    if cand["kind"] == "number":
+        return _in_corpus(cand["text"], ns, "number")
+    return bool(norm(cand["text"]).strip()) and norm(cand["text"]) in ns
+
+
+def soften_unverified(narration: str, cands: Sequence[Dict[str, str]], *, keep_first: bool = False) -> Optional[str]:
+    """R461, the deterministic fallback when the model's rewrite of a flagged beat is missing or unusable: the narration WITHOUT the sentences that carry a flagged specific (a number, a name,
+    a quote, a reference to the writer's own notes). None when that cannot be done safely: no sentence carries it, the opening sentence of the video would go (`keep_first`), or fewer than
+    SOFTEN_MIN_SHARE of the words (or fewer than a beat's minimum) would be left. Nothing is ever added or reworded: a sentence stays word for word or goes."""
+    from .plan import MIN_BEAT_WORDS
+
+    sents = split_sentences(narration)
+    located = [c for c in cands if c.get("kind") in ("number", "entity", "quote", "leak")]
+    drop = {k for k, sen in enumerate(sents) if any(_carries(sen, c) for c in located)}
+    if not drop or (keep_first and 0 in drop):
+        return None
+    new = " ".join(sen for k, sen in enumerate(sents) if k not in drop).strip()
+    n_old, n_new = len(str(narration).split()), len(new.split())
+    if n_new < max(MIN_BEAT_WORDS, int(SOFTEN_MIN_SHARE * n_old)):
+        return None
+    if any(_carries(new, c) for c in located) or LEAK.search(new):
+        return None
+    return new
+
+
+def degrade_unrepaired(beats: List[Dict[str, Any]], i: int, narration: str, bad: Sequence[Dict[str, str]], stats: Dict[str, Any]) -> bool:
+    """R461: a flagged beat whose rewrite was not usable. The sentences that carry the unverified specifics are dropped by code when that is safe (`soften_unverified`), and EVERY unverified
+    specific is recorded in `stats["unverified"]` with what happened to it ("sentence_dropped" | "kept"), so nothing unverified ships unseen. -> was the narration changed?"""
+    new = soften_unverified(narration, bad, keep_first=i == 0)
+    gone = [c for c in bad if new is not None and c.get("kind") in ("number", "entity", "quote", "leak")]
+    if new is not None:
+        beats[i]["narration"] = new
+        stats["softened"] = stats.get("softened", 0) + 1
+    for c in bad:
+        action = "sentence_dropped" if c in gone else "kept"
+        if action == "kept":
+            stats["kept_unverified"] = stats.get("kept_unverified", 0) + 1
+        rec = stats.setdefault("unverified", [])
+        if len(rec) < MAX_UNVERIFIED_KEPT:
+            rec.append({"beat": i + 1, "kind": c.get("kind"), "text": str(c.get("text") or "")[:80], "action": action})
+    return new is not None
+
+
+def ground_check(plan: Dict[str, Any], texts: Sequence[str], ask_small: Ask, *, request: str = "", brief: str = "", max_beats: int = MAX_BEATS_CHECKED, review_claims: bool = False,
+                 all_beats: Optional[bool] = None) -> Dict[str, Any]:
     """Checks and repairs `plan["beats"]` narration in place. Returns the counts {beats, candidates, checked, flagged, repaired, unsupported, common, supported, skipped_on_screen,
     calls}. At most ONE model call; never raises (a failure keeps the original narration). `review_claims` (product and marketing videos) also has every beat without a
-    candidate reviewed for product features, policies, prices or results that neither the notes nor the request give: the rules cannot see those, the model can."""
-    stats: Dict[str, Any] = {"beats": 0, "candidates": 0, "checked": 0, "flagged": 0, "repaired": 0, "unsupported": 0, "common": 0, "supported": 0, "skipped_on_screen": 0, "leaks": 0, "calls": 0}
+    candidate reviewed for product features, policies, prices or results that neither the notes nor the request give: the rules cannot see those, the model can.
+    R461: `all_beats` (None = the knob `grounding_all_beats_on`, off by default) checks EVERY beat, one call per `max_beats` beats (`unchecked` counts the beats with candidates that no call
+    saw). A flagged beat whose rewrite is not usable is degraded by code (`degrade_unrepaired`): `softened`, `kept_unverified` and the list `unverified` say what happened."""
+    stats: Dict[str, Any] = {"beats": 0, "candidates": 0, "checked": 0, "flagged": 0, "repaired": 0, "unsupported": 0, "common": 0, "supported": 0, "skipped_on_screen": 0, "leaks": 0, "calls": 0,
+                             "unchecked": 0, "softened": 0, "kept_unverified": 0, "unverified": []}
     try:
         beats = plan.get("beats") or []
         stats["beats"] = len(beats)
@@ -198,39 +276,44 @@ def ground_check(plan: Dict[str, Any], texts: Sequence[str], ask_small: Ask, *, 
         stats["candidates"] = sum(len(x["cands"]) for x in items)
         if not items:
             return stats
-        items.sort(key=lambda x: -len(x["cands"]))
-        items = sorted(items[:max_beats], key=lambda x: x["i"])
-        stats["checked"] = len(items)
-        lines = []
-        for x in items:
-            real = [c for c in x["cands"] if c["kind"] != "leak"]
-            lines.append(f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + ("; ".join(f"{k + 1}) [{c['kind']}] {c['text']}" for k, c in enumerate(real)) or "(none: only remove the reference to the notes)")
-                         + ("\nAlso remove this reference to the writer's own notes: " + next(c["text"] for c in x["cands"] if c["kind"] == "leak") if len(real) != len(x["cands"]) else ""))
-        user = (f"REQUEST: {request[:1500]}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{relevant_notes(texts, [x['narration'] for x in items]) or '(none)'}\n\n"
-                + "BEATS TO CHECK:\n\n" + "\n\n".join(lines) + "\n\nReturn the JSON now.")
-        stats["calls"] = 1
-        d = _json_obj(ask_small(SYSTEM, user, 4500))   # 14 rewritten beats took 2,380 tokens: a cap of 2,400 cut the answer off in the audit and the whole check came back empty
-        by_beat = {int(r["beat"]): r for r in (d.get("beats") or []) if isinstance(r, dict) and str(r.get("beat", "")).lstrip("-").isdigit()}
-        for x in items:
-            r = by_beat.get(x["i"] + 1)
-            if not r:
-                continue
-            real = [c for c in x["cands"] if c["kind"] != "leak"]
-            verdicts = [str(v).lower() for v in (r.get("verdicts") or [])][:len(real)]
-            for v in verdicts:
-                if v in ("notes", "common", "unsupported"):
-                    stats[{"notes": "supported"}.get(v, v)] += 1
-            bad = [c for c, v in zip(real, verdicts) if v == "unsupported"]
-            has_leak = len(real) != len(x["cands"])
-            if bad or has_leak:
-                stats["flagged"] += 1
-                new = r.get("text")
-                if _safe_rewrite(x["narration"], new, bad + ([c for c in x["cands"] if c["kind"] == "leak"] if has_leak else []), corpus, entities):
-                    beats[x["i"]]["narration"] = new.strip()
-                    stats["repaired"] += 1
+        groups = batches(items, max_beats, all_beats_on() if all_beats is None else bool(all_beats), lambda x: len(x["cands"]))
+        stats["checked"] = sum(len(g) for g in groups)
+        stats["unchecked"] = len(items) - stats["checked"]
+        for group in groups:   # one group unless the every-beat mode is on (R461)
+            lines = []
+            for x in group:
+                real = [c for c in x["cands"] if c["kind"] != "leak"]
+                lines.append(f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + ("; ".join(f"{k + 1}) [{c['kind']}] {c['text']}" for k, c in enumerate(real)) or "(none: only remove the reference to the notes)")
+                             + ("\nAlso remove this reference to the writer's own notes: " + next(c["text"] for c in x["cands"] if c["kind"] == "leak") if len(real) != len(x["cands"]) else ""))
+            user = (f"REQUEST: {request[:1500]}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{relevant_notes(texts, [x['narration'] for x in group]) or '(none)'}\n\n"
+                    + "BEATS TO CHECK:\n\n" + "\n\n".join(lines) + "\n\nReturn the JSON now.")
+            stats["calls"] += 1
+            d = _json_obj(ask_small(SYSTEM, user, 4500))   # 14 rewritten beats took 2,380 tokens: a cap of 2,400 cut the answer off in the audit and the whole check came back empty
+            by_beat = {int(r["beat"]): r for r in (d.get("beats") or []) if isinstance(r, dict) and str(r.get("beat", "")).lstrip("-").isdigit()}
+            for x in group:
+                r = by_beat.get(x["i"] + 1)
+                if not r:
+                    continue
+                real = [c for c in x["cands"] if c["kind"] != "leak"]
+                verdicts = [str(v).lower() for v in (r.get("verdicts") or [])][:len(real)]
+                for v in verdicts:
+                    if v in ("notes", "common", "unsupported"):
+                        stats[{"notes": "supported"}.get(v, v)] += 1
+                bad = [c for c, v in zip(real, verdicts) if v == "unsupported"]
+                has_leak = len(real) != len(x["cands"])
+                if bad or has_leak:
+                    stats["flagged"] += 1
+                    new = r.get("text")
+                    gone = bad + ([c for c in x["cands"] if c["kind"] == "leak"] if has_leak else [])
+                    if _safe_rewrite(x["narration"], new, gone, corpus, entities):
+                        beats[x["i"]]["narration"] = new.strip()
+                        stats["repaired"] += 1
+                    else:   # R461: no usable rewrite: the sentence goes by code when that is safe, and what stays unverified is recorded
+                        degrade_unrepaired(beats, x["i"], x["narration"], gone, stats)
     except Exception:   # a check is an improvement, never a requirement: the original script stands
         logging.exception("grounding check failed")
-    logging.warning("GROUNDING flagged=%s repaired=%s candidates=%s checked=%s", stats["flagged"], stats["repaired"], stats["candidates"], stats["checked"])
+    logging.warning("GROUNDING flagged=%s repaired=%s candidates=%s checked=%s unchecked=%s softened=%s kept_unverified=%s", stats["flagged"], stats["repaired"], stats["candidates"], stats["checked"],
+                    stats["unchecked"], stats["softened"], stats["kept_unverified"])
     return stats
 
 
