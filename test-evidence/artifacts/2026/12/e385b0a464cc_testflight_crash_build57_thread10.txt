@@ -1,0 +1,268 @@
+Incident Identifier: 31357636-9298-4462-90ED-149421890A69
+Distributor ID:      com.apple.TestFlight
+Hardware Model:      iPhone14,2
+Process:             VideoMK [1700]
+Path:                /private/var/containers/Bundle/Application/EE0743F3-7D51-44A8-9EF7-90DE7AB4ACC1/VideoMK.app/VideoMK
+Identifier:          com.videomk.app
+Version:             1.0 (57)
+AppStoreTools:       27B52
+AppVariant:          1:iPhone14,2:26
+Beta:                YES
+Code Type:           ARM-64 (Native)
+Role:                Foreground
+Parent Process:      launchd [1]
+Coalition:           com.videomk.app [945]
+
+Date/Time:           2026-11-30 20:42:39.2243 +0000
+Launch Time:         2026-11-30 20:41:27.7783 +0000
+OS Version:          iPhone OS 26.7.3 (23H131)
+Release Type:        User
+Baseband Version:    5.51.03
+Report Version:      104
+
+Exception Type:  EXC_BREAKPOINT (SIGTRAP)
+Exception Codes: 0x0000000000000001, 0x00000001c2e14f1c
+Termination Reason: SIGNAL 5 Trace/BPT trap: 5
+Terminating Process: exc handler [1700]
+
+Triggered by Thread:  10
+
+
+Thread 0 name:
+Thread 0:
+0   AttributeGraph                	0x00000001bba7572c AG::Graph::propagate_dirty(AG::AttributeID) + 360 (:-1)
+1   SwiftUICore                   	0x00000001926ea784 closure #1 in InvalidatingGraphMutation.apply() + 4 (:-1)
+2   SwiftUICore                   	0x00000001926ea784 specialized Optional.map<A, B>(_:) + 4 (:-1)
+3   SwiftUICore                   	0x00000001926ea784 InvalidatingGraphMutation.apply() + 32 (:-1)
+4   SwiftUICore                   	0x00000001926ea784 ObservationGraphMutation.apply() + 928 (:-1)
+5   SwiftUICore                   	0x0000000192eaa23c implicit closure #2 in implicit closure #1 in GraphHost.flushTransactions() + 352
+6   SwiftUICore                   	0x0000000192644f78 specialized GraphHost.runTransaction(_:do:id:) + 168
+7   SwiftUICore                   	0x00000001925dd79c specialized GraphHost.runTransaction(_:do:id:) + 28 (:-1)
+8   SwiftUICore                   	0x00000001925dd79c implicit closure #1 in GraphHost.flushTransactions() + 28 (:-1)
+9   SwiftUICore                   	0x00000001925dd79c GraphHost.flushTransactions() + 180
+10  SwiftUI                       	0x0000000191369274 <deduplicated_symbol> + 24 (:-1)
+11  SwiftUICore                   	0x00000001925d8188 closure #1 in ViewGraphRootValueUpdater.updateGraph<A>(body:) + 8 (:-1)
+12  SwiftUICore                   	0x00000001925d8188 partial apply for closure #1 in ViewGraphRootValueUpdater.updateGraph<A>(body:) + 28 (:-1)
+13  SwiftUICore                   	0x00000001925da934 closure #1 in ViewGraphRootValueUpdater._updateViewGraph<A>(body:) + 36 (:-1)
+14  SwiftUICore                   	0x00000001925da934 specialized static AGGraphRef.withoutUpdate<A>(_:) + 44 (:-1)
+15  SwiftUICore                   	0x00000001925da934 ViewGraphRootValueUpdater._updateViewGraph<A>(body:) + 232 (:-1)
+16  SwiftUICore                   	0x00000001925d80e0 ViewGraphRootValueUpdater.updateGraph<A>(body:) + 180 (:-1)
+17  SwiftUI                       	0x0000000191369240 closure #1 in closure #1 in closure #1 in _UIHostingView.beginTransaction() + 172 (:-1)
+18  SwiftUI                       	0x000000019136918c partial apply for closure #1 in closure #1 in closure #1 in _UIHostingView.beginTransaction() + 24 (:-1)
+19  SwiftUICore                   	0x00000001925d0934 closure #1 in static Update.ensure<A>(_:) + 56 (:-1)
+20  SwiftUICore                   	0x00000001925d0b70 specialized static Update.locked<A>(_:) + 56 (:-1)
+21  SwiftUICore                   	0x00000001925d0b70 static Update.ensure<A>(_:) + 100 (:-1)
+22  SwiftUI                       	0x0000000191369164 closure #1 in closure #1 in _UIHostingView.beginTransaction() + 52 (:-1)
+23  SwiftUI                       	0x0000000191369164 partial apply for closure #1 in closure #1 in _UIHostingView.beginTransaction() + 80 (:-1)
+24  SwiftUICore                   	0x00000001926ed044 <deduplicated_symbol> + 28 (:-1)
+25  SwiftUICore                   	0x00000001925c2b40 thunk for @escaping @callee_guaranteed () -> (@out ()) + 8 (:-1)
+26  SwiftUICore                   	0x00000001925c2b40 closure #1 in static NSRunLoop.flushObservers() + 32
+27  SwiftUICore                   	0x00000001925c2b40 specialized static Update.dispatchImmediately<A>(reason:_:) + 232
+28  SwiftUICore                   	0x00000001925c2b40 specialized static NSRunLoop.flushObservers() + 396
+29  SwiftUICore                   	0x00000001925c2b40 0x1925c0000 + 11072 (:-1)
+30  SwiftUICore                   	0x00000001925c2b40 0x1925c0000 + 11072 (:-1)
+31  SwiftUICore                   	0x00000001925c2b40 0x1925c0000 + 11072 (:-1)
+32  SwiftUICore                   	0x00000001925c298c static NSRunLoop.flushObservers() + 4 (:-1)
+33  SwiftUICore                   	0x00000001925c298c closure #1 in closure #1 in static NSRunLoop.addObserver(_:) + 4 (:-1)
+34  SwiftUICore                   	0x00000001925c298c specialized autoreleasepool<A, B>(invoking:) + 12 (:-1)
+35  SwiftUICore                   	0x00000001925c298c closure #1 in static NSRunLoop.addObserver(_:) + 12 (:-1)
+36  SwiftUICore                   	0x00000001925c298c @objc closure #1 in static NSRunLoop.addObserver(_:) + 28
+37  CoreFoundation                	0x00000001882df914 __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__ + 36 (:-1)
+38  CoreFoundation                	0x00000001882bad70 __CFRunLoopDoObservers + 648 (:-1)
+39  CoreFoundation                	0x0000000188285208 __CFRunLoopRun + 924 (:-1)
+40  CoreFoundation                	0x000000018828454c _CFRunLoopRunSpecificWithOptions + 532 (:-1)
+41  GraphicsServices              	0x000000022e2ad498 GSEventRunModal + 120 (:-1)
+42  UIKitCore                     	0x000000018dfbd670 -[UIApplication _run] + 796 (:-1)
+43  UIKitCore                     	0x000000018df28158 UIApplicationMain + 332 (:-1)
+44  SwiftUI                       	0x0000000191316570 closure #1 in KitRendererCommon(_:) + 168 (:-1)
+45  SwiftUI                       	0x00000001913130f4 specialized UnsafeMutablePointer<>.withMemoryRebound<A, B, C>(to:capacity:_:) + 12 (:-1)
+46  SwiftUI                       	0x00000001913130f4 KitRendererCommon(_:) + 16 (:-1)
+47  SwiftUI                       	0x00000001913130f4 runApp<A>(_:) + 112 (:-1)
+48  SwiftUI                       	0x0000000191312c48 static App.main() + 172 (:-1)
+49  VideoMK                       	0x0000000104e8fb28 static VideoMKApp.$main() + 52 (VideoMKApp.swift:0)
+50  VideoMK                       	0x0000000104e8fb28 main + 64
+51  dyld                          	0x0000000184e8dc1c start + 6928 (:-1)
+
+Thread 1 name:
+Thread 1:
+0   libsystem_kernel.dylib        	0x0000000237921cd4 mach_msg2_trap + 8 (:-1)
+1   libsystem_kernel.dylib        	0x000000023792530c mach_msg2_internal + 76 (:-1)
+2   libsystem_kernel.dylib        	0x000000023792522c mach_msg2 + 4 (:-1)
+3   libsystem_kernel.dylib        	0x000000023792522c mach_msg_overwrite + 424 (:-1)
+4   libsystem_kernel.dylib        	0x0000000237925078 mach_msg + 24 (:-1)
+5   CoreFoundation                	0x00000001882bb3b4 __CFRunLoopServiceMachPort + 160 (:-1)
+6   CoreFoundation                	0x0000000188285310 __CFRunLoopRun + 1188 (:-1)
+7   CoreFoundation                	0x000000018828454c _CFRunLoopRunSpecificWithOptions + 532 (:-1)
+8   Foundation                    	0x00000001854eece0 -[NSRunLoop(NSRunLoop) runMode:beforeDate:] + 212 (:-1)
+9   Foundation                    	0x00000001854eebc8 -[NSRunLoop(NSRunLoop) runUntilDate:] + 64 (:-1)
+10  UIKitCore                     	0x000000018df82eac -[UIEventFetcher threadMain] + 420 (:-1)
+11  Foundation                    	0x0000000185572934 __NSThread__start__ + 732 (:-1)
+12  libsystem_pthread.dylib       	0x00000001e7c66438 _pthread_start + 136 (:-1)
+13  libsystem_pthread.dylib       	0x00000001e7c628cc thread_start + 8 (:-1)
+
+Thread 2 name:
+Thread 2:
+0   libsystem_kernel.dylib        	0x0000000237921c50 semaphore_wait_trap + 8 (:-1)
+1   libdispatch.dylib             	0x00000001c2de1410 _dispatch_sema4_wait + 28 (:-1)
+2   libdispatch.dylib             	0x00000001c2de1aa0 _dispatch_semaphore_wait_slow + 132 (:-1)
+3   Foundation                    	0x000000018567e0c4 -[NSFileCoordinator(NSPrivate) _blockOnAccessClaim:withAccessArbiter:] + 364 (:-1)
+4   Foundation                    	0x000000018567b058 -[NSFileCoordinator(NSPrivate) _coordinateReadingItemAtURL:options:error:byAccessor:] + 728 (:-1)
+5   Foundation                    	0x000000018567ad58 -[NSFileCoordinator coordinateReadingItemAtURL:options:error:byAccessor:] + 112 (:-1)
+6   CoreTransferable              	0x0000000217cb6670 closure #3 in static NSItemProvider.LoadingRequest.perform<A>(for:currency:provider:contentType:importing:completionHandler:) + 1108 (:-1)
+7   CoreTransferable              	0x0000000217cb7bd4 thunk for @escaping @callee_guaranteed @Sendable (@in_guaranteed URL?, @guaranteed Error?) -> () + 268 (:-1)
+8   PhotosUI                      	0x00000001da0ce0fc -[PUPhotosFileProviderItemProvider _completeProgressWithUUID:success:completionHandler:] + 424 (:-1)
+9   PhotosUI                      	0x00000001da0cf0f4 __94-[PUPhotosFileProviderItemProvider loadFileRepresentationForTypeIdentifier:completionHandler:]_block_invoke_2 + 180 (:-1)
+10  Foundation                    	0x0000000185ef8cf0 __76-[NSItemProvider loadFileRepresentationForTypeIdentifier:completionHandler:]_block_invoke.68 + 172 (:-1)
+11  libdispatch.dylib             	0x00000001c2ddf9a8 _dispatch_call_block_and_release + 32 (:-1)
+12  libdispatch.dylib             	0x00000001c2df91e4 _dispatch_client_callout + 16 (:-1)
+13  libdispatch.dylib             	0x00000001c2de7fb0 _dispatch_continuation_invoke_inline + 136 (:-1)
+14  libdispatch.dylib             	0x00000001c2de7fb0 _dispatch_continuation_pop_inline + 136 (:-1)
+15  libdispatch.dylib             	0x00000001c2de7fb0 _dispatch_lane_drain + 700 (:-1)
+16  libdispatch.dylib             	0x00000001c2de7fb0 _dispatch_lane_serial_drain + 740 (:-1)
+17  libdispatch.dylib             	0x00000001c2de8aac _dispatch_lane_invoke2 + 56 (:-1)
+18  libdispatch.dylib             	0x00000001c2de8aac _dispatch_queue_class_invoke + 344 (:-1)
+19  libdispatch.dylib             	0x00000001c2de8aac _dispatch_lane_invoke + 392 (:-1)
+20  libdispatch.dylib             	0x00000001c2df2dac _dispatch_root_queue_drain_deferred_wlh + 284 (:-1)
+21  libdispatch.dylib             	0x00000001c2df26ac _dispatch_wlh_worker_thread + 520 (:-1)
+22  libdispatch.dylib             	0x00000001c2df26ac _dispatch_workloop_worker_thread + 720 (:-1)
+23  libsystem_pthread.dylib       	0x00000001e7c633b0 _pthread_wqthread + 292 (:-1)
+24  libsystem_pthread.dylib       	0x00000001e7c628c0 start_wqthread + 8 (:-1)
+
+Thread 3 name:
+Thread 3:
+0   libsystem_kernel.dylib        	0x0000000237921c50 semaphore_wait_trap + 8 (:-1)
+1   caulk                         	0x00000002a2e3fecc caulk::mach::semaphore::wait_or_error() + 8 (:-1)
+2   caulk                         	0x00000002a2e3fecc caulk::semaphore::timed_wait(double) + 224 (:-1)
+3   caulk                         	0x00000002a2e3ff18 caulk::semaphore::wait() + 12 (:-1)
+4   caulk                         	0x00000002a2e3ff18 caulk::concurrent::details::worker_thread::run() + 32 (:-1)
+5   caulk                         	0x00000002a2e44298 std::__1::__invoke_result_impl<void, void (caulk::concurrent::details::worker_thread::*&)(), caulk::concurrent::details::worker_thread*&>::type std::__1::__invoke[abi:nqe210106]<void (caulk::concur... + 72 (:-1)
+6   caulk                         	0x00000002a2e44298 decltype(auto) std::__1::__apply_tuple_impl[abi:nqe210106]<void (caulk::concurrent::details::worker_thread::*&)(), std::__1::tuple<caulk::concurrent::details::worker_thread*>&, 0ul>(void (caulk::co... + 72 (:-1)
+7   caulk                         	0x00000002a2e44298 decltype(auto) std::__1::apply[abi:nqe210106]<void (caulk::concurrent::details::worker_thread::*&)(), std::__1::tuple<caulk::concurrent::details::worker_thread*>&>(void (caulk::concurrent::details:... + 72 (:-1)
+8   caulk                         	0x00000002a2e44298 void* caulk::thread_proxy<std::__1::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::__1::tuple<caulk::concurrent::details::worker_thread*>>>(void*) + 96 (:-1)
+9   libsystem_pthread.dylib       	0x00000001e7c66438 _pthread_start + 136 (:-1)
+10  libsystem_pthread.dylib       	0x00000001e7c628cc thread_start + 8 (:-1)
+
+Thread 4 name:
+Thread 4:
+0   libsystem_kernel.dylib        	0x0000000237921c50 semaphore_wait_trap + 8 (:-1)
+1   caulk                         	0x00000002a2e3fecc caulk::mach::semaphore::wait_or_error() + 8 (:-1)
+2   caulk                         	0x00000002a2e3fecc caulk::semaphore::timed_wait(double) + 224 (:-1)
+3   caulk                         	0x00000002a2e3ff18 caulk::semaphore::wait() + 12 (:-1)
+4   caulk                         	0x00000002a2e3ff18 caulk::concurrent::details::worker_thread::run() + 32 (:-1)
+5   caulk                         	0x00000002a2e44298 std::__1::__invoke_result_impl<void, void (caulk::concurrent::details::worker_thread::*&)(), caulk::concurrent::details::worker_thread*&>::type std::__1::__invoke[abi:nqe210106]<void (caulk::concur... + 72 (:-1)
+6   caulk                         	0x00000002a2e44298 decltype(auto) std::__1::__apply_tuple_impl[abi:nqe210106]<void (caulk::concurrent::details::worker_thread::*&)(), std::__1::tuple<caulk::concurrent::details::worker_thread*>&, 0ul>(void (caulk::co... + 72 (:-1)
+7   caulk                         	0x00000002a2e44298 decltype(auto) std::__1::apply[abi:nqe210106]<void (caulk::concurrent::details::worker_thread::*&)(), std::__1::tuple<caulk::concurrent::details::worker_thread*>&>(void (caulk::concurrent::details:... + 72 (:-1)
+8   caulk                         	0x00000002a2e44298 void* caulk::thread_proxy<std::__1::tuple<caulk::thread::attributes, void (caulk::concurrent::details::worker_thread::*)(), std::__1::tuple<caulk::concurrent::details::worker_thread*>>>(void*) + 96 (:-1)
+9   libsystem_pthread.dylib       	0x00000001e7c66438 _pthread_start + 136 (:-1)
+10  libsystem_pthread.dylib       	0x00000001e7c628cc thread_start + 8 (:-1)
+
+Thread 5 name:
+Thread 5:
+0   libsystem_kernel.dylib        	0x0000000237921c50 semaphore_wait_trap + 8 (:-1)
+1   libdispatch.dylib             	0x00000001c2de1410 _dispatch_sema4_wait + 28 (:-1)
+2   libdispatch.dylib             	0x00000001c2de1aa0 _dispatch_semaphore_wait_slow + 132 (:-1)
+3   UIKitCore                     	0x000000018e2761f8 0x18de9c000 + 4039160
+4   UIKitCore                     	0x000000018e2761b0 closure #2 in InProcessAnimationManager.startAdvancing(_:) + 308 (:-1)
+5   UIKitCore                     	0x000000018dedc5c4 <deduplicated_symbol> + 36 (:-1)
+6   Foundation                    	0x0000000185572934 __NSThread__start__ + 732 (:-1)
+7   libsystem_pthread.dylib       	0x00000001e7c66438 _pthread_start + 136 (:-1)
+8   libsystem_pthread.dylib       	0x00000001e7c628cc thread_start + 8 (:-1)
+
+Thread 6 name:
+Thread 6:
+0   libsystem_kernel.dylib        	0x0000000237921cd4 mach_msg2_trap + 8 (:-1)
+1   libsystem_kernel.dylib        	0x000000023792530c mach_msg2_internal + 76 (:-1)
+2   libsystem_kernel.dylib        	0x000000023792522c mach_msg2 + 4 (:-1)
+3   libsystem_kernel.dylib        	0x000000023792522c mach_msg_overwrite + 424 (:-1)
+4   libsystem_kernel.dylib        	0x0000000237925078 mach_msg + 24 (:-1)
+5   CoreFoundation                	0x00000001882bb3b4 __CFRunLoopServiceMachPort + 160 (:-1)
+6   CoreFoundation                	0x0000000188285310 __CFRunLoopRun + 1188 (:-1)
+7   CoreFoundation                	0x000000018828454c _CFRunLoopRunSpecificWithOptions + 532 (:-1)
+8   CFNetwork                     	0x000000019d79fb54 -[__CFN_CoreSchedulingSetRunnable runForever] + 24 (:-1)
+9   CFNetwork                     	0x000000019d79fb54 +[__CFN_CoreSchedulingSetRunnable _run:] + 416 (:-1)
+10  Foundation                    	0x0000000185572934 __NSThread__start__ + 732 (:-1)
+11  libsystem_pthread.dylib       	0x00000001e7c66438 _pthread_start + 136 (:-1)
+12  libsystem_pthread.dylib       	0x00000001e7c628cc thread_start + 8 (:-1)
+
+Thread 7:
+
+Thread 8:
+
+Thread 9:
+
+Thread 10 name:
+Thread 10 Crashed:
+0   libdispatch.dylib             	0x00000001c2e14f1c _dispatch_assert_queue_fail + 120 (:-1)
+1   libdispatch.dylib             	0x00000001c2e15988 dispatch_assert_queue$V2.cold.1 + 116 (:-1)
+2   libdispatch.dylib             	0x00000001c2de3094 _dispatch_thread_getspecific_pair + 4 (:-1)
+3   libdispatch.dylib             	0x00000001c2de3094 _dispatch_thread_frame_iterate_start + 4 (:-1)
+4   libdispatch.dylib             	0x00000001c2de3094 _dispatch_thread_frame_find_queue + 4 (:-1)
+5   libdispatch.dylib             	0x00000001c2de3094 dispatch_assert_queue + 108 (:-1)
+6   libswift_Concurrency.dylib    	0x000000018637fdfc _swift_task_checkIsolatedSwift + 48 (:-1)
+7   libswift_Concurrency.dylib    	0x0000000186377fc4 swift_task_isCurrentExecutorWithFlagsImpl(swift::SerialExecutorRef, swift::swift_task_is_current_executor_flag) + 356 (:-1)
+8   VideoMK                       	0x000000010505d0ac closure #1 in PhotoUploadQueue.publish() + 68 (/<compiler-generated>:0)
+9   VideoMK                       	0x000000010505d0ac specialized _ArrayProtocol.filter(_:) + 68 (PhotoUploadQueue.swift:241)
+10  VideoMK                       	0x000000010505d0ac PhotoUploadQueue.publish() + 268
+11  VideoMK                       	0x000000010505cf30 PhotoUploadQueue.add(_:) + 456 (PhotoUploadQueue.swift:170)
+12  VideoMK                       	0x0000000104dc3b78 PhotoAttachments.append(_:) + 916 (PhotoAttachments.swift:102)
+13  VideoMK                       	0x0000000104dc425c closure #1 in PhotoAttachments.drain() + 560 (PhotoAttachments.swift:150)
+14  VideoMK                       	0x0000000105066a88 closure #1 in boundedMap<A, B>(_:concurrency:onEach:isolation:_:) + 376 (Photos.swift:59)
+15  VideoMK                       	0x0000000104b1ec9d <deduplicated_symbol> + 1
+16  libswift_Concurrency.dylib    	0x0000000186394135 withTaskGroup<A, B>(of:returning:isolation:body:) + 1 (:-1)
+17  VideoMK                       	0x000000010506fb01 withTaskGroup<A, B>(of:returning:isolation:body:) + 1
+18  VideoMK                       	0x00000001050647a5 boundedMap<A, B>(_:concurrency:onEach:isolation:_:) + 1 (Photos.swift:50)
+19  VideoMK                       	0x0000000104dc2e8d PhotoAttachments.drain() + 1 (PhotoAttachments.swift:148)
+20  VideoMK                       	0x0000000104b2a3f9 <deduplicated_symbol> + 1
+21  VideoMK                       	0x0000000104b1cd31 <deduplicated_symbol> + 1
+22  VideoMK                       	0x0000000104d72e05 <deduplicated_symbol> + 1
+23  VideoMK                       	0x0000000104b1ec9d <deduplicated_symbol> + 1
+24  libswift_Concurrency.dylib    	0x0000000186376385 completeTaskWithClosure(swift::AsyncContext*, swift::SwiftError*) + 1 (:-1)
+
+Thread 11:
+
+Thread 12:
+
+Thread 13 name:
+Thread 13:
+0   libsystem_kernel.dylib        	0x0000000237921c68 semaphore_timedwait_trap + 8 (:-1)
+1   libdispatch.dylib             	0x00000001c2e147d8 _dispatch_sema4_timedwait + 64 (:-1)
+2   libdispatch.dylib             	0x00000001c2de1a68 _dispatch_semaphore_wait_slow + 76 (:-1)
+3   libdispatch.dylib             	0x00000001c2df16fc _dispatch_worker_thread + 324 (:-1)
+4   libsystem_pthread.dylib       	0x00000001e7c66438 _pthread_start + 136 (:-1)
+5   libsystem_pthread.dylib       	0x00000001e7c628cc thread_start + 8 (:-1)
+
+
+Thread 10 crashed with ARM Thread State (64-bit):
+    x0: 0x0000100000000000   x1: 0xffffffffb0000000   x2: 0x0000000000000060   x3: 0xfffff0007fc00000
+    x4: 0x0000000122c20300   x5: 0x0000000000000000   x6: 0x0068637461707369   x7: 0x0000000122c20280
+    x8: 0x00000001f0405000   x9: 0x00000000ffbc87d7  x10: 0x0000000000000000  x11: 0x0000000000000000
+   x12: 0x005552aa00437828  x13: 0x005541e400437020  x14: 0x0000000000037800  x15: 0x0000000105a40000
+   x16: 0x952d000122c20280  x17: 0x00000005541e4020  x18: 0x0000000000000000  x19: 0x0000000122c20700
+   x20: 0x000000010a4a4d60  x21: 0xf000000000000024  x22: 0x000000011ffc0c30  x23: 0x000000011ff11bc0
+   x24: 0x0000000000000000  x25: 0x000000011ffc0c50  x26: 0x00000001f1aa7468  x27: 0x000000011f9e9040
+   x28: 0xf000000000000024   fp: 0x000000016ba0a830   lr: 0x00000001c2e14f14
+    sp: 0x000000016ba0a7f0   pc: 0x00000001c2e14f1c     cpsr: 0x1000
+   esr: 0xf2000001 (Breakpoint) brk 1
+
+
+Binary Images:
+        0x104b0c000 -         0x105287fff VideoMK arm64  <b0c3427415033cd08ebc7608d1f4ca0d> /private/var/containers/Bundle/Application/EE0743F3-7D51-44A8-9EF7-90DE7AB4ACC1/VideoMK.app/VideoMK
+        0x105590000 -         0x10559bfff libobjc-trampolines.dylib arm64e  <d5588a34cad33b40a027219ef49504f0> /private/preboot/Cryptexes/OS/usr/lib/libobjc-trampolines.dylib
+        0x184e89000 -         0x184f2e487 dyld arm64e  <41e63afe94213250bf18709f3183857f> /usr/lib/dyld
+        0x1854e4000 -         0x18637053f Foundation arm64e  <4bfe166e16e8329294012b4283969e70> /System/Library/Frameworks/Foundation.framework/Foundation
+        0x186371000 -         0x1863fb925 libswift_Concurrency.dylib arm64e  <37e3355a76d93abfabf25b7982713ab9> /usr/lib/swift/libswift_Concurrency.dylib
+        0x188256000 -         0x1887f2d9f CoreFoundation arm64e  <1a152cfb0549340fab0b1f22e31f1110> /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+        0x18de9c000 -         0x1903df63f UIKitCore arm64e  <d7ca8cd0a6fc3a2497f326394ecf0109> /System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore
+        0x1912e6000 -         0x19257199f SwiftUI arm64e  <fa32f70e89cc3852a22e65828955340e> /System/Library/Frameworks/SwiftUI.framework/SwiftUI
+        0x1925c0000 -         0x1934bc7bf SwiftUICore arm64e  <b1d4caca01cb36a78b3bd7e6dabaab6f> /System/Library/Frameworks/SwiftUICore.framework/SwiftUICore
+        0x19d70e000 -         0x19dabe77f CFNetwork arm64e  <6144ca74e33037a5bfd1fea8f5ce6d62> /System/Library/Frameworks/CFNetwork.framework/CFNetwork
+        0x1bba71000 -         0x1bbab619f AttributeGraph arm64e  <00d1d05cc1683a17a379f67deb46782f> /System/Library/PrivateFrameworks/AttributeGraph.framework/AttributeGraph
+        0x1c2dde000 -         0x1c2e245ff libdispatch.dylib arm64e  <861934c2440c3eb4a83501bae3a4745b> /usr/lib/system/libdispatch.dylib
+        0x1da0b3000 -         0x1da0fdc9f PhotosUI arm64e  <7f408075ec3438a18381efef29c9d486> /System/Library/Frameworks/PhotosUI.framework/PhotosUI
+        0x1e7c62000 -         0x1e7c6e4ef libsystem_pthread.dylib arm64e  <54b4f6efcbc53d6190e67aa5a26830a3> /usr/lib/system/libsystem_pthread.dylib
+        0x217c83000 -         0x217ccbbdf CoreTransferable arm64e  <84b21a9443103add87b18953624640ab> /System/Library/Frameworks/CoreTransferable.framework/CoreTransferable
+        0x22e2ac000 -         0x22e2b47bf GraphicsServices arm64e  <b7980734c09135a9bb36726db5fee0ba> /System/Library/PrivateFrameworks/GraphicsServices.framework/GraphicsServices
+        0x237921000 -         0x23795cb2f libsystem_kernel.dylib arm64e  <874d234379d73445878dea09aed2acde> /usr/lib/system/libsystem_kernel.dylib
+        0x2a2e3c000 -         0x2a2e6539f caulk arm64e  <30007d33e2a331958772fdde597dcf76> /System/Library/PrivateFrameworks/caulk.framework/caulk
+
+EOF
