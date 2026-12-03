@@ -5,6 +5,7 @@ Escribe o di tu idea, añade tus propias fotos y videos si quieres, y VideoMK es
 QUÉ PUEDES HACER
 - Crear un video narrado a partir de una descripción corta.
 - Usar tus propias fotos y videos. Añádelos desde tu fototeca, o guárdalos en la pestaña Biblioteca para buscarlos describiendo lo que necesitas.
+- Empezar desde una plantilla: un conjunto de opciones ya preparado para un video explicativo, promocional, consejos rápidos y más. Tú escribes solo el contenido y puedes cambiar lo que quieras.
 - Elegir un estilo: Auto, Real (fotos y grabaciones), Pizarra (dibujado a mano) o Animado (personajes que lo explican).
 - Elegir el formato: horizontal, vertical, cuadrado o retrato.
 - Elegir la duración.
@@ -12,6 +13,7 @@ QUÉ PUEDES HACER
 - Editar el video cuando ya está hecho: cambiar las palabras y las escenas.
 - Guardar el video en la galería o compartir el archivo.
 - Dictar tu idea en lugar de escribirla.
+- Videos hechos con tu propia grabación: Mejorar mi voz da un sonido más limpio, parejo y de nivel profesional, y Suavizar piel (Experimental) suaviza con discreción la textura de la piel, con aspecto natural. Ambos están desactivados hasta que los actives.
 
 HECHO CON IA, Y TÚ MANDAS
 VideoMK usa IA. Para crear un video, la app envía lo que escribes o dices, tus fotos, y las imágenes y el sonido de tus videos a servicios de IA: Amazon Web Services, OpenAI y Tavily. Escriben y narran el video, entienden tu contenido y revisan que sea seguro. La app te pide permiso antes de enviar nada, y puedes retirarlo cuando quieras en Ajustes. No usamos tu contenido para entrenar modelos de IA.
@@ -21,7 +23,7 @@ Los videos son privados para tu cuenta. Cada video terminado lleva la etiqueta H
 Puedes borrar tu cuenta y todos tus datos dentro de la app: Ajustes, Eliminar cuenta.
 
 CONVIENE SABER
-- Animado está marcado como Experimental. Los resultados pueden variar de un video a otro.
+- Animado y Suavizar piel están marcados como Experimentales. Los resultados pueden variar de un video a otro.
 - La IA puede equivocarse. Comprueba los datos antes de publicar un video.
 - Las cuentas nuevas reciben créditos gratis para probar VideoMK. Los videos gratuitos llevan una pequeña marca de VideoMK.
 - Las imágenes y los clips de bibliotecas gratuitas se acreditan en los detalles del video.

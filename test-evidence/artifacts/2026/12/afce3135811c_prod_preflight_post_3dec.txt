@@ -1,0 +1,43 @@
+PASS  account      credentials belong to the stage's account                      stage prod expects 552357225438
+PASS  stacks       videomk-prod                                                   UPDATE_COMPLETE
+PASS  stacks       videomk-prod-vidup                                             UPDATE_COMPLETE
+PASS  stacks       videomk-prod-share                                             UPDATE_COMPLETE
+PASS  stacks       videomk-prod-lv                                                UPDATE_COMPLETE
+PASS  stacks       videomk-prod-lvd                                               UPDATE_COMPLETE
+PASS  stacks       videomk-prod-wb-tracer                                         CREATE_COMPLETE
+PASS  stacks       videomk-prod-clips-obs                                         CREATE_COMPLETE
+PASS  stacks       videomk-admin-prod                                             UPDATE_COMPLETE
+PASS  stacks       videomk-prod-guard                                             CREATE_COMPLETE
+PASS  flags        launcher ALLOW_UNLIMITED_ACCOUNTS                              0
+PASS  flags        launcher VIDEO_RECOVERY                                        1
+PASS  flags        launcher PLANS_ENABLED                                         1
+PASS  flags        launcher PLANS_REQUIRE_DEVICE_PROOF_DEFAULT                    1
+PASS  flags        launcher STATE_MACHINE_ARN                                     arn:aws:states:eu-west-1:552357225438:stateMachine:videomk-prod-generate_video_workflow_v2
+PASS  flags        launcher FIRST_VIDEO_POLICY                                    1
+PASS  flags        state machine name carries the stage                           videomk-prod-generate_video_workflow_v2
+FAIL  protection   no autoDeleteObjects custom resource                           1 found (a stack deletion would empty a bucket)
+FAIL  protection   deletion protection on 10 tables                               videomk-prod-share-ReportLimits8B662DA7-1HHZK2F7C6FB7: deletion protection off
+WARN  protection   point-in-time recovery on data tables                          videomk-prod-share-ReportLimits8B662DA7-1HHZK2F7C6FB7, videomk-prod-lv-jobs, videomk-prod-lvd-jobs
+PASS  protection   user pool videomk-admin-prod deletion protection               ACTIVE
+FAIL  auth         customer user pool found                                       
+PASS  alarms       alarms named videomk-prod-*                                    25 found (expected about 25 across the stacks)
+PASS  alarms       alarm Api5xx with an action                                    present
+PASS  alarms       alarm GenerateFailed with an action                            present
+PASS  alarms       alarm LedgerTxFailed with an action                            present
+PASS  alarms       alarm LambdaConcurrency with an action                         present
+PASS  alarms       API firewall (WAF web ACL) exists                              videomk-prod-guard-api
+PASS  alarms       monthly budget exists                                          videomk-prod-guard-monthly, videomk-qa-monthly
+PASS  alarms       CloudTrail trail exists                                        1 trails
+PASS  knobs        plans config pricing_model = v2                                'v2'
+PASS  knobs        plans config credit_scale = 10                                 10
+PASS  knobs        plans config ledger_on = True                                  True
+PASS  knobs        plans config usage_api_on = True                               True
+PASS  knobs        plans config enforce = True                                    True
+PASS  knobs        plans config require_device_proof is set on purpose            False
+PASS  knobs        plans config welcome_credits is set on purpose                 30
+PASS  knobs        plans config free_weekly_credits is set on purpose             30
+PASS  knobs        plans config free_daily_budget_credits is set on purpose       150
+PASS  knobs        plans config first_video_daily_budget is set on purpose        200
+PASS  knobs        plans config vidup_global_daily_usd is set on purpose          60.0
+
+37 pass, 1 warn, 3 FAIL, 0 skipped
