@@ -1,0 +1,45 @@
+PASS stores_390x844_light create: headline, why, credits line 
+PASS stores_390x844_light create: See plans goes to /wallet/plans 
+PASS stores_390x844_light create: no form, no textarea (never a silent lock) 
+PASS stores_390x844_light create: no horizontal scroll 
+PASS stores_390x844_light create: all text 14 px or more 
+PASS stores_390x844_light create: both badges, App Store first 
+PASS stores_390x844_light create: QR hidden on phones 
+PASS stores_390x844_light create: badge at least 40 px tall (48) 
+PASS stores_390x844_light create: See plans is in the first screen 
+PASS stores_390x844_light create: only the mocked API was called GET backend.videomk.com/users/u1/ai-consent,GET backend.videomk.com/users/u1/wallet
+PASS stores_390x844_light create: no page errors 
+PASS stores_1440x900_light create: headline, why, credits line 
+PASS stores_1440x900_light create: See plans goes to /wallet/plans 
+PASS stores_1440x900_light create: no form, no textarea (never a silent lock) 
+PASS stores_1440x900_light create: no horizontal scroll 
+PASS stores_1440x900_light create: all text 14 px or more 
+PASS stores_1440x900_light create: both badges, App Store first 
+PASS stores_1440x900_light create: QR visible on wide screens 
+PASS stores_1440x900_light create: badge at least 40 px tall (48) 
+PASS stores_1440x900_light create: See plans is in the first screen 
+PASS stores_1440x900_light create: only the mocked API was called GET backend.videomk.com/users/u1/ai-consent,GET backend.videomk.com/users/u1/wallet
+PASS stores_1440x900_light create: no page errors 
+PASS stores_390x844_dark create: headline, why, credits line 
+PASS stores_390x844_dark create: See plans goes to /wallet/plans 
+PASS stores_390x844_dark create: no form, no textarea (never a silent lock) 
+PASS stores_390x844_dark create: no horizontal scroll 
+PASS stores_390x844_dark create: all text 14 px or more 
+PASS stores_390x844_dark create: both badges, App Store first 
+PASS stores_390x844_dark create: QR hidden on phones 
+PASS stores_390x844_dark create: badge at least 40 px tall (48) 
+PASS stores_390x844_dark create: See plans is in the first screen 
+PASS stores_390x844_dark create: only the mocked API was called GET backend.videomk.com/users/u1/ai-consent,GET backend.videomk.com/users/u1/wallet
+PASS stores_390x844_dark create: no page errors 
+PASS stores_1440x900_dark create: headline, why, credits line 
+PASS stores_1440x900_dark create: See plans goes to /wallet/plans 
+PASS stores_1440x900_dark create: no form, no textarea (never a silent lock) 
+PASS stores_1440x900_dark create: no horizontal scroll 
+PASS stores_1440x900_dark create: all text 14 px or more 
+PASS stores_1440x900_dark create: both badges, App Store first 
+PASS stores_1440x900_dark create: QR visible on wide screens 
+PASS stores_1440x900_dark create: badge at least 40 px tall (48) 
+PASS stores_1440x900_dark create: See plans is in the first screen 
+PASS stores_1440x900_dark create: only the mocked API was called GET backend.videomk.com/users/u1/ai-consent,GET backend.videomk.com/users/u1/wallet
+PASS stores_1440x900_dark create: no page errors 
+44/44 checks passed
