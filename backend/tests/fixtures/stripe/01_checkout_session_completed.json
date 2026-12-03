@@ -1,0 +1,128 @@
+{
+ "at": 1800000025,
+ "event": {
+  "api_version": "2025-03-31.basil",
+  "created": 1800000025,
+  "data": {
+   "object": {
+    "amount_total": 2000,
+    "client_reference_id": "11111111-aaaa-bbbb-cccc-222222222222",
+    "currency": "usd",
+    "customer": "cus_QfxTest0001",
+    "id": "cs_test_a1QfxTestSession0001",
+    "livemode": false,
+    "metadata": {
+     "consent_at": "1800000000",
+     "consent_boxes": "11",
+     "consent_country": "GB",
+     "consent_v": "2026-11-30.1",
+     "locale": "en",
+     "sku": "pro_monthly",
+     "user_id": "11111111-aaaa-bbbb-cccc-222222222222"
+    },
+    "mode": "subscription",
+    "object": "checkout.session",
+    "payment_status": "paid",
+    "status": "complete",
+    "subscription": "sub_1QfxTestSub0001"
+   }
+  },
+  "id": "evt_1QfxTest0001",
+  "livemode": false,
+  "object": "event",
+  "type": "checkout.session.completed"
+ },
+ "expect": {
+  "plan": "pro",
+  "state": "active"
+ },
+ "note": "first purchase: the customer is linked to the user from client_reference_id",
+ "stripe_now": {
+  "charges": {},
+  "invoices": {
+   "in_1QfxTestInv0001": {
+    "amount_due": 2000,
+    "amount_paid": 2000,
+    "created": 1800000017,
+    "currency": "usd",
+    "customer": "cus_QfxTest0001",
+    "id": "in_1QfxTestInv0001",
+    "object": "invoice",
+    "parent": {
+     "subscription_details": {
+      "metadata": {
+       "consent_at": "1800000000",
+       "consent_boxes": "11",
+       "consent_country": "GB",
+       "consent_v": "2026-11-30.1",
+       "locale": "en",
+       "sku": "pro_monthly",
+       "user_id": "11111111-aaaa-bbbb-cccc-222222222222"
+      },
+      "subscription": "sub_1QfxTestSub0001"
+     },
+     "type": "subscription_details"
+    },
+    "payments": {
+     "data": [
+      {
+       "payment": {
+        "payment_intent": "pi_3QfxTestPay0001",
+        "type": "payment_intent"
+       }
+      }
+     ],
+     "object": "list"
+    },
+    "status": "paid",
+    "status_transitions": {
+     "paid_at": 1800000020
+    }
+   }
+  },
+  "subscriptions": {
+   "sub_1QfxTestSub0001": {
+    "cancel_at": null,
+    "cancel_at_period_end": false,
+    "canceled_at": null,
+    "created": 1800000000,
+    "customer": "cus_QfxTest0001",
+    "ended_at": null,
+    "id": "sub_1QfxTestSub0001",
+    "items": {
+     "data": [
+      {
+       "current_period_end": 1802592000,
+       "current_period_start": 1800000000,
+       "id": "si_QfxTest1",
+       "object": "subscription_item",
+       "price": {
+        "currency": "usd",
+        "id": "price_1QfxPro",
+        "lookup_key": "pro_monthly",
+        "object": "price",
+        "unit_amount": 2000
+       },
+       "quantity": 1
+      }
+     ],
+     "object": "list"
+    },
+    "latest_invoice": "in_1QfxTestInv0001",
+    "livemode": false,
+    "metadata": {
+     "consent_at": "1800000000",
+     "consent_boxes": "11",
+     "consent_country": "GB",
+     "consent_v": "2026-11-30.1",
+     "locale": "en",
+     "sku": "pro_monthly",
+     "user_id": "11111111-aaaa-bbbb-cccc-222222222222"
+    },
+    "object": "subscription",
+    "start_date": 1800000000,
+    "status": "active"
+   }
+  }
+ }
+}

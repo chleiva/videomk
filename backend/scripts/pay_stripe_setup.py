@@ -10,6 +10,7 @@ never printed); use a short-lived SETUP key (design A16: it creates Products, Pr
 Test-mode keys (sk_test_ / rk_test_) on QA, live keys on prod: the script says which mode the key is in and asks for --live to touch live mode.
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -36,15 +37,43 @@ def plan_prices():
     return out
 
 
-def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None, log=print):
+def _fix_product(client, plan, product_id, apply, log, seen):
+    """The product's name and tax code follow the script (the product is found from its price). Only a real, readable product is touched."""
+    if not product_id or plan in seen:
+        return
+    seen.add(plan)
+    prod = client.get(f"/v1/products/{product_id}")
+    if not prod.get("id"):
+        return
+    want = {"name": NAMES[plan], "tax_code": TAX_CODE}
+    diff = {k: v for k, v in want.items() if prod.get(k) != v and not (k == "tax_code" and isinstance(prod.get(k), dict))}
+    if diff:
+        log(f"product {product_id}: {', '.join(sorted(diff))} differ" + (" (updating)" if apply else " (dry run)"))
+        if apply:
+            client.post(f"/v1/products/{product_id}", diff, f"setup-product-fix-{plan}-" + "-".join(sorted(diff)))
+
+
+def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None, secret_sink=None, fix_prices=False, log=print):
     steps = {"products": {}, "prices": {}, "portal": None, "webhook": None}
     prices_by_product = {}
+    seen_products = set()
     for key, plan, interval, amount in plan_prices():
         existing = client.get("/v1/prices", {"lookup_keys": [key], "active": True, "limit": 1}).get("data") or []
         if existing:
-            log(f"price {key}: exists ({existing[0]['id']}), left alone")
+            have_amount = existing[0].get("unit_amount")
+            if have_amount is not None and int(have_amount) != amount:   # a Stripe price's amount can never be edited: a new price takes over the lookup key (new customers only), and only on request
+                log(f"price {key}: DRIFT, Stripe has {have_amount} and the catalogue says {amount}" + (" (a new price takes the lookup key over)" if apply and fix_prices else ": pass --fix-prices with --apply to replace it"))
+                if apply and fix_prices:
+                    price = client.post("/v1/prices", {"product": existing[0].get("product"), "currency": "usd", "unit_amount": amount, "recurring": {"interval": interval}, "lookup_key": key,
+                                                       "transfer_lookup_key": True, "tax_behavior": tax_behavior}, f"setup-price-{key}-{amount}")
+                    steps["prices"][key] = price["id"]
+                    prices_by_product.setdefault(plan, {"product": existing[0].get("product"), "prices": []})["prices"].append(price["id"])
+                    continue
+            else:
+                log(f"price {key}: exists ({existing[0]['id']}), left alone")
             steps["prices"][key] = existing[0]["id"]
             prices_by_product.setdefault(plan, {"product": existing[0].get("product"), "prices": []})["prices"].append(existing[0]["id"])
+            _fix_product(client, plan, existing[0].get("product"), apply, log, seen_products)
             continue
         log(f"price {key}: {amount} minor units USD per {interval} for {NAMES[plan]}" + ("" if apply else "  (dry run)"))
         if not apply:
@@ -59,7 +88,10 @@ def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None
     portal = {"business_profile": {"headline": "Manage your VideoMK plan"}, "metadata": {"videomk": "pay-v1"}, "default_return_url": None,
               "features": {"customer_update": {"enabled": True, "allowed_updates": ["email", "name", "address", "tax_id"]}, "invoice_history": {"enabled": True}, "payment_method_update": {"enabled": True},
                            "subscription_cancel": {"enabled": True, "mode": "at_period_end", "proration_behavior": "none"},
-                           "subscription_update": {"enabled": True, "default_allowed_updates": ["price"], "proration_behavior": "create_prorations",
+                           # an upgrade is charged at once (always_invoice: the new plan's credits start at once, so the difference is paid at once) and a downgrade or a shorter interval waits for the
+                           # renewal (the engine's anchor rules assume exactly this; without schedule_at_period_end Stripe would apply a downgrade immediately)
+                           "subscription_update": {"enabled": True, "default_allowed_updates": ["price"], "proration_behavior": "always_invoice",
+                                                   "schedule_at_period_end": {"conditions": [{"type": "decreasing_item_amount"}, {"type": "shortening_interval"}]},
                                                    "products": [{"product": v["product"], "prices": v["prices"]} for v in prices_by_product.values() if v["product"]]}}}
     portal = {k: v for k, v in portal.items() if v is not None}
     log("customer portal: cancel at period end, switch among the plans, invoices, update card" + ("" if apply else "  (dry run)"))
@@ -71,13 +103,22 @@ def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None
         steps["portal"] = client.post("/v1/billing_portal/configurations", portal, "setup-portal-v1")["id"]
     have = [w for w in (client.get("/v1/webhook_endpoints", {"limit": 100}).get("data") or []) if w.get("url") == webhook_url]
     if have:
-        log(f"webhook endpoint {webhook_url}: exists ({have[0]['id']}), left alone (its secret was shown once, when it was created)")
         steps["webhook"] = have[0]["id"]
+        listens = set(have[0].get("enabled_events") or [])
+        if listens and listens != set(pay_stripe.HANDLED_EVENTS):   # the event list in code is the truth: bring the endpoint in line (its secret does not change)
+            log(f"webhook endpoint {webhook_url}: exists ({have[0]['id']}), its event list differs from the code's {len(pay_stripe.HANDLED_EVENTS)}" + (" (updating)" if apply else " (dry run)"))
+            if apply:
+                client.post(f"/v1/webhook_endpoints/{have[0]['id']}", {"enabled_events": list(pay_stripe.HANDLED_EVENTS)}, "setup-webhook-events-" + hashlib.sha256(",".join(sorted(pay_stripe.HANDLED_EVENTS)).encode()).hexdigest()[:12])
+        else:
+            log(f"webhook endpoint {webhook_url}: exists ({have[0]['id']}), left alone (its secret was shown once, when it was created)")
     else:
         log(f"webhook endpoint {webhook_url}: would listen to {len(pay_stripe.HANDLED_EVENTS)} events" + ("" if apply else "  (dry run)"))
         if apply:
             ep = client.post("/v1/webhook_endpoints", {"url": webhook_url, "enabled_events": list(pay_stripe.HANDLED_EVENTS), "api_version": pay_stripe.API_VERSION, "description": "videomk pay stack"}, "setup-webhook-v1")
             steps["webhook"] = ep["id"]
+            if secret_sink and ep.get("secret"):   # the caller keeps it (stripe_setup.py puts it straight into Secrets Manager): it is never printed
+                secret_sink(ep["secret"])
+                log("signing secret handed to the caller (not shown)")
             if secret_out and ep.get("secret"):
                 fd = os.open(secret_out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
                 with os.fdopen(fd, "w") as f:

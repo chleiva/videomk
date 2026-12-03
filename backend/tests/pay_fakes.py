@@ -94,6 +94,8 @@ class FakeStripe:
 
     def retrieve_subscription(self, sub_id):
         self._maybe_fail("subscription")
+        if sub_id not in self.subs:
+            raise pay_stripe.StripeError(404, "resource_missing", "No such subscription")
         s = dict(self.subs[sub_id])
         li = s.get("latest_invoice")
         s["latest_invoice"] = self.invoices.get(li) if isinstance(li, str) else li
@@ -122,6 +124,17 @@ class FakeStripe:
         if sub_id in self.subs:
             self.subs[sub_id]["status"] = "canceled"
         return {"id": sub_id, "status": "canceled"}
+
+    def list_subscriptions(self, customer):
+        self._maybe_fail("list_subscriptions")
+        return [dict(s) for s in self.subs.values() if s.get("customer") == customer]
+
+    def set_cancel_at_period_end(self, sub_id, *, idempotency_key):
+        self._maybe_fail("cancel_at_period_end")
+        self.period_end_cancels = getattr(self, "period_end_cancels", []) + [sub_id]
+        if sub_id in self.subs:
+            self.subs[sub_id]["cancel_at_period_end"] = True
+        return {"id": sub_id, "cancel_at_period_end": True}
 
 
 # ----------------------------------------------------------------------------- Google Play (R280)
