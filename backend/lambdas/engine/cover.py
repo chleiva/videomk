@@ -156,10 +156,12 @@ def _is_paper(theme_name: str) -> bool:
 
 
 # ----------------------------------------------------------------------------- the designs
-def compose(art: Image.Image, title: str, *, aspect: str, theme: str, out_size: Tuple[int, int], title_scale: float = 1.0, layout: Optional[str] = None) -> Image.Image:
+def compose(art: Image.Image, title: str, *, aspect: str, theme: str, out_size: Tuple[int, int], title_scale: float = 1.0, layout: Optional[str] = None, contrast: bool = False) -> Image.Image:
     """The art cover-fitted to `out_size` with the title and the mark, for a picture that is (about) the shape of the art: the video's own cover, and the 1.91:1 card of a
     landscape video. layout "scrim" (a photograph: nothing in it is text): white type on a bottom gradient. layout "ribbon" (a scene that carries its own text, drawings or
-    panel: a whiteboard, a presenter with its title panel, a chart): the art above, the title on an ink ribbon below, so no type is ever laid over the art's own type."""
+    panel: a whiteboard, a presenter with its title panel, a chart): the art above, the title on an ink ribbon below, so no type is ever laid over the art's own type.
+    `contrast` (R432, the knob `text_contrast_on`, engine/text_contrast.py): the scrim layout measures the picture under its title and adds what is missing (a soft scrim, a frosted blur where it is busy)
+    so the white title reads over a light photograph too; False draws exactly as before."""
     w, h = out_size
     aspect = aspect if aspect in _TITLE_BOTTOM else "16:9"
     wide = w / h >= 1.5
@@ -188,6 +190,18 @@ def compose(art: Image.Image, title: str, *, aspect: str, theme: str, out_size: 
     lines, font, size = fit_title(title, w - 2 * mx - (int(w * 0.16) if aspect == "9:16" else 0), h * 0.40, size, max(18, int(size * 0.62)))
     top_of_block = block_bottom - int(len(lines) * size * 1.14)
     im.alpha_composite(_scrim(w, h, max(0.18, (top_of_block - size * 1.2) / h)))
+    if contrast:   # R432: what the gradient leaves under the title is measured; the missing contrast is added under the glyphs only
+        from . import text_contrast as tcn
+        unit = min(w, h) / 1080.0
+        lh = int(round(size * 1.14))
+        rects = []
+        for k, ln in enumerate(lines):
+            l, t, r, b = font.getbbox(ln)
+            y = block_bottom - len(lines) * lh + k * lh
+            rects.append((mx + l, y + t, mx + r, y + b))
+        flat = im.convert("RGB")
+        tcn.treat(flat, rects, unit, size / unit, True, 1.0)
+        im = flat.convert("RGBA")
     d = ImageDraw.Draw(im)
     _draw_text_block(d, lines, font, mx, block_bottom, size, (255, 255, 255, 255), shadow=True)
     mk = _mark(int(w * (0.16 if wide else 0.22)), (255, 255, 255))
@@ -195,10 +209,10 @@ def compose(art: Image.Image, title: str, *, aspect: str, theme: str, out_size: 
     return im.convert("RGB")
 
 
-def og_card(art: Image.Image, title: str, *, aspect: str, theme: str, layout: Optional[str] = None) -> Image.Image:
+def og_card(art: Image.Image, title: str, *, aspect: str, theme: str, layout: Optional[str] = None, contrast: bool = False) -> Image.Image:
     """The 1200x630 link-preview card. A landscape video: `compose` at that size. A vertical or square one: a title panel on the left and the art, whole, on the right."""
     if aspect == "16:9" or art.width / art.height >= 1.5:
-        return compose(art, title, aspect="16:9", theme=theme, out_size=(OG_W, OG_H), layout=layout)
+        return compose(art, title, aspect="16:9", theme=theme, out_size=(OG_W, OG_H), layout=layout, contrast=contrast)
     th = get_theme(theme)
     paper = _is_paper(theme)
     bg_top, bg_bottom = (th.bg_top, th.bg_bottom) if not paper else (INK, (30, 33, 70))
@@ -263,10 +277,10 @@ def choose_layout(timeline: Dict[str, Any]) -> str:
     return "scrim" if timeline["scenes"][0].get("type") in PHOTO_SCENES and not _is_paper(str(timeline.get("theme") or "")) else "ribbon"
 
 
-def build_from_art(art: Image.Image, title: str, *, aspect: str, theme: str, layout: Optional[str] = None) -> Dict[str, Any]:
+def build_from_art(art: Image.Image, title: str, *, aspect: str, theme: str, layout: Optional[str] = None, contrast: bool = False) -> Dict[str, Any]:
     """The two JPEGs from the art picture."""
-    og = og_card(art, title, aspect=aspect, theme=theme, layout=layout)
-    own = compose(art, title, aspect=aspect, theme=theme, out_size=own_size(art.width, art.height), layout=layout)
+    og = og_card(art, title, aspect=aspect, theme=theme, layout=layout, contrast=contrast)
+    own = compose(art, title, aspect=aspect, theme=theme, out_size=own_size(art.width, art.height), layout=layout, contrast=contrast)
     return {"og": to_jpeg(og, OG_MAX_BYTES), "own": to_jpeg(own, OWN_MAX_BYTES), "og_size": og.size, "own_size": own.size, "aspect": aspect}
 
 
@@ -274,7 +288,8 @@ def build(timeline: Dict[str, Any], image_loader: Optional[Callable[[str], Optio
           title: Optional[str] = None) -> Dict[str, Any]:
     """The cover of the video the timeline describes: {"og": jpeg, "own": jpeg, "og_size", "own_size", "aspect", "settle_s"}."""
     art = render_art(timeline, image_loader, clip_loader)
-    out = build_from_art(art, title if title is not None else str(timeline.get("title") or ""), aspect=aspect_of(timeline), theme=str(timeline.get("theme") or "midnight"), layout=choose_layout(timeline))
+    out = build_from_art(art, title if title is not None else str(timeline.get("title") or ""), aspect=aspect_of(timeline), theme=str(timeline.get("theme") or "midnight"), layout=choose_layout(timeline),
+                         contrast=bool(timeline.get("text_contrast")))   # R432: only a timeline made with the knob on
     out["settle_s"] = round(settle_time(timeline), 3)
     return out
 
@@ -283,9 +298,9 @@ def build(timeline: Dict[str, Any], image_loader: Optional[Callable[[str], Optio
 IN_FRAME_BLEND_S = 0.4      # the cover is frame 0 and dissolves into the real opening over this long: no flash, no change of length, audio untouched
 
 
-def in_frame(art: Image.Image, title: str, *, aspect: str, theme: str, layout: Optional[str] = None) -> Image.Image:
+def in_frame(art: Image.Image, title: str, *, aspect: str, theme: str, layout: Optional[str] = None, contrast: bool = False) -> Image.Image:
     """The cover at the video's own size, for frame 0 of the MP4 (same design as `compose`)."""
-    return compose(art, title, aspect=aspect, theme=theme, out_size=art.size, layout=layout)
+    return compose(art, title, aspect=aspect, theme=theme, out_size=art.size, layout=layout, contrast=contrast)
 
 
 def opening_needs_cover(timeline: Dict[str, Any]) -> bool:
@@ -310,7 +325,7 @@ def cover_hash(timeline: Dict[str, Any]) -> str:
     """Names a cover by what it is made of (title, look, shape, language, the first scene as written, the design version): the same render finds its cover already there."""
     sc = timeline["scenes"][0]
     blob = json.dumps({"v": DESIGN_VERSION, "title": timeline.get("title"), "theme": timeline.get("theme"), "aspect": aspect_of(timeline), "lang": timeline.get("language"),
-                       "scene": {k: sc.get(k) for k in ("type", "duration", "props")}}, sort_keys=True, ensure_ascii=False, default=str)
+                       "scene": {k: sc.get(k) for k in ("type", "duration", "props")}, **({"tc": 1} if timeline.get("text_contrast") else {})}, sort_keys=True, ensure_ascii=False, default=str)   # R432: a cover made with the contrast guarantee is another picture (the key only when on)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 

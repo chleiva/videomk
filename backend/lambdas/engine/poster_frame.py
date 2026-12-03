@@ -95,8 +95,8 @@ def from_video(ffmpeg: str, source: str, duration: float) -> Optional[Tuple[Imag
     return choose(duration, ffmpeg_grab(ffmpeg, source))
 
 
-def build(frame: Image.Image, title: str, *, aspect: str, theme: str = "midnight", layout: str = "scrim") -> dict:
+def build(frame: Image.Image, title: str, *, aspect: str, theme: str = "midnight", layout: str = "scrim", contrast: bool = False) -> dict:
     """{"own": jpeg of the frame itself (no overlay, no fill), "og": the 1200x630 link-preview card (title and mark belong on a card), ...}."""
     from . import cover
     return {"own": cover.to_jpeg(frame, cover.OWN_MAX_BYTES), "own_size": frame.size,
-            "og": cover.to_jpeg(cover.og_card(frame, title, aspect=aspect, theme=theme, layout=layout), cover.OG_MAX_BYTES), "aspect": aspect}
+            "og": cover.to_jpeg(cover.og_card(frame, title, aspect=aspect, theme=theme, layout=layout, contrast=contrast), cover.OG_MAX_BYTES), "aspect": aspect}

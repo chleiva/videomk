@@ -411,14 +411,43 @@ def test_cost_per_frame_is_small_and_still_pictures_hit_the_plan_cache():
     for r in (on, off):
         r.frame_at(1.0)                                                                           # warm
     n = 6
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     for k in range(n):
         on.frame_at(1.2 + k * 0.05)
-    t_on = (time.perf_counter() - t0) / n
-    t0 = time.perf_counter()
+    t_on = (time.process_time() - t0) / n
+    t0 = time.process_time()
     for k in range(n):
         off.frame_at(1.2 + k * 0.05)
-    t_off = (time.perf_counter() - t0) / n
-    assert t_on < t_off + 0.45, (t_on, t_off)                                                     # generous: the machine is shared; the measured number is in the doc
+    t_off = (time.process_time() - t0) / n
+    assert t_on < t_off + 0.45, (t_on, t_off)                                                     # CPU time (the machine is shared), generous; the measured numbers are in the doc
     s = tcn.stats()
     assert s["plans"] >= 1 and s["scrims"] >= n
+
+
+# ----------------------------------------------------------------------------- the cover (share image, frame 0, poster): the title over a photograph
+@pytest.mark.parametrize("aspect", ("16:9", "9:16", "1:1"))
+@pytest.mark.parametrize("bg", ("white", "drawing", "snow", "busy"))
+def test_cover_title_over_a_light_photograph_reaches_3_to_1_with_the_knob_and_not_without(aspect, bg):
+    from engine import cover
+    art = B.picture(bg, aspect)
+    kw = dict(aspect=aspect, theme="midnight", out_size=art.size, layout="scrim")
+    title = "Apollo 11: launch, landing and return"
+    before = probe_dynamic(lambda: cover.compose(art, title, **kw))
+    after = probe_dynamic(lambda: cover.compose(art, title, contrast=True, **kw))
+    assert before["ok"] and after["ok"]
+    assert before["contrast"] < 2.6                                                               # the gradient alone left the first line of the title on the light picture
+    assert after["contrast"] >= 3.0, (aspect, bg, after)
+    assert cover.compose(art, title, **kw).tobytes() == cover.compose(art, title, contrast=False, **kw).tobytes()   # the default is today's cover, byte for byte
+
+
+def test_cover_og_card_poster_and_hash_carry_the_flag_only_when_on():
+    from engine import cover, poster_frame
+    art = B.picture("snow", "16:9")
+    title = "Apollo 11: launch, landing and return"
+    assert cover.og_card(art, title, aspect="16:9", theme="midnight", layout="scrim").tobytes() != cover.og_card(art, title, aspect="16:9", theme="midnight", layout="scrim", contrast=True).tobytes()
+    off = poster_frame.build(art, title, aspect="16:9")
+    on = poster_frame.build(art, title, aspect="16:9", contrast=True)
+    assert off["og"] != on["og"] and off["own"] == on["own"]                                      # the poster frame itself is never touched, the card's title is
+    tl = {"scenes": [{"type": "image", "duration": 4, "props": {"asset": "P"}}], "title": "A title", "theme": "midnight", "frame": {"aspect": "16:9"}, "language": "en"}
+    assert cover.cover_hash(tl) != cover.cover_hash(dict(tl, text_contrast=True))
+    assert cover.cover_hash(tl) == cover.cover_hash(dict(tl))

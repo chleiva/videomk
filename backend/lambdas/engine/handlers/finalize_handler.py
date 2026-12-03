@@ -157,7 +157,7 @@ def make_poster(tl: Dict[str, Any], mp4: str, base: str, rev: int) -> Dict[str, 
             return {}
         frame, t = got
         aspect = (tl.get("frame") or {}).get("aspect", "16:9")
-        out = poster_frame.build(frame, str(tl.get("title") or ""), aspect=aspect, theme=str(tl.get("theme") or "midnight"), layout="scrim")
+        out = poster_frame.build(frame, str(tl.get("title") or ""), aspect=aspect, theme=str(tl.get("theme") or "midnight"), layout="scrim", contrast=bool(tl.get("text_contrast")))
         attrs: Dict[str, Any] = {"poster_t": str(t)}
         for part, name, attr in POSTER_NAMES:
             awsio.put_bytes(base + name.format(rev=rev), out[part], "image/jpeg", bkt=OUTPUT_BUCKET)

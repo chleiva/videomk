@@ -216,7 +216,7 @@ class Renderer:
             if art.size != (self.out_w, self.out_h):
                 art = art.resize((self.out_w, self.out_h), Image.LANCZOS)
             cfg = self._cover_cfg or {}
-            self._cover_img = cover.in_frame(art, str(cfg.get("title") or ""), aspect=self.frame.aspect, theme=self.theme.name, layout=cfg.get("layout"))
+            self._cover_img = cover.in_frame(art, str(cfg.get("title") or ""), aspect=self.frame.aspect, theme=self.theme.name, layout=cfg.get("layout"), contrast=bool(self.tl.get("text_contrast")))
         return self._cover_img
 
     def frame_at(self, t: float) -> Image.Image:
