@@ -357,3 +357,76 @@ def mid_view(src: Image.Image, box: Tuple[float, float, float, float], width: in
 def _make_view(src: Image.Image, box: Tuple[float, float, float, float], width: int) -> Image.Image:
     bw, bh = max(1.0, box[2] - box[0]), max(1.0, box[3] - box[1])
     return src.resize((width, max(2, int(round(width * bh / bw)))), Image.BILINEAR, box=box)
+
+
+# ----------------------------------------------------------------------------- R440 (D12): the caption chip
+# The owner's screenshot (a light globe map under the karaoke caption): the dark chip is a fixed 80 to 88 percent glass, so over a pale picture its own colour lifts and the three word states (spoken: white; being spoken:
+# the theme's accent; still to come: white at 50 percent) lose contrast, the accent blue most of all (it was meant for the dark midnight panel, 2.8:1 on the paper theme's glass). The same measure as above decides what to do,
+# with the smallest darkening that works: the chip is as opaque as the BRIGHTEST pixel under it needs (never lighter than the theme's own glass), and the accent and the not-yet-spoken ink are lifted just far enough that
+# every state reaches 4.5:1 against that worst pixel. A dark chip is enough on any picture (at 94 percent even pure white behind it leaves the glass darker than 0.05 relative luminance), so no light chip is needed.
+CHIP_MAX = 0.94
+CHIP_STEP = 0.02          # the chip's opacity is quantised: a picture that moves behind it does not make the chip flicker
+UP_ALPHA_MAX = 0.8        # the not-yet-spoken ink, at 50 percent in the theme, is raised no further than this
+_CHIPS: Dict[Tuple[Any, ...], "ChipPlan"] = {}
+
+
+@dataclass(frozen=True)
+class ChipPlan:
+    chip_a: float                          # opacity of the chip fill at full strength
+    current: Tuple[int, int, int]          # the colour of the word being spoken (the theme's accent, lifted towards white as far as needed)
+    up_alpha: float                        # opacity of the ink of the words still to come
+    reached: bool                          # every state reaches the target against the worst pixel
+    worst: Tuple[float, float, float]      # the brightest colour under the chip, before the chip
+
+
+def _mix(a: Sequence[float], b: Sequence[float], t: float) -> Tuple[float, float, float]:
+    return tuple((1.0 - t) * x + t * y for x, y in zip(a[:3], b[:3]))   # type: ignore[return-value]
+
+
+def chip_states(bg: Sequence[float], ink: Sequence[float], accent: Sequence[float], up_alpha: float) -> Tuple[float, float, float]:
+    """Contrast of (spoken, being spoken, still to come) ink against the chip colour `bg`."""
+    lb = lum_rgb(bg)
+    return (ratio(lum_rgb(ink), lb), ratio(lum_rgb(accent), lb), ratio(lum_rgb(_mix(bg, ink, up_alpha)), lb))
+
+
+def solve_chip(worst: Sequence[float], chip_rgb: Sequence[float], a0: float, ink: Sequence[float], accent: Sequence[float], up0: float = 0.5, target: float = TARGET_SMALL) -> ChipPlan:
+    """The least opaque chip (from `a0` up to CHIP_MAX, in CHIP_STEP steps) whose colour over the worst pixel gives the spoken and the not-yet-spoken ink `target` x 1.05; then the accent lifted towards the ink just far enough."""
+    need = target * 1.05
+    steps = int(round((CHIP_MAX - a0) / CHIP_STEP)) + 1 if a0 < CHIP_MAX else 1
+    a = a0
+    bg = _mix(worst, chip_rgb, a)
+    for k in range(max(1, steps)):
+        a = min(CHIP_MAX, a0 + k * CHIP_STEP) if a0 < CHIP_MAX else a0
+        bg = _mix(worst, chip_rgb, a)
+        s, _c, u = chip_states(bg, ink, accent, up0)
+        if s >= need and u >= need:
+            break
+    up = up0
+    while chip_states(bg, ink, accent, up)[2] < need and up < UP_ALPHA_MAX - 1e-9:
+        up = min(UP_ALPHA_MAX, up + 0.05)
+    cur = tuple(accent[:3])
+    for k in range(0, 21):
+        cur = _mix(accent, ink, k / 20.0)
+        if ratio(lum_rgb(cur), lum_rgb(bg)) >= need:
+            break
+    s, c, u = chip_states(bg, ink, cur, up)
+    return ChipPlan(round(a, 3), tuple(int(round(v)) for v in cur), round(up, 3), min(s, c, u) >= target, tuple(float(v) for v in worst))   # type: ignore[arg-type]
+
+
+def chip_plan_for(im: Image.Image, box: Tuple[float, float, float, float], unit: float, chip_rgba: Sequence[int], ink: Sequence[int], accent: Sequence[int], up0: float = 0.5) -> ChipPlan:
+    """The plan for the caption chip drawn at `box` (canvas pixels) over `im`: measured on the picture under it (the same reduced region measure as `plan_for`), cached on the region's own bytes."""
+    x0, y0, x1, y1 = (max(0, int(box[0])), max(0, int(box[1])), min(im.width, int(box[2]) + 1), min(im.height, int(box[3]) + 1))
+    a0 = float(chip_rgba[3]) / 255.0 if len(chip_rgba) > 3 else 1.0
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return solve_chip((0.0, 0.0, 0.0), chip_rgba, a0, ink, accent, up0)
+    small = im.convert("RGB").crop((x0, y0, x1, y1)).reduce(_k(unit)) if im.mode != "RGB" else im.crop((x0, y0, x1, y1)).reduce(_k(unit))
+    key = (small.size, zlib.crc32(small.tobytes()), tuple(chip_rgba), tuple(ink), tuple(accent), round(up0, 2))
+    got = _CHIPS.get(key)
+    if got is not None:
+        return got
+    worst, _hi_lum, _busy = region_stats(small)
+    p = solve_chip(worst, chip_rgba, a0, ink, accent, up0)
+    if len(_CHIPS) > 512:
+        _CHIPS.clear()
+    _CHIPS[key] = p
+    return p

@@ -53,10 +53,11 @@ def _active_page(pages: List[List[Word]], lt: float):
     return chosen
 
 
-def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame: Frame = DEFAULT_FRAME, lift: float = 0.0) -> None:
+def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame: Frame = DEFAULT_FRAME, lift: float = 0.0, contrast: bool = False) -> None:
     """Karaoke captions in the frame's caption band (engine/frame.py): landscape bottom band as ever; 9:16 above the platform UI zone; at most 2 lines.
     `lift` (design units, 0 for every video without a translation row): the caption box sits that much higher, a little smaller and in shorter pages, to make room for the
-    translation row under it (`draw_translation`)."""
+    translation row under it (`draw_translation`). `contrast` (R440, the knob `text_contrast_on`): the chip and the three word colours are planned from the picture under the chip so every state reaches 4.5:1
+    (engine/text_contrast.py `chip_plan_for`); False = the chip and colours of the theme, as always."""
     if not words:
         return
     cap = frame.caption
@@ -94,7 +95,13 @@ def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame
     x0 = (cap["x0"] + cap["x1"] - box_w) / 2
     y0 = bottom - box_h + (1 - appear) * 14
 
-    cv.rrect(x0, y0, box_w, box_h, 22, fill=with_alpha(th.caption_bg, appear))
+    chip, cur_rgb, up_alpha = th.caption_bg, th.accent2, 0.5
+    if contrast and appear > 0.01:
+        from .. import text_contrast as tcn
+        ss = float(cv.ss)
+        plan = tcn.chip_plan_for(cv.im, (x0 * ss, y0 * ss, (x0 + box_w) * ss, (y0 + box_h) * ss), ss, th.caption_bg, th.caption_text, th.accent2, up_alpha)
+        chip, cur_rgb, up_alpha = (th.caption_bg[0], th.caption_bg[1], th.caption_bg[2], int(round(plan.chip_a * 255))), plan.current, plan.up_alpha
+    cv.rrect(x0, y0, box_w, box_h, 22, fill=with_alpha(chip, appear))
 
     wi = 0
     for li, line in enumerate(lines):
@@ -106,9 +113,9 @@ def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame
             if lt >= t1:
                 col = with_alpha(th.caption_text, appear)
             elif lt >= t0:
-                col = with_alpha(th.accent2, appear)
+                col = with_alpha(cur_rgb, appear)
             else:
-                col = with_alpha(th.caption_text, 0.5 * appear)
+                col = with_alpha(th.caption_text, up_alpha * appear)
             cv.text(x, y, token, "semibold", size, col)
             x += cv.measure(token + " ", "semibold", size)
             wi += 1
@@ -138,7 +145,7 @@ def translation_height(cv: Canvas, frame: Frame, text: str) -> float:
     return translation_layout(cv, frame, text)[3] + TRANSLATION_GAP
 
 
-def draw_translation(cv: Canvas, th: Theme, text: str, lt: float, frame: Frame = DEFAULT_FRAME) -> None:
+def draw_translation(cv: Canvas, th: Theme, text: str, lt: float, frame: Frame = DEFAULT_FRAME, contrast: bool = False) -> None:
     """The translation row: the line being spoken, in the video's main language, smaller than the captions, at the bottom of the caption band; it fades in with the line."""
     text = " ".join(str(text or "").split())
     if not text:
@@ -151,7 +158,13 @@ def draw_translation(cv: Canvas, th: Theme, text: str, lt: float, frame: Frame =
         return
     x0 = (cap["x0"] + cap["x1"] - box_w) / 2
     y0 = cap["bottom"] - box_h + (1 - appear) * 10
-    cv.rrect(x0, y0, box_w, box_h, 18, fill=with_alpha(th.caption_bg, appear))
+    chip = th.caption_bg
+    if contrast and appear > 0.01:   # R440: the same planned chip as the caption row
+        from .. import text_contrast as tcn
+        ss = float(cv.ss)
+        plan = tcn.chip_plan_for(cv.im, (x0 * ss, y0 * ss, (x0 + box_w) * ss, (y0 + box_h) * ss), ss, th.caption_bg, th.caption_text, th.accent2, 0.92)
+        chip = (th.caption_bg[0], th.caption_bg[1], th.caption_bg[2], int(round(plan.chip_a * 255)))
+    cv.rrect(x0, y0, box_w, box_h, 18, fill=with_alpha(chip, appear))
     line_h = size * 1.3
     for i, line in enumerate(lines):
         lw = cv.measure(line, "regular", size)

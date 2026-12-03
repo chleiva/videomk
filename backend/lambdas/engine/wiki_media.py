@@ -36,6 +36,7 @@ CACHE_MAX = 400
 MAX_ENTITIES = 2                    # entities looked up per picture
 MAX_LOOKUPS = 3                     # phrases tried per picture (an entity has up to two: "Indian army", "Indian")
 MAX_BROAD_LOOKUPS = 2               # R430: extra phrases tried (the sub-names of the best entity) when the full names found nothing
+MAX_RELATED_LOOKUPS = 3             # R440: extra phrases tried (the scene's name with its own other words, the video's main named thing) when nothing else gave a picture
 MAX_FILES = 8                       # Commons files read per article
 MAX_CANDIDATES = 6
 LIVING_CATEGORY = "Category:Living people"
@@ -316,9 +317,29 @@ def files(cl: Client, article: Dict[str, Any], phrase: str, years: Sequence[str]
     return out, why
 
 
+def category_files(cl: Client, article: Dict[str, Any], quals: Sequence[str], *, orient: str, big: bool, allow_by_sa: bool) -> List[Dict[str, Any]]:
+    """R440 (D5): the files of the article's Commons category ("Category:Apollo 11"), those that say the scene's other words first. One request; [] when there is no such category."""
+    data = cl.get(COMMONS_API, {"action": "query", "generator": "categorymembers", "gcmtitle": "Category:" + _base(article["title"]), "gcmtype": "file", "gcmlimit": MAX_FILES * 3, "prop": "imageinfo",
+                                "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 500, "iiextmetadatafilter": EXT_FILTER})
+    pages = [p for p in (data.get("query") or {}).get("pages") or [] if p.get("imageinfo")]
+    ranked = []
+    for i, p in enumerate(pages):
+        words = {_stem(w) for w in _file_text(p).split()}
+        ranked.append((-sum(1 for w in quals if w in words), i, p))
+    ranked.sort(key=lambda t: t[:2])
+    out: List[Dict[str, Any]] = []
+    for q, _, p in ranked:
+        if q == 0 and quals:
+            break    # a file of the category that says none of the scene's other words is not the lunar module of this beat
+        c, _why = _candidate(p, _base(article["title"]), orient, big, allow_by_sa)
+        if c is not None:
+            out.append(c)
+    return out
+
+
 # ----------------------------------------------------------------------------- the route
 def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: bool = False, allow_by_sa: bool = False, fetch: Optional[Callable[..., Any]] = None,
-               limit: int = MAX_CANDIDATES) -> List[Dict[str, Any]]:
+               limit: int = MAX_CANDIDATES, topic: str = "") -> List[Dict[str, Any]]:
     """The Wikipedia and Commons candidates of a picture beat (see the module's text). Never raises; a failure of the API is a note in the trace and an empty list."""
     from . import stock
 
@@ -326,7 +347,7 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
     try:
         cl = client_for(fetch)
         orient = stock.frame_orientation(aspect)
-        all_ents = qr.entities(query, alt, narration)
+        all_ents = qr.entities(query, alt, narration, generic_last=True)   # R440: a generic name ("Moon") after the named things
         ents = all_ents[:MAX_ENTITIES]
         names = [t for x in all_ents for ph in x.phrases for t in ph.split()]   # every name of the scene: its words are not qualifiers
         yrs = qr.years(query) or qr.years(alt)
@@ -345,7 +366,8 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
             ctx = _context_words(e.tokens, query, alt, narration)
             quals = _context_words(names, query, alt)[:4]   # the scene's words that are not part of a name ("space", "satellite", "attack"): they rank the files, they never filter them
             article, reason = None, "missing"
-            for phrase in e.phrases:
+            spec = qr.specific_phrase(e, query, alt)   # R440: "Apollo lunar module" for the ambiguous "Apollo" (the god): asked after the bare word's article turned out to say nothing of the scene
+            for phrase in e.phrases + ([spec] if spec and spec not in e.phrases else []):
                 if lookups >= MAX_LOOKUPS:
                     break
                 lookups += 1
@@ -356,6 +378,9 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
                     note(ent=e.text, out="error", err=1)
                     article, reason = None, "error"
                     break
+                if article and phrase == e.text and spec and phrase != spec and qr.norm(article["title"]) == qr.norm(e.text) and _overlap(article, ctx, e.tokens) == 0:
+                    article, reason = None, "lookalike"   # R440: a single word whose article (the Greek god Apollo) shares nothing with the scene: the scene's own phrase is asked next
+                    continue
                 if article:
                     break
             if not article:
@@ -401,6 +426,33 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
                     media_trace.note("commons", out="error", err=1)
                     continue
                 note(ent=article["title"], out="hit" if got else "no_free_file", cands=len(got), broad=1)
+                out += got
+                if out:
+                    break
+        if not out and not done and lookups < MAX_LOOKUPS + MAX_BROAD_LOOKUPS + MAX_RELATED_LOOKUPS:   # R440 (D5): no article at all for the named things (the god Apollo was turned down, the name is not an article): the scene's name with its own other words ("Apollo lunar module"), then the video's main named thing ("Apollo 11") with its Commons category
+            rel_quals = _context_words(names, query, alt)[:4]
+            for phrase in qr.related_phrases(query, alt, narration, topic, MAX_RELATED_LOOKUPS):
+                if lookups >= MAX_LOOKUPS + MAX_BROAD_LOOKUPS + MAX_RELATED_LOOKUPS:
+                    break
+                lookups += 1
+                toks = tuple(phrase.split())
+                try:
+                    article, reason = resolve(cl, phrase, toks, _context_words(toks, query, alt, narration), yrs)
+                except FetchError as err:
+                    logging.warning("wikipedia lookup failed for %r: %s", phrase, err)
+                    break
+                if not article or article["title"] in done or article["living"]:
+                    continue
+                done.add(article["title"])
+                try:
+                    got, why = files(cl, article, phrase, yrs, rel_quals, orient=orient, big=big, allow_by_sa=allow_by_sa)
+                    have = {c["id"] for c in got}
+                    got += [c for c in category_files(cl, article, rel_quals, orient=orient, big=big, allow_by_sa=allow_by_sa) if c["id"] not in have]
+                except FetchError as err:
+                    logging.warning("commons lookup failed for %r: %s", article["title"], err)
+                    media_trace.note("commons", out="error", err=1)
+                    continue
+                note(ent=article["title"], out="hit" if got else "no_free_file", cands=len(got), related=1)
                 out += got
                 if out:
                     break

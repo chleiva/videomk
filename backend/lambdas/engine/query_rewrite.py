@@ -123,7 +123,17 @@ def _runs(text: str, lower_seen: frozenset) -> List[Dict[str, object]]:
     return out
 
 
-def entities(query: str, alt: str = "", narration: str = "") -> List[Entity]:
+# R440 (D5): single words that name a whole class of things: as the ONLY thing left of a query they find anything ("Apollo lunar module above Moon" decayed to "Moon" and the reviewer rejected 27 pictures of the Moon). With
+# `generic_last` an entity made only of these goes after the others, and `variants(broaden=True)` never ends on one.
+GENERIC = frozenset("""moon earth sun sea ocean river lake mountain mountains sky space world planet star stars island islands city town village country land water desert forest road bridge tower building""".split())
+
+
+def is_generic(text: str) -> bool:
+    w = norm(text).split()
+    return bool(w) and all(x in GENERIC or x in STOP for x in w)
+
+
+def entities(query: str, alt: str = "", narration: str = "", generic_last: bool = False) -> List[Entity]:
     """The named things the QUERY and the ALT talk about, best first (in the query, in more texts, not weak, longer). The narration only confirms: an entity found nowhere else is not returned.
     A lone capitalised word that starts a text is `weak`: kept only when it is never written in lower case in the three texts and is not a common word."""
     texts = [("query", str(query or "")), ("alt", str(alt or "")), ("narration", str(narration or ""))]
@@ -159,6 +169,8 @@ def entities(query: str, alt: str = "", narration: str = "") -> List[Entity]:
         if any(n != norm(k.text) and (" " + n + " ") in (" " + norm(k.text) + " ") for k in out):
             continue
         keep.append(e)
+    if generic_last:   # R440: "Apollo" before "Moon" (stable)
+        keep = [e for e in keep if not is_generic(e.text)] + [e for e in keep if is_generic(e.text)]
     return keep
 
 
@@ -203,7 +215,7 @@ def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VA
         if v and norm(v) and all(norm(v) != norm(o) for o in out):
             out.append(v)
 
-    ents = entities(query, alt, narration)
+    ents = entities(query, alt, narration, generic_last=broaden)
     if ents:
         e = ents[0]
         add(" ".join([e.text] + _qualifiers(query, [e.text])[:2]))
@@ -217,4 +229,39 @@ def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VA
         b, a = _qualifiers(q, []), _qualifiers(alt, [])
         add(" ".join(b[:3]))
         add(" ".join(a[:2]) if a else " ".join(b[:2]))
+    if broaden:   # R440 (D5): never decay to a generic word ("Moon"): the original always stays, a variant that is only generic words goes
+        out = [v for i, v in enumerate(out) if i == 0 or not is_generic(v)]
     return out[:max(1, int(max_n))]
+
+
+def specific_phrase(e: "Entity", query: str, alt: str = "") -> str:
+    """R440 (D5): a lone capitalised word that starts a text ("Apollo lunar module above Moon") is ambiguous on its own (the Greek god): the word with the scene's own next words ("Apollo lunar module") is what to ask first. "" when the
+    entity is not such a word or the scene has no other words."""
+    if not (e.weak and len(e.tokens) == 1):
+        return ""
+    names = [t for x in entities(query, alt) for t in x.tokens]
+    quals = [w for w in _qualifiers(" ".join([query, alt]), names) if w not in GENERIC][:2]
+    return " ".join([e.text] + quals) if quals else ""
+
+
+def related_phrases(query: str, alt: str = "", narration: str = "", topic: str = "", limit: int = 3) -> List[str]:
+    """R440 (D5): what to ask an encyclopedia for when the named thing itself gave no usable picture: each non-generic entity of the scene with the scene's own other words ("Apollo" + "lunar module" is
+    "Apollo lunar module"), then the video's main named thing from its title ("Apollo 11"), whose own article and category hold the pictures of its parts. Deterministic; at most `limit`."""
+    ents = [e for e in entities(query, alt, narration, generic_last=True) if not is_generic(e.text)]
+    names = [t for e in entities(query, alt, narration) for t in e.tokens]
+    quals = [w for w in _qualifiers(" ".join([query, alt]), names) if w not in GENERIC][:2]
+    out: List[str] = []
+
+    def add(v: str) -> None:
+        v = re.sub(r"\s+", " ", v).strip()
+        if v and all(norm(v) != norm(o) for o in out):
+            out.append(v)
+
+    for e in ents[:2]:
+        if quals:
+            add(" ".join([e.text] + quals))
+    tops = [x for x in entities(topic) if not is_generic(x.text)]
+    tops.sort(key=lambda x: topic.find(x.text) if topic.find(x.text) >= 0 else 10 ** 6)   # the video's title leads: its first named thing
+    for e in tops[:1]:
+        add(e.phrases[0])
+    return out[:max(0, int(limit))]

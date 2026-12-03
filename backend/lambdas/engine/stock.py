@@ -607,11 +607,11 @@ WATERFALL_MAX_REVIEWS = 4      # reviewer calls for ONE picture: the Wikipedia/C
 POOL_CAP = 40                  # candidates kept for the editor's "choose another picture" list
 
 
-def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any]) -> List[Candidate]:
+def _wiki_group(query: str, narration: str, alt: str, *, aspect: str, big: bool, fetch: Callable[..., Any], topic: str = "") -> List[Candidate]:
     """Tier 1: pictures of the NAMED thing of the scene from Wikipedia and Wikimedia Commons (engine/wiki_media.py, slice S5), their licence read from the file's own metadata. Never raises."""
     from . import wiki_media
     try:
-        return wiki_media.candidates(query, alt, narration, aspect=aspect, big=big, allow_by_sa=ai_knobs.on("sourcing_allow_by_sa"), fetch=fetch)
+        return wiki_media.candidates(query, alt, narration, aspect=aspect, big=big, allow_by_sa=ai_knobs.on("sourcing_allow_by_sa"), fetch=fetch, **({"topic": topic} if topic else {}))
     except Exception:   # noqa: BLE001
         logging.exception("wiki group failed for %r", query)
         return []
@@ -733,7 +733,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
 
     # 1. Wikipedia and Wikimedia Commons, by the named thing
     try:
-        wiki = _wiki_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn)
+        wiki = _wiki_group(query, narration, alt, aspect=aspect, big=big, fetch=fetch_json_fn, topic=topic)
     except Exception:   # noqa: BLE001
         logging.exception("wiki route crashed for %r", query)
         wiki = []

@@ -509,6 +509,10 @@ def draw_image(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     _draw_word(cv, props, lt, dur, ctx, view=view)
 
 
+CREDIT_MIN_PX = 28.0   # R440: design px at 1080p (the credit of a picture was 22: tiny on a phone)
+CREDIT_PEAK = 0.9
+
+
 def _credit_y(fr) -> float:
     return fr.credit_y
 
@@ -517,6 +521,11 @@ def _credit_line(cv: Canvas, x: float, y: float, text: str, size: float, fill, a
     """A credit line (clip, photo): shrunk, then cut with an ellipsis, to fit `max_w` (engine/text_fit.py): never wider than its box, never past the frame.
     R432: with `ctx.text_contrast` the picture under it is first made to carry it (engine/text_contrast.py: a soft scrim, a frosted blur where the picture is busy); `peak` is the alpha of its ink at rest."""
     from .. import text_fit
+    if ctx is not None and getattr(ctx, "text_contrast", False):   # R440 (D12): the credit is no smaller than CREDIT_MIN_PX and its ink at least 90 percent (the scrim below is planned for it)
+        size = max(size, CREDIT_MIN_PX)
+        if len(fill) == 4 and peak < CREDIT_PEAK:
+            fill = (fill[0], fill[1], fill[2], int(min(255, round(fill[3] * CREDIT_PEAK / peak))))
+            peak = CREDIT_PEAK
     s, shown, _ = text_fit.fit_line(lambda t, z: cv.measure(t, "regular", z), text, max_w=max_w, size=size, min_size=16.0, where="credit")
     if ctx is not None and getattr(ctx, "text_contrast", False) and shown.strip():
         from .. import text_contrast as tcn
