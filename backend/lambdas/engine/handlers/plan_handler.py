@@ -413,12 +413,40 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": []}
 
 
+def attach_documents(prompt: str, event: Dict[str, Any], user_id: str, read=None) -> str:
+    """R408: the text of an attached reference document (script or notes) goes to the planner as ONE fenced `<document_data>` block after the person's own words (common/documents.planner_text): content
+    to speak from, never instructions. Characters beyond the knob `doc_planner_max_chars` are not used (the long-document slice adds map and reduce). A text that cannot be read (expired after its two
+    days, deleted) leaves the request as it was: the video is made from the words and the photos, and the log says so (a code, never the text)."""
+    docs = event.get("documents")
+    if not isinstance(docs, list) or not docs:
+        return prompt
+    from common import documents, plans
+    try:
+        cap = int(plans.config().get("doc_planner_max_chars", documents.PLANNER_MAX_CHARS))
+    except Exception:   # noqa: BLE001
+        cap = documents.PLANNER_MAX_CHARS
+    for d in docs[:documents.MAX_DOCUMENTS]:
+        if not isinstance(d, dict):
+            continue
+        try:
+            text = documents.load_text(read or awsio.get_bytes, user_id, str(d.get("id")))
+        except Exception as e:   # noqa: BLE001
+            logging.warning("DOCUMENT_TEXT_UNAVAILABLE %s", type(e).__name__)
+            continue
+        if not text.strip():
+            continue
+        mode = d.get("mode") if d.get("mode") in ("verbatim", "brief") else "brief"
+        prompt = documents.planner_text(prompt, {"id": str(d.get("id")), "mode": mode, "words": len(text.split())}, text, cap)
+    return prompt
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id = str(event["video_id"])
     if any(k not in event for k in exec_input.PERSONAL):   # R353: the workflow input carries no request text or coordinates (they would stay in AWS history 90 days): read them from the video's own record
         event = exec_input.hydrate(event, get_video_item(video_id))
     user_id = str(event.get("user_id", ""))
     prompt = str(event.get("prompt", ""))[:prompt_limits.MAX_ALLOWED]   # R407: whole (the launcher enforced the server knob); only a hard backstop here
+    prompt = attach_documents(prompt, event, user_id)   # R408: an attached text document, fenced, after the person's own words
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
     prompt_tap.arm(event.get("prompt_tap") is True, video_id=video_id, user_id=user_id, phase="plan")   # R305: only True as the launcher wrote it (an allow-listed test account); anything else switches the tap off

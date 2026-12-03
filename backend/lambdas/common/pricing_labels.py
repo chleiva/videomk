@@ -60,3 +60,6 @@ EN.update({"credits.line.edit_cutout": "Cut-out of you from your background (ret
 ES.update({"credits.line.edit_cutout": "Recorte de ti sobre el fondo (se devuelve si no se puede hacer)"})
 EN.update({"credits.line.edit_dub": "Second voice in another language (returned if it cannot be made)"})   # R365
 ES.update({"credits.line.edit_dub": "Segunda voz en otro idioma (se devuelve si no se puede hacer)"})
+
+EN.update({"credits.line.documents": "Reading your document (pages after the first 10)"})   # R408
+ES.update({"credits.line.documents": "Lectura de tu documento (páginas después de las 10 primeras)"})

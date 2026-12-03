@@ -125,6 +125,11 @@ KNOBS: Dict[str, tuple] = {
     "source_minute_credits": (1.0, "float", 0.0, 10000.0),       # v2: reference credits per started minute of a source (0.75 = 60 % margin, 1.0 = 70 %, 1.5 = 80 %: docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 3)
     "source_min_credits": (3.0, "float", 0.0, 10000.0),          # v2: the least a source over source_free_seconds pays (its fixed part)
     "source_max_minutes": (240, "int", 1, 100000),               # v2: minutes of one source that are priced (4 hours)
+    "prompt_max_chars": (10000, "int", 2000, 50000),             # R407: the longest request text (the ONE prompt limit, published in capabilities; common/prompt_limits.py; the API edge keeps only the 50,000 ceiling)
+    "paste_to_file_chars": (5000, "int", 1000, 50000),           # R407: a paste longer than this becomes an attached text file in the composer (published in capabilities; kept below prompt_max_chars)
+    "doc_free_pages": (10, "int", 0, 200),                       # R408: pages of attached documents that cost nothing (R404 section 5)
+    "doc_pages_per_credit": (10, "int", 1, 200),                 # R408: then 1 credit per started this-many pages (R404: 1 per started 10 pages)
+    "doc_planner_max_chars": (36000, "int", 2000, 300000),       # R408: the most characters of an attached document the planner reads (about 6,000 words); the rest is not used until the long-document slice (map and reduce)
     "attachments_free": (20, "int", 0, 500),                     # v2: photos and videos together that cost nothing
     "attachments_per_credit": (7.0, "float", 0.1, 100000.0),     # v2: above attachments_free, one reference credit per started block of this many
     "quote_max_credits": (1000.0, "float", 1.0, 1000000.0),       # v2: a price above this (reference units) is refused with a plain message. R262: 600 -> 800; 30 Nov 2026: 800 -> 1000 because a 12 minute 4K video is now 720 before extras

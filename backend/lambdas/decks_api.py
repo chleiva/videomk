@@ -23,7 +23,8 @@ from common.identity import extract_cognito_sub
 
 logger = logging.getLogger()
 DAILY_DECKS = int(os.environ.get("DECKS_PER_DAY", "10"))
-DAILY_PROCESS = int(os.environ.get("DECK_PROCESS_PER_DAY", "30"))
+DAILY_PROCESS = int(os.environ.get("DECK_PROCESS_PER_DAY", "60"))
+DAILY_DOCS = int(os.environ.get("DOCS_PER_DAY", "40"))
 
 
 def _s3():
@@ -74,22 +75,23 @@ def create(event: Dict[str, Any], user: str, bucket: str, s3, loc: str) -> Dict[
     try:
         body = json.loads(event.get("body") or "{}")
         fmt, size = body.get("format"), body.get("size")
-        if fmt not in L.FORMATS or isinstance(size, bool) or not isinstance(size, int) or size < 1:
+        if fmt not in L.ALL_FORMATS or isinstance(size, bool) or not isinstance(size, int) or size < 1:
             raise ValueError
     except (ValueError, TypeError, AttributeError):
         return json_response(400, {"code": "deck_unsupported", "message": i18n.t("deck.err.deck_unsupported", loc)})
-    if size > L.MAX_BYTES:
-        return _error(400, "deck_too_large", loc, max_mb=L.MAX_MB)
+    cap = L.max_bytes_for(fmt)
+    if size > cap:
+        return _error(400, "doc_too_large" if fmt in L.DOC_FORMATS else "deck_too_large", loc, max_mb=L.MAX_MB, doc_mb=L.DOC_MAX_MB, doc_pages=L.DOC_MAX_PAGES)
     try:
-        usage.consume(f"deck:{user}", limit=DAILY_DECKS)
+        usage.consume(f"deck:{user}" if fmt not in L.DOC_FORMATS else f"doc:{user}", limit=DAILY_DECKS if fmt not in L.DOC_FORMATS else DAILY_DOCS)   # R408: text documents and pasted texts have their own daily count
     except usage.QuotaExceeded:
         return json_response(429, {"code": "too_many_decks", "message": i18n.t("uploads.too_many_decks", loc)}, {"Retry-After": "3600"})
     deck_id = uuid.uuid4().hex[:16]
     ctype = L.CONTENT_TYPES[fmt]
     post = s3.generate_presigned_post(Bucket=bucket, Key=L.original_key(user, deck_id, fmt), Fields={"Content-Type": ctype},
-                                      Conditions=[{"Content-Type": ctype}, ["content-length-range", 1, L.MAX_BYTES]], ExpiresIn=L.EXPIRES)
+                                      Conditions=[{"Content-Type": ctype}, ["content-length-range", 1, cap]], ExpiresIn=L.EXPIRES)
     s3.put_object(Bucket=bucket, Key=L.status_key(user, deck_id), Body=json.dumps({"status": "uploading", "format": fmt, "created": int(time.time())}).encode(), ContentType="application/json")
-    return json_response(200, {"deck": {"id": deck_id, "format": fmt, "url": post["url"], "fields": post["fields"]}, "max_bytes": L.MAX_BYTES, "expires_in": L.EXPIRES, **L.limits()})
+    return json_response(200, {"deck": {"id": deck_id, "format": fmt, "url": post["url"], "fields": post["fields"]}, "max_bytes": cap, "expires_in": L.EXPIRES, **L.limits()})
 
 
 def process(user: str, deck_id: str, bucket: str, s3, loc: str) -> Dict[str, Any]:
@@ -98,7 +100,7 @@ def process(user: str, deck_id: str, bucket: str, s3, loc: str) -> Dict[str, Any
         return _error(404, "missing", loc)
     if st.get("status") in ("processing", "ready"):
         return json_response(202, {"status": st["status"]})   # idempotent: a second tap changes nothing
-    if st.get("status") != "uploading" or st.get("format") not in L.FORMATS:
+    if st.get("status") != "uploading" or st.get("format") not in L.ALL_FORMATS:
         return _error(404, "missing", loc)
     try:
         s3.head_object(Bucket=bucket, Key=L.original_key(user, deck_id, st["format"]))
@@ -109,7 +111,7 @@ def process(user: str, deck_id: str, bucket: str, s3, loc: str) -> Dict[str, Any
     except usage.QuotaExceeded:
         return json_response(429, {"code": "too_many_decks", "message": i18n.t("uploads.too_many_decks", loc)}, {"Retry-After": "3600"})
     s3.put_object(Bucket=bucket, Key=L.status_key(user, deck_id), Body=json.dumps({"status": "processing", "format": st["format"], "started": int(time.time())}).encode(), ContentType="application/json")
-    _lambda().invoke(FunctionName=os.environ["DECK_PREP_FN"], InvocationType="Event", Payload=json.dumps({"user_id": user, "deck_id": deck_id, "ext": st["format"], "max_slides": L.MAX_SLIDES}).encode())
+    _lambda().invoke(FunctionName=os.environ["DECK_PREP_FN"], InvocationType="Event", Payload=json.dumps({"user_id": user, "deck_id": deck_id, "ext": st["format"], "max_slides": L.MAX_SLIDES}).encode())   # (a document is read by the same converter: R408)
     return json_response(202, {"status": "processing"})
 
 
@@ -123,14 +125,21 @@ def get(user: str, deck_id: str, bucket: str, s3, loc: str) -> Dict[str, Any]:
     out: Dict[str, Any] = {"id": deck_id, "status": status, "format": st.get("format")}
     if status == "ready":
         n = int(st.get("slides") or 0)
-        mins = L.auto_minutes(n, st.get("roles"))
-        from common import wallet
-        out.update({"slides": n, "suggested_minutes": mins, "suggested_credits": wallet.credits_for_minutes(mins, None)})
-        fid = L.clean_fidelity(st.get("fidelity"))
-        out["fidelity"] = fid
-        if fid["warn"]:
-            out["fidelity_message"] = i18n.t("deck.fidelity.warn_font" if fid["fonts_missing"] else "deck.fidelity.warn", loc, font=fid["fonts_missing"][0] if fid["fonts_missing"] else "")
+        if n > 0:
+            mins = L.auto_minutes(n, st.get("roles"))
+            from common import wallet
+            out.update({"slides": n, "suggested_minutes": mins, "suggested_credits": wallet.credits_for_minutes(mins, None)})
+            fid = L.clean_fidelity(st.get("fidelity"))
+            out["fidelity"] = fid
+            if fid["warn"]:
+                out["fidelity_message"] = i18n.t("deck.fidelity.warn_font" if fid["fonts_missing"] else "deck.fidelity.warn", loc, font=fid["fonts_missing"][0] if fid["fonts_missing"] else "")
+        else:
+            out["slides"] = 0
+        if st.get("doc") is not None or st.get("kind"):   # R408: what the converter read (typed); `credits` is the price of the pages (first 10 free), shown on the chip
+            from common import documents, plans
+            doc = L.clean_doc(st.get("doc"))
+            out.update({"kind": "document" if st.get("kind") == "document" else "deck", "doc": {**doc, "credits": documents.credits_for_pages(doc["pages"], plans.config()) if st.get("kind") == "document" else 0}})
     elif status == "failed":
         code = st.get("code") if st.get("code") in L.ERROR_CODES else "deck_corrupt"
-        out.update({"code": code, "message": i18n.t(f"deck.err.{code}", loc, max_mb=L.MAX_MB, max_slides=L.MAX_SLIDES)})
+        out.update({"code": code, "message": i18n.t(f"deck.err.{code}", loc, max_mb=L.MAX_MB, max_slides=L.MAX_SLIDES, doc_mb=L.DOC_MAX_MB, doc_pages=L.DOC_MAX_PAGES)})
     return json_response(200, out)
