@@ -89,7 +89,7 @@ skip "space"      free < 1.25 * copy + 50 MiB
 | **2160p** | **3840** | **2160** | **24.9 Mbit/s** (4K60: 41.8) | **1/2.4** |
 Examples (vectors): 2160x3840 61 Mbit/s 85 s -> 1080x1920 at 10.0 Mbit/s, 106 MB (6.1x); 4K60 100 Mbit/s -> 1920x1080 60 fps at 16.7 Mbit/s (6x); 4:3 4000x3000 -> 1920x1440; 21:9 3440x1440 -> 2580x1080; 1080p30 12 Mbit/s -> skipped as efficient; HDR -> skipped. The numbers are the server's (`capabilities.upload_optimise.tuning`) and the apps clamp what they read (bpp 0.07 to 0.40) so a bad answer can never make the copy poor.
 
-**Quality evidence (M, this Mac, section 8):** the hardware HEVC encoder at the table's bitrate against the source scaled to 1080p.
+**Quality evidence (M, this Mac, section 8):** 1080p HEVC at 10 Mbit/s against the source scaled to 1080p: VMAF 97.1 on a calm 4K source and 95.0 on a worst-case noise source.
 
 ## 5. Metadata rules (tested)
 A re-encode writes a NEW file: the platform muxer stamps it "made now" and may or may not carry the place. The server reads a video's capture time from the container only when the phone did not send one (and only with the person's time and place consent), and a place only when the phone sent none. So:
@@ -138,7 +138,26 @@ A re-encode writes a NEW file: the platform muxer stamps it "made now" and may o
 | 150 | 35 s | 62 s (0.6x) | 34 s (1.0x) | 23 s (1.5x) |
 The right-hand cells overlap the person typing the request (the copy starts at attach), so the felt wait is shorter than the table.
 
-QUALITY_AND_DEVICE_RESULTS
+**Quality (M, this Mac, hardware HEVC through VideoToolbox, the closest thing here to a phone's encoder).** Two 8 s synthetic 4K30 sources (no real footage on this Mac), each scaled to 1080p with Lanczos as the reference, then the 1080p HEVC copy at the profile's 10 Mbit/s and at 14:
+| Source | HEVC 10 Mbit/s | HEVC 14 Mbit/s |
+|---|---|---|
+| calm (test pattern with mild grain) | **VMAF 97.1** (lowest frame 95.1), SSIM 0.992 | VMAF 97.5, SSIM 0.993 |
+| stress (heavy temporal noise, a 1 Gbit/s source: the worst case for any encoder) | **VMAF 95.0** (lowest frame 91.1) | n/a |
+VMAF above 93 is the usual "not told apart at normal viewing" line. Honest limits: synthetic sources, a Mac encoder, not a phone's; real phone footage and the owner's eyes (section 11) are the real test. The profile keeps 10 Mbit/s as the default; the server can raise it without an app release (`tuning.bpp_hevc`).
+
+**On the emulator (software codecs, 2 GB RAM; `UploadOptimiseDeviceTest`, 9 tests, all pass, recorded as `android-device-upload-optimise`):**
+| Check | Result |
+|---|---|
+| 1080p30 clip at 40.8 Mbit/s, 10 s, 51.0 MB, noise heavy | copy **13.2 MB (x3.9)**, plan 1920x1080 HEVC 9.95 Mbit/s, length 10.02 s kept, frame rate 29.93 -> 29.91, **audio samples SHA-256 identical (passed through)** |
+| Encode time on the emulator | 26 to 100 s for 10 s of video (0.1 to 0.4x real time, software codecs, a busy Mac): **not a phone, ignore** |
+| 4K clip (3840x2160, 30 fps, 20 s, 60.6 Mbit/s, 151.6 MB) | facts read right (3840x2160, 30 fps, SDR); the decision is a 1920x1080 HEVC copy at 9.95 Mbit/s = about 25.9 MB (**5.9x smaller**). The emulator was killed by Android's low-memory killer when it tried to ENCODE this 4K clip (2 GB RAM): a phone has the memory, so the 4K encode itself is left for the owner's phone |
+| HDR10 4K clip (PQ, 10-bit, BT.2020) | recognised as HDR, skipped (`hdr`) |
+| Portrait recording stored 1920x1080 with rotation, a creation time and a GPS atom | the copy keeps the shown shape (portrait), takes the original's time, and carries no place. On this emulator Media3 1.11.1 already kept the creation time and the rotation and dropped the place; `patchCreation` and `stripLocation` run anyway as the guarantee (idempotent) |
+| Broken source file | fails fast as a failure (no crash, no copy) |
+| Cancel after 0.8 s | the export stops and returns within seconds |
+| Give-up hook | the export stops, the original is the answer |
+JVM tests (no device): `UploadOptimiseTest` 19 and `UploadPrepTest` 20 pass; the whole Android JVM suite passes (`android-jvm-full`). Backend: `test_upload_optimise_r435.py` 17 pass; the related suites (raw videos, plans, quote, lazy quote, digest moments, admin console, capabilities) pass except three failures that **exist on main without this change** (`test_plans.py::test_photos_per_video_follow_the_plan`, `::test_an_unlimited_account_is_held_only_by_the_technical_maximum`, and `test_repo_ledger_is_intact`: the ledger chain break at line 1181 is the owner's decision).
+
 
 ## 9. Contract for iOS and web, and the follow-up slices
 **Same rules, same vectors.** Both read `capabilities.upload_optimise` (`available`, `tuning`), keep a local "Upload quality" choice (default Optimised), apply the decision function above (pass `upload_optimise_vectors.json`), skip HDR / Dolby Vision / 10-bit, copy the audio untouched, patch the creation time and drop the place, send `optimised {orig_bytes, profile, w, h}` ONLY in the slot of a transient video, and fall back to the original on any error. My media uploads are never touched.
