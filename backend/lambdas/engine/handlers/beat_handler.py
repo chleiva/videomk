@@ -193,6 +193,7 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
         result = stock.scout_reviewed(query, _context(beat), props.get("alt", ""), unsplash_key=unsplash_key, **({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {}),
                                      **({"aspect": str((plan.get("frame") or {}).get("aspect") or "16:9")} if ai_knobs.on("sourcing_v2_on") else {}),   # R427: the waterfall needs the frame's shape (knob off: the call is what it was)
                                      **({"topic": (str(plan.get("title") or "") + ". " + str(plan.get("description") or ""))[:400]} if ai_knobs.on("sourcing_v2_on") else {}),   # R440: the video's title and description: the year or mission named once for the whole video (engine/qa_defects_r440.mismatch)
+                                     **({"own_first": True} if beat.get("shot_of") and ai_knobs.on("sourcing_v2_on") else {}),   # R451 (N1): one shot of a gallery: the pictures that name its own subject first
                                      **({"smithsonian_key": smithsonian_key} if smithsonian_key else {}))
         if result:
             costs.add_cost(video_id, float(result.get("review", {}).get("cost_usd", 0.0)), field=cost_field, part="stock")
@@ -214,6 +215,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             out["pic_kind"] = result["pic_kind"]
         if result.get("guard") and ai_knobs.on("sourcing_v2_on"):   # R449: why the guard demoted it (another programme than the beat's): a gallery drops such a shot when it has others
             out["guard"] = result["guard"]
+        if result.get("caption") and ai_knobs.on("sourcing_v2_on"):   # R451 (N5): the file's own caption (the lower third never says "liftoff" over a photograph whose caption says rollout)
+            out["caption"] = str(result["caption"])[:240]
     else:
         out["no_photo"] = True  # nothing suitable: the timeline degrades this scene to a title card; the editor can still offer candidates
     return out
@@ -237,7 +240,7 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
 
     def one(i: int) -> Dict[str, Any]:
         media_trace.bind(trace)   # R424 S0: the worker threads count into the beat's trace
-        still = {"id": f"{beat['id']}g{i}", "narration": _context(beat), "scene": {"type": "image", "props": {"image_query": queries[i], "alt": queries[i]}}}
+        still = {"id": f"{beat['id']}g{i}", "narration": _context(beat), "scene": {"type": "image", "props": {"image_query": queries[i], "alt": queries[i]}}, **({"shot_of": len(queries)} if len(queries) > 1 else {})}
         try:
             return make_photo(plan, still, video_id, cost_field)
         except Exception:
@@ -251,6 +254,9 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
              for i, r in enumerate(results) if r.get("asset")]
     if v2 and any(g.get("guard") for g in shots) and not all(g.get("guard") for g in shots):   # R449: a Skylab double exposure for a Saturn V launch is shown only when it is the gallery's only picture
         shots = [g for g in shots if not g.get("guard")]
+    if v2:   # R451 (N1): a gallery never shows the same file twice (the crew portrait was chosen for each of the three astronauts)
+        from .. import qa_defects_r451
+        shots = qa_defects_r451.dedupe_shots(shots)
     out: Dict[str, Any] = {"query": "|".join(queries), "pick": None, "gallery": shots}
     if not shots:
         out["no_photo"] = True

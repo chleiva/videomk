@@ -61,7 +61,7 @@ def _num(tok: str) -> Optional[int]:
 _MISSION = re.compile(r"\b(apollo|soyuz|vostok|voskhod|artemis|skylab|salyut|sputnik|voyager|challenger|gemini|sts)\b[\s\-–]*(?:no\.?\s*)?(\d{1,3}(?!\d)|[ivxl]{1,5}(?![a-z]))?", re.I)   # (R449: "Sputnik 1957" is not mission 195)
 _NEEDS_NUMBER = frozenset({"gemini", "sts"})
 _NASA_FRAME = re.compile(r"\bas(\d{2})[\-_]\d", re.I)          # NASA frame ids of the Apollo years: AS11-40-5903 is Apollo 11
-_NASA_YEAR = re.compile(r"(?<![a-z0-9])[sS](\d{2})[\-_]\d{3,}")   # S73-25654: a Kennedy frame of 1973
+_NASA_YEAR = re.compile(r"(?<![A-Za-z0-9])[sS](\d{2})[\-_]\d{3,}")   # S73-25654: a Kennedy frame of 1973
 _KSC_YEAR = re.compile(r"(?<![a-z0-9])(?:ksc[-_ ]?)?(\d{2})p[cdh]?[-_]?\d{2,}", re.I)   # R449: KSC-69PC-377, ksc-69pc-382, 69PC-0412, KSC-98pc1004: the Kennedy Space Center's frame ids carry the year
 _DATE8 = re.compile(r"(?<![0-9])((?:19|20)\d{2})(?=[01]\d[0-3]\d(?![0-9]))")   # KSC-20190716-PH_KLS01_0245: a date in the id
 _SHIP = re.compile(r"\b(?:USS|HMS|RMS|USNS|HMAS|SS|MS|SMS|KMS)\s+([A-Z][A-Za-z]+)|\b(Titanic|Lusitania|Bismarck|Mayflower|Santa Maria|Victory|Endeavour|Beagle)\b")
@@ -93,8 +93,32 @@ def _yy(two: str) -> int:
     return 2000 + n if n <= 29 else 1900 + n
 
 
+_ID_BEFORE = re.compile(r"(?:[A-Z0-9]*[A-Z][A-Z0-9]*|[A-Za-z]*[0-9][A-Za-z0-9]*)[-_]$")   # "GPN-", "0001c-", "IMG_": the piece of an id before a number ("mid-1969", "pre-1914" are words)
+_DATE_AFTER = re.compile(r"[-/.][01]?\d(?:[-/.][0-3]?\d)?(?![0-9A-Za-z])")                    # 1969-07-24, 1969-07
+_DATE_BEFORE = re.compile(r"(?<![0-9])[0-3]?\d[-/.][0-3]?\d[-/.]$")                           # 24-07-1969, 7/24/1969
+
+
+def prose_years(text: str) -> set:
+    """R451 (N6): the 4-digit years a text SAYS, never a piece of an id number. A token counts when it stands alone ("July 1969", "(1969)", "1960s", "in 1975.jpg") or in a date (1969-07-24, 24/07/1969); it does not when a letter
+    touches it ("c1105", "2000px"), when it is a segment of an id ("GPN-2000-001164", "54d0001c-1105-494e-...": a hyphen or underscore with an id piece before it, or three or more digits after it)."""
+    t = str(text or "")
+    out: set = set()
+    for m in _YEAR.finditer(t):
+        a, b = m.start(), m.end()
+        before, after = t[max(0, a - 16):a], t[b:b + 12]
+        if before[-1:].isalpha() or (after[:1].isalpha() and not re.match(r"s(?![A-Za-z0-9])", after)):
+            continue
+        if _DATE_AFTER.match(after) or _DATE_BEFORE.search(before):
+            out.add(int(m.group(1)))
+            continue
+        if _ID_BEFORE.search(before) or re.match(r"[-_][0-9]{3}", after) or (re.search(r"[A-Za-z0-9][-_]$", before) and re.match(r"[-_][A-Za-z0-9]", after)):
+            continue
+        out.add(int(m.group(1)))
+    return out
+
+
 def years_of(text: str) -> set:
-    ys = {int(y) for y in _YEAR.findall(str(text or ""))}
+    ys = prose_years(text)   # R451 (N6): was every 4-digit run that looks like a year, so "year:1105" (a piece of an Openverse id) and "year:2000" ("GPN-2000-001164") refused real pictures
     for m in _NASA_YEAR.finditer(str(text or "")):
         ys.add(1900 + int(m.group(1)))
     for m in _KSC_YEAR.finditer(str(text or "")):   # R449
@@ -128,7 +152,7 @@ def mismatch(beat_text: str, cand_text: str, topic: str = "") -> str:
     ce, be = _events(cand_text), _events(ctx)
     if ce and be and not (ce & be):
         return "event:" + sorted(ce)[0]
-    cy, by = years_of(cand_text), years_of(ctx)
+    cy, by = {y for y in years_of(cand_text) if 1800 <= y <= 2100}, years_of(ctx)   # R451 (N6): a photograph's year is a plausible one (1800 to 2100)
     if cy and by and min(abs(a - b) for a in cy for b in by) >= YEAR_GAP:
         return "year:%d vs %d" % (min(cy, key=lambda a: min(abs(a - b) for b in by)), min(by, key=lambda b: min(abs(a - b) for a in cy)))
     return ""

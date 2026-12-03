@@ -75,19 +75,27 @@ def _nearest(i: int, pool: Dict[int, str], chapters: List[int], used_chapter_onl
 MAX_USES = 2          # R430: one picture backs at most this many scenes of a video (1 when the video has 2 pictures of its own, none when it has 1: with one picture it would be every backdrop, a blur and unblur of the same photo)
 PREF_GAP = 3          # R440: a backdrop picture is taken from one that was on screen sharp at least this many scenes away when there is one (a title after a flow scene did not repeat the picture shown two scenes before)
 SHARP_GAP = 2         # R430: a picture is not blurred under a scene next to the scene that shows it sharp (and never right after its own previous use)
+AFTER_SHARP = 3       # R451 (N1): nor under the two scenes AFTER the scene that shows it sharp (the crew portrait was the gallery, then the blur behind the quote two scenes later)
+
+
+def _ident(asset: str) -> str:
+    """R451: the picture FILE behind a stored key (the same file fetched for two beats has two keys and one content hash)."""
+    from . import qa_defects_r451
+
+    return qa_defects_r451.ident(asset)
 
 
 def _sharp_scenes(scenes: Sequence[Dict[str, Any]]) -> Dict[str, List[int]]:
-    """asset -> the scenes that show it as a picture (even one marked as no-backdrop: it is still on screen there)."""
+    """picture file -> the scenes that show it as a picture (even one marked as no-backdrop: it is still on screen there). R451: by file (`_ident`), not by key."""
     out: Dict[str, List[int]] = {}
     for i, sc in enumerate(scenes):
         t, p = sc.get("type"), sc.get("props") or {}
         if t in ("image", "photo_frame", "clip") and p.get("asset"):
-            out.setdefault(str(p["asset"]), []).append(i)
+            out.setdefault(_ident(str(p["asset"])), []).append(i)
         elif t in ("gallery", "photo_collage"):
             for a in p.get("assets") or []:
                 if a:
-                    out.setdefault(str(a), []).append(i)
+                    out.setdefault(_ident(str(a)), []).append(i)
     return out
 
 
@@ -121,7 +129,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
 
         loop = bg_loops.pick(list(loops), mood=mood, palette=pal, mode="dark")
     sharp = _sharp_scenes(scenes) if policy else {}
-    n_pictures = len(set(photos.values()) | set(clips.values()))
+    n_pictures = len({_ident(a) for a in photos.values()} | set(clips.values())) if policy else len(set(photos.values()) | set(clips.values()))
     cap = MAX_USES if n_pictures >= 3 else (1 if n_pictures == 2 else 0)
     uses: Dict[str, int] = {}
     at: Dict[str, List[int]] = {}        # asset -> the scenes it already backs (R440: also those of an earlier pass, e.g. the text scenes when the flow scenes are assigned after them)
@@ -129,8 +137,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
         for k, sc0 in enumerate(scenes):
             b0 = (sc0.get("props") or {}).get("backdrop")
             if isinstance(b0, dict) and b0.get("kind") in ("photo", "clip") and b0.get("asset"):
-                uses[str(b0["asset"])] = uses.get(str(b0["asset"]), 0) + 1
-                at.setdefault(str(b0["asset"]), []).append(k)
+                uses[_ident(str(b0["asset"]))] = uses.get(_ident(str(b0["asset"])), 0) + 1
+                at.setdefault(_ident(str(b0["asset"])), []).append(k)
     total = 0
     side = -1   # flipped before each use: the first backdrop drifts one way (+1), the next the other
 
@@ -138,7 +146,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
         if not policy:
             return _nearest(i, pool, chapters)
         for gap in (PREF_GAP, SHARP_GAP):   # R440: a picture that was on screen sharp at least PREF_GAP scenes away is preferred; SHARP_GAP is the least
-            ok = {j: a for j, a in pool.items() if uses.get(a, 0) < cap and all(abs(i - k) > 1 for k in at.get(a, [])) and all(abs(i - k) >= gap for k in sharp.get(a, [j]))}
+            ok = {j: a for j, a in pool.items() if uses.get(_ident(a), 0) < cap and all(abs(i - k) > 1 for k in at.get(_ident(a), []))
+                  and all(abs(i - k) >= gap and (k > i or i - k >= AFTER_SHARP) for k in sharp.get(_ident(a), [j]))}
             got = _nearest(i, ok, chapters)
             if got is not None:
                 return got
@@ -165,8 +174,9 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
                     seed = zlib.crc32(str(sc.get("id", "")).encode()) % 9973
                     bd = {"kind": "gradient", "style": MOOD_STYLE.get(mood, "aurora"), "seed": seed, "t0": round(t0 % 12.0, 2), **({"palette": pal} if pal else {})}
         if bd["kind"] in ("photo", "clip"):
-            uses[bd["asset"]] = uses.get(bd["asset"], 0) + 1
-            at.setdefault(bd["asset"], []).append(i)
+            key = _ident(bd["asset"]) if policy else bd["asset"]
+            uses[key] = uses.get(key, 0) + 1
+            at.setdefault(key, []).append(i)
         sc["props"] = {**props, "backdrop": bd}
         tiers[bd["kind"]] = tiers.get(bd["kind"], 0) + 1
         total += 1

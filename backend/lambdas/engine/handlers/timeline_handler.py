@@ -219,6 +219,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             logging.exception("LENGTH_CUT failed")
     awsio.put_json(event["plan_key"], plan)  # the plan now carries its measured media (editor + future edits read it)
 
+    ai_knobs.set(plan.get("ai"))   # R451: BEFORE the beats' media are read: `beat_info_from_plan` asks the knob `sourcing_v2_on` for the photograph's own title and caption (it ran before the knobs were set, so no live video ever carried them)
     infos = beat_info_from_plan(plan)
     for info in infos:  # word timings measured from each beat's audio (stored next to it); missing or unreadable ones fall back to the estimate
         key = info.pop("words_key", None)

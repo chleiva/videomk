@@ -164,7 +164,7 @@ def repair_one(i: int, beats: List[Dict[str, Any]], infos: List[Dict[str, Any]],
             return {"a": "map", "names": mp["focus"]}
     # 2. merge with a neighbour's verified still, continuing its motion
     for j in (i - 1, i + 1):
-        if j < 0 or j >= len(beats):
+        if j < 0 or j >= len(beats) or inf.get("no_repeat"):   # R451 (N1): a beat that lost its picture BECAUSE it repeated another scene's is not given a neighbour's picture to repeat: it becomes the calm text scene below
             continue
         if (j == i - 1 and b.get("chapter")) or (j == i + 1 and beats[j].get("chapter")):   # a chapter is a new start: its picture does not run across the boundary
             continue

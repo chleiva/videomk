@@ -33,6 +33,8 @@ WORDS: Dict[str, Dict[str, str]] = {
                            "nl": "Afbeeldingen niet beschikbaar", "pl": "Obrazy niedostępne", "fi": "Kuvat eivät ole saatavilla"},
     "video_unavailable": {"en": "Video unavailable", "es": "Vídeo no disponible", "fr": "Vidéo indisponible", "de": "Video nicht verfügbar", "pt": "Vídeo indisponível", "it": "Video non disponibile",
                           "nl": "Video niet beschikbaar", "pl": "Wideo niedostępne", "fi": "Video ei saatavilla"},
+    "illustrative": {"en": "Illustrative image", "es": "Imagen ilustrativa", "fr": "Image d'illustration", "de": "Symbolbild", "pt": "Imagem ilustrativa", "it": "Immagine illustrativa", "nl": "Illustratieve afbeelding",
+                     "pl": "Zdjęcie poglądowe", "fi": "Kuvituskuva"},   # R451: the notice of a picture that only illustrates (the first six are the words of R440, engine/qa_defects_r440.ILLUSTRATIVE)
     "slide_unavailable": {"en": "Slide unavailable", "es": "Diapositiva no disponible", "fr": "Diapositive indisponible", "de": "Folie nicht verfügbar", "pt": "Slide indisponível", "it": "Diapositiva non disponibile",
                           "nl": "Dia niet beschikbaar", "pl": "Slajd niedostępny", "fi": "Dia ei saatavilla"},
 }

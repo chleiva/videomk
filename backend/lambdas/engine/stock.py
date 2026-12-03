@@ -515,12 +515,13 @@ def scout_reviewed(
     aspect: str = "",
     smithsonian_key: str = "",
     topic: str = "",
+    own_first: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Find, review, download and normalise one photo. `big` (a 4K video) asks for and keeps a larger picture (assets.MAX_SIDE_4K). Never raises. Returns
     {jpeg, entry, credit, chosen, candidates, review:{reason,cost_usd,source}} or None when nothing suitable exists.
-    `aspect` (the video's, "9:16") and `smithsonian_key` are read only by the sourcing waterfall of R427 (knob `sourcing_v2_on`)."""
+    `aspect` (the video's, "9:16") and `smithsonian_key` are read only by the sourcing waterfall of R427 (knob `sourcing_v2_on`); so is `own_first` (R451: a gallery shot about one person)."""
     if ai_knobs.on("sourcing_v2_on"):   # R427 (docs/SOURCING_V2_R427.md): the waterfall below; with the knob off nothing after this line differs from before
-        return scout_waterfall(query, narration, alt, unsplash_key=unsplash_key, fetch_json_fn=fetch_json_fn, fetch_bytes_fn=fetch_bytes_fn, review=review, big=big, openverse_key=openverse_key, aspect=aspect, smithsonian_key=smithsonian_key, topic=topic)
+        return scout_waterfall(query, narration, alt, unsplash_key=unsplash_key, fetch_json_fn=fetch_json_fn, fetch_bytes_fn=fetch_bytes_fn, review=review, big=big, openverse_key=openverse_key, aspect=aspect, smithsonian_key=smithsonian_key, topic=topic, **({"own_first": True} if own_first else {}))
     kw = {**({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {})}   # the 720p/1080p anonymous calls stay exactly as they were
     try:
         cands = gather(query, unsplash_key=unsplash_key, fetch=fetch_json_fn, **kw)
@@ -641,11 +642,13 @@ def _related_group(query: str, narration: str, alt: str, *, aspect: str, big: bo
 
 def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: str = "", fetch_json_fn: Callable[..., Any] = fetch_json, fetch_bytes_fn: Callable[..., bytes] = fetch_bytes,
                     review: Optional[Callable[..., Tuple[Optional[int], str, float, List[int]]]] = review_photos, big: bool = False, openverse_key: str = "", aspect: str = "", smithsonian_key: str = "",
-                    topic: str = "") -> Optional[Dict[str, Any]]:
+                    topic: str = "", own_first: bool = False) -> Optional[Dict[str, Any]]:
     """The picture search of a beat, in the order of docs/MEDIA_SOURCING_FALLBACK_R422.md (the catalog came first, in the beat step): 1. Wikipedia and Wikimedia Commons by the named thing in the
     scene, 2. Openverse with relaxed filters and up to three query variants (engine/query_rewrite.py), the next variant only when the one before gave nothing the reviewer accepted, 3. the last-resort
     source. Every group is shown to the reviewer on its own, in that order; the first picture the reviewer accepts wins and is downloaded (only the one it chose: nothing nobody looked at is used).
-    At most WATERFALL_MAX_REVIEWS reviewer calls (one more when an archive group was shown, S6). Never raises. Same result shape as scout_reviewed."""
+    At most WATERFALL_MAX_REVIEWS reviewer calls (one more when an archive group was shown, S6). Never raises. Same result shape as scout_reviewed.
+    `own_first` (R451, N1: a gallery shot about ONE of several people): in the first group the pictures whose own title names the shot's subject ("Neil Armstrong standing at Langley") are shown before the mission's group
+    portrait, which otherwise led the group of every shot and was chosen three times."""
     from . import query_rewrite
 
     anc: Dict[str, Any] = {}
@@ -678,6 +681,16 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
     def wrong(c: Candidate) -> bool:
         """R449: a HARD mismatch (another mission number, year, ship or event): the picture is never shown to the reviewer and never used, not even as a second choice (Apollo XIII for Apollo 11)."""
         return q9.severity(guard(c)) == "hard"
+
+    from . import qa_defects_r451 as q51
+
+    def genuine(c: Candidate) -> bool:
+        """R451 (N4): a picture of the video's own mission: the beat is about the mission, the guard has nothing against the picture (no other mission number, no year away) and its own record, or the question it was
+        found for, names the mission with its number. Such a second choice is not the exact moment asked for, but it is no "illustrative image"."""
+        try:
+            return bool(anc) and q9.applies(anc, beat_text) and not guard(c) and q51.confirmed(anc, qd.candidate_text(c) + " " + str(c.get("entity") or ""))
+        except Exception:   # noqa: BLE001
+            return False
 
     def remember(group: List[Candidate]) -> List[Candidate]:
         fresh = [c for c in group if candidate_key(c) not in seen]
@@ -731,13 +744,15 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
                     media_trace.note("guard", search=False, why=why[:40])
             if second:   # a diagram, a map, a drawing or only an illustration of the kind of thing (wrong place or period): kept as a second choice, the next group is looked at first
                 held = state.get("second")
-                if held is None or SECOND_RANK[second] < SECOND_RANK[held["kind"]] or (SECOND_RANK[second] == SECOND_RANK[held["kind"]] and held.get("guard") and not gwhy):   # R449: a second choice nobody's guard flagged is better than one the guard flagged
-                    state["second"] = {"c": group[idx], "kind": second, "via": name, **({"guard": gwhy} if gwhy else {})}
+                same = second == "illustrative" and not gwhy and genuine(group[idx])   # R451 (N4): a genuine picture of the mission: still a second choice, but it carries no notice
+                rank = (SECOND_RANK[second], 0 if same else 1, 1 if gwhy else 0)   # R449: a second choice nobody's guard flagged is better than one the guard flagged (R451: and a genuine picture of the mission better than both)
+                if held is None or rank < (SECOND_RANK[held["kind"]], 0 if held.get("same") else 1, 1 if held.get("guard") else 0):
+                    state["second"] = {"c": group[idx], "kind": second, "via": name, **({"guard": gwhy} if gwhy else {}), **({"same": True} if same else {})}
                 media_trace.note("review", search=False, out="second_choice", via=name, cands=len(group), kind=second)
                 return None
         return download(group, order, name, "")
 
-    def download(group: List[Candidate], order: List[int], name: str, kind: str, gflag: str = "") -> Optional[Dict[str, Any]]:
+    def download(group: List[Candidate], order: List[int], name: str, kind: str, gflag: str = "", same: bool = False) -> Optional[Dict[str, Any]]:
         for i in order:
             c = group[i]
             try:
@@ -749,9 +764,10 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
                 media_trace.note("review", search=False, out="too_small", via=name)
                 continue
             track_download(c, unsplash_key, fetch_json_fn)
-            media_trace.note("review", search=False, out="picked" if not kind else "picked_second", cands=len(pool), via=name, **({"kind": kind} if kind else {}))
+            media_trace.note("review", search=False, out="picked" if not kind else "picked_second", cands=len(pool), via=name, **({"kind": "same_mission" if same else kind} if kind else {}))
+            cap = str(c.get("desc") or "").strip()[:240]   # R451 (N5): the file's own caption, for the lower third's check (a "liftoff" label on a rollout photograph)
             return {"jpeg": jpeg, "entry": ledger_entry(c), "credit": credit_line(c), "chosen": candidate_key(c), "candidates": [public_meta(x) for x in pool], "review": dict(state["info"]),
-                    **({"pic_kind": kind} if kind else {}), **({"guard": gflag} if gflag else {})}
+                    **({"pic_kind": kind} if kind and not same else {}), **({"guard": gflag} if gflag else {}), **({"caption": cap} if cap else {})}
         return None
 
     def done(res: Dict[str, Any]) -> Dict[str, Any]:
@@ -779,6 +795,15 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         lead = [c for c in wiki_new if c.get("mission")] + archive[:MISSION_ARCHIVE_LEAD]
         wiki_new = lead + [c for c in wiki_new if not c.get("mission")]
         archive = archive[MISSION_ARCHIVE_LEAD:]
+    if own_first and wiki_new:   # R451 (N1): the pictures that name the shot's own subject first (stable); the group portrait of the mission after them
+        try:
+            terms = q9.subject_terms(query, "", anc) if anc else [e.text for e in query_rewrite.entities(query, "", "", generic_last=True)]
+            named = [c for c in wiki_new if q51.names_subject(terms, f"{c.get('alt') or ''} {c.get('id') or ''}")]
+            if named and len(named) < len(wiki_new):
+                wiki_new = named + [c for c in wiki_new if c not in named]
+                media_trace.note("own_first", search=False, n=len(named))
+        except Exception:   # noqa: BLE001 - an ordering never loses the search
+            logging.exception("own_first ordering failed for %r", query)
     got = judge(wiki_new, "wiki")
     if got:
         return done(got)
@@ -842,7 +867,7 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
         return done(got)
     held = state.get("second")
     if held:   # R430: nothing exact anywhere: the second choice is used, marked (an illustration or a diagram: shown once, never reused as a backdrop)
-        got = download([held["c"]], [0], held["via"], held["kind"], held.get("guard", ""))
+        got = download([held["c"]], [0], held["via"], held["kind"], held.get("guard", ""), bool(held.get("same")))
         if got:
             return done(got)
     if not pool:

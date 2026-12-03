@@ -277,7 +277,7 @@ def avoid_rects(cv: Any, fr: Any, captions: bool, props: Dict[str, Any]) -> List
                 out.append(lay["rect"])
         lt = ov.get("lt")
         if isinstance(lt, dict) and lt.get("a"):
-            lay = overlays.layout_lower_third(mb, mr, fr, captions, str(lt.get("a") or ""), str(lt.get("b") or ""), str(lt.get("v") or "strap"))
+            lay = overlays.layout_lower_third(mb, mr, fr, captions, str(lt.get("a") or ""), str(lt.get("b") or ""), str(lt.get("v") or "strap"), **({"small": True} if lt.get("sm") else {}))
             if lay:
                 out.append(lay["rect"])
         ch = ov.get("ch")
@@ -335,6 +335,35 @@ def choose_y(view: Optional[Image.Image], fr: Any, box: Rect, cx: float, default
         _STATS["moves"] += 1
         return best_y
     return default_y
+
+
+SIDE_SHIFT = 0.12   # of the frame's width: how far a low word may move sideways to clear a small pinned rectangle (the notice) before it is moved up instead
+
+
+def low_place(fr: Any, box: Rect, cx: float, w: float, h: float, avoid: Sequence[Rect], floor_y: float) -> Tuple[float, float]:
+    """R451 (N3): (centre x, centre y) of a big word in the LOWER band of the safe `box`: as low as it goes. A pinned rectangle in its way (`avoid`: the notice, the credit, the watermark) is cleared SIDEWAYS when a
+    shift of at most SIDE_SHIFT of the frame does it (the small notice at the left), else by moving the word up; never above `floor_y`. For a picture of people: faces are in the upper and middle part of such
+    pictures, and the project never looks for a face (no detector), so the number simply does not go there."""
+    from . import text_fit
+    gap, clear = 24.0, 12.0
+    y = box[3] - gap - h / 2.0
+
+    def rect_at(xx: float, yy: float) -> Rect:
+        return (xx - w / 2.0, yy - h / 2.0, xx + w / 2.0, yy + h / 2.0)
+
+    for _ in range(4):
+        hit = next((a for a in avoid if text_fit.overlaps(rect_at(cx, y), a, gap=clear)), None)
+        if hit is None:
+            break
+        r = rect_at(cx, y)
+        right, left = hit[2] + clear + 0.5 - r[0], r[2] - (hit[0] - clear - 0.5)   # the shift that clears it to the right, to the left
+        if (hit[0] + hit[2]) / 2.0 < cx and 0 < right <= SIDE_SHIFT * fr.W and r[2] + right <= fr.W - gap:
+            cx += right
+        elif (hit[0] + hit[2]) / 2.0 >= cx and 0 < left <= SIDE_SHIFT * fr.W and r[0] - left >= gap:
+            cx -= left
+        else:
+            y = hit[1] - clear - h / 2.0 - 0.5
+    return cx, max(y, floor_y)
 
 
 def mid_view(src: Image.Image, box: Tuple[float, float, float, float], width: int = 240) -> Image.Image:

@@ -127,6 +127,11 @@ def build_timeline(
     stored in the plan (`pace`, written by the first render) or the normal ones.
     `media_missing`: asset keys the caller found absent from storage (R424: only read when the knob `media_invariant_on` is on)."""
     orig_plan, media_rec = plan, None
+    dedupe_rec = None
+    if ai_knobs.on("sourcing_v2_on") and plan.get("kind") != "recording":   # R451 (N1, docs/QA_DEFECTS3_R451.md): one sharp use per picture FILE in the video (the crew portrait was the opening picture and all three shots of the gallery); a beat that loses its copy is then a picture that was not found, like any other
+        from . import qa_defects_r451
+
+        beat_info, dedupe_rec = qa_defects_r451.dedupe_infos(plan, beat_info)
     invariant = ai_knobs.on("media_invariant_on")   # R424 (docs/MEDIA_INVARIANT_R424.md): a picture scene never becomes a bare text card; with the knob off none of this runs and the timeline is what it always was
     if invariant:
         from . import media_contract
@@ -202,6 +207,13 @@ def build_timeline(
                     props["pic_kind"] = info["pic_kind"]
                 if info.get("pic_meta"):   # R440 (D7): what the picture says about itself, for the label of its lower third (engine/style_plan.py)
                     props["pic_meta"] = info["pic_meta"]
+                if info.get("pic_caption"):   # R451 (N5): the file's own caption (a "liftoff" label on a rollout photograph is corrected from it)
+                    props["pic_caption"] = info["pic_caption"]
+                if props.get("word") and not props.get("photo") and ai_knobs.on("sourcing_v2_on"):   # R451 (N3): a big number over a picture of people sits in the lower band, never across the faces (words only: no face is looked for)
+                    from . import qa_defects_r451
+
+                    if qa_defects_r451.people_picture(info.get("pic_meta"), info.get("pic_caption"), props.get("alt"), props.get("image_query")):
+                        props["word_at"] = "low"
             else:  # scout found nothing usable: degrade to a clean title card instead of a hole
                 stype, props = "title", {"title": props.get("alt") or props.get("image_query", ""), "subtitle": ""}
         if stype in ("image", "clip", "gallery") and beat["scene"]["props"].get("locator"):   # R425 (maps v2): the locator inset of a picture scene survives the rebuilds above (absent: nothing is added)
@@ -334,6 +346,7 @@ def build_timeline(
         **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),
         **({"media_pacing": pacing_rec} if pacing_rec else {}),   # R440 (D6): the longest stretch without a picture (only with the knob sourcing_v2_on)
+        **({"media_dedupe": dedupe_rec} if dedupe_rec and dedupe_rec.get("dropped") else {}),   # R451 (N1): the repeated uses of a picture file that were removed (written only when there were some)
         **({"scene_i18n": scene_i18n.lang_code(plan.get("language"))} if i18n_rec is not None else {}),   # R447 (docs/SCENE_I18N_R447.md): the video's language for the words scenes draw themselves; written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
@@ -359,7 +372,8 @@ def beat_info_from_plan(plan: Dict[str, Any]) -> List[Dict[str, Any]]:
     for b in plan["beats"]:
         m = b.get("media") or {}
         out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {}),
-                    **({"pic_meta": str((m.get("ledger") or {}).get("title") or "")[:120]} if m.get("asset") and (m.get("ledger") or {}).get("title") and ai_knobs.on("sourcing_v2_on") else {})})   # R440: the photograph's own title, read by the lower third (a label never names more than it)
+                    **({"pic_meta": str((m.get("ledger") or {}).get("title") or "")[:120]} if m.get("asset") and (m.get("ledger") or {}).get("title") and ai_knobs.on("sourcing_v2_on") else {}),
+                    **({"pic_caption": str(m["caption"])[:240]} if m.get("asset") and m.get("caption") and ai_knobs.on("sourcing_v2_on") else {})})   # R440: the photograph's own title, read by the lower third (a label never names more than it)
     return out
 
 

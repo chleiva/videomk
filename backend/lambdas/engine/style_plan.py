@@ -145,8 +145,12 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                 pending = None
             stats["title"] += 1
         elif typ == "gallery" and v2 and "illustrative" in (props.get("pic_kinds") or []) and dur >= 2.0 and not own:   # R449 (E2): a gallery that shows a second choice says so, as a lower third of the notice alone
-            from . import qa_defects_r440 as qd
-            ov["lt"] = {"v": pre["lower_third"], "a": qd.illustrative_text(lang), "t0": 0.7}
+            from . import qa_defects_r451 as q51
+            ov["lt"] = {"v": pre["lower_third"], "a": q51.notice(lang, i18n), "t0": 0.7}
+            stats["lt"] += 1
+        elif typ in PICTURE_TYPES and v2 and props.get("word") and not own and props.get("pic_kind") == "illustrative" and dur >= 2.0:   # R451 (N2): a picture under a big number has no name line, but a picture that only illustrates still says so: the small notice alone
+            from . import qa_defects_r451 as q51
+            ov["lt"] = {"v": pre["lower_third"], "a": q51.notice(lang, i18n), "t0": 0.7, "sm": True}
             stats["lt"] += 1
         elif typ in LIST_TYPES and has_bd and pre["panel"]:
             n = _items(props)
@@ -159,11 +163,14 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
             illus = props.get("pic_kind") == "illustrative"
             note = ""
             if v2:
-                from . import qa_defects_r440 as qd
-                note = qd.illustrative_text(lang) if illus else ""
+                from . import qa_defects_r440 as qd, qa_defects_r451 as q51
+                note = q51.notice(lang, i18n) if illus else ""
                 meta = str(props.get("pic_meta") or "")
                 if meta and lab and qd.label_conflict(lab, meta, illus):   # R440 (D7): the label names a period or people the photograph's own title does not ("Han Great Wall" on a Ming wall): the photograph's own caption, else the neutral notice
                     lab = qd.real_caption(meta, int(pre["label_words"])) or note
+                cap = str(props.get("pic_caption") or "")
+                if lab and (meta or cap):   # R451 (N5): "Saturn V liftoff" over a photograph whose own title or caption says rollout, checkout or assembly (and no launch): the label says what the photograph shows
+                    lab = q51.stage_label(lab, f"{meta}. {cap}") or lab
                 if illus and not lab:
                     lab = note
             regular = dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"])

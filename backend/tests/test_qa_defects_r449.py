@@ -50,6 +50,16 @@ def jpeg():
 JPEG = jpeg()
 
 
+def jpeg_of(url):
+    """R451: one picture per address. The beat step names a stored picture by the hash of its bytes, and since R451 the same bytes are the same FILE (shown once per video); the one constant picture this replay
+    used for every download made every photograph of the video one file."""
+    import hashlib
+    h = hashlib.sha1(str(url).encode()).digest()
+    b = io.BytesIO()
+    Image.new("RGB", (1920, 1080), (40 + h[0] % 160, 40 + h[1] % 160, 40 + h[2] % 160)).save(b, "JPEG")
+    return b.getvalue()
+
+
 def review_stub(group, narration, alt, query, *, fetch_bytes_fn=None):
     """No model: the first picture shown whose title or caption shares a non-generic word with the beat's query."""
     words = {w for w in qr.content_words(query) if not qr.is_generic(w)}
@@ -75,7 +85,7 @@ class Live:
             return review(group, narration, alt, query, **kw)
 
         def wrapped(query, narration, alt="", **kw):
-            kw.update(fetch_json_fn=self.replay, fetch_bytes_fn=lambda u, **k: JPEG, review=rev)
+            kw.update(fetch_json_fn=self.replay, fetch_bytes_fn=lambda u, **k: jpeg_of(u), review=rev)
             return orig(query, narration, alt, **kw)
         monkeypatch.setattr(stock, "scout_reviewed", wrapped)
         monkeypatch.setattr(stock, "openverse_search", lambda *a, **k: [])

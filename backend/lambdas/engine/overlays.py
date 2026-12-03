@@ -97,9 +97,11 @@ def _fits(measure, lines: List[str], size: float, max_w: float) -> bool:
     return all(measure(l, size) <= max_w + 0.5 for l in lines)
 
 
-def layout_lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str = "", variant: str = "strap", avoid: Optional[Rect] = None) -> Optional[Dict[str, Any]]:
+def layout_lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str = "", variant: str = "strap", avoid: Optional[Rect] = None, small: bool = False) -> Optional[Dict[str, Any]]:
     """The lower third: {rect, bar, pad, l1, l2}. `a` is the name line, `b` the place or date under it. Bottom left of the safe box, just above the caption band; at most 62 percent of the width in
     landscape, the whole safe width otherwise. None when there is nothing to say, or when `avoid` (the R425 locator inset and its label, in the same corner) leaves it less than LT_MIN_W of room."""
+    if small:   # R451 (N2): the notice alone, in the size and weight of a lower third's second line (a scene whose big word is its content)
+        return _lower_third(measure_b, measure_r, fr, captions, a, "", variant, None, small=True)
     lay = _lower_third(measure_b, measure_r, fr, captions, a, b, variant, None)
     if lay is None or avoid is None or not text_fit.overlaps(lay["rect"], avoid, gap=LT_AVOID_GAP):
         return lay
@@ -110,7 +112,7 @@ def layout_lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, 
     return None if lay is None or text_fit.overlaps(lay["rect"], avoid, gap=LT_AVOID_GAP - 1.0) else lay
 
 
-def _lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str, variant: str, max_w: Optional[float]) -> Optional[Dict[str, Any]]:
+def _lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str, variant: str, max_w: Optional[float], small: bool = False) -> Optional[Dict[str, Any]]:
     a = " ".join(str(a or "").split())
     b = " ".join(str(b or "").split())
     if not a:
@@ -123,14 +125,17 @@ def _lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str
     pad = 22.0 if not chip else 24.0
     bar = 8.0 if variant == "strap" else 0.0
     gap = 16.0 if bar else 0.0
+    if small:   # R451: one regular line of the second line's size on a slimmer strap
+        pad, bar, gap = (14.0 if not chip else 18.0), (5.0 if bar else 0.0), (12.0 if bar else 0.0)
     lead = pad * 0.6 if bar else pad   # the space before the accent bar (or before the text, without one)
     inner = avail - lead - bar - gap - pad
     if chip:
         a = _upper(a)
         b = ""
-    s1, t1, _ = text_fit.fit_line(measure_b, a, max_w=inner, size=(52.0 if chip else 44.0) * min(fr.type_scale, 1.2), min_size=24.0, where="overlay.lt1")
-    out: Dict[str, Any] = {"variant": variant, "pad": pad, "bar": bar, "gap": gap, "lead": lead}
-    w1 = measure_b(t1, s1)
+    m1 = measure_r if small and not chip else measure_b
+    s1, t1, _ = text_fit.fit_line(m1, a, max_w=inner, size=((52.0 if chip else 44.0) * (0.62 if small else 1.0)) * min(fr.type_scale, 1.2), min_size=20.0 if small else 24.0, where="overlay.lt1")
+    out: Dict[str, Any] = {"variant": variant, "pad": pad, "bar": bar, "gap": gap, "lead": lead, **({"small": True} if small else {})}
+    w1 = m1(t1, s1)
     h = pad + s1 * 1.2
     wmax = w1
     l2 = None
@@ -143,7 +148,7 @@ def _lower_third(measure_b, measure_r, fr: Frame, captions: bool, a: str, b: str
     if chip:
         h = s1 * 1.2 + pad * 1.2
     w = min(avail, lead + bar + gap + wmax + pad)
-    w = max(w, min(avail, 240.0))
+    w = max(w, min(avail, 240.0)) if not small else w
     x, y = x0, y1 - LT_BOTTOM_GAP - h
     out.update({"rect": (x, y, x + w, y + h), "l1": (t1, s1), "l2": l2, "tx": x + lead + bar + gap, "ty": y + (pad if not chip else pad * 0.6)})
     return out
@@ -341,7 +346,7 @@ def paint_over(cv: Canvas, ov: Dict[str, Any], lt: float, dur: float, th: Theme,
             _draw_kicker(cv, lay, th, lt, calm)
     lt_ov = ov.get("lt")
     if isinstance(lt_ov, dict) and lt_ov.get("a"):
-        lay = layout_lower_third(mb, mr, fr, cap, str(lt_ov.get("a") or ""), str(lt_ov.get("b") or ""), str(lt_ov.get("v") or "strap"), avoid=locator_rect(fr, tuple(ctx.box), props))
+        lay = layout_lower_third(mb, mr, fr, cap, str(lt_ov.get("a") or ""), str(lt_ov.get("b") or ""), str(lt_ov.get("v") or "strap"), avoid=locator_rect(fr, tuple(ctx.box), props), **({"small": True} if lt_ov.get("sm") else {}))
         if lay:
             _draw_lower_third(cv, lay, th, lt, dur, calm, float(lt_ov.get("t0") or 0.6))
     ch = ov.get("ch")
@@ -386,6 +391,9 @@ def _draw_lower_third(cv: Canvas, lay: Dict[str, Any], th: Theme, lt: float, dur
         cv.rrect(x0 + lay["pad"], r[3] - 8, max(60.0, (x1 - x0 - 2 * lay["pad"]) * 0.18), 3, 1.5, fill=with_alpha(th.accent, g))
     t1, s1 = lay["l1"]
     tx, ty = lay["tx"], r[1] + lay["pad"]
+    if lay.get("small"):   # R451: the notice alone, as the second line of a lower third is drawn
+        cv.text(tx, ty, t1, "regular", s1, with_alpha(INK_SOFT, g), anchor="la")
+        return
     cv.text(tx, ty, t1, "bold", s1, with_alpha(INK, g), anchor="la")
     if lay["l2"]:
         t2, s2 = lay["l2"]
@@ -493,7 +501,7 @@ def problems(ov: Dict[str, Any], props: Dict[str, Any], cv_measure_b, cv_measure
             check("kicker", lay["rect"])
     lt = ov.get("lt")
     if isinstance(lt, dict):
-        lay = layout_lower_third(cv_measure_b, cv_measure_r, fr, captions, str(lt.get("a") or ""), str(lt.get("b") or ""), str(lt.get("v") or "strap"))
+        lay = layout_lower_third(cv_measure_b, cv_measure_r, fr, captions, str(lt.get("a") or ""), str(lt.get("b") or ""), str(lt.get("v") or "strap"), **({"small": True} if lt.get("sm") else {}))
         if lay:
             check("lower_third", lay["rect"])
             for k in ("l1", "l2"):

@@ -565,10 +565,14 @@ def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Op
                              excursion=text_fit.Excursion(pad_x=6.0, pad_y=4.0, slide_y=hm.max_excursion(start)[2] / 2.0), lang=getattr(ctx, "language", None) if ctx is not None else None, where="word")
     size = res.size
     d = hm.dy(rise, size)
+    low = props.get("word_at") == "low" and ctx is not None and fr is not None and over is None   # R451 (N3): a picture of people: the number sits in the lower band, never across the faces (set by the timeline; absent: as before)
+    if low:
+        from .. import text_contrast as tcn
+        cx, base_y = tcn.low_place(fr, tuple(float(v) for v in ctx.box), cx, res.width, res.height, tcn.avoid_rects(cv, fr, ctx.captions, props), base_y + res.height * 0.25)
     top = base_y - res.height / 2.0
     if ctx is not None and getattr(ctx, "text_contrast", False):   # R432 (engine/text_contrast.py): the word is readable over ANY picture: first the calmest place (a still picture only), then a soft scrim and a frosted blur under it
         from .. import text_contrast as tcn
-        if view is not None and fr is not None and over is None:
+        if view is not None and fr is not None and over is None and not low:
             own = bool(props.get("photo") or props.get("user") or props.get("user_clip"))
             base_y = tcn.choose_y(view, fr, tuple(float(v) for v in ctx.box), cx, base_y, res.width, res.height, tcn.avoid_rects(cv, fr, ctx.captions, props), own)
             top = base_y - res.height / 2.0
