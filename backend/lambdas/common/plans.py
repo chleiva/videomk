@@ -245,6 +245,8 @@ KNOBS: Dict[str, tuple] = {
     "visual_style_on": (None, "bool", None, None),               # R426: the visual style of a no-upload video (glass panels under lists, lower thirds on pictures, chapter headers, kickers, title layouts) and `capabilities.visual_style.available`. Off: today's look, byte for byte
     # ---- R427 (docs/SOURCING_V2_R427.md): more real, correctly licensed pictures for videos with no upload. sourcing_v2_on: None = the stage default (PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sourcing_v2_on true`
     "sourcing_v2_on": (None, "bool", None, None),                # R427 S4/S5: a picture is looked for in this order: our catalog, Wikipedia/Wikimedia Commons by the NAMED thing in the scene (machine-readable licence, author kept), Openverse with relaxed filters and 2-3 deterministic query variants, the other stock sources; the reviewer stays the gate. Off: today's search, byte for byte
+    # ---- R431 (docs/FLOW_V2_R431.md): flow scenes (diagram) as a journey, ribbon, staircase, hub or loop, story cards or glass chips. None = the stage default (PLANS_FLOW_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set flow_v2_on true`
+    "flow_v2_on": (None, "bool", None, None),                    # R431: the `diagram` scene is laid out by engine/scenes/flow_v2.py (variant chosen from the content, the frame and the style by engine/flow_plan.py). Off: today's diagram, byte for byte
     "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
 }
 CADENCES = ("daily", "weekly")
@@ -404,6 +406,8 @@ def clean_config(raw: Any) -> Dict[str, Any]:
             out[knob] = os.environ.get(env, "0") == "1"
     if out["sourcing_v2_on"] is None:   # R427: the same, as a statement of its own (the stage default PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production)
         out["sourcing_v2_on"] = os.environ.get("PLANS_SOURCING_V2_DEFAULT", "0") == "1"
+    if out["flow_v2_on"] is None:   # R431: the same, as a statement of its own (the stage default PLANS_FLOW_V2_DEFAULT: "1" on QA, "0" in production)
+        out["flow_v2_on"] = os.environ.get("PLANS_FLOW_V2_DEFAULT", "0") == "1"
     return out
 
 
