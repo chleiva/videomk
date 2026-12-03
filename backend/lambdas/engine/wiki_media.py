@@ -35,6 +35,7 @@ TTL_S, TTL_NEG_S = 3600.0, 600.0
 CACHE_MAX = 400
 MAX_ENTITIES = 2                    # entities looked up per picture
 MAX_LOOKUPS = 3                     # phrases tried per picture (an entity has up to two: "Indian army", "Indian")
+MAX_BROAD_LOOKUPS = 2               # R430: extra phrases tried (the sub-names of the best entity) when the full names found nothing
 MAX_FILES = 8                       # Commons files read per article
 MAX_CANDIDATES = 6
 LIVING_CATEGORY = "Category:Living people"
@@ -378,6 +379,31 @@ def candidates(query: str, alt: str, narration: str, *, aspect: str = "", big: b
                 got = [c for c in got if all(s in qr.norm(c["id"]).split() for s in sur)]
             note(ent=article["title"], out="hit" if got else "no_free_file", cands=len(got), **({"living": 1} if living else {}), **({"why": ",".join(sorted(why))[:40]} if why else {}))
             out += got
+        if not out and all_ents and lookups < MAX_LOOKUPS + MAX_BROAD_LOOKUPS:   # R430: nothing for the full names: the sub-names of the best run ("Han Great Wall Gansu" -> "Great Wall"), a few more lookups
+            e0 = all_ents[0]
+            for phrase in qr.broader(e0)[:MAX_BROAD_LOOKUPS]:
+                if lookups >= MAX_LOOKUPS + MAX_BROAD_LOOKUPS:
+                    break
+                lookups += 1
+                toks = tuple(phrase.split())
+                try:
+                    article, reason = resolve(cl, phrase, toks, _context_words(toks, query, alt, narration), yrs)
+                except FetchError as err:
+                    logging.warning("wikipedia lookup failed for %r: %s", phrase, err)
+                    break
+                if not article or article["title"] in done or article["living"]:
+                    continue
+                done.add(article["title"])
+                try:
+                    got, why = files(cl, article, phrase, yrs, _context_words(names, query, alt)[:4], orient=orient, big=big, allow_by_sa=allow_by_sa)
+                except FetchError as err:
+                    logging.warning("commons lookup failed for %r: %s", article["title"], err)
+                    media_trace.note("commons", out="error", err=1)
+                    continue
+                note(ent=article["title"], out="hit" if got else "no_free_file", cands=len(got), broad=1)
+                out += got
+                if out:
+                    break
         return out[:limit]
     except Exception:   # noqa: BLE001 - the picture search goes on without this route
         logging.exception("wiki route crashed for %r", query)

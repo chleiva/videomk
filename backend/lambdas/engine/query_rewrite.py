@@ -162,6 +162,27 @@ def entities(query: str, alt: str = "", narration: str = "") -> List[Entity]:
     return keep
 
 
+# R430: the nouns that end the name of a famous thing ("Great Wall", "Arabian Sea", "Indian Ocean", "Taklamakan Desert"): inside a long run of capitalised words ("Han Great Wall Gansu", "Arabian Sea Indian Ocean") they mark
+# the sub-name a picture search or an encyclopedia knows. The owner's Silk Road video found nothing for the first and a hotel's dhow for the second.
+HEADS = frozenset("""wall walls sea ocean river desert mountains mountain mount road bridge tower temple palace castle cathedral gate canal island islands lake valley empire dynasty war battle square city pass strait gulf bay
+fort fortress mosque monastery harbour harbor port pyramid pyramids ruins falls coast""".split())
+
+
+def broader(e: Entity, limit: int = 3) -> List[str]:
+    """Shorter names inside the entity's run of capitalised words, longest first: "Han Great Wall Gansu" gives "Han Great Wall", "Great Wall"; "Arabian Sea Indian Ocean" gives "Arabian Sea", "Indian Ocean". Only a
+    sub-name that ENDS in a head noun (HEADS) and does not START with one is returned, at least two words, and never the whole run. [] for a run of two words or fewer."""
+    toks = [t for t in e.tokens]
+    if len(toks) < 3:
+        return []
+    out: List[str] = []
+    for n in range(len(toks) - 1, 1, -1):
+        for a in range(0, len(toks) - n + 1):
+            sub_ = toks[a:a + n]
+            if norm(sub_[-1]) in HEADS and norm(sub_[0]) not in HEADS and norm(sub_[0]) not in CONNECTORS:
+                out.append(" ".join(sub_))
+    return out[:max(0, int(limit))]
+
+
 def _qualifiers(text: str, drop: Sequence[str]) -> List[str]:
     dropped = {w for d in drop for w in norm(d).split()}
     seen: List[str] = []
@@ -171,7 +192,7 @@ def _qualifiers(text: str, drop: Sequence[str]) -> List[str]:
     return seen
 
 
-def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VARIANTS) -> List[str]:
+def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VARIANTS, broaden: bool = False) -> List[str]:
     """At most `max_n` queries to try in order. 1: the original. 2: the best entity with up to two qualifiers, adjectives and years dropped. 3: the entity alone (with the word that follows it when it is a lone capitalised word: \"Indian army\"); with no entity the first
     content words of the query, then of the alt. Never empty, never a repeat, never longer than 120 characters."""
     q = re.sub(r"\s+", " ", str(query or "")).strip()[:MAX_QUERY_CHARS]
@@ -188,6 +209,10 @@ def variants(query: str, alt: str = "", narration: str = "", max_n: int = MAX_VA
         add(" ".join([e.text] + _qualifiers(query, [e.text])[:2]))
         for ph in e.phrases:
             add(ph)
+        if len(out) < max_n and broaden:   # R430: the entity alone gave nothing new ("Han Great Wall Gansu" twice): the shortest sub-name that ends in a head noun ("Great Wall")
+            wide = broader(e)
+            if wide:
+                add(wide[-1])
     else:
         b, a = _qualifiers(q, []), _qualifiers(alt, [])
         add(" ".join(b[:3]))

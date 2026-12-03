@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Dict, List, Optional, Sequence
 
+from common import ai_knobs
+
 from .case import Case
 
 DIR = os.path.join(os.path.dirname(__file__), "genres")
@@ -56,6 +58,10 @@ def _visual_note(case: Case) -> str:
         parts.append("a clip or a montage for motion and atmosphere (about one beat in three, never every beat)")
     if not parts:
         return ""
+    if ai_knobs.on("sourcing_v2_on"):   # R430: the density, said once and plainly (the owner's Silk Road video: 2 pictures in 6 scenes, a row of pills for five empires, a timeline with one date twice)
+        return ("VISUAL TOPIC: at least two beats in three carry a real picture, about one new picture every 7 seconds: " + " and ".join(parts) + ". Name something concrete in the narration of each of these beats "
+                "(a place, a building, a person, an object, a landscape: 'the walls of Xi'an', not 'the city') so there is a picture to find. A map only for where things are or a route, with the cities in order named "
+                "in the narration; a diagram only for a real mechanism or structure, never for a list of places or empires; a timeline only for three or more different dates; charts, counters and cards only for a number or an idea.")
     return "VISUAL TOPIC: most beats carry a real picture: " + " and ".join(parts) + "; charts, counters and cards only for the few beats about a number or an idea."
 
 

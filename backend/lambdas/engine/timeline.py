@@ -195,6 +195,8 @@ def build_timeline(
                 props["asset"] = info["asset"]
                 if info.get("credit"):
                     props["credit"] = info["credit"]
+                if info.get("pic_kind"):   # R430: an illustration, a diagram, a map or a drawing: never a backdrop under another scene (engine/backdrop_plan.py)
+                    props["pic_kind"] = info["pic_kind"]
             else:  # scout found nothing usable: degrade to a clean title card instead of a hole
                 stype, props = "title", {"title": props.get("alt") or props.get("image_query", ""), "subtitle": ""}
         if stype in ("image", "clip", "gallery") and beat["scene"]["props"].get("locator"):   # R425 (maps v2): the locator inset of a picture scene survives the rebuilds above (absent: nothing is added)
@@ -241,7 +243,7 @@ def build_timeline(
     if invariant or ai_knobs.on("text_backdrops_on"):   # R424 S3: a real backdrop under the scenes that fell back (always, with the invariant) and under every title-like scene (knob `text_backdrops_on`); chosen here, drawn by engine/backdrop.py
         from . import backdrop_plan
 
-        media_backdrops = backdrop_plan.assign(scenes, orig_plan, all_text=ai_knobs.on("text_backdrops_on"), loops=_dark_loops() if ai_knobs.on("text_backdrops_on") or invariant else None)
+        media_backdrops = backdrop_plan.assign(scenes, orig_plan, all_text=ai_knobs.on("text_backdrops_on"), loops=_dark_loops() if ai_knobs.on("text_backdrops_on") or invariant else None, spread=ai_knobs.on("sourcing_v2_on"))   # R430: with the R427 knob a picture is not reused as a backdrop again and again
     style_rec = None
     if plan.get("visual_style") in ("editorial", "documentary", "social"):   # R426 (docs/STYLE_ROW_R426.md): the overlay vocabulary of the video's visual style (lower thirds, chapter headers, kickers, glass panels, title layouts), chosen here from what the planner wrote; the plan carries the style only where the knob `visual_style_on` was on when it was made
         from . import style_plan
@@ -321,7 +323,7 @@ def beat_info_from_plan(plan: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []
     for b in plan["beats"]:
         m = b.get("media") or {}
-        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), "element": m.get("element"), "element_failed": bool(m.get("element_failed"))})
+        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {})})
     return out
 
 
