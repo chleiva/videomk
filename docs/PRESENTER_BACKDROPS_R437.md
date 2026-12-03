@@ -2,7 +2,7 @@
 
 Owner brief (3 Dec 2026): around five business-casual, realistic, good-looking backgrounds for the new human presenter characters (R436): a bright open office, a glass meeting room with a skyline, a cosy home office, a co-working loft with brick and warm lamps, a neutral studio. Each in the four video shapes.
 
-Status: built, tested, merged; on QA behind the knob `presenter_backdrops_on` (QA default on, production default off). **Not offered in production** until the owner has looked at the review sheets and the lead flips the knob (`plans_admin.py config set presenter_backdrops_on true --stage prod`).
+Status: **Live in production on 3 Dec 2026, commit `8dc0cc53`** (R484, docs/PRESENTERS_LIVE_R484.md): the owner approved them ("Make them live"), the server code with the 20 packages was deployed and the knob `presenter_backdrops_on` is stored as true in production (it is on by default on QA). Switch them off again without a deploy: `plans_admin.py config set presenter_backdrops_on false --stage prod`. There is no backdrop picker: the plan step chooses a backdrop by search over the catalog.
 
 ## 1. What ships
 

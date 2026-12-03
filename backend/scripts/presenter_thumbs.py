@@ -5,7 +5,7 @@ lambdas/common/presenter_thumbs.json (a few KB each; no bucket, no new resource)
   python backend/scripts/presenter_thumbs.py [--sheet /tmp/cast.png]
   python backend/scripts/presenter_thumbs.py --humans [--sheet /tmp/humans.png]
 
---humans (R483): the five human presenters (common/presenter_humans.py) into lambdas/common/presenter_human_thumbs.json, a file of its own, so the ten pictures of the first cast
+--humans (R484): the five human presenters (common/presenter_humans.py) into lambdas/common/presenter_human_thumbs.json, a file of its own, so the ten pictures of the first cast
 stay byte for byte what they were.
 """
 import argparse

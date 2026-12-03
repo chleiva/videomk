@@ -101,7 +101,7 @@ _HUMAN_THUMBS: Dict[str, str] = {}
 
 
 def _human_cast(lang: str, humans: Any) -> list:
-    """R483: the human presenters a person may pick now (`humans` = common/presenter_humans.visible_ids: the five while the knob `presenter_humans_on` is on, none while it is off), listed after the
+    """R484: the human presenters a person may pick now (`humans` = common/presenter_humans.visible_ids: the five while the knob `presenter_humans_on` is on, none while it is off), listed after the
     ten of the first cast with their own face pictures (common/presenter_human_thumbs.json, scripts/presenter_thumbs.py --humans). Nothing casts them by itself: they are only picked."""
     import json
     import os
@@ -121,7 +121,7 @@ def _human_cast(lang: str, humans: Any) -> list:
 def presenter(loc: str, on: bool, humans: Any = ()) -> Dict[str, Any]:
     """The presenter characters (docs/PRESENTERS.md): the create option `presenter` (auto | none | a character id), the words that ask for one, and the cast with a
     small face picture each (a PNG data URI, 112 px). `available` follows the server switch PRESENTERS; where it is off the cast is still listed, for a "coming soon".
-    `humans` (R483): the human presenters visible now (the knob `presenter_humans_on`); empty = the answer of before, byte for byte."""
+    `humans` (R484): the human presenters visible now (the knob `presenter_humans_on`); empty = the answer of before, byte for byte."""
     import json
     import os
 
@@ -163,7 +163,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             pass
     body["looks"] = looks(loc)
     try:
-        try:   # R483: the human presenters are listed only while the knob `presenter_humans_on` is on (a config that cannot be read lists none: hidden stays hidden)
+        try:   # R484: the human presenters are listed only while the knob `presenter_humans_on` is on (a config that cannot be read lists none: hidden stays hidden)
             from common import presenter_humans
             humans = presenter_humans.visible_ids(plans.config())
         except Exception:   # noqa: BLE001

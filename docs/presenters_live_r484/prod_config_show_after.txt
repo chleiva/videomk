@@ -1,0 +1,185 @@
+
+Knobs of stage prod (/videomk/prod/plans/config); * = changed from the default
+    enforce                      True                   default True       plan limits at the launcher (off: reported, not enforced)
+    free_max_seconds             30                     default 30         longest Free video, seconds
+    free_max_resolution          1080p                  default 1080p      highest Free resolution
+  * welcome_credits              30                     default 2          one-time welcome credits (0 = none)
+    welcome_valid_days           30                     default 30         days the welcome credits last
+    free_daily_credits           0                      default 0          recurring free credit (0 = off)
+    free_credit_cadence          daily                  default daily      daily, or weekly = at most free_credits_per_week claim days a week
+    free_credits_per_week        3                      default 3          claim days a week when the cadence is weekly
+    weekly_allowance             True                   default True       
+  * free_weekly_credits          30                     default 4          
+    plan_weekly_release          True                   default True       
+    eta_freeze                   False                  default False      
+    eta_cal                      {}                     default {}         
+  * free_daily_budget_credits    150                    default 15         ALL free credits of ALL accounts per UTC day (0 = no free creation)
+    free_budget_unlimited        False                  default False      true = no global budget
+  * first_video_daily_budget     200                    default 100        
+  * cost_per_credit_usd          0.015                  default 0.15       measured cost of one credit, to show dollars
+    free_monthly_videos_cap      0                      default 0          free videos per account and month (0 = no cap)
+    free_web                     False                  default False      may the web grant or spend free credits
+  * require_device_proof         False                  default True       free creation needs a verified device proof (default: prod true, others false)
+    device_proof_ios             True                   default True       accept iOS App Attest
+    device_check_ios             False                  default False      use Apple DeviceCheck bits (needs the DeviceCheck key)
+    device_proof_android         False                  default False      accept Play Integrity (needs the service account)
+    device_pass_minutes          15                     default 15         minutes a verified proof lasts
+    block_disposable_email       True                   default True       no allowance for disposable email domains
+    email_domain_deny            []                     default []         extra denied domains
+    email_domain_allow           []                     default []         domains taken out of the disposable list
+    claims_per_ip_day            3                      default 3          allowances per IP address and day (0 = no limit)
+    claims_per_ip_block_day      10                     default 10         allowances per /24 or /48 and day
+    signups_per_ip_hour          5                      default 5          accounts first seen per IP address and hour
+    stt_enabled                  True                   default True       
+    stt_max_clip_seconds         360                    default 360        
+    stt_global_daily_seconds     100000                 default 100000     
+    vidup_enabled                True                   default True       
+    vidup_retired                False                  default False      
+  * vidup_global_daily_usd       60.0                   default 5.0        
+    vidup_user_daily_usd_pro     2.0                    default 2.0        
+    vidup_user_daily_usd_max     5.0                    default 5.0        
+    vidup_user_daily_usd_free    0.5                    default 0.5        
+    video_clip_seconds           15                     default 15         seconds of each phone / My media video a clip uses (3 to 20; the apps cut this much, capabilities.video_upload.used_seconds)
+    video_understanding          True                   default True       
+    understand_max_wait_s        1200                   default 1200       
+    transient_video_days         7                      default 7          
+    transient_video_gb           20                     default 20         
+    video_clips_per_day_free     None                   default None       clip analyses a Free person may start per UTC day (unset: 3)
+    video_clips_per_day_pro      None                   default None       same, Pro (unset: 10)
+    video_clips_per_day_max      None                   default None       same, Max (unset: 25)
+    lv_enabled_free              True                   default True       long-video summaries on the Free plan (false: 403 plan_no_long_video)
+    lv_enabled_pro               True                   default True       long-video summaries on Pro
+    lv_enabled_max               True                   default True       long-video summaries on Max
+    lv_jobs_per_day_free         2                      default 2          long-video jobs a Free person may start per UTC day (429 daily_limit)
+    lv_jobs_per_day_pro          10                     default 10         same, Pro
+    lv_jobs_per_day_max          30                     default 30         same, Max
+    photos_per_video_free        30                     default 30         photos one Free video may use (403 plan_photos above; at most the technical 300)
+    photos_per_video_pro         200                    default 200        same, Pro
+    photos_per_video_max         500                    default 500        same, Max (unlimited/test accounts only have the technical maximum)
+    claim_retention_days         730                    default 730        days a claim hash is kept
+  * pricing_model                v2                     default v1         
+  * credit_scale                 10                     default 1          
+    credits_per_output_minute    10.0                   default 10.0       
+    credits_4k_multiplier        6.0                    default 6.0        
+  * credits_per_output_minute_long 12.0                   default 0.0        
+  * credits_4k_per_minute_long   60.0                   default 0.0        
+    source_free_seconds          20                     default 20         
+    source_minute_credits        1.0                    default 1.0        
+    source_min_credits           3.0                    default 3.0        
+    source_max_minutes           240                    default 240        
+    prompt_max_chars             10000                  default 10000      
+    paste_to_file_chars          5000                   default 5000       
+    doc_free_pages               10                     default 10         
+    doc_pages_per_credit         10                     default 10         
+    doc_planner_max_chars        36000                  default 36000      
+    attachments_free             20                     default 20         
+    attachments_per_credit       7.0                    default 7.0        
+    quote_max_credits            1000.0                 default 1000.0     
+    quote_token_ttl_s            600                    default 600        
+    quote_analysis_concurrency   5                      default 5          
+    net_credit_value_usd         0.354                  default 0.354      
+    price_floor                  off                    default off        R321: off | on: no video under price_floor_margin x its kind's P90 cost (common/price_floor.py)
+    price_floor_margin           2.0                    default 2.0        R321: the margin of the floor (2 = price >= 2x cost)
+    price_floor_table            {'whiteboard': {'mult': 1.0, 'per_min': 3.0, 'hd': 0.32, '4k': 0.41}, 'cartoon': {'mult': 1.0, 'per_min': 2.0, 'hd': 0.27, '4k': 0.75}, 'real': {'mult': 1.0, 'per_min': 2.0, 'hd': 0.19, '4k': 0.52}} default {'whiteboard': {'mult': 1.0, 'per_min': 3.0, 'hd': 0.32, '4k': 0.41}, 'cartoon': {'mult': 1.0, 'per_min': 2.0, 'hd': 0.27, '4k': 0.75}, 'real': {'mult': 1.0, 'per_min': 2.0, 'hd': 0.19, '4k': 0.52}} R321: JSON {class: {mult, hd, 4k}}: at least mult x today's credits; hd / 4k = P90 USD per started minute
+    cost_alarm_counts_extras     True                   default True       
+    late_cancel_policy           False                  default False      
+    late_cancel_free_per_day     3                      default 3          
+    late_cancel_keep_share       0.5                    default 0.5        
+    grace_seconds                10                     default 10         
+    grace_hold_max_s             600                    default 600        
+    cancel_policy                full                   default full       
+    cancel_stage_shares          {}                     default {}         
+    edit_pricing_on              False                  default False      
+    edit_length_rule_on          False                  default False      
+    edit_scene_credits           2.0                    default 2.0        
+    edit_cap_share               0.6                    default 0.6        
+    edit_voice_credits           0.5                    default 0.5        
+    edit_min_credits             10.0                   default 10.0       
+    fix_word_free_per_video      3                      default 3          
+    edit_words_per_s             0.0                    default 0.0        
+    edit_free_growth_pct         25                     default 25         
+    edit_max_multiple            2.0                    default 2.0        
+    edit_growth_floor_s          60                     default 60         
+  * ledger_on                    True                   default False      
+  * usage_api_on                 True                   default False      
+    ledger_retention_months      25                     default 25         
+    ai_consent_version           1                      default 1          
+    ai_consent_required          False                  default False      
+    purchases_web_on             False                  default False      R279: the web may buy plans (Stripe; needs the pay stack and its secrets)
+    purchases_google_on          False                  default False      R279: Google Play purchases (slice 2)
+    purchases_apple_on           False                  default False      R279: Apple purchases (slice 3)
+    auto_length_on               True                   default True       
+    auto_length_photo_s          3.0                    default 3.0        
+    auto_length_max_minutes      12.0                   default 12.0       
+  * media_analysis_mode          lazy                   default eager      
+    media_safety_version         1                      default 1          
+    lazy_read_factor             2.0                    default 2.0        
+    lazy_read_min                8                      default 8          
+    pay_api_base                                        default            R279: the pay stack's API address (https, from its ApiUrl output)
+    pay_tax_mode                 managed                default managed    R279: stripe_tax (we are the seller) or managed (Stripe Managed Payments)
+    past_due_grace_days          7                      default 7          R279: days a failed card payment keeps the plan before it is on hold
+    refund_strikes_review        2                      default 2          R279: refunds of spent credits that flag an account for review
+    refund_strikes_pause         3                      default 3          R279: refunds of spent credits that flag an account for a pause
+    speech_variant_lock          False                  default False      
+    cutout_credits_per_minute    10.0                   default 10.0       
+    motion_dynamic_enabled       False                  default False      
+    maps_v2_on                   False                  default False      
+    cutout_person_enabled        True                   default True       
+    dub_enabled                  False                  default False      
+    dub_credits_per_minute       4.0                    default 4.0        
+    voice_polish_enabled         True                   default True       
+    voice_polish_tighten_enabled True                   default True       
+  * templates_enabled            True                   default False      
+    templates_gated_on           []                     default []         
+  * templates_off                ['slides']             default []         
+    soften_enabled               True                   default True       
+    dub_experimental             True                   default True       
+    experimental_cutouts         ['person']             default ['person'] 
+    experimental_looks           ['cartoon']            default ['cartoon'] 
+  * experimental_refund_on       True                   default False      R277: one goodwill refund per account for an experimental video (default off: nothing offered)
+    experimental_refund_days     14                     default 14         R277: days after a video finished that the refund can be asked for (default 14)
+    timeline_order_on            True                   default True       
+    edit_director                True                   default True       
+    edit_director_cutaways       True                   default True       
+  * cartoon_layout               v2                     default v1         
+    prompt_tap_on                False                  default False      
+    prompt_tap_users             []                     default []         
+    ai_repair_as_new_request     True                   default True       
+    ai_thinking_off              True                   default True       
+    ai_thinking_off_photo_sheets False                  default False      
+    ai_parallel_props            True                   default True       
+    ai_parallel_prep             True                   default True       
+    ai_parallel_finish           True                   default True       
+    ai_word_target_bias          0.12                   default 0.12       
+    ai_sentence_trim             True                   default True       
+    ai_schema_prose_off          False                  default False      
+    ai_s1_cache_staged_only      True                   default True       
+    ai_skip_encyclopedia_personal True                   default True       
+  * stock_clip_pool              18.0                   default 0.0        
+  * stock_clip_tries             5.0                    default 0.0        
+  * stock_verify_min_score       6.0                    default 0.0        
+  * stock_photo_pool             9.0                    default 0.0        
+  * stock_images_per_minute      14.0                   default 0.0        
+    cutout_edge_choke_px         0.0                    default 0.0        
+    cutout_edge_decontam         0.0                    default 0.0        
+    ai_describe_schema           True                   default True       
+    board_scenes_in_any_video    True                   default True       
+  * media_invariant_on           True                   default False      
+  * text_backdrops_on            True                   default False      
+    visual_style_on              False                  default False      
+    upload_optimise_on           False                  default False      R435: the apps may make a smaller copy of a video attached to ONE Create before sending it (My media stays the original); unset = the stage default (QA on, prod off)
+    sourcing_v2_on               False                  default False      
+    text_contrast_on             False                  default False      
+    sketchboard_layout_v3_on     False                  default False      
+  * presenter_humans_on          True                   default False      
+  * presenter_backdrops_on       True                   default False      
+    scene_i18n_on                False                  default False      
+    flow_v2_on                   False                  default False      
+    sourcing_allow_by_sa         False                  default False      
+    sfx_library_on               False                  default False      
+    grounding_all_beats_on       False                  default False      
+    delivery_record_on           False                  default False      
+    creative_brief_on            False                  default False      
+
+Global free budget: 150 credits a day for all accounts = about $2.25 a day, $70 a month at the very worst (at $0.01 per credit)
+Free plan offers: welcome; device proof required: False; free on the web: False

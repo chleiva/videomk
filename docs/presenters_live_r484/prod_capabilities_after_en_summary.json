@@ -1,0 +1,222 @@
+{
+ "members": [
+  {
+   "id": "ines",
+   "kind": "person",
+   "languages": [],
+   "name": "Inés",
+   "role": "Teacher",
+   "thumbnail": "png 5738 chars",
+   "topic": "Learning"
+  },
+  {
+   "id": "david",
+   "kind": "person",
+   "languages": [],
+   "name": "David",
+   "role": "Engineer",
+   "thumbnail": "png 3594 chars",
+   "topic": "Technology"
+  },
+  {
+   "id": "priya",
+   "kind": "person",
+   "languages": [],
+   "name": "Priya",
+   "role": "Doctor",
+   "thumbnail": "png 3638 chars",
+   "topic": "Health"
+  },
+  {
+   "id": "mateo",
+   "kind": "person",
+   "languages": [],
+   "name": "Mateo",
+   "role": "Chef",
+   "thumbnail": "png 4070 chars",
+   "topic": "Food"
+  },
+  {
+   "id": "fox",
+   "kind": "animal",
+   "languages": [],
+   "name": "Fox",
+   "role": "Guide for children",
+   "thumbnail": "png 4630 chars",
+   "topic": "For children"
+  },
+  {
+   "id": "owl",
+   "kind": "animal",
+   "languages": [],
+   "name": "Otto",
+   "role": "Owl professor",
+   "thumbnail": "png 5178 chars",
+   "topic": "Science and history"
+  },
+  {
+   "id": "bear",
+   "kind": "animal",
+   "languages": [],
+   "name": "Bruno",
+   "role": "Caring bear",
+   "thumbnail": "png 4326 chars",
+   "topic": "Feelings and bedtime"
+  },
+  {
+   "id": "cat",
+   "kind": "animal",
+   "languages": [],
+   "name": "Mika",
+   "role": "Curious cat",
+   "thumbnail": "png 4526 chars",
+   "topic": "How things work"
+  },
+  {
+   "id": "parrot",
+   "kind": "animal",
+   "languages": [],
+   "name": "Paco",
+   "role": "Travelling parrot",
+   "thumbnail": "png 4094 chars",
+   "topic": "Travel and languages"
+  },
+  {
+   "id": "turtle",
+   "kind": "animal",
+   "languages": [],
+   "name": "Tula",
+   "role": "Wise turtle",
+   "thumbnail": "png 3518 chars",
+   "topic": "Nature"
+  },
+  {
+   "id": "amara",
+   "kind": "person",
+   "languages": [],
+   "name": "Amara",
+   "role": "Executive host",
+   "thumbnail": "png 2618 chars",
+   "topic": "Business"
+  },
+  {
+   "id": "elena",
+   "kind": "person",
+   "languages": [],
+   "name": "Elena",
+   "role": "Senior analyst",
+   "thumbnail": "png 2894 chars",
+   "topic": "Data and research"
+  },
+  {
+   "id": "daniel",
+   "kind": "person",
+   "languages": [],
+   "name": "Daniel",
+   "role": "Keynote speaker",
+   "thumbnail": "png 2790 chars",
+   "topic": "Economy and law"
+  },
+  {
+   "id": "kenji",
+   "kind": "person",
+   "languages": [],
+   "name": "Kenji",
+   "role": "Product lead",
+   "thumbnail": "png 2982 chars",
+   "topic": "Products and startups"
+  },
+  {
+   "id": "samuel",
+   "kind": "person",
+   "languages": [],
+   "name": "Samuel",
+   "role": "Mentor",
+   "thumbnail": "png 3006 chars",
+   "topic": "Careers and history"
+  }
+ ],
+ "languages": [
+  {
+   "id": "en",
+   "label": "English"
+  },
+  {
+   "id": "es",
+   "label": "Español"
+  },
+  {
+   "id": "fr",
+   "label": "Français"
+  },
+  {
+   "id": "de",
+   "label": "Deutsch"
+  },
+  {
+   "id": "it",
+   "label": "Italiano"
+  },
+  {
+   "id": "pt",
+   "label": "Português (Brasil)"
+  },
+  {
+   "id": "nl",
+   "label": "Nederlands"
+  },
+  {
+   "id": "pl",
+   "label": "Polski"
+  },
+  {
+   "id": "fi",
+   "label": "Suomi"
+  }
+ ],
+ "top_level_keys": [
+  "ai_consent",
+  "aspects",
+  "can_upgrade",
+  "consents",
+  "cutout",
+  "deck",
+  "dictation",
+  "documents",
+  "dub",
+  "experimental",
+  "first_video",
+  "free",
+  "free_creation",
+  "intake",
+  "languages",
+  "layout",
+  "lengths",
+  "long_video",
+  "looks",
+  "looks_with_media",
+  "max_photos",
+  "motion_style",
+  "music",
+  "paste_to_file_chars",
+  "plan",
+  "plan_max_photos",
+  "platforms",
+  "pricing",
+  "prompt_max_chars",
+  "purchases",
+  "quote",
+  "resolutions",
+  "soften",
+  "templates",
+  "upload_allowance",
+  "upload_optimise",
+  "usage",
+  "video_recovery",
+  "video_upload",
+  "visual_style",
+  "voice",
+  "voice_polish",
+  "watermark"
+ ]
+}

@@ -1,5 +1,7 @@
 # Human presenters (R436, 3 Dec 2026): five invented adults, one modular flat-vector rig, hidden until the owner approves
 
+Status: **Live in production on 3 Dec 2026, commit `8dc0cc53`** (R484, docs/PRESENTERS_LIVE_R484.md). The owner approved all five with the default coral lip for Amara; the knob `presenter_humans_on` is stored as true in production and capabilities lists the five in the cast picker while it is on (R484). They are still never cast by topic, by `auto` or by words: `ORDER`, `OPTIONS` and `look_choice.CAST_IDS` do not have them. What follows is the build record; where it says "hidden" or "not listed", read: while the knob is off.
+
 Owner request: about five more cast characters for serious presentations, human, casual and formal, men and women, "like real presenters, well-looking animated people". The cartoon cast today is ten animal and
 fantasy-leaning characters (a fox and an owl in his video). Rule that stays: the cartoon cast is used ONLY when the person picks the style or asks in the prompt (R319).
 

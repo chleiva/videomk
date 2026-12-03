@@ -1,8 +1,10 @@
-# Human presenters and presenter backdrops live in production (R483)
+# Human presenters and presenter backdrops live in production (R484)
 
 Owner, 3 Dec 2026: "Make them live. Go with all those. Go ahead." The five human presenters (R436, R443, R443c: Amara with the contrast face and the default coral lip, the classic face for Elena, Daniel, Kenji and Samuel) and the five business backdrops (R437, 20 pictures) go to production. The cartoon cast rule (R319) stays: a character is used only when the person picks the cartoon look or asks for it.
 
-Status: see section 6 (filled in after the deploy).
+Status: **live in production on 3 Dec 2026** (server code `8dc0cc53`, deployed 23:53 UTC; knobs `presenter_humans_on` and `presenter_backdrops_on` set to true at 23:56 UTC). USD 0 spent. No video was made.
+
+Number: this work was first called R483 (the code comments of the deployed commit, the first doc commit and every evidence label say `r483`); that number was taken by another tracker row in the same hour, so the tracker row, this doc and the test file are R484.
 
 ## 1. What was found before the deploy
 
@@ -18,18 +20,18 @@ Status: see section 6 (filled in after the deploy).
 * `capabilities_api.presenter(loc, on, humans)`: while `presenter_humans_on` is on, the five are listed after the first ten in `looks.presenter.cast`, and so in `looks.cast.members` (`look_choice.capabilities`), each with name, role (en, es), kind `person`, a topic line (`look_choice.HUMAN_TOPICS`, new strings `cap.cast.topic.business|research|economy|product|careers` in en and es), the languages it can speak and a 112 px face picture.
 * Face pictures: `common/presenter_human_thumbs.json` (5 PNG data URIs, about 2 KB each), made by `scripts/presenter_thumbs.py --humans`. A file of its own: the ten pictures of the first cast are byte for byte what they were (sha256 pinned in the test).
 * Knob off: the answer is what it was (test). They are still not in `presenter_policy.ORDER`, `OPTIONS` or `look_choice.CAST_IDS`: nothing casts them by topic, by `auto` or by words. They are only picked.
-* Test: `backend/tests/test_presenters_live_r483.py` (7).
+* Test: `backend/tests/test_presenters_live_r484.py` (7).
 * Two stale test lookups fixed in `8dc0cc53` (tests only): `test_presenters.py::test_memory_is_bounded_and_the_cache_is_used` looked up the rig cache without the `feet` keyword R434 added (it read an empty entry); `test_looks.py` counted the raw catalog file, which has 20 more items since R437.
 
 ## 3. Rollback (taken before the deploy)
 
-Before: server code `a0f57435`; stored knobs: `docs/presenters_live_r483/prod_config_before.json` (the SSM parameter `/videomk/prod/plans/config`, version 30, 28 keys; `plans_admin.py config show` output beside it).
+Before: server code `a0f57435`; stored knobs: `docs/presenters_live_r484/prod_config_before.json` (the SSM parameter `/videomk/prod/plans/config`, version 30, 28 keys; `plans_admin.py config show` output beside it).
 
 | What to undo | Command (from `backend/`, venv on PATH) |
 |---|---|
 | Only the presenters and backdrops (no deploy, takes effect within the config cache time) | `python scripts/plans_admin.py config set presenter_humans_on false --stage prod && python scripts/plans_admin.py config set presenter_backdrops_on false --stage prod` |
 | The whole deploy | `/tmp/deploy_prod_commit.sh a0f57435` (about 25 minutes; check `pgrep -fl 'cdk|deploy_'` first). The two knobs can stay: the old code does not know them |
-| The stored knobs exactly as before | `aws ssm put-parameter --profile qa --region eu-west-1 --name /videomk/prod/plans/config --type String --overwrite --value file://docs/presenters_live_r483/prod_config_before.json` |
+| The stored knobs exactly as before | `aws ssm put-parameter --profile qa --region eu-west-1 --name /videomk/prod/plans/config --type String --overwrite --value file://docs/presenters_live_r484/prod_config_before.json` |
 
 ## 4. What else ships with this deploy (`a0f57435..8dc0cc53`, 190 commits)
 
@@ -60,7 +62,26 @@ Seven tests fail on main and are NOT from this work; they fail the same way on p
 
 ## 6. Deploy and verification
 
-(filled in after the deploy)
+Deploy: `/tmp/deploy_prod_commit.sh 8dc0cc53` (stacks `videomk-prod-vidup`, `videomk-prod-share`, `videomk-prod` as `main2`), all three exit 0; `videomk-prod` UPDATE_COMPLETE 23:53 UTC. Only function code and function variables changed (no new resource). The pay stacks, the web payment knobs and Stripe were not touched. Then `plans_admin.py config set presenter_humans_on true --stage prod` and the same for `presenter_backdrops_on`. `config show` before and after differ in exactly these two lines (`docs/presenters_live_r484/prod_config_show_before.txt`, `..._after.txt`); the stored parameter went from version 30 to 32.
+
+Verified, without a paid call:
+
+| Check | Result |
+|---|---|
+| Production capabilities (reviewer account, GET only, en and es), before the deploy | 10 cast members; `languages` en, es |
+| The same after the deploy, knobs still off | the same 10 members, byte for byte (hash of the member list equal); `languages` now nine (R454); two new keys, `visual_style` and `upload_optimise`, both `available: false` |
+| The same after the flip (the config is cached 60 s per warm function) | 15 members: the ten, then `amara`, `elena`, `daniel`, `kenji`, `samuel`, each with name, role, topic and a PNG face picture, in English and Spanish; with the five removed the answer equals the knob-off answer exactly (`prod_capabilities_*_summary.json`) |
+| The code package of `videomk-prod-v2_render_chunk` and `videomk-prod-capabilities_api`, downloaded and compared with commit `8dc0cc53` | 148 files compared (the 20 backdrop packages, the 5 character folders, registry, catalog index, zones, stage plans, policy, launcher, capabilities): none missing, none different; 20 `bg.jpg`, 95 character files |
+| The catalog with production's knobs, run from the deployed checkout | knob off 157 items, on 177: the 20 backdrops, every picture loads, all 20 have a ground zone and a stage plan (`local_verify.json`) |
+| The request check and the policy, same checkout | with the knob: `cast: ["amara", "kenji"]` and `presenter: <id>` are taken; without: refused as before |
+| The real renderer, same checkout, production's layout settings (`cartoon_layout` v2, sketchboard v3 off), no model and no speech | 13 frames: each of the five alone on a presenter backdrop in 16:9 and 9:16, two together (16:9), three together (1:1), one with the fox (4:5); all drawn (`local_render_16x9.jpg`, `local_render_other_shapes.jpg`) |
+| The LIVE web app `app.videomk.com` (reviewer account; every non-GET aborted: one quote POST was stopped) | Look, Cartoon: the cast row shows 15 faces with pictures on a laptop and a phone screen; Amara and Kenji can be picked, the Characters pill shows them and the line says "Amara and Kenji talk it through." (`live_web_picker_laptop.png`, `live_web_picker_phone.png`, `live_web_picker.json`) |
+
+Not verified (cap USD 0, no video on production or QA): a real video with a human presenter on a presenter backdrop through the live pipeline (plan, speech, render service); whether the planner's search really picks one of the five backdrops for a business topic in production (the search vectors are in the package; the search itself calls Bedrock, a paid call); the iOS and Android pickers on a device (same server list, read by code, not opened). One real production or QA video is the lead's call.
+
+Seen in the local frames, for the owner's eye: with three characters in 1:1 on the v2 layout the two listeners are smaller than the speaker (the first cast does the same); the board content of the test scene is a placeholder.
+
+Evidence records (manual): `r484-prod-deploy`, `r484-prod-readonly-smoke`, `r484-local-render-prod-code`, `r484-live-web-picker`.
 
 ## 7. Apps and web: where a character is chosen, and the request fields
 

@@ -489,7 +489,7 @@ EN: Dict[str, str] = {
     "cap.cast.topic.school": "Learning", "cap.cast.topic.technology": "Technology", "cap.cast.topic.health": "Health", "cap.cast.topic.food": "Food", "cap.cast.topic.kids": "For children",
     "cap.cast.topic.science": "Science and history", "cap.cast.topic.feelings": "Feelings and bedtime", "cap.cast.topic.gadgets": "How things work", "cap.cast.topic.travel": "Travel and languages",
     "cap.cast.topic.nature": "Nature",
-    "cap.cast.topic.business": "Business", "cap.cast.topic.research": "Data and research", "cap.cast.topic.economy": "Economy and law", "cap.cast.topic.product": "Products and startups", "cap.cast.topic.careers": "Careers and history",   # R483: the human presenters
+    "cap.cast.topic.business": "Business", "cap.cast.topic.research": "Data and research", "cap.cast.topic.economy": "Economy and law", "cap.cast.topic.product": "Products and startups", "cap.cast.topic.careers": "Careers and history",   # R484: the human presenters
     "look.choice.not_available": "The {look} look is coming soon here, so we chose the look for this video.",
     "look.choice.own_photos": "Made from your photos: the {look} look is not used with your own photos.",
     "look.choice.deck": "Made from your slides: the {look} look is not used with a presentation.",
@@ -997,7 +997,7 @@ ES: Dict[str, str] = {
     "cap.cast.topic.school": "Aprender", "cap.cast.topic.technology": "Tecnología", "cap.cast.topic.health": "Salud", "cap.cast.topic.food": "Cocina", "cap.cast.topic.kids": "Para niños",
     "cap.cast.topic.science": "Ciencia e historia", "cap.cast.topic.feelings": "Emociones y hora de dormir", "cap.cast.topic.gadgets": "Cómo funcionan las cosas", "cap.cast.topic.travel": "Viajes e idiomas",
     "cap.cast.topic.nature": "Naturaleza",
-    "cap.cast.topic.business": "Negocios", "cap.cast.topic.research": "Datos e investigación", "cap.cast.topic.economy": "Economía y derecho", "cap.cast.topic.product": "Productos y startups", "cap.cast.topic.careers": "Carreras e historia",   # R483: the human presenters
+    "cap.cast.topic.business": "Negocios", "cap.cast.topic.research": "Datos e investigación", "cap.cast.topic.economy": "Economía y derecho", "cap.cast.topic.product": "Productos y startups", "cap.cast.topic.careers": "Carreras e historia",   # R484: the human presenters
     "look.choice.not_available": "El estilo {look} llegará pronto aquí, así que elegimos el estilo de este video.",
     "look.choice.own_photos": "Lo hacemos con tus fotos: el estilo {look} no se usa con tus propias fotos.",
     "look.choice.deck": "Lo hacemos con tus diapositivas: el estilo {look} no se usa con una presentación.",

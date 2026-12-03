@@ -1,4 +1,4 @@
-"""R483 (docs/PRESENTERS_LIVE_R483.md): the five human presenters (R436) can be PICKED where the knob `presenter_humans_on` is on: capabilities lists them in the cast the three apps draw
+"""R484 (docs/PRESENTERS_LIVE_R484.md): the five human presenters (R436) can be PICKED where the knob `presenter_humans_on` is on: capabilities lists them in the cast the three apps draw
 (`looks.presenter.cast` and `looks.cast.members`), with a name, a role, a topic and a face picture each. With the knob off the answer is what it was, byte for byte. Nothing casts them by
 itself (R319: a cartoon cast only when the person picks the style or asks). Deterministic, no model, no network, USD 0."""
 import base64

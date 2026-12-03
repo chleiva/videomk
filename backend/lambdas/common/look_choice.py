@@ -34,7 +34,7 @@ CONVERSATION_MIN_SECONDS = 20                        # two or three characters n
 BEST_ASPECTS = {"auto": ["16:9", "9:16", "1:1", "4:5"], "real": ["16:9", "9:16", "1:1", "4:5"], "whiteboard": ["16:9", "1:1"], "cartoon": ["16:9", "1:1", "4:5"]}
 # Topics each character suits (shown under the face in the cast picker; the automatic casting uses the same idea: engine/presenter_policy.CAST words)
 TOPICS = {"ines": "school", "david": "technology", "priya": "health", "mateo": "food", "fox": "kids", "owl": "science", "bear": "feelings", "cat": "gadgets", "parrot": "travel", "turtle": "nature"}
-# R483: the human presenters (common/presenter_humans.py) are not in CAST_IDS: nothing casts them by itself. Capabilities lists one only when the caller passes it (the knob `presenter_humans_on`).
+# R484: the human presenters (common/presenter_humans.py) are not in CAST_IDS: nothing casts them by itself. Capabilities lists one only when the caller passes it (the knob `presenter_humans_on`).
 HUMAN_TOPICS = {"amara": "business", "elena": "research", "daniel": "economy", "kenji": "product", "samuel": "careers"}
 # R197 (docs/LOOK_AWARE_OPTIONS_DESIGN.md 3): the Options a look can SHOW; a client hides the others (never greys them). Pinned to the engine by tests/test_look_aware_options.py:
 # whiteboard forces the paper theme and draws no moving background; cartoon paints a backdrop over the background but its scenes follow the colors.
