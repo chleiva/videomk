@@ -436,18 +436,27 @@ final class CreateModel {
     /// What is attached, as the screen sees it (set by the screen): the ingredient rules and the recording rows read it.
     struct V2Env: Equatable { var ownAttached = false; var video = false; var videos = 0; var items = 0 }
     var v2Env = V2Env()
+    /// R341: the phone's Reduce Motion setting (kept in step by `watchReducedMotion`): a chosen Dynamic is then sent as `reduced_motion: true` instead (the server makes a calm video).
+    var reducedMotion = UIAccessibility.isReduceMotionEnabled
+    @ObservationIgnored private var reducedMotionWatch: NSObjectProtocol?
+    func watchReducedMotion() {
+        guard reducedMotionWatch == nil else { return }
+        reducedMotionWatch = NotificationCenter.default.addObserver(forName: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reducedMotion = UIAccessibility.isReduceMotionEnabled; self?.askQuote(libraryIDs: []) }
+        }
+    }
 
     /// The tile that describes the chosen look (a mix shows as Mix whichever way it was reached).
     var tile: V2Rules.Tile { V2Rules.tileOf(form.lookChoice, form.v2, caps: caps.v2, ownAttached: v2Env.ownAttached) }
     /// What the next request carries from the sheet: hidden choices dropped, values equal to the defaults dropped. nil when nothing was chosen or the redesign is off.
     var sentV2: V2Choice? {
         guard v2On else { return nil }
-        let r = V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video, soundKept: soundOfVideos)
+        let r = V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video, soundKept: soundOfVideos, reducedMotion: reducedMotion)
         return r.isDefault ? nil : r
     }
     /// The words of the chip: "Shorts · about 30 s", "YouTube · 2 min · Sketch neon", "Shorts · about 30 s · Mix paper · 2 changed".
     var v2ChangedCount: Int {
-        V2Rules.changedCount(captions: form.captions, coldOpen: form.coldOpen, resolution: form.resolution, language: form.language, ready: V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video, soundKept: soundOfVideos),
+        V2Rules.changedCount(captions: form.captions, coldOpen: form.coldOpen, resolution: form.resolution, language: form.language, ready: V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video, soundKept: soundOfVideos, reducedMotion: reducedMotion),
                              defaultResolution: form.chip(caps)?.resolution ?? "1080p")
     }
 

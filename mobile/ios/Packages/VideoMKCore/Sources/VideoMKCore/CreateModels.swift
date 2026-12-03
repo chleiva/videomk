@@ -116,7 +116,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     /// R408: the text types that can be attached as script or notes. nil: no document attach, and a PDF stays a presentation.
     public var documents: DocumentCaps?
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout, voicePolish = "voice_polish", soften, templates, promptMaxChars = "prompt_max_chars", pasteToFileChars = "paste_to_file_chars", documents }
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout, voicePolish = "voice_polish", soften, templates, motionStyle = "motion_style", promptMaxChars = "prompt_max_chars", pasteToFileChars = "paste_to_file_chars", documents }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -147,7 +147,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         looksWithMedia = flagTop || flagInside
         looks?.withMedia = looksWithMedia
         var root: [String: AnyJSON] = [:]
-        for k in [LenientKeys.looks, .music, .voice, .experimental, .cutout, .layout, .voicePolish, .soften] { if let v = try? lenient?.decode(AnyJSON.self, forKey: k) { root[k.rawValue] = v } }
+        for k in [LenientKeys.looks, .music, .voice, .experimental, .cutout, .layout, .voicePolish, .soften, .motionStyle] { if let v = try? lenient?.decode(AnyJSON.self, forKey: k) { root[k.rawValue] = v } }
         v2 = V2Caps(root: root)      // lenient: a malformed block is the same as none
         promptMaxChars = Quote.int((try? lenient?.decode(AnyJSON.self, forKey: .promptMaxChars))?.foundationObject)
         pasteToFileChars = Quote.int((try? lenient?.decode(AnyJSON.self, forKey: .pasteToFileChars))?.foundationObject)

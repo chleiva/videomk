@@ -545,7 +545,27 @@ struct VideoSettingsSheet: View {
                     }
                 }
             }
+            if let motion = caps.v2.motion { motionRow(motion) }      // R341: only where the server says `capabilities.motion_style.available`
         }
+    }
+
+    /// R341: `Motion: Calm / Dynamic` (default Calm: nothing is sent). With the phone's Reduce Motion on, Dynamic is kept as the person's wish but the video is made calm (`reduced_motion: true` is sent), and one line says so.
+    private func motionRow(_ motion: MotionCaps) -> some View {
+        let dynamic = form.v2.motionDynamic
+        let note = dynamic ? motion.dynamicNote : motion.calmNote
+        return VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(tr("v2.motion_title")).font(.role(.headline)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            WrapLayout(spacing: Theme.Space.s) {
+                V2Chip(title: motion.calmLabel ?? tr("v2.motion_calm"), selected: !dynamic, identifier: "v2Motion-calm") { var v = form.v2; v.motionDynamic = false; create.setV2(v); Haptics.play(.selection) }
+                V2Chip(title: motion.dynamicLabel ?? tr("v2.motion_dynamic"), selected: dynamic, identifier: "v2Motion-dynamic") { var v = form.v2; v.motionDynamic = true; create.setV2(v); Haptics.play(.selection) }
+            }
+            .accessibilityElement(children: .contain).accessibilityLabel(tr("v2.motion_title"))
+            if let note { Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MotionNote") }
+            if dynamic && create.reducedMotion {
+                Text(tr("v2.motion_reduced")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MotionReduced")
+            }
+        }
+        .onAppear { create.watchReducedMotion() }
     }
 
     private var languageRow: some View {

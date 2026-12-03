@@ -158,6 +158,7 @@ struct TemplateStrip: View {
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(item.experimental ? tr("tpl.name_exp_a11y", tr("tpl.started_from", item.name), experimental) : tr("tpl.started_from", item.name))
             }
+            Text(TemplateRules.soundText(item)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("tplSoundLine")      // R411: "Music: Off · Background: Black with neon drawings"
             WrapLayout(spacing: Theme.Space.s) {
                 if !item.changeable.isEmpty { Text(tr("tpl.change_this")).font(.role(.footnote, weight: .medium)).foregroundStyle(Theme.textSecondary).frame(minHeight: Theme.minTouch) }
                 ForEach(item.changeable, id: \.self) { f in

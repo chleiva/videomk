@@ -267,6 +267,29 @@ public enum TemplateRules {
         return rows
     }
 
+    /// R411: what the template will use for sound and background, as tokens (the same reading as the web `soundLine`): `musicOff`, and `background` one of `neon`, `night`, `paper` (a sketch look names its board),
+    /// `own` (the real look) or `auto` (chosen for the video).
+    public struct SoundLine: Sendable, Equatable { public var musicOff: Bool; public var background: String }
+
+    public static func soundLine(_ item: TplItem) -> SoundLine {
+        let s = item.settings
+        var board = item.text("look") == "whiteboard" || s["sketch_style"] != nil
+        if case .array(let ing)? = s["ingredients"], ing.contains(where: { if case .string("sketch") = $0 { true } else { false } }) { board = true }
+        let bg: String
+        if board { switch item.text("sketch_style") { case "neon": bg = "neon"; case "night": bg = "night"; default: bg = "paper" } }
+        else { bg = item.text("look") == "real" ? "own" : "auto" }
+        return SoundLine(musicOff: item.text("music") == "off", background: bg)
+    }
+
+    /// "Music: Off · Background: Black with neon drawings", in the app's words (strings tpl.sound_line, tpl.val.music_auto, tpl.bg.*).
+    public static func soundText(_ item: TplItem) -> String {
+        let l = soundLine(item)
+        let music = l.musicOff ? tr("tpl.val_off") : tr("tpl.val_music_auto")
+        let bg: String
+        switch l.background { case "neon": bg = tr("tpl.bg_neon"); case "night": bg = tr("tpl.bg_night"); case "paper": bg = tr("tpl.bg_paper"); case "own": bg = tr("tpl.bg_own"); default: bg = tr("tpl.bg_auto") }
+        return tr("tpl.sound_line", music, bg)
+    }
+
     /// The settings sheet section a "Change this" row opens.
     public static func sectionOf(_ field: String) -> String {
         switch field {

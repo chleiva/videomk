@@ -158,6 +158,9 @@ public struct QuoteInputs: Sendable, Equatable {
     public var polish = false
     public var tighten = false
     public var soften = false
+    /// R341: `motion_style: "dynamic"` (or `reduced_motion: true` instead, on a phone that reduces motion): top-level, so the price token binds to the choice (the price does not change).
+    public var motionDynamic = false
+    public var motionReduced = false
     /// Templates (R387): the template and the governed values as the options hold them; the body keeps the touched ones and adds `template`, so the quote expands exactly as Create will (same price token).
     public var template: TemplateChoice?
     public var templateFields: TemplateFields?
@@ -177,6 +180,7 @@ public struct QuoteInputs: Sendable, Equatable {
         if polish { o["voice_polish"] = "on" }
         if polish && tighten { o["voice_polish_tighten"] = "on" }      // never without polish
         if soften { o["soften"] = "on" }
+        if motionDynamic { o["motion_style"] = "dynamic" } else if motionReduced { o["reduced_motion"] = true }
         if !libraryIDs.isEmpty { o["library_media"] = LibraryMediaRequests.entries(libraryIDs, choices: libraryChoices) }
         if !clipIDs.isEmpty { o["video_assets"] = clipIDs }
         if declaredPhotos > 0 || !declaredVideos.isEmpty { o["declared"] = ["photos": declaredPhotos, "videos": declaredVideos.map { $0.isFinite ? ($0 * 10).rounded() / 10 : 0 }] as [String: Any] }
@@ -204,6 +208,7 @@ public enum QuoteRules {
                            declaredPhotos: phonePhotos, declaredVideos: pendingVideoSeconds.map { max(0, min($0 ?? Double(usedSeconds), Double(usedSeconds))) } + pendingWholeSeconds.map { max(0, $0 ?? Double(usedSeconds)) }, coldOpen: options.coldOpen == true)      // R315: a whole video still on its way is declared at its full length
         q.cutout = edit["cutout"] as? String; q.layout = edit["layout"] as? String
         q.polish = edit["voice_polish"] != nil; q.tighten = edit["voice_polish_tighten"] != nil; q.soften = edit["soften"] != nil
+        q.motionDynamic = edit["motion_style"] != nil; q.motionReduced = edit["reduced_motion"] != nil
         if let t = options.template {
             q.template = t
             q.templateFields = TemplateFields(options, hasMedia: !libraryIDs.isEmpty || !readyClipIDs.isEmpty || phonePhotos > 0 || !pendingVideoSeconds.isEmpty || !pendingWholeSeconds.isEmpty)
