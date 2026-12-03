@@ -282,7 +282,7 @@ def _draw_versus_land(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, 
             if br > 1:
                 cv.ellipse(bx, by, br, br, fill=th.accent, outline=with_alpha(th.bg_top, 1), width=4)
                 s = br / 34
-                cv.line([(bx - 14 * s, by + 1 * s), (bx - 4 * s, by + 11 * s), (bx + 15 * s, by - 10 * s)], (255, 255, 255), 7 * s)
+                cv.line([(bx - 14 * s, by + 1 * s), (bx - 4 * s, by + 11 * s), (bx + 15 * s, by - 10 * s)], th.on_accent, 7 * s)
 
     if verdict:
         vp2 = ease_out_cubic(progress(lt, t_verdict, 0.55))
@@ -516,7 +516,7 @@ def _draw_ranking_land(cv: Canvas, props: Dict[str, Any], lt: float, dur: float,
         bx, by = x0 + 20 + h * 0.4, y + h / 2
         cv.ellipse(bx, by, d / 2, d / 2, fill=th.accent if first else with_alpha(th.accent, 0.9 * a), outline=None)
         ns = d * (0.56 if i < 9 else 0.45)
-        cv.text(bx, by + ns * 0.04, str(i + 1), "bold", ns, with_alpha((255, 255, 255), a), anchor="mm")
+        cv.text(bx, by + ns * 0.04, str(i + 1), "bold", ns, with_alpha(th.on_accent, a), anchor="mm")
         tx = x0 + 40 + h * 0.8 + 6
         val = it.get("value", "")
         vw = 0.0
@@ -1269,7 +1269,7 @@ def _draw_sequence_land(cv: Canvas, props: Dict[str, Any], lt: float, dur: float
             r = 15 * min(1.0, p * 2)
             cv.ellipse(x1, y, r, r, fill=th.accent if not reply else th.muted)
             if r > 12:
-                cv.text(x1, y + 1, str(k + 1), "bold", 18, (255, 255, 255), anchor="mm")
+                cv.text(x1, y + 1, str(k + 1), "bold", 18, th.on_accent if not reply else (255, 255, 255), anchor="mm")
 
 
 def draw_sequence(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th, ctx) -> None:
@@ -1440,7 +1440,7 @@ def _draw_versus_tall(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, 
             if br > 1:
                 cv.ellipse(bx, by, br, br, fill=th.accent, outline=with_alpha(th.bg_top, 1), width=4)
                 k = br / 34
-                cv.line([(bx - 14 * k, by + 1 * k), (bx - 4 * k, by + 11 * k), (bx + 15 * k, by - 10 * k)], (255, 255, 255), 7 * k)
+                cv.line([(bx - 14 * k, by + 1 * k), (bx - 4 * k, by + 11 * k), (bx + 15 * k, by - 10 * k)], th.on_accent, 7 * k)
     if verdict:
         vp2 = ease_out_cubic(progress(lt, t_verdict, 0.55))
         if vp2 > 0:
@@ -1600,7 +1600,7 @@ def _draw_ranking_tall(cv: Canvas, props: Dict[str, Any], lt: float, dur: float,
         bx, by = x0 + 18 + h * 0.37, y + h / 2
         cv.ellipse(bx, by, d / 2, d / 2, fill=th.accent if first else with_alpha(th.accent, 0.9 * a), outline=None)
         ns = d * 0.56
-        cv.text(bx, by + ns * 0.04, str(i + 1), "bold", ns, with_alpha((255, 255, 255), a), anchor="mm")
+        cv.text(bx, by + ns * 0.04, str(i + 1), "bold", ns, with_alpha(th.on_accent, a), anchor="mm")
         tx = x0 + 36 + h * 0.74
         val = it.get("value", "")
         vw = 0.0
@@ -1764,7 +1764,7 @@ def _draw_sequence_tall(cv: Canvas, props: Dict[str, Any], lt: float, dur: float
             r = 17 * min(1.0, p * 2)
             cv.ellipse(x1, y, r, r, fill=th.accent if not reply else th.muted)
             if r > 13:
-                cv.text(x1, y + 1, str(k + 1), "bold", 22, (255, 255, 255), anchor="mm")
+                cv.text(x1, y + 1, str(k + 1), "bold", 22, th.on_accent if not reply else (255, 255, 255), anchor="mm")
 
 
 ELEMENTS = [VERSUS, TABLE, RANKING, MATRIX, FLOWCHART, SEQUENCE]

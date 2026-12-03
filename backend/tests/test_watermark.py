@@ -570,7 +570,7 @@ def test_the_stack_adds_the_routes_and_the_rights_and_can_switch_it_off(synth):
     t = synth()
     res = {k: v["Properties"]["PathPart"] for k, v in _of(t, "AWS::ApiGateway::Resource").items()}
     wm = [k for k, p in res.items() if p == "watermark"]
-    logo = [k for k, p in res.items() if p == "logo"]
+    logo = [k for k, p in res.items() if p == "logo" and _of(t, "AWS::ApiGateway::Resource")[k]["Properties"]["ParentId"] == {"Ref": wm[0]}]   # (the brand kit has a `logo` resource of its own, under /brand: tests/test_brand_kit.py)
     assert len(wm) == 1 and len(logo) == 1
     methods = lambda rid: {v["Properties"]["HttpMethod"] for v in _of(t, "AWS::ApiGateway::Method").values() if v["Properties"].get("ResourceId") == {"Ref": rid}}   # noqa: E731
     assert methods(wm[0]) == {"GET", "PUT", "DELETE", "OPTIONS"} and methods(logo[0]) == {"PUT", "DELETE", "OPTIONS"}

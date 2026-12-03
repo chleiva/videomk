@@ -114,7 +114,7 @@ def make_plan(tl: Dict[str, Any], probes: Sequence[Dict[str, Any]], image_loader
     if art is None:   # a custom logo that cannot be read: no mark and no card, as the single pass does
         plan.update({"mark": False, "spec": None})
         return plan
-    plan["card"] = bool(spec.get("mode") == "videomk" and spec.get("end_card"))
+    plan["card"] = fs.card_wanted(tl, spec)   # the watermark's own closing card, the brand's, or both as one (docs/BRAND_KIT.md)
     if art.layer_ink is not None:
         total = sum(s["n"] for s in sp)
         means: Dict[int, float] = {}

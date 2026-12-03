@@ -175,10 +175,48 @@ def draw_mark(master: str, out_ts: str, tl: Dict[str, Any], spec: Dict[str, Any]
         raise RuntimeError(f"ffmpeg watermark overlay failed: {err[:300] + ' [...] ' + err[-300:] if len(err) > 700 else err}")   # the first line names the problem; the tail is only the expression echoed back
 
 
+def brand_card(tl: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The branded closing card of a timeline ({line, logo?}) or None. A timeline without a brand never imports the brand module."""
+    if not isinstance(tl.get("brand"), dict):
+        return None
+    from . import brand as brand_mod
+
+    return brand_mod.card_of(tl)
+
+
+def made_with_card(spec: Optional[Dict[str, Any]]) -> bool:
+    """Does this watermark close the video on the 'Made with VideoMK' card?"""
+    return bool(spec and spec.get("mode") == "videomk" and spec.get("end_card"))
+
+
+def card_wanted(tl: Dict[str, Any], spec: Optional[Dict[str, Any]]) -> bool:
+    """Is a closing card appended after the content? The watermark's own card, the brand's, or both as ONE card (never two: the video is at most END_CARD_S longer)."""
+    return made_with_card(spec) or brand_card(tl) is not None
+
+
+def add_card(tl: Dict[str, Any], segments: List[str], audio: Optional[str], out_mp4: str, *, draft: bool = False, image_loader: Any = None, tmp: str) -> Dict[str, Any]:
+    """A video with NO watermark but a branded closing card: the finished segments as they are (stream copy, no frame of the content is encoded again) + the card + the
+    audio padded with the card's silence."""
+    tail = os.path.join(tmp, "final_card.ts")
+    render_end_card(tl, tail, draft, image_loader)
+    padded = None
+    if audio:
+        padded = os.path.join(tmp, "final_audio.m4a")
+        pad_audio(audio, padded, ws.END_CARD_S)
+    media.mux_final([*segments, tail], padded, out_mp4, fps=int(tl.get("fps") or 30))
+    return {"watermark": None, "end_card": True, "brand_card": True, "duration": float(tl["duration"])}
+
+
 def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: Any = None) -> int:
     """The closing card as a TS segment, same size, fps and encoder settings as the content; comes up from black over CARD_FADE_IN_S and ends on the closing fade to black."""
     ct = end_card_timeline(tl)
     r = Renderer(ct, image_loader, draft=draft)
+    branded = brand_card(tl)   # docs/BRAND_KIT.md: a branded video closes on the creator's logo and line (with 'Made with VideoMK' small underneath when the watermark has that card too): still ONE card of the same length
+    if branded is not None:
+        from . import brand as brand_mod
+        from . import language as lang_mod
+        logo = brand_mod.load_logo(branded, image_loader)
+        footer = lang_mod.made_with(tl.get("language")) if made_with_card(spec_of(tl)) else ""
     enc = media.encode_settings(r.out_w, r.out_h, draft)
     black = Image.new("RGB", (r.out_w, r.out_h), (0, 0, 0))
     n = int(round(float(ct["duration"]) * r.fps))
@@ -187,6 +225,11 @@ def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: 
         for f in range(n):
             t = f / r.fps
             img = r.frame_at(t)
+            if branded is not None:
+                img = brand_mod.card_frame(r, branded, logo, t, footer)
+                if t > r.total - OUTRO_FADE_S:   # the card ends on the same eased fade to black as every video
+                    k = max(0.0, min(1.0, (t - (r.total - OUTRO_FADE_S)) / OUTRO_FADE_S))
+                    img = Image.blend(img, black, k * k * (3 - 2 * k))
             if t < CARD_FADE_IN_S:
                 u = t / CARD_FADE_IN_S
                 img = Image.blend(black, img, u * u * (3 - 2 * u))
@@ -225,7 +268,7 @@ def export(tl: Dict[str, Any], master: str, audio: Optional[str], out_mp4: str, 
         fr = tl.get("frame")
         frame = Frame.parse(fr.get("aspect"), fr.get("resolution")) if isinstance(fr, dict) and fr.get("aspect") else Frame.from_size(int(tl.get("width", 1920)), int(tl.get("height", 1080)))
         art = wm_mod.build(spec, frame, size, bool(tl.get("captions", True)), image_loader) if spec else None
-        card = bool(art is not None and spec and spec.get("mode") == "videomk" and spec.get("end_card"))
+        card = bool(art is not None and card_wanted(tl, spec))   # the watermark's 'Made with VideoMK' card, the brand's closing card, or the two as one (docs/BRAND_KIT.md)
         if art is None:
             if out_mp4 != master:
                 shutil.copyfile(master, out_mp4)

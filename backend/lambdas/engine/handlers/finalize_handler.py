@@ -229,6 +229,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 final_stage.export(tl, mp4, audio_path, marked, draft=(mode == "preview"), image_loader=make_image_loader(video_id), tmp=tmp)
                 mp4 = marked
                 got = media.ffprobe_duration(mp4)
+            elif final_stage.brand_card(tl) is not None:   # docs/BRAND_KIT.md: no watermark, but the creator's closing card: the segments as they are (stream copy) + the card
+                from .render_chunk_handler import make_image_loader
+                carded = os.path.join(tmp, "out_carded.mp4")
+                final_stage.add_card(tl, paths, audio_path, carded, draft=(mode == "preview"), image_loader=make_image_loader(video_id), tmp=tmp)
+                mp4 = carded
+                got = media.ffprobe_duration(mp4)
 
         base = f"videos/{user_id}/{video_id}/"
         if mode == "preview":

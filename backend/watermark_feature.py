@@ -22,6 +22,12 @@ def forced(node) -> bool:
     return False if v is None else str(v).strip().lower() in ("1", "true", "yes", "on")
 
 
+def brand_enabled(node) -> bool:
+    """The brand kit (docs/BRAND_KIT.md): on wherever the watermark feature is; `-c brandKit=0` removes it."""
+    v = node.try_get_context("brandKit")
+    return True if v is None else str(v).strip().lower() not in ("0", "false", "no", "off")
+
+
 class WatermarkSettings(Construct):
     def __init__(self, scope: Construct, cid: str, *, make_fn: Callable[..., Any], engine_layer: _lambda.ILayerVersion, usage_table: Any, flags_table: Any, assets_bucket_name: str,
                  user_id_resource: apigw.IResource, cognito_auth: dict, cors_headers: List[str], launcher_fn: _lambda.Function, capabilities_fn: _lambda.Function,
@@ -52,4 +58,11 @@ class WatermarkSettings(Construct):
         if plan_fn is not None:
             plan_fn.add_environment("FORCE_WATERMARK", env["FORCE_WATERMARK"])
             plan_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[objects]))
+        # The brand kit (docs/BRAND_KIT.md): the creator's colour, font and closing card. This stack sits AT the 500-resource limit, so the brand kit adds NO resource: its API is
+        # served on the watermark's own routes with `?kit=brand` (the same function, the same private prefix watermark/<user>/, the same logo file and the same rights on it), and
+        # everything else is a variable or a statement on a policy that already exists. `-c brandKit=0` removes the variable: the routes then answer 404 for the brand.
+        if brand_enabled(scope.node):
+            for fn in (api_fn, launcher_fn, capabilities_fn):   # the launcher reads the saved brand for a new video; capabilities says whether the account has one
+                fn.add_environment("BRAND_KIT_ENABLED", "1")
+            capabilities_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{assets_bucket_name}/watermark/*/brand.json"]))   # only the brand file, never the logo (no ListBucket: a missing file answers 'denied', which the store reads as 'no brand')
         self.api_fn = api_fn

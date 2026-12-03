@@ -544,7 +544,7 @@ def _draw_note(cv: Canvas, th: Theme, st: Dict[str, Any], j: int, alpha: float, 
         ry = y + 8 + (1 - alpha) * 12
         cy = ry + 36 + (len(wrapped) - 1) * lh / 2
         cv.ellipse(x + rad, cy, rad, rad, fill=with_alpha(th.accent, alpha))
-        cv.text(x + rad, cy, str(j + 1), "bold", 34, with_alpha((255, 255, 255), alpha), anchor="mm")
+        cv.text(x + rad, cy, str(j + 1), "bold", 34, with_alpha(th.on_accent, alpha), anchor="mm")
         for k, line in enumerate(wrapped):
             cv.text(x + rad * 2 + 26, ry + 36 + k * lh, line, "semibold", size, with_alpha(th.text, alpha), anchor="lm")
         return
@@ -554,7 +554,7 @@ def _draw_note(cv: Canvas, th: Theme, st: Dict[str, Any], j: int, alpha: float, 
     x = 960 - total / 2
     ry = y + 8 + (1 - alpha) * 12
     cv.ellipse(x + rad, ry + 36, rad, rad, fill=with_alpha(th.accent, alpha))
-    cv.text(x + rad, ry + 36, str(j + 1), "bold", 34, with_alpha((255, 255, 255), alpha), anchor="mm")
+    cv.text(x + rad, ry + 36, str(j + 1), "bold", 34, with_alpha(th.on_accent, alpha), anchor="mm")
     cv.text(x + rad * 2 + 26, ry + 36, line, "semibold", size, with_alpha(th.text, alpha), anchor="lm")
 
 

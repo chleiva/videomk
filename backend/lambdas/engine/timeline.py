@@ -94,7 +94,27 @@ def end_card_timeline(timeline: Dict[str, Any]) -> Dict[str, Any]:
           "narration_offset": 0.0, "cues": [round(c, 3) for c in SCENES["title"][1](props, d)[:8]], "transition": "none"}
     return {"fps": timeline["fps"], "width": timeline["width"], "height": timeline["height"], "theme": timeline.get("theme", "midnight"), "captions": False,
             "language": timeline.get("language", "en"), "scenes": [sc], "lead": None, "outro": True, "duration": d,
+            **({"sketch_style": timeline["sketch_style"]} if timeline.get("brand") and timeline.get("sketch_style") else {}),   # brand kit: the branded card wears the video's own theme (written only for a branded video)
+            **({"brand": timeline["brand"]} if timeline.get("brand") else {}),   # docs/BRAND_KIT.md: the card of a branded video is drawn in the brand's colours and face (engine/final_stage.py draws the logo and the line)
             **({"frame": timeline["frame"]} if timeline.get("frame") else {})}
+
+
+def plan_brand(plan: Dict[str, Any], scenes: List[Dict[str, Any]]) -> Any:
+    """The timeline's `brand` entry (docs/BRAND_KIT.md), or None: a plan without a brand writes nothing anywhere (and never imports the brand module). The font is settled
+    here against the words the video draws; the notes say what was adjusted so the video can be read (a colour moved for contrast, a face without a needed glyph)."""
+    if not isinstance(plan.get("brand"), dict):
+        return None
+    from . import brand as brand_mod
+    from .theme import theme_for
+
+    rec = brand_mod.of_plan(plan, brand_mod.scene_strings(scenes, str(plan.get("title") or "")))
+    if rec is None:
+        return None
+    if plan.get("kind") != "recording":   # (a recording-led video takes only the closing card from the brand)
+        _theme, notes = brand_mod.themed(theme_for(plan.get("theme", "midnight"), sketch_style_of_plan(plan)), rec)
+        if notes:
+            rec["notes"] = [*rec.get("notes", []), *notes]
+    return rec
 
 
 def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: float) -> Any:
@@ -298,6 +318,7 @@ def build_timeline(
         dyn_grid = dynamic_kit.grid_of_plan(plan)
         dynamic_kit.snap_boundaries(scenes, dyn_grid)
     wm = plan_watermark(plan, scenes, t)
+    brand_rec = plan_brand(orig_plan, scenes)   # docs/BRAND_KIT.md: None for a video without a brand
     if any(sc["type"] == "whiteboard" for sc in scenes):   # the whiteboard look (docs/WHITEBOARD.md): consecutive boards are panels of one big board
         from . import whiteboard_policy
 
@@ -348,6 +369,7 @@ def build_timeline(
         "chapters": chapters,
         "title": plan.get("title", ""),
         **({"watermark": wm} if wm else {}),
+        **({"brand": brand_rec} if brand_rec else {}),   # docs/BRAND_KIT.md: written ONLY for a video made with a brand (every other timeline and chunk hash is byte-identical)
         **({"background": bg} if bg else {}),
         **({"pace": {"lead": LEAD_S, "tail": TAIL_S}} if (LEAD_S, TAIL_S) != (LEAD, TAIL) else {}),   # only when the silences were shortened to keep the length (engine/length.py)
         **({"media_invariant": True, "media_contract": media_rec} if invariant else {}),   # R424: written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
@@ -441,6 +463,7 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
             "captions": timeline.get("captions", True), "language": timeline.get("language", "en"), "draft": draft,
             "cml": timeline.get("cartoon_media_layout"),
             **({"tc": 1} if timeline.get("text_contrast") else {}),   # R432: text over pictures gets the contrast guarantee (only when on: every other chunk hash is unchanged)
+            **({"brand": _brand_signature(timeline["brand"])} if timeline.get("brand") else {}),   # brand kit: the colour and the face a scene is drawn with (only for a branded video: every other chunk hash is unchanged)
             **({"i18n": timeline["scene_i18n"]} if timeline.get("scene_i18n") else {}),   # R447: scene words in the video's language (written only when on: every other chunk hash is unchanged)
             **({"sb": sketchboard_layout.VERSION} if timeline.get(sketchboard_layout.FLAG) == sketchboard_layout.MODE else {}),   # R434: a v3 sketchboard render has its own version (written only then: every other chunk hash is unchanged)
             **({"mi": 1} if timeline.get("media_invariant") else {}),   # R424: a render with the invariant never draws a placeholder card (written only when on: every other chunk hash is unchanged)
@@ -463,6 +486,12 @@ def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool
     return out
 
 
+def _brand_signature(brand: Any) -> Any:
+    from . import brand as brand_mod
+
+    return brand_mod.signature(brand)
+
+
 def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]:
     """Self-contained timeline for scenes [lo, hi): offsets relative to the chunk start, plus the lead scene for the crossfade."""
     if timeline.get("kind") == "recording":   # R314: a recording chunk carries its source and its caption pages instead (engine/recording_render.py)
@@ -479,6 +508,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         **({"cartoon_layout": "v2"} if timeline.get("cartoon_layout") == "v2" else {}),
         **({"media_invariant": True} if timeline.get("media_invariant") else {}),   # R424
         **({"text_contrast": True} if timeline.get("text_contrast") else {}),   # R432
+        **({"brand": {k: timeline["brand"][k] for k in ("colour", "font") if k in timeline["brand"]}} if isinstance(timeline.get("brand"), dict) else {}),   # brand kit: a chunk needs the colour and the face, never the logo or the card
         **({"scene_i18n": timeline["scene_i18n"]} if timeline.get("scene_i18n") else {}),   # R447
         **({sketchboard_layout.FLAG: sketchboard_layout.MODE} if timeline.get(sketchboard_layout.FLAG) == sketchboard_layout.MODE else {}),   # R434
         **({"sketch_style": timeline["sketch_style"]} if timeline.get("sketch_style") else {}),   # R376: the chunk renderer never received it (R366's neon | night cards only showed in whole-timeline renders); the chunk hash already carries `sk`

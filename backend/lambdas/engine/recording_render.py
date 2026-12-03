@@ -523,6 +523,7 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
                       **({"dub": layers["dub"]} if isinstance(layers.get("dub"), dict) else {})},   # R365: the second voice (sound only: no picture chunk reads it, so no chunk hash changes)
         **({"note": str(plan["note"])} if plan.get("note") else {}),
         **({"watermark": wm} if wm else {}),
+        **({"brand": br} if (br := _brand_card(plan, scenes)) else {}),   # docs/BRAND_KIT.md: a recording-led video takes the closing card from the brand (its picture is the creator's own recording: no brand colours or face are drawn over it)
         **({"split": split["view"]} if split else {}),   # R337 hook
     }
 
@@ -563,6 +564,12 @@ def _finish_view(timeline: Dict[str, Any], a: float, d: float, sc: Dict[str, Any
     from . import recording_finish   # R326 hook
 
     return recording_finish.timeline_view(timeline, a, d, sc["props"].get("src"))
+
+
+def _brand_card(plan: Dict[str, Any], scenes: Any) -> Any:
+    from .timeline import plan_brand
+
+    return plan_brand(plan, [])
 
 
 def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]:

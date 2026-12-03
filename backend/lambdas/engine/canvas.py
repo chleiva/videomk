@@ -20,9 +20,28 @@ _WEIGHTS = {"regular": "Inter-Regular.ttf", "semibold": "Inter-SemiBold.ttf", "b
 Color = Tuple[int, ...]
 
 
-@lru_cache(maxsize=64)
+_BOLD_FACE = None   # brand kit (docs/BRAND_KIT.md): the file that draws the BOLD weight of the render in progress; None = Inter, as always
+
+
+def set_bold_face(path) -> bool:
+    """The face of the bold weight for the render that starts now (engine/brand.py sets it from the timeline's brand, every Renderer sets or clears it). Returns whether it changed."""
+    global _BOLD_FACE
+    path = path or None
+    if path == _BOLD_FACE:
+        return False
+    _BOLD_FACE = path
+    return True
+
+
+@lru_cache(maxsize=96)
+def _load_face(path: str, px: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(path, px)
+
+
 def load_font(weight: str, px: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(os.path.join(FONT_DIR, _WEIGHTS.get(weight, _WEIGHTS["regular"])), px)
+    if weight == "bold" and _BOLD_FACE:
+        return _load_face(_BOLD_FACE, px)
+    return _load_face(os.path.join(FONT_DIR, _WEIGHTS.get(weight, _WEIGHTS["regular"])), px)
 
 
 def with_alpha(c: Color, a: float) -> Tuple[int, int, int, int]:

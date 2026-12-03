@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 RGB = Tuple[int, int, int]
 
@@ -18,6 +18,8 @@ class Theme:
     shadow_alpha: float
     caption_bg: Tuple[int, int, int, int]
     caption_text: RGB
+    title: Optional[RGB] = None            # brand kit (docs/BRAND_KIT.md): the colour of titles and headings; None = `text`, as always
+    on_accent: RGB = (255, 255, 255)       # the ink of a numeral or tick drawn ON an accent-coloured disc; white as always, dark only for a light brand colour (engine/brand.py)
 
 
 THEMES: Dict[str, Theme] = {

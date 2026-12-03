@@ -161,6 +161,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             body["watermark"] = watermark_store.capabilities(user, loc)
         except Exception:   # noqa: BLE001
             pass
+    try:   # the brand kit (docs/BRAND_KIT.md): the fonts and limits, and whether this account has a brand (Create's switch is shown only then, and is on by default); a read failure must never stop the creation options
+        from common import brand_store
+        if brand_store.enabled():
+            body["brand"] = brand_store.capabilities(user, loc)
+    except Exception:   # noqa: BLE001
+        logger.exception("CAPABILITIES_BRAND_FAILED")
     body["looks"] = looks(loc)
     try:
         try:   # R484: the human presenters are listed only while the knob `presenter_humans_on` is on (a config that cannot be read lists none: hidden stays hidden)

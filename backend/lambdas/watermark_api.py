@@ -123,6 +123,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     path_user = ((event or {}).get("pathParameters") or {}).get("user_id")
     if not path_user or path_user != user:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)}, _HEADERS)
+    if ((event or {}).get("queryStringParameters") or {}).get("kit") == "brand":   # the brand kit is served on these routes with `?kit=brand` (docs/BRAND_KIT.md: the stack has no room for new routes): its own module validates and answers
+        import brand_api
+        return brand_api.handler(event, context)
     if not store.enabled():
         return json_response(404, {"message": i18n.t("err.not_found", loc)}, _HEADERS)
     try:

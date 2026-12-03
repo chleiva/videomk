@@ -26,7 +26,7 @@ def draw_title(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     block_h = len(lines) * line_h
     y0 = (ctx.bottom + ctx.top) / 2 - block_h / 2 - (36 if sub else 0)
     for li, line in enumerate(lines):   # the title comes in as one calm motion, line by line at most, never word by word (engine/headline_motion.py)
-        hm.text(cv, cx, y0 + li * line_h, line, "bold", size, th.text, lt, li, len(lines), anchor="ma")
+        hm.text(cv, cx, y0 + li * line_h, line, "bold", size, th.title or th.text, lt, li, len(lines), anchor="ma")   # (th.title: a branded video's title colour, docs/BRAND_KIT.md; None = the text colour as always)
     t_after = hm.SECONDARY_DELAY_S
     bw = (280 if land else 320) * ease_out_expo(progress(lt, t_after, 0.7))
     by = y0 + block_h + 22

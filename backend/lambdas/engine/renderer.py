@@ -81,6 +81,31 @@ def output_size(timeline: Dict[str, Any], draft: bool = False) -> Tuple[int, int
     return (max(2, dw // 4 * 2), max(2, dh // 4 * 2)) if draft else (W, H)   # draft: half size, kept even (yuv420p): 4:5 at 1080p is 540x674, not 675
 
 
+_BRAND_SIG: Any = None   # the brand signature of the last Renderer made in this process (sprites cached by a theme's NAME must not outlive a change of its accent)
+
+
+def _set_brand(r: "Renderer", raw: Any) -> None:
+    """A timeline without a brand: nothing is imported, the bold face is Inter, the theme is the theme. With one: the theme's accent, second accent and title colour come from
+    the brand colour through the contrast rule (engine/brand.py), and the bold weight is drawn in the brand's face."""
+    global _BRAND_SIG
+    from . import canvas as canvas_mod
+    sig = None
+    if isinstance(raw, dict):
+        from . import brand as brand_mod
+
+        sig = brand_mod.signature(raw)
+        if sig is not None and r.tl.get("kind") != "recording":
+            r.theme, r.brand_notes = brand_mod.themed(r.theme, raw)
+            changed = brand_mod.use_font(raw)
+        else:
+            sig, changed = None, canvas_mod.set_bold_face(None)
+    else:
+        changed = canvas_mod.set_bold_face(None)
+    if changed or sig != _BRAND_SIG:
+        release_caches()
+    _BRAND_SIG = sig
+
+
 class Renderer:
     def __init__(self, timeline: Dict[str, Any], image_loader: Optional[Callable[[str], Optional[Image.Image]]] = None, draft: bool = False,
                  clip_loader: Optional[Callable[[str], Any]] = None):
@@ -101,6 +126,7 @@ class Renderer:
         self.out_w, self.out_h = output_size(timeline, draft)
         self.fallbacks: Dict[str, Dict[str, Any]] = {}   # scene id -> framed-fallback report (scale, min_text_px, readable), for the preview tooling
         self.theme = theme_for(timeline.get("theme", "midnight"), timeline.get("sketch_style"))   # R366: neon | night sketch style: the cards wear the board's dark theme
+        _set_brand(self, timeline.get("brand"))   # docs/BRAND_KIT.md: a branded video's accent, title colour and bold face; a timeline without a brand clears the face a warm function may still hold
         self.bg_anim = None if timeline.get("sketch_style") in SKETCH_THEMES else _bg_anim(timeline, self.theme.name)   # (the board's sheet is plain: no moving background behind a neon or night card)
         self.scenes: List[Dict[str, Any]] = timeline["scenes"]
         self.lead: Optional[Dict[str, Any]] = timeline.get("lead")

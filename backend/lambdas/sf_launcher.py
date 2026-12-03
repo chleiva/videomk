@@ -278,12 +278,35 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(body["own_media_only"], bool):
             raise BadRequest("'own_media_only' must be true or false")
         out["own_media_only"] = body["own_media_only"]
+    if "brand" in body and body["brand"] is not None:   # the brand kit's switch for THIS video (docs/BRAND_KIT.md): true | false; absent = the saved brand applies when there is one. The brand itself is never sent with a request: it is read from the account, validated, in the handler
+        if not isinstance(body["brand"], bool):
+            raise BadRequest("'brand' must be true or false")
+        out["brand"] = body["brand"]
     if body.get("watermark") is not None:   # {mode, position, opacity, size, style, end_card}: docs/WATERMARK.md; who may use which mode is decided in the handler (it needs the account)
         try:
             out["watermark"] = watermark_spec.parse(body["watermark"], strict=True)
         except watermark_spec.WatermarkError as e:
             raise BadRequest(f"'watermark': {e}") from e
     return out
+
+
+def apply_brand(user_id: str, options: Dict[str, Any], watermark_asked: bool = False) -> None:
+    """Settles the video's brand (docs/BRAND_KIT.md): the request's switch `brand` (true | false | absent) becomes `options['brand']` = the account's saved, validated brand,
+    or nothing (no brand saved, the switch off, the feature off: the workflow input is then exactly what it always was). Never refuses and never fails a video: a brand that
+    cannot be read is simply not used. The logo in the corner is the custom-logo watermark and nothing else: it is set only when the brand asks for it, the account has that
+    right, a logo is stored, the request did not choose a watermark itself, and the video would otherwise carry NO mark (so it can never sit next to the VideoMK mark)."""
+    asked = options.pop("brand", None)
+    try:
+        from common import brand_store
+        prof = brand_store.for_video(user_id, asked if isinstance(asked, bool) else None)
+    except Exception:   # noqa: BLE001
+        logger.exception("BRAND_LOOKUP_FAILED")
+        return
+    if not prof:
+        return
+    if prof.pop("corner_logo", False) and prof.get("logo") and not watermark_asked and not options.get("watermark"):
+        options["watermark"] = {"mode": "custom", "position": "auto", "opacity": watermark_spec.DEFAULT_OPACITY, "size": "small"}
+    options["brand"] = prof
 
 
 def apply_watermark(user_id: str, options: Dict[str, Any], loc: str) -> Optional[Dict[str, Any]]:
@@ -1107,9 +1130,11 @@ def handler(event: Dict[str, Any], context: Any):
     if refused:
         return refused
     lazy_cut = prepare_media.select_reads(user_id, options, prompt, lib_picks, pcfg)   # R285 (only under media_analysis_mode lazy): many unread videos read a shortlist, after the plan gate has counted them all
+    wm_asked = options.get("watermark") is not None
     bad_wm = apply_watermark(user_id, options, loc)
     if bad_wm:
         return bad_wm
+    apply_brand(user_id, options, wm_asked)
 
     lib_videos = [{"id": m, **{k: v for k, v in (lib_picks.get(m) or {}).items() if k in ("start", "sound")}} for m in lib_asked if m not in set(options.get("library_media") or [])]   # R257: the library VIDEOS of the request (their picks), for the draft of "Edit and send again"
     library_ids = list(options.get("library_media") or [])   # kept for a retry: the video's own copies can be made again from the library (video_retry.restore_media)

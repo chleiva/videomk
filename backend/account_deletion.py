@@ -91,6 +91,7 @@ class AccountDeletion(Construct):
         api_fn.add_environment("USAGE_TABLE", usage_table.table_name)
         api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query"], resources=[videos_table.table_arn, f"{videos_table.table_arn}/index/GSI_UserVideos", wallet_table.table_arn]))
         api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query", "dynamodb:UpdateItem"], resources=[usage_table.table_arn]))
+        api_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{assets_bucket_name}/watermark/*/brand.json"]))   # the export includes the saved brand settings (docs/BRAND_KIT.md): that one file, read only
         if media is not None:
             api_fn.add_environment("MEDIA_TABLE", media.table.table_name)
             api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query"], resources=[media.table.table_arn]))

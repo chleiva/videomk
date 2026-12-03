@@ -40,6 +40,17 @@ def _table(env: str) -> Optional[Any]:
     return boto3.resource("dynamodb").Table(name) if name else None
 
 
+def _brand(user: str) -> Dict[str, Any]:
+    """The saved brand, or {} (none saved, the feature is off on this stage, or it cannot be read: the export never fails for it)."""
+    if not os.environ.get("ASSETS_BUCKET"):
+        return {}
+    try:
+        from common import brand_store
+        return brand_store.get_profile(user) or {}
+    except Exception:   # noqa: BLE001
+        return {}
+
+
 def claims_profile(event: Dict[str, Any]) -> Dict[str, Any]:
     """The person's profile from the verified token's claims (the API route); the script reads the pool instead."""
     claims = (((event or {}).get("requestContext") or {}).get("authorizer") or {}).get("claims") or {}
@@ -57,6 +68,7 @@ def collect(user: str, profile: Optional[Dict[str, Any]] = None, *, now: Optiona
     wallet = _table("WALLET_TABLE")
     doc["wallet"] = _query(wallet, MAX_ROWS, KeyConditionExpression=Key("user_id").eq(user)) if wallet else []
     usage = _table("USAGE_TABLE")
+    doc["brand"] = _brand(user)   # the brand kit's saved settings (docs/BRAND_KIT.md): colour, font, closing line; the logo is a file (the script's `--files` territory)
     doc["consents"] = {p.rstrip(":"): _query(usage, 50, KeyConditionExpression=Key("user_id").eq(f"{p}{user}")) for p in CONSENT_PREFIXES} if usage else {}
     return doc
 

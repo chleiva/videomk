@@ -147,6 +147,32 @@ def _watermark(event: Dict[str, Any], video_id: str, user_id: str) -> Optional[D
         return {"mode": "videomk"} if os.environ.get("FORCE_WATERMARK", "0") == "1" else None
 
 
+def _brand(event: Dict[str, Any], video_id: str, user_id: str, wm: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The plan's `brand` entry (docs/BRAND_KIT.md), or None: the profile the launcher settled for this video, and the logo copied from the person's private store into the
+    video's own folder (the SAME file a custom-logo watermark uses: one copy per video, so an edit or a re-render draws the logo as it was). A logo that cannot be read is
+    left out (the closing card then shows the line alone): it never fails a video."""
+    from .. import brand_spec
+    raw = event.get("brand")
+    prof = brand_spec.parse({k: v for k, v in raw.items() if k in brand_spec.KEYS}, strict=False) if isinstance(raw, dict) else None
+    if not prof:
+        return None
+    out = {k: prof[k] for k in ("colour", "font", "closing_card", "line")}
+    if raw.get("logo") is True and prof["closing_card"]:
+        try:
+            if wm and wm.get("mode") == "custom" and wm.get("asset"):
+                out["logo"] = {"asset": wm["asset"], "hash": wm.get("hash")}
+            else:
+                from common import watermark_store
+                from .. import watermark as wm_mod
+                data = awsio.get_bytes(watermark_store.logo_key(user_id))
+                key = awsio.prefix(video_id) + "assets/watermark.png"
+                awsio.put_bytes(key, data, "image/png")
+                out["logo"] = {"asset": key, "hash": wm_mod.logo_hash(data)}
+        except Exception:   # noqa: BLE001
+            logging.warning("BRAND_LOGO_COPY_FAILED video=%s", video_id)
+    return out
+
+
 def _prefetch(event: Dict[str, Any], video_id: str, prompt: str, minutes: float, web: bool) -> Optional[Any]:
     """R308 (audit F26), knob `ai_parallel_prep`: for a request with photos the planner's first small steps (S0; the encyclopedia queries and fetch when no web research can run) start NOW,
     while the photos are read, instead of after them. None when the knob is off, the request has no photos or is a deck. Never raises: without it the planner asks in line as it always did."""
@@ -409,6 +435,9 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     wm = _watermark(event, video_id, user_id)
     if wm:
         plan["watermark"] = wm
+    br = _brand(event, video_id, user_id, wm)   # docs/BRAND_KIT.md (a recording-led video takes the closing card only)
+    if br:
+        plan["brand"] = br
     if prompt_tap.armed():
         plan["prompt_tap"] = True
     errs = rp.validate(plan)
@@ -739,6 +768,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     wm = _watermark(event, video_id, user_id)   # the watermark the launcher settled (docs/WATERMARK.md); a custom logo is copied into this video's own folder
     if wm:
         plan["watermark"] = wm
+    br = _brand(event, video_id, user_id, wm)   # docs/BRAND_KIT.md: the brand the launcher settled for this video (colour, face, closing card); absent = no brand, nothing is written
+    if br:
+        plan["brand"] = br
     plan["tts"] = {"provider": os.environ.get("TTS_PROVIDER", "polly"), "voice": os.environ.get("TTS_VOICE", ""), "style": os.environ.get("TTS_STYLE", "Say in a clear, warm, engaging explainer voice")}
     forced = os.environ.get("TTS_VOICE", "")
     if forced:  # an operator-forced voice overrides the director's casting: one voice, no dialogue

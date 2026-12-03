@@ -77,7 +77,7 @@ def heading(cv: Canvas, th: Theme, text: str, lt: float, y: float = 96, size: fl
             size -= 2
         lines = [text] if cv.measure(text, "semibold", size) <= lim else cv.wrap(text, "semibold", size, lim)[:2]
     for k, line in enumerate(lines):   # one smooth entrance, line by line at most (engine/headline_motion.py)
-        hm.text(cv, x, y + k * size * 1.2, line, "semibold", size, th.text, lt, k, len(lines))
+        hm.text(cv, x, y + k * size * 1.2, line, "semibold", size, th.title or th.text, lt, k, len(lines))   # (th.title: a branded video's heading colour; None = the text colour as always)
     yl = y + (len(lines) - 1) * size * 1.2
     bw = min(max(cv.measure(l, "semibold", size) for l in lines), wmax) * ease_out_cubic(progress(lt, 0.2, 0.7))
     cv.rrect(x, yl + size * 1.28, bw, 8, 4, fill=th.accent)

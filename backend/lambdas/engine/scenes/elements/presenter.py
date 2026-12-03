@@ -886,7 +886,7 @@ def _draw_points(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, fl
         if a > 0:
             dx = (1 - e) * 26
             cv.ellipse(x0 + pad + chip / 2 + dx, y + chip / 2, chip / 2, chip / 2, fill=with_alpha(th.accent, a))
-            cv.text(x0 + pad + chip / 2 + dx, y + chip / 2, str(i + 1), "bold", size * 0.6, (255, 255, 255, int(255 * a)), anchor="mm")
+            cv.text(x0 + pad + chip / 2 + dx, y + chip / 2, str(i + 1), "bold", size * 0.6, (*th.on_accent, int(255 * a)), anchor="mm")
             ty = y + (chip - size * 1.2) / 2 if len(lines) == 1 else y
             for j, ln in enumerate(lines):
                 cv.text(x0 + pad + chip + 26 * ts + dx, ty + j * size * 1.2, ln, "semibold", size, with_alpha(th.text, a))
