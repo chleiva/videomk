@@ -95,7 +95,7 @@ def test_memory_is_bounded_and_the_cache_is_used():
     r = Renderer(tl)
     for f in range(0, 240, 4):
         r.frame_at(f / 30)
-    ch = vp.load_cached("ines", round(el.layout(tl["scenes"][0]["props"], r.ctx)["ppu"], 4), 1.0)   # 720p from a 1920-wide design: one design unit is one layer pixel
+    ch = vp.load_cached("ines", round(el.layout(tl["scenes"][0]["props"], r.ctx)["ppu"], 4), 1.0, feet="side")   # the element's own call (R434 added `feet` as a keyword: the same cache entry only with it)   # 720p from a 1920-wide design: one design unit is one layer pixel
     assert ch.cache.hits > ch.cache.misses and ch.cache.bytes <= 48 << 20
     assert vp.load_cached.cache_info().maxsize == 4 and len(el._PERF) <= 16
     assert vp.load("ines", 2.0).cache is None              # the exact rig of the review clips is untouched

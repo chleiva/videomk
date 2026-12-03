@@ -131,7 +131,7 @@ def test_square_videos_take_landscape_scenes_and_4_5_takes_tall_ones_and_turbine
         assert seen[-1] == (shape, 6) and [g["id"] for g in got] == ["a", "b", "c"]
     idx = json.load(open(os.path.join(ROOT, "lambdas", "common", "vector_catalog_index.json")))["items"]
     held = sorted(i["id"] for i in idx if "rotate" in i.get("motion", []))
-    assert held == ["offshore_wind_farm", "solar_wind_farm", "tall_wind_turbines_vertical"] and len(idx) - len(held) == 154
+    assert held == ["offshore_wind_farm", "solar_wind_farm", "tall_wind_turbines_vertical"] and len([i for i in idx if not i.get("knob")]) - len(held) == 154   # (R437: the 20 presenter backdrops carry `knob` and are counted by tests/test_presenter_backdrops_r437.py)
 
 
 # ---------------------------------------------------------------- capabilities
