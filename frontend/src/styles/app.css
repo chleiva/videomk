@@ -101,6 +101,8 @@
 .plan-card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--elev-1); }
 .plan-card.is-mine { box-shadow: inset 0 0 0 2px var(--primary); }
 .plan-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.plan-card-head h2 { margin: 0; font-size: var(--fs-title3); font-weight: 700; letter-spacing: var(--track-title); }
+.plan-cards + p { margin-top: var(--space-6); }
 .plan-card-price { font-size: var(--fs-title2); font-weight: 700; letter-spacing: var(--track-title); }
 .plan-card-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--fs-subhead); color: var(--text-secondary); }
 .plan-card-buy { margin: auto 0 0; padding-top: var(--space-2); font-size: var(--fs-subhead); font-weight: 600; }

@@ -101,6 +101,6 @@
  "consent.photo_works": "Choosing “Not now” changes nothing else: VideoMK works fully without it.",
  "consent.photo_allow": "Allow",
  "shell.credits_zero": "0 credits",
- "shell.credits_refill": "{n} free on {date} · See plans",
- "shell.credits_plans": "See plans"
+ "shell.credits_refill": "{n} free on {date} · See plans",
+ "shell.credits_plans": "See plans"
 }

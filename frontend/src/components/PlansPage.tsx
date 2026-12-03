@@ -128,11 +128,11 @@ function Card({ t, locale, c, view, free }: { t: T; locale: string; c: PlanCard;
   const mine = view.current?.id === c.id;
   const buy = buyState(view);
   const credits = isFree ? t(free.cadence === "day" ? "wallet.cmp_free_day" : "wallet.cmp_free_week", { n: free.n }) : c.creditsPerMonth !== null ? t("wallet.pay_credits_month", { n: c.creditsPerMonth }) : null;
-  const p = isFree ? null : price(c.priceMonth, locale);
+  const p = price(isFree ? 0 : c.priceMonth, locale);   // Free costs nothing: said as a price, like the others
   return (
     <li className={`plan-card${mine ? " is-mine" : ""}`} data-plan={c.id} data-buy={isFree ? "free" : buy}>
       <div className="plan-card-head"><h2 className="h3">{c.name}</h2>{mine && <span className="plan-chip">{t("wallet.cmp_yours")}</span>}</div>
-      <p className="plan-card-price">{isFree ? t("wallet.cmp_price_free") : p ? t("wallet.pay_price_month", { price: p }) : ""}</p>
+      <p className="plan-card-price">{p ? t("wallet.pay_price_month", { price: p }) : ""}</p>
       <ul className="plan-card-facts">
         {credits && <li>{credits}</li>}
         {c.maxSeconds !== null && <li>{t("wallet.plan_length", { length: seconds(c.maxSeconds) })}</li>}

@@ -101,6 +101,6 @@
  "consent.photo_works": "Elegir «Ahora no» no cambia nada más: VideoMK funciona completo sin esto.",
  "consent.photo_allow": "Permitir",
  "shell.credits_zero": "0 créditos",
- "shell.credits_refill": "{n} gratis el {date} · Ver planes",
- "shell.credits_plans": "Ver planes"
+ "shell.credits_refill": "{n} gratis el {date} · Ver planes",
+ "shell.credits_plans": "Ver planes"
 }

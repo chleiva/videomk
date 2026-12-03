@@ -10,6 +10,12 @@ import sys
 import cv2
 import numpy as np
 
+if sys.argv[1].endswith(".png"):   # python3 check-qr.py shot.png [expected text]: a screenshot of the QR as the browser draws it
+    text, _, _ = cv2.QRCodeDetector().detectAndDecode(cv2.imread(sys.argv[1]))
+    ok = text == (sys.argv[2] if len(sys.argv) > 2 else text) and text != ""
+    print(("PASS" if ok else "FAIL"), "screenshot decodes to", repr(text))
+    sys.exit(0 if ok else 1)
+
 items = json.load(open(sys.argv[1]))
 bad = 0
 for it in items:

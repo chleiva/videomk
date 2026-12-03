@@ -436,7 +436,6 @@
  "wallet.cmp_free_day": "{n, plural, one {# crédito gratis} other {# créditos gratis}} al día",
  "wallet.cmp_free_where": "Los videos gratis se hacen en la app de VideoMK.",
  "wallet.cmp_res": "Hasta {res}",
- "wallet.cmp_price_free": "Gratis",
  "wallet.cmp_yours": "Tu plan",
  "wallet.cmp_list": "Los planes",
  "wallet.cmp_buy_web": "Disponible en la web",

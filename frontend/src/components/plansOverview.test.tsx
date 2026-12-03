@@ -21,7 +21,7 @@ describe("the plans overview", () => {
   it("nothing on sale anywhere: Free, Pro and Max with real numbers and the plain 'opening soon' state, no checkout and no notify button", () => {
     const m = page();
     expect(m).toContain('data-plan="free"'); expect(m).toContain('data-plan="pro"'); expect(m).toContain('data-plan="max"');
-    expect(m).toContain("$20.00 a month"); expect(m).toContain("$100.00 a month");
+    expect(m).toContain("$20.00 a month"); expect(m).toContain("$100.00 a month"); expect(m).toContain("$0.00 a month");   // Free is said as a price too
     expect(m).toContain("300 credits a month"); expect(m).toContain("2000 credits a month");   // 30 and 200 at the server's ledger scale 10: never typed here
     expect(m).toContain("30 free credits a week"); expect(m).toContain("Videos up to 5 min"); expect(m).toContain("Videos up to 12 min"); expect(m).toContain("Up to 2160p");
     expect(m).toContain("Paid plans are opening soon"); expect(m).toContain("Nothing is on sale yet, so nothing can be charged.");
@@ -50,7 +50,7 @@ describe("the plans overview", () => {
   });
   it("Spanish", () => {
     const m = page(view(off), es, "es", freeLine(30));
-    expect(m).toContain("Los planes de pago abrirán pronto"); expect(m).toContain("30 créditos gratis a la semana"); expect(m).toContain("300 créditos") ; expect(m).toContain("Próximamente"); expect(m).toContain("Gratis");
+    expect(m).toContain("Los planes de pago abrirán pronto"); expect(m).toContain("30 créditos gratis a la semana"); expect(m).toContain("300 créditos") ; expect(m).toContain("Próximamente"); expect(m).toMatch(/0,00\s*US\$ al mes/);
   });
   it("with the web switch ON the page is the checkout page and says so in one line", () => {
     const v = view({ web: true, api_base: "https://pay.example.com" });
