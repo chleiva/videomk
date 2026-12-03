@@ -26,7 +26,8 @@ data class RefundCaps(val days: Int, val used: RefundUsed?) {
 
 /** The video record's `experimental_refund`: an offer for this video, or the fact that it was refunded. */
 sealed interface VideoRefund {
-    data class Offer(val credits: Int, val until: String?) : VideoRefund
+    /** R412: the server's own words travel with the offer: [features] (ids), [names] ("Person cut-out"), the row's [body] and the dialog's [confirmBody], in the request language. */
+    data class Offer(val credits: Int, val until: String?, val features: List<String> = emptyList(), val names: String = "", val body: String = "", val confirmBody: String = "") : VideoRefund
     data class Refunded(val credits: Int, val at: String) : VideoRefund
 
     companion object {
@@ -34,7 +35,13 @@ sealed interface VideoRefund {
             o ?: return null
             val credits = o.int("credits")?.takeIf { it > 0 }
             return when (o.str("state")) {
-                "offer" -> credits?.let { Offer(it, o.str("until")?.takeIf { s -> ExperimentalRefundRules.isIso(s) }) }
+                "offer" -> credits?.let { c ->
+                    // R412 rule 1: the row only when the offer carries features AND names, body and confirm_body, all non-empty; otherwise nothing (an older server sends none of it)
+                    val features = o.arr("features")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { f -> f.isNotBlank() } } ?: emptyList()
+                    val names = o.str("names")?.trim().orEmpty(); val body = o.str("body")?.trim().orEmpty(); val confirm = o.str("confirm_body")?.trim().orEmpty()
+                    if (features.isEmpty() || names.isEmpty() || body.isEmpty() || confirm.isEmpty()) null
+                    else Offer(c, o.str("until")?.takeIf { s -> ExperimentalRefundRules.isIso(s) }, features, names, body, confirm)
+                }
                 "refunded" -> o.str("at")?.takeIf { ExperimentalRefundRules.isIso(it) }?.let { Refunded(credits ?: 0, it) }
                 else -> null
             }
@@ -44,12 +51,13 @@ sealed interface VideoRefund {
 
 /** What the Info sheet shows: the offer row, the "used on {date}" line, or nothing (null). */
 sealed interface RefundView {
-    data class Offer(val credits: Int) : RefundView
+    data class Offer(val credits: Int, val names: String = "", val body: String = "", val confirmBody: String = "") : RefundView
     data class Used(val at: String) : RefundView
 }
 
 sealed interface RefundResult {
-    data class Done(val credits: Int, val at: String?) : RefundResult
+    /** [message] is the server's sentence after the refund (R412 rule 2); the app's own line when the server sent none. */
+    data class Done(val credits: Int, val at: String?, val message: String? = null) : RefundResult
     /** Another video used the one refund (or this one is not on offer any more): the server's own sentence. */
     data class Refused(val message: String, val used: Boolean) : RefundResult
     data object Unsupported : RefundResult
@@ -70,12 +78,13 @@ object ExperimentalRefundRules {
         if (video is VideoRefund.Refunded) return RefundView.Used(video.at)
         val used = caps.used ?: local
         if (used != null) return RefundView.Used(used.at)
-        return (video as? VideoRefund.Offer)?.let { RefundView.Offer(it.credits) }
+        return (video as? VideoRefund.Offer)?.let { RefundView.Offer(it.credits, it.names, it.body, it.confirmBody) }
     }
 
     /** What the call answered. 200 (also a second tap of the same video) is success. */
     fun result(code: Int, o: JsonObject?): RefundResult = when {
-        code == 200 && o?.bool("ok") == true -> RefundResult.Done(o.int("credits") ?: 0, o.str("at")?.takeIf { isIso(it) })
+        code == 200 && o?.bool("ok") == true -> RefundResult.Done(o.int("credits") ?: 0, o.str("at")?.takeIf { isIso(it) }, o.str("message")?.trim()?.takeIf { it.isNotEmpty() })
+        code == 409 && o?.str("code") == "not_experimental" -> RefundResult.Refused(o.str("message") ?: Txt.s(R.string.err_server), used = false)   // R412 rule 5: like the other 409s: the row goes, the server's sentence shows
         code == 409 && o?.str("code") == "already_used" -> RefundResult.Refused(o.str("message") ?: Txt.s(R.string.err_server), used = true)
         code == 404 && o?.str("code") == "not_found" -> RefundResult.Refused(o.str("message") ?: Txt.s(R.string.xref_error), used = false)
         code == 409 -> RefundResult.Refused(o?.str("message") ?: Txt.s(R.string.err_server), used = false)

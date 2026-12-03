@@ -732,7 +732,7 @@ class AppViewModel(
                     is com.videomk.app.core.RefundResult.Done -> {
                         val at = r.at ?: java.time.Instant.now().toString()
                         update { s -> s.copy(refundUsed = com.videomk.app.core.RefundUsed(at, r.credits), videos = s.videos.map { if (it.id == video.id) it.copy(experimentalRefund = com.videomk.app.core.VideoRefund.Refunded(r.credits, at)) else it }) }
-                        undo.say(Txt.n(R.plurals.xref_done, r.credits))
+                        undo.say(r.message ?: Txt.n(R.plurals.xref_done, r.credits))   // R412: the server's sentence names what was used; the app's own line only without one
                         refreshWallet(); refresh()
                     }
                     is com.videomk.app.core.RefundResult.Refused -> {
