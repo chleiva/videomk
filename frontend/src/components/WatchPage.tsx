@@ -19,10 +19,10 @@ import { getCapabilities } from "../lib/create";
 import { experimentalLabel, parseVideoLook } from "../lib/looks";
 import { leftOutLine } from "../lib/attachItems";
 import type { ExperimentalCaps, LooksCaps, VideoLook } from "../lib/looks";
-import { getAuthorizationHeader } from "../lib/auth";
+import { authedCall, getAuthorizationHeader } from "../lib/auth";
 import { apiGateway } from "../lib/config";
 import { currentLocaleHeaders } from "../lib/i18n";
-import { aspectLabel, metaLine, safeFileName } from "../lib/player";
+import { aspectLabel, aspectRatioOf, metaLine, safeFileName } from "../lib/player";
 import { pickPrompt, promptFor } from "../lib/prompts";
 import { shareAvailable } from "../lib/share";
 import { parseMaking, sceneCounter, stableSceneThumbs, stripTiles } from "../lib/videos";
@@ -31,7 +31,7 @@ import { useLocale } from "../lib/useLocale";
 
 const POLL_MS = 5000;   // while the video is being made this page follows it (same call, same pace as the list)
 
-interface Known { experimental?: boolean; experimental_refund?: VideoRefund; title?: string; editable?: boolean; duration_s?: number | null; preview_gif_url?: string | null; cover_url?: string | null; look?: VideoLook | null }
+interface Known { experimental?: boolean; experimental_refund?: VideoRefund; title?: string; editable?: boolean; duration_s?: number | null; preview_gif_url?: string | null; cover_url?: string | null; look?: VideoLook | null; aspect?: string | null }
 const DELETE_HANDOFF = "vmk_delete_handoff";   // read by the Videos page, which deletes with "Deleted · Undo" (one place deletes)
 
 /** "Whiteboard", "Cartoon · Fox, Bear · Hand-drawn board": the look the video got, in the server's own words when capabilities has them. */
@@ -81,9 +81,7 @@ export default function WatchPage() {
     setView({ state: "loading" });
     const load = async (first: boolean) => {
       try {
-        const { Authorization, userId } = await getAuthorizationHeader();
-        if (!userId) throw new Error("auth");
-        const r = await fetch(apiGateway.getVideo(userId, id), { headers: { Authorization, ...currentLocaleHeaders() } });
+        const { res: r } = await authedCall((a) => fetch(apiGateway.getVideo(a.userId, id), { headers: { Authorization: a.Authorization, ...currentLocaleHeaders() } }));   // R442: a 401 refreshes once, then asks to sign in
         if (!alive) return;
         if (r.status === 409) {
           let b: any = null; try { b = await r.json(); } catch { /* no body */ }
@@ -130,7 +128,7 @@ export default function WatchPage() {
   const shown = title || t("gen.untitled");
   const url = view.state === "ready" ? view.url : null;
   const ratio = meta ? aspectLabel(meta.width, meta.height) : null;
-  const ar = meta && meta.width > 0 && meta.height > 0 ? meta.width / meta.height : 16 / 9;
+  const ar = meta && meta.width > 0 && meta.height > 0 ? meta.width / meta.height : aspectRatioOf(info.aspect) ?? 16 / 9;   // R442: before the player knows the pixels, the list's shape (a 9:16 video is a tall box while it loads or says it could not load, not a wide pane)
   const caption = metaLine(meta?.duration || info.duration_s || null, meta?.width || 0, meta?.height || 0);
 
   // Share (R349, docs/SHARE_LINK_R349.md): one sheet with three choices, Share link (default), Share video file, Download. The link needs the share service (build setting) and is the owner's.
@@ -207,7 +205,7 @@ export default function WatchPage() {
             {view.state === "ready" && url ? (
               <Player src={url} title={shown} poster={info.cover_url || info.preview_gif_url} onMeta={setMeta} newVideoHref={newHref} />
             ) : (
-              <div className="watch-state" role={view.state === "loading" || view.state === "making" ? "status" : "alert"}>
+              <div className={`watch-state ${view.state === "making" ? "" : "is-shaped"}`} role={view.state === "loading" || view.state === "making" ? "status" : "alert"}>
                 {view.state === "loading" && <Spinner />}
                 {view.state === "making" && (() => {
                   const scene = sceneCounter(view.making);

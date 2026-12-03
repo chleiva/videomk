@@ -78,6 +78,14 @@ export function aspectLabel(width: number, height: number): "16:9" | "9:16" | "1
   return options.reduce((best, o) => (Math.abs(o[0] - r) < Math.abs(best[0] - r) ? o : best))[1];
 }
 
+/** R442: width / height of a list label ("9:16" gives 0.5625), or null when there is no usable label. Sizes the video box before the player has read the file. */
+export function aspectRatioOf(label: string | null | undefined): number | null {
+  const m = /^(\d{1,2}):(\d{1,2})$/.exec(label ?? "");
+  if (!m || !Number(m[1]) || !Number(m[2])) return null;
+  const r = Number(m[1]) / Number(m[2]);
+  return r >= 0.4 && r <= 2.5 ? r : null;
+}
+
 /** The height label of a video ("1080p") from its short side, as the apps show it. */
 export function qualityLabel(width: number, height: number): string | null {
   const short = Math.min(width, height);

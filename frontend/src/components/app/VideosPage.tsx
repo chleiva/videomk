@@ -105,7 +105,7 @@ function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete, onFix
         </div>
       ) : (
         <a href={watch} onClick={remember} className="vtile-link" aria-label={dur ? t("gen.watch_duration", { title, duration: dur }) : t("gen.watch", { title })}>
-          <span className="vtile-thumb"><Thumb id={v.id} src={thumb} duration={dur} />{v.aspect && v.aspect !== "16:9" && <span className="asp">{v.aspect}</span>}</span>
+          <span className="vtile-thumb"><Thumb id={v.id} src={thumb} fallback={[v.preview_gif_url, v.cover_url]} duration={dur} />{v.aspect && v.aspect !== "16:9" && <span className="asp">{v.aspect}</span>}</span>
           <p className="vtile-title">{title}</p>
           <p className="vtile-meta">{[ago(v.created_at, t), v.aspect || "16:9"].filter(Boolean).join(" · ")}</p>
         </a>

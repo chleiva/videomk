@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionForKey, aspectLabel, clampTime, formatClock, metaLine, nextSpeed, qualityLabel, safeFileName, speedLabel } from "./player";
+import { actionForKey, aspectLabel, aspectRatioOf, clampTime, formatClock, metaLine, nextSpeed, qualityLabel, safeFileName, speedLabel } from "./player";
 
 describe("formatClock", () => {
   it("writes m:ss and h:mm:ss", () => {
@@ -81,6 +81,12 @@ describe("shape and quality", () => {
     expect(aspectLabel(1080, 1080)).toBe("1:1");
     expect(aspectLabel(1080, 1350)).toBe("4:5");
     expect(aspectLabel(0, 10)).toBeNull();
+  });
+  it("R442: the box takes the list's shape before the player has read the file", () => {
+    expect(aspectRatioOf("9:16")).toBeCloseTo(0.5625, 4);
+    expect(aspectRatioOf("16:9")).toBeCloseTo(1.7778, 4);
+    expect(aspectRatioOf("4:5")).toBeCloseTo(0.8, 4);
+    for (const bad of [null, undefined, "", "wide", "0:9", "9:0", "1:20", "99:1"]) expect(aspectRatioOf(bad as any)).toBeNull();
   });
   it("labels the quality from the short side, like the apps", () => {
     expect(qualityLabel(1920, 1080)).toBe("1080p");
