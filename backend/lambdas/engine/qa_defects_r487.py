@@ -53,6 +53,36 @@ def name_tokens(label: str) -> List[str]:
     return out
 
 
+def proper_names(label: str, record: Any = "") -> List[str]:
+    """R504 (docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md, "Stock-clip name lines"): the words of a label that are a PROPER name: a capitalised run that is not a lone sentence-initial capital
+    ("Golden Gate Bridge", "Longs Peak", "Torre Eiffel", "NASA"), without a generic word alone. A lone capitalised first word ("Domestic cat resting ...", "Gato doméstico ...", "Paris at night")
+    counts only when the record itself writes it with a capital away from its own start ("... over Longs Peak, Colorado"); a stock site's lower-case tags never make a description a name."""
+    raw = qd.clean_text(record)
+    rec_caps = {qr.norm(t) for t in raw.split()[1:] if t[:1].isupper()}
+    out: List[str] = []
+    for e in qr.entities(str(label or ""), "", "", generic_last=True):
+        if len(e.tokens) == 1 and (qr.is_generic(e.text) or qr.norm(e.text) in qr.COMMON_INITIAL):
+            continue
+        if e.weak and not (str(e.text).isupper() and len(e.text) >= 2) and qr.norm(e.text) not in rec_caps:
+            continue
+        for t in e.tokens:
+            w = qr.norm(t)
+            if w and w not in q51._PEOPLE and w not in qr.STOP and w not in out and (len(w) >= 3 or qd._num(w) is not None):   # noqa: SLF001
+                out.append(w)
+    return out
+
+
+def clip_name_supported(label: str, record: Any) -> bool:
+    """R504: True when a stock clip may carry `label` as its name line: the label holds a proper name (`proper_names`) and every one of its naming words stands in the clip's own record (its ledger
+    title: the stock site's title or tags; every clip of a montage). A descriptive phrase ("close view of a sleeping cat breathing gently", "campo abierto bajo cielo despejado") or a clip without a
+    record: False (no name line; a photograph keeps its own rules)."""
+    words, nums = _record(record)
+    if not words:
+        return False
+    names = proper_names(label, record)
+    return bool(names) and all(_has(w, words, nums) for w in name_tokens(label) + names)
+
+
 def unsupported(label: str, record: Any) -> List[str]:
     """The naming words of `label` the record does not contain ([] when it supports the label, or when the record is empty: nothing to compare with)."""
     words, nums = _record(record)

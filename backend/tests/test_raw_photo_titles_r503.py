@@ -57,7 +57,7 @@ def test_v3_qa_drew_the_file_title_and_the_replay_no_longer_does():
     sc = scenes()
     style_plan.assign(sc, plan())
     got = straps(sc)
-    assert got[0] == "Domestic cat resting on a person's lap"   # the planner's name line on the clip, as on QA
+    assert got[0] is None   # QA drew the planner's "Domestic cat resting on a person's lap" on the clip; since R504 a stock clip's description is no name line
     assert not any(a and qd.raw_title(a) for a in got) and got[2] in (None, "")
     assert all("2014" not in json.dumps(s["props"].get("overlay") or {}) for s in sc)
 

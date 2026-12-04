@@ -12,7 +12,8 @@ line in the prompt (`visual_style.planner_line`) and this code agree, and when t
   versus (over a backdrop)
   image, clip                           -> `lt` lower third from the `alt` label (and a `place` / `date` when the scene has them), at most one per `lt_gap_s` seconds, never over a scene that has its own word
                                            R499: no name line at all in a script-mode video (the creator wrote every word) or a promo (`product-marketing` guide): only the "Illustrative image" notice;
-                                           a CLIP's name line must be supported by the clip's own record (its ledger title: the stock site's title or tags), else it is dropped
+                                           a CLIP's name line must be supported by the clip's own record (its ledger title: the stock site's title or tags), else it is dropped;
+                                           R504: and it must be a proper name (a capitalised name, not a lone sentence-initial capital): a clip's description is no name line
   the first scene of a chapter          -> `ch` chapter header for the `hold` seconds (never on a list scene: its heading is there, never on the opener)
 Only the footage look with the paper board (engine/backdrop_plan.applies): a whiteboard, cartoon, neon or night video draws its own sheet. A scene that already has an overlay keeps it.
 """
@@ -205,10 +206,10 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                     from . import qa_defects_r487 as q87
                     swapped = q87.supported_label(lab, meta, cap, props.get("credit"), str(props.get("alt") or ""), int(pre["label_words"]))
                     lab = lab if swapped is None else swapped
-                if lab and typ == "clip" and not (meta or cap) and lab != note:   # R499 (2): a clip's name line is held to the clip's own record (its ledger title) like a photograph's; a name it does not support is dropped, never swapped for the record's words (tags are no name)
-                    from . import qa_defects_r487 as q87
-                    rec = clip_record(plan, sc.get("id"))
-                    if rec and q87.supported_label(lab, rec, "", props.get("credit"), str(props.get("alt") or ""), int(pre["label_words"])) is not None:
+                if lab and typ == "clip" and lab != note:   # R499 (2) + R504: a stock clip's name line is only a PROPER name its own record supports (its ledger title: the stock site's title or tags); a description
+                    from . import qa_defects_r487 as q87   # ("close view of a sleeping cat breathing gently", QA round 5), a name the record does not support, or a clip without a record: no name line, never swapped for the record's words
+                    rec = ". ".join(x for x in (clip_record(plan, sc.get("id")), meta, cap) if x)
+                    if not q87.clip_name_supported(lab, rec):
                         lab = ""
                 if lab and lab != note and qd.raw_title(lab):   # R503: whatever chose it, a file's or a camera's name is never drawn ("2014-10-18 Suckling His Blankey" over a cat, QA V3)
                     lab = ""

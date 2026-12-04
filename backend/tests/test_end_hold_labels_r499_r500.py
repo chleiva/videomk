@@ -59,7 +59,7 @@ def test_video_d_today_shows_the_planners_words_on_the_clip_without_script_mode(
     p.pop("script_mode")
     sc = d_scenes()
     style_plan.assign(sc, p)
-    assert lt_of(sc[0]) == "bakery worker shaping dough"   # what the QA video showed (a lowercase phrase names nothing, so the record check leaves it)
+    assert lt_of(sc[0]) is None   # the QA video showed "bakery worker shaping dough"; since R504 a stock clip's description is no name line (only a proper name its record supports)
 
 
 @pytest.mark.parametrize("knobs", [{}, {"sourcing_v2_on": True}])
@@ -115,14 +115,14 @@ def test_a_clip_name_its_record_supports_is_kept():
     assert lt_of(sc[0]) == "Golden Gate Bridge in fog"
 
 
-def test_a_montage_is_judged_on_all_its_clips_and_a_clip_without_a_record_is_not_judged():
+def test_a_montage_is_judged_on_all_its_clips_and_a_clip_without_a_record_has_no_name():
     ai_knobs.set({"sourcing_v2_on": True})
     sc, p = clip_case("Eiffel Tower at night", ledgers=["paris, night", "eiffel tower, illuminated"])
     style_plan.assign(sc, p)
     assert lt_of(sc[0]) == "Eiffel Tower at night"
     sc, p = clip_case("Eiffel Tower at night")
     style_plan.assign(sc, p)
-    assert lt_of(sc[0]) == "Eiffel Tower at night"   # no record: nothing to compare with (as for a photograph without pic_meta)
+    assert lt_of(sc[0]) is None   # R504: no record, nothing supports the name: no name line (a photograph without pic_meta keeps its old rule)
 
 
 def test_the_clip_check_rides_on_sourcing_v2_like_the_photograph_checks():

@@ -244,3 +244,17 @@ WhatsApp/Screenshot names, a file extension inside a title, camera and phone mod
 (R487, after the archive id is cut) and as a last guard in `style_plan.assign` before any strap is drawn. A descriptive file name is judged without its extension ("Golden Gate Bridge at
 night.jpg" stays a label). The creator's own photos get no name lines (`not own`), so a caption the creator wrote is not touched. V3 replayed: no strap on that picture (none is better than a
 file name). Open (R487, not changed here): a sentence-initial capital in the planner's label ("Cat") is judged as a name. Tests: `backend/tests/test_raw_photo_titles_r503.py` (50).
+
+## R504: stock-clip name lines (4 Dec 2026, after deploy round 5; on main, NOT deployed, no new knob (rides on `sourcing_v2_on` like R499 (2)), USD 0)
+
+Round 5 (deploy log 04d section 4) showed stock clips carrying the planner's lower-case description as a name line: "close view of a sleeping cat breathing gently" (A1), "campo abierto bajo cielo
+despejado" (A3), "Domestic cat resting on a person's lap" and "Calm cat being gently petted on a sofa" (B1). R499 (2) held a clip's label to its ledger record, but a description names nothing,
+so nothing was left to check and it passed.
+
+Lead decision: a stock clip shows a name line **only** when the label is a **proper name** its own record supports. `engine/qa_defects_r487.proper_names` (a capitalised run that is not a
+lone sentence-initial capital, "Golden Gate Bridge", "Longs Peak", "Torre Eiffel", an acronym; a lone first capital counts only when the record itself writes it with a capital, "Colorado" in
+"Lenticular cloud over Longs Peak, Colorado") and `clip_name_supported` (that name, and every naming word of the label, stands in the clip's ledger titles: one clip or all clips of a montage;
+the record's tags in small letters support a name but never make a description one). `engine/style_plan.assign`: a clip whose label fails is drawn with no name line, never swapped for the record's
+words; a clip without a record gets none either (it was "not judged"). Unchanged: photographs (their R440/R451/R464/R487/R503 rules: round 5's "puesta de sol roja en el mar" photo strap stays),
+the "Illustrative image" notice, the creator's own clips (never a strap), script mode and promos (no names, R499), and everything with `sourcing_v2_on` off.
+Tests: `backend/tests/test_clip_name_lines_r504.py` (round 5's clip labels and ledger titles), and the R499 / R503 tests updated where they pinned a clip description being shown.
