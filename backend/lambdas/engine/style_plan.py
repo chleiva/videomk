@@ -11,6 +11,8 @@ line in the prompt (`visual_style.planner_line`) and this code agree, and when t
   bullets, checklist, ranking, steps,   -> `panel` (glass panel) when the list has at most `panel_max` items
   versus (over a backdrop)
   image, clip                           -> `lt` lower third from the `alt` label (and a `place` / `date` when the scene has them), at most one per `lt_gap_s` seconds, never over a scene that has its own word
+                                           R499: no name line at all in a script-mode video (the creator wrote every word) or a promo (`product-marketing` guide): only the "Illustrative image" notice;
+                                           a CLIP's name line must be supported by the clip's own record (its ledger title: the stock site's title or tags), else it is dropped
   the first scene of a chapter          -> `ch` chapter header for the `hold` seconds (never on a list scene: its heading is there, never on the opener)
 Only the footage look with the paper board (engine/backdrop_plan.applies): a whiteboard, cartoon, neon or night video draws its own sheet. A scene that already has an overlay keeps it.
 """
@@ -75,6 +77,29 @@ def second_line(props: Dict[str, Any]) -> str:
     return " · ".join(p for p in (place, date) if p)
 
 
+NO_NAME_SKILLS = frozenset({"product-marketing"})   # R499: a promo names the business, never the stock picture
+
+
+def no_name_lines(plan: Dict[str, Any]) -> bool:
+    """R499 (docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md, lead decision (c) of 4 Dec 2026): True when the system's pictures get NO name line: a script-mode video (the creator's own text,
+    `plan.script_mode.mode == "creator_text"`: a documentary-style strap reads like a file description against the creator's words) and a video made with the `product-marketing` guide.
+    The "Illustrative image" notice of a second choice is not a name and stays."""
+    sm = plan.get("script_mode")
+    if isinstance(sm, dict) and sm.get("mode") == "creator_text":
+        return True
+    return bool(NO_NAME_SKILLS & {str(s) for s in (plan.get("skills") or []) if isinstance(s, str)})
+
+
+def clip_record(plan: Dict[str, Any], scene_id: Any) -> str:
+    """R499: the clip's own record, read from its beat's media in the plan: the ledger title of the footage (Pixabay's tags, Pexels' or NASA's title; every clip of a montage). "" when there is none."""
+    for b in plan.get("beats") or []:
+        if isinstance(b, dict) and str(b.get("id")) == str(scene_id):
+            m = b.get("media") if isinstance(b.get("media"), dict) else {}
+            leds = [x for x in (m.get("ledgers") or []) if isinstance(x, dict)] or ([m["ledger"]] if isinstance(m.get("ledger"), dict) else [])
+            return ". ".join(_text(x.get("title")) for x in leds if _text(x.get("title")))[:480]
+    return ""
+
+
 def _chapter_starts(scenes: Sequence[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[int, Dict[str, Any]]:
     """scene index -> {"n": chapter number from 1, "title": the beat's chapter title} for every scene whose beat opens a chapter."""
     beats = {str(b.get("id") or "s%d" % (i + 1)): b for i, b in enumerate(plan.get("beats") or [])}
@@ -113,6 +138,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
     v2 = ai_knobs.on("sourcing_v2_on")   # R440: the picture notices and the chapter header on a map (a plan made without the knob is drawn as before)
     header_types = HEADER_TYPES | {"map", "diagram"} if v2 else HEADER_TYPES   # R449 (E9): a flow scene carries its chapter's header too (it came 4.9 s late, on the picture after it)
     calm = bool(plan.get("reduced_motion"))
+    no_names = no_name_lines(plan)   # R499
     starts = _chapter_starts(scenes, plan)
     last_lt = -1e9
     pending: Optional[Dict[str, Any]] = None   # a chapter whose first scene could not carry its header (a list, a map): the next scene of the chapter that can, within CARRY scenes
@@ -158,7 +184,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                 ov["panel"] = True
                 stats["panel"] += 1
         elif typ in PICTURE_TYPES and not props.get("word") and not own:
-            lab = label_of(props, int(pre["label_words"]), smart=v2)
+            lab = "" if no_names else label_of(props, int(pre["label_words"]), smart=v2)
             start = float(sc.get("start") or 0.0)
             illus = props.get("pic_kind") == "illustrative"
             note = ""
@@ -179,6 +205,11 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                     from . import qa_defects_r487 as q87
                     swapped = q87.supported_label(lab, meta, cap, props.get("credit"), str(props.get("alt") or ""), int(pre["label_words"]))
                     lab = lab if swapped is None else swapped
+                if lab and typ == "clip" and not (meta or cap) and lab != note:   # R499 (2): a clip's name line is held to the clip's own record (its ledger title) like a photograph's; a name it does not support is dropped, never swapped for the record's words (tags are no name)
+                    from . import qa_defects_r487 as q87
+                    rec = clip_record(plan, sc.get("id"))
+                    if rec and q87.supported_label(lab, rec, "", props.get("credit"), str(props.get("alt") or ""), int(pre["label_words"])) is not None:
+                        lab = ""
                 if illus and not lab:
                     lab = note
             regular = dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"])
