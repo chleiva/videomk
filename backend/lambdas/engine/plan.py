@@ -146,10 +146,16 @@ PHOTO_BEAT_S = 14.0           # videos of the person's own photos: unchanged
 SHORT_FORM_MINUTES = 1.0      # under a minute (15, 30, 45 s) the video is "short-form": its own beat and word budgets, framing and repair thresholds (docs/SHORT_VIDEOS.md)
 SHORT_BEAT_S = 10.0           # one beat per about 10 seconds in short-form (2 beats at 15 s, 3 at 30 s, 4 at 45 s)
 SHORT_WORDS_CALIBRATION = 0.94   # measured on QA (docs/SHORT_VIDEOS.md): the writer lands 8 to 10 percent over any stated word count in 15 to 45 s, so the count asked for is a little lower
-SHORT_BUDGET_UP = 1.15        # R500 (knob `short_budget_up_on`, docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md): English and Spanish short-form without uploaded photos. Polly says 2.63 to 2.83 words a second where the budget
-                              # counts 2.4 x 0.94 = 2.26: a 30 s video got 58 words, 19.8 s of speech, and was held 1.6 s a scene plus a frozen last caption. 1.15 x: 66 words, about 23.5 s. Bounded: the most the length check
-                              # accepts (SHORT_HIGH_SHARE) at the median rate still ends inside the asked length + 10 % (tests/test_end_hold_r500.py), and fit_script cuts anything past 3 %
-SHORT_BUDGET_UP_LANGS = ("en", "es")
+# R500 follow-up (knob `short_budget_up_on`, docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md "R500 (1), measured rate"): the short-form English/Spanish budget counted at the MEASURED
+# speaking rate of short explainers, sized so the speech fills about 0.80 of the asked length. The flat x1.15 of the first try failed its QA check (deploy log 04c: speech share 0.70 /
+# 0.77 / 0.70) because the voices say 3.0 to 3.2 words a second in a short explainer, where the budget counted 2.4 x 0.94 x 1.15 = 2.6.
+# Measured (QA, plain speech, words / seconds of the beats' media): Amy 3.03 (V5 cats 64/21.13), 2.80 (V6 bees 97/34.70), 3.10 (V1 90/28.99), 3.06 (V3 69 words, 22.53 s before the x1.15
+# stretch), 2.83 (round 3 video E 56/19.76): median 3.03, mean 2.96; Sergio 3.19 (V7 67/21.01), Carlos 3.02 (engine/length.EXTEND_FAST). The 174-video median 2.63 (length.WORDS_PER_S) is of
+# long videos: longer sentences, more pauses.
+SHORT_WORDS_PER_S: Dict[str, float] = {"en": 3.0, "es": 3.2}   # English: Amy's median 3.03, rounded down (Ruth is fitted 2 % faster by characters); Spanish: Sergio (Spain's default) 3.19; Carlos 3.02 and Lupe (the Latin American default, about 8 % slower by her character fit) get a slightly fuller script, which the cap below keeps uncut
+SHORT_SPEECH_SHARE = 0.80     # the speech the budget asks for, as a share of the asked length; the writer lands at 0.94 to 0.97 of its count (64/66, 97/103 on QA), so the speech fills about 0.76 to 0.80
+SHORT_ESTIMATE_MARGIN = 1.05  # the character estimate of `length.fit_script` runs up to 5 % over Amy's measured speech (measured / estimated 0.949 to 0.993 on V1, V3, V5, V6): the cap leaves it that room
+SHORT_BUDGET_UP_LANGS = tuple(SHORT_WORDS_PER_S)
 SHORT_END_S = 1.4             # the final fade (timeline.END_HOLD) is not narration; in a long video it is lost in the rounding, in 15 seconds it is a tenth of the video
 
 
@@ -188,19 +194,48 @@ def words_per_s(language: str = "en") -> float:
 def expected_words(target_minutes: float, n_photos: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> int:
     """The narration words that make a video `target_minutes` long: the speaking time left after every beat's lead-in and tail, at the measured speaking rate
     (of the language: `words_per_s`). R256: `silent_s` is the time the person's own sound plays ALONE (a clip or moment with speech plays whole, nobody talks over it) in `silent_beats` beats: that time is not
-    narration and those beats have no lead-in or tail. With 0 and 0 (a photos-only video, every video before R256) the number is exactly what it was."""
+    narration and those beats have no lead-in or tail. With 0 and 0 (a photos-only video, every video before R256) the number is exactly what it was.
+    R500 (knob `short_budget_up_on`): a short-form English or Spanish video with no uploaded photos is counted by `measured_short_words` instead."""
     short = is_short(target_minutes)
+    if short and short_budget_up(language, n_photos):
+        return measured_short_words(target_minutes, language, silent_s, silent_beats)
     narrated = max(1, expected_beats(target_minutes, n_photos) - max(0, int(silent_beats)))
     left = target_minutes * 60 - (photo_frame_s(target_minutes) if n_photos else (SHORT_END_S if short else 0.0)) - max(0.0, float(silent_s)) - narrated * BEAT_OVERHEAD_S
-    return max(20 if short else 60, int(left * words_per_s(language) * (SHORT_WORDS_CALIBRATION if short else 1.0) * (short_budget_up(language, n_photos) if short else 1.0)))
+    return max(20 if short else 60, int(left * words_per_s(language) * (SHORT_WORDS_CALIBRATION if short else 1.0)))
 
 
-def short_budget_up(language: str = "en", n_photos: int = 0) -> float:
-    """R500: the share by which a short-form budget is raised: SHORT_BUDGET_UP for an English or Spanish video with no uploaded photos when the knob `short_budget_up_on` is on; 1.0 otherwise
-    (the number of before). Photo videos are paced by their photos and the other languages are lengthened by `length.extend_script`, so neither is touched."""
-    if not _ai_knobs.on("short_budget_up_on") or n_photos or str(language or "en").lower()[:2] not in SHORT_BUDGET_UP_LANGS:
-        return 1.0
-    return SHORT_BUDGET_UP
+def short_budget_up(language: str = "en", n_photos: int = 0) -> bool:
+    """R500: True when the short-form budget of this video is counted at the measured rate (`measured_short_words`): the knob `short_budget_up_on` is on, the language is English or Spanish
+    and the video has no uploaded photos. False: the budget of before, byte for byte. Photo videos are paced by their photos and the other languages are lengthened by `length.extend_script`."""
+    return bool(_ai_knobs.on("short_budget_up_on") and not n_photos and str(language or "en").lower()[:2] in SHORT_BUDGET_UP_LANGS)
+
+
+def short_speech_seconds(target_minutes: float, silent_s: float = 0.0, silent_beats: int = 0) -> float:
+    """R500: the seconds of speech the measured short-form budget asks for: SHORT_SPEECH_SHARE of the asked length, never more than what fits under `length.CUT_ABOVE` when the writer uses ONE
+    MORE beat than asked (each with its lead-in and tail) and the closing fade, with the estimate's own margin (SHORT_ESTIMATE_MARGIN), so a script written to the budget is never cut by
+    `length.fit_script`. 15 s: 10.7 s (the cap: the pauses of three beats and the fade are a third of the video), 30 s: 24.0 s, 45 s: 36.0 s."""
+    from . import length
+
+    secs = float(target_minutes) * 60
+    narrated = max(1, expected_beats(target_minutes) - max(0, int(silent_beats)))
+    cap = (secs * length.CUT_ABOVE - max(0.0, float(silent_s)) - (narrated + 1) * BEAT_OVERHEAD_S - SHORT_END_S) / SHORT_ESTIMATE_MARGIN
+    return max(0.0, min(secs * SHORT_SPEECH_SHARE - max(0.0, float(silent_s)), cap))
+
+
+def short_words_per_s(language: str = "en") -> float:
+    """R500: the measured words a second of a short explainer in this language (SHORT_WORDS_PER_S), times the run's pace (slice 8: a faster voice says more words in the same seconds, a slower one
+    fewer; a video with no narration keeps the narrated count, its captions are timed to the reading)."""
+    from . import length
+
+    base = SHORT_WORDS_PER_S.get(str(language or "en").lower()[:2], SHORT_WORDS_PER_S["en"])
+    tempo, voiceless = length.run_settings()
+    return base if voiceless or tempo == 1.0 else base * tempo
+
+
+def measured_short_words(target_minutes: float, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> int:
+    """R500: the short-form budget at the measured rate: `short_speech_seconds` x `short_words_per_s`. English at normal pace: 15 s 33 words, 30 s 73, 45 s 110 (it was 26 / 58 / 89, and 30 / 66 / 103
+    with the flat x1.15); Spanish 35 / 77 / 116. Faster (x1.15): 30 s 84 words; Slower (/1.15): 64."""
+    return max(20, int(short_speech_seconds(target_minutes, silent_s, silent_beats) * short_words_per_s(language)))
 
 
 MOMENT_WORDS = 12              # R256: the fewest words a narrated moment is given when the story is sized (the photo-beat rule asks for 12 to 20 words; the writer's own floor is MIN_BEAT_WORDS)

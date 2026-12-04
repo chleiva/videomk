@@ -339,6 +339,15 @@ RESTATES = 0.6           # a new sentence most of whose words (this share, four 
 EXTEND_AIM = 0.97        # a script lengthened by the model aims at this share of the length asked (the writer lands over what it is asked; `fit_script` cuts what is too much)
 
 
+def _measured_short(target_seconds: float, language: str, n_photos: int) -> bool:
+    """R500 (knob `short_budget_up_on`): the short-form English/Spanish budget is counted at the measured rate of the fast voices too (engine/plan.measured_short_words), so a script of
+    Sergio or Carlos written to it is not lengthened: the model call is not made and the record has no "The script was lengthened" (QA video V7, deploy log 04c)."""
+    from . import plan as plan_mod
+
+    minutes = float(target_seconds or 0.0) / 60.0
+    return minutes > 0 and plan_mod.is_short(minutes) and plan_mod.short_budget_up(language, n_photos)
+
+
 def absorbable(plan: Dict[str, Any]) -> float:
     """Seconds the timeline makes up by holding every spoken scene a little longer (timeline.MAX_SPOKEN_STRETCH each): a video short by no more than this
     never shows a freeze. What is short beyond it was held on the last scene: the dead tail of the first French and Portuguese videos."""
@@ -375,7 +384,7 @@ def added_sentences(plan: Dict[str, Any], index: int, beat: Dict[str, Any]) -> L
     return out
 
 
-def extend_script(plan: Dict[str, Any], target_seconds: float, ask: Any, *, max_beat_words: int = 70, notes: str = "") -> Dict[str, Any]:
+def extend_script(plan: Dict[str, Any], target_seconds: float, ask: Any, *, max_beat_words: int = 70, notes: str = "", n_photos: int = 0) -> Dict[str, Any]:
     """The counterpart of `fit_script`, for every language whose word budget is not fitted on finished videos (all but EXTEND_FITTED): when the script is estimated so short that holding every scene a little longer cannot
     reach the length asked (`absorbable`), the writer is asked ONCE to lengthen the beats, each by its share of the missing words; the existing sentences
     stay word for word (what is tied to them, a board's items, stays tied). A beat's answer is taken only if it keeps every existing sentence, is longer and
@@ -391,7 +400,7 @@ def extend_script(plan: Dict[str, Any], target_seconds: float, ask: Any, *, max_
     rep: Dict[str, Any] = {"target": round(target, 1), "before": round(before, 1), "after": round(before, 1), "short_by": round(max(0.0, target - before), 1), "asked": 0, "extended": 0, "added_words": 0}
     spoken = [(i, b) for i, b in enumerate(beats) if not b.get("silent") and str(b.get("narration") or "").strip()]
     lang = plan.get("language", "en")
-    fitted = str(lang or "en").lower()[:2] in EXTEND_FITTED and not any(_voice_of(plan, b) in EXTEND_FAST for _, b in spoken[:1])
+    fitted = str(lang or "en").lower()[:2] in EXTEND_FITTED and (not any(_voice_of(plan, b) in EXTEND_FAST for _, b in spoken[:1]) or _measured_short(target, lang, n_photos))
     if target <= 0 or not spoken or ask is None or target - before <= absorbable(plan) or fitted:
         return rep
     need_s = target * EXTEND_AIM - before

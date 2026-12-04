@@ -317,9 +317,9 @@ def background_choice(prompt: str, plan: Dict[str, Any], ask: Ask, loops: Any, w
     return _background.choose(prompt, plan, lambda s, u: ask(s, u, 300), loops=loops, wish=wish)
 
 
-def length_extension(plan: Dict[str, Any], target_seconds: float, ask: Ask, *, max_beat_words: int, notes: str) -> Dict[str, Any]:
+def length_extension(plan: Dict[str, Any], target_seconds: float, ask: Ask, *, max_beat_words: int, notes: str, n_photos: int = 0) -> Dict[str, Any]:
     """A script too short for the length asked is lengthened once, existing sentences kept (v2's step; the model is the `length_extension` role: Sonnet low, not the script model at medium)."""
-    return _length.extend_script(plan, target_seconds, ask, max_beat_words=max_beat_words, notes=notes)
+    return _length.extend_script(plan, target_seconds, ask, max_beat_words=max_beat_words, notes=notes, n_photos=n_photos)
 
 
 def music_choice(chat_text: Callable[[str, str, Dict[str, Any]], str], tracks: Sequence[Dict[str, Any]], plan: Dict[str, Any], minutes: float, skill_ids: Sequence[str]) -> Optional[Dict[str, Any]]:

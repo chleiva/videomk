@@ -2,7 +2,7 @@
 
 R499 (c): (1) no picture name line in a script-mode video or a product-marketing video (the "Illustrative image" notice stays); (2) a clip's name line is held to the clip's own record
 (its ledger title: Pixabay's tags, Pexels' or NASA's title) with the R487 check, and dropped when the record does not support it.
-R500: (1) knob `short_budget_up_on` (OFF by default): the short-form English/Spanish word budget about 15 % higher, bounded so the video still lands inside the asked length + 10 % and the
+R500: (1) knob `short_budget_up_on` (OFF by default): the short-form English/Spanish word budget at the measured speaking rate (since the round 4 QA check; was about 15 % higher), bounded so the video still lands inside the asked length + 10 % and the
 length checks agree with it; (2) the last caption of a video clears 0.6 s after its last word (the timeline marks the last spoken scene `cap_clear`); every other scene, and every timeline
 without the mark, renders byte for byte as before (the calm golden pins are untouched)."""
 import copy
@@ -156,9 +156,7 @@ def test_india_timeline_in_script_mode_has_only_notices_and_without_it_is_unchan
 
 # ============================================================================= R500 (1): the short-form word budget
 TODAY = {(15, "en"): 26, (15, "es"): 26, (30, "en"): 58, (30, "es"): 58, (45, "en"): 89, (45, "es"): 89, (15, "fr"): 34, (30, "fr"): 75, (45, "fr"): 116}
-RAISED = {(15, "en"): 30, (15, "es"): 30, (30, "en"): 66, (30, "es"): 66, (45, "en"): 103, (45, "es"): 103}
-# Words a second of real Polly speech: the median of 174 QA videos (engine/length.WORDS_PER_S["en"], also Lucia's for Spanish) and video E (56 words in 19.76 s), the fastest seen
-RATES = (length.WORDS_PER_S["en"], 56 / 19.76)
+RAISED = {(15, "en"): 32, (15, "es"): 34, (30, "en"): 72, (30, "es"): 76, (45, "en"): 108, (45, "es"): 115}   # the measured rate since the QA check of round 4 (tests/test_r500_measured_budget.py)
 
 
 def test_the_knob_exists_is_off_by_default_and_travels_with_the_ai_knobs():
@@ -173,40 +171,24 @@ def test_knob_off_the_budget_is_the_budget_of_before():
     assert plan_mod.expected_words(1.0, 0, "en") == 130 and plan_mod.expected_words(0.5, 3, "en") == 55
 
 
-def test_knob_on_raises_only_short_english_and_spanish_without_photos_by_about_15_percent():
+def test_knob_on_counts_only_short_english_and_spanish_without_photos_at_the_measured_rate():
+    """The flat x1.15 (66 words at 30 s) failed its QA check (deploy log 04c); the knob now counts the budget at the measured rate (engine/plan.measured_short_words). The fill, the 10 % rule
+    and the recorded QA videos are in tests/test_r500_measured_budget.py."""
     ai_knobs.set({"short_budget_up_on": True})
     for key, w in RAISED.items():
-        got = plan_mod.expected_words(key[0] / 60, 0, key[1])
-        assert got == w and 1.13 <= got / TODAY[key] <= 1.16
+        assert plan_mod.expected_words(key[0] / 60, 0, key[1]) == w and w > TODAY[key]
     for s in (15, 30, 45):
         assert plan_mod.expected_words(s / 60, 0, "fr") == TODAY[(s, "fr")]   # lengthened by extend_script, not here
-    assert plan_mod.expected_words(1.0, 0, "en") == 130 and plan_mod.expected_words(2.0, 0, "es") == plan_mod.expected_words(2.0, 0, "es")
+    assert plan_mod.expected_words(1.0, 0, "en") == 130
     assert plan_mod.expected_words(0.5, 3, "en") == 55   # a video of the person's photos: paced by its photos
 
 
-def natural_length(seconds: int, words: int, rate: float) -> float:
-    """What the timeline builds before stretching: the speech, a lead-in and tail per beat, the outro (engine/plan.expected_words' own arithmetic)."""
-    return words / rate + plan_mod.expected_beats(seconds / 60) * plan_mod.BEAT_OVERHEAD_S + plan_mod.SHORT_END_S
-
-
-@pytest.mark.parametrize("seconds", [15, 30, 45])
-@pytest.mark.parametrize("lang", ["en", "es"])
-def test_the_raised_budget_fills_the_length_and_never_runs_past_it_by_more_than_10_percent(seconds, lang):
-    ai_knobs.set({"short_budget_up_on": True})
-    w = plan_mod.expected_words(seconds / 60, 0, lang)
-    most = int(w * plan_mod.SHORT_HIGH_SHARE)   # the longest script the length check lets through
-    for rate in RATES:
-        assert natural_length(seconds, w, rate) >= 0.90 * seconds                              # the budget itself: the stretch makes up less than 10 %
-        assert natural_length(seconds, most, min(RATES)) <= 1.10 * seconds                       # the longest accepted script at the slower rate: inside + 10 %
-    assert natural_length(seconds, TODAY[(seconds, lang)], max(RATES)) < 0.90 * seconds or seconds == 15   # what R500 saw: today's budget leaves more than 10 % to the stretch
-
-
 def test_e_numbers_today_and_with_the_knob():
-    """Video E (30 s, 3 beats): 56 words, 19.76 s of speech, 24.0 s before the stretch. With the knob the same writer aim gives about 66 words, about 23.3 s of speech."""
-    assert round(natural_length(30, 56, 56 / 19.76), 1) == 24.0
+    """Video E (30 s, 3 beats): 56 words, 19.76 s of speech, 24.0 s before the stretch. With the knob the count is 72 words: about 25.4 s of speech at E's rate."""
+    assert round(56 / (56 / 19.76) + 3 * plan_mod.BEAT_OVERHEAD_S + plan_mod.SHORT_END_S, 1) == 24.0
     ai_knobs.set({"short_budget_up_on": True})
     w = plan_mod.expected_words(0.5, 0, "en")
-    assert w == 66 and round(w / (56 / 19.76), 1) == 23.3 and natural_length(30, w, 56 / 19.76) >= 27.0
+    assert w == 72 and round(w / (56 / 19.76), 1) == 25.4
 
 
 def beats_of(n_words: int, n_beats: int = 3):

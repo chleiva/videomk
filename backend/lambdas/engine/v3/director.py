@@ -443,7 +443,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         plan["intro_s"], plan["outro_s"] = ((SHORT_PHOTO_INTRO_S, SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
                                             else (PHOTO_INTRO_S, PHOTO_OUTRO_S))
     if fit_to_target() and not own and not fixed:   # (slice 7: the creator's text is never lengthened ...)
-        ext = hooks.length_extension(plan, minutes * 60.0, calls.role("length_extension", "length_extension", 4000), max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n))
+        ext = hooks.length_extension(plan, minutes * 60.0, calls.role("length_extension", "length_extension", 4000), max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n),
+                                     **({"n_photos": len(photos)} if photos else {}))   # R500: a photo video keeps the lengthening of the fast Spanish voices
         if ext["asked"]:
             info["length_extended"] = ext
             warnings.append(_note("length_extended", f"length: estimated {ext['before']:.0f} s for {ext['target']:.0f} s asked, {ext['extended']} of {ext['asked']} beats lengthened by {ext['added_words']} words to {ext['after']:.0f} s"))
