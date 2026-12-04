@@ -57,7 +57,7 @@ internal fun LinkCard(state: LinkState, replaced: Boolean, onRemove: () -> Unit,
                 val spoken = stringResource(R.string.link_a11y_ready, r.source.title.ifBlank { r.source.site })
                 Header(stringResource(R.string.link_use), r.source.title.ifBlank { r.source.site }, onRemove, Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; contentDescription = spoken })
                 Text(
-                    stringResource(R.string.link_facts, r.source.site, pluralStringResource(R.plurals.link_words, r.words, r.words)),
+                    stringResource(R.string.link_facts, r.source.site, pluralStringResource(R.plurals.link_words, r.words, r.words).replace(r.words.toString(), java.text.NumberFormat.getIntegerInstance(com.videomk.app.core.Txt.locale).format(r.words))),
                     style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(start = 36.dp).testTag("linkFacts"),
                 )
                 if (r.credits > 0) Text(

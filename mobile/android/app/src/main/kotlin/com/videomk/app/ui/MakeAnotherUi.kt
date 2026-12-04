@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -172,11 +173,12 @@ private fun Countdown(title: String, ui: StartUi.Counting, onTick: (Long) -> Uni
         Text(title, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Text(if (paused) stringResource(R.string.create_confirm_paused) else stringResource(R.string.create_confirm_starts_in, ui.state.secondsLeft.coerceAtLeast(1)), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
         if (!reduced) Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Vmk.colors.surface3)) { Box(Modifier.fillMaxWidth(ui.state.drained).height(4.dp).clip(CircleShape).background(Vmk.gradient)) }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
-            OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).testTag("startCancel")) { Text(stringResource(R.string.create_confirm_cancel), color = Vmk.colors.text) }
-            TextAction(stringResource(if (paused) R.string.create_confirm_resume else R.string.create_confirm_pause), if (paused) onResume else onPause, Modifier.testTag("startPause"), color = Vmk.colors.textSecondary)
-            PrimaryButton(stringResource(R.string.create_confirm_start_now), onNow, Modifier.testTag("startNow"), fill = false)
-        }
+        val cancel: @Composable () -> Unit = { OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).testTag("startCancel")) { Text(stringResource(R.string.create_confirm_cancel), color = Vmk.colors.text) } }
+        val pause: @Composable () -> Unit = { TextAction(stringResource(if (paused) R.string.create_confirm_resume else R.string.create_confirm_pause), if (paused) onResume else onPause, Modifier.testTag("startPause"), color = Vmk.colors.textSecondary) }
+        val now: @Composable () -> Unit = { PrimaryButton(stringResource(R.string.create_confirm_start_now), onNow, Modifier.testTag("startNow"), fill = false) }
+        // the same arrangement as Create's card: Cancel and Pause on the left, Start now on the right; stacked at large text
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) { now(); cancel(); pause() }
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) { cancel(); pause(); Box(Modifier.weight(1f)); now() }
     }
 }
 
@@ -215,6 +217,10 @@ internal fun ReuseSheet(api: FeatureApi, offer: ReuseOffer, kind: ReuseKind, wan
     val scope = rememberCoroutineScope()
     val starter = remember { Starter { credits -> api.startReuse(ReuseRules.body(offer.videoId, kind, choice, credits, java.util.UUID.randomUUID().toString())) } }
     LaunchedEffect(starter.started) { starter.started?.let { onStarted(it.videoIds.first()) } }
+    // the countdown starts as the sheet opens (the same confirmation as Create: a touch on a choice pauses it); Cancel closes the sheet
+    var counted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { starter.count(part.credits); counted = true }
+    LaunchedEffect(starter.ui) { if (counted && starter.ui == StartUi.Choosing) onClose() }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = Vmk.space.sheet).padding(bottom = Vmk.space.xl).testTag("reuseSheet"), verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
             SheetHeader(stringResource(if (kind == ReuseKind.Shape) R.string.watch_reuse_title_shape else R.string.watch_reuse_title_language), onClose)
@@ -286,9 +292,10 @@ internal fun ShortsSheet(api: FeatureApi, videoId: String, videoUrl: String?, on
     val total = ready?.let { ShortsRules.total(it.clips, it.selectCredits, ticked) } ?: 0
     val starter = remember(ready) { Starter { credits -> api.makeShorts(ShortsRules.body(videoId, ShortsRules.ordered(ready?.clips.orEmpty(), ticked), captions, titleCard, credits, java.util.UUID.randomUUID().toString())) } }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Vmk.space.sheet).testTag("shortsSheet")) {
+        // full height from the first frame: the list arrives after the sheet has opened, and a sheet sized for the loading state would keep the bottom bar below the screen
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f).navigationBarsPadding().padding(horizontal = Vmk.space.sheet).testTag("shortsSheet")) {
             SheetHeader(stringResource(R.string.watch_shorts_title), onClose)
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = Vmk.space.m), verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = Vmk.space.m), verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
                 val s = starter.started
                 when {
                     s != null -> {

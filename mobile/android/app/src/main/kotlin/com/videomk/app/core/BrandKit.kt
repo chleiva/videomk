@@ -29,7 +29,7 @@ object BrandRules {
     /** The app's own primary: only what the picker starts on, never saved unless the person saves. */
     const val DEFAULT_COLOUR = "#4b45e0"
     /** A small palette under the hex field (Android has no system colour picker): calm, well-known brand-like colours. */
-    val PALETTE = listOf("#4b45e0", "#1a73e8", "#0f9d58", "#e8710a", "#d93025", "#8e24aa", "#00897b", "#202124")
+    val PALETTE = listOf("#4b45e0", "#1a73e8", "#0f9d58", "#e8710a", "#d93025", "#8e24aa", "#202124")
 
     /** "#1A73E8", "1a73e8", " #abc " -> "#1a73e8" / "#aabbcc"; null for anything that is not a hex colour. */
     fun normaliseColour(raw: String?): String? {

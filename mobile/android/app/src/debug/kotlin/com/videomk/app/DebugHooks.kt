@@ -32,7 +32,9 @@ object DebugHooks {
         holdCountdown = intent?.getStringExtra("vmk_debug_hold") == "1" || java.io.File(context.filesDir, "debug_hold").exists()
     }
     /** Screenshots: open a screen of the new features at start (`brand`, `settings`, `sound`, `video:<id>`, `reuse:<id>:shape|language`, `shorts:<id>`). */
-    fun open(intent: Intent?): String? = intent?.getStringExtra("vmk_debug_open")?.takeIf { it.isNotBlank() }
+    fun open(intent: Intent?): String? = intent?.getStringExtra("vmk_debug_open")?.takeIf { it.isNotBlank() }.also { lastOpen = it }
+    /** The last `vmk_debug_open` (a video screen reads `delivery` from it to show the bundled "What we did" fixture: `video:<id>:delivery`). */
+    @Volatile var lastOpen: String? = null
     /** Screenshots: a link as if pasted into the prompt (`vmk_debug_link`). */
     fun link(intent: Intent?): String? = intent?.getStringExtra("vmk_debug_link")?.takeIf { it.isNotBlank() }
 

@@ -230,18 +230,20 @@ fun BrandSettingsScreen(api: FeatureApi?, onBack: () -> Unit) {
                 Text(stringResource(R.string.brandkit_logo_hint), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
             }
 
-            // ---- closing card and corner logo
+            // ---- closing card with its line, then the corner logo
             VmkGroup {
                 VmkRow(stringResource(R.string.brandkit_card), Modifier.testTag("brandCard"), icon = Sym.Movie, subtitle = stringResource(R.string.brandkit_card_hint), checked = form.closingCard, onCheckedChange = { form = form.copy(closingCard = it) })
-                if (v.cornerAvailable) VmkRow(stringResource(R.string.brandkit_corner), Modifier.testTag("brandCorner"), icon = Sym.CropSquare,
-                    subtitle = if (v.hasLogo) stringResource(R.string.brandkit_corner_hint) else stringResource(R.string.brandkit_corner_needs_logo),
-                    checked = form.cornerLogo && v.hasLogo, onCheckedChange = if (v.hasLogo) { on: Boolean -> form = form.copy(cornerLogo = on) } else null)
             }
             if (form.closingCard) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
                 Overline(stringResource(R.string.brandkit_line))
                 VmkField(form.line, { t -> form = form.copy(line = BrandRules.cleanLine(t, v.lineMax)) }, Modifier.fillMaxWidth().testTag("brandLine"), placeholder = stringResource(R.string.brandkit_line_placeholder))
                 val left = (v.lineMax - form.line.length).coerceAtLeast(0)
                 Text(pluralStringResource(R.plurals.brandkit_line_left, left, left), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("brandLineLeft"))
+            }
+            if (v.cornerAvailable) VmkGroup {
+                VmkRow(stringResource(R.string.brandkit_corner), Modifier.testTag("brandCorner"), icon = Sym.CropSquare,
+                    subtitle = if (v.hasLogo) stringResource(R.string.brandkit_corner_hint) else stringResource(R.string.brandkit_corner_needs_logo),
+                    checked = form.cornerLogo && v.hasLogo, onCheckedChange = if (v.hasLogo) { on: Boolean -> form = form.copy(cornerLogo = on) } else null)
             }
 
             // ---- preview (from the server's answer, after saving)

@@ -302,7 +302,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val price = composer.price
     val serverPrice = price.fromServer && price.result != null && !deckState.attached
     val statusBalance = if (serverPrice) (if (price.result!!.unlimited) null else price.result.balance ?: balance) else balance
-    val status = ComposerLogic.status(composer.text, effective, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, restoring = composer.restoring, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0 || composer.activeDoc != null, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
+    val status = ComposerLogic.status(composer.text, effective, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, restoring = composer.restoring, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0 || composer.activeDoc != null || composer.link is com.videomk.app.core.LinkState.Ready, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
     // "not enough credits" comes with its fix ON the button: one tap makes the longest video the balance pays for
     val offer = status.fix?.minutes?.takeIf { status.kind == StatusKind.NotAffordable }
     // a Free account with nothing to spend and no free video available: the plans and the showcase instead of a form that cannot work

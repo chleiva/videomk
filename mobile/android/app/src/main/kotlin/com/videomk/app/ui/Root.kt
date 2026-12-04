@@ -198,7 +198,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             o == "brand" -> nav.navigate("settings/brand")
             o == "settings" -> nav.navigate("settings")
             o == "create" || o.startsWith("sound") -> nav.navigate("create")
-            o.startsWith("video:") -> nav.navigate("video/" + o.removePrefix("video:"))
+            o.startsWith("video:") -> nav.navigate("video/" + o.removePrefix("video:").substringBefore(":"))
         }
     }
     if (showTabs) FloatingBar(

@@ -70,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.width
 import com.videomk.app.core.VideoItem
 import com.videomk.app.core.Remix
+import com.videomk.app.core.obj
 import com.videomk.app.core.RemixKind
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -317,7 +318,12 @@ private fun PlayerSection(
         }
         val appLang = Txt.localeTag.take(2)
         val shortsOffered = shorts?.offered == true
-        val offers = remember(video, caps, remixPrompt, shortsOffered) { Remix.offers(video, caps, appLang, remixPrompt != null).filter { !(it == RemixKind.Short && shortsOffered && !video.isTall) } }
+        // with the server's reuse offer the language chip names the language the offer would make (it knows the video's own language: an English video in the Spanish app is offered in Spanish)
+        val reuseLangKind = reuse?.language?.let { com.videomk.app.core.ReuseOffer.languageTarget(appLang, reuse) }?.let { t -> if (t == "es") RemixKind.Spanish else if (t == "en") RemixKind.English else null }
+        val offers = remember(video, caps, remixPrompt, shortsOffered, reuseLangKind) {
+            Remix.offers(video, caps, appLang, remixPrompt != null).filter { !(it == RemixKind.Short && shortsOffered && !video.isTall) }
+                .map { k -> if (reuseLangKind != null && (k == RemixKind.Spanish || k == RemixKind.English)) reuseLangKind else k }
+        }
         val wide = reuse?.shape != null && video.isTall   // a tall video gets "Landscape version"
         // no header: the sparkle already says "a suggestion" (the video page's budget is 8 words)
         if (second == null && remixPrompt != null && (offers.isNotEmpty() || shortsOffered || wide)) FlowRow(Modifier.padding(top = Vmk.space.s).testTag("remix"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
@@ -345,7 +351,11 @@ private fun PlayerSection(
         }
         if (shortsOpen && features != null) ShortsSheet(features, video.id, (playback as? PlaybackState.Ready)?.url, onOpenVideos = { shortsOpen = false; onOpenVideos() }, onClose = { shortsOpen = false })
         // slice 5: "What we did with your request" (only with the video's record)
-        (playback as? PlaybackState.Ready)?.delivery?.let { DeliverySection(it) }
+        // debug screenshots only (`vmk_debug_open video:<id>:delivery`): the real server record of src/test fixtures, for a video made before the record existed
+        val debugDelivery = if (com.videomk.app.DebugHooks.enabled && com.videomk.app.DebugHooks.lastOpen?.endsWith(":delivery") == true) remember {
+            runCatching { val all = com.videomk.app.core.parseObject(context.assets.open("delivery_adapted.json").bufferedReader().readText()); com.videomk.app.core.DeliveryView.parse(all.obj(Txt.localeTag.take(2)) ?: all.obj("en")) }.getOrNull()
+        } else null
+        ((playback as? PlaybackState.Ready)?.delivery ?: debugDelivery)?.let { DeliverySection(it) }
 
         // R277: ONE confirmation for the one-time courtesy, then a calm line (the server decides; nothing is asked before this)
         var refundAsk by rememberSaveable { mutableStateOf(false) }

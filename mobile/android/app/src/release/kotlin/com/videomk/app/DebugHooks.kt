@@ -12,6 +12,7 @@ object DebugHooks {
     const val holdCountdown = false
     @Suppress("UNUSED_PARAMETER") fun hold(context: android.content.Context, intent: Intent?) {}
     @Suppress("UNUSED_PARAMETER") fun open(intent: Intent?): String? = null
+    val lastOpen: String? = null
     @Suppress("UNUSED_PARAMETER") fun link(intent: Intent?): String? = null
     @Suppress("UNUSED_PARAMETER") fun seed(intent: Intent?, auth: AuthService) {}
     @Suppress("UNUSED_PARAMETER") fun defaultMinutes(intent: Intent?): Double? = null

@@ -120,7 +120,7 @@ private fun ChoiceRow(name: String, line: String?, selected: Boolean, tag: Strin
     val haptics = rememberHaptics()
     Row(
         Modifier.fillMaxWidth().heightIn(min = Vmk.minTouch).selectable(selected = selected, role = Role.RadioButton) { haptics.play(com.videomk.app.core.DesignTokens.Haptic.Selection); onClick() }
-            .padding(start = Vmk.space.l, end = Vmk.space.xs, top = Vmk.space.xs, bottom = Vmk.space.xs).testTag(tag),
+            .padding(start = Vmk.space.l, end = if (trailing != null) Vmk.space.xs else Vmk.space.l, top = Vmk.space.xs, bottom = Vmk.space.xs).testTag(tag),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.m),
     ) {
         Icon(if (selected) Sym.CheckCircle else Sym.RadioButtonUnchecked, null, tint = if (selected) Vmk.colors.primary else Vmk.colors.textTertiary, modifier = Modifier.size(22.dp))
@@ -138,7 +138,7 @@ private fun SampleButton(player: SamplePlayer, key: String, path: String?, name:
     if (!player.has(path)) return
     val on = player.playing == key
     val label = stringResource(if (on) R.string.snd_sample_stop else R.string.snd_sample_play, name)
-    GlassIconButton(if (on) Sym.Stop else Sym.PlayArrow, label, { player.toggle(key, path!!) }, Modifier.testTag(tag), filled = on)
+    GlassIconButton(if (on) Sym.Stop else Sym.PlayArrow, label, { player.toggle(key, path!!) }, Modifier.testTag(tag), filled = on, tint = if (on) null else Vmk.colors.primary)
 }
 
 /** Voice: "Chosen for you", the voices of the narration language with samples, then "No narration" with its note; and Pace (hidden with No narration). */
