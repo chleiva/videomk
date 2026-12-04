@@ -34,6 +34,21 @@ MAX_AUTO_OTHER = 1   # a failure that is not a known temporary one (a data or pe
 AUTO_RECOVERY_MAX_USD = float(os.environ.get("AUTO_RECOVERY_MAX_USD", "0.60"))   # what the automatic attempts of one video may add to its cost (cost_usd + c_render since the first recovery began)
 
 
+CHUNK_CAP_FLOOR = 120   # frames (4 s): the smallest piece a recovery asks for
+CHUNK_CAP_START = int(os.environ.get("CHUNK_MAX_FRAMES_HD", "800") or 800) or 800
+
+
+def smaller_pieces(item: Dict[str, Any], event: Dict[str, Any]) -> int:
+    """R545: the chunk size (frames) the next attempt must use after a RENDER step ran out of its Lambda time, else 0. A time limit is not a passing fault: the same chunk takes the same time
+    again, so asking again with the same pieces only burns the video's hour (QA, 4 Dec 2026: three 10-minute tries, then the 60-minute limit). Each such failure halves the pieces
+    (never below CHUNK_CAP_FLOOR). Any other failure, or any other step, leaves them as they are (0)."""
+    err = event.get("error") if isinstance(event.get("error"), dict) else {}
+    if str(event.get("failed_state") or "") != "Render" or failure_kinds.clean_code(err.get("Error")) not in ("Sandbox.Timedout", "States.Timeout"):
+        return 0
+    have = int(_f(item.get("chunk_cap"))) or CHUNK_CAP_START
+    return max(CHUNK_CAP_FLOOR, have // 2)
+
+
 def backoff_s(n: int) -> int:
     """The wait before the n-th automatic attempt (1-based)."""
     return BACKOFF_S[max(0, min(n, len(BACKOFF_S)) - 1)]
@@ -112,6 +127,12 @@ def decide(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
             return out
         raise
     n = int(res["Attributes"]["auto_recoveries"])
+    cap = smaller_pieces(item, event)
+    if cap:
+        try:
+            _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET chunk_cap = :c", ExpressionAttributeValues={":c": cap})
+        except ClientError:   # the attempt still runs; it just uses the same pieces
+            logging.exception("could not store the smaller render pieces video=%s", video_id)
     wait = backoff_s(n)
     logging.warning("RECOVERY_AGAIN video=%s attempt=%s state=%s wait_s=%s transient=%s", video_id, n, event.get("failed_state"), wait, transient)
     return {"again": True, "n": n, "wait_s": wait}
@@ -143,4 +164,5 @@ def prep(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         raise RuntimeError("no stored plan to continue from")
     plan = awsio.get_json(plan_key)
     return {"video_id": video_id, "user_id": str(item.get("user_id") or event.get("user_id") or ""), "usage_day": item.get("usage_day") or event.get("usage_day"),
+            **({"chunk_cap": int(_f(item.get("chunk_cap")))} if int(_f(item.get("chunk_cap"))) > 0 else {}),   # R545: the smaller pieces a render timeout asked for
             "plot": {"legit": True}, "plan_key": plan_key, "rev": int(item.get("rev") or 1), "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan.get("beats") or []]}   # (R314: a recording-led plan has no beats: nothing to voice, the tail goes on to its timeline)

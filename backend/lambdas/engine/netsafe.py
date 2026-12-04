@@ -58,12 +58,33 @@ class _NoCrossSchemeRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoCrossSchemeRedirect)
 
 
+def _read_within(resp: Any, limit: int, deadline: float, clock: Callable[[], float] = time.monotonic) -> bytes:
+    """`resp.read(limit)` in pieces, with a deadline for the WHOLE body (R545). The socket timeout of `urlopen` restarts at every byte, so a server that sends a byte every few seconds held a
+    beat function until its Lambda limit (QA 4 Dec 2026). Past the deadline: FetchError, which every caller already treats as 'this file is unusable' (the next candidate is tried).
+    The bytes returned are exactly what `resp.read(limit)` returns for a body that arrives in time."""
+    parts: List[bytes] = []
+    got = 0
+    step = getattr(resp, "read1", None)   # one underlying read: returns what has arrived (a body that trickles gives its few bytes, and the deadline is looked at again)
+    while got < limit:
+        if clock() > deadline:
+            raise FetchError("fetch failed: Timeout")
+        want = min(262144, limit - got)
+        piece = step(want) if step else resp.read(want)
+        if not piece:
+            break
+        parts.append(piece)
+        got += len(piece)
+        if not step and len(piece) < want:   # a plain read returns fewer bytes than asked only at the end of the body
+            break
+    return b"".join(parts)
+
+
 def fetch_bytes(url: str, *, max_bytes: int = 15_000_000, timeout: int = 20, headers: Optional[Dict[str, str]] = None) -> bytes:
     _check_public_https(url)
     req = urllib.request.Request(url, headers={"User-Agent": user_agent(), **(headers or {})})
     try:
         with _opener.open(req, timeout=timeout) as resp:
-            data = resp.read(max_bytes + 1)
+            data = _read_within(resp, max_bytes + 1, time.monotonic() + max(30.0, 2.0 * timeout))   # R545: `timeout` is per socket read; a body that trickles in must still end
     except FetchError:
         raise
     except urllib.error.HTTPError as e:   # status only: the status is what a caller needs to decide to retry

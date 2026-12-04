@@ -751,6 +751,36 @@ def scout_own(query: str, narration: str, alt: str = "", *, need_seconds: float 
 
 
 # ----------------------------------------------------------------------------- one retry with a stock-staple wording
+SEARCH_HARD_S = float(os.environ.get("CLIP_SEARCH_HARD_S", "120"))   # R545: the most a beat waits for its whole stock-footage search (the beat function has 300 s)
+
+
+def bounded(fn: Callable[[], Any], seconds: float = SEARCH_HARD_S, default: Any = None) -> Any:
+    """`fn()` with a wall-clock limit (R545). A search that is still running when the time is up is given up on (its thread is left to finish by itself, nothing waits for it) and `default`
+    is returned: the beat then falls back to its photo, exactly as for a search that found nothing. QA 4 Dec 2026: one stock search stood still for the whole 300 s of its function, twice,
+    and the identical retries (Step Functions) took 10 minutes of the video's hour. An exception of `fn` is raised as it would have been. `seconds` <= 0: no limit."""
+    if seconds <= 0:
+        return fn()
+    import threading
+
+    box: Dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            box["v"] = fn()
+        except BaseException as e:   # noqa: BLE001 - handed to the caller
+            box["e"] = e
+
+    t = threading.Thread(target=run, name="clipsearch", daemon=True)
+    t.start()
+    t.join(timeout=seconds)
+    if t.is_alive():
+        logging.warning("CLIP_SEARCH_TIMEOUT after %.0f s: the beat goes on without footage", seconds)
+        return default
+    if "e" in box:
+        raise box["e"]
+    return box.get("v")
+
+
 RETRY_COST_CAP_USD = 0.01          # per beat: no retry starts once the beat has spent this much on reviews, checks and rewrites
 RETRY_TIME_BUDGET_S = 60.0         # per beat: the beat Lambda has 180 s; no retry starts later than this (a retry takes 10-60 s)
 BEAT_TIME_LIMIT_S = 110.0          # per beat: after this no segment even starts (it counts as failed): the beat falls back to its photo instead of timing out
