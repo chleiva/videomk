@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R485 (docs/BACKGROUND_PICKER_R485.md): the Background picture beside the characters. The names of the backdrops come from the server. -->
+<resources>
+    <string name="backdrop_title">Background picture</string>
+    <string name="backdrop_shown_stage">Shown behind your characters.</string>
+    <string name="backdrop_shown_text">Without characters, it sits softly behind the text scenes.</string>
+    <string name="backdrop_shown_none">The Whiteboard look draws on its own paper, so it shows no background picture.</string>
+    <string name="backdrop_shown_either">Shown behind your characters. Without characters it sits softly behind the text scenes.</string>
+</resources>

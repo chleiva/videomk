@@ -51,8 +51,11 @@ struct CharactersSheet: View {
         FittedSheet {
             SheetHeader(title: tr("looks.cast"), closeLabel: tr("common.done"), closeID: "castDone") { dismiss() }.padding(.bottom, Theme.Space.m)
         } content: {
-            CastPicker(create: create, cast: option?.cast == true ? looks?.cast.flatMap { $0.available && !$0.members.isEmpty ? $0 : nil } : nil,
-                       extras: option?.extras.filter(\.available) ?? [], lengthLine: $lengthLine)
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                CastPicker(create: create, cast: option?.cast == true ? looks?.cast.flatMap { $0.available && !$0.members.isEmpty ? $0 : nil } : nil,
+                           extras: option?.extras.filter(\.available) ?? [], lengthLine: $lengthLine)
+                BackdropTiles(create: create)      // R485: the Background picture, next to the characters (draws nothing unless the server offers it)
+            }
         }
     }
 }

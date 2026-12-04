@@ -315,6 +315,11 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "sound_effects_fixed": {"en": "Sound effects cannot be changed in words yet.", "es": "Los efectos de sonido aún no se pueden cambiar con palabras."},
     "structure_noted": {"en": "The structure you asked for was passed to the writer.", "es": "La estructura que pediste se pasó al guionista."},
     "background_not_shown": {"en": "This video has no text backgrounds to change.", "es": "Este video no tiene fondos de texto que cambiar."},
+    # ---- R485: the Background choice (common/stage_background.py)
+    "backdrop_too_small": {"en": "Your background picture was too small, so the background was chosen for you.", "es": "Tu imagen de fondo era demasiado pequeña, así que elegimos el fondo por ti."},
+    "backdrop_not_suitable": {"en": "Your background picture could not be used, so the background was chosen for you.", "es": "Tu imagen de fondo no se pudo usar, así que elegimos el fondo por ti."},
+    "backdrop_unreadable": {"en": "Your background picture could not be read, so the background was chosen for you.", "es": "No se pudo leer tu imagen de fondo, así que elegimos el fondo por ti."},
+    "backdrop_not_shown": {"en": "This video has no scene that shows the background you chose.", "es": "Este video no tiene escenas que muestren el fondo que elegiste."},
     "not_possible_yet": {"en": "This wish is not possible yet.", "es": "Este deseo aún no es posible."},
     "brand_contrast": {"en": "Your brand colour was adjusted a little so titles stay easy to read on this background.", "es": "Ajustamos un poco el color de tu marca para que los títulos se lean bien sobre este fondo."},   # docs/BRAND_KIT.md
     "other": {"en": "", "es": ""},
@@ -325,6 +330,7 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "pictures": {"en": "Pictures", "es": "Imágenes"}, "narration": {"en": "Narration", "es": "Narración"}, "voice": {"en": "Voice", "es": "Voz"}, "board_scenes": {"en": "Board scenes", "es": "Escenas de pizarra"},
     "background_motion": {"en": "Background", "es": "Fondo"}, "background_colour": {"en": "Background colour", "es": "Color de fondo"}, "platform": {"en": "Platform", "es": "Plataforma"},
     "length_s": {"en": "Length", "es": "Duración"}, "script_mode": {"en": "Your text", "es": "Tu texto"}, "sound_effects": {"en": "Sound effects", "es": "Efectos de sonido"}, "structure": {"en": "Structure", "es": "Estructura"},
+    "backdrop": {"en": "Background", "es": "Fondo"},
     "facts": {"en": "Facts", "es": "Datos"}, "script": {"en": "Script", "es": "Guion"}, "brand": {"en": "Your brand", "es": "Tu marca"},
 }
 

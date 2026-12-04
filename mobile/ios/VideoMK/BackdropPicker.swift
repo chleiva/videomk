@@ -1,0 +1,67 @@
+import SwiftUI
+import VideoMKCore
+
+// R485 (docs/BACKGROUND_PICKER_R485.md): the Background picture beside the characters: Automatic and the server's backdrops as small pictures in the video's frame shape.
+// Drawn only when `capabilities.looks.backdrop` lists it. "My own picture" is in the core model (BackdropChoice, BackdropRules) and is not offered in this view yet.
+
+/// The backdrops as a row of small pictures with their names. Chosen: a ring on the picture (selection is shown one way).
+struct BackdropTiles: View {
+    @Bindable var create: CreateModel
+
+    private var caps: BackdropCapabilities? { create.caps.backdrop }
+    private var choice: BackdropChoice { BackdropRules.normalized(create.form.backdrop, caps: caps) }
+    private var aspect: String { create.form.aspect }
+
+    var body: some View {
+        if let caps, !caps.options.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel(tr("backdrop.title"))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: Theme.Space.m) {
+                        tile(id: BackdropChoice.auto, name: caps.autoLabel ?? tr("look.auto"), picture: nil)
+                        ForEach(caps.options) { o in tile(id: o.id, name: o.label, picture: BackdropRules.thumbnail(o, aspect: aspect)) }
+                    }
+                    .padding(.vertical, 4).padding(.horizontal, 2)
+                }
+                Text(line).font(.role(.caption, weight: .regular)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("backdropLine")
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    /// What the chosen look does with a background, said plainly.
+    private var line: String {
+        switch BackdropRules.shown(look: create.form.lookChoice.look) {
+        case .stage: tr("backdrop.shown_stage")
+        case .text: tr("backdrop.shown_text")
+        case .none: tr("backdrop.shown_none")
+        case .either: tr("backdrop.shown_either")
+        }
+    }
+
+    private func tile(id: String, name: String, picture: String?) -> some View {
+        let selected = choice.id == id
+        let shape = RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous)
+        return Button {
+            create.form.backdrop = BackdropChoice(id: id)
+            Haptics.play(.selection)
+        } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    Theme.surfaceRaised
+                    if let image = InlineImage.image(picture) { Image(uiImage: image).resizable().scaledToFill() }
+                    else { Image(systemName: "sparkles").font(.role(.headline)).foregroundStyle(Theme.primary) }
+                }
+                .aspectRatio(BackdropRules.ratio(aspect), contentMode: .fit).frame(height: 72).clipShape(shape)
+                .overlay { if selected { ZStack { shape.strokeBorder(Theme.surface, lineWidth: 4.5); shape.strokeBorder(Theme.primary, lineWidth: 2.5) } } }
+                Text(name).font(.role(.caption, weight: .regular)).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minWidth: 72, minHeight: Theme.minTouch, alignment: .top).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("backdrop-\(id)")
+    }
+}

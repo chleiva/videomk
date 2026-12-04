@@ -140,6 +140,9 @@ class Renderer:
                              card_style=card_style.norm_style(timeline.get("card_style")) or None, media_invariant=bool(timeline.get("media_invariant")), text_contrast=bool(timeline.get("text_contrast")), scene_lang=str(timeline.get("scene_i18n") or ""))   # R447: the video's language for the words scenes draw themselves (only a timeline made with the knob on carries it)
         self._clip_loader = clip_loader
         self._clips: Dict[str, Any] = {}
+        if timeline.get("stage_background"):   # R485: a creator's own background picture: where this container fetches it from (engine/stage_backdrop.py)
+            from . import stage_backdrop
+            stage_backdrop.bind(timeline)
         cv = timeline.get("cover")   # docs/SHARE_PREVIEWS_2026-11-28.md: the designed cover held over the first frames, dissolving into the real opening (first chunk of a final render only)
         self._cover_cfg: Optional[Dict[str, Any]] = cv if isinstance(cv, dict) and not draft and timeline.get("lead") is None else None
         self._cover_img: Optional[Image.Image] = None

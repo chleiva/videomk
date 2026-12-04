@@ -196,6 +196,7 @@ fun CharactersSheet(composer: ComposerViewModel, onDismiss: () -> Unit) {
                 Text(line, style = MaterialTheme.typography.bodySmall, color = if (lengthLine == null) Vmk.colors.textSecondary else Vmk.colors.text, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("castLine"))
             }
             for (extra in extras) ExtraSwitch(extra, extra.id in choice.extras) { on -> haptics.play(DesignTokens.Haptic.Selection); composer.setLookExtra(extra.id, on) }
+            BackdropTiles(composer)   // R485: the Background picture, next to the characters (draws nothing unless the server offers it)
         }
     }
 }

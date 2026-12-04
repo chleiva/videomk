@@ -1018,7 +1018,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         lookNotice = null
         val res = com.videomk.app.core.CreatePlatforms.chip(caps, options.platform)?.resolution ?: "1080p"
         options = CreateDefaults.priced(options.copy(
-            lookChoice = com.videomk.app.core.LookChoice(), look = null, backgroundWish = null, style = "auto", captions = true, coldOpen = false, language = "auto",
+            lookChoice = com.videomk.app.core.LookChoice(), backdrop = com.videomk.app.core.BackdropChoice(), look = null, backgroundWish = null, style = "auto", captions = true, coldOpen = false, language = "auto",
             watermarkMode = null, watermarkPresence = null, resolution = res.takeIf { caps.resolution(it)?.available != false } ?: "1080p", v2 = com.videomk.app.core.V2Choice(),
         ), caps)
         touched = true

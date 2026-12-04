@@ -22,6 +22,7 @@ export interface SettingsSheetProps {
   // Look
   looks?: LooksCaps; choice: LookChoice; onChoice: (c: LookChoice) => void; isExperimental: (look: string) => boolean; cutoutExperimental: (id: string) => boolean; lookWhy: (state: "locked" | "photos" | "deck") => string;
   colors?: { value: string; options: { id: string; label: string }[]; onChange: (v: string) => void; title: string } | null;
+  background?: React.ReactNode;   // R485: the Background choice (components/app/BackdropPicker.tsx), drawn after Colors; absent: nothing
   // Your recording
   hasVideo: boolean; soundOn: boolean; onSound: (on: boolean) => void; polishOffered?: boolean; motionOffered?: boolean; styleOffered?: boolean; tightenOffered?: boolean; softenOffered?: boolean; extra: SettingsExtra; onExtra: (patch: Partial<SettingsExtra>) => void;
   // Size and length
@@ -207,6 +208,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
             {p.colors && (
               <div className="vs-fs" data-testid="colors"><p className="label">{p.colors.title}</p><Segmented label={p.colors.title} value={p.colors.value} options={p.colors.options} onChange={p.colors.onChange} /></div>
             )}
+            {p.background && <div className="vs-fs" data-testid="background">{p.background}</div>}
           </section>
 
           {/* ---------------------------------------------------------------- Your recording (only with a video) */}

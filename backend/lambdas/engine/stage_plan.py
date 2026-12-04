@@ -84,6 +84,9 @@ def landscape(aspect: str) -> bool:
 
 def record(scene_id: str, aspect: str) -> Optional[Dict[str, Any]]:
     """The stored stage record of a backdrop in a shape, or None."""
+    if isinstance(scene_id, str) and scene_id.startswith("cbg_"):   # R485: a creator's own background uses the neutral studio's stage plan of its shape
+        from common import stage_background
+        scene_id = stage_background.alias(scene_id)
     p = (_data().get("plans") or {}).get(scene_id)
     r = p.get(aspect) if isinstance(p, dict) else None
     return r if isinstance(r, dict) else None

@@ -25960,6 +25960,91 @@
           }
         }
       }
+    },
+    "backdrop.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background picture"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen de fondo"
+          }
+        }
+      }
+    },
+    "backdrop.shown_stage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shown behind your characters."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ve detrás de tus personajes."
+          }
+        }
+      }
+    },
+    "backdrop.shown_text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without characters, it sits softly behind the text scenes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin personajes queda, suave, detrás de las escenas de texto."
+          }
+        }
+      }
+    },
+    "backdrop.shown_none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Whiteboard look draws on its own paper, so it shows no background picture."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El estilo Pizarra dibuja sobre su propio papel, así que no muestra imagen de fondo."
+          }
+        }
+      }
+    },
+    "backdrop.shown_either" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shown behind your characters. Without characters it sits softly behind the text scenes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ve detrás de tus personajes. Sin personajes queda, suave, detrás de las escenas de texto."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

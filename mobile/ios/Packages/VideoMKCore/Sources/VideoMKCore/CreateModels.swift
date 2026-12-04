@@ -80,6 +80,8 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var deck: DeckCapabilities?
     /// The chosen, enforced look (`looks.look` and `looks.cast`). nil from a server that does not have it: Create then keeps its older Look menu and sends nothing new.
     public var looks: LookCapabilities?
+    /// R485: the Background choice beside the characters (`looks.backdrop`). nil from a server that does not offer it: nothing is drawn and nothing is sent.
+    public var backdrop: BackdropCapabilities?
     /// Better dictation (Pro, Max). nil from a server without it.
     public var dictation: DictationCapabilities?
     /// The person's own video clips. nil from a server without the feature: nothing about it is drawn.
@@ -133,6 +135,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         videoUpload = try? c.decode(VideoUploadCapabilities.self, forKey: .videoUpload)
         videoRecovery = try? c.decode(VideoRecoveryCapabilities.self, forKey: .videoRecovery)
         dictation = DictationCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .dictation))
+        backdrop = BackdropCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .looks))      // R485: lenient, as the looks below
         looks = LookCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .looks))      // lenient: a malformed "looks" never fails the capabilities
         firstVideo = FirstVideoCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .firstVideo))
         let lenient = try? d.container(keyedBy: LenientKeys.self)
@@ -236,6 +239,8 @@ public struct CreateForm: Equatable, Sendable {
     public var backgroundWish: String?
     /// The chosen, enforced look of the video (Auto, Real, Whiteboard, Cartoon with its cast). Only used when the server lists `looks.look`.
     public var lookChoice = LookChoice()
+    /// R485: the Background picture the person chose (Automatic sends nothing). Only used when the server lists `looks.backdrop`.
+    public var backdrop = BackdropChoice()
     /// R363: the choices of the Video settings sheet beyond the look tile (ingredients, sketch style, cut-out, split layout, music). Untouched = nothing is sent.
     public var v2 = V2Choice()
     /// Templates (R387): the chosen template with the settings the person changed since (HARD); nil = none.
@@ -290,7 +295,7 @@ public struct CreateForm: Equatable, Sendable {
     public var sendsDeckMinutes: Bool { deckPrice == nil || lengthTouched || abs(minutes - (deckPrice?.suggestedMinutes ?? minutes)) > 1e-6 }
     /// R287: "Edit and send again" puts the options of the saved request back: the format, the length (Auto stays Auto), the look, the language, the captions. What this server no longer lists is put right by `normalize`.
     public mutating func restore(options o: CreateOptions, caps: CreateCapabilities) {
-        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; coldOpen = o.coldOpen == true; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish; v2 = o.v2 ?? V2Choice()
+        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; coldOpen = o.coldOpen == true; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish; v2 = o.v2 ?? V2Choice(); backdrop = o.backdrop ?? BackdropChoice()
         setResolution(o.resolution)
         if o.autoLength == true { minutes = o.minutes; setAuto() } else { setMinutes(o.minutes) }
         normalize(caps)
@@ -299,7 +304,11 @@ public struct CreateForm: Equatable, Sendable {
     public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false; autoPick = nil }
 
     public var creditsMultiplier: Int { multipliers[resolution] ?? 1 }
-    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil, v2: v2.isDefault ? nil : v2, template: template) }
+    public var options: CreateOptions {
+        var o = CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil, v2: v2.isDefault ? nil : v2, template: template)
+        o.backdrop = backdrop.isAuto ? nil : backdrop      // R485: nothing for Automatic
+        return o
+    }
 
     /// The resolutions to show for the chosen shape, in the server's order (one that cannot be made in this shape is left out).
     public func resolutionChoices(_ caps: CreateCapabilities) -> [CreateCapabilities.Resolution] { caps.resolutions.filter { $0.supports(aspect: aspect) } }
@@ -375,6 +384,7 @@ public struct CreateForm: Equatable, Sendable {
         if let c = PlatformChips.make(caps).first(where: { $0.members.contains(platform) }), !c.supported { platform = "other"; aspect = caps.readyAspects.first?.id ?? "16:9" }
         if language != "auto", !caps.languages.contains(where: { $0.id == language }) { language = "auto" }
         lookChoice = LookRules.normalized(lookChoice, caps: caps.looks).choice
+        backdrop = BackdropRules.normalized(backdrop, caps: caps.backdrop)      // R485
     }
 
     // MARK: the chosen look
@@ -408,7 +418,7 @@ public struct CreateForm: Equatable, Sendable {
     public var usesSuggestedLength: Bool { deckPrice != nil && !sendsDeckMinutes }
     /// "Reset to suggested": the look, ingredients, style, cut-out, sound and extras go back to what the app suggests (Auto look, subtitles on, the platform's resolution, same language). Format and length stay.
     public mutating func resetSettings(_ caps: CreateCapabilities) {
-        lookChoice = LookChoice(); look = nil; backgroundWish = nil; captions = true; coldOpen = false; language = "auto"; v2 = V2Choice(); userTouched = true
+        lookChoice = LookChoice(); backdrop = BackdropChoice(); look = nil; backgroundWish = nil; captions = true; coldOpen = false; language = "auto"; v2 = V2Choice(); userTouched = true
         let r = chip(caps)?.resolution ?? "1080p"
         resolution = caps.resolution(r) != nil ? r : "1080p"; resolutionTouched = false
     }

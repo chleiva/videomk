@@ -19,6 +19,12 @@ from . import card_style
 from .theme import sketch_style_of_plan
 from .scenes import ELEMENTS, SCENES
 
+
+def _stage_background(plan: Dict[str, Any]) -> Dict[str, Any]:
+    from . import stage_backdrop   # R485
+
+    return stage_backdrop.timeline_entry(plan)
+
 LEAD = 0.40     # silence before the first word of a beat
 TAIL = 0.55     # breathing room after the last word
 MIN_SCENE = 2.8
@@ -287,6 +293,9 @@ def build_timeline(
                 if str(sc.get("id")) in repair_rec["converted"]:
                     sc["cues"] = [round(c, 3) for c in SCENES[sc["type"]][1](sc["props"], sc["duration"])[:8]]
     media_backdrops = None
+    if orig_plan.get("stage_background"):   # R485: a video without characters shows the creator's Background behind its text scenes (engine/stage_backdrop.py); before the automatic backdrops, which skip a scene that has one
+        from . import stage_backdrop
+        stage_backdrop.assign_text(scenes, orig_plan)
     if invariant or ai_knobs.on("text_backdrops_on"):   # R424 S3: a real backdrop under the scenes that fell back (always, with the invariant) and under every title-like scene (knob `text_backdrops_on`); chosen here, drawn by engine/backdrop.py
         from . import backdrop_plan
 
@@ -381,6 +390,7 @@ def build_timeline(
         **({"media_pacing": pacing_rec} if pacing_rec else {}),   # R440 (D6): the longest stretch without a picture (only with the knob sourcing_v2_on)
         **({"media_dedupe": dedupe_rec} if dedupe_rec and dedupe_rec.get("dropped") else {}),   # R451 (N1): the repeated uses of a picture file that were removed (written only when there were some)
         **({"scene_i18n": scene_i18n.lang_code(plan.get("language"))} if i18n_rec is not None else {}),   # R447 (docs/SCENE_I18N_R447.md): the video's language for the words scenes draw themselves; written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
+        **(_stage_background(orig_plan) if orig_plan.get("stage_background") else {}),   # R485: where a creator's own background picture is stored (written only for one)
         **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
         **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)

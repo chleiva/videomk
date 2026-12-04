@@ -49,6 +49,7 @@ FIELDS: Dict[str, Optional[Tuple[str, ...]]] = {
     "look": ("real", "whiteboard", "cartoon"), "board_scenes": ("board_scenes",),
     "background_motion": ("still", "moving", "3d"), "background_colour": ("light", "dark", "warm", "cool", "brand"),
     "platform": ("youtube", "shorts", "tiktok", "reels", "instagram_feed", "linkedin", "facebook", "x"), "aspect": ("16:9", "9:16", "1:1", "4:5"),
+    "backdrop": ("office_bright", "meeting_glass", "home_office_cosy", "coworking_loft", "studio_neutral", "custom"),   # R485: the stage background, a form choice only (common/stage_background.py)
     "voice": None, "script_mode": ("ours", "creator_text", "creator_text_trimmed"), "structure": None, "length_s": None, "language": None,
     "brand": ("brand",),   # the creator's saved brand kit applies to this video (docs/BRAND_KIT.md; section 4.9 of the design): set by the launcher, never read from words
 }
@@ -494,6 +495,9 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         out["aspect"] = _field(options["aspect"], "want", None, source="form")
     if isinstance(options.get("language"), str) and options["language"] not in ("", "auto"):
         out["language"] = _field(options["language"], "want", None, source="form")
+    from common import stage_background
+    if stage_background.form_value(options):   # R485: the Background the creator chose in the form (no words name it)
+        out["backdrop"] = _field(stage_background.form_value(options), "want", None, source="form")
     if options.get("theme") in ("midnight", "paper", "sunrise"):
         out["background_colour"] = _field({"paper": "light", "sunrise": "warm", "midnight": "dark"}[options["theme"]], "want", None, source="form")
     if isinstance(options.get("brand"), dict):   # docs/BRAND_KIT.md: the launcher settled that this video uses the creator's saved brand (a brand exists and "Use my brand" was not switched off)
@@ -636,6 +640,11 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
                     status, reason = "adapted", "look_not_available"
                 if applied and f["stance"] == "refuse" and applied == f["value"]:
                     status = "adapted"
+            elif name == "backdrop":   # R485: the plan's own record (engine/stage_backdrop.stamp)
+                sbg = plan.get("stage_background") if isinstance(plan.get("stage_background"), dict) else {}
+                delivered = {"stage": "behind the characters", "text": "behind the text scenes"}.get(sbg.get("shown"), "automatic")
+                if sbg.get("kind") == "auto" or sbg.get("shown") not in ("stage", "text"):
+                    status, reason = "adapted", sbg.get("reason") or "backdrop_not_shown"
             elif name == "board_scenes":
                 delivered = "none"
             elif name == "brand":   # docs/BRAND_KIT.md: the brand colour is used as given, or moved a little in lightness so titles and accents can be read on this video's theme

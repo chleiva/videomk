@@ -58,8 +58,9 @@ object OptionsRules {
     fun forRequest(o: CreateOptions, caps: Capabilities, attached: LookRules.Attached, ownMediaOnly: Boolean, video: Boolean = false, soundKept: Boolean = true): CreateOptions {
         val own = if (ownMediaShown(attached)) ownMediaOnly else null
         val v2 = V2Rules.sendReady(o.v2, o.lookChoice, caps.v2, attached.photos, video, soundKept)   // R363: a choice of the Video settings sheet that does not apply is never sent
-        if (caps.lookPicker == null) return o.copy(ownMediaOnly = own, v2 = v2)
+        val backdrop = BackdropRules.normalized(o.backdrop, caps.backdrop)   // R485: a Background picture this server does not offer is never sent
+        if (caps.lookPicker == null) return o.copy(ownMediaOnly = own, v2 = v2, backdrop = backdrop)
         val s = sections(o.lookChoice, caps, attached)
-        return o.copy(look = o.look.takeIf { s.colors }, backgroundWish = o.backgroundWish.takeIf { s.background }, ownMediaOnly = own, v2 = v2)
+        return o.copy(look = o.look.takeIf { s.colors }, backgroundWish = o.backgroundWish.takeIf { s.background }, ownMediaOnly = own, v2 = v2, backdrop = backdrop)
     }
 }

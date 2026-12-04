@@ -185,6 +185,7 @@ struct VideoSettingsSheet: View {
             let sections = OptionsRules.sections(form.lookChoice, caps: caps.looks, attached: attached)
             if sections.colors { colorsControl }
             if sections.background { backgroundControl }
+            BackdropTiles(create: create)      // R485: the Background picture (draws nothing unless the server offers it)
         }
     }
 

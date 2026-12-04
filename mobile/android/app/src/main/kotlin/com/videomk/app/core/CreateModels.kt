@@ -70,6 +70,8 @@ data class Capabilities(
     val looks: LooksCaps? = null,
     /** The chosen, enforced look (`looks.look` and `looks.cast`). Null from a server that does not have it: Create then keeps its older Look menu and sends nothing new. */
     val lookPicker: LookCaps? = null,
+    /** R485: the Background choice beside the characters (`looks.backdrop`). Null from a server that does not offer it: nothing is drawn and nothing is sent. */
+    val backdrop: BackdropCaps? = null,
     /** The watermark choices, only where the server has the feature. */
     val watermark: WatermarkCaps? = null,
     /** The plan, the free plan's state, and what the plan caps: the longest video in seconds (`lengths.plan_max_seconds`) and the photos one video uses. Absent on a server without plans. */
@@ -151,7 +153,7 @@ data class Capabilities(
             deck = o.obj("deck")?.let { DeckCaps.fromJson(it) },
             documents = DocCaps.fromJson(o.obj("documents")),
             promptMaxChars = Docs.knob(o.int("prompt_max_chars"), Docs.DEFAULT_PROMPT_MAX), pasteToFileChars = Docs.knob(o.int("paste_to_file_chars"), Docs.DEFAULT_PASTE_TO_FILE),
-            looks = LooksCaps.fromJson(o.obj("looks")), lookPicker = LookCaps.fromJson(o.obj("looks")), watermark = WatermarkCaps.fromJson(o.obj("watermark")),
+            looks = LooksCaps.fromJson(o.obj("looks")), lookPicker = LookCaps.fromJson(o.obj("looks")), backdrop = BackdropCaps.fromJson(o.obj("looks")), watermark = WatermarkCaps.fromJson(o.obj("watermark")),
             plans = PlanState.fromJson(o), planMaxSeconds = o.obj("lengths")?.int("plan_max_seconds"), planMaxPhotos = o.int("plan_max_photos"),
             longerPlan = o.obj("lengths")?.arr("locked")?.firstNotNullOfOrNull { it.asObject()?.str("requires_plan") },
             dictation = DictationCaps.fromJson(o.obj("dictation")),
@@ -202,6 +204,7 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
             put("captions", options.captions); put("language", options.language); put("target_minutes", options.minutes)
             if (options.style != "auto" && options.lookChoice.isAuto) put("style", options.style)
             options.lookChoice.putInto(this)   // look, cast, extras: nothing at all for Auto
+            options.backdrop.putInto(this)   // R485: the Background picture; nothing for Automatic
             V2Rules.putInto(this, options.v2)   // R363: ingredients, sketch_style, music off, typed edit: only what the person chose (the caller made the choice send-ready)
             if (options.coldOpen) put("cold_open", true)   // R340: the review prices with the same route Create will take; never sent as false
         }

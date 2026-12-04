@@ -245,6 +245,8 @@ data class CreateOptions(
     val template: TemplateChoice? = null,
     /** R408: the attached text (a pasted text, a .txt/.md/.rtf/.docx, a PDF that reads as text) as the typed `documents` field of quote, review and Create (the price token binds to it). Empty: nothing is sent. */
     val documents: List<DocRef> = emptyList(),
+    /** R485: the Background picture (`backdrop`): Automatic sends nothing (core/Backdrop.kt). */
+    val backdrop: BackdropChoice = BackdropChoice(),
 ) {
     /** 1 credit per started minute, at least 1, at most 12 (matches the server; the server's number is the one that is charged). A presentation at its suggested length shows the server's price. */
     val credits: Int get() = suggestedCredits ?: (Lengths.credits(minutes) * maxOf(1, creditsMultiplier))

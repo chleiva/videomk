@@ -69,6 +69,9 @@ def reload() -> None:
 def entry(scene_id: str) -> Optional[Dict[str, Any]]:
     """The stored zone record of a backdrop, or None when it has none."""
     zs = _data().get("zones")
+    if isinstance(scene_id, str) and scene_id.startswith("cbg_"):   # R485: a creator's own background stands on the neutral studio's geometry of its shape
+        from common import stage_background
+        scene_id = stage_background.alias(scene_id)
     e = zs.get(scene_id) if isinstance(zs, dict) else None
     return e if isinstance(e, dict) else None
 

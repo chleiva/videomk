@@ -80,6 +80,9 @@ def collect_facts(user: str, options: Dict[str, Any], declared: Optional[Dict[st
     lazy_on, want_v = MS.lazy(cfg), MS.safety_version(cfg)
     f = Facts()
     f.photos = len(options.get("media") or [])
+    if options.get("backdrop"):   # R485: a creator's own background picture is priced as one attached picture (common/stage_background.attachments)
+        from common import stage_background
+        f.photos += stage_background.attachments(options)
     lib_ids = list(dict.fromkeys(options.get("library_media") or []))
     found = library.batch_get(user, lib_ids) if lib_ids else {}
     for mid in lib_ids:

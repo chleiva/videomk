@@ -252,6 +252,11 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         out.update(look_choice.parse(body))   # (R436: the hidden human presenters are accepted in `cast` only while the knob `presenter_humans_on` is on: look_choice._human_allowed)
     except look_choice.Invalid as e:
         raise BadRequest(str(e)) from e
+    try:   # R485 (docs/BACKGROUND_PICKER_R485.md): the stage background, `backdrop`: Automatic (nothing stored), one of the five backdrops, or the creator's own picture (one of this request's pictures)
+        from common import stage_background
+        out.update(stage_background.parse(body, plans.config()))
+    except stage_background.Invalid as e:
+        raise BadRequest(str(e)) from e
     try:   # R363: the background music, `auto` (nothing stored: today's behaviour) or `off` (docs/MUSIC_FLAG_R363.md)
         out.update(music_choice.parse(body))
     except music_choice.Invalid as e:
@@ -613,6 +618,17 @@ def bring_photos(user_id: str, video_id: str, options: Dict[str, Any]) -> List[s
     if meta:
         options["media_meta"] = meta
     return phone
+
+
+def _bring_backdrop(user_id: str, video_id: str, options: Dict[str, Any]) -> List[str]:
+    """R485 (docs/BACKGROUND_PICKER_R485.md, common/stage_background.bring): the copy of a creator's own background picture, with this function's storage."""
+    from common import stage_background
+    assets = os.environ["ASSETS_BUCKET"]
+
+    def copy(source: str, mid: str, mine: str) -> None:
+        src = {"Bucket": os.environ["MEDIA_BUCKET"], "Key": library.orig_key(user_id, mid)} if source == "library" else {"Bucket": assets, "Key": upload_key(user_id, mid)}
+        _s3.copy_object(CopySource=src, Bucket=assets, Key=upload_key(user_id, mine), ContentType="image/jpeg", MetadataDirective="REPLACE")
+    return stage_background.bring(options, user_id, video_id, copy=copy, library_item=lambda mid: library.batch_get(user_id, [mid]).get(mid))
 
 
 def drop_originals(user_id: str, video_id: str, ids: List[str]) -> None:
@@ -1149,6 +1165,8 @@ def handler(event: Dict[str, Any], context: Any):
     drop_unconsented_meta(user_id, options)   # R351
     try:   # R255: after the duplicate claim (a double tap must still find the first request's photos, not an empty folder): the video gets ITS OWN copy of every photo
         phone_originals = bring_photos(user_id, video_id, options)
+        if options.get("backdrop"):   # R485: a creator's own background picture is copied to the video like its photos (never raises: without it the video gets the automatic background and says so)
+            phone_originals = list(phone_originals) + _bring_backdrop(user_id, video_id, options)
     except PhotosNotReady as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(400, {"message": i18n.t(e.key, loc)})

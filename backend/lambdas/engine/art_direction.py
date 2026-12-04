@@ -386,6 +386,9 @@ def policies(d: Direction, prompt: str, *, options: Optional[Dict[str, Any]] = N
             v = vector_policy.decide(prompt, options={**o, "style": "cartoon"}, skill_ids=skill_ids, minutes=minutes, expected_beats=expected_beats, search=vector_search, ask=ask)
             v.share, v.first_ok = BACKDROP_ONLY_SHARE, False
             v.stand_ids = stand_backdrops(v, prompt, aspect, len(d.cast), vector_search)
+        if o.get("backdrop"):   # R485 (docs/BACKGROUND_PICKER_R485.md): the Background the creator chose is the one place the cast stands in
+            from . import stage_backdrop
+            stage_backdrop.force(v, o, len(d.cast))
     return v, w, p
 
 

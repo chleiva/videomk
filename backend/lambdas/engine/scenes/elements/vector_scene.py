@@ -57,6 +57,11 @@ def package_folder(cid: str) -> Optional[str]:
         local = os.path.join(vs.PRESENTER_DIR, cid)   # R437: the presenter backdrops ship with the code (assets/presenter_backdrops/<id>/): no bucket, no fetch
         if os.path.isfile(os.path.join(local, "manifest.json")):
             folder = local
+        elif cid.startswith("cbg_"):   # R485: a creator's own background (engine/stage_backdrop.py): the picture stored with the video, never the catalog bucket
+            from ... import stage_backdrop
+            folder = stage_backdrop.folder(cid, CACHE_DIR)
+            if folder is None:
+                return None   # not remembered as missing: the timeline that owns it may not be bound yet
         elif os.path.isfile(os.path.join(final, "manifest.json")):
             folder = final
         else:

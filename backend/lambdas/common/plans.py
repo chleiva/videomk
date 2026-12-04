@@ -253,6 +253,9 @@ KNOBS: Dict[str, tuple] = {
     # ---- R436 (docs/PRESENTER_CHARACTERS_R436.md): the five human presenters of the corporate-illustration family are HIDDEN until the owner approves them. None = the stage default (PLANS_PRESENTER_HUMANS_DEFAULT: "1" on QA, "0" in production). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set presenter_humans_on true`
     "presenter_humans_on": (None, "bool", None, None),           # R436: a request may name amara, elena, daniel, kenji or samuel (`presenter`, `cast`) only while this is on; off: refused as an unknown value, not listed in capabilities, never cast by topic
     # ---- R437 (docs/PRESENTER_BACKDROPS_R437.md): five business-casual photo-like backdrops for the presenter and sketchboard videos (open office, glass meeting room, home office, co-working loft, neutral studio), hidden from the catalog until the owner approves. None = the stage default (PLANS_PRESENTER_BACKDROPS_DEFAULT: "1" on QA, "0" in production). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set presenter_backdrops_on true`
+    # ---- R485 (docs/BACKGROUND_PICKER_R485.md): the creator chooses the stage background. None = the stage default (the picker follows PLANS_PRESENTER_BACKDROPS_DEFAULT: on QA, off in production; the own picture is off everywhere until the lead confirms its price rule)
+    "stage_background_on": (None, "bool", None, None),      # R485: Create offers the Background choice (Automatic, the five backdrops) and the request field `backdrop` is accepted
+    "custom_background_on": (None, "bool", None, None),     # R485: "My own picture" as the background (one photo review call per video: counted as one attached picture)
     "presenter_backdrops_on": (None, "bool", None, None),   # R437: the catalog offers the presenter backdrops (common/vector_catalog.load_index lists them only with this knob); off: the catalog is exactly what it was
     # ---- R447 (docs/SCENE_I18N_R447.md): the labels engine scenes draw are in the video's language, and a definition's example/origin is shown as such only when it is one. None = the stage default (PLANS_SCENE_I18N_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set scene_i18n_on true`
     "scene_i18n_on": (None, "bool", None, None),                 # R447: scene labels (definition footer ORIGIN / EXAMPLE and the other fixed English words) in the plan's language (EN ES FR DE PT IT, else English), the definition misuse guard (engine/scene_i18n.py), the planner's definition line. No paid call. Off: today's frames and prompt, byte for byte
@@ -428,6 +431,10 @@ def clean_config(raw: Any) -> Dict[str, Any]:
         out["sketchboard_layout_v3_on"] = os.environ.get("PLANS_SKETCHBOARD_V3_DEFAULT", "0") == "1"
     if out["presenter_humans_on"] is None:   # R436: the same, as a statement of its own (the stage default PLANS_PRESENTER_HUMANS_DEFAULT: "1" on QA, "0" in production)
         out["presenter_humans_on"] = os.environ.get("PLANS_PRESENTER_HUMANS_DEFAULT", "0") == "1"
+    if out["stage_background_on"] is None:   # R485: the Background choice follows the stage default of the backdrops it offers
+        out["stage_background_on"] = os.environ.get("PLANS_PRESENTER_BACKDROPS_DEFAULT", "0") == "1"
+    if out["custom_background_on"] is None:   # R485: off until set (a paid review call: R358)
+        out["custom_background_on"] = False
     if out["presenter_backdrops_on"] is None:   # R437: the same, as a statement of its own (the stage default PLANS_PRESENTER_BACKDROPS_DEFAULT: "1" on QA, "0" in production)
         out["presenter_backdrops_on"] = os.environ.get("PLANS_PRESENTER_BACKDROPS_DEFAULT", "0") == "1"
     if out["scene_i18n_on"] is None:   # R447: the same, as a statement of its own (the stage default PLANS_SCENE_I18N_DEFAULT: "1" on QA, "0" in production)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R485 (docs/BACKGROUND_PICKER_R485.md): la imagen de fondo, junto a los personajes. Los nombres de los fondos vienen del servidor. -->
+<resources>
+    <string name="backdrop_title">Imagen de fondo</string>
+    <string name="backdrop_shown_stage">Se ve detrás de tus personajes.</string>
+    <string name="backdrop_shown_text">Sin personajes queda, suave, detrás de las escenas de texto.</string>
+    <string name="backdrop_shown_none">El estilo Pizarra dibuja sobre su propio papel, así que no muestra imagen de fondo.</string>
+    <string name="backdrop_shown_either">Se ve detrás de tus personajes. Sin personajes queda, suave, detrás de las escenas de texto.</string>
+</resources>

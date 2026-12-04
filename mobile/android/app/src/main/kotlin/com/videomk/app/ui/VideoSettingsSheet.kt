@@ -299,6 +299,7 @@ private fun LookSection(composer: ComposerViewModel, tile: V2Rules.Tile, own: Bo
         val sections = OptionsRules.sections(o.lookChoice, caps, composer.attached)
         if (sections.colors) ColorsBlock(composer)
         if (sections.background) BackgroundBlock(composer)
+        BackdropTiles(composer)   // R485: the Background picture (draws nothing unless the server offers it)
     } else {
         // an older server: no look picker; the Colors the server always had
         ColorsBlock(composer)

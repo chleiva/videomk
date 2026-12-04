@@ -14,6 +14,7 @@ from common import delivery   # slice 1 of docs/AI_FLOW_REDESIGN.md: the deliver
 from common.secrets import get_secret_param
 
 from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, narration_language, pronounce, researcher, usermedia, visual_style, voices, websearch
+from .. import stage_backdrop   # R485: the creator's Background choice (docs/BACKGROUND_PICKER_R485.md)
 from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
@@ -526,6 +527,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if cbrief:
         event = creative_brief.apply(event, cbrief)   # a sure "no music" / "no captions" in words takes the path of the typed switches below (`music: off`, `captions: false`)
     spent: Dict[str, float] = {}   # what was spent, by what it paid for (costs.PARTS)
+    event, stage_bg = stage_backdrop.resolve(event, cbrief, video_id, user_id, spent)   # R485 (docs/BACKGROUND_PICKER_R485.md): the Background the creator chose, as ONE scene of the video's shape (None: Automatic, nothing changes)
     tokens: Dict[str, int] = {}    # prompt-cache tokens read and written by the script calls
 
     def ask_small(system: str, user: str, max_tokens: int = 120, **kw: Any) -> str:
@@ -635,7 +637,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
             plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=narration_language.requested(event.get("language"), prompt),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, checkpoint=ckpt, **extra_kw,
@@ -758,6 +760,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             plan["reduced_motion"] = True   # reduced motion keeps the style and removes its motion (engine/overlays.py `calm`)
     plan["target_seconds"] = round(minutes * 60)   # the length asked and billed: the timeline never comes out shorter
     plan["frame"] = format_options.frame_dict(event.get("aspect"), event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer and every edit read it back
+    stage_backdrop.stamp(plan, stage_bg, aspect=event.get("aspect"), prefix=awsio.prefix(video_id), put=lambda k, b: awsio.put_bytes(k, b, "image/jpeg"))   # R485: the plan's record of the chosen background (nothing without one)
     plan["captions"] = bool(event.get("captions", True))   # the creator's choice: subtitles on (default) or off
     for field, clean in (("transitions", format_options.clean_transitions), ("thumbnail", format_options.clean_thumbnail)):   # R460: stored with the plan only when chosen (absent = the crossfade and the automatic poster)
         try:
