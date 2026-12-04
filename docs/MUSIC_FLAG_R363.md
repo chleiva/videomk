@@ -29,6 +29,7 @@ Any other value (`"on"`, `"OFF"`, `""`, a boolean, a list) is HTTP 400: `'music'
 
 * Show Music as a two-way choice from `music.options`; send `music` only when the person picks Off.
 * `voice.chosen_for_you` true with `options: []`: show Voice as a read-only line ("chosen for you"); there is nothing to send. `options` will be filled when voices become selectable.
+* **Update 4 Dec 2026 (R476, R477):** voices, moods and tracks are selectable. `options` stays `[]` (older apps keep the read-only line); the pickers read the added keys `voice.by_language`, `music.moods` and `music.tracks` and send `voice`, `music_mood`, `music_track`. See `docs/VOICE_MUSIC_PICKER.md`.
 
 ## Pricing (owner rule R358)
 
