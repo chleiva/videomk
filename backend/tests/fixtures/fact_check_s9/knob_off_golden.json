@@ -1,0 +1,550 @@
+{
+"note": "Written once by tests/fact_check_s9_scenarios.py on the code of origin/main BEFORE slice 9 (knob grounding_all_beats_on off). Never edit by hand.",
+"scenarios": {
+"es_vacunas": {
+"calls": [],
+"narration": [
+"¿Cómo puede una inyección enseñar a tu cuerpo a vencer a una enfermedad que nunca ha tenido? Con un simulacro.",
+"Una vacuna contiene algo que se parece al microbio: una versión debilitada, una versión muerta, o solo una de sus proteínas.",
+"Eso basta para que el sistema inmunitario lo vea como una amenaza. Pero no te enferma, porque el microbio no puede hacer daño.",
+"Fabrica anticuerpos y linfocitos T, las armas que reconocen y destruyen a ese intruso.",
+"Y lo más valioso viene después: guarda un registro. Es la memoria inmunitaria, el sistema de inmunidad adquirida en acción.",
+"Así, si el microbio real aparece algún día, tus defensas lo reconocen enseguida y responden con más rapidez y más fuerza.",
+"Por eso la vacunación es el método más eficaz contra las enfermedades infecciosas. Ayudó a erradicar la viruela en todo el mundo.",
+"En resumen: una vacuna es un ensayo sin riesgo que deja a tu cuerpo preparado para la enfermedad de verdad."
+],
+"stats": {
+"beats": 8,
+"calls": 0,
+"candidates": 0,
+"checked": 0,
+"common": 0,
+"flag_calls": 0,
+"flagged": 0,
+"kept_unverified": 0,
+"leaks": 0,
+"repaired": 0,
+"rewrite_calls": 0,
+"skipped_on_screen": 0,
+"softened": 0,
+"supported": 0,
+"unchecked": 0,
+"unsupported": 0,
+"unverified": []
+}
+},
+"live_en_3min": {
+"calls": [
+{
+"max_tokens": 1200,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"verdicts\": {\"items\": {\"enum\": [\"notes\", \"common\", \"unsupported\"], \"type\": \"string\"}, \"type\": \"array\"}}, \"required\": [\"beat\", \"verdicts\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You check the narration of an explainer video against its research notes. Each candidate is a number, date, name or quote in a beat's narration that does not appear literally in the notes, the request or the brief. For each candidate, in order, answer:\n- notes: the notes support it (other wording, spelled out, rounded).\n- common: a well-known, reliable fact or a name you are sure of, or a name the request itself asked to invent.\n- unsupported: a specific the notes and the request do not give and that is not certain common knowledge.\nA candidate of kind [claim] stands for a product feature, policy, price, guarantee or result stated as fact in the beat: unsupported unless the notes, request or brief give it. Keep correct well-known facts: answer unsupported only for what you cannot stand behind. When the notes are empty, specifics about the person's own product or business are unsupported.",
+"user": "REQUEST: How vaccines teach your body to fight a disease\n\nRESEARCH NOTES (may be empty):\nVaccines train the immune system. Edward Jenner tested the first vaccine in 1796. Smallpox killed about 300 million people in the 20th century. The World Health Organization declared smallpox eradicated in 1980. Antibodies are made by B cells; memory cells remember a germ for years.\n\nBEATS TO CHECK:\n\nBeat 14\nNarration: COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.\nCandidates: 1) [entity] SARS; 2) [entity] MERS"
+},
+{
+"max_tokens": 820,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"text\": {\"type\": \"string\"}}, \"required\": [\"beat\", \"text\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You correct the narration of an explainer video. For each beat, rewrite the narration so that the listed specifics are gone or stated generally (\"for a long time\", \"many people\", \"recently\") without inventing anything else. Change only the sentences that carry them; keep every other sentence word for word, in the same language, tone and person, and about the same length. Never mention the notes, the research or the sources as the writer's own material.",
+"user": "Beat 14\nNarration: COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.\nRemove or state generally: [entity] MERS"
+}
+],
+"narration": [
+"Smallpox once killed millions of people, and today it is gone from the world. What erased it was not a cure. It was a vaccine.",
+"So how can a small injection of something harmless teach your body to beat a disease it has never met?",
+"Start with your immune system, a network that finds germs, such as viruses and bacteria, and tells them apart from your own healthy tissue.",
+"It has two parts. The innate part reacts the same way to broad kinds of threat. The adaptive part learns each specific germ it meets.",
+"That learning is the key. But there is a catch: the first time a real germ arrives, learning takes time, and you may get sick meanwhile.",
+"A vaccine skips that dangerous first lesson. It shows your body something that resembles the germ, without the disease.",
+"That something is often a weakened or killed form of the microbe, its toxins, or just one of its surface proteins.",
+"Here is what happens next. Your immune cells spot the unfamiliar look-alike and treat it as a threat.",
+"B cells make antibodies, proteins that latch onto the invader. T cells help coordinate the attack and destroy infected cells.",
+"Then comes the part that matters most. Some of those cells stay behind as memory B cells and memory T cells.",
+"Think of a wanted poster pinned in every police station. If the real criminal shows up, officers know the face at once.",
+"So when the real germ arrives, your body answers swiftly. Often the infection is stopped or made far milder.",
+"Not every vaccine is built the same way. Classical ones use inactivated virus or a protein piece of it.",
+"COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.",
+"The 2023 Nobel Prize in Physiology or Medicine went to Katalin Karikó and Drew Weissman for their work on mRNA vaccines.",
+"Were they rushed? Trials began in March 2020 and still had the standard three phases, though phases ran in parallel to save time.",
+"And the results are real. Vaccines reduce the risk of severe illness, hospitalization and death from COVID-19.",
+"Widespread vaccination is largely why smallpox is gone, and why polio, measles and tetanus are far more restricted.",
+"So a vaccine is a safe rehearsal: it shows your body a look-alike so it remembers the real thing. For your own situation, ask a health professional."
+],
+"stats": {
+"beats": 19,
+"calls": 2,
+"candidates": 2,
+"checked": 1,
+"common": 1,
+"flag_calls": 1,
+"flagged": 1,
+"kept_unverified": 1,
+"leaks": 0,
+"repaired": 0,
+"rewrite_calls": 1,
+"skipped_on_screen": 9,
+"softened": 0,
+"supported": 0,
+"unchecked": 0,
+"unsupported": 1,
+"unverified": [
+{
+"action": "kept",
+"beat": 14,
+"kind": "entity",
+"text": "MERS"
+}
+]
+}
+},
+"live_lighthouse": {
+"calls": [
+{
+"max_tokens": 1200,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"verdicts\": {\"items\": {\"enum\": [\"notes\", \"common\", \"unsupported\"], \"type\": \"string\"}, \"type\": \"array\"}}, \"required\": [\"beat\", \"verdicts\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You check the narration of an explainer video against its research notes. Each candidate is a number, date, name or quote in a beat's narration that does not appear literally in the notes, the request or the brief. For each candidate, in order, answer:\n- notes: the notes support it (other wording, spelled out, rounded).\n- common: a well-known, reliable fact or a name you are sure of, or a name the request itself asked to invent.\n- unsupported: a specific the notes and the request do not give and that is not certain common knowledge.\nA candidate of kind [claim] stands for a product feature, policy, price, guarantee or result stated as fact in the beat: unsupported unless the notes, request or brief give it. Keep correct well-known facts: answer unsupported only for what you cannot stand behind. When the notes are empty, specifics about the person's own product or business are unsupported.",
+"user": "REQUEST: How a lighthouse works\nBRIEF: beginners\n\nRESEARCH NOTES (may be empty):\nVaccines train the immune system. Edward Jenner tested the first vaccine in 1796. Smallpox killed about 300 million people in the 20th century. The World Health Organization declared smallpox eradicated in 1980. Antibodies are made by B cells; memory cells remember a germ for years.\n\nBEATS TO CHECK:\n\nBeat 15\nNarration: The work was lonely and sometimes dangerous. In 1900, the three keepers of Flannan Isles Lighthouse, off Scotland, vanished under mysterious circumstances.\nCandidates: 1) [entity] Scotland"
+},
+{
+"max_tokens": 820,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"text\": {\"type\": \"string\"}}, \"required\": [\"beat\", \"text\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You correct the narration of an explainer video. For each beat, rewrite the narration so that the listed specifics are gone or stated generally (\"for a long time\", \"many people\", \"recently\") without inventing anything else. Change only the sentences that carry them; keep every other sentence word for word, in the same language, tone and person, and about the same length. Never mention the notes, the research or the sources as the writer's own material.",
+"user": "Beat 15\nNarration: The work was lonely and sometimes dangerous. In 1900, the three keepers of Flannan Isles Lighthouse, off Scotland, vanished under mysterious circumstances.\nRemove or state generally: [entity] Scotland"
+}
+],
+"narration": [
+"A lighthouse lamp is no brighter than a big oil lamp. So how does its glow reach a ship miles out in the dark?",
+"The answer starts with a problem. A flame shines in every direction, and most of that light is wasted on empty sky and sea.",
+"To fix that, you need a lens that gathers the light and pushes it out as one strong beam.",
+"But a lens big enough for a lighthouse, made as ordinary solid glass, would be enormously thick and heavy.",
+"Enter the French physicist Augustin-Jean Fresnel, born in 1788. His idea was to slice the lens into concentric rings.",
+"Each ring keeps the bend of a thick lens, but throws away the bulk of glass in between. The result is thin, light, and powerful.",
+"Fresnel went further. Prisms around the outside use reflection inside the glass to catch light that would have escaped, and add it to the beam.",
+"That is why this design has been called the invention that saved a million ships.",
+"Now the beam needs to be a signal. A steady glow could be mistaken for a house window or a harbour light.",
+"So the lens turns slowly around the lamp, on a clockwork mechanism, sweeping the beam across the sea like a spoke on a wheel.",
+"A sailor sees a flash each time the beam passes. The gap between flashes gives each lighthouse its own pattern, so ships can tell where they are.",
+"Of course, someone had to keep all this running. Those people were the lighthouse keepers.",
+"Keepers were nicknamed wickies, because trimming the lamp wicks was a nightly job. A badly trimmed wick meant smoke, and a dimmer light.",
+"They also wound the clockwork that turned the lens, and polished the glass so the beam stayed clean and strong.",
+"The work was lonely and sometimes dangerous. In 1900, the three keepers of Flannan Isles Lighthouse, off Scotland, vanished under mysterious circumstances.",
+"Today, much of that work is done by machines. An automatic lamp changer holds several bulbs on a rotating mount.",
+"When the active bulb fails, the changer notices and swings the next one into the exact focal point of the lens.",
+"So a small lamp, a ringed lens and a slow turn become a beam that can be seen from far out at sea."
+],
+"stats": {
+"beats": 18,
+"calls": 2,
+"candidates": 1,
+"checked": 1,
+"common": 0,
+"flag_calls": 1,
+"flagged": 1,
+"kept_unverified": 1,
+"leaks": 0,
+"repaired": 0,
+"rewrite_calls": 1,
+"skipped_on_screen": 5,
+"softened": 0,
+"supported": 0,
+"unchecked": 0,
+"unsupported": 1,
+"unverified": [
+{
+"action": "kept",
+"beat": 15,
+"kind": "entity",
+"text": "Scotland"
+}
+]
+}
+},
+"long_40": {
+"calls": [
+{
+"max_tokens": 1200,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"verdicts\": {\"items\": {\"enum\": [\"notes\", \"common\", \"unsupported\"], \"type\": \"string\"}, \"type\": \"array\"}}, \"required\": [\"beat\", \"verdicts\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You check the narration of an explainer video against its research notes. Each candidate is a number, date, name or quote in a beat's narration that does not appear literally in the notes, the request or the brief. For each candidate, in order, answer:\n- notes: the notes support it (other wording, spelled out, rounded).\n- common: a well-known, reliable fact or a name you are sure of, or a name the request itself asked to invent.\n- unsupported: a specific the notes and the request do not give and that is not certain common knowledge.\nA candidate of kind [claim] stands for a product feature, policy, price, guarantee or result stated as fact in the beat: unsupported unless the notes, request or brief give it. Keep correct well-known facts: answer unsupported only for what you cannot stand behind. When the notes are empty, specifics about the person's own product or business are unsupported.",
+"user": "REQUEST: How vaccines work\n\nRESEARCH NOTES (may be empty):\nVaccines train the immune system. Edward Jenner tested the first vaccine in 1796. Smallpox killed about 300 million people in the 20th century. The World Health Organization declared smallpox eradicated in 1980. Antibodies are made by B cells; memory cells remember a germ for years.\n\nBEATS TO CHECK:\n\nBeat 1\nNarration: In this city 1000 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1000 people\n\nBeat 2\nNarration: In this city 1007 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1007 people\n\nBeat 3\nNarration: In this city 1014 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1014 people\n\nBeat 4\nNarration: In this city 1021 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1021 people\n\nBeat 5\nNarration: In this city 1028 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1028 people\n\nBeat 6\nNarration: In this city 1035 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1035 people\n\nBeat 7\nNarration: In this city 1042 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1042 people\n\nBeat 8\nNarration: In this city 1049 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1049 people\n\nBeat 9\nNarration: In this city 1056 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1056 people\n\nBeat 10\nNarration: In this city 1063 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1063 people\n\nBeat 11\nNarration: In this city 1070 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1070 people\n\nBeat 12\nNarration: In this city 1077 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1077 people\n\nBeat 13\nNarration: In this city 1084 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1084 people\n\nBeat 14\nNarration: In this city 1091 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1091 people"
+},
+{
+"max_tokens": 1480,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"text\": {\"type\": \"string\"}}, \"required\": [\"beat\", \"text\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You correct the narration of an explainer video. For each beat, rewrite the narration so that the listed specifics are gone or stated generally (\"for a long time\", \"many people\", \"recently\") without inventing anything else. Change only the sentences that carry them; keep every other sentence word for word, in the same language, tone and person, and about the same length. Never mention the notes, the research or the sources as the writer's own material.",
+"user": "Beat 3\nNarration: In this city 1014 people queued for the new vaccine that morning. The line went round the block and nobody left.\nRemove or state generally: [number] 1014 people\n\nBeat 6\nNarration: In this city 1035 people queued for the new vaccine that morning. The line went round the block and nobody left.\nRemove or state generally: [number] 1035 people\n\nBeat 9\nNarration: In this city 1056 people queued for the new vaccine that morning. The line went round the block and nobody left.\nRemove or state generally: [number] 1056 people\n\nBeat 12\nNarration: In this city 1077 people queued for the new vaccine that morning. The line went round the block and nobody left.\nRemove or state generally: [number] 1077 people"
+}
+],
+"narration": [
+"In this city 1000 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1007 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1014 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1021 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1028 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1035 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1042 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1049 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1056 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1063 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1070 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1077 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1084 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1091 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1098 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1105 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1112 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1119 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1126 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1133 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1140 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1147 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1154 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1161 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1168 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1175 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1182 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1189 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1196 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1203 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1210 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1217 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1224 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1231 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1238 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1245 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1252 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1259 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1266 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1273 people queued for the new vaccine that morning. The line went round the block and nobody left."
+],
+"stats": {
+"beats": 40,
+"calls": 2,
+"candidates": 40,
+"checked": 14,
+"common": 10,
+"flag_calls": 1,
+"flagged": 4,
+"kept_unverified": 4,
+"leaks": 0,
+"repaired": 0,
+"rewrite_calls": 1,
+"skipped_on_screen": 0,
+"softened": 0,
+"supported": 0,
+"unchecked": 26,
+"unsupported": 4,
+"unverified": [
+{
+"action": "kept",
+"beat": 3,
+"kind": "number",
+"text": "1014 people"
+},
+{
+"action": "kept",
+"beat": 6,
+"kind": "number",
+"text": "1035 people"
+},
+{
+"action": "kept",
+"beat": 9,
+"kind": "number",
+"text": "1056 people"
+},
+{
+"action": "kept",
+"beat": 12,
+"kind": "number",
+"text": "1077 people"
+}
+]
+}
+},
+"product_claims": {
+"calls": [
+{
+"max_tokens": 1200,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"verdicts\": {\"items\": {\"enum\": [\"notes\", \"common\", \"unsupported\"], \"type\": \"string\"}, \"type\": \"array\"}}, \"required\": [\"beat\", \"verdicts\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You check the narration of an explainer video against its research notes. Each candidate is a number, date, name or quote in a beat's narration that does not appear literally in the notes, the request or the brief. For each candidate, in order, answer:\n- notes: the notes support it (other wording, spelled out, rounded).\n- common: a well-known, reliable fact or a name you are sure of, or a name the request itself asked to invent.\n- unsupported: a specific the notes and the request do not give and that is not certain common knowledge.\nA candidate of kind [claim] stands for a product feature, policy, price, guarantee or result stated as fact in the beat: unsupported unless the notes, request or brief give it. Keep correct well-known facts: answer unsupported only for what you cannot stand behind. When the notes are empty, specifics about the person's own product or business are unsupported.",
+"user": "REQUEST: Our vaccine clinic, book now\n\nRESEARCH NOTES (may be empty):\nVaccines train the immune system. Edward Jenner tested the first vaccine in 1796. Smallpox killed about 300 million people in the 20th century. The World Health Organization declared smallpox eradicated in 1980. Antibodies are made by B cells; memory cells remember a germ for years.\n\nBEATS TO CHECK:\n\nBeat 1\nNarration: Smallpox once killed millions of people, and today it is gone from the world. What erased it was not a cure. It was a vaccine.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 2\nNarration: So how can a small injection of something harmless teach your body to beat a disease it has never met?\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 3\nNarration: Start with your immune system, a network that finds germs, such as viruses and bacteria, and tells them apart from your own healthy tissue.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 4\nNarration: It has two parts. The innate part reacts the same way to broad kinds of threat. The adaptive part learns each specific germ it meets.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 5\nNarration: That learning is the key. But there is a catch: the first time a real germ arrives, learning takes time, and you may get sick meanwhile.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 6\nNarration: A vaccine skips that dangerous first lesson. It shows your body something that resembles the germ, without the disease.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 7\nNarration: That something is often a weakened or killed form of the microbe, its toxins, or just one of its surface proteins.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 8\nNarration: Here is what happens next. Your immune cells spot the unfamiliar look-alike and treat it as a threat.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 9\nNarration: B cells make antibodies, proteins that latch onto the invader. T cells help coordinate the attack and destroy infected cells.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 10\nNarration: Then comes the part that matters most. Some of those cells stay behind as memory B cells and memory T cells.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 11\nNarration: Think of a wanted poster pinned in every police station. If the real criminal shows up, officers know the face at once.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 12\nNarration: So when the real germ arrives, your body answers swiftly. Often the infection is stopped or made far milder.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 13\nNarration: Not every vaccine is built the same way. Classical ones use inactivated virus or a protein piece of it.\nCandidates: 1) [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 14\nNarration: COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.\nCandidates: 1) [entity] SARS; 2) [entity] MERS"
+},
+{
+"max_tokens": 1700,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"text\": {\"type\": \"string\"}}, \"required\": [\"beat\", \"text\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You correct the narration of an explainer video. For each beat, rewrite the narration so that the listed specifics are gone or stated generally (\"for a long time\", \"many people\", \"recently\") without inventing anything else. Change only the sentences that carry them; keep every other sentence word for word, in the same language, tone and person, and about the same length. Never mention the notes, the research or the sources as the writer's own material.",
+"user": "Beat 3\nNarration: Start with your immune system, a network that finds germs, such as viruses and bacteria, and tells them apart from your own healthy tissue.\nRemove or state generally: [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 6\nNarration: A vaccine skips that dangerous first lesson. It shows your body something that resembles the germ, without the disease.\nRemove or state generally: [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 9\nNarration: B cells make antibodies, proteins that latch onto the invader. T cells help coordinate the attack and destroy infected cells.\nRemove or state generally: [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 12\nNarration: So when the real germ arrives, your body answers swiftly. Often the infection is stopped or made far milder.\nRemove or state generally: [claim] any product feature, policy, price, guarantee or result stated as fact in this beat\n\nBeat 14\nNarration: COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.\nRemove or state generally: [entity] MERS"
+}
+],
+"narration": [
+"Smallpox once killed millions of people, and today it is gone from the world. What erased it was not a cure. It was a vaccine.",
+"So how can a small injection of something harmless teach your body to beat a disease it has never met?",
+"Start with your immune system, a network that finds germs, such as viruses and bacteria, and tells them apart from your own healthy tissue.",
+"It has two parts. The innate part reacts the same way to broad kinds of threat. The adaptive part learns each specific germ it meets.",
+"That learning is the key. But there is a catch: the first time a real germ arrives, learning takes time, and you may get sick meanwhile.",
+"It shows your body something that resembles the germ, without the disease.",
+"That something is often a weakened or killed form of the microbe, its toxins, or just one of its surface proteins.",
+"Here is what happens next. Your immune cells spot the unfamiliar look-alike and treat it as a threat.",
+"B cells make antibodies, proteins that latch onto the invader. T cells help coordinate the attack and destroy infected cells.",
+"Then comes the part that matters most. Some of those cells stay behind as memory B cells and memory T cells.",
+"Think of a wanted poster pinned in every police station. If the real criminal shows up, officers know the face at once.",
+"So when the real germ arrives, your body answers swiftly. Often the infection is stopped or made far milder.",
+"Not every vaccine is built the same way. Classical ones use inactivated virus or a protein piece of it.",
+"COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.",
+"The 2023 Nobel Prize in Physiology or Medicine went to Katalin Karikó and Drew Weissman for their work on mRNA vaccines.",
+"Were they rushed? Trials began in March 2020 and still had the standard three phases, though phases ran in parallel to save time.",
+"And the results are real. Vaccines reduce the risk of severe illness, hospitalization and death from COVID-19.",
+"Widespread vaccination is largely why smallpox is gone, and why polio, measles and tetanus are far more restricted.",
+"So a vaccine is a safe rehearsal: it shows your body a look-alike so it remembers the real thing. For your own situation, ask a health professional."
+],
+"stats": {
+"beats": 19,
+"calls": 2,
+"candidates": 20,
+"checked": 14,
+"common": 10,
+"flag_calls": 1,
+"flagged": 5,
+"kept_unverified": 4,
+"leaks": 0,
+"repaired": 1,
+"rewrite_calls": 1,
+"skipped_on_screen": 9,
+"softened": 0,
+"supported": 0,
+"unchecked": 5,
+"unsupported": 5,
+"unverified": [
+{
+"action": "kept",
+"beat": 3,
+"kind": "claim",
+"text": "any product feature, policy, price, guarantee or result stated as fact in this b"
+},
+{
+"action": "kept",
+"beat": 9,
+"kind": "claim",
+"text": "any product feature, policy, price, guarantee or result stated as fact in this b"
+},
+{
+"action": "kept",
+"beat": 12,
+"kind": "claim",
+"text": "any product feature, policy, price, guarantee or result stated as fact in this b"
+},
+{
+"action": "kept",
+"beat": 14,
+"kind": "entity",
+"text": "MERS"
+}
+]
+}
+},
+"script_flag_only": {
+"calls": [
+{
+"max_tokens": 1200,
+"schema": "{\"additionalProperties\": false, \"properties\": {\"beats\": {\"items\": {\"additionalProperties\": false, \"properties\": {\"beat\": {\"type\": \"integer\"}, \"verdicts\": {\"items\": {\"enum\": [\"notes\", \"common\", \"unsupported\"], \"type\": \"string\"}, \"type\": \"array\"}}, \"required\": [\"beat\", \"verdicts\"], \"type\": \"object\"}, \"type\": \"array\"}}, \"required\": [\"beats\"], \"type\": \"object\"}",
+"system": "You check the narration of an explainer video against its research notes. Each candidate is a number, date, name or quote in a beat's narration that does not appear literally in the notes, the request or the brief. For each candidate, in order, answer:\n- notes: the notes support it (other wording, spelled out, rounded).\n- common: a well-known, reliable fact or a name you are sure of, or a name the request itself asked to invent.\n- unsupported: a specific the notes and the request do not give and that is not certain common knowledge.\nA candidate of kind [claim] stands for a product feature, policy, price, guarantee or result stated as fact in the beat: unsupported unless the notes, request or brief give it. Keep correct well-known facts: answer unsupported only for what you cannot stand behind. When the notes are empty, specifics about the person's own product or business are unsupported.",
+"user": "REQUEST: How a lighthouse works\n\nRESEARCH NOTES (may be empty):\nVaccines train the immune system. Edward Jenner tested the first vaccine in 1796. Smallpox killed about 300 million people in the 20th century. The World Health Organization declared smallpox eradicated in 1980. Antibodies are made by B cells; memory cells remember a germ for years.\n\nBEATS TO CHECK:\n\nBeat 15\nNarration: The work was lonely and sometimes dangerous. In 1900, the three keepers of Flannan Isles Lighthouse, off Scotland, vanished under mysterious circumstances.\nCandidates: 1) [entity] Scotland"
+}
+],
+"narration": [
+"A lighthouse lamp is no brighter than a big oil lamp. So how does its glow reach a ship miles out in the dark?",
+"The answer starts with a problem. A flame shines in every direction, and most of that light is wasted on empty sky and sea.",
+"To fix that, you need a lens that gathers the light and pushes it out as one strong beam.",
+"But a lens big enough for a lighthouse, made as ordinary solid glass, would be enormously thick and heavy.",
+"Enter the French physicist Augustin-Jean Fresnel, born in 1788. His idea was to slice the lens into concentric rings.",
+"Each ring keeps the bend of a thick lens, but throws away the bulk of glass in between. The result is thin, light, and powerful.",
+"Fresnel went further. Prisms around the outside use reflection inside the glass to catch light that would have escaped, and add it to the beam.",
+"That is why this design has been called the invention that saved a million ships.",
+"Now the beam needs to be a signal. A steady glow could be mistaken for a house window or a harbour light.",
+"So the lens turns slowly around the lamp, on a clockwork mechanism, sweeping the beam across the sea like a spoke on a wheel.",
+"A sailor sees a flash each time the beam passes. The gap between flashes gives each lighthouse its own pattern, so ships can tell where they are.",
+"Of course, someone had to keep all this running. Those people were the lighthouse keepers.",
+"Keepers were nicknamed wickies, because trimming the lamp wicks was a nightly job. A badly trimmed wick meant smoke, and a dimmer light.",
+"They also wound the clockwork that turned the lens, and polished the glass so the beam stayed clean and strong.",
+"The work was lonely and sometimes dangerous. In 1900, the three keepers of Flannan Isles Lighthouse, off Scotland, vanished under mysterious circumstances.",
+"Today, much of that work is done by machines. An automatic lamp changer holds several bulbs on a rotating mount.",
+"When the active bulb fails, the changer notices and swings the next one into the exact focal point of the lens.",
+"So a small lamp, a ringed lens and a slow turn become a beam that can be seen from far out at sea."
+],
+"stats": {
+"beats": 18,
+"calls": 1,
+"candidates": 1,
+"checked": 1,
+"common": 0,
+"flag_calls": 1,
+"flagged": 1,
+"kept_unverified": 1,
+"leaks": 0,
+"repaired": 0,
+"rewrite_calls": 0,
+"skipped_on_screen": 5,
+"softened": 0,
+"supported": 0,
+"unchecked": 0,
+"unsupported": 1,
+"unverified": [
+{
+"action": "kept",
+"beat": 15,
+"kind": "entity",
+"text": "Scotland"
+}
+]
+}
+},
+"v2_en_3min": {
+"calls": [
+{
+"max_tokens": 4500,
+"schema": null,
+"system": "You check the narration of a short explainer video against its research notes. Each candidate below is a number, date, name or quote that appears in a beat's narration but NOT literally in the notes, the request or the brief. Decide for each candidate:\n- \"notes\": the notes support it (other wording, spelled out, rounded).\n- \"common\": a well-known, reliable fact or a widely known name you are sure of (Newton, the 1969 Moon landing, water boils at 100 C), or a name of a character or place that the request itself asked to invent (a story, a fable).\n- \"unsupported\": (for a candidate of kind [claim], a product feature, policy, price, guarantee or result that is stated as fact and that the notes, request and brief do not give) a specific number, date, name, quantity, feature, price, policy, study, statistic or quote that the notes and the request do not give and that is not certain common knowledge (including product features, results attributed to a study or institution, and details of the person's own business).\nBias: keep correct well-known facts (\"common\"); mark \"unsupported\" only what you cannot stand behind. When the notes are empty, specifics about the person's product or business are unsupported.\nFor each beat that has at least one unsupported candidate, return \"text\": that beat's narration with ONLY the sentences that carry an unsupported candidate changed: remove the specific or state it generally (\"for a long time\", \"many people\", \"recently\") without inventing anything else. Keep every other sentence word for word, the same language, tone and person, and about the same length. Also remove any reference to \"the notes\", \"our notes\", \"the research\" or \"the sources\" as the writer's own material (not as real-world things).\nReturn ONLY JSON: {\"beats\":[{\"beat\":<number>,\"verdicts\":[\"notes|common|unsupported\", ...one per candidate in order],\"text\":\"<only when some verdict is unsupported>\"}]}",
+"user": "REQUEST: How vaccines teach your body to fight a disease\n\nRESEARCH NOTES (may be empty):\nVaccines train the immune system. Edward Jenner tested the first vaccine in 1796. Smallpox killed about 300 million people in the 20th century. The World Health Organization declared smallpox eradicated in 1980. Antibodies are made by B cells; memory cells remember a germ for years.\n\nBEATS TO CHECK:\n\nBeat 14\nNarration: COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.\nCandidates: 1) [entity] SARS; 2) [entity] MERS\n\nReturn the JSON now."
+}
+],
+"narration": [
+"Smallpox once killed millions of people, and today it is gone from the world. What erased it was not a cure. It was a vaccine.",
+"So how can a small injection of something harmless teach your body to beat a disease it has never met?",
+"Start with your immune system, a network that finds germs, such as viruses and bacteria, and tells them apart from your own healthy tissue.",
+"It has two parts. The innate part reacts the same way to broad kinds of threat. The adaptive part learns each specific germ it meets.",
+"That learning is the key. But there is a catch: the first time a real germ arrives, learning takes time, and you may get sick meanwhile.",
+"A vaccine skips that dangerous first lesson. It shows your body something that resembles the germ, without the disease.",
+"That something is often a weakened or killed form of the microbe, its toxins, or just one of its surface proteins.",
+"Here is what happens next. Your immune cells spot the unfamiliar look-alike and treat it as a threat.",
+"B cells make antibodies, proteins that latch onto the invader. T cells help coordinate the attack and destroy infected cells.",
+"Then comes the part that matters most. Some of those cells stay behind as memory B cells and memory T cells.",
+"Think of a wanted poster pinned in every police station. If the real criminal shows up, officers know the face at once.",
+"So when the real germ arrives, your body answers swiftly. Often the infection is stopped or made far milder.",
+"Not every vaccine is built the same way. Classical ones use inactivated virus or a protein piece of it.",
+"COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.",
+"The 2023 Nobel Prize in Physiology or Medicine went to Katalin Karikó and Drew Weissman for their work on mRNA vaccines.",
+"Were they rushed? Trials began in March 2020 and still had the standard three phases, though phases ran in parallel to save time.",
+"And the results are real. Vaccines reduce the risk of severe illness, hospitalization and death from COVID-19.",
+"Widespread vaccination is largely why smallpox is gone, and why polio, measles and tetanus are far more restricted.",
+"So a vaccine is a safe rehearsal: it shows your body a look-alike so it remembers the real thing. For your own situation, ask a health professional."
+],
+"stats": {
+"beats": 19,
+"calls": 1,
+"candidates": 2,
+"checked": 1,
+"common": 1,
+"flagged": 1,
+"kept_unverified": 1,
+"leaks": 0,
+"repaired": 0,
+"skipped_on_screen": 9,
+"softened": 0,
+"supported": 0,
+"unchecked": 0,
+"unsupported": 1,
+"unverified": [
+{
+"action": "kept",
+"beat": 14,
+"kind": "entity",
+"text": "MERS"
+}
+]
+}
+},
+"v2_long_40": {
+"calls": [
+{
+"max_tokens": 4500,
+"schema": null,
+"system": "You check the narration of a short explainer video against its research notes. Each candidate below is a number, date, name or quote that appears in a beat's narration but NOT literally in the notes, the request or the brief. Decide for each candidate:\n- \"notes\": the notes support it (other wording, spelled out, rounded).\n- \"common\": a well-known, reliable fact or a widely known name you are sure of (Newton, the 1969 Moon landing, water boils at 100 C), or a name of a character or place that the request itself asked to invent (a story, a fable).\n- \"unsupported\": (for a candidate of kind [claim], a product feature, policy, price, guarantee or result that is stated as fact and that the notes, request and brief do not give) a specific number, date, name, quantity, feature, price, policy, study, statistic or quote that the notes and the request do not give and that is not certain common knowledge (including product features, results attributed to a study or institution, and details of the person's own business).\nBias: keep correct well-known facts (\"common\"); mark \"unsupported\" only what you cannot stand behind. When the notes are empty, specifics about the person's product or business are unsupported.\nFor each beat that has at least one unsupported candidate, return \"text\": that beat's narration with ONLY the sentences that carry an unsupported candidate changed: remove the specific or state it generally (\"for a long time\", \"many people\", \"recently\") without inventing anything else. Keep every other sentence word for word, the same language, tone and person, and about the same length. Also remove any reference to \"the notes\", \"our notes\", \"the research\" or \"the sources\" as the writer's own material (not as real-world things).\nReturn ONLY JSON: {\"beats\":[{\"beat\":<number>,\"verdicts\":[\"notes|common|unsupported\", ...one per candidate in order],\"text\":\"<only when some verdict is unsupported>\"}]}",
+"user": "REQUEST: How vaccines work\n\nRESEARCH NOTES (may be empty):\nVaccines train the immune system. Edward Jenner tested the first vaccine in 1796. Smallpox killed about 300 million people in the 20th century. The World Health Organization declared smallpox eradicated in 1980. Antibodies are made by B cells; memory cells remember a germ for years.\n\nBEATS TO CHECK:\n\nBeat 1\nNarration: In this city 1000 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1000 people\n\nBeat 2\nNarration: In this city 1007 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1007 people\n\nBeat 3\nNarration: In this city 1014 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1014 people\n\nBeat 4\nNarration: In this city 1021 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1021 people\n\nBeat 5\nNarration: In this city 1028 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1028 people\n\nBeat 6\nNarration: In this city 1035 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1035 people\n\nBeat 7\nNarration: In this city 1042 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1042 people\n\nBeat 8\nNarration: In this city 1049 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1049 people\n\nBeat 9\nNarration: In this city 1056 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1056 people\n\nBeat 10\nNarration: In this city 1063 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1063 people\n\nBeat 11\nNarration: In this city 1070 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1070 people\n\nBeat 12\nNarration: In this city 1077 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1077 people\n\nBeat 13\nNarration: In this city 1084 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1084 people\n\nBeat 14\nNarration: In this city 1091 people queued for the new vaccine that morning. The line went round the block and nobody left.\nCandidates: 1) [number] 1091 people\n\nReturn the JSON now."
+}
+],
+"narration": [
+"In this city 1000 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1007 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1014 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1021 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1028 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1035 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1042 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1049 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1056 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1063 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1070 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1077 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1084 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1091 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1098 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1105 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1112 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1119 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1126 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1133 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1140 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1147 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1154 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1161 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1168 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1175 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1182 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1189 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1196 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1203 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1210 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1217 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1224 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1231 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1238 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1245 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1252 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1259 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1266 people queued for the new vaccine that morning. The line went round the block and nobody left.",
+"In this city 1273 people queued for the new vaccine that morning. The line went round the block and nobody left."
+],
+"stats": {
+"beats": 40,
+"calls": 1,
+"candidates": 40,
+"checked": 14,
+"common": 10,
+"flagged": 4,
+"kept_unverified": 4,
+"leaks": 0,
+"repaired": 0,
+"skipped_on_screen": 0,
+"softened": 0,
+"supported": 0,
+"unchecked": 26,
+"unsupported": 4,
+"unverified": [
+{
+"action": "kept",
+"beat": 3,
+"kind": "number",
+"text": "1014 people"
+},
+{
+"action": "kept",
+"beat": 6,
+"kind": "number",
+"text": "1035 people"
+},
+{
+"action": "kept",
+"beat": 9,
+"kind": "number",
+"text": "1056 people"
+},
+{
+"action": "kept",
+"beat": 12,
+"kind": "number",
+"text": "1077 people"
+}
+]
+}
+}
+}
+}
