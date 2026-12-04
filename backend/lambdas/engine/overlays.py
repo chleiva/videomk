@@ -356,6 +356,17 @@ def paint_over(cv: Canvas, ov: Dict[str, Any], lt: float, dur: float, th: Theme,
             _draw_chapter(cv, lay, th, lt, dur, calm, float(ch.get("s") or 2.6))
 
 
+def draw_shot_label(cv: Canvas, lab: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: Any, props: Optional[Dict[str, Any]] = None) -> None:
+    """R492 (3): the label of ONE shot of a gallery (`props["labels"][k]` = {"a": name, "b": notice?}), drawn as the lower third of a picture for the time that shot is on screen (`lt` and `dur` are the shot's own)."""
+    a = str(lab.get("a") or "")
+    if not a:
+        return
+    mb, mr = _measurers(cv)
+    lay = layout_lower_third(mb, mr, ctx.frame, ctx.captions, a, str(lab.get("b") or ""), "strap", avoid=locator_rect(ctx.frame, tuple(ctx.box), props))
+    if lay:
+        _draw_lower_third(cv, lay, th, lt, dur, False, 0.35)
+
+
 def _draw_kicker(cv: Canvas, lay: Dict[str, Any], th: Theme, lt: float, calm: bool) -> None:
     a, rise = _enter(lt, 0.15, calm)
     if a <= 0.0:

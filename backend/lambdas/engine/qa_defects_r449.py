@@ -288,14 +288,17 @@ def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[st
     nearest to the middle of the stretch goes first. Scenes are changed in place. -> {"converted": [scene ids], "before": s, "after": s}."""
     before = max([r[0] for r in _runs(scenes)] or [0.0])
     done: List[str] = []
+    spare_refused: List[Dict[str, Any]] = []
     try:   # R464 (D5): first the spare pictures (a file no scene shows): the opening by 4 s, no stretch over 8 s, where a spare exists; then, as before, a stretch over 10 s with a title scene
         from . import qa_defects_r464
-        done += qa_defects_r464.repair_pacing(scenes, plan)["converted"]
+        got = qa_defects_r464.repair_pacing(scenes, plan)
+        done += got["converted"]
+        spare_refused = list(got.get("refused") or [])   # R492: the spares that were not shown, and why
     except Exception:   # noqa: BLE001 - never loses the timeline
         import logging
         logging.exception("spare pacing repair failed")
     if not REUSE:   # R487 (2): no repair path shows a picture twice. The lunar module photograph of the R464 video was sharp in scenes 5 and 7: the reuse below is off; a stretch without a spare stays a text scene
-        return {"converted": done, "before": round(before, 1), "after": round(max([r[0] for r in _runs(scenes)] or [0.0]), 1)}
+        return {"converted": done, "before": round(before, 1), "after": round(max([r[0] for r in _runs(scenes)] or [0.0]), 1), **({"spare_refused": spare_refused} if spare_refused else {})}
     beats = {str(b.get("id") or "s%d" % (i + 1)): b for i, b in enumerate(plan.get("beats") or [])}
     names = _titles_of_assets(plan)
     topic = (str(plan.get("title") or "") + ". " + str(plan.get("description") or ""))[:400]

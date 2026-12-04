@@ -240,6 +240,11 @@ def apply(stype: str, props: Dict[str, Any], words: Sequence[Word], scene_dur: f
         elif stype == "presenter" and props.get("board"):   # R215: a board item finishes on the word that names it; the pen starts before that, so only a very late first word is brought forward
             if cues and cues[0] > BOARD_FIRST_S:
                 cues = [BOARD_FIRST_S] + [max(c, BOARD_FIRST_S + MIN_GAP_S) for c in cues[1:]]
+        elif stype == "map" and props.get("v2") is True and words and any(i is not None for i in idx):
+            # R492 (5, docs/QA_DEFECTS6_R492.md): a v2 map is never a bare screen (the map, its title and the camera are there from the first frame), so its stops keep the words that name them. The fixed
+            # pace of `lead_in` showed every stop of the R490 maps up to 2.1 s before it was said (sync.ok false). Only a FIRST stop the narration never names ("Guangzhou") still comes by FIRST_REVEAL_S.
+            if idx[0] is None and cues[0] > FIRST_REVEAL_S:
+                cues = [FIRST_REVEAL_S] + list(cues[1:])
         elif cues and cues[0] > FIRST_REVEAL_S:   # a scene must never sit empty: if the narrator names the first part late in a long beat, it still appears at the start, and the rest follows at a steady pace
             cues = lead_in(cues)
         props["cues"] = cues

@@ -246,7 +246,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             if isinstance(sp, dict) and sp.get("jpeg"):   # (R487: a gallery shot may bring one too; the gallery keeps the first)
                 skey = f"{pfx}assets/img_{beat['id']}x_{hashlib.sha1(sp['jpeg']).hexdigest()[:8]}.jpg"
                 awsio.put_bytes(skey, sp["jpeg"], "image/jpeg")
-                out["spare"] = {"asset": skey, "credit": sp.get("credit", ""), "ledger": sp.get("entry"), "chosen": sp.get("chosen"), **({"sig": sp["sig"]} if sp.get("sig") else {}), **({"caption": sp["caption"]} if sp.get("caption") else {}), **({"genuine": True} if sp.get("genuine") else {})}
+                out["spare"] = {"asset": skey, "credit": sp.get("credit", ""), "ledger": sp.get("entry"), "chosen": sp.get("chosen"), **({"sig": sp["sig"]} if sp.get("sig") else {}), **({"caption": sp["caption"]} if sp.get("caption") else {}), **({"genuine": True} if sp.get("genuine") else {}),
+                                "query": query}   # R492 (1): the question it was found for
         if result.get("caption") and ai_knobs.on("sourcing_v2_on"):   # R451 (N5): the file's own caption (the lower third never says "liftoff" over a photograph whose caption says rollout)
             out["caption"] = str(result["caption"])[:240]
     else:
@@ -294,10 +295,17 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
     out: Dict[str, Any] = {"query": "|".join(queries), "pick": None, "gallery": shots}
     if v2:   # R487 (3): the spare picture of the gallery: the first one a shot's search brought that is no scan of a picture the gallery shows
         from .. import qa_defects_r464 as q64
-        for r in results:
+        for i, r in enumerate(results):
             sp = r.get("spare")
             if isinstance(sp, dict) and sp.get("asset") and not any(g.get("sig") and sp.get("sig") and q64.same_sig(g["sig"], sp["sig"]) for g in shots) and all(g.get("chosen") != sp.get("chosen") for g in shots):
-                out["spare"] = sp
+                try:   # R492 (2): nor a second photograph of a thing the gallery shows (the spare of the R490 gallery was another Colosseum); the next shot's spare is looked at
+                    from .. import qa_defects_r492 as q92
+                    if q92.spare_repeats(sp, shots, plan):
+                        media_trace.note("spare", search=False, repeat=1)
+                        continue
+                except Exception:   # noqa: BLE001 - a check never loses the spare
+                    pass
+                out["spare"] = {**sp, "query": queries[i]}   # R492 (1): the question it was found for (the floor of engine/qa_defects_r492.spare_unfit reads it)
                 break
     if not shots:
         out["no_photo"] = True

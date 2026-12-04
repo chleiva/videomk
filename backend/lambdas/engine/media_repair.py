@@ -196,6 +196,12 @@ def repair_one(i: int, beats: List[Dict[str, Any]], infos: List[Dict[str, Any]],
     if v2 and narration:   # R487 (4): a whole clause, never a sentence cut with an ellipsis
         from . import qa_defects_r487
         text = qa_defects_r487.card_line(narration) or text
+        if inf.get("short"):   # R492 (3): a gallery none of whose pictures could be labelled: the names the voice lists are the words of the scene, the whole sentence (never cut at the first comma of the list)
+            try:
+                from . import qa_defects_r492
+                text = qa_defects_r492.names_line(narration) or text
+            except Exception:   # noqa: BLE001 - the card line stays
+                pass
     beats[i] = {**b, "scene": {"type": "title", "props": {"title": text, "subtitle": "", "backdrop": {"kind": "auto"}}}}
     infos[i] = {**inf, "asset": None, "clip_asset": None, "gallery": None, "element": None, "element_failed": False}
     return {"a": "backdrop"}

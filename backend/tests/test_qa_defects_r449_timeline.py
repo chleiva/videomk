@@ -56,14 +56,21 @@ def test_d_a_stretch_without_a_picture_is_no_longer_repaired_with_a_picture_anot
     assert len(sharp) == len(set(sharp))
 
 
+def _nothing_lost(plan):
+    """R492: the live gallery showed two of the four pictures its narration names, without a label; such a gallery is now cut to the shots their own record can label (tests/test_qa_defects_r492.py). The tests
+    below are about the reuse switch and the notice of a gallery, so here the beat asks for the two pictures it has."""
+    b = next(b for b in plan["beats"] if b["id"] == GALLERY)
+    b["scene"]["props"]["image_queries"] = [g["query"] for g in b["media"]["gallery"]]
+
+
 def test_d_the_reuse_of_r449_is_still_there_behind_its_switch(monkeypatch):
     monkeypatch.setattr(q9, "REUSE", True)
-    tl = build_tl()
+    tl = build_tl(edit=_nothing_lost)
     pz = tl["media_pacing"]
     assert pz["before_s"] == 14.7 and sorted(pz["repaired"]) == sorted([KENNEDY, LANDING]) and sorted(pz["no_repeat"]) == sorted([KENNEDY, LANDING])   # and the last net of R487 turns the repeats back into text scenes
     assert all("reused" not in s["props"] for s in tl["scenes"])
     monkeypatch.setattr("engine.qa_defects_r487.no_repeat", lambda scenes, plan, **k: {"retyped": []})
-    tl = build_tl()
+    tl = build_tl(edit=_nothing_lost)
     pz = tl["media_pacing"]
     assert pz["over"] is False and pz["longest_s"] <= 10.0 and pz["before_s"] == 14.7 and sorted(pz["repaired"]) == sorted([KENNEDY, LANDING])
     by = {s["id"]: s for s in tl["scenes"]}
@@ -91,6 +98,7 @@ def test_d_without_a_title_scene_in_the_gap_nothing_is_invented_and_with_the_kno
 
 # ----------------------------------------------------------------------------- E2: the notice on a gallery that used a second choice
 def _illustrative_first_shot(plan):
+    _nothing_lost(plan)
     next(b for b in plan["beats"] if b["id"] == GALLERY)["media"]["gallery"][0]["pic_kind"] = "illustrative"
 
 

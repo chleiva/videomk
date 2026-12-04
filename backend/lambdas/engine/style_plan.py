@@ -171,7 +171,7 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
             if ch:
                 pending = None
             stats["title"] += 1
-        elif typ == "gallery" and v2 and "illustrative" in (props.get("pic_kinds") or []) and dur >= 2.0 and not own:   # R449 (E2): a gallery that shows a second choice says so, as a lower third of the notice alone
+        elif typ == "gallery" and v2 and "illustrative" in (props.get("pic_kinds") or []) and dur >= 2.0 and not own and not props.get("labels"):   # (R492: a gallery whose shots carry their own labels says it there)   # R449 (E2): a gallery that shows a second choice says so, as a lower third of the notice alone
             from . import qa_defects_r451 as q51
             ov["lt"] = {"v": pre["lower_third"], "a": q51.notice(lang, i18n), "t0": 0.7}
             stats["lt"] += 1

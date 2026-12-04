@@ -110,7 +110,7 @@ def _palette_of(plan: Dict[str, Any]) -> Optional[str]:
         return None
 
 
-def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool, loops: Optional[Sequence[Any]] = None, spread: bool = False) -> Dict[str, Any]:
+def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool, loops: Optional[Sequence[Any]] = None, spread: bool = False, fits: Any = None) -> Dict[str, Any]:
     """Write `props.backdrop` on every scene that needs one; -> {"assigned": n, "tiers": {kind: n}}. Scenes are changed in place (their props dict is replaced, never mutated in place).
     With `spread` (the knob `sourcing_v2_on`, passed by engine/timeline.py) the REUSE POLICY of R430 applies (docs/SILKROAD_FINDINGS_R430.md): a picture backs at most MAX_USES scenes (1 when the video has 2 pictures, none with 1), never two scenes in a row, never a scene next to the one that shows it sharp, and never when it is a diagram, a map or an illustration; when no spare picture is left the shipped
     loop or the procedural background (in the palette of the video's own background) is used. Without it: the nearest picture, as before."""
@@ -148,6 +148,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], *, all_text: bool
         for gap in (PREF_GAP, SHARP_GAP):   # R440: a picture that was on screen sharp at least PREF_GAP scenes away is preferred; SHARP_GAP is the least
             ok = {j: a for j, a in pool.items() if uses.get(_ident(a), 0) < cap and all(abs(i - k) > 1 for k in at.get(_ident(a), []))
                   and all(abs(i - k) >= gap and (k > i or i - k >= AFTER_SHARP) for k in sharp.get(_ident(a), [j]))}
+            if fits is not None:   # R492 (1): a picture whose record shares nothing with the scene's words (the Colosseum behind "6400 km of desert and mountain") is no backdrop for it either: the next tier
+                ok = {j: a for j, a in ok.items() if fits(i, a)}
             got = _nearest(i, ok, chapters)
             if got is not None:
                 return got

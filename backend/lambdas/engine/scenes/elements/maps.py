@@ -225,6 +225,8 @@ def _spec_key(props: Dict[str, Any], note: str = "") -> str:
     spec["resolved"] = {k: v for k, v in (props.get("resolved") or {}).items() if k in keys}
     if props.get("v2") is True:
         spec["v2"] = 1
+        if props.get("sea"):   # R492 (4): the legs of a sea route that are drawn by sea (engine/qa_defects_r492.map_fix writes them at timeline time; absent: the key is what it was)
+            spec["sea"] = props["sea"]
     if note:   # R447: the footnote in the video's language is part of what the drawing depends on (only with the knob on: every other key is what it was)
         spec["note"] = note
     return json.dumps(spec, sort_keys=True, ensure_ascii=False)
@@ -343,7 +345,12 @@ def _prepare(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
             try:
                 e = R.resolve_offline(name, role)
             except R.Ambiguous:
-                raise
+                if not v2_run or role == "shape":
+                    raise
+                try:
+                    e = R.resolve_marine(name, role)       # R492 (4): "Red Sea" is also a state of Sudan and a governorate of Egypt, so the offline resolver calls it ambiguous; on a map a sea of the gazetteer is the sea (the R490 sea map lost its last stop)
+                except R.NotFound:
+                    raise R.Ambiguous(f"{name!r} could be several places; add the country or state") from None
             except R.NotFound:
                 if role == "shape":
                     raise

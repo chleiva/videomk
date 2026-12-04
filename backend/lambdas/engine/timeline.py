@@ -155,10 +155,22 @@ def build_timeline(
     `media_missing`: asset keys the caller found absent from storage (R424: only read when the knob `media_invariant_on` is on)."""
     orig_plan, media_rec = plan, None
     dedupe_rec = None
+    meaning_rec: Dict[str, Any] = {}   # R492: what the meaning checks did (a repeat of one thing, a gallery cut to its labelled shots, a spare that was not shown); written only when something happened
+    maps_rec: List[Dict[str, Any]] = []   # R492 (4): what was done to a route map (a stop put back or dropped, legs drawn by sea, a caption corrected)
     if ai_knobs.on("sourcing_v2_on") and plan.get("kind") != "recording":   # R451 (N1, docs/QA_DEFECTS3_R451.md): one sharp use per picture FILE in the video (the crew portrait was the opening picture and all three shots of the gallery); a beat that loses its copy is then a picture that was not found, like any other
         from . import qa_defects_r451
 
         beat_info, dedupe_rec = qa_defects_r451.dedupe_infos(plan, beat_info)
+        try:   # R492 (2, 3; docs/QA_DEFECTS6_R492.md): one sharp use per THING too (the Colosseum twice, as two different files), and a gallery that lost shots its narration names is never an unlabelled pair
+            from . import qa_defects_r492 as q92
+
+            beat_info, things_rec = q92.dedupe_things(plan, beat_info)
+            beat_info, short_rec = q92.short_galleries(plan, beat_info, qa_defects_r451.notice(str(plan.get("language") or "en")[:2].lower(), ai_knobs.on("scene_i18n_on")))
+            meaning_rec = {**({"repeats": things_rec["at"]} if things_rec.get("dropped") else {}), **short_rec}
+        except Exception:   # noqa: BLE001 - a check never loses the timeline
+            import logging
+
+            logging.exception("R492 media checks failed")
     invariant = ai_knobs.on("media_invariant_on")   # R424 (docs/MEDIA_INVARIANT_R424.md): a picture scene never becomes a bare text card; with the knob off none of this runs and the timeline is what it always was
     if invariant:
         from . import media_contract
@@ -201,6 +213,17 @@ def build_timeline(
                 stype, props = el.fallback(props) if el.fallback else ("title", {"title": str(props.get("title") or props.get("heading") or props.get("label") or beat.get("narration", ""))[:60], "subtitle": ""})
             elif isinstance(info.get("element"), dict):
                 props = {**props, **info["element"]}
+                if stype == "map" and props.get("v2") is True and ai_knobs.on("maps_v2_on"):   # R492 (4): a sea route is drawn by sea, a dropped stop the gazetteer knows comes back, the caption names only what is drawn
+                    try:
+                        from . import qa_defects_r492 as q92
+
+                        props, map_note = q92.map_fix(props, beat, orig_plan)
+                        if map_note:
+                            maps_rec.append({"id": str(beat.get("id") or f"s{i + 1}"), **map_note})
+                    except Exception:   # noqa: BLE001 - never loses the map
+                        import logging
+
+                        logging.exception("R492 map fix failed")
         if stype == "gallery":
             shots = [g for g in (info.get("gallery") or []) if g.get("asset")]
             if len(shots) >= 2:
@@ -208,10 +231,14 @@ def build_timeline(
                 if not all(queries):
                     queries = list(props.get("image_queries") or [])[: len(shots)]
                 props = {"assets": [g["asset"] for g in shots], "credits": [g.get("credit") or "" for g in shots], "alt": props.get("alt", ""), "image_queries": queries, **({"word": props["word"]} if props.get("word") else {}), **({"user": True} if props.get("photos") else {}),
-                         **({"pic_kinds": [g.get("pic_kind") or "" for g in shots]} if ai_knobs.on("sourcing_v2_on") and any(g.get("pic_kind") for g in shots) else {})}   # R449: which shots only illustrate (the notice, never a backdrop)
+                         **({"pic_kinds": [g.get("pic_kind") or "" for g in shots]} if ai_knobs.on("sourcing_v2_on") and any(g.get("pic_kind") for g in shots) else {}),   # R449: which shots only illustrate (the notice, never a backdrop)
+                         **({"labels": [{"a": str(g.get("label") or ""), **({"b": str(g["note"])} if g.get("note") else {})} for g in shots]} if info.get("short") and all(g.get("label") for g in shots) else {})}   # R492 (3): a gallery that lost shots names what each shot it still has shows
             elif len(shots) == 1:  # only one photograph could be found: a plain image scene (the image branch below attaches the asset and credit)
                 info = {**info, "asset": shots[0]["asset"], "credit": shots[0].get("credit") or None, **({"pic_kind": shots[0]["pic_kind"]} if ai_knobs.on("sourcing_v2_on") and shots[0].get("pic_kind") else {})}
                 stype, props = "image", {"alt": props.get("alt", ""), "ken_burns": "in", **({"photo": shots[0]["photo"]} if shots[0].get("photo") else {})}
+                if info.get("short") and shots[0].get("label"):   # R492 (3): the one shot that is left of a gallery that lost the others is named by its own label (and checked against its own record like any picture), not by the gallery's
+                    props["alt"] = str(shots[0]["label"])
+                    info = {**info, **({"pic_meta": str((shots[0].get("ledger") or {}).get("title"))[:120]} if (shots[0].get("ledger") or {}).get("title") else {})}
             else:
                 stype, props = "title", {"title": props.get("alt") or (props.get("image_queries") or [""])[0], "subtitle": ""}
         if stype == "clip":
@@ -253,6 +280,13 @@ def build_timeline(
         else:
             words = [list(w) for w in estimate_words(beat["narration"], speech, lead=lead)]
         found = sync_mod.apply(stype, props, words, dur)   # anchor reveals to the words that name them (props.cues / props.cuts)
+        if stype == "gallery" and info.get("short") and props.get("labels"):   # R492 (3): each shot that is left starts at the place the narration gives it in the planned list
+            try:
+                from . import qa_defects_r492 as q92
+
+                q92.recut(props, info["short"], words, dur)
+            except Exception:   # noqa: BLE001 - the cuts sync wrote stay
+                pass
         if found:
             sync_items += found["items"]
             sync_anchored += found["anchored"]
@@ -309,7 +343,15 @@ def build_timeline(
     if invariant or ai_knobs.on("text_backdrops_on"):   # R424 S3: a real backdrop under the scenes that fell back (always, with the invariant) and under every title-like scene (knob `text_backdrops_on`); chosen here, drawn by engine/backdrop.py
         from . import backdrop_plan
 
-        media_backdrops = backdrop_plan.assign(scenes, orig_plan, all_text=ai_knobs.on("text_backdrops_on"), loops=_dark_loops() if ai_knobs.on("text_backdrops_on") or invariant else None, spread=ai_knobs.on("sourcing_v2_on"))   # R430: with the R427 knob a picture is not reused as a backdrop again and again
+        bd_fits = None
+        if ai_knobs.on("sourcing_v2_on") and orig_plan.get("kind") != "recording":   # R492 (1): the floor of a spare holds for a blurred backdrop too
+            try:
+                from . import qa_defects_r492 as q92
+
+                bd_fits = q92.backdrop_fits(scenes, orig_plan)
+            except Exception:   # noqa: BLE001 - the backdrops of before
+                bd_fits = None
+        media_backdrops = backdrop_plan.assign(scenes, orig_plan, all_text=ai_knobs.on("text_backdrops_on"), loops=_dark_loops() if ai_knobs.on("text_backdrops_on") or invariant else None, spread=ai_knobs.on("sourcing_v2_on"), **({"fits": bd_fits} if bd_fits else {}))   # R430: with the R427 knob a picture is not reused as a backdrop again and again
     pacing_rec = None
     if ai_knobs.on("sourcing_v2_on") and orig_plan.get("kind") != "recording":
         from . import qa_defects_r440
@@ -319,6 +361,8 @@ def build_timeline(
             pacing_rec = {**pacing_rec, "repaired": repair_rec["converted"], "before_s": repair_rec["before"]}
         if repair_rec and repair_rec.get("no_repeat"):
             pacing_rec = {**pacing_rec, "no_repeat": repair_rec["no_repeat"]}
+        if repair_rec and repair_rec.get("spare_refused"):   # R492 (1, 2): the spares that were not shown (no shared meaning, another region or period, a second picture of one thing)
+            meaning_rec = {**meaning_rec, "spares_refused": repair_rec["spare_refused"][:8]}
     style_rec = None
     if plan.get("visual_style") in ("editorial", "documentary", "social"):   # R426 (docs/STYLE_ROW_R426.md): the overlay vocabulary of the video's visual style (lower thirds, chapter headers, kickers, glass panels, title layouts), chosen here from what the planner wrote; the plan carries the style only where the knob `visual_style_on` was on when it was made
         from . import style_plan
@@ -403,6 +447,8 @@ def build_timeline(
         **({"media_backdrops": media_backdrops} if media_backdrops is not None else {}),
         **({"media_pacing": pacing_rec} if pacing_rec else {}),   # R440 (D6): the longest stretch without a picture (only with the knob sourcing_v2_on)
         **({"media_dedupe": dedupe_rec} if dedupe_rec and dedupe_rec.get("dropped") else {}),   # R451 (N1): the repeated uses of a picture file that were removed (written only when there were some)
+        **({"media_meaning": meaning_rec} if meaning_rec else {}),   # R492: written only when a check did something
+        **({"maps_route": maps_rec} if maps_rec else {}),   # R492 (4): written only when a route map was changed
         **({"scene_i18n": scene_i18n.lang_code(plan.get("language"))} if i18n_rec is not None else {}),   # R447 (docs/SCENE_I18N_R447.md): the video's language for the words scenes draw themselves; written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **(_stage_background(orig_plan) if orig_plan.get("stage_background") else {}),   # R485: where a creator's own background picture is stored (written only for one)
         **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)

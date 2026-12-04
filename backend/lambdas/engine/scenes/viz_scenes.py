@@ -604,7 +604,10 @@ def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Op
             own = bool(props.get("photo") or props.get("user") or props.get("user_clip"))
             base_y = tcn.choose_y(view, fr, tuple(float(v) for v in ctx.box), cx, base_y, res.width, res.height, tcn.avoid_rects(cv, fr, ctx.captions, props), own)
             top = base_y - res.height / 2.0
-        tcn.treat_canvas(cv, tcn.line_rects(cv, res.lines, "bold", size, cx, [top + (k + 0.5) * res.line_h for k in range(len(res.lines))]), size, True, a)
+        rects = tcn.line_rects(cv, res.lines, "bold", size, cx, [top + (k + 0.5) * res.line_h for k in range(len(res.lines))])
+        if low and fr is not None:   # R492 (6): a number in the lower band gets a band across the whole picture, not a patch around its glyphs (the soft dark blob behind "km" against a bright sky read as a fault)
+            rects = [(-size, r[1], fr.W + size, r[3]) for r in rects]
+        tcn.treat_canvas(cv, rects, size, True, a)
     for k, line in enumerate(res.lines):
         y = top + (k + 0.5) * res.line_h
         cv.text(cx + 4, y + 7, line, "bold", size, (0, 0, 0, int(140 * a)), anchor="mm", dy=d)
@@ -688,6 +691,10 @@ def draw_gallery(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: T
     if shown.strip():
         a = ease_out_cubic(progress(t - bounds[cur_k], 0.15, 0.5))
         _credit_line(cv, cv.W - 40, _credit_y(fr), shown, 22 if fr.landscape else 26, with_alpha((255, 255, 255), 0.7 * a), "ra", min(720.0, cv.W - 80.0), ctx)
+    labels = props.get("labels")   # R492 (3): a gallery that lost shots names each shot it still has (written by the timeline only then; absent: nothing is drawn)
+    if isinstance(labels, list) and cur_k < len(labels) and isinstance(labels[cur_k], dict):
+        from .. import overlays
+        overlays.draw_shot_label(cv, labels[cur_k], t - bounds[cur_k], bounds[cur_k + 1] - bounds[cur_k], th, ctx, props)
     _draw_word(cv, props, lt, dur, ctx)
 
 

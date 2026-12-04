@@ -354,8 +354,17 @@ def _build(key: str, W: int, H: int, box: Rect, k: float, aspect: str) -> Model2
             fit.append(MD._thin(r))
     pin_ll = [np.array([e["lon"], e["lat"]]) for _, _, _, e, _ in pins_e]
     route_ll: List[np.ndarray] = []
-    for a, b in zip(route_e, route_e[1:]):
-        gc = P.great_circle(pin_ll[a][0], pin_ll[a][1], pin_ll[b][0], pin_ll[b][1], 4.0)
+    sea = spec.get("sea") if isinstance(spec.get("sea"), list) and len(spec.get("sea")) == max(0, len(route_e) - 1) and len(route_e) == len(spec.get("stops", [])) else []   # R492 (4): per leg a way by sea, "arc", or None
+    bowed: set = set()
+    for kk, (a, b) in enumerate(zip(route_e, route_e[1:])):
+        leg = sea[kk] if sea else None
+        if isinstance(leg, list) and len(leg) >= 2:
+            from . import _searoute
+            gc = np.array(_searoute.densify(leg), np.float64)
+        else:
+            gc = P.great_circle(pin_ll[a][0], pin_ll[a][1], pin_ll[b][0], pin_ll[b][1], 4.0)
+            if leg == "arc":
+                bowed.add(kk)
         route_ll.append(gc)
         fit.append(gc[:: max(1, len(gc) // 6)])
     arc_ll: List[np.ndarray] = []
@@ -506,6 +515,11 @@ def _build(key: str, W: int, H: int, box: Rect, k: float, aspect: str) -> Model2
         pins.append(it)
     paths: List[MD.Path] = []
     for kk, ll in enumerate(route_ll):
+        if kk in bowed:   # R492 (4): two ports with no way by sea on the grid: a bowed line, which reads as a link and not as the way taken (as the arcs mode draws it)
+            bow = MD._arc_plane(proj, tuple(pin_ll[route_e[kk]]), tuple(pin_ll[route_e[kk + 1]]))
+            if len(bow) >= 2:
+                paths.append(MD.Path(bow, route_e[kk], route_e[kk + 1], kk + 1))
+                continue
         pcs = proj.line_pieces(ll)
         if pcs:
             paths.append(MD.Path(max(pcs, key=len), route_e[kk], route_e[kk + 1], kk + 1))

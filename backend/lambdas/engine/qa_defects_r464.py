@@ -412,8 +412,15 @@ def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[st
 
     spares = _spares(plan, scenes)
     done: List[str] = []
+    refused: List[Dict[str, Any]] = []
+    q92 = None
+    try:   # R492 (1, 2): a spare is shown only where it shares the scene's meaning, and never as a second photograph of a thing the video shows (engine/qa_defects_r492.py)
+        from . import qa_defects_r492 as q92
+        spares, refused = q92.fresh_spares(spares, plan, scenes)
+    except Exception:   # noqa: BLE001 - a check never loses the timeline
+        q92 = None
     if not spares:
-        return {"converted": done, "spares": 0}
+        return {"converted": done, "spares": 0, **({"refused": refused} if refused else {})}
     beats = list(plan.get("beats") or [])
     index = {str(b.get("id") or "s%d" % (i + 1)): i for i, b in enumerate(beats)}
     topic = (str(plan.get("title") or "") + ". " + str(plan.get("description") or ""))[:400]
@@ -442,6 +449,20 @@ def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[st
                 bi, beat = beat_of(k)
                 text = " ".join([str(beat.get("narration") or ""), str(props.get("title") or props.get("label") or "")])
                 ok = [(i, sp) for i, sp in spares if not qd.mismatch(text, f"{(sp.get('ledger') or {}).get('title') or ''} {(sp.get('ledger') or {}).get('id') or ''}", topic)]
+                if ok and q92 is not None:   # R492 (1): the floor. Before, the ranking below only ORDERED the spares: with one spare in the plan it was taken whatever it showed
+                    fits = []
+                    for i, sp in ok:
+                        try:
+                            why = q92.spare_unfit(sp, beat, props, plan)
+                        except Exception:   # noqa: BLE001
+                            why = ""
+                        if why:
+                            note = {"at": str(sc.get("id") or ""), "spare_of": str(beats[i].get("id") or ""), "why": why}
+                            if note not in refused:
+                                refused.append(note)
+                        else:
+                            fits.append((i, sp))
+                    ok = fits
                 if not ok:
                     continue
                 try:   # R487 (3): a genuine picture of the video's own subject first, then the spare whose record says most of what this beat is about, then the nearest beat's (before: the nearest only)
@@ -469,7 +490,7 @@ def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[st
                 break
         if not fixed or not spares:
             break
-    return {"converted": done, "spares": total}
+    return {"converted": done, "spares": total, **({"refused": refused} if refused else {})}
 
 
 def spare_ledgers(plan: Dict[str, Any], scenes: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:

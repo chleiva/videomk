@@ -704,6 +704,18 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
 
     def remember(group: List[Candidate]) -> List[Candidate]:
         fresh = [c for c in group if candidate_key(c) not in seen]
+        if fresh and ai_knobs.on("sourcing_v2_on"):   # R492 (3): a record that says it is a statistic or a locator map, or that names only the country and not the site asked for (four census maps for "Nisa"), is refused here: never shown to the reviewer, never stored
+            try:
+                from . import qa_defects_r492 as q92
+                bad = [(c, q92.off_topic(query, c, alt)) for c in fresh]
+                bad = [(c, why) for c, why in bad if why]
+            except Exception:   # noqa: BLE001 - a check never loses the search
+                bad = []
+            if bad:
+                for c, _why in bad:
+                    seen.add(candidate_key(c))
+                fresh = [c for c in fresh if all(c is not b for b, _ in bad)]
+                media_trace.note("record", search=False, refused=len(bad), why=bad[0][1])
         for c in fresh:
             seen.add(candidate_key(c))
             if len(pool) < POOL_CAP:
