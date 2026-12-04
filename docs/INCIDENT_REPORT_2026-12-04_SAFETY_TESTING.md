@@ -55,3 +55,7 @@ Facts to quote: account 552357225438, region eu-west-1; four activities on 4 Dec
 ## 8. Rules adopted
 
 See `CLAUDE.md` section "Account safety". In short: no harmful-category content to any live service, no abuse-like or load-like traffic against providers, no security scanning of provider endpoints, ask before anything that could look bad to a provider, and when unsure do not run it.
+
+## 9. Owner decision on git history (4 Dec 2026)
+
+The owner decided to leave the git history as it is: it is the honest record of what happened and rewriting a shared history would itself look strange and would break the evidence chain. The working tree and scratch files are purged separately (see the purge task); the earlier commits that introduced the test strings stay in history, and this report, the ledger and the `CLAUDE.md` rule are the written evidence of what was done and how it was corrected.
