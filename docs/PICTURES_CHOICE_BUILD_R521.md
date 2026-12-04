@@ -120,7 +120,9 @@ R451 / R464 / R487 / R492 / R512 suites).
   (Max, test, unlimited: `clip_config.GENERATE_PLANS`; Free and Pro never generate, so they never pay it) AND the request can get one (not a sketch or
   cartoon look, not pictures Off, no own media, not a deck). Up front, at the cap (P90 = the cap until measured): a 1-minute Max video goes from 2 to
   3 credits at x1. **Lead/owner decision**: keep it up front (simple, never under the cost) or move to "charged only when generation ran" (needs a
-  post-video debit that does not exist today).
+  post-video debit that does not exist today). **Settled by R533 (owner 4 Dec 2026: "refund it if not generated")**: still charged up front, and when the
+  video is ready floor(line x (3 - pictures shown) / 3) comes back once (10/6/3/0 at x10; at x1 only 0 shown returns its 1 credit), ledger reason
+  `illustrations_unused`, a delivery line, the label says so: `docs/ILLUSTRATIONS_REFUND_R533.md`.
 * `scripts/margin_report.py` ILLUSTRATIONS line: per video with pictures On, generated pictures x USD 0.05 against what the line covers (USD 0.15):
   `ok` / `OVER: raise the line` / no data. Tests pin the price (`test_the_illustrations_price_line`), that the USD per picture equals
   `clip_config.image_price_usd`, and the line.

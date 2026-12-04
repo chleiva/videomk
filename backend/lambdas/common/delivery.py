@@ -517,6 +517,7 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "numbering": {"en": "Numbered items", "es": "Elementos numerados"},
     "enumeration": {"en": "Your list", "es": "Tu lista"},   # A14
     "pace": {"en": "Pace", "es": "Ritmo"}, "music_mood": {"en": "Music", "es": "Música"}, "voice_timbre": {"en": "Voice", "es": "Voz"},
+    "illustrations": {"en": "Drawn pictures", "es": "Ilustraciones"},   # R533 (common/illustrations_refund.py)
 }
 # R493: a look named inside a sentence ("We chose the whiteboard look ..."); a look that is not here is named as it is
 LOOK_NAMES: Dict[str, Dict[str, str]] = {"whiteboard": {"en": "whiteboard", "es": "pizarra"}, "real": {"en": "real pictures", "es": "imágenes reales"},
@@ -648,6 +649,12 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     """One plain sentence for an entry, in English, Spanish, Korean or Japanese ('' when there is nothing to say: an unknown code is counted, never worded)."""
     loc = _loc(locale)
     reason = entry.get("reason")
+    if reason == "illustrations_returned":   # R533: the unused part of the illustrations line came back (common/illustrations_refund.py)
+        try:
+            from common import illustrations_refund
+            return illustrations_refund.line(entry, loc)
+        except Exception:   # noqa: BLE001 - the record is information
+            return ""
     if entry.get("field") == "enumeration":   # A14
         try:
             return enumeration_line(entry, loc)
@@ -771,6 +778,13 @@ def view(item: Optional[Dict[str, Any]], locale: Optional[str] = None) -> Dict[s
     if str(it.get("status") or "").upper() not in ("COMPLETE", "COMPLETED"):
         return {}
     rec = loads(it.get("delivery"))
+    try:   # R533: the money fact of the illustrations line, read from the row (the one place it is written), never stored twice
+        from common import illustrations_refund
+        refund_entry = illustrations_refund.delivery_entry(it)
+        if refund_entry:
+            rec = list(rec) + [refund_entry]
+    except Exception:   # noqa: BLE001 - the record is information
+        pass
     voiceless = any(e.get("field") == "narration" and e.get("delivered") == "none" for e in rec if isinstance(e, dict))   # (rows stored before the language entry carried it)
     named_music = any(e.get("field") in ("music_mood", "music_track") and e.get("status") == "applied" for e in rec if isinstance(e, dict))
     out, shown = [], []

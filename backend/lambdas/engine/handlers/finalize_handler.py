@@ -101,6 +101,31 @@ def _cutout_refund(video_id: str, user_id: str, tl: Dict[str, Any], segs: List[D
     return False
 
 
+def _illustrations_counts(video_id: str, tl: Dict[str, Any]) -> Dict[str, Any]:
+    """R533 (common/illustrations_refund.py): {"illus_made": generated pictures the finished timeline shows, "illus_generated": paid for this video} for a row whose charge holds the illustrations
+    line (`illus_line`); {} otherwise (no plan read, nothing written: every other video is exactly as before). Never raises."""
+    try:
+        item = get_video_item(video_id)
+        if not int(item.get("illus_line") or 0) or not item.get("plan_key"):
+            return {}
+        from common import illustrations_refund
+        got = illustrations_refund.made_in_video(awsio.get_json(str(item["plan_key"])), tl)
+        return {"illus_made": int(got["shown"]), "illus_generated": int(got["generated"])}
+    except Exception:   # noqa: BLE001 - bookkeeping never loses the video (no count: nothing is returned, the line stays charged; the log says so)
+        logging.exception("ILLUSTRATIONS_COUNT_FAILED video=%s", video_id)
+        return {}
+
+
+def _illustrations_refund(video_id: str, user_id: str) -> None:
+    """R533: the launcher (it holds the wallet: `engine/edit_gate.call`, an `edit_op` invoke) returns the unused part of the illustrations line, once. Never raises."""
+    try:
+        from .. import edit_gate
+        r = edit_gate.call({"edit_op": "illustrations_refund", "user_id": user_id, "video_id": video_id})
+        logging.info("ILLUSTRATIONS_REFUND video=%s answer=%s", video_id, r)
+    except Exception:   # noqa: BLE001
+        logging.exception("ILLUSTRATIONS_REFUND_CALL_FAILED video=%s", video_id)
+
+
 def _dub_cost(video_id: str, event: Dict[str, Any]) -> None:
     """R365: the characters the audio step sent to Polly for the second voice (`render.audio.dub_chars`) are added to the video's own cost, once per result (`c_speech`). Never raises."""
     try:
@@ -304,6 +329,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             attrs.update(making_progress.actual(video_id))
         except Exception:   # noqa: BLE001
             pass
+    if rev == 1:   # R533: how many generated illustrations the finished video shows (and how many were paid), on the row WITH the COMPLETE status: the launcher returns the unused part of their line
+        attrs.update(_illustrations_counts(video_id, tl))
     update_status(video_id, "COMPLETE", extra_attributes=attrs)  # first render: flips status (no-op once COMPLETE)
     set_attributes(video_id, attrs, remove=["edit_error", *edit_progress.ATTRS, *making.ATTRS])   # edits: refresh the playable video on an already-COMPLETE item; the Making status is over
+    if rev == 1 and "illus_made" in attrs:
+        _illustrations_refund(video_id, user_id)
     return {"video_id": video_id, "status": "COMPLETE", "rev": rev, "duration_s": got}

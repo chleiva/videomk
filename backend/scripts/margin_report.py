@@ -70,7 +70,7 @@ C_GUARD_EXPECTED = {"request": 0.0003, "document_10_pages": 0.0012, "script_per_
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
               "c_stt", "c_vidup", "c_script", "c_intake", "c_guard", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route", "reuse_kind", "reuse_units", "c_reuse", "shorts_of", "shorts_units", "c_shorts_select", "shorts_offer_usd", "shorts_made",
               "speech_engine", "price_longform",
-              "refunded", "planner", "user_id", "media_stats"]   # (R521: media_stats carries the picture choice's delivered record and the illustrations made)
+              "refunded", "planner", "user_id", "media_stats", "illus_line", "illus_made", "illus_generated", "illus_refund_credits"]   # (R521: media_stats carries the picture choice's delivered record and the illustrations made; R533: the line, the counts, what came back)
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
 
@@ -152,7 +152,7 @@ def facts(r: Dict[str, Any], allowance: float = ALLOWANCE) -> Optional[Dict[str,
     started = started_minutes(r)
     cost = num(r.get("cost_usd")) + num(r.get("c_render")) + allowance
     return {"class": classify(r), "plan": str(r.get("plan") or "?"), "started": started, "cost": cost, "per_min": cost / started, "has_render": "c_render" in r,
-            "charged": num(r.get("credits_charged")) / scale, "free": num(r.get("free_credits")) / scale,
+            "charged": (num(r.get("credits_charged")) - num(r.get("illus_refund_credits"))) / scale, "free": num(r.get("free_credits")) / scale,   # R533: the returned part of the illustrations line is not revenue
             "res": r.get("resolution") or "1080p", "day": str(r.get("created_at") or "")[:10], "test": bool(r.get("_test"))}
 
 
@@ -376,22 +376,37 @@ def illustrations_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     from common import pictures_choice
 
     xs: List[float] = []
+    charged = returned = cost = 0.0   # R533: the line's credits (x1) charged, returned after the video, and the generation cost of the rows that carry the line
+    n_line = n_returned = 0
     for r in rows:
         if r.get("status") != "COMPLETE" or r.get("refunded"):
             continue
+        if num(r.get("illus_line")) > 0:   # R533 (common/illustrations_refund.py): the line charged up front, what came back, what was really generated (used or not)
+            scale = max(1.0, num(r.get("credit_scale")) or 1.0)
+            back = num(r.get("illus_refund_credits"))
+            charged += num(r.get("illus_line")) / scale
+            returned += back / scale
+            n_line += 1
+            n_returned += 1 if back > 0 else 0
+            cost += num(r.get("illus_generated") if r.get("illus_generated") is not None else r.get("illus_made")) * pictures_choice.ILLUSTRATION_USD
         try:
             ms = _json.loads(r["media_stats"]) if isinstance(r.get("media_stats"), str) else (r.get("media_stats") or {})
-        except ValueError:
-            continue
+        except (ValueError, KeyError):
+            ms = {}
         pic = ms.get("pictures") if isinstance(ms, dict) else None
-        if isinstance(pic, dict) and pic.get("resolved") == "on":
+        if r.get("illus_generated") is not None:   # R533: the generations paid for this video (a library picture reused is free; a generated picture dropped later still cost)
+            xs.append(num(r.get("illus_generated")) * pictures_choice.ILLUSTRATION_USD)
+        elif isinstance(pic, dict) and pic.get("resolved") == "on":
             xs.append(num(pic.get("illustrations")) * pictures_choice.ILLUSTRATION_USD)
     covered = pictures_choice.illustration_ledger_credits(1) * USD_PER_CREDIT
+    net = {"videos": n_line, "returned_videos": n_returned, "charged_credits": round(charged, 4), "returned_credits": round(returned, 4), "net_credits": round(charged - returned, 4),
+           "net_usd": round((charged - returned) * USD_PER_CREDIT, 4), "cost_usd": round(cost, 4),
+           "net_verdict": "no data" if not n_line else ("ok" if cost <= (charged - returned) * USD_PER_CREDIT + 1e-9 else "OVER: the generations cost more than the line keeps")}
     if not xs:
-        return {"n": 0, "with_any": 0, "mean": None, "p90": None, "max": None, "covered_usd": covered, "verdict": "no data"}
+        return {"n": 0, "with_any": 0, "mean": None, "p90": None, "max": None, "covered_usd": covered, "verdict": "no data", "net": net}
     p90 = pct(xs, 90)
     return {"n": len(xs), "with_any": sum(1 for x in xs if x > 0), "mean": sum(xs) / len(xs), "p90": p90, "max": max(xs), "covered_usd": covered,
-            "verdict": "ok" if p90 <= covered + 1e-12 else "OVER: raise the line"}
+            "verdict": "ok" if p90 <= covered + 1e-12 else "OVER: raise the line", "net": net}
 
 
 def brief_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -515,6 +530,10 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
     out += ["", "ILLUSTRATIONS (R521, the picture choice: generated pictures at USD 0.05, their own price line covers USD " + f"{fmt(il['covered_usd'], 2)} a video): " + (
         f"n {il['n']} videos with pictures On, {il['with_any']} with at least one; per video mean USD {fmt(il['mean'], 3)}, P90 {fmt(il['p90'], 3)}, max {fmt(il['max'], 3)}: {il['verdict']}"
         if il["n"] else "no video carries it yet (knob pictures_choice_on off); worst case 3 x 0.05 = USD 0.15 = the line (1 credit at x1, 10 in the app)")]
+    ilnet = il.get("net") or {}
+    if ilnet.get("videos"):   # R533: the line is charged up front and its unused part comes back when the video is ready: what it really kept against what the generations cost
+        out.append(f"  after the R533 returns: {ilnet['videos']} videos charged {fmt(ilnet['charged_credits'], 2)} credits (x1), {ilnet['returned_videos']} got {fmt(ilnet['returned_credits'], 2)} back; "
+                   f"kept {fmt(ilnet['net_credits'], 2)} = USD {fmt(ilnet['net_usd'], 3)} against USD {fmt(ilnet['cost_usd'], 3)} of generations: {ilnet['net_verdict']}")
     b = res.get("c_brief") or {"n": 0, "verdict": "no data"}
     out += ["", "REQUEST READING (c_brief, inside cost_usd; all completed rows that carry it): " + (
         f"n {b['n']}, mean USD {fmt(b['mean'], 5)}, P90 {fmt(b['p90'], 5)}, max {fmt(b['max'], 5)} = {fmt(b['credits_p90'], 4)} credit at P90; guard P90 <= {C_BRIEF_P90_MAX:g}: {b['verdict']}"

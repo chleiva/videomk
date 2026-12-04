@@ -1351,6 +1351,8 @@ def handler(event: Dict[str, Any], context: Any):
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
     price_row = {k: (Decimal(str(v)) if isinstance(v, float) else v) for k, v in price_row.items()}
+    if pictures_ref > 0:   # R533: the illustrations line in LEDGER credits (never more than what is charged), kept on the row: the finished video returns its unused part (common/illustrations_refund.py)
+        price_row["illus_line"] = min(int(credits), quote_api.dub_ledger(pictures_ref, plans.credit_scale(pcfg)))
     extras_usd = pricing.extras_cost_estimate_usd(n_attach, price_facts.source_seconds if price_facts else (), free_seconds=float(pcfg.get("source_free_seconds", 20))) if pcfg.get("cost_alarm_counts_extras", True) else 0.0
     if extras_usd > 0:   # the R199 alarm gives a video with attachments or sources room for what they cost (engine/costs.py `est_extra_usd`); a plain video has none and its thresholds do not move
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})

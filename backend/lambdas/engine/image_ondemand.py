@@ -271,6 +271,7 @@ def _run(job: Job, *, store: cs.Store, cat: Cat, cfg: Dict[str, Any], lines: Lis
         if near is not None and near[1] >= cm.DUP_SIMILARITY and near[0] != asset:   # we already own this picture, near enough: use that one, store nothing
             outcome, reason, cid = "duplicate", f"of {near[0][:12]}", near[0]
             job.clip_id = cid
+            job.made = True   # R533: paid for this video (the picture it brings is ours already): it counts as generated (common/illustrations_refund.py)
             return
         marked = ownership.mark_jpeg(made["jpeg"], asset_id=asset, title=brief["brief"])
         if not ownership.is_marked(marked, asset):
@@ -289,6 +290,7 @@ def _run(job: Job, *, store: cs.Store, cat: Cat, cfg: Dict[str, Any], lines: Lis
         store.add(claim[0], claim[1], fields={"state": "done", "clip_id": asset})
         outcome, reason, cid = "generated", "ok", asset
         job.clip_id, job.generated = asset, True
+        job.made = True   # R533: generated for this video (common/illustrations_refund.py counts it when the finished video shows it)
         ondemand.emit("Generated", Media=MEDIA)
     except Exception as e:   # noqa: BLE001 - never reaches the video
         logging.exception("image generation failed")
@@ -340,7 +342,11 @@ def begin(*, video_id: str, beat_id: str, query: str, alt: str, narration: str, 
         old = store.get(*claim)
         if old is not None:
             ondemand.decision(store, "retry", MEDIA, state=old.get("state"))
-            return Job(store, clip_id=old.get("clip_id"), outcome="retry", media=MEDIA) if old.get("clip_id") else None
+            if not old.get("clip_id"):
+                return None
+            again = Job(store, clip_id=old.get("clip_id"), outcome="retry", media=MEDIA)
+            again.made = old.get("state") in ("done", "duplicate")   # R533: a resumed beat whose picture was generated for this video in the first run (common/illustrations_refund.py)
+            return again
         brief, brief_cost = clip_brief.generalise(query, alt, narration, media=MEDIA)
         ondemand.record_model_cost(video_id, brief_cost)   # paid whatever the answer
         if not brief["reusable"]:

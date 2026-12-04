@@ -49,7 +49,8 @@ STALE_ATTRS = ("failure_code", "plan_key", "plan_checkpoint", "plan_failed_stage
                "cut_costed", "understand_phase", "cut_phase", "understand_fallback", "moments_dropped", "video_assets_key", "media_used",   # R251: a new attempt understands and cuts again (the digests and the cuts are cached: no second charge by the services)
                "failure_sig", "failed_at", "auto_retry_at", "auto_retry_wait", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
                "first_video_gate", "fv_attempts",
-               "grace", "cancel_detail", "kept_credits", "parts_returned_n", "parts_returned_takes")   # R264: a new attempt has no window of its own ("Try again" is a new charge the person just accepted), and a stop's receipt detail is of the attempt that was stopped   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
+               "grace", "cancel_detail", "kept_credits", "parts_returned_n", "parts_returned_takes",
+               "illus_made", "illus_generated", "illus_refund_at", "illus_refund_credits", "illus_refund_made", "illus_refund_line")   # R264: a new attempt has no window of its own ("Try again" is a new charge the person just accepted), and a stop's receipt detail is of the attempt that was stopped   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
 COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_brief", "c_ladder", "c_ground", "c_reuse", "c_digest", "c_render", "render_gbs", "render_billed", "cache_read_tokens", "cache_write_tokens")
 
 _s3 = boto3.client("s3")

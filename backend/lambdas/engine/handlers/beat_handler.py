@@ -232,10 +232,13 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
                 awsio.put_json(cands_key, {"query": query, "candidates": result["candidates"]})
         if job is not None:   # ours when it comes in time and suits the narration: read back from the catalog, no credit line; otherwise the stock photo found meanwhile
             cid = job.wait()
+            made = bool(getattr(job, "made", False))   # R533: generated (paid) for this video, used or not (common/illustrations_refund.py)
+            if made:
+                out["illustration_paid"] = True
             mine = image_ondemand.use(cid, query, _context(beat), props.get("alt", ""), video_id, aspect=str((plan.get("frame") or {}).get("aspect") or "16:9"), big=big, generated=job.generated) if cid else None
             if mine:
                 costs.add_cost(video_id, float(mine["review"].get("cost_usd", 0.0)), field=cost_field, part="stock")
-                result = mine
+                result = {**mine, **({"illustration_made": True} if made else {})}   # R533: the generated picture this beat shows (the refund counts it only when the finished video still shows it)
                 if _pictures_on(plan):   # R521: labelled "Illustration" on screen (engine/style_plan.py), never a photograph of the real thing
                     result = {**result, "pic_kind": "illustrative", "illustration": True}
                 if ai_knobs.on("sourcing_v2_on"):   # R440 (D8): the picture of the library replaced the one the search picked: the trace says where the chosen picture really came from
@@ -248,6 +251,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             out["pic_kind"] = result["pic_kind"]
         if result.get("illustration"):   # R521: a generated picture of our catalog (the "Illustration" notice)
             out["illustration"] = True
+        if result.get("illustration_made"):   # R533: generated for THIS video (the asset next to it is the file the finished video must show for the illustrations line to be kept)
+            out["illustration_made"] = True
         if result.get("guard") and ai_knobs.on("sourcing_v2_on"):   # R449: why the guard demoted it (another programme than the beat's): a gallery drops such a shot when it has others
             out["guard"] = result["guard"]
         if ai_knobs.on("sourcing_v2_on"):   # R464 (D2, D5): the picture's small grey signature (another scan of one photograph is the same picture), and the spare the reviewer also accepted, stored beside it
@@ -296,7 +301,8 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
         results = list(ex.map(one, range(len(queries))))
     v2 = ai_knobs.on("sourcing_v2_on")
     shots = [{"asset": r["asset"], "credit": r.get("credit", ""), "ledger": r.get("ledger"), "chosen": r.get("chosen"), "query": queries[i],
-              **({"pic_kind": r["pic_kind"]} if v2 and r.get("pic_kind") else {}), **({"guard": r["guard"]} if v2 and r.get("guard") else {}), **({"sig": r["sig"]} if v2 and r.get("sig") else {})}   # R449: a second choice says so (the gallery shows the notice), and a shot the guard demoted is dropped below
+              **({"pic_kind": r["pic_kind"]} if v2 and r.get("pic_kind") else {}), **({"guard": r["guard"]} if v2 and r.get("guard") else {}), **({"sig": r["sig"]} if v2 and r.get("sig") else {}),
+              **({k: True for k in ("illustration_made", "illustration_paid") if r.get(k)})}   # R533: a shot generated for this video (common/illustrations_refund.py)   # R449: a second choice says so (the gallery shows the notice), and a shot the guard demoted is dropped below
              for i, r in enumerate(results) if r.get("asset")]
     if v2 and any(g.get("guard") for g in shots) and not all(g.get("guard") for g in shots):   # R449: a Skylab double exposure for a Saturn V launch is shown only when it is the gallery's only picture
         shots = [g for g in shots if not g.get("guard")]

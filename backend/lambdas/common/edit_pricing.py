@@ -192,6 +192,13 @@ def handle(event: Dict[str, Any]) -> Dict[str, Any]:
             if not vid or str(edit_refund._item(vid).get("user_id") or "") != user:   # noqa: SLF001
                 return {"refunded": 0}
             return {"refunded": int(edit_refund.dub(vid).get("credits") or 0)}
+        if op == "illustrations_refund":   # R533: the finished video returns the unused part of the illustrations line, once (common/illustrations_refund.settle); the video's own owner only
+            from common import illustrations_refund
+            vid = str(event.get("video_id") or "")
+            if not vid:
+                return {"refunded": 0}
+            r = illustrations_refund.settle(vid, user)
+            return {"refunded": int(r.get("credits") or 0), "state": r.get("state")}
         if op == "refund":
             return refund(user, str(event.get("video_id") or ""), str(event.get("reason") or "failed"), record=event.get("record") if isinstance(event.get("record"), dict) else None,
                           rev=int(event["rev"]) if event.get("rev") is not None else None)

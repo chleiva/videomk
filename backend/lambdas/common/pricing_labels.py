@@ -67,8 +67,10 @@ ES.update({"credits.line.edit_dub": "Segunda voz en otro idioma (se devuelve si 
 EN.update({"credits.line.documents": "Reading your document (pages after the free ones)"})
 ES.update({"credits.line.documents": "Lectura de tu documento (páginas después de las gratuitas)"})
 # R521 (common/pictures_choice.illustration_ref): the generated illustrations a video with pictures may get (no number in the label: the cap is code)
-EN.update({"credits.line.illustrations": "Illustrations made for ideas that have no photograph"})
-ES.update({"credits.line.illustrations": "Ilustraciones hechas para ideas que no tienen fotografía"})
+EN.update({"credits.line.illustrations": "Illustrations made for ideas that have no photograph (the ones not used are returned)"})   # R533: the unused part comes back when the video is ready (common/illustrations_refund.py)
+ES.update({"credits.line.illustrations": "Ilustraciones hechas para ideas que no tienen fotografía (las que no se usan se devuelven)"})
+EN.update({"credits.reason.illustrations_unused": "Drawn pictures we did not need"})   # R533: the ledger return of that part
+ES.update({"credits.reason.illustrations_unused": "Ilustraciones que no necesitamos"})
 
 
 # W3.2 (docs/MAKE_ANOTHER.md): the lines of "the same video in another shape or language" (common/video_reuse.price)
