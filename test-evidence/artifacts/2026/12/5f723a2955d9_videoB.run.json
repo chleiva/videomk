@@ -1,0 +1,44 @@
+{
+ "video_id": "7082e833-8f27-5123-9171-01f5df201dcb",
+ "status": "COMPLETE",
+ "seconds": 550,
+ "spend_total": 0.0582,
+ "parts": {
+  "cost_usd": 0.011614,
+  "c_render": 0.046573,
+  "c_stt": 0.0,
+  "c_vidup": 0.0
+ },
+ "log": [
+  [
+   1,
+   "STARTED_PROCESSING",
+   0.0011
+  ],
+  [
+   79,
+   "PLOT_CREATION",
+   0.0073
+  ],
+  [
+   94,
+   "ASSETS_CREATION",
+   0.0116
+  ],
+  [
+   484,
+   "ASSETS_CREATION",
+   0.0325
+  ],
+  [
+   499,
+   "ASSETS_CREATION",
+   0.0538
+  ],
+  [
+   530,
+   "COMPLETE",
+   0.0582
+  ]
+ ]
+}

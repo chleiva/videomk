@@ -1,0 +1,39 @@
+{
+ "video_id": "11a1c92d-abff-5cca-899b-22bdc272bc9d",
+ "status": "COMPLETE",
+ "seconds": 598,
+ "spend_total": 0.0654,
+ "parts": {
+  "cost_usd": 0.012712,
+  "c_render": 0.052731,
+  "c_stt": 0.0,
+  "c_vidup": 0.0
+ },
+ "log": [
+  [
+   2,
+   "STARTED_PROCESSING",
+   0.0013
+  ],
+  [
+   80,
+   "PLOT_CREATION",
+   0.0076
+  ],
+  [
+   95,
+   "ASSETS_CREATION",
+   0.0127
+  ],
+  [
+   547,
+   "ASSETS_CREATION",
+   0.0605
+  ],
+  [
+   578,
+   "COMPLETE",
+   0.0654
+  ]
+ ]
+}
