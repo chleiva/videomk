@@ -1,0 +1,69 @@
+{
+ "reuse": {
+  "video_id": "04da4955-d212-59f1-aefa-6a2e83a394bf",
+  "seconds": 32.0,
+  "resolution": "720p",
+  "shape": {
+   "available": true,
+   "credits": 1,
+   "from": "16:9",
+   "options": [
+    {
+     "id": "9:16",
+     "label": "Vertical"
+    },
+    {
+     "id": "1:1",
+     "label": "Square"
+    },
+    {
+     "id": "4:5",
+     "label": "Portrait"
+    }
+   ],
+   "minutes": 1
+  },
+  "language": {
+   "available": true,
+   "credits": 1,
+   "from": "en",
+   "options": [
+    {
+     "id": "es",
+     "label": "Espa\u00f1ol"
+    },
+    {
+     "id": "fr",
+     "label": "Fran\u00e7ais"
+    },
+    {
+     "id": "de",
+     "label": "Deutsch"
+    },
+    {
+     "id": "it",
+     "label": "Italiano"
+    },
+    {
+     "id": "pt",
+     "label": "Portugu\u00eas (Brasil)"
+    },
+    {
+     "id": "nl",
+     "label": "Nederlands"
+    },
+    {
+     "id": "pl",
+     "label": "Polski"
+    },
+    {
+     "id": "fi",
+     "label": "Suomi"
+    }
+   ],
+   "minutes": 1
+  },
+  "balance": 999,
+  "unlimited": true
+ }
+}

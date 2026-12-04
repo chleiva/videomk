@@ -1,0 +1,306 @@
+{
+ "V1": {
+  "video_id": "03bdb028-6cbc-5ebc-8afd-ab9ca26c24f9",
+  "status": "COMPLETE",
+  "spend_total": 0.0787,
+  "parts": {
+   "cost_usd": 0.054917,
+   "c_render": 0.023806,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000817,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "script_mode",
+    "status": "applied",
+    "asked": "creator text",
+    "source": "words",
+    "delivered": "as written",
+    "evidence": "Use my text as written",
+    "reason": "script_as_written",
+    "line": "Your text was used as written: every word, in your order.",
+    "title": "Your text, as written"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   },
+   {
+    "field": "facts.unverified",
+    "status": "not_checked",
+    "claims": [
+     "Rosa's Bakery",
+     "any product feature, policy, price, guarantee or result stat",
+     "Mill Street"
+    ],
+    "reason": "claims_not_checked",
+    "n": 3,
+    "line": "We could not check 3 facts: \u201cRosa's Bakery\u201d, \u201cany product feature, policy, price, guarantee or result stat\u201d, \u201cMill Street\u201d.",
+    "title": "Facts"
+   }
+  ],
+  "delivery_state": "as_asked"
+ },
+ "V2": {
+  "video_id": "ac962ba1-a531-5ef7-8086-e7d1083e3ce8",
+  "status": "COMPLETE",
+  "spend_total": 0.0708,
+  "parts": {
+   "cost_usd": 0.048389,
+   "c_render": 0.022393,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000821,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "music",
+    "status": "applied",
+    "asked": "music",
+    "source": "words",
+    "delivered": "music",
+    "evidence": "Just music and text",
+    "line": "Music: music.",
+    "title": "With music"
+   },
+   {
+    "field": "narration",
+    "status": "applied",
+    "asked": "none",
+    "source": "words",
+    "delivered": "none",
+    "evidence": "no voiceover",
+    "line": "Narration: none.",
+    "title": "No narration"
+   },
+   {
+    "field": "music_mood",
+    "status": "applied",
+    "asked": "upbeat",
+    "source": "words",
+    "delivered": "Bright plucks, morning",
+    "evidence": "Upbeat music",
+    "line": "Music: Bright plucks, morning.",
+    "title": "Upbeat music"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   }
+  ],
+  "delivery_state": "as_asked"
+ },
+ "V3": {
+  "video_id": "afc65076-c5ba-5799-b760-61a9e0a7a163",
+  "status": "COMPLETE",
+  "spend_total": 0.0878,
+  "parts": {
+   "cost_usd": 0.068609,
+   "c_render": 0.019186,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000818,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "voice",
+    "status": "applied",
+    "asked": "female, en-GB",
+    "source": "words",
+    "delivered": "Amy",
+    "evidence": "A British woman's voice",
+    "line": "Voice: Amy.",
+    "title": "Voice"
+   },
+   {
+    "field": "pace",
+    "status": "applied",
+    "asked": "faster",
+    "source": "words",
+    "delivered": "faster",
+    "evidence": "fast-paced",
+    "line": "Pace: faster.",
+    "title": "Faster narration"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   }
+  ],
+  "delivery_state": "as_asked"
+ },
+ "V4": {
+  "video_id": "a997d33c-9629-5d5f-a133-1decc6f6bdab",
+  "status": "COMPLETE",
+  "spend_total": 0.1237,
+  "parts": {
+   "cost_usd": 0.100978,
+   "c_render": 0.022752,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000774,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   },
+   {
+    "field": "facts.material",
+    "status": "not_checked",
+    "claims": [
+     "1931"
+    ],
+    "reason": "facts_from_material",
+    "n": 1,
+    "line": "From your material, not checked against other sources: \u201c1931\u201d.",
+    "title": "Facts"
+   }
+  ],
+  "delivery_state": "as_asked"
+ },
+ "V5": {
+  "video_id": "04da4955-d212-59f1-aefa-6a2e83a394bf",
+  "status": "COMPLETE",
+  "spend_total": 0.0789,
+  "parts": {
+   "cost_usd": 0.062483,
+   "c_render": 0.016449,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.00014,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   }
+  ],
+  "delivery_state": "as_asked"
+ },
+ "V6": {
+  "video_id": "1a16dda8-0d33-5c67-b226-4b6db6a50e02",
+  "status": "COMPLETE",
+  "spend_total": 0.0959,
+  "parts": {
+   "cost_usd": 0.067212,
+   "c_render": 0.028705,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000124,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   }
+  ],
+  "delivery_state": "as_asked"
+ },
+ "V7": {
+  "video_id": "aed52054-8281-5084-a43c-0106c754e556",
+  "status": "COMPLETE",
+  "spend_total": 0.0808,
+  "parts": {
+   "cost_usd": 0.062649,
+   "c_render": 0.018108,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000137,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "es",
+    "source": "form",
+    "delivered": "es",
+    "line": "The video is narrated in Spanish.",
+    "title": "Language: Spanish"
+   },
+   {
+    "field": "length_s",
+    "status": "adapted",
+    "delivered": "lengthened",
+    "reason": "script_lengthened",
+    "code": "length_extended",
+    "line": "The script was lengthened to reach the length you asked for.",
+    "title": "Length"
+   }
+  ],
+  "delivery_state": "adapted"
+ },
+ "R1": {
+  "video_id": "929c1299-5fd7-5493-a9af-943aa422cc25",
+  "status": "COMPLETE",
+  "spend_total": 0.016,
+  "parts": {
+   "cost_usd": 0.0,
+   "c_render": 0.016001,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.0,
+   "c_ladder": 0.0
+  },
+  "delivery": [
+   {
+    "field": "made_from",
+    "status": "applied",
+    "reason": "reuse_shape",
+    "delivered": "9:16",
+    "from_date": "2026-12-04",
+    "source": "product",
+    "line": "Made from your video of 4 Dec 2026: same pictures and script, new shape (vertical 9:16).",
+    "title": "Made from your video"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   }
+  ],
+  "delivery_state": "as_asked"
+ }
+}
