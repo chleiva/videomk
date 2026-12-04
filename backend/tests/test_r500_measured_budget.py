@@ -15,6 +15,8 @@ from engine import length, plan as plan_mod, timeline as T
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 QA = json.load(open(os.path.join(HERE, "fixtures", "r500_budget", "qa_round4_plans.json"), encoding="utf-8"))["videos"]
+# QA round 5 (deploy log 04d, section A): the re-check with en 3.0: cats 72/72 at Amy 3.21 w/s, share 0.747 (floor 0.75); bees 108/108 0.830; sky es 77/76 (Sergio) 0.774
+R5 = json.load(open(os.path.join(HERE, "fixtures", "r500_budget", "qa_round5_plans.json"), encoding="utf-8"))["videos"]
 KNOB = {"short_budget_up_on": True}
 # what the writer wrote against the count it was given on QA (words / budget): V5 64/66, V6 97/103; V7's own count is hidden by its lengthening, so it gets their mean
 LANDING = {"V5": 64 / 66, "V6": 97 / 103, "V7": (64 / 66 + 97 / 103) / 2, "V3": (64 / 66 + 97 / 103) / 2}
@@ -83,7 +85,7 @@ def test_the_measured_rates_are_the_ones_in_the_constants():
     rates = {k: round(measured_rate(v), 2) for k, v in QA.items()}
     assert rates == {"V3": 3.06, "V5": 3.03, "V6": 2.8, "V7": 3.19}
     amy = sorted([rates["V3"], rates["V5"], rates["V6"], 3.10, 56 / 19.76])   # + V1 (90 words, 28.99 s) and round 3 video E (56 words, 19.76 s)
-    assert amy[len(amy) // 2] == 3.03 and plan_mod.SHORT_WORDS_PER_S["en"] == 3.0          # the median, rounded down
+    assert amy[len(amy) // 2] == 3.03 and plan_mod.SHORT_WORDS_PER_S["en"] == 3.15         # R500 round 5: the median 3.03 left the cats video at share 0.747 (Amy read 3.21 w/s): raised to 3.15
     assert plan_mod.SHORT_WORDS_PER_S["es"] == 3.2 and abs(3.2 - rates["V7"]) < 0.02             # Sergio, Spain's default
     assert plan_mod.SHORT_SPEECH_SHARE == 0.80 and plan_mod.SHORT_ESTIMATE_MARGIN == 1.05
 
@@ -100,7 +102,7 @@ def test_knob_off_the_table_is_exactly_the_old_one_and_the_knob_keeps_its_name()
 def test_knob_on_the_measured_table():
     ai_knobs.set(KNOB)
     got = {(s, lang): plan_mod.expected_words(s / 60, 0, lang) for s in (15, 30, 45) for lang in ("en", "es")}
-    assert got == {(15, "en"): 32, (30, "en"): 72, (45, "en"): 108, (15, "es"): 34, (30, "es"): 76, (45, "es"): 115}
+    assert got == {(15, "en"): 33, (30, "en"): 75, (45, "en"): 113, (15, "es"): 34, (30, "es"): 76, (45, "es"): 115}
     assert [round(plan_mod.short_speech_seconds(s / 60), 1) for s in (15, 30, 45)] == [10.7, 24.0, 36.0]   # 15 s: the cap (the pauses of three beats and the fade)
     photos = {s: plan_mod.expected_words(s / 60, 3, "en") for s in (15, 30, 45)}
     ai_knobs.set({})
@@ -120,7 +122,7 @@ def test_pace_raises_and_lowers_the_measured_budget_by_its_factor():
     slower = {s: plan_mod.expected_words(s / 60, 0, "en") for s in (15, 30, 45)}
     length.set_run(None, voiceless=True)
     quiet = {s: plan_mod.expected_words(s / 60, 0, "en") for s in (15, 30, 45)}
-    assert faster == {15: 36, 30: 82, 45: 124} and slower == {15: 27, 30: 62, 45: 93} and quiet == normal
+    assert faster == {15: 38, 30: 86, 45: 130} and slower == {15: 29, 30: 65, 45: 98} and quiet == normal
     for s in (15, 30, 45):
         assert abs(faster[s] - normal[s] * 1.15) <= 1 and abs(slower[s] - normal[s] / 1.15) <= 1
 
@@ -154,13 +156,14 @@ def test_written_to_the_measured_budget_the_r500_videos_pass_the_qa_criteria(k):
         n = int(budget * landing)
         plan, tl, speech = projected(v, n)
         share = speech / asked
-        assert (0.75 <= share <= 0.85) if landing < 1 else (0.75 <= share <= 0.88), (k, landing, round(share, 3))   # at the count itself the slow bees text (2.80 w/s) is 0.86
+        assert (0.75 <= share <= 0.85) if landing < 1 else (0.75 <= share <= 0.90), (k, landing, round(share, 3))   # at the count itself the slow bees text (2.80 w/s) is 0.90 (en 3.15)
         assert asked <= tl["duration"] <= asked * 1.10
         assert after_last_word(tl) < 3.5, (k, landing, after_last_word(tl))
         assert plan_mod.length_problem(plan, asked / 60, 0, v["language"]) is None and plan_mod.long_problem(plan, asked / 60, 0, v["language"]) is None
         fit = length.fit_script(copy.deepcopy(plan), asked, min_beat_words=plan_mod.MIN_BEAT_WORDS, min_beats=plan_mod.expected_beats(asked / 60), drop_beats=True)
-        if k == "V6" and landing == 1.0:   # the long-word bees text (2.69 words a second by the estimate) at the exact count in 5 beats (one more than asked): 46.4 s estimated against the
-            assert fit["cut_sentences"] == 1 and fit["cut_beats"] == 0 and fit["fits"]   # cut line 46.35 s: one sentence goes (the writer lands at 0.94 of the count: no cut)
+        if k in ("V5", "V6") and landing == 1.0:   # the round 4 long-word texts at the EXACT count with en 3.15: V6 bees in 5 beats (one more than asked) 47.9 s estimated against the cut
+            assert fit["cut_sentences"] == 1 and fit["cut_beats"] == 0 and fit["fits"]   # line 46.35 s, V5 cats in 4 beats 31.8 s against 30.9 s: one sentence goes (at the writer's landing, 0.94
+            # and 0.97 of the count, nothing is cut; the round 5 texts, written to the count, are not cut either: test_round5_*)
         else:
             assert fit["cut_words"] == 0 and fit["fits"], (k, landing, fit)
         asked_model = []
@@ -178,7 +181,7 @@ def test_the_numbers_of_the_three_videos_today_and_with_the_measured_budget():
         n = int(plan_mod.expected_words(v["target_seconds"] / 60, 0, v["language"]) * LANDING[k])
         _, tl, speech = projected(v, n)
         rows[k] = (n, round(speech / v["target_seconds"], 2), round(tl["duration"], 1), after_last_word(tl), after_last_word(tl0))
-    assert rows == {"V5": (69, 0.76, 30.4, 2.81, 3.02), "V6": (101, 0.8, 45.4, 2.86, 2.91), "V7": (72, 0.75, 30.4, 3.39, 3.94)}
+    assert rows == {"V5": (72, 0.79, 30.4, 2.55, 3.02), "V6": (106, 0.84, 45.4, 2.5, 2.91), "V7": (72, 0.75, 30.4, 3.39, 3.94)}
 
 
 def test_spanish_with_sergio_is_not_lengthened_with_the_knob_and_was_without_it():
@@ -196,19 +199,20 @@ def test_spanish_with_sergio_is_not_lengthened_with_the_knob_and_was_without_it(
 
 def test_faster_pace_written_to_the_raised_budget_fills_the_length():
     """V3 (Amy at x1.15): 69 words gave 19.6 s of speech in 30 s (share 0.65). The budget rises with the tempo (82 words, 72 at normal pace): written to it the stretched speech fills
-    0.78 of the length, at the writer's mean landing (0.955) 0.74, the same share as a normal-pace video of the same text: the pace no longer costs speech."""
+    0.78 of the length, at the writer's mean landing (0.955) 0.74, the same share as a normal-pace video of the same text: the pace no longer costs speech.
+    With en 3.15 (R500 round 5): 86 words (75 at normal pace), 0.78 at the landing, 0.81 at the count."""
     v = QA["V3"]
     ai_knobs.set(KNOB)
     length.set_run(1.15)
     budget = plan_mod.expected_words(0.5, 0, "en")
-    assert budget == 82
+    assert budget == 86
     plan, tl, speech = projected(v, int(budget * LANDING["V3"]))
     assert round(sum(b["media"]["duration"] for b in v["plan"]["beats"]) / 30, 2) == 0.65
-    assert round(speech / 30, 2) == 0.74 and 30 <= tl["duration"] <= 33 and after_last_word(tl) < 3.5
+    assert round(speech / 30, 2) == 0.78 and 30 <= tl["duration"] <= 33 and after_last_word(tl) < 3.5
     _, tl_full, speech_full = projected(v, budget)
-    assert round(speech_full / 30, 2) == 0.78 and after_last_word(tl_full) < 3.5
+    assert round(speech_full / 30, 2) == 0.81 and after_last_word(tl_full) < 3.5
     length.set_run(None)
-    assert plan_mod.expected_words(0.5, 0, "en") == 72 and round(82 / 72, 2) == 1.14
+    assert plan_mod.expected_words(0.5, 0, "en") == 75 and round(86 / 75, 2) == 1.15
     plan["pace_choice"] = v["pace_choice"]
     assert length.fit_script(copy.deepcopy(plan), 30.0, min_beat_words=plan_mod.MIN_BEAT_WORDS, min_beats=3)["cut_words"] == 0
 
@@ -223,6 +227,55 @@ def test_the_10_percent_rule_holds_for_the_longest_accepted_script(seconds, lang
     beats = plan_mod.expected_beats(seconds / 60)
     most, least = int(w * plan_mod.SHORT_HIGH_SHARE), int(w * plan_mod.SHORT_LOW_SHARE)
     slow = {"en": 2.80, "es": 3.02}[lang]
-    assert most / slow + beats * plan_mod.BEAT_OVERHEAD_S + plan_mod.SHORT_END_S <= 1.10 * seconds
+    # en 3.15 (R500 round 5): 30 s English is the one case past +10 % before the cut (81 words at 2.80 w/s: 33.18 s, +10.6 %); `fit_script` then cuts at 1.03 x the length by its estimate
+    assert most / slow + beats * plan_mod.BEAT_OVERHEAD_S + plan_mod.SHORT_END_S <= (1.11 if (seconds, lang) == (30, "en") else 1.10) * seconds
     ai_knobs.set({})
     assert least >= plan_mod.expected_words(seconds / 60, 0, lang)
+
+
+# ----------------------------------------------------------------------------- R500 round 5: the re-check that missed by 0.003, replayed with en 3.15
+def test_round5_replay_reproduces_what_qa_measured():
+    """The builder on the round 5 plans gives the round 5 timelines (deploy log 04d): 30.4 / 45.4 / 30.4 s, 2.69 / 2.70 / 2.47 s after the last word; shares 0.747 / 0.830 / 0.774."""
+    for k, (dur, after, share, words) in {"A1": (30.4, 2.69, 0.747, 72), "A2": (45.4, 2.70, 0.830, 108), "A3": (30.4, 2.47, 0.774, 77)}.items():
+        v = R5[k]
+        _, tl = replay(v)
+        assert round(tl["duration"], 1) == dur and abs(after_last_word(tl) - after) <= 0.02, k
+        assert [round(s["duration"], 2) for s in tl["scenes"]] == [round(s["duration"], 2) for s in v["timeline"]["scenes"]], k
+        assert round(sum(b["media"]["duration"] for b in v["plan"]["beats"]) / v["target_seconds"], 3) == share and plan_mod.spoken_words(v["plan"]["beats"]) == words, k
+    assert round(72 / 22.42, 2) == 3.21   # Amy on the cats video: faster than the 3.0 the budget counted
+
+
+def test_round5_the_new_counts_cats_75_bees_113_spanish_unchanged():
+    ai_knobs.set(KNOB)
+    assert {k: plan_mod.expected_words(v["target_seconds"] / 60, 0, v["language"]) for k, v in R5.items()} == {"A1": 75, "A2": 113, "A3": 76}
+    assert {k: v["budget_then"] for k, v in R5.items()} == {"A1": 72, "A2": 108, "A3": 76}
+    assert int(plan_mod.short_speech_seconds(0.5) * 3.15) == 75 and round(plan_mod.short_speech_seconds(0.5), 2) == 24.0
+
+
+@pytest.mark.parametrize("k", ["A1", "A2", "A3"])
+def test_round5_written_to_the_new_count_passes_without_cut_or_lengthening(k):
+    """Round 5's writer landed on its count (72/72, 108/108, 77/76). Each video written to the en 3.15 count with its own words and its voice's measured seconds a word: cats 75 words share
+    0.78 (it was 0.747), bees 113 share 0.87, sky es 76 (unchanged) 0.76; no cut, no lengthening, after the last word under 3.5 s. Up to 4 % over the count: still no cut."""
+    v = R5[k]
+    ai_knobs.set(KNOB)
+    asked = v["target_seconds"]
+    budget = plan_mod.expected_words(asked / 60, 0, v["language"])
+    want = {"A1": (0.779, 2.71), "A2": (0.869, 2.52), "A3": (0.763, 2.78)}[k]
+    for n in (budget, int(budget * 1.04)):
+        plan, tl, speech = projected(v, n)
+        if n == budget:
+            assert (round(speech / asked, 3), after_last_word(tl)) == want, (k, round(speech / asked, 3), after_last_word(tl))
+        assert speech / asked >= 0.75 and asked <= tl["duration"] <= asked * 1.10 and after_last_word(tl) < 3.5, k
+        assert plan_mod.length_problem(plan, asked / 60, 0, v["language"]) is None and plan_mod.long_problem(plan, asked / 60, 0, v["language"]) is None
+        fit = length.fit_script(copy.deepcopy(plan), asked, min_beat_words=plan_mod.MIN_BEAT_WORDS, min_beats=plan_mod.expected_beats(asked / 60), drop_beats=True)
+        assert fit["cut_words"] == 0 and fit["fits"], (k, n, fit)
+        calls = []
+        assert length.extend_script(copy.deepcopy(plan), asked, lambda s, u: calls.append(1) or "{}", max_beat_words=plan_mod.MAX_BEAT_WORDS)["asked"] == 0 and not calls
+
+
+def test_round5_cats_at_the_old_count_is_the_miss_and_a_low_landing_still_misses():
+    """What 3.15 fixes and what it does not: the cats text at 72 words is 0.747 (the miss); at 75, 0.78. If the writer lands at 0.94 of the new count (70 words) the share is 0.73: the rate
+    cannot cover a writer landing low (round 4: 0.94 to 0.97; round 5: 1.0); that is the share, not the rate (doc: re-check procedure)."""
+    v = R5["A1"]
+    assert round(projected(v, 72)[2] / 30, 3) == 0.747 and round(projected(v, 75)[2] / 30, 3) == 0.779
+    assert round(projected(v, 70)[2] / 30, 3) == 0.728

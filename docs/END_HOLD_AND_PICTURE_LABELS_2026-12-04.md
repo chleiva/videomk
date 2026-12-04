@@ -149,7 +149,7 @@ second, but a SHORT explainer is said faster: the 174-video median 2.63 (`length
 
 **The new budget** (`engine/plan.measured_short_words`, used by `expected_words` only when the knob is on, the video is short-form, English or Spanish, and has no uploaded photos):
 
-* `SHORT_WORDS_PER_S` = **en 3.0** (Amy's median 3.03, rounded down), **es 3.2** (Sergio, Spain's default, 3.19). Per language, as asked: Ruth is fitted 2 % faster than Amy by characters; Carlos
+* `SHORT_WORDS_PER_S` = **en 3.15** since the round 5 re-check (see "R500 round 5" below; it was 3.0, Amy's round 4 median 3.03 rounded down), **es 3.2** (Sergio, Spain's default, 3.19). Per language, as asked: Ruth is fitted 2 % faster than Amy by characters; Carlos
   (3.02) and Lupe (the Latin American default, about 8 % slower by her character fit) get a slightly fuller script, which the cap keeps uncut.
 * speech asked = min(`SHORT_SPEECH_SHARE` **0.80** x the length, cap); cap = (length x `length.CUT_ABOVE` 1.03 - (expected beats **+ 1**) x 0.95 s - 1.4 s fade) / `SHORT_ESTIMATE_MARGIN` **1.05** (the
   character estimate of `fit_script` runs up to 5 % over Amy's measured speech: measured / estimated 0.949 to 0.993 on V1, V3, V5, V6). So a script at the count in one more beat than asked is
@@ -160,15 +160,15 @@ second, but a SHORT explainer is said faster: the 174-video median 2.63 (`length
   A photo video, another language or a video of a minute or more: as before.
 * Knob off: the table of before, byte for byte (pinned).
 
-| Asked | Before (knob off) | Flat x1.15 (failed) | **Measured, en** | **Measured, es** | Faster en / es | Slower en / es |
-|---|---|---|---|---|---|---|
-| 15 s | 26 | 30 | **32** (cap: 10.7 s of speech) | **34** | 36 / 39 | 27 / 29 |
-| 30 s | 58 | 66 | **72** (24.0 s) | **76** | 82 / 88 | 62 / 66 |
-| 45 s | 89 | 103 | **108** (36.0 s) | **115** | 124 / 132 | 93 / 100 |
+| Asked | Before (knob off) | Flat x1.15 (failed) | en 3.0 (round 5, missed by 0.003) | **Measured, en 3.15** | **Measured, es** | Faster en / es | Slower en / es |
+|---|---|---|---|---|---|---|---|
+| 15 s | 26 | 30 | 32 | **33** (cap: 10.7 s of speech) | **34** | 38 / 39 | 29 / 29 |
+| 30 s | 58 | 66 | 72 | **75** (24.0 s x 3.15 = 75.6) | **76** | 86 / 88 | 65 / 66 |
+| 45 s | 89 | 103 | 108 | **113** (36.0 s x 3.15 = 113.4) | **115** | 130 / 132 | 98 / 100 |
 
 15 s cannot reach 0.80: the pauses of three beats and the fade are a third of it (the cap); its share is about 0.68 to 0.71. The QA criteria are for 30 and 45 s.
 
-**Replayed on the saved QA videos** (`backend/tests/test_r500_measured_budget.py`): the real timeline builder on the saved plans reproduces the QA timelines exactly (30.4 / 45.4 / 30.4 s,
+**Replayed on the saved QA videos** (`backend/tests/test_r500_measured_budget.py`; this table is of en 3.0, the round 5 replay with en 3.15 is below): the real timeline builder on the saved plans reproduces the QA timelines exactly (30.4 / 45.4 / 30.4 s,
 3.02 / 2.91 / 3.94 s after the last word, every scene duration). Then each video is written to the new count at the writer's measured landing (each beat keeps its share, its own words and its
 voice's measured seconds a word):
 
@@ -186,7 +186,33 @@ would go (pinned; the writer lands at 0.94, where nothing is cut). The longest s
 more: 0.55 tail + 1.6 + 0.35 + 1.4 fade = 3.9 s. The fixed end padding alone (tail + fade) is 1.95 s. Filled to the new count it is 3.39 s (projection). It is the case closest to the limit (3 beats,
 the stretch shared by fewer scenes); if the paid check lands it over 3.5 s, the remaining lever is the timeline (option A/B above: a render change), not the budget.
 
-### Re-check after deploy (lead; paid; QA only; cap USD 0.30, expected about USD 0.26)
+### R500 round 5: en 3.15 (4 Dec 2026; on main, NOT deployed, knob `short_budget_up_on` still OFF, USD 0)
+
+The round 5 re-check (`docs/DEPLOY_LOG_2026-12-04d.md` section A) passed every criterion but one number: the cats video (en 30 s) wrote 72 of 72 words, Amy read them at **3.21** words a
+second, speech 22.42 s, share **0.747** against the 0.75 floor. Bees (en 45 s) 108/108, 0.830; sky (es 30 s, Sergio) 77/76, 0.774; after the last word 2.69 / 2.70 / 2.47 s; no cut, no
+lengthening. The lead moved the English rate to **3.15** (Spanish stays 3.2). The new counts are in the table above (30 s English: **75**; the speech asked, 24.0 s, and the cap are
+unchanged; only the words a second move).
+
+**Replayed** (`backend/tests/fixtures/r500_budget/qa_round5_plans.json`, the round 5 plans and timelines read-only; the builder reproduces every scene duration and the time after the last word).
+Round 5's writer landed on its count, so each video is written to the new count with its own words and its voice's measured seconds a word:
+
+| Video | Words (new count) | Speech share | Length | After the last word (QA was) | length_cut | lengthened |
+|---|---|---|---|---|---|---|
+| cats en 30 s | 75 (72) | **0.779** (0.747) | 30.4 s | 2.71 s (2.69) | none (none up to 78 words, +4 %) | no |
+| bees en 45 s | 113 (108) | 0.869 (0.830) | 45.4 s | 2.52 s (2.70) | none (none up to 117 words) | no |
+| sky es 30 s (Sergio) | 76 (76, unchanged) | 0.763 (0.774 at 77 words) | 30.4 s | 2.78 s (2.47) | none | no |
+
+Bees and the Spanish video are not pushed into a cut or a lengthening and stay well under 3.5 s after the last word. Residual risks, pinned in the tests and stated plainly:
+* the round 4 texts (slower: Amy 2.80 to 3.03 words a second, longer words) written to the EXACT new count lose one sentence to `fit_script` (cats V5 in 4 beats: 31.8 s estimated against the
+  30.9 s cut line; bees V6 in 5 beats: 47.9 s against 46.35 s, as before at 108). At the writer's round 4 landing (0.94 to 0.97 of the count) nothing is cut;
+* the longest script the length check accepts (x1.08, 81 words) at Amy's slowest rate (2.80) is 33.2 s before the cut at 30 s, +10.6 % (the cut then brings it to 1.03 by its estimate);
+* a writer landing at 0.94 of the new count on the cats text (70 words) gives 0.728: the rate cannot fix a low landing (that is the share).
+
+### Re-check after deploy (lead; paid; QA only; ONE video since round 5, cap USD 0.12, expected about USD 0.08)
+
+**From round 5 on the re-check is the cats video only** (bees and the Spanish video passed in round 5 and the Spanish count does not change). Deploy main to QA, set the knob, make video 1
+below with the same settings, read the same numbers, apply the same pass rule, set the knob back to false. Expected count: **75** (`int(24.0 x 3.15)`). The three-video procedure below is
+kept for reference (round 5 ran it with the counts 72 / 108 / 76).
 
 Before: deploy main to QA; `plans_admin.py config show --stage qa`; `plans_admin.py config set short_budget_up_on true --stage qa` (nothing else changed; `pace_on` may stay as it is, the three prompts
 do not ask for a pace). Three videos, one after the other (never in parallel, no retry), the round 3/4 throwaway QA user (test credits, excluded from margins), planner v3, look auto, no uploads,
@@ -194,17 +220,17 @@ captions on, default voice, the SAME prompts and lengths as round 4:
 
 | # | Prompt (word for word) | Language | Length | Count to expect |
 |---|---|---|---|---|
-| 1 | `Why do cats purr? 30 seconds` | en | 30 s | 72 |
-| 2 | `How do bees make honey? A short explainer.` | en | 45 s | 108 |
-| 3 | `¿Por qué el cielo es azul? Explicación corta.` | es | 30 s | 76 (Sergio for a European region; Lupe elsewhere: note which) |
+| 1 | `Why do cats purr? 30 seconds` | en | 30 s | **75** (72 in round 5) |
+| 2 | `How do bees make honey? A short explainer.` | en | 45 s | 113 (108 in round 5; not re-run) |
+| 3 | `¿Por qué el cielo es azul? Explicación corta.` | es | 30 s | 76 (Sergio for a European region; Lupe elsewhere: note which; not re-run) |
 
 For each, from the saved `plan_r1.json` and `timeline_r1.json` (read-only) record: words (sum of the beats' narration) against the count; speech = sum of the beats' `media.duration`; **speech share** =
 speech / asked length; **length** = `timeline.duration`; **after the last word** = the last spoken scene's duration minus its last word's end (scene time); `plan.length_cut` / the `length_cut`
 delivery line; the `length_extended` delivery line ("The script was lengthened"); status; spend = `cost_usd + c_render + c_stt + c_vidup + c_brief`.
 
-**Pass** (all three): COMPLETE with no validator failure; speech share **>= 0.75**; length within the asked length **+10 %** (and not under it); after the last word **< 3.5 s**; **no** `length_cut` and
+**Pass** (the cats video; all three in round 5): COMPLETE with no validator failure; speech share **>= 0.75**; length within the asked length **+10 %** (and not under it); after the last word **< 3.5 s**; **no** `length_cut` and
 **no** "lengthened". Fail on any: `plans_admin.py config set short_budget_up_on false --stage qa` and report the table; the replay test file shows which constant to move (a voice faster than 3.2
-words a second in Spanish or 3.0 in English means the rate; a writer landing under 0.94 means the share). Record with
+words a second in Spanish or 3.15 in English means the rate; a writer landing under 0.94 means the share). Record with
 `scripts/record_test_run.py --manual --label r500-measured-budget-qa --result pass|fail --notes "<the table and the spend>" --artifact <the stills>`. Production only after a pass.
 
 ## R503: a file's name as a picture's name line (4 Dec 2026; on main, NOT deployed, no knob, USD 0)

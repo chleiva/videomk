@@ -152,7 +152,7 @@ SHORT_WORDS_CALIBRATION = 0.94   # measured on QA (docs/SHORT_VIDEOS.md): the wr
 # Measured (QA, plain speech, words / seconds of the beats' media): Amy 3.03 (V5 cats 64/21.13), 2.80 (V6 bees 97/34.70), 3.10 (V1 90/28.99), 3.06 (V3 69 words, 22.53 s before the x1.15
 # stretch), 2.83 (round 3 video E 56/19.76): median 3.03, mean 2.96; Sergio 3.19 (V7 67/21.01), Carlos 3.02 (engine/length.EXTEND_FAST). The 174-video median 2.63 (length.WORDS_PER_S) is of
 # long videos: longer sentences, more pauses.
-SHORT_WORDS_PER_S: Dict[str, float] = {"en": 3.0, "es": 3.2}   # English: Amy's median 3.03, rounded down (Ruth is fitted 2 % faster by characters); Spanish: Sergio (Spain's default) 3.19; Carlos 3.02 and Lupe (the Latin American default, about 8 % slower by her character fit) get a slightly fuller script, which the cap below keeps uncut
+SHORT_WORDS_PER_S: Dict[str, float] = {"en": 3.15, "es": 3.2}   # English: 3.15 since the round 5 QA re-check (deploy log 04d: the cats video, 72 words at Amy's 3.21 a second, filled 0.747 against the 0.75 floor; it was 3.0, Amy's round 4 median 3.03 rounded down; Ruth is fitted 2 % faster by characters); Spanish: Sergio (Spain's default) 3.19; Carlos 3.02 and Lupe (the Latin American default, about 8 % slower by her character fit) get a slightly fuller script, which the cap below keeps uncut
 SHORT_SPEECH_SHARE = 0.80     # the speech the budget asks for, as a share of the asked length; the writer lands at 0.94 to 0.97 of its count (64/66, 97/103 on QA), so the speech fills about 0.76 to 0.80
 SHORT_ESTIMATE_MARGIN = 1.05  # the character estimate of `length.fit_script` runs up to 5 % over Amy's measured speech (measured / estimated 0.949 to 0.993 on V1, V3, V5, V6): the cap leaves it that room
 SHORT_BUDGET_UP_LANGS = tuple(SHORT_WORDS_PER_S)
@@ -233,8 +233,8 @@ def short_words_per_s(language: str = "en") -> float:
 
 
 def measured_short_words(target_minutes: float, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> int:
-    """R500: the short-form budget at the measured rate: `short_speech_seconds` x `short_words_per_s`. English at normal pace: 15 s 33 words, 30 s 73, 45 s 110 (it was 26 / 58 / 89, and 30 / 66 / 103
-    with the flat x1.15); Spanish 35 / 77 / 116. Faster (x1.15): 30 s 84 words; Slower (/1.15): 64."""
+    """R500: the short-form budget at the measured rate: `short_speech_seconds` x `short_words_per_s`. English at normal pace (en 3.15): 15 s 33 words, 30 s 75, 45 s 113 (it was 26 / 58 / 89,
+    30 / 66 / 103 with the flat x1.15, 32 / 72 / 108 at en 3.0); Spanish 34 / 76 / 115. Faster (x1.15): 30 s 86 words in English, 88 in Spanish; Slower (/1.15): 65 / 66."""
     return max(20, int(short_speech_seconds(target_minutes, silent_s, silent_beats) * short_words_per_s(language)))
 
 

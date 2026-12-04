@@ -1,0 +1,1590 @@
+{
+ "source": "QA deploy round 5 (docs/DEPLOY_LOG_2026-12-04d.md section A), plan_r1.json and timeline_r1.json read-only as downloaded by the round 5 verification; trimmed to what the length arithmetic reads. budget_then: expected_words as made (knob short_budget_up_on on, SHORT_WORDS_PER_S en 3.0, es 3.2).",
+ "videos": {
+  "A1": {
+   "video_id": "b4bab864-c305-5507-a24e-a2ff33cba187",
+   "prompt": "Why do cats purr? 30 seconds",
+   "language": "en",
+   "voice": "Amy",
+   "target_seconds": 30,
+   "budget_then": 72,
+   "plan": {
+    "language": "en",
+    "voices": {
+     "narrator": "Amy"
+    },
+    "target_seconds": 30,
+    "beats": [
+     {
+      "id": "9586edc7",
+      "narration": "A cat's purr hums at about 25 hertz, and it keeps going on both the breath in and the breath out.",
+      "scene": {
+       "type": "stat",
+       "props": {}
+      },
+      "media": {
+       "duration": 6.16
+      }
+     },
+     {
+      "id": "aa8536f5",
+      "narration": "So why do it? Mostly contentment. A relaxed cat on a lap purrs to say it is happy.",
+      "scene": {
+       "type": "image",
+       "props": {}
+      },
+      "media": {
+       "duration": 6.066
+      }
+     },
+     {
+      "id": "0fa5ced9",
+      "narration": "But purring is not only joy. Cats also purr to soothe themselves and to cope with pain.",
+      "scene": {
+       "type": "clip",
+       "props": {}
+      },
+      "media": {
+       "duration": 5.414
+      }
+     },
+     {
+      "id": "759284bf",
+      "narration": "So a purr is less a simple 'I'm happy' and more a way of staying calm.",
+      "scene": {
+       "type": "image",
+       "props": {}
+      },
+      "media": {
+       "duration": 4.777
+      }
+     }
+    ]
+   },
+   "timeline": {
+    "duration": 30.4,
+    "intro_s": 0.0,
+    "outro_s": 1.4,
+    "scenes": [
+     {
+      "id": "9586edc7",
+      "type": "image",
+      "start": 0.0,
+      "duration": 7.8057,
+      "words": [
+       [
+        "A",
+        0.44,
+        0.77
+       ],
+       [
+        "cat's",
+        0.77,
+        0.93
+       ],
+       [
+        "purr",
+        0.93,
+        1.32
+       ],
+       [
+        "hums",
+        1.32,
+        1.42
+       ],
+       [
+        "at",
+        1.42,
+        1.71
+       ],
+       [
+        "about",
+        1.71,
+        2.14
+       ],
+       [
+        "25",
+        2.14,
+        3.03
+       ],
+       [
+        "hertz,",
+        3.03,
+        3.23
+       ],
+       [
+        "and",
+        3.62,
+        3.83
+       ],
+       [
+        "it",
+        3.83,
+        4.14
+       ],
+       [
+        "keeps",
+        4.14,
+        4.3
+       ],
+       [
+        "going",
+        4.3,
+        4.6
+       ],
+       [
+        "on",
+        4.6,
+        4.65
+       ],
+       [
+        "both",
+        4.65,
+        5.0
+       ],
+       [
+        "the",
+        5.0,
+        5.2
+       ],
+       [
+        "breath",
+        5.2,
+        5.28
+       ],
+       [
+        "in",
+        5.28,
+        5.62
+       ],
+       [
+        "and",
+        5.62,
+        5.94
+       ],
+       [
+        "the",
+        5.94,
+        6.11
+       ],
+       [
+        "breath",
+        6.11,
+        6.38
+       ],
+       [
+        "out.",
+        6.38,
+        6.52
+       ]
+      ]
+     },
+     {
+      "id": "aa8536f5",
+      "type": "image",
+      "start": 7.8057,
+      "duration": 7.7117,
+      "words": [
+       [
+        "So",
+        0.43,
+        0.68
+       ],
+       [
+        "why",
+        0.68,
+        0.93
+       ],
+       [
+        "do",
+        0.93,
+        1.2
+       ],
+       [
+        "it?",
+        1.2,
+        1.36
+       ],
+       [
+        "Mostly",
+        1.78,
+        2.29
+       ],
+       [
+        "contentment.",
+        2.29,
+        3.02
+       ],
+       [
+        "A",
+        3.46,
+        3.65
+       ],
+       [
+        "relaxed",
+        3.65,
+        4.02
+       ],
+       [
+        "cat",
+        4.02,
+        4.29
+       ],
+       [
+        "on",
+        4.29,
+        4.53
+       ],
+       [
+        "a",
+        4.53,
+        4.59
+       ],
+       [
+        "lap",
+        4.59,
+        5.0
+       ],
+       [
+        "purrs",
+        5.0,
+        5.32
+       ],
+       [
+        "to",
+        5.32,
+        5.39
+       ],
+       [
+        "say",
+        5.39,
+        5.59
+       ],
+       [
+        "it",
+        5.59,
+        5.8
+       ],
+       [
+        "is",
+        5.8,
+        5.99
+       ],
+       [
+        "happy.",
+        5.99,
+        6.42
+       ]
+      ]
+     },
+     {
+      "id": "0fa5ced9",
+      "type": "clip",
+      "start": 15.5175,
+      "duration": 7.0597,
+      "words": [
+       [
+        "But",
+        0.43,
+        0.65
+       ],
+       [
+        "purring",
+        0.65,
+        1.22
+       ],
+       [
+        "is",
+        1.22,
+        1.4
+       ],
+       [
+        "not",
+        1.4,
+        1.57
+       ],
+       [
+        "only",
+        1.57,
+        2.06
+       ],
+       [
+        "joy.",
+        2.06,
+        2.19
+       ],
+       [
+        "Cats",
+        2.59,
+        2.78
+       ],
+       [
+        "also",
+        2.78,
+        3.29
+       ],
+       [
+        "purr",
+        3.29,
+        3.56
+       ],
+       [
+        "to",
+        3.56,
+        3.81
+       ],
+       [
+        "soothe",
+        3.81,
+        3.99
+       ],
+       [
+        "themselves",
+        3.99,
+        4.51
+       ],
+       [
+        "and",
+        4.51,
+        4.68
+       ],
+       [
+        "to",
+        4.68,
+        4.93
+       ],
+       [
+        "cope",
+        4.93,
+        5.34
+       ],
+       [
+        "with",
+        5.34,
+        5.62
+       ],
+       [
+        "pain.",
+        5.62,
+        5.77
+       ]
+      ]
+     },
+     {
+      "id": "759284bf",
+      "type": "image",
+      "start": 22.5772,
+      "duration": 7.8228,
+      "words": [
+       [
+        "So",
+        0.44,
+        0.73
+       ],
+       [
+        "a",
+        0.73,
+        0.84
+       ],
+       [
+        "purr",
+        0.84,
+        1.2
+       ],
+       [
+        "is",
+        1.2,
+        1.37
+       ],
+       [
+        "less",
+        1.37,
+        1.66
+       ],
+       [
+        "a",
+        1.66,
+        1.95
+       ],
+       [
+        "simple",
+        1.95,
+        2.38
+       ],
+       [
+        "'I'm",
+        2.38,
+        2.67
+       ],
+       [
+        "happy'",
+        2.67,
+        3.45
+       ],
+       [
+        "and",
+        3.45,
+        3.83
+       ],
+       [
+        "more",
+        3.83,
+        3.95
+       ],
+       [
+        "a",
+        3.95,
+        4.2
+       ],
+       [
+        "way",
+        4.2,
+        4.34
+       ],
+       [
+        "of",
+        4.34,
+        4.65
+       ],
+       [
+        "staying",
+        4.65,
+        4.99
+       ],
+       [
+        "calm.",
+        4.99,
+        5.13
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "A2": {
+   "video_id": "ff7167ab-785e-5069-b958-50af071c38a5",
+   "prompt": "How do bees make honey? A short explainer.",
+   "language": "en",
+   "voice": "Amy",
+   "target_seconds": 45,
+   "budget_then": 108,
+   "plan": {
+    "language": "en",
+    "voices": {
+     "narrator": "Amy"
+    },
+    "target_seconds": 45,
+    "beats": [
+     {
+      "id": "f1ee0a09",
+      "narration": "Honey is partly bee spit-up. A worker bee sucks nectar from a flower through her proboscis, and that is only the start. So how does it turn thick?",
+      "scene": {
+       "type": "image",
+       "props": {}
+      },
+      "media": {
+       "duration": 9.302
+      }
+     },
+     {
+      "id": "90234d90",
+      "narration": "Back at the hive, the nectar is regurgitated, and enzymes in the bees' bodies begin to refine it. That is only the first half of the job.",
+      "scene": {
+       "type": "clip",
+       "props": {}
+      },
+      "media": {
+       "duration": 8.666
+      }
+     },
+     {
+      "id": "d95ecce2",
+      "narration": "The second half is drying. The bees store it in honeycomb, a wall of hexagonal wax cells, where water evaporates and the sugars concentrate until it is thick.",
+      "scene": {
+       "type": "image",
+       "props": {}
+      },
+      "media": {
+       "duration": 9.49
+      }
+     },
+     {
+      "id": "4be1990f",
+      "narration": "So honey is nectar, refined twice: first inside the bees, then by evaporation in the hive. It is food the colony stores to feed itself.",
+      "scene": {
+       "type": "gallery",
+       "props": {}
+      },
+      "media": {
+       "duration": 9.885
+      }
+     }
+    ]
+   },
+   "timeline": {
+    "duration": 45.4,
+    "intro_s": 0.0,
+    "outro_s": 1.4,
+    "scenes": [
+     {
+      "id": "f1ee0a09",
+      "type": "image",
+      "start": 0.0,
+      "duration": 10.9662,
+      "words": [
+       [
+        "Honey",
+        0.43,
+        0.81
+       ],
+       [
+        "is",
+        0.81,
+        1.03
+       ],
+       [
+        "partly",
+        1.03,
+        1.49
+       ],
+       [
+        "bee",
+        1.49,
+        1.81
+       ],
+       [
+        "spit-up.",
+        1.81,
+        2.27
+       ],
+       [
+        "A",
+        2.65,
+        2.76
+       ],
+       [
+        "worker",
+        2.76,
+        3.13
+       ],
+       [
+        "bee",
+        3.13,
+        3.48
+       ],
+       [
+        "sucks",
+        3.48,
+        3.56
+       ],
+       [
+        "nectar",
+        3.56,
+        4.07
+       ],
+       [
+        "from",
+        4.07,
+        4.35
+       ],
+       [
+        "a",
+        4.35,
+        4.4
+       ],
+       [
+        "flower",
+        4.4,
+        4.76
+       ],
+       [
+        "through",
+        4.76,
+        5.13
+       ],
+       [
+        "her",
+        5.13,
+        5.32
+       ],
+       [
+        "proboscis,",
+        5.32,
+        5.87
+       ],
+       [
+        "and",
+        6.37,
+        6.5
+       ],
+       [
+        "that",
+        6.5,
+        6.83
+       ],
+       [
+        "is",
+        6.83,
+        6.9
+       ],
+       [
+        "only",
+        6.9,
+        7.39
+       ],
+       [
+        "the",
+        7.39,
+        7.63
+       ],
+       [
+        "start.",
+        7.63,
+        7.77
+       ],
+       [
+        "So",
+        8.3,
+        8.51
+       ],
+       [
+        "how",
+        8.51,
+        8.72
+       ],
+       [
+        "does",
+        8.72,
+        8.95
+       ],
+       [
+        "it",
+        8.95,
+        9.25
+       ],
+       [
+        "turn",
+        9.25,
+        9.37
+       ],
+       [
+        "thick?",
+        9.37,
+        9.67
+       ]
+      ]
+     },
+     {
+      "id": "90234d90",
+      "type": "clip",
+      "start": 10.9662,
+      "duration": 10.3302,
+      "words": [
+       [
+        "Back",
+        0.43,
+        0.64
+       ],
+       [
+        "at",
+        0.64,
+        0.93
+       ],
+       [
+        "the",
+        0.93,
+        1.12
+       ],
+       [
+        "hive,",
+        1.12,
+        1.33
+       ],
+       [
+        "the",
+        1.57,
+        1.83
+       ],
+       [
+        "nectar",
+        1.83,
+        2.08
+       ],
+       [
+        "is",
+        2.08,
+        2.37
+       ],
+       [
+        "regurgitated,",
+        2.37,
+        3.16
+       ],
+       [
+        "and",
+        3.65,
+        3.84
+       ],
+       [
+        "enzymes",
+        3.84,
+        4.27
+       ],
+       [
+        "in",
+        4.27,
+        4.45
+       ],
+       [
+        "the",
+        4.45,
+        4.68
+       ],
+       [
+        "bees'",
+        4.68,
+        4.93
+       ],
+       [
+        "bodies",
+        4.93,
+        5.37
+       ],
+       [
+        "begin",
+        5.37,
+        5.73
+       ],
+       [
+        "to",
+        5.73,
+        5.98
+       ],
+       [
+        "refine",
+        5.98,
+        6.37
+       ],
+       [
+        "it.",
+        6.37,
+        6.5
+       ],
+       [
+        "That",
+        7.07,
+        7.28
+       ],
+       [
+        "is",
+        7.28,
+        7.41
+       ],
+       [
+        "only",
+        7.41,
+        7.88
+       ],
+       [
+        "the",
+        7.88,
+        8.09
+       ],
+       [
+        "first",
+        8.09,
+        8.22
+       ],
+       [
+        "half",
+        8.22,
+        8.48
+       ],
+       [
+        "of",
+        8.48,
+        8.6
+       ],
+       [
+        "the",
+        8.6,
+        8.75
+       ],
+       [
+        "job.",
+        8.75,
+        9.02
+       ]
+      ]
+     },
+     {
+      "id": "d95ecce2",
+      "type": "image",
+      "start": 21.2965,
+      "duration": 11.1542,
+      "words": [
+       [
+        "The",
+        0.44,
+        0.72
+       ],
+       [
+        "second",
+        0.72,
+        1.16
+       ],
+       [
+        "half",
+        1.16,
+        1.35
+       ],
+       [
+        "is",
+        1.35,
+        1.67
+       ],
+       [
+        "drying.",
+        1.67,
+        1.82
+       ],
+       [
+        "The",
+        2.14,
+        2.28
+       ],
+       [
+        "bees",
+        2.28,
+        2.64
+       ],
+       [
+        "store",
+        2.64,
+        2.72
+       ],
+       [
+        "it",
+        2.72,
+        2.98
+       ],
+       [
+        "in",
+        2.98,
+        3.22
+       ],
+       [
+        "honeycomb,",
+        3.22,
+        3.81
+       ],
+       [
+        "a",
+        4.12,
+        4.26
+       ],
+       [
+        "wall",
+        4.26,
+        4.63
+       ],
+       [
+        "of",
+        4.63,
+        4.81
+       ],
+       [
+        "hexagonal",
+        4.81,
+        5.55
+       ],
+       [
+        "wax",
+        5.55,
+        5.84
+       ],
+       [
+        "cells,",
+        5.84,
+        6.06
+       ],
+       [
+        "where",
+        6.38,
+        6.57
+       ],
+       [
+        "water",
+        6.57,
+        6.96
+       ],
+       [
+        "evaporates",
+        6.96,
+        7.66
+       ],
+       [
+        "and",
+        7.66,
+        7.91
+       ],
+       [
+        "the",
+        7.91,
+        8.08
+       ],
+       [
+        "sugars",
+        8.08,
+        8.38
+       ],
+       [
+        "concentrate",
+        8.38,
+        9.04
+       ],
+       [
+        "until",
+        9.04,
+        9.41
+       ],
+       [
+        "it",
+        9.41,
+        9.46
+       ],
+       [
+        "is",
+        9.46,
+        9.67
+       ],
+       [
+        "thick.",
+        9.67,
+        9.85
+       ]
+      ]
+     },
+     {
+      "id": "4be1990f",
+      "type": "gallery",
+      "start": 32.4507,
+      "duration": 12.9492,
+      "words": [
+       [
+        "So",
+        0.43,
+        0.74
+       ],
+       [
+        "honey",
+        0.74,
+        1.1
+       ],
+       [
+        "is",
+        1.1,
+        1.25
+       ],
+       [
+        "nectar,",
+        1.25,
+        1.8
+       ],
+       [
+        "refined",
+        2.08,
+        2.74
+       ],
+       [
+        "twice:",
+        2.74,
+        3.15
+       ],
+       [
+        "first",
+        3.71,
+        4.03
+       ],
+       [
+        "inside",
+        4.03,
+        4.46
+       ],
+       [
+        "the",
+        4.46,
+        4.74
+       ],
+       [
+        "bees,",
+        4.74,
+        4.98
+       ],
+       [
+        "then",
+        5.28,
+        5.55
+       ],
+       [
+        "by",
+        5.55,
+        5.66
+       ],
+       [
+        "evaporation",
+        5.66,
+        6.49
+       ],
+       [
+        "in",
+        6.49,
+        6.72
+       ],
+       [
+        "the",
+        6.72,
+        7.01
+       ],
+       [
+        "hive.",
+        7.01,
+        7.11
+       ],
+       [
+        "It",
+        7.68,
+        7.96
+       ],
+       [
+        "is",
+        7.96,
+        8.01
+       ],
+       [
+        "food",
+        8.01,
+        8.32
+       ],
+       [
+        "the",
+        8.32,
+        8.51
+       ],
+       [
+        "colony",
+        8.51,
+        9.24
+       ],
+       [
+        "stores",
+        9.24,
+        9.48
+       ],
+       [
+        "to",
+        9.48,
+        9.66
+       ],
+       [
+        "feed",
+        9.66,
+        9.77
+       ],
+       [
+        "itself.",
+        9.77,
+        10.25
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "A3": {
+   "video_id": "8bb45115-70df-5bdf-a666-83143374524a",
+   "prompt": "¿Por qué el cielo es azul? Explicación corta.",
+   "language": "es",
+   "voice": "Sergio",
+   "target_seconds": 30,
+   "budget_then": 76,
+   "plan": {
+    "language": "es",
+    "voices": {
+     "narrator": "Sergio"
+    },
+    "target_seconds": 30,
+    "beats": [
+     {
+      "id": "b502a08c",
+      "narration": "¿Por qué el cielo es azul, si la luz del Sol es blanca? La culpa la tiene el aire.",
+      "scene": {
+       "type": "clip",
+       "props": {}
+      },
+      "media": {
+       "duration": 4.867
+      }
+     },
+     {
+      "id": "1eff0cb8",
+      "narration": "La luz blanca mezcla todos los colores. Al chocar con las moléculas del aire, cada uno se desvía distinto.",
+      "scene": {
+       "type": "image",
+       "props": {}
+      },
+      "media": {
+       "duration": 6.139
+      }
+     },
+     {
+      "id": "65af9fc4",
+      "narration": "El azul, con su longitud de onda corta, se dispersa muchísimo más que el rojo. Es la dispersión de Rayleigh.",
+      "scene": {
+       "type": "clip",
+       "props": {}
+      },
+      "media": {
+       "duration": 6.232
+      }
+     },
+     {
+      "id": "066b1cd9",
+      "narration": "Por eso ves azul por todas partes. Al atardecer, con más aire de por medio, el cielo se enrojece.",
+      "scene": {
+       "type": "image",
+       "props": {}
+      },
+      "media": {
+       "duration": 5.976
+      }
+     }
+    ]
+   },
+   "timeline": {
+    "duration": 30.4,
+    "intro_s": 0.0,
+    "outro_s": 1.4,
+    "scenes": [
+     {
+      "id": "b502a08c",
+      "type": "clip",
+      "start": 0.0,
+      "duration": 6.3135,
+      "words": [
+       [
+        "¿Por",
+        0.43,
+        0.61
+       ],
+       [
+        "qué",
+        0.61,
+        0.85
+       ],
+       [
+        "el",
+        0.85,
+        0.9
+       ],
+       [
+        "cielo",
+        0.9,
+        1.28
+       ],
+       [
+        "es",
+        1.28,
+        1.38
+       ],
+       [
+        "azul,",
+        1.38,
+        1.7
+       ],
+       [
+        "si",
+        2.0,
+        2.19
+       ],
+       [
+        "la",
+        2.19,
+        2.3
+       ],
+       [
+        "luz",
+        2.3,
+        2.52
+       ],
+       [
+        "del",
+        2.52,
+        2.71
+       ],
+       [
+        "Sol",
+        2.71,
+        3.04
+       ],
+       [
+        "es",
+        3.04,
+        3.11
+       ],
+       [
+        "blanca?",
+        3.11,
+        3.54
+       ],
+       [
+        "La",
+        3.85,
+        4.05
+       ],
+       [
+        "culpa",
+        4.05,
+        4.52
+       ],
+       [
+        "la",
+        4.52,
+        4.69
+       ],
+       [
+        "tiene",
+        4.69,
+        4.88
+       ],
+       [
+        "el",
+        4.88,
+        5.07
+       ],
+       [
+        "aire.",
+        5.07,
+        5.24
+       ]
+      ]
+     },
+     {
+      "id": "1eff0cb8",
+      "type": "image",
+      "start": 6.3135,
+      "duration": 7.5855,
+      "words": [
+       [
+        "La",
+        0.44,
+        0.72
+       ],
+       [
+        "luz",
+        0.72,
+        0.79
+       ],
+       [
+        "blanca",
+        0.79,
+        1.25
+       ],
+       [
+        "mezcla",
+        1.25,
+        1.74
+       ],
+       [
+        "todos",
+        1.74,
+        2.23
+       ],
+       [
+        "los",
+        2.23,
+        2.44
+       ],
+       [
+        "colores.",
+        2.44,
+        2.77
+       ],
+       [
+        "Al",
+        3.11,
+        3.26
+       ],
+       [
+        "chocar",
+        3.26,
+        3.57
+       ],
+       [
+        "con",
+        3.57,
+        3.78
+       ],
+       [
+        "las",
+        3.78,
+        3.83
+       ],
+       [
+        "moléculas",
+        3.83,
+        4.39
+       ],
+       [
+        "del",
+        4.39,
+        4.55
+       ],
+       [
+        "aire,",
+        4.55,
+        4.72
+       ],
+       [
+        "cada",
+        5.02,
+        5.32
+       ],
+       [
+        "uno",
+        5.32,
+        5.59
+       ],
+       [
+        "se",
+        5.59,
+        5.75
+       ],
+       [
+        "desvía",
+        5.75,
+        6.14
+       ],
+       [
+        "distinto.",
+        6.14,
+        6.51
+       ]
+      ]
+     },
+     {
+      "id": "65af9fc4",
+      "type": "clip",
+      "start": 13.899,
+      "duration": 7.6785,
+      "words": [
+       [
+        "El",
+        0.43,
+        0.66
+       ],
+       [
+        "azul,",
+        0.66,
+        0.95
+       ],
+       [
+        "con",
+        1.21,
+        1.42
+       ],
+       [
+        "su",
+        1.42,
+        1.6
+       ],
+       [
+        "longitud",
+        1.6,
+        1.95
+       ],
+       [
+        "de",
+        1.95,
+        2.21
+       ],
+       [
+        "onda",
+        2.21,
+        2.36
+       ],
+       [
+        "corta,",
+        2.36,
+        2.76
+       ],
+       [
+        "se",
+        3.0,
+        3.2
+       ],
+       [
+        "dispersa",
+        3.2,
+        3.66
+       ],
+       [
+        "muchísimo",
+        3.66,
+        4.3
+       ],
+       [
+        "más",
+        4.3,
+        4.47
+       ],
+       [
+        "que",
+        4.47,
+        4.7
+       ],
+       [
+        "el",
+        4.7,
+        4.86
+       ],
+       [
+        "rojo.",
+        4.86,
+        5.09
+       ],
+       [
+        "Es",
+        5.42,
+        5.56
+       ],
+       [
+        "la",
+        5.56,
+        5.79
+       ],
+       [
+        "dispersión",
+        5.79,
+        6.25
+       ],
+       [
+        "de",
+        6.25,
+        6.31
+       ],
+       [
+        "Rayleigh.",
+        6.31,
+        6.61
+       ]
+      ]
+     },
+     {
+      "id": "066b1cd9",
+      "type": "image",
+      "start": 21.5775,
+      "duration": 8.8225,
+      "words": [
+       [
+        "Por",
+        0.43,
+        0.69
+       ],
+       [
+        "eso",
+        0.69,
+        1.04
+       ],
+       [
+        "ves",
+        1.04,
+        1.09
+       ],
+       [
+        "azul",
+        1.09,
+        1.51
+       ],
+       [
+        "por",
+        1.51,
+        1.79
+       ],
+       [
+        "todas",
+        1.79,
+        2.02
+       ],
+       [
+        "partes.",
+        2.02,
+        2.29
+       ],
+       [
+        "Al",
+        2.56,
+        2.77
+       ],
+       [
+        "atardecer,",
+        2.77,
+        3.32
+       ],
+       [
+        "con",
+        3.57,
+        3.76
+       ],
+       [
+        "más",
+        3.76,
+        3.96
+       ],
+       [
+        "aire",
+        3.96,
+        4.21
+       ],
+       [
+        "de",
+        4.21,
+        4.34
+       ],
+       [
+        "por",
+        4.34,
+        4.48
+       ],
+       [
+        "medio,",
+        4.48,
+        4.91
+       ],
+       [
+        "el",
+        5.14,
+        5.31
+       ],
+       [
+        "cielo",
+        5.31,
+        5.67
+       ],
+       [
+        "se",
+        5.67,
+        5.87
+       ],
+       [
+        "enrojece.",
+        5.87,
+        6.35
+       ]
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

@@ -156,7 +156,7 @@ def test_india_timeline_in_script_mode_has_only_notices_and_without_it_is_unchan
 
 # ============================================================================= R500 (1): the short-form word budget
 TODAY = {(15, "en"): 26, (15, "es"): 26, (30, "en"): 58, (30, "es"): 58, (45, "en"): 89, (45, "es"): 89, (15, "fr"): 34, (30, "fr"): 75, (45, "fr"): 116}
-RAISED = {(15, "en"): 32, (15, "es"): 34, (30, "en"): 72, (30, "es"): 76, (45, "en"): 108, (45, "es"): 115}   # the measured rate since the QA check of round 4 (tests/test_r500_measured_budget.py)
+RAISED = {(15, "en"): 33, (15, "es"): 34, (30, "en"): 75, (30, "es"): 76, (45, "en"): 113, (45, "es"): 115}   # the measured rate since the QA check of round 4, en 3.15 since round 5 (tests/test_r500_measured_budget.py)
 
 
 def test_the_knob_exists_is_off_by_default_and_travels_with_the_ai_knobs():
@@ -184,11 +184,11 @@ def test_knob_on_counts_only_short_english_and_spanish_without_photos_at_the_mea
 
 
 def test_e_numbers_today_and_with_the_knob():
-    """Video E (30 s, 3 beats): 56 words, 19.76 s of speech, 24.0 s before the stretch. With the knob the count is 72 words: about 25.4 s of speech at E's rate."""
+    """Video E (30 s, 3 beats): 56 words, 19.76 s of speech, 24.0 s before the stretch. With the knob the count is 75 words (en 3.15): about 26.5 s of speech at E's rate."""
     assert round(56 / (56 / 19.76) + 3 * plan_mod.BEAT_OVERHEAD_S + plan_mod.SHORT_END_S, 1) == 24.0
     ai_knobs.set({"short_budget_up_on": True})
     w = plan_mod.expected_words(0.5, 0, "en")
-    assert w == 72 and round(w / (56 / 19.76), 1) == 25.4
+    assert w == 75 and round(w / (56 / 19.76), 1) == 26.5
 
 
 def beats_of(n_words: int, n_beats: int = 3):
