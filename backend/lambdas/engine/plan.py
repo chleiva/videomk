@@ -12,6 +12,7 @@ from .scenes.style_kit import clean_icon, sanitize_style_props
 from .scenes.diagram_fit import EDGE_LABEL_MAX, NODE_LABEL_MAX, clamp_words
 from .theme import THEMES
 from common import ai_knobs as _ai_knobs
+from . import degrade as _degrade   # slice 6 of docs/AI_FLOW_REDESIGN.md: the degrade ladder (knob `degrade_ladder_on`; off: never called)
 from common.delivery import note as _note   # slice 1 of docs/AI_FLOW_REDESIGN.md: a warning is the same sentence as before and also carries a typed code
 from . import library as library_mod
 from . import pronounce
@@ -535,6 +536,13 @@ def enforce_elements(beats: List[Dict[str, Any]], short: Optional[bool] = None) 
                     limit = map_cap(short)
             used[t] = used.get(t, 0) + 1
             if t != "vector_scene" and limit is not None and used[t] > limit:   # vector_scene has its own share cap (vector_policy.enforce)
+                step = _degrade.scene(t, b["scene"].get("props"), b["narration"], start="other_visual") if _degrade.on() else None   # slice 6 (knob `degrade_ladder_on`): a map or an equation over its number keeps its information (the place as a photograph, the formula as text); the card is the last rung
+                if step is not None and step[1]["kind"] != "text_card":
+                    b["scene"] = step[0]
+                    warns.append(_degrade.scene_note(i, t, step[1], f"at most {limit} per video", budget=True))
+                    t = step[0]["type"]
+                    prev = t
+                    continue
                 b["scene"] = _fallback_scene(b["narration"])
                 warns.append(_note("scene_over_element_budget", f"beat {i}: {t} replaced by a title card (at most {limit} per video)", scene=i, asked=t))
                 t = "title"
@@ -655,10 +663,14 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
             else:
                 scene = {"type": stype, "props": sanitize_props(stype, props_in)}
         except (ValueError, TypeError, AttributeError) as e:
-            warnings.append(_note("scene_replaced", f"beat {i}: scene replaced ({e})", scene=i, asked=stype if stype in SCENE_TYPES else None))
+            step = _degrade.scene(stype, scene_in.get("props") if isinstance(scene_in.get("props"), dict) else {k: v for k, v in scene_in.items() if k != "type"}, narration) if _degrade.on() and not silent else None   # slice 6 (knob `degrade_ladder_on`): the ladder of a chart, map, equation or diagram; None for every other type and with the knob off
+            if step is not None:
+                warnings.append(_degrade.scene_note(i, stype, step[1], str(e)))
+            else:
+                warnings.append(_note("scene_replaced", f"beat {i}: scene replaced ({e})", scene=i, asked=stype if stype in SCENE_TYPES else None))
             if rejects is not None and not silent:
                 rejects.append({"narration": narration, "scene": scene_in, "error": str(e)[:200]})
-            scene = _fallback_scene(narration)
+            scene = step[0] if step is not None else _fallback_scene(narration)
         if scene["type"] == "clip" and not allow_clips and not scene["props"].get("user_clip"):  # current events: generic footage would mislead, so the beat becomes a photograph of the same subject
             q = scene["props"]["clip_query"]
             scene = {"type": "image", "props": {"image_query": q, "alt": scene["props"].get("alt") or q, "ken_burns": "in"}}

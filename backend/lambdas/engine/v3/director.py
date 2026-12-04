@@ -26,6 +26,7 @@ import os
 from .. import (art_direction, background, board_scenes, media_plan, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
                 voices, whiteboard_policy)
 from .. import language as lang_mod
+from .. import brief_problems, degrade   # slice 6 of docs/AI_FLOW_REDESIGN.md: the degrade ladder and the brief checks (knob `degrade_ladder_on`; off: never called)
 from common import ai_knobs, creative_brief
 from common.delivery import note as _note   # slice 1 of docs/AI_FLOW_REDESIGN.md: typed codes on the plan step's notes
 from ..netsafe import quality_fixes
@@ -342,6 +343,11 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings = [w for w in warnings if "presenter twice in a row" not in w]
     warnings += art_direction.drop_unasked_cartoon(plan, direction, calls.ledger.note)   # R319
     warnings += art_direction.enforce(plan, direction, backdrops=vpolicy.backdrop_ids(), aspect=vpolicy.aspect, **({"boards": True} if boards_ok else {}))
+    if degrade.on() and creative_brief.enabled():   # slice 6: an element the words refuse ("no charts") that the repair rounds left in the plan is shown another way, by code (the ladder's "another visual" rung)
+        try:
+            warnings += brief_problems.enforce_refusals(plan, prompt)
+        except Exception:   # noqa: BLE001 - a pass that fails leaves the plan as it is: never a failed video
+            logging.exception("BRIEF_REFUSALS_FAILED")
     polyglot_mod.prepare(plan, poly)
     plan.pop("_rejected_scenes", None)
     if fetch_errors:
@@ -355,7 +361,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
             warnings.append(_note("facts_rewritten", f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten", n=int(g['flagged'])))
         if g.get("unverified"):   # R461: what no rewrite removed is kept with the plan (a sentence dropped by code, or a specific that stays unverified): never shipped unseen
             plan["unverified_claims"] = g["unverified"]
-            warnings.append(f"grounding: {g.get('softened', 0)} beat(s) had the unverified sentence dropped by code, {g.get('kept_unverified', 0)} unverified specific(s) stay in the narration (recorded in the plan)")
+            dropped = f"grounding: {g.get('softened', 0)} beat(s) had the unverified sentence dropped by code, {g.get('kept_unverified', 0)} unverified specific(s) stay in the narration (recorded in the plan)"
+            warnings.append(_note("fact_sentence_dropped", dropped, n=int(g.get("softened") or 0)) if degrade.on() and int(g.get("softened") or 0) > 0 else dropped)   # slice 6: the fact ladder's third rung has its own typed code (the same sentence; the fourth, kept and listed, is the record's `facts.unverified`)
     if quality_fixes() and not own and direction.look == "real":
         opened = plan_mod.enforce_opening(plan["beats"], plan_mod.image_budget(minutes, rate))
         if opened:
@@ -461,6 +468,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
             checks = scene_checks_r430.settle(plan["beats"], short=plan_mod.is_short(minutes), route=bool(ai_knobs.on("maps_v2_on") and direction.look == "real" and not photos and not video_assets and not own_only))
             if any(checks.values()):
                 plan["scene_checks"] = {k: v for k, v in checks.items() if v}
+            if degrade.on() and checks.get("timelines_retyped"):   # slice 6: a timeline that became a dated card is said in the delivery record (it was only a count in the plan)
+                warnings.append(_note("timeline_as_dated_card", f"scene checks: {int(checks['timelines_retyped'])} timeline(s) with one date became a dated card", n=int(checks["timelines_retyped"])))
         except Exception:   # noqa: BLE001 - a pass that fails leaves the plan as it is: never a failed video
             logging.exception("SCENE_CHECKS_R430_FAILED")
     if ai_knobs.on("maps_v2_on") and direction.look == "real" and not photos and not video_assets and not own_only:   # R425 (slice S3): where the narration names a place, a map scene or a locator inset (deterministic, no model, offline names only)

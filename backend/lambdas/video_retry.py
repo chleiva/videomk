@@ -43,14 +43,14 @@ MAX_REQUEST_BYTES = exec_input.REQUEST_BYTES   # what is kept as plain JSON on t
 CLEAR_MAX_KEYS = 2000
 
 # what the failed attempt left on the item (the retry builds all of it again); `title` stays so the row does not change its name
-STALE_ATTRS = ("failure_code", "plan_key", "plan_checkpoint", "plan_failed_stage", "rev", "n_beats", "photos_skipped", "assets", "plot", "stage", "reject_reason", "video_uri", "preview_gif_uri", "cover_uri", "cover_og_uri", "duration_s",
+STALE_ATTRS = ("failure_code", "plan_key", "plan_checkpoint", "plan_failed_stage", "plan_failed_code", "rev", "n_beats", "photos_skipped", "assets", "plot", "stage", "reject_reason", "video_uri", "preview_gif_uri", "cover_uri", "cover_og_uri", "duration_s",
                "edit_state", "edit_error", "preview_uri", "preview_rev", "cancel_reason", "cancelled_at",
                "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render",
                "cut_costed", "understand_phase", "cut_phase", "understand_fallback", "moments_dropped", "video_assets_key", "media_used",   # R251: a new attempt understands and cuts again (the digests and the cuts are cached: no second charge by the services)
                "failure_sig", "failed_at", "auto_retry_at", "auto_retry_wait", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
                "first_video_gate", "fv_attempts",
                "grace", "cancel_detail", "kept_credits", "parts_returned_n", "parts_returned_takes")   # R264: a new attempt has no window of its own ("Try again" is a new charge the person just accepted), and a stop's receipt detail is of the attempt that was stopped   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
-COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_brief", "c_digest", "c_render", "render_gbs", "render_billed", "cache_read_tokens", "cache_write_tokens")
+COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_brief", "c_ladder", "c_digest", "c_render", "render_gbs", "render_billed", "cache_read_tokens", "cache_write_tokens")
 
 _s3 = boto3.client("s3")
 _sfn = boto3.client("stepfunctions")

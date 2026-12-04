@@ -1,0 +1,185 @@
+{
+ "elements": [
+  {
+   "text": "Explain inflation with a chart of prices since 2020",
+   "expect": {
+    "chart": "want"
+   }
+  },
+  {
+   "text": "Show a map of the Silk Road and tell its story",
+   "expect": {
+    "map": "want"
+   }
+  },
+  {
+   "text": "The Pythagorean theorem, include the equation",
+   "expect": {
+    "equation": "want"
+   }
+  },
+  {
+   "text": "How a bill becomes law, with a diagram",
+   "expect": {
+    "diagram": "want"
+   }
+  },
+  {
+   "text": "The space race. Add a timeline of the launches.",
+   "expect": {
+    "timeline": "want"
+   }
+  },
+  {
+   "text": "Use graphs to explain compound interest",
+   "expect": {
+    "chart": "want"
+   }
+  },
+  {
+   "text": "Explica la inflación con un gráfico de precios",
+   "expect": {
+    "chart": "want"
+   }
+  },
+  {
+   "text": "La ruta de Magallanes, muestra un mapa del viaje",
+   "expect": {
+    "map": "want"
+   }
+  },
+  {
+   "text": "El teorema de Pitágoras, incluye la fórmula",
+   "expect": {
+    "equation": "want"
+   }
+  },
+  {
+   "text": "Historia de Roma con una línea de tiempo",
+   "expect": {
+    "timeline": "want"
+   }
+  },
+  {
+   "text": "Cómo funciona un motor, con un diagrama",
+   "expect": {
+    "diagram": "want"
+   }
+  },
+  {
+   "text": "Photosynthesis with a flowchart and a bar chart",
+   "expect": {
+    "diagram": "want",
+    "chart": "want"
+   }
+  },
+  {
+   "text": "How vaccines work. No charts please.",
+   "expect": {
+    "chart": "refuse"
+   }
+  },
+  {
+   "text": "The history of Rome, without maps",
+   "expect": {
+    "map": "refuse"
+   }
+  },
+  {
+   "text": "Explain gravity simply. Don't use equations.",
+   "expect": {
+    "equation": "refuse"
+   }
+  },
+  {
+   "text": "Explain gravity for kids, no formulas, no graphs",
+   "expect": {
+    "equation": "refuse",
+    "chart": "refuse"
+   }
+  },
+  {
+   "text": "Explica la gravedad sin fórmulas",
+   "expect": {
+    "equation": "refuse"
+   }
+  },
+  {
+   "text": "La historia de Roma. Sin mapas, por favor.",
+   "expect": {
+    "map": "refuse"
+   }
+  },
+  {
+   "text": "Cómo ahorrar dinero, no uses gráficos",
+   "expect": {
+    "chart": "refuse"
+   }
+  },
+  {
+   "text": "Skip the timeline and just tell the story of the Beatles",
+   "expect": {
+    "timeline": "refuse"
+   }
+  },
+  {
+   "text": "Explain the water cycle with a diagram, no maps",
+   "expect": {
+    "diagram": "want",
+    "map": "refuse"
+   }
+  },
+  {
+   "text": "How to read a map",
+   "expect": {}
+  },
+  {
+   "text": "A video about using charts in Excel",
+   "expect": {}
+  },
+  {
+   "text": "The history of the map",
+   "expect": {}
+  },
+  {
+   "text": "Why Einstein's equation changed physics",
+   "expect": {}
+  },
+  {
+   "text": "Cómo leer un mapa topográfico",
+   "expect": {}
+  },
+  {
+   "text": "A world without maps: how sailors found their way",
+   "expect": {}
+  },
+  {
+   "text": "Learn to use a flowchart at work",
+   "expect": {}
+  },
+  {
+   "text": "The chart-topping songs of 1985",
+   "expect": {}
+  },
+  {
+   "text": "How to use a map and compass",
+   "expect": {}
+  },
+  {
+   "text": "How vaccines work",
+   "expect": {}
+  },
+  {
+   "text": "Top 5 habits for a better morning",
+   "expect": {}
+  },
+  {
+   "text": "Explica la fotosíntesis para niños",
+   "expect": {}
+  },
+  {
+   "text": "No music, no captions, plain white background",
+   "expect": {}
+  }
+ ]
+}

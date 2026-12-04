@@ -27,9 +27,10 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from botocore.exceptions import ClientError
 
-from common import ai_knobs, model_roles, prompt_tap
+from common import ai_knobs, creative_brief, model_roles, prompt_tap
 
 from .. import board_scenes, dup_beats, llm, place_nouns, plan as plan_mod, quality, sync as sync_mod, vector_policy
+from .. import brief_problems, degrade   # slice 6 of docs/AI_FLOW_REDESIGN.md: brief problems in the repair rounds and the degrade ladder (knob `degrade_ladder_on`; off: never called)
 from ..scenes import media_slot
 from . import hooks, prompts as P, schemas as S
 from .prompts import snippets as snip
@@ -438,6 +439,8 @@ class Run:
     own: bool = False      # the person's own photos or clips are the pictures
     board_sessions: List[Any] = field(default_factory=list)   # the board-pass conversations (engine/v3/whiteboard.py), continued by the score loop
     talk: Optional[bool] = None   # the treatment gave the video several voices (docs/ENGINE_V3_TREATMENT.md): the beat sheet is asked for a conversation; None: the request's words decide, as before
+    ladder_raw: Dict[Any, Dict[str, Any]] = field(default_factory=dict)   # slice 6: (unit tag, beat number) -> the props the writer last answered for a chart, map, equation or diagram the checks still refuse: what the ladder's rungs are made from
+    ladder_notes: List[Any] = field(default_factory=list)   # slice 6 of docs/AI_FLOW_REDESIGN.md: the typed notes of the script's degrade ladder (engine/degrade.py), joined to the plan's warnings; empty with the knob `degrade_ladder_on` off
 
     def __post_init__(self) -> None:
         self.types = P.allowed_scene_types(self.case)
@@ -882,6 +885,11 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
         for i, b in enumerate(beats):
             if b.get("speaker") not in run.speakers:
                 out.append(_problem(i + 1, "speaker", f"every beat is one line of one of {run.speakers}"))
+    if degrade.on() and creative_brief.enabled():   # slice 6 of docs/AI_FLOW_REDESIGN.md: the checks that know what the creator asked ("the brief asked for ..."), inside the same rounds, never hard
+        try:
+            out += [p for p in brief_problems.sheet_problems(run.topic, beats, run.types, whole=unit.section is None) if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out)]
+        except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
+            logging.exception("BRIEF_PROBLEMS_FAILED")
     out += length_problems(run, unit, beats)
     return out
 
@@ -1042,12 +1050,15 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             break
         rounds += 1
         run.calls.ledger.note("s1_patch_round")
+        brief_only = degrade.on() and all(p["field"] == brief_problems.FIELD for p in problems if isinstance(p.get("beat"), int))   # slice 6: a round that exists ONLY because of what the brief asked has its own stage name (`s1b`), so its cost can be told apart (the row's `c_ladder`, R358)
+        if brief_only:
+            run.calls.ledger.note("s1_brief_round")
         own_request = ai_knobs.on("ai_repair_as_new_request")
         if own_request:   # R308 (F1): a small request of its own, nothing written to the cache; the same system prompt (the writer's rules), the same schema, the same repair message
             messages = [{"role": "user", "content": beat_repair_user(run, unit, sheet, problems, failing)}]
         else:
             messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": repair_message(problems, failing)}]
-        reply = run.calls.call(f"s1r{unit.tag}", bs.system, messages, schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort=llm.script_effort(),
+        reply = run.calls.call(f"s1{'b' if brief_only else 'r'}{unit.tag}", bs.system, messages, schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort=llm.script_effort(),
                                max_tokens=min(32000, 1500 + 450 * len(failing)), cache=not own_request)
         try:
             patch = parse_json(reply.text)
@@ -1056,11 +1067,17 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
         bad = validate_beat_patch(patch, failing, run)
         if bad:
             logging.warning("V3_PATCH_UNUSABLE stage=%s %s", stage, S.repair_request(bad)[:3])
+        kept = (sheet, problems)
         if isinstance(patch, dict):
             sheet = apply_beat_patch(sheet, patch, failing, run.types)
         problems = sheet_problems(run, unit, sheet)
         if any(p["hard"] and p["beat"] is None and p["field"] != "length" for p in problems):
-            raise V3Failure(f"{stage}: the patch broke the beat sheet")
+            if not degrade.on():
+                raise V3Failure(f"{stage}: the patch broke the beat sheet")
+            sheet, problems = kept   # slice 6 (knob `degrade_ladder_on`): the best VALID sheet in place of a failure: the sheet as it stood before the patch that broke it
+            run.calls.ledger.note("s1_patch_reverted")
+            logging.warning("V3_PATCH_REVERTED stage=%s round=%s: the patch broke the beat sheet, the sheet before it is kept", stage, rounds)
+            break
     if run.case.board_scenes:   # R317: what the rounds left over the board limits is settled by code: those beats get a normal scene type before any props are written
         demoted = board_scenes.settle_sheet(sheet, unit.minutes, run.types, unit.first, run.case.board_mix, run.case.mix_open)
         if run.case.board_mix:   # R359: the mix policy, by code: abstract and explanatory beats become boards, concrete pictures stay real (before any props are written)
@@ -1108,10 +1125,62 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     run.calls.ledger.length(stage, [first["target"], first["given"], first["have"], last["have"]])
     logging.warning("V3_LENGTH_BUDGET stage=%s target=%s given=%s wrote=%s ratio=%.2f over=%s final=%s rounds=%s", stage, first["target"], first["given"], first["have"],
                     first["have"] / max(1, first["target"]), first["over"], last["have"], rounds)
-    failing_now = {p["beat"] for p in problems if p["beat"] is not None}
+    if degrade.on() and hard and all(p["field"] == "length" and p["beat"] is None for p in hard):   # slice 6 (knob `degrade_ladder_on`): a VALID script whose only fault is its length walks the script ladder (the 10 % rule) in place of failing here
+        sheet, problems = length_ladder(run, unit, sheet, problems, bs.system, stage)
+        hard = [p for p in problems if p["hard"]]
+    failing_now = {p["beat"] for p in problems if p["beat"] is not None and not (degrade.on() and p["field"] == brief_problems.FIELD)}   # (a wish of the brief the rounds did not meet never fails a video: it is said in the delivery record)
     if hard or len(failing_now) > HARD_SHARE * max(1, len(sheet["beats"])):
         raise V3Failure(f"{stage}: {len(problems)} problem(s) remain after {rounds} round(s): {S.repair_request(hard or problems)[:3]}")
     return SheetResult(sheet, problems, rounds, messages, bs.system)
+
+
+def length_ladder(run: Run, unit: Unit, sheet: Dict[str, Any], problems: List[Dict[str, Any]], system: str, stage: str) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """Slice 6 of docs/AI_FLOW_REDESIGN.md (owner decision 2 of 3 Dec 2026; engine/degrade.script_verdict): the beat sheet is valid and its ONLY hard problem is its total length, after the
+    repair rounds and the deterministic shed. Within 10 % of the words the asked length needs: delivered, with an honest typed note. Beyond: ONE more repair round for the beats the length
+    check names (the same request as a repair round of its own, the same system prompt and schema; stage `s1x`), the shed again when it is over, then delivered when the length is no longer
+    a hard problem or is within 10 %, else the stage FAILS with `v3_ladder` attached: the Plan step makes no fresh attempt and the video is refunded (never silently).
+    -> (the sheet, its problems without the settled length problem)."""
+    target = plan_mod.expected_words(unit.minutes, run.slots, run.language, *run.own_sound_for(unit.minutes))
+    used = 0
+    while True:
+        have = sum(_words(b) for b in sheet["beats"] if not b.get("pause"))
+        verdict = degrade.script_verdict(have, target, used)
+        if verdict == "deliver":
+            run.ladder_notes.append(degrade.script_note(have, target, unit.minutes * 60.0))
+            run.calls.ledger.note("s1_length_kept")
+            logging.warning("V3_LADDER stage=%s element=script rung=best_valid words=%s target=%s", stage, have, target)
+            return sheet, [p for p in problems if not (p["hard"] and p["field"] == "length" and p["beat"] is None)]
+        if verdict == "fail":
+            logging.warning("V3_LADDER stage=%s element=script rung=fail words=%s target=%s", stage, have, target)
+            err = V3Failure(f"{stage}: the script has {have} words for about {target} asked after the extra repair round (more than {int(degrade.LENGTH_MARGIN * 100)} % off): the video fails and is refunded")
+            err.v3_ladder = degrade.script_failure(stage, have, target)
+            raise err
+        used += 1
+        failing = S.failing_beats([p for p in problems if p["field"] == "length"])
+        run.calls.ledger.note("s1_extra_round")
+        run.ladder_notes.append(degrade.extra_repair_note(have, target))
+        logging.warning("V3_LADDER stage=%s element=script rung=extra_repair words=%s target=%s beats=%s", stage, have, target, failing)
+        if failing:
+            reply = run.calls.call(f"s1x{unit.tag}", system, [{"role": "user", "content": beat_repair_user(run, unit, sheet, [p for p in problems if p["field"] == "length"], failing)}],
+                                   schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort=llm.script_effort(), max_tokens=min(32000, 1500 + 450 * len(failing)), cache=False)
+            try:
+                patch = parse_json(reply.text)
+            except ValueError:
+                patch = {}
+            if isinstance(patch, dict) and not validate_beat_patch(patch, failing, run):
+                patched = apply_beat_patch(sheet, patch, failing, run.types)
+                after = sheet_problems(run, unit, patched)
+                if not any(p["hard"] and not (p["field"] == "length" and p["beat"] is None) for p in after):   # the patch is kept only when the sheet is still valid
+                    sheet, problems = patched, after
+        hard = [p for p in problems if p["hard"]]
+        have = sum(_words(b) for b in sheet["beats"] if not b.get("pause"))
+        if hard and LONG_HARD * target < have <= OVER_FATAL * target:   # over: the deterministic shed, as after the ordinary rounds
+            sheet, _rep = shed_narration(unit, sheet, target, share=1 / 3 if run.photos else 0.25)
+            run.calls.ledger.note("s1_length_shed")
+            problems = sheet_problems(run, unit, sheet)
+            hard = [p for p in problems if p["hard"]]
+        if not hard or any(not (p["field"] == "length" and p["beat"] is None) for p in hard):   # mended (the deterministic steps do the rest), or another hard problem: the stage's own rule decides
+            return sheet, problems
 
 
 # ---------------------------------------------------------------------------------------------- S2: scene props
@@ -1268,6 +1337,12 @@ def structured_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int
                 merged[n] = patch[n]
         entries = merged
         problems, good = scene_problems(run, sheet, idxs, entries)
+    if degrade.on():   # slice 6 (knob `degrade_ladder_on`): what the writer last answered for a chart, map, equation or diagram the checks still refuse is kept for the ladder (not for a scene whose items the narration never says)
+        for p in problems:
+            n = p.get("beat")
+            e = entries.get(n) if isinstance(n, int) else None
+            if isinstance(e, dict) and isinstance(e.get("props"), dict) and n not in good and sheet["beats"][n - 1]["scene_type"] in degrade.FAMILY and "the narration never says" not in str(p.get("error")):
+                run.ladder_raw[(unit.tag, n)] = e["props"]
     return good, problems, rounds
 
 
@@ -1738,6 +1813,10 @@ def write_unit(run: Run, unit: Unit) -> Tuple[Dict[str, Any], List[Optional[Dict
     if res.sheet["beats"] and len(missing) > HARD_SHARE * len(res.sheet["beats"]) and not (not run.case.board_scenes and any(b["scene_type"] == "whiteboard" for b in res.sheet["beats"])):   # (R317: a general video with board scenes keeps the check: a board that failed already fell back)
         first = next((str(p.get("error") or "") for p in problems if p.get("error")), "")   # what the last round still said was wrong: the reason on the video row says WHY, not only how many
         raise V3Failure(f"s2{unit.tag}: {len(missing)} of {len(props)} scenes have no usable props after {rounds} round(s)" + (f" ({first[:90]})" if first else ""))
+    if degrade.on():
+        for i in missing:
+            if (unit.tag, i + 1) in run.ladder_raw:
+                props[i] = {degrade.RAW: run.ladder_raw[(unit.tag, i + 1)]}   # the sanitizer refuses this wrapper too; the ladder reads the writer's own answer from it (engine/plan._validate_plan)
     return res.sheet, props, {"s1_rounds": res.rounds, "s2_rounds": rounds, "s1_left": [(p["beat"], p["field"]) for p in res.problems][:8], "s2_left": [(p["beat"], p["field"]) for p in problems][:8]}
 
 
@@ -1749,6 +1828,7 @@ def write_script(run: Run, notes: str, minutes: float, treatment: Optional[Dict[
     if sheet.get("legit") is False:
         return {"legit": False, "reason": plan_mod._s(sheet.get("reason") or "This request can't be turned into a video.", 300)}, [], info
     plan, warns, rejects = assemble(run, sheet_head(sheet), raw_beats(sheet, props), minutes)
+    warns = warns + list(run.ladder_notes)   # slice 6: the script ladder's typed notes (none with the knob `degrade_ladder_on` off)
     return plan, warns, {**info, "rejected": len(rejects)}
 
 
@@ -1856,4 +1936,5 @@ def write_staged(run: Run, notes: str, minutes: float, research: Optional[Callab
         infos.append(info)
     head = {"title": outline.get("title"), "description": outline.get("description"), "mood": outline.get("mood"), "theme": outline.get("theme"), "voices": voices_of(outline), "sources_used": used}
     plan, warns, rejects = assemble(run, head, raw, minutes)
+    warns = warns + list(run.ladder_notes)   # slice 6: the script ladder's typed notes (none with the knob `degrade_ladder_on` off)
     return plan, warns, {"sections": len(sections), "sources": sources, "titles": [s["title"] for s in sections], "notes": section_notes, "rejected": len(rejects), "units": infos}

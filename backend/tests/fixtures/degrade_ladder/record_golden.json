@@ -1,0 +1,98 @@
+[
+ {
+  "field": "facts",
+  "status": "not_checked",
+  "reason": "fact_check_off",
+  "line_en": "Facts were not checked for this video.",
+  "line_es": "No se comprobaron los datos de este video."
+ },
+ {
+  "field": "elements.chart",
+  "status": "adapted",
+  "asked": "chart",
+  "delivered": "simpler chart",
+  "reason": "chart_simpler",
+  "code": "chart_simpler",
+  "scene": 2,
+  "rung": 2,
+  "line_en": "A chart scene could not be drawn as it was written, so a simpler chart shows its numbers.",
+  "line_es": "Una escena de tipo chart no se pudo dibujar como estaba escrita, así que un gráfico más sencillo muestra sus cifras."
+ },
+ {
+  "field": "elements.diagram",
+  "status": "adapted",
+  "asked": "diagram",
+  "delivered": "simpler diagram",
+  "reason": "diagram_simpler",
+  "code": "diagram_simpler",
+  "scene": 3,
+  "rung": 2,
+  "line_en": "A diagram scene could not be drawn as it was written, so a simpler diagram shows its parts.",
+  "line_es": "Una escena de tipo diagram no se pudo dibujar como estaba escrita, así que un diagrama más sencillo muestra sus partes."
+ },
+ {
+  "field": "elements.equation",
+  "status": "adapted",
+  "asked": "equation",
+  "delivered": "text card",
+  "reason": "equation_as_text_card",
+  "code": "equation_as_text_card",
+  "scene": 4,
+  "rung": 4,
+  "line_en": "An equation could not be typeset or written out, so it is a text card.",
+  "line_es": "Una ecuación no se pudo componer ni escribir, así que es una tarjeta de texto."
+ },
+ {
+  "field": "elements.map",
+  "status": "adapted",
+  "asked": "map",
+  "delivered": "simpler map",
+  "reason": "map_simpler",
+  "code": "map_simpler",
+  "scene": 5,
+  "rung": 2,
+  "line_en": "A map could not be drawn as it was written, so a simpler map shows the place.",
+  "line_es": "Un mapa no se pudo dibujar como estaba escrito, así que un mapa más sencillo muestra el lugar."
+ },
+ {
+  "field": "elements.quote",
+  "status": "adapted",
+  "asked": "quote",
+  "delivered": "text card",
+  "reason": "scene_invalid",
+  "code": "scene_replaced",
+  "scene": 6,
+  "line_en": "A quote scene could not be drawn correctly and is shown as a text card.",
+  "line_es": "Una escena de tipo quote no se pudo dibujar bien y se muestra como tarjeta de texto."
+ },
+ {
+  "field": "length_s",
+  "status": "adapted",
+  "asked": "180 s",
+  "delivered": "167 s",
+  "reason": "script_shorter_within_margin",
+  "code": "script_length_off",
+  "rung": 3,
+  "line_en": "The script came out a little shorter than you asked (167 s for 180 s). We kept it because everything else was right.",
+  "line_es": "El guion quedó un poco más corto de lo pedido (167 s para 180 s). Lo mantuvimos porque todo lo demás estaba bien."
+ },
+ {
+  "field": "facts",
+  "status": "adapted",
+  "delivered": "sentence removed",
+  "reason": "fact_sentence_dropped",
+  "code": "fact_sentence_dropped",
+  "n": 2,
+  "line_en": "A sentence with a claim we could not confirm was removed.",
+  "line_es": "Se quitó una frase con una afirmación que no pudimos confirmar."
+ },
+ {
+  "field": "elements.timeline",
+  "status": "adapted",
+  "delivered": "card with its date",
+  "reason": "timeline_as_dated_card",
+  "code": "timeline_as_dated_card",
+  "line_en": "A timeline had only one date, so it is shown as a card with that date.",
+  "line_es": "Una línea de tiempo tenía una sola fecha, así que se muestra como una tarjeta con esa fecha."
+ }
+]

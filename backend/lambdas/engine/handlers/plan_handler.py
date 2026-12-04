@@ -240,12 +240,31 @@ def _creative_brief(event: Dict[str, Any], own_prompt: str, full_prompt: str) ->
         return None
 
 
-def _delivery_record(event: Dict[str, Any], plan: Dict[str, Any], result: Dict[str, Any], info: Dict[str, Any], cbrief: Optional[Dict[str, Any]] = None) -> Optional[list]:
+def _ladder_record(record: list, plan: Dict[str, Any], cbrief: Optional[Dict[str, Any]], own_prompt: Any, video_id: Optional[str]) -> list:
+    """Slice 6 of docs/AI_FLOW_REDESIGN.md (knob `degrade_ladder_on`): the record also says what became of the wishes the checks know (the list size, an element asked for or refused),
+    measured on the finished plan, and a PRICED item that was asked and not delivered is returned through the existing mechanism (engine/degrade.refund_hook -> common/edit_refund.py).
+    No element of the ladder has a price of its own, so a swap alone never reads the row and never returns anything."""
+    from .. import brief_problems, degrade
+    if cbrief:
+        record = delivery.compact(record + brief_problems.record_entries(own_prompt, plan, record))
+        for v in brief_problems.plan_violations(cbrief, plan):
+            logger.warning("BRIEF_VIOLATION %s", v)   # expected: never (the typed switches are enforced by code)
+    if video_id and any(e.get("item") in degrade.PRICED and e.get("status") in degrade.NOT_DELIVERED for e in record):
+        back = degrade.refund_hook(video_id, record, get_video_item(video_id) or {})
+        if back:
+            logger.warning("LADDER_REFUND video=%s %s", video_id, back)
+    return record
+
+
+def _delivery_record(event: Dict[str, Any], plan: Dict[str, Any], result: Dict[str, Any], info: Dict[str, Any], cbrief: Optional[Dict[str, Any]] = None, own_prompt: Any = None,
+                     video_id: Optional[str] = None) -> Optional[list]:
     """Slice 1 of docs/AI_FLOW_REDESIGN.md: the delivery record of this plan (common/delivery.py), or None while the knob `delivery_record_on` is off. Information only: any
     trouble leaves the video without a record, never without a plan."""
     if not ai_knobs.on(delivery.KNOB):
         return None
     try:
+        if ai_knobs.on("degrade_ladder_on"):   # slice 6: the same record, plus the lines of the checked wishes and the refund hook
+            return _ladder_record(delivery.build(event=event, plan=plan, warnings=result.get("warnings"), info=info, brief_entries=creative_brief.delivery_entries(cbrief, plan) if cbrief else None), plan, cbrief, own_prompt, video_id) or None
         return delivery.build(event=event, plan=plan, warnings=result.get("warnings"), info=info, brief_entries=creative_brief.delivery_entries(cbrief, plan) if cbrief else None) or None
     except Exception:   # noqa: BLE001
         logger.exception("DELIVERY_RECORD_FAILED")
@@ -672,7 +691,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 try:
                     return plan_once(ckpt)
                 except Exception as e:   # noqa: BLE001
-                    if ckpt is None or not auto_retry[0] or type(e).__name__ != "V3Failure":   # a refusal is a result, not an error; the cost caps, a rejected schema and a timeout are other errors
+                    if ckpt is None or not auto_retry[0] or type(e).__name__ != "V3Failure" or getattr(e, "v3_ladder", None):   # (slice 6: a script the degrade ladder gave up on had its one extra repair round: no fresh attempt, the video fails and is refunded)   # a refusal is a result, not an error; the cost caps, a rejected schema and a timeout are other errors
                         raise
                     auto_retry[0] = 0
                     logging.warning("V3_AUTO_RETRY stage=%s reason=%s", str(getattr(e, "v3_stage", ""))[:40], str(e)[:300])   # the failed stage's answers were forgotten by the director: this asks it again, everything before it is read back from the checkpoint at no cost
@@ -699,6 +718,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 set_attributes(video_id, {"plan_checkpoint": v3_checkpoint.key_of(awsio.prefix(video_id)), "plan_failed_stage": str(getattr(e, "v3_stage", ""))[:40]})
             except Exception:   # noqa: BLE001
                 logging.exception("PLAN_CHECKPOINT_NOT_RECORDED")
+        if getattr(e, "v3_ladder", None):   # slice 6: the degrade ladder ran out (a script beyond 10 % of its length after the extra repair round): the typed reason stays on the row; MarkFailed refunds
+            try:
+                set_attributes(video_id, {"plan_failed_code": str(e.v3_ladder.get("code") or "")[:40]})
+            except Exception:   # noqa: BLE001
+                logging.exception("PLAN_FAILED_CODE_NOT_RECORDED")
         for part, usd in ((getattr(e, "v3_spend", None) or {}).get("parts") or {}).items():   # planner v3: what its calls cost before the request failed
             spent[part] = spent.get(part, 0.0) + float(usd)
         for part, usd in spent.items():
@@ -820,7 +844,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             plan["story_ids"]["moments_bound"] = story["moments_bound"]   # R256: how many moments the story had to lose for the length (counts only)
     if cbrief:
         plan["creative_brief"] = cbrief   # kept with the plan: what the creator asked, field by field, with its source and evidence (a later version or edit knows what was theirs)
-    record = _delivery_record(event, plan, result, r, cbrief)   # slice 1: what was asked, what was delivered and why, from what this step already did (None: the knob is off, or nothing to say)
+    record = _delivery_record(event, plan, result, r, cbrief, own_prompt, video_id)   # slice 1: what was asked, what was delivered and why, from what this step already did (None: the knob is off, or nothing to say)
     if record:
         plan["delivery"] = record   # kept with the plan (edits copy the plan) and, compact, on the video row for the API
     key = awsio.prefix(video_id) + "plan_r1.json"
@@ -830,9 +854,15 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if prep is not None:
         steps["early"] = prep.seconds
     v3_attrs = _v3_attributes(r, steps)
+    if ai_knobs.on("degrade_ladder_on"):   # slice 6 (R358): what the ladder's own repair rounds cost on this video, as its own line (inside cost_usd; scripts/margin_report.py `c_ladder`)
+        from .. import degrade
+        from decimal import Decimal
+        c_ladder = degrade.ladder_cost(((r.get("v3") or {}).get("stages")) or {})
+        if c_ladder > 0:
+            v3_attrs = {**v3_attrs, "c_ladder": Decimal(str(c_ladder))}
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {}), **({"delivery": delivery.dumps(record)} if record else {})},
-                   remove=[k for k in ("v3_stages", "v3_calls", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]) + ([] if record else ["delivery"]))   # a re-plan (Try again) leaves no stale v3 record
+                   remove=[k for k in ("v3_stages", "v3_calls", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]) + ([] if record else ["delivery"]) + (["plan_failed_code"] if ai_knobs.on("degrade_ladder_on") else []))   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]], **({"cut_moments": cut_ids} if cut_ids else {})}

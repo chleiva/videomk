@@ -79,6 +79,26 @@ CODES: Dict[str, Tuple[str, Optional[str], Optional[str], Optional[str]]] = {
     "own_media_placed":          ("pictures", "adapted", "own_media_placed", "placed by the rules"),
     "timeline_order":            ("pictures", "adapted", "capture_time_order", "ordered by time"),
     "vector_adjusted":           ("look", "adapted", "cartoon_scene_limit", "another scene"),
+    # ---- slice 6: the degrade ladder (engine/degrade.py, knob `degrade_ladder_on`): one code per rung below the first; the reason key is the code (or the note's own `reason`)
+    "chart_simpler":             ("elements.{asked}", "adapted", "chart_simpler", "simpler chart"),
+    "chart_as_stat":             ("elements.{asked}", "adapted", "chart_as_stat", "key number"),
+    "chart_as_text_card":        ("elements.{asked}", "adapted", "chart_as_text_card", "text card"),
+    "map_simpler":               ("elements.{asked}", "adapted", "map_simpler", "simpler map"),
+    "map_as_photo":              ("elements.{asked}", "adapted", "map_as_photo", "photograph of the place"),
+    "map_as_photo_budget":       ("elements.{asked}", "adapted", "map_as_photo_budget", "photograph of the place"),
+    "map_as_text_card":          ("elements.{asked}", "adapted", "map_as_text_card", "text card"),
+    "equation_simpler":          ("elements.{asked}", "adapted", "equation_simpler", "fewer steps"),
+    "equation_as_formula_card":  ("elements.{asked}", "adapted", "equation_as_formula_card", "formula as text"),
+    "equation_as_formula_card_budget": ("elements.{asked}", "adapted", "equation_as_formula_card_budget", "formula as text"),
+    "equation_as_text_card":     ("elements.{asked}", "adapted", "equation_as_text_card", "text card"),
+    "diagram_simpler":           ("elements.{asked}", "adapted", "diagram_simpler", "simpler diagram"),
+    "diagram_as_list":           ("elements.{asked}", "adapted", "diagram_as_list", "list"),
+    "diagram_as_text_card":      ("elements.{asked}", "adapted", "diagram_as_text_card", "text card"),
+    "timeline_as_dated_card":    ("elements.timeline", "adapted", "timeline_as_dated_card", "card with its date"),
+    "element_refused_swapped":   ("elements.{asked}", "adapted", "element_refused_swapped", "another scene"),
+    "script_length_off":         ("length_s", "adapted", "script_shorter_within_margin", None),
+    "script_extra_repair":       ("", None, None, None),    # information (and cost): one more repair round was made for the length; the creator got the length asked
+    "fact_sentence_dropped":     ("facts", "adapted", "fact_sentence_dropped", "sentence removed"),
     "repeat_in_a_row":           ("", None, None, None),    # information for the writer's checks, not something the creator asked for
     "other":                     ("other", "adapted", "other", None),
 }
@@ -146,9 +166,9 @@ def codes(warnings: Optional[Iterable[Any]]) -> List[Dict[str, Any]]:
 
 
 def _entry(field: str, status: str, *, asked: Any = None, delivered: Any = None, source: Optional[str] = None, evidence: Optional[str] = None, reason: Optional[str] = None,
-           code: Optional[str] = None, scene: Optional[int] = None, n: Optional[int] = None) -> Dict[str, Any]:
+           code: Optional[str] = None, scene: Optional[int] = None, n: Optional[int] = None, rung: Optional[int] = None) -> Dict[str, Any]:
     e: Dict[str, Any] = {"field": field, "status": status if status in STATUSES else "adapted"}
-    for k, v in (("asked", asked), ("delivered", delivered), ("source", source), ("evidence", evidence), ("reason", reason), ("code", code), ("scene", scene), ("n", n)):
+    for k, v in (("asked", asked), ("delivered", delivered), ("source", source), ("evidence", evidence), ("reason", reason), ("code", code), ("scene", scene), ("n", n), ("rung", rung)):
         if v is not None and v != "":
             e[k] = v[:_TEXT_CAP] if isinstance(v, str) else v
     return e
@@ -165,18 +185,18 @@ def from_warnings(warnings: Optional[Iterable[Any]], plan: Optional[Dict[str, An
             continue
         asked = str(c.get("asked") or "")
         key = (c["code"], asked)
-        g = grouped.setdefault(key, {"n": 0, "scenes": [], "field": field.format(asked=asked or "scene"), "status": status, "reason": c.get("reason") or reason, "delivered": c.get("delivered") or delivered, "asked": asked})
+        g = grouped.setdefault(key, {"n": 0, "scenes": [], "field": field.format(asked=asked or "scene"), "status": status, "reason": c.get("reason") or reason, "delivered": c.get("delivered") or delivered, "asked": asked, "rung": c.get("rung"), "to": c.get("to")})
         g["n"] += int(c.get("n") or 1)
         if isinstance(c.get("scene"), int):
             g["scenes"].append(c["scene"])
     out = []
     for (code, _), g in grouped.items():
         scene = None
-        if g["n"] == 1 and len(g["scenes"]) == 1 and g["delivered"] == "text card":
+        if g["n"] == 1 and len(g["scenes"]) == 1 and (g["delivered"] == "text card" or g["to"]):   # (slice 6: a ladder note names the scene type it delivered, `to`)
             i = g["scenes"][0] - 1
-            if 0 <= i < len(beats) and ((beats[i].get("scene") or {}).get("type") == "title"):
+            if 0 <= i < len(beats) and ((beats[i].get("scene") or {}).get("type") == (g["to"] or "title")):
                 scene = g["scenes"][0]
-        out.append(_entry(g["field"], g["status"], asked=g["asked"] or None, delivered=g["delivered"], reason=g["reason"], code=code, scene=scene, n=g["n"] if g["n"] > 1 else None))
+        out.append(_entry(g["field"], g["status"], asked=g["asked"] or None, delivered=g["delivered"], reason=g["reason"], code=code, scene=scene, n=g["n"] if g["n"] > 1 else None, rung=g["rung"]))
     return out
 
 
@@ -332,8 +352,37 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "music_mood_unavailable": {"en": "No track of the mood you chose is available, so the music was chosen for you.", "es": "No hay pistas del ambiente que elegiste, así que elegimos la música por ti."},
     "not_possible_yet": {"en": "This wish is not possible yet.", "es": "Este deseo aún no es posible."},
     "brand_contrast": {"en": "Your brand colour was adjusted a little so titles stay easy to read on this background.", "es": "Ajustamos un poco el color de tu marca para que los títulos se lean bien sobre este fondo."},   # docs/BRAND_KIT.md
+    # ---- slice 6: the degrade ladder (engine/degrade.py) and the brief checks (engine/brief_problems.py): asked, delivered and why in one plain line
+    "chart_simpler": {"en": "A {asked} scene could not be drawn as it was written, so a simpler chart shows its numbers.", "es": "Una escena de tipo {asked} no se pudo dibujar como estaba escrita, así que un gráfico más sencillo muestra sus cifras."},
+    "chart_as_stat": {"en": "A {asked} scene could not be drawn from its data, so its key number is shown on a card.", "es": "Una escena de tipo {asked} no se pudo dibujar con sus datos, así que su cifra principal se muestra en una tarjeta."},
+    "chart_as_text_card": {"en": "A {asked} scene could not be drawn and it had no number we could show, so it is a text card.", "es": "Una escena de tipo {asked} no se pudo dibujar y no tenía una cifra que mostrar, así que es una tarjeta de texto."},
+    "map_simpler": {"en": "A map could not be drawn as it was written, so a simpler map shows the place.", "es": "Un mapa no se pudo dibujar como estaba escrito, así que un mapa más sencillo muestra el lugar."},
+    "map_as_photo": {"en": "A map could not be drawn, so a photograph of the place is shown with its name.", "es": "Un mapa no se pudo dibujar, así que se muestra una fotografía del lugar con su nombre."},
+    "map_as_photo_budget": {"en": "The video already has as many maps as fit, so this place is shown as a photograph with its name.", "es": "El video ya tiene todos los mapas que caben, así que este lugar se muestra como una fotografía con su nombre."},
+    "map_as_text_card": {"en": "A map could not be drawn and it named no place we could show, so it is a text card.", "es": "Un mapa no se pudo dibujar y no nombraba un lugar que mostrar, así que es una tarjeta de texto."},
+    "equation_simpler": {"en": "Part of an equation could not be typeset, so it is shown with the steps that could.", "es": "Parte de una ecuación no se pudo componer, así que se muestra con los pasos que sí se pudieron."},
+    "equation_as_formula_card": {"en": "An equation could not be typeset, so its formula is written as text on a card.", "es": "Una ecuación no se pudo componer, así que su fórmula se escribe como texto en una tarjeta."},
+    "equation_as_formula_card_budget": {"en": "The video already has as many equations as fit, so this formula is written as text on a card.", "es": "El video ya tiene todas las ecuaciones que caben, así que esta fórmula se escribe como texto en una tarjeta."},
+    "equation_as_text_card": {"en": "An equation could not be typeset or written out, so it is a text card.", "es": "Una ecuación no se pudo componer ni escribir, así que es una tarjeta de texto."},
+    "diagram_simpler": {"en": "A {asked} scene could not be drawn as it was written, so a simpler diagram shows its parts.", "es": "Una escena de tipo {asked} no se pudo dibujar como estaba escrita, así que un diagrama más sencillo muestra sus partes."},
+    "diagram_as_list": {"en": "A {asked} scene could not be drawn, so its parts are shown as a list.", "es": "Una escena de tipo {asked} no se pudo dibujar, así que sus partes se muestran como una lista."},
+    "diagram_as_text_card": {"en": "A {asked} scene could not be drawn and its parts could not be listed, so it is a text card.", "es": "Una escena de tipo {asked} no se pudo dibujar ni se pudieron listar sus partes, así que es una tarjeta de texto."},
+    "timeline_as_dated_card": {"en": "A timeline had only one date, so it is shown as a card with that date.", "es": "Una línea de tiempo tenía una sola fecha, así que se muestra como una tarjeta con esa fecha."},
+    "element_refused_swapped": {"en": "You asked for none of this ({what}), so a scene of that kind is shown another way.", "es": "Pediste que no hubiera esto ({what}), así que una escena de ese tipo se muestra de otra forma."},
+    "script_shorter_within_margin": {"en": "The script came out a little shorter than you asked ({delivered} for {asked}). We kept it because everything else was right.", "es": "El guion quedó un poco más corto de lo pedido ({delivered} para {asked}). Lo mantuvimos porque todo lo demás estaba bien."},
+    "script_longer_within_margin": {"en": "The script came out a little longer than you asked ({delivered} for {asked}). We kept it because everything else was right.", "es": "El guion quedó un poco más largo de lo pedido ({delivered} para {asked}). Lo mantuvimos porque todo lo demás estaba bien."},
+    "fact_sentence_dropped": {"en": "A sentence with a claim we could not confirm was removed.", "es": "Se quitó una frase con una afirmación que no pudimos confirmar."},
+    "structure_met": {"en": "The video is a list of {count}, as you asked.", "es": "El video es una lista de {count}, como pediste."},
+    "structure_not_met": {"en": "You asked for a list of {count}; the script numbers {delivered}.", "es": "Pediste una lista de {count}; el guion numera {delivered}."},
+    "element_shown": {"en": "The video shows what you asked for: {what}.", "es": "El video muestra lo que pediste: {what}."},
+    "element_not_shown": {"en": "You asked for this: {what}. The script had nothing that could be shown that way truthfully, so the video has none.", "es": "Pediste esto: {what}. El guion no tenía nada que se pudiera mostrar así con verdad, así que el video no lo tiene."},
+    "element_adapted": {"en": "You asked for this: {what}. It could not be drawn as written and is shown another way.", "es": "Pediste esto: {what}. No se pudo dibujar como estaba escrito y se muestra de otra forma."},
+    "element_refused_kept": {"en": "You asked for none of this, and the video has none: {what}.", "es": "Pediste que no hubiera esto, y el video no lo tiene: {what}."},
     "other": {"en": "", "es": ""},
 }
+# slice 6: the elements a creator can ask for or refuse in words (engine/brief_problems.py), named in the line's language ({what}); a scene type that is not here is named as it is
+ELEMENT_NAMES: Dict[str, Dict[str, str]] = {"chart": {"en": "chart", "es": "gráfico"}, "map": {"en": "map", "es": "mapa"}, "equation": {"en": "equation", "es": "ecuación"},
+                                            "diagram": {"en": "diagram", "es": "diagrama"}, "timeline": {"en": "timeline", "es": "línea de tiempo"}}
 APPLIED_TEXT = {"en": "{field}: {delivered}.", "es": "{field}: {delivered}."}
 FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "music": {"en": "Music", "es": "Música"}, "captions": {"en": "Captions", "es": "Subtítulos"}, "language": {"en": "Language", "es": "Idioma"}, "look": {"en": "Look", "es": "Estilo"},
@@ -350,7 +399,10 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     loc = "es" if str(locale or "")[:2].lower() == "es" else "en"
     reason = entry.get("reason")
     if reason in REASON_TEXT:
-        return REASON_TEXT[reason][loc].format(asked=str(entry.get("asked") or "").replace("_", " ") or ("escena" if loc == "es" else "scene"))
+        asked = str(entry.get("asked") or "").replace("_", " ")
+        kind = asked[3:] if asked.startswith("no ") else asked
+        return REASON_TEXT[reason][loc].format(asked=asked or ("escena" if loc == "es" else "scene"), delivered=str(entry.get("delivered") or "").replace("_", " "),
+                                               what=(ELEMENT_NAMES.get(kind) or {}).get(loc) or kind, count="".join(re.findall(r"\d+", asked)[:1]))
     if entry.get("status") == "applied" and entry.get("delivered") is not None:
         name = (FIELD_NAMES.get(str(entry.get("field"))) or {}).get(loc) or str(entry.get("field"))
         return APPLIED_TEXT[loc].format(field=name, delivered=str(entry.get("delivered")).replace("_", " "))
