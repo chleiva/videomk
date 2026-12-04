@@ -43,6 +43,7 @@ SS_4K = 4   # 4K supersampling: a canvas 4x the design size reduced 2x, i.e. the
 _PICTURE_DICTS = (("canvas", "_BG_CACHE"), ("scenes.viz_scenes", "_BACKDROP"), ("scenes.viz_scenes", "_SCRIM"), ("scenes.viz_scenes", "_FOCUS"),
                   ("scenes.elements.people_media", "_PHOTO_CACHE"), ("scenes.elements._photo_kit", "_CACHE"),
                   ("backdrop", "_CACHE"),   # R424 S3: the blurred, darkened base of a backdrop picture
+                  ("backdrop", "_SCRIM"),   # R541: the scrim of the diagram v3 picture treatment
                   ("dynamic_render", "_CACHE"), ("dynamic_kit", "_FINISH"))   # R341: the dynamic style's sprites and its grain/vignette layers (absent, so skipped, in a calm render)
 
 

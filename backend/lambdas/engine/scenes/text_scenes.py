@@ -46,6 +46,11 @@ def bullets_cues(props: Dict[str, Any], dur: float) -> List[float]:
 
 def draw_bullets(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> None:
     """The styled list (scenes/list_scenes.py): `style` and `accent` props, the default look when they are missing or unknown."""
+    if props.get("diagram_v3"):   # R541: the list in the diagram v3 system (engine/diagram_v3_plan.py marks it only with the knob `diagram_v3_on`)
+        from . import diagram_v3
+
+        if diagram_v3.draw_list(cv, props, lt, dur, th, ctx):
+            return
     from .list_scenes import draw
 
     draw(cv, props, lt, dur, th, ctx)

@@ -107,6 +107,7 @@ def config_cmd(a) -> None:
     os.environ["PLANS_ANIMATION_SETS_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R536: the stage default of animation_sets_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the stage default of maps_v2_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the stage default of flow_v2_on (plans_feature.py)
+    os.environ["PLANS_DIAGRAM_V3_ON_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R541: the stage default of diagram_v3_on (plans_feature.py)
     os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the stage default of upload_optimise_on (plans_feature.py)
     ssm, name = session.client("ssm"), f"/videomk/{a.stage}/plans/config"
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"

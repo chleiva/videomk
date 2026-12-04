@@ -40,6 +40,9 @@ R434 (docs/SKETCHBOARD_LAYOUT_R434.md) rides on the same road, read by the timel
 R436 (docs/PRESENTER_CHARACTERS_R436.md) rides on the same road, read by the launcher (which ids a request may name) and by the plan step (engine/presenter_policy.clean_option):
     presenter_humans_on            the five human presenters (amara, elena, daniel, kenji, samuel) may be named in `presenter` / `cast`; off = refused as unknown values, not listed (hidden until the owner approves)
 
+R541 (docs/DIAGRAM_V3_R541.md) rides on the same road, read by the beat step (the planner rule) and the timeline step (engine/diagram_v3_plan.py):
+    diagram_v3_on                  diagrams, versus, lists and icon rows are drawn as diagram v3 (hero, cards, thick tracks, frosted cards over a relevant picture); a weak diagram is converted; off = today's frames, byte for byte
+
 R431 (docs/FLOW_V2_R431.md) rides on the same road, read by the timeline step (engine/flow_plan.py):
     flow_v2_on                     flow scenes (the `diagram` scene) are drawn as a journey path, ribbon timeline, staircase, hub or loop, story cards or glass chips, chosen from the content, the frame and the style; off = today's diagram, byte for byte
 
@@ -98,6 +101,7 @@ BOOL += ("text_contrast_on",)   # R432 (a separate statement, same reason)
 BOOL += ("sketchboard_layout_v3_on",)   # R434 (a separate statement)
 BOOL += ("presenter_humans_on",)   # R436 (a statement of its own)
 BOOL += ("flow_v2_on",)   # R431 (a separate statement)
+BOOL += ("diagram_v3_on",)   # R541 (a statement of its own)
 BOOL += ("sfx_library_on",)   # R428 (a statement of its own)
 BOOL += ("presenter_backdrops_on",)   # R437 (a statement of its own)
 BOOL += ("scene_i18n_on",)   # R447 (a statement of its own)

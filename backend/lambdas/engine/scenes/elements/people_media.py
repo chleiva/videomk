@@ -457,6 +457,11 @@ def draw_icons(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     items = [i for i in props.get("items") or [] if isinstance(i, dict)][:6]
     if not items:
         return
+    if props.get("diagram_v3") and ctx.card_style not in card_style.STYLES:   # R541: the icon row in the diagram v3 system (engine/diagram_v3_plan.py marks it only with the knob `diagram_v3_on`); the photo and illustration cards of R376 stay as they are
+        from .. import diagram_v3
+
+        if diagram_v3.draw_icons(cv, props, lt, dur, th, ctx):
+            return
     fr = ctx.frame
     land = fr.landscape
     ts = fr.type_scale

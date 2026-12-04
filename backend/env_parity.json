@@ -95,6 +95,13 @@
    "why": "Production has the device-proof API (deviceProof=1), QA does not, so that path is never exercised on QA. Low priority: add deviceProof=1 to the QA deploy flags. Does not change a video."
   },
   {
+   "key": "knob:diagram_v3_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R541): diagrams, versus, lists and icon rows with a hero, cards, thick tracks and frosted cards over a relevant picture, and the planner refuses a weak diagram, on QA; today's look in production. Turn on in production once the owner has reviewed it there."
+  },
+  {
    "key": "knob:flow_v2_on",
    "qa": "true",
    "prod": "false",

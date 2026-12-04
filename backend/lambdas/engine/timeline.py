@@ -386,6 +386,11 @@ def build_timeline(
         from . import flow_plan
 
         flow_rec = flow_plan.assign(scenes, orig_plan, loops=_dark_loops(), spread=ai_knobs.on("sourcing_v2_on"))
+    d3_rec = None
+    if ai_knobs.on("diagram_v3_on") and orig_plan.get("kind") != "recording":   # R541 (docs/DIAGRAM_V3_R541.md): a diagram must earn its arrow (a list, a stack, dates, places or a pair becomes the right scene), then every diagram, versus, icon row and list is drawn as diagram v3 on a "photo2" backdrop (engine/diagram_v3_plan.py marks them, engine/scenes/diagram_v3.py draws); knob off: nothing here runs
+        from . import diagram_v3_plan
+
+        d3_rec = diagram_v3_plan.assign(scenes, orig_plan, loops=_dark_loops(), spread=ai_knobs.on("sourcing_v2_on"))
     numbers_rec = None
     if ai_knobs.on("number_localise_on"):   # R537 (docs/LANGUAGES.md "Numbers on screen"): every number in drawn free text in the video's language format ('1.2 km³' -> '1,2 km³' in German), after every repair above; knob off: nothing here runs
         from . import number_localise
@@ -473,7 +478,8 @@ def build_timeline(
         **({"scene_i18n": scene_i18n.lang_code(plan.get("language"))} if i18n_rec is not None else {}),   # R447 (docs/SCENE_I18N_R447.md): the video's language for the words scenes draw themselves; written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **(_stage_background(orig_plan) if orig_plan.get("stage_background") else {}),   # R485: where a creator's own background picture is stored (written only for one)
         **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
-        **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
+        **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),
+        **({"diagram_v3": d3_rec} if d3_rec and (d3_rec.get("scenes") or d3_rec.get("converted")) else {}),   # R541: how many scenes carry the diagram v3 mark, which diagrams were converted and why   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
         **({"font_note": cjk_font_note} if cjk_font_note else {}),
         **({"number_localise": numbers_rec} if numbers_rec else {}),   # R537: which drawn texts got the language's number format and which numbers were left as written (ambiguous); written only when something happened   # Korean and Japanese only: characters the video's Noto face has no glyph for (never written for another language)
         **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)

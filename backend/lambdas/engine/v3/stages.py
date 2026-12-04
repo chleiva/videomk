@@ -955,7 +955,7 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
                     out.append(_problem(i + 1, "scene_type", "too many clips: most beats need another picture (a photograph, a chart, bullets, a card); choose another type for this one"))
     # the menu's own rule: specialised types are seasoning, the plain ten (photographs, clips, bullets, diagrams, charts ...) carry the video. Judged on whole videos and on sections of 4 or more beats.
     if run.case.look == "real" and len(beats) >= 4:
-        special = [i for i, b in enumerate(beats) if b["scene_type"] not in P.menu.PLAIN and b["scene_type"] not in P.menu.PHOTO_TYPES and not (run.case.board_scenes and b["scene_type"] == board_scenes.TYPE) and not (b["scene_type"] == "map" and place_nouns.enabled())]   # (R425: with maps v2 a map is seasoning of its own, capped by map_cap; R317: a board has its own limits, below)
+        special = [i for i, b in enumerate(beats) if (b["scene_type"] not in P.menu.PLAIN or (b["scene_type"] == "diagram" and ai_knobs.on("diagram_v3_on"))) and b["scene_type"] not in P.menu.PHOTO_TYPES and not (run.case.board_scenes and b["scene_type"] == board_scenes.TYPE) and not (b["scene_type"] == "map" and place_nouns.enabled())]   # (R425: with maps v2 a map is seasoning of its own, capped by map_cap; R317: a board has its own limits, below)
         excess = len(special) - int(SPECIAL_MAX_SHARE * len(beats) + 0.999)
         if excess > 0:
             for i in dict.fromkeys(special[int(k * len(special) / excess)] for k in range(excess)):   # spread over the video

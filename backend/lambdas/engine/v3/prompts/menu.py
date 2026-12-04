@@ -89,6 +89,17 @@ CLIP_LINE_WEB = ("generic stock footage (an office, a data centre, people at wor
                  "never as the news event itself, never a named person, brand or event")
 
 
+DIAGRAM_LINE_V3 = ("a real mechanism, causal chain, process or architecture, 3-6 nodes, whose arrows the narration says out loud (so, makes, sends, feeds, leads to); "
+                   "never a list, places, dates, people or the parts of one thing, and at most 2 per video under 3 minutes")
+LIST_ADVICE_V3 = "For a list use bullets or icons, for dates a timeline, for numbers a chart; a diagram only where an arrow is true and the narration says it."
+OLD_ADVICE = "For structured content prefer a diagram, chart or timeline to bullets."
+
+
+def diagram_v3() -> bool:
+    """R541 (docs/DIAGRAM_V3_R541.md): the knob `diagram_v3_on` of this run: a diagram must earn its arrow. Off: the menu is exactly what it was."""
+    return ai_knobs.on("diagram_v3_on")
+
+
 def maps_v2() -> bool:
     """R425 (slice S3): the knob `maps_v2_on` of this run (common/ai_knobs.py). Off: the menu is exactly what it was."""
     return ai_knobs.on("maps_v2_on")
@@ -124,6 +135,8 @@ def _lines(case: Case) -> Dict[str, str]:
         out["map"] = MAP_LINE_V2
     if case.pictures == "on" and case.web and "clip" in out and not case.video_clips:   # R521: generic, labelled footage in a web-researched video
         out["clip"] = CLIP_LINE_WEB
+    if "diagram" in out and diagram_v3():   # R541: a diagram must earn its arrow
+        out["diagram"] = DIAGRAM_LINE_V3
     if "definition" in out and ai_knobs.on("scene_i18n_on"):   # R447: the example is a sentence that uses the term, never "an example" of anything loosely related
         out["definition"] = DEFINITION_LINE_I18N
     return out
@@ -141,4 +154,6 @@ def scene_menu(case: Case) -> str:
         head = "SCENE TYPES. This whole video is in one look; choose only from this list.\n"
     else:
         head = (MENU_INTRO_PICTURES if case.pictures == "on" else MENU_INTRO) + "\n"   # (R521: "" = the knob off, the intro as it was)
+        if diagram_v3():   # R541: no "prefer a diagram to bullets"
+            head = head.replace(OLD_ADVICE, LIST_ADVICE_V3)
     return head + "\n".join(f"- {k}: {v}" for k, v in lines.items())

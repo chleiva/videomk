@@ -35,6 +35,10 @@ CAP = 0.32            # the brightest a photo or clip backdrop gets, as a share 
 CURVE = 0.85          # < 1 lifts the darks a little so a dim picture keeps its colour
 OVERSIZE = 1.16       # the cached base is this much larger than the frame so the slow drift never shows an edge
 BLUR = 2.4            # radius at 1/10 of the frame (about 24 design units)
+BLUR2 = 0.75          # R541 (treatment "photo2", diagram v3): about 7.5 design units, so the picture is still recognisable behind the frosted cards
+CAP2 = 0.55           # R541: the brightest "photo2" pixel before the dimming (x 0.8) and the scrim below; text sits on frosted cards (a 16 % white tint) or straight on the scrim: worst case about 7:1 for white
+DIM2 = 0.8
+SCRIM2 = 0.47         # R541: the darkest share of black of the scrim, behind the content and the header; the picture breathes at the edges
 SHRINK = 10
 DRIFT = 0.8           # share of the spare margin the drift uses
 ZOOM_END = 1.05
@@ -83,7 +87,7 @@ def theme_over(th: Theme) -> Theme:
 
 
 # ----------------------------------------------------------------------------- the photo and clip base
-def _base(src: Image.Image, key: Tuple[Any, ...], W: int, H: int) -> Image.Image:
+def _base(src: Image.Image, key: Tuple[Any, ...], W: int, H: int, blur: float = BLUR, cap: float = CAP) -> Image.Image:
     """The picture covering a frame OVERSIZE times the design size, shrunk to a tenth, blurred, darkened to CAP, enlarged in float and dithered (no banding in dark gradients): cached."""
     hit = _CACHE.get(key)
     if hit is not None:
@@ -94,15 +98,15 @@ def _base(src: Image.Image, key: Tuple[Any, ...], W: int, H: int) -> Image.Image
     vw, vh = Wo / scale, Ho / scale
     box = (max(0.0, (sw - vw) / 2), max(0.0, (sh - vh) / 2), min(float(sw), (sw + vw) / 2), min(float(sh), (sh + vh) / 2))   # centred cover: nothing is cropped onto a detail (no focus point, no face logic)
     small = (max(4, round(Wo / SHRINK)), max(4, round(Ho / SHRINK)))
-    tiny = src.convert("RGB").resize(small, Image.BILINEAR, box=box).filter(ImageFilter.GaussianBlur(BLUR))
-    a = (np.asarray(tiny, np.float32) / 255.0) ** CURVE * CAP * 255.0
+    tiny = src.convert("RGB").resize(small, Image.BILINEAR, box=box).filter(ImageFilter.GaussianBlur(blur))
+    a = (np.asarray(tiny, np.float32) / 255.0) ** CURVE * cap * 255.0
     shade = np.linspace(1.0, 0.82, small[1], dtype=np.float32)[:, None, None]   # a little deeper towards the captions
     a = a * shade
     out = np.empty((Ho, Wo, 3), np.float32)
     for c in range(3):
         out[..., c] = np.asarray(Image.fromarray(np.ascontiguousarray(a[..., c]), "F").resize((Wo, Ho), Image.BICUBIC))
     out += bg_animated._noise(Wo, Ho, 7)[..., None] * 0.9 + 0.5
-    np.clip(out, 0, CAP * 255.0 + 1.0, out=out)
+    np.clip(out, 0, cap * 255.0 + 1.0, out=out)
     img = Image.fromarray(out.astype(np.uint8), "RGB")
     if len(_CACHE) >= _MAX_CACHE:
         _CACHE.pop(next(iter(_CACHE)))
@@ -114,7 +118,8 @@ def _paste_picture(cv, src: Image.Image, key: Tuple[Any, ...], bd: Dict[str, Any
     from .scenes import viz_scenes as vs
 
     W, H = cv.W, cv.H
-    base = _base(src, key, W, H)
+    two = bd.get("tr") == "photo2"   # R541: the lighter, recognisable picture of diagram v3 (a scrim darkest behind the content); absent: the treatment of before, byte for byte
+    base = _base(src, key + (("photo2",) if two else ()), W, H, BLUR2 if two else BLUR, CAP2 if two else CAP)
     Wo, Ho = base.size
     p = ease_in_out_cubic(progress(lt, 0.0, max(dur, 0.5)))
     z = lerp(1.0, ZOOM_END, p)
@@ -125,6 +130,28 @@ def _paste_picture(cv, src: Image.Image, key: Tuple[Any, ...], bd: Dict[str, Any
     cx = min(max(cx, vw / 2), Wo - vw / 2)
     box = (cx - vw / 2, cy - vh / 2, cx + vw / 2, cy + vh / 2)
     cv.im.paste(vs._fill(base, W * cv.ss, H * cv.ss, box, cv.ss))
+    if two:
+        _scrim2(cv)
+
+
+_SCRIM: Dict[Tuple[int, int], Image.Image] = {}
+
+
+def _scrim2(cv) -> None:
+    """Dim the picture by DIM2 and lay a scrim over it: darkest (SCRIM2) behind the header and the middle where the cards sit, nothing at the bottom edge. One mask, one paste."""
+    size = (cv.W * cv.ss, cv.H * cv.ss)
+    m = _SCRIM.get(size)
+    if m is None:
+        h = size[1]
+        yy = np.arange(h, dtype=np.float32) / h
+        t = np.maximum(0.55 + 0.45 * np.maximum(0.0, 1.0 - np.abs(yy - 0.5) / 0.6), np.where(yy < 0.3, 0.95, 0.0))
+        s1 = np.clip(t * SCRIM2, 0.0, 1.0)
+        col = (1.0 - (1.0 - s1) * DIM2) * 255.0
+        m = Image.fromarray(np.repeat(col[:, None], size[0], axis=1).astype(np.uint8), "L")
+        if len(_SCRIM) >= 2:
+            _SCRIM.pop(next(iter(_SCRIM)))
+        _SCRIM[size] = m
+    cv.im.paste((6, 8, 20), (0, 0) + size, m)
 
 
 # ----------------------------------------------------------------------------- moving backgrounds
@@ -174,3 +201,4 @@ def W_H(cv) -> Tuple[int, int]:
 
 def release() -> None:
     _CACHE.clear()
+    _SCRIM.clear()
