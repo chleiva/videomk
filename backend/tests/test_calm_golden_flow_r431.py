@@ -3,7 +3,9 @@ with the knob `flow_v2_on` OFF) must stay byte-identical, and so must the other 
 
 Same pattern as tests/test_calm_golden_text_scenes_r424.py: invented deterministic content (the Silk Road empires of the owner's QA video among it), the real `Renderer`, the SHA-256 of every frame
 (tests/fixtures/calm_golden_flow_r431.json); where this machine's Pillow/numpy differ from the recording stack the TOLERANT perceptual hash is compared, so the pin is never skipped.
-To re-record on purpose (only when calm may change, with the owner's say): `python tests/test_calm_golden_flow_r431.py --write`.
+To re-record on purpose (only when calm may change, with the owner's say): `python -m tests.test_calm_golden_flow_r431 --write` (from backend/).
+Re-recorded 4 Dec 2026 for R528 (owner's OK on the R522 plan, item 2): 33 diagram frames of 15 cases changed (no numbers without order, the short-word guard on every diagram, size from the
+frame, the hub as hero; docs/DIAGRAMS_SMALL_FIXES_R528.md); every other frame is byte-identical.
 """
 import hashlib
 import json
