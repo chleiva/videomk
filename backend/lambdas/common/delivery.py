@@ -297,8 +297,16 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
         out.append(_entry("look", "applied", delivered=applied, source="product", reason="look_first_video"))
     elif chosen and chosen != "auto":
         same = chosen == applied or (applied == "mix" and chosen in ("real", "whiteboard"))
-        out.append(_entry("look", "applied" if same and not look.get("reason") else ("not_available" if look.get("reason") == "not_available" else "adapted"), asked=chosen, delivered=applied,
-                          source="form" if look.get("by") == "you" else "words", reason=None if same and not look.get("reason") else "look_" + str(look.get("reason") or "adapted")))
+        set_entry = None
+        if isinstance(look.get("cast_set"), dict):   # R538 (knob animation_sets_on): Auto picked between Cartoon and Presenters: ONE look line that says which and why
+            from common import animation_sets
+            set_entry = animation_sets.record(look) if same and not look.get("reason") else None
+        if set_entry:
+            set_entry["source"] = "form" if look.get("by") == "you" else "words"
+            out.append(set_entry)
+        else:
+            out.append(_entry("look", "applied" if same and not look.get("reason") else ("not_available" if look.get("reason") == "not_available" else "adapted"), asked=chosen, delivered=applied,
+                              source="form" if look.get("by") == "you" else "words", reason=None if same and not look.get("reason") else "look_" + str(look.get("reason") or "adapted")))
     try:   # R530: the dynamic motion style, from the real counts of the scenes (common/motion_record.py); calm adds nothing
         from common import motion_record
         me = motion_record.entry(ev, plan)
@@ -433,6 +441,7 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "structure_noted": {"en": "You asked for {structure}; the writer was told.", "es": "Pediste {structure}; se lo dijimos al guionista."},
     "background_not_shown": {"en": "This video has no text backgrounds to change.", "es": "Este video no tiene fondos de texto que cambiar."},
     # ---- R485: the Background choice (common/stage_background.py)
+    "backdrop_not_in_shape": {"en": "The place you picked is not drawn for this shape of video, so we chose a drawn place for you.", "es": "El lugar que elegiste no está dibujado para este formato de video, así que elegimos un lugar dibujado por ti."},   # R538
     "backdrop_too_small": {"en": "Your background picture was too small, so the background was chosen for you.", "es": "Tu imagen de fondo era demasiado pequeña, así que elegimos el fondo por ti."},
     "backdrop_not_suitable": {"en": "Your background picture could not be used, so the background was chosen for you.", "es": "Tu imagen de fondo no se pudo usar, así que elegimos el fondo por ti."},
     "backdrop_unreadable": {"en": "Your background picture could not be read, so the background was chosen for you.", "es": "No se pudo leer tu imagen de fondo, así que elegimos el fondo por ti."},
@@ -672,6 +681,9 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     if entry.get("field") == "motion":   # R530 (common/motion_record.py)
         from common import motion_record
         return motion_record.line(entry, loc)
+    if reason == "look_set_auto":   # R538 (common/animation_sets.py): "Look: Presenters (chosen automatically because the topic is business)."
+        from common import animation_sets
+        return animation_sets.line(entry, loc)
     if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:
         return REASON_TEXT[reason][loc].format(**_claims_words(entry, loc))
     if reason == "claims_not_checked" and (_count(entry.get("n")) > 0 or _count(entry.get("scenes")) > 0):   # R502/R506: only the checker's placeholder was unconfirmed (rows stored by R502

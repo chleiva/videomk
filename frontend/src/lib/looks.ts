@@ -22,7 +22,16 @@ export interface CastCaps {
   members: CastMember[];
 }
 /** `withMedia` (R246, `capabilities.looks_with_media`): a chosen look is kept with the person's photos and videos attached; the picker then never dims, resets or relabels a look because of them. */
-export interface LooksCaps { default: string; options: LookOption[]; cast: CastCaps | null; withMedia: boolean; ingredients?: IngredientCaps; sketchStyles?: SketchStyleCaps }
+export interface LooksCaps { default: string; options: LookOption[]; cast: CastCaps | null; withMedia: boolean; ingredients?: IngredientCaps; sketchStyles?: SketchStyleCaps; sets?: SetOption[] }
+
+// R538 (docs/ANIMATION_SETS_BUILD_R538.md): the two animation sets of the cartoon look, `capabilities.looks.sets` (only while the server's knob `animation_sets_on` is on). The picker shows
+// Presenters as its own tile next to Cartoon (a tile of ours, id "presenters", that the server knows as `look: cartoon` + `cast_set: presenters`); each set has its own characters and
+// its own Background list. A server without `sets` leaves the picker exactly as it was.
+export type SetId = "cartoon" | "presenters";
+export interface SetOption { id: SetId; label: string; note?: string; castTitle?: string; cast: string[]; available: boolean }
+export const PRESENTERS = "presenters";
+/** The look the server knows: our Presenters tile is the cartoon look. */
+export const serverLook = (id: string): string => (id === PRESENTERS ? "cartoon" : id);
 
 // R359 (docs/MIX_LOOK_R359.md "Contract for the UI"): the second step of Real and Whiteboard: the ingredients (several = a mix) and the sketch style. TEMPORARY plain list: the one-sheet Create design replaces it.
 export interface IngredientOption { id: string; label: string; note?: string; available: boolean; lockedWithMedia: boolean }
@@ -63,7 +72,34 @@ export function parseLooks(raw: unknown, topLevelFlag = false): LooksCaps | unde
   }).slice(0, 4);   // at most four tiles
   if (!options.some((o) => o.id === "auto") || options.length < 2) return undefined;   // nothing to choose between
   const withMedia = topLevelFlag || (raw as any)?.looks_with_media === true || look.looks_with_media === true;
-  return { default: options.some((o) => o.id === look.default) ? look.default : "auto", options, cast: parseCast((raw as any)?.cast), withMedia, ...parseSketch(raw) };
+  const sets = parseSets((raw as any)?.sets);
+  const cartoon = options.find((o) => o.id === "cartoon");
+  if (sets && cartoon) {   // R538: Cartoon takes its set's name and line; Presenters is a tile of its own right after it (the same look on the server)
+    const c = sets.find((s) => s.id === "cartoon"), p = sets.find((s) => s.id === PRESENTERS);
+    if (c) Object.assign(cartoon, { label: c.label, note: c.note ?? cartoon.note });
+    if (p && p.available) options.splice(options.indexOf(cartoon) + 1, 0, { ...cartoon, id: PRESENTERS, label: p.label, note: p.note, preview: undefined, extras: cartoon.extras.map((e) => ({ ...e })) });
+  }
+  return { default: options.some((o) => o.id === look.default) ? look.default : "auto", options, cast: parseCast((raw as any)?.cast), withMedia, ...parseSketch(raw), ...(sets && cartoon ? { sets } : {}) };
+}
+
+function parseSets(raw: any): SetOption[] | undefined {
+  if (!raw || typeof raw !== "object" || raw.available === false || !Array.isArray(raw.options)) return undefined;
+  const out: SetOption[] = raw.options.flatMap((o: any): SetOption[] => {
+    const id = o?.id === "cartoon" || o?.id === PRESENTERS ? (o.id as SetId) : null, label = str(o?.label, 40);
+    return id && label ? [{ id, label, note: str(o.note), castTitle: str(o.cast_title, 40), cast: ids(o.cast) ?? [], available: o.available !== false }] : [];
+  });
+  return out.some((s) => s.id === "cartoon") ? out : undefined;
+}
+
+/** The set a choice stands on, or null (another look, or a server without sets). */
+export function setOf(choice: Pick<LookChoice, "look">, caps: LooksCaps | undefined): SetId | null {
+  if (!caps?.sets) return null;
+  return choice.look === PRESENTERS ? PRESENTERS : choice.look === "cartoon" ? "cartoon" : null;
+}
+/** The characters a set may pick, in the set's order (Cartoon: the animals first); null: every member (no sets). */
+export function setCast(choice: Pick<LookChoice, "look">, caps: LooksCaps | undefined): string[] | null {
+  const s = setOf(choice, caps);
+  return s ? caps!.sets!.find((x) => x.id === s)?.cast ?? [] : null;
 }
 
 function parseSketch(raw: any): { ingredients?: IngredientCaps; sketchStyles?: SketchStyleCaps } {
@@ -122,9 +158,10 @@ function parseCast(raw: any): CastCaps | null {
 }
 
 export const optionOf = (caps: LooksCaps | undefined, id: string): LookOption | undefined => caps?.options.find((o) => o.id === id);
-/** People first, then animals, each in the server's order (the picker groups them). */
-export function castGroups(cast: CastCaps | null): CastMember[][] {
+/** People first, then animals, each in the server's order (the picker groups them). R538: with a set, only the set's characters, in the set's order (one group). */
+export function castGroups(cast: CastCaps | null, only: string[] | null = null): CastMember[][] {
   if (!cast) return [];
+  if (only) { const g = only.flatMap((id) => cast.members.find((m) => m.id === id) ?? []); return g.length ? [g] : []; }
   const people = cast.members.filter((m) => m.kind !== "animal"), animals = cast.members.filter((m) => m.kind === "animal");
   return [people, animals].filter((g) => g.length);
 }
@@ -180,14 +217,21 @@ export function tiles(caps: LooksCaps, ctx: LookContext): Tile[] {
 
 /** Keeps a choice inside what the server lists right now. `reset` says why a chosen look fell back to Auto (photos or a deck were attached afterwards). */
 export function normalizeChoice(choice: LookChoice | null | undefined, caps: LooksCaps | undefined, ctx: LookContext = { photos: false, deck: false }): { choice: LookChoice; reset: "photos" | "deck" | null } {
-  const o = caps && choice ? optionOf(caps, choice.look) : undefined;
+  let look = choice?.look ?? "auto";
+  if (caps && choice) {   // R538: Presenters is the cartoon look on a server without sets; a saved cartoon whose first character is a presenter (an older draft) stands on the Presenters tile
+    const presenters = caps.sets?.find((s) => s.id === PRESENTERS)?.cast ?? [];
+    if (look === PRESENTERS && !caps.sets) look = "cartoon";
+    else if (look === "cartoon" && caps.sets && Array.isArray(choice.cast) && presenters.includes(choice.cast[0]) && optionOf(caps, PRESENTERS)) look = PRESENTERS;
+  }
+  const o = caps && choice ? optionOf(caps, look) : undefined;
   if (!caps || !choice || !o || o.id === "auto") return { choice: AUTO, reset: null };
   if (!o.available || !o.allowed) return { choice: AUTO, reset: null };
   if (photosGate(caps, ctx) && !o.with_photos) return { choice: AUTO, reset: "photos" };
   if (ctx.deck && !o.with_deck) return { choice: AUTO, reset: "deck" };
   let cast: LookChoice["cast"] = "auto";
   if (o.cast && caps.cast && Array.isArray(choice.cast)) {
-    const known = [...new Set(choice.cast)].filter((id) => caps.cast!.members.some((m) => m.id === id)).slice(0, caps.cast.max);
+    const only = setCast({ look: o.id }, caps);   // R538: a set keeps only its own characters
+    const known = [...new Set(choice.cast)].filter((id) => caps.cast!.members.some((m) => m.id === id) && (!only || only.includes(id))).slice(0, caps.cast.max);
     if (known.length) cast = known;
   }
   const extras = [...new Set(Array.isArray(choice.extras) ? choice.extras : [])].filter((id) => o.extras.some((e) => e.id === id && e.available));
@@ -210,6 +254,8 @@ export function toggleCast(choice: LookChoice, id: string, caps: LooksCaps): Loo
   if (!cast || !optionOf(caps, choice.look)?.cast) return choice;
   if (id === "auto") return { ...choice, cast: "auto" };
   if (!cast.members.some((m) => m.id === id)) return choice;
+  const only = setCast(choice, caps);
+  if (only && !only.includes(id)) return choice;   // R538: characters are picked from one set
   const now = Array.isArray(choice.cast) ? choice.cast : [];
   if (now.includes(id)) { const rest = now.filter((x) => x !== id); return { ...choice, cast: rest.length ? rest : "auto" }; }
   return now.length >= cast.max ? choice : { ...choice, cast: [...now, id] };
@@ -225,11 +271,12 @@ export function toggleExtra(choice: LookChoice, id: string, caps: LooksCaps): Lo
 
 // ---------------------------------------------------------------- what is sent
 /** The keys for `generate` and for `options` of `brief`: nothing at all on Auto; `look`; `cast` only as a list of ids; `extras` only when one is on. */
-export function lookRequest(choice: LookChoice | null | undefined, caps: LooksCaps | undefined, ctx: LookContext = { photos: false, deck: false }): { look?: string; cast?: string[]; extras?: string[]; ingredients?: string[]; sketch_style?: string } {
+export function lookRequest(choice: LookChoice | null | undefined, caps: LooksCaps | undefined, ctx: LookContext = { photos: false, deck: false }): { look?: string; cast?: string[]; extras?: string[]; ingredients?: string[]; sketch_style?: string; cast_set?: SetId } {
   const c = normalizeChoice(choice, caps, ctx).choice;
   if (c.look === "auto") return {};
   const sketch = c.look === "whiteboard" || !!c.ingredients?.includes("sketch");   // R359: ingredients and the style are sent only when the person picked them
-  return { look: c.look, ...(Array.isArray(c.cast) && c.cast.length ? { cast: c.cast } : {}), ...(c.extras.length ? { extras: c.extras } : {}), ...(c.ingredients?.length ? { ingredients: c.ingredients } : {}), ...(sketch && c.sketch_style ? { sketch_style: c.sketch_style } : {}) };
+  const set = setOf(c, caps);   // R538: the set is sent with the cartoon look (Cartoon or Presenters), never the tile's own id
+  return { look: serverLook(c.look), ...(set ? { cast_set: set } : {}), ...(Array.isArray(c.cast) && c.cast.length ? { cast: c.cast } : {}), ...(c.extras.length ? { extras: c.extras } : {}), ...(c.ingredients?.length ? { ingredients: c.ingredients } : {}), ...(sketch && c.sketch_style ? { sketch_style: c.sketch_style } : {}) };
 }
 
 // ---------------------------------------------------------------- what the pill and the hints say

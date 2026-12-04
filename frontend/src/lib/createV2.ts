@@ -88,9 +88,9 @@ export function extraRequest(x: SettingsExtra, o: { musicOn?: boolean; editOn?: 
 }
 
 // ---------------------------------------------------------------- the five look tiles: Auto, Real, Sketch, Mix, Cartoon
-export type TileId = "auto" | "real" | "sketch" | "mix" | "cartoon";
+export type TileId = "auto" | "real" | "sketch" | "mix" | "cartoon" | "presenters";
 export interface V2Tile { id: TileId; look: string; label: string; note?: string; state: "ok" | "locked" | "photos" | "deck"; experimental: boolean }
-const SERVER_LOOK: Record<TileId, string> = { auto: "auto", real: "real", sketch: "whiteboard", mix: "real", cartoon: "cartoon" };
+const SERVER_LOOK: Record<TileId, string> = { auto: "auto", real: "real", sketch: "whiteboard", mix: "real", cartoon: "cartoon", presenters: "presenters" };   // (R538: "presenters" is the picker's own tile, sent as the cartoon look with `cast_set`)
 
 const hasSketch = (ids: string[] | null | undefined) => !!ids?.includes("sketch");
 const hasStock = (ids: string[] | null | undefined) => !!ids?.some((x) => x !== "sketch");
@@ -98,6 +98,7 @@ const hasStock = (ids: string[] | null | undefined) => !!ids?.some((x) => x !== 
 export function tileOf(choice: LookChoice, caps: LooksCaps): TileId {
   if (choice.look === "auto") return "auto";
   if (choice.look === "cartoon") return "cartoon";
+  if (choice.look === "presenters") return "presenters";
   const ing = ingredientsOf(choice, caps);
   if (ing && hasSketch(ing) && hasStock(ing)) return "mix";
   return choice.look === "whiteboard" ? "sketch" : "real";
@@ -112,11 +113,12 @@ export function mixOffered(caps: LooksCaps): boolean {
 /** The tiles to draw, from `capabilities.looks`: the server's tiles (a look the server does not list is absent) with the UI names, and Mix as its own tile after Sketch. */
 export function v2Tiles(caps: LooksCaps, ctx: LookContext, labels: Record<TileId, string>, tileState: (id: string) => V2Tile["state"], experimental: (look: string) => boolean): V2Tile[] {
   const out: V2Tile[] = [];
-  for (const id of ["auto", "real", "sketch", "mix", "cartoon"] as TileId[]) {
+  for (const id of ["auto", "real", "sketch", "mix", "cartoon", "presenters"] as TileId[]) {
     if (id === "mix") { if (mixOffered(caps) && optionOf(caps, "real")) out.push({ id, look: "real", label: labels.mix, state: tileState("real"), experimental: false }); continue; }
     const o = optionOf(caps, SERVER_LOOK[id]);
     if (!o || (id !== "auto" && !o.available)) continue;
-    out.push({ id, look: o.id, label: labels[id], note: o.note, state: id === "auto" ? "ok" : tileState(o.id), experimental: experimental(o.id) });
+    const named = caps.sets && (id === "cartoon" || id === "presenters");   // R538: the two sets carry the server's names (Cartoon / Dibujos animados, Presenters / Presentadores)
+    out.push({ id, look: o.id, label: named ? o.label : labels[id], note: o.note, state: id === "auto" ? "ok" : tileState(id === "presenters" ? "cartoon" : o.id), experimental: experimental(id === "presenters" ? "cartoon" : o.id) });
   }
   return out;
 }

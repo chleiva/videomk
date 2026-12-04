@@ -276,6 +276,12 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
             out.update(look_choice.parse_pictures(body))
     except look_choice.Invalid as e:
         raise BadRequest(str(e)) from e
+    try:   # R538 (common/animation_sets.py, knob `animation_sets_on`): the animation set `cast_set` (cartoon | presenters | auto), and the cartoon look when Auto's words ASK for animated characters; knob off: nothing read (an unknown field, as always)
+        from common import animation_sets
+        if animation_sets.enabled(plans.config()):
+            out.update(animation_sets.parse(body, out, plans.config()))
+    except animation_sets.Invalid as e:
+        raise BadRequest(str(e)) from e
     try:   # R485 (docs/BACKGROUND_PICKER_R485.md): the stage background, `backdrop`: Automatic (nothing stored), one of the five backdrops, or the creator's own picture (one of this request's pictures)
         from common import stage_background
         out.update(stage_background.parse(body, plans.config()))

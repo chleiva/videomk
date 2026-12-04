@@ -65,7 +65,9 @@ export function BackdropPanel({ caps, choice, aspect, look, presenters, t, busy,
   const ids = ["auto", ...caps.options.map((o) => o.id), ...(caps.custom ? [CUSTOM] : [])];
   const tab = ids.includes(focus) ? focus : choice.id;
   const shown = shownFor(look);
-  const line = shown === "none" ? t("create.bg_none_whiteboard") : shown === "stage" ? t("create.bg_stage") : shown === "text" ? t("create.bg_text") : caps.note ?? t("create.bg_either");
+  const line = shown === "stage" && caps.pickedNote && choice.id !== "auto" && choice.id !== CUSTOM ? caps.pickedNote   // R538: a set's own lines ("Your presenter stands in this room in every scene.")
+    : shown === "stage" && caps.pickedNote !== undefined && choice.id === "auto" && caps.auto.note ? caps.auto.note
+    : shown === "none" ? t("create.bg_none_whiteboard") : shown === "stage" ? t("create.bg_stage") : shown === "text" ? t("create.bg_text") : caps.note ?? t("create.bg_either");
   const own = choice.id === CUSTOM ? choice.own : undefined;
   const tile = (id: string, label: string, pic: React.ReactNode, note?: string) => {
     const on = choice.id === id;

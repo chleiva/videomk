@@ -65,7 +65,10 @@ def prepare(choice: Optional[Dict[str, str]], *, aspect: Any, prefix: str, user_
         return None
     aspect = aspect if aspect in SIZES else "16:9"
     if choice["id"] != sb.CUSTOM:
-        return {"id": choice["id"], "kind": "backdrop", "scene": sb.catalog_id(choice["id"], aspect)}
+        scene = sb.catalog_id(choice["id"], aspect)
+        if not scene:   # R538: a drawn place that is not drawn for this shape (the picker lists each place for its own shapes only)
+            return {"id": choice["id"], "kind": "auto", "reason": "backdrop_not_in_shape"}
+        return {"id": choice["id"], "kind": "backdrop", "scene": scene}
     from common.photo_ids import upload_key
 
     src_key = upload_key(user_id, choice["media"])

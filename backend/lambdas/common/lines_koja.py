@@ -177,6 +177,7 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     # {structure}: STRUCTURE_NAMES, in brackets after a fixed noun (no particle on the placeholder)
     "structure_noted": {"ko": "요청 내용({structure})은 대본 작가에게 전달했어요.", "ja": "ご希望の内容（{structure}）は台本担当に伝えました。"},
     "background_not_shown": {"ko": "이 동영상에는 바꿀 텍스트 배경이 없어요.", "ja": "この動画には変更できるテキストの背景がありません。"},
+    "backdrop_not_in_shape": {"ko": "고른 장소는 이 화면 비율로 그려져 있지 않아서 다른 그림 장소를 골랐어요.", "ja": "選んだ場所はこの画面比率では描かれていないため、別の描かれた場所を選びました。"},   # R538
     "backdrop_too_small": {"ko": "배경 이미지가 너무 작아서 배경을 대신 골랐어요.", "ja": "背景画像が小さすぎたため、背景はこちらで選びました。"},
     "backdrop_not_suitable": {"ko": "배경 이미지를 사용할 수 없어서 배경을 대신 골랐어요.", "ja": "背景画像を使用できなかったため、背景はこちらで選びました。"},
     "backdrop_unreadable": {"ko": "배경 이미지를 읽을 수 없어서 배경을 대신 골랐어요.", "ja": "背景画像を読み込めなかったため、背景はこちらで選びました。"},

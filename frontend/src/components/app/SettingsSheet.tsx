@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { AIcon as Icon, shapeGlyph } from "./icons";
 import { Segmented } from "./Menu";
-import { LOOK_TAGS_SHOWN, chooseSketchStyle, castFull, castGroups, toggleCast, toggleExtra, tiles, optionOf } from "../../lib/looks";
+import { LOOK_TAGS_SHOWN, chooseSketchStyle, castFull, castGroups, setCast, toggleCast, toggleExtra, tiles, optionOf } from "../../lib/looks";
 import type { LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { chooseTile, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "../../lib/createV2";
 import type { Cutout, MotionStyle, Music, SettingsExtra, TileId, VisualStyle } from "../../lib/createV2";
@@ -104,7 +104,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
     target.querySelector<HTMLElement>("h3")?.focus();
   };
 
-  const labels: Record<TileId, string> = { auto: t("cx2.look.auto"), real: t("cx2.look.real"), sketch: t("cx2.look.sketch"), mix: t("cx2.look.mix"), cartoon: t("cx2.look.cartoon") };
+  const labels: Record<TileId, string> = { auto: t("cx2.look.auto"), real: t("cx2.look.real"), sketch: t("cx2.look.sketch"), mix: t("cx2.look.mix"), cartoon: t("cx2.look.cartoon"), presenters: t("cx2.look.presenters") };
   const tileList = looks ? v2Tiles(looks, ctx, labels, (id) => { const x = tiles(looks, ctx).find((q) => q.option.id === id); return x ? x.state : "ok"; }, p.isExperimental) : [];
   const now: TileId = looks ? tileOf(choice, looks) : "auto";
   const ing = looks ? ingredientsOf(choice, looks) : null;
@@ -152,7 +152,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
                     );
                   })}
                 </div>
-                <p className="hint vs-note" data-testid="look-note">{t(noteKey)}</p>
+                <p className="hint vs-note" data-testid="look-note">{looks?.sets && (now === "cartoon" || now === "presenters") && o?.note ? o.note : t(noteKey)}</p>
                 {LOOK_TAGS_SHOWN && now === "mix" && looks.ingredients?.mixNote && <p className="hint vs-note" role="status" data-testid="mix-note">{looks.ingredients.mixNote}</p>}
 
                 {showsIngredients(choice, looks) && looks.ingredients && ing && (
@@ -198,7 +198,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
                     <p className="label">{t("create.pill_cast")}</p>
                     <div className="vs-chips" role="group" aria-label={t("create.pill_cast")}>
                       <button type="button" className={`vs-chip ${choice.cast === "auto" ? "is-on" : ""}`} aria-pressed={choice.cast === "auto"} onClick={() => p.onChoice(toggleCast(choice, "auto", looks))}>{looks.cast.auto.label ?? t("cx2.look.auto")}</button>
-                      {castGroups(looks.cast).flat().map((m) => {
+                      {castGroups(looks.cast, setCast(choice, looks)).flat().map((m) => {
                         const on = Array.isArray(choice.cast) && choice.cast.includes(m.id), full = castFull(choice, looks) && !on;
                         return <button key={m.id} type="button" className={`vs-chip ${on ? "is-on" : ""} ${full ? "is-off" : ""}`} aria-pressed={on} disabled={full} onClick={() => p.onChoice(toggleCast(choice, m.id, looks))}>{m.name}</button>;
                       })}

@@ -70,10 +70,10 @@ import type { Answer, Capabilities, Form, Question } from "../../lib/create";
 import { capsNotice, classifyCaps, loadCaps } from "../../lib/capsLoad";
 import type { CapsPhase, CapsProblem } from "../../lib/capsLoad";
 import CapsLine, { SpokenCaps, spokenCaps } from "./CapsLine";
-import { AUTO, LOOK_TAGS_SHOWN, colorsApply, experimentalLine, isCutoutExperimental, isExperimental, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
+import { AUTO, LOOK_TAGS_SHOWN, colorsApply, experimentalLine, isCutoutExperimental, isExperimental, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook, serverLook, setOf } from "../../lib/looks";
 import type { LookChoice } from "../../lib/looks";
 import BackdropPicker from "./BackdropPicker";   // R485: the Background choice beside the characters (docs/BACKGROUND_PICKER_R485.md)
-import { AUTO_BACKDROP, backdropKey, backdropRequest, loadBackdrop } from "../../lib/backdrop";
+import { AUTO_BACKDROP, backdropKey, backdropRequest, capsForSet, loadBackdrop } from "../../lib/backdrop";
 import type { BackdropChoice } from "../../lib/backdrop";
 import { draftPatch } from "../../lib/makeAnother";   // docs/MAKE_ANOTHER.md (W2.3): "Make another" opens Create with the whole request of a finished video
 import { getDraft } from "../../lib/makeAnotherApi";
@@ -421,6 +421,7 @@ export default function Composer() {
   const videoCount = attachedN - totalPhotos;
   const lookCtx = useMemo(() => ({ photos: attachedN > 0, deck: deckActive }), [attachedN > 0, deckActive]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = f?.pick ?? AUTO;
+  const bgCaps = c.backdrop && f ? capsForSet(c.backdrop, setOf(pick, c.looks), f.aspect) : c.backdrop;   // R538: each animation set has its own Background list (drawn places for Cartoon, rooms for Presenters)
   const sketchOn = !!c.looks && !!tileOf(pick, c.looks) && (pick.look === "whiteboard" || !!pick.ingredients?.includes("sketch"));   // the sketchboard is in the video (the cut-out and split rows)
   // R277: once the one-time experimental refund is used, the first few times the person chooses Cartoon a calm line says what happens from here (never a dialog)
   const [xrefSeen] = useState(() => refundLineSeen());
@@ -787,9 +788,9 @@ export default function Composer() {
   const styleField = styleRequest(extra, { available: styleOffered });
   const editFields: { cutout?: "key" | "person"; layout?: "split"; voice_polish?: "on"; voice_polish_tighten?: "on"; soften?: "on"; motion_style?: "dynamic"; visual_style?: string; reduced_motion?: true } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}), ...polishField, ...softenField, ...motionField, ...styleField };   // R364: the typed `cutout` / `layout` (only what the person chose); R378: `voice_polish`
   const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields, ...docDocs });   // R408: the attached text rides in the quote as the typed `documents` field   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
-  const quoteBodyNow = (): Record<string, unknown> => ({ ...quoteBodyBase(), ...backdropRequest(bg, c.backdrop), ...scriptField });   // R485: a creator's own background picture is priced as one attached picture: the price check must see it
+  const quoteBodyNow = (): Record<string, unknown> => ({ ...quoteBodyBase(), ...backdropRequest(bg, bgCaps), ...scriptField });   // R485: a creator's own background picture is priced as one attached picture: the price check must see it
   const quoteBodyBase = (): Record<string, unknown> => (tplItem && tpl ? shape({ ...touchedFields(options(), tplItem, tpl.touched), ...quoteBody(quoteInput()) }) : quoteBody(quoteInput()));   // R398: a template quote carries the touched settings (aspect, subtitles ...) like Create, so the price token matches
-  const qKey = [backdropKey(bg, c.backdrop), activeDoc ? `doc:${activeDoc.id}:${docMode}:${askedText.trim()}` : "", autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", editFields.motion_style ?? "", editFields.visual_style ?? "", scriptAnswer, ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
+  const qKey = [backdropKey(bg, bgCaps), activeDoc ? `doc:${activeDoc.id}:${docMode}:${askedText.trim()}` : "", autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", editFields.motion_style ?? "", editFields.visual_style ?? "", scriptAnswer, ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
     qc.ask(quoteBodyNow());
@@ -831,7 +832,7 @@ export default function Composer() {
   }, [!!f && !!caps, locale, listening, credits, totalPhotos, deckActive, lockedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sending
-  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField, ...soundField, ...motionField, ...styleField, ...backdropRequest(bg, c.backdrop), ...scriptField });
+  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField, ...soundField, ...motionField, ...styleField, ...backdropRequest(bg, bgCaps), ...scriptField });
   const optionsForCheck = () => shapeOptions(autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
@@ -1209,7 +1210,7 @@ export default function Composer() {
               <Menu label={t("create.pill_length")} triggerClass="pill" trigger={<><Icon name="clock" size={16} className="pill-glyph" /><span className="pill-v">{ready ? lengthLabel(minutes) : pillAuto ? t(pillAuto.key, { length: autoLengthLabel(pillAuto.minutes ?? 0) }) : pv.length}</span><Icon name="chevdown" size={16} /></>} items={lengthItems}
                 onPick={(id) => (ready ? setPicked(id === "suggested" ? null : Number(id)) : id === "auto" ? setAutoPick(true) : (setAutoPick(false), set({ minutes: Number(id) })))} />
               {looks ? <LookPicker caps={looks} choice={pick} ctx={lookCtx} planName={nameOfPlan} onChange={choosePick} experimental={c.experimental} /> : <Menu label={t("create.pill_look")} triggerClass="pill" trigger={<><Icon name="sparkle" size={16} className="pill-glyph" /><span className="pill-v">{lookLabel(f.look)}</span><Icon name="chevdown" size={16} /></>} items={lookItems} onPick={(id) => set({ look: id as Form["look"] })} />}
-              {c.backdrop && <BackdropPicker caps={c.backdrop} choice={bg} aspect={f.aspect} look={pick.look} onChange={setBg} presenters={Array.isArray(pick.cast) ? pick.cast.flatMap((id) => looks?.cast?.members.find((m) => m.id === id) ?? []) : []} />}
+              {bgCaps && <BackdropPicker caps={bgCaps} choice={bg} aspect={f.aspect} look={serverLook(pick.look)} onChange={setBg} presenters={Array.isArray(pick.cast) ? pick.cast.flatMap((id) => looks?.cast?.members.find((m) => m.id === id) ?? []) : []} />}
             </div>
             )}
 
@@ -1320,7 +1321,7 @@ export default function Composer() {
       )}
       {v2 && sheetOpen && (
         <SettingsSheet t={t} onClose={closeSheet} summary={t("cx2.now.live", { choices: chipSummary })} ctx={lookCtx}
-          background={c.backdrop ? <BackdropPicker caps={c.backdrop} choice={bg} aspect={f.aspect} look={pick.look} onChange={setBg} presenters={Array.isArray(pick.cast) ? pick.cast.flatMap((id) => looks?.cast?.members.find((m) => m.id === id) ?? []) : []} /> : null}
+          background={bgCaps ? <BackdropPicker caps={bgCaps} choice={bg} aspect={f.aspect} look={serverLook(pick.look)} onChange={setBg} presenters={Array.isArray(pick.cast) ? pick.cast.flatMap((id) => looks?.cast?.members.find((m) => m.id === id) ?? []) : []} /> : null}
           looks={looks} choice={pick} onChoice={choosePickT} isExperimental={(l) => isExperimental(l, c.experimental)} cutoutExperimental={(id) => isCutoutExperimental(id, c.experimental)}
           lookWhy={(st) => t(st === "photos" ? "cx2.look.why_photos" : st === "deck" ? "cx2.look.why_deck" : "cx2.look.why_locked")}
           colors={!looks || colorsApply(pick, looks) ? { title: t("create.colors"), value: f.look, options: LOOKS.map((l) => ({ id: l, label: lookLabel(l) })), onChange: (v) => set({ look: v as Form["look"] }) } : null}

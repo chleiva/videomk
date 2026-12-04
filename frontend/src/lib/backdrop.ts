@@ -6,14 +6,17 @@ import { safeImage } from "./looks";
 import { UploadQueue } from "./upload";
 import type { QueueDeps } from "./upload";
 
-export interface BackdropOption { id: string; label: string; thumbnails: Record<string, string> }
+export interface BackdropOption { id: string; label: string; thumbnails: Record<string, string>; aspects?: string[] }   // `aspects` (R538, drawn places): the frame shapes the place is drawn for
 export interface StageShape { ground: number; figure: [number, number]; board: [number, number, number, number] }
 export interface BackdropCaps {
   title?: string; note?: string; auto: { label?: string; note?: string };
   options: BackdropOption[];
   custom: { label?: string; note?: string; minShortSide: number; softShortSide: number; safe: number } | null;   // null: "My own picture" is not offered here
   stage: Record<string, StageShape>;
+  bySet?: Record<string, SetBackdrops>;   // R538: the Background list of each animation set (drawn places for Cartoon, rooms for Presenters); absent: one list for every look
+  pickedNote?: string;                    // R538: the line under a picked place of the set ("Your presenter stands in this room in every scene.")
 }
+export interface SetBackdrops { auto: { label?: string; note?: string }; pickedNote?: string; options: BackdropOption[]; custom: BackdropCaps["custom"] }
 export type BackdropSource = "upload" | "library";
 /** The creator's own picture once it has an id on the server. `url` is only for the preview on this device (an object URL or the library thumbnail). */
 export interface OwnPicture { media: string; from: BackdropSource; url: string; w: number; h: number }
@@ -25,29 +28,51 @@ const str = (v: unknown, max = 160): string | undefined => { const s = typeof v 
 const share = (v: unknown, fallback: number): number => { const n = Number(v); return Number.isFinite(n) && n > 0 && n <= 1 ? n : fallback; };
 const num = (v: unknown, fallback: number): number => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback; };
 
-/** `capabilities.looks` -> the Background choice, or undefined when the server does not offer it (then no control is drawn and nothing is sent). */
-export function parseBackdrop(looks: unknown): BackdropCaps | undefined {
-  const raw = (looks as any)?.backdrop;
-  if (!raw || typeof raw !== "object" || raw.available !== true || !Array.isArray(raw.options)) return undefined;
+function parseOptions(list: unknown, max: number): BackdropOption[] {
   const seen = new Set<string>();
-  const options: BackdropOption[] = raw.options.flatMap((o: any): BackdropOption[] => {
+  return (Array.isArray(list) ? list : []).flatMap((o: any): BackdropOption[] => {
     const id = str(o?.id, 40), label = str(o?.label, 40);
     if (!id || !label || id === "auto" || id === CUSTOM || !/^[a-z0-9_]+$/.test(id) || seen.has(id)) return [];
     seen.add(id);
     const thumbnails: Record<string, string> = {};
     if (o.thumbnails && typeof o.thumbnails === "object") for (const [k, v] of Object.entries(o.thumbnails)) { const u = safeImage(v); if (u) thumbnails[k] = u; }
-    return [{ id, label, thumbnails }];
-  }).slice(0, 8);
-  const c = raw.custom;
-  const custom = c && typeof c === "object" && c.available === true
+    const aspects = Array.isArray(o.aspects) ? o.aspects.filter((a: unknown): a is string => typeof a === "string" && a in ASPECT_RATIO) : undefined;
+    return [{ id, label, thumbnails, ...(aspects ? { aspects } : {}) }];
+  }).slice(0, max);
+}
+function parseCustom(c: any): BackdropCaps["custom"] {
+  return c && typeof c === "object" && c.available === true
     ? { label: str(c.label, 40), note: str(c.note), minShortSide: num(c.min_short_side, 360), softShortSide: num(c.soft_short_side, 720), safe: share(c.safe, 0.88) } : null;
+}
+
+/** `capabilities.looks` -> the Background choice, or undefined when the server does not offer it (then no control is drawn and nothing is sent). */
+export function parseBackdrop(looks: unknown): BackdropCaps | undefined {
+  const raw = (looks as any)?.backdrop;
+  if (!raw || typeof raw !== "object" || raw.available !== true || !Array.isArray(raw.options)) return undefined;
+  const options = parseOptions(raw.options, 8);
+  const custom = parseCustom(raw.custom);
   if (!options.length && !custom) return undefined;
+  let bySet: Record<string, SetBackdrops> | undefined;
+  if (raw.by_set && typeof raw.by_set === "object") for (const s of ["cartoon", "presenters"]) {   // R538: each animation set's own list
+    const b = raw.by_set[s];
+    if (b && typeof b === "object" && Array.isArray(b.options)) (bySet ??= {})[s] = { auto: { label: str(b.auto?.label, 40), note: str(b.auto?.note) }, pickedNote: str(b.picked_note), options: parseOptions(b.options, 12), custom: parseCustom(b.custom) };
+  }
   const stage: Record<string, StageShape> = {};
   if (raw.stage && typeof raw.stage === "object") for (const [k, v] of Object.entries(raw.stage as Record<string, any>)) {
     const b = Array.isArray(v?.board) ? v.board.map(Number) : [], f = Array.isArray(v?.figure) ? v.figure.map(Number) : [];
     if (b.length === 4 && f.length === 2 && [...b, ...f, Number(v.ground)].every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) stage[k] = { ground: Number(v.ground), figure: [f[0], f[1]], board: [b[0], b[1], b[2], b[3]] };
   }
-  return { title: str(raw.title, 40), note: str(raw.note), auto: { label: str(raw.auto?.label, 40), note: str(raw.auto?.note) }, options, custom, stage };
+  return { title: str(raw.title, 40), note: str(raw.note), auto: { label: str(raw.auto?.label, 40), note: str(raw.auto?.note) }, options, custom, stage, ...(bySet ? { bySet } : {}) };
+}
+
+/** R538: the Background choice of one animation set in this frame shape: its Automatic line, its places (a drawn place only where it is drawn for the shape), its own picture.
+ *  No set, or a server without per-set lists: the caps as they are (the two worlds are then one list, as before). */
+export function capsForSet(caps: BackdropCaps | undefined, set: string | null, aspect: string): BackdropCaps | undefined {
+  const b = caps && set ? caps.bySet?.[set] : undefined;
+  if (!caps || !b) return caps;
+  const options = b.options.filter((o) => !o.aspects || o.aspects.includes(aspect));
+  const { bySet: _all, ...rest } = caps;
+  return { ...rest, auto: { label: b.auto.label ?? caps.auto.label, note: b.auto.note ?? caps.auto.note }, options, custom: b.custom, pickedNote: b.pickedNote ?? "" };
 }
 
 /** Keeps a choice inside what the server offers now. An own picture needs its id; without one the choice is Automatic. */
@@ -85,7 +110,7 @@ export function sizeVerdict(w: number, h: number, caps: BackdropCaps): SizeVerdi
 
 /** What the look does with a background: behind the characters, softly behind text scenes, or nothing (the whiteboard draws on its own paper). */
 export type Shown = "stage" | "text" | "none" | "either";
-export function shownFor(look: string): Shown { return look === "cartoon" ? "stage" : look === "whiteboard" ? "none" : look === "real" ? "text" : "either"; }
+export function shownFor(look: string): Shown { return look === "cartoon" || look === "presenters" ? "stage" : look === "whiteboard" ? "none" : look === "real" ? "text" : "either"; }
 
 // ---------------------------------------------------------------- the preview (how it will look behind the character, before the video is made)
 export const ASPECT_RATIO: Record<string, number> = { "16:9": 16 / 9, "9:16": 9 / 16, "1:1": 1, "4:5": 4 / 5 };

@@ -4,7 +4,7 @@
 // Keyboard: arrow keys move between tiles (and between faces), Space or Enter chooses, Escape closes and gives the focus back to the pill.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AIcon as Icon } from "./icons";
-import { LOOK_TAGS_SHOWN, castFull, castGroups, chooseLook, chooseSketchStyle, experimentalLabel, experimentalLine, ingredientsOf, isConversation, isExperimental, optionOf, pillOf, showsSketchStyle, tiles, toggleCast, toggleExtra, toggleIngredient } from "../../lib/looks";
+import { LOOK_TAGS_SHOWN, castFull, castGroups, chooseLook, setCast, setOf, chooseSketchStyle, experimentalLabel, experimentalLine, ingredientsOf, isConversation, isExperimental, optionOf, pillOf, showsSketchStyle, tiles, toggleCast, toggleExtra, toggleIngredient } from "../../lib/looks";
 import type { CastMember, ExperimentalCaps, LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { useLocale } from "../../lib/useLocale";
 
@@ -42,7 +42,8 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
   const chosen = optionOf(caps, choice.look) ?? list[0].option;
   const picked = Array.isArray(choice.cast) ? choice.cast : [];
   const cast = chosen.cast ? caps.cast : null;
-  const members = cast ? castGroups(cast).flat() : [];
+  const members = cast ? castGroups(cast, setCast(choice, caps)).flat() : [];   // R538: a set shows its own characters only
+  const setTitle = setOf(choice, caps) ? caps.sets?.find((s) => s.id === setOf(choice, caps))?.castTitle : undefined;
   const [tileFocus, setTileFocus] = useState(chosen.id);
   const [faceFocus, setFaceFocus] = useState<string>(picked[0] ?? members[0]?.id ?? "");
   const tabFace = members.some((m) => m.id === faceFocus) ? faceFocus : picked[0] ?? members[0]?.id;   // the cast's one tab stop
@@ -86,7 +87,7 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
 
       {cast && (
         <div className="look-cast" role="group" aria-label={t("create.pick_cast")} onKeyDown={rove}>
-          <p className="label" aria-hidden="true">{t("create.pick_cast")}</p>
+          <p className="label" aria-hidden="true">{setTitle ?? t("create.pick_cast")}</p>
           <div className="cast-row">
             {members.map((m) => {
               const on = picked.includes(m.id), dim = !on && full;

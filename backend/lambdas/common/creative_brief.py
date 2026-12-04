@@ -54,7 +54,8 @@ FIELDS: Dict[str, Optional[Tuple[str, ...]]] = {
     "look": ("real", "whiteboard", "cartoon"), "board_scenes": ("board_scenes",),
     "background_motion": ("still", "moving", "3d"), "background_colour": ("light", "dark", "warm", "cool", "brand"),
     "platform": ("youtube", "shorts", "tiktok", "reels", "instagram_feed", "linkedin", "facebook", "x"), "aspect": ("16:9", "9:16", "1:1", "4:5"),
-    "backdrop": ("office_bright", "meeting_glass", "home_office_cosy", "coworking_loft", "studio_neutral", "custom"),   # R485: the stage background, a form choice only (common/stage_background.py)
+    "backdrop": ("office_bright", "meeting_glass", "home_office_cosy", "coworking_loft", "studio_neutral", "custom",   # R485: the stage background, a form choice only (common/stage_background.py)
+                 "forest", "city", "school", "space", "rainbow", "meadow", "farm", "garden", "mountains", "harbour", "castle"),   # R538: the drawn places of the Cartoon set (common/animation_sets.PLACES; the launcher accepts them only while animation_sets_on is on)
     "voice": None,   # slice 8: {"gender": female | male, "locale": a Polly locale of the catalogue ("en-GB")} from words; a voice id (the Voice picker) from the form
     "pace": ("slower", "faster"),   # slice 8 (docs/NARRATION_PACE.md): the speaking speed, a real speed change of about 15 % (knob `pace_on`)
     "music_mood": ("calm", "warm", "upbeat", "inspiring", "dramatic", "modern"),   # slice 8: the six moods of the music library (common/sound_choice.MOODS, derived from the library's own tags)
@@ -701,7 +702,9 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     if options.get("captions") is False:
         out["captions"] = _field("captions", "refuse", None, source="form")
     chosen = (look_choice.from_legacy(options) or {}).get("look") or (options.get("style") if options.get("style") in ("cartoon", "real", "whiteboard") else None)
-    if chosen in FIELDS["look"] and not (options.get("fv_look") == chosen and not options.get("look")):   # R493: a look the first-video policy set (common/first_video.decide) is the product's choice, not the creator's
+    if chosen == "cartoon" and options.get("anim_words") is True:   # R538 (common/animation_sets.parse, knob animation_sets_on): the WORDS asked for animated characters, the launcher made it the cartoon look
+        out["look"] = _field(chosen, "want", None, source="words")
+    elif chosen in FIELDS["look"] and not (options.get("fv_look") == chosen and not options.get("look")):   # R493: a look the first-video policy set (common/first_video.decide) is the product's choice, not the creator's
         out["look"] = _field(chosen, "want", None, source="form")
     if options.get("platform") in FIELDS["platform"]:
         out["platform"] = _field(options["platform"], "want", None, source="form")
@@ -739,6 +742,8 @@ def _availability(name: str, f: Dict[str, Any], flags: Dict[str, bool], options:
         return "applied", None
     v, stance = f["value"], f["stance"]
     if name == "look":
+        if v == "cartoon" and stance == "want" and options.get("anim_words") is True:   # R538: animated characters asked in words (the only words that make an animation, owner decision of 4 Dec 2026)
+            return "applied", None
         if v == "cartoon" and stance == "want":
             return "not_available", "cartoon_select_in_form"   # R323: cartoon is selected in the form, never asked for in words
         if v == "whiteboard" and stance == "want" and not flags.get("whiteboard"):

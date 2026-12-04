@@ -61,13 +61,18 @@ class Direction:
         self.mix_open = bool(mix_open) and self.mix
         self.sketch_style = sketch_style
         self.policy = policy   # R493: "first_video" when the product's first-video policy chose the look (by "auto"), not the creator
+        self.cast_set: Optional[Dict[str, Any]] = None   # R538 (common/animation_sets.settle): {"set", "by", "why"} of a cartoon video while the knob animation_sets_on is on; None: not decided (knob off)
 
     def summary(self) -> Dict[str, Any]:
         return {"chosen": self.chosen, "applied": "mix" if self.mix else self.look, "recipe": self.recipe, "by": self.by, "why": self.why, "reason": self.reason,
                 "cast": list(self.cast) if self.look == "cartoon" else [], "extras": ["board"] if self.board else [],
                 **({"candidates": self.candidates} if self.candidates else {}),
                 **({"ingredients": self.ingredients} if self.ingredients is not None else {}), **({"sketch_style": self.sketch_style} if self.sketch_style else {}), **({"mix_open": True} if self.mix_open else {}),
-                **({"policy": self.policy} if self.policy else {})}
+                **({"policy": self.policy} if self.policy else {}), **({"cast_set": dict(self.cast_set)} if self.cast_set and self.look == "cartoon" else {})}
+
+    def set_id(self) -> Optional[str]:
+        """R538: "cartoon" | "presenters" for a cartoon video while the knob is on; None otherwise (today's behaviour)."""
+        return self.cast_set.get("set") if self.cast_set and self.look == "cartoon" else None
 
 
 def beat_seconds(b: Dict[str, Any]) -> float:
@@ -132,6 +137,13 @@ def asked(prompt: str, options: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             cast = named_cast(prompt)
         if options.get("fv_look") and options.get("fv_look") == c["look"] and not options.get("look"):   # R493: the first-video policy set this look (common/first_video.decide), the creator did not choose it
             return {"look": c["look"], "cast": [], "board": False, "by": "auto", "policy": "first_video", "n": None}
+        if c["look"] == "cartoon" and options.get("anim_words") is True:   # R538 (common/animation_sets.parse): the request ASKED for animated characters in words under Auto: by "words", never "you"
+            from common import animation_sets
+            if animation_sets.enabled():
+                text = " ".join(str(prompt or "").split())
+                talk = bool(_CONVERSATION_RE.search(text)) or len(cast) >= 2
+                n = (3 if _THREE_RE.search(text) and _CONVERSATION_RE.search(text) else 2) if talk else (len(cast) or None)
+                return {"look": "cartoon", "cast": cast, "board": "board" in (c.get("extras") or []), "by": "words", "n": n}
         return {"look": c["look"], "cast": cast, "board": "board" in (c.get("extras") or []), "by": "you", "n": len(cast) or None,
                 **({"ingredients": list(c["ingredients"])} if c.get("ingredients") else {}), **({"sketch_style": c["sketch_style"]} if c.get("sketch_style") else {})}
     pres = options.get("presenter") if isinstance(options.get("presenter"), str) else None
@@ -190,9 +202,23 @@ def drop_unasked_cartoon(plan: Dict[str, Any], d: Optional["Direction"], note: O
     return out
 
 
-def fill_cast(cast: List[str], n: int, prompt: str, skill_ids: List[str], language: str) -> List[str]:
-    """`n` characters that suit the topic and each other: the ones named, then the topic's own character, then its usual partner. Never people with animals unless named so."""
+def fill_cast(cast: List[str], n: int, prompt: str, skill_ids: List[str], language: str, cast_set: Optional[str] = None) -> List[str]:
+    """`n` characters that suit the topic and each other: the ones named, then the topic's own character, then its usual partner. Never people with animals unless named so.
+    R538 (knob animation_sets_on): `cast_set` "presenters" casts a human presenter by topic (common/animation_sets.human_cast) and a lone character's partner comes from its OWN
+    set (a human is never paired with Inés); without `cast_set` the set of the first character picked decides. Knob off: exactly as before."""
     out = [c for c in cast if c in presenter_policy.CAST][:3]
+    from common import animation_sets
+    if animation_sets.enabled():
+        cast_set = cast_set or animation_sets.set_of_cast(out)
+        if cast_set == "presenters":
+            if not out:
+                out = [animation_sets.human_cast(prompt, skill_ids, language)]
+            while len(out) < n:
+                cand = next((c for c in animation_sets.partners(out[0]) if c not in out), None)
+                if cand is None:
+                    break
+                out.append(cand)
+            return out[:max(1, n)]
     if not out:
         out = [presenter_policy.cast(prompt, skill_ids, None, language)]
     while len(out) < n:
@@ -362,11 +388,14 @@ def _decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids:
             n = a["n"] or (2 if (minutes * 60.0 >= 30.0 and set(ids) & {"kids-family", "funny-light"} and not a["cast"]) else 1)
             if n >= 2 and minutes * 60.0 < CONVERSATION_MIN_S:
                 n, reason = 1, "too_short"
-            cast = fill_cast(a["cast"], n, prompt, ids, language)
+            cs = _settle_set(o, a["cast"], prompt, ids, language)   # R538: None while the knob animation_sets_on is off
+            cast = fill_cast(a["cast"], n, prompt, ids, language, cast_set=cs["set"] if cs else None)
             board = a["board"] and whiteboard_policy.enabled()
             if a["board"] and not board:
                 reason = "not_available"
-            return Direction(("conversation" if len(cast) >= 2 else "presenter") + ("_board" if board else ""), by=a["by"], chosen=chosen, cast=cast, why=_why(a["by"], language), reason=reason)
+            d = Direction(("conversation" if len(cast) >= 2 else "presenter") + ("_board" if board else ""), by=a["by"], chosen=chosen, cast=cast, why=_why(a["by"], language), reason=reason)
+            d.cast_set = cs
+            return d
         if serious:
             return Direction("footage", by="auto", chosen=chosen, why=_why("current", language), reason="serious")
         reason = "not_available"   # the stage does not have the look: the director chooses, and the record says why
@@ -377,6 +406,14 @@ def _decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids:
         recipe, why = "footage", _why("footage", language)
     cast = fill_cast([], 2 if recipe.startswith("conversation") else 1, prompt, ids, language) if LOOK_OF[recipe] == "cartoon" else []
     return Direction(recipe, by="auto", chosen=chosen, cast=cast, why=why, reason=reason, candidates=cands)
+
+
+def _settle_set(o: Dict[str, Any], cast: List[str], prompt: str, ids: List[str], language: str) -> Optional[Dict[str, Any]]:
+    """R538 (common/animation_sets.settle): the set of a cartoon video, or None while the knob animation_sets_on is off (nothing is decided, today's behaviour)."""
+    from common import ai_knobs, animation_sets
+    if not animation_sets.enabled():
+        return None
+    return animation_sets.settle(o, cast, prompt, ids, language, humans_ok=ai_knobs.on("presenter_humans_on"))
 
 
 CJK_NO_BOARD = ("ko", "ja")   # the board looks write with the hand fonts (Patrick Hand, Caveat) and their pen-stroke tables: neither has Hangul, kana or kanji
@@ -394,8 +431,10 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
         return Direction("footage", by=d.by, chosen=d.chosen, why=_why("footage", language), reason="not_available_language",
                          ingredients=[i for i in (d.ingredients or []) if i != "sketch"] or None)
     if d.recipe.endswith("_board"):
-        return Direction(d.recipe[: -len("_board")], by=d.by, chosen=d.chosen, cast=d.cast, why=d.why, reason="not_available_language", candidates=d.candidates,
-                         ingredients=d.ingredients, sketch_style=d.sketch_style, policy=d.policy)
+        out = Direction(d.recipe[: -len("_board")], by=d.by, chosen=d.chosen, cast=d.cast, why=d.why, reason="not_available_language", candidates=d.candidates,
+                        ingredients=d.ingredients, sketch_style=d.sketch_style, policy=d.policy)
+        out.cast_set = d.cast_set   # R538
+        return out
     return d
 
 
@@ -417,7 +456,15 @@ def policies(d: Direction, prompt: str, *, options: Optional[Dict[str, Any]] = N
         if vector_policy.enabled():   # the backdrops: cartoon scenes of the catalog that fit the topic (the person's look, so a loose match is fine)
             v = vector_policy.decide(prompt, options={**o, "style": "cartoon"}, skill_ids=skill_ids, minutes=minutes, expected_beats=expected_beats, search=vector_search, ask=ask)
             v.share, v.first_ok = BACKDROP_ONLY_SHARE, False
-            v.stand_ids = stand_backdrops(v, prompt, aspect, len(d.cast), vector_search)
+            set_id = d.set_id()   # R538: None while the knob is off (today's search over every place)
+            if set_id:   # the full-screen scenes of the video belong to its own world too (no empty office in a fox video, no drawn forest in a presenter video)
+                from common import animation_sets
+                v.candidates = [c for c in v.candidates if isinstance(c, dict) and animation_sets.in_set(c.get("id"), set_id)]
+                v.stand_ids = stand_backdrops(v, prompt, aspect, len(d.cast), vector_search, cast_set=set_id)
+            else:
+                v.stand_ids = stand_backdrops(v, prompt, aspect, len(d.cast), vector_search)
+        elif d.set_id() == "presenters":   # R538: a stage without catalog scenes still stands a presenter in a room
+            v.stand_ids = stand_backdrops(v, prompt, aspect, len(d.cast), vector_search, cast_set="presenters")
         if o.get("backdrop"):   # R485 (docs/BACKGROUND_PICKER_R485.md): the Background the creator chose is the one place the cast stands in
             from . import stage_backdrop
             stage_backdrop.force(v, o, len(d.cast))
@@ -472,13 +519,20 @@ def _neighbour_queries(prompt: str) -> List[str]:
     return [q for stems, q in NEIGHBOURS if any((" " + st) in low or ("-" + st) in low for st in stems)]
 
 
-def stand_backdrops(v: vector_policy.Policy, prompt: str, aspect: str, n_cast: int, search: Any = None) -> List[str]:
+def stand_backdrops(v: vector_policy.Policy, prompt: str, aspect: str, n_cast: int, search: Any = None, cast_set: Optional[str] = None) -> List[str]:
     """The backdrops this cast stands on in this video, best first (never empty): FIRST the catalog backdrops whose stand zone holds the cast in this shape are taken (the search
     is over those only, so it cannot end with a topic's backdrops that all refuse the cast), THEN they are ranked by the topic (the request, the director's setting, and neighbouring
     places: the sea also searches beach and coast). A topic-near one (score >= CREDIBLE) wins; else the neutral one that fits the open-ground query best (a meadow, a park); when
-    nothing can be scored (no search), or no catalog backdrop holds the cast, the drawn ground (stand_zone.PROC_ID) stays: characters always stand on something."""
+    nothing can be scored (no search), or no catalog backdrop holds the cast, the drawn ground (stand_zone.PROC_ID) stays: characters always stand on something.
+    R538 `cast_set` (knob animation_sets_on): "cartoon" searches the drawn places only (never an office room); "presenters" stands the cast in the rooms only, the topic's room first
+    (common/animation_sets.rooms_for), never on a drawn place or floor. None: exactly as before."""
+    if cast_set == "presenters":
+        return _presenter_rooms(prompt, aspect, n_cast)
     sea = sea_topic(prompt) or sea_topic(str((v.judged or {}).get("scene") or ""))
     cap = stand_zone.capable(aspect, n_cast, _catalog_ids())
+    if cast_set == "cartoon":
+        from common import animation_sets
+        cap = [i for i in cap if animation_sets.in_set(i, "cartoon")]
     if sea:   # a topic of water keeps its place: only water backdrops may hold the cast, else the drawn beach (sand floor, sea behind), never a meadow
         wet = _sea_ids()
         cap = [i for i in cap if i in wet]
@@ -512,6 +566,15 @@ def stand_backdrops(v: vector_policy.Policy, prompt: str, aspect: str, n_cast: i
         return [stand_zone.BEACH_ID]
     neutral = scores(NEUTRAL_QUERY)
     return [i for i in sorted(neutral, key=lambda i: (_figure_tier(i, aspect, n_cast), -neutral[i], i))][:3] or [stand_zone.PROC_ID]
+
+
+def _presenter_rooms(prompt: str, aspect: str, n_cast: int) -> List[str]:
+    """R538: the rooms a Presenters cast stands in, the topic's own first, then the neutral studio (two places at most: a calm video). Every room holds one to three presenters in
+    every shape (tests/test_animation_sets_r538.py); should one not, the studio of that shape is kept anyway (a human presenter never stands on a drawn place)."""
+    from common import animation_sets, stage_background as sb
+    ids = [sb.catalog_id(b, aspect) for b in animation_sets.rooms_for(prompt)]
+    ok = [i for i in ids if stand_zone.holds(i, aspect, max(1, int(n_cast)))]
+    return ok[:2] or [sb.catalog_id(animation_sets.ROOM_DEFAULT, aspect)]
 
 
 def _figure_tier(scene_id: str, aspect: str, n_cast: int) -> int:

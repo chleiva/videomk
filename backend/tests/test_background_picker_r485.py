@@ -231,7 +231,8 @@ def test_no_extra_credits_a_backdrop_is_free_and_an_own_picture_is_one_attached_
 
 # ----------------------------------------------------------------------------- request -> Creative Brief -> the engine's choice
 def test_the_brief_records_the_form_choice_as_a_typed_field():
-    assert "backdrop" in cb.FIELDS and set(cb.FIELDS["backdrop"]) == set(sb.BACKDROPS) | {"custom"}
+    from common import animation_sets
+    assert "backdrop" in cb.FIELDS and set(cb.FIELDS["backdrop"]) == set(sb.BACKDROPS) | {"custom"} | set(animation_sets.PLACES)   # (R538: the drawn places of the Cartoon set, offered only while animation_sets_on is on)
     f = cb.resolve("A video about quarterly results", {"backdrop": {"id": "office_bright"}})["fields"]["backdrop"]
     assert f == {"value": "office_bright", "stance": "want", "source": "form", "evidence": None, "confidence": "high", "status": "applied", "reason": None}
     assert cb.resolve("x", {"backdrop": {"id": "custom", "media": MID, "from": "upload"}})["fields"]["backdrop"]["value"] == "custom"

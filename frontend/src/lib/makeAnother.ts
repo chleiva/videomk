@@ -82,7 +82,8 @@ export function draftPatch(d: Draft, change: { aspect?: string | null; minutes?:
   if (typeof o.target_minutes === "number" && o.target_minutes > 0) form.minutes = o.target_minutes;
   if (typeof o.captions === "boolean") form.captions = o.captions;
   if (typeof o.theme === "string") form.look = o.theme as Form["look"];
-  if (typeof o.look === "string") form.pick = { look: o.look, cast: Array.isArray(o.cast) ? (o.cast as string[]) : "auto", extras: Array.isArray(o.extras) ? (o.extras as string[]) : [],
+  // (R538: Presenters is the cartoon look with `cast_set`; Create's normalize maps it back where the server has no sets)
+  if (typeof o.look === "string") form.pick = { look: o.look === "cartoon" && o.cast_set === "presenters" ? "presenters" : o.look, cast: Array.isArray(o.cast) ? (o.cast as string[]) : "auto", extras: Array.isArray(o.extras) ? (o.extras as string[]) : [],
     ...(Array.isArray(o.ingredients) ? { ingredients: o.ingredients as string[] } : {}), ...(typeof o.sketch_style === "string" ? { sketch_style: o.sketch_style } : {}) };
   if (change.aspect) form.aspect = change.aspect;
   if (change.minutes) form.minutes = change.minutes;

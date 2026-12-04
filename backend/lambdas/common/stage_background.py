@@ -43,8 +43,12 @@ class Invalid(ValueError):
     pass
 
 
-def catalog_id(base: str, aspect: Any) -> str:
-    """The catalog scene of a backdrop in the video's shape (one picture per shape: nothing is cropped from another shape)."""
+def catalog_id(base: str, aspect: Any) -> Any:
+    """The catalog scene of a backdrop in the video's shape (one picture per shape: nothing is cropped from another shape). R538: a drawn place of the Cartoon set
+    (common/animation_sets.PLACES) is its catalog scene for that family of shapes, or None when the place is not drawn for it."""
+    if base not in BACKDROPS and _is_place(base):
+        from common import animation_sets
+        return animation_sets.place_scene(base, aspect)
     return f"{base}_{SHAPES.get(aspect if aspect in SHAPES else '16:9')}"
 
 
@@ -87,6 +91,8 @@ def clean(value: Any) -> Optional[Dict[str, str]]:
     bid = value.get("id")
     if bid in BACKDROPS:
         out = {"id": bid}
+    elif _is_place(bid):   # R538: a drawn place of the Cartoon set (accepted by `parse` only while the knob animation_sets_on is on)
+        out = {"id": bid}
     elif bid == CUSTOM and isinstance(value.get("media"), str) and _MEDIA_RE.match(value["media"]) and value.get("from") in SOURCES:
         out = {"id": CUSTOM, "media": value["media"], "from": value["from"]}
     else:
@@ -105,6 +111,12 @@ def parse(body: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[st
     if not on(cfg):
         raise Invalid("'backdrop' is not available")
     got = clean({k: v for k, v in raw.items() if k != "scene"} if isinstance(raw, dict) else raw)
+    if got is not None and _is_place(got["id"]):   # R538: the drawn places of the Cartoon set, only while the knob is on and only for a cartoon video
+        from common import animation_sets
+        if not animation_sets.enabled(cfg):
+            got = None
+        elif not _cartoonish(body):
+            raise Invalid("'backdrop' drawn places are only for the look 'cartoon'")
     if got is None:
         raise Invalid("'backdrop' must be one of: " + listed + ", or {\"id\": \"custom\", \"media\": \"<picture id>\", \"from\": \"upload\" | \"library\"}")
     if got["id"] == CUSTOM:
@@ -113,6 +125,18 @@ def parse(body: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[st
         if got["media"] in _ids_of(body.get("media")) + _ids_of(body.get("library_media")):
             raise Invalid("'backdrop.media' must not also be in 'media' or 'library_media'")
     return {FIELD: got}
+
+
+def _is_place(bid: Any) -> bool:
+    from common import animation_sets
+    return animation_sets.is_place(bid)
+
+
+def _cartoonish(body: Dict[str, Any]) -> bool:
+    """R538: does this request make a cartoon video (the look, a cast, the board, a set, the older fields)? A drawn place has no meaning in any other look."""
+    from common import look_choice
+    return (look_choice.clean_look(body.get("look")) == "cartoon" or body.get("cast") not in (None, "auto", []) or bool(body.get("extras")) or body.get("cast_set") is not None
+            or body.get("style") == "cartoon" or (isinstance(body.get("presenter"), str) and body["presenter"] not in ("auto", "none")))
 
 
 def of_event(event: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:

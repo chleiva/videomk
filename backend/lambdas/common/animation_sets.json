@@ -1,0 +1,119 @@
+{
+ "_doc": "R538 (docs/ANIMATION_SETS_BUILD_R538.md): the word lists of the two animation sets. An entry is a whole word (an English-style plural s / es is allowed) or, ending in *, a stem matched at the start of a word; several words in one entry are matched in order with spaces between. Matched case-insensitively. The request's own language and English are read (never another language's list: German 'kind' is not English 'kind'). Korean and Japanese have no list yet: they rely on the producer's kinds of video and the English words. Pinned by tests/test_animation_sets_r538.py (three prompts per language per set).",
+ "skills": {
+  "children": ["kids-family"],
+  "fun": ["funny-light"],
+  "work": ["finance-business", "product-marketing", "news-explainer", "health-wellbeing", "coding-tutorial", "platform-linkedin", "comparison-versus"]
+ },
+ "langs": {
+  "en": {
+   "children": ["kid", "child", "children", "toddler", "preschool*", "kindergarten", "nursery", "bedtime", "little ones", "year-old", "year-olds"],
+   "story": ["fairy tale", "fairytale", "storytime", "story time", "bedtime story", "once upon a time", "fable"],
+   "fun": ["cartoon", "funny", "playful", "silly"],
+   "work": ["business", "businesses", "company", "companies", "corporate", "team", "employee", "staff", "onboarding", "training", "compliance", "sales", "marketing", "finance", "financial", "investor", "startup", "start-up", "entrepreneur", "strategy", "meeting", "client", "customer", "report", "quarterly", "revenue", "career", "interview", "leadership", "economy", "workplace", "stakeholder"],
+   "tone_serious": ["serious", "professional", "formal", "corporate", "executive", "expert", "technical"],
+   "tone_fun": ["fun", "playful", "lighthearted", "light-hearted", "humorous", "casual", "family"],
+   "anim": ["animated", "animation", "cartoon*"],
+   "who": ["character*", "presenter*", "people", "person", "persons", "host", "hosts", "avatar*", "figure", "figures", "mascot*", "narrator*"]
+  },
+  "es": {
+   "children": ["niño*", "niña*", "infantil*", "peques", "crío*", "chiquit*", "preescolar", "guardería"],
+   "story": ["cuento*", "fábula*", "érase una vez", "había una vez"],
+   "fun": ["dibujos", "divertid*", "gracios*"],
+   "work": ["empresa*", "empresarial*", "negocio*", "equipo*", "emplead*", "incorporación", "formación", "capacitación", "cumplimiento", "ventas", "finanzas", "financier*", "inversor*", "inversionista*", "emprendedor*", "startup*", "estrategia*", "reunión", "reuniones", "cliente*", "informe*", "trimestral*", "carrera profesional", "entrevista*", "liderazgo", "economía", "corporativ*"],
+   "tone_serious": ["serio", "seria", "serios", "serias", "profesional*", "formal*", "corporativ*", "ejecutiv*", "técnic*"],
+   "tone_fun": ["divertid*", "alegre*", "desenfadad*", "lúdic*"],
+   "anim": ["animad*", "animación", "dibujos animados", "caricatura*"],
+   "who": ["personaje*", "presentador*", "personas", "avatar*", "figuras", "mascota*", "anfitri*"]
+  },
+  "fr": {
+   "children": ["enfant*", "maternelle", "tout-petits", "petits", "bambin*"],
+   "story": ["conte", "contes", "fable*", "il était une fois"],
+   "fun": ["dessin animé", "dessins animés", "amusant*", "drôle*"],
+   "work": ["entreprise*", "affaires", "équipe*", "salarié*", "employé*", "formation*", "intégration", "conformité", "ventes", "finance*", "financi*", "investisseur*", "entrepreneur*", "startup*", "stratégie*", "réunion*", "client*", "rapport*", "carrière*", "entretien*", "leadership", "économie*"],
+   "tone_serious": ["sérieu*", "professionnel*", "formel*"],
+   "tone_fun": ["amusant*", "ludique*", "léger", "légère"],
+   "anim": ["animé*", "d'animation", "dessin* animé*"],
+   "who": ["personnage*", "présentat*", "personnes", "avatar*", "mascotte*"]
+  },
+  "de": {
+   "children": ["kind", "kinder*", "kita", "vorschul*", "kleinkind*"],
+   "story": ["märchen*", "gute-nacht*", "gutenacht*"],
+   "fun": ["zeichentrick*", "lustig*", "witzig*"],
+   "work": ["unternehmen*", "firma", "firmen*", "geschäft*", "team*", "mitarbeiter*", "schulung*", "onboarding", "compliance", "vertrieb*", "finanz*", "investor*", "gründer*", "startup*", "strategie*", "besprechung*", "meeting*", "kunde*", "kunden*", "bericht*", "karriere*", "vorstellungsgespräch*", "wirtschaft*", "führung*"],
+   "tone_serious": ["ernst*", "professionell*", "formell*", "sachlich*"],
+   "tone_fun": ["lustig*", "spielerisch*", "locker*"],
+   "anim": ["animiert*", "zeichentrick*", "animations*"],
+   "who": ["figur*", "charakter*", "moderator*", "personen", "avatar*", "maskottchen"]
+  },
+  "it": {
+   "children": ["bambin*", "bimbi", "bimbo", "bimba", "ragazzini", "scuola materna", "asilo"],
+   "story": ["favola*", "fiaba*", "c'era una volta"],
+   "fun": ["cartone animato", "cartoni animati", "divertent*", "buffo", "buffa", "buffi", "buffe"],
+   "work": ["azienda*", "aziende", "aziendal*", "impresa*", "affari", "squadra*", "team", "dipendent*", "formazione", "conformità", "vendit*", "finanza*", "finanziar*", "investitor*", "imprenditor*", "startup*", "strategi*", "riunion*", "client*", "rapporto", "carriera*", "colloquio*", "economia*", "leadership"],
+   "tone_serious": ["serio", "seria", "professional*", "formal*"],
+   "tone_fun": ["divertent*", "giocos*", "leggero", "leggera"],
+   "anim": ["animat*", "cartone animato", "cartoni animati", "d'animazione"],
+   "who": ["personagg*", "presentat*", "persone", "avatar*", "mascott*"]
+  },
+  "pt": {
+   "children": ["criança*", "infantil*", "miúdos", "pequenos", "pré-escola*"],
+   "story": ["conto", "contos", "fábula*", "era uma vez"],
+   "fun": ["desenho animado", "desenhos animados", "divertid*", "engraçad*"],
+   "work": ["empresa*", "empresarial*", "negócio*", "equipe*", "equipa*", "funcionário*", "colaborador*", "treinamento*", "formação", "conformidade", "vendas", "finanças", "financeir*", "investidor*", "empreendedor*", "startup*", "estratégia*", "reunião", "reuniões", "cliente*", "relatório*", "carreira*", "entrevista*", "economia*", "liderança"],
+   "tone_serious": ["séri*", "profissional*", "formal*"],
+   "tone_fun": ["divertid*", "lúdic*", "leve"],
+   "anim": ["animad*", "animação", "desenho* animado*"],
+   "who": ["personage*", "apresentador*", "pessoas", "avatar*", "mascote*"]
+  },
+  "nl": {
+   "children": ["kind", "kinderen", "kinder*", "kleuter*", "peuter*"],
+   "story": ["sprookje*", "verhaaltje*", "er was eens"],
+   "fun": ["tekenfilm*", "grappig*"],
+   "work": ["bedrijf*", "bedrijven", "zakelijk*", "team*", "medewerker*", "werknemer*", "training*", "onboarding", "compliance", "verkoop*", "financi*", "investeerder*", "ondernemer*", "startup*", "strategie*", "vergadering*", "klant*", "rapport*", "carrière*", "sollicitatie*", "economie*"],
+   "tone_serious": ["serieu*", "professioneel*", "formeel*", "zakelijk*"],
+   "tone_fun": ["grappig*", "speels*", "luchtig*"],
+   "anim": ["geanimeerd*", "animatie*", "tekenfilm*"],
+   "who": ["personage*", "presentator*", "figuren", "figuurtje*", "personen", "avatar*", "mascotte*"]
+  },
+  "pl": {
+   "children": ["dzieci*", "dzieck*", "dziecięc*", "przedszkol*", "maluch*"],
+   "story": ["bajk*", "baśń", "baśni*"],
+   "fun": ["kreskówk*", "zabawn*", "śmieszn*"],
+   "work": ["firm*", "biznes*", "zespoł*", "zespół", "pracownik*", "pracowni*", "szkoleni*", "wdrożeni*", "sprzedaż*", "finans*", "inwestor*", "przedsiębiorc*", "startup*", "strategi*", "spotkani*", "klient*", "raport*", "karier*", "rozmow* kwalifikacyjn*", "gospodark*", "ekonomi*"],
+   "tone_serious": ["poważn*", "profesjonaln*", "formaln*"],
+   "tone_fun": ["zabawn*", "lekk*"],
+   "anim": ["animowan*", "kreskówkow*"],
+   "who": ["postac*", "prezenter*", "prowadząc*", "osob*", "awatar*", "maskotk*"]
+  },
+  "fi": {
+   "children": ["lapsi*", "lapset", "lasten", "päiväkoti*", "esikoulu*"],
+   "story": ["satu", "sadu*", "satuja", "iltasatu*"],
+   "fun": ["piirretty*", "piirros*", "hausk*"],
+   "work": ["yritys*", "yrityk*", "liiketoimin*", "tiimi*", "työntekij*", "koulutus*", "perehdy*", "myynti*", "myynni*", "talous*", "sijoittaj*", "yrittäjä*", "startup*", "strategi*", "kokous*", "kokoukse*", "asiaka*", "asiakkai*", "raportti*", "ura", "uran", "uralla", "työhaastattelu*"],
+   "tone_serious": ["vakava*", "ammattimai*", "virallinen*"],
+   "tone_fun": ["hausk*", "leikkisä*", "kevyt*"],
+   "anim": ["animoitu*", "animaatio*", "piirretty*"],
+   "who": ["hahmo*", "juontaj*", "henkilö*", "avatar*", "maskot*"]
+  },
+  "ko": {"children": [], "story": [], "fun": [], "work": [], "tone_serious": [], "tone_fun": [], "anim": [], "who": []},
+  "ja": {"children": [], "story": [], "fun": [], "work": [], "tone_serious": [], "tone_fun": [], "anim": [], "who": []}
+ },
+ "compounds": ["zeichentrickfigur*", "animationsfigur*", "tekenfilmfigu*", "piirroshahmo*", "animaatiohahmo*"],
+ "negation": ["no", "not", "without", "never", "don't", "sin", "nada de", "ningún", "ninguna", "sans", "pas de", "ohne", "kein*", "senza", "nessun*", "sem", "nenhum*", "zonder", "geen", "bez", "ilman", "ei"],
+ "rooms": {
+  "_order": ["home_office_cosy", "meeting_glass", "coworking_loft", "office_bright"],
+  "home_office_cosy": ["remote", "home office", "work from home", "working from home", "wfh", "hybrid", "freelanc*", "teletrabajo", "remoto", "desde casa", "oficina en casa", "autónom*"],
+  "meeting_glass": ["meeting", "meetings", "sales", "sell*", "pitch*", "negotiat*", "client", "clients", "customer*", "investor*", "boardroom", "reunión", "reuniones", "ventas", "vender", "negociaci*", "cliente*", "inversor*"],
+  "coworking_loft": ["startup*", "start-up*", "founder*", "entrepreneur*", "innovat*", "creative*", "emprend*", "fundador*", "innovaci*", "creativ*"],
+  "office_bright": ["team", "teams", "employee*", "onboarding", "colleague*", "office", "workplace", "company", "staff", "human resources", "equipo*", "emplead*", "compañer*", "oficina", "empresa", "plantilla", "recursos humanos"]
+ },
+ "humans": {
+  "_order": ["samuel", "elena", "daniel", "kenji"],
+  "samuel": ["career*", "human resources", "hiring", "recruit*", "mentor*", "interview*", "leadership", "ethic*", "history", "carrera*", "recursos humanos", "contrataci*", "reclut*", "entrevista*", "liderazgo", "ética", "historia"],
+  "elena": ["research*", "data", "study", "studies", "scien*", "analys*", "statistic*", "health*", "education", "investigaci*", "datos", "estudio*", "análisis", "estadístic*", "salud", "educaci*"],
+  "daniel": ["econom*", "finance*", "financial", "money", "invest*", "bank*", "budget*", "tax", "taxes", "law", "legal", "inflation", "finanz*", "financ*", "dinero", "inversi*", "banc*", "presupuest*", "impuest*", "ley", "leyes", "inflación"],
+  "kenji": ["product*", "tech*", "software", "app", "apps", "startup*", "design*", "digital", "ai", "innovat*", "producto*", "tecnolog*", "aplicaci*", "diseño", "innovaci*"]
+ },
+ "human_skills": {"coding-tutorial": "kenji", "product-marketing": "kenji", "health-wellbeing": "elena", "finance-business": "amara"}
+}

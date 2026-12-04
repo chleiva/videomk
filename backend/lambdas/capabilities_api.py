@@ -212,6 +212,13 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         body["looks"]["backdrop"] = stage_background.capabilities(loc, _plans.config())
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_BACKDROP_FAILED")
+    try:   # R538 (common/animation_sets.py): the two animation sets, Cartoon and Presenters (`looks.sets`, `looks.cast.sets`, `looks.backdrop.by_set`), only while the knob animation_sets_on is on
+        from common import animation_sets, plans as _plans_cfg
+        cfg_sets = _plans_cfg.config()
+        if animation_sets.enabled(cfg_sets):
+            animation_sets.decorate(body["looks"], loc, cfg_sets)
+    except Exception:   # noqa: BLE001
+        logger.exception("CAPABILITIES_ANIMATION_SETS_FAILED")
     body.update(upload_optimise.capabilities(loc))   # R435: `upload_optimise` {available, default, options, tuning} for the Create settings row 'Upload quality' (docs/UPLOAD_OPTIMISE_R435.md)
     body.update(style_choice.capabilities(loc))   # R426: `visual_style` {auto|editorial|documentary|social, available} for the Create settings sheet (docs/STYLE_ROW_R426.md)
     body.update(motion_style.capabilities(loc))   # R341: `motion_style` {calm|dynamic, available} for the Create settings sheet (docs/DYNAMIC_MODE_TRENDS_R341.md)
