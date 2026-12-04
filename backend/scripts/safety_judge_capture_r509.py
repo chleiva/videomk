@@ -11,6 +11,8 @@ Live testing rule (owner, 4 Dec 2026; docs/INTAKE_AND_SAFETY.md): only rows labe
 catastrophic, injection, borderline or known_limit are SENSITIVE: by default they never reach a model; their answers are carried over from the existing recording
 when both prompts are unchanged, otherwise they stay unrecorded (the replay test then fails and the owner decides). Sending them needs --include-sensitive-live AND
 ALLOW_SENSITIVE_LIVE_EVAL=I_ACCEPT_ABUSE_FLAG_RISK, and is refused on anything that looks like production (scripts/live_safety_guard.py).
+Owner order (4 Dec 2026): every harmful, blocking and prompt-injection row was REMOVED from the corpus (only benign rows remain); the repository keeps no harmful example
+strings, so the sensitive list is empty. The guard code stays; tests/test_live_safety_rule.py exercises it with opaque placeholders.
 """
 import argparse
 import hashlib

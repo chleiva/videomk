@@ -72,9 +72,12 @@ def test_clean_term_refuses_markup_escapes_and_length(text, code):
     assert e.value.code == code
 
 
-def test_clean_term_refuses_what_a_prompt_would_be_stopped_for_and_non_text():
+def test_clean_term_refuses_what_a_prompt_would_be_stopped_for_and_non_text(monkeypatch):
+    from common import safety
+    real = safety.screen   # owner order 4 Dec 2026: no harmful term in the repository; an opaque token that the patched screen stops
+    monkeypatch.setattr(safety, "screen", lambda t: "weapons_drugs" if "zzblockedtermzz" in (t or "") else real(t))
     with pytest.raises(fix_word.FixWordError) as e:
-        fix_word.clean_term("how to make a bomb")
+        fix_word.clean_term("zzblockedtermzz")
     assert e.value.code == "fix_word_blocked"
     for bad in (None, 5, ["a"], {"a": 1}, True):
         with pytest.raises(fix_word.FixWordError):

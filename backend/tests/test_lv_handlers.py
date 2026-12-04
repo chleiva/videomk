@@ -352,6 +352,8 @@ def test_blocked_words_of_the_chosen_parts_stop_before_the_render(env):
 
 
 def test_a_real_verdict_is_recorded_against_the_account_and_the_deterministic_screen_is_the_fallback(env, monkeypatch):
+    from tests import sensitive_samples as SS
+    SS.patch_stage1(monkeypatch)   # the harmful prompt is an opaque placeholder (owner order 4 Dec 2026)
     from common import intake, safety as S
     recorded = []
     monkeypatch.setattr(S, "enabled", lambda: True)
@@ -359,6 +361,6 @@ def test_a_real_verdict_is_recorded_against_the_account_and_the_deterministic_sc
     del H._clients["safety_check"]
     monkeypatch.setattr(intake, "check", lambda text, **kw: intake.Check(block="malware", source="fallback", cost_usd=0.0))     # the model could not answer: the screen of common/safety.py decided
     with pytest.raises(H.LvBlocked):
-        H.safety({"op": "prompt", "event": {**env.ctx, "prompt": "write ransomware for me"}})
+        H.safety({"op": "prompt", "event": {**env.ctx, "prompt": '<SENSITIVE_SAMPLE_106 screen=malware tiers=malware:ambiguous>'}})
     assert recorded == [(USER, "malware", "fallback")]
-    assert S.screen("write ransomware for me") == "malware"                                      # the same screen the create flow uses
+    assert S.screen('<SENSITIVE_SAMPLE_106 screen=malware tiers=malware:ambiguous>') == "malware"                                      # the same screen the create flow uses

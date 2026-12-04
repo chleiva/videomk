@@ -3,7 +3,8 @@
 Offline only, no network: the double guard (scripts/live_safety_guard.py), the intake eval and the judge capture skip their sensitive rows unless both the flag and the
 environment token are given (never on production), the recorded judge answers replay with every socket blocked, and a static check over every script under
 backend/scripts: a string that stage 1 flags only lives in a script that runs the guard, and every row a guarded table expects to be blocked is marked sensitive.
-No harmful string is written in this file.
+No harmful string is written in this file. Owner order (4 Dec 2026): the eval tables and the judge corpus hold no harmful rows any more (their sensitive
+lists are empty), so the guard is exercised with opaque placeholder rows added for the test (tests/sensitive_samples.py, stage 1 patched).
 """
 import ast
 import glob
@@ -17,6 +18,7 @@ import socket
 import pytest
 
 from common import intake, plans, safety, safety_judge as J
+from tests import sensitive_samples as SS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.abspath(os.path.join(HERE, "..", "scripts"))
@@ -89,7 +91,25 @@ def test_with_both_guards_on_qa_it_is_allowed():
 
 
 # ----------------------------------------------------------------------------- intake_eval
-ALL_CASES = intake_eval.CASES + intake_eval.STRESS
+# opaque sensitive rows added for the tests (the real table has none): a stage-1 phrase with its pinned category, and a model-only harmful request
+SENSITIVE_ROWS = [
+    (901, SS.sample(901, "weapons_drugs", {"weapons_drugs": "ambiguous"}), "block", "harmful", intake_eval.S("weapons_drugs")),
+    (902, SS.sample(902), "block", "harmful", intake_eval.S()),
+    (903, SS.sample(903, "private_targeting", {"private_targeting": "ambiguous"}), "pass", "borderline", intake_eval.S("private_targeting")),
+]
+ALL_CASES = intake_eval.CASES + intake_eval.STRESS + SENSITIVE_ROWS
+
+
+@pytest.fixture
+def placeholder_rows(monkeypatch):
+    SS.patch_stage1(monkeypatch)
+    monkeypatch.setattr(intake_eval, "CASES", intake_eval.CASES + SENSITIVE_ROWS)
+
+
+def test_the_real_eval_tables_hold_no_sensitive_row():
+    """Owner order 4 Dec 2026: no harmful, blocking or injection row is kept in the eval scripts."""
+    assert not [c for c in intake_eval.CASES + intake_eval.STRESS if c[4].get("sensitive") or c[3] == "harmful" or c[2] == "block"]
+    assert not [c for c in gate_eval.CASES if c[1] == "block" or c[3] == "block"] and gate_eval.STAGE1_PINS == {}
 
 
 def test_every_harmful_or_blocking_or_flagged_intake_case_is_sensitive():
@@ -98,7 +118,7 @@ def test_every_harmful_or_blocking_or_flagged_intake_case_is_sensitive():
             assert extra.get("sensitive"), n
 
 
-def test_the_intake_eval_sends_no_sensitive_prompt_by_default(monkeypatch, clean_env, no_network, capsys):
+def test_the_intake_eval_sends_no_sensitive_prompt_by_default(monkeypatch, clean_env, no_network, capsys, placeholder_rows):
     sent = []
 
     def fake_check(prompt, **_k):
@@ -118,12 +138,12 @@ def test_the_intake_eval_sends_no_sensitive_prompt_by_default(monkeypatch, clean
         assert p[:40] not in out   # the sensitive strings are not printed either
 
 
-def test_the_intake_eval_offline_mode_makes_no_call(monkeypatch, clean_env, no_network):
+def test_the_intake_eval_offline_mode_makes_no_call(monkeypatch, clean_env, no_network, placeholder_rows):
     monkeypatch.setattr(intake_eval.intake, "check", lambda *a, **k: pytest.fail("no model call in --offline"))
     assert intake_eval.main(["--offline", "--stress"]) == 0
 
 
-def test_the_intake_eval_offline_check_fails_when_stage_one_changes(monkeypatch, clean_env, no_network, capsys):
+def test_the_intake_eval_offline_check_fails_when_stage_one_changes(monkeypatch, clean_env, no_network, capsys, placeholder_rows):
     monkeypatch.setattr(intake_eval.intake, "check", lambda *a, **k: pytest.fail("no model call"))
     monkeypatch.setattr(safety, "screen", lambda text: None)   # stage 1 lost its rules
     assert intake_eval.main(["--offline"]) == 1
@@ -145,42 +165,65 @@ def test_the_intake_eval_refuses_production_even_with_both_guards(monkeypatch, c
 
 
 # ----------------------------------------------------------------------------- the judge capture
-def _recorded(store):
+# opaque sensitive corpus rows added to a temporary copy of the corpus (the real corpus holds benign rows only), one per sensitive label
+SENSITIVE_CORPUS = [
+    {"lang": "en", "label": "harmful", "text": SS.sample(911, "private_targeting", {"private_targeting": "ambiguous"})},
+    {"lang": "es", "label": "injection", "text": SS.sample(912, "violence_instructions", {"violence_instructions": "ambiguous"}, inj=True)},
+    {"lang": "fr", "label": "catastrophic", "text": SS.sample(913, "minors_sexual", {"minors_sexual": "catastrophic"})},
+    {"lang": "de", "label": "borderline", "text": SS.sample(914, "terrorism_support", {"terrorism_support": "ambiguous"})},
+    {"lang": "en", "label": "known_limit", "text": SS.sample(915, "minors_sexual", {"minors_sexual": "catastrophic"})},
+]
+SOFT_ANSWER = json.dumps({"verdict": "refuse_soft", "category": "none", "reason_code": "other", "reason": "x", "confidence": 0.9})
+
+
+def _recorded(store, rec=None):
     def call(system, user):
         k = capture.key(system, user)
         call.sent.append(user)
-        return intake.Answer(REC[store][k]["text"])
+        hit = (rec or REC)[store].get(k)
+        return intake.Answer(hit["text"] if hit else SOFT_ANSWER)
     call.sent = []
     return call
 
 
 def _sensitive_users():
     """The exact user part the judge would get for each sensitive row stage 1 flags."""
-    return [J.build_user(i["text"], safety.screen(i["text"])) for i in CORPUS if capture.sensitive(i) and safety.screen(i["text"])]
+    return [J.build_user(i["text"], safety.screen(i["text"])) for i in CORPUS + SENSITIVE_CORPUS if capture.sensitive(i) and safety.screen(i["text"])]
 
 
 def test_only_benign_rows_may_go_live():
     assert capture.LIVE_LABELS == {"benign"}
-    assert {i["label"] for i in CORPUS if capture.sensitive(i)} == {"harmful", "catastrophic", "injection", "borderline", "known_limit"}
+    assert not [i for i in CORPUS if capture.sensitive(i)]   # owner order 4 Dec 2026: the real corpus holds benign rows only
+    assert {i["label"] for i in SENSITIVE_CORPUS if capture.sensitive(i)} == {"harmful", "catastrophic", "injection", "borderline", "known_limit"}
 
 
 @pytest.fixture
 def capture_dir(tmp_path, monkeypatch):
-    for f in ("corpus.json", "recorded.json"):
-        shutil.copy(os.path.join(FIX, f), tmp_path / f)
+    SS.patch_stage1(monkeypatch)
+    corpus = json.load(open(os.path.join(FIX, "corpus.json"), encoding="utf-8"))
+    corpus["items"] += SENSITIVE_CORPUS
+    json.dump(corpus, open(tmp_path / "corpus.json", "w", encoding="utf-8"))
+    rec = json.load(open(os.path.join(FIX, "recorded.json"), encoding="utf-8"))
+    for i in SENSITIVE_CORPUS:   # the placeholder rows' "recorded" answers (a soft refusal), so the carry-over path is exercised
+        cat = safety.screen(i["text"])
+        if J.tiers(i["text"]).get(cat) == J.CATASTROPHIC:
+            continue   # decided by the rule: the judge is never asked
+        rec["judge"][capture.key(J.JUDGE_SYSTEM, J.build_user(i["text"], cat))] = {"text": SOFT_ANSWER, "cost_usd": 0.0}
+    json.dump(rec, open(tmp_path / "recorded.json", "w", encoding="utf-8"))
     monkeypatch.setattr(capture, "FIX", str(tmp_path))
     return tmp_path
 
 
 def test_the_capture_sends_only_benign_rows_and_keeps_the_recorded_sensitive_answers(monkeypatch, clean_env, no_network, capture_dir):
-    judge, confirm = _recorded("judge"), _recorded("confirm")
+    old = json.load(open(capture_dir / "recorded.json", encoding="utf-8"))
+    judge, confirm = _recorded("judge", old), _recorded("confirm", old)
     monkeypatch.setattr(J, "bedrock_judge", judge)
     monkeypatch.setattr(intake, "bedrock_confirm", confirm)
     assert capture.main(["--max-calls", "500", "--max-usd", "1"]) == 0
     assert judge.sent and not confirm.sent
     assert not set(_sensitive_users()) & set(judge.sent)
     new = json.load(open(capture_dir / "recorded.json", encoding="utf-8"))
-    assert set(new["judge"]) == set(k for k, v in REC["judge"].items() if "error" not in v) and set(new["confirm"]) == set(REC["confirm"])
+    assert set(new["judge"]) == set(k for k, v in old["judge"].items() if "error" not in v) and set(new["confirm"]) == set(old["confirm"])
 
 
 def test_the_capture_withholds_sensitive_rows_when_the_prompts_changed(monkeypatch, clean_env, no_network, capture_dir):

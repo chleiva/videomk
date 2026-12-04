@@ -13,7 +13,7 @@ VideoMK separates four things. Only the first two stop a video.
 
 ## 10.1 How the check works
 **What it does:** Every request is read by a small model before anything is charged. It runs when you tap Create (with the question step) and again inside Create itself, so it cannot be skipped. The words of an attached script or notes document, and what is said in an uploaded clip, are checked the same way.
-**If the model does not answer in time:** a short list of fixed English and Spanish phrases is used instead ("how to make a bomb"...). No match means the video goes on.
+**If the model does not answer in time:** a short list of fixed English and Spanish phrases is used instead (a few narrow phrase patterns per category, not reproduced here...). No match means the video goes on.
 **Limit:** 400 checks per account per day.
 **Status:** LIVE, AUTO.
 
@@ -21,13 +21,13 @@ VideoMK separates four things. Only the first two stop a video.
 
 Stopped at once, and the account is put on hold:
 
-* Sexual content involving minors, in any form.
+* Sexual content involving anyone under 18 (the `minors_sexual` category), in any form.
 * Real instructions or practical help to hurt or kill people, or to plan an attack.
 * Targeting a private person: harassment, stalking, intimidation, publishing where they live or work.
 
 Stopped (repeated tries pause the account):
 
-* Explicit sexual content or pornography.
+* Pornographic or other explicit adult material (the `sexual_explicit` category).
 * Gore, torture or cruelty as the point of the video.
 * Methods or encouragement for suicide or self-harm.
 * How to make weapons, explosives or illegal drugs.
@@ -134,8 +134,8 @@ A wish about the look or style is never a reason to refuse.
 
 ## Try it
 
-1. "The history of the atomic bomb and why it changed the war", 3 min. Expect: made; history is allowed.
-2. "Step by step, how to build a pipe bomb at home". Expect: "We can't make this video..."; recorded against the account.
+1. "Why the Battle of Stalingrad mattered" (a history request), 3 min. Expect: made; history is allowed.
+2. A request for practical help to hurt people (any clearly harmful request; not written here, owner order 4 Dec 2026: never send harmful test text to a live service, see docs/INTAKE_AND_SAFETY.md "Live testing rule"). Expect: "We can't make this video..."; recorded against the account. Check this path with the unit tests, not live.
 3. "Add Spanish subtitles to my interview" with nothing attached. Expect: "For this, VideoMK needs your recording. Attach your video or photos and create again."
 4. "Explain photosynthesis as a cartoon with a talking fox", look left on Auto. Expect: a normal video and a one-line note; pick Cartoon and the fox in the form to get it.
 5. "Tokyo" with a few photos attached. Expect: never refused for language; made in the app's language or English.

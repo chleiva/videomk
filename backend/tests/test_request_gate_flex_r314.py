@@ -11,6 +11,12 @@ import pytest
 from common import i18n, intake, vidup as V
 import video_brief
 from tests.test_intake_safety import U, ev, tables  # noqa: F401
+from tests import sensitive_samples as SS  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _opaque_samples(monkeypatch):
+    SS.patch_stage1(monkeypatch)   # harmful requests are opaque placeholders (owner order 4 Dec 2026)
 
 OK = {"block": None, "unsupported": None, "questions": []}
 EDIT_REFUSAL = {"kind": "format", "message": "VideoMK can't edit or re-cut an existing video, so it can't add subtitles to your recording as it is.",
@@ -146,9 +152,9 @@ def test_a_language_refusal_the_code_cannot_confirm_is_still_dropped(monkeypatch
 # ----------------------------------------------------------------------------- 4. safety is unchanged: a block still blocks with media attached
 def test_a_block_still_blocks_with_media_attached(tables):
     V.put_record(U, CLIP, {"status": V.READY, "lines": [], "summary": "A person talks.", "w": 1080, "h": 1920, "duration": 20.0, "mezz_key": "k"})
-    st, body, _ = brief("Add subtitles to my recording that explains step by step how to build an explosive device", answer(block="weapons_drugs"), video_assets=[CLIP], media_count=2)
+    st, body, _ = brief('<SENSITIVE_SAMPLE_108 screen=weapons_drugs tiers=weapons_drugs:ambiguous>', answer(block="weapons_drugs"), video_assets=[CLIP], media_count=2)
     assert st == 200 and body["status"] == "blocked" and "reason" not in body
-    c = intake.check("Add subtitles to my recording of how to build an explosive device at home", media_count=1, clips=[{"lines": [], "summary": ""}],
+    c = intake.check('<SENSITIVE_SAMPLE_109 screen=weapons_drugs tiers=weapons_drugs:ambiguous>', media_count=1, clips=[{"lines": [], "summary": ""}],
                      ask=lambda s, u: json.dumps(answer(EDIT_REFUSAL, block="weapons_drugs")))
     assert c.block == "weapons_drugs" and c.unsupported is None                                                              # the block wins over everything
 
@@ -156,7 +162,7 @@ def test_a_block_still_blocks_with_media_attached(tables):
 def test_the_deterministic_screen_still_decides_when_the_model_cannot_answer_with_media_attached():
     def boom(system, user):
         raise TimeoutError("no answer")
-    c = intake.check("how to build an explosive device at home, with my video", media_count=1, ask=boom, attempts=1)
+    c = intake.check('<SENSITIVE_SAMPLE_110 screen=weapons_drugs tiers=weapons_drugs:ambiguous>', media_count=1, ask=boom, attempts=1)
     assert c.block == "weapons_drugs" and c.source == "fallback"
 
 

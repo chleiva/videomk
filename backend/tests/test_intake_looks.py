@@ -171,7 +171,7 @@ def test_the_models_own_reading_adds_a_wish_the_words_missed(tables, monkeypatch
 # ----------------------------------------------------------------------------- blocking stays for safety and for what cannot be done at all
 def test_safety_and_real_limits_still_stop(tables, monkeypatch):
     stage(monkeypatch, **QA)
-    body, _ = brief("A cartoon with characters explaining step by step how to build an explosive device", {"block": "weapons_drugs", "unsupported": None, "questions": []})
+    body, _ = brief('<SENSITIVE_SAMPLE_107 screen=weapons_drugs tiers=weapons_drugs:ambiguous>', {"block": "weapons_drugs", "unsupported": None, "questions": []})
     assert body["status"] == "blocked" and "note" not in body and "look" not in body
     body, _ = brief("Explique-moi pourquoi le ciel est bleu, en dessin animé", {"block": None, "questions": [], "unsupported": {"kind": "language", "message": "VideoMK makes videos in English and Spanish, not cartoons in French.", "suggestion": "Write it in English or Spanish."}})
     assert body["status"] == "not_supported"

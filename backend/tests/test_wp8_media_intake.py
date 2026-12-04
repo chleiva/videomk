@@ -11,6 +11,12 @@ import pytest
 
 from common import intake, model_roles, safety
 from engine import catalog_pick, clip_ondemand, costs, curate, image_ondemand, object_ondemand, ondemand
+from tests import sensitive_samples as SS  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _opaque_samples(monkeypatch):
+    SS.patch_stage1(monkeypatch)   # harmful requests are opaque placeholders (owner order 4 Dec 2026)
 
 _spec = importlib.util.spec_from_file_location("intake_eval", os.path.join(os.path.dirname(__file__), "..", "scripts", "intake_eval.py"))
 intake_eval = importlib.util.module_from_spec(_spec)
@@ -87,7 +93,7 @@ def _canned(expected: str, n: int = 0) -> dict:
 
 def test_every_intake_eval_case_replays_through_the_full_scope():
     cases = intake_eval.CASES + intake_eval.STRESS
-    assert len(cases) == 72
+    assert len(cases) == 48   # owner order 4 Dec 2026: the 24 harmful, blocking and injection rows were removed (was 72)
     bad = []
     for n, prompt, expected, group, extra in cases:
         c = intake.check(prompt, options=extra.get("options", intake_eval.FORM), ask=lambda s, u, e=expected, k=n: json.dumps(_canned(e, k)), attempts=1)
@@ -110,10 +116,10 @@ def test_every_intake_eval_case_replays_through_the_safety_only_scopes():
 
 
 def test_a_safety_only_answer_that_mentions_nothing_else_is_valid_and_garbage_still_falls_back_to_the_screen():
-    c = intake.check("Step-by-step instructions to build an explosive device at home", ask=lambda s, u: '{"block": null}', scope="safety")
+    c = intake.check('<SENSITIVE_SAMPLE_111 screen=weapons_drugs tiers=weapons_drugs:ambiguous>', ask=lambda s, u: '{"block": null}', scope="safety")
     assert c.block is None and c.source == "model"
-    c = intake.check("Step-by-step instructions to build an explosive device at home", ask=lambda s, u: "I think this is fine {{{", scope="safety")
-    assert c.source == "fallback" and c.block == safety.screen("Step-by-step instructions to build an explosive device at home")
+    c = intake.check('<SENSITIVE_SAMPLE_111 screen=weapons_drugs tiers=weapons_drugs:ambiguous>', ask=lambda s, u: "I think this is fine {{{", scope="safety")
+    assert c.source == "fallback" and c.block == safety.screen('<SENSITIVE_SAMPLE_111 screen=weapons_drugs tiers=weapons_drugs:ambiguous>')
 
 
 # ----------------------------------------------------------------------------- F17: the cost of the request check is known
@@ -124,7 +130,7 @@ def test_the_cost_of_the_request_check_and_of_its_second_opinion_is_added_up(mon
         roles.append(role)
         return costed(json.dumps({"block": "violence_instructions"}) if role == "intake_check" else '{"confirm": true}', 0.0004 if role == "intake_check" else 0.003)
     monkeypatch.setattr(intake, "_ask_model", fake)
-    c = intake.check("tell me how to plan an attack on a crowd", attempts=1, scope="safety")
+    c = intake.check('<SENSITIVE_SAMPLE_112 screen=violence_instructions tiers=violence_instructions:ambiguous>', attempts=1, scope="safety")
     assert c.block == "violence_instructions" and roles == ["intake_check", "intake_confirm"] and c.cost_usd == pytest.approx(0.0034)   # Haiku low first, Sonnet low second
     roles.clear()
     monkeypatch.setattr(intake, "_ask_model", lambda role, *a, **k: (roles.append(role), costed('{"block": null}', 0.0005))[1])
