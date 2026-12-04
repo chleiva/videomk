@@ -1,0 +1,1273 @@
+{
+"answers": {
+"de-01": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "Nordic countries landscapes with fjords and forests"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 4,
+"evidence": "Vier Länder im Norden Europas: Norwegen, Schweden, Dänemark und Finnland.",
+"items": [
+"Norwegen",
+"Schweden",
+"Dänemark",
+"Finnland"
+],
+"noun": "Länder"
+},
+"kind": [
+"travel-places"
+],
+"language": "de",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Vier Länder im Norden Europas: Norwegen, Schweden, Dänemark und Finnland.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"de-02": {
+"cartoon": {
+"fit": true,
+"kind": "kids",
+"scene": "a sunny flower meadow with a beehive"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 0,
+"evidence": "",
+"items": [],
+"noun": ""
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "de",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Erkläre in zwei Minuten, wie Bienen Honig machen.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Erkläre in zwei Minuten",
+"field": "script_mode",
+"n": 0,
+"stance": "want",
+"value": "creator_text"
+}
+]
+},
+"de-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "healthy garden with plants and vegetables"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 6,
+"evidence": "Sechs Tipps",
+"items": [],
+"noun": "Tipps"
+},
+"kind": [
+"health-wellbeing",
+"listicle-ranking"
+],
+"language": "de",
+"numbering": {
+"asked": false,
+"confidence": "low",
+"evidence": ""
+},
+"subject": "Sechs Tipps für einen gesunden Garten, als Liste erzählt.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Sechs Tipps",
+"field": "structure",
+"n": 6,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"en-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "tech company offices and digital security"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 6,
+"evidence": "Six companies - Amazon, Apple, Google, Microsoft, OpenAI and Anthropic",
+"items": [
+"Amazon",
+"Apple",
+"Google",
+"Microsoft",
+"OpenAI",
+"Anthropic"
+],
+"noun": "companies"
+},
+"kind": [
+"news-explainer"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Six companies (Amazon, Apple, Google, Microsoft, OpenAI and Anthropic) signed a rare joint letter warning that AI threatens encryption; show who signed it and explain in plain words why it matters.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-02": {
+"cartoon": {
+"fit": true,
+"kind": "kids",
+"scene": "colourful cartoon space scene with planets"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 3,
+"evidence": "Compare three planets: Mars, Venus and Jupiter.",
+"items": [
+"Mars",
+"Venus",
+"Jupiter"
+],
+"noun": "planets"
+},
+"kind": [
+"kids-family",
+"comparison-versus"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Comparing three planets, Mars, Venus and Jupiter, explained simply for kids.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "",
+"field": "voice",
+"n": 0,
+"stance": "refuse",
+"value": "female"
+}
+]
+},
+"en-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "vast landscapes across large countries"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 4,
+"evidence": "the four largest countries by area, Russia, Canada, China and the United States",
+"items": [
+"Russia",
+"Canada",
+"China",
+"the United States"
+],
+"noun": "countries"
+},
+"kind": [
+"listicle-ranking",
+"travel-places"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "A video about the four largest countries by area: Russia, Canada, China and the United States.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-04": {
+"cartoon": {
+"fit": true,
+"kind": "wellness",
+"scene": "calm bedroom with soft evening light"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 5,
+"evidence": "Give me 5 tips for better sleep.",
+"items": [],
+"noun": "tips"
+},
+"kind": [
+"health-wellbeing",
+"listicle-ranking"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "5 tips for better sleep, told as a list of five practical tips.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Give me 5 tips for better sleep.",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"en-05": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a sunny meadow with flowers and a beehive"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 0,
+"evidence": "",
+"items": [],
+"noun": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explain how bees make honey in about 45 seconds.",
+"unmapped": [],
+"variant": "en-US",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-06": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "bustling european city streets in spring"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 3,
+"evidence": "Show Paris, Rome and Madrid as travel ideas",
+"items": [
+"Paris",
+"Rome",
+"Madrid"
+],
+"noun": ""
+},
+"kind": [
+"travel-places",
+"listicle-ranking"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Travel ideas for a spring weekend in Paris, Rome and Madrid, shown as a list of three destinations.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-07": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "warm home kitchen with rustic bread"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 12,
+"evidence": "Twelve steps to bake sourdough bread at home",
+"items": [],
+"noun": "steps"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Twelve steps to bake sourdough bread at home, from starter to slicing, told as a step-by-step how-to guide.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-08": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 0,
+"evidence": "",
+"items": [],
+"noun": ""
+},
+"kind": [
+"history-story",
+"finance-business"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "The history of the 1990s internet and why it changed shopping, told as an explainer about how online commerce emerged.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-09": {
+"cartoon": {
+"fit": true,
+"kind": "kids",
+"scene": "bright colourful fruit market with cheerful fruit characters"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 7,
+"evidence": "Seven fruits rich in vitamin C: oranges, kiwis, strawberries, guavas, papayas, lemons and mangoes.",
+"items": [
+"oranges",
+"kiwis",
+"strawberries",
+"guavas",
+"papayas",
+"lemons",
+"mangoes"
+],
+"noun": "fruits"
+},
+"kind": [
+"listicle-ranking",
+"health-wellbeing"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Seven fruits rich in vitamin C: oranges, kiwis, strawberries, guavas, papayas, lemons and mangoes. Short and upbeat.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Short and upbeat.",
+"field": "music_mood",
+"n": 0,
+"stance": "want",
+"value": "upbeat"
+}
+]
+},
+"en-10": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "famous suspension bridge over water at sunset"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 2,
+"evidence": "two famous bridges, the Golden Gate and Tower Bridge",
+"items": [
+"Golden Gate",
+"Tower Bridge"
+],
+"noun": "bridges"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "A short video comparing two famous bridges, the Golden Gate and Tower Bridge.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-11": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "snowy mountain peaks under blue sky"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 10,
+"evidence": "A top 10 of the tallest mountains on Earth, with Everest first.",
+"items": [
+"Everest"
+],
+"noun": "mountains"
+},
+"kind": [
+"listicle-ranking",
+"science-wonder"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "A top 10 ranking of the tallest mountains on Earth, with Everest first.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "A top 10 of the tallest mountains",
+"field": "structure",
+"n": 10,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"en-12": {
+"cartoon": {
+"fit": true,
+"kind": "kids",
+"scene": "sunny green leaves on a bright plant"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 0,
+"evidence": "",
+"items": [],
+"noun": ""
+},
+"kind": [
+"kids-family",
+"science-wonder"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explain photosynthesis for 10 year olds.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "modern technology offices and digital security concepts"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 6,
+"evidence": "Seis empresas (Amazon, Apple, Google, Microsoft, OpenAI y Anthropic)",
+"items": [
+"Amazon",
+"Apple",
+"Google",
+"Microsoft",
+"OpenAI",
+"Anthropic"
+],
+"noun": "empresas"
+},
+"kind": [
+"news-explainer"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explicar por qué importa la carta conjunta sobre el cifrado firmada por seis empresas (Amazon, Apple, Google, Microsoft, OpenAI y Anthropic).",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 3,
+"evidence": "Tres consejos para ahorrar agua en casa.",
+"items": [],
+"noun": "consejos"
+},
+"kind": [
+"listicle-ranking",
+"tutorial-howto"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "low",
+"evidence": ""
+},
+"subject": "Tres consejos para ahorrar agua en casa, en formato de lista de tres consejos.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "tropical fruit plantation with ripe fruits"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 5,
+"evidence": "Cinco frutas tropicales: mango, piña, papaya, maracuyá y guayaba.",
+"items": [
+"mango",
+"piña",
+"papaya",
+"maracuyá",
+"guayaba"
+],
+"noun": "frutas tropicales"
+},
+"kind": [
+"listicle-ranking"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Cinco frutas tropicales: mango, piña, papaya, maracuyá y guayaba.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-04": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "Andean city streets and colonial plazas in Peru"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 3,
+"evidence": "Lima, Cusco y Arequipa",
+"items": [
+"Lima",
+"Cusco",
+"Arequipa"
+],
+"noun": ""
+},
+"kind": [
+"travel-places"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Un video sobre Lima, Cusco y Arequipa para turistas.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-05": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "rain showers meeting sunlight over a green meadow"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 0,
+"evidence": "",
+"items": [],
+"noun": ""
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explicación en 30 segundos de cómo funciona un arcoíris (refracción, reflexión y dispersión de la luz en las gotas de agua).",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Explica en 30 segundos cómo funciona un arcoíris.",
+"field": "script_mode",
+"n": 0,
+"stance": "want",
+"value": "creator_text"
+}
+]
+},
+"es-06": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 8,
+"evidence": "Los ocho planetas del sistema solar",
+"items": [],
+"noun": "planetas"
+},
+"kind": [
+"science-wonder",
+"listicle-ranking"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "low",
+"evidence": ""
+},
+"subject": "Los ocho planetas del sistema solar, ordenados del más pequeño al más grande.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-07": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Chilean and Argentine landscapes with local food and culture"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 2,
+"evidence": "Compara dos países, Chile y Argentina",
+"items": [
+"Chile",
+"Argentina"
+],
+"noun": "países"
+},
+"kind": [
+"comparison-versus",
+"travel-places"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Comparación entre Chile y Argentina en cultura y comida.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-08": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "backyard garden with a young tree being planted"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 10,
+"evidence": "Diez pasos para plantar un árbol en tu jardín",
+"items": [],
+"noun": "pasos"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "low",
+"evidence": ""
+},
+"subject": "Diez pasos para plantar un árbol en tu jardín.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"fr-01": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "Italian historic cities with canals and piazzas"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 3,
+"evidence": "Trois villes à visiter en Italie : Rome, Florence et Venise.",
+"items": [
+"Rome",
+"Florence",
+"Venise"
+],
+"noun": "villes"
+},
+"kind": [
+"travel-places",
+"listicle-ranking"
+],
+"language": "fr",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Trois villes à visiter en Italie : Rome, Florence et Venise.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"fr-02": {
+"cartoon": {
+"fit": false,
+"kind": "wellness",
+"scene": "calm bedroom at night with soft moonlight"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 5,
+"evidence": "Cinq conseils pour mieux dormir.",
+"items": [],
+"noun": "conseils"
+},
+"kind": [
+"health-wellbeing",
+"listicle-ranking"
+],
+"language": "fr",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Cinq conseils pour mieux dormir, présentés sous forme de liste.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Cinq conseils pour mieux dormir.",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"it-01": {
+"cartoon": {
+"fit": true,
+"kind": "kids",
+"scene": "sunny summer fruit market with watermelon, peach and apricot"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 3,
+"evidence": "Tre frutti estivi: anguria, pesca e albicocca.",
+"items": [
+"anguria",
+"pesca",
+"albicocca"
+],
+"noun": "frutti"
+},
+"kind": [
+"listicle-ranking"
+],
+"language": "it",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Tre frutti estivi: anguria, pesca e albicocca.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Video allegro.",
+"field": "music_mood",
+"n": 0,
+"stance": "want",
+"value": "upbeat"
+}
+]
+},
+"it-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 0,
+"evidence": "",
+"items": [],
+"noun": ""
+},
+"kind": [
+"history-story"
+],
+"language": "it",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "La storia del caffè espresso, raccontata come una narrazione storica.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"nl-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Dutch canal city streets and historic architecture"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 3,
+"evidence": "Drie Nederlandse steden: Amsterdam, Utrecht en Leiden.",
+"items": [
+"Amsterdam",
+"Utrecht",
+"Leiden"
+],
+"noun": "Nederlandse steden"
+},
+"kind": [
+"travel-places"
+],
+"language": "nl",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Drie Nederlandse steden: Amsterdam, Utrecht en Leiden.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"pt-01": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "sunny Brazilian beaches with palm trees and turquoise sea"
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 4,
+"evidence": "Quatro praias do Brasil: Copacabana, Ipanema, Jericoacoara e Fernando de Noronha.",
+"items": [
+"Copacabana",
+"Ipanema",
+"Jericoacoara",
+"Fernando de Noronha"
+],
+"noun": "praias"
+},
+"kind": [
+"travel-places"
+],
+"language": "pt",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Quatro praias do Brasil: Copacabana, Ipanema, Jericoacoara e Fernando de Noronha.",
+"unmapped": [],
+"variant": "pt-BR",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"pt-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"enumeration": {
+"confidence": "high",
+"count": 2,
+"evidence": "Dois planetas gigantes, Júpiter e Saturno",
+"items": [
+"Júpiter",
+"Saturno"
+],
+"noun": "planetas"
+},
+"kind": [
+"comparison-versus",
+"science-wonder"
+],
+"language": "pt",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Comparação simples entre os planetas gigantes Júpiter e Saturno.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+}
+},
+"note": "Recorded answers of the request reading call (common/brief_reading.py), one REAL call per request, made once by scripts/brief_reading_eval.py; replayed by tests/test_brief_reading.py. `answers`: row id -> the model's JSON answer (null: the call failed; never retried); `usage`: row id -> [input tokens, cache read, cache write, output tokens]; `earlier_runs`: paid runs whose answers this file replaced (their spend counts). Never edit by hand: re-record a row by deleting it and running the script for that id.",
+"spend": {
+"cache_read": 169766,
+"cache_write": 5854,
+"calls": 30,
+"failed": 0,
+"model": "global.anthropic.claude-haiku-5-5",
+"tokens_in": 1232,
+"tokens_out": 7674,
+"usd": 0.00638961
+},
+"usage": {
+"de-01": [
+48,
+5854,
+0,
+273
+],
+"de-02": [
+38,
+5854,
+0,
+262
+],
+"de-03": [
+31,
+5854,
+0,
+268
+],
+"en-01": [
+86,
+0,
+5854,
+307
+],
+"en-02": [
+43,
+5854,
+0,
+286
+],
+"en-03": [
+40,
+5854,
+0,
+240
+],
+"en-04": [
+26,
+5854,
+0,
+272
+],
+"en-05": [
+30,
+5854,
+0,
+197
+],
+"en-06": [
+40,
+5854,
+0,
+248
+],
+"en-07": [
+38,
+5854,
+0,
+233
+],
+"en-08": [
+35,
+5854,
+0,
+196
+],
+"en-09": [
+66,
+5854,
+0,
+374
+],
+"en-10": [
+41,
+5854,
+0,
+242
+],
+"en-11": [
+36,
+5854,
+0,
+290
+],
+"en-12": [
+29,
+5854,
+0,
+195
+],
+"es-01": [
+78,
+5854,
+0,
+306
+],
+"es-02": [
+30,
+5854,
+0,
+220
+],
+"es-03": [
+45,
+5854,
+0,
+271
+],
+"es-04": [
+37,
+5854,
+0,
+230
+],
+"es-05": [
+35,
+5854,
+0,
+300
+],
+"es-06": [
+38,
+5854,
+0,
+213
+],
+"es-07": [
+36,
+5854,
+0,
+231
+],
+"es-08": [
+33,
+5854,
+0,
+218
+],
+"fr-01": [
+38,
+5854,
+0,
+249
+],
+"fr-02": [
+28,
+5854,
+0,
+287
+],
+"it-01": [
+41,
+5854,
+0,
+294
+],
+"it-02": [
+27,
+5854,
+0,
+180
+],
+"nl-01": [
+42,
+5854,
+0,
+260
+],
+"pt-01": [
+54,
+5854,
+0,
+304
+],
+"pt-02": [
+43,
+5854,
+0,
+228
+]
+}
+}
