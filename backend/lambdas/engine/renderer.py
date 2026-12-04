@@ -229,7 +229,7 @@ class Renderer:
         words = sc.get("words") if self.ctx.captions else None
         tr = sc.get("translation")   # a line spoken in another language than the video's (engine/plan_langs.py): its translation row shows even with captions off
         if words:
-            draw_captions(cv, self.theme, words, lt, fr, translation_height(cv, fr, tr) if tr else 0.0, **({"contrast": True} if self.ctx.text_contrast else {}))   # R440: the chip and word colours planned from the picture under them (knob text_contrast_on)
+            draw_captions(cv, self.theme, words, lt, fr, translation_height(cv, fr, tr) if tr else 0.0, **({"contrast": True} if self.ctx.text_contrast else {}), **({"clear": True} if sc.get("cap_clear") else {}))   # R440: the chip and word colours planned from the picture under them (knob text_contrast_on)
         if tr:
             draw_translation(cv, self.theme, tr, lt, fr, **({"contrast": True} if self.ctx.text_contrast else {}))
         if self.big and not self.draft:   # 4K: straight from the supersampled canvas to the output size (never through the 1080 design size)

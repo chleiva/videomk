@@ -72,6 +72,9 @@ docs/NARRATION_PACE.md (AI flow slice 8) rides on the same road, read by the pla
 R428 (docs/SFX_LIBRARY_R428.md) rides on the same road, read by the timeline step (engine/handlers/timeline_handler.py) and the audio step (engine/pipeline.py):
     sfx_library_on                 the sparse sound-effects library (engine/sfx_library.py): a few clean effects at chapter starts and visible events, quiet and ducked under speech. OFF everywhere until the owner has listened
 
+R500 (docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md) rides on the same road, read by the plan step (engine/plan.expected_words):
+    short_budget_up_on             a short-form (under a minute) English or Spanish video with no uploaded photos is given about 15 % more words (SHORT_BUDGET_UP), so the speech fills the asked length. OFF by default
+
 R461 (docs/FACT_CHECK_COVERAGE_R461.md) rides on the same road, read by the plan step (engine/v3/small.py `grounding_check_and_rewrite`, engine/quality.py `ground_check`):
     grounding_all_beats_on         the grounding check covers EVERY beat, in batches of 14 (off = the 14 beats with the most candidates, as before). OFF everywhere: it adds paid calls on long videos and has no credit price yet (R358)
 """
@@ -94,6 +97,7 @@ BOOL += ("creative_brief_on",)   # slice 2 of docs/AI_FLOW_REDESIGN.md (a statem
 BOOL += ("delivery_record_on",)   # slice 1 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the plan step builds and stores the delivery record (common/delivery.py)
 BOOL += ("degrade_ladder_on",)   # slice 6 of docs/AI_FLOW_REDESIGN.md (a statement of its own): brief problems in the repair rounds and the degrade ladder (engine/degrade.py, engine/brief_problems.py)
 BOOL += ("narration_off_on", "pace_on")   # slice 8 of docs/AI_FLOW_REDESIGN.md (a statement of its own): No narration and Pace (docs/NARRATION_PACE.md)
+BOOL += ("short_budget_up_on",)   # R500 (a statement of its own): the short-form English/Spanish word budget about 15 % higher (engine/plan.expected_words)
 BOOL += ("creative_brief_model_on",)   # slices 3 and 4 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the request reading call fills the brief (common/brief_reading.py), the plan step's small decisions come from it, no small step cuts the request
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.

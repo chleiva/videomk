@@ -611,7 +611,7 @@ class DynRender:
         cv.d = ImageDraw.Draw(cv.im, "RGBA")
         tr = sc.get("translation")
         if sc.get("words"):
-            draw_captions(cv, r.theme, sc["words"], lt, fr, translation_height(cv, fr, tr) if tr else 0.0, **({"contrast": True} if getattr(r.ctx, "text_contrast", False) else {}))   # R440 (knob text_contrast_on)
+            draw_captions(cv, r.theme, sc["words"], lt, fr, translation_height(cv, fr, tr) if tr else 0.0, **({"contrast": True} if getattr(r.ctx, "text_contrast", False) else {}), **({"clear": True} if sc.get("cap_clear") else {}))   # R440 (knob text_contrast_on)
         if tr:
             draw_translation(cv, r.theme, tr, lt, fr, **({"contrast": True} if getattr(r.ctx, "text_contrast", False) else {}))
         y0 = int(max(0, (fr.caption["bottom"] - 330)))

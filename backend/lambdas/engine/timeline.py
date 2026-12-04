@@ -38,6 +38,7 @@ MIN_TAIL_CHUNK_S = 8.0
 MAX_SPOKEN_STRETCH = 1.6   # most seconds a spoken scene may be held longer to reach the length asked
 MAX_END_FREEZE = 2.5       # the last scene is never held longer than this on top of its share to reach the length: more is spread over every spoken scene
 MIN_VIDEO_MARGIN = 1.0     # aim this far past the asked length so rounding can never leave it short
+CAPTION_CLEAR = "cap_clear"   # R500 (2): the scene key that clears its caption CLEAR_AFTER_S after its last word (engine/scenes/captions.py); written on the last spoken scene only
 SHORT_VIDEO_MARGIN = 0.4   # under a minute (15, 30, 45 s) a whole second would be 7 percent of the video
 
 
@@ -352,6 +353,7 @@ def build_timeline(
 
         presenter_policy.link(scenes, cartoon_hero.resolve(plan.get("cartoon_media_layout")), **({"stage_v2": True} if cartoon_layout.resolve(plan.get("cartoon_layout")) == "v2" else {}))   # (R274 pass 2: a media scene with no backdrop inherits the nearest one; the layout knob decides whether)
     # the director's animated background (engine/background.py; only in a plan made with BG_ANIMATED on): each scene knows where in the loop it starts, so the
+    mark_caption_clear(scenes, orig_plan)
     # background flows on across scene changes and chunks instead of jumping
     transitions_rec = None
     if plan.get("transitions") and plan.get("motion_style") != "dynamic" and orig_plan.get("kind") != "recording":   # R460: the creator's choice of calm transitions (engine/transitions.py); absent = the crossfade, byte for byte
@@ -409,6 +411,21 @@ def build_timeline(
     }
 
 
+def mark_caption_clear(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Optional[int]:
+    """R500 (2) (docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md, lead decision of 4 Dec 2026): the LAST caption of the video leaves the screen shortly after its last spoken word
+    (engine/scenes/captions.CLEAR_AFTER_S, the recording path's LINGER_S), instead of staying up through the tail, the stretch, the end hold and the outro (E: about 8 s, music only for the last 5).
+    The picture, the music and the video length are unchanged. Only the last scene that speaks gets the key (`cap_clear`), so every other scene, every timeline without such a scene
+    (a silent or voiceless video, a recording-led one) and every chunk hash of them is byte for byte what it was. -> the index of the marked scene, or None."""
+    if plan.get("kind") == "recording":
+        return None
+    for i in range(len(scenes) - 1, -1, -1):
+        sc = scenes[i]
+        if sc.get("words") and not sc.get("silent") and not sc.get("voiceless"):
+            sc[CAPTION_CLEAR] = True
+            return i
+    return None
+
+
 def _dark_loops() -> list:
     """The shipped 3D loops that may sit under a title-like scene: dark mode, a palette that fits the dark theme (engine/background.py `loops_for`). [] when the loops are off (BG_LOOPS) or the index cannot be read."""
     try:
@@ -439,7 +456,7 @@ def _dyn_version() -> str:
 
 
 def _scene_fingerprint(sc: Dict[str, Any]) -> Dict[str, Any]:
-    return {**{k: sc.get(k) for k in ("id", "type", "duration", "props", "words", "transition")}, **({"bg_t0": sc["bg_t0"]} if "bg_t0" in sc else {}), **({"translation": sc["translation"]} if sc.get("translation") else {})}   # bg_t0: only with an animated background
+    return {**{k: sc.get(k) for k in ("id", "type", "duration", "props", "words", "transition")}, **({"bg_t0": sc["bg_t0"]} if "bg_t0" in sc else {}), **({CAPTION_CLEAR: True} if sc.get(CAPTION_CLEAR) else {}), **({"translation": sc["translation"]} if sc.get("translation") else {})}   # bg_t0: only with an animated background
 
 
 def chunk_plan(timeline: Dict[str, Any], target_seconds: float = 30, draft: bool = False, max_frames: int = 0) -> List[Dict[str, Any]]:

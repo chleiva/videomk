@@ -146,6 +146,10 @@ PHOTO_BEAT_S = 14.0           # videos of the person's own photos: unchanged
 SHORT_FORM_MINUTES = 1.0      # under a minute (15, 30, 45 s) the video is "short-form": its own beat and word budgets, framing and repair thresholds (docs/SHORT_VIDEOS.md)
 SHORT_BEAT_S = 10.0           # one beat per about 10 seconds in short-form (2 beats at 15 s, 3 at 30 s, 4 at 45 s)
 SHORT_WORDS_CALIBRATION = 0.94   # measured on QA (docs/SHORT_VIDEOS.md): the writer lands 8 to 10 percent over any stated word count in 15 to 45 s, so the count asked for is a little lower
+SHORT_BUDGET_UP = 1.15        # R500 (knob `short_budget_up_on`, docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md): English and Spanish short-form without uploaded photos. Polly says 2.63 to 2.83 words a second where the budget
+                              # counts 2.4 x 0.94 = 2.26: a 30 s video got 58 words, 19.8 s of speech, and was held 1.6 s a scene plus a frozen last caption. 1.15 x: 66 words, about 23.5 s. Bounded: the most the length check
+                              # accepts (SHORT_HIGH_SHARE) at the median rate still ends inside the asked length + 10 % (tests/test_end_hold_r500.py), and fit_script cuts anything past 3 %
+SHORT_BUDGET_UP_LANGS = ("en", "es")
 SHORT_END_S = 1.4             # the final fade (timeline.END_HOLD) is not narration; in a long video it is lost in the rounding, in 15 seconds it is a tenth of the video
 
 
@@ -188,7 +192,15 @@ def expected_words(target_minutes: float, n_photos: int = 0, language: str = "en
     short = is_short(target_minutes)
     narrated = max(1, expected_beats(target_minutes, n_photos) - max(0, int(silent_beats)))
     left = target_minutes * 60 - (photo_frame_s(target_minutes) if n_photos else (SHORT_END_S if short else 0.0)) - max(0.0, float(silent_s)) - narrated * BEAT_OVERHEAD_S
-    return max(20 if short else 60, int(left * words_per_s(language) * (SHORT_WORDS_CALIBRATION if short else 1.0)))
+    return max(20 if short else 60, int(left * words_per_s(language) * (SHORT_WORDS_CALIBRATION if short else 1.0) * (short_budget_up(language, n_photos) if short else 1.0)))
+
+
+def short_budget_up(language: str = "en", n_photos: int = 0) -> float:
+    """R500: the share by which a short-form budget is raised: SHORT_BUDGET_UP for an English or Spanish video with no uploaded photos when the knob `short_budget_up_on` is on; 1.0 otherwise
+    (the number of before). Photo videos are paced by their photos and the other languages are lengthened by `length.extend_script`, so neither is touched."""
+    if not _ai_knobs.on("short_budget_up_on") or n_photos or str(language or "en").lower()[:2] not in SHORT_BUDGET_UP_LANGS:
+        return 1.0
+    return SHORT_BUDGET_UP
 
 
 MOMENT_WORDS = 12              # R256: the fewest words a narrated moment is given when the story is sized (the photo-beat rule asks for 12 to 20 words; the writer's own floor is MIN_BEAT_WORDS)

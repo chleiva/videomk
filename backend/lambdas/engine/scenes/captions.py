@@ -22,6 +22,9 @@ BAND_SOFT_EDGE = 12                                        # how far the top pil
 WITH_TRANSLATION_SCALE = 0.9
 WITH_TRANSLATION_WORDS = {"16:9": 8, "9:16": 5, "1:1": 6, "4:5": 6}
 
+CLEAR_AFTER_S = 0.6   # R500 (2): a scene marked `cap_clear` (the last spoken scene of a video, engine/timeline.mark_caption_clear) clears its caption this long after its last word (engine/recording_plan.LINGER_S) ...
+CLEAR_FADE_S = 0.2    # ... fading out over this long; a scene without the mark is drawn exactly as before
+
 _pages_cache: Dict[Tuple[int, int], List[List[Word]]] = {}
 
 
@@ -54,12 +57,22 @@ def _active_page(pages: List[List[Word]], lt: float):
     return chosen
 
 
-def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame: Frame = DEFAULT_FRAME, lift: float = 0.0, contrast: bool = False) -> None:
+def clear_fade(words: Sequence[Word], lt: float) -> float:
+    """R500 (2): 1.0 while the caption of a `cap_clear` scene shows, falling to 0.0 over CLEAR_FADE_S from CLEAR_AFTER_S after its last word."""
+    end = max(float(w[2]) for w in words) + CLEAR_AFTER_S
+    return 1.0 - progress(lt, end, CLEAR_FADE_S)
+
+
+def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame: Frame = DEFAULT_FRAME, lift: float = 0.0, contrast: bool = False, clear: bool = False) -> None:
     """Karaoke captions in the frame's caption band (engine/frame.py): landscape bottom band as ever; 9:16 above the platform UI zone; at most 2 lines.
     `lift` (design units, 0 for every video without a translation row): the caption box sits that much higher, a little smaller and in shorter pages, to make room for the
     translation row under it (`draw_translation`). `contrast` (R440, the knob `text_contrast_on`): the chip and the three word colours are planned from the picture under the chip so every state reaches 4.5:1
-    (engine/text_contrast.py `chip_plan_for`); False = the chip and colours of the theme, as always."""
+    (engine/text_contrast.py `chip_plan_for`); False = the chip and colours of the theme, as always.
+    `clear` (R500, the scene's `cap_clear`): the caption leaves the screen CLEAR_AFTER_S after the last word (a fade of CLEAR_FADE_S); False = it stays to the scene's end, as always."""
     if not words:
+        return
+    fade = clear_fade(words, lt) if clear else 1.0
+    if fade <= 0.0:
         return
     cap = frame.caption
     size, max_w, bottom, max_words = cap["size"], cap["max_w"], cap["bottom"] - lift, int(cap["words"])
@@ -95,6 +108,8 @@ def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame
     appear = ease_out_cubic(progress(lt, page[0][1] - 0.08, 0.18))
     x0 = (cap["x0"] + cap["x1"] - box_w) / 2
     y0 = bottom - box_h + (1 - appear) * 14
+    if fade < 1.0:   # R500: fading out in place (never moved)
+        appear *= fade
 
     chip, cur_rgb, up_alpha = th.caption_bg, th.accent2, 0.5
     if contrast and appear > 0.01:

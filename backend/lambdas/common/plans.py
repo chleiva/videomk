@@ -287,6 +287,8 @@ KNOBS: Dict[str, tuple] = {
     "reuse_render_4k_units_per_minute": (23.4, "float", 1.0, 1000.0),   # W3.2 (R358): the same at 4K: render P90 0.3442 + 0.0056 = USD 0.3498 / 0.015
     "reuse_language_units_per_minute": (3.5, "float", 0.1, 100.0),      # W3.2 (R358): a new language adds speech P90 0.0212 + translation 0.0150 x 2 (one repair call) = USD 0.0512 / 0.015 per started minute of 1.25 x the length
     "reuse_fixed_units": (1.4, "float", 0.0, 100.0),             # W3.2 (R358): per reuse: the untracked steps USD 0.02 + the safety check of translated words P90 0.00043 = USD 0.0204 / 0.015
+    # ---- R500 (docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md): the short-form English/Spanish word budget about 15 % higher. OFF on QA and in production until the lead has deployed it and run the paid check of the doc. No deploy to flip: `plans_admin.py config set short_budget_up_on true`.
+    "short_budget_up_on": (False, "bool", None, None),           # R500: True: a short-form (15, 30, 45 s) English or Spanish video with no uploaded photos asks the writer for SHORT_BUDGET_UP (1.15) times the words (30 s: 66 instead of 58), and the length checks use the same number; the speech then fills the asked length instead of being held 1.6 s a scene and frozen on the last caption. The video length is unchanged (the timeline still stretches to it and fit_script still cuts past 3 %). False: the budget of before, byte for byte
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
