@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Rate limits - Parcelo API documentation</title>
+<meta name="generator" content="docsgen 3.2"></head>
+<body>
+<nav class="navbar"><a href="/">Parcelo Docs</a><a href="/api">API reference</a><a href="/guides">Guides</a><a href="/changelog">Changelog</a></nav>
+<div class="layout">
+<div class="sidebar toc"><ul><li><a href="/docs/auth">Authentication</a></li><li><a href="/docs/errors">Errors</a></li><li><a href="/docs/rate-limits">Rate limits</a></li><li><a href="/docs/webhooks">Webhooks</a></li><li><a href="/docs/pagination">Pagination</a></li><li><a href="/docs/idempotency">Idempotency</a></li></ul></div>
+<main class="markdown-body">
+<div class="breadcrumbs"><a href="/docs">Docs</a> / <a href="/docs/basics">Basics</a> / Rate limits</div>
+<h1>Rate limits</h1>
+<p>The Parcelo API limits how many requests an API key can make, so that one busy integration cannot slow the service down for everyone else. This page explains the limits, how to read them from a response, and what to do when you reach one.</p>
+<h2 id="default-limits">Default limits</h2>
+<p>Every API key may make 600 requests per minute. Label creation is limited separately to 120 requests per minute, because each label reserves capacity with a carrier.</p>
+<table><thead><tr><th>Endpoint group</th><th>Limit</th><th>Window</th></tr></thead>
+<tbody><tr><td>All endpoints</td><td>600 requests</td><td>1 minute</td></tr><tr><td>POST /labels</td><td>120 requests</td><td>1 minute</td></tr><tr><td>GET /tracking</td><td>3,000 requests</td><td>1 minute</td></tr></tbody></table>
+<h2 id="headers">Reading the limit from a response</h2>
+<p>Each response carries three headers. Use them instead of counting requests yourself, because limits can differ between plans.</p>
+<pre><code>X-RateLimit-Limit: 600
+X-RateLimit-Remaining: 587
+X-RateLimit-Reset: 1767225600</code></pre>
+<h2 id="handling">When you reach a limit</h2>
+<p>The API answers with status 429 and a <code>Retry-After</code> header that says how many seconds to wait. Wait that long, then try again. Do not retry in a tight loop: repeated requests during the wait are counted and extend it.</p>
+<ol><li>Read <code>Retry-After</code> and pause for that many seconds.</li><li>Retry the same request with the same idempotency key.</li><li>If you reach the limit often, batch your calls or ask support for a higher limit.</li></ol>
+<div class="admonition note"><p>Sandbox keys have the same limits as live keys, so you can test your back-off logic before going live.</p></div>
+<div class="feedback"><p>Was this page helpful?</p><button>Yes</button><button>No</button></div>
+<div class="pagination"><a href="/docs/errors">Previous: Errors</a> <a href="/docs/webhooks">Next: Webhooks</a></div>
+</main>
+</div>
+<footer>© Parcelo Ltd. <a href="/status">Status</a> <a href="/legal">Legal</a></footer>
+</body></html>
