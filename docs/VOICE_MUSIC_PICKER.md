@@ -65,20 +65,57 @@ fields stay accepted, so an app that is open keeps working.
 
 ## 3. Voices per narration language
 
-The offered set is `common/sound_choice.VOICES`: the stage default first, a man where Polly has one, and one other accent or timbre. Every id, gender and accent is checked
-against the catalogue (`engine/voices.py`) by `tests/test_sound_picker.py`. All are voices of Polly's generative engine, the one the product speaks with.
+The offered set is `common/sound_choice.VOICES` (both knobs of 4 Dec 2026 off) and `sound_choice.LONGFORM_VOICES` (knob `voice_longform_on` on): the stage default first, a man where
+Polly has one, and other accents or timbres. Every id, gender and accent is checked against the catalogue (`engine/voices.py`) by `tests/test_sound_picker.py` and
+`tests/test_voices_best_engine.py`. Each voice speaks with the best engine Polly has for it (long-form only while its knob is on); `capabilities.voice.by_language[lang][i].engine`
+is `"long-form"` for a long-form voice (absent otherwise), so an app can say "Premium" next to it.
 
-| Language | Offered | Note |
-|---|---|---|
-| English | Ruth (woman, US), Matthew (man, US), Amy (woman, UK) | |
-| Spanish | Lupe (woman, Latin America), Carlos (man, Latin America), Sergio (man, Spain) | Lucia (woman, Spain) is not offered: three is the limit, and Sergio is Spain's default |
-| French | Ambre (woman, France), Florian (man, France), Gabrielle (woman, Canada) | |
-| German | Vicki (woman, Germany), Lennart (man, Germany), Hannah (woman, Austria) | |
-| Italian | Beatrice (woman), Lorenzo (man) | two: the third Italian voice (Bianca) is of the flat family |
-| Portuguese (Brazil) | Camila (woman), Leo (man), Carolina (woman) | |
-| Dutch | Lisa (woman, Belgium), Laura (woman, Netherlands) | **gap: no man's voice** exists in the generative engine |
-| Polish | Ola (woman), Ewa (woman) | **gap: no man's voice**; both labels read the same, the sample tells them apart |
-| Finnish | none | **gap: one voice (Suvi)**, so there is nothing to choose and the row stays "Chosen for you" |
+| Language | Offered (knobs off) | Offered with `voice_longform_on` | Note |
+|---|---|---|---|
+| English | Ruth (woman, US), Matthew (man, US), Amy (woman, UK) | Ruth (long-form), **Gregory** (man, US, long-form), Amy (UK, generative) | Polly has long-form only for US English (Ruth, Danielle, Gregory, Patrick); a request may still name Matthew |
+| Spanish | Lupe (woman, Latin America), Carlos (man, Latin America), Sergio (man, Spain), **Lucia** (woman, Spain) | Lupe, Carlos, **Alba** (woman, Spain, long-form), **Raul** (man, Spain, long-form), Lucia, Sergio | owner 4 Dec 2026: more Spain voices; Lucia is added for everyone (generative, no price change) |
+| French | Ambre (woman, France), Florian (man, France), Gabrielle (woman, Canada) | same | no long-form French |
+| German | Vicki (woman, Germany), Lennart (man, Germany), Hannah (woman, Austria) | same | |
+| Italian | Beatrice (woman), Lorenzo (man) | same | two: the third Italian voice (Bianca) is of the flat family |
+| Portuguese (Brazil) | Camila (woman), Leo (man), Carolina (woman) | same | |
+| Dutch | Lisa (woman, Belgium), Laura (woman, Netherlands) | same | **gap: no man's voice** in any Polly engine |
+| Polish | Ola (woman), Ewa (woman) | same | **gap: no man's voice**; both labels read the same, the sample tells them apart |
+| Finnish | none | none | **gap: one voice (Suvi)**, so there is nothing to choose and the row stays "Chosen for you" |
+| Korean | (only with `narration_cjk_on`) Seoyeon (woman), Hyunduk (man) | same | generative, Polly's best for Korean (Jihye is neural only: not offered) |
+| Japanese | (only with `narration_cjk_on`) Kazuha (woman), Takumi (man), Tomoko (woman) | same | **neural**: Polly has no generative or long-form Japanese voice |
+
+The full audit of every Polly voice per language and engine is in `docs/LANGUAGES.md` "Voice quality audit (4 Dec 2026)".
+
+### Long-form voices and their price (4 Dec 2026, knob `voice_longform_on`, OFF)
+
+Polly's long-form engine (us-east-1 only; Ruth, Danielle, Gregory, Patrick for US English; Alba, Raul for Spain) costs **USD 100 per 1M characters** against 30 for generative and
+16 for neural (list prices verified read-only with the AWS Price List API on 4 Dec 2026: `USE1-SynthesizeSpeechLongForm-Characters` 0.0001, `...Generative...` 0.00003,
+`...Neural...` 0.000016, standard 0.000004).
+
+- **Casting.** With the knob on, a voice that Polly has in long-form speaks with it (`voices.engine_of`): Ruth and Danielle keep their ids (a saved plan keeps its engine: plans
+  record `tts.engines = {voice: engine}` only for a voice whose engine differs from the plan-wide `tts.engine`, so every plan made with the knob off is byte for byte as before
+  and its edits keep its sound). The long-form-only voices (Gregory, Patrick, Alba, Raul) can be cast and picked; Spain's default becomes Raul (the woman is Alba), a
+  Castilian wish is answered with Alba or Raul before Lucia or Sergio, and a US man's wish with Gregory before Matthew (`voices.W_ENGINE`, smaller than every asked
+  attribute). A plan that already holds Alba keeps her after the knob goes off again (the wrong-language guard `voices.settle`/`safe_voice` only repairs a voice of another
+  language). The video row gets `speech_engine` (`long-form`, or `neural` for Japanese).
+- **What Polly long-form supports** (Polly documentation, read 4 Dec 2026; checked live where marked): region us-east-1 only; **speech marks: all types** (word marks
+  checked live on Alba: `Hoy` 0 ms, `hace` 612 ms ...), the generative engine has none (our caption timing comes from the audio, `engine/align.py`, for every engine);
+  SSML: break, lang, p, s, sub, w, say-as, phoneme, mark in full, prosody partial (the product sends SSML only for a shared voice's `<prosody rate>`); unsupported SSML is an
+  error; **SynthesizeSpeech takes up to 3,000 billed characters (6,000 in all) per request** in every engine, the audio is capped at 10 minutes; 8 requests a second (burst 10)
+  and up to 26 at once for long-form and generative, 8 (burst 10) and 18 for neural. **Latency measured** on the previews: long-form 2.7 to 2.8 s for 65 to 74 characters,
+  generative 1.1 to 1.2 s, neural 0.3 s (us-east-1 from Europe); a beat of 70 words takes a few seconds more with long-form, inside the beat step's budget.
+- **Chunking.** A line longer than one request (none in a normal plan: a beat is at most about 70 words) used to be cut at 2,900 characters; it is now said whole, in pieces cut
+  at sentence ends (`。！？` too), then commas, then spaces, each one request, joined with 0.12 s of silence (`engine/audio.split_for_request`, `engine/tts.PollyTTS.synth`).
+- **No retakes for long-form.** The register retakes (engine/register.py) exist because a lively generative voice gives a new take each time; a voice recorded as long-form or
+  neural in `tts.engines` gets none (and no paid retake).
+- **Price (R358).** A video that will speak with a long-form voice pays its own quote line, "Long-form narrator voice": `longform_credits_per_minute` (default 10 reference
+  credits, so +1 credit per started minute at scale 1 and +10 in the app). The extra cost is USD 0.1155 a started minute at P90 (1,100 characters a minute x 1.5 for retakes
+  and repair rounds x USD 70 per 1M; median about USD 0.067), which gives a 67 % margin at the lowest paid credit (USD 0.354) and 73 % at 0.425, at every length from 15 s to
+  12 min (`tests/test_longform_price.py`). The quote and Create apply ONE shared rule (`quote_api.longform_voice`): a long-form voice picked in the form, or, with nothing
+  picked, a default voice for the language and region that is long-form (Ruth for US English, Raul for Spain). A video that ends up long-form when the quote did not expect it
+  (a voice named in the words) is not charged; the margin report counts it as absorbed in its SPEECH BY ENGINE line (`c_speech` per started minute by `speech_engine`).
+  Knob off: every price, token and charge as before. Pricing it through the class price instead would absorb USD 0.07 to 0.12 a minute: about 20 to 33 margin points on
+  every long-form video, and with the knob on that is most US English videos (Ruth is the default). Recommendation: the surcharge.
 
 ## 4. How a choice reaches the video
 
@@ -115,11 +152,11 @@ possible yet" (unchanged). The typed fields work with the brief knob on or off.
 
 ## 5. Previews: static files, made once
 
-`frontend/public/previews/` (3.8 MB, 61 MP3 files) ships with the web app and is the folder the phone apps bundle:
+`frontend/public/previews/` (4.1 MB, 70 MP3 files since 4 Dec 2026) ships with the web app and is the folder the phone apps bundle:
 
 ```
-previews/manifest.json            what is offered and every file with its size and hash (generated)
-previews/voice/<lang>/<Voice>.mp3  21 files, about 25 to 40 kB, 4 to 6 s, 24 kHz mono: "Hi, I'm Ruth. This is how your video will sound when I tell your story."
+previews/manifest.json            what can be offered (every knob) and every file with its size and hash (generated)
+previews/voice/<lang>/<Voice>.mp3  30 files, about 25 to 45 kB, 4 to 6 s, 24 kHz mono: "Hi, I'm Ruth. This is how your video will sound when I tell your story."
 previews/music/<track-id>.mp3      40 files, about 80 kB, 10 s cut from second 20 of the library recording, levelled, short fades, 64 kbit/s stereo
 ```
 
@@ -129,10 +166,12 @@ previews/music/<track-id>.mp3      40 files, about 80 kB, 10 s cut from second 2
 |---|---|---|
 | `tracks --catalog <catalog.json>` | rewrites `lambdas/common/music_picker_data.py` from the library's catalogue | free |
 | `music --library <folder with the mp3 files>` | cuts the music clips with ffmpeg | free, no network |
-| `voices --profile qa [--only Ruth] [--force] --yes` | ONE Polly sample per offered voice that has no file yet; prints characters and dollars first and stops without `--yes` | Polly generative, USD 30 per million characters |
+| `voices --profile qa [--only Ruth] [--force] --yes` | ONE Polly sample per voice any knob can offer (`sound_choice.every_offered`) that has no file yet, with the voice's best engine; prints characters and dollars first and stops without `--yes` | long-form USD 100, generative 30, neural 16 per million characters |
 | `manifest`, `check` | rewrites the manifest; exits 1 when a preview is missing | free |
 
-Made on 4 Dec 2026: 21 samples, 1,650 characters, **USD 0.0495** (expected 0.05, cap 0.50). A new voice costs about USD 0.003. When the library changes: `tracks`, `music`,
+Made on 4 Dec 2026: 21 samples, 1,650 characters, **USD 0.0495** (expected 0.05, cap 0.50). Added the same day (owner order: Korean, Japanese, Spain, best engine): 9 samples,
+486 characters, **USD 0.0272** (expected 0.0272): Gregory, Alba, Raul (long-form), Lucia, Seoyeon, Hyunduk (generative), Kazuha, Takumi, Tomoko (neural); the Korean and
+Japanese voices say their names in their own script (`sound_choice.SAMPLE_NAME`). Ruth's sample stays the generative one of before (not re-made: same voice, same id). A new voice costs about USD 0.003. When the library changes: `tracks`, `music`,
 `manifest`, commit; `tests/test_sound_picker.py` fails until every offered voice and track has its file.
 
 ## 6. Accessibility
@@ -160,6 +199,9 @@ Made on 4 Dec 2026: 21 samples, 1,650 characters, **USD 0.0495** (expected 0.05,
 - The web pickers live in the Video settings sheet, which is behind the `createV2` flag like the rest of that sheet.
 - Order does not matter: a new web app on an old server shows the old rows; an old app on a new server ignores the added keys.
 - Off switch: `sound_picker_on false`.
+- 4 Dec 2026: the knobs `voice_longform_on` and `narration_cjk_on` (both OFF; `plans_admin.py config set <knob> true`, no deploy once the code is deployed) decide which of the
+  bundled voices are offered. **The phone apps must bundle the nine new previews** (voice/en/Gregory, voice/es/Lucia, Alba, Raul, voice/ko/*, voice/ja/*) in their next build
+  before either knob is turned on: an app without a file shows the row without a sample.
 
 ## 9. iPhone and Android: change notes for one sequential mobile build
 
@@ -218,7 +260,9 @@ plain row), and that every `preview` of the capabilities fixture resolves to a b
 3. **Server labels in seven more languages** (French, German, Italian, Portuguese, Dutch, Polish, Finnish) for the phone apps: the backend's own strings are English and
    Spanish only.
 4. **Track titles are not translated** ("Jazz cafe" in every language): they are names in the library's catalogue.
-5. **A second Spanish woman / a Dutch or Polish man**: needs voices Polly does not have in the generative engine (owner rule: Polly only).
+5. **A Dutch or Polish man**: needs voices Polly does not have in any engine (owner rule: Polly only). The second Spanish woman is Lucia since 4 Dec 2026 (and Alba with the long-form knob).
+9. **Long-form by ear.** Nobody has listened to Alba, Raul, Gregory, or Ruth/Danielle in long-form against their generative takes; the owner decides whether the knob goes on
+   (it also raises every US English and Spain video's price by 1 credit a minute at scale 1).
 6. **The editor** already has `set_voice` and `set_music`; the same two rows could be reused there with the same samples. Not in this task.
 7. **Web flag.** The pickers are in the v2 Video settings sheet (`createV2`); the older Options popover shows neither row and was not changed.
 8. **True offline on the web** would need a service worker; today a sample plays offline once its row was opened in this visit. In the phone apps the files are in the bundle.

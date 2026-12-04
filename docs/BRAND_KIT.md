@@ -119,6 +119,10 @@ Five faces, all already shipped with the renderer; nothing was downloaded:
 - **Fallback.** When the timeline is built, every string the video draws (title, scene texts, narration words) is checked against the face. If one character is missing
   (for example the subscript in CO₂, an arrow, or a script outside Latin), the whole video is drawn in Inter and a note says which characters were missing. One face per
   video, never one letter from another face.
+- **Korean and Japanese (4 Dec 2026, knob `narration_cjk_on`).** These videos are drawn in Noto Sans KR or JP (OFL 1.1, `engine/assets/fonts/NotoSans{KR,JP}-*.ttf`,
+  with their licence files) instead of Inter. A brand face that lacks a glyph the video's words need falls back to that Noto face, and the note says `to: noto_ko` or `noto_ja`.
+  The Noto files are subsets, so a character outside them (a kanji outside JIS X 0208) is drawn as the face's empty box, never failing the render, and listed in the
+  timeline's `font_note` (`brand.script_face_note`). Playfair titles and the code and maths scenes use the Noto face for CJK strings.
 - A warm render function never keeps the last video's face or colours: every render sets or clears them, and a test proves an unbranded frame is byte-identical before and
   after a branded render.
 

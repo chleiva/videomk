@@ -4,15 +4,16 @@ A video can be narrated in a language that the apps themselves are not translate
 
 ## In one screen
 
-- Polly's generative engine offers **10 languages** (55 voices; the dated list is `docs/POLLY_GENERATIVE_VOICES_2026-11-27.md`). "All generative languages" therefore means these ten: there is no generative Arabic, Hebrew, Chinese, Japanese or Hindi-only voice to support.
+- **Eleven narration languages since 4 Dec 2026** (owner order): the nine below plus **Korean and Japanese**, which are narrated only while the knob `narration_cjk_on` is on (OFF by default, not flipped; section "Korean and Japanese").
+- Polly's generative engine offers **10 languages** (55 voices; the dated list is `docs/POLLY_GENERATIVE_VOICES_2026-11-27.md`). Japanese has no generative or long-form voice: it is spoken with Polly's **neural** engine (Kazuha, Takumi, Tomoko), the best Polly has for it.
 - **READY and on by default:** English, Spanish.
-- **READY, behind the config list, on for QA:** French, German, Italian, Brazilian Portuguese, Dutch, Polish, Finnish.
-- **NEEDS WORK:** Korean (voices exist and word timing works; no bundled font has Hangul).
-- **NOT YET:** nothing else can be done with this voice engine.
+- **READY, behind the config list, on for QA and production:** French, German, Italian, Brazilian Portuguese, Dutch, Polish, Finnish.
+- **READY behind the knob `narration_cjk_on`:** Korean, Japanese (fonts Noto Sans KR/JP, character budgets, timing pieces, kinsoku line breaking).
+- **Every voice at Polly's best engine** (knob `voice_longform_on`, OFF): see "Voice quality audit (4 Dec 2026)" below.
 
 ## The switch
 
-`VIDEO_LANGUAGES` (comma list) on the engine, the launcher and the request check. Default `en,es`. Only languages in `engine/voices.READY` count, so listing `ko` does nothing yet.
+`VIDEO_LANGUAGES` (comma list) on the engine, the launcher and the request check. Default `en,es`. Only languages in `engine/voices.READY` count, so listing `ko` or `ja` there does nothing: Korean and Japanese are added by ONE switch, the runtime knob `narration_cjk_on` (`plans_admin.py config set narration_cjk_on true`, no deploy; `engine/voices.enabled`), which every handler reads per request (`common/lang_names.use`: capabilities, review, quote, Create; the plan and beat steps read it from the request's `ai` knobs). Scripts can use `NARRATION_CJK=1`.
 
 - Stage setting: `stages.json` → `"videoLanguages"` (QA and production both have all nine: `en,es,fr,de,it,pt,nl,pl,fi`), or `-c videoLanguages=en,es,fr` at deploy. A stage without the line stays English and Spanish.
 - `READY_LANGUAGES` (`readyLanguages`) is which languages the create form OFFERS and the `language` field of Create accepts as a forced narration language. Until R454 (3 Dec 2026) it was left at `en,es` everywhere, so the other seven languages worked only when the request itself was written in that language. Since R454 it defaults to the stage's `videoLanguages` (all nine on QA and prod from the next deploy of each stage); `-c readyLanguages=en,es` narrows it again, and a language the stage does not narrate fails the synth. Create also refuses a forced language the stage does not narrate (`sf_launcher._narrated_languages`). The apps need no change: web, iOS and Android build their narration-language picker from capabilities `languages`.
@@ -115,18 +116,75 @@ None of these is new with the seven languages: Spanish videos have them too. Lis
 
 The closing card is in the language for all nine (tested). App and server messages (refusals, the reason a look was chosen, the maintenance notice) are English or Spanish by design (`docs/I18N.md`).
 
-## Korean: what it needs (not done)
+## Voice quality audit (4 Dec 2026, owner order: every voice at the best engine Polly offers)
 
-1. A Korean font licensed for bundling (Noto Sans KR is under the SIL Open Font License, which allows it), in the three weights the engine draws with (regular, semibold, bold). **Size not measured here** (no font was downloaded): Korean fonts carry about 11,000 Hangul glyphs and are several MB per weight, so expect an addition in the order of 10 to 20 MB to the engine layer; measure it, and check the total against the Lambda limit of 250 MB unzipped, before committing to it.
-2. Font fallback in `engine/canvas.load_font`: today one family draws everything; Korean text needs the Korean font and Latin text keeps Inter, per run of characters or per video language.
-3. Serif titles (Playfair), code (DejaVu Mono) and maths (STIX) scenes need a Korean fallback as well.
-4. Line breaking and fitting: Korean lines carry more per character; the caption width and the "characters per line" limits of every element were tuned for Latin text.
-5. The whiteboard look needs a Korean handwriting font; until then the whiteboard policy must not be offered for Korean.
-6. The missing-glyph test (`tests/test_languages.py`) already fails for Korean on purpose: add `ko` to `voices.READY` only when it passes.
+Source: `aws polly describe-voices --engine long-form|generative|neural`, us-east-1, read-only, 4 Dec 2026 (`backend/scripts/polly_voice_catalog.py --list` and `--extra`).
+Polly's engines, best first: long-form > generative > neural > standard. List prices (AWS Price List API, same day): 100, 30, 16, 4 USD per 1M characters.
+
+| Language | Long-form | Generative | Neural only (not offered) | Best engine the product uses | Castable voices (knobs off / on) |
+|---|---|---|---|---|---|
+| English | en-US: Ruth F, Danielle F, Gregory M, Patrick M | 21: en-US Ruth, Danielle, Joanna, Salli, Tiffany F, Matthew, Stephen, Kenneth, Nate M; en-GB Amy F, Brian M; en-AU Olivia F, Curtis, Russell M; en-IN Kajal, Kiara F, Arjun M; en-IE Niamh F; en-NZ Aria F; en-SG Jasmine F; en-ZA Ayanda F | en-GB Arthur M, Emma F; en-US Ivy, Kendra, Kimberly F, Joey, Justin, Kevin M | **long-form for en-US** with `voice_longform_on` (Ruth, Danielle keep their ids; Gregory, Patrick added); generative for every other variant (no long-form outside en-US) | 21 / 23 |
+| Spanish | es-ES: Alba F, Raul M | 7: es-ES Lucia F, Sergio M; es-MX Mia F, Andres M; es-US Lupe F, Carlos, Pedro M | none | **long-form for Spain** with the knob (Raul default, Alba the woman); generative for Mexico and the US | 7 / 9 |
+| French | none | 8: fr-FR Ambre, Celine, Lea F, Florian, Remi M; fr-CA Gabrielle F, Liam M; fr-BE Isabelle F | none | generative (cannot be upgraded) | 8 |
+| German | none | 6: de-DE Vicki, Tina F, Daniel, Lennart M; de-AT Hannah F; de-CH Sabrina F | none | generative | 6 |
+| Italian | none | 3: Beatrice, Bianca F, Lorenzo M | Adriano M | generative | 3 |
+| Portuguese | none | 3 (pt-BR): Camila, Carolina F, Leo M | pt-BR Thiago M, Vitoria F; pt-PT Ines F (European Portuguese exists only in neural) | generative (pt-BR) | 3 |
+| Dutch | none | 2: nl-NL Laura F, nl-BE Lisa F | none (no Dutch man in any engine) | generative | 2 |
+| Polish | none | 2: Ewa, Ola F | none (no Polish man) | generative | 2 |
+| Finnish | none | 1: Suvi F | none | generative | 1 |
+| Korean | none | 2: Seoyeon F, Hyunduk M | Jihye F | **generative** (with `narration_cjk_on`) | 2 |
+| Japanese | none | **none** | Kazuha F, Takumi M, Tomoko F (Mizuki: standard only) | **neural: cannot be upgraded**, Polly has no generative or long-form Japanese | 0 / 3 |
+
+**What could not be upgraded:** Japanese (neural only); every language other than US English and Spain Spanish has no long-form voice, so generative stays their best;
+the neural-only voices above are not offered because a better-engine voice of the same language and gender exists (Jihye: Seoyeon; Arthur, Emma: Brian, Amy; Adriano: Lorenzo;
+Thiago, Vitoria: Leo, Camila), and European Portuguese is not a narration language (the product speaks pt-BR). The house voices are unchanged: Ruth (English), Lupe (Spanish
+outside Europe), Sergio for Spain while the knob is off and Raul with it.
+
+**How it is wired** (`engine/voices.py`): the catalogue is the generative list (`voice_data.py`) plus the extra voices (`voice_data_extra.py`: the long-form voices and the
+Japanese neural ones). `available(voice)`: every generative voice always; a long-form-only voice only with `voice_longform_on`; a Japanese voice only with `narration_cjk_on`.
+`engine_of(voice)`: long-form when the knob is on and the voice has it, else generative where it has it, else its best engine. The plan step records `tts.engines` only for a
+voice whose engine differs from the plan-wide one, and the speech provider uses it (and, for a voice an edit picked later, the voice's best engine when it lacks the plan's).
+Saved plans keep their engine and voices: nothing in an old plan changes, and editing it keeps its sound. The wrong-language guard (`voices.settle`, `safe_voice`,
+`beat_voice`) is unchanged and covers Japanese. Tests: `tests/test_voices_best_engine.py`.
+
+## Korean and Japanese (4 Dec 2026, knob `narration_cjk_on`, OFF)
+
+The VIDEO can be Korean or Japanese; the apps and every server message (the brief reading, the understood and delivery lines, refusals) stay English or Spanish. One knob turns
+both on (no deploy once the code is deployed): capabilities `languages` then lists eleven languages (`ko` 한국어, `ja` 日本語), so the apps' language pickers need no code change.
+
+| Need | Korean | Japanese |
+|---|---|---|
+| Voices (best engine) | Seoyeon F (default), Hyunduk M: generative | Kazuha F (default), Takumi M, Tomoko F: **neural** (Polly has nothing better for Japanese) |
+| Picker previews | `previews/voice/ko/` (2) | `previews/voice/ja/` (3); each voice says its name in its own script |
+| Detection (`engine/language.script_language`) | Hangul at least 30 % of the letters, no kana | any kana and no Hangul; kanji alone (it may be Chinese) goes to the small model |
+| Explicit asks (`engine/narration_language`) | "in Korean", "한국어로" | "in Japanese", "日本語で" |
+| Writer and research | the writer is told the language and the budget in characters; research reads ko.wikipedia.org | ja.wikipedia.org |
+| Length unit (`engine/cjk_text.units`) | every Hangul syllable 1, a Latin word or number half its letters, spaces and punctuation 0 | every kana and kanji 1, Latin as for Korean |
+| **Speaking rate, measured** (`cjk_text.CHARS_PER_S`) | **5.24 units/s** Seoyeon (Hyunduk 5.43), generative | **5.43 units/s** Kazuha (Takumi 5.14, Tomoko 5.30), neural |
+| Budget | the engine keeps counting English word-equivalents (units spoken in the time of one English word: ko 1.99, ja 2.06), so every share, floor and limit means the same speaking time; the writer reads characters | same |
+| Timing unit for captions (`engine/align.py`) | words at spaces (eojeol); a Hangul block is a syllable | **pieces** of at most 6 characters (7 when a small kana or ー must stay with its run): a kanji run with the hiragana after it, a hiragana run, a katakana word, a Latin word or number; weighted in morae (kana 1, small kana and ー 0.5, kanji 1.7); 、。！？ are pauses |
+| **Word timing vs Polly's speech marks** (benign fixtures `tests/fixtures/speech/{ko_seoyeon3,ja_kazuha3}`, neural, 3 sentences) | mean **89 ms**, 90th percentile 243 ms, worst 295 ms (26 words) | mean **96 ms**, 90th percentile 242 ms, worst 406 ms (25 pieces; even spreading: 219 ms). Japanese word marks are morphemes (今日/は/朝/から): they are mapped to our pieces by CHARACTER offset (Polly's offsets are bytes: `engine/speech_marks.py`) |
+| Fonts | Noto Sans KR Regular, SemiBold, Bold (OFL 1.1), subset to all 11,172 Hangul syllables + jamo + Latin + punctuation: 2.7 MB each | Noto Sans JP, same weights, kana + the 6,355 kanji of JIS X 0208 + Latin + punctuation: 2.5 MB each |
+| Face rule | the whole video in Noto Sans KR (one face per video; `canvas.set_script_face`, set and cleared by every render; an English frame is byte-identical before and after) | Noto Sans JP |
+| Missing glyph | a character outside the subset (a rare kanji) is drawn as the face's empty box and listed in the timeline's `font_note` (`brand.script_face_note`); a brand face lacking a glyph falls back to Noto with `to: noto_ko` / `noto_ja` | same |
+| Line breaking (`engine/cjk_wrap.py`) | at spaces; inside a word only when one word is wider than the line, never with a hyphen | between any two characters but never inside a Latin word or number; **kinsoku**: no line starts with 、。，．・：；？！ー）」』】〕｝〉》, a small kana or 々; no line ends with （「『【〔｛〈《; prefers a break outside hiragana runs |
+| Caption lines | as Latin (word pages) | up to 32 / 14 / 17 / 16 characters a line (16:9 / 9:16 / 1:1 / 4:5); a page holds 28 / 22 / 24 / 24 characters, ends at a sentence end or near a comma, pieces joined with no space |
+| Numbers | decimal point, comma thousands (as English) | same; no date formatter exists in the engine |
+| Fact-check finder | + 만, 억 | 年 月 か月 ヶ月 日 時間 人 回 円 ドル パーセント 万 億 キロメートル メートル, a number right after a word ("約300人") |
+| Pronunciation helper | off (no model call) | off |
+| Scene labels, description labels, closing card | 기원, 예시, 참고, 합계, 출처:, 챕터 ...; "VideoMK로 제작" | 由来, 例, 注, 合計, 出典：, チャプター ...; 画像クレジット：, 出典：, イントロ; "VideoMKで制作" |
+| Board looks | whiteboard, mix and the board of a cartoon are not offered (the handwriting fonts have no CJK): the real look, reason `not_available_language` | same |
+| Safety | stage 1 (the deterministic screen) has no Korean or Japanese rules and none were added: requests rely on the model request check (reads any language) and on Amazon Bedrock Guardrails, whose Standard tier supports Korean and Japanese (docs/GUARDRAILS_DESIGN.md) | same |
+
+Stills (local render with the new fonts, benign text): `docs/cjk_voices_r528/ja_9x16.png`, `docs/cjk_voices_r528/ko_16x9.png`. Tests: `tests/test_cjk_text.py`,
+`tests/test_cjk_render.py`, `tests/test_voices_best_engine.py`. Render package (x86): about 214 MB today + 16.4 MB of fonts = about 230 MB of the 262 MB (250 MiB) limit.
+
+**Known limits.** Nobody who reads Korean or Japanese has watched a video; the line breaker can split a two-kanji word across lines (今|日 in a 9:16 title): correct by kinsoku,
+not by word; captions and on-screen text only (the board looks are off); one sentence set per language measured the rate; the lead runs one QA video per language after the deploy.
 
 ## Adding a language later
 
-`engine/voices.py` (`LANGUAGES`, `NATIVE`, `READY`, `_DEFAULT`), a word list in `engine/language.py`, a sample sentence in `scripts/polly_voice_catalog.py` (then `--write --measure`), a pangram and a speech fixture in `tests/test_languages.py`, its number style in `engine/numfmt.COMMA_LANGUAGES`, a label in `format_options.LANGUAGE_LABELS`, the closing-card line in `engine/language.py`.
+`engine/voices.py` (`LANGUAGES`, `NATIVE`, `READY`, `_DEFAULT`; a language outside the generative engine also needs its voices in `voice_data_extra.py`: `polly_voice_catalog.py --extra`), a word list in `engine/language.py`, a sample sentence in `scripts/polly_voice_catalog.py` (then `--write --measure`), a pangram and a speech fixture in `tests/test_languages.py`, its number style in `engine/numfmt.COMMA_LANGUAGES`, a label in `format_options.LANGUAGE_LABELS`, the closing-card line in `engine/language.py`.
 
 ## Several languages in one video (switch `POLYGLOT`, QA only)
 
