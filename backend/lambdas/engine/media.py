@@ -102,8 +102,33 @@ def encode_segment(
     return n
 
 
+def _video_frames(list_path: str) -> Optional[int]:
+    """The number of video frames of a concat list, read by a stream-copy pass to null (no decode: well under a second for a long video). None when it cannot be read."""
+    try:
+        proc = subprocess.run([ffmpeg_bin(), "-hide_banner", "-v", "error", "-nostdin", "-f", "concat", "-safe", "0", "-i", list_path, "-map", "0:v:0", "-c", "copy",
+                               "-f", "null", "-progress", "pipe:1", "-nostats", "-"], capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    frames = [ln.split("=", 1)[1].strip() for ln in proc.stdout.splitlines() if ln.startswith("frame=")]
+    return int(frames[-1]) if proc.returncode == 0 and frames and frames[-1].isdigit() and int(frames[-1]) > 0 else None
+
+
+def _mux_length(list_path: str, audio_path: str, fps: int) -> Optional[float]:
+    """The length of the muxed file: the shorter of the video and the audio, as `-shortest` meant. `-shortest` itself (ffmpeg 7, threaded pipeline) now and then drops the
+    LAST video frame when both streams end together (about 1 run in 10 on a 20 s recording: 599 frames for 600); an explicit `-t` never does. None: fall back to `-shortest`."""
+    n = _video_frames(list_path)
+    if not n or fps <= 0:
+        return None
+    length = n / float(fps)
+    try:
+        length = min(length, ffprobe_duration(audio_path))
+    except (RuntimeError, ValueError, OSError):
+        return None
+    return length if length > 0 else None
+
+
 def mux_final(segments: Sequence[str], audio_path: Optional[str], out_path: str, *, fps: int) -> None:
-    """Concatenate TS segments (stream copy) and mux the mixed audio into a faststart MP4."""
+    """Concatenate TS segments (stream copy) and mux the mixed audio into a faststart MP4 as long as the shorter of the two (the audio is cut at the video's end)."""
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as lst:
         for s in segments:
             lst.write(f"file '{s}'\n")
@@ -111,7 +136,8 @@ def mux_final(segments: Sequence[str], audio_path: Optional[str], out_path: str,
     try:
         cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list_path]
         if audio_path:
-            cmd += ["-i", audio_path, "-map", "0:v:0", "-map", "1:a:0", "-c:a", "copy", "-shortest"]
+            length = _mux_length(list_path, audio_path, fps)
+            cmd += ["-i", audio_path, "-map", "0:v:0", "-map", "1:a:0", "-c:a", "copy", *(["-t", f"{length:.6f}"] if length else ["-shortest"])]
         else:
             cmd += ["-map", "0:v:0"]
         cmd += ["-c:v", "copy", "-movflags", "+faststart", out_path]

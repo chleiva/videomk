@@ -118,6 +118,46 @@ def test_chunked_render_stitches_with_exact_duration_and_continuous_timestamps()
         assert np.allclose(np.diff(pts), 1 / 30, atol=1e-3), "timestamps must be continuous across chunk seams"
 
 
+def _frames_of(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,nb_frames,duration", "-of", "json", path], capture_output=True, text=True).stdout
+    return {s["codec_type"]: s for s in json.loads(out)["streams"]}
+
+
+def test_the_final_mux_keeps_every_video_frame_every_time_and_cuts_only_to_the_shorter_stream():
+    """`-shortest` (ffmpeg 7) dropped the LAST video frame of a final now and then when audio and video end together (599 of 600 frames, about 1 run in 10;
+    test_recording_split_r337). mux_final now cuts with an explicit `-t`: the shorter of the two streams, the same every run."""
+    with tempfile.TemporaryDirectory() as tmp:
+        segs = []
+        for k in range(2):
+            p = os.path.join(tmp, f"{k}.ts")
+            media.encode_segment((bytes(64 * 36 * 3) for _ in range(30)), p, width=64, height=36, fps=30, start_time=k * 1.0, gop=30, preset="ultrafast")
+            segs.append(p)
+
+        def tone(seconds):
+            a = os.path.join(tmp, f"a{seconds}.m4a")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}", "-c:a", "aac", a], check=True)
+            return a
+        out = os.path.join(tmp, "o.mp4")
+        same, longer, shorter = tone(2.0), tone(3.0), tone(1.5)
+        assert media._video_frames(media_list(tmp, segs)) == 60   # noqa: SLF001
+        for _ in range(8):
+            media.mux_final(segs, same, out, fps=30)
+            assert int(_frames_of(out)["video"]["nb_frames"]) == 60
+        media.mux_final(segs, longer, out, fps=30)                  # longer audio is cut at the video's end
+        s = _frames_of(out)
+        assert int(s["video"]["nb_frames"]) == 60 and float(s["audio"]["duration"]) <= 2.0 + 0.03
+        media.mux_final(segs, shorter, out, fps=30)                 # shorter audio still cuts the video, as -shortest did; a stream-copy cut inside the video lands within a few frames
+        n = int(_frames_of(out)["video"]["nb_frames"])              # (B-frame order): -shortest gave 43 frames here, -t 1.5 gives 47
+        assert n < 60 and abs(n / 30 - media.ffprobe_duration(shorter)) <= 3 / 30
+
+
+def media_list(tmp, segs):
+    p = os.path.join(tmp, "list.txt")
+    with open(p, "w") as f:
+        f.write("".join(f"file '{s}'\n" for s in segs))
+    return p
+
+
 def _six_scene_timeline():
     tl = small_timeline(60.0, ["title", "bullets", "chart", "stat", "quote", "timeline"])
     for i, sc in enumerate(tl["scenes"]):
