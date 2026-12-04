@@ -95,9 +95,14 @@ def test_a_video_that_fails_after_render_is_held_back_planned_again_and_then_ref
     assert rec["stage"] == "video" and rec["action"] == "regen" and "duration" in rec["fail"] and rec["attempt"] == 1
 
     again = recover_handler.prep({"video_id": "fv1", "replan": True}, None)   # what the workflow's Replan state hands the Plan step
-    assert again["fv_attempt"] == 2 and again["first_video"] is True and again["target_minutes"] == 0.5 and again["prompt"] == "How do rainbows form?"
+    assert again["fv_attempt"] == 2 and again["first_video"] is True and again["target_minutes"] == 0.5
+    assert "prompt" not in again and item_of(env, "fv1")["prompt"] == "How do rainbows form?"   # R353: the workflow input carries no request text (AWS keeps it 90 days); it stays on the video's row
     monkeypatch.setenv("FIRST_VIDEO_GATE_MODE", "observe")
+    asked = []
+    real_direct = director.direct
+    monkeypatch.setattr(director, "direct", lambda prompt, *a, **k: (asked.append(prompt), real_direct(prompt, *a, **k))[1])
     plan_handler.handler(again, None)
+    assert asked and asked[0].startswith("How do rainbows form?")   # ... and the Plan step reads it back from the row: the second plan is made for the same request
     assert item_of(env, "fv1")["fv_attempts"] == 2   # the second plan is recorded as attempt 2
     monkeypatch.setenv("FIRST_VIDEO_GATE_MODE", "enforce")
 
