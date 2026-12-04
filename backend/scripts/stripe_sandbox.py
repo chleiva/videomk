@@ -54,7 +54,7 @@ def start(run, client, *, user, sku, now):
     price = (client.get("/v1/prices", {"lookup_keys": [sku], "active": True, "limit": 1}).get("data") or [{}])[0].get("id")
     if not price:
         sys.exit(f"no Stripe price with lookup key {sku}: run stripe_setup.py --apply first")
-    clock = run.post("/v1/test_helpers/test_clocks", {"frozen_time": int(now), "name": f"videomk sandbox {user[:8]}"}, "test clock")
+    clock = run.post("/v1/test_helpers/test_clocks", {"frozen_time": int(now), "name": f"VideoMK sandbox {user[:8]}"}, "test clock")
     cust = run.post("/v1/customers", {"test_clock": clock["id"], "metadata": {"user_id": user}, "email": f"sandbox+{user[:8]}@example.com", "payment_method": GOOD,
                                       "invoice_settings": {"default_payment_method": GOOD}}, "customer on the clock with a good card")
     sub = run.post("/v1/subscriptions", {"customer": cust["id"], "items": [{"price": price}], "metadata": {"user_id": user, "sku": sku}}, "subscription")

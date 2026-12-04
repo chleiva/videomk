@@ -8,11 +8,11 @@ The texts are served by the pay API (GET .../purchases/web/options) so the page 
 """
 from typing import Any, Dict, List, Optional
 
-VERSION = "2026-11-30.1"
+VERSION = "2026-12-03.1"   # was "2026-11-30.1": the same two texts with the brand written "videomk" in box 1 (docs/BRAND.md: "VideoMK", as the published refund policy already quotes it); a text change, so a new version
 
 BOXES: List[Dict[str, Dict[str, str]]] = [
-    {"en": "I want my credits and plan to start now, and I agree that videomk can begin providing the service immediately.",
-     "es": "Quiero que mis créditos y mi plan empiecen ahora y acepto que videomk comience a prestar el servicio de inmediato."},
+    {"en": "I want my credits and plan to start now, and I agree that VideoMK can begin providing the service immediately.",
+     "es": "Quiero que mis créditos y mi plan empiecen ahora y acepto que VideoMK comience a prestar el servicio de inmediato."},
     {"en": "I understand that once I use credits or the service has been provided, I lose my right to cancel for those credits and that service.",
      "es": "Entiendo que, cuando use créditos o el servicio se haya prestado, pierdo mi derecho de desistimiento respecto de esos créditos y ese servicio."},
 ]

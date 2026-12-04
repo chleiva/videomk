@@ -133,7 +133,13 @@ def test_capabilities_handler_spanish_and_english(monkeypatch):
     assert es["statusCode"] == en["statusCode"] == 200
     b_es, b_en = json.loads(es["body"]), json.loads(en["body"])
     assert [a["label"] for a in b_es["aspects"]] == ["Horizontal", "Vertical", "Cuadrado", "Retrato"] and [a["label"] for a in b_en["aspects"]][0] == "Landscape"
-    assert {k: v for k, v in b_en.items() if k not in ("looks", "looks_with_media", "quote", "pricing", "usage", "ai_consent", "experimental", "music", "voice", "cutout", "layout", "dub", "templates")} == json.loads(json.dumps(fo.capabilities()))   # looks (and the top-level looks_with_media flag the Android client reads), quote, pricing and usage (R262): added by the handler (tests/test_looks.py)
+    # the handler's own additions since: voice_polish (R378, f1318a4c), soften (R392, 2e7d2ffa), visual_style (R426, 2c3b905c), upload_optimise (R435, 03b3fb5f), motion_style (R341, ff70a686),
+    # and `lengths.auto` (R283, dea00559: the Auto length choice, on by default). Everything else is format_options.capabilities() to the letter
+    base = json.loads(json.dumps(fo.capabilities()))
+    base["lengths"]["auto"] = True
+    assert "auto" not in fo.capabilities()["lengths"]
+    assert {k: v for k, v in b_en.items() if k not in ("looks", "looks_with_media", "quote", "pricing", "usage", "ai_consent", "consents", "experimental", "music", "voice", "cutout", "layout", "dub", "templates",
+                                                       "voice_polish", "soften", "visual_style", "upload_optimise", "motion_style")} == base   # looks (and the top-level looks_with_media flag the Android client reads), quote, pricing and usage (R262): added by the handler (tests/test_looks.py)
     assert next(r for r in b_es["resolutions"] if r["id"] == "2160p")["note"].startswith("4K (2160p) cuesta 3 veces los créditos")
     youtube = next(p for p in b_es["platforms"] if p["id"] == "youtube")
     assert youtube["note"] == "Horizontal 16:9 · 1080p · unos 3 min" and youtube["note_4k"] is None

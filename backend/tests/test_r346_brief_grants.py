@@ -250,7 +250,7 @@ def test_the_split_layouts_boards_are_quoted_as_extra_scenes_and_charged_as_quot
     assert int(row["credits_charged"]) == 4 and int(row["edit_supplement"]) == 2 * quote_api.plans.credit_scale()   # R361: ledger credits (scale 1 here: 2)
 
 
-@pytest.mark.parametrize("seconds,total", [(60, 3), (87, 4), (180, 7)])
+@pytest.mark.parametrize("seconds,total", [(60, 2), (87, 4), (180, 6)])   # was 3, 4, 7 at a net credit value of USD 0.236; the owner's plan prices of 1 Dec 2026 (78b3ef9d) made it 0.354, and the supplement is the same rule (2x P90 cost / net value, rounded up once)
 def test_the_split_price_follows_the_owners_table(seconds, total):
     from math import ceil
     base = int(ceil(seconds / 60.0))

@@ -50,7 +50,12 @@ def test_every_valid_value_is_forwarded(launcher, all_ready):
     r = post(launcher, platform="shorts", aspect="9:16", resolution="720p", captions=False, language="es", brief=brief)
     assert r["statusCode"] == 202
     s = sent(launcher)
-    assert (s["platform"], s["aspect"], s["resolution"], s["captions"], s["language"], s["brief"]) == ("shorts", "9:16", "720p", False, "es", brief)
+    assert (s["platform"], s["aspect"], s["resolution"], s["captions"], s["language"]) == ("shorts", "9:16", "720p", False, "es")
+    # R353 (ecd39dfc, GDPR): the brief is the person's free text, so it no longer travels in the workflow input (kept 90 days by AWS, not deletable); the video's own record
+    # holds it and the Plan step reads it back (common/exec_input.strip / hydrate, tests/test_gdpr_r353.py)
+    from common import exec_input
+    row = launcher._dynamodb.Table("Videos").get_item(Key={"video_id": s["video_id"]})["Item"]
+    assert "brief" not in s and exec_input.load_request(row)["options"]["brief"] == brief and exec_input.hydrate(s, row)["brief"] == brief
 
 
 @pytest.mark.parametrize("platform", fo.PLATFORM_IDS)
@@ -291,7 +296,10 @@ def test_capabilities_shape_and_defaults(monkeypatch):
     r = capabilities_api.handler(cap_event(), None)
     body = json.loads(r["body"])
     assert r["statusCode"] == 200
-    assert set(body) == {"aspects", "resolutions", "platforms", "languages", "lengths", "max_photos", "intake", "looks", "looks_with_media", "usage", "experimental", "quote", "pricing", "music", "voice"}   # music, voice (R363: tests/test_music_flag_r363.py); looks_with_media (R256), usage (R261), experimental (R275: tests/test_experimental_r275.py); R248: quote, pricing; looks: the scene styles and moving backgrounds of this stage (tests/test_looks.py)
+    # added since, each on purpose and each with its own tests: cutout, layout (R364, ed519eb1), dub (R365, b0f3f9ea), voice_polish (R378, f1318a4c), soften (R392, 2e7d2ffa), templates (R393, 15538cf5),
+    # prompt_max_chars, paste_to_file_chars (R407, e9f47be5), visual_style (R426, 2c3b905c), upload_optimise (R435, 03b3fb5f), motion_style (R341, ff70a686)
+    assert set(body) == {"aspects", "resolutions", "platforms", "languages", "lengths", "max_photos", "intake", "looks", "looks_with_media", "usage", "experimental", "quote", "pricing", "music", "voice",
+                         "cutout", "layout", "dub", "voice_polish", "soften", "templates", "prompt_max_chars", "paste_to_file_chars", "visual_style", "upload_optimise", "motion_style"}   # music, voice (R363: tests/test_music_flag_r363.py); looks_with_media (R256), usage (R261), experimental (R275: tests/test_experimental_r275.py); R248: quote, pricing; looks: the scene styles and moving backgrounds of this stage (tests/test_looks.py)
     assert body["aspects"] == [{"id": "16:9", "label": "Landscape", "ready": True, "beta": False}, {"id": "9:16", "label": "Vertical", "ready": False, "beta": False},
                                {"id": "1:1", "label": "Square", "ready": False, "beta": False}, {"id": "4:5", "label": "Portrait", "ready": False, "beta": False}]
     assert body["resolutions"] == [{"id": "720p", "label": "720p", "credits_multiplier": 1, "aspects": ["16:9"]}, {"id": "1080p", "label": "1080p", "credits_multiplier": 1, "aspects": ["16:9"]}]   # no 4K unless switched on (tests/test_four_k.py)

@@ -384,7 +384,12 @@ def test_generate_validates_and_forwards_the_brief(gated):
     r = gated.handler(gen(brief={"audience": "kids", "tone": "calm", "evil": "x", "summary": "FORGED"}), None)
     assert r["statusCode"] == 202
     sent = json.loads(gated.fake.calls[0]["input"])
-    assert sent["brief"] == {"audience": "kids", "tone": "calm", "summary": "For kids · Calm"}
+    # R353 (ecd39dfc, GDPR): the cleaned brief goes to the video's own record, not into the workflow input (AWS keeps that 90 days and it cannot be deleted); the Plan step
+    # reads it back from the record (common/exec_input.strip / hydrate, tests/test_gdpr_r353.py)
+    from common import exec_input
+    row = gated._dynamodb.Table("Videos").get_item(Key={"video_id": sent["video_id"]})["Item"]
+    assert "brief" not in sent and exec_input.hydrate(sent, row)["brief"] == {"audience": "kids", "tone": "calm", "summary": "For kids · Calm"}
+    assert exec_input.load_request(row)["options"]["brief"] == {"audience": "kids", "tone": "calm", "summary": "For kids · Calm"}
     assert gated.handler(gen(brief={"notes": "x" * 3000}, crid="req-gate-0003"), None)["statusCode"] == 400
     assert gated.handler(gen(brief="nope", crid="req-gate-0004"), None)["statusCode"] == 400
     assert len(gated.fake.calls) == 1

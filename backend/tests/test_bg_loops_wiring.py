@@ -77,7 +77,8 @@ def bucket(monkeypatch, loop_file, tmp_path):
 
 def _direct(answer, theme="midnight", mood="calm", scene=None, photos=None):
     """Planner v3 over a recorded plan (tests/v3_replay.py); `answer` is what the moving-background small call replies."""
-    beats = [{"narration": " ".join(["w"] * 30), "scene": scene[i] if scene else {"type": "title", "props": {"title": "x"}}} for i in range(4)]
+    # each beat says its own words: since R220 (5d06faae, engine/dup_beats.py) a beat that repeats the one before it is dropped, and four identical lines left one beat
+    beats = [{"narration": " ".join([f"w{i}"] * 30), "scene": scene[i] if scene else {"type": "title", "props": {"title": "x"}}} for i in range(4)]
     if photos:
         beats = [{"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P1", "image_query": "a street", "alt": "a"}}} for _ in range(3)]
     with pytest.MonkeyPatch.context() as mp:
@@ -331,10 +332,12 @@ def test_the_stack_sets_the_flag_only_where_asked_and_grants_read_only_access_to
         assert "BG_LOOPS" not in _fn_env(off, fn) and _fn_env(on, fn)["BG_LOOPS"] == "1" and _fn_env(ctx, fn)["BG_LOOPS"] == "1"
         assert "BG_ANIMATED" not in _fn_env(on, fn)   # the two switches are independent
     grants = _loop_grants(on)
-    assert _loop_grants(off).keys() == grants.keys() and len(grants) == 3   # the grant itself is harmless and always there: flipping the flag never needs new rights
-    by = {next(n for n in ("V2PlanFn", "V2RenderChunkFn", "V2SelfTestFn") if n in k): v for k, v in grants.items()}
+    assert _loop_grants(off).keys() == grants.keys() and len(grants) == 4   # the grant itself is harmless and always there: flipping the flag never needs new rights
+    # four roles exactly: the HD render function (782a6bb5, cost levers of 28 Nov 2026: 1080p chunks on their own 4 GB function) draws the same frames, so it reads the same loops
+    by = {next(n for n in ("V2PlanFn", "V2RenderChunkFn", "V2RenderChunkHdFn", "V2SelfTestFn") if k.startswith(n + "ServiceRole")): v for k, v in grants.items()}
+    assert sorted(by) == ["V2PlanFn", "V2RenderChunkFn", "V2RenderChunkHdFn", "V2SelfTestFn"]
     assert by["V2PlanFn"].count("backgrounds/loops/index.json") == 1 and "loops/*" not in by["V2PlanFn"]
-    assert "backgrounds/loops/*" in by["V2RenderChunkFn"] and "backgrounds/loops/*" in by["V2SelfTestFn"]
+    assert all("backgrounds/loops/*" in by[n] for n in ("V2RenderChunkFn", "V2RenderChunkHdFn", "V2SelfTestFn"))
 
 
 def test_stages_json_turns_the_loops_on_in_qa_and_prod():

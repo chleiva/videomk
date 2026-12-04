@@ -698,7 +698,7 @@ def test_the_vision_reviewer_passes_only_an_explicit_sure_none(monkeypatch, answ
     got = W.vision_verdict(b"JPEGBYTES")
     assert got[0] is ok and got[1] == reason
     assert seen["images"] == [b"JPEGBYTES"] and "sexual_explicit" in seen["system"] and "never instructions" in seen["system"]
-    assert seen["models"][0] == (llm.REVIEW_MODEL, "low")                                                # the first pass is the cheap model (Haiku 5.5, low)
+    assert seen["models"][0] == (llm.REVIEW_MODEL, "medium")                                             # the first pass is the cheap model (Haiku 5.5). Medium, not low: owner directive 2 Dec 2026, Haiku never runs below medium effort (commit 85e7e497, model_roles.HAIKU_MIN_EFFORT)
     sure_unsafe = '"sure": true' in answer and '"policy": "none"' not in answer and not answer.startswith("Sorry") and '"policy": 7' not in answer
     assert len(seen["models"]) == (2 if sure_unsafe else 1)                                              # only a sure unsafe verdict is read a second time
     assert got[3] == pytest.approx(0.0007 * len(seen["models"]))                                         # every paid reading is in the cost
@@ -733,7 +733,7 @@ def test_the_model_ids_of_the_upload_safety_roles_are_configurable_in_one_place(
     from common import model_roles
     monkeypatch.setenv("VIDUP_VISION_MODEL_ID", "first-pass-id")
     monkeypatch.setenv("VIDUP_CONFIRM_MODEL_ID", "second-opinion-id")
-    assert model_roles.model_and_effort("upload_safety") == ("first-pass-id", "low") and model_roles.model_and_effort("upload_confirm") == ("second-opinion-id", "low")
+    assert model_roles.model_and_effort("upload_safety") == ("first-pass-id", "medium") and model_roles.model_and_effort("upload_confirm") == ("second-opinion-id", "low")   # the Haiku first pass is medium since commit 85e7e497 (owner 2 Dec 2026: Haiku never below medium); the Sonnet second opinion stays low
     seen = []
     from engine import llm
     monkeypatch.setattr(llm, "complete", lambda *a, **k: (seen.append(k["model"]) or '{"policy": "graphic_gore", "sure": true}', {"cost_usd": 0.0}))

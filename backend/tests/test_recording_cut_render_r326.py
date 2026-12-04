@@ -215,7 +215,16 @@ def test_a_landscape_recording_in_a_tall_frame_is_cropped_when_asked_and_shown_w
     assert got[None][top].mean() < got["fill"][top].mean() and np.abs(got[None][mid] - exp[mid]).mean() > 15
 
 
-@pytest.mark.skipif(not os.path.exists(FIXTURE), reason="the invented clip is not on this machine")
+def _fixture_is_the_invented_clip():
+    """The scratch path is machine-local and was overwritten on 3 Dec 2026 by another 24 s clip of the same name: the word list of recording_cut_fixtures (DURATION, 64.12 s) is only true of the original,
+    so the test runs only when the file on disk is that clip (same length), and is skipped otherwise, exactly as when the file is absent."""
+    try:
+        return os.path.exists(FIXTURE) and abs(media.ffprobe_duration(FIXTURE) - DURATION) < 0.5
+    except Exception:
+        return False
+
+
+@pytest.mark.skipif(not _fixture_is_the_invented_clip(), reason="the invented clip (64 s) is not on this machine")
 def test_the_invented_spanish_clip_cut_of_its_dead_air_renders_and_joins(media_dir):
     """rec_es_test.mp4 (64 s, 1080x1920): the first four pieces of its cut (pauses over half a second), the word list placed on the clip's own speech runs."""
     words = bread_words()

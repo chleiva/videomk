@@ -10,7 +10,9 @@ import os
 import re
 
 BACKEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-WRONG = re.compile(r"(?<![\w@./:\-])videomk(?![\w]|[.\-_/:]\w)", re.I)
+# a name whose next part is filled in later is still a name (R265, 4235881b: "videomk/%s/Plans", "videomk-{s}-guard"; R456, c3678977: "videomk-<stage>"): "-" or "/" and then %s, {name} or <name>
+WRONG = re.compile(r"(?<![\w@./:\-])videomk(?![\w]|[.\-_/:]\w|[\-/](?:%s|\{\w+\}|<\w+>))", re.I)
+PREFIXES = ("videomk", "videomk/")   # a string that is exactly one of these: the mode id / mail marker, and the metric-namespace and secret-path prefix (R265: stage_names.metric_ns, scripts/env_parity.py)
 SKIP_DIRS = {"tests", "cdk.out", "__pycache__", ".venv", "node_modules", "music-draft", "whiteboard_proto"}
 # engine strings another agent owns right now (2026-11-27): remove each entry as it is fixed there
 ENGINE_PENDING: set = set()   # emptied 2026-11-27: the closing card, the watermark message, the clip credits and the language refusal say VideoMK
@@ -37,7 +39,7 @@ def mistakes(source: str):
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs and id(node) not in parts:
             text = node.value
-            if text.strip() == "videomk":
+            if text.strip() in PREFIXES:
                 continue
             if WRONG.search(text.replace("VideoMK", "")):
                 out.append((node.lineno, text))
@@ -57,6 +59,8 @@ def test_the_check_knows_a_name_from_an_identifier():
     assert mistakes('x = f"{who} via Videomk"')[0][0] == 1 and mistakes('x = f"videomk-{stage}-{acct}"') == []
     assert mistakes('x = "videomk"\ny = "VideoMK at videomk.com, hello@videomk.com, videomk-qa-media, videomk/qa/key, wm.mode.videomk"') == []
     assert mistakes('def f():\n    """videomk helper."""\n    return 1  # videomk') == []
+    assert mistakes('a = "videomk/"\nb = "videomk/%s/Plans" % s\nc = ("videomk-{s}", "videomk-{s}-guard", "videomk-admin-{s}")\nd = "videomk-<stage>"') == []
+    assert [m[0] for m in mistakes('a = "see videomk/ for more"\nb = "videomk - the app"\nc = "videomk/ %s"\nd = "videomk {s} share links"\ne = "every videomk stack"')] == [1, 2, 3, 4, 5]
 
 
 def test_every_string_a_person_reads_says_VideoMK():

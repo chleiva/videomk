@@ -90,7 +90,7 @@ class ShareStack(Stack):
         # distribution's address as an environment value without a dependency cycle (the distribution's origin is the function's API)
         host_fn = cf.Function(self, "ShareHostFunction", runtime=cf.FunctionRuntime.JS_2_0, code=cf.FunctionCode.from_inline(HOST_FUNCTION))
         dist = cf.Distribution(
-            self, "ShareDistribution", comment=f"videomk {stage} share links", price_class=cf.PriceClass.PRICE_CLASS_100, http_version=cf.HttpVersion.HTTP2_AND_3,
+            self, "ShareDistribution", comment=f"VideoMK {stage} share links", price_class=cf.PriceClass.PRICE_CLASS_100, http_version=cf.HttpVersion.HTTP2_AND_3,
             default_behavior=cf.BehaviorOptions(origin=watch_origin, viewer_protocol_policy=cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS, allowed_methods=cf.AllowedMethods.ALLOW_GET_HEAD,
                                                 cache_policy=cf.CachePolicy.CACHING_DISABLED, origin_request_policy=watch_origin_policy, response_headers_policy=headers,
                                                 function_associations=[cf.FunctionAssociation(function=host_fn, event_type=cf.FunctionEventType.VIEWER_REQUEST)]),   # pages and stream addresses are NEVER cached

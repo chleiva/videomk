@@ -114,7 +114,7 @@ def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None
     else:
         log(f"webhook endpoint {webhook_url}: would listen to {len(pay_stripe.HANDLED_EVENTS)} events" + ("" if apply else "  (dry run)"))
         if apply:
-            ep = client.post("/v1/webhook_endpoints", {"url": webhook_url, "enabled_events": list(pay_stripe.HANDLED_EVENTS), "api_version": pay_stripe.API_VERSION, "description": "videomk pay stack"}, "setup-webhook-v1")
+            ep = client.post("/v1/webhook_endpoints", {"url": webhook_url, "enabled_events": list(pay_stripe.HANDLED_EVENTS), "api_version": pay_stripe.API_VERSION, "description": "VideoMK pay stack"}, "setup-webhook-v1")
             steps["webhook"] = ep["id"]
             if secret_sink and ep.get("secret"):   # the caller keeps it (stripe_setup.py puts it straight into Secrets Manager): it is never printed
                 secret_sink(ep["secret"])

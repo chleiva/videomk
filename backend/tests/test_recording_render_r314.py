@@ -102,7 +102,7 @@ GOLDEN = {   # sha256 of {timeline, chunk plans (final and draft), every chunk t
     "clip_led/mattia_plan_r1.json": "c5679a878ac5d392", "first_video/moon_v3_30s_9x16.plan.json": "a80601a2940295e7", "first_video/rainbow_v3_30s_9x16.plan.json": "e31a3f67a18c3b3a",
     "first_video/sky_v3_30s_9x16.plan.json": "287b52706bedf75e", "first_video/sleep_v3_30s_9x16.plan.json": "175aa070201d7ff2", "first_video/vaccines_v3_30s_9x16.plan.json": "f7c67564fcaeda3b",
     "plans/cartoon_sea_lighthouse_9x16.json": "294105f274eb99bb", "plans/fr_sea_salt_plan.json": "094571581790c27f", "plans/pl_rainbow_wb_plan.json": "5a6add3b97fc291e",
-    "plans/pt_moon_phases_plan.json": "52c97f896acb3948", "plans/self_evolving_boards_beats.json": "91ec6f8d73bbc87c", "v3/live_en_3min_plan.json": "1654ddd2a7fce019",
+    "plans/pt_moon_phases_plan.json": "52c97f896acb3948", "plans/self_evolving_boards_beats.json": "91ec6f8d73bbc87c", "v3/live_en_3min_plan.json": "b4a6899f22b84c87",   # was 1654ddd2a7fce019: R376 (commit 37a86a98) writes `card_style` into the timeline of a video that has an `icons` scene (this one has two) and into that chunk's hash; nothing else differs (compared key by key, 3 Dec 2026)
     "v3/live_wp7_en_lighthouse_3min.plan.json": "9169920f11ef5e2d", "v3/live_wp7_es_vacunas_916_whiteboard.plan.json": "b9e6bfef077c3ecc", "whiteboard_boards/langfix_fi.json": "3b3dc69217ebec79",
     "whiteboard_boards/langfix_fr.json": "80ce8dc3d19875da", "whiteboard_boards/langfix_nl.json": "06c85fedbe1f5939", "whiteboard_boards/langfix_pl.json": "7b61c05e78e3b952",
     "whiteboard_boards/langfix_pt.json": "b292c575da7bb2ce", "whiteboard_plans/es_vacuna_916_r2.json": "6f1f01cda29d2f8f", "whiteboard_plans/fr_sea_salt_r2.json": "d221a4a9dbd4b46f",

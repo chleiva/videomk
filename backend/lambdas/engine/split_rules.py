@@ -27,7 +27,7 @@ def aspect_rule(asked: Any, layout: Any, orientation: Any, shapes: Sequence[str]
 
 def quote(duration_s: float, base_credits: int, boards_made: int = -1) -> Dict[str, Any]:
     """The credits of a split-layout video, by the supplement rule of engine/edit_director/pricing.py (the sketchboard side is "extra scenes"): the base stays one credit per started minute of the
-    recording; the supplement is sized from the length alone (board cutaway renderer ready): 87 s -> 2 + 2 = 4, 1 min -> 1 + 2 = 3, 3 min -> 3 + 4 = 7, 5 min -> 5 + 6 = 11. Refunded in full when no board is
+    recording; the supplement is sized from the length alone (board cutaway renderer ready): 87 s -> 2 + 2 = 4, 1 min -> 1 + 1 = 2, 3 min -> 3 + 3 = 6, 5 min -> 5 + 4 = 9 (at a net credit value of USD 0.354, 1 Dec 2026). Refunded in full when no board is
     made (`boards_made == 0`); nothing is added (and nothing charged) when the layout cannot be made (`boards_made == 0` at quote time is never known: that is the refund). -> {charge, base, supplement,
     refund_if_no_board, lines}; `lines` are keys of common/i18n (edit.split_*), the wording the app shows."""
     import importlib

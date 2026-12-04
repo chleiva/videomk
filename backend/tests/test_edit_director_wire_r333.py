@@ -77,7 +77,7 @@ def test_the_director_block_travels_with_the_route_state_and_is_cleaned():
 
 
 # ------------------------------------------------------------------------------------------------ the quote and the charge rule
-@pytest.mark.parametrize("seconds,credits", [(30, 1), (60, 2), (87, 2), (120, 3), (180, 4), (300, 6), (480, 7)])
+@pytest.mark.parametrize("seconds,credits", [(30, 1), (60, 1), (87, 2), (120, 2), (180, 3), (300, 4), (480, 5)])   # was 1, 2, 2, 3, 4, 6, 7 at a net credit value of USD 0.236; the owner's plan prices of 1 Dec 2026 (78b3ef9d) made it 0.354 (edit_director/pricing.py: 2x P90 cost / net value, rounded up once)
 def test_the_supplement_follows_the_owners_table(seconds, credits):
     assert edp.supplement_credits(seconds, wire.quote_renderers(block())) == credits
 

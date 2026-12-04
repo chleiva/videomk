@@ -7,10 +7,12 @@ rendering stack that recorded them (`env` in the fixture: Pillow + numpy major.m
 
 To re-record on purpose (only when calm is allowed to change, with the owner's say): `python tests/test_calm_golden_r341.py --write`.
 """
+import contextlib
 import hashlib
 import json
 import os
 import sys
+import tempfile
 
 import numpy as np
 import pytest
@@ -120,10 +122,35 @@ def frame_hash(case) -> dict:
     return {("%s@%.2f" % (cid, t)): hashlib.sha256(r.frame_at(t).tobytes()).hexdigest() for t in ts}
 
 
+@contextlib.contextmanager
+def _no_drawing_library():
+    """The board cases were recorded with NO drawing library (no WHITEBOARD_DIR: `sun` and `plant_sprout` are written as their names). About twenty test modules set `os.environ["WHITEBOARD_DIR"]`
+    to tests/fixtures/whiteboard when they are IMPORTED (tests/test_calm_golden_sketchboard_r434.py among the calm pins), i.e. at collection, before any test runs: collected together with one of them the
+    board was drawn with the fixture drawings and the five board hashes differed. The pin now sets the state it was recorded in, itself: an empty library folder (so neither that variable, nor the
+    machine's /tmp/whiteboard cache, nor a bucket is asked) and no drawing kept in memory by an earlier test; both are put back afterwards."""
+    from engine.renderer import release_caches
+    from engine.whiteboard import library
+    had, kept = os.environ.get("WHITEBOARD_DIR"), dict(library._pkgs)
+    with tempfile.TemporaryDirectory() as empty:
+        os.environ["WHITEBOARD_DIR"] = empty
+        library._pkgs.clear()
+        try:
+            yield
+        finally:
+            if had is None:
+                os.environ.pop("WHITEBOARD_DIR", None)
+            else:
+                os.environ["WHITEBOARD_DIR"] = had
+            library._pkgs.clear()
+            library._pkgs.update(kept)
+            release_caches()   # nothing drawn without the library stays cached for the tests that follow
+
+
 def all_hashes() -> dict:
     out = {}
-    for c in cases():
-        out.update(frame_hash(c))
+    with _no_drawing_library():
+        for c in cases():
+            out.update(frame_hash(c))
     return out
 
 

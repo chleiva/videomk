@@ -334,6 +334,7 @@ def test_photos_per_video_follow_the_plan(launcher, plans_on):
     give_plan(USER, "pro")
     r = launch(launcher, target_minutes=3, media=ids[:201])
     assert body_of(r)["requires_plan"] == "max" and body_of(r)["message"].startswith("You can use up to 200 photos in one video. Choose 200 or fewer (you picked 201). Max lets you use up to 500.")
+    _upload(plans_on, USER, 201)   # the phone uploads them again: since R255 (fa568624) a started video takes its own copy and the shared original is dropped (sf_launcher.drop_originals), so the 30 used above are gone
     assert launch(launcher, target_minutes=3, media=ids[:200])["statusCode"] == 202
 
 
@@ -366,6 +367,7 @@ def test_an_unlimited_account_is_held_only_by_the_technical_maximum(launcher, pl
     ids = _upload(plans_on, OTHER, 501)
     ok = launch(launcher, user=OTHER, target_minutes=12, media=ids[:84], platform=None)       # the owner's 84 photos
     assert ok["statusCode"] == 202, ok["body"]
+    _upload(plans_on, OTHER, 501)   # uploaded again: since R255 (fa568624) the originals of a started video are dropped (sf_launcher.drop_originals), so the 84 used above are gone
     assert launch(launcher, user=OTHER, target_minutes=12, media=ids[:500], platform=None)["statusCode"] == 202
     r = launch(launcher, user=OTHER, target_minutes=12, media=ids[:501], platform=None)      # more than the engine handles: the same plain answer for everybody
     assert r["statusCode"] == 400 and body_of(r)["message"] == "A video can use up to 500 photos and videos together. Choose 500 or fewer (you picked 501)."

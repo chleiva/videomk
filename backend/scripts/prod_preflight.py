@@ -70,7 +70,7 @@ class Preflight:
         cf = self.client("cloudformation")
         s = cf.describe_stacks(StackName="CDKToolkit")["Stacks"][0]
         q = next((p["ParameterValue"] for p in s.get("Parameters", []) if p["ParameterKey"] == "Qualifier"), "?")
-        self.add("bootstrap", "CDKToolkit stack complete", s["StackStatus"].endswith("_COMPLETE"), f"qualifier {q} (the default 'hnb659fds' is what every videomk stack uses; no new one is needed)")
+        self.add("bootstrap", "CDKToolkit stack complete", s["StackStatus"].endswith("_COMPLETE"), f"qualifier {q} (the default 'hnb659fds' is what every VideoMK stack uses; no new one is needed)")
 
     def quotas(self) -> None:
         sq = self.client("service-quotas")

@@ -82,7 +82,10 @@ def test_the_request_check_names_the_two_fields_without_adding_a_rule():
     shape = intake._EDIT_SHAPE.replace("{{", "{").replace("}}", "}")
     assert '"layout": "split_left|split_right|split|full"|null' in shape and '"orientation": "landscape|portrait|square"|null' in shape and '"motion": true|false|null' in shape
     assert all(f'"{k}"' in intake._EDIT_READ for k in ("layout", "orientation", "motion"))
-    for phrase in ("a sketch next to me explaining everything", "horizontal", "my video on one side"):   # the owner's own wording is in the reading (the live check on natural phrasings: scripts/split_wish_eval_r337.py)
+    # The owner's own wording is in the reading (the live check on natural phrasings: scripts/split_wish_eval_r337.py). R360 (commit 2b7608ed) took the quoted example "a sketch next to me explaining
+    # everything" out to make room for "look" and "cutout" under the size guard of the reading (2250 characters, tests/test_recording_create_r314.py; with the example back it is 2285). What that example
+    # said is still in the sentence itself, word for word below; it is no longer a quoted example.
+    for phrase in ("on one side with a sketch or whiteboard beside it that explains what is said", "horizontal", "my video on one side"):
         assert phrase in intake._EDIT_READ
     for word in ("must", "never", "always", "credits", "12 minutes", "note"):
         assert word not in intake._EDIT_READ
@@ -450,7 +453,9 @@ def test_the_headline_is_the_persons_own_hook_with_no_model_and_no_trailing_dots
 
 
 # ================================================================================================ 7. credits (numbers and words)
-@pytest.mark.parametrize("seconds,base,total", [(87.0, 2, 4), (60.0, 1, 3), (180.0, 3, 7), (300.0, 5, 11)])
+# The supplements were 2, 2, 4, 6 while a credit was worth USD 0.236 net; the owner's pricing decision of 1 Dec 2026 (commit 78b3ef9d: Pro 20 / Max 100, 200 credits) made the worst net value of a
+# credit 0.354 (edit_director/pricing.NET_USD_PER_CREDIT), so the same real cost at the same 2x margin is fewer credits: 87 s 0.21 USD -> 2, 60 s 0.15 -> 1, 180 s 0.39 -> 3, 300 s 0.63 -> 4.
+@pytest.mark.parametrize("seconds,base,total", [(87.0, 2, 4), (60.0, 1, 2), (180.0, 3, 6), (300.0, 5, 9)])
 def test_credits_are_the_base_plus_the_supplement_of_the_director_rule(seconds, base, total):
     q = rs.quote(seconds, base)
     assert q["base"] == base and q["charge"] == total and q["supplement"] == total - base and q["refund_if_no_board"] == q["supplement"] and q["lines"] == ["edit.price_split_added"]

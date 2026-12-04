@@ -131,7 +131,12 @@ def test_square_videos_take_landscape_scenes_and_4_5_takes_tall_ones_and_turbine
         assert seen[-1] == (shape, 6) and [g["id"] for g in got] == ["a", "b", "c"]
     idx = json.load(open(os.path.join(ROOT, "lambdas", "common", "vector_catalog_index.json")))["items"]
     held = sorted(i["id"] for i in idx if "rotate" in i.get("motion", []))
-    assert held == ["offshore_wind_farm", "solar_wind_farm", "tall_wind_turbines_vertical"] and len([i for i in idx if not i.get("knob")]) - len(held) == 154   # (R437: the 20 presenter backdrops carry `knob` and are counted by tests/test_presenter_backdrops_r437.py)
+    # R437 (bbdf87c7, 3 Dec 2026) added the 20 presenter backdrops to the index as HIDDEN items (they carry `knob`; vector_catalog.load_index lists them only while that knob is on):
+    # 177 in the file, 20 hidden, 3 turbines held back, and the same 154 scenes a search can return as before
+    hidden = [i for i in idx if i.get("knob")]
+    assert held == ["offshore_wind_farm", "solar_wind_farm", "tall_wind_turbines_vertical"] and len(idx) == 177
+    assert len(hidden) == 20 and {i["knob"] for i in hidden} == {"presenter_backdrops_on"} and not [i for i in hidden if "rotate" in i.get("motion", [])]
+    assert len(idx) - len(hidden) - len(held) == 154 and len(vc.load_index()["items"]) == 157
 
 
 # ---------------------------------------------------------------- capabilities
@@ -211,11 +216,13 @@ def test_the_stack_switches_the_cartoon_scenes_on_only_where_asked_and_only_with
         for k, v in t["Resources"].items():
             if v["Type"] == "AWS::IAM::Policy":
                 for st in v["Properties"]["PolicyDocument"]["Statement"]:
-                    if "/v/*" in json.dumps(st.get("Resource")):
+                    # the CATALOG bucket's v/* only: the media bucket has its own v/ prefix (the person's videos, R185/R186: de02d470, 169fb501), whose rights test_media_videos*_cdk.py pin
+                    if "/v/*" in json.dumps(st.get("Resource")) and "ImageCatalogCatalogBucket" in json.dumps(st.get("Resource")):
                         assert st["Effect"] == "Allow" and st["Action"] == "s3:GetObject"       # read one prefix: no listing, no write
                         out[k] = st
         return out
-    assert grants(off) == {} and sorted(k[:10] for k in grants(on)) == ["V2RenderCh", "V2SelfTest"]
+    # the functions that draw: both render functions (the HD one since 782a6bb5, cost levers of 28 Nov 2026) and the self test, nobody else
+    assert grants(off) == {} and sorted(k.split("ServiceRole")[0] for k in grants(on)) == ["V2RenderChunkFn", "V2RenderChunkHdFn", "V2SelfTestFn"]
     with pytest.raises(ValueError, match="imageCatalog"):
         synth(2, {"vectorScenes": True})                                                       # no catalog bucket, no cartoon scenes
 
@@ -254,7 +261,8 @@ def test_the_stack_switches_the_whiteboard_look_on_with_a_variable_and_one_read_
                 if "/w/*" in json.dumps(st.get("Resource")):
                     assert st["Effect"] == "Allow" and st["Action"] == "s3:GetObject"           # read one prefix: no listing, no write
                     got[k] = st
-    assert sorted(k[:10] for k in got) == ["V2RenderCh", "V2SelfTest"] and "/w/*" not in json.dumps(off)
+    # both render functions (the HD one since 782a6bb5, cost levers of 28 Nov 2026: 1080p chunks draw the same boards) and the self test, nobody else
+    assert sorted(k.split("ServiceRole")[0] for k in got) == ["V2RenderChunkFn", "V2RenderChunkHdFn", "V2SelfTestFn"] and "/w/*" not in json.dumps(off)
     kinds = lambda t: sorted(v["Type"] for v in t["Resources"].values())      # noqa: E731
     assert kinds(on) == kinds(off)                                                             # the stack is near the 500-resource limit: nothing new, only a variable and a statement
     with pytest.raises(ValueError, match="imageCatalog"):
@@ -335,7 +343,8 @@ def _direct(monkeypatch, prompt, answer='{"style": "bokeh", "palette": "midnight
     replay = v3_replay.install(monkeypatch)
     title = {"type": "title", "props": {"title": "x"}}
     replay.plan = {"legit": True, "title": "How tides work", "description": "d", "mood": "calm", "theme": "midnight", "voices": {"narrator": {}},
-                   "beats": [{"narration": " ".join(["w"] * 30), "scene": (scenes or [title] * 4)[i]} for i in range(4)]}
+                   # each beat says its own words: since R220 (5d06faae, engine/dup_beats.py) a beat that repeats the one before it is dropped
+                   "beats": [{"narration": " ".join([f"w{i}"] * 30), "scene": (scenes or [title] * 4)[i]} for i in range(4)]}
 
     def chat(system, messages, **kw):
         if "moving background" in system:

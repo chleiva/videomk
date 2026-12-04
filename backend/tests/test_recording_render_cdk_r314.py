@@ -123,10 +123,18 @@ def test_every_function_that_reads_the_ready_formats_has_them(template_with_vide
                 text = open(os.path.join(folder, f), encoding="utf-8").read()
                 if re.search(r"format_options\.(ready_aspects|beta_aspects|ready_resolutions|ready_languages|capabilities)\(", text):
                     readers.add(os.path.relpath(os.path.join(folder, f), lam))
-    owner = {"sf_launcher.py": LAUNCHER, "capabilities_api.py": "capabilities_api", os.path.join("engine", "handlers", "plan_handler.py"): "v2_plan"}
+    # Two readers were added on purpose after this test was written, each with EVERY function that runs it (the stack already gives all of them the settings: backend_stack.py, RequestOptions and
+    # "R346: the request check prices the request in-process"):
+    #   quote_api.py (R346, commit 1dca4b59: the split rule asks the ready shapes) runs in the launcher (POST .../videos/quote and Create) and in the request check (video_brief prices in-process);
+    #   common/templates.py (R393, commit 15538cf5: a template whose shape is not ready on the stage is hidden) runs in capabilities, the launcher and the request check.
+    brief = "video_brief"
+    owner = {"sf_launcher.py": (LAUNCHER,), "capabilities_api.py": ("capabilities_api",), os.path.join("engine", "handlers", "plan_handler.py"): ("v2_plan",),
+             "quote_api.py": (LAUNCHER, brief), os.path.join("common", "templates.py"): ("capabilities_api", LAUNCHER, brief)}
     assert readers == set(owner), f"a new reader of the ready formats: give its function the settings (request_options.py `also`) and name it here: {sorted(readers - set(owner))}"
-    for name in owner.values():
+    for name in sorted({n for names in owner.values() for n in names}):
         assert all(k in _env(template_with_video_upload, name) for k in FORMAT_SETTINGS), name
+    for k in FORMAT_SETTINGS:   # and the same values as the launcher's (one source), not just the names
+        assert _env(template_with_video_upload, brief)[k] == _env(template_with_video_upload, LAUNCHER)[k], k
 
 
 def test_the_render_functions_have_the_room_the_copy_of_a_small_original_counts_on(template):

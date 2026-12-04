@@ -389,7 +389,7 @@ def test_the_default_applies_only_with_attached_media_and_never_over_an_explicit
     monkeypatch.setenv("OWN_MEDIA_ONLY_DEFAULT", "1")
     monkeypatch.setenv("VIDUP_BUCKET", "vidup-test")
 
-    def bring(user, vid, options, loc):
+    def bring(user, vid, options, loc, prompt=""):   # the launcher passes the prompt since R380 (commit acd5ccbb, per-video speech hints from the typed prompt)
         options["video_assets"] = [{"id": "V1", "key": "k", "w": 1080, "h": 1920, "duration": 3.0}]
         return None, {}
     assert _post(launcher)["statusCode"] == 202
