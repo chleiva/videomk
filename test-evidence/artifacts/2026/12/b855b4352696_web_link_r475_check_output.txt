@@ -1,0 +1,88 @@
+PASS 390x844_light before: without the capability a pasted link is left alone (no chip, the paste is not taken over) 
+PASS 390x844_light before: no page errors 
+PASS 390x844_light paste: taken over, the box keeps the person's own words (the address is not typed into it) 
+PASS 390x844_light reading: the chip says so, with the site 
+PASS 390x844_light ready: "Use this page", the title, the site and the words Use this page City approves plan to plant 40,000 street trees by 2030 The Harbour Courier · 307 words
+PASS 390x844_light ready: no dialog opened, no question asked 
+PASS 390x844_light ready: the remove button is 44 pt and has a name (44,44,Remove the page) 
+PASS 390x844_light ready: no horizontal scroll 
+PASS 390x844_light ready: all chip text 14 px or more 
+PASS 390x844_light ready: chip text contrast 4.5:1 or more 
+PASS 390x844_light ready: the chip sits inside the composer card 
+PASS 390x844_light request: the quote carries web_address and the same document id {"target_minutes":4,"resolution":"1080p","prompt":"A one-minute video for the neighbourhood newsletter.","documents":[{"id":"0123456789abcdef","role":"reference
+PASS 390x844_light request: the page itself was never requested by the browser 
+PASS 390x844_light remove: the chip is gone, the words stay, focus is back in the box focus ring true
+PASS 390x844_light after: no page errors 
+PASS 390x844_light blocked: plain reason, "Nothing was charged", no retry, no dialog This page is behind a subscription or blocks automated readers, so we could not read it. Paste the text you want to use instead. harbourcour
+PASS 390x844_light blocked: announced to a screen reader 
+PASS 390x844_light blocked: text contrast 4.5:1 or more 
+PASS 390x844_light blocked: no horizontal scroll 
+PASS 390x844_light blocked: no page errors 
+PASS 1440x900_light before: without the capability a pasted link is left alone (no chip, the paste is not taken over) 
+PASS 1440x900_light before: no page errors 
+PASS 1440x900_light paste: taken over, the box keeps the person's own words (the address is not typed into it) 
+PASS 1440x900_light reading: the chip says so, with the site 
+PASS 1440x900_light ready: "Use this page", the title, the site and the words Use this page City approves plan to plant 40,000 street trees by 2030 The Harbour Courier · 307 words
+PASS 1440x900_light ready: no dialog opened, no question asked 
+PASS 1440x900_light ready: the remove button is 44 pt and has a name (44,44,Remove the page) 
+PASS 1440x900_light ready: no horizontal scroll 
+PASS 1440x900_light ready: all chip text 14 px or more 
+PASS 1440x900_light ready: chip text contrast 4.5:1 or more 
+PASS 1440x900_light ready: the chip sits inside the composer card 
+PASS 1440x900_light request: the quote carries web_address and the same document id {"target_minutes":4,"resolution":"1080p","prompt":"A one-minute video for the neighbourhood newsletter.","documents":[{"id":"0123456789abcdef","role":"reference
+PASS 1440x900_light request: the page itself was never requested by the browser 
+PASS 1440x900_light remove: the chip is gone, the words stay, focus is back in the box focus ring true
+PASS 1440x900_light after: no page errors 
+PASS 1440x900_light blocked: plain reason, "Nothing was charged", no retry, no dialog This page is behind a subscription or blocks automated readers, so we could not read it. Paste the text you want to use instead. harbourcour
+PASS 1440x900_light blocked: announced to a screen reader 
+PASS 1440x900_light blocked: text contrast 4.5:1 or more 
+PASS 1440x900_light blocked: no horizontal scroll 
+PASS 1440x900_light blocked: no page errors 
+PASS 390x844_dark before: without the capability a pasted link is left alone (no chip, the paste is not taken over) 
+PASS 390x844_dark before: no page errors 
+PASS 390x844_dark paste: taken over, the box keeps the person's own words (the address is not typed into it) 
+PASS 390x844_dark reading: the chip says so, with the site 
+PASS 390x844_dark ready: "Use this page", the title, the site and the words Use this page City approves plan to plant 40,000 street trees by 2030 The Harbour Courier · 307 words
+PASS 390x844_dark ready: no dialog opened, no question asked 
+PASS 390x844_dark ready: the remove button is 44 pt and has a name (44,44,Remove the page) 
+PASS 390x844_dark ready: no horizontal scroll 
+PASS 390x844_dark ready: all chip text 14 px or more 
+PASS 390x844_dark ready: chip text contrast 4.5:1 or more 
+PASS 390x844_dark ready: the chip sits inside the composer card 
+PASS 390x844_dark request: the quote carries web_address and the same document id {"target_minutes":4,"resolution":"1080p","prompt":"A one-minute video for the neighbourhood newsletter.","documents":[{"id":"0123456789abcdef","role":"reference
+PASS 390x844_dark request: the page itself was never requested by the browser 
+PASS 390x844_dark remove: the chip is gone, the words stay, focus is back in the box focus ring true
+PASS 390x844_dark after: no page errors 
+PASS 390x844_dark blocked: plain reason, "Nothing was charged", no retry, no dialog This page is behind a subscription or blocks automated readers, so we could not read it. Paste the text you want to use instead. harbourcour
+PASS 390x844_dark blocked: announced to a screen reader 
+PASS 390x844_dark blocked: text contrast 4.5:1 or more 
+PASS 390x844_dark blocked: no horizontal scroll 
+PASS 390x844_dark blocked: no page errors 
+PASS 1440x900_dark before: without the capability a pasted link is left alone (no chip, the paste is not taken over) 
+PASS 1440x900_dark before: no page errors 
+PASS 1440x900_dark paste: taken over, the box keeps the person's own words (the address is not typed into it) 
+PASS 1440x900_dark reading: the chip says so, with the site 
+PASS 1440x900_dark ready: "Use this page", the title, the site and the words Use this page City approves plan to plant 40,000 street trees by 2030 The Harbour Courier · 307 words
+PASS 1440x900_dark ready: no dialog opened, no question asked 
+PASS 1440x900_dark ready: the remove button is 44 pt and has a name (44,44,Remove the page) 
+PASS 1440x900_dark ready: no horizontal scroll 
+PASS 1440x900_dark ready: all chip text 14 px or more 
+PASS 1440x900_dark ready: chip text contrast 4.5:1 or more 
+PASS 1440x900_dark ready: the chip sits inside the composer card 
+PASS 1440x900_dark request: the quote carries web_address and the same document id {"target_minutes":4,"resolution":"1080p","prompt":"A one-minute video for the neighbourhood newsletter.","documents":[{"id":"0123456789abcdef","role":"reference
+PASS 1440x900_dark request: the page itself was never requested by the browser 
+PASS 1440x900_dark remove: the chip is gone, the words stay, focus is back in the box focus ring true
+PASS 1440x900_dark after: no page errors 
+PASS 1440x900_dark blocked: plain reason, "Nothing was charged", no retry, no dialog This page is behind a subscription or blocks automated readers, so we could not read it. Paste the text you want to use instead. harbourcour
+PASS 1440x900_dark blocked: announced to a screen reader 
+PASS 1440x900_dark blocked: text contrast 4.5:1 or more 
+PASS 1440x900_dark blocked: no horizontal scroll 
+PASS 1440x900_dark blocked: no page errors 
+PASS slow site: the reason and a Try again button of 44 pt 
+PASS long page: the cost of its pages is said; a long title is cut to two lines 2 lines
+PASS Spanish ready: the chip speaks Spanish Usar esta página City approves plan to plant 40,000 street trees by 2030 The Harbour Courier · 307 palabras
+PASS Spanish ready: no horizontal scroll 
+PASS Spanish blocked: the chip speaks Spanish Esta página está detrás de una suscripción o bloquea a los lectores automáticos, así que no pudimos leerla. Pega el text
+PASS Spanish blocked: no horizontal scroll 
+
+86 passed, 0 failed
