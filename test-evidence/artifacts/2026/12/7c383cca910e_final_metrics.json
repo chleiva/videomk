@@ -1,0 +1,25 @@
+{
+ "old": {
+  "pale_kept": 0.00634,
+  "island_share": 0.00065,
+  "hole_share": 0.00021,
+  "edge_roughness": 1.113,
+  "edge_on_picture": 31.72,
+  "still_flicker": 1.22,
+  "person_share": 0.2823,
+  "model_ms": 2.32,
+  "total_ms_per_frame": 28.35
+ },
+ "v2": {
+  "pale_kept": 0.00635,
+  "island_share": 0.00536,
+  "hole_share": 7e-05,
+  "edge_roughness": 1.082,
+  "edge_on_picture": 40.42,
+  "still_flicker": 0.649,
+  "person_share": 0.2704,
+  "model_ms": 61.15,
+  "total_ms_per_frame": 121.0,
+  "rescue": 0.0
+ }
+}
