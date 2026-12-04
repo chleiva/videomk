@@ -47,7 +47,7 @@ PLAN = "max"                       # the TOP plan, so the sign-in "gives full ac
 BALANCE = 100                      # credits (owner, 1 Dec 2026: a Google test user may do whatever it wants) (ledger units / credit_scale): `ensure` and `topup` SET the balance to this
 PLAN_DAYS = 90                     # the plan record ends after this many days; `ensure` renews it when fewer than RENEW_MARGIN_DAYS are left
 RENEW_MARGIN_DAYS = 14
-EMAILS = {"google": "review-google@videomk.com", "apple": "review-apple@videomk.com"}
+EMAILS = {"google": "review-google@videomk.com", "apple": "review-apple@videomk.com", "owner": "review-owner@videomk.com"}
 PASSWORD_FILE = "/Users/chleiva/.videomk-review-accounts"   # outside the repo; JSON; mode 600
 SAMPLE_PROMPTS = ["A short video about how rainbows form", "How a forest breathes"]
 SAMPLE_MINUTES = 0.5               # 30 seconds
@@ -58,7 +58,7 @@ SAMPLE_MAX_WAIT_S = 1500
 WORST_USD_PER_CREDIT = 0.30        # the dearest credit measured: a 1-minute video at 1080p, cost 0.160 mean, 0.243 p90, 0.298 max (docs/CREDITS_VS_COST_AUDIT_2026-11-30.md row 1); a longer video costs less per credit
 PASSWORD_LENGTH = 22
 REDIRECT_URI = "com.videomk.app://auth/callback"   # the Android and iPhone apps' redirect (the Cognito MobileClient's callback URL)
-STORES = ("google", "apple")
+STORES = ("google", "apple", "owner")
 KNOWN_ADMIN_FLAGS = ("unlimited", "watermark_custom")   # keys of the account-flags table that raise an account above a normal customer (`ensure` removes these two)
 
 
