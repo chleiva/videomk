@@ -211,3 +211,11 @@ Turn **Managed publishing ON before sending for review** (Publishing overview). 
 4. Owner declarations in Play Console (sections 2 to 6), reviewer password pasted, foreground-service demo video recorded on a phone.
 5. Google and Apple console entries for `login.videomk.com` (Google button works only after this).
 6. Confirm the SNS subscription on `videomk-admin-prod-Alerts` (still pending) and the clip switches (`clips/config` absent: AI image clips and object cut-outs are off on prod).
+
+## 11. Update 5 Dec 2026: build 484804, purchases ON, two reviewer accounts
+
+- Production track holds a DRAFT release with versionCode **484804** (the exact bundle tested on internal testing; prod backend, Google purchases ON on prod). Release notes and "Send for review" are still the owner's clicks.
+- Prod purchases: pay stack `videomk-prod-pay` deployed, secret `videomk/prod/pay/google`, `purchases_google_on` true, products `videomk_pro` and `videomk_max` (monthly, yearly) active. Max yearly is unavailable in the 79 regions whose local price cap forced a lower price.
+- Two reviewer accounts in `~/.videomk-review-accounts` (prod): `google` = review-google@videomk.com (Max, 30 credits: full access, nothing locked) and `googlefree` = review-google-free@videomk.com (Free: shows the upgrade message and the plans with Play prices). Give Google BOTH in App access: the first proves "full access to all features", the second lets them reach the paywall.
+- Suggested extra App access text for the Free account: "Second account, Free plan: sign in the same way. In Create, add more than 30 photos or pick 4K: an Upgrade message opens the plans with Google Play prices (Credits > Plans also works). Purchases use Google Play Billing."
+- Data safety: add "Purchase history" (purchases are verified with Google Play; the app sends only the purchase token).
