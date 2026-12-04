@@ -93,7 +93,7 @@ def defects(props_list: List[Dict[str, Any]], aspect: str = "16:9", captions: bo
 
     ctx = SceneCtx(frame=Frame.parse(aspect, "1080p"), captions=captions)
     props = dict(whiteboard_policy.linked_props([{k: v for k, v in p.items() if k != "cues"} for p in props_list], [len(props_list)])[-1])
-    _, _, _, rep = wbe.build(props, 10.0, ctx, 480, 270, load=_stub_loader(), layout_only=True)
+    _, _, _, rep = wbe.build(props, 10.0, ctx, 480, 270, load=_stub_loader(), layout_only=True, settle=False)
     return {"overlaps": [list(x) for x in rep["overlaps"]], "off_board": _off_board(rep), "collisions": [list(x) for x in rep["collisions"]], "coverage": rep["coverage"],
             "text_sizes": rep["text_sizes"], "lost": len(rep["arrows"]["stub"]) + len(rep["arrows"]["dropped"]) + len(rep["marks"]["dropped"])}
 
@@ -161,7 +161,7 @@ def score_plan(plan: Dict[str, Any], aspect: str = "16:9") -> List[Dict[str, Any
                 props.pop("prev", None)
                 props.pop("wall", None)
                 dur = durs[k - 1]
-                _, _, geo, rep = wbe.build(props, dur, ctx, 480, 270, load=load, layout_only=True)
+                _, _, geo, rep = wbe.build(props, dur, ctx, 480, 270, load=load, layout_only=True, settle=False)
                 total += dur
                 busy += rep["pen_busy_share"] * dur
                 for gap, at in ((rep["longest_idle_s"], None), (rep["idle_before_s"] - (0.0 if n else 0.6), 0.0), (rep["idle_after_s"] - 0.6, dur)):

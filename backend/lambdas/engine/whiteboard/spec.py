@@ -23,6 +23,7 @@ from . import board as bd
 from . import chart_text as ct
 from . import core
 from . import hand as wr
+from . import occupancy as occ
 from . import looks
 from . import primitives as pr
 
@@ -72,6 +73,7 @@ TOUCH = 11.0                  # what the report calls a collision: the stroke of
 STROKE_TOUCH = 19.0           # ... or two strokes run into each other
 AUTO_MARK = re.compile(r"^(?:\d+:)?(?:em\d+_|\+r)")      # the ids of the marks the engine adds for pacing (whiteboard_policy.keep_busy: em<n>_<thing>; fill_rests: +r...)
 TEXT_GAP = 64.0              # the clear space between the real ink of two different texts: under this ("sel" over "soleil", 8 px apart on screen) they read as one word. 64 units are 4 % of the frame's shorter side, about twice the space between two words of the handwriting
+SETTLE = True                 # R542: the occupancy settle (tests switch it off to measure a plan as the old compiler laid it out)
 STUB = (170.0, 90.0)          # an arrow with no clean way through is shortened to a stub of this length at most, at least
 
 
@@ -205,7 +207,7 @@ FIRST_REST_S = 2.0   # the longest the pen may rest after a title drawn at once 
 def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur: float, size_units: Tuple[float, float], scale: float, load: Callable[[str], Dict[str, Any]], *,
                   hand: str = "neat", tool: str = "marker", chalk: bool = False, look: str = "paper", camera: str = "auto", pad: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
                   frame_aspect: Optional[float] = None, tail: float = 0.0, done: Sequence[str] = (), hidden: Sequence[str] = (), t_min: float = 0.3,
-                  layout_only: bool = False, tidy: bool = True, first_at: Optional[float] = None, fit: str = "content") -> Tuple[Optional[bd.Board], bd.Camera, Dict[str, Any]]:
+                  layout_only: bool = False, tidy: bool = True, first_at: Optional[float] = None, fit: str = "content", settle: bool = True) -> Tuple[Optional[bd.Board], bd.Camera, Dict[str, Any]]:
     """-> (board, camera, report). Deterministic: the same items, anchor times, size and scale give the same board on any machine.
     `anchors`: item id -> scene-local time its narration word starts (items without one are drawn right after the previous item). `size_units`: the board's
     width and height in board units (the content box). `scale`: raster pixels per unit. `pad`: paper around the content (left, top, right, bottom, units). `tail`: seconds at the end of the
@@ -256,6 +258,9 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
             lines = it["write"].count("\n") + 1 + (1 if len(it["write"]) * 0.4 * size > L.cw * 0.95 else 0)
             room = label_room.setdefault(it["near"], {})
             room[it.get("side", "below")] = room.get(it.get("side", "below"), 0.0) + size * 1.2 * lines + 0.3 * size
+
+    ov: Dict[str, Dict[str, Any]] = {}                           # R542: what the occupancy settle did to a thing: scale, wrap, dx, dy, drop (docs/SKETCH_OVERLAP_ROOT_CAUSE.md)
+    taken0 = dict(taken)
 
     def grown(cells, fits, tall_first: bool = False) -> Tuple[int, int, int, int]:
         """A written block that does not fit its zone takes the free zones beside it (then below, then above) until it does (a chart: below and above first)."""
@@ -356,7 +361,7 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
                 near_other = min((_box_dist(pts, bx) for g_ in solids() if g_ is not t and g_["kind"] == "write" for bx in _inks(g_)), default=1e9)
                 if near_other < near_own + ATTACH:
                     continue                                         # it would sit nearer to somebody else's WRITING than to its own (a drawing beside its label is not that: the label's underline may be as near to the picture): it must stay attached to its target
-            if _free(pts, [(bx, MARK_OWN) for bx in mine] + theirs, L, [-v for v in MARK_OUT]) and all(_apart(pts, d_) >= MARK_APART for d_ in drawn):
+            if _free(pts, [(bx, MARK_OWN) for bx in mine] + theirs, L, (EDGE, EDGE, EDGE) if kind_ in ("tick", "cross") else [-v for v in MARK_OUT]) and all(_apart(pts, d_) >= MARK_APART for d_ in drawn):
                 return kind_, st
         return None
 
@@ -428,6 +433,14 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
                     w, h = pkg["w"] * k, pkg["h"] * k
                     dx, dy = it.get("shift", [0, 0])
                     x, y = x0 + (slot_w - w) / 2 + dx * slot_w, y0 + above + (avail - h) / 2 + dy * (y1 - y0)
+                o_ = ov.get(it["id"])
+                if o_:
+                    f_ = o_.get("scale", 1.0)
+                    if f_ != 1.0:
+                        cx_, cy_ = x + w / 2, y + h / 2
+                        k, w, h = k * f_, w * f_, h * f_
+                        x, y = cx_ - w / 2, cy_ - h / 2
+                    x, y = x + o_.get("dx", 0.0), y + o_.get("dy", 0.0)
                 g.update(kind="draw", pkg=pkg, k=k, box=(x, y, x + w, y + h), cells=cells)
         if "chart" in it:
             # a chart needs height for its bars under the numbers: it takes a free zone below or above its own
@@ -438,14 +451,24 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
             wmax = (0.34 if it.get("chart") != "line" else 0.6) * (y1 - y0) * max(2, len(it["values"])) + 60.0      # bars are taller than wide: a chart is never stretched across the board
             if x1 - x0 > wmax:
                 x0, x1 = (x0 + x1 - wmax) / 2, (x0 + x1 + wmax) / 2
+            o_ = ov.get(it["id"])
+            if o_:
+                f_ = o_.get("scale", 1.0)
+                if f_ != 1.0:
+                    cx_, cy_ = (x0 + x1) / 2, (y0 + y1) / 2
+                    x0, x1, y0, y1 = cx_ - (x1 - x0) * f_ / 2, cx_ + (x1 - x0) * f_ / 2, cy_ - (y1 - y0) * f_ / 2, cy_ + (y1 - y0) * f_ / 2
+                dx_, dy_ = o_.get("dx", 0.0), o_.get("dy", 0.0)
+                x0, x1, y0, y1 = x0 + dx_, x1 + dx_, y0 + dy_, y1 + dy_
             g.update(kind="chart", cells=cells, **_chart(it, (x0, y0, x1, y1), hand_default, _seed(it["id"])))
         elif "write" in it:
             hand, tool = it.get("hand", hand_default), it.get("tool", tool_default)
-            size = max(text_size(it), TEXT_MIN)
+            o_ = ov.get(it["id"], {})
+            size = max(text_size(it) * o_.get("scale", 1.0), TEXT_MIN)
+            wrapf = o_.get("wrap", 1.0)
             if "near" in it:
                 tb = by_id[it["near"]]["box"]
                 cells = by_id[it["near"]]["cells"]
-                blk = wr.layout(it["write"], hand, size, max_width=L.cw * 0.95, align="center", seed=_seed(it["id"]), min_size=TEXT_MIN)
+                blk = wr.layout(it["write"], hand, size, max_width=L.cw * 0.95 * wrapf, align="center", seed=_seed(it["id"]), min_size=TEXT_MIN)
                 to_text = by_id[it["near"]].get("kind") == "write"
                 x, y = _free_side(tb, blk["w"], blk["h"], it.get("side", "below"), (TEXT_GAP + 0.25 * blk["size"]) if to_text else 0.1 * blk["size"], by_id, L)
                 x, y = _apart_texts(blk, x, y, it.get("side", "below"), tool, hand, [i_ for g_ in by_id.values() if g_.get("kind") == "write" for i_ in g_.get("inks", [])], L,
@@ -456,7 +479,7 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
 
                 def lay(cells_, min_size):
                     x0_, y0_, x1_, y1_ = L.rect(cells_)
-                    return wr.layout(it["write"], hand, size, max_width=x1_ - x0_, max_height=y1_ - y0_, align=align, seed=_seed(it["id"]), min_size=min_size)
+                    return wr.layout(it["write"], hand, size, max_width=(x1_ - x0_) * wrapf, max_height=y1_ - y0_, align=align, seed=_seed(it["id"]), min_size=min_size)
 
                 def fits(cells_):
                     x0_, y0_, x1_, y1_ = L.rect(cells_)
@@ -486,6 +509,7 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
                 y = y0 if va == "top" else (y1 - blk["h"] if va == "bottom" else min(max(hy - blk["h"] / 2, y0), max(y0, y1 - blk["h"])))
                 dx, dy = it.get("shift", [0, 0])
                 x, y = x + dx * (x1 - x0), y + dy * (y1 - y0)
+            x, y = x + o_.get("dx", 0.0), y + o_.get("dy", 0.0)
             g.update(kind="write", blk=blk, origin=(x, y), box=(x, y + 0.1 * blk["size"], x + blk["w"], y + blk["h"]), cells=cells, hand=hand, tool=tool)
             g["inks"] = word_inks(blk, (x, y), tool, hand)
             if it.get("boxed"):                                  # the frame of a boxed label is ink too
@@ -581,6 +605,9 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
         g["it"] = it
         return g
 
+    def pending_solid(pend) -> bool:
+        return any(is_solid(x) for x in pend)
+
     def settle_item(it) -> bool:
         try:
             by_id[it["id"]] = place(it)
@@ -591,16 +618,117 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
             return False
 
     is_solid = lambda it: "draw" in it or "write" in it or "chart" in it      # noqa: E731
+    SOLID = ("draw", "write", "chart")
+    n_warn0 = len(warnings)
+    occ_book: Dict[str, Any] = {"moved": [], "shrunk": [], "dropped": [], "rounds": 0}
+
+    def rank(it, k: int) -> Tuple[int, int]:
+        """Who wins a conflict (R542): higher first, then the earlier item. A chart, a drawing in a zone and a title are kept; a text beside a drawing or a chart is the first to give way."""
+        near = "near" in it
+        if "chart" in it:
+            r = 90
+        elif "draw" in it:
+            r = 50 if near else 80
+        elif near:
+            r = 40
+        else:
+            r = 85 if (k == 0 or it.get("size") in ("l", "xl")) else 60
+        return r, -k
+
+    def group_of(i: str) -> List[str]:
+        out = [i]
+        for _ in range(4):
+            out += [x["id"] for x in items if is_solid(x) and x.get("near") in out and x["id"] not in out]
+        return out
+
+    def place_solids() -> None:
+        """All solid things, from scratch, honouring `ov` (the first pass: the ones in a zone; then the ones beside another)."""
+        for i_ in [i_ for i_, g_ in by_id.items() if g_["kind"] in SOLID or (g_["kind"] == "gone" and is_solid(g_["it"]))]:
+            del by_id[i_]
+        taken.clear()
+        taken.update(taken0)
+        del warnings[n_warn0:]
+        pend = [it for it in items if is_solid(it)]
+        for allowed in (lambda it: "near" not in it, lambda it: True):
+            for _ in range(6):
+                n0_ = len(pend)
+                pend = [it for it in pend if not (allowed(it) and (dropped(it) or settle_item(it)))]
+                if len(pend) == n0_:
+                    break
+
+    def dropped(it) -> bool:
+        if not ov.get(it["id"], {}).get("drop"):
+            return False
+        by_id[it["id"]] = {"id": it["id"], "kind": "gone", "box": ov[it["id"]].get("box", (0.0, 0.0, 1.0, 1.0)), "cells": (0, 0, 0, 0), "it": it, "inks": []}
+        return True
+
+    def solid_rects() -> Dict[str, List[Any]]:
+        return {it["id"]: occ.rects(by_id[it["id"]], word_inks) for it in items if is_solid(it) and by_id.get(it["id"], {}).get("kind") in SOLID}
+
+    def occupancy_settle() -> None:
+        """The hard invariant of the board (docs/SKETCH_OVERLAP_ROOT_CAUSE.md): no two solid things' ink crosses and all of it is inside the safe margin. Until it holds, the
+        loser of the first conflict goes down the ladder: move to the nearest free place, shrink, move, ... and last, off the board (a thing of low priority first)."""
+        order = {it["id"]: k for k, it in enumerate(items)}
+        step: Dict[str, int] = {}
+        for _ in range(occ.MAX_ROUNDS):
+            sr = solid_rects()
+            bad = occ.conflicts(sr, L.W, L.H)
+            if not bad:
+                return
+            occ_book["rounds"] += 1
+            a, c = bad[0]
+            lose = a if c == "board" else min((a, c), key=lambda i_: rank(by_id[i_]["it"], order[i_]))
+            grp = group_of(lose)
+            changed = False
+            while not changed:
+                n = step.get(lose, 0)
+                step[lose] = n + 1
+                o_ = ov.setdefault(lose, {})
+                if n >= 2 * len(occ.SHRINKS) + 1:
+                    for m_ in grp:
+                        ov.setdefault(m_, {})["drop"] = True
+                        ov[m_]["box"] = by_id[m_]["box"]
+                    occ_book["dropped"] += [m_ for m_ in grp if m_ not in occ_book["dropped"]]
+                    changed = True
+                elif n % 2 == 0:
+                    mine = [r_ for m_ in grp for r_ in sr.get(m_, [])]
+                    others = [r_ for i_, rs_ in sr.items() if i_ not in grp for r_ in rs_]
+                    found = occ.first_free(mine, others, L.W, L.H)
+                    if found is not None and (abs(found[0]) > 0.5 or abs(found[1]) > 0.5):
+                        o_["dx"], o_["dy"] = o_.get("dx", 0.0) + found[0], o_.get("dy", 0.0) + found[1]
+                        occ_book["moved"].append(lose)
+                        changed = True
+                else:
+                    k_ = n // 2
+                    o_["scale"], o_["wrap"] = occ.SHRINKS[k_], occ.WRAPS[k_]
+                    occ_book["shrunk"].append(lose)
+                    changed = True
+            place_solids()
+        # the rounds ran out with something still touching: the loser of what is left goes, whatever it is (an overlap is never shipped)
+        for _ in range(len(items)):
+            bad = occ.conflicts(solid_rects(), L.W, L.H)
+            if not bad:
+                return
+            a, c = bad[0]
+            lose = a if c == "board" else min((a, c), key=lambda i_: rank(by_id[i_]["it"], order[i_]))
+            for m_ in group_of(lose):
+                ov.setdefault(m_, {})["drop"] = True
+                ov[m_]["box"] = by_id[m_]["box"]
+                occ_book["dropped"].append(m_)
+            place_solids()
+
     pending = list(items)
     if tidy:
-        # what the board HOLDS first (zone things, then things beside them), then the emphasis marks, which must fit round that, then the arrows, which
+        # what the board HOLDS first (zone things, then things beside them), then (R542) the occupancy settle, then the emphasis marks, which must fit round that, then the arrows, which
         # must find a way through all of it; whatever depends on a mark or an arrow comes last
-        for allowed in (lambda it: is_solid(it) and "near" not in it, is_solid, lambda it: is_solid(it) or "mark" in it, lambda it: True):
+        for stage, allowed in enumerate((lambda it: is_solid(it) and "near" not in it, is_solid, lambda it: is_solid(it) or "mark" in it, lambda it: True)):
             for _ in range(6):
                 n0 = len(pending)
                 pending = [it for it in pending if not (allowed(it) and settle_item(it))]
                 if len(pending) == n0:
                     break
+            if stage == 1 and settle and SETTLE and not pending_solid(pending):
+                occupancy_settle()
     else:
         for _ in range(6):
             # things placed beside others, and arrows, wait until every zone item is placed, so they can avoid them all
@@ -885,7 +1013,10 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
               "late": [[o["g"]["id"], round(o["end"] - (o["anchor"] + 0.15), 2)] for o in live if o["how"] == "late"], "camera_moves": 0, "warnings": warnings,
               "boxes": {g["id"]: [round(v, 1) for v in g["box"]] for g in geo}, "kinds": {g["id"]: g["kind"] for g in geo},
               "text_sizes": {g["id"]: round(g["blk"]["size"], 1) for g in geo if g["kind"] == "write"}, "text_lines": {g["id"]: g["blk"]["lines"] for g in geo if g["kind"] == "write"}, "view": [round(v, 1) for v in final_view], "view_h": round(view_h, 1),
-              "coverage": round(float(mask.mean()), 3), "overlaps": overlaps, "close_texts": close_texts, "arrow_ends": {g["id"]: [[round(float(g["strokes"][0][0][0]), 1), round(float(g["strokes"][0][0][1]), 1)], [round(float(g["strokes"][-1][-1][0]), 1), round(float(g["strokes"][-1][-1][1]), 1)]] for g in geo if g["kind"] == "connect"}, "crossed": crossed, "arrow_cross": _arrow_crossings(geo), "collisions": collisions, "marks": marks, "arrows": arrows,
+              "coverage": round(float(mask.mean()), 3), "overlaps": overlaps,
+              "occupancy": {**{k_: v_ for k_, v_ in occ_book.items()}, "violations": [list(v_) for v_ in occ.conflicts({g["id"]: occ.rects(g, word_inks) for g in solid}, L.W, L.H)]},
+              "mark_boxes": {g["id"]: [g.get("mark", g["kind"]), [round(float(v_), 1) for v_ in g["box"]]] for g in geo if g["kind"] in ("mark", "connect")},
+              "inks": {g["id"]: [[round(float(v_), 1) for v_ in r_] for r_ in occ.rects(g, word_inks)] for g in solid}, "close_texts": close_texts, "arrow_ends": {g["id"]: [[round(float(g["strokes"][0][0][0]), 1), round(float(g["strokes"][0][0][1]), 1)], [round(float(g["strokes"][-1][-1][0]), 1), round(float(g["strokes"][-1][-1][1]), 1)]] for g in geo if g["kind"] == "connect"}, "crossed": crossed, "arrow_cross": _arrow_crossings(geo), "collisions": collisions, "marks": marks, "arrows": arrows,
               "times": {i_: [round(min(o["start"] for o in live if o["g"]["id"] == i_), 2), round(max(o["end"] for o in live if o["g"]["id"] == i_), 2)] for i_ in {o["g"]["id"] for o in live}}}
     return b, cam, report
 
