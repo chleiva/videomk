@@ -52,14 +52,14 @@ VOICES: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
     "ja": (("Kazuha", "female", "ja-JP"), ("Takumi", "male", "ja-JP"), ("Tomoko", "female", "ja-JP")),
 }
 CJK_LANGS = ("ko", "ja")
-# 4 Dec 2026 (owner order: every voice at Polly's best engine), the offered set while the knob `voice_longform_on` is on: the long-form voices first where a language has them.
-# English: Ruth (long-form), Gregory (long-form, the man; Matthew is generative only), Amy (British, generative: Polly has no British long-form voice). Spain: Alba and Raul
-# (long-form) and Lucia and Sergio (generative), after the Latin American pair. Every other language has no long-form voice: its set is unchanged.
+# 4 Dec 2026 (owner order: Polly's best voices; lead decision: Studio voices are OPT-IN ONLY), the offered set while the knob `voice_longform_on` is on: the set of before,
+# in the same order with the same default first, and the Studio voices (long-form ONLY in Polly) added LAST, so the default selection is never one of them. English: + Gregory
+# (man, US). Spain: + Alba and Raul. Every other language has no long-form voice: its set is unchanged. Picking one adds the "Long-form narrator voice" quote line.
 LONGFORM_VOICES: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
-    "en": (("Ruth", "female", "en-US"), ("Gregory", "male", "en-US"), ("Amy", "female", "en-GB")),
-    "es": (("Lupe", "female", "es-US"), ("Carlos", "male", "es-US"), ("Alba", "female", "es-ES"), ("Raul", "male", "es-ES"), ("Lucia", "female", "es-ES"), ("Sergio", "male", "es-ES")),
+    "en": (("Ruth", "female", "en-US"), ("Matthew", "male", "en-US"), ("Amy", "female", "en-GB"), ("Gregory", "male", "en-US")),
+    "es": (("Lupe", "female", "es-US"), ("Carlos", "male", "es-US"), ("Sergio", "male", "es-ES"), ("Lucia", "female", "es-ES"), ("Alba", "female", "es-ES"), ("Raul", "male", "es-ES")),
 }
-LONGFORM_IDS = frozenset({"Ruth", "Danielle", "Gregory", "Patrick", "Alba", "Raul"})   # the voices Polly has in its long-form engine (describe-voices, us-east-1, 4 Dec 2026)
+LONGFORM_IDS = frozenset({"Gregory", "Patrick", "Alba", "Raul"})   # the Studio voices: long-form ONLY in Polly (describe-voices, us-east-1, 4 Dec 2026); Ruth and Danielle always speak generative
 MIN_VOICES = 2   # fewer offered voices than this: no picker for the language
 VOICE_IDS: Dict[str, Tuple[str, str, str]] = {v[0]: (lang, v[1], v[2]) for lang, vs in list(VOICES.items()) + list(LONGFORM_VOICES.items()) for v in vs}   # id -> (language, gender, locale)
 
@@ -249,6 +249,25 @@ def track_title(track_id: Any) -> str:
     return next((t["title"] for t in TRACKS if t["id"] == track_id), str(track_id or ""))
 
 
+def studio_credits_per_minute(cfg: Any) -> int:
+    """What picking a Studio voice adds per started minute, in the APP's credits (the quote's own number: quote_api.longform_ref x scale / 10, rounded up, for one minute)."""
+    import math
+    from common import plans
+    c = cfg or {}
+    per_ref = float(c.get("longform_credits_per_minute", plans.KNOBS["longform_credits_per_minute"][0]))
+    try:
+        scale = int(plans.credit_scale(c) or 1)
+    except Exception:   # noqa: BLE001
+        scale = 1
+    return max(1, int(math.ceil(per_ref * scale / 10.0 - 1e-9)))
+
+
+def _studio_tag(loc: str, cfg: Any) -> Dict[str, Any]:
+    """The keys a Studio (long-form) voice carries in `by_language`: `engine`, the badge "Studio quality" and the price in the row ("+1 credit per minute")."""
+    n = studio_credits_per_minute(cfg)
+    return {"engine": "long-form", "badge": i18n.t("cap.voice.studio", loc), "price_note": i18n.t("cap.voice.studio_price", loc, count=n), "extra_credits_per_minute": n}
+
+
 def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
     """What is ADDED to `capabilities.voice` and `capabilities.music` (common/music_choice.py owns the two objects): the offered voices by narration language, the moods and
     the tracks, each with the path of its bundled preview. {} for both while the knob is off: the rows stay "Chosen for you" and Auto / Off."""
@@ -258,8 +277,9 @@ def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
     if not enabled(cfg):
         return {"voice": {}, "music": {}}
     longform, _cjk = _flags(cfg)
+    studio = _studio_tag(loc, cfg) if longform else {}
     by_language = {lang: [{"id": vid, "name": vid, "gender": gender, "locale": locale, "label": voice_label(gender, locale, loc),
-                           "preview": VOICE_PREVIEW.format(language=lang, id=vid), **({"engine": "long-form"} if longform and vid in LONGFORM_IDS else {})}
+                           "preview": VOICE_PREVIEW.format(language=lang, id=vid), **(studio if vid in LONGFORM_IDS else {})}
                            for vid, gender, locale in offered(lang, cfg)]
                    for lang in VOICES if offered(lang, cfg)}
     from common import lang_names

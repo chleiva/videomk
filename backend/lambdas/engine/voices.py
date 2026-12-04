@@ -19,8 +19,9 @@ from . import voice_data_extra
 # What the catalogue knows about a voice, and nothing more: language, accent, gender, measured pace. Polly publishes no description of a voice's character
 # ("warm", "calm"), nobody has listened to all of them, so there are no such labels here and the resolver does not pretend to match on them.
 # 4 Dec 2026 (owner order: Korean and Japanese, more Spain voices, every voice at Polly's best engine): the generative catalogue plus the EXTRA voices of other engines
-# (engine/voice_data_extra.py): the long-form voices (en-US Gregory, Patrick; es-ES Alba, Raul; Ruth and Danielle are long-form too) and the Japanese neural voices (Polly has
-# no generative or long-form Japanese). An extra voice is castable only behind its knob (`available`), so with both knobs off the castable catalogue is exactly what it was.
+# (engine/voice_data_extra.py): the long-form-only "Studio" voices (en-US Gregory, Patrick; es-ES Alba, Raul; Ruth and Danielle also exist in long-form but always speak
+# generative here) and the Japanese neural voices (Polly has no generative or long-form Japanese). An extra voice can be named only behind its knob (`available`), and a Studio
+# voice is never chosen by the automatic casting (`names`): with any knob setting, a video that picks no voice is cast exactly as before.
 INFO: Dict[str, Dict[str, Any]] = {v["id"]: v for v in list(voice_data.VOICES) + [x for x in voice_data_extra.VOICES if x["id"] not in {y["id"] for y in voice_data.VOICES}]}
 _GENERATIVE = frozenset(v["id"] for v in voice_data.VOICES)
 # The order voices are offered in when nothing else decides (after gender, accent and family: see `resolve`): the order the English and Spanish catalogue always
@@ -43,8 +44,9 @@ READY = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "fi")
 DEFAULT_ENABLED = "en,es"
 
 # ----------------------------------------------------------------------------- the two knobs of 4 Dec 2026 (common/plans.py, OFF by default; off = exactly as before)
-# `narration_cjk_on`: Korean and Japanese narration (fonts, character budgets, timing pieces: docs/LANGUAGES.md). `voice_longform_on`: every voice that Polly has in the long-form
-# engine speaks with it (Ruth, Danielle, Gregory, Patrick, Alba, Raul), and the long-form-only voices can be cast and picked; priced per started minute (quote_api.longform_voice).
+# `narration_cjk_on`: Korean and Japanese narration (fonts, character budgets, timing pieces: docs/LANGUAGES.md). `voice_longform_on`: the Studio voices (long-form only: Gregory,
+# Alba, Raul, Patrick) may be PICKED or NAMED by the creator (opt-in only, lead decision of 4 Dec 2026), priced per started minute (quote_api.longform_voice); the default
+# casting and every other voice's engine do not change.
 # Each is read, in order: the value set for this request (`set_cjk` / `set_longform`: the launcher, the quote and the capabilities set it from the plans config), the server
 # switch (NARRATION_CJK=1 / VOICE_LONGFORM=1, for scripts), the run's `ai` knobs (the plan and beat steps).
 CJK = ("ko", "ja")
@@ -97,9 +99,16 @@ def enabled() -> List[str]:
 ENGINE_RANK = ("long-form", "generative", "neural", "standard")   # best first (Polly: long-form > generative > neural > standard)
 
 
+def is_studio(voice: str) -> bool:
+    """A long-form-only voice (Gregory, Patrick, Alba, Raul): "Studio quality" in the picker, priced per started minute. OPT-IN ONLY (lead decision of 4 Dec 2026): it speaks
+    only when the creator picks it in the voice picker or names it in the request; the automatic casting never chooses it (`names` leaves it out)."""
+    v = INFO.get(voice)
+    return bool(v) and voice not in _GENERATIVE and "long-form" in v["engines"]
+
+
 def available(voice: str) -> bool:
-    """Whether a voice may be CAST or PICKED now: every generative voice always (as before); a long-form-only voice (Gregory, Patrick, Alba, Raul) while `voice_longform_on` is on;
-    a Japanese voice while `narration_cjk_on` is on. A voice already stored in a plan is never refused by this (`safe_voice`, `beat_voice` keep it)."""
+    """Whether a voice may be NAMED now (a picker choice, a name in the request, `canonical`): every generative voice always (as before); a Studio voice (`is_studio`) while
+    `voice_longform_on` is on; a Japanese voice while `narration_cjk_on` is on. A voice already stored in a plan is never refused by this (`safe_voice`, `beat_voice` keep it)."""
     if voice in _GENERATIVE:
         return True
     v = INFO.get(voice)
@@ -107,15 +116,14 @@ def available(voice: str) -> bool:
         return False
     if v["language"] in CJK:
         return cjk_on()
-    return "long-form" in v["engines"] and longform_on()
+    return is_studio(voice) and longform_on()
 
 
 def engine_of(voice: str) -> str:
-    """The Polly engine a NEW synthesis of `voice` uses: long-form when the knob is on and the voice has it; else generative where the voice has it (every voice of the nine
-    languages and Korean: exactly as before); else the best engine it has (Patrick, Alba, Raul: long-form only; Japanese: neural only). An unknown voice: generative."""
+    """The Polly engine a synthesis of `voice` uses: generative wherever the voice has it (every voice of the nine languages and Korean, Ruth and Danielle included: exactly as
+    before, whatever the knobs say); else the best engine it has (Gregory, Patrick, Alba, Raul: long-form, the only engine Polly has them in; Japanese: neural). An unknown voice:
+    generative. The knobs decide only which voices may be named (`available`), never the engine of a voice."""
     eng = (INFO.get(voice) or {}).get("engines") or ["generative"]
-    if "long-form" in eng and longform_on():
-        return "long-form"
     if "generative" in eng:
         return "generative"
     return next((e for e in ENGINE_RANK if e in eng), "generative")
@@ -176,9 +184,7 @@ def default_voice(language: str, region: Optional[str] = None) -> str:
     """The voice for a viewer in `region` (ISO 3166 alpha-2, any case) when the brief doesn't ask for one."""
     r = (region or "").strip().upper()
     if language == "es":   # owner: Spain Spanish (Sergio; the woman is Lucia) for a viewer in Europe, Latin American (Lupe; the man is Carlos) anywhere else or unknown. Never a hard rule: the subject decides first
-        if r in _EUROPE:   # 4 Dec 2026: with `voice_longform_on` Spain speaks with the long-form Raul (the woman is Alba), the best engine Polly has for Spanish
-            return "Raul" if available("Raul") else "Sergio"
-        return "Lupe"
+        return "Sergio" if r in _EUROPE else "Lupe"
     if language in _DEFAULT:
         return _BY_REGION.get(language, {}).get(r, _DEFAULT[language])
     return _EN_BY_REGION.get(r, "Ruth")
@@ -229,8 +235,9 @@ def canonical(name: object, language: Optional[str] = None) -> Optional[str]:
 
 
 def names(language: str) -> List[str]:
-    """The voices of `language` that may be cast now (`available`): with both knobs off, the generative voices exactly as before."""
-    return [n for n, (lang, _, _) in CATALOG.items() if lang == language and available(n)]
+    """The voices the AUTOMATIC casting may choose for `language` (defaults, a gender or accent wish, a second speaker): every generative voice (exactly as before, whatever the
+    knobs say) and the Japanese voices while `narration_cjk_on` is on. A Studio (long-form-only) voice is never in it: it speaks only when picked or named (`canonical`)."""
+    return [n for n, (lang, _, _) in CATALOG.items() if lang == language and available(n) and not is_studio(n)]
 
 
 def prompt_list(language: str = "en") -> str:
@@ -284,9 +291,6 @@ W_GENDER, W_ACCENT, W_NEAR, W_REGION, W_DEFAULT, W_PACE = 6.0, 5.0, 3.0, 2.0, 1.
 # A lively voice before a steady one (see STEADY) of the same gender and accent: more than pace, and less than the viewer's own accent (W_REGION) or the step
 # from the accent asked to its neighbour (W_ACCENT - W_NEAR) even with pace against it, so a Castilian or Mexican wish is never answered with another accent.
 W_LIVELY = 0.9
-# 4 Dec 2026, only while `voice_longform_on` is on: a long-form voice before a voice of a lesser engine of the same gender and accent (Gregory before Matthew); smaller than
-# everything that is asked or follows the viewer, so it only orders voices that are otherwise equal.
-W_ENGINE = 0.3
 # With no accent asked, after the viewer's own accent: a Latin American viewer's next voice is Mexican before Castilian (a tie-breaker, smaller than everything else).
 _HOME_NEAR = {"es-US": ["es-MX"]}
 W_HOME_NEAR = 0.6
@@ -377,8 +381,6 @@ def resolve(raw: object, language: str = "en", region: Optional[str] = None, tak
             sc += W_DEFAULT
         if n not in STEADY:
             sc += W_LIVELY
-        if n not in _GENERATIVE and engine_of(n) == "long-form":
-            sc += W_ENGINE
         if want["pace"] and v.get("wpm") and median:
             sc += W_PACE * max(-1.0, min(1.0, (v["wpm"] - median) / 15.0)) * (1 if want["pace"] == "fast" else -1)
         return sc

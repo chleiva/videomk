@@ -72,30 +72,56 @@ def test_a_video_made_with_a_long_form_voice_keeps_it_when_the_knob_is_off_again
     assert voices.safe_voice("Alba", "es") == "Alba" and voices.engine_of("Alba") == "long-form"   # a long-form-only voice can only be said with long-form
 
 
-# ----------------------------------------------------------------------------- voice_longform_on
-def test_long_form_makes_every_voice_that_has_it_speak_with_it(longform):
-    assert {v: voices.engine_of(v) for v in ("Ruth", "Danielle", "Gregory", "Patrick", "Alba", "Raul", "Matthew", "Lucia", "Sergio", "Amy")} == {
-        "Ruth": "long-form", "Danielle": "long-form", "Gregory": "long-form", "Patrick": "long-form", "Alba": "long-form", "Raul": "long-form",
-        "Matthew": "generative", "Lucia": "generative", "Sergio": "generative", "Amy": "generative"}
-    assert len(voices.names("en")) == 23 and len(voices.names("es")) == 9
-    plan = {"language": "en", "voices": {"narrator": "Ruth", "sam": "Matthew"}, "tts": {"provider": "polly", "voice": "Ruth"}}
-    assert voices.engines_for(plan) == {"Ruth": "long-form"}
+# ----------------------------------------------------------------------------- voice_longform_on: Studio voices, OPT-IN ONLY (lead decision of 4 Dec 2026)
+LANG_REGIONS = [(l, r) for l in ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "fi", "ko") for r in (None, "US", "GB", "ES", "MX", "FR", "DE", "BR", "IN", "AU", "CA", "AT", "BE", "KR")]
+WISHES = [{"gender": "male"}, {"gender": "female"}, {"accent": "Castilian"}, {"accent": "de España", "gender": "female"}, {"accent": "British"}, {"accent": "American", "gender": "male"},
+          {"accent": "Mexican"}, {"gender": "male", "accent": "Spanish (Spain)"}]
 
 
-def test_spain_prefers_its_long_form_voices_and_keeps_lucia_and_sergio(longform):
-    assert voices.default_voice("es", "ES") == "Raul" and voices.default_voice("es", "FR") == "Raul" and voices.default_voice("es", "MX") == "Lupe"
-    assert voices.second_voice("es", "ES") == "Alba"
-    assert voices.resolve({"accent": "Castilian", "gender": "female"}, "es", "MX")[0] == "Alba"
-    assert voices.resolve({"accent": "de España"}, "es", "US")[0] in ("Alba", "Raul")
-    assert voices.resolve({"name": "Lucia"}, "es", "ES") == ("Lucia", "") and voices.resolve({"name": "Raul"}, "es", "ES") == ("Raul", "")
-    cast, notes = voices.cast_voices({"narrator": {}, "ana": {"gender": "female"}, "luis": {"gender": "male"}}, "es", "ES")
-    assert {voices.locale_of(v) for v in cast.values()} == {"es-ES"} and len(set(cast.values())) == 3 and not notes
+def _casting():
+    out = {}
+    for lang, region in LANG_REGIONS:
+        out[(lang, region, "default")] = voices.default_voice(lang, region)
+        out[(lang, region, "second")] = voices.second_voice(lang, region)
+        out[(lang, region, "names")] = tuple(voices.names(lang))
+        for k, w in enumerate(WISHES):
+            out[(lang, region, k)] = voices.resolve(dict(w), lang, region)
+        out[(lang, region, "cast")] = voices.cast_voices({"narrator": {}, "ana": {"gender": "female"}, "luis": {"gender": "male"}}, lang, region)
+    return out
 
 
-def test_an_american_man_is_a_long_form_voice_when_the_knob_is_on(longform):
-    assert voices.resolve({"gender": "male"}, "en", "US")[0] == "Gregory"
-    voices.set_longform(None)
-    assert voices.resolve({"gender": "male"}, "en", "US")[0] == "Matthew"   # off: as before
+def test_the_default_casting_is_identical_with_the_knob_on():
+    off = _casting()
+    voices.set_longform(True)
+    try:
+        on = _casting()
+    finally:
+        voices.set_longform(None)
+    assert on == off                                                          # every default, second voice, wish and cast, for every language and region
+
+
+def test_no_voice_changes_engine_and_a_plan_without_a_pick_never_speaks_long_form(longform):
+    assert {v: voices.engine_of(v) for v in ("Ruth", "Danielle", "Matthew", "Lucia", "Sergio", "Lupe", "Amy")} == dict.fromkeys(("Ruth", "Danielle", "Matthew", "Lucia", "Sergio", "Lupe", "Amy"), "generative")
+    assert {v: voices.engine_of(v) for v in ("Gregory", "Patrick", "Alba", "Raul")} == dict.fromkeys(("Gregory", "Patrick", "Alba", "Raul"), "long-form")
+    for lang, region in LANG_REGIONS:
+        cast, _ = voices.cast_voices({"narrator": {}, "ana": {"gender": "female"}, "luis": {"gender": "male"}}, lang, region)
+        plan = {"language": lang, "voices": cast, "tts": {"provider": "polly", "voice": cast.get("narrator"), "engine": "generative"}}
+        assert voices.engines_for(plan, "generative") == {} and not voices.uses_longform(plan), (lang, region, cast)
+    assert all(not voices.is_studio(n) for lang in voices.LANGUAGES for n in voices.names(lang))
+
+
+def test_a_studio_voice_speaks_only_when_it_is_named(longform):
+    assert voices.canonical("Gregory") == "Gregory" and voices.canonical("alba") == "Alba"
+    assert voices.resolve({"name": "Raul"}, "es", "MX") == ("Raul", "") and voices.resolve({"name": "Gregory"}, "en", "US") == ("Gregory", "")
+    cast, notes = voices.cast_voices({"narrator": {"name": "Alba"}, "luis": {"gender": "male"}}, "es", "ES")
+    assert cast["narrator"] == "Alba" and voices.is_studio(cast["narrator"]) and not voices.is_studio(cast["luis"]) and not notes
+    plan = {"language": "es", "voices": cast, "tts": {"provider": "polly", "voice": "Alba", "engine": "generative"}}
+    assert voices.engines_for(plan, "generative") == {"Alba": "long-form"}
+    plan["tts"]["engines"] = voices.engines_for(plan, "generative")      # what the plan step records
+    assert voices.uses_longform(plan)
+    # a Castilian wish without a name gets the generative Spain voices, as before
+    assert voices.resolve({"accent": "Castilian", "gender": "female"}, "es", "MX")[0] == "Lucia" and voices.resolve({"accent": "Castilian", "gender": "male"}, "es", "MX")[0] == "Sergio"
+    assert voices.default_voice("es", "ES") == "Sergio" and voices.default_voice("en", "US") == "Ruth"
 
 
 # ----------------------------------------------------------------------------- narration_cjk_on
@@ -138,13 +164,13 @@ def _provider(engines=None):
 
 
 def test_each_voice_is_said_with_its_engine_and_the_cost_follows_it():
-    p, c = _provider({"Ruth": "long-form"})
-    p.synth("Hello there.", voice="Ruth")
+    p, c = _provider({"Gregory": "long-form"})
+    p.synth("Hello there.", voice="Gregory")
     p.synth("Hola.", voice="Alba")        # not recorded (an edit picked it): Polly has it only in long-form
     p.synth("こんにちは。", voice="Kazuha")
     p.synth("Hi.", voice="Matthew")
     assert [x["Engine"] for x in c.calls] == ["long-form", "long-form", "neural", "generative"]
-    assert p.cost_for("Ruth") == 0.0001 and p.cost_for("Kazuha") == 0.000016 and p.cost_for("Matthew") == 0.00003 == p.cost_per_char
+    assert p.cost_for("Gregory") == 0.0001 and p.cost_for("Kazuha") == 0.000016 and p.cost_for("Matthew") == 0.00003 == p.cost_per_char
 
 
 def test_a_plan_without_engines_is_one_plain_request_as_before():
@@ -192,21 +218,33 @@ def test_the_picker_offers_the_spain_voices_and_the_cjk_voices_only_with_their_k
     assert [v[0] for v in sound_choice.offered("en", off)] == ["Ruth", "Matthew", "Amy"]
     assert sound_choice.offered("ko", off) == () and sound_choice.offered("ja", off) == ()
     on = {"voice_longform_on": True, "narration_cjk_on": True}
-    assert [v[0] for v in sound_choice.offered("es", on)] == ["Lupe", "Carlos", "Alba", "Raul", "Lucia", "Sergio"]
-    assert [v[0] for v in sound_choice.offered("en", on)] == ["Ruth", "Gregory", "Amy"]
+    assert [v[0] for v in sound_choice.offered("es", on)] == ["Lupe", "Carlos", "Sergio", "Lucia", "Alba", "Raul"]   # the set of before, the Studio voices LAST
+    assert [v[0] for v in sound_choice.offered("en", on)] == ["Ruth", "Matthew", "Amy", "Gregory"]
+    for lang in ("en", "es"):
+        assert sound_choice.offered(lang, on)[0] == sound_choice.offered(lang, off)[0] and not voices.is_studio(sound_choice.offered(lang, on)[0][0])   # the first (default) is never Studio
     assert [v[0] for v in sound_choice.offered("ja", on)] == ["Kazuha", "Takumi", "Tomoko"] and [v[0] for v in sound_choice.offered("ko", on)] == ["Seoyeon", "Hyunduk"]
     for lang in ("en", "es", "ko", "ja"):
         for vid, gender, locale in sound_choice.every_offered(lang):
             assert voices.INFO[vid]["gender"] == gender and voices.INFO[vid]["locale"] == locale and voices.INFO[vid]["language"] == lang
 
 
-def test_capabilities_mark_the_long_form_voices_and_label_korea_and_japan():
+def test_capabilities_mark_the_studio_voices_with_their_price_and_label_korea_and_japan():
     cfg = {"sound_picker_on": True, "voice_longform_on": True, "narration_cjk_on": True}
     cap = sound_choice.capabilities("en", cfg)["voice"]["by_language"]
-    assert [(v["id"], v.get("engine")) for v in cap["en"]] == [("Ruth", "long-form"), ("Gregory", "long-form"), ("Amy", None)]
+    assert [(v["id"], v.get("engine"), v.get("badge"), v.get("price_note")) for v in cap["en"]] == [
+        ("Ruth", None, None, None), ("Matthew", None, None, None), ("Amy", None, None, None), ("Gregory", "long-form", "Studio quality", "+1 credit per minute")]
+    assert [v["id"] for v in cap["es"] if v.get("engine")] == ["Alba", "Raul"]
+    x10 = sound_choice.capabilities("es", {**cfg, "credit_scale": 10})["voice"]["by_language"]["es"][-1]   # the app's credit scale: the quote's own number
+    assert x10["badge"] == "Calidad de estudio" and x10["price_note"] == "+10 créditos por minuto" and x10["extra_credits_per_minute"] == 10
+    from common import plans
+    q = __import__("quote_api")
+    c10 = plans.clean_config({**cfg, "credit_scale": 10})
+    assert q.dub_ledger(q.longform_ref(1, "Raul", c10), 10) == x10["extra_credits_per_minute"]
+    assert sound_choice.capabilities("ko", cfg)["voice"]["by_language"]["en"][-1]["badge"] == "스튜디오 품질"
+    assert sound_choice.capabilities("ja", cfg)["voice"]["by_language"]["en"][-1]["price_note"] == "1分あたり+1クレジット"
     assert cap["ja"][0]["label"] == "Woman · Japan" and cap["ko"][1]["label"] == "Man · South Korea"
     off = sound_choice.capabilities("en", {"sound_picker_on": True})["voice"]["by_language"]
-    assert "ko" not in off and "ja" not in off and all("engine" not in v for vs in off.values() for v in vs)
+    assert "ko" not in off and "ja" not in off and all("engine" not in v and "badge" not in v for vs in off.values() for v in vs)
 
 
 def test_a_request_may_name_a_voice_offered_now_or_before_but_not_one_behind_a_knob(longform):

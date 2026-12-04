@@ -2,8 +2,9 @@
 `voice_longform_on`, rate `longform_credits_per_minute`). Deterministic: no AWS, no model, no Polly call.
 
 Cost model (list prices per 1M characters, 4 Dec 2026, to be verified by the lead with the AWS Price List API: neural 16, generative 30, long-form 100): the surcharge covers the
-EXTRA of long-form over generative (the class price already covers generative speech). P90 1,100 characters a spoken minute (catalogue: Ruth 952, Danielle 965 cpm; the fastest
-voice of the catalogue 1,268) x 1.5 (register retakes and repair rounds) x USD 70 per 1M = USD 0.1155 a started minute."""
+EXTRA of long-form over generative (the class price already covers generative speech). P90 1,100 characters a spoken minute (catalogue, measured 4 Dec 2026: Gregory 1,022,
+Patrick 990, Raul 962, Alba 954 cpm; the fastest voice of the catalogue 1,268) x 1.5 (repair rounds; long-form has no register retakes) x USD 70 per 1M = USD 0.1155 a started minute.
+Prices verified with the AWS Price List API on 4 Dec 2026. OPT-IN ONLY (lead decision of 4 Dec 2026): only a Studio voice the creator picks or names pays it."""
 import math
 
 import pytest
@@ -34,9 +35,9 @@ def test_the_cost_model_sizes_the_default_knob():
 @pytest.mark.parametrize("base", [V1, V2])
 def test_price_against_cost_at_every_length(minutes, base):
     cfg = plans.clean_config({**base, **ON})
-    ref = quote_api.longform_ref(minutes, "Ruth", cfg)
+    ref = quote_api.longform_ref(minutes, "Gregory", cfg)
     plain = quote_api.price_of(minutes, None, None, cfg)
-    lf = quote_api.price_of(minutes, None, None, cfg, lf_ref=ref, lf_voice="Ruth")
+    lf = quote_api.price_of(minutes, None, None, cfg, lf_ref=ref, lf_voice="Gregory")
     scale = int(plain["scale"])
     added = lf["credits"] - plain["credits"]
     assert added == math.ceil(pricing.started_minutes(minutes) * 10 * scale / 10 - 1e-9) and added > 0
@@ -44,14 +45,14 @@ def test_price_against_cost_at_every_length(minutes, base):
     cost = pricing.started_minutes(minutes) * EXTRA_PER_MIN       # P90, and by started minute (a 15 s video costs far less: conservative)
     assert 1 - cost / revenue >= TYPICAL_MARGIN_MAX, (minutes, base, revenue, cost)
     line = [x for x in lf["lines"] if x["key"] == "voice_longform"]
-    assert len(line) == 1 and line[0]["credits"] == added and line[0]["detail"] == {"voice": "Ruth"} and line[0]["label_key"] == "credits.line.voice_longform"
+    assert len(line) == 1 and line[0]["credits"] == added and line[0]["detail"] == {"voice": "Gregory"} and line[0]["label_key"] == "credits.line.voice_longform"
     assert [p for p in lf["parts"] if p["kind"] == "voice_longform"] == [{"kind": "voice_longform", "credits": float(added)}]
 
 
 def test_the_knob_off_changes_nothing():
     for base in (V1, V2):
         cfg = plans.clean_config(base)
-        assert quote_api.longform_voice({"voice": "Ruth"}, "How do rainbows form?", "US", cfg) is None
+        assert quote_api.longform_voice({"voice": "Alba"}, "How do rainbows form?", "ES", cfg) is None
         assert quote_api.longform_voice({}, "How do rainbows form?", "US", cfg) is None
         assert quote_api.longform_ref(3, None, cfg) == 0
         for m in (0.25, 1, 3, 6, 12):
@@ -59,26 +60,44 @@ def test_the_knob_off_changes_nothing():
             assert a == b and pricing.fingerprint(a) == pricing.fingerprint(b)
 
 
-def test_which_requests_pay_it_while_the_knob_is_on(monkeypatch):
+def test_only_an_explicit_studio_voice_pays_it_while_the_knob_is_on(monkeypatch):
     monkeypatch.setenv("VIDEO_LANGUAGES", "en,es,fr")
     cfg = plans.clean_config(ON)
-    lf = quote_api.longform_voices()
-    assert {"Ruth", "Danielle"} <= lf and "Matthew" not in lf and "Lupe" not in lf
-    assert quote_api.longform_voice({"voice": "Ruth"}, "", None, cfg) == "Ruth"            # a picked long-form voice
-    assert quote_api.longform_voice({"voice": "Matthew"}, "", None, cfg) is None           # a picked generative voice
-    assert quote_api.longform_voice({"voice": "none"}, "", None, cfg) is None              # no narration
-    assert quote_api.longform_voice({"voice": "Lupe", "language": "es"}, "", "MX", cfg) is None
-    assert quote_api.longform_voice({"language": "en"}, "", "US", cfg) == "Ruth"           # nothing picked: the default of the language for the region (Ruth for the US)
-    assert quote_api.longform_voice({"language": "en"}, "", "GB", cfg) is None             # Amy: generative
-    assert quote_api.longform_voice({"language": "fr"}, "", "FR", cfg) is None             # French has no long-form voice
-    assert quote_api.longform_ref(0.25, "Ruth", cfg) == 10 and quote_api.longform_ref(12, "Ruth", cfg) == 120 and quote_api.longform_ref(3, None, cfg) == 0
+    assert quote_api.longform_voices() == {"Gregory", "Patrick", "Alba", "Raul"}               # Ruth and Danielle speak generative: never charged
+    for picked in ("Gregory", "Alba", "Raul"):
+        assert quote_api.longform_voice({"voice": picked}, "", None, cfg) == picked             # picked in the voice picker
+    for picked in ("Ruth", "Matthew", "Lupe", "Sergio", "Lucia", "Amy", "none"):
+        assert quote_api.longform_voice({"voice": picked}, "", "ES", cfg) is None
+    # nothing picked: the default casting never gives a Studio voice, so no surcharge, for any language and region
+    for lang, region in (("en", "US"), ("en", "GB"), ("es", "ES"), ("es", "MX"), ("es", "FR"), ("fr", "FR"), (None, None)):
+        assert quote_api.longform_voice({"language": lang} if lang else {}, "How do rainbows form?", region, cfg) is None, (lang, region)
+    # named in the words with a voice cue: the opt-in by words
+    assert quote_api.longform_voice({}, "Explain how trains run, narrated by Raul", "ES", cfg) == "Raul"
+    assert quote_api.longform_voice({}, "Cómo se hace el pan, con la voz de Alba", "ES", cfg) == "Alba"
+    assert quote_api.longform_voice({}, "Use Gregory for a video about clouds", "US", cfg) == "Gregory"
+    # a bare name is not a voice request
+    assert quote_api.longform_voice({}, "The story of St Patrick's Day parades", "US", cfg) is None
+    assert quote_api.longform_voice({}, "Wines of the Alba region in Italy", "IT", cfg) is None
+    assert quote_api.longform_voice({"voice": "Matthew"}, "narrated by Raul", "US", cfg) is None   # the picker wins over the words
+    assert quote_api.longform_ref(0.25, "Alba", cfg) == 10 and quote_api.longform_ref(12, "Alba", cfg) == 120 and quote_api.longform_ref(3, None, cfg) == 0
+
+
+def test_one_pick_adds_exactly_one_line():
+    for base in (V1, V2):
+        cfg = plans.clean_config({**base, **ON})
+        voice = quote_api.longform_voice({"voice": "Raul"}, "", "ES", cfg)
+        r = quote_api.price_of(3, None, None, cfg, lf_ref=quote_api.longform_ref(3, voice, cfg), lf_voice=voice)
+        assert [x["key"] for x in r["lines"]].count("voice_longform") == 1
+        none = quote_api.longform_voice({}, "How do rainbows form?", "US", cfg)
+        plain = quote_api.price_of(3, None, None, cfg, lf_ref=quote_api.longform_ref(3, none, cfg), lf_voice=none)
+        assert plain == quote_api.price_of(3, None, None, cfg) and "voice_longform" not in [x["key"] for x in plain["lines"]]
 
 
 def test_the_quote_token_binds_the_surcharge():
     cfg = plans.clean_config({**V2, **ON})
-    lf = quote_api.price_of(2, None, None, cfg, lf_ref=20, lf_voice="Ruth")
+    lf = quote_api.price_of(2, None, None, cfg, lf_ref=20, lf_voice="Alba")
     assert pricing.fingerprint(lf) != pricing.fingerprint(quote_api.price_of(2, None, None, cfg))
-    assert lf["inputs"]["voice_longform"] == 20 and lf["inputs"]["longform_voice"] == "Ruth"
+    assert lf["inputs"]["voice_longform"] == 20 and lf["inputs"]["longform_voice"] == "Alba"
 
 
 def test_the_line_has_words_in_english_and_spanish():

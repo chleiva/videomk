@@ -489,6 +489,7 @@ KO: Dict[str, str] = {
     "cap.voice.gender.female": "여성", "cap.voice.gender.male": "남성",
     # slice 8 (docs/NARRATION_PACE.md): No narration and Pace
     "cap.voice.none": "내레이션 없음", "cap.voice.none_note": "음악, 사진, 자막",
+    "cap.voice.studio": "스튜디오 품질", "cap.voice.studio_price": "분당 +{count, plural, other {#크레딧}}",
     "cap.voice.pace": "속도", "cap.voice.pace.slower": "느리게", "cap.voice.pace.normal": "보통", "cap.voice.pace.faster": "빠르게",
     "cap.voice.region.us": "미국", "cap.voice.region.gb": "영국", "cap.voice.region.latam": "라틴 아메리카", "cap.voice.region.es": "스페인", "cap.voice.region.fr": "프랑스",
     "cap.voice.region.ca": "캐나다", "cap.voice.region.de": "독일", "cap.voice.region.at": "오스트리아", "cap.voice.region.it": "이탈리아", "cap.voice.region.br": "브라질", "cap.voice.region.be": "벨기에",
@@ -1056,6 +1057,7 @@ JA: Dict[str, str] = {
     "cap.voice.gender.female": "女性", "cap.voice.gender.male": "男性",
     # slice 8 (docs/NARRATION_PACE.md): No narration and Pace
     "cap.voice.none": "ナレーションなし", "cap.voice.none_note": "音楽、画像、字幕",
+    "cap.voice.studio": "スタジオ品質", "cap.voice.studio_price": "1分あたり+{count, plural, other {#クレジット}}",
     "cap.voice.pace": "話す速さ", "cap.voice.pace.slower": "ゆっくり", "cap.voice.pace.normal": "普通", "cap.voice.pace.faster": "速く",
     "cap.voice.region.us": "アメリカ", "cap.voice.region.gb": "イギリス", "cap.voice.region.latam": "ラテンアメリカ", "cap.voice.region.es": "スペイン", "cap.voice.region.fr": "フランス",
     "cap.voice.region.ca": "カナダ", "cap.voice.region.de": "ドイツ", "cap.voice.region.at": "オーストリア", "cap.voice.region.it": "イタリア", "cap.voice.region.br": "ブラジル", "cap.voice.region.be": "ベルギー",

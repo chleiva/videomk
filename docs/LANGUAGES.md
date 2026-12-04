@@ -9,7 +9,7 @@ A video can be narrated in a language that the apps themselves are not translate
 - **READY and on by default:** English, Spanish.
 - **READY, behind the config list, on for QA and production:** French, German, Italian, Brazilian Portuguese, Dutch, Polish, Finnish.
 - **READY behind the knob `narration_cjk_on`:** Korean, Japanese (fonts Noto Sans KR/JP, character budgets, timing pieces, kinsoku line breaking).
-- **Every voice at Polly's best engine** (knob `voice_longform_on`, OFF): see "Voice quality audit (4 Dec 2026)" below.
+- **Polly's best voices** (knob `voice_longform_on`, OFF): the long-form "Studio" voices (Gregory, Alba, Raul) can be PICKED, opt-in only and priced per minute; the default casting is unchanged. See "Voice quality audit (4 Dec 2026)" below.
 
 ## The switch
 
@@ -123,8 +123,8 @@ Polly's engines, best first: long-form > generative > neural > standard. List pr
 
 | Language | Long-form | Generative | Neural only (not offered) | Best engine the product uses | Castable voices (knobs off / on) |
 |---|---|---|---|---|---|
-| English | en-US: Ruth F, Danielle F, Gregory M, Patrick M | 21: en-US Ruth, Danielle, Joanna, Salli, Tiffany F, Matthew, Stephen, Kenneth, Nate M; en-GB Amy F, Brian M; en-AU Olivia F, Curtis, Russell M; en-IN Kajal, Kiara F, Arjun M; en-IE Niamh F; en-NZ Aria F; en-SG Jasmine F; en-ZA Ayanda F | en-GB Arthur M, Emma F; en-US Ivy, Kendra, Kimberly F, Joey, Justin, Kevin M | **long-form for en-US** with `voice_longform_on` (Ruth, Danielle keep their ids; Gregory, Patrick added); generative for every other variant (no long-form outside en-US) | 21 / 23 |
-| Spanish | es-ES: Alba F, Raul M | 7: es-ES Lucia F, Sergio M; es-MX Mia F, Andres M; es-US Lupe F, Carlos, Pedro M | none | **long-form for Spain** with the knob (Raul default, Alba the woman); generative for Mexico and the US | 7 / 9 |
+| English | en-US: Ruth F, Danielle F, Gregory M, Patrick M | 21: en-US Ruth, Danielle, Joanna, Salli, Tiffany F, Matthew, Stephen, Kenneth, Nate M; en-GB Amy F, Brian M; en-AU Olivia F, Curtis, Russell M; en-IN Kajal, Kiara F, Arjun M; en-IE Niamh F; en-NZ Aria F; en-SG Jasmine F; en-ZA Ayanda F | en-GB Arthur M, Emma F; en-US Ivy, Kendra, Kimberly F, Joey, Justin, Kevin M | generative for every voice and variant (the house voices); the long-form-only **Studio** voices Gregory and Patrick are opt-in with the knob (picked or named, priced per minute) | 21 / 23 |
+| Spanish | es-ES: Alba F, Raul M | 7: es-ES Lucia F, Sergio M; es-MX Mia F, Andres M; es-US Lupe F, Carlos, Pedro M | none | generative (Sergio, Lucia for Spain; Lupe, Carlos elsewhere); the **Studio** voices Alba and Raul are opt-in with the knob (picked or named, priced per minute) | 7 / 9 |
 | French | none | 8: fr-FR Ambre, Celine, Lea F, Florian, Remi M; fr-CA Gabrielle F, Liam M; fr-BE Isabelle F | none | generative (cannot be upgraded) | 8 |
 | German | none | 6: de-DE Vicki, Tina F, Daniel, Lennart M; de-AT Hannah F; de-CH Sabrina F | none | generative | 6 |
 | Italian | none | 3: Beatrice, Bianca F, Lorenzo M | Adriano M | generative | 3 |
@@ -137,12 +137,14 @@ Polly's engines, best first: long-form > generative > neural > standard. List pr
 
 **What could not be upgraded:** Japanese (neural only); every language other than US English and Spain Spanish has no long-form voice, so generative stays their best;
 the neural-only voices above are not offered because a better-engine voice of the same language and gender exists (Jihye: Seoyeon; Arthur, Emma: Brian, Amy; Adriano: Lorenzo;
-Thiago, Vitoria: Leo, Camila), and European Portuguese is not a narration language (the product speaks pt-BR). The house voices are unchanged: Ruth (English), Lupe (Spanish
-outside Europe), Sergio for Spain while the knob is off and Raul with it.
+Thiago, Vitoria: Leo, Camila), and European Portuguese is not a narration language (the product speaks pt-BR). The house voices are unchanged at every knob setting: Ruth
+(English, always generative), Lupe (Spanish outside Europe), Sergio (Spain). **Studio voices are opt-in only** (lead decision of 4 Dec 2026): a video gets one only when the
+creator picks or names it, and pays for it.
 
 **How it is wired** (`engine/voices.py`): the catalogue is the generative list (`voice_data.py`) plus the extra voices (`voice_data_extra.py`: the long-form voices and the
-Japanese neural ones). `available(voice)`: every generative voice always; a long-form-only voice only with `voice_longform_on`; a Japanese voice only with `narration_cjk_on`.
-`engine_of(voice)`: long-form when the knob is on and the voice has it, else generative where it has it, else its best engine. The plan step records `tts.engines` only for a
+Japanese neural ones). `available(voice)`: every generative voice always; a Studio (long-form-only) voice only with `voice_longform_on`; a Japanese voice only with `narration_cjk_on`.
+`names(language)`, the pool of the automatic casting, never holds a Studio voice: they speak only when picked or named. `engine_of(voice)`: generative wherever the voice has it
+(Ruth and Danielle included), else its best engine (Studio voices long-form, Japanese neural). The plan step records `tts.engines` only for a
 voice whose engine differs from the plan-wide one, and the speech provider uses it (and, for a voice an edit picked later, the voice's best engine when it lacks the plan's).
 Saved plans keep their engine and voices: nothing in an old plan changes, and editing it keeps its sound. The wrong-language guard (`voices.settle`, `safe_voice`,
 `beat_voice`) is unchanged and covers Japanese. Tests: `tests/test_voices_best_engine.py`.

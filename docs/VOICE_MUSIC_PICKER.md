@@ -67,13 +67,14 @@ fields stay accepted, so an app that is open keeps working.
 
 The offered set is `common/sound_choice.VOICES` (both knobs of 4 Dec 2026 off) and `sound_choice.LONGFORM_VOICES` (knob `voice_longform_on` on): the stage default first, a man where
 Polly has one, and other accents or timbres. Every id, gender and accent is checked against the catalogue (`engine/voices.py`) by `tests/test_sound_picker.py` and
-`tests/test_voices_best_engine.py`. Each voice speaks with the best engine Polly has for it (long-form only while its knob is on); `capabilities.voice.by_language[lang][i].engine`
-is `"long-form"` for a long-form voice (absent otherwise), so an app can say "Premium" next to it.
+`tests/test_voices_best_engine.py`. **Studio voices are opt-in only** (lead decision of 4 Dec 2026): with the knob on they are ADDED at the end of the list, the default
+selection is never one of them, and each carries `engine: "long-form"`, `badge` ("Studio quality" / "Calidad de estudio" / "스튜디오 품질" / "スタジオ品質"), `price_note`
+("+1 credit per minute", in the app's credit scale: the quote's own number, "+10 credits per minute" at x10) and `extra_credits_per_minute` in `capabilities.voice.by_language`.
 
 | Language | Offered (knobs off) | Offered with `voice_longform_on` | Note |
 |---|---|---|---|
-| English | Ruth (woman, US), Matthew (man, US), Amy (woman, UK) | Ruth (long-form), **Gregory** (man, US, long-form), Amy (UK, generative) | Polly has long-form only for US English (Ruth, Danielle, Gregory, Patrick); a request may still name Matthew |
-| Spanish | Lupe (woman, Latin America), Carlos (man, Latin America), Sergio (man, Spain), **Lucia** (woman, Spain) | Lupe, Carlos, **Alba** (woman, Spain, long-form), **Raul** (man, Spain, long-form), Lucia, Sergio | owner 4 Dec 2026: more Spain voices; Lucia is added for everyone (generative, no price change) |
+| English | Ruth (woman, US), Matthew (man, US), Amy (woman, UK) | the same three, then **Gregory** (man, US, Studio) | Polly's other long-form voices: Patrick (Studio, nameable, not offered), Ruth and Danielle (always generative here) |
+| Spanish | Lupe (woman, Latin America), Carlos (man, Latin America), Sergio (man, Spain), **Lucia** (woman, Spain) | the same four, then **Alba** (woman, Spain, Studio), **Raul** (man, Spain, Studio) | owner 4 Dec 2026: more Spain voices; Lucia is added for everyone (generative, no price change) |
 | French | Ambre (woman, France), Florian (man, France), Gabrielle (woman, Canada) | same | no long-form French |
 | German | Vicki (woman, Germany), Lennart (man, Germany), Hannah (woman, Austria) | same | |
 | Italian | Beatrice (woman), Lorenzo (man) | same | two: the third Italian voice (Bianca) is of the flat family |
@@ -92,12 +93,13 @@ Polly's long-form engine (us-east-1 only; Ruth, Danielle, Gregory, Patrick for U
 16 for neural (list prices verified read-only with the AWS Price List API on 4 Dec 2026: `USE1-SynthesizeSpeechLongForm-Characters` 0.0001, `...Generative...` 0.00003,
 `...Neural...` 0.000016, standard 0.000004).
 
-- **Casting.** With the knob on, a voice that Polly has in long-form speaks with it (`voices.engine_of`): Ruth and Danielle keep their ids (a saved plan keeps its engine: plans
-  record `tts.engines = {voice: engine}` only for a voice whose engine differs from the plan-wide `tts.engine`, so every plan made with the knob off is byte for byte as before
-  and its edits keep its sound). The long-form-only voices (Gregory, Patrick, Alba, Raul) can be cast and picked; Spain's default becomes Raul (the woman is Alba), a
-  Castilian wish is answered with Alba or Raul before Lucia or Sergio, and a US man's wish with Gregory before Matthew (`voices.W_ENGINE`, smaller than every asked
-  attribute). A plan that already holds Alba keeps her after the knob goes off again (the wrong-language guard `voices.settle`/`safe_voice` only repairs a voice of another
-  language). The video row gets `speech_engine` (`long-form`, or `neural` for Japanese).
+- **Opt-in only (lead decision of 4 Dec 2026).** The knob changes NOTHING for a video that does not ask for a Studio voice: every default, second voice, gender or accent wish and
+  cast is the generative one of before (Ruth for US English, Sergio for Spain, Lupe elsewhere; a Castilian wish gets Lucia or Sergio), and no voice changes engine: Ruth and
+  Danielle always speak generative. The Studio voices are the long-form-ONLY voices (Gregory, Patrick, Alba, Raul; `voices.is_studio`): the automatic casting never chooses one
+  (`voices.names` leaves them out); one speaks only when the creator PICKS it in the voice picker or NAMES it in the request ("narrated by Raul", "con la voz de Alba"; the
+  director's `voices` field, `voices.canonical`). Its engine is long-form, the only one Polly has it in; the plan records `tts.engines = {voice: "long-form"}` and the video
+  row `speech_engine`. A plan that holds a Studio voice keeps it after the knob goes off again (the wrong-language guard only repairs a voice of another language), and its
+  edits keep its sound. Tests: `tests/test_voices_best_engine.py` (the whole default casting is compared, knob off against knob on, for ten languages and 14 regions).
 - **What Polly long-form supports** (Polly documentation, read 4 Dec 2026; checked live where marked): region us-east-1 only; **speech marks: all types** (word marks
   checked live on Alba: `Hoy` 0 ms, `hace` 612 ms ...), the generative engine has none (our caption timing comes from the audio, `engine/align.py`, for every engine);
   SSML: break, lang, p, s, sub, w, say-as, phoneme, mark in full, prosody partial (the product sends SSML only for a shared voice's `<prosody rate>`); unsupported SSML is an
@@ -108,14 +110,15 @@ Polly's long-form engine (us-east-1 only; Ruth, Danielle, Gregory, Patrick for U
   at sentence ends (`。！？` too), then commas, then spaces, each one request, joined with 0.12 s of silence (`engine/audio.split_for_request`, `engine/tts.PollyTTS.synth`).
 - **No retakes for long-form.** The register retakes (engine/register.py) exist because a lively generative voice gives a new take each time; a voice recorded as long-form or
   neural in `tts.engines` gets none (and no paid retake).
-- **Price (R358).** A video that will speak with a long-form voice pays its own quote line, "Long-form narrator voice": `longform_credits_per_minute` (default 10 reference
-  credits, so +1 credit per started minute at scale 1 and +10 in the app). The extra cost is USD 0.1155 a started minute at P90 (1,100 characters a minute x 1.5 for retakes
-  and repair rounds x USD 70 per 1M; median about USD 0.067), which gives a 67 % margin at the lowest paid credit (USD 0.354) and 73 % at 0.425, at every length from 15 s to
-  12 min (`tests/test_longform_price.py`). The quote and Create apply ONE shared rule (`quote_api.longform_voice`): a long-form voice picked in the form, or, with nothing
-  picked, a default voice for the language and region that is long-form (Ruth for US English, Raul for Spain). A video that ends up long-form when the quote did not expect it
-  (a voice named in the words) is not charged; the margin report counts it as absorbed in its SPEECH BY ENGINE line (`c_speech` per started minute by `speech_engine`).
-  Knob off: every price, token and charge as before. Pricing it through the class price instead would absorb USD 0.07 to 0.12 a minute: about 20 to 33 margin points on
-  every long-form video, and with the knob on that is most US English videos (Ruth is the default). Recommendation: the surcharge.
+- **Price (R358).** A video that will speak with a Studio voice pays its own quote line, "Long-form narrator voice", shown in the quote before Create:
+  `longform_credits_per_minute` (default 10 reference credits, so +1 credit per started minute at scale 1 and +10 in the app). The extra cost is USD 0.1155 a started minute
+  at P90 (1,100 characters a minute: Gregory 1,022, Patrick 990, Raul 962, Alba 954 measured; x 1.5 for repair rounds; x USD 70 per 1M; median about USD 0.067), which gives a
+  67 % margin at the lowest paid credit (USD 0.354) and 73 % at 0.425, at every length from 15 s to 12 min (`tests/test_longform_price.py`). The quote and Create apply ONE
+  shared rule (`quote_api.longform_voice`): a Studio voice picked in the form, or, with no picker choice, a Studio voice named in the words with a voice cue ("narrated by",
+  "use", "voice of", "con la voz de"; a bare name such as "St Patrick's Day" or "the Alba region" is not a request). Nothing else is ever charged: a request that picks or
+  names no Studio voice gets no line, at any knob setting. A Studio voice the cue missed but the director cast from the words is not charged; the margin report counts it as
+  absorbed in its SPEECH BY ENGINE line (`c_speech` per started minute by `speech_engine`). Knob off: every price, token and charge as before.
+- **The owner listens first.** Alba, Raul and Gregory are on the review board; no price or default decision before that.
 
 ## 4. How a choice reaches the video
 
@@ -261,8 +264,7 @@ plain row), and that every `preview` of the capabilities fixture resolves to a b
    Spanish only.
 4. **Track titles are not translated** ("Jazz cafe" in every language): they are names in the library's catalogue.
 5. **A Dutch or Polish man**: needs voices Polly does not have in any engine (owner rule: Polly only). The second Spanish woman is Lucia since 4 Dec 2026 (and Alba with the long-form knob).
-9. **Long-form by ear.** Nobody has listened to Alba, Raul, Gregory, or Ruth/Danielle in long-form against their generative takes; the owner decides whether the knob goes on
-   (it also raises every US English and Spain video's price by 1 credit a minute at scale 1).
+9. **Studio voices by ear.** The owner listens to Alba, Raul and Gregory (review board) before the knob goes on. The knob changes nothing for a video that does not pick one.
 6. **The editor** already has `set_voice` and `set_music`; the same two rows could be reused there with the same samples. Not in this task.
 7. **Web flag.** The pickers are in the v2 Video settings sheet (`createV2`); the older Options popover shows neither row and was not changed.
 8. **True offline on the web** would need a service worker; today a sample plays offline once its row was opened in this visit. In the phone apps the files are in the bundle.

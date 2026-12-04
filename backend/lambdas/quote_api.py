@@ -16,6 +16,7 @@ Create with `price_token` (see `price_for_create`): the price shown is the price
 """
 import logging
 import math
+import re
 import os
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -256,27 +257,30 @@ def route_dub(route: Dict[str, Any]) -> int:
 
 
 # ---- 4 Dec 2026 (owner order: every voice at the best Polly engine; R358): the long-form voice surcharge. Knob `voice_longform_on` OFF = nothing below runs (0, None): every quote and charge byte for byte as before.
-LONGFORM_FALLBACK = frozenset({"Ruth", "Danielle", "Gregory", "Patrick", "Alba", "Raul"})   # Polly describe-voices --engine long-form, us-east-1, 4 Dec 2026 (used only when the catalogue cannot be read)
+LONGFORM_FALLBACK = frozenset({"Gregory", "Patrick", "Alba", "Raul"})   # the Studio voices: long-form ONLY in Polly (describe-voices, us-east-1, 4 Dec 2026); used only when the catalogue cannot be read
+# a Studio voice named in the request's own words, with a word that says it is the voice ("narrated by Raul", "use Gregory", "con la voz de Alba"): a bare name ("St Patrick's Day",
+# "the Alba region") is never a voice request
+_NAMED_STUDIO = re.compile(r"(?i)\b(?:voice|voz|narrat\w*|narrador\w*|narradora|told by|read by|spoken by|use|usa|usar)\b(?:\s+(?:of|de|la|el|the|voice|voz|narrator|narrador|narradora|by)){0,3}\s+(Gregory|Patrick|Alba|Ra[uú]l)\b")
 
 
 def longform_voices() -> frozenset:
-    """The voices Polly offers in its long-form engine: the catalogue's `engines` (engine/voice_data.py), else the list of 4 Dec 2026."""
+    """The Studio voices: long-form-only voices (engine/voices.is_studio over the catalogue), else the list of 4 Dec 2026. Ruth and Danielle are NOT here: they speak generative."""
     try:
-        from engine import voice_data
-        found = frozenset(v["id"] for v in voice_data.VOICES if "long-form" in (v.get("engines") or ()))
-        return found | (LONGFORM_FALLBACK if not found else frozenset())
+        from engine import voices
+        found = frozenset(v for v in voices.INFO if voices.is_studio(v))
+        return found or LONGFORM_FALLBACK
     except Exception:   # noqa: BLE001
         return LONGFORM_FALLBACK
 
 
 def longform_voice(options: Dict[str, Any], prompt: str, region: Optional[str], cfg: Dict[str, Any], locale: Optional[str] = None) -> Optional[str]:
-    """The long-form voice this request is expected to narrate with, or None (no surcharge). THE rule the quote and Create share, free and deterministic (no model call):
+    """The Studio (long-form) voice this request EXPLICITLY asks for, or None (no surcharge). THE rule the quote and Create share, free and deterministic (no model call).
+    OPT-IN ONLY (lead decision of 4 Dec 2026): the default casting never gives a Studio voice, so a request that chooses none is never charged:
       * knob `voice_longform_on` off, or "No narration" (`voice: none`): None;
-      * a voice chosen in the picker: that voice when Polly has it in long-form, else None;
-      * nothing chosen: the default voice of the narration language (the typed setting, else the words' own language by the free heuristic, else the app locale, else English:
-        engine/narration_language.decide) for the viewer's region (engine/voices.default_voice, as it casts while the knob is on), when that voice is long-form.
-    A plan that ends up long-form when this said None (a voice named in the words, the small model reading another language) is ABSORBED: not charged, counted in the margin report
-    (`speech_engine` long-form without `price_longform`)."""
+      * a voice chosen in the picker: that voice when it is a Studio voice, else None (Ruth, Sergio ... are generative: no surcharge);
+      * no picker choice: a Studio voice named in the words with a voice cue (`_NAMED_STUDIO`: "narrated by Raul", "con la voz de Alba"), else None.
+    A plan that ends up with a Studio voice the quote did not foresee (a name the cue missed) is ABSORBED: not charged, counted in the margin report (`speech_engine` long-form
+    without `price_longform`)."""
     if (cfg or {}).get("voice_longform_on") is not True:
         return None
     o = options if isinstance(options, dict) else {}
@@ -286,22 +290,11 @@ def longform_voice(options: Dict[str, Any], prompt: str, region: Optional[str], 
     lf = longform_voices()
     if isinstance(picked, str) and picked not in ("", "auto"):
         return picked if picked in lf else None
-    try:
-        from engine import language as lang_mod, voices
-        lang = narration_language.decide(o.get("language"), str(prompt or ""), lambda: lang_mod.heuristic(str(prompt or "")), locale)["language"]
-        setter = getattr(voices, "set_longform", None)
-        before = getattr(voices, "_longform", None)
-        if setter:
-            setter(True)   # the default AS CAST while the knob is on (a Spain viewer's default may be a long-form voice then)
-        try:
-            voice = voices.default_voice(lang, region)
-        finally:
-            if setter:
-                setter(before)
-    except Exception:   # noqa: BLE001 - the quote never fails for this: no surcharge
-        logger.exception("QUOTE_LONGFORM_VOICE_FAILED")
+    m = _NAMED_STUDIO.search(str(prompt or ""))
+    if not m:
         return None
-    return voice if voice in lf else None
+    name = "Raul" if m.group(1).lower() in ("raul", "raúl") else m.group(1).capitalize()
+    return name if name in lf else None
 
 
 def longform_ref(minutes: Any, voice: Optional[str], cfg: Dict[str, Any]) -> int:
