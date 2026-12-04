@@ -526,3 +526,82 @@ Built on main behind ONE knob, `creative_brief_model_on` (OFF by default on QA a
 - **A platform or shape in words is still recorded, not applied** (slice 2's decision; slice 5 shows it before Create).
 
 **Switching on (lead, after a deploy of main):** `plans_admin.py config set creative_brief_on true`, then `plans_admin.py config set creative_brief_model_on true`, on QA first. Off again with `false`; no deploy. To verify on QA: (1) a review and a Create of "…I hate background music, leave it out. As for subtitles, leave them out too." gives a video with no music and no captions, `plan.creative_brief.reader == "model"`, and `c_brief` on the video row; (2) the log line `BRIEF_READING source=model|memo|fallback ms=… usd=…` at the review and at Create (Create should say `memo` after a review); (3) the plan step's ledger has no `s0` stage for a plain request; (4) a 5,000-character request ending in "make it a funny top 5" is planned as a list; (5) the review's latency is not higher than before (the two calls run side by side); (6) `margin_report.py` shows the `c_brief` line.
+
+### A9. Slice 6 as built (4 Dec 2026): brief problems in repair, the degrade ladder, the best valid script, the refund hook
+
+Built on main behind ONE knob, `degrade_ladder_on` (OFF by default on QA and production; the brief problems also need `creative_brief_on`, the creator sees the lines only with `delivery_record_on`). Nothing is deployed and no knob was flipped. Tracker R470. Owner decisions 2 and 7 of A7 apply, plus the rule "every swap is visible; never a silent text card in place of a chart, map, equation or diagram".
+
+**1. Brief problems** (`engine/brief_problems.py`, called from `engine/v3/stages.sheet_problems`):
+
+- The beat sheet's checks now also know what the creator asked. The problem list sent to the repair round carries lines such as `beat 8: brief: the brief asked for no chart ("No charts"); this beat is a `chart`: choose another scene type that shows the same thing`.
+- Checked: the size of a list ("top 5": counted from the numbering the narration and the chapter titles carry), an element asked for and not shown (chart, map, equation, diagram, timeline; only when this video's menu has it and a beat's narration carries what it would show), an element refused and present, a hand-drawn board when the words refuse it.
+- They ride inside the two existing rounds. No round is added for them. They are never hard: a wish the rounds did not meet never fails a video and is not counted in the "too many beats still failing" rule. At most 40 % of the beats are named in one round.
+- After the rounds, code enforces what it can (`enforce_refusals`: a refused element still in the plan goes to the ladder's "another visual" rung) and the delivery record says what became of each wish (`record_entries`).
+- Music, captions, the background and the look are typed switches enforced by code since slice 2; `plan_violations` only guards them (log line `BRIEF_VIOLATION`, expected never).
+- The element wishes are read by keyword rules here (English and Spanish; corpus `tests/fixtures/degrade_ladder/wishes_corpus.json`, 34 rows: asked, refused, topic, absent). The model reading of slice 3 has no element field yet.
+
+**2. The degrade ladder as data** (`engine/degrade.py`, `LADDERS`):
+
+| Element | Rung 1 | Rung 2: simpler, same kind | Rung 3: another visual, same information | Rung 4: last |
+|---|---|---|---|---|
+| Chart (chart, pie, area, stacked, scatter, bar race) | the repair rounds | bar chart of the pairs that are numbers | the key number on a card with its label | text card |
+| Map | the repair rounds | map of the one place named | photograph of the place with its name | text card |
+| Equation | the repair rounds | the steps that typeset | the formula as readable text on a card | text card |
+| Diagram (diagram, flowchart, steps, sequence, funnel, timeline) | the repair rounds | diagram or timeline of the parts named | list of the parts (numbered when they follow one another) | text card |
+| Script | the repair rounds | deterministic trim or extend (exists) | best valid sheet within 10 % of the length, with a note | one more repair round, then fail and refund |
+| Fact claim | supported | stated generally (`facts_rewritten`) | sentence removed by code (`fact_sentence_dropped`) | kept and listed (`facts.unverified`) |
+
+- A rung only shows what the writer's own props or the narration hold: no number, name or formula is invented (tested for every row of the table test). Typesetting commands are never shown as text.
+- Every rung below the first is a typed note with asked, delivered, rung and why, and one plain line in English and Spanish (`docs/CREATE_API.md`, "Delivery record codes of the degrade ladder").
+- The props stage hands the writer's last refused answer to the plan validation (`Run.ladder_raw`), so rung 2 and 3 are made from it, not from nothing.
+- No rung makes a model call.
+
+**3. Best valid script** (`engine/v3/stages.length_ladder`, `degrade.script_verdict`):
+
+- A patch that breaks the sheet's structure no longer fails the stage: the sheet as it stood before that patch is kept.
+- When the only hard problem left is the total length: within 10 % it is delivered with the note `script_length_off`; beyond, ONE more repair round (stage `s1x`, a request of its own, nothing written to the prompt cache), the deterministic shed again when it is over, then delivered when the length is no longer a hard problem, else the stage fails with `v3_ladder` attached. The plan step then makes no fresh attempt (the automatic fresh attempt of R255 stays for every other failed stage), writes `plan_failed_code` on the row, and the video is refunded by the existing failure path.
+
+**4. The silent fallbacks, and what replaced them** (knob on; knob off is byte for byte the old code):
+
+| Where | Before | Now |
+|---|---|---|
+| `engine/plan._validate_plan` (sanitizer refuses a scene; also props that never came back from the props stage) | title card, note `scene_replaced` | the ladder for chart, map, equation and diagram families; other types as before |
+| `engine/plan.enforce_elements` (a 4th map or equation) | title card, note `scene_over_element_budget` | photograph of the place / formula as text (`*_budget` codes); `code`, `annotated_image`, `kinetic_text` as before |
+| `engine/v3/stages.write_beat_sheet`: "the patch broke the beat sheet" | `V3Failure`, then one fresh attempt | the sheet before the patch is kept |
+| `engine/v3/stages.write_beat_sheet`: hard length problem after two rounds | `V3Failure`, then one fresh attempt of the whole stage, then a failed video | the 10 % rule above; no fresh attempt |
+| `engine/scene_checks_r430` (timeline with one date) | dated card, only a count in the plan | the same card, with the note `timeline_as_dated_card` |
+| `engine/v3/director` grounding: unverified sentence dropped | free-text warning counted as `facts_rewritten` | its own code `fact_sentence_dropped` |
+| `v3_fallback` | does not exist any more: since R210 planner v3 is the only planner; `v3_fallback_reason` is only read from old rows | nothing to replace |
+
+Found and left as they are, because they are not a chart, map, equation or diagram and already carry a typed code since slice 1: stock photographs over the budget (`scene_over_image_budget`), a photo that does not exist (`photo_missing`), look conversions (`look_converted`, `cartoon_dropped`, `board_to_normal`, `presenter_adjusted`), a board that became a normal scene, and the R424 media repair of the timeline step (retype to a map, merge with the neighbour, title over a backdrop), which runs after the plan step and has no record line yet.
+
+**5. Refund hook** (`degrade.refunds_due`, `degrade.refund_hook`, called by the plan step):
+
+- `PRICED` is the whole list of items with their own price: extra scenes (`edit_supplement`), cut-out (`edit_cutout`), dub (`edit_dub`). The hook calls the existing `common/edit_refund.supplement` / `cutout` / `dub` (once, claim, wallet, marker) for a record entry that names such an item (`item`), was not delivered, and was charged on this video's row; it writes `refund` on the entry.
+- No element of the ladder has a price, so no swap is refunded; a record of swaps does not even read the row (tested for every swap code).
+- Today nothing in a narrated video writes an entry with `item`: the three priced items belong to recording-led videos, which keep their own note and their own refund calls (unchanged). The hook is the one place a later priced item of a narrated video plugs into.
+
+**Cost (R358).** The rungs are code: USD 0. Two model paths belong to the ladder, both ordinary beat-sheet repair calls: the extra round (`s1x`, at most one per unit) and a round that exists only for brief problems (`s1b`, inside the two rounds). The row carries their cost as `c_ladder` (inside `cost_usd`), `scripts/margin_report.py` prints the line and says OVER when the P90 of the videos that carry it passes USD 0.061 (two repair rounds at the measured mean of USD 0.0305 a call, 0.4 credit); `tests/test_margin_report_r358.py` pins it. No credit price: they are repair rounds like `s1r`, inside the class costs the price floors are computed from. Expected, computed from the audit's measured numbers, not measured live: the extra round replaces a whole fresh attempt of the stage (a full beat-sheet call and its rounds), so that case gets cheaper; a brief-only round costs USD 0.02 to 0.03, at most two, only for a request with a checkable wish the first sheet missed. Real P90 comes with the first QA rows.
+
+**Spend of this slice.** USD 0.00. No model, speech, render or video call was made; every test replays the recorded answers of `tests/fixtures/v3`.
+
+**Decisions made while building, for the lead to confirm:**
+
+- **Where the 10 % rule applies.** At the point where the stage used to fail (a hard length problem: under 50 % or over 160 % of the words, after the shed). A script the engine delivers today (between those limits, then extended or cut by code, and padded by the timeline so the video is never shorter than asked) is not failed by this slice. Under today's limits "within 10 %" can therefore only be reached after the extra round; the rule and its note are in place for any tighter limit.
+- **The extra round replaces the automatic fresh attempt** for a length-only failure, as the owner's wording says ("one more repair round, then fail and refund").
+- **A map's third rung is a photograph of the place**, a chart's is the key number, an equation's is the formula as text, a diagram's is a list. The design's "picture with the figure in the caption" for charts was left out: a stock picture does not carry the chart's information.
+- **A scene whose items the narration never says** keeps going to the last rung (its props are valid but would show what is not said).
+- **Element wishes are keyword-read**, precision first, and only checked when measurable; "not counted" stays `not_checked`.
+- **No credit price for the ladder's repair rounds**; a guard line in the margin report.
+
+**Switching on (lead, after a deploy of main):** `plans_admin.py config set degrade_ladder_on true` on QA (with `creative_brief_on` and `delivery_record_on` true). Off again with `false`; no deploy.
+
+**To verify on QA (lead; two videos at most, about USD 0.11 to 0.20 each at 30 seconds, sketch or real look, nothing in parallel):**
+
+1. Request text, 30 seconds: `Explain how inflation eats into savings, for beginners. No charts please.` Expected: no chart scene in the video; `GET video` has a `delivery` entry `elements.chart` with `asked: "no chart"`, `status: "applied"`, `reason: "element_refused_kept"` (and an entry with `code: "element_refused_swapped"` only if the writer kept a chart through both rounds); the row's `v3_stages` shows at most two beat-sheet repair calls in total (`s1r` plus `s1b`), never a third.
+2. Request text, 30 seconds: `Top 5 mistakes people make when learning to swim. Say the number of each one.` Expected: the `structure` entry is `applied` with `reason: "structure_met"` and the line "The video is a list of 5, as you asked."; if the first script numbered fewer, `v3_stages` has `s1b` and the row has `c_ladder`.
+3. No video needed: in the plan step's log of the two videos, `PLAN_NOTE_CODES` lists typed codes only (no `other` from the ladder), and no line `BRIEF_VIOLATION`, `BRIEF_PROBLEMS_FAILED` or `BRIEF_REFUSALS_FAILED`.
+4. No video needed: `backend/scripts/margin_report.py` prints the line `DEGRADE LADDER REPAIR ROUNDS (c_ladder ...)`.
+5. A rung of a scene (a refused chart, map, equation or diagram) and the failing script cannot be forced from a request; they are covered by the recorded-answer tests. Watch `PLAN_NOTE_CODES` for `chart_*`, `map_*`, `equation_*`, `diagram_*` and the row attribute `plan_failed_code` over the first week instead of making videos for them.
+6. Knob off again (`plans_admin.py config set degrade_ladder_on false`): the next video has no `rung` in its `delivery`, no `s1b` or `s1x` stage and no `c_ladder` (seen on any later QA video; no extra video for this).
+

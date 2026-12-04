@@ -400,6 +400,40 @@ Data only for now: the apps do not show it yet (slice 5 of the design does). Add
 * **Order and size.** The creator's own wishes come first, then the form's switches, then the adaptations. At most 40 entries.
 * **Server side.** The plan step's notes are now typed (`delivery.note(code, text)`: still the same sentence in the log, plus a code; the log line `PLAN_NOTE_CODES` lists the codes of a plan). The record is built once, when the plan is stored, from the notes, the typed switches (`music`, `captions`, `language`, `own_media_only`), the look the video got, what the fact check did not cover (R461's `unchecked` count and `unverified_claims`) and, with the knob `creative_brief_on`, the Creative Brief. It is kept in the plan file (`plan.delivery`) and, compact, on the video row (`delivery`, a JSON string). No model call, no extra cost.
 
+### Delivery record codes of the degrade ladder (AI flow slice 6, 2026-12-04; `lambdas/engine/degrade.py`, `lambdas/engine/brief_problems.py`, knob `degrade_ladder_on`, OFF by default; tests `tests/test_degrade_ladder_r470.py`; design `docs/AI_FLOW_REDESIGN.md` section 4.5 and appendix A9)
+
+Additive: the same list, the same fields, more values. With the knob off none of these is ever written. An entry of the ladder also carries **`rung`** (2, 3 or 4: how far down the ladder the scene went; 1 is "as asked" and is never recorded). The apps keep showing `line` as received.
+
+| `code` (= `reason` unless noted) | `field` | `delivered` | When |
+|---|---|---|---|
+| `chart_simpler` | `elements.<type asked>` | `simpler chart` | A chart, pie, area, stacked, scatter or bar-race scene the checks refused after the two repair rounds; a bar chart is drawn from the label and number pairs the writer really gave. Rung 2. |
+| `chart_as_stat` | same | `key number` | No two usable pairs: the highlighted or first number (or the first number the narration says) on a card with its label. Rung 3. |
+| `chart_as_text_card` | same | `text card` | No number anywhere: the text card, last. Rung 4. |
+| `map_simpler` | `elements.map` | `simpler map` | A map of the one place the props name. Rung 2. |
+| `map_as_photo`, `map_as_photo_budget` | `elements.map` | `photograph of the place` | A photograph of the named place with its name. `_budget`: the video already had its number of maps. Rung 3. |
+| `map_as_text_card` | `elements.map` | `text card` | No place name in the props. Rung 4. |
+| `equation_simpler` | `elements.equation` | `fewer steps` | The steps that typeset. Rung 2. |
+| `equation_as_formula_card`, `equation_as_formula_card_budget` | `elements.equation` | `formula as text` | The formula written as text on a card (only a formula a person can read as text). `_budget`: the video already had its number of equations. Rung 3. |
+| `equation_as_text_card` | `elements.equation` | `text card` | Rung 4. |
+| `diagram_simpler` | `elements.<type asked>` | `simpler diagram` | A diagram, flowchart, steps, sequence, funnel or timeline rebuilt from the parts the writer named. Rung 2. |
+| `diagram_as_list` | same | `list` | The parts as a list (numbered when they follow one another). Rung 3. |
+| `diagram_as_text_card` | same | `text card` | Rung 4. |
+| `timeline_as_dated_card` | `elements.timeline` | `card with its date` | A timeline with one date (R430) became a dated card. |
+| `element_refused_swapped` | `elements.<element>` | the rung's value | The words refused the element ("no charts") and the repair rounds left one: code shows it another way. |
+| `script_length_off` (reason `script_shorter_within_margin` or `script_longer_within_margin`) | `length_s` | e.g. `167 s` (`asked`: `180 s`) | The script is valid and within 10 % of the asked length: delivered with this note (owner decision 2). Rung 3 of the script ladder. |
+| `fact_sentence_dropped` | `facts` | `sentence removed` | A sentence with a claim nobody could confirm was removed by code (R461). `n`: how many scenes. |
+
+Entries without a `code`, written from the finished plan when the Creative Brief is on too:
+
+| `field` | `status` / `reason` | Meaning |
+|---|---|---|
+| `structure` | `applied` / `structure_met`; `adapted` / `structure_not_met` (`delivered`: how many items the script numbers) | "top 5", "7 tips": counted from the numbering the narration and the chapter titles carry. Still `not_checked` / `structure_noted` when the script numbers nothing. |
+| `elements.chart`, `.map`, `.equation`, `.diagram`, `.timeline` (`source: "words"`, with `evidence`) | `applied` / `element_shown`; `adapted` / `element_not_shown` (`delivered: "none"`) or `element_adapted` (`delivered: "another visual"`); for a refusal (`asked: "no chart"`) `applied` / `element_refused_kept` | An element asked for or refused in words. |
+
+* **A failed script is not a record.** Beyond 10 % the stage makes one more repair round; if the length is still a hard problem and more than 10 % off, the plan step fails with no fresh attempt, the video is refunded as any failed video is, and the row carries `plan_failed_code: "script_failed_length"` (admin and support; not returned by the API).
+* **Refunds.** An entry about an item with its own price says so with `item` (`extra_scenes`, `cutout` or `dub`). Only such an entry with status `adapted` or `not_available`, on a video whose row was charged that line, is returned (the existing `common/edit_refund.py` functions, once); the entry then carries `refund: {"item", "credits", "returned"}`. No element of the ladder has a price of its own: a swapped chart, map, equation, diagram, script or fact is never refunded.
+* **Cost.** The rungs are code (USD 0). The ladder's own model calls (the extra repair round, stage `s1x`; a repair round made only for what the brief asked, stage `s1b`) are on the row as `c_ladder`, inside `cost_usd`; `backend/scripts/margin_report.py` prints its line.
+
 ## Creative Brief: one reading of the request's words (AI flow slice 2, 2026-12-03; `lambdas/common/creative_brief.py`, knob `creative_brief_on`; tests `tests/test_creative_brief.py`, corpus `tests/fixtures/creative_brief/negation_corpus.json`; design `docs/AI_FLOW_REDESIGN.md` sections 4.2 to 4.4)
 
 **No new request field and no change to any answer's shape.** With the knob on (off by default on both stages) the server reads the wishes written in the request once, understands refusals, and every stage follows that one reading. What an app can observe:
