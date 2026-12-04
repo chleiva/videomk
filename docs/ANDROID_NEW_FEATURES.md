@@ -4,6 +4,10 @@ Built by the Android build agent in one sequential mobile job (the only mobile b
 `TonalButton`, `TextAction`, `GlassIconButton`, `SheetHeader`, the Video settings sheet, the credit card of R340). The twin of `docs/IOS_NEW_FEATURES.md`: same rules, same server contracts,
 same English and Spanish words. Every feature is shown only when the server says it is available; against an older server (absent keys) the app is exactly what it was.
 
+**Play internal testing: versionCode 484786** (4 Dec 2026, 18:40Z, QA backend, same flags and signer as 484785; track answers `[484786]`). Built from `1ba28be7`: Korean and Japanese
+selectable in Settings > Language (`AppLocale`, `locales_config.xml`, dictation `ko-KR`/`ja-JP`, sign-in `lang=ko|ja`), and Dynamic motion greyed with the reason under reduced
+motion (R530 patch). Not yet checked on an emulator in ko/ja (docs/I18N_KO_JA_MOBILE_NOTES.md lists what to look at).
+
 **Play internal testing: versionCode 484785** (QA backend, `-PvmkReleaseBackend=qa -PvmkCreateV2=true`, signed with the upload key, SHA1 29:D5:E6:37...), uploaded with `fastlane supply`
 at 11:01Z on 4 Dec 2026 and confirmed on the internal track (`google_play_track_version_codes` answers `[484785]`). Built from `08b05329`.
 

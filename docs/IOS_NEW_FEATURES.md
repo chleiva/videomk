@@ -118,3 +118,8 @@ check refused to run the upload script, so nothing was archived or uploaded. It 
 brings the consent wording version 2 to testers. R485 (BackdropPicker.swift, Backdrop.swift) is already in the target and compiles unchanged (BackdropTests pass). The TestFlight command (QA backend, Beta configuration) from an up-to-date full checkout of main (the archive needs `frontend/public/previews`):
 `mobile/ios/scripts/testflight.sh` (or `--local` for a signed .ipa only). The build number is managed by App Store Connect at upload (`manageAppVersionAndBuildNumber`), so the next
 number is assigned there; `CURRENT_PROJECT_VERSION` in `project.yml` is 1 and `MARKETING_VERSION` 0.1.0.
+
+## TestFlight build 68 (4 Dec 2026)
+Uploaded at 18:36Z with `mobile/ios/scripts/testflight.sh` (Beta, QA backend, email sign-in only, as 66/67) from `1ba28be7`; App Store Connect assigns the number (expected 68) and
+processes it. New: Korean and Japanese in Settings > Language (`AppLanguage`/`LanguageChoice`, `CFBundleLocalizations`, dictation `ko-KR`/`ja-JP`, month labels, sign-in
+`lang`), and Dynamic motion greyed with the reason under reduced motion (R530 patch). Not yet checked on a simulator in ko/ja (docs/I18N_KO_JA_MOBILE_NOTES.md).
