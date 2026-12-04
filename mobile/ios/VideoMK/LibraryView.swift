@@ -380,6 +380,7 @@ extension LibraryView {
         let env = ProcessInfo.processInfo.environment
         await model.createModel.photos.loadDebugFiles()      // VMK_DEBUG_PHOTO_FILES / VMK_DEBUG_FAKE_PHOTOS attach to the Create screen
         switch env["VMK_DEBUG_SHEET"] { case "settings", "delete", "feedback", "consent", "brand": showingSettings = true; case "wallet": showingWallet = true; default: break }
+        if env["VMK_DEBUG_SHEET"] == "photometa" { try? await Task.sleep(for: .milliseconds(1500)); await model.askPhotoMetaFirstTime() }      // R462: the time-and-place sheet (wording 2)
         if env["VMK_DEBUG_SHEET"] == "consent_ask" { try? await Task.sleep(for: .milliseconds(900)); _ = await model.requestAIConsent() }      // R269: the sheet that opens at the first Create (fake consent server in memory)
         if let id = env["VMK_DEBUG_OPEN"] { try? await Task.sleep(for: .milliseconds(400)); path = [id] }       // v1 making, v2 failed, v3 ready (VMK_DEBUG_FAKE_VIDEOS=1)
         guard let state = env["VMK_DEBUG_CREATE"] else { return }

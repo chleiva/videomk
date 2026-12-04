@@ -154,7 +154,6 @@ struct SettingsView: View {
         #endif
         .task { if model.media?.summary == nil { await model.media?.loadSummary() } }
         .task { await model.refreshAIConsent(); await model.consents.refresh() }
-        .task { if model.createModel.caps.brand != nil { await model.brand.load() } }
     }
 
     /// R363: the hidden developer setting. Seven taps on the version row flip `create_settings_v2` (the redesigned Create); it is announced once and applies the next time Create opens.

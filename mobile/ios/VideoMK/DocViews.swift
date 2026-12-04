@@ -241,8 +241,9 @@ struct LinkCard: View {
 
     private func failed(site: String, code: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            row(symbol: "exclamationmark.triangle", tint: Theme.warning, container: Theme.warningContainer, kicker: tr("deck.link.label"), title: tr(WebLink.problemKey(code)), subtitle: nil)
-            Text(site.isEmpty ? tr("create.nothing_charged") : tr("deck.link.nothing_charged", site)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            row(symbol: "exclamationmark.triangle", tint: Theme.warning, container: Theme.warningContainer, kicker: tr("deck.link.label"), title: site.isEmpty ? tr("deck.link.label") : site, subtitle: nil)
+            Text(tr(WebLink.problemKey(code))).font(.role(.subhead)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("linkProblem")
+            Text(tr("create.nothing_charged")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
             if WebLink.canRetry(code) {
                 Button(tr("common.try_again")) { Haptics.play(.selection); create.retryLink() }.buttonStyle(TonalButtonStyle(fullWidth: false)).accessibilityIdentifier("linkRetry")
             }

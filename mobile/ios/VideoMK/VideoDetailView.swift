@@ -376,6 +376,16 @@ struct VideoDetailView: View {
             playbackURL = url
             videoDescription = info.description
             delivery = info.delivery; recordingLed = info.recordingLed
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["VMK_DEBUG_DELIVERY"] == "adapted" {      // screenshots: the shape of the server's adapted record (docs/UNDERSTOOD_LINES.md fixture)
+                let es = Localization.shared.language == .es
+                delivery = DeliveryView.parse(["delivery": [
+                    ["status": "applied", "title": es ? "Sin música" : "No music", "line": "x"],
+                    ["status": "adapted", "title": es ? "Estilo pizarra" : "Whiteboard look", "line": es ? "El estilo que pediste aún no está disponible aquí." : "The look you asked for is not available here yet."],
+                    ["status": "not_checked", "title": es ? "En formato de lista de 5" : "Made as a list of 5", "line": es ? "Pediste una lista de 5; se lo dijimos al guionista." : "You asked for a list of 5; the writer was told."],
+                    ["status": "adapted", "title": es ? "Escenas" : "Scenes", "line": es ? "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto." : "A chart scene could not be drawn correctly and is shown as a text card."]]])
+            }
+            #endif
             Task { await loadOffers() }
             let p = AVPlayer(url: url)
             player = p

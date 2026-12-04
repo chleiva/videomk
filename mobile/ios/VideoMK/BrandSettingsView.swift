@@ -27,7 +27,7 @@ final class BrandModel {
     var exists: Bool { view?.exists == true }
     var fonts: [BrandFont] { view?.fonts ?? [] }
     var lineMax: Int { view?.lineMax ?? 60 }
-    var problem: BrandRules.Problem? { view.flatMap { BrandRules.problem(draft, fonts: $0.fonts, lineMax: $0.lineMax) } ?? .font }
+    var problem: BrandRules.Problem? { guard let v = view else { return .font }; return BrandRules.problem(draft, fonts: v.fonts, lineMax: v.lineMax) }
     var dirty: Bool { !exists || draft != view?.settings }
     var canSave: Bool { view != nil && problem == nil && dirty && !busy }
 
@@ -387,6 +387,7 @@ struct BrandSettingsRow: View {
         }
         .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).frame(minHeight: 52).contentShape(Rectangle())
         .accessibilityElement(children: .combine).accessibilityIdentifier("brandRow")
+        .task { if brand.phase == .idle { await brand.load() } }
     }
 }
 
