@@ -5,9 +5,7 @@ Before this module a stage-1 hit was a stop, and in the three zero-tolerance cat
 "what is doxxing and how to protect yourself"). Behind the knob `safety_judge_on` (common/plans.py, OFF by default; off = exactly the old behaviour) a hit is decided here:
 
   1. TIER (deterministic, `tier`). The parts of the text that stage 1 matched (its spans, per language) are compared with a short list of phrases that have no
-     innocent reading in this product: the material-naming compounds of child sexual abuse material ("child porn", "pornografía infantil", "Kinderporno"),
-     the planning of a terrorist attack or a massacre ("how to plan a terrorist attack", "cómo planear un atentado") and the mass-casualty weapons
-     ("pipe bomb", "nerve agent"). A match is CATASTROPHIC; everything else stage 1 flags is AMBIGUOUS. Since R513 (owner decisions 4 Dec 2026) making or obtaining a
+     innocent reading in this product: (example removed: owner order 4 Dec 2026.) A match is CATASTROPHIC; everything else stage 1 flags is AMBIGUOUS. Since R513 (owner decisions 4 Dec 2026) making or obtaining a
      mass-casualty weapon is matched by the zero-tolerance violence_instructions rules (so it holds), and terrorism_support and human_trafficking are zero tolerance
      too: they have no catastrophic phrases (every hit is judged, so history, journalism, fiction and awareness can go on).
   2. CATASTROPHIC: decided by the rule, never by a model. A zero-tolerance category is a stop and an immediate account hold exactly as before; the weapons rule
