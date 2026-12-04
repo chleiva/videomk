@@ -1,0 +1,4 @@
+{"plan": "AI news 292666c3", "beats": 9, "picture_beats": 0, "first_is_picture": false, "longest_run_beats": 9, "longest_run_s": 64.8, "picture_seconds_share": 0.0, "floor_1_in_2": "FAIL", "visual_tier_2_in_3": "FAIL"}
+{"plan": "Silk Road R510", "beats": 9, "picture_beats": 8, "first_is_picture": true, "longest_run_beats": 1, "longest_run_s": 4.3, "picture_seconds_share": 0.92, "floor_1_in_2": "pass", "visual_tier_2_in_3": "pass"}
+{"plan": "Silk Road R490", "beats": 9, "picture_beats": 7, "first_is_picture": false, "longest_run_beats": 1, "longest_run_s": 6.0, "picture_seconds_share": 0.79, "floor_1_in_2": "FAIL", "visual_tier_2_in_3": "pass"}
+{"plan": "Apollo 11 R464", "beats": 9, "picture_beats": 6, "first_is_picture": false, "longest_run_beats": 1, "longest_run_s": 8.4, "picture_seconds_share": 0.7, "floor_1_in_2": "FAIL", "visual_tier_2_in_3": "pass"}

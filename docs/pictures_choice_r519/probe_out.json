@@ -1,0 +1,302 @@
+[
+ {
+  "choice": "Auto (no field), web research",
+  "look_chosen": "auto",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": false,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Auto, encyclopedia research",
+  "look_chosen": "auto",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": true,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Real (look=real), web",
+  "look_chosen": "real",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": false,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Real, ingredients stock_photo only, web",
+  "look_chosen": "real",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": false,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Real, ingredients stock_video only, encyclopedia",
+  "look_chosen": "real",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": false,
+   "stock_clips": true,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Real, max_images_per_minute 0",
+  "look_chosen": "real",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": false,
+   "stock_clips": true,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 0.0
+ },
+ {
+  "choice": "Sketch (look=whiteboard)",
+  "look_chosen": "whiteboard",
+  "recipe": "whiteboard",
+  "direction_look": "whiteboard",
+  "case": {
+   "look": "whiteboard",
+   "stock_photos": true,
+   "stock_clips": true,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": false
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Mix (real + sketch ingredients), 1 min",
+  "look_chosen": "real",
+  "recipe": "mix",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": true,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Words 'use real photos', Auto",
+  "look_chosen": "real",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": false,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {
+   "look": [
+    "real",
+    "want"
+   ]
+  },
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Words 'with lots of photos', Auto",
+  "look_chosen": "auto",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": false,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Words 'no pictures, only text', Auto",
+  "look_chosen": "auto",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": false,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Own photos attached, Auto",
+  "look_chosen": "auto",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": true,
+   "own_photos": true,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": false
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Own photos attached, Real",
+  "look_chosen": "real",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": true,
+   "own_photos": true,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": false
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Own media only",
+  "look_chosen": "auto",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": false,
+   "stock_clips": false,
+   "own_photos": true,
+   "own_only": true
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": false,
+   "S0 visual true": false
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "choice": "Auto, history topic (Silk Road kind)",
+  "look_chosen": "auto",
+  "recipe": "footage",
+  "direction_look": "real",
+  "case": {
+   "look": "real",
+   "stock_photos": true,
+   "stock_clips": true,
+   "own_photos": false,
+   "own_only": false
+  },
+  "density_rule_in_prompt": {
+   "S0 visual false": true,
+   "S0 visual true": true
+  },
+  "words_read": {},
+  "photo_ceiling_per_min": 14.0
+ },
+ {
+  "measure_ai_news_plan": {
+   "seconds": 64.8,
+   "families": {
+    "graphics": 1.0
+   },
+   "systems": 1,
+   "share": 1.0
+  }
+ }
+]
