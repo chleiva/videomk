@@ -177,7 +177,7 @@ def apply_to_plan(plan: Dict[str, Any], mode: Optional[str], seed: Any, tracks: 
     t = named if named and int(named.get("energy") or 0) >= DYNAMIC_MIN_ENERGY and int(named.get("bpm") or 0) >= DYNAMIC_MIN_BPM else music_for(mode, mood, duration_s, seed, tracks, recent)
     if not t:
         return None
-    plan["music"] = {"track": t["id"], **({"grid": grid_of(t)} if t.get("beats") else {})}
+    plan["music"] = {"track": t["id"], **({"grid": grid_of(t)} if t.get("beats") else ({"bpm": t["bpm"]} if isinstance(t.get("bpm"), (int, float)) else {}))}   # R528: without a beat list the catalogue tempo goes along (engine/tempo.grid_for)
     return t["id"]
 
 
