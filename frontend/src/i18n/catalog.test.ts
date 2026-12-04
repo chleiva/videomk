@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { AREA_PREFIXES, BY_AREA, EN, ES } from "./catalog";
 import type { Area } from "./catalog";
+import { placeholderNames } from "../lib/i18n";
 
 const areas = Object.keys(BY_AREA) as Area[];
-const ph = (s: string) => [...s.matchAll(/\{(\w+)/g)].map((m) => m[1]).sort().join(",");
+const ph = (s: string) => placeholderNames(s).join(",");
 
 describe("per-area catalogue", () => {
   it.each(areas)("%s: English and Spanish have the same keys, placeholders and no empty text", (a) => {

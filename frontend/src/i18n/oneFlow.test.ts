@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { BY_AREA, EN, ES } from "./catalog";
+import { placeholderNames } from "../lib/i18n";
 
 const APP_AREAS = ["app-create", "app-library", "app-player"] as const;   // the signed-in app (the legal pages of the marketing site keep their own words: "En resumen")
 const entries = (lang: "en" | "es") => APP_AREAS.flatMap((a) => Object.entries(BY_AREA[a][lang]));
@@ -44,14 +45,14 @@ describe("the new copy (cx.*)", () => {
   const cx = Object.keys(EN).filter((k) => k.startsWith("cx."));
   it("exists in English and Spanish with the same placeholders, and is not empty", () => {
     expect(cx.length).toBeGreaterThan(60);
-    const ph = (s: string) => [...s.matchAll(/\{(\w+)/g)].map((m) => m[1]).sort().join(",");
+    const ph = (s: string) => placeholderNames(s).join(",");
     for (const k of cx) { expect(ES[k], k).toBeTruthy(); expect(ph(ES[k]), k).toBe(ph(EN[k])); }
   });
   it("carries the spec's words", () => {
     expect(EN["cx.menu.library"]).toBe("VideoMK library"); expect(EN["cx.opt.sound"]).toBe("Use the sound of my videos"); expect(ES["cx.opt.sound"]).toBe("Usar el sonido de mis videos");
     expect(EN["cx.up.keep_open"]).toBe("Keep this tab open"); expect(EN["cx.grid.title"]).toBe("Photos and videos"); expect(ES["cx.grid.title"]).toBe("Fotos y videos");
     expect(EN["cx.fit"]).toBe("That's a lot for {length}. Some won't make it in."); expect(ES["cx.fit"]).toBe("Es mucho para {length}. Parte no cabrá.");
-    expect(EN["cx.need_credits"]).toBe("You need {needed} credits and have {balance}."); expect(EN["cx.get_credits"]).toBe("Get credits"); expect(EN["cx.see_plans"]).toBe("See plans");
+    expect(EN["cx.need_credits"]).toBe("You need {needed, plural, one {# credit} other {# credits}} and have {balance}."); expect(EN["cx.get_credits"]).toBe("Get credits"); expect(EN["cx.see_plans"]).toBe("See plans");
   });
   it("every cx.* key is used somewhere in the code (no dead copy)", () => {
     const files: string[] = [];

@@ -39,6 +39,11 @@ export function format(text: string, locale: Locale, params: Record<string, stri
   return out.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
 }
 
+/** The placeholder names of a text, sorted and unique; a plural block counts as its number's name (its branch texts are words, not names). For the EN/ES parity tests. */
+export function placeholderNames(text: string): string[] {
+  return [...new Set([...text.replace(PLURAL, (_m, name: string) => `{${name}}`).matchAll(/\{(\w+)/g)].map((m) => m[1]))].sort();
+}
+
 /** The text for `key`; English when Spanish lacks it; the key itself when neither has it. */
 export function translate(key: string, locale: Locale, params?: Record<string, string | number>): string {
   const text = CATALOG[locale]?.[key] ?? CATALOG.en[key] ?? key;

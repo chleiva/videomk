@@ -540,7 +540,7 @@ export default function Composer() {
     const rest = afterPaste(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length);
     if (rest !== el.value) set({ text: rest });
     attachPasted(text);
-    setAnnounce(t("deck.doc.pasted", { n: text.length.toLocaleString() }));
+    setAnnounce(t("deck.doc.pasted", { n: text.length.toLocaleString(), c: text.length }));
   }
   /** R475: read the page of a pasted link (the server fetches it; nothing is charged) and show it as the chip. A second link, or a text, replaces it: one source text per video. */
   function attachLink(url: string) {
@@ -560,7 +560,7 @@ export default function Composer() {
   function attachPasted(text: string) {
     setLink(null);
     setMixed(null); setDocPreview(null); setPasted({ text });
-    setHint(docState.k !== "idle" ? { text: t("deck.doc.replaced", { name: t("deck.doc.pasted", { n: text.length.toLocaleString() }) }), soft: true, calm: true } : { text: t("deck.doc.pasted_hint"), soft: true, calm: true });
+    setHint(docState.k !== "idle" ? { text: t("deck.doc.replaced", { name: t("deck.doc.pasted", { n: text.length.toLocaleString(), c: text.length }) }), soft: true, calm: true } : { text: t("deck.doc.pasted_hint"), soft: true, calm: true });
     void docs.begin(pastedFile(text));
   }
   function removeDoc() { const wasLink = !!link; docs.cancel(); setPasted(null); setDocPreview(null); setDocScript(false); setMixedDoc(false); setLink(null); if (wasLink) area.current?.focus(); }   // (the chip's own remove button is gone with it: focus returns to the box)

@@ -71,7 +71,7 @@ export default function LinkChip(p: LinkChipProps) {
         <div className="link-chip-text">
           <span className="link-chip-kicker">{t("deck.link.use")}</span>
           <strong className="link-chip-title">{title}</strong>
-          <span className="muted">{t("deck.link.facts", { site, words: words.toLocaleString() })}</span>
+          <span className="muted">{t("deck.link.facts", { site, words: words.toLocaleString(), w: words })}</span>
           {credits > 0 && <span className="muted" data-testid="link-cost">{t("deck.link.cost", { pages, credits })}</span>}
         </div>
         {remove}

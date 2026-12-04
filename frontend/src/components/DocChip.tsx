@@ -47,7 +47,7 @@ export default function DocChip(p: DocChipProps) {
     return (
       <section className="deck doc-chip" aria-label={t("deck.doc.reading")}>
         <div className="deck-card" ref={root} tabIndex={-1}>
-          <div className="deck-file"><span className="deck-icon"><Icon name="slides" size={22} /></span><strong>{t("deck.uploading", { name: p.pasted ? t("deck.doc.pasted", { n: p.pasted.text.length.toLocaleString() }) : s.name })}</strong></div>
+          <div className="deck-file"><span className="deck-icon"><Icon name="slides" size={22} /></span><strong>{t("deck.uploading", { name: p.pasted ? t("deck.doc.pasted", { n: p.pasted.text.length.toLocaleString(), c: p.pasted.text.length }) : s.name })}</strong></div>
           <div className="deck-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={s.pct} aria-label={t("deck.progress", { pct: s.pct })} style={{ ["--p" as any]: `${s.pct}%` }}><i /></div>
           <div className="deck-actions"><button type="button" className="btn btn-line btn-sm" onClick={p.onRemove}>{t("deck.cancel")}</button></div>
         </div>
@@ -86,14 +86,14 @@ export default function DocChip(p: DocChipProps) {
   // ready
   const doc = s.doc;
   const pages = doc?.pages ?? 1, words = doc?.words ?? 0, credits = doc?.credits ?? 0;
-  const title = p.pasted || isPastedFile(s.name) ? t("deck.doc.pasted", { n: (p.pasted?.text.length ?? doc?.chars ?? 0).toLocaleString() }) : s.name;
+  const title = p.pasted || isPastedFile(s.name) ? t("deck.doc.pasted", { n: (p.pasted?.text.length ?? doc?.chars ?? 0).toLocaleString(), c: p.pasted?.text.length ?? doc?.chars ?? 0 }) : s.name;
   const body = p.pasted?.text ?? p.preview;
   return (
     <section className="deck doc-chip" aria-label={title} data-testid="doc-chip">
       <div className="deck-card" ref={root} tabIndex={-1} role="status">
         <div className="deck-file">
           <span className="deck-icon" style={{ color: "var(--success)", background: "var(--success-container)" }}><Icon name="check" size={22} /></span>
-          <div className="min-w-0"><strong className="block truncate">{title}</strong><p className="muted">{t("deck.doc.facts", { words: words.toLocaleString(), pages })}</p></div>
+          <div className="min-w-0"><strong className="block truncate">{title}</strong><p className="muted">{t("deck.doc.facts", { words: words.toLocaleString(), w: words, pages })}</p></div>
         </div>
         <div className="seg doc-mode" role="group" aria-label={t("deck.doc.mode_label")}>
           <button type="button" className={`btn btn-sm ${shown === "verbatim" ? "btn-primary" : "btn-line"}`} aria-pressed={shown === "verbatim"} onClick={() => p.onMode("verbatim")}>{t("deck.doc.script")}</button>{" "}
