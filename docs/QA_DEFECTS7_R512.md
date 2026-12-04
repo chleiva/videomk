@@ -27,8 +27,8 @@ The real v2 mask path (`matting.alpha_video`, the multiclass model, run locally 
 * The hand is NOT cut by the panel edge. The source is a phone recording of a TV; the person's picture on the TV spans x 23 to 247 of the mask's 256 (y 14 to 141 of 144). The hand is cut by the TV picture's
   left edge, about 9 % inside the frame; in the panel that looks like a cut in mid-air. No region in any sampled frame touches the frame border, so the rule as proposed (a second region that touches the
   panel edge) would fire on 0 frames.
-* It is the subject's own hand (and in 3.3 to 4.0 s both hands), separate from the body in 15 of 25 sampled frames (11 % to 22 % of the person's area) and joined to the body through the arm in the others
-  (2.2, 2.7, 2.8, 3.2 s; from 4.1 s on both arms join). A per-frame rule that drops a separate region cut by a straight inner edge would make the hands blink on and off several times a second, which is worse
+* It is the subject's own hand (and in 3.3 to 4.0 s both hands), separate from the body in 15 of 25 sampled frames (11 % to 22 % of the person's area) and joined to the body through the arm, or not
+  seen at all, in the other 10 (2.2, 2.7, 2.8, 3.2 s; from 4.1 s on both arms join). A per-frame rule that drops a separate region cut by a straight inner edge would make the hands blink on and off several times a second, which is worse
   than a hand cut by the TV's edge.
 * So: no mask change. R491's rules stay as they are (small islands go, a second big region stays, a second person is kept). What a fix would need: a region tracked across frames (drop it only when it never
   joins the person within about half a second; the chunk can buffer frames for that) or a soft fade of the alpha along a straight inner picture edge; both need a look on real clips before they ship.
