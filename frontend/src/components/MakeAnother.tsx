@@ -2,6 +2,7 @@
 // thing changed (W2.3). When the server offers it (W3.2), the shape chip and the language chip make THIS video again from its stored plan instead: a quiet line under the
 // chips says what stays and what it costs, and a tap opens the credit card ("This video will use N credits") inside a sheet, with the shape or language to pick.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Sheet, Spinner } from "./ui";
 import { AIcon } from "./app/icons";
 import { CreditConfirm, CreditShort } from "./app/CreditConfirm";
@@ -16,7 +17,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const LANG_KEYS: Record<string, string> = { es: "watch.another_es", en: "watch.another_en" };
 const SHOWN_LANGUAGES = 4;   // the first languages shown in the sheet; the rest behind "More languages" (progressive disclosure)
 
-export default function MakeAnother({ videoId, aspect, ready, locale, t }: { videoId: string; aspect: string | null; ready: boolean; locale: string; t: T }) {
+export default function MakeAnother({ videoId, aspect, ready, locale, t, lead }: { videoId: string; aspect: string | null; ready: boolean; locale: string; t: T; /** docs/CLIP_SHORTS.md: "Make shorts", first in the group when offered */ lead?: ReactNode }) {
   const [offer, setOffer] = useState<ReuseOffer | null>(null);
   const [open, setOpen] = useState<ReuseKind | null>(null);
   const asked = useRef(false);
@@ -41,7 +42,8 @@ export default function MakeAnother({ videoId, aspect, ready, locale, t }: { vid
     <>
       <p className="eyebrow">{t("watch.another")}</p>
       <div className="watch-chips" data-testid="make-another">
-        {shapeReuse
+        {lead}
+        {lead && shape.aspect === "9:16" ? null : shapeReuse   // docs/CLIP_SHORTS.md: with "Make shorts" offered, "Make it a Short" (Create re-planned at 30 s) would be its confusing twin: the real moments replace it
           ? <button type="button" className="chip" data-testid="another-shape" aria-haspopup="dialog" onClick={() => setOpen("shape")}><AIcon name="sparkle" size={15} />{t(shape.labelKey)}</button>
           : <a className="chip" data-testid="another-shape" href={remakeHref(videoId, { aspect: shape.aspect, minutes: shape.aspect === "9:16" ? 0.5 : undefined })}><AIcon name="sparkle" size={15} />{t(shape.labelKey)}</a>}
         {langReuse

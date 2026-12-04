@@ -16,8 +16,10 @@ export function prefersReducedMotion(): boolean {
 
 export interface CardAnswer { id: string; label: string }
 
-export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reducedMotion, waiting = false, answers, onAnswer, t, onStart, onCancel, children }: {
+export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reducedMotion, waiting = false, answers, onAnswer, t, onStart, onCancel, children, title: titleText }: {
   credits: number; extra?: ExtraScenes | null; seconds?: number; reducedMotion?: boolean; t: T; onStart: (why: StartWhy) => void; onCancel: () => void;
+  /** docs/CLIP_SHORTS.md: the card's own sentence ("Your shorts will use N credits"); absent = "This video will use N credits". */
+  title?: string;
   /** AI flow slice 7 (docs/SCRIPT_MODE.md): a question is waiting for its answer ("Use your text as written?"): the countdown does not run and Start now waits too, so the
    *  creator's text is never rewritten because time ran out. Answered: the countdown starts from the full time. */
   waiting?: boolean;
@@ -60,7 +62,7 @@ export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reduc
 
   const n = secondsLeft(s);
   const paused = s.phase === "paused";
-  const title = t("create.confirm_title", { n: credits });
+  const title = titleText ?? t("create.confirm_title", { n: credits });
   return (
     <div ref={root} className="credit-confirm" role="group" aria-label={title} data-testid="credit-confirm" data-phase={s.phase} data-reduced={reduced ? "1" : undefined}
       onFocusCapture={() => { if (!held) dispatch({ type: "pause" }); }}

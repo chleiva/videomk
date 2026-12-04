@@ -5,6 +5,7 @@ import { Icon } from "../ui";
 const P = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const EXTRA: Record<string, ReactNode> = {
   search: <path {...P} d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />,
+  scissors: <path {...P} d="M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 7.9 20 18M8.1 16.1 20 6M14.5 12h.01" />,   // docs/CLIP_SHORTS.md
   image: <path {...P} d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l4.5-4.5 4 4 3-3L20 17M9 9h.01" />,
   sliders: <path {...P} d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6" />,
   trash: <path {...P} d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5" />,

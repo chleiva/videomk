@@ -227,6 +227,56 @@
 .reuse-error p { margin: 0; color: var(--text); }
 .reuse-alt { justify-self: start; display: inline-flex; align-items: center; min-height: var(--min-touch); color: var(--primary); font-size: var(--fs-subhead); font-weight: 600; text-decoration: none; }
 .reuse-alt:hover { text-decoration: underline; }
+/* docs/CLIP_SHORTS.md (W3.3): "Make shorts" sheet: a list of moments to tick (thumbnail, title, why, length, price), two switches, one primary action; the credit card confirms */
+.shorts-body { display: grid; gap: var(--space-4); }
+.shorts-lead { margin: 0; font-size: var(--fs-subhead); line-height: var(--lh-snug); color: var(--text-secondary); }
+.shorts-finding { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); border-radius: var(--radius-card); background: var(--surface-2); }
+.shorts-finding-line { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-weight: 600; color: var(--text); }
+.shorts-finding-sub { margin: 0; font-size: var(--fs-footnote); color: var(--text-secondary); }
+.shorts-skeleton { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+.shorts-skeleton span { display: flex; align-items: center; gap: var(--space-3); }
+.shorts-skeleton i { flex: none; width: 2.75rem; height: 4.9rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--text) 9%, transparent); animation: vmk-pulse 1.4s ease-in-out infinite; }
+.shorts-skeleton b { flex: 1; height: 0.8rem; max-width: 70%; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text) 9%, transparent); animation: vmk-pulse 1.4s ease-in-out infinite; }
+@keyframes vmk-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .shorts-skeleton i, .shorts-skeleton b { animation: none; } }
+.shorts-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.shorts-pick { padding: 0; margin: 0 0 var(--space-1); font-size: var(--fs-footnote); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-secondary); }
+.shorts-clip { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); min-height: var(--min-touch);
+  border-radius: var(--radius-card); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--outline); cursor: pointer; transition: box-shadow var(--dur-select) var(--ease), background-color var(--dur-select) var(--ease); }
+.shorts-clip.is-on { background: color-mix(in srgb, var(--primary) 9%, var(--surface-2)); box-shadow: inset 0 0 0 1.5px var(--primary); }
+.shorts-clip:has(.shorts-check-input:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus); }
+.shorts-list:disabled .shorts-clip { cursor: default; opacity: 0.72; }
+.shorts-check-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.shorts-thumb { position: relative; flex: none; display: grid; place-items: center; width: 2.75rem; height: 4.9rem; overflow: hidden; border-radius: 0.6rem; background: var(--stage); color: var(--on-scrim); }
+.shorts-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }   /* the recording whole, as the short shows it ... */
+.shorts-thumb video.shorts-thumb-bg { object-fit: cover; transform: scale(1.25); filter: blur(5px) brightness(0.5); }                                        /* ... over a blurred copy of itself (the short's own fit layout) */
+.shorts-len { position: absolute; left: 50%; bottom: 0.25rem; transform: translateX(-50%); padding: 0 0.25rem; border-radius: 0.35rem; background: rgba(0, 0, 0, 0.62); color: var(--on-scrim); font-size: var(--fs-footnote); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.shorts-text { display: grid; gap: 0.15rem; min-width: 0; }
+.shorts-clip-title { font-weight: 600; color: var(--text); line-height: var(--lh-snug); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shorts-why { font-size: var(--fs-footnote); line-height: var(--lh-snug); color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shorts-meta { font-size: var(--fs-footnote); color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shorts-check { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--outline-strong, var(--text-secondary)); color: transparent; transition: background-color var(--dur-select) var(--ease), color var(--dur-select) var(--ease); }
+.shorts-clip.is-on .shorts-check { background: var(--primary); box-shadow: none; color: var(--on-primary); }
+.shorts-options { display: grid; border-radius: var(--radius-card); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--outline); }
+.shorts-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); min-height: var(--min-touch); }
+.shorts-toggle + .shorts-toggle { box-shadow: inset 0 1px 0 var(--outline); }
+.shorts-toggle-text { display: grid; gap: 0.1rem; min-width: 0; color: var(--text); font-weight: 500; }
+.shorts-toggle-hint { font-size: var(--fs-footnote); font-weight: 400; color: var(--text-secondary); }
+.shorts-toggle .switch { flex: none; }
+.shorts-toggle .switch:disabled { opacity: 0.5; }
+.shorts-toggle .switch[aria-checked="false"] { background: color-mix(in srgb, var(--text) 16%, transparent); }   /* the off track stays visible on the card (dark mode) */
+.shorts-foot { position: sticky; bottom: calc(-1 * var(--sheet-margin)); z-index: 1; display: grid; gap: var(--space-2); margin: 0 calc(-1 * var(--sheet-margin)) calc(-1 * var(--sheet-margin)); padding: var(--space-3) var(--sheet-margin) var(--sheet-margin);
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: saturate(1.6) blur(14px); -webkit-backdrop-filter: saturate(1.6) blur(14px); box-shadow: 0 -1px 0 var(--outline); }   /* a bar, as iOS sheets have it */
+.shorts-make { display: flex; justify-content: center; align-items: center; gap: var(--space-2); width: 100%; min-height: 3rem; }
+.shorts-price { font-weight: 500; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.shorts-price::before { content: "·"; margin-right: var(--space-2); }
+.shorts-note { margin: 0; text-align: center; font-size: var(--fs-footnote); color: var(--text-secondary); }
+.shorts-state { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); border-radius: var(--radius-card); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--outline); }
+.shorts-state-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-weight: 600; color: var(--text); }
+.shorts-state-title svg { color: var(--primary); }
+.shorts-state-body { margin: 0; color: var(--text-secondary); line-height: var(--lh-snug); }
+.shorts-state .cc-actions { margin-top: var(--space-2); }
+.watch-chips .chip[data-testid="make-shorts"] svg { color: var(--primary); }
 @media (min-width: 48rem) { .app-shell .watch { padding: 1.5rem 3rem 3.75rem; } .app-shell .watch-title { font-size: 2rem; } .app-shell .watch-under { margin-top: 1.625rem; } }
 @media (min-width: 72rem) { .watch-grid { grid-template-columns: minmax(0, 50rem) minmax(13rem, 1fr); gap: 3.75rem; } .watch-side { padding-top: var(--space-2); } .watch-chips { flex-direction: column; align-items: flex-start; } }
 

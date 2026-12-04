@@ -29,6 +29,7 @@ import { parseMaking, sceneCounter, stableSceneThumbs, stripTiles } from "../lib
 import type { Making } from "../lib/videos";
 import { useLocale } from "../lib/useLocale";
 import DeliveryNote from "./DeliveryNote";
+import { useClipShorts } from "./ClipShorts";   // docs/CLIP_SHORTS.md (W3.3)
 import MakeAnother from "./MakeAnother";   // docs/MAKE_ANOTHER.md: the shortcut (W2.3) and the reuse (W3.2)   // AI flow slice 5: "What we did with your request"
 import { parseDelivery } from "../lib/understood";
 import type { DeliveryView } from "../lib/understood";
@@ -133,6 +134,7 @@ export default function WatchPage() {
 
   const shown = title || t("gen.untitled");
   const url = view.state === "ready" ? view.url : null;
+  const shorts = useClipShorts({ videoId: id, ready: view.state === "ready", videoUrl: url, t });   // docs/CLIP_SHORTS.md: "Make shorts" (only when the server offers it)
   const ratio = meta ? aspectLabel(meta.width, meta.height) : null;
   const ar = meta && meta.width > 0 && meta.height > 0 ? meta.width / meta.height : aspectRatioOf(info.aspect) ?? 16 / 9;   // R442: before the player knows the pixels, the list's shape (a 9:16 video is a tall box while it loads or says it could not load, not a wide pane)
   const caption = metaLine(meta?.duration || info.duration_s || null, meta?.width || 0, meta?.height || 0);
@@ -261,7 +263,7 @@ export default function WatchPage() {
             </div>
           )}
           {did && view.state === "ready" && <DeliveryNote view={did} t={t} />}
-          <MakeAnother videoId={id} aspect={ratio ?? info.aspect ?? null} ready={view.state === "ready"} locale={locale} t={t} />
+          <MakeAnother videoId={id} aspect={ratio ?? info.aspect ?? null} ready={view.state === "ready"} locale={locale} t={t} lead={shorts.chip} />
         </aside>
       </div>
 
@@ -295,6 +297,7 @@ export default function WatchPage() {
       {xrefAsk && rv?.kind === "offer" && <Dialog title={t("watch.xref_confirm_title", { n: rv.credits })} confirmLabel={t("watch.xref_confirm")} cancelLabel={t("watch.xref_keep")} busy={xrefAsk === "busy"} onConfirm={() => void takeRefund()} onCancel={() => { if (xrefAsk !== "busy") setXrefAsk(null); }}>{rv.confirmBody}</Dialog>}
       {stopping && <Dialog title={t("making.cancel_title")} confirmLabel={t("making.cancel_stop")} cancelLabel={t("making.cancel_keep")} danger busy={stopping === "busy"} onConfirm={() => void stop()} onCancel={() => { if (stopping !== "busy") setStopping(null); }}>{t("making.cancel_body")}</Dialog>}
       {sharing && <ShareSheet videoId={id} title={shown} fileUrl={url} linkAvailable={canLink} owner={info.editable !== false} saving={saving} onSave={save} onClose={() => setSharing(false)} />}
+      {shorts.sheet}
       {reporting && <ReportSheet videoId={id} onClose={() => { setReporting(false); setTimeout(() => moreRef.current?.focus(), 0); }} />}
       {toast.node}
     </section>
