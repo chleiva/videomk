@@ -1,4 +1,4 @@
-"""R528 (dynamic motion v2, item 2): the music's REAL tempo and beat phase for the dynamic motion style when a track has no beat list.
+"""R530 (dynamic motion v2, item 2): the music's REAL tempo and beat phase for the dynamic motion style when a track has no beat list.
 
 Until now a track without an R342 beat list (every published track today) gave the dynamic style a fixed 120 BPM grid, which drifts against the music (the owner's India videos used
 `travel-folk`, 112 BPM: a cut that should land on a beat was 7 percent off after one bar, a whole beat off after 14 beats). This module:

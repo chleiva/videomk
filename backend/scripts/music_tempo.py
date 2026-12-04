@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R528: measure the tempo and beat phase of every track of a music folder (catalog.json + <id>.mp3) offline and write the cache the dynamic motion style reads
+"""R530: measure the tempo and beat phase of every track of a music folder (catalog.json + <id>.mp3) offline and write the cache the dynamic motion style reads
 (`lambdas/engine/assets/music_tempo.json`). No model, no AWS, no network: ffmpeg decodes, engine/tempo.py measures (numpy only). Deterministic: the same files give the same JSON.
 
     python scripts/music_tempo.py --dir <folder with catalog.json and the mp3 files> [--out lambdas/engine/assets/music_tempo.json] [--write-catalog]

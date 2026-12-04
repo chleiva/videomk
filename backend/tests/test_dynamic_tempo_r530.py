@@ -1,5 +1,5 @@
-"""R528 item 2: the dynamic style's beat grid follows the music's REAL tempo and first beat when the track has no beat list (it was a fixed 120 BPM that drifted against a 112 BPM
-track). Offline: synthetic click tracks, two 30 s excerpts of our own library tracks (tests/fixtures/tempo_r528), the cache shipped with the engine. No model, no AWS."""
+"""R530 item 2: the dynamic style's beat grid follows the music's REAL tempo and first beat when the track has no beat list (it was a fixed 120 BPM that drifted against a 112 BPM
+track). Offline: synthetic click tracks, two 30 s excerpts of our own library tracks (tests/fixtures/tempo_r530), the cache shipped with the engine. No model, no AWS."""
 import json
 import os
 import shutil
@@ -10,7 +10,7 @@ import pytest
 from engine import dynamic_kit as K, tempo as T
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FIX = os.path.join(HERE, "fixtures", "tempo_r528")
+FIX = os.path.join(HERE, "fixtures", "tempo_r530")
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg decodes the excerpts")
 
 
@@ -88,7 +88,7 @@ def test_the_plan_grid_uses_the_measured_tempo_not_120():
     g = K.grid_of_plan({"music": {"track": "travel-folk"}})
     e = T.load_cache()["travel-folk"]
     assert g.src == "tempo_measured" and g.bpm == pytest.approx(e["bpm"], abs=1e-6) and g.first == pytest.approx(e["first"] % (60.0 / e["bpm"]))
-    assert abs(g.bpm - 112.0) < 1.0                                               # before R528: 120 (src fixed)
+    assert abs(g.bpm - 112.0) < 1.0                                               # before R530: 120 (src fixed)
     beat_k = g.time(g.index(100.0))                                               # after 100 s a 120 BPM grid would be 5.4 beats off; this one is on the music's beat
     assert phase_err(beat_k, e["first"], 60.0 / e["bpm"]) < 1e-6
 

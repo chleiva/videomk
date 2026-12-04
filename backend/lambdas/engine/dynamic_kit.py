@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-VERSION = "4"               # part of the chunk hash of a dynamic video only; bump when dynamic pixels change (4: R528, dynamic on every scene type)
+VERSION = "4"               # part of the chunk hash of a dynamic video only; bump when dynamic pixels change (4: R530, dynamic on every scene type)
 STYLES = ("calm", "dynamic")
 DEFAULT_BPM = 120.0         # the fixed grid used when there is no music (or the track has no beat list)
 
@@ -158,12 +158,12 @@ def fit_grid(beats: Sequence[float], downbeats: Sequence[float] = (), max_beats:
 
 
 def grid_of_plan(plan: Dict[str, Any]) -> BeatGrid:
-    """The beat grid of a plan: the music's own beat list when the plan carries one (R342 `plan["music"]["grid"]`), else the track's measured tempo and first beat (R528,
+    """The beat grid of a plan: the music's own beat list when the plan carries one (R342 `plan["music"]["grid"]`), else the track's measured tempo and first beat (R530,
     engine/tempo.py) or its catalogue bpm, else (no music) the fixed 120 BPM grid (visual rhythm only)."""
     pm = plan.get("music") if isinstance(plan.get("music"), dict) else {}
     g = pm.get("grid") if isinstance(pm.get("grid"), dict) else {}
     fit = fit_grid(g.get("beats") or [], g.get("downbeats") or []) if g else None
-    if fit is None and pm.get("track") and plan.get("music_mode") != "off":   # R528: a track without a beat list: its measured tempo and phase (engine/tempo.py), else its catalogue bpm
+    if fit is None and pm.get("track") and plan.get("music_mode") != "off":   # R530: a track without a beat list: its measured tempo and phase (engine/tempo.py), else its catalogue bpm
         from . import tempo
 
         got = tempo.grid_for(pm)
