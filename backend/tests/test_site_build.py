@@ -143,7 +143,10 @@ def test_no_built_page_relates_credits_to_minutes(site):
     from test_no_credit_minute_wording import unallowed_sentences
     pages = [os.path.join(dp, n) for dp, _, ns in os.walk(site) for n in ns if n.endswith(".html")]
     assert len(pages) > 10
-    bad = {os.path.relpath(p, site): v for p in pages if (v := unallowed_sentences(_text(read(site, os.path.relpath(p, site))), os.path.relpath(p, site)))}
+    def blocks(html):   # one line per table cell, list item, paragraph and heading: a plan table's '300 credits a month' and '5 minutes' are separate cells
+        html = re.sub(r"<script.*?</script>|<style.*?</style>", " ", html, flags=re.S)
+        return re.sub(r"<[^>]+>", " ", re.sub(r"</(?:td|th|tr|li|p|h\d|dt|dd|div|summary)>|<br\s*/?>", "\n", html))
+    bad = {os.path.relpath(p, site): v for p in pages if (v := unallowed_sentences(blocks(read(site, os.path.relpath(p, site))), os.path.relpath(p, site)))}
     assert not bad, bad
 
 
