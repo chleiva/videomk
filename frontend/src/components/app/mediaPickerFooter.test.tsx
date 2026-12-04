@@ -71,6 +71,6 @@ describe("visual viewport fit", () => {
 describe("picker strings", () => {
   it("the count exists in English and Spanish", () => {
     expect((en as Record<string, string>)["cx.grid.selected"]).toBe("{n} selected");
-    expect((es as Record<string, string>)["cx.grid.selected"]).toBe("{n} seleccionados");
+    expect((es as Record<string, string>)["cx.grid.selected"]).toBe("{n, plural, one {# seleccionado} other {# seleccionados}}");
   });
 });
