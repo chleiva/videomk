@@ -357,7 +357,7 @@ def soften_unverified(narration: str, cands: Sequence[Dict[str, str]], *, keep_f
     return new
 
 
-CLAIM_PLACEHOLDER = "any product feature, policy, price, guarantee or result stated as fact in this beat"   # the checker's own request for a beat with no specific to quote (review_claims): kind "claim", never words of the script; common/delivery.placeholder keeps it out of what the creator reads (R501)
+CLAIM_PLACEHOLDER = "any product feature, policy, price, guarantee or result stated as fact in this beat"   # the checker's own request for a beat with no specific to quote (review_claims): kind "claim", never words of the script; common/delivery.placeholder keeps it out of what the creator reads (R502)
 
 
 def degrade_unrepaired(beats: List[Dict[str, Any]], i: int, narration: str, bad: Sequence[Dict[str, str]], stats: Dict[str, Any]) -> bool:

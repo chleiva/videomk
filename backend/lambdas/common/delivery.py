@@ -578,7 +578,7 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
         return reuse_line(entry, loc)
     if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:
         return REASON_TEXT[reason][loc].format(**_claims_words(entry, loc))
-    if reason == "claims_not_checked" and _count(entry.get("n")) > 0:   # R501: only the checker's placeholder was unconfirmed: the count, no quote
+    if reason == "claims_not_checked" and _count(entry.get("n")) > 0:   # R502: only the checker's placeholder was unconfirmed: the count, no quote
         n = _count(entry.get("n"))
         return CLAIMS_COUNTED[loc].format(n=n, facts=("dato" if n == 1 else "datos") if loc == "es" else ("fact" if n == 1 else "facts"))
     if reason in ("claims_not_checked", "facts_from_material"):   # (a row without its claims: the plain sentence)

@@ -76,7 +76,9 @@ label, timeline, length, first-gate (R492) and calm golden suites (1867 passed, 
    As with photographs, only the capitalised names of a label are judged (a lowercase phrase such as "bakery worker shaping dough" names nothing and passes).
    The clip's scene props are unchanged (no `pic_meta` added), so clip chunk hashes only change where the strap itself changes.
 
-### R500 (1): short-form budget about 15 % higher (knob `short_budget_up_on`, OFF)
+### R500 (1): short-form budget about 15 % higher (knob `short_budget_up_on`, OFF) -- SUPERSEDED
+
+**Superseded on 4 Dec 2026 by "R500 (1), measured rate" below: the flat x1.15 failed its QA check (deploy log 04c). The knob keeps its name; what it switches on is now the measured budget.**
 
 `engine/plan.expected_words` multiplies the short-form budget by `SHORT_BUDGET_UP` = 1.15 for an English or Spanish video under a minute with no uploaded photos, when the knob is on
 (`plan.short_budget_up`). The writer's target, the "too short" repair (`length_problem`), the "too long" repair (`long_problem`) and the v3 stages all read `expected_words`, so they move
@@ -101,7 +103,7 @@ The key enters the chunk fingerprint only when present, so only the final chunk 
 what it was. The R492 first-video gate measures speech, not captions: unaffected. Video E with it: the caption "Same sound, different messages." leaves 0.6 s after "messages." instead of
 staying about 8 s.
 
-### The paid check for R500 (1): run ONLY after the lead has deployed and flipped the knob on QA (cap USD 0.30; about USD 0.21)
+### The paid check for R500 (1) of the first try (run on QA in round 4: FAILED, see the deploy log 04c; the re-check of the measured budget is at the end of this document)
 
 Three short videos on QA, one after the other (never in parallel, no retries), planner v3, look auto, no uploads, captions on, default voice:
 
@@ -126,3 +128,93 @@ Before: `plans_admin.py config show` (knob `short_budget_up_on` true on QA, noth
 
 Pass: all three COMPLETE with no validator failure, length within +10 %, speech share at least 0.75, after-the-last-word under 3.5 s. Fail on any: leave the knob off and report the numbers.
 Record with `scripts/record_test_run.py --manual --label r500-short-budget-qa --result pass|fail --notes "<the table and the spend>"`.
+
+## R500 (1), measured rate (4 Dec 2026, after the round 4 QA check; on main, NOT deployed, knob `short_budget_up_on` still OFF, USD 0)
+
+**What failed.** The round 4 check with the flat x1.15 (`docs/DEPLOY_LOG_2026-12-04c.md` section 4): speech share 0.704 (cats en 30 s, 64 of 66 words), 0.771 (bees en 45 s, 97/103), 0.700 (sky es 30 s,
+67/66 and "The script was lengthened"); length +1 %; after the last word 3.02 / 2.91 / 3.94 s. **Root cause:** the budget counted 2.4 words a second x 0.94 (calibration) x 1.15 = 2.6 words a
+second, but a SHORT explainer is said faster: the 174-video median 2.63 (`length.WORDS_PER_S["en"]`) is of long videos. The writer did land on its count (0.94 to 0.97 of it): the count was too small.
+
+**Measured rates** (saved QA plans, words / seconds of the beats' measured media, plain speech; `backend/tests/fixtures/r500_budget/qa_round4_plans.json`):
+
+| Video | Voice | Words | Speech | Words a second |
+|---|---|---|---|---|
+| V5 cats 30 s | Amy | 64 | 21.13 s | 3.03 |
+| V6 bees 45 s | Amy | 97 | 34.70 s | 2.80 |
+| V1 bakery (script) | Amy | 90 | 28.99 s | 3.10 |
+| V3 cats, faster | Amy | 69 | 22.53 s before the x1.15 stretch (19.59 s after) | 3.06 |
+| round 3 video E | Amy | 56 | 19.76 s | 2.83 |
+| V7 sky es 30 s | Sergio | 67 | 21.01 s | 3.19 |
+| (length.py note) | Carlos | | | 3.02 |
+
+**The new budget** (`engine/plan.measured_short_words`, used by `expected_words` only when the knob is on, the video is short-form, English or Spanish, and has no uploaded photos):
+
+* `SHORT_WORDS_PER_S` = **en 3.0** (Amy's median 3.03, rounded down), **es 3.2** (Sergio, Spain's default, 3.19). Per language, as asked: Ruth is fitted 2 % faster than Amy by characters; Carlos
+  (3.02) and Lupe (the Latin American default, about 8 % slower by her character fit) get a slightly fuller script, which the cap keeps uncut.
+* speech asked = min(`SHORT_SPEECH_SHARE` **0.80** x the length, cap); cap = (length x `length.CUT_ABOVE` 1.03 - (expected beats **+ 1**) x 0.95 s - 1.4 s fade) / `SHORT_ESTIMATE_MARGIN` **1.05** (the
+  character estimate of `fit_script` runs up to 5 % over Amy's measured speech: measured / estimated 0.949 to 0.993 on V1, V3, V5, V6). So a script at the count in one more beat than asked is
+  not cut. The writer lands at 0.94 to 0.97 of its count, so the speech fills about 0.76 to 0.80.
+* words = speech asked x the rate x the pace tempo (`pace_on`: Faster x1.15, Slower /1.15; no narration keeps the narrated count).
+* The writer's count, `length_problem` / `long_problem`, the v3 stage repairs, `length_budget`, the deterministic shed and the 10 % ladder all read `expected_words`: one number.
+* `length.extend_script` treats Sergio and Carlos as fitted while the measured budget applies (`n_photos` passed by the v3 director): no lengthening call, no "The script was lengthened".
+  A photo video, another language or a video of a minute or more: as before.
+* Knob off: the table of before, byte for byte (pinned).
+
+| Asked | Before (knob off) | Flat x1.15 (failed) | **Measured, en** | **Measured, es** | Faster en / es | Slower en / es |
+|---|---|---|---|---|---|---|
+| 15 s | 26 | 30 | **32** (cap: 10.7 s of speech) | **34** | 36 / 39 | 27 / 29 |
+| 30 s | 58 | 66 | **72** (24.0 s) | **76** | 82 / 88 | 62 / 66 |
+| 45 s | 89 | 103 | **108** (36.0 s) | **115** | 124 / 132 | 93 / 100 |
+
+15 s cannot reach 0.80: the pauses of three beats and the fade are a third of it (the cap); its share is about 0.68 to 0.71. The QA criteria are for 30 and 45 s.
+
+**Replayed on the saved QA videos** (`backend/tests/test_r500_measured_budget.py`): the real timeline builder on the saved plans reproduces the QA timelines exactly (30.4 / 45.4 / 30.4 s,
+3.02 / 2.91 / 3.94 s after the last word, every scene duration). Then each video is written to the new count at the writer's measured landing (each beat keeps its share, its own words and its
+voice's measured seconds a word):
+
+| Video | Words | Speech share | Length | After the last word (QA was) | length_cut | lengthened |
+|---|---|---|---|---|---|---|
+| cats en 30 s | 69 of 72 | 0.76 | 30.4 s | 2.81 s (3.02) | none | no |
+| bees en 45 s | 101 of 108 | 0.80 | 45.4 s | 2.86 s (2.91) | none | no |
+| sky es 30 s (Sergio) | 72 of 76 | 0.75 | 30.4 s | 3.39 s (3.94) | none | no (it was, with the knob off) |
+| cats faster (V3, Amy x1.15) | 78 of 82 | 0.74 (0.78 at the count; it was 0.65) | 30.4 s | under 3.5 s | none | no |
+
+At the count itself: share 0.79 to 0.86, no cut, except the long-word bees text in 5 beats (one more than asked), whose estimate (46.4 s) passes the cut line (46.35 s) by 0.05 s: one sentence
+would go (pinned; the writer lands at 0.94, where nothing is cut). The longest script the check accepts (x1.08) at the slowest measured rate (Amy 2.80, Carlos 3.02) ends inside the length + 10 %.
+
+**The Spanish end hold (3.94 s) has the same cause, not the end padding:** V7's speech was 21.0 s in 3 scenes, 5.14 s short of 30.4 s; each scene got the most stretch (1.6 s) and the last 0.35 s
+more: 0.55 tail + 1.6 + 0.35 + 1.4 fade = 3.9 s. The fixed end padding alone (tail + fade) is 1.95 s. Filled to the new count it is 3.39 s (projection). It is the case closest to the limit (3 beats,
+the stretch shared by fewer scenes); if the paid check lands it over 3.5 s, the remaining lever is the timeline (option A/B above: a render change), not the budget.
+
+### Re-check after deploy (lead; paid; QA only; cap USD 0.30, expected about USD 0.26)
+
+Before: deploy main to QA; `plans_admin.py config show --stage qa`; `plans_admin.py config set short_budget_up_on true --stage qa` (nothing else changed; `pace_on` may stay as it is, the three prompts
+do not ask for a pace). Three videos, one after the other (never in parallel, no retry), the round 3/4 throwaway QA user (test credits, excluded from margins), planner v3, look auto, no uploads,
+captions on, default voice, the SAME prompts and lengths as round 4:
+
+| # | Prompt (word for word) | Language | Length | Count to expect |
+|---|---|---|---|---|
+| 1 | `Why do cats purr? 30 seconds` | en | 30 s | 72 |
+| 2 | `How do bees make honey? A short explainer.` | en | 45 s | 108 |
+| 3 | `¿Por qué el cielo es azul? Explicación corta.` | es | 30 s | 76 (Sergio for a European region; Lupe elsewhere: note which) |
+
+For each, from the saved `plan_r1.json` and `timeline_r1.json` (read-only) record: words (sum of the beats' narration) against the count; speech = sum of the beats' `media.duration`; **speech share** =
+speech / asked length; **length** = `timeline.duration`; **after the last word** = the last spoken scene's duration minus its last word's end (scene time); `plan.length_cut` / the `length_cut`
+delivery line; the `length_extended` delivery line ("The script was lengthened"); status; spend = `cost_usd + c_render + c_stt + c_vidup + c_brief`.
+
+**Pass** (all three): COMPLETE with no validator failure; speech share **>= 0.75**; length within the asked length **+10 %** (and not under it); after the last word **< 3.5 s**; **no** `length_cut` and
+**no** "lengthened". Fail on any: `plans_admin.py config set short_budget_up_on false --stage qa` and report the table; the replay test file shows which constant to move (a voice faster than 3.2
+words a second in Spanish or 3.0 in English means the rate; a writer landing under 0.94 means the share). Record with
+`scripts/record_test_run.py --manual --label r500-measured-budget-qa --result pass|fail --notes "<the table and the spend>" --artifact <the stills>`. Production only after a pass.
+
+## R503: a file's name as a picture's name line (4 Dec 2026; on main, NOT deployed, no knob, USD 0)
+
+QA video V3 (deploy log 04c) showed "2014-10-18 Suckling His Blankey" over a cat. It is not the creator's file: it is the record title of an Openverse/Wikimedia photograph (its uploader's
+date-prefixed file name, `ledger.title` -> `pic_meta`). The planner's label "Cat kneading a blanket" was judged unsupported by R487 (the capital C of "Cat" reads as a name the record does not
+contain) and R487's fallback, the record's own title (`qa_defects_r487.record_label`), only refused 5-digit runs and underscores.
+
+Fix: `engine/qa_defects_r440.raw_title`: a date opening or closing a title or written with underscores, camera and phone file names (IMG_, DSC, DSCN, PXL_, VID_, MVIMG, GOPR, DJI ...),
+WhatsApp/Screenshot names, a file extension inside a title, camera and phone models (Canon EOS 5D, Nikon D750, iPhone 12, Samsung Galaxy S21). Used by `real_caption` (R440), `record_label`
+(R487, after the archive id is cut) and as a last guard in `style_plan.assign` before any strap is drawn. A descriptive file name is judged without its extension ("Golden Gate Bridge at
+night.jpg" stays a label). The creator's own photos get no name lines (`not own`), so a caption the creator wrote is not touched. V3 replayed: no strap on that picture (none is better than a
+file name). Open (R487, not changed here): a sentence-initial capital in the planner's label ("Cat") is judged as a name. Tests: `backend/tests/test_raw_photo_titles_r503.py` (50).

@@ -1,4 +1,4 @@
-"""R502 (deploy log 04c, V3): "2014-10-18 Suckling His Blankey", the record title of an Openverse photograph (its uploader's date-prefixed file name), was drawn as the picture's name line in a
+"""R503 (deploy log 04c, V3): "2014-10-18 Suckling His Blankey", the record title of an Openverse photograph (its uploader's date-prefixed file name), was drawn as the picture's name line in a
 video about cats. File names, date-prefixed titles, camera and phone file patterns and camera models never become on-screen text. Deterministic: the saved QA timeline of V3, replayed
 through engine/style_plan.assign (the lower third). No model, no render, USD 0."""
 import copy
@@ -11,7 +11,7 @@ from common import ai_knobs
 from engine import qa_defects_r440 as qd, qa_defects_r487 as q87, style_plan
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V3 = json.load(open(os.path.join(HERE, "fixtures", "r502_raw_titles", "v3_cats_timeline.json"), encoding="utf-8"))
+V3 = json.load(open(os.path.join(HERE, "fixtures", "r503_raw_titles", "v3_cats_timeline.json"), encoding="utf-8"))
 RAW = ["2014-10-18 Suckling His Blankey", "18.10.2014 beach day", "Kitten 2014-10-18", "2019_07_12 picnic", "IMG_2041", "IMG 2041", "DSC01234.JPG", "DSCN0042", "PXL_20230512_101112",
        "MVIMG_20200101", "WhatsApp Image 2023-05-01 at 10.11.12", "Screenshot 2024", "Captura de pantalla", "Canon EOS 5D Mark II", "iPhone 12 Pro", "Nikon D750", "Samsung Galaxy S21",
        "holiday photo.heic.jpg"]

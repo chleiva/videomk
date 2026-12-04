@@ -195,7 +195,7 @@ def label_conflict(label: str, meta: str, illustrative: bool = False) -> bool:
 
 
 _FILEISH = re.compile(r"(\d{5,}|[_]|\b(?:img|dsc|dscn|p\d{4,}|jpg|jpeg|png)\b)", re.I)
-# R502 (deploy log 04c, V3): "2014-10-18 Suckling His Blankey", an Openverse photograph's own title (its uploader's date-prefixed file name), was drawn as the picture's name line. A title that is a
+# R503 (deploy log 04c, V3): "2014-10-18 Suckling His Blankey", an Openverse photograph's own title (its uploader's date-prefixed file name), was drawn as the picture's name line. A title that is a
 # camera's or a phone's file name, carries a date in file form, names a camera model or ends in a file extension is no name: it never becomes on-screen text (only a creator's own caption may say it).
 _RAW_DATE = re.compile(r"^[\W]*(?:(?:1[89]|20)\d{2}[-_.](?:0?[1-9]|1[0-2])[-_.](?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])[-_.](?:0?[1-9]|1[0-2])[-_.](?:1[89]|20)\d{2})(?!\d)"   # a date that OPENS the title
                        r"|(?:1[89]|20)\d{2}_(?:0[1-9]|1[0-2])_(?:[0-2]\d|3[01])"                                                                                    # or a date in underscores anywhere
@@ -208,7 +208,7 @@ _RAW_CAMERA = re.compile(r"\b(?:canon(?: eos)?|nikon|sony (?:ilce|dsc|alpha)|fuj
 
 
 def raw_title(text: object) -> bool:
-    """R502: is this text a file's or a camera's name rather than a caption? A date in file form ("2014-10-18 ...", "18.10.2014", "2014_10_18"), a camera or phone file name ("IMG_1234",
+    """R503: is this text a file's or a camera's name rather than a caption? A date in file form ("2014-10-18 ...", "18.10.2014", "2014_10_18"), a camera or phone file name ("IMG_1234",
     "DSC01234", "PXL_2023...", "WhatsApp Image ...", "Screenshot ..."), a file extension inside it, a camera model ("Canon EOS 5D", "iPhone 12", "Nikon D750"), or the long digit runs and underscores of
     `_FILEISH`. A descriptive file name ("Golden Gate Bridge at night.jpg") is judged without its extension."""
     t = clean_text(str(text or ""))
@@ -221,7 +221,7 @@ def raw_title(text: object) -> bool:
 def real_caption(meta: str, max_words: int = 5) -> str:
     """The photograph's own title as a short label, or "" when it is no caption (a file name, a camera number, one word)."""
     t = clean_text(meta)
-    if not t or raw_title(t):   # (R502: a date-prefixed file name or a camera's name is no caption either)
+    if not t or raw_title(t):   # (R503: a date-prefixed file name or a camera's name is no caption either)
         return ""
     cut = len(t)
     for ch in ",.;:|–—(":

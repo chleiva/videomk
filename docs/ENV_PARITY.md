@@ -87,8 +87,8 @@ Recommendation on the mechanism itself: move the QA deploy flags into `stages.js
 
 * Both stages run server code `d2f1731e` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged, no diff); `app.videomk.com` built from `d2f1731e`.
 * Knobs (stored), QA / prod: `script_mode_on` true / **true**; `narration_off_on` true / **true**; `pace_on` true / off (not stored: the owner listens first);
-  `grounding_all_beats_on` true / off (not stored: the delivery record names an internal placeholder as a claim, deploy log 04c); `short_budget_up_on` false / off (the R500 paid check
-  failed: speech share 0.70 on two of three); `video_reuse_on` false / off (the shape reuse renders stock-clip scenes empty). Differences QA vs prod: `pace_on`, `grounding_all_beats_on`.
+  `grounding_all_beats_on` true / off (not stored: the delivery record names an internal placeholder as a claim, deploy log 04c; fixed on main by R502, not deployed); `short_budget_up_on` false / off (the R500 paid check
+  failed: speech share 0.70 on two of three; replaced on main by the measured-rate budget, R500 follow-up, not deployed: re-check procedure in docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md); `video_reuse_on` false / off (the shape reuse renders stock-clip scenes empty). Differences QA vs prod: `pace_on`, `grounding_all_beats_on`.
 * Every other stored knob is as in the updates below.
 
 ## Live update, 4 Dec 2026 about 04:25 UTC (deploy round 3, docs/DEPLOY_LOG_2026-12-04b.md)

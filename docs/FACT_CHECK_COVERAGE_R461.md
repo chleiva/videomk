@@ -128,3 +128,20 @@ inside `cost_usd` and every class's P90 while the P90 per started minute of the 
 Switch (no deploy needed after a deploy of main): `plans_admin.py config set grounding_all_beats_on true` on QA first. To verify on QA (one video, about USD 0.15, no parallel videos):
 a 3-minute video with three of your own photos whose captions name a person and a place, request "the story of our trip". Expected: `research.grounding.coverage == "all"`, the FLAG
 call's request carries THE CREATOR'S OWN MATERIAL, the video's `delivery` has `facts.material` naming the person or place (when the narration says them), the row has `c_ground`.
+
+## R502: the checker's placeholder is never quoted (4 Dec 2026; on main, NOT deployed)
+
+With `grounding_all_beats_on` (slice 9) QA video V1 (deploy log 04c) said: We could not check 3 facts: "Rosa's Bakery", "any product feature, policy, price, guarantee or result stat", "Mill Street".
+The middle one is the checker's own candidate for a product beat with no specific to quote (`review_claims`, kind `claim`, now one constant `engine/quality.CLAIM_PLACEHOLDER`, used by
+`quality.ground_check` and `v3/small.grounding_check_and_rewrite`). When the checker says that beat's product claims are unsupported, the row is kept in `plan.unverified_claims` (every writer of
+that field copies `g["unverified"]`: `v3/director.py`, `deck_plan.py`; `unchecked_claims` and `from_material` never carried it). The stored plan is unchanged (the knob-off golden of the fact
+check is byte-identical); what the creator reads is fixed in `common/delivery`: `placeholder()` rows are counted, never named.
+
+| Case | EN | ES |
+|---|---|---|
+| real claims and a placeholder (V1) | We could not check 3 facts: "Rosa's Bakery", "Mill Street" and 1 more. | No pudimos comprobar 3 datos: "Rosa's Bakery", "Mill Street" y 1 más. |
+| only placeholders (video D, 2) | We could not check 2 facts in the narration. | No pudimos comprobar 2 datos de la narración. |
+| knob off (unchanged) | Some specific claims could not be confirmed and stay in the narration. | (unchanged) |
+
+Tests: `backend/tests/test_claim_placeholder_r502.py` (V1's saved plan, video D, the recorded `product_claims` scenario with and without `flag_only`). After the deploy, `grounding_all_beats_on` can
+be stored in production (the reason it was left off in round 4).

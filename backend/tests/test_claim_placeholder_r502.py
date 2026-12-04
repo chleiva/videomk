@@ -1,4 +1,4 @@
-"""R501 (deploy log 04c, V1): the fact check's internal placeholder ("any product feature, policy, price, guarantee or result stated as fact in this beat", kind "claim") was quoted to
+"""R502 (deploy log 04c, V1): the fact check's internal placeholder ("any product feature, policy, price, guarantee or result stated as fact in this beat", kind "claim") was quoted to
 the creator as a fact that could not be checked. It is the checker's own request for a product beat with no specific to quote, never words of the script: it may be COUNTED, never
 named. Deterministic: the recorded product videos (QA V1 Rosa's Bakery, video D of round 3) and the recorded fact-check scenarios. No model, USD 0."""
 import copy
@@ -13,7 +13,7 @@ from engine.v3 import small
 from tests import fact_check_s9_scenarios as S
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-V1 = json.load(open(os.path.join(HERE, "fixtures", "r501_claims", "v1_bakery_script_mode.json"), encoding="utf-8"))
+V1 = json.load(open(os.path.join(HERE, "fixtures", "r502_claims", "v1_bakery_script_mode.json"), encoding="utf-8"))
 VIDEO_D = json.load(open(os.path.join(HERE, "fixtures", "script_mode", "video_d_r498.json"), encoding="utf-8"))
 SECRET = "any product feature"
 
