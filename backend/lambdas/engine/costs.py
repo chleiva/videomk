@@ -165,7 +165,7 @@ def limits(video_id: str, table_name: Optional[str] = None) -> dict:
             "multiplier": b["multiplier"], "credits": b["credits"], "free_credits": b["free_credits"], "resolution": b["resolution"], "credit_value": b["credit_value"], "extra_usd": extra}
 
 
-PARTS = ("speech", "script", "research", "photos", "stock", "deck", "stt", "vidup", "intake", "reuse")   # what a cost paid for: narration, the script's language models, web research, the user's photos, stock photo/clip reviews (and the library brief, quality gate and policy checks of media on demand), the request check, W3.2 the translation and safety check of a video made again in another language (c_reuse, docs/MAKE_ANOTHER.md)
+PARTS = ("speech", "script", "research", "photos", "stock", "deck", "stt", "vidup", "intake", "reuse", "guard")   # what a cost paid for: narration, the script's language models, web research, the user's photos, stock photo/clip reviews (and the library brief, quality gate and policy checks of media on demand), the request check, W3.2 the translation and safety check of a video made again in another language (c_reuse, docs/MAKE_ANOTHER.md), R523 the guardrail's OUTPUT check of the finished plan and its one rewrite (c_guard, docs/GUARDRAILS_DESIGN.md)
 
 
 def stage_of_function() -> str:

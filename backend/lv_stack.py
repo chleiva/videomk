@@ -64,7 +64,8 @@ def main_stack_values(session: Any, stage: Optional[str] = None) -> Dict[str, An
     pool = env["USER_POOL_ID"]
     idp = session.client("cognito-idp")
     clients = [c["ClientId"] for c in idp.list_user_pool_clients(UserPoolId=pool, MaxResults=20)["UserPoolClients"]]
-    return {"flags_table": env["FLAGS_TABLE"], "customer_pool_id": pool, "client_ids": clients, "safety_table": env.get("SAFETY_TABLE", ""), "media_bucket": env.get("MEDIA_BUCKET", "")}
+    return {"flags_table": env["FLAGS_TABLE"], "customer_pool_id": pool, "client_ids": clients, "safety_table": env.get("SAFETY_TABLE", ""), "media_bucket": env.get("MEDIA_BUCKET", ""),
+            **({"guardrail_id": env["GUARDRAIL_ID"], "guardrail_version": env["GUARDRAIL_VERSION"], "plans_param": env.get("PLANS_CONFIG_PARAM", "")} if env.get("GUARDRAIL_ID") and env.get("GUARDRAIL_VERSION") else {})}   # R523
 
 
 def media_bucket_name(stage: str, account: str) -> str:
@@ -189,6 +190,12 @@ class LongVideoStack(Stack):
         allow(self.safety_fn, ["dynamodb:GetItem"], [arn("dynamodb", "table/" + main["flags_table"])])
         if main.get("safety_table"):
             allow(self.safety_fn, ["dynamodb:PutItem", "dynamodb:Query"], [arn("dynamodb", "table/" + main["safety_table"])])
+        if main.get("guardrail_id") and main.get("guardrail_version"):   # R523 (docs/GUARDRAILS_DESIGN.md): the request text and the chosen words are read by the main stack's guardrail; knobs from the plans parameter
+            from guardrail import grant_imported
+            grant_imported([self.safety_fn], account=self.account, region=self.region, guardrail_id=main["guardrail_id"], version=main["guardrail_version"])
+            if main.get("plans_param"):
+                self.safety_fn.add_environment("PLANS_CONFIG_PARAM", main["plans_param"])
+                allow(self.safety_fn, ["ssm:GetParameter"], [arn("ssm", "parameter" + main["plans_param"])])
         allow(self.select_fn, ["bedrock:InvokeModel"], bedrock)
         allow(self.render_segment_fn, ["s3:PutObject", "s3:GetObject"], [seg])
         allow(self.render_join_fn, ["s3:GetObject", "s3:DeleteObject"], [seg])

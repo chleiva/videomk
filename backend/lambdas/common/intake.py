@@ -487,6 +487,8 @@ class Check:
     cost_usd: float = 0.0                  # what the model calls of this check cost (the request check and, rarely, the second opinion): the caller records it on the video (c_intake) or the clip
     soft: bool = False                     # R509 (knob safety_judge_on only): `block` is a polite refusal: the request is refused but nothing is recorded (no strike, no hold)
     judge: Optional[Dict[str, Any]] = None  # R509: the safety judge's decision on a flagged request (common/safety_judge.Decision.audit), for logs and tests; never shown to the person
+    guard: Optional[Dict[str, Any]] = None  # R523: what the guardrail answered (common/guardrails.Result.audit: status, hit names, cost), for logs and tests; never shown to the person
+    guard_usd: float = 0.0                 # R523: what the guardrail call cost (inside cost_usd): the video's c_guard
 
 
 def _confirm_zero(category: str, text: str, ask: Ask) -> Tuple[str, float]:
@@ -502,12 +504,13 @@ def _confirm_zero(category: str, text: str, ask: Ask) -> Tuple[str, float]:
     return category, cost
 
 
-def fallback_check(text: str, *, ms: int = 0, cost_usd: float = 0.0) -> Check:
+def fallback_check(text: str, *, ms: int = 0, cost_usd: float = 0.0, minimal: bool = False) -> Check:
     """The verdict when the model check could not answer: the deterministic screen (common/safety.screen). With the knob `safety_judge_on` (R509, off by default) a screen hit
     is decided in two stages by common/safety_judge.decide (catastrophic phrases stop by the rule; the rest are judged by one small call; no hold on a keyword alone).
-    Knob off, or no hit: exactly the Check of before."""
+    Knob off, or no hit: exactly the Check of before. R523 `minimal`: the guardrail is the first stage but could not be reached: only the English/Spanish rules and the
+    catastrophic phrases run (common/safety.screen_minimal)."""
     text = (text or "").strip()
-    cat = safety.screen(text)
+    cat = safety.screen_minimal(text) if minimal else safety.screen(text)
     if not cat:
         return Check(block=None, source="fallback", ms=ms, cost_usd=cost_usd)
     from common import safety_judge
@@ -527,7 +530,8 @@ def _quoted_overlays(edit, prompt):
 
 
 def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count: int = 0, answers: Optional[List[Dict[str, Any]]] = None, ask: Optional[Ask] = None,
-          attempts: int = 2, today: Optional[str] = None, clips: Optional[List[Dict[str, Any]]] = None, language: Optional[str] = None, scope: str = "full", locale: Optional[str] = None, decided: Optional[str] = None) -> Check:
+          attempts: int = 2, today: Optional[str] = None, clips: Optional[List[Dict[str, Any]]] = None, language: Optional[str] = None, scope: str = "full", locale: Optional[str] = None, decided: Optional[str] = None,
+          guard_extra: Optional[List[str]] = None, guard_call: Any = None) -> Check:
     """Safety (+ support + clarity, by `scope`) in one call. `attempts` is how many times a failing call (timeout, throttle) is tried; a malformed answer is not retried.
     scope "full" is the question step; "safety_look" the gate at create (block and the look wish); "safety" the gates that only need the verdict (a deck, an upload transcript).
     When no answer can be had, the deterministic screen decides (ok unless an obvious harmful request) and no question is asked. `cost_usd` of the result is what the calls cost.
@@ -540,6 +544,9 @@ def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count:
     parsed: Optional[Dict[str, Any]] = None
     cost = 0.0
     system = system_prompt(scope=scope)
+    from common import guardrails
+    gmode = guardrails.mode("input")   # R523: off (no guardrail, or the knobs off: the check of before, byte for byte) | shadow | on
+    gfut = guardrails.start(guardrails.input_texts(text, (guard_extra or []) + clip_context(clips) if clips else guard_extra), "INPUT", guard_call) if gmode != guardrails.OFF else None
     for n in range(max(1, attempts)):
         try:
             answer = ask(system, build_user(prompt, options or {}, media_count, answers, today, clips, language, decided))
@@ -549,8 +556,47 @@ def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count:
         except Exception:
             logger.warning("request check call failed (attempt %s of %s)", n + 1, attempts, exc_info=n + 1 == attempts)
     ms = int((time.time() - t0) * 1000)
+    if gmode != guardrails.OFF:
+        return _with_guardrail(gmode, guardrails.wait(gfut), parsed, text, ms, cost, confirm_ask, prompt, media_count, clips, answers, locale)
     if parsed is None:
         return fallback_check(text, ms=ms, cost_usd=cost)
+    return _from_model(parsed, text, ms, cost, confirm_ask, prompt, media_count, clips, answers, locale)
+
+
+def _with_guardrail(gmode: str, g: Any, parsed: Optional[Dict[str, Any]], text: str, ms: int, cost: float, confirm_ask: Ask, prompt: str, media_count: int,
+                    clips: Optional[List[Dict[str, Any]]], answers: List[Dict[str, Any]], locale: Optional[str]) -> Check:
+    """R523 (docs/GUARDRAILS_DESIGN.md section 4): the model check's answer and the guardrail's, together. Shadow: the check of before decides; the guardrail is only
+    logged (its cost is real and counted). On: `guardrails.decide_input`; when it does not act, the check of before decides, except that with the model check down
+    the fallback rules are the minimal ones when the guardrail could not be reached, and do not run at all when it answered."""
+    from common import guardrails
+    cost += g.cost_usd
+    model_block = (parsed or {}).get("block")
+    if gmode == guardrails.SHADOW:
+        guardrails.log_input(gmode, g, None, model_block, parsed is not None)
+        out = fallback_check(text, ms=ms, cost_usd=cost) if parsed is None else _from_model(parsed, text, ms, cost, confirm_ask, prompt, media_count, clips, answers, locale)
+    else:
+        v = guardrails.decide_input(g, text, model_answered=parsed is not None, model_block=model_block)
+        guardrails.log_input(gmode, g, v, model_block, parsed is not None)
+        if v.act:
+            cost += v.cost_usd
+            if v.block:
+                out = Check(block=v.block, source=v.source if v.source in ("judge", "fallback", "model") else "fallback", ms=ms, cost_usd=cost, soft=v.soft, judge=v.judge)
+            elif parsed is None:
+                out = Check(block=None, source="fallback", ms=ms, cost_usd=cost, judge=v.judge)
+            else:
+                out = _from_model(parsed, text, ms, cost, confirm_ask, prompt, media_count, clips, answers, locale)
+                out.judge = v.judge
+        elif parsed is None:
+            out = fallback_check(text, ms=ms, cost_usd=cost, minimal=not g.available)
+        else:
+            out = _from_model(parsed, text, ms, cost, confirm_ask, prompt, media_count, clips, answers, locale)
+    out.guard, out.guard_usd = g.audit(), g.cost_usd
+    return out
+
+
+def _from_model(parsed: Dict[str, Any], text: str, ms: int, cost: float, confirm_ask: Ask, prompt: str, media_count: int, clips: Optional[List[Dict[str, Any]]],
+                answers: List[Dict[str, Any]], locale: Optional[str]) -> Check:
+    """The Check from the model's validated answer (the code of `check` before R523, moved unchanged)."""
     block = parsed["block"]
     if block == "other_harm":
         block = safety.screen(text) or block   # a refusal or a vague verdict: name the category when the obvious terms do

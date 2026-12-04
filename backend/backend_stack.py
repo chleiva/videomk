@@ -735,6 +735,7 @@ class BackendStack(Stack):
         intake = RequestIntake(
             self, "RequestIntake", account=self.account, is_prod=is_prod, make_fn=make_fn, flags_table=flags_table, usage_table=usage_table, videos_resource=videos, cognito_auth=cognito_auth,
             launcher_fn=launcher_fn, extra_env={"REVIEW_MODEL_ID": str(self.node.try_get_context("reviewModelId"))} if self.node.try_get_context("reviewModelId") else {},
+            stage=stage, region=str(stage_cfg.get("region") or self.region), guarded=[v2.plan_fn], guardrail=str(self.node.try_get_context("guardrailOff") or "") not in ("1", "true"),   # R523: the guardrail (docs/GUARDRAILS_DESIGN.md); `-c guardrailOff=1` leaves it out
         )
         # R346: the request check prices the request in-process (R340 `credits_for`: quote_api.handler), so it needs what the quote needs and nothing more. Environment: the format settings, the plans
         # settings (with the plans block below) and the launcher's names for the upload and understand steps. Rights: see plans_feature (read entitlements, the plans parameter, read the wallet, the signing key).

@@ -511,6 +511,32 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": []}
 
 
+def _guardrail_output(plan: Dict[str, Any], video_id: str, event: Dict[str, Any], script_mode: bool, call=None, rewrite=None) -> Optional[str]:
+    """R523 (docs/GUARDRAILS_DESIGN.md section 5): everything the finished plan will say or show, read by the guardrail (source OUTPUT) before speech, search and
+    render are paid. Knobs `guardrails_output_on` (act) and `guardrails_output_shadow_on` (log only); off or no guardrail configured: nothing happens.
+    -> None to go on, or the polite refusal (the video fails as refused and MarkFailed refunds it). Never a strike, never a hold. Never raises."""
+    try:
+        from common import guardrails
+        m = guardrails.mode("output")
+        if m == guardrails.OFF:
+            return None
+        r = guardrails.output_check(plan, script_mode=script_mode, rewrite=(rewrite or guardrails.bedrock_rewrite) if m == guardrails.ON else None, call=call) if m == guardrails.ON else \
+            guardrails.output_check(json.loads(json.dumps(plan, default=str)), script_mode=True, call=call)   # shadow: a copy, no rewrite
+        guardrails.log_output(m, r, video_id)
+        if r.cost_usd > 0:
+            try:
+                costs.add_cost(video_id, r.cost_usd, part="guard")
+            except Exception:   # noqa: BLE001 - bookkeeping never stops a video
+                logging.exception("GUARDRAIL_COST_NOT_RECORDED")
+        if m == guardrails.ON and r.action == "refuse":
+            from common import safety_judge
+            return safety_judge.soft_message("es" if str(event.get("locale") or "").startswith("es") else "en")
+        return None
+    except Exception:   # noqa: BLE001 - the request was checked on the way in; a bug here never fails a video
+        logging.exception("GUARDRAIL_OUTPUT_HOOK_FAILED")
+        return None
+
+
 def attach_documents(prompt: str, event: Dict[str, Any], user_id: str, read=None) -> str:
     """R408: the text of an attached reference document (script or notes) goes to the planner as ONE fenced `<document_data>` block after the person's own words (common/documents.planner_text): content
     to speak from, never instructions. Characters beyond the knob `doc_planner_max_chars` are not used (the long-document slice adds map and reduce). A text that cannot be read (expired after its two
@@ -852,6 +878,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         logging.warning("PLAN_NOTE_CODES %s", sorted({c["code"] for c in delivery.codes(result["warnings"])}))   # the same notes as typed codes (common/delivery.py): countable, no request text
     if not result["legit"]:
         return {**base, "plot": {"legit": False, "reason": result.get("reason", "")}}
+    refused = _guardrail_output(result["plan"], video_id, event, bool(fixed_beats))   # R523: the OUTPUT check point, before any speech, search or render money
+    if refused:
+        return {**base, "plot": {"legit": False, "reason": refused}}
     plan, region = result["plan"], result["plan"].get("region")
     mismatch = narration_language.guard(plan)   # R394: the guard before any speech: the language the script is written in is the video's language (voices, subtitles and the row follow it)
     if mismatch:

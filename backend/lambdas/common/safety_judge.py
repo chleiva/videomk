@@ -303,10 +303,12 @@ def _confirm(category: str, text: str, confirm: Optional[Ask]) -> Tuple[bool, fl
         return True, 0.0
 
 
-def decide(text: str, category: str, *, ask: Optional[Ask] = None, confirm: Optional[Ask] = None) -> Decision:
-    """What happens to a request stage 1 flagged as `category` (safety.screen's answer). Never raises."""
+def decide(text: str, category: str, *, ask: Optional[Ask] = None, confirm: Optional[Ask] = None, rules: bool = True) -> Decision:
+    """What happens to a request stage 1 flagged as `category` (safety.screen's answer). Never raises.
+    R523: `rules=False` when the flag came from the guardrail (common/guardrails.py), not from the keyword screen: no tier and no catastrophic floor are computed,
+    so nothing stops or holds by a rule; the judge decides and only its zero_tolerance verdict confirmed by the second opinion holds."""
     try:
-        d = _decide(text, category, ask, confirm)
+        d = _decide(text, category, ask, confirm, rules)
     except Exception:   # noqa: BLE001 - a bug here must not let a flagged request through nor hold an account: the soft refusal
         logger.exception("SAFETY_JUDGE_FAILED category=%s", category)
         d = Decision(SOFT, category, "fallback", AMBIGUOUS)
@@ -315,8 +317,8 @@ def decide(text: str, category: str, *, ask: Optional[Ask] = None, confirm: Opti
     return d
 
 
-def _decide(text: str, category: str, ask: Optional[Ask], confirm: Optional[Ask]) -> Decision:
-    tr = tiers(text)
+def _decide(text: str, category: str, ask: Optional[Ask], confirm: Optional[Ask], rules: bool = True) -> Decision:
+    tr = tiers(text) if rules else {}
     tr.setdefault(category, AMBIGUOUS)
     inj = injection(text)
     # 1. a catastrophic zero-tolerance match anywhere in the request: stop and hold, by the rule, no model

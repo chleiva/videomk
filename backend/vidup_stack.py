@@ -59,7 +59,8 @@ def main_stack_values(session: Any, stage: Optional[str] = None) -> Dict[str, An
     idp = session.client("cognito-idp")
     clients = [c["ClientId"] for c in idp.list_user_pool_clients(UserPoolId=pool, MaxResults=20)["UserPoolClients"]]
     return {"usage_table": env["USAGE_TABLE"], "flags_table": env["FLAGS_TABLE"], "entitlements_table": env["ENTITLEMENTS_TABLE"], "safety_table": env["SAFETY_TABLE"],
-            "plans_param": env["PLANS_CONFIG_PARAM"], "customer_pool_id": pool, "client_ids": clients, **({"media_table": env["MEDIA_TABLE"]} if env.get("MEDIA_TABLE") else {})}
+            "plans_param": env["PLANS_CONFIG_PARAM"], "customer_pool_id": pool, "client_ids": clients, **({"media_table": env["MEDIA_TABLE"]} if env.get("MEDIA_TABLE") else {}),
+            **({"guardrail_id": env["GUARDRAIL_ID"], "guardrail_version": env["GUARDRAIL_VERSION"]} if env.get("GUARDRAIL_ID") and env.get("GUARDRAIL_VERSION") else {})}   # R523
 
 
 def bundle(out_dir: Optional[str] = None) -> str:
@@ -139,7 +140,11 @@ class VideoUploadStack(Stack):
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem", "dynamodb:Query"], resources=[safety_arn]))   # a real policy verdict is a recorded stop
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[flags_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["safety:*"]}}))   # R256: `safety.record_block` reads the account's state right after the stop (the staff hold / cleared-at row `safety:<user>` of the flags table); without this it logged SAFETY_STATE_UNAVAILABLE with an AccessDenied traceback on QA (30 Nov live check)
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock:InvokeModel"], resources=["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", arn("bedrock", "inference-profile/*")]))
-        self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[arn("ssm", "parameter" + OPENAI_SSM_PARAM)]))   # the transcription and moderation provider's key
+        self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[arn("ssm", "parameter" + OPENAI_SSM_PARAM)]))
+        if main.get("guardrail_id") and main.get("guardrail_version"):   # R523 (docs/GUARDRAILS_DESIGN.md): the transcript is read by the main stack's guardrail; the knobs are read from the plans parameter
+            from guardrail import grant_imported
+            grant_imported([self.analyse_fn], account=self.account, region=self.region, guardrail_id=main["guardrail_id"], version=main["guardrail_version"])
+            self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[arn("ssm", "parameter" + main["plans_param"])]))   # the transcription and moderation provider's key
 
         if media_table:   # least privilege for raw library videos (tests/test_media_videos_raw_cdk.py reads this from the synthesized template)
             media_arn = arn("dynamodb", "table/" + media_table)

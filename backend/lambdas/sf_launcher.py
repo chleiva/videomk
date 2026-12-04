@@ -448,6 +448,7 @@ def send_to_understand(user_id: str, options: Dict[str, Any], sid: str, picks: D
     return True
 
 
+_gate_guard: Dict[str, float] = {"usd": 0.0}   # R523: what the guardrail calls of this invocation's request and document checks cost (inside c_intake); written as c_guard
 _gate_edit: Dict[str, Any] = {}   # R314: what the LAST request check of this invocation read about the edit intent ({read: True, edit}); empty when it did not answer. The handler empties it before the gate.
 
 
@@ -838,6 +839,7 @@ def document_safety(user_id: str, resolved: List[Dict[str, Any]], prompt: str, l
             continue
         chk = intake.check(documents.safety_sample(documents.fence_clean(text)), options={}, attempts=1, scope="safety")
         cost += chk.cost_usd
+        _gate_guard["usd"] += float(getattr(chk, "guard_usd", 0.0) or 0.0)
         if chk.block:
             return json_response(400, intake.stop(user_id, chk, prompt, lang)), cost
     return None, cost
@@ -959,6 +961,7 @@ def gate_and_look(user_id: str, prompt: str, brief: Dict[str, Any], options: Dic
     if stopped:
         return json_response(429, stopped, {"Retry-After": str(stopped["retry_after"])}), None, 0.0
     chk = intake.check(prompt + " " + intake.brief_text(brief) if brief else prompt, options={}, attempts=1, scope="safety_look")
+    _gate_guard["usd"] += float(getattr(chk, "guard_usd", 0.0) or 0.0)
     if chk.block:
         return json_response(400, intake.stop(user_id, chk, prompt, lang)), None, chk.cost_usd
     if chk.source == "model":   # R314: the typed edit intent of the request, read by the same call (None: nothing about editing); kept for `settle_edit_route`
@@ -1189,6 +1192,7 @@ def handler(event: Dict[str, Any], context: Any):
     options.pop("edit_route", None)   # R314, never from the body: the route is decided below, from the request check's typed reading
     options.pop("edit", None)
     _gate_edit.clear()
+    _gate_guard["usd"] = 0.0
     options.pop("brief_reading", None)   # slice 3 of docs/AI_FLOW_REDESIGN.md, never from the body: the request reading (common/brief_reading.py), written below for the plan step
     brief_pending = _start_brief_reading(user_id, prompt, pcfg)   # the reading kept by the review (no second payment), else ONE call beside the gate; None while the knob `creative_brief_model_on` is off
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
@@ -1300,6 +1304,8 @@ def handler(event: Dict[str, Any], context: Any):
         stt_extra = {**stt_extra, "c_brief": Decimal(str(round(brief_usd, 6))), "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + Decimal(str(round(brief_usd, 6)))}
     if intake_usd > 0:   # the request check's own cost (R182): c_intake, and part of the video's cost_usd like the dictation and the clips
         stt_extra = {**stt_extra, "c_intake": Decimal(str(round(intake_usd, 6))), "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + Decimal(str(round(intake_usd, 6)))}
+        if _gate_guard["usd"] > 0:   # R523: the guardrail's share of c_intake (already inside it and inside cost_usd: NOT added again); the plan step adds the OUTPUT check to it
+            stt_extra = {**stt_extra, "c_guard": Decimal(str(round(_gate_guard["usd"], 6)))}
 
     # There is one planner (v3, since R210): a `planner` in the request is ignored, and none is written. The person's flags row is read once for the switches below.
     flags = treatment_switch.flags_item(user_id)

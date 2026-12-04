@@ -382,7 +382,10 @@ def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any]
             else:
                 # the same gate as the person's own words (safety.screen + the model check below): NOT the library's word lists (media_policy.text_reason), which refuse
                 # "baby", "toddler", "boy", "girl", "kid" and so refused (with a strike) every family clip that was spoken over
-                hit = safety.screen(transcript)
+                from common import guardrails
+                # R523 (docs/GUARDRAILS_DESIGN.md): with the guardrail as the first stage (knob guardrails_on) the multilingual keyword screen does not run here; the
+                # check below reads the transcript with the guardrail and the model (and the minimal rules when both are down)
+                hit = None if guardrails.mode("input") == guardrails.ON else safety.screen(transcript)
                 if hit:
                     _event("REFUSED", moment, cid, stage="sound", category=hit, strike=_zero(hit))
                     raise Outcome("rejected", bad=True, strike=_zero(hit), reason=f"transcript:{hit}", stage="sound")

@@ -199,6 +199,20 @@ def screen(text: str) -> Optional[str]:
     return hit
 
 
+def screen_minimal(text: str) -> Optional[str]:
+    """R523 (docs/GUARDRAILS_DESIGN.md): the fallback when the guardrail is the first stage but could not be reached AND the model check could not answer.
+    The English and Spanish rules above (unchanged), and from the seven other languages of R455 only a hit whose matched words are a CATASTROPHIC phrase
+    (common/safety_judge `tiers`: the material of child sexual abuse, attack planning, mass-casualty weapons). Their other, broader rules no longer run."""
+    t = _norm(text or "")
+    hit = next((cat for cat, rx in _SCREEN_RE if rx.search(t)), None)
+    if hit is None:
+        from common import safety_judge
+        hit = next((cat for cat, tr in safety_judge.tiers(text or "").items() if tr == safety_judge.CATASTROPHIC), None)
+    if hit == "weapons_drugs" and _mass_casualty(text):
+        return "violence_instructions"
+    return hit
+
+
 # ----------------------------------------------------------------------------- the record
 HOLD_AFTER_STANDARD_24H, PAUSE_S = 3, 24 * 3600
 HOLD_AFTER_STANDARD_30D, WINDOW_30D_S = 8, 30 * 86400

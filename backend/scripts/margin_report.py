@@ -56,8 +56,14 @@ NARRATION_OFF_PER_MIN_RATIO = 1.00
 # W3.2 (docs/MAKE_ANOTHER.md): "the same video in another shape or language" (rows with `reuse_kind`) is a price class of its own, priced by its own knobs (common/video_reuse.price):
 # its real cost per started minute (P90) must stay under what its price covers at USD 0.015 a reference credit; above it the line says OVER: the reuse_* knobs need new numbers.
 REUSE_KINDS = ("shape", "language")
+# R523 (docs/GUARDRAILS_DESIGN.md section 9): Amazon Bedrock Guardrails, the INPUT check (request text, document sample; inside c_intake) and the OUTPUT check of the finished
+# plan (and its one rewrite), together `c_guard` on the video row (inside cost_usd). Price list eu-west-1, 4 Dec 2026: USD 0.15 per 1,000 text units for content filters and
+# the same for denied topics (a text unit is up to 1,000 characters). A plain request: 2 units = USD 0.0003; a 12-minute script read on the way out: about USD 0.005.
+# Base cost while the P90 of the videos that carry c_guard stays at or under C_GUARD_P90_MAX (5 % of a credit); above it the line says OVER: needs a price.
+C_GUARD_P90_MAX = 0.0075
+C_GUARD_EXPECTED = {"request": 0.0003, "document_10_pages": 0.0012, "script_per_minute": 0.0004, "script_12_min": 0.0048, "rewrite_haiku": 0.002}
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
-              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route", "reuse_kind", "reuse_units", "c_reuse", "shorts_of", "shorts_units", "c_shorts_select", "shorts_offer_usd", "shorts_made",
+              "c_stt", "c_vidup", "c_script", "c_intake", "c_guard", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route", "reuse_kind", "reuse_units", "c_reuse", "shorts_of", "shorts_units", "c_shorts_select", "shorts_offer_usd", "shorts_made",
               "refunded", "planner", "user_id"]
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
@@ -208,7 +214,7 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "reuse": reuse_line(rows, allowance), "shorts": shorts_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "c_guard": guard_line(rows), "reuse": reuse_line(rows, allowance), "shorts": shorts_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
 
 
 def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
@@ -312,6 +318,18 @@ def shorts_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) ->
     ratio = [(num(r.get("cost_usd")) + num(r.get("c_render")) + allowance) / (num(r.get("shorts_units")) * 0.015) for r in mine if num(r.get("shorts_units")) > 0]   # each short against its OWN price (the first of a make also paid the selection)
     return {"n": len(mine), "p90_per_min": pct(cost, 90), "max_per_min": max(cost), "covered_per_min": pct(cover, 90) if cover else None, "cost_to_price_p90": pct(ratio, 90) if ratio else None, **base,
             "verdict": "no price recorded" if not ratio else ("ok" if pct(ratio, 90) <= 1.0 + 1e-12 else "OVER: raise the shorts_* knobs")}
+
+
+def guard_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """R523 `c_guard`: what the guardrail calls (INPUT and OUTPUT check, the one rewrite) cost per completed video that carries the line (inside cost_usd).
+    -> {n, of, mean, p90, max, credits_p90, verdict}: "ok" while the P90 is at most C_GUARD_P90_MAX, "OVER: needs a price" above it, "no data" when no video carries it (knobs off)."""
+    done = [r for r in rows if r.get("status") == "COMPLETE" and not r.get("refunded")]
+    xs = [num(r.get("c_guard")) for r in done if num(r.get("c_guard")) > 0]
+    if not xs:
+        return {"n": 0, "of": len(done), "mean": None, "p90": None, "max": None, "credits_p90": None, "verdict": "no data"}
+    p90 = pct(xs, 90)
+    return {"n": len(xs), "of": len(done), "mean": sum(xs) / len(xs), "p90": p90, "max": max(xs), "credits_p90": p90 / USD_PER_CREDIT,
+            "verdict": "ok" if p90 <= C_GUARD_P90_MAX + 1e-12 else "OVER: needs a price"}
 
 
 def brief_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -452,6 +470,11 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
     out += ["", "FACT CHECK ON EVERY SCENE (c_ground, inside cost_usd; per started minute): " + (
         f"n {gl['n']} of {gl['of']}, P90 USD {fmt(gl['p90_per_min'], 4)} a minute, max {fmt(gl['max_per_min'], 4)} = {fmt(gl['credits_p90_per_min'], 3)} credit a minute at P90; guard <= {C_GROUND_PER_MIN_MAX:g}: {gl['verdict']}"
         if gl["n"] else f"no video carries it yet (knob grounding_all_beats_on off); measured worst case USD {C_GROUND_MEASURED['worst_per_14_beats']:g} per 14 beats (about 0.0057 a minute); guard P90 <= {C_GROUND_PER_MIN_MAX:g} a minute")]
+    gd = res.get("c_guard") or {"n": 0, "verdict": "no data"}
+    out += ["", "GUARDRAILS (c_guard, inside cost_usd: the INPUT check of the request and its documents, the OUTPUT check of the script, the one rewrite): " + (
+        f"n {gd['n']} of {gd['of']}, mean USD {fmt(gd['mean'], 5)}, P90 {fmt(gd['p90'], 5)}, max {fmt(gd['max'], 5)} = {fmt(gd['credits_p90'], 4)} credit at P90; guard P90 <= {C_GUARD_P90_MAX:g}: {gd['verdict']}"
+        if gd["n"] else f"no video carries it yet (knobs guardrails_on / guardrails_output_on off); expected USD {C_GUARD_EXPECTED['request']:g} a request, {C_GUARD_EXPECTED['script_per_minute']:g} a script minute, "
+        f"{C_GUARD_EXPECTED['script_12_min']:g} for a 12-minute script; guard P90 <= {C_GUARD_P90_MAX:g}")]
     ru = res.get("reuse") or {}
     for kind in REUSE_KINDS:
         k = ru.get(kind) or {"n": 0, "verdict": "no data"}
