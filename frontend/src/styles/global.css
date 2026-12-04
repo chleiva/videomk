@@ -289,3 +289,5 @@ textarea.field { resize: vertical; line-height: var(--lh-body); }
 :root:lang(ko) :is(p, li, .caption, .srow-note), :root:lang(ja) :is(p, li, .caption, .srow-note) { line-height: 1.6; }
 :root:lang(ko) *, :root:lang(ja) * { letter-spacing: normal !important; }
 :root:lang(ko) .eyebrow, :root:lang(ja) .eyebrow { text-transform: none; }
+/* Japanese headings break between phrases where the browser can (Chrome); elsewhere the strict kinsoku rules above apply */
+:root:lang(ja) :is(h1, h2, h3, .h1, .h2, .cc-title) { word-break: auto-phrase; }
