@@ -232,16 +232,16 @@ def test_capabilities_mark_the_studio_voices_with_their_price_and_label_korea_an
     cfg = {"sound_picker_on": True, "voice_longform_on": True, "narration_cjk_on": True}
     cap = sound_choice.capabilities("en", cfg)["voice"]["by_language"]
     assert [(v["id"], v.get("engine"), v.get("badge"), v.get("price_note")) for v in cap["en"]] == [
-        ("Ruth", None, None, None), ("Matthew", None, None, None), ("Amy", None, None, None), ("Gregory", "long-form", "Studio quality", "+1 credit per minute")]
+        ("Ruth", None, None, None), ("Matthew", None, None, None), ("Amy", None, None, None), ("Gregory", "long-form", "Studio quality", "Uses more credits")]
     assert [v["id"] for v in cap["es"] if v.get("engine")] == ["Alba", "Raul"]
     x10 = sound_choice.capabilities("es", {**cfg, "credit_scale": 10})["voice"]["by_language"]["es"][-1]   # the app's credit scale: the quote's own number
-    assert x10["badge"] == "Calidad de estudio" and x10["price_note"] == "+10 créditos por minuto" and x10["extra_credits_per_minute"] == 10
+    assert x10["badge"] == "Calidad de estudio" and x10["price_note"] == "Usa más créditos" and x10["extra_credits_per_minute"] == 10
     from common import plans
     q = __import__("quote_api")
     c10 = plans.clean_config({**cfg, "credit_scale": 10})
     assert q.dub_ledger(q.longform_ref(1, "Raul", c10), 10) == x10["extra_credits_per_minute"]
     assert sound_choice.capabilities("ko", cfg)["voice"]["by_language"]["en"][-1]["badge"] == "스튜디오 품질"
-    assert sound_choice.capabilities("ja", cfg)["voice"]["by_language"]["en"][-1]["price_note"] == "1分あたり+1クレジット"
+    assert sound_choice.capabilities("ja", cfg)["voice"]["by_language"]["en"][-1]["price_note"] == "クレジットが多めにかかります"   # owner decision 4 Dec 2026: no credits-per-minute wording
     assert cap["ja"][0]["label"] == "Woman · Japan" and cap["ko"][1]["label"] == "Man · South Korea"
     off = sound_choice.capabilities("en", {"sound_picker_on": True})["voice"]["by_language"]
     assert "ko" not in off and "ja" not in off and all("engine" not in v and "badge" not in v for vs in off.values() for v in vs)

@@ -112,6 +112,7 @@
     <plurals name="wallet_daily_rule">
         <item quantity="other">매일 무료 %1$d크레딧을 드려요. 그날 밤에 만료돼요.</item>
     </plurals>
+    <string name="wallet_pricing_note">동영상마다 크레딧이 사용돼요. 정확한 크레딧은 길이, 스타일, 화질에 따라 달라지며 시작하기 전에 확인할 수 있어요. 시작하기로 한 경우에만 결제돼요. 무료 크레딧은 만료되지만 구매한 크레딧은 만료되지 않아요.</string>
     <string name="wallet_get_more">크레딧 더 받기</string>
     <string name="wallet_bucket_daily">오늘 무료</string>
     <string name="wallet_bucket_signup">가입 환영 크레딧</string>

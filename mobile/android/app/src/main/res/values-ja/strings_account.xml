@@ -112,6 +112,7 @@
     <plurals name="wallet_daily_rule">
         <item quantity="other">毎日%1$dクレジットを無料で付与します。その日の夜に失効します。</item>
     </plurals>
+    <string name="wallet_pricing_note">動画ごとにクレジットを使います。正確なクレジット数は長さ、スタイル、画質によって変わり、開始前に確認できます。開始を選んだときにだけ支払いが発生します。 無料クレジットには有効期限がありますが、購入したクレジットは失効しません。</string>
     <string name="wallet_get_more">クレジットを増やす</string>
     <string name="wallet_bucket_daily">今日の無料分</string>
     <string name="wallet_bucket_signup">ウェルカムクレジット</string>

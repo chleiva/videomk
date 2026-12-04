@@ -129,7 +129,7 @@
         <item quantity="one">%1$d free credit every day. It expires that night.</item>
         <item quantity="other">%1$d free credits every day. They expire that night.</item>
     </plurals>
-    <string name="wallet_pricing_note">1 credit makes up to 1 minute of video, rounded up: a 10-second video and a 60-second video cost 1 credit, a 61-second video costs 2. Free credits expire; credits you buy never do.</string>
+    <string name="wallet_pricing_note">Each video uses credits. The exact number depends on its length, look and quality, and you see it before you start: you only pay when you say go. Free credits expire; credits you buy never do.</string>
     <string name="wallet_get_more">Get more credits</string>
     <string name="wallet_bucket_daily">Free today</string>
     <string name="wallet_bucket_signup">Welcome credits</string>

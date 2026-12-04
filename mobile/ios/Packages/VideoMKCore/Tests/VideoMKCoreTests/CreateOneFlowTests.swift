@@ -321,7 +321,7 @@ private func price(_ r: QuoteResult?, loading: Bool = false, failed: Bool = fals
     @Test func theCreditsWordsFollowTheServersScaleAndModelAndTheLengthMenuToo() {
         #expect(QuoteRules.explainer(nil) == .standard && QuoteRules.explainer(PricingCaps()) == .standard)
         #expect(QuoteRules.explainer(PricingCaps(model: "v1", creditScale: 10)) == .scaled(10) && QuoteRules.explainer(PricingCaps(model: "v2")) == .perAttachment)
-        #expect(tr("cx.cost.scaled", 10) == "10 credits make up to 1 minute of video, rounded up.")
+        #expect(tr("cx.cost.scaled", 10) == "Each video uses credits. The exact number depends on its length, look and quality, and you see it before you start: you only pay when you say go.")   // owner decision 4 Dec 2026: no credits-per-minute rate
         let v1 = CreateCapabilities.fallback, scaled = v1.withQuote(PricingCaps(creditScale: 10)), v2 = v1.withQuote(PricingCaps(model: "v2"))
         #expect(QuoteRules.lengthRowCredits(caps: v1, localCredits: 3, attached: true) == 3 && QuoteRules.lengthRowCredits(caps: scaled, localCredits: 3, attached: true) == 30)
         #expect(QuoteRules.lengthRowCredits(caps: v2, localCredits: 3, attached: true) == nil && QuoteRules.lengthRowCredits(caps: v2, localCredits: 3, attached: false) == 3)

@@ -17,7 +17,10 @@
     <string name="cx_quote_failed">가격을 가져오지 못했어요.</string>
     <string name="cx_create_price_loading">만들기, 가격 불러오는 중</string>
     <string name="cx_create_get_credits">크레딧 받기</string>
-    <string name="cx_cost_example">10초 동영상과 60초 동영상은 가격이 같아요. 61초 동영상은 두 배예요.</string>
+    <plurals name="cx_cost_minute">
+        <item quantity="other">동영상마다 크레딧이 사용돼요. 정확한 크레딧은 길이, 스타일, 화질에 따라 달라지며 시작하기 전에 확인할 수 있어요. 시작하기로 한 경우에만 결제돼요.</item>
+    </plurals>
+    <string name="cx_cost_example">1080p의 짧은 동영상은 4K의 긴 동영상보다 크레딧이 적게 들어요.</string>
     <string name="cx_cost_v2">가격은 시작하기 전에 만들기 화면에 표시돼요. 가격은 길이와 첨부한 항목에 따라 달라져요.</string>
     <string name="cx_settings_mobile">모바일 데이터로 업로드</string>
     <string name="cx_settings_wait">큰 파일은 Wi-Fi 기다리기</string>

@@ -90,7 +90,7 @@ public enum ComposerPlan {
             let text = balance.map { tr("composer.ready_left", cost, $0 - cost) } ?? tr("credits.count", cost)
             return ComposerStatus(kind: .ready, message: text, fix: nil, canSend: true)
         }
-        return ComposerStatus(kind: .price, message: tr("composer.price", Quote.roundedInt(options.minutes), tr("credits.count", cost)), fix: nil, canSend: false)
+        return ComposerStatus(kind: .price, message: tr("composer.price", tr("credits.count", cost)), fix: nil, canSend: false)
     }
 }
 

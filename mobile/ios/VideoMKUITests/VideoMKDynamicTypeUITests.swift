@@ -70,7 +70,7 @@ final class VideoMKDynamicTypeUITests: XCTestCase {
         let app = launch(spanish: false, signedIn: true, env: ["VMK_DEBUG_SHEET": "wallet", "VMK_DEBUG_BALANCE": "9"], largeText: false)   // the fake wallet only exists with a balance
         XCTAssertTrue(el(app, "walletNextFree").waitForExistence(timeout: 15))
         XCTAssertEqual(el(app, "walletNextFree").label, "1 free credit tomorrow")
-        XCTAssertTrue(el(app, "walletInfo").label.contains("1 minute costs 1 credit"))
+        XCTAssertTrue(el(app, "walletInfo").label.contains("Each video uses credits"))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'no credits' OR label CONTAINS[c] 'no free credits'")).firstMatch.exists)
         el(app, "walletClose").tap()
         XCTAssertTrue(el(app, "walletNextFree").waitForNonExistence(timeout: 5))

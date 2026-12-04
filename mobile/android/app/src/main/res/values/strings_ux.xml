@@ -15,7 +15,7 @@
     <string name="making_step_active">%1$s, in progress</string>
     <string name="making_step_waiting">%1$s, waiting</string>
     <string name="lib_first_title">Make your first video</string>
-    <string name="lib_first_sub">Change the idea or make it as it is. About 30 seconds, 1 credit.</string>
+    <string name="lib_first_sub">Change the idea or make it as it is. You see the credits before it starts.</string>
     <string name="lib_first_prompt">How bees make honey, explained in 30 seconds</string>
     <string name="lib_first_cta">Make my first video</string>
     <string name="lib_first_edit">Change the idea</string>
@@ -30,9 +30,9 @@
     <string name="create_cost_4k">4K costs %1$dx the credits.</string>
     <string name="create_cost_line">%1$s · %2$s</string>
     <string name="wallet_cost_title">How credits work</string>
-    <string name="wallet_cost_minute">1 credit makes up to 1 minute of video, rounded up.</string>
-    <string name="wallet_cost_example">A 10-second and a 60-second video cost 1 credit. A 61-second video costs 2.</string>
-    <string name="wallet_cost_4k">4K costs %1$dx: a 1-minute video in 4K is %1$d credits.</string>
+    <string name="wallet_cost_minute">Each video uses credits. The exact number depends on its length, look and quality, and you see it before you start: you only pay when you say go.</string>
+    <string name="wallet_cost_example">A short video in 1080p uses fewer credits than a long one in 4K.</string>
+    <string name="wallet_cost_4k">4K uses %1$dx the credits of the same video in 1080p.</string>
     <string name="wallet_cost_expiry">Free credits expire. Credits you buy never do.</string>
     <string name="wallet_hero_desc">You have %1$s</string>
     <string name="settings_support">Support</string>

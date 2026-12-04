@@ -513,7 +513,7 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
 
     @Test func priceBeforeAnythingIsTyped() {
         let st = s("")
-        #expect(st.kind == .price && st.message == "A 3 minute video costs 3 credits" && !st.canSend && st.fix == nil)
+        #expect(st.kind == .price && st.message == "This video uses 3 credits" && !st.canSend && st.fix == nil)
     }
 
     @Test func readyShowsPriceAndWhatIsLeft() {

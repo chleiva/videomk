@@ -15,7 +15,7 @@
     <string name="making_step_active">%1$s, 진행 중</string>
     <string name="making_step_waiting">%1$s, 대기 중</string>
     <string name="lib_first_title">첫 동영상 만들기</string>
-    <string name="lib_first_sub">아이디어를 바꾸거나 그대로 만들어 보세요. 약 30초, 1크레딧.</string>
+    <string name="lib_first_sub">아이디어를 바꾸거나 그대로 만들어 보세요. 시작하기 전에 크레딧을 확인할 수 있어요.</string>
     <string name="lib_first_prompt">꿀벌은 어떻게 꿀을 만들까? 30초 설명</string>
     <string name="lib_first_cta">첫 동영상 만들기</string>
     <string name="lib_first_edit">아이디어 변경</string>
@@ -30,7 +30,9 @@
     <string name="create_cost_4k">4K는 크레딧이 %1$d배 들어요.</string>
     <string name="create_cost_line">%1$s · %2$s</string>
     <string name="wallet_cost_title">크레딧 사용 방법</string>
-    <string name="wallet_cost_example">10초 동영상과 60초 동영상은 1크레딧이에요. 61초 동영상은 2크레딧이에요.</string>
+    <string name="wallet_cost_minute">동영상마다 크레딧이 사용돼요. 정확한 크레딧은 길이, 스타일, 화질에 따라 달라지며 시작하기 전에 확인할 수 있어요. 시작하기로 한 경우에만 결제돼요.</string>
+    <string name="wallet_cost_example">1080p의 짧은 동영상은 4K의 긴 동영상보다 크레딧이 적게 들어요.</string>
+    <string name="wallet_cost_4k">4K는 같은 동영상을 1080p로 만들 때보다 크레딧이 %1$d배 들어요.</string>
     <string name="wallet_cost_expiry">무료 크레딧은 만료돼요. 구매한 크레딧은 만료되지 않아요.</string>
     <string name="wallet_hero_desc">현재 %1$s 있어요</string>
     <string name="settings_support">지원</string>

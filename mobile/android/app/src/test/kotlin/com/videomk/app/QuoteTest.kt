@@ -194,8 +194,8 @@ class QuoteTest {
     @Test fun `the credits explainer follows the server's scale and model, and the length menu prices follow the scale`() {
         assertEquals(QuoteRules.Explainer.Standard, QuoteRules.explainer(null)); assertEquals(QuoteRules.Explainer.Standard, QuoteRules.explainer(PricingCaps()))
         assertEquals(QuoteRules.Explainer.Scaled(10), QuoteRules.explainer(PricingCaps("v1", 10))); assertEquals(QuoteRules.Explainer.PerAttachment, QuoteRules.explainer(PricingCaps("v2", 10, true)))
-        assertEquals("10 credits make up to 1 minute of video, rounded up.", Txt.n(com.videomk.app.R.plurals.cx_cost_minute, 10))
-        assertEquals("1 credit makes up to 1 minute of video, rounded up.", Txt.n(com.videomk.app.R.plurals.cx_cost_minute, 1))
+        assertEquals("Each video uses credits. The exact number depends on its length, look and quality, and you see it before you start: you only pay when you say go.", Txt.n(com.videomk.app.R.plurals.cx_cost_minute, 10))   // owner decision 4 Dec 2026: no credits-per-minute rate
+        assertEquals("Each video uses credits. The exact number depends on its length, look and quality, and you see it before you start: you only pay when you say go.", Txt.n(com.videomk.app.R.plurals.cx_cost_minute, 1))
         assertEquals(3, QuoteRules.lengthRowCredits(caps(pricing = null), 3, attached = true))
         assertEquals(30, QuoteRules.lengthRowCredits(caps(pricing = PricingCaps("v1", 10)), 3, attached = true))
         assertEquals(30, QuoteRules.lengthRowCredits(caps(pricing = PricingCaps("v2", 10, true)), 3, attached = false))   // no attachments: v2 costs the same as v1

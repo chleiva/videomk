@@ -495,7 +495,7 @@ EN: Dict[str, str] = {
     "cap.voice.gender.female": "Woman", "cap.voice.gender.male": "Man",
     # slice 8 (docs/NARRATION_PACE.md): No narration and Pace
     "cap.voice.none": "No narration", "cap.voice.none_note": "Music, pictures and captions",
-    "cap.voice.studio": "Studio quality", "cap.voice.studio_price": "+{count, plural, one {# credit} other {# credits}} per minute",   # 4 Dec 2026 (knob voice_longform_on): a long-form voice, opt-in
+    "cap.voice.studio": "Studio quality", "cap.voice.studio_price": "Uses more credits",   # 4 Dec 2026 (knob voice_longform_on): a long-form voice, opt-in. Owner decision 4 Dec 2026: no credits-per-minute wording, the exact total is in the quote ({count} is passed, not shown)
     "cap.voice.pace": "Pace", "cap.voice.pace.slower": "Slower", "cap.voice.pace.normal": "Normal", "cap.voice.pace.faster": "Faster",
     "cap.voice.region.us": "United States", "cap.voice.region.gb": "United Kingdom", "cap.voice.region.latam": "Latin America", "cap.voice.region.es": "Spain", "cap.voice.region.fr": "France",
     "cap.voice.region.ca": "Canada", "cap.voice.region.de": "Germany", "cap.voice.region.at": "Austria", "cap.voice.region.it": "Italy", "cap.voice.region.br": "Brazil", "cap.voice.region.be": "Belgium",
@@ -1050,7 +1050,7 @@ ES: Dict[str, str] = {
     "cap.voice.gender.female": "Mujer", "cap.voice.gender.male": "Hombre",
     # slice 8 (docs/NARRATION_PACE.md)
     "cap.voice.none": "Sin narración", "cap.voice.none_note": "Música, imágenes y subtítulos",
-    "cap.voice.studio": "Calidad de estudio", "cap.voice.studio_price": "+{count, plural, one {# crédito} other {# créditos}} por minuto",
+    "cap.voice.studio": "Calidad de estudio", "cap.voice.studio_price": "Usa más créditos",
     "cap.voice.pace": "Ritmo", "cap.voice.pace.slower": "Más lento", "cap.voice.pace.normal": "Normal", "cap.voice.pace.faster": "Más rápido",
     "cap.voice.region.us": "Estados Unidos", "cap.voice.region.gb": "Reino Unido", "cap.voice.region.latam": "Latinoamérica", "cap.voice.region.es": "España", "cap.voice.region.fr": "Francia",
     "cap.voice.region.ca": "Canadá", "cap.voice.region.de": "Alemania", "cap.voice.region.at": "Austria", "cap.voice.region.it": "Italia", "cap.voice.region.br": "Brasil", "cap.voice.region.be": "Bélgica",

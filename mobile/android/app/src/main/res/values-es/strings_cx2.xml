@@ -21,10 +21,10 @@
     <string name="cx_create_get_credits">Obtener créditos</string>
 
     <plurals name="cx_cost_minute">
-        <item quantity="one">%1$d crédito alcanza para hasta 1 minuto de video, redondeado hacia arriba.</item>
-        <item quantity="other">%1$d créditos alcanzan para hasta 1 minuto de video, redondeado hacia arriba.</item>
+        <item quantity="one">Cada video usa créditos. El número exacto depende de su duración, su estilo y su calidad, y lo ves antes de empezar: solo pagas cuando dices que sí.</item>
+        <item quantity="other">Cada video usa créditos. El número exacto depende de su duración, su estilo y su calidad, y lo ves antes de empezar: solo pagas cuando dices que sí.</item>
     </plurals>
-    <string name="cx_cost_example">Un video de 10 segundos y uno de 60 segundos cuestan lo mismo. Uno de 61 segundos cuesta el doble.</string>
+    <string name="cx_cost_example">Un video corto en 1080p usa menos créditos que uno largo en 4K.</string>
     <string name="cx_cost_v2">El precio aparece en Crear antes de empezar. Depende de la duración y de lo que adjuntes.</string>
 
     <string name="cx_settings_mobile">Subidas con datos móviles</string>
