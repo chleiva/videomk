@@ -286,6 +286,7 @@ def test_concurrent_writers_keep_one_intact_chain(root):
 # in the same commit, so a re-anchor never lands without a reviewed code change. Key: the broken line.
 KNOWN_REANCHORS = {
     1181: "3 Dec 2026: commit c0c911a1 was rebased onto merge 264d7b8e; two worktrees had both recorded on line 1178",
+    1730: "4 Dec 2026: re-anchor record by agent-r510-qa (the R508/R510 cut-out and Silk Road check): its rebase forked the chain, explained by a chained record (R510)",
 }
 
 
