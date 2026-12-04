@@ -228,9 +228,16 @@ describe("settings sheet: Motion (R530)", () => {
     const calm = sheet({ motionOffered: true });
     expect(calm).toContain('data-testid="motion-note"'); expect(calm).toContain("Gentle, steady motion.");
     const dynamic = sheet({ motionOffered: true, extra: { ...DEFAULT_EXTRA, motion: "dynamic" } });
-    expect(dynamic).toContain("words that pop in on every scene"); expect(dynamic).toContain("Your own clips stay as filmed"); expect(dynamic).not.toMatch(/on the beat/i);
+    expect(dynamic).toContain("text that springs in on every scene"); expect(dynamic).toContain("Your own clips and recordings stay as filmed"); expect(dynamic).toContain("a recording gets only the pop captions");
+    expect(dynamic).not.toMatch(/on the beat/i);
     const esm = sheet({ t: es, motionOffered: true, extra: { ...DEFAULT_EXTRA, motion: "dynamic" } });
-    expect(esm).toContain("Tus propios clips no cambian");
+    expect(esm).toContain("Tus propios clips y grabaciones no cambian");
     expect(sheet()).not.toContain('data-testid="motion-note"');
+  });
+  it("greys Dynamic out only when the device asks for reduced motion, and says why (R530)", () => {
+    const red = sheet({ motionOffered: true, motionReduced: true });
+    expect(red).toMatch(/<button[^>]*aria-disabled="true"[^>]*disabled=""[^>]*>Dynamic/);
+    expect(red).toContain("Your device asks for reduced motion, so your video is made Calm.");
+    expect(sheet({ motionOffered: true })).not.toContain('aria-disabled="true" disabled="" class="vm-seg-item">Dynamic');
   });
 });

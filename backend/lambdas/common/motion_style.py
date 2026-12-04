@@ -54,4 +54,7 @@ def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
     on = enabled(cfg)
     return {"motion_style": {"param": "motion_style", "available": on, "default": DEFAULT, "title": i18n.t("cap.motion.title", loc),
                              "options": [{"id": v, "label": i18n.t(f"cap.motion.{v}", loc), "note": i18n.t(f"cap.motion.{v}_note", loc)} for v in VALUES],
-                             "reduced_motion_param": "reduced_motion"}}
+                             "reduced_motion_param": "reduced_motion",
+                             # R530: the one case where Dynamic truly cannot apply: the device asks for reduced motion (the server then makes a calm video). Clients grey the Dynamic option out
+                             # and show this note; every other case (cartoon, boards, a recording) gets a visible part of it, said in `dynamic_note` and in the delivery record
+                             "disabled_when": ["reduced_motion"], "reduced_note": i18n.t("cap.motion.reduced_note", loc)}}

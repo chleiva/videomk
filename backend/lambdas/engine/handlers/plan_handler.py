@@ -498,6 +498,8 @@ def _recording_result(event: Dict[str, Any], video_id: str, user_id: str, prompt
     directed = _director_apply(plan, edl, route, block, catalog, video_id, loc) if edl else None   # R333: the edit director's layers, pictures, charge returns and the one line
     if event.get("music") == "off":   # R363: Music = Off wins over any bed the director added (the typed edit.music False already stops it; this is the backstop)
         (plan.get("layers") or {}).pop("music", None)
+    if event.get("motion_style") == "dynamic" and not event.get("reduced_motion"):   # R530: Dynamic on a recording-led video = its captions pop (engine/recording_render.pop_captions); the film itself is never touched
+        plan["motion_style"] = "dynamic"
     split_row = _split_note(plan, loc, bool(directed))   # R337b: what the split layout really made, said plainly (the plan's note and description, the row's counts)
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)

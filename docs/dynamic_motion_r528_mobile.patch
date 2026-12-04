@@ -1,0 +1,40 @@
+diff --git a/mobile/android/app/src/main/kotlin/com/videomk/app/ui/VideoSettingsSheet.kt b/mobile/android/app/src/main/kotlin/com/videomk/app/ui/VideoSettingsSheet.kt
+index 3717abd0..ac794b13 100644
+--- a/mobile/android/app/src/main/kotlin/com/videomk/app/ui/VideoSettingsSheet.kt
++++ b/mobile/android/app/src/main/kotlin/com/videomk/app/ui/VideoSettingsSheet.kt
+@@ -609,7 +609,7 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean, player: Sa
+             Text(stringResource(R.string.v2_upload_quality_note), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth())
+         }
+     }
+-    // R341: Motion: Calm / Dynamic. Hidden entirely where the server does not offer it. With the phone's reduced-motion setting on the row shows Calm (the choice is kept, a Dynamic goes out as `reduced_motion`) and says why.
++    // R341: Motion: Calm / Dynamic. Hidden entirely where the server does not offer it. R530: the Dynamic chip is greyed (dim, with the reason) only when the phone asks for reduced motion, the one case it cannot apply; the note under it is the server's `capabilities.motion_style` text. With the phone's reduced-motion setting on the row shows Calm (the choice is kept, a Dynamic goes out as `reduced_motion`) and says why.
+     if (composer.motionShown) caps.v2.motion?.let { m ->
+         val reduced = composer.reducedMotion
+         val dynamic = o.v2.motionDynamic && !reduced
+@@ -617,7 +617,7 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean, player: Sa
+             Text(stringResource(R.string.v2_motion_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
+             FlowRow(Modifier.fillMaxWidth().selectableGroup().testTag("v2Motion"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                 V2Chip(m.option("calm")?.label?.takeIf { it != "calm" } ?: stringResource(R.string.v2_motion_calm), !dynamic, Role.RadioButton, tag = "v2Motion-calm") { composer.setMotion(false) }
+-                V2Chip(m.option("dynamic")?.label?.takeIf { it != "dynamic" } ?: stringResource(R.string.v2_motion_dynamic), dynamic, Role.RadioButton, tag = "v2Motion-dynamic", trailing = ExperimentalRules.label(caps.experimentalLooks)) { composer.setMotion(true) }
++                V2Chip(m.option("dynamic")?.label?.takeIf { it != "dynamic" } ?: stringResource(R.string.v2_motion_dynamic), dynamic, Role.RadioButton, dim = if (reduced) stringResource(R.string.v2_motion_reduced) else null, tag = "v2Motion-dynamic", trailing = ExperimentalRules.label(caps.experimentalLooks)) { composer.setMotion(true) }
+             }
+             val note = if (reduced) stringResource(R.string.v2_motion_reduced) else m.option(if (dynamic) "dynamic" else "calm")?.note
+             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2MotionNote")) }
+diff --git a/mobile/ios/VideoMK/VideoSettingsSheet.swift b/mobile/ios/VideoMK/VideoSettingsSheet.swift
+index c1177b9f..be55c8d0 100644
+--- a/mobile/ios/VideoMK/VideoSettingsSheet.swift
++++ b/mobile/ios/VideoMK/VideoSettingsSheet.swift
+@@ -576,11 +576,11 @@ struct VideoSettingsSheet: View {
+             Text(tr("v2.motion_title")).font(.role(.headline)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+             WrapLayout(spacing: Theme.Space.s) {
+                 V2Chip(title: motion.calmLabel ?? tr("v2.motion_calm"), selected: !dynamic, identifier: "v2Motion-calm") { var v = form.v2; v.motionDynamic = false; create.setV2(v); Haptics.play(.selection) }
+-                V2Chip(title: motion.dynamicLabel ?? tr("v2.motion_dynamic"), selected: dynamic, identifier: "v2Motion-dynamic") { var v = form.v2; v.motionDynamic = true; create.setV2(v); Haptics.play(.selection) }
++                V2Chip(title: motion.dynamicLabel ?? tr("v2.motion_dynamic"), selected: dynamic, dim: create.reducedMotion ? tr("v2.motion_reduced") : nil, identifier: "v2Motion-dynamic") { var v = form.v2; v.motionDynamic = true; create.setV2(v); Haptics.play(.selection) }
+             }
+             .accessibilityElement(children: .contain).accessibilityLabel(tr("v2.motion_title"))
+             if let note { Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MotionNote") }
+-            if dynamic && create.reducedMotion {
++            if create.reducedMotion {   // R530: greyed (dim) with the reason whenever the phone asks for reduced motion, the one case Dynamic cannot apply
+                 Text(tr("v2.motion_reduced")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MotionReduced")
+             }
+         }

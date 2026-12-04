@@ -525,7 +525,14 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
         **({"watermark": wm} if wm else {}),
         **({"brand": br} if (br := _brand_card(plan, scenes)) else {}),   # docs/BRAND_KIT.md: a recording-led video takes the closing card from the brand (its picture is the creator's own recording: no brand colours or face are drawn over it)
         **({"split": split["view"]} if split else {}),   # R337 hook
+        **({"motion_style": "dynamic"} if pop_captions(plan, pages, split) else {}),   # R530: the dynamic style on a recording-led video = pop captions only (absent for calm: every calm hash unchanged)
     }
+
+
+def pop_captions(plan: Dict[str, Any], pages: Sequence[Dict[str, Any]], split: Any = None) -> bool:
+    """R530: whether a recording-led plan gets the dynamic style's pop captions: Dynamic asked (and motion not reduced), captions on, no split layout (its caption column keeps the
+    calm drawer). The picture, the sound and the cuts are never touched."""
+    return plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion") and bool(pages) and not split
 
 
 def _pages_in(pages: Sequence[Dict[str, Any]], a: float, b: float) -> List[Dict[str, Any]]:
@@ -555,6 +562,7 @@ def chunk_plan(timeline: Dict[str, Any], draft: bool = False) -> List[Dict[str, 
             **({"finish": fin_view} if fin_view else {}), **({"split": split_view} if split_view else {}), **({"soften": rec["soften"]} if isinstance(rec.get("soften"), dict) and rec["soften"].get("on") is True and not draft else {}), "v": RECORDING_VERSION, "kind": KIND, "fps": int(timeline["fps"]), "w": timeline["width"], "h": timeline["height"], "theme": timeline.get("theme"), "draft": draft,
             "frame": {k: (timeline.get("frame") or {}).get(k) for k in ("aspect", "resolution")},
             "src": src.get("s3"), "props": sc["props"], "pages": over, "outro": i == len(scenes) - 1,
+            **({"pop": 1} if timeline.get("motion_style") == "dynamic" and over else {}),   # R530: pop captions (a key only for a dynamic recording-led video)
         }, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
         out.append({"k": i, "lo": i, "hi": i + 1, "frames": int(sc["props"]["frames"]), "hash": h, "draft": draft})
     return out
@@ -588,6 +596,7 @@ def chunk_timeline(timeline: Dict[str, Any], lo: int, hi: int) -> Dict[str, Any]
         "recording": {"sources": {sc["props"]["src"]: (rec.get("sources") or {}).get(sc["props"]["src"])}, "captions": {"pages": _pages_in((rec.get("captions") or {}).get("pages") or [], a, a + d)},
                       **({"soften": rec["soften"]} if isinstance(rec.get("soften"), dict) and rec["soften"].get("on") is True else {})},   # R392
         **({"frame": timeline["frame"]} if timeline.get("frame") else {}),
+        **({"motion_style": "dynamic"} if timeline.get("motion_style") == "dynamic" else {}),   # R530: pop captions (CaptionStrip)
         **({"finish": fin_view} if (fin_view := _finish_view(timeline, a, d, sc)) else {}),   # R326 hook
         **({"split": split_view} if (split_view := recording_split.timeline_view(timeline, a, d, sc["props"].get("src"))) else {}),   # R337 hook
     }
@@ -617,18 +626,33 @@ class CaptionStrip:
     picture for frame `n` of the chunk; consecutive frames with the same caption state share one drawing (a state changes when a page appears, a word lights up, a page leaves).
     """
 
-    def __init__(self, tl: Dict[str, Any], pages: Sequence[Dict[str, Any]], out_size: Tuple[int, int], *, t0: float = 0.0, draft: bool = False, frame: Optional[Frame] = None):
+    def __init__(self, tl: Dict[str, Any], pages: Sequence[Dict[str, Any]], out_size: Tuple[int, int], *, t0: float = 0.0, draft: bool = False, frame: Optional[Frame] = None,
+                 pop: Optional[bool] = None):
         self.frame = frame or _frame_of(tl)   # R337: a split layout's caption column is its own frame (engine/recording_split.caption_frame)
         self.fps = int(tl.get("fps") or FPS)
         self.theme = get_theme(tl.get("theme", "midnight"))
         self.t0 = float(t0)
         self.pages = [p for p in pages if p.get("words")]
         self.starts = [float(p["t0"]) for p in self.pages]
+        # R530 (dynamic motion v2): a recording-led video in the dynamic style gets ONLY its captions changed: the bold pop captions of every other dynamic video
+        # (engine/dynamic_render.pop_caption_layer), page by page, for pages in a Latin script (any other script keeps this calm drawer). Never for the split layout's column.
+        # A calm timeline never sets `motion_style`, so `self.popped` is empty and nothing below changes: the calm strip is byte for byte what it was (no dynamic module imported).
+        if pop is None:
+            pop = tl.get("motion_style") == "dynamic" and not tl.get("reduced_motion") and frame is None
+        self.popped: Dict[int, List[Dict[str, Any]]] = {}
+        if pop:
+            from . import dynamic_render as dr
+            for i, p in enumerate(self.pages):
+                if dr.latin(" ".join(str(w[0]) for w in p["words"])):
+                    self.popped[i] = pop_chunks(p)
         fr, cap = self.frame, self.frame.caption
         pad_y = cap_mod.PAD_Y if fr.landscape else 20
         box_h = MAX_LINES * cap["size"] * 1.32 + 2 * pad_y
         # design rows [top, bottom): multiples of 12, so the band lands on even pixel rows at every output size (720p = 2/3, draft = 1/2, 4K = 2)
         self.top = int(math.floor((cap["bottom"] - box_h - 6) / 12.0)) * 12
+        if self.popped:   # the pop captions' box is taller (engine/dynamic_render.caption_box): the band reaches it
+            from . import dynamic_render as dr
+            self.top = min(self.top, int(math.floor((cap["bottom"] - float(cap["size"]) * dr.CAPTION_SCALE * 2.3 - 6) / 12.0)) * 12)
         bottom = min(fr.H, int(math.ceil((cap["bottom"] + 14 + 4) / 12.0)) * 12)
         self.band_h = bottom - self.top
         self.band_frame = dataclasses.replace(fr, caption_bottom=int(cap["bottom"] - self.top))   # the same drawer, on a canvas that is only the band
@@ -661,6 +685,19 @@ class CaptionStrip:
         if i is None:
             return None
         p = self.pages[i]
+        if i in self.popped:   # R530: (page, chunk, how long it has been up: per frame while the spring moves, then one state, how far the page has left)
+            cur = None
+            for j, c in enumerate(self.popped[i]):
+                if c["t0"] - 0.04 <= t < c["t1"]:
+                    cur = j
+            if cur is None:
+                return None
+            since = t - (self.popped[i][cur]["t0"] - 0.04)
+            nxt = float(self.pages[i + 1]["t0"]) - APPEAR_LEAD_S if i + 1 < len(self.pages) else float("inf")
+            leave = 1.0 if nxt - float(p["t1"]) < 0.05 else round(max(0.0, min(1.0, (float(p["t1"]) - t) / PAGE_FADE_S)), 3)
+            if leave <= 0:
+                return None
+            return ("pop", i, cur, round(since, 3) if since < POP_SETTLE_S else -1.0, leave)
         appear = round(ease_out_cubic(progress(t, float(p["t0"]) - APPEAR_LEAD_S, 0.18)), 4)
         words = tuple(2 if t >= float(w[2]) else 1 if t >= float(w[1]) else 0 for w in p["words"])
         nxt = float(self.pages[i + 1]["t0"]) - APPEAR_LEAD_S if i + 1 < len(self.pages) else float("inf")
@@ -691,6 +728,8 @@ class CaptionStrip:
         st = self.state(t)
         if st is None:
             return None
+        if st[0] == "pop":
+            return self._pop_rgba(st)
         k, w = self._draw(st[0], t, False), self._draw(st[0], t, True)
         self.drawn += 1
         alpha = np.clip(255 - (w - k).mean(axis=2), 0, 255)
@@ -702,6 +741,26 @@ class CaptionStrip:
         out[..., :3] = rgb.astype(np.uint8)
         out[..., 3] = np.rint(alpha).astype(np.uint8)
         return out
+
+    def _pop_rgba(self, st: Tuple[Any, ...]) -> np.ndarray:
+        """R530: the pop caption of state `st` on a transparent band (straight alpha), drawn by the dynamic style's own caption code at the output scale."""
+        from . import dynamic_render as dr
+        _, i, j, since, leave = st
+        c = self.popped[i][j]
+        band = Image.new("RGBA", (self.w, self.h), (0, 0, 0, 0))
+        out = dr.pop_caption_layer(c, POP_SETTLE_S if since < 0 else since, self.frame, self.w / float(self.frame.W),
+                                   emphatic=dr.key_index(c["tokens"]) != len(c["tokens"]) - 1 or len(c["tokens"]) == 1)
+        if out is not None:
+            layer, (x, y) = out
+            bx, by = int(x - self.x), int(y - self.y)
+            cx, cy = max(0, -bx), max(0, -by)   # (never needed: the band reaches the pop box; kept so a rounding pixel can not raise)
+            if cx or cy:
+                layer = layer.crop((cx, cy, layer.width, layer.height))
+            band.alpha_composite(layer, (bx + cx, by + cy))
+        arr = np.asarray(band, dtype=np.uint8).copy()
+        if leave < 1.0:
+            arr[..., 3] = np.rint(arr[..., 3].astype(np.float32) * float(leave)).astype(np.uint8)
+        return arr
 
     def frame_bytes(self, n: int) -> bytes:
         """Frame `n` of the chunk (video time t0 + n / fps) as raw RGBA bytes."""
@@ -724,6 +783,21 @@ class CaptionStrip:
 
     def any_visible(self, n_frames: int, first: int = 0) -> bool:
         return any(self.state(self.t0 + n / float(self.fps)) is not None for n in range(first, first + n_frames))
+
+
+POP_SETTLE_S = 0.6   # R530: after this long the pop caption's spring and tilt have settled (one drawing for the rest of the chunk of words)
+
+
+def pop_chunks(page: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """R530: one caption page (video seconds) -> the dynamic style's chunks of one to three words (engine/dynamic_render.chunk_words), each ending no later than the page.
+    A function of the page alone, so every render chunk that shows the page cuts it the same way (chunk frames equal whole-video frames)."""
+    from . import dynamic_render as dr
+    out = []
+    for c in dr.chunk_words([list(w) for w in page["words"]]):
+        c = dict(c, t1=min(float(c["t1"]), float(page["t1"])))
+        if c["t1"] > c["t0"] - 0.04:
+            out.append(c)
+    return out
 
 
 # ============================================================================= the ffmpeg command of one chunk
