@@ -18,6 +18,10 @@ LOCALES = ("ko", "ja")
 
 # ================================================================================================ common/understood.py
 UNDERSTOOD_TEXT: Dict[str, Dict[str, str]] = {
+    # A14 enumeration (the creator's own list; {noun} is the creator's word)
+    "enumeration.list": {"ko": "{noun} {count}개: {names}", "ja": "{noun}{count}件：{names}"},
+    "enumeration.names": {"ko": "내 목록: {names}", "ja": "リスト：{names}"},
+    "enumeration.count": {"ko": "{noun} {count}개", "ja": "{noun}{count}件"},
     "music.off": {"ko": "음악 없음", "ja": "音楽なし"},
     "music.on": {"ko": "음악 있음", "ja": "音楽あり"},
     "captions.off": {"ko": "자막 없음", "ja": "字幕なし"},
@@ -255,8 +259,24 @@ STRUCTURE_NAMES: Dict[str, Dict[str, str]] = {
     "list": {"ko": "{n}개 항목 리스트", "ja": "{n}項目のリスト"}, "comparison": {"ko": "비교", "ja": "比較"}, "steps": {"ko": "단계별 동영상", "ja": "ステップごとの動画"},
     "story": {"ko": "이야기", "ja": "ストーリー"}, "": {"ko": "구성", "ja": "構成"},
 }
+# A14 (delivery.ENUMERATION_TEXT): numbers are digits in Korean and Japanese (the counter follows); each part is its own sentence in Korean and Japanese
+ENUMERATION_TEXT: Dict[str, Dict[str, str]] = {
+    "head.count_names": {"ko": "{noun} {count}개를 나열했어요", "ja": "{noun}を{count}件挙げました"},
+    "head.names": {"ko": "{noun} {n}개를 나열했어요", "ja": "{noun}を{n}件挙げました"},
+    "head.count": {"ko": "{noun} {count}개를 요청했어요", "ja": "{noun}を{count}件リクエストしました"},
+    "enumeration_names_missing": {"ko": "동영상에는 {named}개가 나와요(빠진 항목: {names})", "ja": "動画で触れているのは{named}件です（不足：{names}）"},
+    "enumeration_count_contradicted": {"ko": "동영상에서는 {said}개라고 해요", "ja": "動画では{said}件としています"},
+    "enumeration_items_added": {"ko": "{names}도 언급해요", "ja": "{names}にも触れています"},
+    "enumeration_count_not_met": {"ko": "동영상에는 {counted}개가 나와요", "ja": "動画では{counted}件です"},
+    "enumeration_met": {"ko": "나열한 {noun} {count}개가 동영상에 모두 나와요.", "ja": "挙げた{noun}{count}件はすべて動画に登場します。"},
+    "enumeration_met_names": {"ko": "나열한 항목({noun})이 동영상에 모두 나와요.", "ja": "挙げた項目（{noun}）はすべて動画に登場します。"},
+    "enumeration_met_count": {"ko": "요청한 {noun} {count}개가 동영상에 들어 있어요.", "ja": "ご希望の{noun}{count}件が動画に含まれています。"},
+    "enumeration_count_kept": {"ko": "동영상에서 {noun} {count}개와 다른 숫자를 말하는 곳은 없어요.", "ja": "動画内に、{noun}{count}件と異なる数を示す箇所はありません。"},
+}
+ENUMERATION_WORDS = {"ko": {"items": "항목", "none": "0", "and": " 및 ", "sep": ". ", "end": "."}, "ja": {"items": "項目", "none": "0", "and": "と", "sep": "。", "end": "。"}}
 APPLIED_TEXT = {"ko": "{field}: {delivered}.", "ja": "{field}：{delivered}。"}
 FIELD_NAMES: Dict[str, Dict[str, str]] = {
+    "enumeration": {"ko": "내 목록", "ja": "リスト"},
     "music": {"ko": "음악", "ja": "音楽"}, "captions": {"ko": "자막", "ja": "字幕"}, "language": {"ko": "언어", "ja": "言語"}, "look": {"ko": "스타일", "ja": "スタイル"},
     "pictures": {"ko": "이미지", "ja": "画像"}, "narration": {"ko": "내레이션", "ja": "ナレーション"}, "voice": {"ko": "목소리", "ja": "声"},
     "board_scenes": {"ko": "화이트보드 장면", "ja": "ホワイトボードのシーン"}, "background_motion": {"ko": "배경", "ja": "背景"}, "background_colour": {"ko": "배경 색", "ja": "背景色"},

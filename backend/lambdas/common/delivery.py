@@ -611,10 +611,11 @@ def enumeration_line(entry: Dict[str, Any], loc: str) -> str:
     """A14: "You listed six companies; the video names four (missing: Amazon, Anthropic); it says eight." / "Listaste seis companies; el video nombra cuatro (...)"."""
     from common import enumeration as en
     T = ENUMERATION_TEXT
-    noun = str(entry.get("noun") or ("elementos" if loc == "es" else "items"))
+    W = lines_koja.ENUMERATION_WORDS.get(loc)   # Korean and Japanese: digits and their own joiners
+    noun = str(entry.get("noun") or (W["items"] if W else "elementos" if loc == "es" else "items"))
     n = _count(entry.get("count"))
     names = [str(x) for x in entry.get("names") or []] if isinstance(entry.get("names"), list) else []
-    w = lambda k: en.number_word(k, loc) if k >= 2 else str(k)   # noqa: E731
+    w = lambda k: en.number_word(k, loc) if k >= 2 and not W else str(k)   # noqa: E731
     issues = [i for i in (entry.get("issues") if isinstance(entry.get("issues"), list) else []) if i in T]
     if not issues:
         reason = str(entry.get("reason") or "")
@@ -631,15 +632,16 @@ def enumeration_line(entry: Dict[str, Any], loc: str) -> str:
     parts = []
     for i in issues:
         if i == "enumeration_names_missing":
-            parts.append(T[i][loc].format(named=w(_count(entry.get("named"))) if _count(entry.get("named")) else ("ninguno" if loc == "es" else "none"), names=en.line_names([str(x) for x in entry.get("missing") or []], 50)))
+            parts.append(T[i][loc].format(named=w(_count(entry.get("named"))) if _count(entry.get("named")) else (W["none"] if W else "ninguno" if loc == "es" else "none"), names=en.line_names([str(x) for x in entry.get("missing") or []], 50)))
         elif i == "enumeration_count_contradicted":
             said = [w(_count(x)) for x in entry.get("said") or [] if _count(x)]
-            parts.append(T[i][loc].format(said=(" y " if loc == "es" else " and ").join(said)))
+            parts.append(T[i][loc].format(said=(W["and"] if W else " y " if loc == "es" else " and ").join(said)))
         elif i == "enumeration_items_added":
             parts.append(T[i][loc].format(names=en.line_names([str(x) for x in entry.get("added") or []], 40)))
         elif i == "enumeration_count_not_met":
             parts.append(T[i][loc].format(counted=w(_count(entry.get("counted")))))
-    return head + "; " + "; ".join(parts) + "."
+    sep, end = (W["sep"], W["end"]) if W else ("; ", ".")
+    return head + sep + sep.join(parts) + end
 
 
 def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
@@ -843,7 +845,8 @@ from common import lines_koja  # noqa: E402  (the ko/ja texts are merged into th
 
 for _table, _extra in ((REASON_TEXT, lines_koja.REASON_TEXT), (ELEMENT_NAMES, lines_koja.ELEMENT_NAMES), (SCENE_NAMES, lines_koja.SCENE_NAMES),
                        (STRUCTURE_NAMES, lines_koja.STRUCTURE_NAMES), (FIELD_NAMES, lines_koja.FIELD_NAMES), (LOOK_NAMES, lines_koja.LOOK_NAMES),
-                       (REUSE_TEXT, lines_koja.REUSE_TEXT), (REUSE_TITLE, lines_koja.REUSE_TITLE), (SHAPE_NAMES, lines_koja.SHAPE_NAMES), (CLAIMS_PLAIN, lines_koja.CLAIMS_PLAIN)):
+                       (REUSE_TEXT, lines_koja.REUSE_TEXT), (REUSE_TITLE, lines_koja.REUSE_TITLE), (SHAPE_NAMES, lines_koja.SHAPE_NAMES), (CLAIMS_PLAIN, lines_koja.CLAIMS_PLAIN),
+                       (ENUMERATION_TEXT, lines_koja.ENUMERATION_TEXT)):
     lines_koja.merge(_table, _extra)
 for _table, _extra in ((APPLIED_TEXT, lines_koja.APPLIED_TEXT), (AS_ASKED_TEXT, lines_koja.AS_ASKED_TEXT), (LANGUAGE_TEXT, lines_koja.LANGUAGE_TEXT),
                        (LANGUAGE_VOICELESS_TEXT, lines_koja.LANGUAGE_VOICELESS_TEXT), (MUSIC_ON_TEXT, lines_koja.MUSIC_ON_TEXT), (MUSIC_MOOD_TEXT, lines_koja.MUSIC_MOOD_TEXT),
