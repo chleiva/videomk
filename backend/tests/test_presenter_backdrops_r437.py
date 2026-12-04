@@ -159,10 +159,10 @@ def test_the_knob_hides_the_items_when_off_and_lists_them_when_on():
         vc.load_index.cache_clear()
         ai_knobs.set({})
         off = {it["id"] for it in vc.load_index()["items"]}
-        assert not (off & ids) and len(off) == 157
+        assert not (off & ids) and len(off) == 163   # 157 before R437, plus the six tall backdrops drawn in code (R458)
         ai_knobs.set({"presenter_backdrops_on": True})
         on = {it["id"] for it in vc.load_index()["items"]}
-        assert ids <= on and len(on) == 157 + 20
+        assert ids <= on and len(on) == 163 + 20
         assert {it["id"] for it in vc.load_index(hidden=True)["items"]} == on          # the build scripts and tests see all
         ai_knobs.set({"presenter_backdrops_on": False})
         assert not ({it["id"] for it in vc.load_index()["items"]} & ids)
@@ -198,6 +198,7 @@ def test_the_existing_backdrops_are_byte_identical():
     assert {k: h(p[k]) for k in fx["plans"]} == fx["plans"]
     assert {k: h(idx[k]) for k in fx["index"]} == fx["index"]
     new_ids = {pid(b, s) for b, s in CASES}
+    new_ids |= {"tall_city_street", "tall_classroom", "tall_forest_clearing", "tall_harbour_quay", "tall_moon_surface", "tall_mountain_village"}   # R458: six tall backdrops drawn in code, added after R437
     assert set(z) - set(fx["zones"]) == new_ids and set(p) - set(fx["plans"]) == new_ids and set(idx) - set(fx["index"]) == new_ids
 
 

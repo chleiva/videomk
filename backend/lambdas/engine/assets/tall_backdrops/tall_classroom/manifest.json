@@ -1,0 +1,30 @@
+{
+ "name": "tall_classroom",
+ "aspect": [
+  9,
+  16
+ ],
+ "source_size": [
+  1080,
+  1920
+ ],
+ "layers": [
+  {
+   "file": "0_wall.svg",
+   "name": "wall",
+   "z": 0.0
+  },
+  {
+   "file": "1_room.svg",
+   "name": "room",
+   "z": 0.3
+  },
+  {
+   "file": "2_floor.svg",
+   "name": "floor",
+   "z": 0.4
+  }
+ ],
+ "motion": {},
+ "catalog": "tall_classroom"
+}

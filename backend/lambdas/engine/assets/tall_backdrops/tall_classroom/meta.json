@@ -1,0 +1,126 @@
+{
+ "id": "tall_classroom",
+ "title": "Classroom (vertical)",
+ "category": "education",
+ "mood": "friendly",
+ "tags": [
+  "classroom",
+  "school",
+  "library",
+  "books",
+  "interior",
+  "learning",
+  "vertical"
+ ],
+ "topics": "school, learning, study tips, languages, maths, reading, teaching",
+ "description": "a tall vertical composition: a warm classroom wall with a window, a clock, a bookshelf, a globe on a cupboard and bunting, a wide empty wooden floor in front",
+ "aspects": [
+  "9:16"
+ ],
+ "orientation": "tall",
+ "palette": [
+  "#f6e7c6",
+  "#d9a871",
+  "#c98f58",
+  "#7fb6ae",
+  "#a9d8f2"
+ ],
+ "layers": 3,
+ "svg_kb": 17,
+ "motion": [],
+ "sprites": [],
+ "use_for": "education, explainer, kids, lifestyle, tutorial, storytelling",
+ "avoid_for": "news, current events, realistic documentary, tragedy and disaster topics",
+ "keywords": [
+  "school",
+  "schools",
+  "classroom",
+  "class",
+  "lesson",
+  "lessons",
+  "teacher",
+  "teachers",
+  "student",
+  "students",
+  "study",
+  "studying",
+  "homework",
+  "exam",
+  "exams",
+  "library",
+  "book",
+  "books",
+  "reading",
+  "learn",
+  "learning",
+  "maths",
+  "math",
+  "grammar",
+  "education",
+  "escuela",
+  "colegio",
+  "clase",
+  "clases",
+  "aula",
+  "leccion",
+  "lección",
+  "profesor",
+  "profesora",
+  "maestro",
+  "maestra",
+  "estudiante",
+  "estudiantes",
+  "estudiar",
+  "deberes",
+  "examen",
+  "biblioteca",
+  "libro",
+  "libros",
+  "aprender",
+  "educacion",
+  "educación",
+  "matematicas",
+  "matemáticas"
+ ],
+ "provenance": {
+  "made_by": "drawn in code: backend/scripts/tall_backdrops_r458_art.py",
+  "model": "none",
+  "source": "original artwork written as SVG shapes for VideoMK; no generated picture, no traced or third-party art",
+  "licence": "own work (VideoMK)",
+  "size": [
+   1080,
+   1920
+  ],
+  "run": "tall-backdrops-r458",
+  "date": "2026-12-04",
+  "review_status": "awaiting the owner's look (contact sheet in test-evidence)"
+ },
+ "stand": {
+  "usable": true,
+  "native": "9:16",
+  "ground": [
+   [
+    [
+     0.0,
+     0.605
+    ],
+    [
+     1.0,
+     0.605
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  ],
+  "hazards": [],
+  "reason": "Drawn in code with a flat empty ground across the lower 40 percent (R458).",
+  "model": "none: the ground is the drawing's own (tall_backdrops_r458_build.py)",
+  "model_capacity": 3
+ }
+}

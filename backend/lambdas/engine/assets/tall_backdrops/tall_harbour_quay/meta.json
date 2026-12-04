@@ -1,0 +1,110 @@
+{
+ "id": "tall_harbour_quay",
+ "title": "Harbour quay (vertical)",
+ "category": "travel",
+ "mood": "bright",
+ "tags": [
+  "harbour",
+  "sea",
+  "quay",
+  "boats",
+  "lighthouse",
+  "coast",
+  "vertical"
+ ],
+ "topics": "the sea, boats, travel, holidays, fishing, coast towns",
+ "description": "a tall vertical composition: a stone harbour quay with two mooring posts, blue sea with sailing boats, a lighthouse on a green headland, gulls and a sun in the sky",
+ "aspects": [
+  "9:16"
+ ],
+ "orientation": "tall",
+ "palette": [
+  "#8fcdf0",
+  "#4a9bd1",
+  "#dccaa6",
+  "#d9534f",
+  "#7fb08a"
+ ],
+ "layers": 6,
+ "svg_kb": 13,
+ "motion": [
+  "bob",
+  "drift"
+ ],
+ "sprites": [],
+ "use_for": "travel, explainer, education, lifestyle, kids, storytelling",
+ "avoid_for": "news, current events, realistic documentary, tragedy and disaster topics",
+ "keywords": [
+  "harbour",
+  "harbor",
+  "port",
+  "quay",
+  "dock",
+  "docks",
+  "pier",
+  "boat",
+  "boats",
+  "ship",
+  "ships",
+  "sailing",
+  "sail",
+  "sailor",
+  "lighthouse",
+  "sea",
+  "seaside",
+  "coast",
+  "fishing",
+  "marina",
+  "puerto",
+  "muelle",
+  "barco",
+  "barcos",
+  "velero",
+  "faro",
+  "mar",
+  "costa",
+  "pesca",
+  "marinero"
+ ],
+ "provenance": {
+  "made_by": "drawn in code: backend/scripts/tall_backdrops_r458_art.py",
+  "model": "none",
+  "source": "original artwork written as SVG shapes for VideoMK; no generated picture, no traced or third-party art",
+  "licence": "own work (VideoMK)",
+  "size": [
+   1080,
+   1920
+  ],
+  "run": "tall-backdrops-r458",
+  "date": "2026-12-04",
+  "review_status": "awaiting the owner's look (contact sheet in test-evidence)"
+ },
+ "stand": {
+  "usable": true,
+  "native": "9:16",
+  "ground": [
+   [
+    [
+     0.0,
+     0.605
+    ],
+    [
+     1.0,
+     0.605
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  ],
+  "hazards": [],
+  "reason": "Drawn in code with a flat empty ground across the lower 40 percent (R458).",
+  "model": "none: the ground is the drawing's own (tall_backdrops_r458_build.py)",
+  "model_capacity": 3
+ }
+}

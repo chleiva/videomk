@@ -1,0 +1,41 @@
+{
+ "name": "tall_city_street",
+ "aspect": [
+  9,
+  16
+ ],
+ "source_size": [
+  1080,
+  1920
+ ],
+ "layers": [
+  {
+   "file": "0_sky.svg",
+   "name": "sky",
+   "z": 0.0
+  },
+  {
+   "file": "1_clouds.svg",
+   "name": "clouds",
+   "z": 0.05,
+   "drift": 0.012
+  },
+  {
+   "file": "2_skyline.svg",
+   "name": "skyline",
+   "z": 0.2
+  },
+  {
+   "file": "3_shops.svg",
+   "name": "shops",
+   "z": 0.32
+  },
+  {
+   "file": "4_ground.svg",
+   "name": "ground",
+   "z": 0.4
+  }
+ ],
+ "motion": {},
+ "catalog": "tall_city_street"
+}

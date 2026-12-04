@@ -1,0 +1,51 @@
+{
+ "name": "tall_forest_clearing",
+ "aspect": [
+  9,
+  16
+ ],
+ "source_size": [
+  1080,
+  1920
+ ],
+ "layers": [
+  {
+   "file": "0_sky.svg",
+   "name": "sky",
+   "z": 0.0
+  },
+  {
+   "file": "1_clouds.svg",
+   "name": "clouds",
+   "z": 0.05,
+   "drift": 0.012
+  },
+  {
+   "file": "2_hills.svg",
+   "name": "hills",
+   "z": 0.15
+  },
+  {
+   "file": "3_wood.svg",
+   "name": "wood",
+   "z": 0.28
+  },
+  {
+   "file": "4_ground.svg",
+   "name": "ground",
+   "z": 0.4
+  },
+  {
+   "file": "5_trees.svg",
+   "name": "trees",
+   "z": 0.5,
+   "sway": {
+    "amp": 0.002,
+    "period": 3.8,
+    "phase": 0.8
+   }
+  }
+ ],
+ "motion": {},
+ "catalog": "tall_forest_clearing"
+}

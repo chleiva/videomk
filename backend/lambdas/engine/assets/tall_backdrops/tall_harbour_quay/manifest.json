@@ -1,0 +1,51 @@
+{
+ "name": "tall_harbour_quay",
+ "aspect": [
+  9,
+  16
+ ],
+ "source_size": [
+  1080,
+  1920
+ ],
+ "layers": [
+  {
+   "file": "0_sky.svg",
+   "name": "sky",
+   "z": 0.0
+  },
+  {
+   "file": "1_clouds.svg",
+   "name": "clouds",
+   "z": 0.05,
+   "drift": 0.012
+  },
+  {
+   "file": "2_headland.svg",
+   "name": "headland",
+   "z": 0.15
+  },
+  {
+   "file": "3_sea.svg",
+   "name": "sea",
+   "z": 0.25
+  },
+  {
+   "file": "4_boats.svg",
+   "name": "boats",
+   "z": 0.3,
+   "bob": {
+    "amp": 0.003,
+    "period": 3.4,
+    "phase": 0.6
+   }
+  },
+  {
+   "file": "5_ground.svg",
+   "name": "ground",
+   "z": 0.4
+  }
+ ],
+ "motion": {},
+ "catalog": "tall_harbour_quay"
+}

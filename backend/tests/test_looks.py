@@ -132,11 +132,11 @@ def test_square_videos_take_landscape_scenes_and_4_5_takes_tall_ones_and_turbine
     idx = json.load(open(os.path.join(ROOT, "lambdas", "common", "vector_catalog_index.json")))["items"]
     held = sorted(i["id"] for i in idx if "rotate" in i.get("motion", []))
     # R437 (bbdf87c7, 3 Dec 2026) added the 20 presenter backdrops to the index as HIDDEN items (they carry `knob`; vector_catalog.load_index lists them only while that knob is on):
-    # 177 in the file, 20 hidden, 3 turbines held back, and the same 154 scenes a search can return as before
+    # 177 in the file, 20 hidden, 3 turbines held back, and the same 154 scenes a search can return as before. R458 (4 Dec 2026) added six tall backdrops drawn in code: 183, 160, 163
     hidden = [i for i in idx if i.get("knob")]
-    assert held == ["offshore_wind_farm", "solar_wind_farm", "tall_wind_turbines_vertical"] and len(idx) == 177
+    assert held == ["offshore_wind_farm", "solar_wind_farm", "tall_wind_turbines_vertical"] and len(idx) == 183
     assert len(hidden) == 20 and {i["knob"] for i in hidden} == {"presenter_backdrops_on"} and not [i for i in hidden if "rotate" in i.get("motion", [])]
-    assert len(idx) - len(hidden) - len(held) == 154 and len(vc.load_index()["items"]) == 157
+    assert len(idx) - len(hidden) - len(held) == 160 and len(vc.load_index()["items"]) == 163
 
 
 # ---------------------------------------------------------------- capabilities

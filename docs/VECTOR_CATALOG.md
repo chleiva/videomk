@@ -85,3 +85,7 @@ The cartoon scenes are a STYLE, not a default background. Every scene carries `u
 
 ## Files of this update
 `backend/scripts/`: `vector_objects.py` (object-aware depth, cloud filter), `vector_sprites.py` (sprite cutting, build with sprites), `vector_motion_audit.py` (vision audit), `vector_tear_check.py`, `vector_catalog_plan2.py` (batch 2 plan, `docs/vector_catalog/plan2.json`), edits to `vector_catalog_build.py` / `_generate.py` / `_index.py` / `_report.py`; `backend/lambdas/engine/vector_motion.py` (new) and a small hook in `engine/vector_scene.py`; `backend/lambdas/common/vector_catalog.py` (`suits`, new result fields) and its index; tests `tests/test_vector_motion.py`, `tests/test_vector_catalog_motion.py` (all vector tests pass: 42).
+
+## Tall backdrops drawn in code (R458, 4 Dec 2026)
+
+Six tall (9:16, also 4:5) backdrops are not generated pictures: they are drawn as SVG shapes by `backend/scripts/tall_backdrops_r458_art.py`, ship inside the engine code (`engine/assets/tall_backdrops/`, not the bucket) and are found by keywords until their search vectors are made. See docs/TALL_BACKDROPS_R458.md.

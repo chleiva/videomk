@@ -55,8 +55,11 @@ def package_folder(cid: str) -> Optional[str]:
             raise ValueError("bad id")
         final = os.path.join(CACHE_DIR, cid)
         local = os.path.join(vs.PRESENTER_DIR, cid)   # R437: the presenter backdrops ship with the code (assets/presenter_backdrops/<id>/): no bucket, no fetch
+        drawn = os.path.join(vs.TALL_DIR, cid)        # R458: the tall backdrops drawn in code ship with the code too (assets/tall_backdrops/<id>/)
         if os.path.isfile(os.path.join(local, "manifest.json")):
             folder = local
+        elif os.path.isfile(os.path.join(drawn, "manifest.json")):
+            folder = drawn
         elif cid.startswith("cbg_"):   # R485: a creator's own background (engine/stage_backdrop.py): the picture stored with the video, never the catalog bucket
             from ... import stage_backdrop
             folder = stage_backdrop.folder(cid, CACHE_DIR)

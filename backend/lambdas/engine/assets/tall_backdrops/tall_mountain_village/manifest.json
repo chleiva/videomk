@@ -1,0 +1,46 @@
+{
+ "name": "tall_mountain_village",
+ "aspect": [
+  9,
+  16
+ ],
+ "source_size": [
+  1080,
+  1920
+ ],
+ "layers": [
+  {
+   "file": "0_sky.svg",
+   "name": "sky",
+   "z": 0.0
+  },
+  {
+   "file": "1_clouds.svg",
+   "name": "clouds",
+   "z": 0.05,
+   "drift": 0.012
+  },
+  {
+   "file": "2_peaks.svg",
+   "name": "peaks",
+   "z": 0.12
+  },
+  {
+   "file": "3_hills.svg",
+   "name": "hills",
+   "z": 0.22
+  },
+  {
+   "file": "4_village.svg",
+   "name": "village",
+   "z": 0.3
+  },
+  {
+   "file": "5_ground.svg",
+   "name": "ground",
+   "z": 0.4
+  }
+ ],
+ "motion": {},
+ "catalog": "tall_mountain_village"
+}

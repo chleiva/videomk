@@ -237,16 +237,9 @@ FEATURES: Dict[str, Dict[str, Any]] = {
 }
 
 # ----------------------------------------------------------------------------- the declared limits
-_VERTICAL_BACKDROPS = {
-    "status": "thin",
-    "reason": "the vector catalog was drawn for 16:9 (139 scenes, also served as 1:1) and has only 17 tall scenes, of which 2 hold a cast (tall_castle_tower, tall_rainbow_vertical; a third, "
-              "tall_wind_turbines_vertical, is held back for its motion). The video is still made: the cast stands on the drawn ground (meadow or beach) when no catalog backdrop fits the topic.",
-    "needs": "at least 6 cartoon backdrops drawn TALL (9:16 master, 1080 x 1920, served as 9:16 and centre-cropped to 4:5) in the catalog's flat-vector style: layered SVG package (manifest.json, one SVG "
-             "per depth layer, thumb.jpg, meta.json) with a flat walkable ground across the lower 40 % that holds three characters and a board, built with backend/scripts/vector_catalog_build.py and "
-             "audited with backend/scripts/vector_stand_audit.py. Suggested set: classroom, city street, kitchen, living room, park, laboratory, office, night sky. Image generation is paid: owner decision. "
-             "Free alternative already in the code: switch on the knob presenter_backdrops_on (5 backdrops in every shape, waiting for the owner's approval of the R437 art).",
-}
-DECLARED: Dict[Cell, Dict[str, str]] = {(f"cast_{n}_backdrops", aspect, "cartoon"): _VERTICAL_BACKDROPS for n in (1, 2, 3) for aspect in ("9:16", "4:5")}
+# None today. The six tall-shape cartoon cells (cast_1..3_backdrops in 9:16 and 4:5: 2 or 3 backdrops for a bar of 6) were declared `thin` on 3 Dec 2026 and closed on 4 Dec 2026 by the six tall
+# backdrops drawn in code (docs/TALL_BACKDROPS_R458.md, backend/scripts/tall_backdrops_r458_build.py): 8 backdrops hold a cast of one to three in 9:16, and 8 or 9 in 4:5.
+DECLARED: Dict[Cell, Dict[str, str]] = {}
 
 
 # ----------------------------------------------------------------------------- the table

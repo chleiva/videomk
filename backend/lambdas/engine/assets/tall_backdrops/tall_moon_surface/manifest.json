@@ -1,0 +1,40 @@
+{
+ "name": "tall_moon_surface",
+ "aspect": [
+  9,
+  16
+ ],
+ "source_size": [
+  1080,
+  1920
+ ],
+ "layers": [
+  {
+   "file": "0_sky.svg",
+   "name": "sky",
+   "z": 0.0
+  },
+  {
+   "file": "1_planets.svg",
+   "name": "planets",
+   "z": 0.06
+  },
+  {
+   "file": "2_ridges.svg",
+   "name": "ridges",
+   "z": 0.2
+  },
+  {
+   "file": "3_base.svg",
+   "name": "base",
+   "z": 0.32
+  },
+  {
+   "file": "4_ground.svg",
+   "name": "ground",
+   "z": 0.4
+  }
+ ],
+ "motion": {},
+ "catalog": "tall_moon_surface"
+}

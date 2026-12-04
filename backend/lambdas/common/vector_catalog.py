@@ -6,6 +6,8 @@ next to this module, so it ships inside the Lambda code zip. A text query is emb
 compared by cosine with each scene's image vector and description vector (best of the two). The packages themselves (0.3 to 2 MB each) do NOT ship in the code zip: they are read from
 the catalog bucket under `v/<id>/<file>` (see `fetch_package`) or from a local folder given by VECTOR_CATALOG_DIR (tests, laptops).
 
+An item without vectors yet ("vectors": "pending") is scored by its `keywords` instead (`keyword_score`, R458): no model call is needed to find it.
+
 Aspect: a scene is drawn for ONE shape (its SVG layers are rasterised at the frame size, so another shape would stretch it): landscape scenes serve 16:9, tall scenes serve 9:16.
 `search` never raises: any failure returns [] so the director falls back to a normal scene.
 """
@@ -14,6 +16,7 @@ import json
 import logging
 import math
 import os
+import re
 from functools import lru_cache
 from typing import Any, Callable, Dict, List, Optional
 
@@ -82,7 +85,7 @@ def search(query: str, aspect: str = "16:9", k: int = 5, *, embed: Optional[Call
         for it in idx["items"]:
             if aspect not in it.get("aspects", []) or it.get("disabled"):   # `disabled`: retired from selection (docs/CARTOON_GROUND_2026-11-28.md), reversible
                 continue
-            score = max(_cos(q, it["vi"]), _cos(q, it["vt"]))
+            score = max(_cos(q, it["vi"]), _cos(q, it["vt"])) if it["vi"] else keyword_score(query, it.get("keywords"))
             if score >= min_score:
                 out.append({"id": it["id"], "score": round(score, 4), "title": it["title"], "category": it["category"], "mood": it["mood"],
                             "aspects": it["aspects"], "palette": it.get("palette", []), "layers": it.get("layers"), "svg_kb": it.get("svg_kb"),
@@ -92,6 +95,20 @@ def search(query: str, aspect: str = "16:9", k: int = 5, *, embed: Optional[Call
     except Exception:      # noqa: BLE001 - search is best effort: no match means a normal scene
         logger.exception("vector catalog search failed")
         return []
+
+
+KEYWORD_ONE, KEYWORD_MORE = 0.34, 0.40   # the score of an item WITHOUT search vectors whose `keywords` name the topic: one word of the query, two or more (above MIN_SCORE: a named place is a match)
+_WORD_RE = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+def keyword_score(query: str, keywords: Any) -> float:
+    """R458: the score of a catalog item whose search vectors are still pending, from its own `keywords` (whole words of the query, any case; English and Spanish are listed with the item).
+    No model: a backdrop drawn today is found for its topic today. Once the item has its vectors this is not used any more. 0.0 when no word matches or the item lists none."""
+    if not isinstance(keywords, list) or not keywords:
+        return 0.0
+    words = {w.lower() for w in _WORD_RE.findall(query or "")}
+    hits = len(words & {str(k).lower() for k in keywords})
+    return KEYWORD_MORE if hits >= 2 else KEYWORD_ONE if hits == 1 else 0.0
 
 
 def suits(scene: Dict[str, Any], video_kind: str) -> bool:
@@ -111,7 +128,6 @@ def scene_ids() -> List[str]:
 
 
 def check_id(scene_id: Any) -> str:
-    import re
     if not isinstance(scene_id, str) or not re.fullmatch(r"[a-z0-9_]{3,64}", scene_id):
         raise ValueError("bad scene id")
     return scene_id

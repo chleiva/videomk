@@ -26,6 +26,7 @@ from . import vector_motion as vm
 
 DIR = os.path.join(os.path.dirname(__file__), "assets", "vector_scenes")
 PRESENTER_DIR = os.path.join(os.path.dirname(__file__), "assets", "presenter_backdrops")   # R437: business-casual backdrops for presenters, one raster picture per shape (docs/PRESENTER_BACKDROPS_R437.md); they ship with the code, nothing is fetched
+TALL_DIR = os.path.join(os.path.dirname(__file__), "assets", "tall_backdrops")   # R458: six tall (9:16) cartoon backdrops drawn in code as SVG layers (docs/TALL_BACKDROPS_R458.md); they ship with the code, nothing is fetched
 MARGIN = 1.12   # each layer is 12% larger than the frame: room for the parallax travel
 RS = 1.08       # layers are rasterised 8% above the frame scale: room for the push-in at 1:1 sharpness
 

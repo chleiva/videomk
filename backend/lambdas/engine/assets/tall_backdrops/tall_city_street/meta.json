@@ -1,0 +1,102 @@
+{
+ "id": "tall_city_street",
+ "title": "City street (vertical)",
+ "category": "city",
+ "mood": "lively",
+ "tags": [
+  "city",
+  "street",
+  "shops",
+  "town",
+  "square",
+  "urban",
+  "vertical"
+ ],
+ "topics": "city life, shops, business-light, money, work, travel, everyday life",
+ "description": "a tall vertical composition: a row of colourful shops with striped awnings on a city street, a pale skyline behind, two street lamps, a wide empty paved square in front",
+ "aspects": [
+  "9:16"
+ ],
+ "orientation": "tall",
+ "palette": [
+  "#7ab9e3",
+  "#dccfb9",
+  "#e08a62",
+  "#7fb6ae",
+  "#f3dfb0"
+ ],
+ "layers": 5,
+ "svg_kb": 29,
+ "motion": [
+  "drift"
+ ],
+ "sprites": [],
+ "use_for": "explainer, business-light, education, travel, lifestyle, kids",
+ "avoid_for": "news, current events, realistic documentary, tragedy and disaster topics",
+ "keywords": [
+  "city",
+  "cities",
+  "street",
+  "streets",
+  "town",
+  "urban",
+  "shop",
+  "shops",
+  "store",
+  "stores",
+  "shopping",
+  "market",
+  "downtown",
+  "neighbourhood",
+  "neighborhood",
+  "ciudad",
+  "ciudades",
+  "calle",
+  "calles",
+  "tienda",
+  "tiendas",
+  "barrio",
+  "comercio"
+ ],
+ "provenance": {
+  "made_by": "drawn in code: backend/scripts/tall_backdrops_r458_art.py",
+  "model": "none",
+  "source": "original artwork written as SVG shapes for VideoMK; no generated picture, no traced or third-party art",
+  "licence": "own work (VideoMK)",
+  "size": [
+   1080,
+   1920
+  ],
+  "run": "tall-backdrops-r458",
+  "date": "2026-12-04",
+  "review_status": "awaiting the owner's look (contact sheet in test-evidence)"
+ },
+ "stand": {
+  "usable": true,
+  "native": "9:16",
+  "ground": [
+   [
+    [
+     0.0,
+     0.605
+    ],
+    [
+     1.0,
+     0.605
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  ],
+  "hazards": [],
+  "reason": "Drawn in code with a flat empty ground across the lower 40 percent (R458).",
+  "model": "none: the ground is the drawing's own (tall_backdrops_r458_build.py)",
+  "model_capacity": 3
+ }
+}

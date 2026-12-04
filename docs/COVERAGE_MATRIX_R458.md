@@ -4,7 +4,7 @@ Code and data: `backend/lambdas/engine/coverage_matrix.py`. Test: `backend/tests
 and is not declared, on a declared limit that now passes, and when this table is out of date).
 
 Every cell is the result of a deterministic probe (geometry, plan rules, the stand-zone data, the local board score): no model, no network, no render.
-`supported` = the probe passes. `thin` = it works, with a declared limit. `blocked` = declared as not offered (none today).
+`supported` = the probe passes. `thin` = it works, with a declared limit (none today). `blocked` = declared as not offered (none today).
 
 ### real
 
@@ -30,9 +30,9 @@ Every cell is the result of a deterministic probe (geometry, plan rules, the sta
 | cast_1_stands: one character has ground to stand on | supported | supported | supported | supported |
 | cast_2_stands: two characters have ground to stand on | supported | supported | supported | supported |
 | cast_3_stands: three characters have ground to stand on | supported | supported | supported | supported |
-| cast_1_backdrops: enough catalog backdrops for one character | supported | thin | supported | thin |
-| cast_2_backdrops: enough catalog backdrops for two characters | supported | thin | supported | thin |
-| cast_3_backdrops: enough catalog backdrops for three characters | supported | thin | supported | thin |
+| cast_1_backdrops: enough catalog backdrops for one character | supported | supported | supported | supported |
+| cast_2_backdrops: enough catalog backdrops for two characters | supported | supported | supported | supported |
+| cast_3_backdrops: enough catalog backdrops for three characters | supported | supported | supported | supported |
 | presenter_backdrops: the five presenter backdrops (knob presenter_backdrops_on) | supported | supported | supported | supported |
 | transitions: the calm transitions (fade, dip, push, wipe) | supported | supported | supported | supported |
 | thumbnail_choice: the creator's choice of the poster frame | supported | supported | supported | supported |
@@ -51,22 +51,16 @@ Every cell is the result of a deterministic probe (geometry, plan rules, the sta
 
 ## Declared limits
 
-| feature | shape | look | what the probe found |
-|---|---|---|---|
-| cast_1_backdrops | 9:16 | cartoon | 2 backdrop(s) (need 6): tall_castle_tower, tall_rainbow_vertical |
-| cast_1_backdrops | 4:5 | cartoon | 3 backdrop(s) (need 6): tall_castle_tower, tall_home_garden_vertical, tall_rainbow_vertical |
-| cast_2_backdrops | 9:16 | cartoon | 2 backdrop(s) (need 6): tall_castle_tower, tall_rainbow_vertical |
-| cast_2_backdrops | 4:5 | cartoon | 2 backdrop(s) (need 6): tall_castle_tower, tall_rainbow_vertical |
-| cast_3_backdrops | 9:16 | cartoon | 2 backdrop(s) (need 6): tall_castle_tower, tall_rainbow_vertical |
-| cast_3_backdrops | 4:5 | cartoon | 2 backdrop(s) (need 6): tall_castle_tower, tall_rainbow_vertical |
+None today.
 
-**Why.** the vector catalog was drawn for 16:9 (139 scenes, also served as 1:1) and has only 17 tall scenes, of which 2 hold a cast (tall_castle_tower, tall_rainbow_vertical; a third, tall_wind_turbines_vertical, is held back for its motion). The video is still made: the cast stands on the drawn ground (meadow or beach) when no catalog backdrop fits the topic.
+**Closed on 4 Dec 2026: cartoon backdrops in the tall shapes.** On 3 Dec 2026 six cells were declared `thin`: `cast_1_backdrops`, `cast_2_backdrops` and `cast_3_backdrops` in 9:16 (2 backdrops for a bar
+of 6: tall_castle_tower, tall_rainbow_vertical) and in 4:5 (3, 2, 2). Six tall backdrops drawn in code now ship with the engine (docs/TALL_BACKDROPS_R458.md): city street, forest clearing, moon
+surface, classroom, harbour quay, mountain village. Each is a 1080 x 1920 layered SVG package with a flat empty ground across the lower 40 %, holds one to three characters and a board in 9:16 and
+as the centre crop in 4:5, and costs nothing to make (no model). Counts now: 9:16 has 8 / 8 / 8 backdrops for a cast of 1 / 2 / 3, and 4:5 has 9 / 8 / 8. The probe counts real stage plans
+(`stand_zone.capable`), and `tests/test_coverage_matrix_r458.py` also loads and draws every one of the six packages, so the bar cannot be met by index rows alone.
 
-**What would close it.** at least 6 cartoon backdrops drawn TALL (9:16 master, 1080 x 1920, served as 9:16 and centre-cropped to 4:5) in the catalog's flat-vector style: layered SVG package (manifest.json, one SVG per depth layer, thumb.jpg, meta.json) with a flat walkable ground across the lower 40 % that holds three characters and a board, built with backend/scripts/vector_catalog_build.py and audited with backend/scripts/vector_stand_audit.py. Suggested set: classroom, city street, kitchen, living room, park, laboratory, office, night sky. Image generation is paid: owner decision. Free alternative already in the code: switch on the knob presenter_backdrops_on (5 backdrops in every shape, waiting for the owner's approval of the R437 art).
-
-Procedural backdrops were considered: the drawn ground (`engine/procedural_ground.py`: a meadow, and a beach for sea topics) already serves every shape and every cast size, and it is the
-fallback that keeps these cells `thin` instead of `blocked`. A topic backdrop (a classroom, a street) is drawn art with a checked stand zone and stage plan; drawing more of them by code would
-be new art that the owner has not seen, so none was added.
+Still true: when no catalog backdrop fits the topic, the cast stands on the drawn ground (`engine/procedural_ground.py`: a meadow, and a beach for sea topics), in every shape and for every cast size.
+The knob `presenter_backdrops_on` adds 5 more per shape (R437).
 
 ## What the matrix found and fixed
 
