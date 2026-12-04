@@ -157,3 +157,24 @@ def test_c_brief_measured_in_the_reading_eval_is_under_the_guard():
     m = mr.C_BRIEF_MEASURED
     assert (m["n"], m["warm_p90"], m["plain_p90"], m["cold_p90"], m["cold_max"]) == (len(warm), round(mr.pct(warm, 90), 6), round(mr.pct(plain, 90), 6), round(mr.pct(cold, 90), 6), round(max(cold), 6))
     assert m["cold_max"] / mr.USD_PER_CREDIT < 0.02                                                                    # the dearest request seen is under 2 % of one credit
+
+
+def test_c_ladder_line_the_degrade_ladders_repair_rounds_are_base_cost_while_their_p90_is_under_two_rounds():
+    """R358 / docs/AI_FLOW_REDESIGN.md appendix A9 (slice 6): the ladder's own repair rounds (stages s1x and s1b) have their own line; no credit price while the P90 of the videos that carry
+    it is at most two repair rounds at the measured mean (USD 0.061 = 0.4 credit); the line says so when it is over. The rungs themselves are code and cost nothing."""
+    from engine import degrade
+    assert "c_ladder" in mr.PROJECTION and mr.C_LADDER_P90_MAX == 0.061 and abs(2 * mr.C_LADDER_ROUND_MEAN - mr.C_LADDER_P90_MAX) < 1e-9
+    assert mr.C_LADDER_P90_MAX / mr.USD_PER_CREDIT < 0.41
+    none = mr.analyse([row(), row()])["c_ladder"]
+    assert none["n"] == 0 and none["verdict"] == "no data" and "knob degrade_ladder_on off" in mr.render(mr.analyse([row()]), None)
+    rows = [row(c_ladder=0.02 + i * 0.004) for i in range(10)] + [row(c_ladder=0.5, status="FAILED"), row(c_ladder=0.5, refunded=True)] + [row() for _ in range(30)]
+    d = mr.analyse(rows)["c_ladder"]
+    assert d["n"] == 10 and d["of"] == 40 and d["share"] == 0.25 and abs(d["p90"] - 0.052) < 1e-9 and d["verdict"] == "ok"
+    text = mr.render(mr.analyse(rows), None)
+    assert "DEGRADE LADDER REPAIR ROUNDS (c_ladder" in text and "n 10 of 40 (25 %)" in text and ": ok" in text
+    assert mr.analyse([row(c_ladder=0.03)] * 8 + [row(c_ladder=0.09)] * 2)["c_ladder"]["verdict"] == "OVER: needs a price"
+    assert mr.facts(row(cost=0.10, render=0.05, c_ladder=0.03))["cost"] == mr.facts(row(cost=0.10, render=0.05))["cost"]   # INSIDE cost_usd: never added twice
+    # what the row's line is made of: only the ladder's own stages, whole video or section, a cut-off answer's second ask included
+    stages = {"s1": {"cost_usd": 0.06}, "s1r": {"cost_usd": 0.03}, "s1x": {"cost_usd": 0.021}, "s1b.sec2": {"cost_usd": 0.019}, "s1x+retry": {"cost_usd": 0.01}, "s2": {"cost_usd": 0.02}}
+    assert degrade.ladder_cost(stages) == 0.05 and degrade.ladder_cost({"s1": {"cost_usd": 0.06}, "s1r": {"cost_usd": 0.03}}) == 0.0 and degrade.ladder_cost(None) == 0.0
+    assert degrade.EXTRA_ROUND == 1   # at most one extra round a unit: the bound the guard rests on
