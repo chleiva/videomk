@@ -320,11 +320,13 @@ def test_a_v2_frame_is_within_budget_next_to_the_old_one():
     for label, props in (("v1", EL.sanitize(copy.deepcopy(PLACES["india"]))), ("v2", v2(PLACES["india"]))):
         worst_flight = worst_settled = 0.0
         for lt in (0.0, 0.7, 1.4, 5.0, 5.3):
-            cv = Canvas(1920, 1080, ss=2)
-            cv.background(th, lt, ambience=False)
-            t = time.perf_counter()
-            EL.draw(cv, props, lt, 8.0, th, ctx)
-            dt = time.perf_counter() - t
+            dt = float("inf")
+            for _ in range(3):   # best of three: the draw's own cost, not a load spike from another process on the machine (the same budgets as before)
+                cv = Canvas(1920, 1080, ss=2)
+                cv.background(th, lt, ambience=False)
+                t = time.perf_counter()
+                EL.draw(cv, props, lt, 8.0, th, ctx)
+                dt = min(dt, time.perf_counter() - t)
             if lt > 0.0:
                 if lt < 2.0:
                     worst_flight = max(worst_flight, dt)

@@ -62,3 +62,17 @@ def _person_cutout_on_for_the_existing_suites(monkeypatch, request):
         return
     from common import plans
     monkeypatch.setitem(plans.KNOBS, "cutout_person_enabled", (True, "bool", None, None))
+
+
+@pytest.fixture(autouse=True)
+def _no_per_request_ai_state_between_tests():
+    """The request handlers (launcher, request check, plan step) set process-wide per-request state on purpose: `creative_brief.use(...)` and `ai_knobs.set(...)` (a warm Lambda
+    sets both on every request). In one pytest process that state outlived the test that called a handler and changed the next file's answers (test_brief_reading after
+    test_documents_r408). Reset it after every test; modules not imported yet are left alone."""
+    yield
+    cb = sys.modules.get("common.creative_brief")
+    if cb is not None:
+        cb.use(None)
+    knobs = sys.modules.get("common.ai_knobs")
+    if knobs is not None:
+        knobs.set({})

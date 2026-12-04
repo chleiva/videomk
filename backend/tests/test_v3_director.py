@@ -112,9 +112,13 @@ def run(name_or_fx, fake: Optional[Fake] = None, *, ask_big: Optional[Callable[.
     req = fx["request"]
     fake = fake or Fake(fx)
     got = notes if notes is not None else fx["notes"]
+    real = research.gather_notes
     research.gather_notes = lambda topic, **k: (got, [{"title": "Vaccine", "url": "https://en.wikipedia.org/wiki/Vaccine", "publisher": "Wikipedia"}])
-    res = v3.direct(req["prompt"], minutes=req["minutes"], options=req.get("options"), language=req.get("language"), music_tracks=TRACKS, chat=fake,
-                    ask_small=kw.pop("ask_small", lambda s, u, n=120: ""), ask_big=ask_big or (lambda s, u, **k: "{}"), **kw)
+    try:   # restored here, not only by this file's autouse fixture: other test files import run() and must not leave the stub behind (it broke test_engine / test_quality_fixes)
+        res = v3.direct(req["prompt"], minutes=req["minutes"], options=req.get("options"), language=req.get("language"), music_tracks=TRACKS, chat=fake,
+                        ask_small=kw.pop("ask_small", lambda s, u, n=120: ""), ask_big=ask_big or (lambda s, u, **k: "{}"), **kw)
+    finally:
+        research.gather_notes = real
     return res, fake
 
 
