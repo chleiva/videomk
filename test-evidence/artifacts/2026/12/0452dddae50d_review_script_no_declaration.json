@@ -1,0 +1,77 @@
+{
+ "status": "ok",
+ "brief": {},
+ "credits": {
+  "credits": 2,
+  "base_credits": 2,
+  "extra_scenes": null,
+  "lines": [
+   {
+    "key": "video",
+    "label_key": "credits.line.video",
+    "quantity": 1,
+    "unit": "minute",
+    "per": 1,
+    "rate": 1.0,
+    "credits": 1
+   },
+   {
+    "key": "look_real",
+    "label_key": "credits.line.look_real",
+    "quantity": 1,
+    "unit": "minute",
+    "per": 1,
+    "rate": 1.0,
+    "credits": 1.0,
+    "detail": {
+     "by": "per_minute"
+    }
+   }
+  ],
+  "breakdown": {
+   "minutes": 1,
+   "multiplier": 1.0,
+   "scale": 1,
+   "look": "real"
+  },
+  "minutes": 0.5,
+  "balance": 999,
+  "enough": true,
+  "unlimited": true,
+  "price_token": "q1.eyJjIjoyLCJmIjoiODYxYWFjZmNmMjQzOTlmOSIsIm0iOiJ2MSIsInMiOjEsInUiOiJhMjM1MzRkNC01MDcxLTcwYzktZTIyNC1mNWE4MTY1ZDUyNzAiLCJ4IjoxNzk2MzU3MDcyfQ.4e2df01d6a9d5a9a6da431fcd8c3fb9b06ac7d5d",
+  "price_token_expires_at": "2026-12-04T04:04:32Z",
+  "issues": [],
+  "allowed": true,
+  "price_look": "real",
+  "script_mode": {
+   "mode": "ask",
+   "source": "inferred",
+   "text_from": "prompt"
+  }
+ },
+ "understood": [
+  {
+   "code": "script.ask",
+   "field": "script_mode",
+   "kind": "ask",
+   "source": "inferred",
+   "line": "Use your text as written?",
+   "answers": [
+    {
+     "id": "as_written",
+     "label": "As written",
+     "apply": {
+      "script_mode": "as_written"
+     }
+    },
+    {
+     "id": "about",
+     "label": "Make a video about it",
+     "apply": {
+      "script_mode": "about"
+     }
+    }
+   ]
+  }
+ ]
+}

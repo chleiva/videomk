@@ -1,0 +1,192 @@
+{
+ "C": {
+  "video_id": "64d0105b-d16b-5481-aeb5-6a8cd00ccad2",
+  "status": "COMPLETE",
+  "seconds": 213,
+  "spend_total": 0.113,
+  "parts": {
+   "cost_usd": 0.100211,
+   "c_render": 0.012781,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000659,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "music",
+    "status": "applied",
+    "asked": "no music",
+    "source": "words",
+    "delivered": "none",
+    "evidence": "No music",
+    "line": "Music: none.",
+    "title": "No music"
+   },
+   {
+    "field": "captions",
+    "status": "applied",
+    "asked": "no captions",
+    "source": "words",
+    "delivered": "off",
+    "evidence": "no captions please",
+    "line": "Captions: off.",
+    "title": "No captions"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   },
+   {
+    "field": "look",
+    "status": "applied",
+    "delivered": "whiteboard",
+    "source": "product",
+    "reason": "look_first_video",
+    "line": "We chose the whiteboard look for your first video.",
+    "title": "Look"
+   }
+  ],
+  "title": "How Bees Make Honey, Step by Step",
+  "look": "whiteboard",
+  "first_video_gate": "{\"action\":\"pass\",\"attempt\":1,\"cost\":0.1079,\"fail\":[],\"mode\":\"enforce\",\"n\":7,\"note\":[],\"ok\":7,\"prev\":{\"action\":\"pass\",\"attempt\":1,\"fail\":[],\"stage\":\"plan\"},\"stage\":\"video\"}",
+  "script_mode": null,
+  "planner": "v3"
+ },
+ "D": {
+  "video_id": "cf3bc217-ee7e-5713-875e-380464f9ff54",
+  "status": "COMPLETE",
+  "seconds": 292,
+  "spend_total": 0.0715,
+  "parts": {
+   "cost_usd": 0.04849,
+   "c_render": 0.02298,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000169,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "adapted",
+  "delivery": [
+   {
+    "field": "script_mode",
+    "status": "applied",
+    "asked": "creator text",
+    "source": "words",
+    "delivered": "as written",
+    "evidence": "Use my text as written",
+    "reason": "script_as_written",
+    "line": "Your text was used as written: every word, in your order.",
+    "title": "Your text, as written"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   },
+   {
+    "field": "facts.unverified",
+    "status": "not_checked",
+    "reason": "claims_unverified",
+    "n": 2,
+    "line": "Some specific claims could not be confirmed and stay in the narration.",
+    "title": "Facts"
+   },
+   {
+    "field": "length_s",
+    "status": "adapted",
+    "delivered": "shortened",
+    "reason": "script_shortened",
+    "code": "length_cut",
+    "line": "The script was shortened to fit the length you asked for.",
+    "title": "Length"
+   },
+   {
+    "field": "facts",
+    "status": "adapted",
+    "delivered": "stated generally",
+    "reason": "fact_not_supported",
+    "code": "facts_rewritten",
+    "line": "Some specific claims could not be confirmed and are stated more generally.",
+    "title": "Facts"
+   }
+  ],
+  "title": "Rosa's Bakery: bread by hand",
+  "look": "real",
+  "first_video_gate": null,
+  "script_mode": "creator_text",
+  "planner": "v3",
+  "plan_script_mode": {
+   "mode": "creator_text",
+   "from": "prompt",
+   "source": "words",
+   "words": 90,
+   "seconds": 33.3,
+   "beats": 3,
+   "restored_beats": 0,
+   "verified": true
+  },
+  "transcript": "Every morning at 5, the ovens at Rose's bakery are warm. Our bakers knead the dough by hand and let it rise slowly, the way it has been done for 3 generations. By 7, the shelves are full of crusty sourdough, soft cinnamon rolls, and butter croissants that flake at the first bite. We use local flour, fresh eggs from a farm down the road, and no shortcuts. Come in for a coffee and a warm slice of bread. Rose's Bakery is on Mill Street, open every day until 6."
+ },
+ "E": {
+  "video_id": "877499c6-f092-5356-b022-48dff4aa6b75",
+  "status": "COMPLETE",
+  "seconds": 272,
+  "spend_total": 0.0674,
+  "parts": {
+   "cost_usd": 0.049685,
+   "c_render": 0.017751,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000612,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "The video is narrated in English.",
+    "title": "Language: English"
+   }
+  ],
+  "title": "Why Do Cats Purr? Contentment, Comfort and Pain",
+  "look": "real",
+  "first_video_gate": null,
+  "script_mode": null,
+  "planner": "v3"
+ },
+ "ffprobe": {
+  "C": {
+   "video_s": 32.8,
+   "nb_frames": 984,
+   "fps": 30,
+   "audio_s": 32.786
+  },
+  "D": {
+   "video_s": 35.5,
+   "nb_frames": 1065,
+   "fps": 30,
+   "audio_s": 35.494
+  },
+  "E": {
+   "video_s": 32.8,
+   "nb_frames": 984,
+   "fps": 30,
+   "audio_s": 32.786
+  }
+ }
+}

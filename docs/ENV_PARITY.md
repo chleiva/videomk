@@ -83,6 +83,13 @@ Recommendation on the mechanism itself: move the QA deploy flags into `stages.js
   every non-English video. Steps for the owner or lead, none done here: deploy production from a commit that contains R447, then
   `backend/scripts/plans_admin.py --stage prod config set scene_i18n_on true` (or change the default in `plans_feature.py`).
 
+## Live update, 4 Dec 2026 about 04:25 UTC (deploy round 3, docs/DEPLOY_LOG_2026-12-04b.md)
+
+* Both stages run server code `4fa15f3c` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged, no diff); `app.videomk.com` built from `4fa15f3c`.
+* `script_mode_on` (AI flow slice 7): OFF on both stages. QA was switched on for the verification and back off (now stored `false`); production not stored. Reason: the
+  delivery record of a script-mode video says "The script was shortened" and "stated more generally" although nothing was cut or rewritten (deploy log 04b, section 3).
+* Every other stored knob is as in the 03:05 update below (prod `/videomk/prod/plans/config` unchanged by this deploy).
+
 ## Live update, 4 Dec 2026 about 03:05 UTC (deploy, docs/DEPLOY_LOG_2026-12-04.md)
 
 * Both stages run server code `4ab391e7` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged). Production carries every `PLANS_*_DEFAULT`
