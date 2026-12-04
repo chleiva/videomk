@@ -48,6 +48,7 @@ VALUES: Dict[str, Tuple[str, ...]] = {
     "voice": ("slow", "fast", "female", "male") + VOICE_LOCALES, "structure": ("list", "comparison", "steps", "story"),
     "music_mood": creative_brief.FIELDS["music_mood"], "voice_timbre": creative_brief.FIELDS["voice_timbre"],
 }
+ELEMENTS = ("chart", "map", "equation", "diagram", "timeline")   # element field (engine/brief_problems.ELEMENT_TYPES): a picture element wanted or refused; numbering: "say the number of each one"
 ONE_VALUE = ("music", "captions", "sound_effects")   # the field IS the value: whatever the model wrote there ("none", "off", "epic") is ignored, the stance carries the wish
 ALL_VALUES = tuple(dict.fromkeys(v for vs in VALUES.values() for v in vs))
 
@@ -68,6 +69,9 @@ wishes: every wish about HOW the video is made that fits a field below, one entr
 - evidence: the words of the request that say it: ONE continuous piece copied character for character from the request, at most 100 characters. Never join pieces, never reword.
 - confidence: "high" when the request states it as a wish or an instruction, in any language and however briefly or indirectly worded; "low" only when you are inferring something the words do not say.
 A thing that is only the TOPIC of the video is not a wish and gets no entry: a video ABOUT music, subtitles, whiteboards, backgrounds or a platform; a world, a life or a film without something. A statement of fact about the subject is not a wish either. Read the whole request: an instruction at the very end counts as much as one at the start. No entry for things the request does not mention.
+
+elements: each picture element the creator asks for ("want") or refuses ("refuse"): element "chart" (graph, bar, line or pie chart), "map", "equation" (formula), "diagram" (flowchart, schema) or "timeline"; evidence and confidence as for wishes. A thing that is only the topic ("The chart of the year", "how to read a map", "the history of the calendar") gets no entry.
+numbering: asked true when the creator wants each item's number SAID ("say the number of each one", "number them"), with its evidence and confidence; else false, evidence "".
 
 unmapped: wishes about how the video is made that fit no field above (a named font, a logo, a transition, a specific voice actor), each with its exact words. Not the topic, not the length, not the language.
 
@@ -115,11 +119,14 @@ def schema() -> Dict[str, Any]:
     def obj(props: Dict[str, Any]) -> Dict[str, Any]:
         return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
     s, b = {"type": "string"}, {"type": "boolean"}
+    conf = {"type": "string", "enum": ["high", "low"]}
     wish = obj({"field": {"type": "string", "enum": list(WISH_FIELDS)}, "value": {"type": "string", "enum": list(ALL_VALUES)}, "n": {"type": "integer"}, "stance": {"type": "string", "enum": ["want", "refuse"]}, "evidence": s,
                 "confidence": {"type": "string", "enum": ["high", "low"]}})
     return obj({"wishes": {"type": "array", "items": wish}, "unmapped": {"type": "array", "items": obj({"wish": s, "evidence": s})},
                 "language": {"type": "string", "enum": _language_codes() + ["other"]}, "variant": s, "kind": {"type": "array", "items": {"type": "string", "enum": _skill_ids()}},
-                "visual": b, "subject": s, "whiteboard_fit": b, "cartoon": obj({"fit": b, "kind": {"type": "string", "enum": list(CARTOON_KINDS)}, "scene": s})})
+                "visual": b, "subject": s, "whiteboard_fit": b, "cartoon": obj({"fit": b, "kind": {"type": "string", "enum": list(CARTOON_KINDS)}, "scene": s}),
+                "elements": {"type": "array", "items": obj({"element": {"type": "string", "enum": list(ELEMENTS)}, "stance": {"type": "string", "enum": ["want", "refuse"]}, "evidence": s, "confidence": conf})},
+                "numbering": obj({"asked": b, "evidence": s, "confidence": conf})})
 
 
 def whole(prompt: Any) -> str:
@@ -280,6 +287,35 @@ def cross_check(fields: Dict[str, Dict[str, Any]], prompt: Any) -> List[str]:
     return lowered
 
 
+def extras_of(raw: Any, prompt: Any) -> Dict[str, Any]:
+    """The element and numbering readings, validated like a wish: {"elements": {element: {stance, evidence, confidence}}, "numbering": {evidence, confidence} | absent}.
+    Known elements only; the evidence must BE in the request (the model cannot invent a wish); for one element a sure reading beats an unsure one, and between two of the
+    same certainty a refusal wins (the keyword rule of engine/brief_problems.element_wishes). Merged with the keyword reading there (`brief_problems.element_wishes`)."""
+    src = raw if isinstance(raw, dict) else {}
+    text = creative_brief.norm(prompt).casefold()
+    out: Dict[str, Any] = {"elements": {}}
+
+    def quote(ev: Any) -> Optional[str]:
+        e = creative_brief.norm(ev)[:120] if isinstance(ev, str) else ""
+        return e if e and e.casefold() in text else None
+    rank = lambda f: (f["confidence"] == "high", f["stance"] == "refuse")   # noqa: E731
+    for e in (src.get("elements") if isinstance(src.get("elements"), list) else [])[:10]:
+        if not isinstance(e, dict) or e.get("element") not in ELEMENTS or e.get("stance") not in ("want", "refuse"):
+            continue
+        ev = quote(e.get("evidence"))
+        if ev is None:
+            continue
+        f = {"stance": e["stance"], "evidence": ev, "confidence": "high" if e.get("confidence") == "high" else "low"}
+        old = out["elements"].get(e["element"])
+        if old is None or rank(f) > rank(old):
+            out["elements"][e["element"]] = f
+    nb = src.get("numbering") if isinstance(src.get("numbering"), dict) else {}
+    ev = quote(nb.get("evidence")) if nb.get("asked") is True else None
+    if ev is not None:
+        out["numbering"] = {"evidence": ev, "confidence": "high" if nb.get("confidence") == "high" else "low"}
+    return out
+
+
 def planner_of(raw: Any) -> Dict[str, Any]:
     """Slice 4: the plan step's small decisions out of the answer, validated: {language, variant, skills, visual, subject, whiteboard_fit, cartoon{fit, kind, scene}}.
     {} when the answer carries no usable language (the plan step then asks as before)."""
@@ -313,10 +349,11 @@ class Reading:
     ms: int = 0
     tokens_in: int = 0
     tokens_out: int = 0
+    extras: Dict[str, Any] = field(default_factory=dict)   # the element and numbering readings (`extras_of`); read by engine/brief_problems through creative_brief.model_extras
 
     def packed(self) -> Dict[str, Any]:
         """The reading as it travels (the memo, the request of the plan step): compact, typed, no free text but the quotes and the subject."""
-        return {"v": 1, "fields": self.fields, "unmapped": self.unmapped, "planner": self.planner, "usd": round(self.cost_usd, 6)}
+        return {"v": 1, "fields": self.fields, "unmapped": self.unmapped, "planner": self.planner, "usd": round(self.cost_usd, 6), **({"extras": self.extras} if self.extras else {})}
 
 
 def unpack(packed: Any, prompt: Any) -> Optional[Reading]:
@@ -330,7 +367,10 @@ def unpack(packed: Any, prompt: Any) -> Optional[Reading]:
         usd = float(packed.get("usd") or 0.0)
     except (TypeError, ValueError):
         usd = 0.0
-    return Reading(fields=fields, unmapped=cleaned["unmapped"], planner=planner_of({**p, "kind": p.get("skills")}) if p else {}, source="memo", cost_usd=usd)
+    x = packed.get("extras") if isinstance(packed.get("extras"), dict) else {}
+    extras = extras_of({"elements": [{"element": k, **v} for k, v in (x.get("elements") or {}).items() if isinstance(v, dict)],
+                        "numbering": {"asked": True, **x["numbering"]} if isinstance(x.get("numbering"), dict) else {}}, prompt) if x else {}
+    return Reading(fields=fields, unmapped=cleaned["unmapped"], planner=planner_of({**p, "kind": p.get("skills")}) if p else {}, source="memo", cost_usd=usd, extras=extras)
 
 
 def read(prompt: Any, *, ask: Optional[Ask] = None, timeout: int = TIMEOUT_S) -> Optional[Reading]:
@@ -343,7 +383,7 @@ def read(prompt: Any, *, ask: Optional[Ask] = None, timeout: int = TIMEOUT_S) ->
             logger.warning("BRIEF_READING_UNUSABLE")
             return None
         cleaned = fields_of(raw, prompt)
-        return Reading(fields=cleaned["fields"], unmapped=cleaned["unmapped"], planner=planner_of(raw), source="model", cost_usd=float(getattr(answer, "cost_usd", 0.0) or 0.0),
+        return Reading(fields=cleaned["fields"], unmapped=cleaned["unmapped"], planner=planner_of(raw), extras=extras_of(raw, prompt), source="model", cost_usd=float(getattr(answer, "cost_usd", 0.0) or 0.0),
                        ms=int((time.time() - t0) * 1000), tokens_in=int(getattr(answer, "tokens_in", 0) or 0), tokens_out=int(getattr(answer, "tokens_out", 0) or 0))
     except Exception as e:   # noqa: BLE001 - fail open
         logger.warning("BRIEF_READING_FAILED %s ms=%s", type(e).__name__, int((time.time() - t0) * 1000))
@@ -355,7 +395,7 @@ def bind(prompt: Any, reading: Optional[Reading]) -> bool:
     if reading is None:
         creative_brief.set_reading(prompt, None)
         return False
-    creative_brief.set_reading(prompt, reading.fields, {**reading.planner, "unmapped": reading.unmapped})
+    creative_brief.set_reading(prompt, reading.fields, {**reading.planner, "unmapped": reading.unmapped, **({"extras": reading.extras} if reading.extras else {})})
     return True
 
 

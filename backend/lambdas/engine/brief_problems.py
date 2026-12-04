@@ -10,7 +10,8 @@ What is checked (only what the WRITER decides; music, captions and the backgroun
     elements refused "no charts", "sin mapas": no beat is one (and `enforce_refusals` swaps by code what the rounds left: the ladder's "another visual" rung)
     no whiteboard    "no whiteboard please": no beat is a hand-drawn board
 
-The element wishes are read here by keyword rules (English and Spanish, precision first, the same cues as the brief's own rules); the model reading of slice 3 has no element field yet.
+The element wishes are read here by keyword rules (English and Spanish, precision first, the same cues as the brief's own rules), merged with the request reading's typed
+`elements` and `numbering` fields when a reading is bound (`element_wishes`, `numbering_wish`; docs/AI_FLOW_REDESIGN.md A13).
 
 Knobs: `degrade_ladder_on` AND `creative_brief_on` (there is no brief to check against without it). Off: nothing here is called. Pure: no model, no AWS, no clock.
 """
@@ -45,7 +46,30 @@ _HOW_TO = re.compile(r"(?:\bhow\s+to|\bc[oó]mo|\blearn(?:ing)?\s+to|\baprender\
 
 
 def element_wishes(prompt: Any) -> Dict[str, Dict[str, Any]]:
-    """element -> {"stance": "want" | "refuse", "evidence"}: only what the words say for sure. A refusal wins over a wish for the same element; a thing that is the topic
+    """element -> {"stance": "want" | "refuse", "evidence"}: what the words say for sure, by the keyword rules (`keyword_element_wishes`) merged with the request reading's
+    `elements` field when one is bound (knob `creative_brief_model_on`; common/brief_reading.extras_of). The merge, per element:
+      * the model's reading wins when it is sure and the keyword rules are not sure of the opposite stance (they saw nothing, the same stance, or only a topic);
+      * both sure and opposite: a refusal stands (the lead's rule of the earlier cross-check: never show what the creator may have refused);
+      * an unsure model reading changes nothing (the keyword result stands, or no wish).
+    No reading bound: exactly the keyword result."""
+    kw = keyword_element_wishes(prompt)
+    model = (creative_brief.model_extras(creative_brief.own_words(prompt)).get("elements") or {})
+    if not model:
+        return kw
+    out = dict(kw)
+    for e in _NOUNS:
+        m, k = model.get(e), kw.get(e)
+        if not isinstance(m, dict) or m.get("confidence") != "high" or m.get("stance") not in ("want", "refuse"):
+            continue
+        if k is not None and k["stance"] == m["stance"]:
+            continue   # both agree: the keyword quote stays (the same wish)
+        if k is None or m["stance"] == "refuse":
+            out[e] = {"stance": m["stance"], "evidence": str(m.get("evidence") or "")[:120], "by": "model"}
+    return {e: out[e] for e in _NOUNS if e in out}
+
+
+def keyword_element_wishes(prompt: Any) -> Dict[str, Dict[str, Any]]:
+    """element -> {"stance": "want" | "refuse", "evidence"}: only what the keyword rules read for sure. A refusal wins over a wish for the same element; a thing that is the topic
     ("how to read a map", "a world without maps") is no wish."""
     text = creative_brief.own_words(prompt)
     out: Dict[str, Dict[str, Any]] = {}
@@ -88,7 +112,17 @@ _NUMBERING = re.compile(
 
 
 def numbering_wish(prompt: Any) -> Optional[str]:
-    """The creator's words when they ask to hear the number of each item, else None (English and Spanish, precision first)."""
+    """The creator's words when they ask to hear the number of each item, else None: the keyword rules (English and Spanish, precision first), else the request reading's
+    `numbering` field when it is sure (any language; a wish only, there is nothing to refuse)."""
+    kw = keyword_numbering_wish(prompt)
+    if kw is not None:
+        return kw
+    m = creative_brief.model_extras(creative_brief.own_words(prompt)).get("numbering")
+    return str(m.get("evidence") or "")[:120] or None if isinstance(m, dict) and m.get("confidence") == "high" else None
+
+
+def keyword_numbering_wish(prompt: Any) -> Optional[str]:
+    """The keyword rules alone: the creator's words when they ask to hear the number of each item, else None."""
     text = creative_brief.own_words(prompt)
     for m in _NUMBERING.finditer(text):
         if not _HOW_TO.search(text[:m.start()]):   # "how to number the pages", "cómo numerar": the topic, not a wish

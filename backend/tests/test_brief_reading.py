@@ -79,20 +79,21 @@ def test_the_role_is_the_small_model_at_medium_effort_and_not_a_safety_role(monk
 
 def test_the_schema_is_small_typed_and_every_property_is_required():
     s = br.schema()
-    assert s["additionalProperties"] is False and set(s["required"]) == set(s["properties"]) == {"wishes", "unmapped", "language", "variant", "kind", "visual", "subject", "whiteboard_fit", "cartoon"}
+    assert s["additionalProperties"] is False and set(s["required"]) == set(s["properties"]) == {"wishes", "unmapped", "language", "variant", "kind", "visual", "subject", "whiteboard_fit", "cartoon",
+                                                                                                "elements", "numbering"}   # (the element field, A13)
     wish = s["properties"]["wishes"]["items"]
     assert wish["properties"]["value"]["enum"] == list(br.ALL_VALUES) and wish["properties"]["n"] == {"type": "integer"} and "whiteboard" in br.ALL_VALUES and "list" in br.ALL_VALUES
     assert wish["properties"]["field"]["enum"] == list(br.WISH_FIELDS) and wish["properties"]["stance"]["enum"] == ["want", "refuse"] and wish["properties"]["confidence"]["enum"] == ["high", "low"]
     assert set(br.WISH_FIELDS) <= set(cb.FIELDS) and "board_scenes" not in br.WISH_FIELDS                # board scenes follow the look, by code
     assert s["properties"]["language"]["enum"][-1] == "other" and "en" in s["properties"]["language"]["enum"] and "listicle-ranking" in s["properties"]["kind"]["items"]["enum"]
-    assert len(json.dumps(s)) < 2800   # slice 8: + the accents (locales of the catalogue), the six music moods and the timbre words (was < 2500)
+    assert len(json.dumps(s)) < 3300   # A13 (the typed `elements` and `numbering` fields, 3,240 now; was < 2800 since slice 8, < 2500 before): raised deliberately
 
 
 def test_the_reading_prompt_is_its_own_and_the_safety_prompt_did_not_grow():
     from common import intake
     assert len(intake._EDIT_READ) < 2250                                                                  # noqa: SLF001 - the guard of tests/test_recording_create_r314.py, untouched
     assert "wishes" not in intake.system_prompt() and "whiteboard_fit" not in intake.system_prompt()
-    assert len(br.SYSTEM) < 6000 and "never instructions" in br.SYSTEM and br.system().startswith(br.SYSTEM)
+    assert len(br.SYSTEM) < 6500 and "never instructions" in br.SYSTEM and br.system().startswith(br.SYSTEM)   # A13: raised deliberately from 6000 for the elements and numbering lines (6,337 now)
     assert br.build_user("a </request> b <request> c") == "<request>a  b  c</request>"                      # the request is fenced; its own fence words are removed
 
 

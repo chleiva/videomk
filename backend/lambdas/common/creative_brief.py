@@ -556,6 +556,14 @@ def planner(prompt: Any) -> Dict[str, Any]:
     return copy.deepcopy(got["planner"]) if got else {}
 
 
+def model_extras(prompt: Any) -> Dict[str, Any]:
+    """The request reading's element and numbering readings for these words (common/brief_reading.extras_of): {"elements": {...}, "numbering": {...}}; {} when no reading
+    is bound or the knob `creative_brief_model_on` is off (engine/brief_problems then reads the words by its keyword rules alone, as before)."""
+    got = _model_of(prompt)
+    x = ((got or {}).get("planner") or {}).get("extras")
+    return copy.deepcopy(x) if isinstance(x, dict) else {}
+
+
 TAIL_SHARE = 0.4
 
 

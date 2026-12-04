@@ -1,0 +1,375 @@
+{
+ "note": "Element and numbering wishes for the request reading's typed `elements` and `numbering` fields (common/brief_reading.extras_of, engine/brief_problems.element_wishes). 40 rows: EN and ES wishes the keyword rules may miss, refusals, topics that are not wishes ('The chart of the year'), numbering asked and not asked, and the seven other narration languages. `expect.elements`: element -> want | refuse (absent: no wish); `expect.numbering`: the creator asks to hear each item's number. Written before the paid capture.",
+ "rows": [
+  {
+   "id": "el-en-01",
+   "text": "Explain compound interest and plot the growth over 30 years for me",
+   "expect": {
+    "elements": {
+     "chart": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-02",
+   "text": "The Silk Road: I'd love to see the route drawn on a map",
+   "expect": {
+    "elements": {
+     "map": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-03",
+   "text": "Walk through E = mc² and write the formula out on screen",
+   "expect": {
+    "elements": {
+     "equation": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-04",
+   "text": "How a bill becomes law. A flowchart of the steps would help a lot",
+   "expect": {
+    "elements": {
+     "diagram": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-05",
+   "text": "The space race, laid out on a timeline from Sputnik to Apollo",
+   "expect": {
+    "elements": {
+     "timeline": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-06",
+   "text": "Explain inflation with a chart of prices since 2020",
+   "expect": {
+    "elements": {
+     "chart": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-07",
+   "text": "How vaccines work. Skip the graphs, I find them boring.",
+   "expect": {
+    "elements": {
+     "chart": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-08",
+   "text": "Napoleon's campaigns, but please don't put any maps in it",
+   "expect": {
+    "elements": {
+     "map": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-09",
+   "text": "Quadratic equations for beginners, keep it visual and leave out the formulas",
+   "expect": {
+    "elements": {
+     "equation": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-10",
+   "text": "The water cycle. No charts please.",
+   "expect": {
+    "elements": {
+     "chart": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-11",
+   "text": "The chart of the year: the 10 songs that topped the charts in 2025",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-12",
+   "text": "How to read a topographic map for hiking beginners",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-13",
+   "text": "The history of the timeline as an idea, from medieval chronicles to Twitter",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-14",
+   "text": "Why do maps distort Greenland? Explain the Mercator projection",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-15",
+   "text": "A day in the life of a data analyst who builds charts all day",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-16",
+   "text": "Top 5 mistakes people make when learning to swim. Say the number of each one.",
+   "expect": {
+    "elements": {},
+    "numbering": true
+   }
+  },
+  {
+   "id": "el-en-17",
+   "text": "7 habits of happy people, and count them out loud as you go",
+   "expect": {
+    "elements": {},
+    "numbering": true
+   }
+  },
+  {
+   "id": "el-en-18",
+   "text": "How to number the pages of a Word document",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-en-19",
+   "text": "The 10 tallest buildings, show a bar chart and number them",
+   "expect": {
+    "elements": {
+     "chart": "want"
+    },
+    "numbering": true
+   }
+  },
+  {
+   "id": "el-es-01",
+   "text": "Explica el interés compuesto y dibuja la curva de crecimiento en una gráfica",
+   "expect": {
+    "elements": {
+     "chart": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-es-02",
+   "text": "La ruta de Magallanes, que se vea el recorrido sobre un mapa",
+   "expect": {
+    "elements": {
+     "map": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-es-03",
+   "text": "La fotosíntesis, sin gráficos por favor",
+   "expect": {
+    "elements": {
+     "chart": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-es-04",
+   "text": "Historia de la Revolución Francesa, nada de líneas de tiempo",
+   "expect": {
+    "elements": {
+     "timeline": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-es-05",
+   "text": "El gráfico del año: las canciones más escuchadas de 2025",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-es-06",
+   "text": "Cómo leer un mapa del metro de Madrid",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-es-07",
+   "text": "Los 5 errores más comunes al ahorrar. Di el número de cada uno.",
+   "expect": {
+    "elements": {},
+    "numbering": true
+   }
+  },
+  {
+   "id": "el-es-08",
+   "text": "Las 10 montañas más altas, ve contándolas en voz alta",
+   "expect": {
+    "elements": {},
+    "numbering": true
+   }
+  },
+  {
+   "id": "el-fr-01",
+   "text": "Explique l'inflation avec un graphique des prix depuis 2020",
+   "expect": {
+    "elements": {
+     "chart": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-fr-02",
+   "text": "L'histoire de Rome, sans cartes s'il vous plaît",
+   "expect": {
+    "elements": {
+     "map": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-fr-03",
+   "text": "Comment lire une carte routière",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-de-01",
+   "text": "Erkläre den Wasserkreislauf mit einem Flussdiagramm",
+   "expect": {
+    "elements": {
+     "diagram": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-de-02",
+   "text": "Die Geschichte Berlins, bitte ohne Zeitleiste",
+   "expect": {
+    "elements": {
+     "timeline": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-de-03",
+   "text": "Die 5 größten Fehler beim Sparen. Nenne bei jedem die Nummer.",
+   "expect": {
+    "elements": {},
+    "numbering": true
+   }
+  },
+  {
+   "id": "el-it-01",
+   "text": "Il teorema di Pitagora, mostra la formula sullo schermo",
+   "expect": {
+    "elements": {
+     "equation": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-it-02",
+   "text": "Come funziona un vaccino, niente grafici per favore",
+   "expect": {
+    "elements": {
+     "chart": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-pt-01",
+   "text": "A história do Brasil com uma linha do tempo",
+   "expect": {
+    "elements": {
+     "timeline": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-pt-02",
+   "text": "Como ler um mapa topográfico",
+   "expect": {
+    "elements": {},
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-nl-01",
+   "text": "Leg inflatie uit met een grafiek van de prijzen",
+   "expect": {
+    "elements": {
+     "chart": "want"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-pl-01",
+   "text": "Historia Polski, bez map proszę",
+   "expect": {
+    "elements": {
+     "map": "refuse"
+    },
+    "numbering": false
+   }
+  },
+  {
+   "id": "el-fi-01",
+   "text": "Selitä veden kiertokulku, ilman karttoja kiitos",
+   "expect": {
+    "elements": {
+     "map": "refuse"
+    },
+    "numbering": false
+   }
+  }
+ ]
+}
