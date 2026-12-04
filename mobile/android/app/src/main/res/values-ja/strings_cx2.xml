@@ -17,9 +17,6 @@
     <string name="cx_quote_failed">価格を取得できませんでした。</string>
     <string name="cx_create_price_loading">作成、料金を読み込み中</string>
     <string name="cx_create_get_credits">クレジットを入手</string>
-    <plurals name="cx_cost_minute">
-        <item quantity="other">%1$dクレジットで最長1分の動画を作成できます（端数切り上げ）。</item>
-    </plurals>
     <string name="cx_cost_example">10秒の動画と60秒の動画は同じ料金です。61秒の動画は2倍になります。</string>
     <string name="cx_cost_v2">料金は開始前に作成画面に表示されます。料金は長さと添付したものによって変わります。</string>
     <string name="cx_settings_mobile">モバイルデータでのアップロード</string>

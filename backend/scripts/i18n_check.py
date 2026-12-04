@@ -35,6 +35,10 @@ PLURAL_BLOCK = re.compile(r"\{(\w+),\s*plural,\s*(?:one\s*\{([^{}]*)\}\s*)?other
 ONE_BRANCH = re.compile(r"\{\w+,\s*plural,\s*one\s*\{")
 CJK = {"ko": re.compile(r"[\uac00-\ud7a3]"), "ja": re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")}
 NAMES = {"es": "Spanish", "ko": "Korean", "ja": "Japanese"}
+try:   # keys left out of Korean and Japanese until their English source is rewritten (owner, 4 Dec 2026: no credit-minute relation in any language)
+    PENDING = json.load(open(os.path.join(ROOT, "scripts", "i18n_koja_pending.json"), encoding="utf-8"))
+except (OSError, ValueError):
+    PENDING = {}
 
 
 def width(text: str) -> int:
@@ -62,7 +66,8 @@ def compare(name: str, en: dict, es: dict, lang: str = "es"):
     lname = NAMES[lang]
     if lang != "es":
         name = f"{name}/{lang}"
-    for k in sorted(set(en) - set(es)):
+    skip = set(PENDING.get("web" if name.startswith("web") else "server", [])) if lang != "es" else set()   # left out of ko/ja until the English rewrite
+    for k in sorted(set(en) - set(es) - skip):
         errors.append(f"{name}: '{k}' is missing in {lname}")
     for k in sorted(set(es) - set(en)):
         errors.append(f"{name}: '{k}' exists only in {lname}")

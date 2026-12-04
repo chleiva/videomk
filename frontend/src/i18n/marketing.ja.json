@@ -59,7 +59,6 @@
  "landing.feat_apps_t": "ウェブとモバイル",
  "landing.feat_apps_b": "スマートフォンで始めて、ブラウザで仕上げられます。",
  "pricing.title": "無料で始められます。",
- "pricing.body": "{unit, plural, other {#クレジット}}で最大1分の動画を作成できます。新規アカウントには{welcome, plural, other {#クレジット}}を進呈し、その後も毎週{recurring}クレジットを無料でお届けします。",
  "pricing.cta": "無料で始める",
  "faq.title": "質問",
  "faq.q_own": "動画の権利は誰のものですか？",
@@ -85,8 +84,6 @@
  "hero.mic": "伝える",
  "landing.feat_web_t": "インストール不要",
  "landing.feat_web_b": "スマートフォンでもパソコンでも、ブラウザで使えます。",
- "pricing.body_daily": "{unit, plural, other {#クレジット}}で最大1分の動画を作成できます。新規アカウントには{welcome, plural, other {#クレジット}}を進呈し、その後も毎日{recurring}クレジットを無料でお届けします。",
- "pricing.body_once": "{unit, plural, other {#クレジット}}で最大1分の動画を作成できます。新規アカウントには{welcome, plural, other {無料の#クレジット}}を進呈します。",
  "faq.a_own_mark": "Freeプランで作成した動画には、小さなVideoMKのマークが入ります。",
  "landing.nav_how": "使い方",
  "hero.said_label": "入力した文",
@@ -97,7 +94,5 @@
  "landing.final_stores": "スマートフォンでも：",
  "legal.table_label": "表：{title}。すべて見るには横にスクロールしてください。",
  "pricing.fact_welcome_one": "登録時にもらえるクレジット",
- "pricing.fact_welcome_other": "登録時にもらえるクレジット",
- "pricing.fact_unit_one": "クレジットで最大1分の動画",
- "pricing.fact_unit_other": "クレジットで最大1分の動画"
+ "pricing.fact_welcome_other": "登録時にもらえるクレジット"
 }

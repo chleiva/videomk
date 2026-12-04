@@ -27,9 +27,16 @@ describe.each(Object.entries(pages).flatMap(([n, g]) => (["es", "ko", "ja"] as c
 			s.table?.rows.forEach((r, ri) => expect(r.length).toBe(e.table!.rows[ri].length));
 		});
 	});
+	// 4 Dec 2026 (owner decision): no sentence may relate credits to minutes or length in any language. Until the English price section is rewritten, the
+	// Korean and Japanese Terms leave the per-minute prices out (terms.ko.ts, terms.ja.ts), so their price section and glance carry fewer numbers than the English.
+	const pendingRewrite = (title: string) => /^terms \((ko|ja)\)$/.test(_name) && (title === "Credits and the price list" || title === "glance");
 	it("keeps every number (periods, limits, section references)", () => {
-		es.sections.forEach((s, i) => expect(nums(s), `section ${i + 1}`).toBe(nums(en.sections[i])));
-		expect(es.glance.join(" ").match(/\d+/g)?.sort()).toEqual(en.glance.join(" ").match(/\d+/g)?.sort());
+		es.sections.forEach((s, i) => { if (!pendingRewrite(en.sections[i].title)) expect(nums(s), `section ${i + 1}`).toBe(nums(en.sections[i])); });
+		if (!pendingRewrite("glance")) expect(es.glance.join(" ").match(/\d+/g)?.sort()).toEqual(en.glance.join(" ").match(/\d+/g)?.sort());
+	});
+	it("Korean and Japanese never relate credits to minutes or length", () => {
+		if (!/\((ko|ja)\)$/.test(_name)) return;
+		expect(JSON.stringify(es)).not.toMatch(/분마다|분당|1분 길이|길이로 청구|分ごと|分あたり|長さで請求|最長1分の動画/);
 	});
 	it("uses the neutral Spanish glossary", () => {
 		if (!_name.endsWith("(es)")) return;

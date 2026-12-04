@@ -112,7 +112,6 @@
     <plurals name="wallet_daily_rule">
         <item quantity="other">매일 무료 %1$d크레딧을 드려요. 그날 밤에 만료돼요.</item>
     </plurals>
-    <string name="wallet_pricing_note">1크레딧으로 최대 1분 길이의 동영상을 만들 수 있으며, 길이는 올림으로 계산해요. 10초 동영상과 60초 동영상은 1크레딧, 61초 동영상은 2크레딧이에요. 무료 크레딧은 만료되지만 구매한 크레딧은 만료되지 않아요.</string>
     <string name="wallet_get_more">크레딧 더 받기</string>
     <string name="wallet_bucket_daily">오늘 무료</string>
     <string name="wallet_bucket_signup">가입 환영 크레딧</string>

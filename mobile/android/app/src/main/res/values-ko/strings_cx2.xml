@@ -17,9 +17,6 @@
     <string name="cx_quote_failed">가격을 가져오지 못했어요.</string>
     <string name="cx_create_price_loading">만들기, 가격 불러오는 중</string>
     <string name="cx_create_get_credits">크레딧 받기</string>
-    <plurals name="cx_cost_minute">
-        <item quantity="other">%1$d크레딧으로 최대 1분 길이의 동영상을 만들 수 있어요(올림 적용).</item>
-    </plurals>
     <string name="cx_cost_example">10초 동영상과 60초 동영상은 가격이 같아요. 61초 동영상은 두 배예요.</string>
     <string name="cx_cost_v2">가격은 시작하기 전에 만들기 화면에 표시돼요. 가격은 길이와 첨부한 항목에 따라 달라져요.</string>
     <string name="cx_settings_mobile">모바일 데이터로 업로드</string>

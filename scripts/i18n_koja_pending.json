@@ -1,0 +1,7 @@
+{
+ "note": "Keys whose English or Spanish source still relates credits to minutes or length. Owner decision of 4 Dec 2026: no such sentence in any language, so these keys are LEFT OUT of Korean and Japanese (the app shows the English until the rewrite) and re-translated from the new English text once the rewrite lands; then remove them from this list. Read by frontend/src/i18n/catalog.test.ts, backend/tests/test_i18n.py, backend/scripts/i18n_check.py and scripts/i18n_koja_check.py.",
+ "web": ["credits.row_minute", "pricing.body", "pricing.body_daily", "pricing.body_once", "pricing.fact_unit_one", "pricing.fact_unit_other"],
+ "server": ["cap.voice.studio_price"],
+ "ios": ["wallet.rules_short", "cx.cost.scaled"],
+ "android": ["wallet_pricing_note", "cx_cost_minute", "wallet_cost_minute", "wallet_cost_4k"]
+}

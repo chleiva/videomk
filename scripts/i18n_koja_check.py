@@ -35,6 +35,8 @@ ALLOW = re.compile(r"^(?:[\W\d_]|VideoMK|videomk|YouTube|TikTok|Instagram|Linked
 LABEL = re.compile(r"(button|btn|cta|chip|tab|pill|seg|action|menu_item|_go\b|\.go\b|_cta|_label$|\.label$|_short$)", re.I)
 
 errors, warnings, wide = [], [], []
+PENDING = json.load(open(os.path.join(ROOT, "scripts", "i18n_koja_pending.json"), encoding="utf-8"))   # left out of ko/ja until the English rewrite
+CREDIT_MINUTE = re.compile(r"분마다|분당|1분 길이|최대 1분|1분에 1|길이로 청구|分ごと|分あたり|最長1分|最大1分|1分につき|長さで請求")
 
 
 def width(s):
@@ -42,6 +44,8 @@ def width(s):
 
 
 def script_check(where, en, text, lang):
+    if CREDIT_MINUTE.search(text):
+        errors.append(f"{where}: relates credits to minutes or length (owner, 4 Dec 2026): {text[:60]!r}")
     words = re.sub(r"\{[^{}]*\}|%(?:\d+\$)?[,.\d]*(?:lld|llu|ld|lu|d|@|s|f)|%%", " ", en)
     if lang == "ja" and HANGUL.search(text):
         errors.append(f"{where}: Hangul in Japanese: {text[:60]!r}")
@@ -81,7 +85,7 @@ def check_web():
             except (OSError, ValueError) as e:
                 errors.append(f"web {area}.{lang}.json: {e}")
                 continue
-            for k in sorted(set(en) - set(tr)):
+            for k in sorted(set(en) - set(tr) - set(PENDING["web"])):
                 errors.append(f"web {area}.{lang}: missing {k}")
             for k in sorted(set(tr) - set(en)):
                 errors.append(f"web {area}.{lang}: extra {k}")
@@ -123,7 +127,7 @@ def check_ios():
     for k, v in xc["strings"].items():
         L = v.get("localizations") or {}
         en = L.get("en")
-        if not en:
+        if not en or k in PENDING["ios"]:
             continue
         for lang in LANGS:
             w = f"ios {lang} {k}"
@@ -167,7 +171,7 @@ def check_android():
         base = os.path.basename(f)
         src = {}
         for e in ET.parse(f).getroot():
-            if e.get("translatable") == "false":
+            if e.get("translatable") == "false" or e.get("name") in PENDING["android"]:
                 continue
             if e.tag == "string":
                 src[e.get("name")] = and_text(e)

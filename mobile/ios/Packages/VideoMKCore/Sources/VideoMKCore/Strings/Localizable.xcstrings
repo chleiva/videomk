@@ -21180,18 +21180,6 @@
             "state" : "translated",
             "value" : "1 minuto cuesta 1 crédito."
           }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1分につき1クレジットです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1분에 1크레딧이에요."
-          }
         }
       }
     },
@@ -32282,18 +32270,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld créditos alcanzan para hasta 1 minuto de video, redondeado hacia arriba."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lldクレジットで最長1分の動画を作成できます（端数切り上げ）。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld크레딧으로 최대 1분 길이의 동영상을 만들 수 있어요(올림 적용)."
           }
         }
       }

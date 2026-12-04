@@ -59,7 +59,6 @@
  "landing.feat_apps_t": "웹과 모바일",
  "landing.feat_apps_b": "휴대폰에서 시작하고 브라우저에서 마무리하세요.",
  "pricing.title": "무료로 시작하세요.",
- "pricing.body": "{unit, plural, other {#크레딧}}으로 최대 1분 길이의 동영상을 만들 수 있어요. 새 계정에는 {welcome, plural, other {#크레딧}}을 드리고, 이후 매주 {recurring}크레딧을 무료로 드려요.",
  "pricing.cta": "무료로 시작",
  "faq.title": "질문",
  "faq.q_own": "동영상의 소유권은 누구에게 있나요?",
@@ -85,8 +84,6 @@
  "hero.mic": "말하기",
  "landing.feat_web_t": "설치 필요 없음",
  "landing.feat_web_b": "휴대폰이나 컴퓨터의 브라우저에서 바로 사용할 수 있어요.",
- "pricing.body_daily": "{unit, plural, other {#크레딧}}으로 최대 1분 길이의 동영상을 만들 수 있어요. 새 계정에는 {welcome, plural, other {#크레딧}}을 드리고, 이후 매일 {recurring}크레딧을 무료로 드려요.",
- "pricing.body_once": "{unit, plural, other {#크레딧}}으로 최대 1분 길이의 동영상을 만들 수 있어요. 새 계정에는 {welcome, plural, other {무료 #크레딧}}을 드려요.",
  "faq.a_own_mark": "Free 요금제로 만든 동영상에는 작은 VideoMK 표시가 들어가요.",
  "landing.nav_how": "이용 방법",
  "hero.said_label": "입력한 문장",
@@ -97,7 +94,5 @@
  "landing.final_stores": "휴대폰에서도 사용할 수 있어요:",
  "legal.table_label": "표: {title}. 전체를 보려면 옆으로 스크롤하세요.",
  "pricing.fact_welcome_one": "가입 시 받는 크레딧",
- "pricing.fact_welcome_other": "가입 시 받는 크레딧",
- "pricing.fact_unit_one": "크레딧으로 최대 1분 동영상",
- "pricing.fact_unit_other": "크레딧으로 최대 1분 동영상"
+ "pricing.fact_welcome_other": "가입 시 받는 크레딧"
 }

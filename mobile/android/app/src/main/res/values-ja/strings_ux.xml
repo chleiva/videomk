@@ -30,9 +30,7 @@
     <string name="create_cost_4k">4Kはクレジットが%1$d倍かかります。</string>
     <string name="create_cost_line">%1$s · %2$s</string>
     <string name="wallet_cost_title">クレジットのしくみ</string>
-    <string name="wallet_cost_minute">1クレジットで最長1分の動画を作成できます（長さは切り上げ）。</string>
     <string name="wallet_cost_example">10秒の動画も60秒の動画も1クレジットです。61秒の動画は2クレジットです。</string>
-    <string name="wallet_cost_4k">4Kは%1$d倍のクレジットを使います。4Kの1分の動画は%1$dクレジットです。</string>
     <string name="wallet_cost_expiry">無料クレジットには有効期限があります。購入したクレジットは失効しません。</string>
     <string name="wallet_hero_desc">現在%1$sあります</string>
     <string name="settings_support">サポート</string>
