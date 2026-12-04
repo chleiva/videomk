@@ -1,0 +1,181 @@
+PASS 390x844_light_en watch: one quiet line per offer, the server's credits 
+PASS 390x844_light_en watch: the three chips keep their place and order 
+PASS 390x844_light_en watch: asked once, with the video id 
+PASS 390x844_light_en watch: no sideways scroll 
+PASS 390x844_light_en watch: no text under 14 px 
+PASS 390x844_light_en watch: text 4.5:1 
+PASS 390x844_light_en watch: chips are 44 pt targets 
+PASS 390x844_light_en shape sheet: the credit card says 4 credits 
+PASS 390x844_light_en shape sheet: 9:16 is preselected among the three shapes 
+PASS 390x844_light_en shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 390x844_light_en shape sheet: 44 pt targets 
+PASS 390x844_light_en shape sheet: text 4.5:1 
+PASS 390x844_light_en shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 390x844_light_en watch: no page errors 
+PASS 390x844_light_en language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 390x844_light_en language sheet: all eight languages after More 
+PASS 390x844_light_en language sheet: Cancel closes it and starts nothing 
+PASS 390x844_light_en language: no page errors 
+PASS 390x844_light_en create from video: the words of the video are in the box 
+PASS 390x844_light_en create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 390x844_light_en create from video: no sideways scroll 
+PASS 390x844_light_en create: no page errors 
+PASS 390x844_light_es watch: one quiet line per offer, the server's credits 
+PASS 390x844_light_es watch: the three chips keep their place and order 
+PASS 390x844_light_es watch: asked once, with the video id 
+PASS 390x844_light_es watch: no sideways scroll 
+PASS 390x844_light_es watch: no text under 14 px 
+PASS 390x844_light_es watch: text 4.5:1 
+PASS 390x844_light_es watch: chips are 44 pt targets 
+PASS 390x844_light_es shape sheet: the credit card says 4 créditos 
+PASS 390x844_light_es shape sheet: 9:16 is preselected among the three shapes 
+PASS 390x844_light_es shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 390x844_light_es shape sheet: 44 pt targets 
+PASS 390x844_light_es shape sheet: text 4.5:1 
+PASS 390x844_light_es shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 390x844_light_es watch: no page errors 
+PASS 390x844_light_es language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 390x844_light_es language sheet: all eight languages after More 
+PASS 390x844_light_es language sheet: Cancel closes it and starts nothing 
+PASS 390x844_light_es language: no page errors 
+PASS 390x844_light_es create from video: the words of the video are in the box 
+PASS 390x844_light_es create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 390x844_light_es create from video: no sideways scroll 
+PASS 390x844_light_es create: no page errors 
+PASS 1440x900_light_en watch: one quiet line per offer, the server's credits 
+PASS 1440x900_light_en watch: the three chips keep their place and order 
+PASS 1440x900_light_en watch: asked once, with the video id 
+PASS 1440x900_light_en watch: no sideways scroll 
+PASS 1440x900_light_en watch: no text under 14 px 
+PASS 1440x900_light_en watch: text 4.5:1 
+PASS 1440x900_light_en watch: chips are 44 pt targets 
+PASS 1440x900_light_en shape sheet: the credit card says 4 credits 
+PASS 1440x900_light_en shape sheet: 9:16 is preselected among the three shapes 
+PASS 1440x900_light_en shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 1440x900_light_en shape sheet: 44 pt targets 
+PASS 1440x900_light_en shape sheet: text 4.5:1 
+PASS 1440x900_light_en shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 1440x900_light_en watch: no page errors 
+PASS 1440x900_light_en language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 1440x900_light_en language sheet: all eight languages after More 
+PASS 1440x900_light_en language sheet: Cancel closes it and starts nothing 
+PASS 1440x900_light_en language: no page errors 
+PASS 1440x900_light_en create from video: the words of the video are in the box 
+PASS 1440x900_light_en create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 1440x900_light_en create from video: no sideways scroll 
+PASS 1440x900_light_en create: no page errors 
+PASS 1440x900_light_es watch: one quiet line per offer, the server's credits 
+PASS 1440x900_light_es watch: the three chips keep their place and order 
+PASS 1440x900_light_es watch: asked once, with the video id 
+PASS 1440x900_light_es watch: no sideways scroll 
+PASS 1440x900_light_es watch: no text under 14 px 
+PASS 1440x900_light_es watch: text 4.5:1 
+PASS 1440x900_light_es watch: chips are 44 pt targets 
+PASS 1440x900_light_es shape sheet: the credit card says 4 créditos 
+PASS 1440x900_light_es shape sheet: 9:16 is preselected among the three shapes 
+PASS 1440x900_light_es shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 1440x900_light_es shape sheet: 44 pt targets 
+PASS 1440x900_light_es shape sheet: text 4.5:1 
+PASS 1440x900_light_es shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 1440x900_light_es watch: no page errors 
+PASS 1440x900_light_es language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 1440x900_light_es language sheet: all eight languages after More 
+PASS 1440x900_light_es language sheet: Cancel closes it and starts nothing 
+PASS 1440x900_light_es language: no page errors 
+PASS 1440x900_light_es create from video: the words of the video are in the box 
+PASS 1440x900_light_es create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 1440x900_light_es create from video: no sideways scroll 
+PASS 1440x900_light_es create: no page errors 
+PASS 390x844_dark_en watch: one quiet line per offer, the server's credits 
+PASS 390x844_dark_en watch: the three chips keep their place and order 
+PASS 390x844_dark_en watch: asked once, with the video id 
+PASS 390x844_dark_en watch: no sideways scroll 
+PASS 390x844_dark_en watch: no text under 14 px 
+PASS 390x844_dark_en watch: text 4.5:1 
+PASS 390x844_dark_en watch: chips are 44 pt targets 
+PASS 390x844_dark_en shape sheet: the credit card says 4 credits 
+PASS 390x844_dark_en shape sheet: 9:16 is preselected among the three shapes 
+PASS 390x844_dark_en shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 390x844_dark_en shape sheet: 44 pt targets 
+PASS 390x844_dark_en shape sheet: text 4.5:1 
+PASS 390x844_dark_en shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 390x844_dark_en watch: no page errors 
+PASS 390x844_dark_en language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 390x844_dark_en language sheet: all eight languages after More 
+PASS 390x844_dark_en language sheet: Cancel closes it and starts nothing 
+PASS 390x844_dark_en language: no page errors 
+PASS 390x844_dark_en create from video: the words of the video are in the box 
+PASS 390x844_dark_en create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 390x844_dark_en create from video: no sideways scroll 
+PASS 390x844_dark_en create: no page errors 
+PASS 390x844_dark_es watch: one quiet line per offer, the server's credits 
+PASS 390x844_dark_es watch: the three chips keep their place and order 
+PASS 390x844_dark_es watch: asked once, with the video id 
+PASS 390x844_dark_es watch: no sideways scroll 
+PASS 390x844_dark_es watch: no text under 14 px 
+PASS 390x844_dark_es watch: text 4.5:1 
+PASS 390x844_dark_es watch: chips are 44 pt targets 
+PASS 390x844_dark_es shape sheet: the credit card says 4 créditos 
+PASS 390x844_dark_es shape sheet: 9:16 is preselected among the three shapes 
+PASS 390x844_dark_es shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 390x844_dark_es shape sheet: 44 pt targets 
+PASS 390x844_dark_es shape sheet: text 4.5:1 
+PASS 390x844_dark_es shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 390x844_dark_es watch: no page errors 
+PASS 390x844_dark_es language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 390x844_dark_es language sheet: all eight languages after More 
+PASS 390x844_dark_es language sheet: Cancel closes it and starts nothing 
+PASS 390x844_dark_es language: no page errors 
+PASS 390x844_dark_es create from video: the words of the video are in the box 
+PASS 390x844_dark_es create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 390x844_dark_es create from video: no sideways scroll 
+PASS 390x844_dark_es create: no page errors 
+PASS 1440x900_dark_en watch: one quiet line per offer, the server's credits 
+PASS 1440x900_dark_en watch: the three chips keep their place and order 
+PASS 1440x900_dark_en watch: asked once, with the video id 
+PASS 1440x900_dark_en watch: no sideways scroll 
+PASS 1440x900_dark_en watch: no text under 14 px 
+PASS 1440x900_dark_en watch: text 4.5:1 
+PASS 1440x900_dark_en watch: chips are 44 pt targets 
+PASS 1440x900_dark_en shape sheet: the credit card says 4 credits 
+PASS 1440x900_dark_en shape sheet: 9:16 is preselected among the three shapes 
+PASS 1440x900_dark_en shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 1440x900_dark_en shape sheet: 44 pt targets 
+PASS 1440x900_dark_en shape sheet: text 4.5:1 
+PASS 1440x900_dark_en shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 1440x900_dark_en watch: no page errors 
+PASS 1440x900_dark_en language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 1440x900_dark_en language sheet: all eight languages after More 
+PASS 1440x900_dark_en language sheet: Cancel closes it and starts nothing 
+PASS 1440x900_dark_en language: no page errors 
+PASS 1440x900_dark_en create from video: the words of the video are in the box 
+PASS 1440x900_dark_en create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 1440x900_dark_en create from video: no sideways scroll 
+PASS 1440x900_dark_en create: no page errors 
+PASS 1440x900_dark_es watch: one quiet line per offer, the server's credits 
+PASS 1440x900_dark_es watch: the three chips keep their place and order 
+PASS 1440x900_dark_es watch: asked once, with the video id 
+PASS 1440x900_dark_es watch: no sideways scroll 
+PASS 1440x900_dark_es watch: no text under 14 px 
+PASS 1440x900_dark_es watch: text 4.5:1 
+PASS 1440x900_dark_es watch: chips are 44 pt targets 
+PASS 1440x900_dark_es shape sheet: the credit card says 4 créditos 
+PASS 1440x900_dark_es shape sheet: 9:16 is preselected among the three shapes 
+PASS 1440x900_dark_es shape sheet: choosing pauses the countdown (focus in the card) 
+PASS 1440x900_dark_es shape sheet: 44 pt targets 
+PASS 1440x900_dark_es shape sheet: text 4.5:1 
+PASS 1440x900_dark_es shape sheet: Start now sends the reuse (1:1, the 4 credits shown) and opens the new video 
+PASS 1440x900_dark_es watch: no page errors 
+PASS 1440x900_dark_es language sheet: Spanish preselected, 4 languages shown, the rest behind one button 
+PASS 1440x900_dark_es language sheet: all eight languages after More 
+PASS 1440x900_dark_es language sheet: Cancel closes it and starts nothing 
+PASS 1440x900_dark_es language: no page errors 
+PASS 1440x900_dark_es create from video: the words of the video are in the box 
+PASS 1440x900_dark_es create from video: one calm line says it was filled in and that one item is no longer here 
+PASS 1440x900_dark_es create from video: no sideways scroll 
+PASS 1440x900_dark_es create: no page errors 
+PASS knob off: no lines, the chips open Create filled in 
+PASS not enough credits: the short card, Get credits, nothing starts 
+PASS a shape-only offer: one line, the language chip opens Create 
+
+179 of 179 checks passed
