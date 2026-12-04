@@ -304,7 +304,7 @@
  "cx.grid.done": "完了",
  "cx.grid.selected": "{n}件を選択中",
  "cx.grid.select_all": "{n}件をすべて選択",
- "cx.grid.remove": "{n}を外す",
+ "cx.grid.remove": "{n}件を外す",
  "cx.grid.removed": "{n}件を外しました",
  "cx.grid.empty": "添付されたものはありません。",
  "cx.undo": "元に戻す",

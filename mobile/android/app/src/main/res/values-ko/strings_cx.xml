@@ -49,7 +49,7 @@
     <string name="cx_grid_done">완료</string>
     <string name="cx_grid_selected">%d개 선택됨</string>
     <string name="cx_grid_select_all">%d개 모두 선택</string>
-    <string name="cx_grid_remove">%d 제거</string>
+    <string name="cx_grid_remove">%d개 제거</string>
     <string name="cx_grid_removed">%d개 제거됨</string>
     <string name="cx_grid_empty">첨부된 항목이 없어요.</string>
     <string name="cx_grid_tile_selected">%1$s, 선택됨</string>

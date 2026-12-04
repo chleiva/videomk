@@ -31185,13 +31185,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lldを外す"
+            "value" : "%lld件を外す"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 제거"
+            "value" : "%lld개 제거"
           }
         }
       }

@@ -304,7 +304,7 @@
  "cx.grid.done": "완료",
  "cx.grid.selected": "{n}개 선택됨",
  "cx.grid.select_all": "{n}개 모두 선택",
- "cx.grid.remove": "{n} 제거",
+ "cx.grid.remove": "{n}개 제거",
  "cx.grid.removed": "{n}개 제거됨",
  "cx.grid.empty": "첨부된 항목이 없어요.",
  "cx.undo": "실행 취소",

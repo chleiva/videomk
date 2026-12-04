@@ -49,7 +49,7 @@
     <string name="cx_grid_done">完了</string>
     <string name="cx_grid_selected">%d件を選択中</string>
     <string name="cx_grid_select_all">%d件をすべて選択</string>
-    <string name="cx_grid_remove">%dを外す</string>
+    <string name="cx_grid_remove">%d件を外す</string>
     <string name="cx_grid_removed">%d件を外しました</string>
     <string name="cx_grid_empty">添付されたものはありません。</string>
     <string name="cx_grid_tile_selected">%1$s、選択済み</string>
