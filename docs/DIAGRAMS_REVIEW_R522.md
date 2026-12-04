@@ -181,3 +181,117 @@ Scripts in the session scratchpad (`diag/`): `scan.py` (reads the saved QA timel
 (reveal vs spoken word), `sheets.py` (contact sheets with the real `Renderer`), `proto.py` (mock-ups), `compose.py` (before/after, JPEGs).
 Local rendering: about 370 frames, 110-480 ms each, peak memory 2.8 GB (the 4K timelines of the real set). The saved timelines hold no account
 data beyond the props and narration; no account names are in this document.
+
+---
+
+## 11. Addendum, phase 1b (4 Dec 2026): relevant picture backgrounds, and the diagram v3 prototype set
+
+The owner widened the brief: bullets, lists, icons, charts with text, the whole family looks "old and odd", and they share a **plain colour
+background**. His idea: every one of these scenes can sit on a **relevant** background picture or video (blurred, dimmed, graphic in front), with
+plain colour and our 3D / moving backgrounds as the fallback when no relevant picture exists or the creator chose pictures Off. He asked to be challenged.
+He also liked the diagram v3 idea and wants to review it on his phone before anything is built (if he does not like it, diagrams are refused instead).
+Same terms: USD 0, local renders only, no engine code, knob or deploy changed. The prototype (`diag/v3proto.py` in the session scratchpad) is not
+engine code and is not in the repo.
+
+### 11.1 What exists today (backgrounds under graphic scenes)
+
+| Piece | What it does | Prod | QA |
+|---|---|---|---|
+| `engine/backdrop_plan.py` `TEXT_TYPES` + knob `text_backdrops_on` (R424 S3) | a real background under title, quote, stat, counter, definition, kinetic text, **bullets, checklist, ranking, versus, table, timeline, steps, chart**. Order: the video's own nearest photo (same chapter, or at most 4 scenes away), else a frame of its own clip, else a shipped 3D loop (dark), else the procedural moving background; **never plain** | **on** (stored value) | on |
+| R430 reuse policy (with `sourcing_v2_on`) | one picture backs at most 2 scenes (1 when the video has 2 pictures, none with 1), never two in a row, never next to the scene that shows it sharp (nor the 2 after it), never a picture the reviewer called a diagram, map, drawing or merely illustrative (`NO_BACKDROP_KINDS`); R492: a picture whose record shares no word with the scene's words is skipped | off: the nearest picture, reused without limit (the owner's Silk Road video had the same dhow photo behind 4 title scenes) | on |
+| `engine/backdrop.py` | the photo is blurred hard (radius about 24 design px) and capped at 32 % of white so white text keeps 6.5:1; the scene gets the dark palette (`theme_over`); faces unreadable by construction | | |
+| `engine/flow_plan.py` (flow v2) | only the **editorial** style's glass chain asks for a backdrop; every other diagram stays on the theme background | flow v2 off | on |
+| `engine/overlays.py` (R426) | a dark glass panel under a list of up to 5 items, kickers, lower thirds (visual style) | `visual_style_on` off | on |
+| `media_invariant_on` (R424 S1/S2) | a picture scene without verified media becomes a map, merges with a neighbour's picture, or carries a real backdrop; never a bare text card | on | on |
+| **Not covered** | `diagram` (except editorial glass chains), `icons`, `flowchart`, `funnel`, `sequence`, `matrix`, `pie`, `pictogram`, `scale_compare` keep the light paper (or theme) background | | |
+
+Why diagram and icons were left out: they were never in `TEXT_TYPES` (R424 was about text cards), and flow v2 assumed its own palettes on paper.
+The result in R516 (the AI-news video): **3 light/dark flips** in 65 s (dark text scenes, a paper diagram, dark, paper icons, dark).
+
+**A real-engine test (props only, no code):** `v3_bg_today_16x9.jpg`. Giving a list, a legacy diagram, a flow v2 diagram and an icon scene a
+`backdrop` prop already works: the renderer paints it and hands the scene the dark palette, legible, no flip. **But the picture is unrecognisable**:
+with today's blur and 32 % cap the dhow quay becomes a brown-grey blur, almost the same as the procedural background. So today the "relevant
+picture" behind text is relevant only in the data; the viewer cannot see it.
+
+### 11.2 Is the idea right? Verdict: yes, with conditions and two corrections
+
+**Where it works**: a beat about a place (Silk Road, Paris), a thing or product (a spacecraft, a phone, a lighthouse), an industry or setting
+(data centre, hospital, farm), nature (sea, sky, volcano). The picture says "where we are", the graphic says "what happens": two layers of meaning
+instead of one. It also removes the light/dark flips (every graphic in the same dark-glass system) and makes the family feel like video, not slides.
+
+**Where it does not**: abstract ideas with no honest picture (a tax rule, a statistic about "people"); a claim where a stock picture would put words
+in someone's mouth (a photo of a named company's building behind "AI threatens encryption" reads as that company's statement); a video where every
+beat already shows a picture (a third layer of the same picture is noise); busy pictures (the Apollo test-hall photo is colourful and full of edges:
+see the tree sheet, column c: still readable, but noisy).
+
+**Correction 1: "blurred and dimmed" the way we do it today is not enough.** The relevance must be visible: a lighter blur (about 7 px instead
+of 24), the picture dimmed by about 20 % with a scrim that is darkest only behind the content and the header, and **frosted-glass cards** (the
+picture blurred again under each card, a 16 % white tint, a thin light edge, a soft shadow) instead of one full-frame darkening. In code the existing
+contrast rule (`backdrop.contrast`, `overlays.worst_contrast`) must hold per card, and a busy picture (high edge density) gets the stronger blur automatically.
+
+**Correction 2: no new search for backgrounds.** A new picture for every graphic beat means more stock searches and, with stock verification on,
+more paid vision checks, and more chances of a wrong picture behind a claim. The background should be the beat's own named subject **only when the
+video already found and verified that picture** (it passed the R487/R492/R512 guards and is not a diagram, map or illustration), within the R430
+reuse rule (at most 2 uses, never next to its sharp use). Otherwise the fallback, which is fine: the dark gradient or a 3D loop in the video's palette.
+
+**Risks and how each is handled**: a noisy look (one background family per video: either all graphic scenes on glass over pictures or loops, or all
+on paper, never mixed; stronger blur for busy pictures); a wrong picture behind a claim (only pictures that passed the guards, the R492 word-overlap
+check against the scene's own words, never a photo of a party named in the claim); mismatch with the voice (the background subject comes from the
+beat's narration, not from a keyword of the title); light/dark flips (the family is decided once per video); performance (the blurred base is cached per
+picture and shape as today; frosted cards are a few crops per frame: estimate +10-20 ms per 1080p frame, to be measured); cost (USD 0 per video: no
+new search, no model call).
+
+### 11.3 Background policy per scene type (proposal)
+
+Decided once per video at plan time (deterministic), stored as `props.backdrop` like today. The pictures choice of R519 applies:
+**Off** = no picture backgrounds (dark gradient, 3D loop or paper, by the video's style); **On / Auto** = the policy below.
+
+| Scene types | Background when a relevant, verified picture exists | Otherwise | Graphic on top |
+|---|---|---|---|
+| title, quote, stat, counter, definition, kinetic text | picture (lighter blur), in today's R424 order | 3D loop / dark gradient | type on the picture with the scrim; kicker in the accent |
+| bullets, checklist, ranking, steps, timeline, **icons** | picture | 3D loop / dark gradient | frosted-glass cards, the active one filled in the accent |
+| **diagram v3** (hub, ribbon, ring, tree), versus, table, flowchart, sequence | picture only when the beat names a place, thing or setting and the picture passed the guards; never a picture of a party named in the claim | dark gradient or 3D loop | frosted nodes, accent hero, tracks in the accent |
+| chart, pie, pictogram, scale_compare, funnel, matrix (numbers) | **no picture** (numbers need a calm field; a picture behind bars invites false readings) | dark gradient, or paper in a paper-family video | today's chart on the dark palette |
+| map, image, gallery, clip, annotated image, photo scenes | their own picture (never a backdrop) | | |
+| whiteboard, cartoon, sketchboard, neon/night looks | their own sheet (unchanged) | | |
+
+Planner / sourcing hook: each beat gets an optional `backdrop_subject` (2-5 words: a concrete place, thing or setting from its own narration, or
+empty for an abstract beat). The timeline step matches it against the video's verified pictures only (no new search); a match within the R430
+limits becomes `{"kind": "photo"}`, else the loop or the gradient. The pictures-choice knob of R519/R521 (`pictures_choice_on`) gates it: Off never
+assigns a photo. This touches the v3 planner files (the pictures-choice agent's area), so it comes after R521.
+
+### 11.4 The diagram v3 prototype set (for the owner's phone review)
+
+All are real renders of the prototype (not composed by hand in an editor). The wording and numbers are invented; the photos are stock pictures
+of earlier QA videos (no face); the 3D loop is the poster frame of the shipped loop `gas-brand-dark`. Small copies in `docs/diagrams_review_r522/`:
+
+- `v3_sheet_1_hub.jpg` statement hub (six companies -> one claim), `v3_sheet_2_chain.jpg` causal chain as a step ribbon (Silk Road),
+  `v3_sheet_3_loop.jpg` ring (water cycle), `v3_sheet_4_tree.jpg` branching tree (Apollo 11), `v3_sheet_5_versus.jpg` versus (Paris: metro or bike),
+  `v3_sheet_6_list.jpg` a bullet list and `v3_sheet_7_icons.jpg` an icon row in the same system. Each sheet: rows 16:9, 4:5, 9:16; columns
+  (a) plain paper, (b) dark gradient, (c) relevant photo with frosted cards, (d) 3D loop still.
+- `v3_8_filmstrip_hub_4x5_photo_grid.jpg`: the progressive reveal of the hub (title only, the claim first, names join as they are said, complete).
+- `v3_bg_today_16x9.jpg`: today's engine with only a backdrop prop added (section 11.1).
+
+The full phone set (98 numbered JPEGs, 1080 px wide, with `CAPTIONS.md`) is in the session scratchpad `review_diagrams_v3/media/`.
+
+What the prototype shows, honestly: one vocabulary holds across 3 shapes and 4 backgrounds (hero in the accent, frosted or white cards, thick
+tracks, the active item lit, future items as empty slots, no numbers); the photo backgrounds read as places on the hub (servers), the chain (quay),
+the loop (sea) and versus (Paris roofs); the Apollo test-hall photo is the busy case; the 3D loop still looks close to the dark gradient (what differs
+is the loop's motion, which a still cannot show); 16:9 diagrams are small on a phone, as every 16:9 frame is.
+
+### 11.5 Effort and risk (in addition to section 7)
+
+| Item | Effort | Risk / pins |
+|---|---|---|
+| Background policy for the graphic family (add `icons`, `diagram` and the list family to the backdrop assignment; one family per video; no flips) | 1-2 days | none while behind a knob; R424 / R432 pins unchanged (new kinds only) |
+| Lighter blur, scrim and frosted cards (a new treatment `photo2` beside today's `photo`) | 2-3 days | today's `photo` treatment (R432 calm pin) stays as it is; a new pin for `photo2` |
+| `backdrop_subject` in the planner and matching against verified pictures | 1-2 days | v3 planner files: after R521 |
+| Diagram v3 renderer (section 7, item 3) on this system | 6-9 days | own knob; no existing pin changes |
+
+Cost per video USD 0 (no new search, no model call). A later live check: 2 QA videos (about USD 0.30), one place topic and one abstract topic (which should fall back to the gradient).
+
+### 11.6 Questions (with recommendation)
+
+1. **One background family per video** (graphics on frosted glass over the video's own pictures or a 3D loop, or all on paper), chosen through the
+   pictures choice (Off = paper or gradient)? Recommendation: yes; it ends the flips and makes the family coherent.
+2. **Numbers (charts, pies, funnels) stay off pictures** (dark gradient instead)? Recommendation: yes; a picture behind bars competes with the data.
