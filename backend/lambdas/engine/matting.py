@@ -24,7 +24,8 @@ from PIL import Image, ImageFilter
 from . import media, padding
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "selfie")
-MODELS = {"square": ("selfie_segmenter.tflite", (256, 256)), "landscape": ("selfie_segmenter_landscape.tflite", (256, 144))}   # name, (w, h) of the model input
+MODELS = {"square": ("selfie_segmenter.tflite", (256, 256)), "landscape": ("selfie_segmenter_landscape.tflite", (256, 144)),   # name, (w, h) of the model input
+          "multi": ("selfie_multiclass_256x256.tflite", (256, 256))}   # R491 (matte v2): Google's multiclass selfie model (Apache-2.0, 16 MB, a small vision transformer): 6 scores per pixel, class 0 = background
 MAX_SIDE = 720            # the mask's working size: the long side (the model sees 256 px whatever this is; a bigger mask only smooths the edge more finely)
 WARMUP = 8                # frames before a chunk's span, run through the smoother and dropped (the join error falls to ~0.0002 of the alpha range)
 SMOOTH = 0.6              # the most weight the previous frame can have where nothing moves
@@ -118,8 +119,13 @@ class Segmenter:
         canvas = np.pad(small_rgb, ((y0, mh - ch - y0), (x0, mw - cw - x0), (0, 0)), mode="edge") if (cw, ch) != (mw, mh) else small_rgb
         self.it.set_tensor(self.i_in, (canvas.astype(np.float32) / 255.0)[None])
         self.it.invoke()
-        out = np.clip(self.it.get_tensor(self.i_out)[0, :, :, 0], 0.0, 1.0)
-        return out[y0:y0 + ch, x0:x0 + cw]
+        res = self.it.get_tensor(self.i_out)[0]
+        if res.shape[-1] > 1:   # R491, the multiclass model: one score per class (background, hair, body skin, face skin, clothes, accessories): the person is everything that is not background
+            e = np.exp(res - res.max(-1, keepdims=True))
+            out = 1.0 - e[..., 0] / e.sum(-1)
+        else:
+            out = np.clip(res[:, :, 0], 0.0, 1.0)
+        return out[y0:y0 + ch, x0:x0 + cw].astype(np.float32)
 
 
 class Smoother:
@@ -264,6 +270,146 @@ def refine_edge(alpha: np.ndarray, rgb: np.ndarray, choke_px: float = EDGE_CHOKE
     return out
 
 
+# ----------------------------------------------------------------------------------------------- R491: matte v2 (docs/CUTOUT_QUALITY_R491.md)
+def v2_on(flag: Optional[bool] = None) -> bool:
+    """Is the v2 matte on for this run: the argument (the render chunk passes what the plan step wrote into the split view), else the plans knob `cutout_v2_on` (ai_knobs), else the env var CUTOUT_V2 = 1."""
+    if flag is not None:
+        return bool(flag)
+    try:
+        from common import ai_knobs
+        if ai_knobs.on("cutout_v2_on"):
+            return True
+    except Exception:   # noqa: BLE001
+        pass
+    return os.environ.get("CUTOUT_V2", "").strip() == "1"
+
+
+def _labels(mask: np.ndarray) -> np.ndarray:
+    """4-connected regions of a small boolean mask -> int32 labels (0 = outside; the label is 1 + the largest flat index of its region). numpy only: the largest index is spread along rows and columns
+    (a running maximum that restarts at every gap) until nothing changes; a region is done in a few sweeps unless it is a spiral."""
+    h, w = mask.shape
+    lab = np.where(mask, np.arange(1, h * w + 1, dtype=np.int32).reshape(h, w), 0)
+
+    def runs(m: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:   # the starts and lengths of the stretches of equal mask value along the rows of m (a stretch never crosses a row end)
+        f = m.ravel()
+        brk = np.empty(f.size, dtype=bool)
+        brk[0] = True
+        brk[1:] = f[1:] != f[:-1]
+        brk[::m.shape[1]] = True
+        st = np.flatnonzero(brk)
+        return st, np.diff(np.append(st, f.size))
+
+    mt = np.ascontiguousarray(mask.T)
+    (s_r, n_r), (s_c, n_c) = runs(mask), runs(mt)
+    for _ in range(256):   # every stretch takes its largest label, along rows then along columns, until nothing changes (outside the mask the label is 0 and stays 0)
+        new = np.repeat(np.maximum.reduceat(lab.ravel(), s_r), n_r).reshape(h, w)
+        new = np.repeat(np.maximum.reduceat(np.ascontiguousarray(new.T).ravel(), s_c), n_c).reshape(w, h).T
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    return np.ascontiguousarray(lab)
+
+
+ISLAND_SHARE = 0.02       # R491: a separate blob smaller than this share of the largest one is not the person (a lamp, a patch of wall): dropped. A hand that enters the frame alone is bigger and stays
+ISLAND_CONF = 0.80        # R491: ... and a separate blob the model is not sure about (mean confidence below this) is dropped up to 4x that size
+HOLE_SHARE = 0.004        # R491: a hole inside the person smaller than this share of the person is filled (a logo, a shirt button, a highlight); the gap between an arm and the body is bigger and stays open
+
+
+def clean_regions(conf: np.ndarray) -> Tuple[np.ndarray, Dict[str, float]]:
+    """R491, at the model's size: keep the person's main region (and any other big, sure one: a second person, a raised hand), drop the small background islands, fill the pin holes inside the person.
+    -> (confidence, {"island": share of the frame dropped, "hole": share filled}). Never grows the person outward and never touches the outline of a kept region."""
+    m = conf > 0.5
+    info = {"island": 0.0, "hole": 0.0}
+    if not m.any():
+        return conf, info
+    out = conf
+    lab = _labels(m)
+    ids, cnt = np.unique(lab[lab > 0], return_counts=True)
+    if len(ids) > 1:
+        big = float(cnt.max())
+        sums = np.zeros(int(ids.max()) + 1, dtype=np.float64)
+        np.add.at(sums, lab[m], conf[m])
+        drop = [int(i) for i, c in zip(ids, cnt) if c < ISLAND_SHARE * big or (c < 4 * ISLAND_SHARE * big and sums[i] / c < ISLAND_CONF)]
+        if drop:
+            dm = np.isin(lab, drop)
+            dm2 = _grow(dm, 2) & ~(m & ~dm)   # the island's soft rim goes with it, a kept region's pixels never
+            info["island"] = float(dm.mean())
+            out = np.where(dm2, np.minimum(out, 0.0), out)
+            m = m & ~dm
+    bg = ~m
+    lab = _labels(bg)
+    edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    ids, cnt = np.unique(lab[lab > 0], return_counts=True)
+    area = float(m.sum())
+    fill = [int(i) for i, c in zip(ids, cnt) if i not in edge and c < HOLE_SHARE * area]
+    if fill:
+        fm = np.isin(lab, fill)
+        info["hole"] = float(fm.mean())
+        out = np.where(fm, np.maximum(out, 1.0), out)
+    return out.astype(np.float32), info
+
+
+def _grow(m: np.ndarray, n: int) -> np.ndarray:
+    return _erode((~m).astype(np.float32), n) < 0.5
+
+
+GUIDE_SIDE = 480          # R491: the long side of the picture the edge is read from (the model sees 256; the frame itself knows where the sleeve ends)
+GUIDE_RADIUS = 8          # R491: box radius of the guided filter at that size (about 1.7 % of the frame; swept on the invented scene of the test: 3 and 5 leave the staircase, 8 halves the flicker)
+GUIDE_EPS = 5e-4          # R491: how flat a patch must be before the mask stops following its colours (colour in 0..1)
+
+
+def guided_alpha(conf: np.ndarray, rgb: np.ndarray, *, side: int = GUIDE_SIDE, radius: int = GUIDE_RADIUS, eps: float = GUIDE_EPS) -> np.ndarray:
+    """R491: the model's confidence (its own small size) -> float alpha 0..1 at the size of `rgb`, with the edge where the PICTURE has it (a colour guided filter, He et al., the fast form: the local
+    line "alpha = a . colour + b" is fitted at `side` px and applied to the full frame). A 256 px mask upscaled alone is a staircase a few px wide of the true outline; the frame knows the outline.
+    Where person and background have the same colour the fit is flat and the model's (smooth) answer stays. numpy + Pillow, box filters only."""
+    h, w = rgb.shape[:2]
+    k = min(1.0, side / float(max(w, h)))
+    sw, sh = max(8, int(round(w * k))), max(8, int(round(h * k)))
+    I = np.asarray(Image.fromarray(rgb).resize((sw, sh), Image.BILINEAR), dtype=np.float32) * np.float32(1 / 255.0)
+    p = np.asarray(Image.fromarray(conf.astype(np.float32), mode="F").resize((sw, sh), Image.BILINEAR), dtype=np.float32)
+    r = radius
+    mI = _box(I, r)
+    mp = _box(p, r)
+    cov = _box(I * p[..., None], r) - mI * mp[..., None]                         # cov(I, p), 3 numbers
+    ii = np.stack([I[..., 0] * I[..., 0], I[..., 0] * I[..., 1], I[..., 0] * I[..., 2], I[..., 1] * I[..., 1], I[..., 1] * I[..., 2], I[..., 2] * I[..., 2]], -1)
+    v = _box(ii, r)
+    rr_ = v[..., 0] - mI[..., 0] * mI[..., 0] + eps
+    rg = v[..., 1] - mI[..., 0] * mI[..., 1]
+    rb = v[..., 2] - mI[..., 0] * mI[..., 2]
+    gg = v[..., 3] - mI[..., 1] * mI[..., 1] + eps
+    gb = v[..., 4] - mI[..., 1] * mI[..., 2]
+    bb = v[..., 5] - mI[..., 2] * mI[..., 2] + eps
+    c00, c01, c02 = gg * bb - gb * gb, rb * gb - rg * bb, rg * gb - rb * gg     # the inverse of the symmetric 3 x 3, by cofactors
+    c11, c12, c22 = rr_ * bb - rb * rb, rg * rb - rr_ * gb, rr_ * gg - rg * rg
+    det = np.maximum(rr_ * c00 + rg * c01 + rb * c02, 1e-12)
+    a = np.stack([c00 * cov[..., 0] + c01 * cov[..., 1] + c02 * cov[..., 2], c01 * cov[..., 0] + c11 * cov[..., 1] + c12 * cov[..., 2], c02 * cov[..., 0] + c12 * cov[..., 1] + c22 * cov[..., 2]], -1) / det[..., None]
+    b = mp - (a * mI).sum(-1)
+    a, b = _box(a, r), _box(b, r)
+    out = np.asarray(Image.fromarray(b, mode="F").resize((w, h), Image.BILINEAR), dtype=np.float32).copy()
+    for c in range(3):
+        out += np.asarray(Image.fromarray(np.ascontiguousarray(a[..., c]), mode="F").resize((w, h), Image.BILINEAR), dtype=np.float32) * (rgb[..., c].astype(np.float32) * np.float32(1 / 255.0))
+    return np.clip(out, 0.0, 1.0)
+
+
+V2_EDGE = (0.40, 0.60)    # R491: the guided alpha's band that becomes the edge ramp
+RESCUE_LO, RESCUE_HI = 0.15, 0.35   # R491: the big model's person area as a share of the small model's: below LO the small model's answer is used, above HI the big one's alone (it is normally 0.9 to 1.0: the small model keeps more wall)
+RESCUE_MIN_AREA = 0.01    # R491: the small model must see a person at all (share of the frame) before it can overrule the big one
+RESCUE_HOLD = 0.8         # R491: weight of the previous frame's trust (the switch between the two models takes about 10 frames, never one)
+V2_THREADS = 4           # R491: the multiclass model is about 100 ms a frame on 2 threads; the render function has 6 vCPU
+V2_FEATHER = 0.8         # R491: px; the guided edge is already on the outline, a wide feather would only bring the wall back
+
+
+def to_alpha_v2(conf: np.ndarray, rgb: np.ndarray, feather: float = V2_FEATHER) -> np.ndarray:
+    """R491: smoothed, cleaned confidence at the model's size + the frame at the working size -> uint8 alpha at the frame's size."""
+    g = guided_alpha(conf, rgb)
+    up = np.asarray(Image.fromarray(conf.astype(np.float32), mode="F").resize((rgb.shape[1], rgb.shape[0]), Image.BICUBIC), dtype=np.float32)
+    g = np.where(up > 0.97, np.maximum(g, up), np.where(up < 0.03, np.minimum(g, up), g))   # the picture may move the edge, it may not open the inside of the person or bring back the far background
+    im = Image.fromarray((edge_curve(g, *V2_EDGE) * 255.0 + 0.5).astype(np.uint8), mode="L")
+    if feather > 0:
+        im = im.filter(ImageFilter.GaussianBlur(feather))
+    return np.asarray(im, dtype=np.uint8)
+
+
 # ----------------------------------------------------------------------------------------------- decode / encode
 def decode(src: str, start: float, duration: Optional[float], size: Tuple[int, int], fps: Optional[float], crop_vf: str = "") -> subprocess.Popen:
     cmd = [media.ffmpeg_bin(), "-v", "error", "-ss", f"{max(0.0, start):.4f}", "-i", src]
@@ -292,7 +438,7 @@ def _read(proc: subprocess.Popen, size: Tuple[int, int]) -> Iterator[np.ndarray]
 # ----------------------------------------------------------------------------------------------- person: the alpha video
 def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: Optional[float] = None, warmup: int = WARMUP, smooth: float = SMOOTH, feather: float = FEATHER,
                 max_side: int = MAX_SIDE, threads: int = 2, fps: Optional[float] = None, edge_choke_px: Optional[float] = None, edge_decontam: Optional[float] = None,
-                crop: Optional[Dict[str, Any]] = None, padding_guard: bool = True) -> Dict[str, Any]:
+                crop: Optional[Dict[str, Any]] = None, padding_guard: bool = True, v2: Optional[bool] = None) -> Dict[str, Any]:
     """The person's alpha for the span [start, start + duration) of `src_path` -> `out_path` (a grey H.264 video, one frame per source frame of the span, the working size). -> stats {frames, fps, size, model, model_ms,
     total_s}. `warmup` frames before `start` are decoded, run through the smoother and dropped, so a chunk that starts mid-video joins its neighbour. Raises MattingError (no runtime, no video)."""
     info = probe(src_path)
@@ -303,7 +449,21 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
         cw, ch = padding.crop_box(cw, ch, crop)[2:]
     size = working_size(cw, ch, max_side)
     kind = model_kind(cw, ch)
-    seg = Segmenter(kind, threads)
+    v2 = v2_on(v2)   # R491: the better model, the region clean-up and the picture-guided edge; off = exactly the mask of before
+    seg = None
+    if v2:
+        try:
+            seg = Segmenter("multi", max(threads, V2_THREADS))
+        except MattingError:
+            raise
+        except Exception:   # noqa: BLE001 - the big model is missing or does not load here: v2's clean-up and edge run on the small model's answer
+            seg = None
+    aid = Segmenter(kind, threads) if seg is not None else None   # the small model stays beside the big one (1 to 2 ms): the big one does not know a drawn or unusual figure at all (measured: nothing found on the invented clip)
+    seg = seg or Segmenter(kind, threads)
+    if aid is not None:
+        kind = "multi"
+    isl_sum = hole_sum = resc_sum = 0.0
+    trust: Optional[float] = None
     pre = min(float(warmup) / fps, max(0.0, start))
     n_warm = int(round(pre * fps))
     want = int(round(duration * fps)) if duration is not None else None
@@ -320,10 +480,26 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
             small = seg.small(rgb)
             t1 = time.perf_counter()
             conf = seg.confidence(small)
+            if aid is not None:   # R491 rescue: where the big model finds (almost) no person and the small one does, the small one's answer is used, blended over time so the mask never jumps
+                c1 = aid.confidence(aid.small(rgb))
+                if c1.shape != conf.shape:
+                    c1 = np.asarray(Image.fromarray(c1, mode="F").resize((conf.shape[1], conf.shape[0]), Image.BILINEAR), dtype=np.float32)
+                a_big, a_small = float((conf > 0.5).mean()), float((c1 > 0.5).mean())
+                now = 1.0 if a_small < RESCUE_MIN_AREA else min(1.0, max(0.0, (a_big / a_small - RESCUE_LO) / (RESCUE_HI - RESCUE_LO)))
+                trust = now if trust is None else RESCUE_HOLD * trust + (1.0 - RESCUE_HOLD) * now
+                if trust < 0.999:
+                    conf = (trust * conf + (1.0 - trust) * c1).astype(np.float32)
+                if i >= n_warm:
+                    resc_sum += 1.0 - trust
             t_model += time.perf_counter() - t1
             conf = sm(conf, small)
             if i >= n_warm:
-                al = to_alpha(conf, size, feather)
+                if v2:
+                    conf2, inf = clean_regions(conf)
+                    isl_sum, hole_sum = isl_sum + inf["island"], hole_sum + inf["hole"]
+                    al = to_alpha_v2(conf2, rgb)
+                else:
+                    al = to_alpha(conf, size, feather)
                 if padding_guard:   # R383: flat uniform-colour padding (a saturated band, a letterbox) is never the person, whatever the model says
                     if zone is None or i % ZONE_EVERY == 0:
                         zone = padding.padding_zone(rgb)
@@ -349,7 +525,7 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
         raise MattingError("no frames")
     if zone_n and area_sum / kept < MIN_PERSON_AREA:   # R383 gate: the model's answer was (almost) only flat padding: no person is left once it is dropped: the plain panel, typed reason in CUTOUT_UNAVAILABLE
         raise MattingError(f"CUTOUT_MASK_PADDING_ONLY person area {area_sum / kept:.3f} after dropping flat padding")
-    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "padding_cut": round(zone_cut / max(kept, 1), 4), "cropped": bool(crop_vf), "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
+    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "padding_cut": round(zone_cut / max(kept, 1), 4), "cropped": bool(crop_vf), **({"matte": "v2", "island": round(isl_sum / max(kept, 1), 5), "hole": round(hole_sum / max(kept, 1), 5), "rescue": round(resc_sum / max(kept, 1), 4)} if v2 else {}), "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
             "total_ms_per_frame": round((time.perf_counter() - t0) / max(i, 1) * 1000.0, 2), "total_s": round(time.perf_counter() - t0, 3)}
 
 

@@ -237,6 +237,8 @@ KNOBS: Dict[str, tuple] = {
     # ---- R377 (docs/VIDEO_MATTING_R344.md, section 8): the pale fringe of the old wall around a cut-out person. 0 = the code default; 0.01 = off. No deploy: `plans_admin.py config set cutout_edge_choke_px 1.5`
     "cutout_edge_choke_px": (0.0, "float", 0.0, 4.0),            # R377: px the person's mask is pulled in from the model's edge at working size (default 1.0); 0 = 1.0
     "cutout_edge_decontam": (0.0, "float", 0.0, 1.0),            # R377: 0..1 how far the edge pixels are decided by their own colour (wall or person; default 1.0); 0 = 1.0
+    # ---- R491 (docs/CUTOUT_QUALITY_R491.md): the better person cut-out. None = the stage default (PLANS_CUTOUT_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs; the plan step writes it into the split layer (`matte: v2`), so the render chunks of one video all decide the same way. No deploy: `plans_admin.py config set cutout_v2_on true`
+    "cutout_v2_on": (None, "bool", None, None),                  # R491: `cutout=person` uses Google's multiclass selfie model (Apache-2.0, bundled, 16 MB) instead of the 250 KB one, drops small background islands, fills pin holes, and reads the edge from the picture (guided filter). No paid call; about 3x the mask's compute (still inside the cut-out's credit line, see the doc). Off: the mask of before, byte for byte
     "ai_describe_schema": (True, "bool", None, None),            # F18: the clip description on upload is asked for with an output schema and thinking off (no broken JSON, no paid retry)
     # ---- R317 (docs/BOARD_SCENES_ANY_VIDEO_R317.md): hand-drawn board scenes inside a general video. Travels with the `ai_*` knobs (common/ai_knobs.py). No deploy: `plans_admin.py config set board_scenes_in_any_video false`
     "board_scenes_in_any_video": (True, "bool", None, None),     # R317: True: the scene menu of a general (real-look) video of a minute or more has the board entry; the beats that choose it go through the board step, inside deterministic limits (engine/board_scenes.py), and fall back to a normal scene when it fails. False: a board exists only in a whiteboard video, as before
@@ -441,6 +443,8 @@ def clean_config(raw: Any) -> Dict[str, Any]:
         out["custom_background_on"] = False
     if out["presenter_backdrops_on"] is None:   # R437: the same, as a statement of its own (the stage default PLANS_PRESENTER_BACKDROPS_DEFAULT: "1" on QA, "0" in production)
         out["presenter_backdrops_on"] = os.environ.get("PLANS_PRESENTER_BACKDROPS_DEFAULT", "0") == "1"
+    if out["cutout_v2_on"] is None:   # R491: the same, as a statement of its own (the stage default PLANS_CUTOUT_V2_DEFAULT: "1" on QA, "0" in production)
+        out["cutout_v2_on"] = os.environ.get("PLANS_CUTOUT_V2_DEFAULT", "0") == "1"
     if out["scene_i18n_on"] is None:   # R447: the same, as a statement of its own (the stage default PLANS_SCENE_I18N_DEFAULT: "1" on QA, "0" in production)
         out["scene_i18n_on"] = os.environ.get("PLANS_SCENE_I18N_DEFAULT", "0") == "1"
     if out["upload_optimise_on"] is None:   # R435: the same, as a statement of its own (the stage default PLANS_UPLOAD_OPTIMISE_DEFAULT: "1" on QA, "0" in production)

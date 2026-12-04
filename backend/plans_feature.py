@@ -76,6 +76,7 @@ class Plans(Construct):
         env["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if is_prod else "1"   # R435 (docs/UPLOAD_OPTIMISE_R435.md): the phone-side upload optimiser is offered on QA, off in production until the lead flips `upload_optimise_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_PRESENTER_BACKDROPS_DEFAULT"] = "0" if is_prod else "1"   # R437 (docs/PRESENTER_BACKDROPS_R437.md): the presenter backdrops are in the catalog on QA, off in production until the owner approves and the lead flips `presenter_backdrops_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_SCENE_I18N_DEFAULT"] = "0" if is_prod else "1"   # R447 (docs/SCENE_I18N_R447.md): scene labels in the video's language and the definition misuse guard on QA, off in production until the lead flips `scene_i18n_on` with `plans_admin.py config set` (a stored value always wins)
+        env["PLANS_CUTOUT_V2_DEFAULT"] = "0" if is_prod else "1"   # R491 (docs/CUTOUT_QUALITY_R491.md): the better person cut-out (multiclass model, region clean-up, picture-guided edge) on QA, off in production until the lead flips `cutout_v2_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_MAPS_V2_DEFAULT"] = "0" if is_prod else "1"   # R425 (docs/MAPS_V2_R425.md): maps v2 on QA, off in production until the lead flips `maps_v2_on` with `plans_admin.py config set`
 
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])

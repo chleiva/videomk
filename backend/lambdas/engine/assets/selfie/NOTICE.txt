@@ -7,3 +7,10 @@ models run on a plain LiteRT interpreter. The outputs are identical to the origi
 The rewrite is reproducible with backend/scripts/matting_builtin_model.py (R374, 2 Dec 2026).
 
 Runtime: Google LiteRT / ai-edge-litert (Apache-2.0).
+
+MediaPipe Multiclass Selfie Segmentation model (selfie_multiclass_256x256.tflite), R491, 4 Dec 2026
+Copyright The MediaPipe Authors / Google LLC. Licensed under the Apache License, Version 2.0 (LICENSE-APACHE-2.0.txt), as stated on Google's model card
+("Model Card Multiclass Segmentation", author Adel Ahmadyan, Google, model date May 10, 2023, "LICENSED UNDER Apache License, Version 2.0").
+UNMODIFIED: the file is byte for byte the one Google serves at
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
+(16,371,837 bytes, sha256 c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0). It uses TensorFlow Lite builtin operators only.

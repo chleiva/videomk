@@ -137,6 +137,13 @@
    "why": "Free credits need a device proof by default in production, not on QA. Production stores false today (live values equal on 3 Dec). Does not change a video."
   },
   {
+   "key": "knob:cutout_v2_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R491): THE BETTER-CUT-OUT FLAG. On QA a person cut-out uses the multiclass model, drops background islands and reads the edge from the picture; in production it is the older, rougher mask. Turn on in production once the lead has seen one QA video and accepted the extra compute: plans_admin.py config set cutout_v2_on true."
+  },
+  {
    "key": "knob:scene_i18n_on",
    "qa": "true",
    "prod": "false",

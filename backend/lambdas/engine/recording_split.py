@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tupl
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from common import edit_split
+from common import ai_knobs, edit_split
 
 from .split_rules import MIN_SPLIT_S, aspect_rule, quote  # noqa: F401 - the pure rules (no numpy): re-exported here for the render code and the tests
 from .split_boards import (BOARD_SCHEMA, BOARD_SYSTEM, MAX_ITEMS, MIN_ITEMS, MODEL_CEILING_USD, FIRST_AT_S, Ask, Row, ask_boards, board_props, build_user, checked_board,  # noqa: F401
@@ -368,7 +368,7 @@ def attach_plan(plan: Dict[str, Any], rows: Sequence[Row], layout: Any, *, motio
     cut = edit_split.clean_cutout(cutout)   # R344: the typed `edit.cutout` (off | key | person): the person is cut out of their video's background and stands on black beside the board
     plan["layers"][LAYER] = {"side": "left" if lay == "split_left" else "right", "look": edit_split.look_default({"look": look, "cutout": cut}, recording=True), "headline": headline_of(rows, prompt, default_title or plan.get("title") or ""),
                              "boards": boards, "source": "model" if from_model else "keywords", "model_usd": float(minfo.get("est_usd") or 0.0) if minfo.get("calls") else 0.0,
-                             **({"motion": PanelAnim().to_dict()} if motion is True else {}), **({"cutout": cut} if cut != "off" else {})}   # the typed `edit.motion`: the recording panel zooms and turns a little (PanelAnim), only when asked
+                             **({"motion": PanelAnim().to_dict()} if motion is True else {}), **({"cutout": cut} if cut != "off" else {}), **({"matte": "v2"} if cut == "person" and ai_knobs.on("cutout_v2_on") else {})}   # R491: the better mask, decided ONCE here for every chunk of the video (absent = the mask of before)   # the typed `edit.motion`: the recording panel zooms and turns a little (PanelAnim), only when asked
     info.update(boards=len(boards), source=plan["layers"][LAYER]["source"])
     return info
 
@@ -582,7 +582,7 @@ def attach_timeline(plan: Dict[str, Any], sources: Dict[str, Dict[str, Any]], wi
     panels = {sid: panel_crop(int(s["w"]), int(s["h"]), pn["w"], pn["h"], s.get("content")) for sid, s in sources.items()}
     view = {"geo": geo, "headline": sp["headline"], "boards": [{"t0": float(b["t0"]), "t1": float(b["t1"]), "props": b["props"]} for b in sp["boards"]], "panels": panels,
             **({"motion": PanelAnim.of(sp["motion"]).to_dict()} if PanelAnim.of(sp.get("motion")) else {}),
-            **({"cutout": sp["cutout"]} if sp.get("cutout") in ("key", "person") else {}),
+            **({"cutout": sp["cutout"]} if sp.get("cutout") in ("key", "person") else {}), **({"matte": "v2"} if sp.get("cutout") == "person" and sp.get("matte") == "v2" else {}),
             **({"inserts": clean_inserts(sp["inserts"], duration)} if sp.get("inserts") else {}), **({"holds": clean_holds(sp["holds"], duration)} if sp.get("holds") else {})}
     return {"view": view, "pages": pages}
 
@@ -610,7 +610,7 @@ def timeline_view(tl: Dict[str, Any], a: float, d: float, src: Optional[str]) ->
         for b in _boards_for(v, h["t0"], 0.01):
             boards.setdefault(b["i"], b)
     return {"geo": v["geo"], "headline": v["headline"], "boards": [boards[i] for i in sorted(boards)], "panels": {src or "": v["panels"].get(src or "")}, **({"motion": v["motion"]} if v.get("motion") else {}),
-            **({"cutout": v["cutout"]} if v.get("cutout") else {}),
+            **({"cutout": v["cutout"]} if v.get("cutout") else {}), **({"matte": v["matte"]} if v.get("cutout") and v.get("matte") else {}),
             **({"inserts": ins} if ins else {}), **({"holds": hol} if hol else {})}
 
 
@@ -821,7 +821,8 @@ def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp
 
     path = os.path.join(tmp, "alpha.mp4")
     try:
-        stats = matting.make_mask(source, path, mode, start=start, duration=seconds + 0.1, **({"crop": crop} if crop and crop.get("box") else {}))   # R383: the mask has the panel's shape
+        stats = matting.make_mask(source, path, mode, start=start, duration=seconds + 0.1, **({"crop": crop} if crop and crop.get("box") else {}),   # R383: the mask has the panel's shape
+                                  **({"v2": True} if mode == "person" and sv.get("matte") == "v2" else {}))   # R491: the plan step's decision (knob cutout_v2_on); absent = the env var CUTOUT_V2 or the mask of before
     except Exception as e:   # noqa: BLE001 - R374: ANY failure of the cut-out (MattingError or anything the model's runtime raised) keeps the plain rounded panel; the chunk is never lost to it
         log.warning("CUTOUT_UNAVAILABLE mode=%s reason=%s", mode, matting.reason_of(e))
         return None
