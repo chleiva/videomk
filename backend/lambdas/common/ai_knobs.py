@@ -85,6 +85,8 @@ R521 (docs/PICTURES_CHOICE_BUILD_R521.md) rides on the same road, read by the la
 R537 (docs/LANGUAGES.md "Numbers on screen") rides on the same road, read by the timeline step (engine/timeline.py, engine/number_localise.py):
     number_localise_on             every number the planner wrote as free text for the screen (stat card, big word, chart and table labels, dates, kickers) is drawn in the video's language
                                    format ('1.2 km³' -> '1,2 km³' in German; separators only, never a digit). ON on QA, OFF in production; off = the timeline byte for byte as before
+R536 (docs/ANIMATION_SETS_R536.md) rides on the same road, read by the launcher (`cast_set`, the words that ask for animated characters), capabilities and the plan step (engine/art_direction.py):
+    animation_sets_on              two animation sets, Cartoon (the old ten on drawn places) and Presenters (the five humans in the five rooms): the set is chosen, derived from the characters, or picked by a fixed rule; Automatic never mixes the two worlds. ON on QA, OFF in production
 """
 import threading
 from typing import Any, Dict, Optional
@@ -110,6 +112,7 @@ BOOL += ("enumeration_check_on",)   # A14 of docs/AI_FLOW_REDESIGN.md (a stateme
 BOOL += ("creative_brief_model_on",)   # slices 3 and 4 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the request reading call fills the brief (common/brief_reading.py), the plan step's small decisions come from it, no small step cuts the request
 BOOL += ("pictures_choice_on",)   # R521 (a statement of its own): the creator's picture choice, On / Off / Auto (common/pictures_choice.py); read by the launcher, the plan step and the beat step
 BOOL += ("number_localise_on",)   # R537 (a statement of its own): numbers in drawn free text in the video's language (engine/number_localise.py)
+BOOL += ("animation_sets_on",)   # R536 (a statement of its own): the two animation sets Cartoon and Presenters (common/animation_sets.py); read by the launcher (the form field), capabilities and the plan step (engine/art_direction.py)
 BOOL += ("narration_cjk_on", "voice_longform_on")   # 4 Dec 2026 (owner order, a statement of its own): Korean and Japanese narration; every voice at Polly's best engine (engine/voices.cjk_on, longform_on)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.

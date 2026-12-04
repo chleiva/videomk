@@ -144,6 +144,13 @@
    "why": "Free credits need a device proof by default in production, not on QA. Production stores false today (live values equal on 3 Dec). Does not change a video."
   },
   {
+   "key": "knob:animation_sets_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R536): THE TWO-ANIMATION-SETS FLAG. On QA the look picker has Cartoon (the old ten on drawn places) and Presenters (the five humans in the five rooms), the request field cast_set is read, Auto picks between the two sets only when the request asks for animated characters in words, and Automatic never puts a fox in an office or a human presenter in a drawn forest; in production the cartoon look works as before. Production also needs presenter_humans_on, presenter_backdrops_on and stage_background_on for Presenters. Turn on in production once the owner has seen the two R536 QA videos: plans_admin.py config set animation_sets_on true."
+  },
+  {
    "key": "knob:pictures_choice_on",
    "qa": "true",
    "prod": "false",
