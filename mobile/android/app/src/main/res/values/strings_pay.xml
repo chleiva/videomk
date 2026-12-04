@@ -13,7 +13,7 @@
     <string name="pay_price_month">%1$s per month</string>
     <string name="pay_price_year">%1$s per year</string>
     <string name="pay_price_year_per_month">%1$s a month</string>
-    <string name="pay_includes">Includes a monthly allowance of credits, released week by week.</string>
+    <string name="pay_includes">Includes a monthly allowance of credits.</string>
     <string name="pay_free_includes">Free videos and daily free credits.</string>
     <string name="pay_button_choose">Choose %1$s</string>
     <string name="pay_button_change">Change to %1$s</string>

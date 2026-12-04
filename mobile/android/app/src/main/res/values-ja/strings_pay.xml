@@ -13,7 +13,7 @@
     <string name="pay_price_month">月額%1$s</string>
     <string name="pay_price_year">年額%1$s</string>
     <string name="pay_price_year_per_month">月額%1$s</string>
-    <string name="pay_includes">毎月のクレジット付与分が含まれ、1週間ごとに分けて付与されます。</string>
+    <string name="pay_includes">毎月のクレジット付与分が含まれます。</string>
     <string name="pay_free_includes">無料の動画と、毎日の無料クレジット。</string>
     <string name="pay_button_choose">%1$sを選択</string>
     <string name="pay_button_change">%1$sに変更</string>

@@ -13,7 +13,7 @@
     <string name="pay_price_month">%1$s al mes</string>
     <string name="pay_price_year">%1$s al año</string>
     <string name="pay_price_year_per_month">%1$s al mes</string>
-    <string name="pay_includes">Incluye una asignación mensual de créditos, que se libera semana a semana.</string>
+    <string name="pay_includes">Incluye una asignación mensual de créditos.</string>
     <string name="pay_free_includes">Videos gratis y créditos gratis cada día.</string>
     <string name="pay_button_choose">Elegir %1$s</string>
     <string name="pay_button_change">Cambiar a %1$s</string>

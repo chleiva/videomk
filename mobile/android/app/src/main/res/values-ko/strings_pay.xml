@@ -13,7 +13,7 @@
     <string name="pay_price_month">월 %1$s</string>
     <string name="pay_price_year">연 %1$s</string>
     <string name="pay_price_year_per_month">월 %1$s</string>
-    <string name="pay_includes">매월 크레딧 제공량이 포함되며, 주 단위로 나누어 지급돼요.</string>
+    <string name="pay_includes">매월 크레딧 제공량이 포함돼요.</string>
     <string name="pay_free_includes">무료 동영상과 매일 받는 무료 크레딧.</string>
     <string name="pay_button_choose">%1$s 선택</string>
     <string name="pay_button_change">%1$s(으)로 변경</string>
