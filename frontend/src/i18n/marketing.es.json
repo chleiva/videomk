@@ -71,7 +71,7 @@
  "faq.q_google": "¿Qué hacen con mi cuenta cuando inicio sesión?",
  "faq.a_google": "El inicio de sesión solo usa tu nombre y tu correo para crear tu cuenta de VideoMK. Si entras con Google o Apple, nunca leemos nada más de esa cuenta. Consulta la Política de privacidad.",
  "faq.q_cost": "¿Cuánto cuesta?",
- "faq.a_cost": "{offer} Un video corto en 1080p usa menos créditos que uno largo en 4K, y un video en 4K usa {k4} veces los créditos del mismo video en 1080p.",
+ "faq.a_cost": "{offer} Un video en 4K usa más créditos que el mismo video en 1080p, y uno largo más que uno corto.",
  "landing.final_title": "Tu primer video está a una frase de distancia.",
  "landing.final_cta": "Haz tu primer video",
  "landing.get_ios": "Descárgalo en el App Store",

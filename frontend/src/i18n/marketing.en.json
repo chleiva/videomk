@@ -71,7 +71,7 @@
  "faq.q_google": "What do you do with my account when I sign in?",
  "faq.a_google": "Sign-in only uses your name and email to create your VideoMK account. If you sign in with Google or Apple, we never read anything else from that account. See the Privacy Policy.",
  "faq.q_cost": "What does it cost?",
- "faq.a_cost": "{offer} A short video in 1080p uses fewer credits than a long one in 4K, and a 4K video uses {k4} times the credits of the same video in 1080p.",
+ "faq.a_cost": "{offer} A 4K video uses more credits than the same video in 1080p, and a long video more than a short one.",
  "landing.final_title": "Your first video is one sentence away.",
  "landing.final_cta": "Make your first video",
  "landing.get_ios": "Download on the App Store",
