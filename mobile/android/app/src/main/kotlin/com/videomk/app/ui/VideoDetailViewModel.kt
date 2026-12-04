@@ -31,7 +31,7 @@ object PlaybackLink {
 sealed interface PlaybackState {
     data object Idle : PlaybackState
     data object Loading : PlaybackState
-    data class Ready(val url: String, val description: String?) : PlaybackState
+    data class Ready(val url: String, val description: String?, val delivery: com.videomk.app.core.DeliveryView? = null) : PlaybackState
     data class Error(val message: String) : PlaybackState
 }
 
@@ -67,7 +67,7 @@ class VideoDetailViewModel(app: Application, private val backend: Backend?, val 
                 val info = (backend ?: throw ApiError.Server).playback(videoId)
                 // the player exists before the page is told it is ready: the page reads `player` when it draws the ready state (the other order drew a player with no controls)
                 createPlayer(info.url)
-                _playback.value = PlaybackState.Ready(info.url, info.description)
+                _playback.value = PlaybackState.Ready(info.url, info.description, info.delivery)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiError) {

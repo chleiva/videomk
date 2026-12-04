@@ -88,7 +88,7 @@ class ApiClient(
     /** A presigned MP4 URL. Throws [ApiError.NotReady] (with the current status) while the video is still being made. */
     suspend fun playback(videoId: String): PlaybackInfo {
         val o = send("GET", listOf("videos", videoId))
-        return PlaybackInfo(o.requireString("url"), o.str("description"))
+        return PlaybackInfo(o.requireString("url"), o.str("description"), DeliveryView.parse(o))
     }
 
     /** [clientRequestId] makes a retry of the same attempt idempotent (no double charge, no second video). */

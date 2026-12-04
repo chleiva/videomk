@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
         if (fresh) {
             DebugHooks.hold(this, intent)   // debug only: screenshots never start a paid video
             composer.debugOpen = DebugHooks.open(intent)
+            composer.debugOpen?.let { o -> if (o.startsWith("sound")) composer.templateJump = "sound" else if (o.startsWith("extras")) { composer.debugOpen = "sound"; composer.templateJump = "extras" } }
             DebugHooks.link(intent)?.let { composer.startLink(it) }
             composer.applyDebugDefaults(DebugHooks.defaultMinutes(intent))
             composer.addPhotoFiles(DebugHooks.photoFiles(intent))

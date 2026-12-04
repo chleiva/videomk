@@ -907,6 +907,9 @@ class AppViewModel(
 
     suspend fun playback(id: String) = (backend ?: throw ApiError.Server).playback(id)
 
+    /** W3.2 / W3.3: a reuse or shorts were started from the video screen: read the list now so the new rows show at once. */
+    fun refreshSoon() { viewModelScope.launch { try { refresh() } catch (e: CancellationException) { throw e } catch (e: Exception) { } } }
+
     fun noteEdited() { _editRevision.update { it + 1 } }
 
     /** The person left the editor while the video was still being re-made: the app keeps watching, so the player and Videos show the new version when it is ready. */

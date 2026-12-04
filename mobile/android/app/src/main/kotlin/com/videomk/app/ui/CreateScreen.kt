@@ -171,7 +171,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     // R362 / R363: the one-chip, one-sheet Create (flag: release OFF, debug ON, hidden switch in Settings). Read once per visit.
     val v2On = remember { CreateV2Flag.enabled(context) }
     val imeOpen = WindowInsets.isImeVisible
-    var v2Sheet by rememberSaveable { mutableStateOf(false) }
+    var v2Sheet by rememberSaveable { mutableStateOf(com.videomk.app.DebugHooks.enabled && composer.debugOpen?.startsWith("sound") == true) }   // debug screenshots: open on the Video settings sheet
     var templateSheet by rememberSaveable { mutableStateOf(false) }
     var coachSeen by remember { mutableStateOf(CreateV2Flag.coachSeen(context)) }
     LaunchedEffect(Unit) { composer.refreshBetterDictation() }   // Better dictation moved to Settings: pick up a change made there

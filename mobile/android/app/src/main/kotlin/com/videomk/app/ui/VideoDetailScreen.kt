@@ -86,7 +86,8 @@ import java.io.File
 @Composable
 fun VideoDetailScreen(
     app: AppViewModel, detail: VideoDetailViewModel, http: OkHttpClient, onBack: () -> Unit, onEdit: () -> Unit, onMakeAnother: () -> Unit = {}, onFeedback: () -> Unit = {}, onReport: () -> Unit = {}, onFixWord: (String) -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
-    caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind) -> Unit = { _, _ -> }, onEditAndSend: ((String, com.videomk.app.core.RestoreSnapshot) -> Unit)? = null,
+    caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind?, String?) -> Unit = { _, _, _ -> }, onEditAndSend: ((String, com.videomk.app.core.RestoreSnapshot) -> Unit)? = null,
+    /** W3.2 / W3.3: a started reuse opens its video; started shorts go to Videos. */ onOpenVideo: (String) -> Unit = {}, onOpenVideos: () -> Unit = {},
 ) {
     val state by app.state.collectAsState()
     val video = state.video(detail.videoId)
@@ -140,7 +141,7 @@ fun VideoDetailScreen(
                             // R196: a first video that is opened for the first time is revealed (full screen, sound, a gentle haptic); one suggested next video stands under Share
                             val reveal = remember(video.id, video.status) { FirstRun.shouldReveal(video, state.firstVideoIds, state.revealed) }
                             val second = FirstRun.secondChip(video, caps, state.firstVideoIds, state.secondStarted)
-                            PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, onReport = { detail.pause(); onReport() }, onFixWord = { detail.pause(); onFixWord(video.id) }, shareApi = shareApi, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
+                            PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, onReport = { detail.pause(); onReport() }, onFixWord = { detail.pause(); onFixWord(video.id) }, shareApi = shareApi, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k, a -> detail.pause(); onRemix(p, k, a) }, onOpenVideo = onOpenVideo, onOpenVideos = onOpenVideos, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
                                 reveal = reveal, onRevealed = { app.markRevealed(video.id) }, second = second, secondBusy = video.id in state.startingSecond, onSecond = { app.startSecond(video) { detail.pause(); onBack() } },
                                 refund = com.videomk.app.core.ExperimentalRefundRules.view(video.experimental, caps.experimentalLooks.refund, video.experimentalRefund, state.refundUsed), refundBusy = state.refundBusy, onRefund = { app.takeRefund(video) })
                         }
@@ -164,7 +165,7 @@ private fun captionOf(video: VideoItem): String? = listOfNotNull(video.durationS
 @Composable
 private fun PlayerSection(
     video: VideoItem, detail: VideoDetailViewModel, playback: PlaybackState, http: OkHttpClient, onEdit: () -> Unit, onMakeAnother: () -> Unit, onFeedback: () -> Unit, onReport: () -> Unit = {}, onFixWord: () -> Unit = {}, shareApi: com.videomk.app.core.ShareLinkApi? = null,
-    remixPrompt: String?, caps: com.videomk.app.core.Capabilities, onRemix: (String, RemixKind) -> Unit, onDelete: () -> Unit = {}, look: com.videomk.app.core.AppliedLook? = null, lookNote: String? = null,
+    remixPrompt: String?, caps: com.videomk.app.core.Capabilities, onRemix: (String, RemixKind?, String?) -> Unit, onOpenVideo: (String) -> Unit = {}, onOpenVideos: () -> Unit = {}, onDelete: () -> Unit = {}, look: com.videomk.app.core.AppliedLook? = null, lookNote: String? = null,
     reveal: Boolean = false, onRevealed: () -> Unit = {}, second: FirstRun.Second? = null, secondBusy: Boolean = false, onSecond: () -> Unit = {},
     refund: com.videomk.app.core.RefundView? = null, refundBusy: Boolean = false, onRefund: () -> Unit = {},
 ) {
@@ -301,15 +302,50 @@ private fun PlayerSection(
             Modifier.alpha(if (secondBusy) 0.5f else 1f).padding(top = Vmk.space.s).testTag("secondVideo"), onClickLabel = stringResource(R.string.lib_new_video),
         )
 
-        // "Make another": the same idea with one choice changed. A chip opens Create prefilled (nothing is sent there until the person taps Create); only what this server can make is offered.
-        val offers = remember(video, caps, remixPrompt) { Remix.offers(video, caps, Txt.localeTag.take(2), remixPrompt != null) }
+        // "Make another": the same idea with one choice changed. A chip opens Create filled from the video's whole request (W2.3: `GET videos/{id}/draft`; nothing is sent there until the person taps
+        // Create); only what this server can make is offered. W3.2 / W3.3: with the server's offers, the shape and language chips open the reuse sheet and "Make shorts" comes first.
+        val features = LocalContainerOrNull.current?.features
+        var reuse by remember(video.id) { mutableStateOf<com.videomk.app.core.ReuseOffer?>(null) }
+        var shorts by remember(video.id) { mutableStateOf<com.videomk.app.core.ShortsOffer?>(null) }
+        var reuseOpen by remember(video.id) { mutableStateOf<Pair<com.videomk.app.core.ReuseKind, String>?>(null) }
+        var shortsOpen by remember(video.id) { mutableStateOf(false) }
+        LaunchedEffect(video.id, video.status) {
+            if (features == null || video.status != VideoStatus.Complete || second != null) return@LaunchedEffect
+            reuse = features.reuseOffer(video.id)   // once per screen; no model call
+            shorts = runCatching { features.shortsOffer(video.id, peek = true) }.getOrNull()   // peek: no model call
+            if (com.videomk.app.DebugHooks.enabled) com.videomk.app.DebugHooks.note("NF", "reuse=${reuse != null} shorts=${shorts?.offered}")
+        }
+        val appLang = Txt.localeTag.take(2)
+        val shortsOffered = shorts?.offered == true
+        val offers = remember(video, caps, remixPrompt, shortsOffered) { Remix.offers(video, caps, appLang, remixPrompt != null).filter { !(it == RemixKind.Short && shortsOffered && !video.isTall) } }
+        val wide = reuse?.shape != null && video.isTall   // a tall video gets "Landscape version"
         // no header: the sparkle already says "a suggestion" (the video page's budget is 8 words)
-        if (second == null && remixPrompt != null && offers.isNotEmpty()) FlowRow(Modifier.padding(top = Vmk.space.s).testTag("remix"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+        if (second == null && remixPrompt != null && (offers.isNotEmpty() || shortsOffered || wide)) FlowRow(Modifier.padding(top = Vmk.space.s).testTag("remix"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+            if (shortsOffered) SparkleChip(stringResource(R.string.watch_shorts_chip), { haptics.play(DesignTokens.Haptic.Selection); detail.pause(); shortsOpen = true }, Modifier.testTag("remix-shorts"))
             for (k in offers) SparkleChip(
                 stringResource(when (k) { RemixKind.Short -> R.string.remix_short; RemixKind.Spanish -> R.string.remix_spanish; RemixKind.English -> R.string.remix_english; RemixKind.Cut30 -> R.string.remix_cut30 }),
-                { haptics.play(DesignTokens.Haptic.Selection); onRemix(remixPrompt, k) }, Modifier.testTag("remix-${k.name}"), onClickLabel = stringResource(R.string.lib_new_video),
+                {
+                    haptics.play(DesignTokens.Haptic.Selection)
+                    val r = reuse
+                    when {
+                        k == RemixKind.Short && r?.shape != null -> reuseOpen = com.videomk.app.core.ReuseKind.Shape to com.videomk.app.core.ReuseOffer.shapeTarget(video.aspect).first
+                        (k == RemixKind.Spanish || k == RemixKind.English) && r?.language != null -> reuseOpen = com.videomk.app.core.ReuseKind.Language to com.videomk.app.core.ReuseOffer.languageTarget(appLang, r)
+                        else -> onRemix(remixPrompt, k, null)
+                    }
+                }, Modifier.testTag("remix-${k.name}"), onClickLabel = stringResource(R.string.lib_new_video),
             )
+            if (wide) SparkleChip(stringResource(R.string.watch_another_wide), { haptics.play(DesignTokens.Haptic.Selection); reuseOpen = com.videomk.app.core.ReuseKind.Shape to "16:9" }, Modifier.testTag("remix-wide"))
         }
+        reuse?.let { r -> if (second == null && remixPrompt != null) ReuseLines(r, appLang, video.aspect) }
+        if (reuseOpen != null && features != null) reuse?.let { r ->
+            val (kind, target) = reuseOpen!!
+            ReuseSheet(features, r, kind, target,
+                onInCreate = { choice -> reuseOpen = null; onRemix(remixPrompt ?: video.displayTitle, if (kind == com.videomk.app.core.ReuseKind.Language) (if (choice == "es") RemixKind.Spanish else RemixKind.English) else null, if (kind == com.videomk.app.core.ReuseKind.Shape) choice else null) },
+                onStarted = { id -> reuseOpen = null; onOpenVideo(id) }, onClose = { reuseOpen = null })
+        }
+        if (shortsOpen && features != null) ShortsSheet(features, video.id, (playback as? PlaybackState.Ready)?.url, onOpenVideos = { shortsOpen = false; onOpenVideos() }, onClose = { shortsOpen = false })
+        // slice 5: "What we did with your request" (only with the video's record)
+        (playback as? PlaybackState.Ready)?.delivery?.let { DeliverySection(it) }
 
         // R277: ONE confirmation for the one-time courtesy, then a calm line (the server decides; nothing is asked before this)
         var refundAsk by rememberSaveable { mutableStateOf(false) }

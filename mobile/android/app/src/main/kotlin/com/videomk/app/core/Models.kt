@@ -207,7 +207,8 @@ enum class RetryKind {
     }
 }
 
-data class PlaybackInfo(val url: String, val description: String?)
+/** [delivery] (slice 5): "What we did with your request", from the video's `delivery` record; null without one. [aspect]: the video's shape as the server says it, when it does. */
+data class PlaybackInfo(val url: String, val description: String?, val delivery: DeliveryView? = null)
 
 /** The three looks the video engine offers. */
 enum class VideoLook(val wire: String, @StringRes private val titleRes: Int) {

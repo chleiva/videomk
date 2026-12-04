@@ -165,9 +165,10 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setRecovery(it.videoRecovery); app.setPurchases(it.plans.purchases) } } }
             VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, onFixWord = { fixWordVideo = it }, shareApi = container.shareLinkApi, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
                 composer.startFresh(container.createPrefs?.load(email)); nav.navigate("create")
-            }, caps = composer.caps, onRemix = { prompt, kind ->
-                composer.startFresh(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")
-            }, onEditAndSend = { prompt, restore ->
+            }, caps = composer.caps, onRemix = { prompt, kind, aspect ->
+                // W2.3: Create filled from the video's whole request (its draft), the chip's change on top; an older server: the idea and the one change, as before
+                composer.startFresh(container.createPrefs?.load(email)); composer.makeAnother(id, prompt, kind, container.mediaApi, app::draftFor, { v -> container.features?.draftChoices(v) }, aspect); nav.navigate("create")
+            }, onOpenVideo = { vid -> app.refreshSoon(); nav.navigate("video/$vid") }, onOpenVideos = { app.refreshSoon(); nav.popBackStack() }, onEditAndSend = { prompt, restore ->
                 composer.startFresh(container.createPrefs?.load(email)); composer.text = prompt; composer.restoreAttachments(restore, container.mediaApi, app::draftFor); nav.navigate("create")
             })
         }
@@ -183,9 +184,22 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
                 email, onBack = { nav.popBackStack() }, onSignOut = { app.signOut() },
                 onFeedback = { feedbackFrom = FeedbackContext.Settings }, onAiConsent = { consentSettings = true },
                 deletion = ds, onDeleteAccount = d?.let { f -> { typed: String -> f.start(typed) } }, onCancelDeletion = { d?.cancel() }, onDeletionClosed = { d?.reset() },
+                onBrand = { nav.navigate("settings/brand") },
             )
         }
+        composable("settings/brand") { BrandSettingsScreen(container.features, onBack = { nav.popBackStack() }) }   // R474
     }
+    }
+    // debug screenshots (DebugHooks.open): open a screen of the 4 Dec features once at start; never in a release build
+    if (com.videomk.app.DebugHooks.enabled) androidx.compose.runtime.LaunchedEffect(Unit) {
+        val o = composer.debugOpen ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(1200)
+        when {
+            o == "brand" -> nav.navigate("settings/brand")
+            o == "settings" -> nav.navigate("settings")
+            o == "create" || o.startsWith("sound") -> nav.navigate("create")
+            o.startsWith("video:") -> nav.navigate("video/" + o.removePrefix("video:"))
+        }
     }
     if (showTabs) FloatingBar(
         route, showMedia = container.mediaApi != null, onTab = { navigateTab(nav, it) },
