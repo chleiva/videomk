@@ -50,7 +50,7 @@ STALE_ATTRS = ("failure_code", "plan_key", "plan_checkpoint", "plan_failed_stage
                "failure_sig", "failed_at", "auto_retry_at", "auto_retry_wait", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
                "first_video_gate", "fv_attempts",
                "grace", "cancel_detail", "kept_credits", "parts_returned_n", "parts_returned_takes")   # R264: a new attempt has no window of its own ("Try again" is a new charge the person just accepted), and a stop's receipt detail is of the attempt that was stopped   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
-COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_brief", "c_ladder", "c_ground", "c_digest", "c_render", "render_gbs", "render_billed", "cache_read_tokens", "cache_write_tokens")
+COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_brief", "c_ladder", "c_ground", "c_reuse", "c_digest", "c_render", "render_gbs", "render_billed", "cache_read_tokens", "cache_write_tokens")
 
 _s3 = boto3.client("s3")
 _sfn = boto3.client("stepfunctions")
@@ -500,7 +500,8 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     return json_response(202, {"message": "resumed", "video_id": video_id, "status": "ASSETS_CREATION", "resumes": n + 1, "resumes_left": max(0, recovery.MAX_RESUMES - n - 1), "failed_stage": stage})
 
 
-DRAFT_OPTIONS = ("target_minutes", "aspect", "platform", "resolution", "language", "captions", "max_images_per_minute", "style", "theme", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "voice", "music_mood", "music_track", "own_media_only", "transitions", "thumbnail")   # the choices Create shows; nothing else of the stored request leaves the server (no region, no keys, no engine fields)
+DRAFT_OPTIONS = ("target_minutes", "aspect", "platform", "resolution", "language", "captions", "max_images_per_minute", "style", "theme", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "voice", "music_mood", "music_track", "own_media_only", "transitions", "thumbnail",
+                 "pace", "motion_style", "visual_style", "backdrop")   # the choices Create shows; nothing else of the stored request leaves the server (no region, no keys, no engine fields)
 DRAFT_DONE = ("FAILED", "CANCELLED", "REJECTED", "COMPLETE")
 
 

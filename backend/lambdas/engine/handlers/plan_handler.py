@@ -568,11 +568,35 @@ def script_beats(event: Dict[str, Any], own_prompt: str, user_id: str, read=None
     return beats, {**sm, "beats": len(beats)}
 
 
+def _reuse_result(event: Dict[str, Any], video_id: str, base: Dict[str, Any]) -> Dict[str, Any]:
+    """W3.2: the Plan step of a video made from another finished video (engine/reuse_run.py). A plan that cannot be reused after all (its files are gone, a board does
+    not fit the new shape, the translation could not be used) FAILS the video with its reason: the workflow's MarkFailed gives every credit back."""
+    from .. import reuse_run
+    update_status(video_id, "PLOT_CREATION")
+    making_progress.begin(video_id)
+    out = reuse_run.run(event, video_id, reuse_run.real_deps(video_id))
+    if out.get("rejected"):
+        return {**base, "plot": {"legit": False, "reason": "The translated words did not pass the safety check."}}
+    if out.get("blocked"):
+        logging.warning("REUSE_BLOCKED video=%s reason=%s", video_id, out["blocked"])
+        raise RuntimeError(f"reuse not possible: {out['blocked']}")
+    plan, rec, st = out["plan"], out["record"], out["stats"]
+    logging.info("REUSE_PLAN video=%s kind=%s from=%s to=%s beats=%s remake=%s copied=%s referenced=%s missing=%s usd=%.5f calls=%s",
+                 video_id, st.get("kind"), (plan.get("reuse") or {}).get("from"), (plan.get("reuse") or {}).get("to"), len(plan.get("beats") or []), len(out["beat_ids"]),
+                 st.get("copied"), st.get("referenced"), st.get("missing"), float(out["spend"].get("usd") or 0.0), out["spend"].get("calls"))
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan.get("title") or "", "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan)})
+    set_attributes(video_id, {"plan_key": out["plan_key"], "rev": 1, "delivery": delivery.dumps(rec)})
+    return {**base, "plot": {"legit": True}, "plan_key": out["plan_key"], "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": out["beat_ids"]}
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id = str(event["video_id"])
     if any(k not in event for k in exec_input.PERSONAL):   # R353: the workflow input carries no request text or coordinates (they would stay in AWS history 90 days): read them from the video's own record
         event = exec_input.hydrate(event, get_video_item(video_id))
     user_id = str(event.get("user_id", ""))
+    if isinstance(event.get("reuse"), dict):   # W3.2 (docs/MAKE_ANOTHER.md): the same finished video in another shape or language, from its stored plan: no planning call
+        ai_knobs.set(event.get("ai"))
+        return _reuse_result(event, video_id, {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")})
     prompt = str(event.get("prompt", ""))[:prompt_limits.MAX_ALLOWED]   # R407: whole (the launcher enforced the server knob); only a hard backstop here
     own_prompt = prompt   # the creator's own words: what the Creative Brief reads (an attached document asks for nothing)
     prompt = attach_documents(prompt, event, user_id)   # R408: an attached text document, fenced, after the person's own words

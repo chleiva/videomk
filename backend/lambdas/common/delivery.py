@@ -484,10 +484,60 @@ AS_ASKED_TEXT = {"en": "Made as you asked: {what}.", "es": "Hecho como pediste: 
 LANGUAGE_TEXT = {"en": "The video is narrated in {language}.", "es": "El video está narrado en {language}."}   # R493: was "Language: en." (the code, not the name)
 
 
+# W3.2 (docs/MAKE_ANOTHER.md): a video made from another finished video says so, with the first video's date and what changed
+REUSE_TEXT = {
+    "reuse_shape": {"en": "Made from your video of {date}: same pictures and script, new shape ({shape}).", "es": "Hecho a partir de tu video del {date}: mismas imágenes y guion, nuevo formato ({shape})."},
+    "reuse_language": {"en": "Made from your video of {date}: same pictures, new language ({language}).", "es": "Hecho a partir de tu video del {date}: mismas imágenes, nuevo idioma ({language})."},
+    "reuse_pictures_found_again": {"en": "{n, plural, one {One picture} other {# pictures}} of the first video had expired and {n, plural, one {was} other {were}} found again.",
+                                   "es": "{n, plural, one {Una imagen} other {# imágenes}} del primer video {n, plural, one {había caducado y se buscó} other {habían caducado y se buscaron}} de nuevo."},
+    "reuse_numbers_changed": {"en": "Check the numbers in {n, plural, one {one scene} other {# scenes}}: the translation wrote {n, plural, one {a number} other {numbers}} differently from your first video.",
+                              "es": "Revisa las cifras de {n, plural, one {una escena} other {# escenas}}: la traducción escribió {n, plural, one {una cifra} other {cifras}} de otra forma que en tu primer video."},
+}
+REUSE_TITLE = {"made_from": {"en": "Made from your video", "es": "Hecho a partir de tu video"}}
+SHAPE_NAMES = {"16:9": {"en": "landscape 16:9", "es": "horizontal 16:9"}, "9:16": {"en": "vertical 9:16", "es": "vertical 9:16"},
+               "1:1": {"en": "square 1:1", "es": "cuadrado 1:1"}, "4:5": {"en": "portrait 4:5", "es": "retrato 4:5"}}
+_MONTHS = {"en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), "es": ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")}
+
+
+def _plural(text: str, n: int) -> str:
+    """The `{n, plural, one {...} other {...}}` of the reuse lines (the server's own small form of the apps' plural rule)."""
+    def one(m: "re.Match[str]") -> str:
+        return (m.group(1) if n == 1 else m.group(2)).replace("#", str(n))
+    return re.sub(r"\{n, plural, one \{([^{}]*)\} other \{([^{}]*)\}\}", one, text)
+
+
+def _date(iso: str, loc: str) -> str:
+    try:
+        y, m, d = (int(x) for x in str(iso)[:10].split("-"))
+        return f"{d} {_MONTHS[loc][m - 1]} {y}"
+    except (ValueError, IndexError):
+        return str(iso)[:10]
+
+
+def reuse_line(entry: Dict[str, Any], loc: str) -> str:
+    reason = str(entry.get("reason") or "")
+    text = (REUSE_TEXT.get(reason) or {}).get(loc)
+    if not text:
+        return ""
+    if reason == "reuse_shape":
+        to = str(entry.get("delivered") or "")
+        return text.format(date=_date(str(entry.get("from_date") or ""), loc), shape=(SHAPE_NAMES.get(to) or {}).get(loc) or to)
+    if reason == "reuse_language":
+        to = str(entry.get("delivered") or "")
+        return text.format(date=_date(str(entry.get("from_date") or ""), loc), language=_language_name(to, loc) or to)
+    try:
+        n = max(1, int(entry.get("n") or 1))
+    except (TypeError, ValueError):
+        n = 1
+    return _plural(text, n)
+
+
 def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     """One plain sentence for an entry, in English or Spanish ('' when there is nothing to say: an unknown code is counted, never worded)."""
     loc = "es" if str(locale or "")[:2].lower() == "es" else "en"
     reason = entry.get("reason")
+    if str(reason or "") in REUSE_TEXT:   # W3.2
+        return reuse_line(entry, loc)
     if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:
         return REASON_TEXT[reason][loc].format(**_claims_words(entry, loc))
     if reason in ("claims_not_checked", "facts_from_material"):   # (a row without its claims: the plain sentence)
@@ -587,6 +637,8 @@ def _one_background(rows: List[Dict[str, Any]], locale: Optional[str]) -> List[D
 
 def _title(entry: Dict[str, Any], locale: Optional[str]) -> Dict[str, str]:
     """Slice 5 (common/understood.py): `title`, a short label of what the entry is about ("No music", "Pictures"), for the app's "What we did with your request"."""
+    if entry.get("field") in REUSE_TITLE:   # W3.2: "Made from your video"
+        return {"title": REUSE_TITLE[entry["field"]]["es" if str(locale or "")[:2].lower() == "es" else "en"]}
     try:
         from common import understood
         text = understood.title(entry, locale)

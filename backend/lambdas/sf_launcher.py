@@ -97,6 +97,14 @@ def parse_body(event: Dict[str, Any]) -> Dict[str, Any]:
     return body
 
 
+def _reuse_body(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """W3.2: the body when it is a JSON object (None otherwise: the usual path answers the error as before)."""
+    try:
+        return parse_body(event)
+    except BadRequest:
+        return None
+
+
 def _has_own_media(body: Dict[str, Any]) -> bool:
     """True when the request carries at least one photo or video of the person's own (phone uploads, My media, clips)."""
     return any(isinstance(body.get(k), list) and body.get(k) for k in ("media", "library_media", "video_assets"))
@@ -1005,6 +1013,10 @@ def handler(event: Dict[str, Any], context: Any):
         return understand_media.handle(event, context)
     resource, method = str((event or {}).get("resource") or ""), str((event or {}).get("httpMethod") or "").upper()
     if resource.endswith("/videos/quote"):   # R248: POST /users/{user_id}/videos/quote, one price before Create (lambdas/quote_api.py). Read only: it keeps working while new videos are paused
+        reuse_body = _reuse_body(event)
+        if reuse_body is not None and reuse_body.get("reuse_of") is not None:   # W3.2 (docs/MAKE_ANOTHER.md): the price of the same video in another shape or language (lambdas/video_reuse_api.py)
+            import video_reuse_api
+            return video_reuse_api.quote_handler(event, reuse_body)
         return quote_api.handler(event, context)
     if not resource.endswith("/{video_id}/cancel") and method != "DELETE":   # the owner's emergency switch "stop all new videos" (common/ops_switches.py): generate and retry answer 503 `maintenance`; cancel and delete keep working; fails open
         stopped = ops_switches.maintenance(event)
@@ -1033,6 +1045,10 @@ def handler(event: Dict[str, Any], context: Any):
     if not path_user_id or path_user_id != auth_user_id:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     user_id = auth_user_id
+    reuse_body = _reuse_body(event)
+    if reuse_body is not None and isinstance(reuse_body.get("reuse"), dict):   # W3.2 (docs/MAKE_ANOTHER.md): the same finished video in another shape or language, from its stored plan (lambdas/video_reuse_api.py)
+        import video_reuse_api
+        return video_reuse_api.start_handler(event, user_id, reuse_body, loc, tz=request_timezone(event))
 
     followup = None
     tpl = None

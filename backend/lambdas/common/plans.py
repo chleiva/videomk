@@ -280,6 +280,13 @@ KNOBS: Dict[str, tuple] = {
     # ---- docs/NARRATION_PACE.md (AI flow slice 8): No narration and Pace. OFF on QA and in production until the lead flips them. No deploy: `plans_admin.py config set <knob> true`.
     "narration_off_on": (False, "bool", None, None),             # slice 8: True: "No narration" is offered (the last item of the Voice list, `voice: "none"`) and understood in words ("no voiceover", "sin narración"): music and pictures only, the captions carry the words (forced on), the length is the reading time of the script; same credit price. False: "not possible yet", as before
     "pace_on": (False, "bool", None, None),                      # slice 8: True: Pace (slower / normal / faster) is offered under Voice and understood in words ("slowly", "despacio"); the speech is time-stretched by about 15 % (pitch kept) and every length, word time and caption is measured on the stretched audio. False: "not possible yet", the speaking speed is fixed as before
+    # ---- docs/MAKE_ANOTHER.md (W3.2, R480): the same finished video in another shape or language from its stored plan (no planning call; a new shape is a render, a new language one translation call
+    # and new speech). OFF on QA and in production until the lead flips it; the apps then offer the plain shortcut (Create opened with the same request). No deploy: `plans_admin.py config set video_reuse_on true`.
+    "video_reuse_on": (False, "bool", None, None),               # W3.2: True: the watch page's "Make another" offers the reuse with its own price (POST .../videos/quote `reuse_of`, POST .../videos/generate `reuse`). False: the shortcut only
+    "reuse_render_units_per_minute": (2.4, "float", 0.1, 100.0), # W3.2 (R358): reference credits per started minute of a reuse at 720p/1080p: render P90 0.0290 + pictures found again P90 0.0056 = USD 0.0346 / 0.015 (docs/MAKE_ANOTHER.md section 3)
+    "reuse_render_4k_units_per_minute": (23.4, "float", 1.0, 1000.0),   # W3.2 (R358): the same at 4K: render P90 0.3442 + 0.0056 = USD 0.3498 / 0.015
+    "reuse_language_units_per_minute": (3.5, "float", 0.1, 100.0),      # W3.2 (R358): a new language adds speech P90 0.0212 + translation 0.0150 x 2 (one repair call) = USD 0.0512 / 0.015 per started minute of 1.25 x the length
+    "reuse_fixed_units": (1.4, "float", 0.0, 100.0),             # W3.2 (R358): per reuse: the untracked steps USD 0.02 + the safety check of translated words P90 0.00043 = USD 0.0204 / 0.015
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

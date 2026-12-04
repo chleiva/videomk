@@ -382,6 +382,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if beat is None:
         raise ValueError(f"beat {beat_id} not in plan")
     media = make_audio(plan, beat, video_id, cost_field)
+    from .. import reuse
+    if reuse.picture_kept(plan, beat):   # W3.2 (docs/MAKE_ANOTHER.md): a video made again in another language keeps every picture of its first video: only the speech is new
+        kept = {k: v for k, v in (beat.get("media") or {}).items() if k not in reuse.AUDIO_FIELDS}
+        media = {**kept, **media}
+        making_progress.record_beat(video_id, plan, beat, media)
+        return {"id": beat_id, "media": media}
     searching = beat["scene"]["type"] in ("image", "gallery", "clip")
     if searching:
         media_trace.begin()   # R424 S0: what the picture search of this beat does, in numbers (engine/media_trace.py)

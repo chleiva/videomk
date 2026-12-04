@@ -66,3 +66,10 @@ ES.update({"credits.line.edit_dub": "Segunda voz en otro idioma (se devuelve si 
 # R408. No number in the label (the rule at the top; tests/test_price_lines_r262.py): the free pages are a runtime knob (plans `doc_free_pages`), so "the first 10" here could disagree with what is charged.
 EN.update({"credits.line.documents": "Reading your document (pages after the free ones)"})
 ES.update({"credits.line.documents": "Lectura de tu documento (páginas después de las gratuitas)"})
+
+
+# W3.2 (docs/MAKE_ANOTHER.md): the lines of "the same video in another shape or language" (common/video_reuse.price)
+EN.update({"credits.line.reuse_render": "Same video, made again in the new shape or language", "credits.line.reuse_language": "New language: translation and voice", "credits.line.reuse_fixed": "Per video",
+           "credits.unit.video": "video"})
+ES.update({"credits.line.reuse_render": "El mismo video, hecho de nuevo en el nuevo formato o idioma", "credits.line.reuse_language": "Nuevo idioma: traducción y voz", "credits.line.reuse_fixed": "Por video",
+           "credits.unit.video": "video"})
