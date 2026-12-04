@@ -124,14 +124,27 @@ def test_home_page_states_the_numbers_of_the_plans_and_nothing_else(site):
     en, es = _text(read(site, "index.html")), _text(read(site, "es/index.html"))
     assert f"New accounts get {w} credit" in en and f"then {r} free every {'week' if f['free']['cadence'] == 'weekly' else 'day'}" in en
     assert f"reciben {w} crédito" in es and f"{r} gratis cada {'semana' if f['free']['cadence'] == 'weekly' else 'día'}" in es
-    assert f"costs {k4} times the credits" in en and f"cuesta {k4} veces" in es
+    assert f"uses {k4} times the credits" in en and f"usa {k4} veces" in es
     assert f"{f['max_minutes']} minutes long with the Max plan" in en and f"up to {f['plans']['max']['attachments_per_video']} in one video with Max" in en
     for html in (en, es):
         for bad in ("5 credits", "5 créditos", "every day" if f["free"]["cadence"] == "weekly" else "every week", "cada día" if f["free"]["cadence"] == "weekly" else "cada semana", "Up to 100 photos", "or a presentation", "o una presentación"):
             assert bad not in html, bad
-        # every "N credits" on the page is one of the plan's own numbers
+        # every "N credits" on the page is one of the plan's own numbers: the free credits or a plan's monthly allowance, never a per-minute rate
+        allowances = {p["credits_per_month"] for p in f["plans"].values() if p["credits_per_month"]}
         for n in re.findall(r"(\d+) (?:free )?(?:credits?|créditos?)", html):
-            assert int(n) in (w, r, 1, f["credits_per_minute"]), n
+            assert int(n) in {w, r, 1} | allowances, n
+
+
+def test_no_built_page_relates_credits_to_minutes(site):
+    """Owner decision 4 Dec 2026: no public page (any language) says how many credits a minute of video takes; the app shows each video's exact
+    credits before it starts. The same sentence rule as the catalog guard (tests/test_no_credit_minute_wording.py), here on the built HTML."""
+    import sys
+    sys.path.insert(0, os.path.dirname(__file__))
+    from test_no_credit_minute_wording import unallowed_sentences
+    pages = [os.path.join(dp, n) for dp, _, ns in os.walk(site) for n in ns if n.endswith(".html")]
+    assert len(pages) > 10
+    bad = {os.path.relpath(p, site): v for p in pages if (v := unallowed_sentences(_text(read(site, os.path.relpath(p, site))), os.path.relpath(p, site)))}
+    assert not bad, bad
 
 
 def test_navigation_menu_footer_and_store_links(site):

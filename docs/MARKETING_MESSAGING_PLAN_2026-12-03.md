@@ -391,7 +391,7 @@ Plain and concrete, no hype. Say the limit where the creator would look for it. 
 2. **Re-run the margin report** on QA with today's costs and again on production after the first paying users. Read the heavy end, not only the median.
 3. **Test the price with the waitlist**, which costs nothing: ask five to ten people per niche the four price-sensitivity questions (too cheap to trust, a bargain, getting expensive, too expensive) for Pro, and show two price points to different early-access groups (for example USD 20 and USD 29).
 4. **Decide on Max yearly (USD 1,000) before launch;** it nets less per credit than the monthly price and is the weakest plan in the margin rule.
-5. **Present credits as videos.** "Pro: about 30 one-minute videos a month" is clearer than "300 credits"; state the look caveat once ("whiteboard and cartoon use more where the look floor is on"). The number must match what is live.
+5. **SUPERSEDED by the owner's decision of 4 Dec 2026: never relate credits to minutes or to a number of videos in any copy (too many variables); explain credits without a rate and say that the app shows the exact credits before a video starts. Guard: `backend/tests/test_no_credit_minute_wording.py`.** ~~Present credits as videos.~~ "Pro: about 30 one-minute videos a month" is clearer than "300 credits"; state the look caveat once ("whiteboard and cartoon use more where the look floor is on"). The number must match what is live.
 6. **Keep prices out of marketing copy until one number is true everywhere** (the apps' 4K note and production differ).
 
 ---

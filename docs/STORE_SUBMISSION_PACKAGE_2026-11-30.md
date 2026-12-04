@@ -123,7 +123,7 @@ Fill the placeholders first. If the iPhone build keeps email-only sign-in (D2), 
 VideoMK makes a narrated video from a short description that the person types or dictates. They can also add their own photos and videos (iOS system picker, or the Media tab). The video is generated on our servers; the person watches it, edits it, saves it to Photos or shares the file.
 
 DEMO ACCOUNT
-Sign in: tap "Use email", then enter <demo email> / <demo password>. This is a normal account, not an unlimited one. It has <credits> credits (a video of 1 minute costs 1 credit). It is exempt from the daily limit on free first videos. The production backend is live for this review.
+Sign in: tap "Use email", then enter <demo email> / <demo password>. This is a normal account, not an unlimited one. It has <credits> credits (the app shows the exact credits of each video before it starts). It is exempt from the daily limit on free first videos. The production backend is live for this review.
 Sign-in methods in this build: email and password only. Sign in with Apple and Google are not offered in this build.
 
 HOW TO TEST (about 5 minutes)
@@ -229,7 +229,7 @@ WHAT YOU CAN DO
 - Use your own photos and videos. Add them from your photo library, or keep them in the Media tab so you can search them by describing what you are looking for.
 - Choose a look: Auto, Real (photos and footage), Whiteboard (drawn by hand) or Cartoon (characters explain it).
 - Choose the shape: widescreen, vertical, square or portrait.
-- Choose the length. A video of one minute costs one credit.
+- Choose the length. You see the exact credits of each video before it starts.
 - Narration and captions in English or Spanish.
 - Edit the video after it is made: change the words and the scenes.
 - Save the video to Photos or share the file.
@@ -265,7 +265,7 @@ QUÉ PUEDES HACER
 - Usar tus propias fotos y videos. Añádelos desde tu fototeca, o guárdalos en la pestaña Biblioteca para buscarlos describiendo lo que necesitas.
 - Elegir un estilo: Auto, Real (fotos y grabaciones), Pizarra (dibujado a mano) o Animado (personajes que lo explican).
 - Elegir el formato: horizontal, vertical, cuadrado o retrato.
-- Elegir la duración. Un video de un minuto cuesta un crédito.
+- Elegir la duración. Ves los créditos exactos de cada video antes de que empiece.
 - Narración y subtítulos en inglés o español.
 - Editar el video cuando ya está hecho: cambiar las palabras y las escenas.
 - Guardar el video en Fotos o compartir el archivo.
@@ -289,7 +289,7 @@ Privacidad: https://videomk.com/es/privacy
 Soporte: https://videomk.com/es/support
 ----8<----
 
-Why each claim is true: narration and AI disclosure `common/ai_consent.py` providers; looks `looks.name_*` strings and `docs/EXPERIMENTAL_FEATURES_2026-11-30.md`; shapes `engine/format_options.py:19-39` (16:9, 9:16, 1:1, 4:5); "1 minute costs 1 credit" `wallet.rules_short`; languages English and Spanish `docs/LANGUAGES.md` (prod default `en,es`, `stages.json` prod has no `videoLanguages`); Save to Photos `VideoDetailView.swift:296`; Report and delete as in section 3; free credits `common/plans.py:62` (`welcome_credits` default 2, verify prod value) and the forced mark for Free `common/plans.py:31` (`watermark_forced: True`); stock credits `docs/BRAND.md`/Info sheet. "Edit the video": the editor exists (`EditorView.swift`); I did not test what it edits, so the line stays general.
+Why each claim is true: narration and AI disclosure `common/ai_consent.py` providers; looks `looks.name_*` strings and `docs/EXPERIMENTAL_FEATURES_2026-11-30.md`; shapes `engine/format_options.py:19-39` (16:9, 9:16, 1:1, 4:5); "you see the exact credits before it starts" `wallet.rules_short` and the quote on Create (owner decision 4 Dec 2026: no listing, note or screen relates credits to minutes; guard `backend/tests/test_no_credit_minute_wording.py`); languages English and Spanish `docs/LANGUAGES.md` (prod default `en,es`, `stages.json` prod has no `videoLanguages`); Save to Photos `VideoDetailView.swift:296`; Report and delete as in section 3; free credits `common/plans.py:62` (`welcome_credits` default 2, verify prod value) and the forced mark for Free `common/plans.py:31` (`watermark_forced: True`); stock credits `docs/BRAND.md`/Info sheet. "Edit the video": the editor exists (`EditorView.swift`); I did not test what it edits, so the line stays general.
 The sentence "A person reads every report" is true only while D9 is done.
 Do not add: any price, any plan name, "unlimited", "best", "free forever", the words YouTube or TikTok (the Create screen shows format chips with those names, see section 9).
 

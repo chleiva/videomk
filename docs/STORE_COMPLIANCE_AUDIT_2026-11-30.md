@@ -286,7 +286,7 @@ VideoMK makes a narrated video from a prompt the person types or dictates, optio
 (system picker; or the in-app "My media" library). Generation runs on our servers; the person watches, edits, downloads
 or shares the finished video.
 
-DEMO ACCOUNT (sign in with "Use email"): [email] / [password]. It has [N] credits (a video costs 1 credit per minute).
+DEMO ACCOUNT (sign in with "Use email"): [email] / [password]. It has [N] credits (the app shows the exact credits of each video before it starts).
 It is a normal account, not an unlimited one. The backend is live in [region] for the review.
 Sign in with Apple and Google: [if live, say which; if iOS is email-only, say so].
 
