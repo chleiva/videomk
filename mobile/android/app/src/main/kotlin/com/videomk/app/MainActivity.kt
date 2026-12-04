@@ -53,6 +53,9 @@ class MainActivity : ComponentActivity() {
         // `start()` is idempotent; the debug seed (compiled out of release) only runs for a fresh launch, never on rotation.
         app.start(seed = if (fresh && DebugHooks.enabled) { a -> DebugHooks.seed(intent, a) } else null)
         if (fresh) {
+            DebugHooks.hold(this, intent)   // debug only: screenshots never start a paid video
+            composer.debugOpen = DebugHooks.open(intent)
+            DebugHooks.link(intent)?.let { composer.startLink(it) }
             composer.applyDebugDefaults(DebugHooks.defaultMinutes(intent))
             composer.addPhotoFiles(DebugHooks.photoFiles(intent))
             DebugHooks.prompt(intent)?.let { composer.text = it }

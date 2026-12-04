@@ -593,7 +593,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         for ((_, p) in b.photos) photoQueue.remove(p.id)   // R249: the photo's upload stops and its file goes (an upload that already finished stays on the server until the server's own clean-up: there is no delete call for it)
     }
 
-    val canSend: Boolean get() = !restoring && !docBusy && (Brief.sendable(text, attachedTotal > 0 || activeDoc != null) || deckState is DeckState.Ready)
+    val canSend: Boolean get() = !restoring && !docBusy && !linkReading && (Brief.sendable(text, attachedTotal > 0 || activeDoc != null || link is com.videomk.app.core.LinkState.Ready) || deckState is DeckState.Ready)   // R475: Create waits while the page is read; a read page is enough to send
 
     /** Hands back what to send and clears the composer, ready for the next request. */
     fun takeForSend(): Outgoing { val out = peekForSend(); clearAfterSend(); return out }
@@ -642,7 +642,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
      * ready clips, and what is gone is said in one calm line. Where the server has no draft (an older server, or no connection) the library items and clips this app session remembers (the snapshot) are
      * each asked about once, as before. The draft is usable at once for editing; CREATE waits until everything is back ([restoring]), never sending early.
      */
-    fun restoreAttachments(snapshot: com.videomk.app.core.RestoreSnapshot, media: com.videomk.app.core.MediaApi?, loadDraft: (suspend (String) -> com.videomk.app.core.VideoDraft?)? = null) {
+    fun restoreAttachments(snapshot: com.videomk.app.core.RestoreSnapshot, media: com.videomk.app.core.MediaApi?, loadDraft: (suspend (String) -> com.videomk.app.core.VideoDraft?)? = null,
+        /** W2.3 Make another: the rest of the request and the chip's change, laid on after the draft. */ finishOptions: (suspend (CreateOptions, com.videomk.app.core.VideoDraft?) -> CreateOptions)? = null, fromVideo: Boolean = false) {
         if (snapshot.isEmpty && snapshot.videoId == null) return
         if (snapshot.pendingId != null && snapshot.pendingId == handedFrom && attachedTotal > 0) return   // the card stays on Videos until its request is sent: a second tap must not add everything again
         notice = null
@@ -684,7 +685,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     if (snapshot.clips.isNotEmpty()) gone += clipper.restore(snapshot.clips)
                 }
-                if (restoreGate.current(token)) com.videomk.app.core.DraftNotice.text(gone, phone)?.let { notice = it }
+                if (finishOptions != null && restoreGate.current(token)) updateOptions(finishOptions(options, draft))
+                if (restoreGate.current(token)) {
+                    if (fromVideo) fromVideoNote = if (gone + phone > 0) Txt.n(R.plurals.nf_from_video_missing, gone + phone) else Txt.s(R.string.nf_from_video)
+                    else com.videomk.app.core.DraftNotice.text(gone, phone)?.let { notice = it }
+                }
                 true
                 }
                 if (finished == null && restoreGate.current(token)) notice = Txt.s(R.string.restore_left_out)
@@ -710,6 +715,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         restoreGate.reset(); restoring = false   // R257: an answer of "Edit and send again" that comes after this lands nowhere
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
+        removeLink(); scriptFor = null; options = options.copy(scriptMode = null, webAddress = null); fromVideoNote = null
         photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); removeDoc(); clipper.clearAfterSend(keep = lastWaitClips); lastWaitClips = emptyList()
         draftWhole.clear(); wholeHidden.clear(); wholeIdentities.reset(); refreshWhole()   // R253: the request has the whole videos now (it waits for the ones still going up); nothing is cancelled here
         photoQueue.clear()   // R249: the request has its own copies of the files (and the ids of the photos that were up): the draft's files and uploads go
@@ -769,7 +775,13 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The length the screen works with: Auto's number from the quote (the last good one stays while a new one is on its way), else the chosen length. */
     val effectiveMinutes: Double get() = com.videomk.app.core.AutoLength.minutes(autoOn, quoteView.result, options.minutes)
     /** The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen. */
-    val effectiveOptions: CreateOptions get() = com.videomk.app.core.AutoLength.forRequest(options, autoOn, effectiveMinutes).let { if (docRefs.isEmpty()) it else it.copy(documents = docRefs) }
+    val effectiveOptions: CreateOptions get() = com.videomk.app.core.AutoLength.forRequest(withExtras(options), autoOn, effectiveMinutes).let { if (docRefs.isEmpty()) it else it.copy(documents = docRefs) }
+
+    /** The page's address goes with its document; a script answer only for the very text it answered (a changed text forgets it). */
+    private fun withExtras(o: CreateOptions): CreateOptions = o.copy(
+        webAddress = (link as? com.videomk.app.core.LinkState.Ready)?.ready?.source?.url,
+        scriptMode = o.scriptMode?.takeIf { scriptFor == Brief.normalized(text) },
+    )
     /** The person picked "Auto" in the Length menu. */
     fun setAutoLength() { lengthPick = true; touched = true; touchTemplate("length") }
     /** The token of the price the person is looking at; null while that price is being refreshed, after a failure, or without a quote (Create then simply charges the price at that moment). */
@@ -780,7 +792,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun quoteInputs(): com.videomk.app.core.QuoteInputs? {
         if (!caps.quote || quoteApi == null || deckState.attached) return null
         if (templateBlock is com.videomk.app.core.TemplateRules.Block.Slot) return null   // a template still missing its recording or photos asks nothing yet ("Nothing is charged until then")
-        val o = com.videomk.app.core.OptionsRules.forRequest(options.copy(documents = docRefs), caps, attached, ownMediaOnly, videoCount > 0, soundOfVideos)
+        val o = com.videomk.app.core.OptionsRules.forRequest(withExtras(options).copy(documents = docRefs), caps, attached, ownMediaOnly, videoCount > 0, soundOfVideos)
         val readyIds = if (deck.ready != null) emptyList() else clipper.readyIds
         val pending = clips.filter { it.phase !is ClipPhase.Failed && !(it.ready && it.serverId != null && it.serverId in readyIds) }
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
@@ -800,8 +812,10 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     // ---- R340: the credits come from the first review (docs/CREDIT_CONFIRM_R340.md). Create shows no number; when the review answers, a calm card counts 5 s and the video starts by itself.
 
     /** The confirmation card while it shows: the review's credits, what Create sends once it ends, and the countdown (the screen feeds it real time through [confirmTick]). */
-    class ConfirmUi(val credits: ReviewCredits, val brief: kotlinx.serialization.json.JsonObject?, val state: ConfirmState, val assistive: Boolean) {
-        fun with(s: ConfirmState) = ConfirmUi(credits, brief, s, assistive)
+    class ConfirmUi(val credits: ReviewCredits, val brief: kotlinx.serialization.json.JsonObject?, val state: ConfirmState, val assistive: Boolean, val lines: List<com.videomk.app.core.UnderstoodLine> = emptyList()) {
+        fun with(s: ConfirmState) = ConfirmUi(credits, brief, s, assistive, lines)
+        /** Slices 5 / 7: a question is shown: the card waits (no bar, no Pause, no Start now) until it is answered. */
+        val waiting: Boolean get() = com.videomk.app.core.UnderstoodLines.waitsForAnswer(lines)
     }
     /** Not enough credits, decided by the review before any work: nothing was started and nothing was used. */
     data class ShortUi(val needed: Int, val balance: Int)
@@ -819,6 +833,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun ensureChecking() { if (run.phase == CreateSubmit.Phase.Idle) fire(E.Tap(willCheck = true)) }
 
     /** The review answered (or there was none): show the confirmation, the short card, or go on without a number. */
+    /** Slice 5: the review's "We understood" lines of the answer being shown (only an `ok` answer has them). */
+    private var pendingLines: List<com.videomk.app.core.UnderstoodLine> = emptyList()
+
     private fun goOn(brief: kotlinx.serialization.json.JsonObject?, credits: ReviewCredits?) {
         when (val d = com.videomk.app.core.ConfirmRules.decide(credits)) {
             com.videomk.app.core.ConfirmRules.Decision.GoOn -> { reviewToken = null; finish(brief) }
@@ -827,7 +844,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
                 ensureChecking()
                 reviewToken = d.credits.token
                 short = null
-                confirm = ConfirmUi(d.credits, brief, ConfirmState.start(ConfirmState.seconds(assistive)), assistive)
+                val lines = com.videomk.app.core.UnderstoodLines.usable(pendingLines, options, caps)
+                confirm = ConfirmUi(d.credits, brief, ConfirmState.start(ConfirmState.seconds(assistive, com.videomk.app.core.UnderstoodLines.confirmSeconds(lines.size))), assistive, lines)
             }
         }
     }
@@ -841,15 +859,47 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Feeds the countdown real elapsed time. True when it ended by itself and the video was started. */
-    fun confirmTick(dtMs: Long): Boolean = confirmEvent(ConfirmState.Event.Tick(dtMs))
+    fun confirmTick(dtMs: Long): Boolean = if (confirm?.waiting == true || com.videomk.app.DebugHooks.holdCountdown) false else confirmEvent(ConfirmState.Event.Tick(dtMs))
     fun confirmPause() { confirmEvent(ConfirmState.Event.Pause) }
     fun confirmResume() { confirmEvent(ConfirmState.Event.Resume) }
     /** "Start now". */
-    fun confirmStartNow() { confirmEvent(ConfirmState.Event.Now) }
+    fun confirmStartNow() { if (confirm?.waiting != true) confirmEvent(ConfirmState.Event.Now) }
     /** Cancel, the back gesture: the form returns with the words, the pictures and the videos exactly as they were. Nothing was charged. */
     fun confirmCancel() { confirmEvent(ConfirmState.Event.Cancel) }
     /** The app was left (ON_STOP) while it counted: the video starts right away (never lost); nothing waits for a screen nobody sees. */
-    fun confirmLeftApp() { confirmEvent(ConfirmState.Event.Left) }
+    fun confirmLeftApp() { if (confirm?.waiting != true && !com.videomk.app.DebugHooks.holdCountdown) confirmEvent(ConfirmState.Event.Left) }   // leaving the app never answers the question
+
+    /** Slice 5: "Use" on the offer line: the platform and shape change (length and quality stay), the request is reviewed again and the card comes back with the new number. Never starts a video. */
+    fun useOffer(line: com.videomk.app.core.UnderstoodLine) {
+        val c = confirm ?: return
+        val next = com.videomk.app.core.UnderstoodLines.applyOffer(options, caps, line.apply) ?: return
+        options = next; touched = true
+        reReview(c)
+    }
+
+    /**
+     * Slice 7: an answer to "Use your text as written?". As written: `script_mode: as_written` and the review runs again (the price follows the text). Make a video about it: the question goes and the
+     * countdown starts with its full time, no new review.
+     */
+    fun answerScript(answer: com.videomk.app.core.ScriptAnswer) {
+        val c = confirm ?: return
+        scriptFor = Brief.normalized(text)
+        options = options.copy(scriptMode = answer.wire)
+        if (answer == com.videomk.app.core.ScriptAnswer.AsWritten) { reReview(c); return }
+        val rest = c.lines.filter { it.answers.isEmpty() }
+        confirm = ConfirmUi(c.credits, c.brief, ConfirmState.start(ConfirmState.seconds(c.assistive, com.videomk.app.core.UnderstoodLines.confirmSeconds(rest.size))), c.assistive, rest)
+    }
+
+    /** The text the script answer was given for (normalized); another text forgets the answer. */
+    private var scriptFor: String? = null
+
+    /** The same review Create makes, again, with the changed form; the capsule says "Checking your request" meanwhile and the card comes back with the answer. */
+    private fun reReview(c: ConfirmUi) {
+        val intake = intakeApi
+        confirm = null; reviewToken = null
+        if (!willCheck(intake)) { goOn(c.brief, c.credits); return }
+        checkJob = viewModelScope.launch { handle(IntakeCheck(intake).run(request(lastAnswers))) }
+    }
     /** "Edit request" on the short card: back to the form, the request kept. */
     fun editAfterShort() { cancelCheck() }
 
@@ -1020,6 +1070,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         options = CreateDefaults.priced(options.copy(
             lookChoice = com.videomk.app.core.LookChoice(), backdrop = com.videomk.app.core.BackdropChoice(), look = null, backgroundWish = null, style = "auto", captions = true, coldOpen = false, language = "auto",
             watermarkMode = null, watermarkPresence = null, resolution = res.takeIf { caps.resolution(it)?.available != false } ?: "1080p", v2 = com.videomk.app.core.V2Choice(),
+            sound = com.videomk.app.core.SoundChoice(), brandOn = true,
         ), caps)
         touched = true
     }
@@ -1219,7 +1270,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun request(answers: List<Answer>): IntakeRequest {
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
         val ids = MediaVideoRequests.briefVideoIds(library.toList()) + wholeReady.map { it.first }.filter { id -> library.none { it.id == id } }
-        return IntakeRequest(text, effectiveOptions.let { it.copy(v2 = v2Ready()) }, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
+        return IntakeRequest(text, effectiveOptions.let { com.videomk.app.core.CreateExtras.sendReady(it, caps, Txt.localeTag.take(2)).copy(v2 = v2Ready()) }, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
             libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) }, videosPending = videosPending(), creditsFor = quoteInputs()?.toJson())   // R340: the review prices the request in the same call
     }
 
@@ -1283,7 +1334,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun handle(r: IntakeResult) {
         when (r) {
-            is IntakeResult.Ok -> { sheetKind = CreateSheetKind.None; templateNote = r.template?.line; goOn(r.brief, r.credits) }
+            is IntakeResult.Ok -> { sheetKind = CreateSheetKind.None; templateNote = r.template?.line; pendingLines = r.understood; goOn(r.brief, r.credits); pendingLines = emptyList() }
             is IntakeResult.NeedsCredits -> { sheetKind = CreateSheetKind.None; showShort(r.needed, r.balance) }
             is IntakeResult.TemplateError -> { sheetKind = CreateSheetKind.None; fire(E.Cancel); templateRefused(r.code, r.message) }
             is IntakeResult.Questions -> { fire(E.CheckAsks); flow = QuestionFlow(r.questions); flowVersion++; sheetKind = CreateSheetKind.Asking }
@@ -1302,6 +1353,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Sends and waits for generate: closes (via onAccepted) only when it was accepted. */
     private fun finish(brief: kotlinx.serialization.json.JsonObject?) {
+        if (com.videomk.app.DebugHooks.holdCountdown) { cancelCheck(); return }   // debug screenshots: nothing is ever sent (the form comes back intact)
         val send = submitFn ?: return
         if (submitting) return
         fire(if (checking) E.CheckDone else E.Tap(willCheck = false)); inlineError = null
@@ -1398,7 +1450,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val activeDoc: DeckReady? get() = docReady?.info?.takeIf { it.kind == "document" || docScript }
     val docBusy: Boolean get() = docState is DeckState.Copying || docState is DeckState.Uploading || docState is DeckState.Processing
     /** The typed `documents` field of quote, review and Create. */
-    val docRefs: List<com.videomk.app.core.DocRef> get() = com.videomk.app.core.Docs.refs(activeDoc?.id, docMode)
+    val docRefs: List<com.videomk.app.core.DocRef> get() = (link as? com.videomk.app.core.LinkState.Ready)?.let { listOf(com.videomk.app.core.WebLink.docRef(it.ready)) } ?: com.videomk.app.core.Docs.refs(activeDoc?.id, docMode)
     private fun docTitle(): String? = activeDoc?.let { if (pastedText != null || docReady?.name == com.videomk.app.core.Docs.PASTED_NAME) Txt.s(R.string.deck_doc_pasted, "%,d".format(pastedText?.length ?: it.doc?.chars ?: 0)) else DeckOptions.title(docReady?.name) }
     val docCaps: com.videomk.app.core.DocCaps? get() = if (caps.fromServer) caps.documents else null
     val promptMax: Int get() = caps.promptMaxChars
@@ -1430,6 +1482,76 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         text = paste.rest
         attachPasted(paste.pasted)
         return true
+    }
+
+    // ---- R475 (docs/WEB_ADDRESS_INPUT.md section 10): a pasted web address becomes the "Use this page" card. The SERVER reads the page; the page is the one reference document.
+
+    private val features: com.videomk.app.core.FeatureApi? get() = runCatching { (getApplication<Application>() as? com.videomk.app.VideoMkApp)?.container?.features }.getOrNull()
+    var link by mutableStateOf<com.videomk.app.core.LinkState>(com.videomk.app.core.LinkState.Idle)
+        private set
+    /** "This page replaces the text you attached before." once, when a page replaced an attached text. */
+    var linkReplaced by mutableStateOf(false)
+        private set
+    private var linkJob: kotlinx.coroutines.Job? = null
+    /** Links are offered only where the server lists `web_address`, and never next to a presentation. */
+    val linksOffered: Boolean get() = caps.webAddress && !deckState.attached
+
+    /** The field changed by a paste of exactly one web address: the box keeps what was there and the page is read. True when it was taken. */
+    fun onLinkPaste(old: String, new: String): Boolean {
+        if (!linksOffered) return false
+        val (rest, url) = com.videomk.app.core.WebLink.pastedLink(old, new) ?: return false
+        text = rest
+        startLink(url)
+        return true
+    }
+
+    /** Reads [url] on the server (one call, up to about 30 s). A page and an attached text replace each other. */
+    fun startLink(url: String) {
+        val api = features ?: return
+        linkJob?.cancel()
+        dictation.stop()
+        linkReplaced = docState.attached
+        if (docState.attached) removeDoc()
+        val site = com.videomk.app.core.WebLink.host(url)
+        link = com.videomk.app.core.LinkState.Reading(url, site)
+        linkJob = viewModelScope.launch {
+            link = when (val r = api.readLink(url)) {
+                is com.videomk.app.core.LinkReadResult.Ready -> com.videomk.app.core.LinkState.Ready(r.ready)
+                is com.videomk.app.core.LinkReadResult.Failed -> if (r.code == "cancelled") com.videomk.app.core.LinkState.Idle else com.videomk.app.core.LinkState.Failed(url, site, r.code)
+            }
+        }
+    }
+
+    fun retryLink() { (link as? com.videomk.app.core.LinkState.Failed)?.let { startLink(it.url) } }
+    fun removeLink() { linkJob?.cancel(); linkJob = null; link = com.videomk.app.core.LinkState.Idle; linkReplaced = false }
+    /** Create waits while the page is read. */
+    val linkReading: Boolean get() = link is com.videomk.app.core.LinkState.Reading
+
+    /** Debug screenshots: the screen to open at start (DebugHooks.open). */
+    var debugOpen: String? = null
+
+    // ---- W2.3: "Filled in from your video" (Make another's shortcut)
+    var fromVideoNote by mutableStateOf<String?>(null)
+
+    /**
+     * W2.3: a "Make another" chip opens Create filled from the finished video's WHOLE request (`GET videos/{id}/draft`): words, My media items that still exist, shape, length, look and cast,
+     * ingredients, sketch style, music, motion, voice (dropped when the language changes), mood, track, pace; the chip's change on top; one calm line. Nothing is charged until Create.
+     * Where the server has no draft, the chip does what it always did (the idea and the one change).
+     */
+    fun makeAnother(videoId: String, prompt: String, kind: com.videomk.app.core.RemixKind?, media: com.videomk.app.core.MediaApi?, loadDraft: suspend (String) -> com.videomk.app.core.VideoDraft?, loadChoices: suspend (String) -> com.videomk.app.core.DraftChoices?, aspect: String? = null) {
+        text = prompt
+        fun change(o: CreateOptions): CreateOptions {
+            var n = o
+            kind?.let { k -> com.videomk.app.core.Remix.apply(n, k, caps)?.let { n = it } }
+            aspect?.let { a -> com.videomk.app.core.CreatePlatforms.chips(caps).firstOrNull { it.aspect == a && it.enabled }?.let { chip -> n = com.videomk.app.core.CreatePlatforms.select(n, chip, false, caps.presets) } ?: run { n = n.copy(aspect = a) } }
+            return n
+        }
+        options = change(options); touched = true
+        if (kind == com.videomk.app.core.RemixKind.Cut30) lengthChosen = true
+        restoreAttachments(com.videomk.app.core.RestoreSnapshot(videoId = videoId), media, loadDraft, finishOptions = { o, draft ->
+            val choices = runCatching { loadChoices(videoId) }.getOrNull()
+            change(choices?.applyTo(o, kind?.let { com.videomk.app.core.Remix.languageOf(it) }, draft?.language) ?: o)
+        }, fromVideo = true)
     }
 
     fun removeDoc() { docs.cancel(); pastedText = null; docPreview = null; docScript = false; mixedDoc = false; docHint = null }

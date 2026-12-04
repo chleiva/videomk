@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import com.videomk.app.R
 import com.videomk.app.core.ConfirmPhase
@@ -98,13 +100,32 @@ internal fun CreditConfirmCard(composer: ComposerViewModel, ui: ComposerViewMode
             )
         }
         val paused = state.phase == ConfirmPhase.Paused
-        Text(
-            if (paused) stringResource(R.string.create_confirm_paused) else stringResource(R.string.create_confirm_starts_in, state.secondsLeft.coerceAtLeast(1)),
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = Vmk.colors.textSecondary,
-            modifier = Modifier.clearAndSetSemantics { }.testTag("confirmSub"),
-        )
-        if (ui.assistive) Text(stringResource(R.string.create_confirm_sr_hint, state.totalMs.toInt() / 1000), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
-        if (!reduced) ConfirmBar(state.drained)   // no bar at all with reduced motion: the number is the information
+        val waiting = ui.waiting
+        // slice 7: a question makes the card wait: no countdown line, no bar, no Pause, no Start now
+        if (!waiting) {
+            Text(
+                if (paused) stringResource(R.string.create_confirm_paused) else stringResource(R.string.create_confirm_starts_in, state.secondsLeft.coerceAtLeast(1)),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = Vmk.colors.textSecondary,
+                modifier = Modifier.clearAndSetSemantics { }.testTag("confirmSub"),
+            )
+            if (ui.assistive) Text(stringResource(R.string.create_confirm_sr_hint, state.totalMs.toInt() / 1000), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
+            if (!reduced) ConfirmBar(state.drained)   // no bar at all with reduced motion: the number is the information
+        }
+        // slice 5: "We understood": at most four quiet lines between the bar and the buttons (nothing at all without lines: the card is the card of before)
+        if (ui.lines.isNotEmpty()) UnderstoodBlock(ui.lines, bigText, onUse = { haptics.play(DesignTokens.Haptic.Selection); composer.useOffer(it) })
+        if (waiting) {
+            Text(stringResource(R.string.nf_confirm_choose), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("confirmChoose"))
+            for (a in com.videomk.app.core.UnderstoodLines.cardAnswers(ui.lines)) {
+                if (a.id == com.videomk.app.core.ScriptAnswer.AsWritten) PrimaryButton(a.label, { haptics.play(DesignTokens.Haptic.Selection); composer.answerScript(a.id) }, Modifier.fillMaxWidth().testTag("answer-${a.id.wire}"))
+                else OutlinedButton(onClick = { haptics.play(DesignTokens.Haptic.Selection); composer.answerScript(a.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("answer-${a.id.wire}")) {
+                    Text(a.label, color = Vmk.colors.text, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextAction(stringResource(R.string.create_confirm_cancel), { haptics.play(DesignTokens.Haptic.Selection); composer.confirmCancel() }, Modifier.testTag("confirmCancel"), color = Vmk.colors.textSecondary)
+            }
+            return@Column
+        }
         val cancel: @Composable () -> Unit = {
             OutlinedButton(onClick = { haptics.play(DesignTokens.Haptic.Selection); composer.confirmCancel() }, modifier = Modifier.heightIn(min = 48.dp).testTag("confirmCancel")) {
                 Text(stringResource(R.string.create_confirm_cancel), color = Vmk.colors.text)
@@ -123,6 +144,48 @@ internal fun CreditConfirmCard(composer: ComposerViewModel, ui: ComposerViewMode
         if (bigText) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) { now(); cancel(); pause() }
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             cancel(); pause(); Box(Modifier.weight(1f)); now()
+        }
+    }
+}
+
+/**
+ * Slice 5 (docs/UNDERSTOOD_LINES.md section 8): the caption (not drawn when the question is the only line) and one row per line: a 16 dp symbol beside the first line of its text (check for applied
+ * and noted in the success colour, tune for a setting, info for not available, a sparkle for the offer), the offer's "Use" as a 48 dp text button (under the line at large text).
+ * One group for TalkBack, announced once (polite).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun UnderstoodBlock(lines: List<com.videomk.app.core.UnderstoodLine>, bigText: Boolean, onUse: (com.videomk.app.core.UnderstoodLine) -> Unit) {
+
+    val spoken = stringResource(R.string.nf_understood_a11y, lines.joinToString(". ") { it.line })
+    Column(
+        Modifier.fillMaxWidth().padding(top = Vmk.space.xs).semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite; contentDescription = spoken }.testTag("understood"),
+        verticalArrangement = Arrangement.spacedBy(Vmk.space.xs),
+    ) {
+        if (com.videomk.app.core.UnderstoodLines.showsCaption(lines)) Text(
+            stringResource(R.string.nf_understood_title), style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = Vmk.colors.textTertiary,
+            modifier = Modifier.semantics { heading() }.testTag("understoodTitle"),
+        )
+        for (l in lines) {
+            val (icon, tint) = when (l.kind) {
+                com.videomk.app.core.UnderstoodLine.Kind.Applied, com.videomk.app.core.UnderstoodLine.Kind.Noted -> Sym.Check to Vmk.colors.success
+                com.videomk.app.core.UnderstoodLine.Kind.Setting -> Sym.Tune to Vmk.colors.textSecondary
+                com.videomk.app.core.UnderstoodLine.Kind.NotAvailable -> Sym.Info to Vmk.colors.textSecondary
+                com.videomk.app.core.UnderstoodLine.Kind.Offer -> Sym.AutoAwesome to Vmk.colors.primary
+                com.videomk.app.core.UnderstoodLine.Kind.Ask -> Sym.FormatQuote to Vmk.colors.primary
+            }
+            val textColor = if (l.kind == com.videomk.app.core.UnderstoodLine.Kind.Setting || l.kind == com.videomk.app.core.UnderstoodLine.Kind.NotAvailable) Vmk.colors.textSecondary else Vmk.colors.text
+            val row: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), modifier = Modifier.testTag("understood-${l.code}")) {
+                    androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                    Text(l.line, style = MaterialTheme.typography.bodyMedium, color = textColor, modifier = Modifier.weight(1f, fill = false))
+                }
+            }
+            val action = l.action
+            if (l.kind == com.videomk.app.core.UnderstoodLine.Kind.Offer && action != null) {
+                if (bigText) Column { row(); Box(Modifier.padding(start = 24.dp)) { TextAction(action, { onUse(l) }, Modifier.testTag("understoodUse")) } }
+                else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { row() }; TextAction(action, { onUse(l) }, Modifier.testTag("understoodUse")) }
+            } else row()
         }
     }
 }
