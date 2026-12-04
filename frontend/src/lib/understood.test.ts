@@ -83,8 +83,8 @@ describe("the finished video: What we did with your request", () => {
   it("made as asked: every wish is a row, the wish says it all", () => {
     const v = parseDelivery(D.as_asked.en)!;
     expect(v.state).toBe("as_asked");
-    expect(v.rows).toEqual(["No music", "No captions", "Plain background", "Light background"].map((title) => ({ status: "applied", title, line: null })));
-    expect(parseDelivery(D.as_asked.es)!.rows.map((r) => r.title)).toEqual(["Sin música", "Sin subtítulos", "Fondo liso", "Fondo claro"]);
+    expect(v.rows).toEqual(["No music", "No captions", "Plain light background"].map((title) => ({ status: "applied", title, line: null })));
+    expect(parseDelivery(D.as_asked.es)!.rows.map((r) => r.title)).toEqual(["Sin música", "Sin subtítulos", "Fondo liso claro"]);
   });
   it("adapted: what changed comes first with its reason, then what was done, then information", () => {
     const v = parseDelivery(D.adapted.en)!;
@@ -92,7 +92,7 @@ describe("the finished video: What we did with your request", () => {
     expect(v.rows.map((r) => [r.status, r.title])).toEqual([["adapted", "Whiteboard look"], ["adapted", "Scenes"], ["applied", "No music"], ["not_checked", "Made as a list of 5"]]);
     expect(v.rows[0].line).toBe("The look you asked for is not available here yet.");
     expect(v.rows[2].line).toBeNull();
-    expect(parseDelivery(D.adapted.es)!.rows[1]).toEqual({ status: "adapted", title: "Escenas", line: "Una escena de tipo chart no se pudo dibujar bien y se muestra como tarjeta de texto." });
+    expect(parseDelivery(D.adapted.es)!.rows[1]).toEqual({ status: "adapted", title: "Escenas", line: "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto." });
   });
   it("information alone is still made as asked", () => {
     expect(parseDelivery(D.info_only.en)).toEqual({ state: "as_asked", rows: [{ status: "not_checked", title: "Facts", line: "Facts were not checked for this video." }] });

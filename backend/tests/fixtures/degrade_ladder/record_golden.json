@@ -16,7 +16,7 @@
   "scene": 2,
   "rung": 2,
   "line_en": "A chart scene could not be drawn as it was written, so a simpler chart shows its numbers.",
-  "line_es": "Una escena de tipo chart no se pudo dibujar como estaba escrita, así que un gráfico más sencillo muestra sus cifras."
+  "line_es": "Una escena de tipo gráfico no se pudo dibujar como estaba escrita, así que un gráfico más sencillo muestra sus cifras."
  },
  {
   "field": "elements.diagram",
@@ -28,7 +28,7 @@
   "scene": 3,
   "rung": 2,
   "line_en": "A diagram scene could not be drawn as it was written, so a simpler diagram shows its parts.",
-  "line_es": "Una escena de tipo diagram no se pudo dibujar como estaba escrita, así que un diagrama más sencillo muestra sus partes."
+  "line_es": "Una escena de tipo diagrama no se pudo dibujar como estaba escrita, así que un diagrama más sencillo muestra sus partes."
  },
  {
   "field": "elements.equation",
@@ -63,7 +63,7 @@
   "code": "scene_replaced",
   "scene": 6,
   "line_en": "A quote scene could not be drawn correctly and is shown as a text card.",
-  "line_es": "Una escena de tipo quote no se pudo dibujar bien y se muestra como tarjeta de texto."
+  "line_es": "Una escena de tipo cita no se pudo dibujar bien y se muestra como tarjeta de texto."
  },
  {
   "field": "length_s",

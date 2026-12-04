@@ -57,7 +57,7 @@ describe("What we did with your request", () => {
     expect(m).toMatch(/<button type="button" class="did-summary" aria-expanded="false" aria-controls="[^"]+"/);
     expect(m).toContain(">Made as you asked</span>");
     expect(m).toMatch(/<ul id="[^"]+" class="did-list" role="list" hidden="">/);
-    expect(count(m, /<li /g)).toBe(4);
+    expect(count(m, /<li /g)).toBe(3);   // one row for the background, worded as Create words it ("Plain light background")
   });
   it("adapted: open by itself, what changed first with its reason, the status said to a screen reader", () => {
     const m = html(<DeliveryNote view={parseDelivery(D.adapted.en)!} t={en} />);

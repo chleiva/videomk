@@ -338,7 +338,7 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "script_mode_soon": {"en": "Using your text word for word is not possible yet for text in the request.", "es": "Usar tu texto palabra por palabra aún no es posible para el texto de la petición."},
     "platform_in_form": {"en": "Choose the platform or shape in the form to change the shape of the video.", "es": "Elige la plataforma o el formato en el formulario para cambiar el formato del video."},
     "sound_effects_fixed": {"en": "Sound effects cannot be changed in words yet.", "es": "Los efectos de sonido aún no se pueden cambiar con palabras."},
-    "structure_noted": {"en": "The structure you asked for was passed to the writer.", "es": "La estructura que pediste se pasó al guionista."},
+    "structure_noted": {"en": "You asked for {structure}; the writer was told.", "es": "Pediste {structure}; se lo dijimos al guionista."},
     "background_not_shown": {"en": "This video has no text backgrounds to change.", "es": "Este video no tiene fondos de texto que cambiar."},
     # ---- R485: the Background choice (common/stage_background.py)
     "backdrop_too_small": {"en": "Your background picture was too small, so the background was chosen for you.", "es": "Tu imagen de fondo era demasiado pequeña, así que elegimos el fondo por ti."},
@@ -383,6 +383,25 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
 # slice 6: the elements a creator can ask for or refuse in words (engine/brief_problems.py), named in the line's language ({what}); a scene type that is not here is named as it is
 ELEMENT_NAMES: Dict[str, Dict[str, str]] = {"chart": {"en": "chart", "es": "gráfico"}, "map": {"en": "map", "es": "mapa"}, "equation": {"en": "equation", "es": "ecuación"},
                                             "diagram": {"en": "diagram", "es": "diagrama"}, "timeline": {"en": "timeline", "es": "línea de tiempo"}}
+# The engine's scene types as a person reads them inside a sentence ("Una escena de tipo gráfico ..."): Spanish needs its own word (the engine's names are English); a type
+# that is not here is named as it is, with spaces for underscores (English reads fine that way).
+SCENE_NAMES: Dict[str, Dict[str, str]] = {
+    "chart": {"es": "gráfico"}, "pie": {"es": "gráfico circular", "en": "pie chart"}, "area": {"es": "gráfico de áreas", "en": "area chart"}, "stacked": {"es": "gráfico apilado", "en": "stacked chart"},
+    "scatter": {"es": "gráfico de dispersión", "en": "scatter chart"}, "bar_race": {"es": "carrera de barras"}, "map": {"es": "mapa"}, "equation": {"es": "ecuación"},
+    "diagram": {"es": "diagrama"}, "flowchart": {"es": "diagrama de flujo"}, "steps": {"es": "pasos"}, "sequence": {"es": "secuencia"}, "funnel": {"es": "embudo"}, "timeline": {"es": "línea de tiempo"},
+    "quote": {"es": "cita"}, "stat": {"es": "cifra"}, "bullets": {"es": "lista"}, "comparison": {"es": "comparación"}, "table": {"es": "tabla"}, "code": {"es": "código"}, "title": {"es": "título"},
+    "image": {"es": "imagen"}, "gallery": {"es": "galería"}, "clip": {"es": "clip"}, "montage": {"es": "montaje"}, "annotated_image": {"es": "imagen con notas"}, "kinetic_text": {"es": "texto animado"},
+    "definition": {"es": "definición"}, "checklist": {"es": "lista de comprobación"}, "scene": {"es": "escena"},
+    "versus": {"es": "comparación"}, "ranking": {"es": "clasificación"}, "matrix": {"es": "matriz"}, "scale_compare": {"es": "comparación de tamaños", "en": "size comparison"}, "pictogram": {"es": "pictograma"},
+    "headline": {"es": "titular"}, "dialogue": {"es": "diálogo"}, "icons": {"es": "iconos"}, "photo_collage": {"es": "collage de fotos"}, "photo_frame": {"es": "foto enmarcada"},
+    "chapter_card": {"es": "tarjeta de capítulo"}, "presenter": {"es": "presentador"}, "slide": {"es": "diapositiva"}, "counter": {"es": "contador"}, "vector_scene": {"es": "dibujos animados", "en": "cartoon"},
+    "whiteboard": {"es": "pizarra"},
+}
+# What the creator asked for as a structure ("top 5", "step by step"), said back plainly (`structure_noted`: the writer is told, nothing counts it yet)
+STRUCTURE_NAMES: Dict[str, Dict[str, str]] = {
+    "list": {"en": "a list of {n}", "es": "una lista de {n}"}, "comparison": {"en": "a comparison", "es": "una comparación"}, "steps": {"en": "a step-by-step video", "es": "un video paso a paso"},
+    "story": {"en": "a story", "es": "una historia"}, "": {"en": "a structure", "es": "una estructura"},
+}
 APPLIED_TEXT = {"en": "{field}: {delivered}.", "es": "{field}: {delivered}."}
 FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "music": {"en": "Music", "es": "Música"}, "captions": {"en": "Captions", "es": "Subtítulos"}, "language": {"en": "Language", "es": "Idioma"}, "look": {"en": "Look", "es": "Estilo"},
@@ -401,8 +420,11 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     if reason in REASON_TEXT:
         asked = str(entry.get("asked") or "").replace("_", " ")
         kind = asked[3:] if asked.startswith("no ") else asked
-        return REASON_TEXT[reason][loc].format(asked=asked or ("escena" if loc == "es" else "scene"), delivered=str(entry.get("delivered") or "").replace("_", " "),
-                                               what=(ELEMENT_NAMES.get(kind) or {}).get(loc) or kind, count="".join(re.findall(r"\d+", asked)[:1]))
+        count = "".join(re.findall(r"\d+", asked)[:1])
+        scene = (SCENE_NAMES.get(str(entry.get("asked") or "")) or {}).get(loc) or asked or ("escena" if loc == "es" else "scene")
+        structure = STRUCTURE_NAMES["list" if count else (asked if asked in STRUCTURE_NAMES else "")][loc].format(n=count)
+        return REASON_TEXT[reason][loc].format(asked=scene if str(entry.get("field") or "").startswith("elements.") else asked, delivered=str(entry.get("delivered") or "").replace("_", " "),
+                                               what=(ELEMENT_NAMES.get(kind) or {}).get(loc) or kind, count=count, structure=structure)
     if entry.get("status") == "applied" and entry.get("delivered") is not None:
         name = (FIELD_NAMES.get(str(entry.get("field"))) or {}).get(loc) or str(entry.get("field"))
         return APPLIED_TEXT[loc].format(field=name, delivered=str(entry.get("delivered")).replace("_", " "))
@@ -422,7 +444,29 @@ def view(item: Optional[Dict[str, Any]], locale: Optional[str] = None) -> Dict[s
     for e in rec:
         text = line(e, locale)
         out.append({**e, **({"line": text} if text else {}), **_title(e, locale)})
-    return {"delivery": out, **_state(rec)}
+    return {"delivery": _one_background(out, locale), **_state(rec)}
+
+
+def _one_background(rows: List[Dict[str, Any]], locale: Optional[str]) -> List[Dict[str, Any]]:
+    """The record has one entry per field, so a "plain white background" was two rows on the video ("Plain background", "Light background") where Create said ONE thing
+    ("Plain light background"). When the words asked for both and both were simply applied, the view shows one row with Create's own wording (common/understood.py); the
+    stored record is not changed. Any other case (one of the two adapted, a form choice) keeps its own rows, because then they do not say the same thing."""
+    try:
+        from common import understood
+        m = next((e for e in rows if e.get("field") == "background_motion"), None)
+        c = next((e for e in rows if e.get("field") == "background_colour"), None)
+        if not m or not c or any(e.get("status") != "applied" or e.get("source") != "words" for e in (m, c)):
+            return rows
+        fields = {"background_motion": {"value": str(m.get("asked") or ""), "stance": "want", "source": "words", "confidence": "high", "status": "applied", "evidence": m.get("evidence") or "-"},
+                  "background_colour": {"value": str(c.get("asked") or ""), "stance": "want", "source": "words", "confidence": "high", "status": "applied", "evidence": c.get("evidence") or "-"}}
+        got = understood._background(fields, understood._loc(locale))   # noqa: SLF001 - the one wording of the background
+        if not got or "." not in got[0][len("background."):]:
+            return rows
+        one = {k: v for k, v in m.items() if k != "line"}
+        one.update(field="background", asked=f"{m.get('asked')}, {c.get('asked')}", delivered=f"{m.get('delivered')}, {c.get('delivered')}", title=got[1])
+        return [one if e is m else e for e in rows if e is not c]
+    except Exception:   # noqa: BLE001 - the record is information
+        return rows
 
 
 def _title(entry: Dict[str, Any], locale: Optional[str]) -> Dict[str, str]:

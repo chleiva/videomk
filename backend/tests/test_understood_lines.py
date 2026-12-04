@@ -294,8 +294,40 @@ def test_made_as_asked_when_everything_was_applied():
     rec = delivery.build(event={}, plan=plan, warnings=[], info={"grounding": {"checked": 1, "unchecked": 0}}, brief_entries=cb.delivery_entries(brief, plan))
     out = _view(rec)
     assert out["delivery_state"] == "as_asked" and {e["status"] for e in out["delivery"]} == {"applied"}
-    assert [e["title"] for e in out["delivery"]] == ["No music", "No captions", "Plain background", "Light background"]
-    assert [e["title"] for e in _view(rec, "es")["delivery"]] == ["Sin música", "Sin subtítulos", "Fondo liso", "Fondo claro"]
+    # the video says the background exactly as Create said it: ONE row, "Plain light background" (the stored record keeps its two entries)
+    assert [e["title"] for e in out["delivery"]] == ["No music", "No captions", "Plain light background"]
+    assert [e["title"] for e in _view(rec, "es")["delivery"]] == ["Sin música", "Sin subtítulos", "Fondo liso claro"]
+    assert out["delivery"][2]["field"] == "background" and "line" not in out["delivery"][2] and [e["field"] for e in rec][2:4] == ["background_motion", "background_colour"]
+    assert un.lines("How tides work. No music, no captions, plain white background", {}, "en", flags=FLAGS)[2]["line"] == out["delivery"][2]["title"]
+
+
+def test_two_background_rows_stay_when_they_do_not_say_the_same_thing():
+    plan = {"music": "x", "captions": True, "theme": "midnight", "media_items": [{"id": "a"}], "beats": [{"scene": {"type": "title"}}]}   # own media: the colour could not be shown
+    brief = cb.resolve("My trip. Plain white background", {}, flags=FLAGS)
+    rec = delivery.build(event={}, plan=plan, warnings=[], info={"grounding": {"checked": 1, "unchecked": 0}}, brief_entries=cb.delivery_entries(brief, plan))
+    assert [e["field"] for e in _view(rec)["delivery"] if e["field"].startswith("background")] == ["background_motion", "background_colour"]
+    only = delivery.build(event={}, plan={"theme": "paper", "beats": plan["beats"]}, warnings=[], info={"grounding": {"checked": 1, "unchecked": 0}},
+                          brief_entries=cb.delivery_entries(cb.resolve("Tides, plain background", {}, flags=FLAGS), {"theme": "paper"}))
+    assert [e["title"] for e in _view(only)["delivery"]] == ["Plain background"]
+
+
+def test_the_structure_line_says_what_was_asked_in_plain_words():
+    e = {"field": "structure", "status": "not_checked", "asked": "list of 5", "source": "words", "evidence": "top 5", "reason": "structure_noted"}
+    assert delivery.line(e, "en") == "You asked for a list of 5; the writer was told."
+    assert delivery.line(e, "es") == "Pediste una lista de 5; se lo dijimos al guionista."
+    assert delivery.line({**e, "asked": "comparison"}, "en") == "You asked for a comparison; the writer was told."
+    assert delivery.line({**e, "asked": "steps"}, "es") == "Pediste un video paso a paso; se lo dijimos al guionista."
+    assert delivery.line({**e, "asked": "something else"}, "en") == "You asked for a structure; the writer was told."
+
+
+def test_a_scene_type_inside_a_spanish_sentence_is_a_spanish_word():
+    from engine import scenes
+    for t in scenes.SCENE_TYPES:   # every scene type the engine has: never the engine's English name inside a Spanish sentence
+        es = delivery.line({"field": f"elements.{t}", "status": "adapted", "asked": t, "reason": "scene_invalid"}, "es")
+        assert t in delivery.SCENE_NAMES and delivery.SCENE_NAMES[t]["es"] in es and "_" not in es, t
+    assert delivery.line({"field": "elements.chart", "status": "adapted", "asked": "chart", "reason": "scene_invalid"}, "es") == "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto."
+    assert delivery.line({"field": "elements.bar_race", "status": "adapted", "asked": "bar_race", "reason": "chart_simpler"}, "en").startswith("A bar race scene")
+    assert delivery.line({"field": "elements.nueva", "status": "adapted", "asked": "nueva", "reason": "scene_invalid"}, "es").startswith("Una escena de tipo nueva")   # an unknown type is named as it is
 
 
 def test_adapted_when_something_was_adapted_or_not_available_and_every_such_entry_has_a_title_and_a_reason_line():

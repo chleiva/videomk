@@ -28,7 +28,7 @@
       "asked": "list of 5",
       "evidence": "top 5",
       "field": "structure",
-      "line": "The structure you asked for was passed to the writer.",
+      "line": "You asked for a list of 5; the writer was told.",
       "reason": "structure_noted",
       "source": "words",
       "status": "not_checked",
@@ -75,7 +75,7 @@
       "asked": "list of 5",
       "evidence": "top 5",
       "field": "structure",
-      "line": "La estructura que pediste se pasó al guionista.",
+      "line": "Pediste una lista de 5; se lo dijimos al guionista.",
       "reason": "structure_noted",
       "source": "words",
       "status": "not_checked",
@@ -86,7 +86,7 @@
       "code": "scene_replaced",
       "delivered": "text card",
       "field": "elements.chart",
-      "line": "Una escena de tipo chart no se pudo dibujar bien y se muestra como tarjeta de texto.",
+      "line": "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto.",
       "reason": "scene_invalid",
       "scene": 2,
       "status": "adapted",
@@ -120,24 +120,13 @@
       "title": "No captions"
      },
      {
-      "asked": "still",
-      "delivered": "still",
+      "asked": "still, light",
+      "delivered": "still, light",
       "evidence": "plain white background",
-      "field": "background_motion",
-      "line": "Background: still.",
+      "field": "background",
       "source": "words",
       "status": "applied",
-      "title": "Plain background"
-     },
-     {
-      "asked": "light",
-      "delivered": "light",
-      "evidence": "plain white background",
-      "field": "background_colour",
-      "line": "Background colour: light.",
-      "source": "words",
-      "status": "applied",
-      "title": "Light background"
+      "title": "Plain light background"
      }
     ],
     "delivery_state": "as_asked"
@@ -165,24 +154,13 @@
       "title": "Sin subtítulos"
      },
      {
-      "asked": "still",
-      "delivered": "still",
+      "asked": "still, light",
+      "delivered": "still, light",
       "evidence": "plain white background",
-      "field": "background_motion",
-      "line": "Fondo: still.",
+      "field": "background",
       "source": "words",
       "status": "applied",
-      "title": "Fondo liso"
-     },
-     {
-      "asked": "light",
-      "delivered": "light",
-      "evidence": "plain white background",
-      "field": "background_colour",
-      "line": "Color de fondo: light.",
-      "source": "words",
-      "status": "applied",
-      "title": "Fondo claro"
+      "title": "Fondo liso claro"
      }
     ],
     "delivery_state": "as_asked"

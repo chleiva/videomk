@@ -183,10 +183,11 @@ translate or rebuild them in the app.
    ones on QA; they are free text from a model, so they need a look first.
 2. **The offer for Cartoon.** "Cartoon is chosen from Style" is a plain line (R323: cartoon only when chosen). An "Open Style" button on it would be one tap closer;
    it needs the owner's word because it nudges towards an experimental look.
-3. **Two background rows on the video** ("Plain background", "Light background") where Create says "Plain light background": the record has one entry per field.
+3. ~~Two background rows on the video~~ **Closed 4 Dec 2026 (with slice 7):** the video shows ONE row worded as Create words it ("Plain light background") when the words
+   asked for both and both were applied (`delivery.view`, field `background`); the stored record keeps one entry per field, and two rows stay when they differ (one adapted).
 4. **Spanish word for the request**: the web says "solicitud" (Create) and "La idea" (watch page); the server's older sentences say "petición". Not changed here.
 5. **Recording-led videos and decks** get no lines (they have no brief yet; their own note says what was read).
-6. **A scene type inside a Spanish sentence is still the engine's English word** ("Una escena de tipo chart no se pudo dibujar bien…"). The sentences and their golden
-   file belong to slices 1 and 6 (`delivery.REASON_TEXT`, `tests/test_degrade_ladder_r470.py`); a small table (chart: gráfico, map: mapa …) in `delivery.line` fixes it,
-   to do with slice 6's owner so the golden file changes once.
+6. ~~A scene type inside a Spanish sentence was the engine's English word~~ **Closed 4 Dec 2026 (with slice 7):** `delivery.SCENE_NAMES` names every scene type in
+   Spanish ("Una escena de tipo gráfico…"; a test walks the engine's whole list); slice 6's golden file was regenerated for it. The structure line is plain too:
+   "You asked for a list of 5; the writer was told." in place of "The structure you asked for was passed to the writer."
 7. Web unit test `src/lib/leaveGuard.test.ts` reports an unhandled error on main with Node 22 (its four tests pass; the full `npx vitest run` exits 1 because of it since 3 Dec; not touched here; main-health).

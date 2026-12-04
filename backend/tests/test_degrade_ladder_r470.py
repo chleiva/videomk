@@ -285,7 +285,7 @@ def test_a_chart_the_two_rounds_cannot_mend_is_the_key_number_not_a_silent_card_
     entry = next(e for e in record if e["field"] == "elements.chart")
     assert entry == {"field": "elements.chart", "status": "adapted", "asked": "chart", "delivered": "key number", "reason": "chart_as_stat", "code": "chart_as_stat", "scene": 8, "rung": 3}
     assert delivery.line(entry, "en") == "A chart scene could not be drawn from its data, so its key number is shown on a card."
-    assert delivery.line(entry, "es") == "Una escena de tipo chart no se pudo dibujar con sus datos, así que su cifra principal se muestra en una tarjeta."
+    assert delivery.line(entry, "es") == "Una escena de tipo gráfico no se pudo dibujar con sus datos, así que su cifra principal se muestra en una tarjeta."
     assert not degrade.refunds_due(record, {"edit_supplement": 10, "edit_cutout": 10, "edit_dub": 10})   # a swap has no price of its own
 
 
