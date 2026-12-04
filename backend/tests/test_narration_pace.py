@@ -21,6 +21,7 @@ FLAGS = {"cartoon": True, "whiteboard": True, "bg_animated": True, "bg_loops": T
 CORPUS = json.load(open(os.path.join(HERE, "fixtures", "creative_brief", "voice_music_corpus.json"), encoding="utf-8"))["rows"]
 SPEECH = os.path.join(HERE, "fixtures", "speech")
 KNOWN_MISSES: dict = {}   # what the keyword rules get wrong on the corpus (strict: a listed row that passes fails the test)
+MODEL_MISSES: dict = {}   # what the RECORDED model answers get wrong (20 real calls of 4 Dec 2026, USD 0.0034: 20 of 20 right; strict)
 
 
 @pytest.fixture(autouse=True)
@@ -105,11 +106,10 @@ def test_the_model_reading_maps_onto_the_same_fields():
 def test_recorded_model_answers_replay_through_the_same_code():
     """The model path: real small-model answers captured ONCE (scripts/brief_reading_eval.py --corpus voice_music_corpus.json) and replayed here for free."""
     path = os.path.join(HERE, "fixtures", "creative_brief", "voice_music_recorded.json")
-    if not os.path.exists(path):
-        pytest.skip("no recorded answers")
     rec = json.load(open(path, encoding="utf-8"))
+    assert sum(1 for a in rec["answers"].values() if a) == 20 and {r[:4] for r in rec["answers"]} >= {"v-en", "v-es", "p-en", "p-es", "m-en", "m-es", "n-en", "n-es", "t-en", "t-es"}
     by_id = {r["id"]: r for r in CORPUS}
-    misses = rec.get("model_misses") or {}
+    misses = MODEL_MISSES
     wrong = {}
     for rid, ans in rec["answers"].items():
         if ans is None or rid not in by_id:
