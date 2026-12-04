@@ -16,7 +16,7 @@ Plus this build's fixes (below).
 ## Compile result and fixes
 
 The lead's screens had never been compiled. `xcodegen` + `xcodebuild build` (Debug, simulator) **succeeded on the first try with no errors**; the only warnings are two older ones
-(`FixWordSheet.swift:156`, `VideoDetailView.swift:325`). No compile fix was needed. Fixes made while testing and looking (commits `9ccd212b`, `dcda598d`):
+(`FixWordSheet.swift:156`, `VideoDetailView.swift:325`). No compile fix was needed. Fixes made while testing and looking (commits `f3a8a8b9`, `02fa6a01`):
 
 | File | Change | Why |
 |---|---|---|
@@ -81,5 +81,5 @@ USD 0: no model, review, speech or render call (capabilities, balance and video 
 
 ## Release
 
-The verified build corresponds to the main commit that carries this document (the last iOS change is `dcda598d`, iOS code identical to that commit). TestFlight build number:
+The verified build corresponds to the main commit that carries this document (the last iOS change is `02fa6a01`; `8a90fead` and later carry the identical iOS code). TestFlight build number:
 assigned by App Store Connect at upload (66 was the last). Upload from an up-to-date full checkout of main with `mobile/ios/scripts/testflight.sh` (QA backend, Beta configuration).
