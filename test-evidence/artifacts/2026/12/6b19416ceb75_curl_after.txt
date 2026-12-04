@@ -1,0 +1,25 @@
+2026-12-04T16:39:02Z checked
+EN / == build
+ES /es/ == build
+Rosa's Bakery: bread made by hand
+La panadería de Rosa: pan hecho a mano
+/samples/bakery.mp4
+HTTP/2 200 
+content-type: video/mp4
+content-length: 3055586
+x-content-type-options: nosniff
+/samples/bakery.webp
+HTTP/2 200 
+content-type: image/webp
+content-length: 31792
+x-content-type-options: nosniff
+bakery.mp4 bytes == commit (3055586)
+bakery.webp bytes == commit
+200 /sitemap.xml
+200 /robots.txt
+200 /samples/volcano-1080.mp4
+200 /samples/bolsa.mp4
+200 /terms/
+200 /es/terms/
+sitemap-unchanged
+prompt caption: present on / and /es/ (apostrophe HTML-escaped)
