@@ -113,7 +113,7 @@ internal fun v2SummaryText(composer: ComposerViewModel): String {
     val styleLabel = o.v2.sketchStyle?.let { id -> caps.v2.sketchStyle?.options?.firstOrNull { it.id == id }?.label ?: styleFallback(id) }
     val look = V2Rules.lookPart(tile, tileLabel(tile), styleLabel.takeIf { V2Rules.showsStyle(o.lookChoice, o.v2, caps.v2, own) })
     val ready = composer.v2Ready()
-    val n = V2Rules.changedCount(o, ready)
+    val n = V2Rules.changedCount(o, ready) + soundChanged(composer) + (if (!o.brandOn && caps.brand?.exists == true) 1 else 0)   // 4 Dec 2026: Voice, Mood and Pace count once each; "Use my brand" off counts
     val changed = if (n > 0) pluralStringResource(R.plurals.v2_chip_changed, n, n) else null
     return V2Rules.summary(platformPillValue(o, caps), length, look, changed)
 }
@@ -181,6 +181,7 @@ fun VideoSettingsSheet(composer: ComposerViewModel, onOpenCast: () -> Unit, onDi
     val tile = composer.tile
     val summary = v2SummaryText(composer)
     val showRecording = video
+    val player = rememberSamplePlayer()   // ONE sample player for the sheet (stops when the sheet closes or the app is left)
     // "Change this" of a template opens the sheet at the section of that setting (once the sections are laid out)
     val jump = composer.templateJump
     LaunchedEffect(jump) {
@@ -215,7 +216,7 @@ fun VideoSettingsSheet(composer: ComposerViewModel, onOpenCast: () -> Unit, onDi
                 // ---- Size and length
                 Column(Modifier.onGloballyPositioned { offsets["size"] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) { SizeSection(composer) }
                 // ---- Sound
-                Column(Modifier.onGloballyPositioned { offsets["sound"] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) { SoundSection(composer, video) }
+                Column(Modifier.onGloballyPositioned { offsets["sound"] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) { SoundSection(composer, video, player) }
                 // ---- Extras
                 Column(Modifier.onGloballyPositioned { offsets["extras"] = it.positionInParent().y.toInt() }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
                     ExtrasSection(composer)
@@ -548,7 +549,7 @@ private fun SizeSection(composer: ComposerViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SoundSection(composer: ComposerViewModel, video: Boolean) {
+private fun SoundSection(composer: ComposerViewModel, video: Boolean, player: SamplePlayer) {
     val caps = composer.caps
     val o = composer.options
     var languageMenu by remember { mutableStateOf(false) }
@@ -572,9 +573,11 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean) {
                 }
             }
         }
-        // Voice: chosen for you (read only; nothing to send until voices can be picked)
-        caps.v2.voice?.let { v -> VmkRow(v.title ?: stringResource(R.string.v2_voice_title), Modifier.testTag("v2Voice"), icon = Sym.GraphicEq, value = stringResource(R.string.v2_voice_chosen), subtitle = v.note) }
+        // Voice: chosen for you (read only) where the server offers no voice picker; with the picker (R476) it is its own group below
+        if (caps.sound == null) caps.v2.voice?.let { v -> VmkRow(v.title ?: stringResource(R.string.v2_voice_title), Modifier.testTag("v2Voice"), icon = Sym.GraphicEq, value = stringResource(R.string.v2_voice_chosen), subtitle = v.note) }
     }
+    // R476 / slice 8: Voice (with No narration) that opens in place, and Pace
+    if (caps.sound != null) VoiceAndPace(composer, player)
     // R378 / R388: "Polish my voice" (Experimental, free, default off) with the sub-switch "Trim pauses and fillers" (off per video): only with the person's own recording and its sound kept
     if (composer.polishShown) VmkGroup(onSheet = true) {
         ExperimentalSwitchRow(stringResource(R.string.v2_polish_title), stringResource(R.string.v2_polish_hint), o.v2.polish, { composer.setPolish(it) }, "v2Polish", experimental = ExperimentalRules.label(caps.experimentalLooks), icon = Sym.GraphicEq)
@@ -593,6 +596,8 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean) {
             m.options.firstOrNull { it.id == if (o.v2.musicOff) "off" else "auto" }?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2MusicNote")) }
         }
     }
+    // R477: Mood and Track, only while Music is Auto
+    MoodAndTrack(composer, player)
     // R435: Upload quality: Optimised (a smaller copy of a video attached to one Create, faster to send; the default) or Original. A choice of this phone, never sent with the request; My media always keeps the original. Hidden where the server does not offer it.
     if (caps.uploadOptimise.available) {
         Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
@@ -634,6 +639,8 @@ private fun ExtrasSection(composer: ComposerViewModel) {
     VmkGroup(onSheet = true) {
         VmkRow(stringResource(R.string.create_subtitles), Modifier.testTag("subtitlesRow"), icon = Sym.ClosedCaption, checked = o.captions, onCheckedChange = { composer.updateOptions(o.copy(captions = it)) })
         VmkRow(stringResource(R.string.create_cold_open), Modifier.testTag("coldOpenRow"), icon = Sym.Bolt, subtitle = stringResource(R.string.create_cold_open_hint), checked = o.coldOpen, onCheckedChange = { composer.updateOptions(o.copy(coldOpen = it)) })
+        // R474: "Use my brand", only for an account that saved a brand (`brand: false` is sent only when off)
+        if (caps.brand?.exists == true) VmkRow(stringResource(R.string.nf_brand_title), Modifier.testTag("brandRow"), icon = Sym.Palette, subtitle = stringResource(R.string.nf_brand_hint), checked = o.brandOn, onCheckedChange = { composer.updateOptions(o.copy(brandOn = it)) })
         if (ownMedia) VmkRow(stringResource(R.string.opt_own_media), Modifier.testTag("ownMediaRow"), icon = Sym.PhotoLibrary, subtitle = stringResource(if (composer.ownMediaOnly) R.string.opt_own_media_on else R.string.opt_own_media_off), checked = composer.ownMediaOnly, onCheckedChange = { composer.chooseOwnMediaOnly(it) })
     }
     // Quality: the server's list; a higher one says "uses more credits" and never a number (R340)

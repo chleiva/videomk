@@ -129,6 +129,7 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
             VmkGroup(onSheet = true) {
                 VmkRow(stringResource(R.string.create_subtitles), Modifier.testTag("subtitlesRow"), icon = Sym.ClosedCaption, checked = o.captions, onCheckedChange = { composer.updateOptions(o.copy(captions = it)) })
                 VmkRow(stringResource(R.string.create_cold_open), Modifier.testTag("coldOpenRow"), icon = Sym.Bolt, subtitle = stringResource(R.string.create_cold_open_hint), checked = o.coldOpen, onCheckedChange = { composer.updateOptions(o.copy(coldOpen = it)) })
+                if (composer.caps.brand?.exists == true) VmkRow(stringResource(R.string.nf_brand_title), Modifier.testTag("brandRow"), icon = Sym.Palette, subtitle = stringResource(R.string.nf_brand_hint), checked = o.brandOn, onCheckedChange = { composer.updateOptions(o.copy(brandOn = it)) })   // R474
                 Box {
                     VmkRow(stringResource(R.string.create_language), Modifier.testTag("languageRow"), icon = Sym.Language, value = CreatePlatforms.languageLabel(o, caps), trailing = Sym.ExpandMore, onClick = { languageMenu = true }, onClickLabel = stringResource(R.string.create_language_desc))
                     VmkMenu(languageMenu, { languageMenu = false }) {
