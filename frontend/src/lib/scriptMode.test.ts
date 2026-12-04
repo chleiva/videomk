@@ -2,7 +2,7 @@
 // (understood.fixture.json, written by backend/scripts/understood_fixture.py from common/script_mode.decide and common/understood.with_script).
 import { describe, expect, it } from "vitest";
 import fx from "./understood.fixture.json";
-import { parseDelivery, parseUnderstood, waitsForAnswer } from "./understood";
+import { cardAnswers, parseDelivery, parseUnderstood, waitsForAnswer } from "./understood";
 
 const U = fx.understood as Record<string, Record<string, { understood: unknown; script_mode: Record<string, unknown> }>>;
 
@@ -19,7 +19,11 @@ describe("script mode before Create", () => {
     expect(waitsForAnswer(parseUnderstood(U.script_words.en.understood))).toBe(false);
   });
   it("a text longer than the longest video is said before Create, plainly (never cut)", () => {
-    expect(parseUnderstood(U.script_too_long.en.understood)).toEqual([{ code: "script.too_long", kind: "not_available", line: "Your text is about 17 min; the longest video is 12 min", source: "words" }]);
+    const long = parseUnderstood(U.script_too_long.en.understood);
+    expect(long).toEqual([{ code: "script.too_long", kind: "not_available", line: "Your text is about 17 min; the longest video is 12 min", source: "words", answers: [{ id: "about", label: "Make a video about it" }] }]);
+    expect(waitsForAnswer(long)).toBe(true);   // the text as written cannot be made: the card waits for the one way on
+    expect(cardAnswers(long)).toEqual([{ id: "about", label: "Make a video about it" }]);
+    expect(cardAnswers(parseUnderstood(U.script_ask.es.understood)).map((a) => a.label)).toEqual(["Hacer un video sobre él", "Tal como está"]);   // the filled one last
   });
   it("a question without its two known answers, or a second question, is not shown", () => {
     const q = (answers: unknown) => ({ code: "script.ask", kind: "ask", line: "Use your text as written?", answers });

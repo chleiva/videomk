@@ -29,17 +29,18 @@ export function parseUnderstood(raw: unknown): UnderstoodLine[] {
     const code = short(x.code, 60), line = short(x.line, 90), kind = x.kind as UnderstoodKind;
     if (!code || !line || !KINDS.includes(kind) || out.some((o) => o.code === code)) continue;
     const base: UnderstoodLine = { code, kind, line, source: x.source === "form" ? "form" : x.source === "inferred" ? "inferred" : "words" };
-    if (kind === "ask") {   // slice 7: ONE question with exactly its two answers ("As written", "Make a video about it"), each a known form change; anything else is no question
-      const raw = Array.isArray(x.answers) ? x.answers : [];
-      const answers: AskAnswer[] = [];
-      for (const a of raw) {
-        const y = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
-        const id = (y.id ?? (y.apply as Record<string, unknown> | undefined)?.script_mode) as AskAnswer["id"];
-        const label = short(y.label, 32);
-        if (ANSWERS.includes(id) && label && !answers.some((o) => o.id === id)) answers.push({ id, label });
-      }
-      if (answers.length !== 2 || out.some((o) => o.kind === "ask")) continue;
+    const answers: AskAnswer[] = [];
+    for (const a of Array.isArray(x.answers) ? x.answers : []) {   // slice 7: the answers of the script-mode question, each a known form change
+      const y = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+      const id = (y.id ?? (y.apply as Record<string, unknown> | undefined)?.script_mode) as AskAnswer["id"];
+      const label = short(y.label, 32);
+      if (ANSWERS.includes(id) && label && !answers.some((o) => o.id === id)) answers.push({ id, label });
+    }
+    if (kind === "ask") {   // ONE question with exactly its two answers ("As written", "Make a video about it"); anything else is no question
+      if (answers.length !== 2 || out.some((o) => o.kind === "ask" || o.answers)) continue;
       out.push({ ...base, answers });
+    } else if (code === "script.too_long") {   // a text longer than the longest video: the one way on is "Make a video about it" (Create refuses the text as written)
+      out.push(answers.length === 1 && answers[0].id === "about" && !out.some((o) => o.answers) ? { ...base, answers } : base);
     } else if (kind === "offer") {
       const a = x.apply && typeof x.apply === "object" ? (x.apply as Record<string, unknown>) : {};
       const apply: OfferChange = { ...(short(a.platform, 24) ? { platform: short(a.platform, 24) } : {}), ...(short(a.aspect, 8) ? { aspect: short(a.aspect, 8) } : {}) };
@@ -77,7 +78,9 @@ export function usableLines(lines: UnderstoodLine[] | undefined, f: Form, c: Cap
 }
 
 /** Slice 7: the card waits for the answer while the question is shown: the countdown never ends a question by itself (no silent rewrite of the creator's text). */
-export const waitsForAnswer = (lines: UnderstoodLine[] | undefined): boolean => (lines ?? []).some((l) => l.kind === "ask");
+export const waitsForAnswer = (lines: UnderstoodLine[] | undefined): boolean => (lines ?? []).some((l) => !!l.answers?.length);
+/** The answers the waiting card shows (its own buttons), in the card's order: the filled one last. */
+export const cardAnswers = (lines: UnderstoodLine[] | undefined): AskAnswer[] => [...((lines ?? []).find((l) => l.answers?.length)?.answers ?? [])].reverse();
 
 /** The countdown of the credit confirmation gets one more second per line shown (five seconds is enough for one number, not for a number and four lines). At most 9 s. */
 export function confirmSecondsWith(lines: number): number {

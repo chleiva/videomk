@@ -14,11 +14,15 @@ export function prefersReducedMotion(): boolean {
   try { return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
 }
 
-export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reducedMotion, waiting = false, t, onStart, onCancel, children }: {
+export interface CardAnswer { id: string; label: string }
+
+export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reducedMotion, waiting = false, answers, onAnswer, t, onStart, onCancel, children }: {
   credits: number; extra?: ExtraScenes | null; seconds?: number; reducedMotion?: boolean; t: T; onStart: (why: StartWhy) => void; onCancel: () => void;
   /** AI flow slice 7 (docs/SCRIPT_MODE.md): a question is waiting for its answer ("Use your text as written?"): the countdown does not run and Start now waits too, so the
    *  creator's text is never rewritten because time ran out. Answered: the countdown starts from the full time. */
   waiting?: boolean;
+  /** Slice 7: the answers of the waiting question, drawn as the card's own buttons in place of Pause and Start now (the last one is the filled one, as in an alert). */
+  answers?: CardAnswer[]; onAnswer?: (id: string) => void;
   /** AI flow slice 5: the quiet "We understood" lines (UnderstoodLines), between the bar and the buttons. Inside the card, so reaching its Use button pauses the countdown like any other. */
   children?: ReactNode;
 }) {
@@ -69,8 +73,11 @@ export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reduc
       </div>
       {!reduced && !waiting && <div className="cc-bar" aria-hidden="true" data-testid="cc-bar"><span style={{ transform: `scaleX(${drained(s).toFixed(3)})` }} /></div>}
       {children}
-      <div className="cc-actions">
-        <button type="button" className="btn btn-line btn-sm" onClick={() => dispatch({ type: "cancel" })}>{t("create.confirm_cancel")}</button>
+      <div className={`cc-actions${waiting && answers?.length ? " is-asking" : ""}`} {...(waiting && answers?.length ? { role: "group", "aria-labelledby": "cc-question" } : {})}>
+        <button type="button" className="btn btn-line btn-sm cc-cancel" onClick={() => dispatch({ type: "cancel" })}>{t("create.confirm_cancel")}</button>
+        {waiting && (answers ?? []).map((a, i, all) => (
+          <button key={a.id} type="button" className={`btn btn-sm cc-answer ${i === all.length - 1 ? "btn-primary" : "btn-line"}`} data-testid={`understood-answer-${a.id}`} onClick={() => onAnswer?.(a.id)}>{a.label}</button>
+        ))}
         {!waiting && <button type="button" className="btn btn-sm cc-pause" aria-pressed={held} onClick={() => { const next = !held; setHeld(next); dispatch({ type: next ? "pause" : "resume" }); }}>{held ? t("create.confirm_resume") : t("create.confirm_pause")}</button>}
         {!waiting && <button type="button" className="btn btn-primary btn-sm" onClick={() => dispatch({ type: "now" })}>{t("create.confirm_start_now")}</button>}
       </div>

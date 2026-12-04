@@ -55,7 +55,7 @@ import { QuoteClient, browserQuoteDeps, quoteBody, tokenFor } from "../../lib/qu
 import { CreditConfirm, CreditShort } from "./CreditConfirm";   // R340: the credits come from the first review, then a short confirmation
 import { confirmSeconds } from "../../lib/creditConfirm";
 import { UnderstoodLines, spokenUnderstood } from "./UnderstoodLines";   // AI flow slice 5: the quiet "We understood" lines, with the credit confirmation
-import { applyOffer, confirmSecondsWith, usableLines, waitsForAnswer } from "../../lib/understood";
+import { applyOffer, cardAnswers, confirmSecondsWith, usableLines, waitsForAnswer } from "../../lib/understood";
 import type { AskAnswer, ScriptAnswer, UnderstoodLine } from "../../lib/understood";
 import type { ReviewCredits } from "../../lib/creditConfirm";
 import { autoLengthLabel, autoMinutes, autoNoteKey, autoOffered, autoPill, autoSelected } from "../../lib/autoLength";
@@ -984,7 +984,7 @@ export default function Composer() {
    *  the new number and the line "Your text, as written (1 min 40 s)". Make a video about it: nothing changes in the price; the question goes and the countdown starts. */
   function answerScript(id: AskAnswer["id"]) {
     setScriptAnswer(id);
-    if (id === "about") { setUnderstood((x) => x.filter((l) => l.kind !== "ask")); return; }
+    if (id === "about") { setUnderstood((x) => x.filter((l) => !l.answers?.length)); return; }
     checkRun.current++; setUnderstood([]); setStage({ k: "form" }); setOfferRun((n) => n + 1);
   }   // after the form holds the new shape, before the page is drawn: the bar never flashes back
 
@@ -1141,8 +1141,9 @@ export default function Composer() {
 
         {stage.k === "confirm" ? (
           <CreditConfirm credits={stage.credits.credits} extra={stage.credits.extra} seconds={confirmSeconds({ seconds: confirmSecondsWith(understood.length) })} t={t} waiting={waitsForAnswer(understood)}
+            answers={cardAnswers(understood)} onAnswer={(id) => answerScript(id as AskAnswer["id"])}
             onStart={() => void generate(stage.brief, 0, stage.credits.token)} onCancel={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }}>
-            <UnderstoodLines lines={understood} t={t} onUse={takeOffer} onAnswer={answerScript} />
+            <UnderstoodLines lines={understood} t={t} onUse={takeOffer} />
           </CreditConfirm>
         ) : stage.k === "short" ? (
           <CreditShort needed={stage.needed} balance={stage.balance} t={t} onEdit={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }} />

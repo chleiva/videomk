@@ -333,7 +333,8 @@ def script_line(view: Optional[Dict[str, Any]], locale: Any = None, evidence: An
         if view.get("too_long"):
             mx = view.get("max_minutes") or 12
             whole = max(1, -(-int(round(float(view.get("seconds") or 0))) // 60))   # rounded UP: "about 13 min" for 12 min 10 s, never "about 12 min; the longest is 12 min"
-            return _item("script.too_long", "script_mode", "not_available", src, _t("script.too_long", loc, length=f"{whole} min", max=f"{float(mx):g}"), evidence)
+            return _item("script.too_long", "script_mode", "not_available", src, _t("script.too_long", loc, length=f"{whole} min", max=f"{float(mx):g}"), evidence,
+                         answers=[{"id": "about", "label": _t("script.answer.about", loc), "apply": {"script_mode": "about"}}])   # the one way on (Create refuses the text as written: never cut)
         return _item("script.as_written", "script_mode", "applied", src, _t("script.as_written", loc, length=_length(view.get("seconds"), loc)), evidence if src == "words" else None)
     if mode == "ask":
         return _item("script.ask", "script_mode", "ask", "inferred", _t("script.ask", loc), None,

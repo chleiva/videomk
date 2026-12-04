@@ -305,7 +305,7 @@ def test_the_review_lines_in_english_and_spanish(loc, applied, ask, a1, a2, long
     q = un.script_line({"mode": "ask", "source": "inferred"}, loc)
     assert (q["kind"], q["line"]) == ("ask", ask) and [(a["label"], a["apply"]) for a in q["answers"]] == [(a1, {"script_mode": "as_written"}), (a2, {"script_mode": "about"})]
     t = un.script_line({"mode": "creator_text", "source": "form", "seconds": 790, "too_long": True, "max_minutes": 12}, loc)
-    assert (t["kind"], t["line"]) == ("not_available", long_)
+    assert (t["kind"], t["line"]) == ("not_available", long_) and [a["apply"] for a in t["answers"]] == [{"script_mode": "about"}]   # the one way on; never cut
     assert un.script_line({"mode": "ours"}, loc) is None and un.script_line(None, loc) is None
     assert un._length(100, loc) == "1 min 40 s" and un._length(600, loc) == "10 min"   # noqa: SLF001
 

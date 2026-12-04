@@ -622,3 +622,22 @@ Where it differs from sections 4.2 and 4.8, and why:
 - **Unmapped wishes** are not shown before Create (open point 1 of the design note); they are in the delivery record.
 - **Not-available wishes are lines**, and outrank applied ones under the cap: the creator should know before paying what will not be as written.
 
+### A11. Slice 7 as built (4 Dec 2026): script mode
+
+Built on main, back end, engine and web app, behind the knob `script_mode_on` (OFF on QA and production; nothing deployed, no knob flipped, no model call, USD 0). Full
+description, API, tests, the phone apps' change notes and open points: `docs/SCRIPT_MODE.md`. Tracker R471.
+
+- **One decision** (`common/script_mode.decide`) for the review, the quote and Create: form answer > document marked Script > words (EN, ES, FR, DE, IT, PT, NL; negations
+  and "but rewrite it" excluded) > a text that only looks like a script (deterministic heuristic, corpus of 32 rows; only ever a QUESTION) > ours.
+- **Beats by code** at sentence ends (a long sentence at a clause mark), the same words in order; the writer gets them as fixed beats and chooses the pictures; code puts the
+  creator's words back after every answer and checks the finished plan (`plan.script_mode.verified`); the length, lengthening, audio-cut and stretch steps do not apply; the
+  fact check flags and lists, never rewrites; safety unchanged.
+- **Length follows the text, price follows the length** (the per-minute rule, no price of its own; guard line `SCRIPT MODE` in the margin report: P90 per started minute at most
+  1.1 x the other videos'), bound into the price token; over 12 minutes refused before any charge, never cut.
+- **Web**: the question "Use your text as written?" inside the credit confirmation; the card WAITS for the answer (no countdown, no Start now); As written reviews again and the
+  new price shows; "Your text, as written (1 min 40 s)" among "We understood"; "Your text, as written" on the finished video.
+
+Where it differs from section 4.6, and why: **trimmed mode is not built** (owner: never cut; a text over the limit gets a plain line and "Make a video about it");
+**the card waits for the answer** (a countdown that answered the question would be the silent rewrite the owner ruled out); **the Script / Notes chip** of an attached document
+is the form's choice (unchanged), and "As written" on a pasted text is the same choice in words.
+

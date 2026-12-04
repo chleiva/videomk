@@ -24,4 +24,15 @@
   .cc-bar > span { transition: none; }
 }
 /* phone: Cancel and Start now side by side, Pause under them. With large text (or a very narrow phone) two buttons no longer fit a row: they stack, inside the card. */
+
 @media (max-width: 30rem) { .cc-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); justify-content: stretch; } .cc-pause { grid-column: 1 / -1; order: 3; margin: 0; } .cc-actions > .btn-primary { order: 2; } }
+/* Slice 7: while a question waits (docs/SCRIPT_MODE.md) the card's buttons are Cancel and the two answers. Desktop: one row, the filled answer last (an alert's order).
+   Phone: the answers are full width, one under the other, the filled one first (an action sheet's order; two answers side by side wrapped into two lines each), and Cancel
+   is a quiet line under them, like Pause in the counting card. */
+@media (max-width: 30rem) {
+  .cc-actions.is-asking { grid-template-columns: minmax(0, 1fr); }
+  .cc-actions.is-asking > .btn-primary { order: 1; }
+  .cc-actions.is-asking > .cc-answer.btn-line { order: 2; }
+  .cc-actions.is-asking > .cc-cancel { order: 3; box-shadow: none; color: var(--text-secondary); font-weight: 600; }
+  .cc-actions.is-asking > .cc-cancel:hover { color: var(--text); }
+}

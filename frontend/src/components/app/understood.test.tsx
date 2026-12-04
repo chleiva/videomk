@@ -89,25 +89,33 @@ describe("the stylesheet", () => {
 
 describe("Script mode: the one question (slice 7, docs/SCRIPT_MODE.md)", () => {
   const S = fx.understood as Record<string, Record<string, { understood: unknown }>>;
-  it("the question and its two answers are real buttons, the first one filled, labelled by the question", () => {
-    const m = html(<UnderstoodLines lines={parseUnderstood(S.script_ask.en.understood)} t={en} onAnswer={() => {}} />);
-    expect(count(m, /<button /g)).toBe(2);
-    expect(m).toMatch(/<span class="understood-text" id="uq-script\.ask">Use your text as written\?<\/span><span class="understood-answers" role="group" aria-labelledby="uq-script\.ask">/);
-    expect(m).toMatch(/<button type="button" class="understood-answer is-first" data-testid="understood-answer-as_written">As written<\/button>/);
-    expect(m).toMatch(/<button type="button" class="understood-answer" data-testid="understood-answer-about">Make a video about it<\/button>/);
+  const ask = (t = en, loc: "en" | "es" = "en") => parseUnderstood(S.script_ask[loc].understood);
+  const card = (waiting: boolean, t = en, loc: "en" | "es" = "en") => html(<CreditConfirm credits={4} t={t} reducedMotion={false} waiting={waiting} answers={[...ask(t, loc)[0].answers!].reverse()} onAnswer={() => {}} onStart={() => {}} onCancel={() => {}}>
+    <UnderstoodLines lines={waiting ? ask(t, loc) : []} t={t} /></CreditConfirm>);
+  it("the question is a line of its own (no 'We understood' caption over it alone) that names the card's answer group", () => {
+    const m = html(<UnderstoodLines lines={ask()} t={en} />);
+    expect(m).not.toContain("understood-title"); expect(m).toContain('aria-label="We understood"');
+    expect(m).toContain('<li class="understood-line is-ask" data-code="script.ask" data-source="inferred">');
+    expect(m).toContain('<span class="understood-text" id="cc-question">Use your text as written?</span>');
+    expect(m).not.toContain("<button");
   });
-  it("while the question waits the card does not count down: no bar, no Pause, no Start now, the line says why", () => {
-    const card = (waiting: boolean, t = en) => html(<CreditConfirm credits={4} t={t} reducedMotion={false} waiting={waiting} onStart={() => {}} onCancel={() => {}}>
-      <UnderstoodLines lines={parseUnderstood(S.script_ask.en.understood)} t={t} onAnswer={() => {}} /></CreditConfirm>);
+  it("while it waits the card's buttons are Cancel and the two answers (the last one filled); no bar, no Pause, no Start now; the line says why", () => {
     const m = card(true);
-    expect(m).not.toContain("cc-bar"); expect(m).not.toContain(">Pause</button>"); expect(m).not.toContain(">Start now</button>"); expect(m).toContain(">Cancel</button>");
+    expect(m).not.toContain("cc-bar"); expect(m).not.toContain(">Pause</button>"); expect(m).not.toContain(">Start now</button>");
+    expect(m).toContain('<div class="cc-actions is-asking" role="group" aria-labelledby="cc-question">');
+    expect([...m.matchAll(/<button type="button" class="([^"]+)"[^>]*>([^<]+)<\/button>/g)].map((x) => [x[1], x[2]])).toEqual([
+      ["btn btn-line btn-sm cc-cancel", "Cancel"], ["btn btn-sm cc-answer btn-line", "Make a video about it"], ["btn btn-sm cc-answer btn-primary", "As written"]]);
     expect(m).toMatch(/<p class="cc-sub" aria-hidden="true"[^>]*>Choose an answer to continue<\/p>/);
-    expect(card(true, es)).toContain(">Elige una respuesta para seguir</p>");
-    expect(card(false)).toContain(">Start now</button>");
+    const e = card(true, es, "es");
+    expect(e).toContain(">Elige una respuesta para seguir</p>"); expect(e).toContain(">Hacer un video sobre él</button>"); expect(e).toContain(">Tal como está</button>");
   });
-  it("the answers have a 44 px target, a focus ring and rest under reduced motion", () => {
-    const css = readFileSync(new URL("../../styles/understood.css", import.meta.url), "utf8");
-    expect(css).toMatch(/\.understood-answer \{[^}]*min-height: var\(--min-touch\)/); expect(css).toMatch(/\.understood-answer:focus-visible/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.understood-answer \{ transition: none; \}/);
+  it("answered (or no question) the card is the card of before: the answers never show", () => {
+    const m = card(false);
+    expect(m).toContain(">Start now</button>"); expect(m).not.toContain("cc-answer"); expect(m).not.toContain("is-asking");
+  });
+  it("on a phone the answers are full width, the filled one first, and Cancel is a quiet line under them", () => {
+    const css = readFileSync(new URL("../../styles/credit-confirm.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.cc-actions\.is-asking \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+    expect(css).toMatch(/\.cc-actions\.is-asking > \.btn-primary \{ order: 1; \}/); expect(css).toMatch(/\.cc-actions\.is-asking > \.cc-cancel \{ order: 3;/);
   });
 });

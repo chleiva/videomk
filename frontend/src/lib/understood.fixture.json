@@ -635,6 +635,15 @@
     },
     "understood": [
      {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Make a video about it"
+       }
+      ],
       "code": "script.too_long",
       "evidence": "Read this exactly",
       "field": "script_mode",
@@ -661,6 +670,15 @@
     },
     "understood": [
      {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Hacer un video sobre él"
+       }
+      ],
       "code": "script.too_long",
       "evidence": "Read this exactly",
       "field": "script_mode",
