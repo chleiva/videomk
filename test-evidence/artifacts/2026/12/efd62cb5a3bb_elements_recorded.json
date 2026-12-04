@@ -1,0 +1,1696 @@
+{
+"answers": {
+"el-de-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "diagram",
+"evidence": "mit einem Flussdiagramm",
+"stance": "want"
+}
+],
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "de",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Erklärung des Wasserkreislaufs mit einem Flussdiagramm",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"el-de-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "historic Berlin streets and landmarks"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "timeline",
+"evidence": "ohne Zeitleiste",
+"stance": "refuse"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "de",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Die Geschichte Berlins, erzählt ohne Zeitleiste.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Die Geschichte Berlins",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "story"
+},
+{
+"confidence": "low",
+"evidence": "",
+"field": "script_mode",
+"n": 0,
+"stance": "refuse",
+"value": "creator_text"
+}
+]
+},
+"el-de-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "savings and money management concepts"
+},
+"elements": [],
+"kind": [
+"finance-business",
+"listicle-ranking"
+],
+"language": "de",
+"numbering": {
+"asked": true,
+"confidence": "high",
+"evidence": "Nenne bei jedem die Nummer."
+},
+"subject": "Die 5 größten Fehler beim Sparen, als Liste mit Nummer bei jedem Punkt.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Die 5 größten Fehler beim Sparen",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+},
+{
+"confidence": "low",
+"evidence": "Nenne bei jedem die Nummer.",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"el-en-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "plot the growth over 30 years",
+"stance": "want"
+}
+],
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "low",
+"evidence": ""
+},
+"subject": "Explain compound interest and plot the growth over 30 years",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"el-en-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "ancient trade caravans crossing deserts and mountains"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "map",
+"evidence": "I'd love to see the route drawn on a map",
+"stance": "want"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "The Silk Road: its trade routes and history, told with the route drawn on a map.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "equation",
+"evidence": "write the formula out on screen",
+"stance": "want"
+}
+],
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Walk through Einstein's mass-energy equation E = mc² and write the formula out on screen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Walk through E = mc² and write the formula out on screen",
+"field": "script_mode",
+"n": 0,
+"stance": "want",
+"value": "creator_text"
+}
+]
+},
+"el-en-04": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a government building with a bill moving through corridors"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "diagram",
+"evidence": "A flowchart of the steps would help a lot",
+"stance": "want"
+}
+],
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "How a bill becomes law, explained step by step with a flowchart of the steps",
+"unmapped": [],
+"variant": "en-US",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"el-en-05": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Rocket launch above Earth in space"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "timeline",
+"evidence": "laid out on a timeline",
+"stance": "want"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "The space race told as a timeline from Sputnik to Apollo",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-06": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "with a chart of prices since 2020",
+"stance": "want"
+}
+],
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explain inflation, with a chart of prices since 2020.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-07": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "stylised immune cells fighting germs inside the body"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "Skip the graphs",
+"stance": "refuse"
+}
+],
+"kind": [
+"explainer-education",
+"health-wellbeing"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "How vaccines work, explained clearly for a general audience.",
+"unmapped": [],
+"variant": "en-US",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"el-en-08": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "historical battlefields and military camps"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "map",
+"evidence": "please don't put any maps in it",
+"stance": "refuse"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Napoleon's campaigns, told as a historical story",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-09": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract graphs and parabolas on a simple background"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "equation",
+"evidence": "leave out the formulas",
+"stance": "refuse"
+}
+],
+"kind": [
+"explainer-education",
+"kids-family"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Quadratic equations explained to beginners, visually, without formulas",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "keep it visual",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "real"
+},
+{
+"confidence": "low",
+"evidence": "",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "steps"
+}
+]
+},
+"el-en-10": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "blue ocean under sunny sky with clouds"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "No charts please.",
+"stance": "refuse"
+}
+],
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "The water cycle: how water evaporates, condenses, falls as precipitation and returns to the oceans, explained simply.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+},
+{
+"confidence": "low",
+"evidence": "",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+}
+]
+},
+"el-en-11": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"listicle-ranking"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "The 10 songs that topped the charts in 2025, told as a ranked list of the year's chart-toppers.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-12": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "How to read a topographic map for hiking beginners, explained as a practical step-by-step guide.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-13": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"history-story"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "The history of the timeline as an idea, from medieval chronicles to Twitter",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-14": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "world map projection with stretched northern landmass"
+},
+"elements": [
+{
+"confidence": "low",
+"element": "map",
+"evidence": "Why do maps distort Greenland?",
+"stance": "want"
+}
+],
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Why maps distort Greenland; explanation of the Mercator projection",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"el-en-15": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "modern office with computer screens and charts"
+},
+"elements": [],
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "A day in the life of a data analyst who builds charts all day",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-16": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "swimming pool and beginner swimmers"
+},
+"elements": [],
+"kind": [
+"listicle-ranking",
+"tutorial-howto"
+],
+"language": "en",
+"numbering": {
+"asked": true,
+"confidence": "high",
+"evidence": "Say the number of each one."
+},
+"subject": "The top 5 mistakes people make when learning to swim, told as a numbered list of tips for beginners.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Top 5 mistakes people make when learning to swim",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"el-en-17": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"inspiration-motivation",
+"listicle-ranking"
+],
+"language": "en",
+"numbering": {
+"asked": true,
+"confidence": "high",
+"evidence": "count them out loud as you go"
+},
+"subject": "7 habits of happy people, a list of seven habits explained one by one.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "7 habits of happy people",
+"field": "structure",
+"n": 7,
+"stance": "want",
+"value": "list"
+},
+{
+"confidence": "low",
+"evidence": "habits of happy people",
+"field": "music_mood",
+"n": 0,
+"stance": "want",
+"value": "upbeat"
+}
+]
+},
+"el-en-18": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "How to number the pages of a Word document, told as a step-by-step how-to guide.",
+"unmapped": [],
+"variant": "en-",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-en-19": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "tall skyscrapers in a modern city skyline"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "show a bar chart",
+"stance": "want"
+}
+],
+"kind": [
+"listicle-ranking",
+"science-wonder"
+],
+"language": "en",
+"numbering": {
+"asked": true,
+"confidence": "high",
+"evidence": "number them"
+},
+"subject": "The 10 tallest buildings in the world, told as a ranked list.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "The 10 tallest buildings",
+"field": "structure",
+"n": 10,
+"stance": "want",
+"value": "list"
+},
+{
+"confidence": "low",
+"evidence": "",
+"field": "script_mode",
+"n": 0,
+"stance": "want",
+"value": "creator_text"
+}
+]
+},
+"el-es-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "dibuja la curva de crecimiento en una gráfica",
+"stance": "want"
+}
+],
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explicación del interés compuesto, con la curva de crecimiento dibujada en una gráfica.",
+"unmapped": [],
+"variant": "es-ES",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Explica el interés compuesto",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+},
+{
+"confidence": "low",
+"evidence": "Explica el interés compuesto",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "steps"
+}
+]
+},
+"el-es-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "ocean voyage across the world map"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "map",
+"evidence": "que se vea el recorrido sobre un mapa",
+"stance": "want"
+}
+],
+"kind": [
+"travel-places",
+"history-story"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "La ruta de Magallanes, mostrando el recorrido de su viaje sobre un mapa.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-es-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "green leaves in bright sunlight"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "sin gráficos por favor",
+"stance": "refuse"
+}
+],
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "La fotosíntesis: cómo las plantas convierten la luz, el agua y el dióxido de carbono en energía y oxígeno.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "sin gráficos por favor",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"el-es-04": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "timeline",
+"evidence": "nada de líneas de tiempo",
+"stance": "refuse"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Historia de la Revolución Francesa, contada como relato sin líneas de tiempo",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "nada de líneas de tiempo",
+"field": "structure",
+"n": 0,
+"stance": "refuse",
+"value": "story"
+},
+{
+"confidence": "low",
+"evidence": "Historia de la Revolución Francesa",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "story"
+}
+]
+},
+"el-es-05": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"listicle-ranking"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "low",
+"evidence": ""
+},
+"subject": "Las canciones más escuchadas de 2025, presentadas como un gráfico del año.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-es-06": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"tutorial-howto"
+],
+"language": "es",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Cómo leer un mapa del metro de Madrid, explicado paso a paso.",
+"unmapped": [],
+"variant": "es-ES",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-es-07": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [],
+"kind": [
+"finance-business",
+"listicle-ranking"
+],
+"language": "es",
+"numbering": {
+"asked": true,
+"confidence": "high",
+"evidence": "Di el número de cada uno."
+},
+"subject": "Los 5 errores más comunes al ahorrar, en formato de lista.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Los 5 errores más comunes al ahorrar",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+},
+{
+"confidence": "low",
+"evidence": "",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"el-es-08": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "high mountain peaks above clouds"
+},
+"elements": [],
+"kind": [
+"listicle-ranking",
+"science-wonder"
+],
+"language": "es",
+"numbering": {
+"asked": true,
+"confidence": "high",
+"evidence": "ve contándolas en voz alta"
+},
+"subject": "Las 10 montañas más altas del mundo, presentadas como una lista contada en voz alta.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Las 10 montañas más altas",
+"field": "structure",
+"n": 10,
+"stance": "want",
+"value": "list"
+},
+{
+"confidence": "high",
+"evidence": "ve contándolas en voz alta",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+}
+]
+},
+"el-fi-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "map",
+"evidence": "ilman karttoja kiitos",
+"stance": "refuse"
+}
+],
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "fi",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Veden kiertokulku: miten vesi haihtuu, pilvet, sade ja valuminen, selitettynä selkeästi.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Selitä veden kiertokulku",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "steps"
+},
+{
+"confidence": "low",
+"evidence": "ilman karttoja kiitos",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"el-fr-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "price trends over time in a city market"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "avec un graphique des prix depuis 2020",
+"stance": "want"
+}
+],
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "fr",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explication de l'inflation avec un graphique des prix depuis 2020",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "comparison"
+}
+]
+},
+"el-fr-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "ancient Roman city ruins and forums"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "map",
+"evidence": "sans cartes",
+"stance": "refuse"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "fr",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "L'histoire de Rome, racontée comme un récit historique.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "sans cartes",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+},
+{
+"confidence": "low",
+"evidence": "L'histoire de Rome",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "story"
+}
+]
+},
+"el-fr-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "low",
+"element": "map",
+"evidence": "Comment lire une carte routière",
+"stance": "want"
+}
+],
+"kind": [
+"tutorial-howto"
+],
+"language": "fr",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Explication pas à pas de comment lire une carte routière : légende, échelle, orientation et itinéraires.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"el-it-01": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "geometric right triangle with squares on its sides"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "equation",
+"evidence": "mostra la formula sullo schermo",
+"stance": "want"
+}
+],
+"kind": [
+"explainer-education"
+],
+"language": "it",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Il teorema di Pitagora, con la formula mostrata sullo schermo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Il teorema di Pitagora",
+"field": "script_mode",
+"n": 0,
+"stance": "want",
+"value": "creator_text"
+}
+]
+},
+"el-it-02": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "cells and immune system in a human body"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "niente grafici per favore",
+"stance": "refuse"
+}
+],
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "it",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Come funziona un vaccino, spiegazione educativa semplice del meccanismo immunitario, senza grafici.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "niente grafici per favore",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+},
+{
+"confidence": "low",
+"evidence": "",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "story"
+}
+]
+},
+"el-nl-01": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "rising price chart in a shop"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "chart",
+"evidence": "met een grafiek van de prijzen",
+"stance": "want"
+}
+],
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "nl",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Leg inflatie uit, met een grafiek van de prijzen",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Leg inflatie uit",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "comparison"
+}
+]
+},
+"el-pl-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"elements": [
+{
+"confidence": "high",
+"element": "map",
+"evidence": "bez map proszę",
+"stance": "refuse"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "pl",
+"numbering": {
+"asked": false,
+"confidence": "low",
+"evidence": ""
+},
+"subject": "Historia Polski",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"el-pt-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Brazilian coastline and historic colonial towns"
+},
+"elements": [
+{
+"confidence": "high",
+"element": "timeline",
+"evidence": "com uma linha do tempo",
+"stance": "want"
+}
+],
+"kind": [
+"history-story"
+],
+"language": "pt",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "A história do Brasil contada através de uma linha do tempo, da chegada dos portugueses até a atualidade.",
+"unmapped": [],
+"variant": "pt-BR",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "A história do Brasil",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "story"
+},
+{
+"confidence": "low",
+"evidence": "com uma linha do tempo",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "steps"
+}
+]
+},
+"el-pt-02": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "topographic map of mountains and valleys"
+},
+"elements": [],
+"kind": [
+"tutorial-howto"
+],
+"language": "pt",
+"numbering": {
+"asked": false,
+"confidence": "high",
+"evidence": ""
+},
+"subject": "Como ler um mapa topográfico",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+}
+},
+"note": "Recorded answers of the request reading call (common/brief_reading.py), one REAL call per request, made once by scripts/brief_reading_eval.py; replayed by tests/test_brief_reading.py. `answers`: row id -> the model's JSON answer (null: the call failed; never retried); `usage`: row id -> [input tokens, cache read, cache write, output tokens]; `earlier_runs`: paid runs whose answers this file replaced (their spend counts). Never edit by hand: re-record a row by deleting it and running the script for that id.",
+"spend": {
+"cache_read": 209508,
+"cache_write": 5372,
+"calls": 40,
+"failed": 0,
+"model": "global.anthropic.claude-haiku-5-5",
+"tokens_in": 1319,
+"tokens_out": 9233,
+"usd": 0.00751498
+},
+"usage": {
+"el-de-01": [
+39,
+5372,
+0,
+196
+],
+"el-de-02": [
+37,
+5372,
+0,
+295
+],
+"el-de-03": [
+45,
+5372,
+0,
+298
+],
+"el-en-01": [
+32,
+0,
+5372,
+219
+],
+"el-en-02": [
+33,
+5372,
+0,
+205
+],
+"el-en-03": [
+30,
+5372,
+0,
+255
+],
+"el-en-04": [
+35,
+5372,
+0,
+206
+],
+"el-en-05": [
+35,
+5372,
+0,
+189
+],
+"el-en-06": [
+29,
+5372,
+0,
+184
+],
+"el-en-07": [
+33,
+5372,
+0,
+205
+],
+"el-en-08": [
+33,
+5372,
+0,
+185
+],
+"el-en-09": [
+37,
+5372,
+0,
+285
+],
+"el-en-10": [
+23,
+5372,
+0,
+298
+],
+"el-en-11": [
+35,
+5372,
+0,
+158
+],
+"el-en-12": [
+27,
+5372,
+0,
+153
+],
+"el-en-13": [
+37,
+5372,
+0,
+144
+],
+"el-en-14": [
+34,
+5372,
+0,
+197
+],
+"el-en-15": [
+30,
+5372,
+0,
+151
+],
+"el-en-16": [
+38,
+5372,
+0,
+241
+],
+"el-en-17": [
+30,
+5372,
+0,
+257
+],
+"el-en-18": [
+23,
+5372,
+0,
+151
+],
+"el-en-19": [
+32,
+5372,
+0,
+295
+],
+"el-es-01": [
+42,
+5372,
+0,
+309
+],
+"el-es-02": [
+39,
+5372,
+0,
+211
+],
+"el-es-03": [
+30,
+5372,
+0,
+274
+],
+"el-es-04": [
+37,
+5372,
+0,
+292
+],
+"el-es-05": [
+34,
+5372,
+0,
+152
+],
+"el-es-06": [
+30,
+5372,
+0,
+155
+],
+"el-es-07": [
+40,
+5372,
+0,
+257
+],
+"el-es-08": [
+35,
+5372,
+0,
+284
+],
+"el-fi-01": [
+36,
+5372,
+0,
+315
+],
+"el-fr-01": [
+35,
+5372,
+0,
+244
+],
+"el-fr-02": [
+35,
+5372,
+0,
+284
+],
+"el-fr-03": [
+22,
+5372,
+0,
+197
+],
+"el-it-01": [
+36,
+5372,
+0,
+258
+],
+"el-it-02": [
+31,
+5372,
+0,
+305
+],
+"el-nl-01": [
+33,
+5372,
+0,
+249
+],
+"el-pl-01": [
+25,
+5372,
+0,
+200
+],
+"el-pt-01": [
+28,
+5372,
+0,
+331
+],
+"el-pt-02": [
+24,
+5372,
+0,
+149
+]
+}
+}
