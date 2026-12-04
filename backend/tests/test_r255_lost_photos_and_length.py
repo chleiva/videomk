@@ -56,14 +56,18 @@ def keys(s3c, prefix):
 
 # ---------------------------------------------------------------------------------------------- A. per-video copies
 @pytest.mark.parametrize("order", ["first_then_second", "second_then_first"])
-def test_two_videos_from_the_same_library_photos_each_find_all_their_photos_in_either_plan_order(lib_launcher, order):
+def test_two_videos_from_the_same_library_photos_each_find_all_their_photos_in_either_plan_order(lib_launcher, order, monkeypatch):
     ids = [upload(A, color=(10 * i, 100, 50), taken=f"2024-07-1{i}T10:00:00") for i in range(1, 5)]
+    # R351 (589225f8, 1 Dec 2026): capture time and place are used only for an account that gave the photo time/place consent (OFF by default; the launcher drops them otherwise).
+    # The first video is made WITHOUT the consent (no times at all), the second WITH it (the times come along under the video's own ids).
+    from common import consents
     r1, one = create(lib_launcher, "r255-aaaa-0001", library_media=ids)
+    monkeypatch.setattr(consents, "photo_meta_allowed", lambda user: True)
     r2, two = create(lib_launcher, "r255-aaaa-0002", library_media=ids, target_minutes=2)    # 70 s later in real life: the first is still understanding its videos
     assert r1["statusCode"] == r2["statusCode"] == 202 and one["video_id"] != two["video_id"]
     assert not set(one["media"]) & set(two["media"]) and len(one["media"]) == len(two["media"]) == 4
-    for sent in (one, two):
-        assert all(m in sent["media_meta"] for m in sent["media"])      # the capture times came along under the video's own ids
+    assert "media_meta" not in one and "2024-07-1" not in json.dumps(one)                    # R351: no consent, no capture time
+    assert set(two["media_meta"]) == set(two["media"]) and sorted(v["taken"] for v in two["media_meta"].values()) == [f"2024-07-1{i}T10:00:00" for i in range(1, 5)]   # the capture times came along under the video's own ids
     runs = [one, two] if order == "first_then_second" else [two, one]
     for sent in runs:
         photos, skipped = plan_reads(lib_launcher.s3, sent["video_id"], A, sent["media"])
@@ -83,7 +87,9 @@ def test_a_quick_video_plan_does_not_take_the_photos_of_a_video_still_understand
     assert len(photos) == 5 and skipped == []
 
 
-def test_a_second_create_from_the_same_phone_uploads_finds_the_first_videos_photos_intact_and_the_originals_are_gone(lib_launcher):
+def test_a_second_create_from_the_same_phone_uploads_finds_the_first_videos_photos_intact_and_the_originals_are_gone(lib_launcher, monkeypatch):
+    from common import consents
+    monkeypatch.setattr(consents, "photo_meta_allowed", lambda user: True)   # R351 (589225f8): the account gave the photo time/place consent (without it the launcher drops `media_meta`; tests/test_consents_r351.py)
     s3c = lib_launcher.s3
     mids = ["a1" * 8, "b2" * 8]
     for m in mids:

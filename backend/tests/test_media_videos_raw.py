@@ -275,13 +275,29 @@ def test_the_item_cap_and_the_librarys_own_bytes_stop_an_add_too(world, monkeypa
 
 def test_a_parallel_race_for_the_last_bytes_cannot_overspend(world, monkeypatch):
     monkeypatch.setitem(plans.PLANS["pro"], "library_video_bytes", 10_000_000)
+    # 4 Dec 2026: this test failed now and then on a loaded machine (2 to 4 adds accepted). The code reserves with ONE conditional UpdateItem (R.reserve_video), which DynamoDB applies
+    # atomically; the stand-in (moto) checks the condition and writes in two Python steps with no lock, so a thread switch between them let several adds through. The stand-in's write is
+    # made atomic here, as the real one is, and the threads are made to switch as often as they can, so the test now fails for sure if the code ever reads, decides and writes in separate calls.
+    import sys
+    from moto.dynamodb.models import DynamoDBBackend
+    one_write, real = threading.Lock(), DynamoDBBackend.update_item
+
+    def atomic(self, *a, **k):
+        with one_write:
+            return real(self, *a, **k)
+    monkeypatch.setattr(DynamoDBBackend, "update_item", atomic)
     results = []
 
     def go():
         results.append(lcall(A, "POST", "/items", {"size_bytes": 6_000_000, "content_type": "video/mp4"})[0])
     ts = [threading.Thread(target=go) for _ in range(4)]
-    [t.start() for t in ts]
-    [t.join() for t in ts]
+    was = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+    finally:
+        sys.setswitchinterval(was)
     assert sorted(results).count(201) == 1 and lib.stats(A)["vb"] == 6_000_000 and lib.stats(A)["nv"] == 1
 
 

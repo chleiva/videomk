@@ -11,10 +11,14 @@ LAUNCHER = open(os.path.join(os.path.dirname(__file__), "..", "lambdas", "sf_lau
 def test_the_quote_is_a_static_resource_under_videos_served_by_the_launcher_with_cognito_and_the_create_model():
     assert 'quote_res = videos.add_resource("quote")' in SRC
     assert SRC.index('quote_res = videos.add_resource("quote")') < SRC.index('video_item = videos.add_resource("{video_id}")')   # next to generate, a static path beats {video_id}
-    m = re.search(r'quote_res\.add_method\("POST", apigw\.LambdaIntegration\(launcher_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False\), request_validator=validator, request_models=\{"application/json": generate_model\}, \*\*cognito_auth\)', SRC)
+    # 047c454f (4 Dec 2026, prod main stack 496 -> 427 resources): every route is built with api_integration.lambda_integration, which is the same proxy integration with ONE invoke
+    # permission per function for the whole API instead of one or two per route. The settings are pinned in that helper; the permission itself is checked on the synthesized stack below.
+    helper = open(os.path.join(os.path.dirname(__file__), "..", "api_integration.py")).read()
+    assert "return apigw.LambdaIntegration(fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False)" in helper and "apigw.LambdaIntegration(launcher_fn" not in SRC
+    m = re.search(r'quote_res\.add_method\("POST", lambda_integration\(launcher_fn\), request_validator=validator, request_models=\{"application/json": generate_model\}, \*\*cognito_auth\)', SRC)
     assert m and SRC.index("cognito_auth = dict(") < m.start() and SRC.index("generate_model = api.add_model(") < m.start() and SRC.index("validator = api.add_request_validator(") < m.start()
     assert '(quote_res, ["POST", "OPTIONS"])' in SRC   # CORS preflight with the other routes
-    assert SRC.count("LambdaIntegration(launcher_fn") >= 6 and "quote_fn" not in SRC and "Function(self, \"Quote" not in SRC   # no function of its own
+    assert SRC.count("lambda_integration(launcher_fn)") >= 6 and "quote_fn" not in SRC and "Function(self, \"Quote" not in SRC   # no function of its own
 
 
 def test_the_create_model_lets_the_price_token_through_and_bounds_it():
@@ -75,6 +79,13 @@ def test_the_synthesized_stack_has_the_quote_route_with_cognito_the_launcher_and
     launcher_ids = [k for k, v in of(tpl, "AWS::Lambda::Function").items() if v["Properties"].get("FunctionName", "").endswith("SFLauncher") or "SFLauncher" in json.dumps(v["Properties"].get("FunctionName", ""))]
     assert launcher_ids and any(i in uri for i in launcher_ids)
     assert post["Integration"]["Type"] == "AWS_PROXY"
+    # 047c454f: the function this route calls has exactly ONE API Gateway invoke permission, for any stage, method and path of THIS API and of no other
+    (fn_id,) = [i for i in launcher_ids if i in uri]
+    perms = [p["Properties"] for p in of(tpl, "AWS::Lambda::Permission").values() if p["Properties"]["FunctionName"] == {"Fn::GetAtt": [fn_id, "Arn"]}]
+    assert len(perms) == 1 and perms[0]["Principal"] == "apigateway.amazonaws.com" and perms[0]["Action"] == "lambda:InvokeFunction"
+    (api_id,) = of(tpl, "AWS::ApiGateway::RestApi")
+    arn = json.dumps(perms[0]["SourceArn"])
+    assert arn.endswith('"/*/*/*"]]}') and arn.count('"Ref": "%s"' % api_id) == 1 and arn.count('"Ref": "VideoMkApi') == 1
 
 
 def test_the_launcher_role_can_read_the_deletion_key_that_signs_the_token(tpl):

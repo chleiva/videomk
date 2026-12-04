@@ -463,13 +463,15 @@ def test_a_library_video_is_attached_as_a_clip_with_its_stored_description_no_up
     r = go(launcher, [s["p"][0], s["v"][0], s["v"][1]], "attach-test-001")
     assert r["statusCode"] == 202, r["body"]
     sent = json.loads(launcher.fake.calls[0]["input"])
-    assert sent["media"] == [s["p"][0]] and "library_media" not in sent                                            # the photo went the photo way
+    from common.photo_ids import video_media_id
+    own = video_media_id(sent["video_id"], s["p"][0])   # R255 (fa568624): the video takes ITS OWN copy of the photo, under an id no other video has (it was the library id, one shared key)
+    assert own != s["p"][0] and sent["media"] == [own] and "library_media" not in sent                             # the photo went the photo way
     clips = sent["video_assets"]
     assert [c["id"] for c in clips] == ["V1", "V2"] and clips[0]["summary"] == "Waves roll onto a beach." and clips[0]["lines"][0] == "waves roll in" and clips[0]["audio"] is False
     assert clips[0]["clip"] == lib.get_item(A, s["v"][0])["clip"] and clips[1]["summary"] == "A cat sleeps on a sofa."
     pfx = f"generation/v2/{sent['video_id']}/assets/"
     assert [o for o in keys(venv, "assets-bucket", pfx)] == [pfx + "uclip_V1.mp4", pfx + "uclip_V2.mp4"]           # copied from the library copy into the video's own folder
-    assert keys(venv, "assets-bucket", f"uploads/{A}/") == [f"uploads/{A}/{s['p'][0]}.jpg"]
+    assert keys(venv, "assets-bucket", f"uploads/{A}/") == [f"uploads/{A}/{own}.jpg"]                              # R255: only the video's own copy, nothing under the library id
     assert not [k for k in keys(venv, VIDUP)]                                                                      # nothing was uploaded to or analysed by the clip pipeline
     sent_row = launcher._dynamodb.Table(os.environ.get("VIDEOS_TABLE", "Videos")).get_item(Key={"video_id": sent["video_id"]}).get("Item")
     assert float(sent_row["c_vidup"]) == pytest.approx(0.0042)                                                    # the analysis cost of the two clips, charged to this first video
@@ -488,13 +490,21 @@ def test_the_same_clip_named_twice_is_one_clip_and_the_plan_counts_library_video
     opts = {"library_media": [s["v"][0], s["v"][1], third, s["p"][0]], "target_minutes": 0.25}
     assert launcher.split_library_videos(A, opts, "en") is None
     assert len(opts["video_assets"]) == 3 and opts["library_media"] == [s["p"][0]]                                 # videos left the photo list and became clips
-    with pytest.raises(plans.PlanError) as e:                                                                      # Free allows 2 clips per video; the gate sees library videos as clips
-        plans.check_create(opts, "free", plans.config())
-    assert e.value.code == "plan_video_clips"
-    plans.check_create(opts, "pro", plans.config())
+    # R230/R231 (38ef6b6b, 30 Nov 2026): no separate cap on clips any more (Free had 2 per video, code `plan_video_clips`; the launcher refused more than 6). Photos and videos share ONE
+    # total per video, the plan's (Free 30, Pro 200). The gate still sees library videos as clips: they count in that total, and the refusal names photos AND videos (`plan.media`).
+    plans.check_create(dict(opts), "free", plans.config())                                                         # 3 clips + 1 library photo = 4 of 30
+    full = dict(opts, media=[format(n, "016x") for n in range(26)])                                                # 3 + 1 + 26 = 30: exactly the Free total
+    plans.check_create(dict(full), "free", plans.config())
+    over = dict(opts, media=[format(n, "016x") for n in range(27)])                                                # 31
+    with pytest.raises(plans.PlanError) as e:
+        plans.check_create(dict(over), "free", plans.config())
+    assert (e.value.code, e.value.key, e.value.requires_plan, e.value.limit, e.value.params["picked"]) == ("plan_photos", "plan.media", "pro", {"photos_per_video": 30}, 31)
+    plans.check_create({**over, "video_assets": opts["video_assets"][:2]}, "free", plans.config())                 # one library video fewer and the same photos fit: the videos are what was counted
+    plans.check_create(dict(over), "pro", plans.config())
     many = [kept(A, seed=f"m{n}") for n in range(7)]
-    r = launcher.split_library_videos(A, {"library_media": many}, "en")
-    assert r["statusCode"] == 400 and "at most 6" in json.loads(r["body"])["message"]
+    seven = {"library_media": many}
+    assert launcher.split_library_videos(A, seven, "en") is None and len(seven["video_assets"]) == 7 and "library_media" not in seven   # R230: 7 library videos are fine (the backstop is the technical total, common/vidup.MAX_IDS_PER_VIDEO)
+    assert V.MAX_IDS_PER_VIDEO == plans.TECHNICAL_MAX_PHOTOS
     only = {"library_media": [s["v"][0]]}
     assert launcher.split_library_videos(A, only, "en") is None and "library_media" not in only
 

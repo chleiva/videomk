@@ -155,6 +155,12 @@ def test_the_stored_row_has_the_shape_of_the_apps_feedback(pub):
     call(rep())
     public, signed = sorted(stored(pub), key=lambda i: i["userId"] != "anonymous")
     assert set(signed) - {"source"} <= set(public) | {"source"} and set(public) - set(signed) <= {"share_token", "source"}
+    # R353 (ecd39dfc, GDPR; docs/gdpr/03_RETENTION_SCHEDULE.md row 20): every row of the feedback table ends 24 months after it was written. The app's feedback got its `ttl` then; the public
+    # report did not (this test caught it on 4 Dec 2026: the two shapes no longer matched). Both carry it now, the same number of days.
+    import time
+    assert sr.RETENTION_DAYS == feedback.RETENTION_DAYS == 730
+    for row in (public, signed):
+        assert abs(int(row["ttl"]) - (int(time.time()) + 730 * 86400)) < 120
     assert dg.build([public, signed])["body"].count("REPORT of video") == 2
 
 

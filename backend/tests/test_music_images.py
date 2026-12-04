@@ -101,6 +101,12 @@ def _direct_rate(monkeypatch, beats, minutes, rate):
 
 def test_the_planner_passes_the_rate_to_the_model_and_enforces_it_on_the_answer(monkeypatch):
     greedy = [beat(i, "gallery") for i in range(1, 7)]                # 18 photographs asked for in a 1-minute video
+    # R220 (5d06faae, 29 Nov 2026): a beat whose narration repeats an earlier one is dropped (V3_DUP_BEAT_DROPPED), so six beats with the fixture's ONE line became one beat and 3 photographs.
+    # Each beat says its own thing here, so all six galleries reach the image budget, which is what this test is about.
+    lines = ["We land in Rome early and the city is still half asleep.", "The Colosseum stands taller than any photograph ever suggested.", "Lunch is a plate of cacio e pepe on a shaded side street.",
+             "At the Trevi fountain everybody throws a coin over a shoulder.", "Evening brings long golden light across the old Forum stones.", "On the last night we climb the Janiculum hill for the view."]
+    for b, line in zip(greedy, lines):
+        b["narration"] = line
     plan, warns, seen = _direct_rate(monkeypatch, greedy, 1, 10)
     assert any("Stock photographs: at most 10 in all" in x for x in seen)
     imgs = sum(plan_mod.count_images(b) for b in plan["beats"])

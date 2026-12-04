@@ -40,7 +40,8 @@ TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{22}$")
 REASONS = ("harmful", "misleading", "privacy", "other")
 TEXT_MAX = 1000
 BODY_MAX = 8 * 1024
-LIMITS = {"ip_hour": 5, "ip_day": 15, "share_day": 20, "all_day": 300}
+RETENTION_DAYS = 730   # R353 (docs/gdpr/03_RETENTION_SCHEDULE.md row 20): every row of the feedback table expires 24 months after it was written. The same number as common/feedback.RETENTION_DAYS (this bundle has no `common`; tests/test_report_r269.py holds them equal)
+LIMITS ={"ip_hour": 5, "ip_day": 15, "share_day": 20, "all_day": 300}
 _B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 STRINGS: Dict[str, Dict[str, str]] = {
@@ -224,7 +225,8 @@ def store(token: str, reason: str, text: str, lang: str, now: Optional[float] = 
     now = time.time() if now is None else now
     fid = new_id(int(now * 1000))
     item = {"feedbackId": fid, "userId": "anonymous", "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "text": text, "kind": "content_report", "app": "share", "version": "", "locale": lang,
-            "context": "share_page", "category": "", "status": "new", "pending": "1", "video_id": f"share:{token}", "share_token": token, "reason": reason, "source": "from the public share page"}
+            "context": "share_page", "category": "", "status": "new", "pending": "1", "video_id": f"share:{token}", "share_token": token, "reason": reason, "source": "from the public share page",
+            "ttl": int(now) + RETENTION_DAYS * 86400}   # R353: a report's free text can hold personal data too; it had no end date here (only the apps' feedback got one)
     _resource().Table(os.environ["FEEDBACK_TABLE"]).put_item(Item=item, ConditionExpression="attribute_not_exists(feedbackId)")
     return fid
 

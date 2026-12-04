@@ -63,5 +63,6 @@ ES.update({"credits.line.edit_cutout": "Recorte de ti sobre el fondo (se devuelv
 EN.update({"credits.line.edit_dub": "Second voice in another language (returned if it cannot be made)"})   # R365
 ES.update({"credits.line.edit_dub": "Segunda voz en otro idioma (se devuelve si no se puede hacer)"})
 
-EN.update({"credits.line.documents": "Reading your document (pages after the first 10)"})   # R408
-ES.update({"credits.line.documents": "Lectura de tu documento (páginas después de las 10 primeras)"})
+# R408. No number in the label (the rule at the top; tests/test_price_lines_r262.py): the free pages are a runtime knob (plans `doc_free_pages`), so "the first 10" here could disagree with what is charged.
+EN.update({"credits.line.documents": "Reading your document (pages after the free ones)"})
+ES.update({"credits.line.documents": "Lectura de tu documento (páginas después de las gratuitas)"})

@@ -194,16 +194,25 @@ def test_the_bundle_holds_everything_the_function_imports(bundle):
     pytest.importorskip("scipy")
     pytest.importorskip("vtracer")
     files = sorted(os.path.relpath(os.path.join(r, f), bundle) for r, _d, fs in os.walk(bundle) for f in fs if "__pycache__" not in r)
-    assert "handler.py" in files and "lambdas/common/object_maker.py" in files and "scripts/whiteboard_proto/lib_build.py" in files and len(files) == 14
+    assert "handler.py" in files and "lambdas/common/object_maker.py" in files and "scripts/whiteboard_proto/lib_build.py" in files and len(files) == 17
+    # 14 -> 17 (4 Dec 2026): the bundle list had fallen behind the code. catalog_make imports common.ai_knobs (R308, 1e70c6af) and engine/llm.py imports common.model_roles and, at its first
+    # model call, common.prompt_tap (R305): a function built from the old list failed at import. Every `from common import x` / `from engine import x` of a bundled file must be in the bundle
+    # (the one exception: prompt_tap reads common.plans only when a handler asks whether to arm it, inside a try; this function never does).
+    import re
+    for f in [f for f in files if f.endswith(".py")]:
+        for pkg, names in re.findall(r"^\s*from (common|engine) import ([^#\n]+)", open(os.path.join(bundle, f), encoding="utf-8").read(), re.M):
+            for name in [n.split(" as ")[0].strip() for n in names.split(",")]:
+                assert f"lambdas/{pkg}/{name}.py" in files or (f, name) == ("lambdas/common/prompt_tap.py", "plans"), (f, pkg, name)
     assert sum(os.path.getsize(os.path.join(bundle, f)) for f in files) < 2_000_000 and not any("clip_store" in f or "secrets" in f for f in files)   # small, and nothing of accounts or budgets
     code = ("import json, handler; from common import object_maker; mods = object_maker.load(); import engine.llm; "
-            "print(json.dumps({'ping': handler.lambda_handler({'action': 'ping'}), 'proto': mods[1].__file__, 'llm': engine.llm.__file__, 'font': __import__('os').path.isfile(mods[1].UI_FONT)}))")
+            "client = type(engine.llm._bedrock()).__name__; "   # builds the model client (no call is made): the import inside it must find its module in the bundle
+            "print(json.dumps({'client': client, 'ping': handler.lambda_handler({'action': 'ping'}), 'proto': mods[1].__file__, 'llm': engine.llm.__file__, 'font': __import__('os').path.isfile(mods[1].UI_FONT)}))")
     env_ = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "WHITEBOARD_PROTO_DIR")}
     env_["WB_OUT"] = os.path.join(bundle, "..", "wb_work")
     p = subprocess.run([sys.executable, "-c", code], cwd=bundle, env=env_, capture_output=True, text=True, timeout=120)
     assert p.returncode == 0, p.stderr[-800:]
     out = json.loads(p.stdout.strip().splitlines()[-1])
-    assert out["ping"] == {"ok": True, "tracer": True} and out["font"] is True
+    assert out["ping"] == {"ok": True, "tracer": True} and out["font"] is True and out["client"] == "Tapped"
     assert os.path.realpath(out["proto"]).startswith(os.path.realpath(bundle)) and os.path.realpath(out["llm"]).startswith(os.path.realpath(bundle))   # its own copies, not the repository's
 
 

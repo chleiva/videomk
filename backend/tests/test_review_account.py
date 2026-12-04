@@ -68,7 +68,8 @@ def test_the_script_never_prints_the_password():
 # ----------------------------------------------------------------------------- wanted state and flags
 def test_wanted_state_is_a_normal_paid_customer():
     w = ra.wanted_state("qa", "google")
-    assert w["email"] == "review-google@videomk.com" and w["plan"] == "max" and w["balance"] == 20 and w["unlimited"] is False and w["mfa"] == "none"
+    # 4a2f6698 (1 Dec 2026, owner: "a Google test user may do whatever it wants"): the reviewer account holds 100 credits (it was 20). Still a normal paid customer: no unlimited flag.
+    assert w["email"] == "review-google@videomk.com" and w["plan"] == "max" and w["balance"] == 100 == ra.BALANCE and w["unlimited"] is False and w["mfa"] == "none"
     assert ra.wanted_state("prod", "apple")["email"] == "review-apple@videomk.com"
     with pytest.raises(SystemExit):
         ra.wanted_state("qa", "huawei")
@@ -113,7 +114,10 @@ def test_worst_case_figures_and_text():
     text = "\n".join(ra.worst_case_text(w))
     assert "no 4K" in text and "USD 9.00" in text and "5 min" in text and "NOT held" in text
     m = ra.worst_case(plans.PLANS, "max", 20, held=False)
-    assert m["credits_per_week"] == 30 and m["usd_per_week"] == 9.0 and m["credits_per_month"] == 120 and m["usd_per_month"] == 36.0 and m["cap"] == 240 and not m["no_4k"]
+    # Plan prices of 1 Dec 2026 (78b3ef9d, R358): Max is 200 credits a month with a cap of 400 (it was 120 and 240), so 50 a week; Pro above is unchanged (30, cap 30).
+    assert m["credits_per_week"] == 50 and m["usd_per_week"] == 15.0 and m["credits_per_month"] == 200 and m["usd_per_month"] == 60.0 and m["cap"] == 400 and m["usd_at_cap"] == 120.0 and not m["no_4k"]
+    now = ra.worst_case(plans.PLANS, "max", ra.BALANCE, held=True)   # what the account really holds (100 credits, 4a2f6698), releases held: the most it can cost
+    assert now["usd_now"] == 30.0 and "USD 30.00 in all" in "\n".join(ra.worst_case_text(now))
     held = "\n".join(ra.worst_case_text(ra.worst_case(plans.PLANS, "max", 20, held=True)))
     assert "USD 6.00 in all" in held and "cannot grow" in held and "4K allowed" in held and "12 min" in held
 

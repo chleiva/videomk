@@ -27,6 +27,8 @@ def test_every_row_has_a_first_choice_and_the_library_covers_a_wide_range_of_ene
 def test_every_brief_is_complete_and_instrumental_and_ids_are_unique():
     ids = [b[0] for b in music_library.BRIEFS]
     assert len(ids) == len(set(ids))
+    # R342 (d9fd60ea, 1 Dec 2026): the fast set for the dynamic mode goes above 140 bpm on purpose (docs/MUSIC_DYNAMIC_R342.md: future bass 150, drum and bass 168). Exactly those two; every other brief stays within 50-140.
+    assert {k: b["bpm"] for k, b in music_library.SPEC.items() if b["bpm"] > 140} == {"future-bass-lift": 150, "dnb-light-rush": 168}
     for b in music_library.SPEC.values():
-        assert b["brief"] and b["description"] and 1 <= b["energy"] <= 5 and 50 <= b["bpm"] <= 140
-        assert "vocal" not in b["brief"].lower() or "no vocal" in b["brief"].lower()
+        assert b["brief"] and b["description"] and 1 <= b["energy"] <= 5 and 50 <= b["bpm"] <= 168
+        assert "vocal" not in re.sub(r"no vocal|vocal-free", "", b["brief"].lower()), b["brief"]   # every mention of a voice is a denial; R342's `viral-montage-snap` says it as "vocal-free" (d9fd60ea)

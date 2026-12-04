@@ -249,7 +249,10 @@ def test_a_manual_resume_clears_the_automatic_state(env):
 def test_plan_retry_input_gives_the_photos_back_and_rebuilds_the_workflow_input(env):
     vid = _failed(env, status="PLOT_CREATION", plan=False, request_json=json.dumps({"options": {"media": [], "target_minutes": 1.0, "aspect": "9:16"}, "library_media": []}))
     out = env.vr.plan_retry_input({"video_id": vid}, None)
-    assert out["video_id"] == vid and out["user_id"] == USER and out["prompt"] == "p" and out["target_minutes"] == 1.0 and out["aspect"] == "9:16"
+    assert out["video_id"] == vid and out["user_id"] == USER and out["target_minutes"] == 1.0 and out["aspect"] == "9:16"
+    # R353 (ecd39dfc, GDPR): the rebuilt input is workflow state too (kept 90 days by AWS, undeletable), so it carries no request text; the Plan step reads it back from the video's record.
+    from common import exec_input
+    assert not set(exec_input.PERSONAL) & set(out) and _row(env, vid)["prompt"] == "p" and exec_input.hydrate(out, _row(env, vid))["prompt"] == "p"
     done = _failed(env, status="FAILED", plan=False)
     with pytest.raises(RuntimeError):
         env.vr.plan_retry_input({"video_id": done}, None)   # the video is not being made

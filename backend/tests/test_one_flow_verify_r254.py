@@ -158,8 +158,12 @@ def test_the_unused_uploads_rule_and_the_privacy_policy_say_the_same_number_of_d
     stack = (root / "backend" / "backend_stack.py").read_text()
     days = int(re.search(r'id="expire-orphan-uploads", prefix="uploads/", expiration=Duration\.days\((\d+)\)', stack).group(1))
     policy = (root / "frontend" / "src" / "data" / "legal" / "privacy.ts").read_text()
-    said = int(re.search(r"Uploads that were never used\", \"Deleted automatically within (\d+) days\"", policy).group(1))
-    assert days == said == 2
+    # R270 (1c3efc1d, 30 Nov 2026) reworded the row's label in the legal drafts ("Uploads that were never used" -> "Photos and clips you upload that are never used"); the number did not move.
+    # The legal text is not touched here: only the sentence this test looks for. The Spanish page must say the same number.
+    said = int(re.search(r"Photos and clips you upload that are never used\", \"Deleted automatically within (\d+) days\"", policy).group(1))
+    policy_es = (root / "frontend" / "src" / "data" / "legal" / "privacy.es.ts").read_text()
+    said_es = int(re.search(r"Fotos y clips que subes y nunca se usan\", \"Se eliminan automáticamente en un plazo de (\d+) días\"", policy_es).group(1))
+    assert days == said == said_es == 2
 
 
 # ------------------------------------------------------------------------------------------------ a short clip carries when it was filmed (found by the live check, case 1)

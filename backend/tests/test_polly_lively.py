@@ -143,7 +143,10 @@ CAST_VOICES = {
 
 
 def test_every_character_has_a_lively_voice_of_its_own_gender_in_every_language():
-    assert set(pp.CAST) == set(pp.ORDER) and len(pp.ORDER) == 10
+    # R436 (3b4eecff, 3 Dec 2026): the five human presenters are in CAST (voices and role) but NOT in ORDER or OPTIONS (hidden behind presenter_humans_on). The ten of ORDER are who they
+    # always were; the voice rules below (own gender, lively) run over ALL of CAST, the five new ones included.
+    assert set(pp.HUMANS) == {"amara", "daniel", "elena", "kenji", "samuel"} and not set(pp.HUMANS) & set(pp.ORDER) and not set(pp.HUMANS) & set(pp.OPTIONS)
+    assert set(pp.CAST) == set(pp.ORDER) | set(pp.HUMANS) and len(pp.ORDER) == 10 and len(pp.CAST) == 15
     for lang, table in CAST_VOICES.items():
         assert {c: pp.voice_for(c, lang) for c in pp.ORDER} == table, lang
     for lang in voices.READY:

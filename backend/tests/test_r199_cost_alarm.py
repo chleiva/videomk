@@ -378,7 +378,13 @@ def test_the_workflow_does_not_retry_the_hard_cap():
 
 def test_the_engine_may_leave_the_console_rows_and_nothing_else_of_the_usage_table():
     src = open(os.path.join(os.path.dirname(__file__), "..", "engine_v2.py")).read()
-    assert '"dynamodb:LeadingKeys": ["costalert:*"]' in src and 'for fn in (plan_fn, beat_fn, finalize_fn, *self.chunk_fns):\n            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem", "dynamodb:UpdateItem"]' in src
+    # R385 (6b8df486, 2 Dec 2026): the same write-only statement names ONE more partition, `drawmiss:*` (the drawing miss log: counts only, one row per video, 90-day ttl; common/drawing_misses.py).
+    # The whole statement is pinned: these two actions, this table, exactly these two partitions, and it is the only place the engine's steps are given the usage table by partition.
+    assert ('for fn in (plan_fn, beat_fn, finalize_fn, *self.chunk_fns):\n            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem", "dynamodb:UpdateItem"], resources=[usage_table.table_arn], '
+            'conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["costalert:*", "drawmiss:*"]}}))') in src
+    assert src.count("dynamodb:LeadingKeys") == 1 and src.count("usage_table.table_arn") == 1
+    from common import drawing_misses
+    assert drawing_misses.PARTITION == "drawmiss:"
     assert 'fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:UpdateItem"], resources=[videos_table.table_arn]))' in src   # the render chunks read and update the video's row (their cost, the total check)
 
 

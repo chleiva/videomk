@@ -30,6 +30,9 @@ FILES = (
     ("lambdas/common/object_maker.py", "lambdas/common/object_maker.py"),
     ("lambdas/common/media_policy.py", "lambdas/common/media_policy.py"),
     ("lambdas/common/catalog_make.py", "lambdas/common/catalog_make.py"),
+    ("lambdas/common/ai_knobs.py", "lambdas/common/ai_knobs.py"),         # catalog_make imports it (R308, 1 Dec 2026): without it the function fails at import
+    ("lambdas/common/model_roles.py", "lambdas/common/model_roles.py"),   # engine/llm.py imports it (2 Dec 2026)
+    ("lambdas/common/prompt_tap.py", "lambdas/common/prompt_tap.py"),     # engine/llm.py imports it at its first model call (R305); never armed here
     ("lambdas/engine/llm.py", "lambdas/engine/llm.py"),
     ("lambdas/engine/assets/fonts/Inter-SemiBold.ttf", "lambdas/engine/assets/fonts/Inter-SemiBold.ttf"),
     ("scripts/whiteboard_proto/lib_build.py", "scripts/whiteboard_proto/lib_build.py"),

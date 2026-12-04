@@ -110,7 +110,11 @@ def test_the_steps_prepare_wait_bring_the_clip_charge_its_cost_once_and_clear_th
     run_clip(cid)
     s3 = step("check", s2)
     assert s3["prepare_done"] is True and "prepare_media" not in s3 and "prepare" not in s3
-    assert [c["id"] for c in s3["video_assets"]] == ["V1"] and s3["video_assets"][0]["clip"] == cid and s3["prompt"] == PROMPT and s3["video_id"] == video_id    # what the plan step reads, unchanged
+    assert [c["id"] for c in s3["video_assets"]] == ["V1"] and s3["video_assets"][0]["clip"] == cid and s3["video_id"] == video_id    # what the plan step reads, unchanged
+    # R353 (ecd39dfc, GDPR): the request text is not in the workflow input or in any step's state (AWS keeps that 90 days, undeletable); the video's record holds it and the Plan step reads it back.
+    from common import exec_input
+    assert "prompt" not in state and "prompt" not in s3 and PROMPT not in json.dumps(state) + json.dumps(s3)
+    assert video_row(wf, video_id)["prompt"] == PROMPT and exec_input.hydrate(s3, video_row(wf, video_id))["prompt"] == PROMPT
     pfx = f"generation/v2/{video_id}/assets/"
     assert keys(wf, pfx, wf.assets) == [pfx + "uclip_V1.m4a", pfx + "uclip_V1.mp4"]
     row = video_row(wf, video_id)
