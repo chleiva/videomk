@@ -81,7 +81,7 @@ def test_every_accent_is_a_locale_of_the_real_catalogue_and_nothing_is_invented(
     have = {v["locale"] for v in voice_data.VOICES}
     assert {loc for loc, _ in cb.ACCENTS} <= have
     assert set(br.VOICE_LOCALES) == {loc for loc, _ in cb.ACCENTS}
-    assert set(un.ACCENT_NAMES) == {loc for loc, _ in cb.ACCENTS} and all(set(v) == {"en", "es"} for v in un.ACCENT_NAMES.values())
+    assert set(un.ACCENT_NAMES) == {loc for loc, _ in cb.ACCENTS} and all(set(v) == set(un.LOCALES) == {"en", "es", "ko", "ja"} for v in un.ACCENT_NAMES.values())   # R537/2a33a925: ko and ja interface names
     assert set(cb.FIELDS["music_mood"]) == set(sc.MOODS) and set(cb.MOOD_WORDS) == set(sc.MOODS)
     assert all(w.lower() == w for ws in cb.MOOD_WORDS.values() for w in ws)
     # the library's own tags read as moods map to the mood the library gives them (calm, upbeat, epic ...)
