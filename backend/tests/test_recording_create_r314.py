@@ -34,7 +34,7 @@ def test_the_edit_object_is_in_the_return_shape_of_the_two_scopes_that_read_the_
     assert len(intake._EDIT_READ) < 2250 and len(shape) < 760                                         # one short paragraph: structure, no rule list (widened 1450 -> 2250 and 560 -> 760 for the typed cold_open (R333), layout, orientation and motion (R337) fields: structure only, no rules)
     for word in ("12 minutes", "story video", "note", "credits", "must", "never", "always"):
         assert word not in intake._EDIT_READ, word                                                    # what the engine does with the reading is code (edit_intent.resolve), not prompt
-    assert len(full) - len(look) > 5000 and len(look) < 6900   # R337 + R333: 5900 -> 6900
+    assert len(full) - len(look) > 5000 and len(look) < 7400   # R337 + R333: 5900 -> 6900; R513: +440 for the five zero-tolerance categories (policy lines and one allowed example): 7400
 
 
 def test_the_answer_is_parsed_through_the_typed_cleaner():

@@ -169,7 +169,7 @@ def test_a_word_screen_or_model_block_on_the_words_of_a_moment_drops_it_and_stri
 # ======================================================================================== the policy tables
 def test_the_zero_tolerance_set_is_the_policys_own_and_nothing_else_strikes_a_moment():
     zero = {k for k, v in safety.CATEGORIES.items() if v[0] == safety.ZERO}
-    assert zero == {"minors_sexual", "violence_instructions", "private_targeting"}
+    assert zero == {"minors_sexual", "violence_instructions", "terrorism_support", "human_trafficking", "private_targeting"}   # R513: five (owner decisions 4 Dec 2026)
     assert all(W._zero(f"policy:{k}") and W._zero(f"transcript:{k}") for k in zero) and W._zero("moderation:sexual/minors")
     assert not any(W._zero(f"policy:{k}") for k in safety.CATEGORIES if k not in zero) and not W._zero("moderation:violence") and not W._zero("policy:unsure") and not W._zero("")
 

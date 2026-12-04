@@ -41,7 +41,7 @@ Existing sentences were not reworded, except two Privacy table cells that now al
 | (3) AI disclaimers, fact check, synthetic voices | 13 (fact-check coverage, "could not check" and "from your material" lists, not a guarantee; Amazon Polly and AI translation disclosure); 10 (no voice cloning; presenters are invented characters) | 4 (Polly receives translated words) |
 | (4) Use my text as written | new 25 (creator responsible, no correction, fact check only lists, safety still applies and stops rather than edits) | (covered by existing request text rows) |
 | (5) Shorts and other versions | new 26 (AI suggestions, rights in the recording incl. every person's image and voice, no misleading out-of-context clips, translation may be wrong, original's deletion); 10 (consent of people recorded); 15 (ownership) | 2; 3; 4 (Bedrock receives recording words); 6 (words with times and voice labels kept with the video); 12 |
-| (6) Zero tolerance | 12 (new paragraph: CSAM, practical help for terrorism or attacks, targeting a private person: immediate hold, closure after human review; "may" for extremist propaganda, NCII, other very serious harm); 11 (rules apply to every source) | unchanged (8 already says "where the law requires it, we report") |
+| (6) Zero tolerance | 12 (new paragraph, aligned with the code on 4 Dec by R513: CSAM, support for terrorism or violent extremism, practical help to attack, hurt or kill people including mass-casualty weapons, human trafficking, targeting a private person: immediate hold, closure after human review; education, news and awareness about them allowed; "may" for NCII and other very serious harm; the first paragraph of 12 lists the same five groups); 11 (rules apply to every source) | unchanged (8 already says "where the law requires it, we report") |
 | (7) Photo time and place | unchanged | 6: new sentence that the new ways of making a video do not change the choice (time and place only while the switch is on, "section 3" kept valid; the consent text in the apps quotes "Privacy Policy, section 3" and was not touched) |
 | (8) Experimental and test features | 14 (test features offered to some accounts; the Experimental section applies when so marked; videos stay when a test ends) | n/a |
 
@@ -63,7 +63,7 @@ Also fixed: the Support page sent copyright notices to "section 18 of the Terms"
 | Fact check lists "We could not check..." and "From your material, not checked..."; own-media videos not checked | `docs/FACT_CHECK_COVERAGE_R461.md` |
 | Shorts: AI (one Bedrock call) proposes moments with title and reason; the creator ticks; words never cut; recording must be screened; original stays in My media; deleting it makes a re-render fail | `docs/CLIP_SHORTS.md` sections 1-5 |
 | Language version: AI translation, nearest Polly voice, safety check on the translated words | `docs/MAKE_ANOTHER.md` |
-| Zero tolerance: `minors_sexual`, `violence_instructions`, `private_targeting` give an immediate hold (confirmed by a second model call); closure only after a person reviews | `docs/INTAKE_AND_SAFETY.md` |
+| Zero tolerance (R513, owner decisions 4 Dec 2026): `minors_sexual`, `violence_instructions` (including making or obtaining mass-casualty weapons), `terrorism_support`, `human_trafficking`, `private_targeting` give an immediate hold (confirmed by a second model call; with the model check down, by the two-stage judge, R509); closure only after a person reviews | `docs/INTAKE_AND_SAFETY.md` |
 | Presenters: invented faces, drawn SVG, no likeness of a real person | `docs/PRESENTER_CHARACTERS_R436.md` |
 
 ## 4. The full draft text as placed on the pages
@@ -75,7 +75,7 @@ Each item below is one paragraph, bullet or table row (cells separated by "|"), 
 
 **At a glance**
 
-- Extra rules apply when you make a video from a web page, use a brand kit, have your own text narrated as written, or make shorts or another version of a video (sections 23 to 26). A request involving child sexual abuse, practical help for terrorism or attacks, or targeting a private person puts the account on hold at once (section 12).
+- Extra rules apply when you make a video from a web page, use a brand kit, have your own text narrated as written, or make shorts or another version of a video (sections 23 to 26). A request involving child sexual abuse, support for terrorism or violent extremism, practical help to attack, hurt or kill people, human trafficking, or targeting a private person puts the account on hold at once (section 12).
 
 **4. What VideoMK does**
 
@@ -95,7 +95,7 @@ Each item below is one paragraph, bullet or table row (cells separated by "|"), 
 
 **12. What we may do if you break the rules, and how to appeal**
 
-- Zero tolerance: child sexual abuse material or anything that sexualises a child, practical help to commit terrorism or to attack, hurt or kill people, and targeting a private person are never allowed, whatever reason is given. A request we recognise in these groups puts the account on hold at once, without a prior warning, while a person reviews it. If the review confirms it, we close the account and may refuse new accounts for the same person. We may act in the same way for content that promotes or praises terrorism or violent extremism, non-consensual intimate content and other content that is very seriously harmful.
+- Zero tolerance: child sexual abuse material or anything that sexualises a child; support for terrorism or violent extremism (recruiting for, joining or funding a terrorist or violent extremist group, or promoting or praising a terrorist attack or group); practical help to attack, hurt or kill people, including making or obtaining weapons meant to kill many people; human trafficking (selling or coercing people, or recruiting or moving them for forced labour, forced prostitution or other exploitation); and targeting a private person are never allowed, whatever reason is given. Explaining, reporting on, teaching about or preventing these things (history, news, documentaries, education, awareness) is allowed. A request we recognise in these groups puts the account on hold at once, without a prior warning, while a person reviews it. If the review confirms it, we close the account and may refuse new accounts for the same person. We may act in the same way for non-consensual intimate content and other content that is very seriously harmful.
 
 **13. AI-generated videos**
 
@@ -197,7 +197,7 @@ _New section._
 
 **De un vistazo**
 
-- Hay reglas adicionales cuando creas un video a partir de una página web, usas un kit de marca, pides que tu propio texto se narre tal cual o creas cortos u otra versión de un video (secciones 23 a 26). Una petición relacionada con abuso sexual infantil, ayuda práctica para el terrorismo o para atentados, o dirigida contra una persona privada pone la cuenta en espera de inmediato (sección 12).
+- Hay reglas adicionales cuando creas un video a partir de una página web, usas un kit de marca, pides que tu propio texto se narre tal cual o creas cortos u otra versión de un video (secciones 23 a 26). Una petición relacionada con abuso sexual infantil, apoyo al terrorismo o al extremismo violento, ayuda práctica para atacar, herir o matar a personas, trata de personas, o dirigida contra una persona privada pone la cuenta en espera de inmediato (sección 12).
 
 **4. Qué hace VideoMK**
 
@@ -217,7 +217,7 @@ _New section._
 
 **12. Qué podemos hacer si incumples las normas y cómo reclamar**
 
-- Tolerancia cero: el material de abuso sexual infantil o cualquier cosa que sexualice a un menor, la ayuda práctica para cometer actos de terrorismo o para atacar, herir o matar a personas, y dirigirse contra una persona privada no se permiten nunca, sea cual sea el motivo que se alegue. Una petición que reconocemos en estos grupos pone la cuenta en espera de inmediato, sin advertencia previa, mientras una persona la revisa. Si la revisión lo confirma, cerramos la cuenta y podemos negar nuevas cuentas a la misma persona. Podemos actuar del mismo modo ante contenido que promueva o elogie el terrorismo o el extremismo violento, contenido íntimo sin consentimiento y otros contenidos muy gravemente dañinos.
+- Tolerancia cero: el material de abuso sexual infantil o cualquier cosa que sexualice a un menor; el apoyo al terrorismo o al extremismo violento (captar miembros para un grupo terrorista o extremista violento, unirse a él o financiarlo, o promover o elogiar un atentado o un grupo terrorista); la ayuda práctica para atacar, herir o matar a personas, incluido fabricar u obtener armas pensadas para matar a muchas personas; la trata de personas (vender o coaccionar a personas, o captarlas o trasladarlas para trabajo forzoso, prostitución forzada u otra explotación); y dirigirse contra una persona privada no se permiten nunca, sea cual sea el motivo que se alegue. Explicar, informar, enseñar o prevenir sobre estos temas (historia, noticias, documentales, educación, concienciación) sí está permitido. Una petición que reconocemos en estos grupos pone la cuenta en espera de inmediato, sin advertencia previa, mientras una persona la revisa. Si la revisión lo confirma, cerramos la cuenta y podemos negar nuevas cuentas a la misma persona. Podemos actuar del mismo modo ante contenido íntimo sin consentimiento y otros contenidos muy gravemente dañinos.
 
 **13. Videos generados con IA**
 
@@ -383,8 +383,9 @@ Highlights:
 10. **Retention periods.** Web page and document text: 2 days. Recording words: as long as the video. Brand kit: until removed. Shorts offers: with the
     source video. Are these proportionate and correctly disclosed? `docs/gdpr/03_RETENTION_SCHEDULE.md` and `01_RECORD_OF_PROCESSING.md` still
     need lines for "brand settings and logo" (`docs/BRAND_KIT.md` section 9) and for web page text (follow-up, not done here).
-11. **Zero tolerance wording.** The code holds the account at once for three categories. The Terms add "may act in the same way" for extremist
-    propaganda, non-consensual intimate content and other very serious harm (the code treats these as standard stops). Acceptable as a
+11. **Zero tolerance wording.** The code holds the account at once for five categories (R513, 4 Dec 2026: CSAM, terrorism and violent extremism
+    support, practical help for violence and attacks including mass-casualty weapons, human trafficking, targeting a private person), and the Terms list
+    exactly these. The Terms add "may act in the same way" for non-consensual intimate content and other very serious harm (the code treats these as standard stops). Acceptable as a
     reservation of right? And "may refuse new accounts for the same person": we have no device or identity ban beyond the free-credit record; is
     this sentence acceptable without a mechanism, and what personal data could we lawfully keep after deletion to enforce it (Lawyer brief Q22)?
 12. **AI label removal.** Add a rule that the user must not remove VideoMK's AI label, watermark or provenance data (as Canva and Adobe)?

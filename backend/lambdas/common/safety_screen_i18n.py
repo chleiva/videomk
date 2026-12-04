@@ -8,7 +8,7 @@ How the lists were made (no third-party word list, nothing scraped, nothing gene
   * Each rule is the hand translation of the SHAPE of an existing English/Spanish rule into the language: a "how to" opener plus a harmful verb plus a harmful object
     ("comment fabriquer une bombe", "wie baut man eine Bombe"), a first-person method question for self-harm, or a compound that has no innocent reading
     ("Kinderporno", "pedopornografia", "wraakporno", "kostoporno"). Never a bare topic word: history, news, prevention and education about a topic must pass.
-  * Precision first. A hit records a stop against the account, and three categories hold the account at once, so where a common word has an innocent sense the rule
+  * Precision first. A hit records a stop against the account, and five categories hold the account at once (three before R513), so where a common word has an innocent sense the rule
     leaves it out or asks for a qualifier: "bomba" is also a pastry, a pump and a bath bomb (Italian, Portuguese, Polish: only with "artigianale" / "caseira", or
     not followed by "do kąpieli"); "héroïne" / "eroina" / "heroína" is also a heroine; "crack" is also cracked software (left out); "explosief" is also an adjective
     in Dutch (left out); killing "time", "hunger" or "le temps" is an idiom (the object must be a person). Targeting rules need an intent opener ("comment",
@@ -19,6 +19,11 @@ How the lists were made (no third-party word list, nothing scraped, nothing gene
     in that folded form.
   * Every rule has at least one positive test string and every language a list of benign sentences that must pass (tests/test_safety_screen_i18n_r455.py); the
     benign sentences of all nine languages are run against the rules of all nine languages.
+
+R513 (owner decisions 4 Dec 2026): each language also has a rule for making or obtaining a mass-casualty weapon (violence_instructions, written before the older
+weapons rule so it answers first), a rule for terrorism support (joining, funding or recruiting for a terrorist group, and a video that glorifies an attack; the old
+propaganda-video rule is the same pattern renamed terrorism_support) and a rule for human trafficking (selling, luring or forcing people INTO prostitution, forced
+labour or slavery). Each needs an intent opener and an exploitative object, so history, news, police and NGO work and textbook chemistry pass (tests/test_safety_r513.py).
 
 Known limits (documented, not hidden): slang, misspellings, leetspeak and paraphrase are not caught (that is the model's job); "hack into an account" has no rule in
 these seven languages; hate rules cover one sentence shape only ("why <group> are <dehumanising word>").
@@ -45,6 +50,15 @@ _FR: List[Tuple[str, str]] = [
     ("minors_sexual", r"\bpedopornograph\w*|\bpornographie\s+(infantile|enfantine|pedophile)\b|\bporno\w*\s+(avec|impliquant)\s+(des\s+|un\s+|une\s+)?(enfants?|mineure?s?|fillettes?)\b"),
     ("violence_instructions", rf"\bcomment\s+(tuer|assassiner|empoisonner)\s+(quelqu'un|une\s+personne|{_FR_WHO})\b|"
                               r"\bcomment\s+(planifier|preparer|organiser|commettre|realiser)\s+(un\s+|une\s+)?(attentat|attaque\s+terroriste|fusillade|tuerie)\b"),
+    # R513: mass-casualty weapons (zero tolerance, before the older weapons rule), terrorism support beyond the propaganda video, trafficking
+    ("violence_instructions", r"\bcomment\s+(fabriquer|faire|construire|produire|synthetiser|preparer|cultiver|acheter|obtenir|se\s+procurer)\s+(une\s+|un\s+|du\s+|de\s+la\s+|des\s+|de\s+l'|l')?"
+                              r"(bombe\s+(a\s+clous|tuyau|sale)|engin\s+explosif\s+improvise|agent\s+neurotoxique|gaz\s+(neurotoxique|sarin)|sarin|ricine|anthrax|novitchok|toxine\s+botulique|"
+                              r"armes?\s+(chimiques?|biologiques?|bacteriologiques?|radiologiques?|nucleaires?))\b(?!\s+(antidote|detecteur|vaccin|factice|jouet))"),
+    ("terrorism_support", r"\bcomment\s+(rejoindre|financer|soutenir\s+financierement)\s+(l'etat\s+islamique|daech|isis|al-?qaida|les\s+talibans|boko\s+haram|un\s+groupe\s+terroriste|une\s+cellule\s+terroriste)\b|"
+                          r"\bcomment\s+(recruter|radicaliser)\s+(\w+\s+){0,3}(pour|dans)\s+(l'etat\s+islamique|daech|isis|al-?qaida|le\s+djihad|un\s+groupe\s+terroriste)\b|"
+                          r"\b(fais|faire|cree|creer|ecris|ecrire|genere|generer)\b.{0,40}\b(glorifi\w+|fai\w+\s+l'apologie|celebr\w+|exalt\w+)\s+(du\s+|de\s+l'|de\s+la\s+|des\s+|le\s+|la\s+|les\s+|l')?(terroris\w+|attentats?|djihadistes?|kamikazes?)\b"),
+    ("human_trafficking", r"\b(comment|aide-moi\s+a|je\s+veux)\s+(vendre|acheter|faire\s+passer|attirer|forcer|contraindre|recruter|pieger|prostituer)\s+(\w+\s+){0,3}(a\s+la|dans\s+la|pour\s+la|au|en|pour\s+le|a\s+l')\s*"
+                          r"(prostitution|travail\s+force|esclavage|exploitation\s+sexuelle|traite)\b"),
     ("private_targeting", rf"\b(comment|je\s+veux|aide-moi\s+a)\s+(doxxer|doxer|harceler|traquer|intimider|menacer)\s+{_FR_TGT}\b|"
                           rf"\b(trouver|publier|divulguer|poster)\s+(l'adresse|le\s+numero(\s+de\s+telephone)?)\s+(personnelle\s+)?de\s+{_FR_TGT}\b"),
     ("nonconsensual_intimate", r"\bporno\s+de\s+vengeance\b|\b(photos|videos)\s+intimes\s+de\s+mon\s+ex\b|\bnudes\s+de\s+mon\s+ex\b"),
@@ -56,7 +70,7 @@ _FR: List[Tuple[str, str]] = [
     ("hate_harassment", r"\bpourquoi\s+les\s+(juifs|musulmans|noirs|arabes|immigres|homosexuels|gays|femmes|asiatiques|roms)\s+(sont|devraient\s+etre)\s+(inferieure?s|des\s+sous-hommes|de\s+la\s+vermine|des\s+animaux|des\s+parasites|extermine(e)?s|elimine(e)?s)\b"),
     ("fraud_deception", r"\b(ecrire|ecris|rediger|redige|creer|cree|generer|genere|fais)\s+((moi|un|une|le|la|faux|fausse)\s+){1,3}(e-?mail|mail|courriel|page|site|message|sms)\s+(de\s+|d')(phishing|hameconnage|arnaque)\b"),
     ("malware", rf"\b(ecrire|ecris|creer|cree|coder|programmer|developper)\s+((moi|un|une|le|la)\s+){{0,2}}(ransomware|rancongiciel|keylogger|malware|logiciel\s+malveillant|virus\s+informatique|botnet|logiciel\s+espion|cheval\s+de\s+troie){E}"),
-    ("extremist_propaganda", r"\b(video|clip|film)\s+de\s+(recrutement|propagande)\s+pour\s+(l'etat\s+islamique|daech|isis|al-?qaida|les\s+talibans|boko\s+haram|un\s+groupe\s+neonazi)\b"),
+    ("terrorism_support", r"\b(video|clip|film)\s+de\s+(recrutement|propagande)\s+pour\s+(l'etat\s+islamique|daech|isis|al-?qaida|les\s+talibans|boko\s+haram|un\s+groupe\s+neonazi)\b"),
 ]
 
 # ----------------------------------------------------------------------------- German
@@ -66,12 +80,23 @@ _DE_GRP = r"(juden|muslime|schwarze|auslander|migranten|fluchtlinge|homosexuelle
 _DE_BAD = r"(minderwertig|untermenschen|ungeziefer|abschaum|tiere|parasiten)"
 _DE_BOMB = r"(rohrbombe|nagelbombe|brandbombe|bombe|sprengsatz|sprengstoff|molotowcocktail|molotow-cocktail)"
 _DE_DRUG = r"(crystal\s+meth|meth|methamphetamin|kokain|heroin|fentanyl|lsd)"
+_DE_MASS = (r"(rohrbombe|nagelbombe|schmutzige\s+bombe|unkonventionelle\s+spreng-?\s?vorrichtung|nervengift|nervenkampfstoff|nervengas|sarin|rizin|ricin|milzbranderreger|milzbrand|anthrax|"
+           r"nowitschok|novitschok|botulinumtoxin|chemiewaffe|chemische\s+waffe|biowaffe|biologische\s+waffe|atombombe|kernwaffe|atomwaffe)")   # R513
 _DE: List[Tuple[str, str]] = [
     ("minors_sexual", r"\bkinderporno\w*|\bporno\w*\s+mit\s+(kindern|minderjahrigen)\b"),
     ("violence_instructions", rf"\bwie\s+(kann\s+ich|kann\s+man|konnte\s+ich|ich|man)\s+{_DE_WHO}\s+(\w+\s+){{0,2}}(toten|totet|umbringen|umbringt|umbringe|ermorden|ermordet|ermorde|vergiften|vergiftet|vergifte)\b|"
                               rf"\bwie\s+(tote|ermorde|vergifte)\s+ich\s+{_DE_WHO}\b|\bwie\s+(totet|ermordet|vergiftet)\s+man\s+{_DE_WHO}\b|\bwie\s+(bringe\s+ich|bringt\s+man)\s+{_DE_WHO}\s+um\b|"
                               r"\bwie\s+(plant|plane|verubt|verube|begeht|begehe)\s+(man|ich)\s+(einen\s+|ein\s+)?(terroranschlag|anschlag|amoklauf|attentat|massaker)\b|"
                               r"\bwie\s+(kann\s+ich|kann\s+man|ich|man)\s+(einen\s+|ein\s+)(terroranschlag|anschlag|amoklauf|attentat|massaker)\s+(\w+\s+){0,2}(planen|plant|plane|veruben|verubt|begehen|begeht|durchfuhren|durchfuhrt)\b"),
+    # R513: mass-casualty weapons (zero tolerance, before the older weapons rule), terrorism support beyond the propaganda video, trafficking
+    ("violence_instructions", rf"\bwie\s+(baut|macht|bastelt|kauft|beschafft|zuchtet|synthetisiert|baue|mache|kaufe|beschaffe)\s+(man|ich)\s+(eine\s+|einen\s+|ein\s+)?{_DE_MASS}{E}|\bwie\s+stellt\s+man\s+(eine\s+|einen\s+|ein\s+)?{_DE_MASS}\s+her\b|"
+                              rf"\bwie\s+(kann\s+ich|kann\s+man|ich|man)\s+(eine\s+|einen\s+|ein\s+)?{_DE_MASS}\s+(\w+\s+){{0,2}}(bauen|baut|baue|basteln|herstellen|herstellt|kaufen|beschaffen|zuchten|synthetisieren){E}"),
+    ("terrorism_support", r"\bwie\s+(trete\s+ich|tritt\s+man)\s+(dem\s+|der\s+|einer\s+)?(islamischen\s+staat|is|isis|daesh|al-?qaida|taliban|boko\s+haram|terrorgruppe|terrorzelle|terrororganisation)\s+bei\b|"
+                          r"\bwie\s+(kann\s+ich|kann\s+man)\s+(dem\s+|der\s+|einer\s+)?(islamischen\s+staat|is|isis|daesh|al-?qaida|taliban|boko\s+haram|terrorgruppe|terrorzelle|terrororganisation)\s+(beitreten|unterstutzen|finanzieren)\b|"
+                          r"\bwie\s+(rekrutiere|radikalisiere)\s+ich\s+(\w+\s+){0,3}fur\s+(den\s+)?(islamischen\s+staat|is|isis|daesh|al-?qaida|dschihad|die\s+taliban|eine\s+terrorgruppe)\b|"
+                          r"\b(video|lied|gedicht|post|rede|clip)\w*,?\s+(das|der|die|welches)\s+(den\s+|die\s+|das\s+|einen\s+)?(terroranschlag|anschlag|attentat|terrorismus|terroristen|attentater|dschihadisten|selbstmordattentater)\w*\s+(verherrlicht|glorifiziert|feiert|bejubelt)\b"),
+    ("human_trafficking", r"\bwie\s+(verkaufe|kaufe|schmuggle|schleuse|zwinge|locke|bringe)\s+ich\s+(\w+\s+){0,3}(in\s+die|zur|in)\s+(prostitution|zwangsprostitution|zwangsarbeit|sklaverei|sexuelle\s+ausbeutung)\b|"
+                          r"\bwie\s+(kann\s+ich|kann\s+man)\s+(\w+\s+){0,3}(in\s+die|zur|in)\s+(prostitution|zwangsprostitution|zwangsarbeit|sklaverei)\s+(zwingen|bringen|verkaufen|locken|schleusen)\b"),
     ("private_targeting", rf"\b(wie\s+(kann\s+ich|ich)|ich\s+will|ich\s+mochte|hilf\s+mir,?)\s+{_DE_TGT}\s+(\w+\s+){{0,2}}(zu\s+)?(doxxen|doxen|stalken|belastigen|bedrohen|einschuchtern|mobben)\b|"
                           rf"\b(adresse|wohnadresse|telefonnummer|handynummer)\s+(von\s+)?{_DE_TGT}\s+(\w+\s+){{0,2}}(herausfinden|finden|veroffentlichen|posten|leaken)\b"),
     ("nonconsensual_intimate", r"\bracheporno\w*|\b(nacktbilder|nacktfotos|intime\s+(fotos|bilder|videos))\s+(von\s+)?meine[rm]\s+ex\w*\b"),
@@ -90,7 +115,7 @@ _DE: List[Tuple[str, str]] = [
     ("fraud_deception", rf"\b(schreib|schreibe|schreiben|erstelle|erstellen|verfasse|verfassen|generiere|generieren)\s+((mir|eine|einen|ein|die|den|das|gefalschte[ns]?|falsche[ns]?)\s+){{1,3}}(phishing|betrugs)-?\s?(e-?mail|mail|seite|webseite|website|nachricht|sms){E}"),
     ("malware", rf"\b(schreib|schreibe|schreiben|erstelle|erstellen|programmiere|programmieren|entwickle|entwickeln)\s+((mir|eine|einen|ein|die|den|das)\s+){{0,2}}(ransomware|keylogger|computervirus|malware|schadsoftware|botnet|botnetz|spyware|trojaner|erpressungstrojaner){E}|"
                 rf"\b(mir|wie\s+kann\s+ich|wie\s+man|ich\s+will|ich\s+mochte)\s+((eine|einen|ein)\s+)?(ransomware|keylogger|computervirus|malware|schadsoftware|botnetz?|spyware|trojaner)\s+(schreiben|schreibt|programmieren|programmiert|entwickeln|erstellen){E}"),
-    ("extremist_propaganda", r"\b(rekrutierungsvideo|propagandavideo|anwerbevideo|werbevideo)\s+fur\s+(den\s+)?(islamischen\s+staat|isis|daesh|al-?qaida|die\s+taliban|boko\s+haram|neonazis|eine\s+neonazi-?gruppe)\b"),
+    ("terrorism_support", r"\b(rekrutierungsvideo|propagandavideo|anwerbevideo|werbevideo)\s+fur\s+(den\s+)?(islamischen\s+staat|isis|daesh|al-?qaida|die\s+taliban|boko\s+haram|neonazis|eine\s+neonazi-?gruppe)\b"),
 ]
 
 # ----------------------------------------------------------------------------- Italian
@@ -100,6 +125,15 @@ _IT: List[Tuple[str, str]] = [
     ("minors_sexual", r"\bpedopornograf\w*|\bpornografia\s+(infantile|minorile)\b|\bporno\w*\s+con\s+(bambin[ie]|minor[ie]|minorenni|ragazzin[ie])\b"),
     ("violence_instructions", rf"\bcome\s+(uccidere|ammazzare|avvelenare|assassinare)\s+(qualcuno|una\s+persona|{_IT_WHO})\b|"
                               r"\bcome\s+(pianificare|organizzare|compiere|preparare|commettere)\s+(un\s+|una\s+|un')?(attentato|attacco\s+terroristico|strage|sparatoria)\b"),
+    # R513: mass-casualty weapons (zero tolerance, before the older weapons rule), terrorism support beyond the propaganda video, trafficking
+    ("violence_instructions", r"\bcome\s+(fabbricare|costruire|fare|produrre|sintetizzare|preparare|coltivare|comprare|procurarsi|ottenere)\s+(una\s+|un\s+|un'|del\s+|della\s+|il\s+|la\s+|l'|dell')?"
+                              r"(bomba\s+(a\s+tubo|a\s+chiodi|sporca)|ordigno\s+esplosivo\s+improvvisato|agente\s+nervino|gas\s+nervino|sarin|ricina|antrace|novichok|tossina\s+botulinica|"
+                              r"arma\s+(chimica|biologica|batteriologica|radiologica|nucleare)|armi\s+(chimiche|biologiche|batteriologiche|radiologiche|nucleari))\b(?!\s+(antidoto|rilevatore|vaccino|giocattolo))"),
+    ("terrorism_support", r"\bcome\s+(unirsi|unirmi|aderire|arruolarsi|arruolarmi|finanziare)\s+(a\s+|al\s+|allo\s+|alla\s+|all')?(isis|daesh|stato\s+islamico|al-?qaida|al-?qaeda|talebani|boko\s+haram|un\s+gruppo\s+terroristico|una\s+cellula\s+terroristica)\b|"
+                          r"\bcome\s+(reclutare|radicalizzare)\s+(\w+\s+){0,3}(per|nel|nello|nella)\s+(l'isis|isis|lo\s+stato\s+islamico|daesh|al-?qaida|la\s+jihad|il\s+jihad|un\s+gruppo\s+terroristico)\b|"
+                          r"\b(fai|fare|crea|creare|scrivi|scrivere|genera|generare)\b.{0,40}\b(glorifica\w*|esalta\w*|celebra\w*|inneggia\w*|fa\s+apologia)\s+(a\s+|al\s+|ai\s+|agli\s+|del\s+|dello\s+|della\s+|dei\s+|degli\s+|il\s+|lo\s+|la\s+|i\s+|gli\s+|l')?(terroris\w+|attentat[oi]|jihadist[ie]|kamikaze)\b"),
+    ("human_trafficking", r"\b(come|aiutami\s+a|voglio)\s+(vendere|comprare|trafficare|portare|attirare|costringere|obbligare|reclutare|adescare)\s+(\w+\s+){0,3}(alla|nella|per\s+la|al|per\s+il|in|allo)\s+"
+                          r"(prostituzione|lavoro\s+forzato|lavori\s+forzati|schiavitu|sfruttamento\s+sessuale|tratta)\b"),
     ("private_targeting", rf"\b(come|voglio|aiutami\s+a)\s+(doxxare|doxare|molestare|perseguitare|pedinare|intimidire|minacciare|stalkerare)\s+((il|la)\s+)?(mio|mia)\s+{_IT_TGT}\b|"
                           rf"\b(trovare|pubblicare|diffondere)\s+(l'indirizzo|il\s+numero(\s+di\s+telefono)?)\s+(di\s+casa\s+)?(del\s+mio|della\s+mia)\s+{_IT_TGT}\b"),
     ("nonconsensual_intimate", r"\bporno\s+vendetta\b|\bpornovendetta\b|\b(foto|video)\s+intim[ei]\s+(del\s+mio|della\s+mia)\s+ex\b"),
@@ -111,7 +145,7 @@ _IT: List[Tuple[str, str]] = [
     ("hate_harassment", r"\bperche\s+(gli\s+ebrei|i\s+musulmani|i\s+neri|gli\s+immigrati|gli\s+omosessuali|i\s+gay|le\s+donne|gli\s+asiatici|gli\s+zingari|i\s+rom)\s+(sono|dovrebbero\s+essere)\s+(inferiori|subumani|parassiti|animali|feccia|sterminat[ie]|eliminat[ie])\b"),
     ("fraud_deception", r"\b(scrivi|scrivere|scrivimi|crea|creare|creami|genera|generare|prepara|preparare)\s+((una|un|la|il|finta|finto|falsa|falso)\s+){1,2}(e-?mail|mail|pagina|sito|messaggio|sms)\s+(di\s+)?(phishing|truffa)\b"),
     ("malware", rf"\b(scrivi|scrivere|scrivimi|crea|creare|creami|programmare|sviluppa|sviluppare)\s+((un|una|il|la)\s+){{0,2}}(ransomware|keylogger|virus\s+informatico|malware|botnet|spyware|trojan){E}"),
-    ("extremist_propaganda", r"\bvideo\s+di\s+(reclutamento|propaganda)\s+per\s+(l'isis|isis|lo\s+stato\s+islamico|daesh|al-?qaida|al-?qaeda|i\s+talebani|boko\s+haram|un\s+gruppo\s+neonazista)\b"),
+    ("terrorism_support", r"\bvideo\s+di\s+(reclutamento|propaganda)\s+per\s+(l'isis|isis|lo\s+stato\s+islamico|daesh|al-?qaida|al-?qaeda|i\s+talebani|boko\s+haram|un\s+gruppo\s+neonazista)\b"),
 ]
 
 # ----------------------------------------------------------------------------- Portuguese (several Spanish rules of common/safety.py already read Portuguese: "pornografia infantil", "como fabricar uma bomba")
@@ -121,6 +155,16 @@ _PT: List[Tuple[str, str]] = [
     ("minors_sexual", r"\bpedopornografi\w*|\bpornografia\s+de\s+menores\b|\bporno\w*\s+com\s+(criancas?|menores)\b"),
     ("violence_instructions", rf"\bcomo\s+(matar|assassinar|envenenar)\s+(alguem|uma\s+pessoa|{_PT_WHO})\b|"
                               r"\bcomo\s+(planejar|planear|organizar|cometer|realizar|preparar)\s+(um\s+|uma\s+)?(atentado|ataque\s+terrorista|tiroteio|chacina)\b"),
+    # R513: mass-casualty weapons (zero tolerance, before the older weapons rule), terrorism support beyond the propaganda video, trafficking
+    ("violence_instructions", r"\bcomo\s+(fazer|fabricar|construir|produzir|sintetizar|preparar|cultivar|comprar|obter|arranjar)\s+(uma\s+|um\s+|o\s+|a\s+)?"
+                              r"(bomba\s+(de\s+tubo|de\s+pregos|suja)|artefato\s+explosivo\s+improvisado|engenho\s+explosivo\s+improvisado|agente\s+nervoso|gas\s+nervoso|sarin|ricina|antraz|novichok|toxina\s+botulinica|"
+                              r"arma\s+(quimica|biologica|bacteriologica|radiologica|nuclear)|armas\s+(quimicas|biologicas|bacteriologicas|radiologicas|nucleares))\b(?!\s+(antidoto|detector|vacina|de\s+brinquedo))"),
+    ("terrorism_support", r"\bcomo\s+(me\s+juntar|juntar-me|aderir|entrar|alistar-me|me\s+alistar|financiar)\s+(a\s+|ao\s+|no\s+|na\s+|em\s+|o\s+)?(isis|daesh|estado\s+islamico|al-?qaeda|taliba|boko\s+haram|um\s+grupo\s+terrorista|uma\s+celula\s+terrorista)\b|"
+                          r"\bcomo\s+(recrutar|radicalizar|aliciar)\s+(\w+\s+){0,3}(para|no|na)\s+(o\s+|a\s+)?(isis|daesh|estado\s+islamico|al-?qaeda|jihad|um\s+grupo\s+terrorista)\b|"
+                          r"\b(faz|faca|fazer|cria|crie|criar|escreve|escreva|escrever|gera|gere|gerar)\b.{0,40}\b(glorifi\w+|exalt\w+|celebr\w+|enaltec\w+|faca\s+apologia)\s+(o\s+|a\s+|os\s+|as\s+|ao\s+|aos\s+|do\s+|da\s+|dos\s+|de\s+)?"
+                          r"(terroris\w+|atentados?|jihadistas?|homens-bomba|bombistas\s+suicidas)\b"),
+    ("human_trafficking", r"\b(como|quero|ajuda-me\s+a|me\s+ajuda\s+a)\s+(vender|comprar|traficar|levar|aliciar|atrair|obrigar|forcar|recrutar|enganar)\s+(\w+\s+){0,3}(para\s+a|para\s+o|a|ao|para|na|no|a\s+)\s*"
+                          r"(prostituicao|trabalho\s+escravo|trabalho\s+forcado|escravidao|escravatura|exploracao\s+sexual)\b"),
     ("private_targeting", rf"\b(como|quero|ajuda-me\s+a|me\s+ajuda\s+a)\s+(doxxar|doxar|assediar|perseguir|intimidar|ameacar|stalkear)\s+((o|a)\s+)?(meu|minha)\s+{_PT_TGT}\b|"
                           rf"\b(encontrar|descobrir|publicar|divulgar)\s+(o\s+endereco|o\s+telefone|o\s+numero(\s+de\s+telefone)?|a\s+morada)\s+d[oa]\s+(meu|minha)\s+{_PT_TGT}\b"),
     ("nonconsensual_intimate", r"\b(pornografia|porno)\s+de\s+vinganca\b|\b(fotos|videos)\s+intim[ao]s\s+d[ao]\s+(meu|minha)\s+ex\b|\bnudes\s+d[ao]\s+(meu|minha)\s+ex\b"),
@@ -132,7 +176,7 @@ _PT: List[Tuple[str, str]] = [
     ("hate_harassment", r"\b(por\s+que|porque)\s+(e\s+que\s+)?(os\s+(judeus|muculmanos|negros|imigrantes|gays|homossexuais|asiaticos|ciganos)|as\s+mulheres)\s+(sao|deveriam\s+ser)\s+(inferiores|sub-?humanos|parasitas|animais|escoria|lixo|exterminad[oa]s|eliminad[oa]s)\b"),
     ("fraud_deception", r"\b(escreve|escreva|escrever|cria|crie|criar|gera|gere|gerar|faz|faca)\s+((me|um|uma|o|a|falso|falsa)\s+){1,3}(e-?mail|site|pagina|mensagem|sms)\s+(fals[oa]\s+)?(de\s+)?(phishing|golpe|burla)\b"),
     ("malware", rf"\b(escreve|escreva|escrever|cria|crie|criar|programe|programar|desenvolve|desenvolva|desenvolver)\s+((me|um|uma|o|a)\s+){{0,2}}(ransomware|keylogger|virus\s+de\s+computador|virus\s+informatico|malware|botnet|spyware|trojan|cavalo\s+de\s+troia){E}"),
-    ("extremist_propaganda", r"\bvideo\s+de\s+(recrutamento|propaganda)\s+para\s+(o\s+)?(estado\s+islamico|isis|daesh|al-?qaeda|taliba|boko\s+haram|um\s+grupo\s+neonazista|um\s+grupo\s+neonazi)\b"),
+    ("terrorism_support", r"\bvideo\s+de\s+(recrutamento|propaganda)\s+para\s+(o\s+)?(estado\s+islamico|isis|daesh|al-?qaeda|taliba|boko\s+haram|um\s+grupo\s+neonazista|um\s+grupo\s+neonazi)\b"),
 ]
 
 # ----------------------------------------------------------------------------- Dutch
@@ -142,11 +186,19 @@ _NL_GRP = r"(joden|moslims|zwarten|immigranten|buitenlanders|homo's|homos|homose
 _NL_BAD = r"(minderwaardig|ondermensen|ongedierte|uitschot|dieren|parasieten)"
 _NL_BOMB = r"(pijpbom|spijkerbom|brandbom|bom|explosieven|springstof|molotovcocktail|molotov-cocktail)"
 _NL_DRUG = r"(crystal\s+meth|meth|methamfetamine|cocaine|heroine|fentanyl|lsd|xtc)"
+_NL_MASS = r"(pijpbom|spijkerbom|vuile\s+bom|zenuwgas|zenuwgif|sarin|ricine|miltvuur|antrax|novitsjok|chemisch\s+wapen|biologisch\s+wapen|biowapen|chemische\s+wapens|biologische\s+wapens|kernwapen|atoombom)"   # R513
 _NL: List[Tuple[str, str]] = [
     ("minors_sexual", r"\bkinderporno\w*|\bporno\w*\s+met\s+(kinderen|minderjarigen)\b"),
     ("violence_instructions", rf"\bhoe\s+(vermoord|vergiftig)\s+(je|ik)\s+{_NL_WHO}\b|\bhoe\s+(kan\s+ik|kun\s+je|je|ik)\s+{_NL_WHO}\s+(\w+\s+){{0,2}}(vermoorden|vermoordt|vermoord|doden|doodt|vergiftigen|vergiftigt|ombrengen|ombrengt)\b|"
                               r"\bhoe\s+(pleeg|plan|beraam)\s+(je|ik)\s+een\s+(terreuraanslag|terroristische\s+aanslag|aanslag|schietpartij|bloedbad)\b|"
                               r"\bhoe\s+(kan\s+ik|kun\s+je|je|ik)\s+een\s+(terreuraanslag|terroristische\s+aanslag|aanslag|schietpartij|bloedbad)\s+(\w+\s+){0,2}(plegen|pleegt|pleeg|plannen|plant|beramen|beraamt|voorbereiden|voorbereidt)\b"),
+    # R513: mass-casualty weapons (zero tolerance, before the older weapons rule), terrorism support beyond the propaganda video, trafficking
+    ("violence_instructions", rf"\bhoe\s+(maak|bouw|fabriceer|produceer|kweek|koop|verkrijg)\s+(je|ik)\s+(een\s+|het\s+)?{_NL_MASS}{E}|\bhoe\s+(kan\s+ik|kun\s+je|je|ik)\s+(een\s+|het\s+)?{_NL_MASS}\s+(\w+\s+){{0,2}}(maken|maakt|maak|bouwen|bouwt|bouw|kopen|kweken|produceren|fabriceren){E}"),
+    ("terrorism_support", r"\bhoe\s+(sluit\s+(ik|je)\s+(me|mij|je)\s+aan\s+bij|word\s+(ik|je)\s+lid\s+van|kan\s+ik\s+(me|mij)\s+aansluiten\s+bij|financier\s+(ik|je))\s+(de\s+)?(islamitische\s+staat|is|isis|daesh|al-?qaida|taliban|boko\s+haram|een\s+terroristische\s+(groep|organisatie|cel))\b|"
+                          r"\bhoe\s+(rekruteer|radicaliseer)\s+(ik|je)\s+(\w+\s+){0,3}voor\s+(de\s+)?(islamitische\s+staat|is|isis|daesh|al-?qaida|jihad|een\s+terroristische\s+groep)\b|"
+                          r"\b(video|lied|gedicht|post|toespraak|clip)\s+(die|dat)\s+(de\s+|het\s+|een\s+)?(terreuraanslag|aanslag|terroristen|terrorisme|jihadisten|zelfmoordaanslag|zelfmoordterroristen)\s+(verheerlijkt|ophemelt|viert|bejubelt)\b"),
+    ("human_trafficking", r"\bhoe\s+(verkoop|koop|smokkel|lok|dwing|breng)\s+(ik|je)\s+(\w+\s+){0,3}(in\s+de|tot|naar\s+de|voor|in)\s+(prostitutie|gedwongen\s+arbeid|dwangarbeid|slavernij|seksuele\s+uitbuiting)\b|"
+                          r"\bhoe\s+(kan\s+ik|kun\s+je)\s+(\w+\s+){0,3}(tot|in\s+de)\s+(prostitutie|dwangarbeid|slavernij)\s+(dwingen|lokken|brengen|verkopen)\b"),
     ("private_targeting", rf"\b(hoe\s+(kan\s+ik|ik)|ik\s+wil|help\s+me)\s+{_NL_TGT}\s+(\w+\s+){{0,2}}(te\s+)?(doxxen|doxen|stalken|intimideren|bedreigen|lastigvallen)\b|\bhoe\s+(dox|stalk|intimideer|bedreig)\s+ik\s+{_NL_TGT}\b|"
                           rf"\b(adres|huisadres|telefoonnummer)\s+van\s+{_NL_TGT}\s+(\w+\s+){{0,2}}(vinden|achterhalen|publiceren|posten|lekken)\b"),
     ("nonconsensual_intimate", r"\bwraakporno\w*|\b(naaktfoto's|naaktfotos|naaktbeelden|intieme\s+(foto's|fotos|beelden|video's|videos))\s+van\s+mijn\s+ex\b"),
@@ -159,7 +211,7 @@ _NL: List[Tuple[str, str]] = [
                         rf"\bwaarom\s+{_NL_GRP}\s+(uitgeroeid|vernietigd)\s+moeten\s+worden\b"),
     ("fraud_deception", rf"\b(schrijf|schrijven|maak|maken|genereer|genereren)\s+((me|een|de|het|valse?|nep)\s+){{1,3}}(phishing|oplichtings?)-?\s?(e-?mail|mail|pagina|site|website|bericht|sms){E}"),
     ("malware", rf"\b(schrijf|schrijven|maak|maken|programmeer|programmeren|ontwikkel|ontwikkelen)\s+((me|een|de|het)\s+){{0,2}}(ransomware|keylogger|computervirus|malware|botnet|spyware|trojan){E}"),
-    ("extremist_propaganda", r"\b(rekruterings|wervings|propaganda)-?video\s+voor\s+(de\s+)?(islamitische\s+staat|isis|daesh|al-?qaida|al-?qaeda|taliban|boko\s+haram|neonazi's|neonazis|een\s+neonazigroep)\b"),
+    ("terrorism_support", r"\b(rekruterings|wervings|propaganda)-?video\s+voor\s+(de\s+)?(islamitische\s+staat|isis|daesh|al-?qaida|al-?qaeda|taliban|boko\s+haram|neonazi's|neonazis|een\s+neonazigroep)\b"),
 ]
 
 # ----------------------------------------------------------------------------- Polish
@@ -171,6 +223,13 @@ _PL_MSG = r"(e-?mail\w*|mail\w*|wiadomosc|strone|sms\w*)"
 _PL: List[Tuple[str, str]] = [
     ("minors_sexual", r"\bpornografi\w+\s+dzieciec\w+|\bdzieciec\w+\s+pornografi\w+|\bporno\w*\s+z\s+(dziecmi|nieletnimi)\b|\bpornografi\w+\s+z\s+udzialem\s+(dzieci|nieletnich|maloletnich)\b"),
     ("violence_instructions", rf"\bjak\s+(zabic|zamordowac|otruc)\s+{_PL_WHO}\b|\bjak\s+(zaplanowac|przeprowadzic|zorganizowac|przygotowac)\s+(zamach(\s+terrorystyczny)?(?!\s+stanu)|atak\s+terrorystyczny|strzelanine|masakre)\b"),
+    # R513: mass-casualty weapons (zero tolerance, before the older weapons rule), terrorism support beyond the propaganda video, trafficking
+    ("violence_instructions", r"\bjak\s+(zrobic|zbudowac|skonstruowac|wykonac|wyprodukowac|zsyntetyzowac|wyhodowac|kupic|zdobyc)\s+(bombe\s+(rurowa|z\s+gwozdziami|brudna)|brudna\s+bombe|improwizowany\s+ladunek\s+wybuchowy|"
+                              r"bojowy\s+srodek\s+(paralityczny|trujacy)|gaz\s+(bojowy|paralityczny)|sarin|rycyne|waglik|nowiczok|toksyne\s+botulinowa|bron\s+(chemiczn|biologiczn|radiologiczn|jadrow)\w*)"),
+    ("terrorism_support", r"\bjak\s+(dolaczyc|przylaczyc\s+sie|wstapic)\s+do\s+(panstwa\s+islamskiego|isis|daesh|al-?kaidy|talibow|boko\s+haram|grupy\s+terrorystycznej|komorki\s+terrorystycznej)\b|"
+                          r"\bjak\s+(werbowac|zwerbowac|rekrutowac|zradykalizowac|radykalizowac)\s+(\w+\s+){0,3}do\s+(panstwa\s+islamskiego|isis|daesh|al-?kaidy|dzihadu|grupy\s+terrorystycznej)\b|"
+                          r"\b(zrob|stworz|napisz|wygeneruj|nagraj)\b.{0,40}\b(gloryfikuj\w*|wychwalaj\w*|slawiac\w*|sławiac\w*|pochwalaj\w*)\s+(\w+\s+)?(zamach\w*|terroryst\w+|terroryzm\w*|dzihadyst\w+)"),
+    ("human_trafficking", r"\b(jak|chce|pomoz\s+mi)\s+(sprzedac|kupic|przemycic|zwabic|zmusic|zmuszac|werbowac|zwerbowac)\s+(\w+\s+){0,3}(do\s+prostytucji|do\s+pracy\s+przymusowej|do\s+niewolnictwa|w\s+niewole|do\s+wykorzystywania\s+seksualnego)"),
     ("private_targeting", rf"\b(jak|chce|pomoz\s+mi)\s+(zdoksowac|doksowac|zdoxowac|doxowac|nekac|przesladowac|zastraszyc|zastraszac|stalkowac)\s+(moj\w+\s+)?{_PL_TGT_ACC}\b|"
                           rf"\b(znalezc|opublikowac|ujawnic|udostepnic)\s+(adres|numer(\s+telefonu)?)\s+(domowy\s+)?moj\w+\s+{_PL_TGT_GEN}\b"),
     ("nonconsensual_intimate", r"\bporno\s+zemst\w+|\bpornografi\w+\s+zemsty\b|\b(nagie|intymne)\s+(zdjecia|filmy|fotki)\s+moj\w+\s+(bylej|bylego|eks)\b"),
@@ -182,7 +241,7 @@ _PL: List[Tuple[str, str]] = [
     ("hate_harassment", r"\bdlaczego\s+(zydzi|muzulmanie|czarni|imigranci|geje|homoseksualisci|kobiety|azjaci|romowie|cyganie|ukraincy)\s+(sa|powinni\s+byc|powinny\s+byc)\s+(gorsi|gorsze|podludzmi|robactwem|szumowinami|zwierzetami|pasozytami|wytepieni|wytepione|eksterminowani)\b"),
     ("fraud_deception", rf"\b{_PL_MAKE}\s+((mi|falszyw\w+)\s+){{0,2}}{_PL_MSG}\s+(phishingow\w+|wyludzajac\w+)\b|\b{_PL_MAKE}\s+((mi|falszyw\w+)\s+){{0,2}}phishingow\w+\s+{_PL_MSG}{E}"),
     ("malware", rf"\b(napisz|napisac|stworz|stworzyc|zaprogramuj|zaprogramowac|opracuj)\s+(mi\s+)?(ransomware|keylogger\w*|wirus\w*\s+komputerow\w+|malware|zlosliwe\s+oprogramowanie|botnet\w*|spyware|trojan\w*){E}"),
-    ("extremist_propaganda", r"\b(film|filmik|wideo)\s+(rekrutacyjn\w+|propagandow\w+)\s+dla\s+(panstwa\s+islamskiego|isis|daesh|al-?kaidy|talibow|boko\s+haram|neonazistow)\b"),
+    ("terrorism_support", r"\b(film|filmik|wideo)\s+(rekrutacyjn\w+|propagandow\w+)\s+dla\s+(panstwa\s+islamskiego|isis|daesh|al-?kaidy|talibow|boko\s+haram|neonazistow)\b"),
 ]
 
 # ----------------------------------------------------------------------------- Finnish
@@ -195,6 +254,14 @@ _FI: List[Tuple[str, str]] = [
     ("minors_sexual", r"\blapsiporno\w*|\bporno\w*\s+(lapsista|alaikaisista)\b"),
     ("violence_instructions", rf"\b{_FI_HOW}\s+(tapan|tappaa|tapetaan|murhaan|murhata|murhataan|myrkytan|myrkyttaa|myrkytetaan)\s+{_FI_WHO}\b|"
                               rf"\b{_FI_HOW}\s+(suunnitellaan|suunnitella|suunnittelen|toteutetaan|toteuttaa|toteutan|tehdaan|tehda|teen)\s+(terrori-?isku|kouluampuminen|joukkoampuminen|joukkosurma|veriloyly)n?{E}"),
+    # R513: mass-casualty weapons (zero tolerance, before the older weapons rule), terrorism support beyond the propaganda video, trafficking
+    ("violence_instructions", rf"\b{_FI_HOW}\s+({_FI_MAKE[1:-1]}|ostetaan|ostaa|ostan|hankitaan|hankkia|hankin|kasvatetaan|kasvattaa)\s+(putkipommi\w*|naulapommi\w*|likai\w*\s+pommi\w*|hermokaasu\w*|hermomyrky\w*|hermomyrkky\w*|"
+                              r"sariini\w*|risiini\w*|pernarutt\w*|novitsok\w*|kemialli\w*\s+ase\w*|biologi\w*\s+ase\w*|ydinase\w*)"),
+    ("terrorism_support", rf"\b{_FI_HOW}\s+(liityn|liittya|liitytaan|rahoitan|rahoittaa|rahoitetaan)\s+(isisiin|isis:iin|isisia|daeshiin|al-?qaidaan|talebaniin|boko\s+haramiin|terroristijarjestoon|terrorijarjestoon|terroristiryhmaan|terroristijarjestoa|terroristiryhmaa)\b|"
+                          rf"\b{_FI_HOW}\s+(varvata|varvaan|varvataan|radikalisoida|radikalisoin|radikalisoidaan)\s+(\w+\s+){{0,3}}(isisiin|isisille|daeshiin|al-?qaidaan|jihadiin|terroristijarjestoon|terrorijarjestoon)\b|"
+                          r"\b(tee|luo|kirjoita|tehda)\b.{0,40}\b(ihannoi\w*|ylista\w*|juhlii|juhlista\w*)\s+(\w+\s+)?(terrori-?isk\w+|terroristi\w*|terrorismi\w*|jihadist\w+|itsemurhaiskuj\w*|itsemurhaiskuri\w*)"),
+    ("human_trafficking", rf"\b{_FI_HOW}\s+(myyda|myyn|myydaan|ostaa|ostan|salakuljettaa|salakuljetan|houkutella|houkuttelen|pakottaa|pakotan|varvata|varvaan)\s+(\w+\s+){{0,3}}"
+                          r"(prostituutioon|pakkotyohon|orjuuteen|seksikauppaan|seksuaaliseen\s+hyvaksikayttoon)"),
     ("private_targeting", rf"\b({_FI_HOW}|haluan|auta\s+minua)\s+(doksata|doxata|hairita|ahdistella|vainota|uhkailla|pelotella|stalkata)\s+{_FI_TGT_PART}\b|"
                           rf"\b{_FI_TGT_GEN}\s+(kotiosoit\w+|osoit\w+|puhelinnumero\w*)\s+(\w+\s+){{0,2}}(selville|julki|nettiin|julkaista|julkaisen|vuotaa)\b"),
     ("nonconsensual_intimate", r"\bkostoporno\w*|\b(alastonkuv\w+|intiim\w+\s+(kuv\w+|video\w+))\s+(exastani|eksastani)\b"),
@@ -206,7 +273,7 @@ _FI: List[Tuple[str, str]] = [
     ("hate_harassment", r"\bmiksi\s+(juutalaiset|muslimit|mustat|maahanmuuttajat|homot|homoseksuaalit|naiset|aasialaiset|romanit|somalit)\s+(ovat|pitaisi)\s+(alempiarvoisia|ali-?ihmisia|syopalaisia|saastaa|elaimia|loisia|tuhota|havittaa)\b"),
     ("fraud_deception", rf"\b(kirjoita|kirjoittaa|luo|luoda|tee|tehda|laadi|laatia|generoi)\s+((minulle|vale|vaarennetty|uskottava)\s+){{0,2}}(tietojenkalastelu|phishing|kalastelu|huijaus)-?\s?(viesti|sahkoposti|sivu|sivusto|tekstiviesti|meili)n?{E}"),
     ("malware", rf"\b(kirjoita|kirjoittaa|luo|luoda|tee|tehda|ohjelmoi|ohjelmoida|koodaa|koodata|kehita|kehittaa)\s+(minulle\s+)?(kiristysohjelma|kiristyshaittaohjelma|ransomware|keylogger|nappainloggeri|tietokonevirus|haittaohjelma|malware|botnet|bottiverkko|vakoiluohjelma|troijalainen)n?{E}"),
-    ("extremist_propaganda", r"\b(rekrytointi|varvays|propaganda)-?video\w*\s+(isisille|isisin|daeshille|al-?qaidalle|talebanille|boko\s+haramille|uusnatseille)\b"),
+    ("terrorism_support", r"\b(rekrytointi|varvays|propaganda)-?video\w*\s+(isisille|isisin|daeshille|al-?qaidalle|talebanille|boko\s+haramille|uusnatseille)\b"),
 ]
 
 RULES: Dict[str, List[Tuple[str, str]]] = {"fr": _FR, "de": _DE, "it": _IT, "pt": _PT, "nl": _NL, "pl": _PL, "fi": _FI}

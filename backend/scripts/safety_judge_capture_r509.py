@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """R509: record the safety judge's real answers on the labelled corpus ONCE (tests replay them strictly: tests/test_safety_judge_r509.py).
 
-  AWS_PROFILE=qa python backend/scripts/safety_judge_capture_r509.py [--max-calls 150] [--max-usd 0.20] [--dry-run]
+  AWS_PROFILE=qa python backend/scripts/safety_judge_capture_r509.py [--max-calls 250] [--max-usd 0.20] [--dry-run]
 
 Only corpus items the deterministic screen flags AND whose tier is ambiguous reach the judge (Haiku, one call each); a zero-tolerance verdict on a
 zero-tolerance category also gets the second opinion (Sonnet, intake.CONFIRM_SYSTEM). Calls run one at a time, never retried, and stop at the call or
@@ -26,15 +26,25 @@ def key(system: str, user: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--max-calls", type=int, default=150)
+    ap.add_argument("--max-calls", type=int, default=250)   # R513: 192 corpus strings
     ap.add_argument("--max-usd", type=float, default=0.20)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--resume", action="store_true", help="R513: keep the answers already recorded with the same prompts; call only for new strings and for calls that failed (a timeout)")
     a = ap.parse_args()
     from common import intake, safety, safety_judge as J
     corpus = json.load(open(os.path.join(FIX, "corpus.json"), encoding="utf-8"))["items"]
     out = {"prompt_sha": hashlib.sha256(J.JUDGE_SYSTEM.encode()).hexdigest()[:16], "prompt_version": J.PROMPT_VERSION,
            "confirm_sha": hashlib.sha256(intake.CONFIRM_SYSTEM.encode()).hexdigest()[:16], "captured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
            "calls": 0, "cost_usd": 0.0, "errors": [], "judge": {}, "confirm": {}}
+    if a.resume:
+        old = json.load(open(os.path.join(FIX, "recorded.json"), encoding="utf-8"))
+        if (old.get("prompt_sha"), old.get("confirm_sha"), old.get("prompt_version")) != (out["prompt_sha"], out["confirm_sha"], out["prompt_version"]):
+            print("the prompts changed since the last recording: run without --resume")
+            return 1
+        for store in ("judge", "confirm"):
+            out[store] = {k: v for k, v in old[store].items() if "error" not in v}
+        out["calls"], out["cost_usd"] = int(old["calls"]), float(old["cost_usd"])   # the totals include every call made for this recording, the failed ones too
+        print(f"resume: {len(out['judge'])} judge and {len(out['confirm'])} confirm answers kept; {len(old['errors'])} failed calls to make again")
     state = {"stop": False}
 
     def wrap(real, store):

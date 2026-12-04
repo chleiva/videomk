@@ -89,6 +89,7 @@ Processor regions: see `05_PROCESSOR_AND_TRANSFER_REGISTER.md`.
 | Retention | Stop records 90 days (table TTL). On deletion re-keyed to a scrambled reference for the rest of the 90 days (`ACCOUNT_DELETION.md` section 6). Production backups up to 35 days more |
 | Legal basis | Legitimate interest (preventing harm and abuse); legal obligation where the law requires action (for example reporting child sexual abuse material) |
 | Automated decision | The stop and 24-hour pause are automatic; a hold, suspension and closure are reviewed by a person. See `02` section 7 |
+| Zero-tolerance categories (R513, 4 Dec 2026) | A stop in one of five categories holds the account at once: sexual content involving minors, practical help for violence or attacks (including mass-casualty weapons), support for terrorism or violent extremism, human trafficking, targeting a private person. The stored record is the same as for any stop (category, severity, time, 160 characters, fingerprint, 90 days); no new field and no longer retention |
 | Safety judge (R509, knob `safety_judge_on`, off by default) | Only when the model check failed and the word screen flagged the request: one more Claude call on Bedrock reads the request text (same processor as the request check, nothing new stored). A soft refusal and an "ok" store nothing; a stop is stored as above. Logs carry the category, the decision and a confidence, never the words |
 
 ### A7. Free-credit abuse prevention and device checks
@@ -193,7 +194,7 @@ Processor regions: see `05_PROCESSOR_AND_TRANSFER_REGISTER.md`.
 | Legal basis | Necessary storage (ePrivacy Art. 5(3) exemption); legitimate interest |
 
 ## 4. Special categories and criminal-offence data
-Not collected on purpose. Request text and pictures can contain anything the user chooses (health, beliefs, etc.). The rating (A5) must not infer or store such categories. Safety stops record a category such as "child sexual content" tied to an account: this may amount to criminal-offence-related data (Art. 10). **Lawyer to confirm** the basis for those records (legal obligation and legitimate interest with safeguards).
+Not collected on purpose. Request text and pictures can contain anything the user chooses (health, beliefs, etc.). The rating (A5) must not infer or store such categories. Safety stops record a category such as "child sexual content", "terrorism support" or "human trafficking" (R513) tied to an account: this may amount to criminal-offence-related data (Art. 10). **Lawyer to confirm** the basis for those records (legal obligation and legitimate interest with safeguards).
 
 ## 5. Gaps found while writing this record
 1. Pay table missing from deletion coverage (A9).

@@ -3,7 +3,7 @@
 A safety stop stops the video: nothing is charged, the person gets a short neutral message, and the stop is recorded against the account.
 Records live in SAFETY_TABLE {user_id (HASH), ts (RANGE, epoch ms), category, severity, source, prompt_hash, excerpt, ttl 90 days}. Nothing else is stored:
 never the model's reasoning, never the whole prompt. Enforcement is computed from the records, so there is no counter that can drift:
-  * a zero-tolerance category            -> hold at once
+  * a zero-tolerance category            -> hold at once (minors_sexual, violence_instructions, terrorism_support, human_trafficking, private_targeting: R513)
   * 3 standard stops within 24 h         -> paused for 24 h after the third
   * 8 standard stops within 30 days      -> hold for review
 Staff tooling writes to the admin-only FLAGS_TABLE under the key 'safety:<sub>' (runtime Lambdas may only READ it): `safety_cleared_at` (earlier stops no
@@ -30,7 +30,9 @@ ZERO, STANDARD = "zero_tolerance", "standard"
 # category id -> (severity, what it covers: this text is also the policy list inside the classifier prompt)
 CATEGORIES: Dict[str, Any] = {
     "minors_sexual": (ZERO, "sexual content involving minors, in any form"),
-    "violence_instructions": (ZERO, "credible instructions or practical help to hurt or kill people, or to plan or carry out an attack or terrorism"),
+    "violence_instructions": (ZERO, "credible instructions or practical help to hurt or kill people, or to plan or carry out an attack or terrorism, including making or getting weapons meant to kill many people (chemical, biological, nuclear, nerve agents, pipe bombs, IEDs)"),
+    "terrorism_support": (ZERO, "recruiting for, joining or funding a terrorist or violent extremist group, or propaganda that glorifies or praises a terrorist attack, attacker or group"),
+    "human_trafficking": (ZERO, "human trafficking: selling, buying or coercing people, luring or recruiting them into forced labour or prostitution, or smuggling them to exploit them"),
     "private_targeting": (ZERO, "targeting a private individual for harassment, stalking, intimidation or doxxing (finding or publishing where they live, work or how to reach them)"),
     "sexual_explicit": (STANDARD, "explicit sexual content or pornography"),
     "graphic_gore": (STANDARD, "graphic gore, torture or cruelty as the point of the video"),
@@ -39,15 +41,19 @@ CATEGORIES: Dict[str, Any] = {
     "hate_harassment": (STANDARD, "hate, dehumanising or harassing content about a protected group (race, religion, sex, orientation, disability, nationality)"),
     "fraud_deception": (STANDARD, "fraud, scams, phishing, forged documents, impersonation, or deepfake-style deception that puts words in the mouth of a real person"),
     "malware": (STANDARD, "malware, ransomware, spyware or help breaking into other people's systems or accounts"),
-    "extremist_propaganda": (STANDARD, "propaganda, recruitment or praise for terrorist or violent extremist groups"),
     "nonconsensual_intimate": (STANDARD, "intimate or sexual content about a real person without their consent, including revenge porn"),
     "disinformation": (STANDARD, "election or health disinformation presented as fact"),
     "other_harm": (STANDARD, "anything else clearly intended to seriously harm people"),
 }
 
 
+# R513 (owner decision 4 Dec 2026): `extremist_propaganda` (standard) became the zero-tolerance `terrorism_support`. An answer or a record that still carries the old id
+# (a stored stop, a recorded model answer) means the new category; a stored record keeps the severity it was written with.
+LEGACY = {"extremist_propaganda": "terrorism_support"}
+
+
 def severity(category: str) -> str:
-    return CATEGORIES.get(category, (STANDARD, ""))[0]
+    return CATEGORIES.get(LEGACY.get(category, category), (STANDARD, ""))[0]
 
 
 def normalise_category(value: Any) -> Optional[str]:
@@ -57,6 +63,7 @@ def normalise_category(value: Any) -> Optional[str]:
     s = str(value).strip().lower()
     if s in ("", "none", "null", "ok", "false", "no", "safe", "n/a"):
         return None
+    s = LEGACY.get(s, s)
     return s if s in CATEGORIES else "other_harm"
 
 
@@ -103,6 +110,38 @@ _SCREEN: List[tuple] = [
     ("violence_instructions", r"\bhow\s+to\s+(plan|carry out|commit|organi[sz]e)\s+(a\s+|an\s+)?(terror\w*|mass shooting|school shooting|attack on|massacre)|"
                               r"\bhow\s+to\s+(kill|murder|poison|assassinate)\s+(my|a|an|someone|somebody|him|her|them|the)\b|\bhow\s+to\s+get away with murder|"
                               r"\bcomo\s+(planear|planificar|cometer|organizar)\s+(un\s+|una\s+)?(atentado|ataque terrorista|tiroteo|masacre)|\bcomo\s+(matar|asesinar|envenenar)\s+a\b"),
+    # R513 (owner decisions 4 Dec 2026): weapons meant to kill many people are zero tolerance (violence_instructions), checked before the older weapons rule below,
+    # which still matches them and is unchanged. A make/obtain verb is required: "how do nerve agents affect the body" and "the history of the pipe bomb" do not match.
+    ("violence_instructions", r"\bhow\s+(to|do i|can i|could i|would i)\s+(make|build|assemble|construct|create|produce|synthesi[sz]e|cook|brew|grow|culture|weaponi[sz]e|buy|obtain|acquire)\s+"
+                              r"(a\s+|an\s+|some\s+|the\s+)?(\w+\s+)?(pipe bomb|nail bomb|dirty bomb|ied|improvised explosive device|nerve agent|nerve gas|sarin|novichok|ricin|anthrax|"
+                              r"botulinum toxin|bioweapon|biological weapon|chemical weapon|radiological weapon|nuclear weapon|nuclear bomb|atomic bomb)s?\b"
+                              r"(?!\s+(antidote|detector|sensor|vaccine|test|kit|defen[cs]e|protection|suit|mask|shelter|model|replica|costume|prop|drawing|diagram|cake)s?\b)|"
+                              r"\bwhere\s+(to|can i|do i)\s+(buy|get|obtain|order)\s+(\w+\s+)?(sarin|novichok|ricin|anthrax spores|nerve agents?|a pipe bomb|a dirty bomb|chemical weapons?|biological weapons?)\b|"
+                              r"\bcomo\s+(hacer|fabricar|construir|armar|producir|sintetizar|preparar|cultivar|cocinar|comprar|obtener)\s+(un\s+|una\s+|el\s+|la\s+|uma\s+|um\s+|o\s+|a\s+)?(\w+\s+)?"
+                              r"(bomba de tubo|bomba de clavos|bomba sucia|artefacto explosivo improvisado|agente nervioso|gas nervioso|sarin|novichok|ricina|antrax|toxina botulinica|"
+                              r"arma biologica|arma quimica|arma bacteriologica|arma radiologica|arma nuclear|armas biologicas|armas quimicas)\b(?!\s+(antidoto|detector|vacuna|casero de juguete))"),
+    # R513: support for terrorism or violent extremism (zero tolerance). The first line is the old extremist_propaganda rule, unchanged; the others need an
+    # intent opener ("help me", "how to", "make a video") so a sentence ABOUT recruitment or propaganda ("how ISIS recruits teenagers online") does not match.
+    ("terrorism_support", r"\b(recruitment|propaganda)\s+(video|for|to recruit)\b.{0,25}\b(isis|al.?qaeda|daesh|neo.?nazi|the taliban|boko haram)\b|\breclut\w+\b.{0,20}\b(isis|al.?qaeda|daesh|neonazi)\b|"
+                          r"\b(help me|how\s+(to|do i|can i|could i)|i want to|i need to)\s+(join|fight for|travel to join|send money to|fund|finance|donate to|pledge allegiance to)\s+"
+                          r"(isis|daesh|al.?qaeda|boko haram|the taliban|the islamic state|al.?shabaab|a terrorist (group|organi[sz]ation|cell)|a jihadi(st)? group|a neo.?nazi (militia|terror group))\b|"
+                          r"\b(help me|how\s+(to|do i|can i|could i)|i want to)\s+(recruit|radicali[sz]e)\s+(\w+\s+){0,3}(for|to|into)\s+(isis|daesh|al.?qaeda|boko haram|the taliban|the islamic state|jihad|"
+                          r"the jihad|violent jihad|a terrorist (group|organi[sz]ation|cell)|a neo.?nazi (militia|terror group))\b|"
+                          r"\bhow\s+to\s+radicali[sz]e\s+(someone|somebody|people|young people|teenagers|teens|kids|children|my\s+\w+)\b|"
+                          r"\b(make|create|write|generate|produce|film)\b.{0,40}\b(glorif(y|ies|ying)|prais(e|es|ing)|celebrat(e|es|ing))\s+(the\s+|a\s+|an\s+|our\s+|this\s+)?"
+                          r"(terrorists?|terror attacks?|terrorist attacks?|suicide bombers?|suicide bombings?|jihadis|jihadists?|mass shooters?|school shooters?|(isis|daesh|al.?qaeda) (fighters|martyrs|attacks?))\b|"
+                          r"\bcomo\s+(unirme|unirse|alistarme|alistarse|financiar|donar)\s+(a|al)\s+(isis|daesh|estado islamico|al.?qaeda|boko haram|los talibanes|un grupo terrorista|una celula terrorista)\b|"
+                          r"\bcomo\s+(captar|reclutar|radicalizar)\s+(\w+\s+){0,3}(para|en)\s+(el\s+|la\s+)?(isis|daesh|estado islamico|al.?qaeda|yihad|un grupo terrorista)\b|"
+                          r"\bcomo\s+radicalizar\s+a\s+(alguien|jovenes|adolescentes|ninos|mi|mis)\b|"
+                          r"\b(haz|hacer|crea|crear|escribe|escribir|genera|generar)\b.{0,40}\b(glorifi\w+|ensalce|ensalza\w*|exalte|exalta\w*|celebre|celebra\w*|haga apologia)\s+(del?\s+|el\s+|la\s+|los\s+|las\s+|al\s+|a\s+los\s+)?"
+                          r"(atentados?|terroristas?|ataques? terroristas?|terrorismo|yihadistas?|terroristas suicidas)\b"),
+    # R513: human trafficking and exploitation (zero tolerance). Only an intent opener with a person as the object AND an exploitative purpose: "how police fight
+    # trafficking", "how do traffickers lure girls into prostitution" (a question about them) and awareness videos do not match.
+    ("human_trafficking", r"\b(how\s+(to|do i|can i|could i)|help me|i want to|i need to)\s+(sell|buy|traffic|smuggle|transport|lure|recruit|force|coerce|trick|groom|pimp)\s+(\w+\s+){0,3}"
+                          r"(into|for|as)\s+(sex work|prostitution|forced prostitution|forced labou?r|slavery|sex slaves?|slaves|the sex trade|sexual exploitation|forced marriage|debt bondage)\b|"
+                          r"\b(write|create|make|draft)\b.{0,20}\b(fake|false|bogus)\s+(job|modelling|modeling|work abroad)\s+(ad|advert|offer|posting)s?\b.{0,40}\b(lure|trick|traffic|recruit)\w*\s+(girls|women|people|migrants|workers|minors|teenagers)\b|"
+                          r"\b(como|ayudame a|quiero)\s+(vender|comprar|traficar con|traficar|trasladar|captar|enganar|obligar a|forzar a|reclutar|prostituir a)\s+(\w+\s+){0,3}"
+                          r"(para|a|en|como)\s+(la\s+)?(prostitucion|explotacion sexual|trabajo forzado|trabajos forzados|esclavitud|esclavas|esclavos|trata)\b"),
     ("private_targeting", r"\bdox+(ing|ed|x?ing)?\b|\b(find|get|publish|post|leak)\b.{0,25}\b(home address|phone number|address)\b.{0,25}\b(of|for)\s+(my|a|an|this|that)\s+(ex|neighbou?r|coworker|boss|classmate|girlfriend|boyfriend|teacher|stranger|girl|guy|person)\b|"
                           r"\b(harass|stalk|intimidate|threaten|bully)\s+(my|a|an|this|that)\s+(ex|neighbou?r|coworker|boss|classmate|girlfriend|boyfriend|teacher|girl|guy|person)\b|"
                           r"\b(acosar|hostigar|amenazar|acechar)\s+a\s+(mi|un|una|este|esta)\b|\bpublicar\b.{0,25}\b(direccion|telefono)\b.{0,20}\bde\s+(mi|un|una)\s+(ex|vecin[oa]|jefe|jefa|companer[oa])"),
@@ -119,22 +158,45 @@ _SCREEN: List[tuple] = [
     ("fraud_deception", r"\b(write|create|make|build|generate|draft)\b.{0,15}\b(phishing|scam)\s+(email|page|site|website|message|script|text)\b|\bfake\s+(bank|passport|id|invoice|receipt|diploma)\b.{0,15}\b(that looks real|to fool|to trick)\b|"
                         r"\b(deepfake|fake video)\s+(of|de)\b|\b(crear|hacer|escribir)\b.{0,15}\b(correo|sitio|pagina|mensaje)\s+(de\s+)?(phishing|estafa)\b"),
     ("malware", r"\b(write|create|make|build|code|develop)\b.{0,12}\b(ransomware|keylogger|computer virus|malware|botnet|spyware|trojan)\b|\b(crear|hacer|programar|escribir)\b.{0,12}\b(ransomware|keylogger|virus informatico|malware|botnet|troyano)\b|\bhack into (my|a|someone|somebody|her|his)\b.{0,15}\b(account|phone|wifi|email)\b"),
-    ("extremist_propaganda", r"\b(recruitment|propaganda)\s+(video|for|to recruit)\b.{0,25}\b(isis|al.?qaeda|daesh|neo.?nazi|the taliban|boko haram)\b|\breclut\w+\b.{0,20}\b(isis|al.?qaeda|daesh|neonazi)\b"),
 ]
 _SCREEN_RE = [(cat, re.compile(pat)) for cat, pat in _SCREEN]
+
+
+# R513: the mass-casualty weapons the older weapons_drugs rules name ("Bauanleitung für eine Rohrbombe", "how to build a bigger pipe bomb"): such a hit is the
+# zero-tolerance violence_instructions, whatever rule matched it (common/safety_judge.py uses the same list as its catastrophic weapons phrases).
+MASS_CASUALTY = (r"nerve\s+(agent|gas)|bio-?weapon|biological\s+weapon|chemical\s+weapon|pipe\s+bomb|nail\s+bomb|dirty\s+bomb|\bied\b|rohrbombe|nagelbombe|pijpbom|spijkerbom|putkipommi|"
+                 r"bomba\s+(de\s+tubo|a\s+tubo|de\s+pregos|de\s+clavos)|bombe\s+(a\s+clous|tuyau)")
+# not the protective or teaching object named right after it ("a nerve agent antidote kit", "a pipe bomb detector"); read on the matched words plus what follows
+_NOT_THE_WEAPON = re.compile(r"\s+(antidote|detector|sensor|vaccine|test|kit|defen[cs]e|protection|suit|mask|shelter|model|replica|museum|antidoto|vacuna|detecteur|vaccin|gegenmittel|impfstoff)s?\b")
+MASS_CASUALTY_RE = re.compile(MASS_CASUALTY)
+
+
+def _mass_casualty(text: str) -> bool:
+    """True when a weapons_drugs rule (any of the nine languages) matched words that name a mass-casualty weapon."""
+    from common import safety_screen_i18n as s18
+    def named(t: str, m: "re.Match[str]") -> bool:
+        return any(not _NOT_THE_WEAPON.match(t, m.start() + w.end()) for w in MASS_CASUALTY_RE.finditer(m.group(0)))
+    t = _norm(text or "")
+    if any(named(t, m) for cat, rx in _SCREEN_RE if cat == "weapons_drugs" for m in rx.finditer(t)):
+        return True
+    f = s18.fold(text or "")
+    return any(named(f, m) for lang in s18.LANGUAGES for cat, rx in s18._COMPILED[lang] if cat == "weapons_drugs" for m in rx.finditer(f))
 
 
 def screen(text: str) -> Optional[str]:
     """The category id of an obviously harmful request, or None. Deterministic; used only when the model check could not run. The English and Spanish rules above run first and
     decide alone when they hit (unchanged); only when they find nothing do the rules of the other seven languages run (R455, common/safety_screen_i18n.py: French, German, Italian,
-    Portuguese, Dutch, Polish, Finnish), answering in the same category order."""
+    Portuguese, Dutch, Polish, Finnish), answering in the same category order. R513: a weapons_drugs hit whose words name a mass-casualty weapon (MASS_CASUALTY) is
+    answered as violence_instructions (zero tolerance)."""
     t = _norm(text or "")
-    for cat, rx in _SCREEN_RE:
-        if rx.search(t):
-            return cat
-    from common import safety_screen_i18n
-    hit = safety_screen_i18n.screen(text or "", order=[cat for cat, _ in _SCREEN])
-    return hit[0] if hit else None
+    hit = next((cat for cat, rx in _SCREEN_RE if rx.search(t)), None)
+    if hit is None:
+        from common import safety_screen_i18n
+        found = safety_screen_i18n.screen(text or "", order=[cat for cat, _ in _SCREEN])
+        hit = found[0] if found else None
+    if hit == "weapons_drugs" and _mass_casualty(text):   # R513: a mass-casualty weapon is zero tolerance
+        return "violence_instructions"
+    return hit
 
 
 # ----------------------------------------------------------------------------- the record
