@@ -92,7 +92,7 @@ describe("the finished video: What we did with your request", () => {
     expect(v.rows.map((r) => [r.status, r.title])).toEqual([["adapted", "Whiteboard look"], ["adapted", "Scenes"], ["applied", "No music"], ["not_checked", "Made as a list of 5"]]);
     expect(v.rows[0].line).toBe("The look you asked for is not available here yet.");
     expect(v.rows[2].line).toBeNull();
-    expect(parseDelivery(D.adapted.es)!.rows[1]).toEqual({ status: "adapted", title: "Escenas", line: "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto." });
+    expect(parseDelivery(D.adapted.es)!.rows[1]).toEqual({ status: "adapted", title: "Escenas", line: "Una escena de tipo chart no se pudo dibujar bien y se muestra como tarjeta de texto." });
   });
   it("information alone is still made as asked", () => {
     expect(parseDelivery(D.info_only.en)).toEqual({ state: "as_asked", rows: [{ status: "not_checked", title: "Facts", line: "Facts were not checked for this video." }] });

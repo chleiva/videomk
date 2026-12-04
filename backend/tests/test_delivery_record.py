@@ -164,7 +164,7 @@ def test_the_api_view_is_only_for_a_finished_video_and_adds_a_plain_line():
     item = {"status": "COMPLETE", "delivery": delivery.dumps(rec)}
     out = delivery.view(item, "en")["delivery"]
     assert out[0]["line"] == "Music: none." and out[1]["line"] == "A chart scene could not be drawn correctly and is shown as a text card." and "line" not in out[2]
-    assert delivery.view(item, "es-MX")["delivery"][1]["line"].startswith("Una escena de tipo gráfico")   # slice 5: the scene type is said in Spanish too
+    assert delivery.view(item, "es-MX")["delivery"][1]["line"].startswith("Una escena de tipo chart")
     assert delivery.view({**item, "status": "ASSETS_CREATION"}, "en") == {} and delivery.view({"status": "COMPLETE"}, "en") == {} and delivery.view(None) == {}
 
 

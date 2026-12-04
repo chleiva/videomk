@@ -86,7 +86,7 @@
       "code": "scene_replaced",
       "delivered": "text card",
       "field": "elements.chart",
-      "line": "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto.",
+      "line": "Una escena de tipo chart no se pudo dibujar bien y se muestra como tarjeta de texto.",
       "reason": "scene_invalid",
       "scene": 2,
       "status": "adapted",

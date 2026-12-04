@@ -80,7 +80,7 @@ it was not simply done, one sentence that says what happened and why ("The look 
 words or from the form; `evidence` is the exact piece of the request (the creator's own words); `apply` is the form change of an offer. Unknown `kind`: ignore the line.
 
 **Video**, `GET /users/{user}/videos/{id}`, only with a record: each `delivery` entry gains `title` (the short label), and the body gains
-`delivery_state`: `"as_asked"` or `"adapted"`. `line` is unchanged, except that a scene type in a Spanish sentence is now said in Spanish ("gráfico", not "chart").
+`delivery_state`: `"as_asked"` or `"adapted"`. `line` is unchanged.
 
 ## 4. Rules the code keeps (`backend/lambdas/common/understood.py`)
 
@@ -186,4 +186,7 @@ translate or rebuild them in the app.
 3. **Two background rows on the video** ("Plain background", "Light background") where Create says "Plain light background": the record has one entry per field.
 4. **Spanish word for the request**: the web says "solicitud" (Create) and "La idea" (watch page); the server's older sentences say "petición". Not changed here.
 5. **Recording-led videos and decks** get no lines (they have no brief yet; their own note says what was read).
-6. Web unit test `src/lib/leaveGuard.test.ts` fails on main with this Node version (not touched here; main-health).
+6. **A scene type inside a Spanish sentence is still the engine's English word** ("Una escena de tipo chart no se pudo dibujar bien…"). The sentences and their golden
+   file belong to slices 1 and 6 (`delivery.REASON_TEXT`, `tests/test_degrade_ladder_r470.py`); a small table (chart: gráfico, map: mapa …) in `delivery.line` fixes it,
+   to do with slice 6's owner so the golden file changes once.
+7. Web unit test `src/lib/leaveGuard.test.ts` reports an unhandled error on main with Node 22 (its four tests pass; the full `npx vitest run` exits 1 because of it since 3 Dec; not touched here; main-health).

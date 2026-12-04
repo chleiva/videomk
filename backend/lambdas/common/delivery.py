@@ -394,11 +394,6 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
 }
 
 
-# The scene types a note can name, in Spanish (the English names are the engine's own words and read as English). An unknown type is said as it is.
-SCENE_NAMES_ES = {"chart": "gráfico", "map": "mapa", "timeline": "línea de tiempo", "equation": "ecuación", "diagram": "diagrama", "table": "tabla", "quote": "cita", "stat": "dato",
-                  "gallery": "galería", "image": "imagen", "montage": "montaje", "list": "lista", "comparison": "comparación", "code": "código", "title": "título", "scene": "escena"}
-
-
 def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     """One plain sentence for an entry, in English or Spanish ('' when there is nothing to say: an unknown code is counted, never worded)."""
     loc = "es" if str(locale or "")[:2].lower() == "es" else "en"
@@ -406,8 +401,7 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     if reason in REASON_TEXT:
         asked = str(entry.get("asked") or "").replace("_", " ")
         kind = asked[3:] if asked.startswith("no ") else asked
-        said = (SCENE_NAMES_ES.get(asked, asked) if loc == "es" else asked) or ("escena" if loc == "es" else "scene")   # slice 5: a scene type is said in Spanish in a Spanish sentence
-        return REASON_TEXT[reason][loc].format(asked=said, delivered=str(entry.get("delivered") or "").replace("_", " "),
+        return REASON_TEXT[reason][loc].format(asked=asked or ("escena" if loc == "es" else "scene"), delivered=str(entry.get("delivered") or "").replace("_", " "),
                                                what=(ELEMENT_NAMES.get(kind) or {}).get(loc) or kind, count="".join(re.findall(r"\d+", asked)[:1]))
     if entry.get("status") == "applied" and entry.get("delivered") is not None:
         name = (FIELD_NAMES.get(str(entry.get("field"))) or {}).get(loc) or str(entry.get("field"))
