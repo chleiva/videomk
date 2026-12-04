@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import { BackdropPanel } from "./BackdropPicker";
+import { BackdropPanel, revealTarget } from "./BackdropPicker";
 import type { BackdropPanelProps } from "./BackdropPicker";
 import { AUTO_BACKDROP, parseBackdrop } from "../../lib/backdrop";
 import type { BackdropChoice } from "../../lib/backdrop";
@@ -95,10 +95,56 @@ describe("Background: the preview", () => {
   it("Automatic has no preview (we choose the place)", () => { expect(panel()).not.toContain('data-testid="bg-preview"'); });
 });
 
+// R485b: what the first look in a real browser (QA, 4 Dec 2026) found; screenshots in docs/media/r485b/.
+describe("Background: found in the browser (R485b)", () => {
+  const css = readFileSync(new URL("../../styles/backdrop.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (sel: string) => { const i = css.indexOf(`${sel} {`); expect(i, sel).toBeGreaterThanOrEqual(0); return css.slice(i, css.indexOf("}", i)); };
+  it("a wide video's small picture IS 16:9 (it was 93 x 72: a fixed height cut the sides off); tall and square shapes keep one height", () => {
+    const pic = rule(".bg-pic");
+    expect(pic).toContain("aspect-ratio: 16 / 9"); expect(pic).not.toMatch(/[^-]height:/);
+    const img = rule(".bg-pic img, .bg-pic .look-ph");
+    expect(img).toContain("width: 100%"); expect(img).toContain("height: 100%"); expect(img).toContain("object-fit: cover");
+    const tall = rule('.bg-pic[data-aspect="9:16"], .bg-pic[data-aspect="1:1"], .bg-pic[data-aspect="4:5"]');
+    expect(tall).toContain("aspect-ratio: auto"); expect(tall).toContain("height: 4.5rem");
+    for (const [a, r] of [["9:16", "9 / 16"], ["1:1", "1"], ["4:5", "4 / 5"]]) {
+      const one = rule(`.bg-pic[data-aspect="${a}"] img, .bg-pic[data-aspect="${a}"] .look-ph`);
+      expect(one).toContain(`aspect-ratio: ${r};`); expect(one).toContain("width: auto"); expect(one).toContain("max-width: 100%");
+    }
+  });
+  it("the chosen character stands on the floor row: the face has a body under it (a face alone floated in the air)", () => {
+    const m = panel({ id: "meeting_glass" }, { presenters: [{ name: "Amara", thumbnail: "data:image/png;base64,AAAA" }] });
+    expect(m).toMatch(/class="bg-figure"[^>]*><img src="data:image\/png;base64,AAAA"[^>]*><span class="bg-body"><\/span><\/span>/);
+    expect(rule(".bg-body")).toContain("flex: 1 1 auto");   // the body fills the figure box down to its bottom edge, which is the server's ground line
+    expect(rule(".bg-figure img")).toContain("flex: none");
+    expect(panel({ id: "meeting_glass" })).not.toContain("bg-body");   // no character chosen: the neutral figure, as before
+  });
+  it("a look without characters (Real) shows the picture softly behind text: no character and no board that the video will not have", () => {
+    const m = panel({ id: "home_office_cosy" }, { look: "real", presenters: [{ name: "Amara", thumbnail: "data:image/png;base64,AAAA" }] });
+    expect(m).toContain('data-testid="bg-preview"'); expect(m).toContain('data-testid="bg-veil"'); expect(count(m, /class="bg-text-line"/g)).toBe(3);
+    expect(m).not.toContain("bg-figure"); expect(m).not.toContain("bg-board"); expect(m).not.toContain("behind Amara");
+    expect(m).toContain('aria-label="Preview of the background Home office softly behind the text"');
+    const spanish = html(<BackdropPanel caps={caps} choice={{ id: "home_office_cosy" }} aspect="16:9" look="real" presenters={[]} t={es} onChoose={() => {}} onDevice={() => {}} onLibrary={() => {}} onRemove={() => {}} onDone={() => {}} />);
+    expect(spanish).toContain("suave, detrás del texto");
+    for (const look of ["cartoon", "auto"]) { const k = panel({ id: "home_office_cosy" }, { look }); expect(k).toContain("bg-figure"); expect(k).toContain("bg-board"); expect(k).not.toContain("bg-veil"); }
+  });
+  it("the preview is brought into view when a background is chosen (it opened below the window's edge on a laptop)", () => {
+    const preview = { id: "preview" }, withPreview = { querySelector: (q: string) => (q === ".bg-preview" ? preview : null) }, without = { querySelector: () => null };
+    expect(revealTarget(withPreview)).toBe(preview); expect(revealTarget(without)).toBe(without); expect(revealTarget(null)).toBeNull();
+    const src = readFileSync(new URL("./BackdropPicker.tsx", import.meta.url), "utf8");
+    expect(src).toMatch(/revealTarget\(panel\.current\)\?\.scrollIntoView\?\.\(\{ block: "nearest"/);
+    expect(src).toMatch(/\}, \[open, shownId, aspect, look\]\);/);   // on opening, on every choice, and when the frame shape or the look changes what is drawn
+    expect(rule(".bg-preview")).toContain("scroll-margin");
+  });
+  it("Create does not scroll sideways at 1280 px: the glow stays inside the page up to 1296 px", () => {
+    const app = readFileSync(new URL("../../styles/app-b.css", import.meta.url), "utf8");
+    expect(app).toMatch(/@media \(min-width: 48rem\) and \(max-width: 80\.99rem\) \{\s*\.app-shell \.compose-aura \{ inset: 3rem 0 auto 0; \}/);
+  });
+});
+
 describe("Background: both languages, and the styles", () => {
   it("every string of the control exists in English and Spanish, with the same placeholders", () => {
     const keys = Object.keys(EN).filter((k) => k.startsWith("create.bg_"));
-    expect(keys.length).toBe(21);
+    expect(keys.length).toBe(22);
     for (const k of keys) { expect(ES[k], k).toBeTruthy(); expect((ES[k].match(/\{[a-z]+/g) ?? []).sort()).toEqual((EN[k].match(/\{[a-z]+/g) ?? []).sort()); }
     const m = html(<BackdropPanel caps={caps} choice={{ id: "custom", own }} aspect="16:9" look="cartoon" presenters={[]} t={es} onChoose={() => {}} onDevice={() => {}} onLibrary={() => {}} onRemove={() => {}} onDone={() => {}} />);
     expect(m).toContain("Quitar mi imagen"); expect(m).toContain("Tu imagen se muestra entera: nada se recorta ni se estira."); expect(m).toContain("Desde este dispositivo");

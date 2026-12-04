@@ -206,6 +206,7 @@
  "create.bg_own_remove": "Remove my picture",
  "create.bg_preview": "Preview. The finished video can differ a little.",
  "create.bg_preview_alt": "Preview of the background {name} behind {who}",
+ "create.bg_preview_alt_text": "Preview of the background {name} softly behind the text",
  "create.bg_preview_who": "a character",
  "create.bg_uploading": "Adding your picture…",
  "create.bg_too_small": "This picture is too small for a background. Choose one with at least {n} pixels on its short side.",

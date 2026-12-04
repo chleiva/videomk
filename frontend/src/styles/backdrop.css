@@ -6,13 +6,15 @@
 .bg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: var(--space-4) var(--space-3); padding: 4px 0; }
 .bg-tile { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-2); min-width: 0; padding: 0; border-radius: var(--radius-field); text-align: left; color: var(--text); cursor: pointer; }
 .bg-tile:focus-visible { outline: 3px solid var(--focus); outline-offset: 6px; border-radius: var(--radius-field); }
-.bg-pic { position: relative; display: flex; align-items: center; justify-content: center; height: 4.5rem; border-radius: var(--radius-field); overflow: hidden; background: var(--surface-3); transition: box-shadow var(--dur-select) var(--ease); }
+.bg-pic { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 9; border-radius: var(--radius-field); overflow: hidden; background: var(--surface-3); transition: box-shadow var(--dur-select) var(--ease); }
 .bg-pic::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); pointer-events: none; }
-/* the small picture has the video's frame shape, whole inside the tile (a tall shape is a tall picture) */
-.bg-pic img, .bg-pic .look-ph { display: block; height: 100%; width: auto; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: calc(var(--radius-field) - 2px); }
-.bg-pic[data-aspect="9:16"] img, .bg-pic[data-aspect="9:16"] .look-ph { aspect-ratio: 9 / 16; }
-.bg-pic[data-aspect="1:1"] img, .bg-pic[data-aspect="1:1"] .look-ph { aspect-ratio: 1; }
-.bg-pic[data-aspect="4:5"] img, .bg-pic[data-aspect="4:5"] .look-ph { aspect-ratio: 4 / 5; }
+/* the small picture has the video's frame shape, whole inside the tile. A wide video (16:9): the tile's picture box IS that shape, as wide as the tile (a fixed height cut the
+   sides off in a narrow column). Tall and square shapes: a box of one height, the picture in its own shape in the middle (a tall shape is a tall picture). */
+.bg-pic img, .bg-pic .look-ph { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--radius-field) - 2px); }
+.bg-pic[data-aspect="9:16"], .bg-pic[data-aspect="1:1"], .bg-pic[data-aspect="4:5"] { aspect-ratio: auto; height: 4.5rem; }
+.bg-pic[data-aspect="9:16"] img, .bg-pic[data-aspect="9:16"] .look-ph { width: auto; max-width: 100%; aspect-ratio: 9 / 16; }
+.bg-pic[data-aspect="1:1"] img, .bg-pic[data-aspect="1:1"] .look-ph { width: auto; max-width: 100%; aspect-ratio: 1; }
+.bg-pic[data-aspect="4:5"] img, .bg-pic[data-aspect="4:5"] .look-ph { width: auto; max-width: 100%; aspect-ratio: 4 / 5; }
 .bg-pic .look-ph { display: flex; align-items: center; justify-content: center; }
 .bg-tile.is-on .bg-pic { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary); }   /* selection is shown one way: the ring */
 .bg-name { font-size: var(--fs-caption); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
@@ -22,7 +24,7 @@
 .bg-own-actions .btn { display: inline-flex; align-items: center; gap: 0.375rem; min-height: var(--min-touch); }
 .bg-link { background: none; color: var(--text-secondary); text-decoration: underline; }
 
-.bg-preview { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--outline); }
+.bg-preview { margin: 0; scroll-margin: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--outline); }
 .bg-stage { position: relative; width: 100%; max-height: 15rem; max-width: min(100%, 26rem); margin-inline: auto; border-radius: var(--radius-field); overflow: hidden; background: var(--surface-3); }
 .bg-preview[data-aspect="9:16"] .bg-stage, .bg-preview[data-aspect="1:1"] .bg-stage, .bg-preview[data-aspect="4:5"] .bg-stage { width: auto; height: 15rem; }   /* tall and square frames are limited by their height */
 .bg-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -31,6 +33,13 @@
 .bg-auto { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--primary-container); color: var(--primary); }
 .bg-board { position: absolute; border-radius: 4%; background: rgb(251 248 243 / 0.92); box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); }
 .bg-figure { position: absolute; aspect-ratio: 1 / 2.6; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
-.bg-figure img { width: 150%; max-width: none; aspect-ratio: 1; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9), 0 1px 4px rgb(0 0 0 / 0.3); background: var(--surface-2); }
+.bg-figure img { position: relative; z-index: 1; flex: none; width: 125%; max-width: none; aspect-ratio: 1; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.9), 0 1px 4px rgb(0 0 0 / 0.3); background: var(--surface-2); }
+/* the body under the face, down to the floor row: the character stands, the face does not float */
+.bg-body { flex: 1 1 auto; width: 100%; min-height: 0; margin-top: -10%; border-radius: 45% 45% 12% 12% / 26% 26% 6% 6%; background: rgb(60 64 80 / 0.82); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); }
+/* a look without characters: the picture softly behind text (the engine blurs it and lifts it towards white), three lines stand for the text */
+.bg-veil { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7%; background: rgb(255 255 255 / 0.34); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.bg-text-line { width: 62%; height: 7%; max-height: 0.875rem; border-radius: 999px; background: rgb(28 30 40 / 0.78); }
+.bg-text-line:nth-child(2) { width: 48%; }
+.bg-text-line:nth-child(3) { width: 30%; opacity: 0.6; }
 .bg-figure-ph { width: 100%; height: 100%; border-radius: 45% 45% 12% 12% / 22% 22% 6% 6%; background: rgb(60 64 80 / 0.78); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7); }
 @media (prefers-reduced-motion: reduce) { .bg-pic { transition: none; } }

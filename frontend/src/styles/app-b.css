@@ -279,8 +279,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .vm-menu-item.is-danger { color: var(--danger); }
 .toast .toast-sep { opacity: 0.6; }
 
-/* ---- Create between a tablet and a small laptop (found at 768 px with the rail) */
-@media (min-width: 48rem) and (max-width: 74.99rem) {
+/* ---- Create between a tablet and a small laptop (found at 768 px with the rail; R485b: still 6 px of sideways scroll at 1280 px, the common laptop width, so up to 1296 px) */
+@media (min-width: 48rem) and (max-width: 80.99rem) {
   .app-shell .compose-aura { inset: 3rem 0 auto 0; }   /* the glow stays inside the page: it made the page scroll sideways by 64 px */
 }
 

@@ -206,6 +206,7 @@
  "create.bg_own_remove": "Quitar mi imagen",
  "create.bg_preview": "Vista previa. El video final puede variar un poco.",
  "create.bg_preview_alt": "Vista previa del fondo {name} detrás de {who}",
+ "create.bg_preview_alt_text": "Vista previa del fondo {name}, suave, detrás del texto",
  "create.bg_preview_who": "un personaje",
  "create.bg_uploading": "Añadiendo tu imagen…",
  "create.bg_too_small": "Esta imagen es demasiado pequeña para un fondo. Elige una con al menos {n} píxeles en su lado corto.",

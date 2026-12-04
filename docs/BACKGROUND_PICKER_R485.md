@@ -73,7 +73,7 @@ Review sheets: `docs/media/r485/stage_stills.jpg` (human presenters on two backd
 
 ## 7. Known limits
 
-* The web preview is a browser layout, not a render; it was tested as markup and geometry, not looked at in a browser.
+* The web preview is a browser layout, not a render. It was first looked at in a real browser on 4 Dec 2026 (section 9).
 * The capabilities answer grows by about 62 KB (20 thumbnails as data URIs).
 * An edit of a finished video does not re-run the art direction; the scenes keep the backdrop they were planned with.
 * The auto-length suggestion counts an own background picture as one photo (it shares the attachments count).
@@ -82,3 +82,31 @@ Review sheets: `docs/media/r485/stage_stills.jpg` (human presenters on two backd
 ## 8. Tests
 
 `backend/tests/test_background_picker_r485.py` (contract, knobs, launcher, brief, enforcement on adversarial plans in four shapes, own picture review / refusal / fallback, fit rules with the sample pictures, R437 readability measures on white and noise, a local still through the real `Renderer`, the hooks in the shared files); `frontend/src/lib/backdrop.test.ts` and `components/app/backdrop.test.tsx`; `BackdropTests.swift`. Evidence labels are in `test-evidence/` under `r485-*`.
+
+## 9. First look in a real browser (R485b, 4 Dec 2026)
+
+The web app run locally (`astro dev`) against the QA stage (back end of main `a9eed390`), headless Chrome driven by Playwright, signed in as a QA test account. Spend: USD 0. The `generate` and `brief` calls were aborted in the browser (nothing was created); the AI-consent answer was edited in the browser only (the account was not changed). The price check is not a paid call and went through.
+
+**Works** (twelve cases: 1280, 390 and 360 px wide, light and dark, English and Spanish, the four shapes; measures in `docs/media/r485b/measures.json`):
+
+* The pill opens the surface: Automatic and the five rooms; "My own picture" is not there (knob off). Spanish names come from the server (Fondo, Oficina, Sala de reuniones acristalada, ...).
+* Three tiles a row at 360 and 390 px, six on a laptop; no text is clipped; the page does not scroll sideways; dark mode follows.
+* The preview has the frame's shape (1.778, 0.563, 1, 0.8); the board and the character (Amara) are inside it and the feet are on the server's ground line.
+* A room puts `"backdrop": "<id>"` in the body of `generate`, in `options` and `credits_for` of `brief`, and in the price check (QA answered 200). Automatic sends no `backdrop` key anywhere. Escape closes and returns the focus to the pill.
+
+**Fixed** (web only, tests in `components/app/backdrop.test.tsx`, "found in the browser"):
+
+1. A wide video's small pictures were not 16:9: a fixed height cut their sides off (93 x 72 on a laptop). The picture box now is 16:9; tall and square shapes are unchanged.
+2. The chosen character was a face floating in the air. It now has a plain body down to the floor row.
+3. With the look Real (no characters) the preview still drew a character and a board. It now shows the picture softly behind three lines of text, and says so to a screen reader (new string `create.bg_preview_alt_text`, English and Spanish).
+4. On a laptop the surface opens under the card, so the preview appeared below the window's edge and nothing brought it into view (in a phone's sheet: below the fold). Choosing a background now scrolls the preview into view, as the Look surface does.
+5. Create scrolled sideways by 6 px at 1280 px (the glow behind the card, older than this work): the rule that keeps the glow inside the page now holds up to 1296 px.
+
+**Remains**:
+
+* The preview always draws a board, also when "Characters explain at a board" is off; and it draws one character when two or three are chosen.
+* The small pictures are about 3 KB each, so the preview of a room is soft at laptop size (a preview picture of about 480 px per shape would fix it; it adds weight to capabilities).
+* In the Video settings sheet (`createV2`, off in the shipped bundle) the pill has no "Background" heading once a room is chosen; the surface opens over the next section. Looked at, not changed.
+* "My own picture" was not looked at in the browser (knob off everywhere); mobile was not part of this check.
+
+Screenshots: `docs/media/r485b/` (`laptop_*` at 1280 px, `phone_*` at 390 px, `phone360_*` at 360 px).

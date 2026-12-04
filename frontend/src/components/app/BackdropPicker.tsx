@@ -31,7 +31,7 @@ function rove(e: React.KeyboardEvent<HTMLElement>) {
 const pct = (n: number) => `${Math.round(n * 100) / 100}%`;
 
 /** How the chosen background looks behind the character, in the video's frame shape. A picture of the creator's own is drawn whole over a blurred copy of itself. */
-export function BackdropPreview({ caps, choice, aspect, presenters, t }: Pick<BackdropPanelProps, "caps" | "choice" | "aspect" | "presenters" | "t">) {
+export function BackdropPreview({ caps, choice, aspect, presenters, t, textOnly }: Pick<BackdropPanelProps, "caps" | "choice" | "aspect" | "presenters" | "t"> & { textOnly?: boolean }) {
   const own = choice.id === CUSTOM ? choice.own : undefined;
   const opt = caps.options.find((o) => o.id === choice.id);
   const src = own?.url ?? (opt ? thumbnailFor(opt, aspect) : undefined);
@@ -40,14 +40,17 @@ export function BackdropPreview({ caps, choice, aspect, presenters, t }: Pick<Ba
   const name = labelOf(choice, caps, { auto: t("create.bg_auto"), custom: t("create.bg_own") });
   return (
     <figure className="bg-preview" data-testid="bg-preview" data-aspect={aspect}>
-      <div className="bg-stage" style={{ aspectRatio: String(Math.round(lay.ratio * 10000) / 10000) }} role="img" aria-label={t("create.bg_preview_alt", { name, who: who?.name ?? t("create.bg_preview_who") })}>
+      <div className="bg-stage" style={{ aspectRatio: String(Math.round(lay.ratio * 10000) / 10000) }} role="img" aria-label={textOnly ? t("create.bg_preview_alt_text", { name }) : t("create.bg_preview_alt", { name, who: who?.name ?? t("create.bg_preview_who") })}>
         {src && <img className={own ? "bg-fill bg-fill-blur" : "bg-fill"} src={src} alt="" decoding="async" />}
         {own && lay.picture && <img className="bg-whole" data-testid="bg-whole" src={own.url} alt="" decoding="async" style={{ left: pct(lay.picture.left), top: pct(lay.picture.top), width: pct(lay.picture.width), height: pct(lay.picture.height) }} />}
         {!src && <span className="bg-auto" aria-hidden="true"><Icon name="sparkle" size={28} /></span>}
-        {lay.board && <span className="bg-board" aria-hidden="true" style={{ left: pct(lay.board.left), top: pct(lay.board.top), width: pct(lay.board.width), height: pct(lay.board.height) }} />}
-        {lay.figure && (
+        {/* a look without characters (Real): the picture sits softly behind the text scenes, so the preview shows text on it, never a character that will not be there */}
+        {textOnly && src && <span className="bg-veil" data-testid="bg-veil" aria-hidden="true"><span className="bg-text-line" /><span className="bg-text-line" /><span className="bg-text-line" /></span>}
+        {!textOnly && lay.board && <span className="bg-board" aria-hidden="true" style={{ left: pct(lay.board.left), top: pct(lay.board.top), width: pct(lay.board.width), height: pct(lay.board.height) }} />}
+        {!textOnly && lay.figure && (
           <span className="bg-figure" aria-hidden="true" style={{ left: pct(lay.figure.left), bottom: pct(lay.figure.bottom), height: pct(lay.figure.height) }}>
-            {who?.thumbnail ? <img src={who.thumbnail} alt="" decoding="async" /> : <span className="bg-figure-ph" />}
+            {/* the face on a plain body, so the character stands with the feet on the floor row (a face alone floated in the air) */}
+            {who?.thumbnail ? <><img src={who.thumbnail} alt="" decoding="async" /><span className="bg-body" /></> : <span className="bg-figure-ph" />}
           </span>
         )}
       </div>
@@ -98,9 +101,14 @@ export function BackdropPanel({ caps, choice, aspect, look, presenters, t, busy,
         </div>
       )}
 
-      {shown !== "none" && choice.id !== "auto" && <BackdropPreview caps={caps} choice={choice} aspect={aspect} presenters={presenters} t={t} />}
+      {shown !== "none" && choice.id !== "auto" && <BackdropPreview caps={caps} choice={choice} aspect={aspect} presenters={presenters} t={t} textOnly={shown === "text"} />}
     </div>
   );
+}
+
+/** What to bring into view when the surface opens or the choice changes: the preview when one is drawn (it is the part that just changed, and the lowest), else the surface. */
+export function revealTarget<P extends { querySelector(sel: string): unknown }>(panel: P | null | undefined): P | null {
+  return panel ? (panel.querySelector(".bg-preview") as P | null) ?? panel : null;
 }
 
 const realDeps = (): OwnDeps => ({
@@ -137,6 +145,14 @@ export default function BackdropPicker({ caps, choice: raw, aspect, look, presen
     panel.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
     return () => { document.removeEventListener("mousedown", down); document.removeEventListener("touchstart", down); document.removeEventListener("keydown", key, true); };
   }, [open, lib, close]);
+  // The surface opens under the card and, once a background is chosen, grows by the preview: on a laptop that is below the window's edge, and in a phone's sheet below its fold.
+  // Bring what changed into view (the preview when there is one, else the surface), like the Look surface does.
+  const shownId = wantOwn && choice.id !== CUSTOM ? CUSTOM : choice.id;
+  useEffect(() => {
+    if (!open) return;
+    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    revealTarget(panel.current)?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [open, shownId, aspect, look]);
   const set = (c: BackdropChoice) => { saveBackdrop(c); onChange(c); };
   const settle = (r: OwnResult) => {
     setBusy(false);
