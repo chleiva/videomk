@@ -424,3 +424,36 @@ Highlights:
 - No change in `backend/` (the safety agent owns it) or `mobile/` (the iOS agent owns it). The apps link to the web pages (`videomk.com/terms`,
   `/privacy`, `/es/...`) and carry no copy of the text, so they need no change.
 - No deploy. No live call (USD 0).
+
+## 8. Credits explained without a rate (owner decision 4 Dec 2026, R535): for the legal reviewer
+
+The owner decided that no text may relate credits to minutes of video (too many variables: length, look, quality, extras, attachments).
+What changed in the Terms (en, es, ko, ja; `frontend/src/data/legal/terms*.ts`):
+
+- Glance: "Credits pay for videos, at the public price list in section 5: 10 to 30 credits for each started minute in 1080p [...] and 60 in 4K"
+  became "Credits pay for videos. The number of credits a video uses depends on what you ask for, such as its length, look, quality and
+  extras, and the app shows the exact number before you tap Create: that number is the price you pay (section 5)."
+- Section 5 "Credits and the price list" became "Credits and prices". The per-class table (real footage and photos 20, cartoon 20, sketch 30,
+  own recording and presentations 10 credits for each started minute, 4K 60) and the worked example (2 min 10 s = 3 started minutes) are gone.
+  The table keeps one row "A new video: the number of credits shown before you tap Create" and the free rows. The paragraph says nothing is
+  charged until the person confirms, the number shown before Create is the price charged, a later price change does not touch a started video,
+  and the plan allowances are in section 7 and on the plans page.
+- Section 6: "The length you choose is the length we make and bill" became "[...] the length we make".
+
+Questions for the reviewer:
+
+1. **Price information before the contract.** UK CCRs 2013 (Sch. 2 (g)) and the EU CRD ask for the total price "or, where the nature of
+   the goods or services is such that the price cannot reasonably be calculated in advance, the manner in which the price is to be calculated".
+   We now publish no rate card; we rely on the exact credit price shown on the Create screen before each order (the order of a video is a
+   separate contract performed with credits already held), and on the money price of plans and credit packs shown by the store or Stripe.
+   Is this enough, or must the manner of calculation (the factors: length, look, quality, extras) be stated more precisely?
+2. **Pre-contract information for credit purchases.** When credit packs go on sale, is "what a credit buys" information that must be given
+   before payment? The plan page lists monthly allowances only.
+3. **"Photos and videos you attach: No extra credits."** Long attached videos (watched sources) and some extras (cut-out, second voice,
+   Studio voice, illustrations, documents past the free pages) do cost credits; each appears as its own line in the quote before Create.
+   The row predates this change (left as it was). Should it say "photos and short videos" or be removed?
+4. **"Nothing is charged until you confirm."** The credits are taken when the person confirms; the short countdown after the confirmation
+   can still be cancelled with a full return. Is the wording accurate enough?
+5. **Deployed state.** The site deploy of 4 Dec 2026 17:06 UTC (R535) published this wording on videomk.com and /es/. That site build
+   (d310d3b6 + R532 + this change) already contained the rest of this 4 Dec draft (sections 23 to 26 and the other changes listed above):
+   they were live before this deploy (since the R532 deploy at 16:38 UTC or earlier), although this document says "not deployed".
