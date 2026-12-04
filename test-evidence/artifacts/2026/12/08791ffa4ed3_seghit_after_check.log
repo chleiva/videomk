@@ -1,0 +1,194 @@
+  390x844_light_en [Colors] Auto:70.4x36 hit 72x44.5, Midnight:100.1x36 hit 102x44.5, Paper:78.5x36 hit 80.5x44.5, Sunrise:91x36 hit 94x44.5
+PASS 390x844_light_en Colors: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 390x844_light_en Colors: segments still draw 36 px tall 36,36,36,36
+PASS 390x844_light_en Colors: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_en Colors: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_light_en [Pace] Slower:114.2x36 hit 116x44.5, Normal:117.5x36 hit 119x44.5, Faster:110.3x36 hit 113x44.5
+PASS 390x844_light_en Pace: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 390x844_light_en Pace: segments still draw 36 px tall 36,36,36
+PASS 390x844_light_en Pace: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_en Pace: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_light_en [Music] Auto:177.4x36 hit 179x44.5, Off:166.6x36 hit 169.5x44.5
+PASS 390x844_light_en Music: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_light_en Music: segments still draw 36 px tall 36,36
+PASS 390x844_light_en Music: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_en Music: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_light_en [Quality] 1080p:186x36 hit 188x44.5, 4K:158x36 hit 160.5x44.5
+PASS 390x844_light_en Quality: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_light_en Quality: segments still draw 36 px tall 36,36
+PASS 390x844_light_en Quality: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_en Quality: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 390x844_light_en a click 3 px above the drawn 'Off' chooses Off 
+PASS 390x844_light_en one change: the chip says '1 changed' "Landscape · 4 min 1 changed"
+PASS 390x844_light_en two changes: the chip says '2 changed' "Landscape · 4 min 2 changed"
+PASS 390x844_light_en no page errors 
+  390x844_light_es [Colores] Auto:60.1x36 hit 62x44.5, Medianoche:114x36 hit 116x44.5, Papel:66.3x36 hit 68x44.5, Amanecer:99.6x36 hit 102.5x44.5
+PASS 390x844_light_es Colores: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 390x844_light_es Colores: segments still draw 36 px tall 36,36,36,36
+PASS 390x844_light_es Colores: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_es Colores: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_light_es [Ritmo] Más lento:116.6x36 hit 118.5x44.5, Normal:99.1x36 hit 101x44.5, Más rápido:126.3x36 hit 129x44.5
+PASS 390x844_light_es Ritmo: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 390x844_light_es Ritmo: segments still draw 36 px tall 36,36,36
+PASS 390x844_light_es Ritmo: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_es Ritmo: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_light_es [Música] Auto:178.7x36 hit 180.5x44.5, No:165.3x36 hit 168x44.5
+PASS 390x844_light_es Música: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_light_es Música: segments still draw 36 px tall 36,36
+PASS 390x844_light_es Música: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_es Música: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_light_es [Calidad] 1080p:186x36 hit 188x44.5, 4K:158x36 hit 160.5x44.5
+PASS 390x844_light_es Calidad: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_light_es Calidad: segments still draw 36 px tall 36,36
+PASS 390x844_light_es Calidad: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_light_es Calidad: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 390x844_light_es a click 3 px above the drawn 'Off' chooses Off 
+PASS 390x844_light_es one change: the chip says '1 cambio' "Landscape · 4 min 1 cambio"
+PASS 390x844_light_es two changes: the chip says '2 cambios' "Landscape · 4 min 2 cambios"
+PASS 390x844_light_es no page errors 
+  1440x900_light_en [Colors] Auto:77.9x36 hit 79.5x44.5, Midnight:107.6x36 hit 109.5x44.5, Paper:86x36 hit 88x44.5, Sunrise:98.5x36 hit 101.5x44.5
+PASS 1440x900_light_en Colors: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 1440x900_light_en Colors: segments still draw 36 px tall 36,36,36,36
+PASS 1440x900_light_en Colors: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_en Colors: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_light_en [Pace] Slower:124.2x36 hit 126x44.5, Normal:127.5x36 hit 129x44.5, Faster:120.3x36 hit 123x44.5
+PASS 1440x900_light_en Pace: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 1440x900_light_en Pace: segments still draw 36 px tall 36,36,36
+PASS 1440x900_light_en Pace: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_en Pace: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_light_en [Music] Auto:192.4x36 hit 194x44.5, Off:181.6x36 hit 184.5x44.5
+PASS 1440x900_light_en Music: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_light_en Music: segments still draw 36 px tall 36,36
+PASS 1440x900_light_en Music: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_en Music: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_light_en [Quality] 1080p:201x36 hit 203x44.5, 4K:173x36 hit 175.5x44.5
+PASS 1440x900_light_en Quality: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_light_en Quality: segments still draw 36 px tall 36,36
+PASS 1440x900_light_en Quality: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_en Quality: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 1440x900_light_en a click 3 px above the drawn 'Off' chooses Off 
+PASS 1440x900_light_en one change: the chip says '1 changed' "Landscape · 4 min 1 changed"
+PASS 1440x900_light_en two changes: the chip says '2 changed' "Landscape · 4 min 2 changed"
+PASS 1440x900_light_en no page errors 
+  1440x900_light_es [Colores] Auto:67.6x36 hit 69.5x44.5, Medianoche:121.5x36 hit 123.5x44.5, Papel:73.8x36 hit 75.5x44.5, Amanecer:107.1x36 hit 110x44.5
+PASS 1440x900_light_es Colores: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 1440x900_light_es Colores: segments still draw 36 px tall 36,36,36,36
+PASS 1440x900_light_es Colores: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_es Colores: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_light_es [Ritmo] Más lento:126.6x36 hit 128.5x44.5, Normal:109.1x36 hit 111x44.5, Más rápido:136.3x36 hit 139x44.5
+PASS 1440x900_light_es Ritmo: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 1440x900_light_es Ritmo: segments still draw 36 px tall 36,36,36
+PASS 1440x900_light_es Ritmo: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_es Ritmo: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_light_es [Música] Auto:193.7x36 hit 195.5x44.5, No:180.3x36 hit 183x44.5
+PASS 1440x900_light_es Música: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_light_es Música: segments still draw 36 px tall 36,36
+PASS 1440x900_light_es Música: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_es Música: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_light_es [Calidad] 1080p:201x36 hit 203x44.5, 4K:173x36 hit 175.5x44.5
+PASS 1440x900_light_es Calidad: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_light_es Calidad: segments still draw 36 px tall 36,36
+PASS 1440x900_light_es Calidad: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_light_es Calidad: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 1440x900_light_es a click 3 px above the drawn 'Off' chooses Off 
+PASS 1440x900_light_es one change: the chip says '1 cambio' "Landscape · 4 min 1 cambio"
+PASS 1440x900_light_es two changes: the chip says '2 cambios' "Landscape · 4 min 2 cambios"
+PASS 1440x900_light_es no page errors 
+  390x844_dark_en [Colors] Auto:70.4x36 hit 72x44.5, Midnight:100.1x36 hit 102x44.5, Paper:78.5x36 hit 80.5x44.5, Sunrise:91x36 hit 94x44.5
+PASS 390x844_dark_en Colors: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 390x844_dark_en Colors: segments still draw 36 px tall 36,36,36,36
+PASS 390x844_dark_en Colors: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_en Colors: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_dark_en [Pace] Slower:114.2x36 hit 116x44.5, Normal:117.5x36 hit 119x44.5, Faster:110.3x36 hit 113x44.5
+PASS 390x844_dark_en Pace: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 390x844_dark_en Pace: segments still draw 36 px tall 36,36,36
+PASS 390x844_dark_en Pace: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_en Pace: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_dark_en [Music] Auto:177.4x36 hit 179x44.5, Off:166.6x36 hit 169.5x44.5
+PASS 390x844_dark_en Music: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_dark_en Music: segments still draw 36 px tall 36,36
+PASS 390x844_dark_en Music: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_en Music: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_dark_en [Quality] 1080p:186x36 hit 188x44.5, 4K:158x36 hit 160.5x44.5
+PASS 390x844_dark_en Quality: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_dark_en Quality: segments still draw 36 px tall 36,36
+PASS 390x844_dark_en Quality: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_en Quality: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 390x844_dark_en a click 3 px above the drawn 'Off' chooses Off 
+PASS 390x844_dark_en one change: the chip says '1 changed' "Landscape · 4 min 1 changed"
+PASS 390x844_dark_en two changes: the chip says '2 changed' "Landscape · 4 min 2 changed"
+PASS 390x844_dark_en no page errors 
+  390x844_dark_es [Colores] Auto:60.1x36 hit 62x44.5, Medianoche:114x36 hit 116x44.5, Papel:66.3x36 hit 68x44.5, Amanecer:99.6x36 hit 102.5x44.5
+PASS 390x844_dark_es Colores: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 390x844_dark_es Colores: segments still draw 36 px tall 36,36,36,36
+PASS 390x844_dark_es Colores: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_es Colores: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_dark_es [Ritmo] Más lento:116.6x36 hit 118.5x44.5, Normal:99.1x36 hit 101x44.5, Más rápido:126.3x36 hit 129x44.5
+PASS 390x844_dark_es Ritmo: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 390x844_dark_es Ritmo: segments still draw 36 px tall 36,36,36
+PASS 390x844_dark_es Ritmo: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_es Ritmo: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_dark_es [Música] Auto:178.7x36 hit 180.5x44.5, No:165.3x36 hit 168x44.5
+PASS 390x844_dark_es Música: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_dark_es Música: segments still draw 36 px tall 36,36
+PASS 390x844_dark_es Música: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_es Música: no other control inside a segment's tap box; the label and hint stay tappable 
+  390x844_dark_es [Calidad] 1080p:186x36 hit 188x44.5, 4K:158x36 hit 160.5x44.5
+PASS 390x844_dark_es Calidad: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 390x844_dark_es Calidad: segments still draw 36 px tall 36,36
+PASS 390x844_dark_es Calidad: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 390x844_dark_es Calidad: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 390x844_dark_es a click 3 px above the drawn 'Off' chooses Off 
+PASS 390x844_dark_es one change: the chip says '1 cambio' "Landscape · 4 min 1 cambio"
+PASS 390x844_dark_es two changes: the chip says '2 cambios' "Landscape · 4 min 2 cambios"
+PASS 390x844_dark_es no page errors 
+  1440x900_dark_en [Colors] Auto:77.9x36 hit 79.5x44.5, Midnight:107.6x36 hit 109.5x44.5, Paper:86x36 hit 88x44.5, Sunrise:98.5x36 hit 101.5x44.5
+PASS 1440x900_dark_en Colors: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 1440x900_dark_en Colors: segments still draw 36 px tall 36,36,36,36
+PASS 1440x900_dark_en Colors: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_en Colors: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_dark_en [Pace] Slower:124.2x36 hit 126x44.5, Normal:127.5x36 hit 129x44.5, Faster:120.3x36 hit 123x44.5
+PASS 1440x900_dark_en Pace: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 1440x900_dark_en Pace: segments still draw 36 px tall 36,36,36
+PASS 1440x900_dark_en Pace: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_en Pace: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_dark_en [Music] Auto:192.4x36 hit 194x44.5, Off:181.6x36 hit 184.5x44.5
+PASS 1440x900_dark_en Music: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_dark_en Music: segments still draw 36 px tall 36,36
+PASS 1440x900_dark_en Music: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_en Music: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_dark_en [Quality] 1080p:201x36 hit 203x44.5, 4K:173x36 hit 175.5x44.5
+PASS 1440x900_dark_en Quality: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_dark_en Quality: segments still draw 36 px tall 36,36
+PASS 1440x900_dark_en Quality: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_en Quality: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 1440x900_dark_en a click 3 px above the drawn 'Off' chooses Off 
+PASS 1440x900_dark_en one change: the chip says '1 changed' "Landscape · 4 min 1 changed"
+PASS 1440x900_dark_en two changes: the chip says '2 changed' "Landscape · 4 min 2 changed"
+PASS 1440x900_dark_en no page errors 
+  1440x900_dark_es [Colores] Auto:67.6x36 hit 69.5x44.5, Medianoche:121.5x36 hit 123.5x44.5, Papel:73.8x36 hit 75.5x44.5, Amanecer:107.1x36 hit 110x44.5
+PASS 1440x900_dark_es Colores: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5,44.5
+PASS 1440x900_dark_es Colores: segments still draw 36 px tall 36,36,36,36
+PASS 1440x900_dark_es Colores: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_es Colores: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_dark_es [Ritmo] Más lento:126.6x36 hit 128.5x44.5, Normal:109.1x36 hit 111x44.5, Más rápido:136.3x36 hit 139x44.5
+PASS 1440x900_dark_es Ritmo: every segment takes taps on a box >= 44 px tall 44.5,44.5,44.5
+PASS 1440x900_dark_es Ritmo: segments still draw 36 px tall 36,36,36
+PASS 1440x900_dark_es Ritmo: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_es Ritmo: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_dark_es [Música] Auto:193.7x36 hit 195.5x44.5, No:180.3x36 hit 183x44.5
+PASS 1440x900_dark_es Música: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_dark_es Música: segments still draw 36 px tall 36,36
+PASS 1440x900_dark_es Música: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_es Música: no other control inside a segment's tap box; the label and hint stay tappable 
+  1440x900_dark_es [Calidad] 1080p:201x36 hit 203x44.5, 4K:173x36 hit 175.5x44.5
+PASS 1440x900_dark_es Calidad: every segment takes taps on a box >= 44 px tall 44.5,44.5
+PASS 1440x900_dark_es Calidad: segments still draw 36 px tall 36,36
+PASS 1440x900_dark_es Calidad: no segment steals taps inside a neighbour's drawn box, tap boxes do not overlap 
+PASS 1440x900_dark_es Calidad: no other control inside a segment's tap box; the label and hint stay tappable 
+PASS 1440x900_dark_es a click 3 px above the drawn 'Off' chooses Off 
+PASS 1440x900_dark_es one change: the chip says '1 cambio' "Landscape · 4 min 1 cambio"
+PASS 1440x900_dark_es two changes: the chip says '2 cambios' "Landscape · 4 min 2 cambios"
+PASS 1440x900_dark_es no page errors 
+
+after: 160 of 160 checks passed

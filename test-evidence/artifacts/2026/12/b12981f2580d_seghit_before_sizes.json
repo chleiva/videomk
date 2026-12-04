@@ -1,0 +1,1034 @@
+[
+ {
+  "tag": "390x844_light_en",
+  "rows": [
+   {
+    "name": "Colors",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 70.4,
+      "hitH": 36.5,
+      "hitW": 71,
+      "stolen": 0
+     },
+     {
+      "label": "Midnight",
+      "drawnH": 36,
+      "drawnW": 100.1,
+      "hitH": 36.5,
+      "hitW": 100.5,
+      "stolen": 0
+     },
+     {
+      "label": "Paper",
+      "drawnH": 36,
+      "drawnW": 78.5,
+      "hitH": 36.5,
+      "hitW": 79.5,
+      "stolen": 0
+     },
+     {
+      "label": "Sunrise",
+      "drawnH": 36,
+      "drawnW": 91,
+      "hitH": 36.5,
+      "hitW": 92,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Pace",
+    "items": [
+     {
+      "label": "Slower",
+      "drawnH": 36,
+      "drawnW": 114.2,
+      "hitH": 36.5,
+      "hitW": 115,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 117.5,
+      "hitH": 36.5,
+      "hitW": 118,
+      "stolen": 0
+     },
+     {
+      "label": "Faster",
+      "drawnH": 36,
+      "drawnW": 110.3,
+      "hitH": 36.5,
+      "hitW": 111,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Music",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 177.4,
+      "hitH": 36.5,
+      "hitW": 178,
+      "stolen": 0
+     },
+     {
+      "label": "Off",
+      "drawnH": 36,
+      "drawnW": 166.6,
+      "hitH": 36.5,
+      "hitW": 167.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Quality",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 186,
+      "hitH": 36.5,
+      "hitW": 186.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 158,
+      "hitH": 36.5,
+      "hitW": 158.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ },
+ {
+  "tag": "390x844_light_es",
+  "rows": [
+   {
+    "name": "Colores",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 60.1,
+      "hitH": 36.5,
+      "hitW": 61,
+      "stolen": 0
+     },
+     {
+      "label": "Medianoche",
+      "drawnH": 36,
+      "drawnW": 114,
+      "hitH": 36.5,
+      "hitW": 114.5,
+      "stolen": 0
+     },
+     {
+      "label": "Papel",
+      "drawnH": 36,
+      "drawnW": 66.3,
+      "hitH": 36.5,
+      "hitW": 66.5,
+      "stolen": 0
+     },
+     {
+      "label": "Amanecer",
+      "drawnH": 36,
+      "drawnW": 99.6,
+      "hitH": 36.5,
+      "hitW": 100.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Ritmo",
+    "items": [
+     {
+      "label": "Más lento",
+      "drawnH": 36,
+      "drawnW": 116.6,
+      "hitH": 36.5,
+      "hitW": 117.5,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 99.1,
+      "hitH": 36.5,
+      "hitW": 100,
+      "stolen": 0
+     },
+     {
+      "label": "Más rápido",
+      "drawnH": 36,
+      "drawnW": 126.3,
+      "hitH": 36.5,
+      "hitW": 127,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Música",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 178.7,
+      "hitH": 36.5,
+      "hitW": 179.5,
+      "stolen": 0
+     },
+     {
+      "label": "No",
+      "drawnH": 36,
+      "drawnW": 165.3,
+      "hitH": 36.5,
+      "hitW": 166,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Calidad",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 186,
+      "hitH": 36.5,
+      "hitW": 186.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 158,
+      "hitH": 36.5,
+      "hitW": 158.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ },
+ {
+  "tag": "1440x900_light_en",
+  "rows": [
+   {
+    "name": "Colors",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 77.9,
+      "hitH": 36.5,
+      "hitW": 78.5,
+      "stolen": 0
+     },
+     {
+      "label": "Midnight",
+      "drawnH": 36,
+      "drawnW": 107.6,
+      "hitH": 36.5,
+      "hitW": 108,
+      "stolen": 0
+     },
+     {
+      "label": "Paper",
+      "drawnH": 36,
+      "drawnW": 86,
+      "hitH": 36.5,
+      "hitW": 86.5,
+      "stolen": 0
+     },
+     {
+      "label": "Sunrise",
+      "drawnH": 36,
+      "drawnW": 98.5,
+      "hitH": 36.5,
+      "hitW": 99.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Pace",
+    "items": [
+     {
+      "label": "Slower",
+      "drawnH": 36,
+      "drawnW": 124.2,
+      "hitH": 36.5,
+      "hitW": 125,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 127.5,
+      "hitH": 36.5,
+      "hitW": 128,
+      "stolen": 0
+     },
+     {
+      "label": "Faster",
+      "drawnH": 36,
+      "drawnW": 120.3,
+      "hitH": 36.5,
+      "hitW": 121,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Music",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 192.4,
+      "hitH": 36.5,
+      "hitW": 193,
+      "stolen": 0
+     },
+     {
+      "label": "Off",
+      "drawnH": 36,
+      "drawnW": 181.6,
+      "hitH": 36.5,
+      "hitW": 182.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Quality",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 201,
+      "hitH": 36.5,
+      "hitW": 201.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 173,
+      "hitH": 36.5,
+      "hitW": 173.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ },
+ {
+  "tag": "1440x900_light_es",
+  "rows": [
+   {
+    "name": "Colores",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 67.6,
+      "hitH": 36.5,
+      "hitW": 68.5,
+      "stolen": 0
+     },
+     {
+      "label": "Medianoche",
+      "drawnH": 36,
+      "drawnW": 121.5,
+      "hitH": 36.5,
+      "hitW": 122,
+      "stolen": 0
+     },
+     {
+      "label": "Papel",
+      "drawnH": 36,
+      "drawnW": 73.8,
+      "hitH": 36.5,
+      "hitW": 74.5,
+      "stolen": 0
+     },
+     {
+      "label": "Amanecer",
+      "drawnH": 36,
+      "drawnW": 107.1,
+      "hitH": 36.5,
+      "hitW": 108,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Ritmo",
+    "items": [
+     {
+      "label": "Más lento",
+      "drawnH": 36,
+      "drawnW": 126.6,
+      "hitH": 36.5,
+      "hitW": 127.5,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 109.1,
+      "hitH": 36.5,
+      "hitW": 110,
+      "stolen": 0
+     },
+     {
+      "label": "Más rápido",
+      "drawnH": 36,
+      "drawnW": 136.3,
+      "hitH": 36.5,
+      "hitW": 137,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Música",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 193.7,
+      "hitH": 36.5,
+      "hitW": 194.5,
+      "stolen": 0
+     },
+     {
+      "label": "No",
+      "drawnH": 36,
+      "drawnW": 180.3,
+      "hitH": 36.5,
+      "hitW": 181,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Calidad",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 201,
+      "hitH": 36.5,
+      "hitW": 201.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 173,
+      "hitH": 36.5,
+      "hitW": 173.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ },
+ {
+  "tag": "390x844_dark_en",
+  "rows": [
+   {
+    "name": "Colors",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 70.4,
+      "hitH": 36.5,
+      "hitW": 71,
+      "stolen": 0
+     },
+     {
+      "label": "Midnight",
+      "drawnH": 36,
+      "drawnW": 100.1,
+      "hitH": 36.5,
+      "hitW": 100.5,
+      "stolen": 0
+     },
+     {
+      "label": "Paper",
+      "drawnH": 36,
+      "drawnW": 78.5,
+      "hitH": 36.5,
+      "hitW": 79.5,
+      "stolen": 0
+     },
+     {
+      "label": "Sunrise",
+      "drawnH": 36,
+      "drawnW": 91,
+      "hitH": 36.5,
+      "hitW": 92,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Pace",
+    "items": [
+     {
+      "label": "Slower",
+      "drawnH": 36,
+      "drawnW": 114.2,
+      "hitH": 36.5,
+      "hitW": 115,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 117.5,
+      "hitH": 36.5,
+      "hitW": 118,
+      "stolen": 0
+     },
+     {
+      "label": "Faster",
+      "drawnH": 36,
+      "drawnW": 110.3,
+      "hitH": 36.5,
+      "hitW": 111,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Music",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 177.4,
+      "hitH": 36.5,
+      "hitW": 178,
+      "stolen": 0
+     },
+     {
+      "label": "Off",
+      "drawnH": 36,
+      "drawnW": 166.6,
+      "hitH": 36.5,
+      "hitW": 167.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Quality",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 186,
+      "hitH": 36.5,
+      "hitW": 186.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 158,
+      "hitH": 36.5,
+      "hitW": 158.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ },
+ {
+  "tag": "390x844_dark_es",
+  "rows": [
+   {
+    "name": "Colores",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 60.1,
+      "hitH": 36.5,
+      "hitW": 61,
+      "stolen": 0
+     },
+     {
+      "label": "Medianoche",
+      "drawnH": 36,
+      "drawnW": 114,
+      "hitH": 36.5,
+      "hitW": 114.5,
+      "stolen": 0
+     },
+     {
+      "label": "Papel",
+      "drawnH": 36,
+      "drawnW": 66.3,
+      "hitH": 36.5,
+      "hitW": 66.5,
+      "stolen": 0
+     },
+     {
+      "label": "Amanecer",
+      "drawnH": 36,
+      "drawnW": 99.6,
+      "hitH": 36.5,
+      "hitW": 100.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Ritmo",
+    "items": [
+     {
+      "label": "Más lento",
+      "drawnH": 36,
+      "drawnW": 116.6,
+      "hitH": 36.5,
+      "hitW": 117.5,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 99.1,
+      "hitH": 36.5,
+      "hitW": 100,
+      "stolen": 0
+     },
+     {
+      "label": "Más rápido",
+      "drawnH": 36,
+      "drawnW": 126.3,
+      "hitH": 36.5,
+      "hitW": 127,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Música",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 178.7,
+      "hitH": 36.5,
+      "hitW": 179.5,
+      "stolen": 0
+     },
+     {
+      "label": "No",
+      "drawnH": 36,
+      "drawnW": 165.3,
+      "hitH": 36.5,
+      "hitW": 166,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Calidad",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 186,
+      "hitH": 36.5,
+      "hitW": 186.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 158,
+      "hitH": 36.5,
+      "hitW": 158.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ },
+ {
+  "tag": "1440x900_dark_en",
+  "rows": [
+   {
+    "name": "Colors",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 77.9,
+      "hitH": 36.5,
+      "hitW": 78.5,
+      "stolen": 0
+     },
+     {
+      "label": "Midnight",
+      "drawnH": 36,
+      "drawnW": 107.6,
+      "hitH": 36.5,
+      "hitW": 108,
+      "stolen": 0
+     },
+     {
+      "label": "Paper",
+      "drawnH": 36,
+      "drawnW": 86,
+      "hitH": 36.5,
+      "hitW": 86.5,
+      "stolen": 0
+     },
+     {
+      "label": "Sunrise",
+      "drawnH": 36,
+      "drawnW": 98.5,
+      "hitH": 36.5,
+      "hitW": 99.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Pace",
+    "items": [
+     {
+      "label": "Slower",
+      "drawnH": 36,
+      "drawnW": 124.2,
+      "hitH": 36.5,
+      "hitW": 125,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 127.5,
+      "hitH": 36.5,
+      "hitW": 128,
+      "stolen": 0
+     },
+     {
+      "label": "Faster",
+      "drawnH": 36,
+      "drawnW": 120.3,
+      "hitH": 36.5,
+      "hitW": 121,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Music",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 192.4,
+      "hitH": 36.5,
+      "hitW": 193,
+      "stolen": 0
+     },
+     {
+      "label": "Off",
+      "drawnH": 36,
+      "drawnW": 181.6,
+      "hitH": 36.5,
+      "hitW": 182.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Quality",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 201,
+      "hitH": 36.5,
+      "hitW": 201.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 173,
+      "hitH": 36.5,
+      "hitW": 173.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ },
+ {
+  "tag": "1440x900_dark_es",
+  "rows": [
+   {
+    "name": "Colores",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 67.6,
+      "hitH": 36.5,
+      "hitW": 68.5,
+      "stolen": 0
+     },
+     {
+      "label": "Medianoche",
+      "drawnH": 36,
+      "drawnW": 121.5,
+      "hitH": 36.5,
+      "hitW": 122,
+      "stolen": 0
+     },
+     {
+      "label": "Papel",
+      "drawnH": 36,
+      "drawnW": 73.8,
+      "hitH": 36.5,
+      "hitW": 74.5,
+      "stolen": 0
+     },
+     {
+      "label": "Amanecer",
+      "drawnH": 36,
+      "drawnW": 107.1,
+      "hitH": 36.5,
+      "hitW": 108,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Ritmo",
+    "items": [
+     {
+      "label": "Más lento",
+      "drawnH": 36,
+      "drawnW": 126.6,
+      "hitH": 36.5,
+      "hitW": 127.5,
+      "stolen": 0
+     },
+     {
+      "label": "Normal",
+      "drawnH": 36,
+      "drawnW": 109.1,
+      "hitH": 36.5,
+      "hitW": 110,
+      "stolen": 0
+     },
+     {
+      "label": "Más rápido",
+      "drawnH": 36,
+      "drawnW": 136.3,
+      "hitH": 36.5,
+      "hitW": 137,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Música",
+    "items": [
+     {
+      "label": "Auto",
+      "drawnH": 36,
+      "drawnW": 193.7,
+      "hitH": 36.5,
+      "hitW": 194.5,
+      "stolen": 0
+     },
+     {
+      "label": "No",
+      "drawnH": 36,
+      "drawnW": 180.3,
+      "hitH": 36.5,
+      "hitW": 181,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   },
+   {
+    "name": "Calidad",
+    "items": [
+     {
+      "label": "1080p",
+      "drawnH": 36,
+      "drawnW": 201,
+      "hitH": 36.5,
+      "hitW": 201.5,
+      "stolen": 0
+     },
+     {
+      "label": "4K",
+      "drawnH": 36,
+      "drawnW": 173,
+      "hitH": 36.5,
+      "hitW": 173.5,
+      "stolen": 0
+     }
+    ],
+    "overlap": 0,
+    "intruders": [],
+    "labelOk": true,
+    "hintOk": true
+   }
+  ]
+ }
+]

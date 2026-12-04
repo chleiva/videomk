@@ -1,0 +1,11 @@
+chip_one_change_1440x900_dark_es.png 2459 px differ, box (css px) 1090,335,1168.5,359.5
+chip_one_change_1440x900_light_es.png 2459 px differ, box (css px) 1090,335,1168.5,359.5
+chip_one_change_390x844_dark_es.png 2459 px differ, box (css px) 228,267,306.5,291.5
+chip_one_change_390x844_light_es.png 2459 px differ, box (css px) 228,267,306.5,291.5
+sheet_music_off_1440x900_dark_es.png 118 px differ, box (css px) 1275.5,64.5,1281.5,72
+sheet_music_off_1440x900_light_es.png 118 px differ, box (css px) 1275.5,64.5,1281.5,72
+sheet_music_off_390x844_dark_es.png 118 px differ, box (css px) 255.5,176.5,261.5,184
+sheet_music_off_390x844_light_es.png 118 px differ, box (css px) 255.5,176.5,261.5,184
+sheet_sound_1440x900_light_en.png 328919 px differ, box (css px) 284.5,0,1417,899.5
+sheet_sound_1440x900_light_es.png 334433 px differ, box (css px) 284.5,0,1417,899.5
+sheet_sound_390x844_dark_es.png 16145 px differ, box (css px) 0,0,389.5,722.5
