@@ -8,6 +8,7 @@ from typing import Callable, Dict
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, aws_apigateway as apigw, aws_dynamodb as dynamodb, aws_events as events, aws_events_targets as event_targets
 from aws_cdk import aws_iam as iam, aws_lambda as _lambda, aws_lambda_event_sources as sources, aws_s3 as s3, aws_s3_notifications as s3n, aws_s3vectors as s3v, aws_sqs as sqs
 from constructs import Construct
+from api_integration import lambda_integration
 
 
 class MediaLibrary(Construct):
@@ -103,8 +104,8 @@ class MediaLibrary(Construct):
 
         # ---- routes
         lib = user_id_resource.add_resource("library")
-        integration = apigw.LambdaIntegration(api_fn, proxy=True)
-        integration_lean = apigw.LambdaIntegration(api_fn, proxy=True, allow_test_invoke=False)   # one invoke permission per method instead of two (the console's Test button): the main stack is close to its 500 resources
+        integration = lambda_integration(api_fn)
+        integration_lean = integration   # (was: no permission for the console's Test button on the newer routes; every route now shares ONE permission, see api_integration.py)
 
         def route(res: apigw.IResource, *methods: str, lean: tuple = ()) -> apigw.IResource:
             for m in methods:

@@ -12,6 +12,7 @@ from aws_cdk import CfnOutput, Duration, Size, aws_ec2 as ec2, aws_ecr_assets as
 from constructs import Construct
 
 import stage_names
+from api_integration import lambda_integration
 
 # Every Lambda that decides whether a template is available (common/templates.stage_missing: capabilities, the launcher incl. the quote, the request check/brief) reads this flag.
 # ONE list, ONE helper: backend_stack applies it to the brief function too (the test in tests/test_deck_cdk.py fails if one is missing).
@@ -63,7 +64,7 @@ class DeckToVideo(Construct):
         process = item.add_resource("process")
         for res, methods in ((decks, ["POST", "OPTIONS"]), (item, ["GET", "OPTIONS"]), (process, ["POST", "OPTIONS"])):
             res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=methods, allow_headers=cors_headers)
-        integ = apigw.LambdaIntegration(decks_fn, proxy=True)
+        integ = lambda_integration(decks_fn)
         decks.add_method("POST", integ, **auth)
         item.add_method("GET", integ, **auth)
         process.add_method("POST", integ, **auth)

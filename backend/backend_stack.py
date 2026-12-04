@@ -39,6 +39,7 @@ from watermark_feature import WatermarkSettings, enabled as watermark_enabled, f
 from plans_feature import Plans, enabled as plans_enabled, device_proof as plans_device_proof
 
 from engine_v2 import EngineV2
+from api_integration import lambda_integration
 
 USAGE_DAY_INDEX = "GSI_UsageDay"
 # what the day index carries beside its keys (usage_day, created_at, video_id): status, plan, account id, costs, length, shape, failure code. NOT the prompt, title or request.
@@ -622,13 +623,13 @@ class BackendStack(Stack):
             resource.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=methods, allow_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"])
 
         cognito_auth = dict(authorization_type=apigw.AuthorizationType.COGNITO, authorizer=authorizer)
-        videos.add_method("GET", apigw.LambdaIntegration(list_videos_fn, proxy=True), **cognito_auth)
-        video_item.add_method("GET", apigw.LambdaIntegration(get_video_fn, proxy=True), **cognito_auth)
-        wallet_res.add_method("GET", apigw.LambdaIntegration(wallet_fn, proxy=True), **cognito_auth)
-        usage_proxy.add_method("GET", apigw.LambdaIntegration(wallet_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), **cognito_auth)   # one permission for the function on this API, not one per method
+        videos.add_method("GET", lambda_integration(list_videos_fn), **cognito_auth)
+        video_item.add_method("GET", lambda_integration(get_video_fn), **cognito_auth)
+        wallet_res.add_method("GET", lambda_integration(wallet_fn), **cognito_auth)
+        usage_proxy.add_method("GET", lambda_integration(wallet_fn), **cognito_auth)   # one permission for the function on this API, not one per method
         for consent_method in ("GET", "PUT", "DELETE"):   # one Lambda permission for the function on this API (scope_permission_to_method=False), not one per method: 1 resource + 3 methods
-            consent_res.add_method(consent_method, apigw.LambdaIntegration(wallet_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), **cognito_auth)
-        uploads_res.add_method("POST", apigw.LambdaIntegration(uploads_fn, proxy=True), **cognito_auth)
+            consent_res.add_method(consent_method, lambda_integration(wallet_fn), **cognito_auth)
+        uploads_res.add_method("POST", lambda_integration(uploads_fn), **cognito_auth)
 
         # The creation options (docs/CREATE_OPTIONS_FLOW.md): GET /capabilities, and the ready formats/languages the launcher enforces. `-c readyAspects=16:9,9:16 -c betaAspects=9:16` switches vertical on.
         # `-c readyResolutions=720p,1080p,2160p` switches 4K on (docs/FOUR_K.md). A 4K render chunk peaks near 5.5 GB (measured), so it is refused where the functions are capped below 10 GB.
@@ -877,21 +878,21 @@ class BackendStack(Stack):
         validator = api.add_request_validator("GenerateBodyValidator", validate_request_body=True, validate_request_parameters=False)
         generate.add_method(
             "POST",
-            apigw.LambdaIntegration(launcher_fn, proxy=True),
+            lambda_integration(launcher_fn),
             request_validator=validator,
             request_models={"application/json": generate_model},
             **cognito_auth,
         )
         # R248: the quote has the Create body's shape (same model and validator): ONE price, the plan's limits, the capacity and the time, before Create. Same function, same permissions as the launcher.
-        quote_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), request_validator=validator, request_models={"application/json": generate_model}, **cognito_auth)
+        quote_res.add_method("POST", lambda_integration(launcher_fn), request_validator=validator, request_models={"application/json": generate_model}, **cognito_auth)
         # R248: the price token is signed with a domain-separated HMAC of the deletion key (common/deletion.mac). The launcher already reads that key where plans are on (plans_feature.py `read_key`, the claim hashes); with `-c plans=0`
         # it cannot, and the quote then answers with `price_token: null` (Create charges the price at that time). No statement is added here: one more would overflow the launcher role's policy into a new resource.
         # "Try again" on a video that did not finish reuses that video (no second row): POST .../videos/{id}/retry; DELETE .../videos/{id} removes a failed one. Both are served by the launcher (lambdas/video_retry.py).
-        retry_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)
-        draft_res.add_method("GET", apigw.LambdaIntegration(launcher_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), **cognito_auth)   # the request of a failed, cancelled or refused video as it was (owner only, read only). Native apps only: no CORS preflight and one invoke permission, 3 resources in all (the stack is close to the 500 limit)
-        resume_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # the same video from where it stopped, no charge (video_retry.resume_handler)
-        video_item.add_method("DELETE", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)
-        cancel_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler)
+        retry_res.add_method("POST", lambda_integration(launcher_fn), **cognito_auth)
+        draft_res.add_method("GET", lambda_integration(launcher_fn), **cognito_auth)   # the request of a failed, cancelled or refused video as it was (owner only, read only). Native apps only: no CORS preflight and one invoke permission, 3 resources in all (the stack is close to the 500 limit)
+        resume_res.add_method("POST", lambda_integration(launcher_fn), **cognito_auth)   # the same video from where it stopped, no charge (video_retry.resume_handler)
+        video_item.add_method("DELETE", lambda_integration(launcher_fn), **cognito_auth)
+        cancel_res.add_method("POST", lambda_integration(launcher_fn), **cognito_auth)   # stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler)
 
         # ----------------------------
         # Editor API: read the plan, submit validated edits.
@@ -900,7 +901,7 @@ class BackendStack(Stack):
         edits_res = video_item.add_resource("edits")
         plan_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["GET", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale"])
         edits_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["POST", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale"])
-        plan_res.add_method("GET", apigw.LambdaIntegration(v2.editor_get_fn, proxy=True), **cognito_auth)
+        plan_res.add_method("GET", lambda_integration(v2.editor_get_fn), **cognito_auth)
         edits_model = api.add_model(
             "EditRequestModel", content_type="application/json", model_name="EditRequest",
             schema=apigw.JsonSchema(
@@ -916,6 +917,6 @@ class BackendStack(Stack):
         )
         edits_validator = api.add_request_validator("EditBodyValidator", validate_request_body=True, validate_request_parameters=False)
         edits_res.add_method(
-            "POST", apigw.LambdaIntegration(v2.editor_apply_fn, proxy=True),
+            "POST", lambda_integration(v2.editor_apply_fn),
             request_validator=edits_validator, request_models={"application/json": edits_model}, **cognito_auth,
         )

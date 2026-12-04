@@ -180,8 +180,11 @@ def test_prod_tables_with_customer_data_have_point_in_time_recovery(world):
 def test_prod_user_pool_cannot_be_deleted_and_sends_mail_through_ses(world):
     (pool,) = [r for r in world["prod"]["videomk-prod"]["Resources"].values() if r["Type"] == "AWS::Cognito::UserPool"]
     assert pool["Properties"]["DeletionProtection"] == "ACTIVE"
-    ec = pool["Properties"]["EmailConfiguration"]
-    assert ec["EmailSendingAccount"] == "DEVELOPER" and "no-reply@videomk.com" in ec["From"] and ec["ReplyToEmailAddress"] == "hello@videomk.com"
+    if STAGES["prod"].get("userPoolEmail") == "cognito_default":   # 3 Dec 2026 (0ad96abc): SES production access was denied, so prod uses Cognito's built-in sender until it is granted (tests/test_prod_email_cognito_default.py holds that side)
+        assert pool["Properties"].get("EmailConfiguration", {}).get("EmailSendingAccount", "COGNITO_DEFAULT") == "COGNITO_DEFAULT"
+    else:                                                           # the line removed from stages.json: back to SES, exactly as before
+        ec = pool["Properties"]["EmailConfiguration"]
+        assert ec["EmailSendingAccount"] == "DEVELOPER" and "no-reply@videomk.com" in ec["From"] and ec["ReplyToEmailAddress"] == "hello@videomk.com"
     (qpool,) = [r for r in world["qa"]["videomk-qa"]["Resources"].values() if r["Type"] == "AWS::Cognito::UserPool"]
     assert "DeletionProtection" not in qpool["Properties"] and "EmailConfiguration" not in qpool["Properties"]   # qa is untouched
 
@@ -210,7 +213,11 @@ def test_prod_launch_flags_are_on_the_launcher(world):
 def test_every_prod_stack_is_under_the_500_resource_limit_with_the_launch_flags(world):
     counts = {k: len(t["Resources"]) for k, t in world["prod"].items()}
     assert all(n < 500 for n in counts.values()), counts
-    assert counts["videomk-prod"] <= 495, counts   # headroom for the payments agent (R266)
+    assert counts["videomk-prod"] <= 490, counts   # ten in hand, always. 3 Dec 2026: it stood at 496; the 81 per-route invoke permissions became one per function (api_integration.py), 427 now. Over 490: move something out of the main stack, do not raise this
+    perms = [r["Properties"] for r in world["prod"]["videomk-prod"]["Resources"].values() if r["Type"] == "AWS::Lambda::Permission" and r["Properties"]["Principal"] == "apigateway.amazonaws.com"]
+    fns = [json.dumps(p["FunctionName"]) for p in perms]
+    assert len(fns) == len(set(fns)), "one invoke permission per function on the main API: build routes with api_integration.lambda_integration"
+    assert all(json.dumps(p["SourceArn"]).count("VideoMkApi") == 1 and '/*/*/*"' in json.dumps(p["SourceArn"]) for p in perms)   # still only THIS API may invoke
 
 
 def test_prod_asks_for_its_certificates_instead_of_creating_dns(world):
@@ -298,9 +305,10 @@ def test_the_alert_address_is_read_from_ssm_at_deploy_time_not_written_in_the_re
 
 
 def test_the_main_stack_has_room_for_the_payments_agent_but_not_for_apple_revoke(world):
-    """Documented in the plan: `-c appleRevoke=1` adds 14 resources (500 in all: no headroom), so it is NOT in prod's flags until something moves out of the main stack."""
+    """The plan kept `-c appleRevoke=1` (14 resources) out of prod's flags because the main stack had no room (486, then 496 of 500). Since 3 Dec 2026 the stack is at 427 (one invoke
+    permission per function), so room is no longer the reason; the flag is still not a launch flag until the owner turns it on."""
     n = len(world["prod"]["videomk-prod"]["Resources"])
-    assert 480 <= n <= 496   # was 490: the ARM render layer (R295) and the prompt tap (R305) took the prod main stack to 492 of CloudFormation's 500; 496 keeps four in hand. Over this, move something out of the main stack first
+    assert 400 <= n <= 490   # the budget of test_every_prod_stack_is_under_the_500_resource_limit_with_the_launch_flags; a sudden drop under 400 means a feature fell out of prod's flags
     assert "appleRevoke" not in STAGES["prod"]["context"]
 
 

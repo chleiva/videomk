@@ -76,8 +76,9 @@ def test_the_main_stack_gains_two_resources_and_none_of_the_heavy_kinds(tpl):
     methods = {v["Properties"]["HttpMethod"]: v["Properties"] for v in res(on, "AWS::ApiGateway::Method").values() if v["Properties"]["ResourceId"] == {"Ref": item}}
     assert sorted(methods) == ["GET", "OPTIONS", "POST"] and methods["POST"]["AuthorizationType"] == "COGNITO_USER_POOLS" and methods["GET"]["AuthorizationType"] == "COGNITO_USER_POOLS"
     assert methods["POST"]["Integration"]["Uri"] == methods["GET"]["Integration"]["Uri"]                        # the library function
-    perms = [k for k, v in res(on, "AWS::Lambda::Permission").items() if "/library/items/*" in json.dumps(v["Properties"].get("SourceArn", "")) and "POST" in json.dumps(v["Properties"].get("SourceArn", ""))]
-    assert len(perms) == 1 and "test-invoke-stage" not in json.dumps(on["Resources"][perms[0]]["Properties"]["SourceArn"])      # ONE invoke permission for the new method, none for the console's Test button
+    # 3 Dec 2026 (api_integration.py): the library function has ONE invoke permission for all its routes on this API (it had one or two per route: 33), so the new method adds none
+    perms = [v["Properties"] for v in res(on, "AWS::Lambda::Permission").values() if v["Properties"]["FunctionName"] == methods["POST"]["Integration"]["Uri"]["Fn::Join"][1][-2] and v["Properties"]["Principal"] == "apigateway.amazonaws.com"]
+    assert len(perms) == 1 and json.dumps(perms[0]["SourceArn"]).endswith('"/*/*/*"]]}') and '"Ref": "VideoMkApi' in json.dumps(perms[0]["SourceArn"])
 
 
 def test_the_library_function_starts_the_analysis_function_by_name_and_has_multipart_rights_on_videos_only(tpl):

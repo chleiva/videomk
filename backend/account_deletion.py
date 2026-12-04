@@ -15,6 +15,7 @@ from aws_cdk import aws_lambda_event_sources as sources, aws_logs as logs, aws_s
 from constructs import Construct
 
 import stage_names
+from api_integration import lambda_integration
 
 TOKEN_VALID_SECONDS = 3600     # both app clients issue 1 hour id/access tokens (backend_stack.py); the worker waits this long (plus a margin) before the final sweep
 SETTLE_SECONDS = TOKEN_VALID_SECONDS + 300
@@ -178,7 +179,7 @@ class AccountDeletion(Construct):
         # ---- routes
         acct_res = user_id_resource.add_resource("account")
         delete_res = acct_res.add_resource("delete")
-        integration = apigw.LambdaIntegration(api_fn, proxy=True)
+        integration = lambda_integration(api_fn)
         acct_res.add_method("GET", integration, **cognito_auth)   # R353: "Download my data" (the existing `account` resource: one method and its preflight, no new path)
         acct_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["GET", "OPTIONS"], allow_headers=cors_headers)
         delete_res.add_method("POST", integration, **cognito_auth)
@@ -201,7 +202,7 @@ class AccountDeletion(Construct):
             fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[f"arn:aws:ssm:{region}:{account}:parameter/videomk/{n}" for n in ("apple_services_id", "apple_team_id", "apple_key_id")]))
             fn.add_to_role_policy(iam.PolicyStatement(actions=["secretsmanager:GetSecretValue"], resources=[f"arn:aws:secretsmanager:{region}:{account}:secret:/videomk/apple_private_key-*"]))
             cb = api.root.add_resource("account").add_resource("apple-callback")
-            cb.add_method("POST", apigw.LambdaIntegration(fn, proxy=True))   # public on purpose: Apple's form post; the signed state is the credential
+            cb.add_method("POST", lambda_integration(fn))   # public on purpose: Apple's form post; the signed state is the credential
             self.apple_fn = fn
             CfnOutput(self, "AppleRevokeReturnUrl", value=return_url, description="Register this exact URL as a second Return URL on the Apple Services ID (docs/ACCOUNT_DELETION.md)")
 

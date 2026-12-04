@@ -9,6 +9,7 @@ from typing import Callable, Dict, Sequence
 
 from aws_cdk import Duration, aws_apigateway as apigw, aws_lambda as _lambda
 from constructs import Construct
+from api_integration import lambda_integration
 
 
 def resolve_ready_languages(asked, video_languages: str) -> str:
@@ -37,4 +38,4 @@ class RequestOptions(Construct):
                 fn.add_environment(k, v)
         res = user_id_resource.add_resource("capabilities")
         res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["GET", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"])
-        res.add_method("GET", apigw.LambdaIntegration(self.fn, proxy=True), **cognito_auth)
+        res.add_method("GET", lambda_integration(self.fn), **cognito_auth)

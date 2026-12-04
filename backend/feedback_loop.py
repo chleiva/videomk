@@ -9,6 +9,7 @@ from typing import Any, Callable, Optional
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack, aws_apigateway as apigw, aws_dynamodb as dynamodb, aws_events as events, aws_events_targets as targets, aws_iam as iam
 from constructs import Construct
+from api_integration import lambda_integration
 
 PARAM = "/videomk/feedback_email_to"
 PROD_FROM = "hello@videomk.com"
@@ -51,7 +52,7 @@ class FeedbackLoop(Construct):
         api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"], resources=[table.table_arn]))   # write only: the function never reads feedback back
         usage_table.grant_read_write_data(api_fn)   # the per-user counters
         res = user_id_resource.add_resource("feedback")
-        res.add_method("POST", apigw.LambdaIntegration(api_fn, proxy=True), **cognito_auth)
+        res.add_method("POST", lambda_integration(api_fn), **cognito_auth)
         res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["POST", "OPTIONS"], allow_headers=cors_headers)
 
         digest = make_fn("FeedbackDigestFunction", "feedback_digest", "feedback_digest.handler", timeout=Duration.minutes(5),

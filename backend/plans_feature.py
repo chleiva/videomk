@@ -23,6 +23,7 @@ from aws_cdk import aws_iam as iam, aws_lambda as _lambda
 from constructs import Construct
 
 import stage_names
+from api_integration import lambda_integration
 
 NAMESPACE = "videomk/Plans"
 OPENAI_SSM_PARAM = "/videomk/openai_api_key"   # the same standard parameter the engine reads; the app never holds a key
@@ -97,7 +98,7 @@ class Plans(Construct):
                     fn.add_to_role_policy(s)
 
         def integration_of(fn: _lambda.Function) -> apigw.LambdaIntegration:   # one permission for the function on this API, not two per route
-            return apigw.LambdaIntegration(fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False)
+            return lambda_integration(fn)
 
         # the two functions that grant and spend credits
         attach(launcher_fn, "Launcher", [read_ent, read_cfg, rw_claims, read_key], separate=True)   # (it already reads and writes the usage and wallet tables)

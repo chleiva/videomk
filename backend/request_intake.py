@@ -8,6 +8,7 @@ from typing import Callable, Dict
 
 from aws_cdk import CfnOutput, Duration, RemovalPolicy, aws_apigateway as apigw, aws_dynamodb as dynamodb, aws_iam as iam, aws_lambda as _lambda
 from constructs import Construct
+from api_integration import lambda_integration
 
 
 class RequestIntake(Construct):
@@ -34,6 +35,6 @@ class RequestIntake(Construct):
             launcher_fn.add_environment(k, v)
 
         brief_res = videos_resource.add_resource("brief")
-        brief_res.add_method("POST", apigw.LambdaIntegration(brief_fn, proxy=True), **cognito_auth)
+        brief_res.add_method("POST", lambda_integration(brief_fn), **cognito_auth)
         CfnOutput(self, "SafetyTableName", value=table.table_name)
         self.table, self.brief_fn = table, brief_fn

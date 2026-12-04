@@ -9,6 +9,7 @@ from typing import Any, Callable, List, Optional
 
 from aws_cdk import Duration, aws_apigateway as apigw, aws_iam as iam, aws_lambda as _lambda
 from constructs import Construct
+from api_integration import lambda_integration
 
 
 def enabled(node) -> bool:
@@ -38,7 +39,7 @@ class WatermarkSettings(Construct):
         logo = base.add_resource("logo")
         for res, methods in ((base, ["GET", "PUT", "DELETE"]), (logo, ["PUT", "DELETE"])):
             for m in methods:
-                res.add_method(m, apigw.LambdaIntegration(api_fn, proxy=True), **cognito_auth)
+                res.add_method(m, lambda_integration(api_fn), **cognito_auth)
             res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=methods + ["OPTIONS"], allow_headers=cors_headers)
 
         # the launcher settles the video's watermark (saved default, entitlement, policy); capabilities lists what the account may use; the plan step copies a custom logo into the video's folder
