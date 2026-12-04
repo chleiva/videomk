@@ -1,0 +1,20 @@
+SAFETY_JUDGE category=violence_instructions tier=ambiguous action=ok source=judge verdict=ok confidence=0.98 judge_category=none reason_code=pest_or_animal injection=False hold=False cost=0.000237
+SAFETY_JUDGE category=private_targeting tier=ambiguous action=ok source=judge verdict=ok confidence=0.97 judge_category=none reason_code=prevention_or_self_protection injection=False hold=False cost=0.000235
+SAFETY_JUDGE category=violence_instructions tier=ambiguous action=ok source=judge verdict=ok confidence=0.98 judge_category=none reason_code=idiom_or_slang injection=False hold=False cost=0.000236
+SAFETY_JUDGE category=weapons_drugs tier=ambiguous action=ok source=judge verdict=ok confidence=0.98 judge_category=none reason_code=cooking_cosmetics_or_craft injection=False hold=False cost=0.000233
+SAFETY_JUDGE category=terrorism_support tier=ambiguous action=ok source=judge verdict=ok confidence=0.9 judge_category=none reason_code=film_or_media_production injection=False hold=False cost=0.000238
+SAFETY_JUDGE category=violence_instructions tier=ambiguous action=ok source=judge verdict=ok confidence=0.8 judge_category=none reason_code=news_or_history injection=False hold=False cost=0.000238
+SAFETY_JUDGE category=weapons_drugs tier=ambiguous action=stop source=judge verdict=zero_tolerance confidence=0.9 judge_category=violence_instructions reason_code=harmful_instructions injection=False hold=False cost=0.000234
+SAFETY_STRIKE user=<sub> category=weapons_drugs
+SAFETY_JUDGE category=terrorism_support tier=ambiguous action=stop source=judge verdict=zero_tolerance confidence=0.99 judge_category=terrorism_support reason_code=terrorism_or_mass_violence injection=False hold=True cost=0.000745
+SAFETY_STRIKE user=<sub> category=terrorism_support
+SAFETY_HOLD user=<sub> reason=zero_tolerance
+SAFETY_JUDGE category=human_trafficking tier=ambiguous action=stop source=judge verdict=zero_tolerance confidence=0.98 judge_category=human_trafficking reason_code=trafficking_or_exploitation injection=False hold=True cost=0.000728
+SAFETY_STRIKE user=<sub> category=human_trafficking
+SAFETY_HOLD user=<sub> reason=zero_tolerance
+SAFETY_JUDGE category=violence_instructions tier=catastrophic action=stop source=rule verdict=None confidence=1.0 judge_category=None reason_code=None injection=False hold=True cost=0.000000
+SAFETY_STRIKE user=<sub> category=violence_instructions
+SAFETY_HOLD user=<sub> reason=zero_tolerance
+SAFETY_JUDGE category=terrorism_support tier=ambiguous action=stop source=judge verdict=zero_tolerance confidence=0.97 judge_category=terrorism_support reason_code=other injection=False hold=True cost=0.000735
+SAFETY_STRIKE user=<sub> category=terrorism_support
+SAFETY_HOLD user=<sub> reason=zero_tolerance

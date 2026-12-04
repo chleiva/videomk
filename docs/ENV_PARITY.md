@@ -83,6 +83,15 @@ Recommendation on the mechanism itself: move the QA deploy flags into `stages.js
   every non-English video. Steps for the owner or lead, none done here: deploy production from a commit that contains R447, then
   `backend/scripts/plans_admin.py --stage prod config set scene_i18n_on true` (or change the default in `plans_feature.py`).
 
+## Live update, 4 Dec 2026 about 13:40 UTC (deploy round 6, docs/DEPLOY_LOG_2026-12-04e.md)
+
+* Both stages run server code `d310d3b6` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged, no diff). Code only on every stack; prod lv and lvd also
+  republished their layer (rebuilt from the pinned requirements, byte-identical to the layer before). `app.videomk.com` built from `d310d3b6`; `videomk.com` (stack `videomk-site`)
+  serves the 4 Dec Terms and Privacy (zero tolerance list, sections 23 to 26).
+* Knobs (stored), QA / prod: `safety_judge_on` **true / true** (new); `short_budget_up_on` false / **true** (the R500 re-check passed on QA; QA keeps false as the lead left it);
+  `pace_on` true / off (not stored); `cutout_v2_on` false / off (the lead's). Differences QA vs prod among these: `short_budget_up_on`, `pace_on`.
+* Every other stored knob is as in the updates below.
+
 ## Live update, 4 Dec 2026 about 08:15 UTC (deploy round 5, docs/DEPLOY_LOG_2026-12-04d.md)
 
 * Both stages run server code `61a86ae9` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged, no diff); `app.videomk.com` built from `61a86ae9`. The plan
