@@ -15,14 +15,15 @@ build() {
   python3 scripts/gen_plan_facts.py --check   # the numbers the home page states must be the ones the plans enforce (R309): a stale file stops the build
   (cd ../frontend && npx --yes astro build --outDir "$ASTRO_OUT" >/dev/null)
   rm -rf "$OUT" && mkdir -p "$OUT"
-  # English at /, Spanish at /es/ (docs/I18N.md): both languages of every public page
+  # English at /, Spanish at /es/, Korean at /ko/, Japanese at /ja/ (docs/I18N.md; ko and ja are machine translations: docs/I18N_KO_JA_REVIEW.md): every language of every public page
   for p in privacy terms refunds support delete-account; do
-    mkdir -p "$OUT/$p" "$OUT/es/$p"; cp "$ASTRO_OUT/$p/index.html" "$OUT/$p/"; cp "$ASTRO_OUT/es/$p/index.html" "$OUT/es/$p/"
+    mkdir -p "$OUT/$p"; cp "$ASTRO_OUT/$p/index.html" "$OUT/$p/"
+    for l in es ko ja; do mkdir -p "$OUT/$l/$p"; cp "$ASTRO_OUT/$l/$p/index.html" "$OUT/$l/$p/"; done
   done
   mkdir -p "$OUT/_astro"; cp "$ASTRO_OUT"/_astro/*.css "$OUT/_astro/"; cp "$ASTRO_OUT/favicon.svg" "$OUT/"
   for f in favicon.ico apple-touch-icon.png icon-192.png icon-512.png site.webmanifest; do [ -f "$ASTRO_OUT/$f" ] && cp "$ASTRO_OUT/$f" "$OUT/$f"; done   # linked from every page head
   # the home pages come from the Astro build (components/Landing.astro, both languages); only the 404 page is still hand-written
-  cp "$ASTRO_OUT/index.html" "$OUT/index.html"; cp "$ASTRO_OUT/es/index.html" "$OUT/es/index.html"; cp ../frontend/site-pages/404.html "$OUT/404.html"
+  cp "$ASTRO_OUT/index.html" "$OUT/index.html"; for l in es ko ja; do cp "$ASTRO_OUT/$l/index.html" "$OUT/$l/index.html"; done; cp ../frontend/site-pages/404.html "$OUT/404.html"
   # the home page's sample videos, posters and share image (frontend/public/samples, og.jpg)
   mkdir -p "$OUT/samples"; cp "$ASTRO_OUT"/samples/* "$OUT/samples/"; cp "$ASTRO_OUT/og.jpg" "$OUT/og.jpg"
   # the shared layout loads the app's sign-in script; the public pages must not: keep only the styles. The one exception is an inline block marked `data-keep`
@@ -34,9 +35,9 @@ import sys
 out = sys.argv[1]
 rows = []
 for p in ["", "privacy/", "terms/", "refunds/", "support/", "delete-account/"]:
-    en, es = f"https://videomk.com/{p}", f"https://videomk.com/es/{p}"
-    alts = f'<xhtml:link rel="alternate" hreflang="en" href="{en}"/><xhtml:link rel="alternate" hreflang="es" href="{es}"/><xhtml:link rel="alternate" hreflang="x-default" href="{en}"/>'
-    rows += [f"<url><loc>{u}</loc>{alts}</url>" for u in (en, es)]
+    urls = {"en": f"https://videomk.com/{p}", **{l: f"https://videomk.com/{l}/{p}" for l in ("es", "ko", "ja")}}
+    alts = "".join(f'<xhtml:link rel="alternate" hreflang="{l}" href="{u}"/>' for l, u in urls.items()) + f'<xhtml:link rel="alternate" hreflang="x-default" href="{urls["en"]}"/>'
+    rows += [f"<url><loc>{u}</loc>{alts}</url>" for u in urls.values()]
 open(out + "/sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' + "".join(rows) + "</urlset>\n")
 open(out + "/robots.txt", "w").write("User-agent: *\nAllow: /\nSitemap: https://videomk.com/sitemap.xml\n")
 PY
@@ -53,7 +54,7 @@ app_build() {
   for p in signin generations new media settings wallet watch edit feedback questions delete-account; do mkdir -p "$APP_OUT/$p"; cp "$APP_ASTRO_OUT/$p/index.html" "$APP_OUT/$p/"; done
   # the wallet's sub-pages (R446): the plans page is the "See plans" target of the free-account screen, /wallet/return the checkout return; without their own file CloudFront answers the app root
   for p in wallet/plans wallet/return; do mkdir -p "$APP_OUT/$p"; cp "$APP_ASTRO_OUT/$p/index.html" "$APP_OUT/$p/"; done
-  mkdir -p "$APP_OUT/es/delete-account"; cp "$APP_ASTRO_OUT/es/delete-account/index.html" "$APP_OUT/es/delete-account/"   # Apple's revoke page returns to /delete-account: its language switch needs the Spanish page too
+  for l in es ko ja; do mkdir -p "$APP_OUT/$l/delete-account"; cp "$APP_ASTRO_OUT/$l/delete-account/index.html" "$APP_OUT/$l/delete-account/"; done   # Apple's revoke page returns to /delete-account: its language switch needs the other languages' pages too
   mkdir -p "$APP_OUT/auth/callback"; cp "$APP_ASTRO_OUT/auth/callback/index.html" "$APP_OUT/auth/callback/"
   cp -R "$APP_ASTRO_OUT/_astro" "$APP_OUT/_astro"
   for f in favicon.svg favicon.ico apple-touch-icon.png icon-192.png icon-512.png site.webmanifest; do [ -f "$APP_ASTRO_OUT/$f" ] && cp "$APP_ASTRO_OUT/$f" "$APP_OUT/$f"; done

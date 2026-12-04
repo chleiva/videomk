@@ -29,9 +29,9 @@ QA_AUTH_HOST = "videomk-qa-225438.auth.eu-west-1.amazoncognito.com"
 # ES5.1 (CloudFront Functions): the public pages go back to videomk.com, folders get their index.html, everything else is served as is.
 APP_FUNCTION = (
     "function handler(e){var r=e.request;var u=r.uri;"
-    "var m=/^(\\/es)?\\/(privacy|terms|refunds|support)(\\/(index\\.html)?)?$/.exec(u);"
+    "var m=/^(\\/(?:es|ko|ja))?\\/(privacy|terms|refunds|support)(\\/(index\\.html)?)?$/.exec(u);"
     "if(m){return {statusCode:301,statusDescription:'Moved Permanently',headers:{location:{value:'https://" + MARKETING_HOST + "'+(m[1]||'')+'/'+m[2]+'/'}}};}"
-    "if(/^\\/es\\/?$/.test(u)){return {statusCode:301,statusDescription:'Moved Permanently',headers:{location:{value:'https://" + MARKETING_HOST + "/es/'}}};}"   # the Spanish home is the marketing site's
+    "var h=/^\\/(es|ko|ja)\\/?$/.exec(u);if(h){return {statusCode:301,statusDescription:'Moved Permanently',headers:{location:{value:'https://" + MARKETING_HOST + "/'+h[1]+'/'}}};}"   # the Spanish, Korean and Japanese homes are the marketing site's
     "if(u.endsWith('/')){r.uri=u+'index.html';}else if(u.indexOf('.')<0){r.uri=u+'/index.html';}return r;}"
 )
 

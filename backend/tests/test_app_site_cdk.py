@@ -120,6 +120,10 @@ def test_app_function_sends_public_pages_back_and_rewrites_folders():
     assert run_fn(F, "/generations")["uri"] == "/generations/index.html" and run_fn(F, "/")["uri"] == "/index.html"
     assert run_fn(F, "/es")["headers"]["location"]["value"] == "https://videomk.com/es/" and run_fn(F, "/es/")["statusCode"] == 301   # the Spanish home is the marketing site's
     assert run_fn(F, "/es/delete-account")["uri"] == "/es/delete-account/index.html"
+    # Korean and Japanese (4 Dec 2026): the same redirects and folders
+    assert run_fn(F, "/ko/terms/")["headers"]["location"]["value"] == "https://videomk.com/ko/terms/" and run_fn(F, "/ja/privacy")["headers"]["location"]["value"] == "https://videomk.com/ja/privacy/"
+    assert run_fn(F, "/ja")["headers"]["location"]["value"] == "https://videomk.com/ja/" and run_fn(F, "/ko/")["statusCode"] == 301
+    assert run_fn(F, "/ja/delete-account")["uri"] == "/ja/delete-account/index.html" and run_fn(F, "/kotlin")["uri"] == "/kotlin/index.html"
     assert run_fn(F, "/delete-account")["uri"] == "/delete-account/index.html"   # stays in the app (the Apple/Google web return address)
 
 

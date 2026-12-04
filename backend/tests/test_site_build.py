@@ -29,8 +29,11 @@ def read(site, rel):
 
 def test_both_languages_of_every_public_page_are_published(site):
     for p in PAGES:
-        for prefix in ("", "es/"):
+        for prefix in ("", "es/", "ko/", "ja/"):
             assert os.path.isfile(os.path.join(site, prefix, p, "index.html")), f"{prefix}{p}"
+    for l in ("ko", "ja"):   # Korean and Japanese (4 Dec 2026, machine translation): their pages carry their lang and the notice that the English prevails
+        assert f'<html lang="{l}"' in read(site, f"{l}/index.html")[:300] and f'<html lang="{l}"' in read(site, f"{l}/terms/index.html")
+        assert 'class="legal-mt-note"' in read(site, f"{l}/privacy/index.html") and f'hreflang="{l}"' in read(site, "terms/index.html")
     assert os.path.isfile(os.path.join(site, "es", "index.html")) and os.path.isfile(os.path.join(site, "index.html"))
     assert 'lang="es"' in read(site, "es/index.html")[:200] and 'lang="en"' in read(site, "index.html")[:200]
     for p in PAGES:
@@ -45,7 +48,7 @@ def test_hreflang_pairs_are_reciprocal(site):
             assert f'hreflang="en" href="{en_url}"' in html and f'hreflang="es" href="{es_url}"' in html and f'hreflang="x-default" href="{en_url}"' in html
         assert f'rel="canonical" href="{en_url}"' in en and f'rel="canonical" href="{es_url}"' in es
     sm = read(site, "sitemap.xml")
-    assert sm.count("<url>") == 12 and "https://videomk.com/es/privacy/" in sm and 'hreflang="es"' in sm
+    assert sm.count("<url>") == 24 and "https://videomk.com/ko/terms/" in sm and 'hreflang="ja"' in sm and "https://videomk.com/es/privacy/" in sm and 'hreflang="es"' in sm
 
 
 def test_spanish_pages_are_spanish_and_have_the_switcher(site):
