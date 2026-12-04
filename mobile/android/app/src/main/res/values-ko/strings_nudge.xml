@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_nudge.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). -->
+<resources>
+    <string name="nudge_title">요금제 업그레이드</string>
+    <string name="nudge_body">현재 %1$s 요금제를 사용 중이에요. %2$s 하려면 업그레이드가 필요해요.</string>
+    <string name="nudge_lowest">이 기능이 포함된 가장 낮은 요금제는 %1$s예요.</string>
+    <string name="nudge_upgrade">업그레이드</string>
+    <string name="nudge_see_plans">요금제 보기</string>
+    <string name="nudge_not_now">나중에</string>
+    <string name="nudge_do_photos">동영상 하나에 사진과 동영상을 %1$d개보다 많이 사용</string>
+    <string name="nudge_do_photos_plain">동영상 하나에 사진과 동영상을 더 많이 사용</string>
+    <string name="nudge_do_length">%1$s보다 긴 동영상을 만들기</string>
+    <string name="nudge_do_length_plain">더 긴 동영상을 만들기</string>
+    <string name="nudge_do_resolution">%1$s 해상도로 동영상을 만들기</string>
+    <string name="nudge_do_resolution_plain">더 높은 해상도로 동영상을 만들기</string>
+    <string name="nudge_do_clips">내 동영상 클립을 추가</string>
+    <string name="nudge_do_looks">프리미엄 스타일을 사용</string>
+    <string name="nudge_do_watermark">워터마크를 바꾸거나 제거</string>
+    <string name="nudge_do_priority">대기열을 건너뛰기</string>
+    <string name="nudge_do_storage">내 미디어에 더 많이 보관</string>
+    <string name="nudge_do_library_videos">내 미디어에 동영상을 더 많이 보관</string>
+    <string name="nudge_do_dictation">향상된 음성 입력을 사용</string>
+    <string name="nudge_do_create">지금 동영상을 더 만들기</string>
+    <string name="nudge_do_other">이 기능을 사용</string>
+    <string name="nudge_not_yet">구독은 아직 이용할 수 없어요.</string>
+    <string name="nudge_ro_intro">요금제 안내예요. 아직 앱에서 구독할 수 없어요.</string>
+    <string name="nudge_ro_limits">동영상 최대 %1$s, 동영상 하나에 사진과 동영상 %2$d개, %3$s</string>
+    <string name="nudge_ro_extras">추가 혜택: %1$s</string>
+    <string name="nudge_extra_priority">우선 대기열</string>
+    <string name="nudge_extra_looks">프리미엄 스타일</string>
+    <string name="nudge_extra_no_watermark">강제 워터마크 없음</string>
+</resources>

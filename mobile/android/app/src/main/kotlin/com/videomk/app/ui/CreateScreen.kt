@@ -503,7 +503,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             // a length the plan does not make is shown with the plan that does and cannot be picked (the server refuses it, it does not shorten it)
                             val onPlan = caps.lengthAllowed(mi)
                             LengthMenuRow(Lengths.short(mi), null, !options.useSuggestedLength && !autoOn && Math.abs(options.minutes - mi) < 1e-9, false,   // R340: no credits on the length rows; the number comes from the review
-                                 !over && onPlan, "length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}", plan = longerPlan.takeIf { !onPlan }) { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setLength(mi) }
+                                 !over, "length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}", plan = longerPlan.takeIf { !onPlan }) { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); if (!onPlan) Nudge.length(caps) else composer.setLength(mi) }
                         }
                         if (anyOver && maxMinutes != null) Text(stringResource(R.string.create_over_max, CreatePlatforms.chip(caps, options.platform)!!.label, Lengths.clock(maxMinutes)), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.l, vertical = Vmk.space.s).widthIn(max = 240.dp))
                     }
@@ -573,7 +573,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         2 -> CalmLine(Modifier.testTag("quoteFailedLine"), action = { TextAction(stringResource(R.string.cx_up_retry), { composer.retryQuote() }, Modifier.heightIn(min = Vmk.minTouch).testTag("quoteRetry")) }) {
                             Text(stringResource(R.string.cx_quote_failed), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = polite)
                         }
-                        3 -> CalmLine(Modifier.testTag("limitLine"), action = if ((limit as? com.videomk.app.core.QuoteRules.Limit.PlanItems)?.canUpgrade == true || (limit as? com.videomk.app.core.QuoteRules.Limit.Message)?.canUpgrade == true) ({ TextAction(stringResource(R.string.cx_see_plans), onOpenWallet, Modifier.heightIn(min = Vmk.minTouch).testTag("limitSeePlans")) }) else null) {
+                        3 -> CalmLine(Modifier.testTag("limitLine"), action = com.videomk.app.core.QuoteRules.upgradeReason(limit, caps.plans.plan)?.let { reason -> { TextAction(com.videomk.app.core.UpgradeNudge.primaryLabel(com.videomk.app.core.UpgradeNudge.mode(state.purchases)), { com.videomk.app.core.UpgradeNudges.show(reason) }, Modifier.heightIn(min = Vmk.minTouch).testTag("limitSeePlans")) } }) {
                             Text(limitText!!, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = polite)
                         }
                         4 -> (fit as com.videomk.app.core.QuoteRules.Fit.TooMuch).let { f ->

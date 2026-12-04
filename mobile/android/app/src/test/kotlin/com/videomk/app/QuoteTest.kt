@@ -177,11 +177,11 @@ class QuoteTest {
 
     @Test fun `limits come from the quote - the plan's item count in the spec's words, other plan limits in the server's, then the balance`() {
         val photo = QuoteIssue("plan_photos", "You can use up to 30 photos in one video. Choose 30 or fewer.", "free", "pro", 30, true)
-        assertEquals(QuoteRules.Limit.PlanItems("free", 30, true), QuoteRules.limit(QuoteRules.price(caps(), QuoteView(result = r(issues = listOf(photo))), 1), null))
+        assertEquals(QuoteRules.Limit.PlanItems("free", 30, true, "pro"), QuoteRules.limit(QuoteRules.price(caps(), QuoteView(result = r(issues = listOf(photo))), 1), null))
         assertEquals("Your Free plan allows 30 in one video.", QuoteRules.limitText(QuoteRules.Limit.PlanItems("free", 30, true)))
         val length = QuoteIssue("plan_length", "Videos on your plan can be up to 0:30 long. Pro makes longer ones.", "free", "pro", null, true)
         val m = QuoteRules.limit(QuoteRules.price(caps(), QuoteView(result = r(issues = listOf(length))), 1), null)
-        assertEquals(QuoteRules.Limit.Message("Videos on your plan can be up to 0:30 long. Pro makes longer ones.", true), m)
+        assertEquals(QuoteRules.Limit.Message("Videos on your plan can be up to 0:30 long. Pro makes longer ones.", true), (m as QuoteRules.Limit.Message).copy(code = null, requiresPlan = null))
         val poor = QuoteRules.limit(QuoteRules.price(caps(), QuoteView(result = r(credits = 12, enough = false, balance = 5)), 1), null)
         assertEquals(QuoteRules.Limit.Credits(12, 5), poor); assertEquals("You need 12 credits and have 5.", QuoteRules.limitText(poor))
         assertEquals(QuoteRules.Limit.None, QuoteRules.limit(QuoteRules.price(caps(), QuoteView(result = r()), 1), null))

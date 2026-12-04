@@ -203,9 +203,9 @@ object QuoteRules {
     sealed interface Limit {
         data object None : Limit
         /** The plan allows [max] photos and videos in one video: "Your Free plan allows 30 in one video." */
-        data class PlanItems(val plan: String, val max: Int, val canUpgrade: Boolean) : Limit
+        data class PlanItems(val plan: String, val max: Int, val canUpgrade: Boolean, val requiresPlan: String? = null) : Limit
         /** Any other plan limit, in the server's own words (length, resolution). */
-        data class Message(val text: String, val canUpgrade: Boolean) : Limit
+        data class Message(val text: String, val canUpgrade: Boolean, val code: String? = null, val requiresPlan: String? = null) : Limit
         /** "You need 12 credits and have 5." */
         data class Credits(val needed: Int, val have: Int) : Limit
     }
@@ -214,11 +214,18 @@ object QuoteRules {
     fun limit(price: Price, balanceLocal: Int?): Limit {
         val r = price.result
         if (price.fromServer && r != null) {
-            r.issues.firstOrNull { it.isPhotoLimit }?.let { i -> val max = i.maxItems ?: r.limits?.maxTotal; if (max != null) return Limit.PlanItems(i.plan ?: r.limits?.plan.orEmpty(), max, i.canUpgrade) }
-            r.issues.firstOrNull { it.message.isNotBlank() }?.let { return Limit.Message(it.message, it.canUpgrade) }
+            r.issues.firstOrNull { it.isPhotoLimit }?.let { i -> val max = i.maxItems ?: r.limits?.maxTotal; if (max != null) return Limit.PlanItems(i.plan ?: r.limits?.plan.orEmpty(), max, i.canUpgrade, i.requiresPlan) }
+            r.issues.firstOrNull { it.message.isNotBlank() }?.let { return Limit.Message(it.message, it.canUpgrade, it.code, it.requiresPlan) }
             if (r.enough == false || (r.enough == null && r.balance != null && r.balance < r.credits)) return Limit.Credits(r.credits, r.balance ?: balanceLocal ?: 0)
         }
         return Limit.None
+    }
+
+    /** R543: the plan limit as an upgrade reason (null for no limit or a balance that is short: that one is about credits, not the plan). The lowest plan is the server's `requires_plan`, else its `locked` list. */
+    fun upgradeReason(l: Limit, plan: PlanInfo?): UpgradeReason? = when (l) {
+        is Limit.PlanItems -> UpgradeNudge.reasonFor(LimitKind.Photos, plan, number = l.max, requiresPlan = l.requiresPlan)
+        is Limit.Message -> LimitKind.of(l.code).let { k -> UpgradeNudge.reasonFor(k, plan, requiresPlan = l.requiresPlan) }
+        else -> null
     }
 
     fun limitText(l: Limit): String? = when (l) {

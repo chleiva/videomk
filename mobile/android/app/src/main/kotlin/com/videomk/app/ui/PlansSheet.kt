@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun PlansSheet(controller: PlansController, currentPlanId: String?, onDismiss: () -> Unit) {
+fun PlansSheet(controller: PlansController, currentPlanId: String?, onDismiss: () -> Unit, catalog: List<com.videomk.app.core.PlanInfo> = emptyList()) {
     val s by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
@@ -65,8 +65,10 @@ fun PlansSheet(controller: PlansController, currentPlanId: String?, onDismiss: (
             FlowMessage(s.flow, onDismiss = { controller.dismissMessage() }, onRestore = { scope.launch { controller.restore() } })
             when (s.phase) {
                 PlansPhase.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 120.dp).semantics { contentDescription = Txt.s(R.string.pay_loading) }, contentAlignment = Alignment.Center) { LiveRing(size = 28.dp) }
-                PlansPhase.Unavailable, PlansPhase.Off -> Note(stringResource(R.string.pay_unavailable), "plansUnavailable")
-                PlansPhase.PricesFailed -> { Note(stringResource(R.string.pay_prices_failed), "plansPricesFailed"); TextAction(stringResource(R.string.pay_try_again), { scope.launch { controller.load() } }, Modifier.testTag("plansRetry")) }
+                // R543: when nothing can be bought here (no Play on this device, the server switched purchases off, or Play gave no price) the plans are still shown, read-only, with the honest line: never a buy button that cannot work
+                PlansPhase.Unavailable -> { Note(stringResource(R.string.pay_unavailable), "plansUnavailable"); ReadOnlyPlans(catalog, currentPlanId) }
+                PlansPhase.Off -> { Note(stringResource(R.string.nudge_not_yet), "plansUnavailable"); ReadOnlyPlans(catalog, currentPlanId) }
+                PlansPhase.PricesFailed -> { Note(stringResource(R.string.pay_prices_failed), "plansPricesFailed"); TextAction(stringResource(R.string.pay_try_again), { scope.launch { controller.load() } }, Modifier.testTag("plansRetry")); ReadOnlyPlans(catalog, currentPlanId) }
                 PlansPhase.Elsewhere -> Note(stringResource(R.string.pay_elsewhere), "plansElsewhere")
                 PlansPhase.Ready -> Ready(s, currentPlanId, controller, scope, uri::openUri)
             }
@@ -75,6 +77,14 @@ fun PlansSheet(controller: PlansController, currentPlanId: String?, onDismiss: (
                 TextAction(stringResource(R.string.pay_privacy), { uri.openUri(Txt.s(R.string.consent_privacy_url)) }, Modifier.testTag("plansPrivacy"))
             }
         }
+    }
+}
+
+@Composable
+private fun ReadOnlyPlans(catalog: List<com.videomk.app.core.PlanInfo>, currentPlanId: String?) {
+    if (catalog.isEmpty()) return
+    VmkGroup(onSheet = true) {
+        for (p in catalog) VmkRow(com.videomk.app.core.UpgradeNudge.planName(p.id) ?: p.name, Modifier.testTag("infoPlan_" + p.id), subtitle = PlanSummary.of(p), value = if (p.id == (currentPlanId ?: "free")) stringResource(R.string.pay_your_plan) else null)
     }
 }
 

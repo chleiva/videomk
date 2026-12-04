@@ -123,7 +123,7 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
                     Overline(stringResource(R.string.create_quality), Modifier.weight(1f))
                     if (caps.resolutions.any { it.multiplier > 1 }) GlassIconButton(Sym.Info, stringResource(R.string.create_quality_info), onCostInfo, Modifier.testTag("costWhy"))
                 }
-                Segmented(caps.resolutions, o.resolution, { caps.planName(it) }) { composer.updateOptions(o.copy(resolution = it)) }
+                Segmented(caps.resolutions, o.resolution, { caps.planName(it) }, onLocked = { Nudge.resolution(caps, it) }) { composer.updateOptions(o.copy(resolution = it)) }
             }
             // rows: subtitles, narration language, watermark
             VmkGroup(onSheet = true) {
@@ -150,8 +150,8 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
                             VmkRow(stringResource(R.string.opt_watermark), Modifier.testTag("watermarkRow"), icon = Sym.Shield, value = current?.let { name(it) } ?: stringResource(R.string.opt_watermark_default), trailing = Sym.ExpandMore, onClick = { watermarkMenu = true })
                             VmkMenu(watermarkMenu, { watermarkMenu = false }) {
                                 VmkMenuItem(stringResource(R.string.opt_watermark_default), null, Modifier.testTag("watermark-default"), selected = o.watermarkMode == null) { watermarkMenu = false; composer.updateOptions(o.copy(watermarkMode = null, watermarkPresence = null)) }
-                                for (m in modes) VmkMenuItem(name(m), null, Modifier.testTag("watermark-${m.id}"), selected = o.watermarkMode == m.id, enabled = m.available, trailing = caps.planName(m.requiresPlan).takeIf { !m.available }) {
-                                    watermarkMenu = false; composer.updateOptions(o.copy(watermarkMode = m.id, watermarkPresence = if (m.id == "videomk") o.watermarkPresence ?: wm.defaultPresence else null))
+                                for (m in modes) VmkMenuItem(name(m), null, Modifier.testTag("watermark-${m.id}"), selected = o.watermarkMode == m.id, trailing = caps.planName(m.requiresPlan).takeIf { !m.available }) {
+                                    watermarkMenu = false; if (!m.available) { Nudge.watermark(caps, m); return@VmkMenuItem }; composer.updateOptions(o.copy(watermarkMode = m.id, watermarkPresence = if (m.id == "videomk") o.watermarkPresence ?: wm.defaultPresence else null))
                                 }
                             }
                         }
@@ -170,7 +170,7 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
             caps.dictation?.let { d ->
                 if (d.isUsable) VmkGroup(onSheet = true) {
                     VmkRow(stringResource(R.string.better_title), Modifier.testTag("betterDictationRow"), icon = Sym.GraphicEq, subtitle = stringResource(R.string.better_hint), checked = composer.betterDictationOn, onCheckedChange = { composer.setBetterDictation(it) })
-                } else if (d.showsUpgradeHint) Text(stringResource(R.string.better_pro), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("betterDictationPro"))
+                } else if (d.showsUpgradeHint) Text(stringResource(R.string.better_pro), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clickable { com.videomk.app.core.UpgradeNudges.show(com.videomk.app.core.UpgradeNudge.reasonFor(com.videomk.app.core.LimitKind.Dictation, composer.caps.plans.plan, requiresPlan = d.requiresPlan)) }.testTag("betterDictationPro"))
             }
             // FORMAT: every tile says its ratio; formats that are not ready for this account are not shown
             val formats = listOf("16:9", "9:16", "1:1", "4:5").filter { caps.aspect(it)?.ready == true }
@@ -226,14 +226,14 @@ private fun FormatTile(id: String, label: String, selected: Boolean, modifier: M
 
 /** 720p | 1080p | 4K: one dimension, the server's labels. A quality that costs more says so ("3x", the server's multiplier); one the plan does not have says the plan and cannot be picked. */
 @Composable
-private fun Segmented(items: List<com.videomk.app.core.ResolutionInfo>, selected: String, planName: (String?) -> String?, onSelect: (String) -> Unit) {
+private fun Segmented(items: List<com.videomk.app.core.ResolutionInfo>, selected: String, planName: (String?) -> String?, onLocked: (com.videomk.app.core.ResolutionInfo) -> Unit = {}, onSelect: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = Vmk.minTouch).clip(CircleShape).background(Vmk.colors.surfaceRaised).padding(3.dp)) {
         for (r in items) {
             val sel = r.id == selected
             val label = if (r.id.lowercase() == "2160p") "4K" else r.label.ifBlank { r.id }
             Box(
                 Modifier.weight(1f).heightIn(min = 42.dp).clip(CircleShape).then(if (sel) Modifier.background(if (Vmk.colors.dark) Vmk.colors.surface3 else Vmk.colors.surface) else Modifier)
-                    .clickable(enabled = r.available, role = Role.RadioButton) { onSelect(r.id) }.semantics { this.selected = sel }.testTag("resolution-${r.id}"),
+                    .clickable(role = Role.RadioButton) { if (r.available) onSelect(r.id) else onLocked(r) }.semantics { this.selected = sel }.testTag("resolution-${r.id}"),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

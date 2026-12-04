@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R543: el aviso para mejorar de plan. Una frase por límite. Nunca relaciona créditos con minutos de video. -->
+<resources>
+    <string name="nudge_title">Mejora tu plan</string>
+    <string name="nudge_body">Estás en el plan %1$s. Para %2$s necesitas mejorar tu plan.</string>
+    <string name="nudge_lowest">El plan %1$s es el más económico que lo incluye.</string>
+    <string name="nudge_upgrade">Mejorar plan</string>
+    <string name="nudge_see_plans">Ver planes</string>
+    <string name="nudge_not_now">Ahora no</string>
+    <string name="nudge_do_photos">usar más de %1$d fotos y videos en un video</string>
+    <string name="nudge_do_photos_plain">usar más fotos y videos en un video</string>
+    <string name="nudge_do_length">hacer videos de más de %1$s</string>
+    <string name="nudge_do_length_plain">hacer videos más largos</string>
+    <string name="nudge_do_resolution">hacer videos en %1$s</string>
+    <string name="nudge_do_resolution_plain">hacer videos en una resolución más alta</string>
+    <string name="nudge_do_clips">agregar tus propios clips de video</string>
+    <string name="nudge_do_looks">usar estilos premium</string>
+    <string name="nudge_do_watermark">cambiar o quitar la marca de agua</string>
+    <string name="nudge_do_priority">saltarte la cola</string>
+    <string name="nudge_do_storage">guardar más en Mi biblioteca de VideoMK</string>
+    <string name="nudge_do_library_videos">guardar más videos en Mi biblioteca de VideoMK</string>
+    <string name="nudge_do_dictation">usar el dictado mejorado</string>
+    <string name="nudge_do_create">hacer más videos ahora mismo</string>
+    <string name="nudge_do_other">usar esta función</string>
+    <string name="nudge_not_yet">Las suscripciones todavía no están disponibles.</string>
+    <string name="nudge_ro_intro">Estos son los planes. Todavía no puedes suscribirte desde la app.</string>
+    <string name="nudge_ro_limits">Videos de hasta %1$s, %2$d fotos y videos en un video, %3$s</string>
+    <string name="nudge_ro_extras">Además: %1$s</string>
+    <string name="nudge_extra_priority">cola prioritaria</string>
+    <string name="nudge_extra_looks">estilos premium</string>
+    <string name="nudge_extra_no_watermark">sin marca de agua obligatoria</string>
+</resources>

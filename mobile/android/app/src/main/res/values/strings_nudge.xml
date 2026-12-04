@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R543: the upgrade nudge (docs/UPGRADE_NUDGE_R543.md). One sentence per limit: "You're on the X plan. To <do this> you need to upgrade." Never relates credits to minutes of video. -->
+<resources>
+    <string name="nudge_title">Upgrade your plan</string>
+    <string name="nudge_body">You\'re on the %1$s plan. To %2$s you need to upgrade.</string>
+    <string name="nudge_lowest">The %1$s plan is the lowest one that includes this.</string>
+    <string name="nudge_upgrade">Upgrade</string>
+    <string name="nudge_see_plans">See plans</string>
+    <string name="nudge_not_now">Not now</string>
+    <string name="nudge_do_photos">use more than %1$d photos and videos in one video</string>
+    <string name="nudge_do_photos_plain">use more photos and videos in one video</string>
+    <string name="nudge_do_length">make videos longer than %1$s</string>
+    <string name="nudge_do_length_plain">make longer videos</string>
+    <string name="nudge_do_resolution">make videos in %1$s</string>
+    <string name="nudge_do_resolution_plain">make videos in a higher resolution</string>
+    <string name="nudge_do_clips">add your own video clips</string>
+    <string name="nudge_do_looks">use premium looks</string>
+    <string name="nudge_do_watermark">change or remove the watermark</string>
+    <string name="nudge_do_priority">skip the queue</string>
+    <string name="nudge_do_storage">keep more in My VideoMK media</string>
+    <string name="nudge_do_library_videos">keep more videos in My VideoMK media</string>
+    <string name="nudge_do_dictation">use better dictation</string>
+    <string name="nudge_do_create">make more videos right now</string>
+    <string name="nudge_do_other">use this feature</string>
+    <string name="nudge_not_yet">Subscriptions are not available yet.</string>
+    <string name="nudge_ro_intro">These are the plans. You can\'t subscribe from the app just yet.</string>
+    <string name="nudge_ro_limits">Videos up to %1$s, %2$d photos and videos in one video, %3$s</string>
+    <string name="nudge_ro_extras">Also: %1$s</string>
+    <string name="nudge_extra_priority">priority queue</string>
+    <string name="nudge_extra_looks">premium looks</string>
+    <string name="nudge_extra_no_watermark">no forced watermark</string>
+</resources>

@@ -46,6 +46,8 @@ class MediaViewModel(
     private val picked = HashMap<String, MediaPhoto>()   // the photos behind the selected ids (a search result may no longer be on screen)
 
     fun setLimit(n: Int) { limit = n }
+    /** R543: set when the number of photos and videos is the PLAN's (a higher plan allows more): going over it opens the upgrade nudge instead of a passing note. */
+    var onPlanLimit: (() -> Unit)? = null
 
     /** The segmented filter All | Photos | Videos: remembered for the session ([KindSession]); every call below sends it. */
     var kind by mutableStateOf(pickerKind ?: KindSession.kind); private set
@@ -280,7 +282,7 @@ class MediaViewModel(
     fun startSelecting(id: String) { selecting = true; if (id !in selection && videoBlocked(id)) notice = videoBlockedMessage() else if (id !in selection && selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } }
     fun toggle(id: String) {
         if (id in selection) selection.remove(id) else if (videoBlocked(id)) notice = videoBlockedMessage()
-        else if (selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } else notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE
+        else if (selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } else onPlanLimit?.invoke() ?: run { notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE }
         if (selection.isEmpty() && limit == Int.MAX_VALUE) selecting = false
     }
     /** Photos in the view: exact when everything is loaded, else the library's or the collection's known count, else unknown (null). */
@@ -306,7 +308,7 @@ class MediaViewModel(
                 }
                 trimVideos()
                 val more = hasMore || photos.any { it.id !in selection }
-                if (selection.size >= limit && more) notice = SelectAll.limitNote(limit)
+                if (selection.size >= limit && more) onPlanLimit?.invoke() ?: run { notice = SelectAll.limitNote(limit) }
             } finally { selectingAll = false }
         }
     }

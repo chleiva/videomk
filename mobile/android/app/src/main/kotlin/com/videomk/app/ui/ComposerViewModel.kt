@@ -240,7 +240,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         // photos, clips from the phone and library items share ONE total (R230): what does not fit is left out, said in plain words with the real number
         val picked = list.distinctBy { it.id }
         val kept = picked.take(libraryRoom)
-        if (kept.size < picked.size) notice = VideoCap.message()
+        if (kept.size < picked.size) { notice = VideoCap.message(); if (planCapped()) nudgePhotoCap() }
         library.clear(); library.addAll(kept); libraryClipper.sync(library.toList())
     }
 
@@ -262,7 +262,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     var addPhotosRequest by mutableStateOf<AddPhotosRequest?>(null); private set
     fun openAddPhotos(tab: Int?) { addPhotosRequest = AddPhotosRequest(tab ?: 0) }
     fun closeAddPhotos() { addPhotosRequest = null }
-    fun flagLimit() { notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE }
+    /** R543: the plan's number of photos and videos in one video is below what a higher plan allows (the server's `plan_max_photos` under `max_photos`). */
+    fun planCapped(): Boolean = caps.fromServer && caps.planMaxPhotos?.let { it < caps.maxPhotos } == true
+    /** R543: tell the person plainly that more photos and videos need a higher plan, and offer the way (the plan named is the server's own `locked` answer). */
+    fun nudgePhotoCap() { notice = null; com.videomk.app.core.UpgradeNudges.show(com.videomk.app.core.UpgradeNudge.reasonFor(com.videomk.app.core.LimitKind.Photos, caps.plans.plan, number = PhotoLimits.MAX_PHOTOS)) }
+    fun flagLimit() { if (planCapped()) nudgePhotoCap() else notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE }
 
     /** A tapped example prompt: fills the field and the length, keeps the cursor in the field, never sends. */
     fun useExample(text: String, minutes: Double?) {
@@ -292,6 +296,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val plan = PhotoIntake.plan(items.size, remaining)
         if (items.isEmpty()) return
         notice = if (plan.leftOut > 0) PhotoIntake.leftOutMessage(plan.leftOut) else null
+        if (plan.leftOut > 0 && planCapped()) nudgePhotoCap()   // R543
         if (plan.accepted == 0) return
         val batch = items.take(plan.accepted)
         val places = order?.take(plan.accepted) ?: reserveSeqs(batch.size)   // the place of every photo in the order attached is taken now, before the slow work

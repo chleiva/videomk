@@ -535,7 +535,7 @@ private fun SizeSection(composer: ComposerViewModel) {
             val sel = !o.useSuggestedLength && !autoOn && Math.abs(o.minutes - mi) < 1e-9
             val reason = when { over -> stringResource(R.string.create_over_max, CreatePlatforms.chip(caps, o.platform)?.label ?: "", com.videomk.app.core.Lengths.clock(maxMinutes ?: mi)); !onPlan -> longerPlan; else -> null }
             val blocked = over || !onPlan
-            V2Chip(com.videomk.app.core.Lengths.short(mi), sel, Role.RadioButton, dim = if (blocked) (reason ?: "") else null, trailing = longerPlan.takeIf { !onPlan && !over }, tag = "v2Length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}") { if (!blocked) composer.setLength(mi) }
+            V2Chip(com.videomk.app.core.Lengths.short(mi), sel, Role.RadioButton, dim = if (blocked) (reason ?: "") else null, trailing = longerPlan.takeIf { !onPlan && !over }, tag = "v2Length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}") { if (!onPlan && !over) Nudge.length(caps) else if (!blocked) composer.setLength(mi) }
         }
     }
     // a one-line note when the platform limits the length, or what Auto does
@@ -649,7 +649,7 @@ private fun ExtrasSection(composer: ComposerViewModel) {
         FlowRow(Modifier.fillMaxWidth().selectableGroup().testTag("v2Quality"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             for (r in caps.resolutions) {
                 val label = if (r.id.lowercase() == "2160p") "4K" else r.label.ifBlank { r.id }
-                V2Chip(label, o.resolution == r.id, Role.RadioButton, dim = if (!r.available) (caps.planName(r.requiresPlan) ?: "") else null, trailing = caps.planName(r.requiresPlan).takeIf { !r.available }, tag = "resolution-${r.id}") { if (r.available) composer.updateOptions(o.copy(resolution = r.id)) }
+                V2Chip(label, o.resolution == r.id, Role.RadioButton, dim = if (!r.available) (caps.planName(r.requiresPlan) ?: "") else null, trailing = caps.planName(r.requiresPlan).takeIf { !r.available }, tag = "resolution-${r.id}") { if (r.available) composer.updateOptions(o.copy(resolution = r.id)) else Nudge.resolution(caps, r) }
             }
         }
         if (caps.resolutions.any { it.multiplier > 1 && it.available }) Text(stringResource(R.string.v2_quality_4k), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("v2Quality4k"))
@@ -667,8 +667,8 @@ private fun ExtrasSection(composer: ComposerViewModel) {
                     VmkRow(stringResource(R.string.opt_watermark), Modifier.testTag("watermarkRow"), icon = Sym.Shield, value = current?.let { name(it) } ?: stringResource(R.string.opt_watermark_default), trailing = Sym.ExpandMore, onClick = { watermarkMenu = true })
                     VmkMenu(watermarkMenu, { watermarkMenu = false }) {
                         VmkMenuItem(stringResource(R.string.opt_watermark_default), null, Modifier.testTag("watermark-default"), selected = o.watermarkMode == null) { watermarkMenu = false; composer.updateOptions(o.copy(watermarkMode = null, watermarkPresence = null)) }
-                        for (m in modes) VmkMenuItem(name(m), null, Modifier.testTag("watermark-${m.id}"), selected = o.watermarkMode == m.id, enabled = m.available, trailing = caps.planName(m.requiresPlan).takeIf { !m.available }) {
-                            watermarkMenu = false; composer.updateOptions(o.copy(watermarkMode = m.id, watermarkPresence = if (m.id == "videomk") o.watermarkPresence ?: wm.defaultPresence else null))
+                        for (m in modes) VmkMenuItem(name(m), null, Modifier.testTag("watermark-${m.id}"), selected = o.watermarkMode == m.id, trailing = caps.planName(m.requiresPlan).takeIf { !m.available }) {
+                            watermarkMenu = false; if (!m.available) { Nudge.watermark(caps, m); return@VmkMenuItem }; composer.updateOptions(o.copy(watermarkMode = m.id, watermarkPresence = if (m.id == "videomk") o.watermarkPresence ?: wm.defaultPresence else null))
                         }
                     }
                 }

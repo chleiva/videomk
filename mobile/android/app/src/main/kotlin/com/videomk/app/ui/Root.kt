@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import com.videomk.app.core.UpgradeNudge
+import com.videomk.app.core.UpgradeNudges
 import androidx.compose.runtime.remember
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -221,7 +223,19 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { quietPlansCheck() }
     if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false }, onOpenPlans = { plansOpen = true })
     // R280: Google Play plans, only reachable from the Credits row that the server's `purchases.google` switch shows
-    if (plansOpen) app.state.value.purchases.takeIf { it.googleOn }?.let { p -> container.plansController(p.apiBase!!) { app.refreshWallet() } }?.let { PlansSheet(it, app.state.value.wallet?.plans?.plan?.id, onDismiss = { plansOpen = false }) }
+    // R543: the one upgrade nudge for every plan limit (core/UpgradeNudge.kt). Upgrade opens the Google Play plans where the server says they can be bought on this stage; otherwise "See plans" opens the
+    // read-only view with "Subscriptions are not available yet." Never a buy button that cannot work.
+    val nudgeReason by UpgradeNudges.current.collectAsState()
+    androidx.compose.runtime.SideEffect { UpgradeNudges.mode = UpgradeNudge.mode(purchasesInfo) }
+    val nudgePlan = (app.state.collectAsState().value.wallet?.plans?.plan ?: composer.caps.plans.plan)
+    nudgeReason?.let { r -> UpgradeNudgeDialog(r, nudgePlan?.id, UpgradeNudge.mode(purchasesInfo), onUpgrade = { UpgradeNudges.dismiss(); plansOpen = true }, onNotNow = { UpgradeNudges.dismiss() }) }
+    // R280: Google Play plans (buy) when `purchases.google` is on; R543: the read-only plans otherwise
+    if (plansOpen) {
+        val buy = app.state.value.purchases.takeIf { it.googleOn }?.let { p -> container.plansController(p.apiBase!!) { app.refreshWallet() } }
+        val catalog = (composer.caps.plans.plan?.catalog ?: emptyList()).ifEmpty { nudgePlan?.catalog ?: emptyList() }
+        if (buy != null) PlansSheet(buy, nudgePlan?.id, onDismiss = { plansOpen = false }, catalog = catalog)
+        else PlansInfoSheet(catalog, nudgePlan?.id, onDismiss = { plansOpen = false })
+    }
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
     fixWordVideo?.let { FixWordSheet(container.fixWordApi, it, onClose = { fixWordVideo = null }, onStarted = { app.noteEdited() }) }   // R406: the video is re-made by the usual edit path: the list and the page follow
     reportVideo?.let { ReportSheet(container.reportApi, it, onClose = { reportVideo = null }) }

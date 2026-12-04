@@ -99,8 +99,9 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
     val videoRefused = if (composer.clipper.allowance <= 0 && entry !is com.videomk.app.core.VideoEntry.Enabled) com.videomk.app.core.VideoRules.refusal(entry, caps) else null
     val videoFull = pluralStringResource(R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2, caps?.clipsPerVideo ?: 2)
     val planName = composer.caps.takeIf { c -> c.planMaxPhotos != null && c.planMaxPhotos < c.maxPhotos }?.plans?.plan?.name
-    val pickMax = PhotoIntake.pickerMax(platformMax, composer.remaining)
-    fun note(picked: Int, room: Int) { com.videomk.app.core.CreateAttach.pickNote(picked, room, pickMax, PhotoLimits.MAX_PHOTOS, planName)?.let { composer.showNotice(it) } }
+    // R543: on a plan whose number is below what a higher plan allows, the system picker is NOT narrowed to the room left: its own wall ("You can only select 30") has no way on. The person picks freely, and what does not fit gets the upgrade nudge.
+    val pickMax = PhotoIntake.pickerMax(platformMax, if (composer.planCapped()) Int.MAX_VALUE else composer.remaining)
+    fun note(picked: Int, room: Int) { if (picked > room && composer.planCapped()) { composer.nudgePhotoCap(); return }; com.videomk.app.core.CreateAttach.pickNote(picked, room, pickMax, PhotoLimits.MAX_PHOTOS, planName)?.let { composer.showNotice(it) } }
     /** Photos and videos that came back from ANY picker (the phone's photo picker or the Files picker, R371): the same intake, in the order picked. */
     fun addUris(uris: List<android.net.Uri>) {
         if (uris.isEmpty()) return
@@ -109,7 +110,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         // R249: every item of the pick takes its place in the order picked BEFORE the two paths split them (a pick of photo, video, photo reads in that order in the strip)
         val place = uris.zip(composer.reserveSeqs(uris.size)).toMap()
         if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos, photos.map { place.getValue(it) })
-        if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
+        if (videos.isNotEmpty() && videoRefused != null) { say(videoRefused); if ((entry as? com.videomk.app.core.VideoEntry.Disabled)?.reason == com.videomk.app.core.VideoEntry.Reason.RequiresPlan) Nudge.clips(composer.caps, entry.plan) }   // R543
         else if (videos.isNotEmpty()) {
             val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }, videos.map { place.getValue(it) })
             if (added == 0 && composer.remaining > 0) say(videoFull) else if (added < videos.size && composer.remaining > 0) say(context.getString(R.string.vclip_picked_some, added))
@@ -171,6 +172,7 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.start(); vm.reopenPicker(); vm.startPicker(initialLibrary); ready = true; vm.onVisible() }
     val phoneClips = composer.clipCount   // videos from the phone count here; My media videos are in the picker's own selection
+    vm.onPlanLimit = if (composer.planCapped()) ({ composer.nudgePhotoCap() }) else null   // R543
     LaunchedEffect(phoneCount, phoneClips, PhotoLimits.MAX_PHOTOS) { vm.setLimit(PhotoLimits.MAX_PHOTOS - phoneCount - phoneClips) }   // R230: ONE total for photos and videos
     // videos are selectable exactly like photos in All, Photos and Videos: no blocked state, no message (R245)
     LaunchedEffect(Unit) { vm.videoBlockedText = null; vm.setVideoLimit(Int.MAX_VALUE) }

@@ -131,7 +131,10 @@ fun LookSheet(composer: ComposerViewModel, onDismiss: () -> Unit) {
     PickerSheet(stringResource(R.string.create_look), "lookSheet", "lookDone", onDismiss) { close ->
         LookTiles(LookRules.tiles(looks, composer.lookAttached), composer.options.lookChoice.look, experimental) { tile ->
             haptics.play(DesignTokens.Haptic.Selection)
-            if (tile.locked) return@LookTiles          // a dimmed tile answers softly and changes nothing
+            if (tile.locked) {   // a dimmed tile changes nothing; one the PLAN lacks (R543) answers with the upgrade nudge
+                if (tile.blocked == LookRules.Block.Plan) com.videomk.app.core.UpgradeNudges.show(com.videomk.app.core.UpgradeNudge.reasonFor(com.videomk.app.core.LimitKind.PremiumLooks, composer.caps.plans.plan, requiresPlan = tile.option.requiresPlan))
+                return@LookTiles
+            }
             composer.pickLook(tile.id)?.let { view.announceForAccessibility(it) }      // the look needs a longer video: the length was moved, Create says so above the pills
             if (!touchExploration(context)) scope.launch { delay(320); close() }
         }

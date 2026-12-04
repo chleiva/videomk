@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_nudge.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). -->
+<resources>
+    <string name="nudge_title">プランをアップグレード</string>
+    <string name="nudge_body">現在は%1$sプランです。%2$sには、アップグレードが必要です。</string>
+    <string name="nudge_lowest">これを含む最も低いプランは%1$sです。</string>
+    <string name="nudge_upgrade">アップグレード</string>
+    <string name="nudge_see_plans">プランを見る</string>
+    <string name="nudge_not_now">今はしない</string>
+    <string name="nudge_do_photos">1本の動画に%1$d件を超える写真と動画を使う</string>
+    <string name="nudge_do_photos_plain">1本の動画にもっと多くの写真と動画を使う</string>
+    <string name="nudge_do_length">%1$sより長い動画を作る</string>
+    <string name="nudge_do_length_plain">より長い動画を作る</string>
+    <string name="nudge_do_resolution">%1$sの動画を作る</string>
+    <string name="nudge_do_resolution_plain">より高い解像度の動画を作る</string>
+    <string name="nudge_do_clips">自分の動画クリップを追加する</string>
+    <string name="nudge_do_looks">プレミアムのスタイルを使う</string>
+    <string name="nudge_do_watermark">透かしを変更または削除する</string>
+    <string name="nudge_do_priority">順番待ちをスキップする</string>
+    <string name="nudge_do_storage">マイメディアにもっと保存する</string>
+    <string name="nudge_do_library_videos">マイメディアに動画をもっと保存する</string>
+    <string name="nudge_do_dictation">高精度の音声入力を使う</string>
+    <string name="nudge_do_create">今すぐ動画をもっと作る</string>
+    <string name="nudge_do_other">この機能を使う</string>
+    <string name="nudge_not_yet">サブスクリプションはまだ利用できません。</string>
+    <string name="nudge_ro_intro">プランの一覧です。アプリからの購読はまだできません。</string>
+    <string name="nudge_ro_limits">動画は最長%1$s、1本の動画に写真と動画%2$d件、%3$s</string>
+    <string name="nudge_ro_extras">その他:%1$s</string>
+    <string name="nudge_extra_priority">優先キュー</string>
+    <string name="nudge_extra_looks">プレミアムのスタイル</string>
+    <string name="nudge_extra_no_watermark">強制の透かしなし</string>
+</resources>

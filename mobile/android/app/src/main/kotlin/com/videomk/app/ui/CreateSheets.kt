@@ -246,6 +246,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SummaryBody(composer:
  */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.StopBody(composer: ComposerViewModel, stop: CreateStop) {
+    val planStop = stop as? CreateStop.Plan
     val t = when (stop) {
         is CreateStop.NotSupported -> StopText(stringResource(CreateErrors.notSupportedTitle(stop)), stop.message, stop.suggestion, null)   // R315: "Attach your recording" when that is all it needs
         is CreateStop.Blocked -> StopText(stringResource(R.string.stop_title), stop.message, null, null)
@@ -277,6 +278,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.StopBody(composer: Co
             calm -> PrimaryButton(stringResource(R.string.common_ok), { composer.dismissSheet() }, Modifier.testTag("stopOk"))
             else -> PrimaryButton(stringResource(R.string.summary_edit_request), { composer.dismissSheet() }, Modifier.testTag("editRequest"))
         }
+        // R543: a plan limit always has a way on: the upgrade nudge (Upgrade where Google Play plans are on, See plans otherwise)
+        if (planStop != null) TextAction(com.videomk.app.core.UpgradeNudge.primaryLabel(com.videomk.app.core.UpgradeNudges.mode), { composer.dismissSheet(); Nudge.stop(composer.caps, planStop) }, Modifier.fillMaxWidth().testTag("stopUpgrade"))
     }
 }
 

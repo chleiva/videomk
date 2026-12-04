@@ -17,6 +17,11 @@ data class PlanInfo(
     val storageBytes: Long? = null,
     /** R263: a test or staff account on a plan's rights (`test_account`): the sheet says "Account: Test", never a plan name the person cannot buy. */
     val testAccount: Boolean = false,
+    /** R543: the plans the server lists (`plan.plans`: free, pro, max with their limits), for the read-only plans view; empty from an older server. */
+    val catalog: List<PlanInfo> = emptyList(),
+    /** R543: what this plan cannot do and the cheapest plan that can (`plan.locked`). */
+    val locked: List<LockedFeature> = emptyList(),
+    val priorityQueue: Boolean = false, val premiumLooks: Boolean = false,
 ) {
     val isFree: Boolean get() = id == "free"
 
@@ -30,8 +35,18 @@ data class PlanInfo(
                 maxSeconds = l?.int("max_seconds"), resolutions = l?.arr("resolutions")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: emptyList(),
                 watermarkForced = l?.bool("watermark_forced") ?: false, photosPerVideo = l?.int("photos_per_video"), storageBytes = l?.num("storage_bytes")?.toLong(),
                 testAccount = o.bool("test_account") ?: false,
+                catalog = o.arr("plans")?.mapNotNull { e -> (e as? JsonObject)?.let { fromJson(it) } } ?: emptyList(),
+                locked = o.arr("locked")?.mapNotNull { e -> (e as? JsonObject)?.let { LockedFeature.fromJson(it) } } ?: emptyList(),
+                priorityQueue = l?.bool("priority_queue") ?: false, premiumLooks = l?.bool("premium_looks") ?: false,
             )
         }
+    }
+}
+
+/** R543: one thing the current plan cannot do and the cheapest plan that can (`plan.locked[]`): [feature] is `length`, `resolution`, `watermark`, `storage`, `photos`, `priority_queue`, `premium_looks`... */
+data class LockedFeature(val feature: String, val value: String?, val requiresPlan: String?) {
+    companion object {
+        fun fromJson(o: JsonObject): LockedFeature? = o.str("feature")?.let { LockedFeature(it, (o["value"] as? kotlinx.serialization.json.JsonPrimitive)?.content, o.str("requires_plan")) }
     }
 }
 
