@@ -109,6 +109,11 @@ describe("Script mode: the one question (slice 7, docs/SCRIPT_MODE.md)", () => {
     const e = card(true, es, "es");
     expect(e).toContain(">Elige una respuesta para seguir</p>"); expect(e).toContain(">Hacer un video sobre él</button>"); expect(e).toContain(">Tal como está</button>");
   });
+  it("a text too long to use as written has ONE way on: the line under the title says so (not 'Choose an answer'), in English and Spanish", () => {
+    const one = (t = en) => html(<CreditConfirm credits={4} t={t} reducedMotion={false} waiting answers={[{ id: "about", label: t("create.confirm_cancel") }]} onAnswer={() => {}} onStart={() => {}} onCancel={() => {}} />);
+    expect(one()).toMatch(/<p class="cc-sub" aria-hidden="true"[^>]*>Shorten your text, or make a video about it<\/p>/); expect(one()).not.toContain("Choose an answer");
+    expect(one(es)).toContain(">Acorta tu texto o haz un video sobre él</p>");
+  });
   it("answered (or no question) the card is the card of before: the answers never show", () => {
     const m = card(false);
     expect(m).toContain(">Start now</button>"); expect(m).not.toContain("cc-answer"); expect(m).not.toContain("is-asking");

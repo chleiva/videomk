@@ -48,7 +48,7 @@ describe("voice picker: per language", () => {
     expect(liveSound({ voice: "Matthew" }, caps, "en").voice).toBe("Matthew");
     expect(liveSound({ voice: "Matthew" }, caps, "es").voice).toBe(AUTO);
     expect(liveSound({ voice: "Suvi" }, caps, "fi").voice).toBe(AUTO);
-    expect(liveSound({}, caps, "en")).toEqual({ voice: AUTO, mood: AUTO, track: AUTO });
+    expect(liveSound({}, caps, "en")).toEqual({ voice: AUTO, mood: AUTO, track: AUTO, pace: "normal" });
   });
 });
 
@@ -62,7 +62,7 @@ describe("music picker: mood, then a track of that mood", () => {
     expect(chooseMood(x, "warm", caps)).toEqual(x);
     expect(chooseMood(x, "calm", caps)).toEqual({ voice: "Amy", mood: "calm", track: undefined });
     expect(chooseMood(x, AUTO, caps)).toEqual({ voice: "Amy", mood: undefined, track: undefined });
-    expect(liveSound({ mood: "calm", track: "jazz-cafe" }, caps, "en")).toEqual({ voice: AUTO, mood: "calm", track: AUTO });   // a track of another mood is not shown or sent
+    expect(liveSound({ mood: "calm", track: "jazz-cafe" }, caps, "en")).toEqual({ voice: AUTO, mood: "calm", track: AUTO, pace: "normal" });   // a track of another mood is not shown or sent
   });
   it("the closed row says the mood, and the track when one is chosen", () => {
     expect(moodValue(liveSound({}, caps, "en"), caps, "x")).toBe("Any");
@@ -117,5 +117,26 @@ describe("strings", () => {
       const en = translate(`cx2.sound.${k}`, "en", { language: "English", name: "Ruth" }), es = translate(`cx2.sound.${k}`, "es", { language: "Español", name: "Ruth" });
       expect(en).not.toContain("cx2."); expect(es).not.toContain("cx2."); expect(en).not.toBe(es); expect(en).not.toMatch(/[{}]/); expect(es).not.toMatch(/[{}]/);
     }
+  });
+});
+
+// AI flow slice 8 (docs/NARRATION_PACE.md)
+describe("slice 8: No narration and Pace", () => {
+  const caps8 = parseSoundCaps({ ...VOICE_CAPS, no_narration: { id: "none", label: "Sin narración", note: "Música e imágenes" },
+    pace: { param: "pace", default: "normal", title: "Ritmo", options: [{ id: "slower", label: "Más lento" }, { id: "normal", label: "Normal" }, { id: "faster", label: "Más rápido" }] } }, MUSIC_CAPS)!;
+  const ctx = { caps: caps8, language: "en", musicOff: false };
+  it("reads both only when the server offers them, and drops what is malformed", () => {
+    expect(caps.noNarration).toBeUndefined(); expect(caps.pace).toBeUndefined();
+    expect(caps8.noNarration).toEqual({ label: "Sin narración", note: "Música e imágenes" }); expect(caps8.pace?.options.map((o) => o.id)).toEqual(["slower", "normal", "faster"]);
+    expect(parseSoundCaps({ ...VOICE_CAPS, no_narration: { id: "off", label: "x" }, pace: { param: "pace", title: "P", options: [{ id: "slower", label: "S" }] } }, MUSIC_CAPS)!.pace).toBeUndefined();
+  });
+  it("sends `voice: none` and `pace` only when chosen and offered; normal and auto send nothing; no narration sends no pace", () => {
+    expect(soundRequest({ voice: "none" }, ctx)).toEqual({ voice: "none" });
+    expect(soundRequest({ pace: "slower" }, ctx)).toEqual({ pace: "slower" });
+    expect(soundRequest({ pace: "normal", voice: "auto" }, ctx)).toEqual({});
+    expect(soundRequest({ voice: "none", pace: "faster" }, ctx)).toEqual({ voice: "none" });
+    expect(soundRequest({ voice: "none", pace: "faster" }, { ...ctx, caps })).toEqual({});           // an older server: neither is sent
+    expect(soundRequest({ voice: "none" }, { ...ctx, language: "fi" })).toEqual({});                  // no voice list for the language: no 'No narration' either
+    expect(soundChanged({ voice: "Amy", pace: "slower" }, ctx)).toBe(2);
   });
 });

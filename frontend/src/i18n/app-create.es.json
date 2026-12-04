@@ -362,6 +362,7 @@
  "create.confirm_starts_in": "Empieza en {n} s",
  "create.confirm_paused": "En pausa",
  "create.confirm_choose": "Elige una respuesta para seguir",
+ "create.confirm_one_way": "Acorta tu texto o haz un video sobre él",
  "create.confirm_sr_hint": "Empieza solo en {n} segundos. Ve a un botón para pausar.",
  "create.confirm_extra": "{base} + {extra} por escenas extra.",
  "create.confirm_extra_refund": "Se devuelven si no hacen falta.",

@@ -53,7 +53,7 @@ export function styleRequest(x: { style?: VisualStyle }, o: { available: boolean
 }
 export type Cutout = "off" | "key" | "person";
 /** `voice`, `mood` and `track` (R476 / R477, lib/soundPicker.ts): what the person chose in the Voice and Mood rows; absent = chosen for you / any. */
-export interface SettingsExtra { motion?: MotionStyle; style?: VisualStyle; music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean; voice?: string; mood?: string; track?: string }
+export interface SettingsExtra { motion?: MotionStyle; style?: VisualStyle; music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean; voice?: string; mood?: string; track?: string; pace?: string }
 export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false, polish: false, tighten: false, soften: false };
 
 /** R392: "Soften skin" (typed top-level `soften`, Experimental, free: no credits, no price change). Offered only when the video includes the person's own recording and the server lists it

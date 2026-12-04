@@ -6,7 +6,7 @@ import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { AIcon as Icon } from "./icons";
 import { Spinner } from "../ui";
-import { AUTO, moodValue, previewUrl, tracksFor } from "../../lib/soundPicker";
+import { AUTO, NO_NARRATION, moodValue, previewUrl, tracksFor } from "../../lib/soundPicker";
 import type { SoundCaps, SoundChoice, VoiceOption } from "../../lib/soundPicker";
 import { snapshot, statusOf, stop, subscribe, toggle, warm } from "../../lib/previewPlayer";
 import type { PreviewState } from "../../lib/previewPlayer";
@@ -84,21 +84,25 @@ export interface VoiceRowProps {
   languageName: string; exact: boolean;
   /** tests: start open */
   startOpen?: boolean;
+  /** AI flow slice 8 (docs/NARRATION_PACE.md): "No narration" as the LAST item of the list (only while the server offers it) */
+  noNarration?: { label: string; note: string };
 }
-/** "Voice: Chosen for you", opening in place to the two or three voices of the video's language. */
-export function VoiceRow({ t, voices, value, onChange, languageName, exact, startOpen }: VoiceRowProps) {
+/** "Voice: Chosen for you", opening in place to the two or three voices of the video's language (and, last, "No narration" where the server offers it). */
+export function VoiceRow({ t, voices, value, onChange, languageName, exact, startOpen, noNarration }: VoiceRowProps) {
   const id = useId();
   const state = usePreview();
   const d = useDisclosure(voices.map((v) => v.preview));
   const open = d.open || startOpen === true;
+  const none = !!noNarration && value === NO_NARRATION;
   const chosen = voices.find((v) => v.id === value);
-  const items: PickItem[] = [{ id: AUTO, name: t("cx2.sound.voice_auto") }, ...voices.map((v) => ({ id: v.id, name: v.name, sub: v.label, preview: v.preview }))];
+  const items: PickItem[] = [{ id: AUTO, name: t("cx2.sound.voice_auto") }, ...voices.map((v) => ({ id: v.id, name: v.name, sub: v.label, preview: v.preview })),
+    ...(noNarration ? [{ id: NO_NARRATION, name: noNarration.label, sub: noNarration.note }] : [])];
   return (
     <div className="sp" data-testid="voice-row" data-open={open || undefined}>
-      <Head id={id} label={t("cx2.sound.voice")} value={chosen ? chosen.name : t("cx2.sound.voice_auto")} open={open} onToggle={d.toggle} testid="voice-head" />
+      <Head id={id} label={t("cx2.sound.voice")} value={none ? noNarration!.label : chosen ? chosen.name : t("cx2.sound.voice_auto")} open={open} onToggle={d.toggle} testid="voice-head" />
       {open && (
         <div id={id} className="sp-body" data-testid="voice-list">
-          <PickList t={t} label={t("cx2.sound.voice")} items={items} value={chosen ? chosen.id : AUTO} onChange={onChange} state={state} kind="voice" />
+          <PickList t={t} label={t("cx2.sound.voice")} items={items} value={none ? NO_NARRATION : chosen ? chosen.id : AUTO} onChange={onChange} state={state} kind="voice" />
           <Line t={t} items={items} state={state} testid="voice-line">{t(exact ? "cx2.sound.voice_hint_exact" : "cx2.sound.voice_hint_auto", { language: languageName })}</Line>
         </div>
       )}

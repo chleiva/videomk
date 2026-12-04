@@ -1301,7 +1301,7 @@ export default function Composer() {
           sizeNote={limit != null && platform ? t("create.max_length", { platform: platform.label, length: lengthLabel(limit) }) : null}
           languages={c.languages} language={f.language} onLanguage={(v) => set({ language: v })}
           sound={c.sound ? { caps: c.sound, voices: voicesFor(c.sound, soundLang), languageName: c.languages.find((l) => l.id === soundLang)?.label ?? soundLang.toUpperCase(), exact: f.language !== "auto", choice: liveSound(extra, c.sound, soundLang),
-            onVoice: (id) => setExtra((x) => ({ ...x, voice: id === "auto" ? undefined : id })), onMood: (id) => setExtra((x) => ({ ...x, ...chooseMood(x, id, c.sound) })), onTrack: (id) => setExtra((x) => ({ ...x, track: id === "auto" ? undefined : id })) } : null}
+            onVoice: (id) => setExtra((x) => ({ ...x, voice: id === "auto" ? undefined : id })), onMood: (id) => setExtra((x) => ({ ...x, ...chooseMood(x, id, c.sound) })), onTrack: (id) => setExtra((x) => ({ ...x, track: id === "auto" ? undefined : id })), onPace: (id) => setExtra((x) => ({ ...x, pace: id === "normal" ? undefined : id })) } : null}
           captions={f.captions} onCaptions={(v) => { touch("captions"); set({ captions: v }); }} coldOpen={f.coldOpen === true} onColdOpen={(v) => set({ coldOpen: v })} coldHint={t("create.cold_open_hint")}
           quality={quality.map((r) => ({ id: r.id, label: r.label, disabled: r.available === false, hint: r.available === false ? nameOfPlan(r.requires_plan ?? null) ?? undefined : undefined }))} resolution={f.resolution} onResolution={(v) => set({ resolution: v })} moreCredits={moreCredits}
           brand={c.brand?.exists ? { on: f.brand !== false, onChange: (v) => set({ brand: v }) } : null}

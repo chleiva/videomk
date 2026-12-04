@@ -69,7 +69,7 @@ export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reduc
       <div className="cc-main">
         <p className="cc-title" role="status"><span className="cc-count" key={credits}>{title}</span><span className="sr-only-vmk"> {t("create.confirm_sr_hint", { n: seconds })}</span></p>
         {extra && <p className="cc-extra" data-testid="cc-extra">{t("create.confirm_extra", { base: Math.max(0, credits - extra.credits), extra: extra.credits })}{extra.refundIfNone && <> {t("create.confirm_extra_refund")}</>}</p>}
-        <p className="cc-sub" aria-hidden="true" data-testid="cc-sub">{waiting ? t("create.confirm_choose") : paused ? t("create.confirm_paused") : t("create.confirm_starts_in", { n })}</p>
+        <p className="cc-sub" aria-hidden="true" data-testid="cc-sub">{waiting ? t(answers?.length === 1 ? "create.confirm_one_way" : "create.confirm_choose") : paused ? t("create.confirm_paused") : t("create.confirm_starts_in", { n })}</p>
       </div>
       {!reduced && !waiting && <div className="cc-bar" aria-hidden="true" data-testid="cc-bar"><span style={{ transform: `scaleX(${drained(s).toFixed(3)})` }} /></div>}
       {children}

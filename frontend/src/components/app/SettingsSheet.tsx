@@ -13,6 +13,7 @@ import type { Cutout, MotionStyle, Music, SettingsExtra, TileId, VisualStyle } f
 import { ingredientsOf } from "../../lib/looks";
 import { MoodRow, VoiceRow } from "./SoundPickers";
 import type { SoundCaps, SoundChoice, VoiceOption } from "../../lib/soundPicker";
+import { NO_NARRATION } from "../../lib/soundPicker";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 export interface ChoiceItem { id: string; label: string; checked: boolean; disabled?: boolean; detail?: ReactNode; aspect?: string }
@@ -32,7 +33,7 @@ export interface SettingsSheetProps {
   // Sound
   languages: { id: string; label: string }[]; language: string; onLanguage: (v: string) => void;
   /** R476 / R477 (docs/VOICE_MUSIC_PICKER.md): the Voice and Mood rows. Absent (an older server, a language with fewer than two voices): the Voice row is the plain "Chosen for you" line and there is no Mood row, exactly as before. */
-  sound?: { caps: SoundCaps; voices: VoiceOption[]; languageName: string; exact: boolean; choice: Required<SoundChoice>; onVoice: (id: string) => void; onMood: (id: string) => void; onTrack: (id: string) => void; open?: "voice" | "mood" } | null;
+  sound?: { caps: SoundCaps; voices: VoiceOption[]; languageName: string; exact: boolean; choice: Required<SoundChoice>; onVoice: (id: string) => void; onMood: (id: string) => void; onTrack: (id: string) => void; onPace?: (id: string) => void; open?: "voice" | "mood" } | null;
   // Extras
   captions: boolean; onCaptions: (v: boolean) => void; coldOpen: boolean; onColdOpen: (v: boolean) => void; coldHint: string;
   quality: { id: string; label: string; disabled?: boolean; hint?: string }[]; resolution: string; onResolution: (id: string) => void; moreCredits: boolean;
@@ -270,8 +271,14 @@ export function SettingsSheet(p: SettingsSheetProps) {
               </label>
             )}
             {p.sound && p.sound.voices.length > 0
-              ? <VoiceRow t={t} voices={p.sound.voices} value={p.sound.choice.voice} onChange={p.sound.onVoice} languageName={p.sound.languageName} exact={p.sound.exact} startOpen={p.sound.open === "voice"} />
+              ? <VoiceRow t={t} voices={p.sound.voices} value={p.sound.choice.voice} onChange={p.sound.onVoice} languageName={p.sound.languageName} exact={p.sound.exact} startOpen={p.sound.open === "voice"} noNarration={p.sound.caps.noNarration} />
               : <div className="opt-row" data-testid="voice-row"><span>{t("cx2.sound.voice")}</span><span className="vs-value">{t("cx2.sound.voice_auto")}</span></div>}
+            {p.sound?.caps.pace && p.sound.voices.length > 0 && p.sound.choice.voice !== NO_NARRATION && p.sound.onPace && (   /* slice 8: Pace, only where there is a voice to pace */
+              <div className="vs-fs" data-testid="pace-row">
+                <p className="label" id="vs-pace-l">{p.sound.caps.pace.title}</p>
+                <Segmented<string> label={p.sound.caps.pace.title} value={p.sound.choice.pace} onChange={p.sound.onPace} options={p.sound.caps.pace.options} />
+              </div>
+            )}
             <div className="vs-fs" data-testid="music-row">
               <p className="label" id="vs-music-l">{t("cx2.sound.music")}</p>
               <Segmented<Music> label={t("cx2.sound.music")} value={p.extra.music} onChange={(v) => p.onExtra({ music: v })}

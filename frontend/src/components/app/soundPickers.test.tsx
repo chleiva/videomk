@@ -124,3 +124,32 @@ describe("the Sound section of the sheet", () => {
     expect(s).not.toContain("mood-row"); expect(s).toContain('data-testid="voice-head"');
   });
 });
+
+// AI flow slice 8 (docs/NARRATION_PACE.md): "No narration" as the last item of the voice list and the Pace row under Voice; both only where the server offers them
+describe("slice 8: No narration and Pace", () => {
+  const caps8 = parseSoundCaps({ ...VOICE_CAPS, no_narration: { id: "none", label: "No narration", note: "Music and pictures; your words appear as captions" },
+    pace: { param: "pace", default: "normal", title: "Pace", options: [{ id: "slower", label: "Slower" }, { id: "normal", label: "Normal" }, { id: "faster", label: "Faster" }] } }, MUSIC_CAPS)!;
+  const s8 = (choice = {}) => ({ caps: caps8, voices: voicesFor(caps8, "en"), languageName: "English", exact: false, choice: liveSound(choice, caps8, "en"), onVoice: noop, onMood: noop, onTrack: noop, onPace: noop });
+  it("without the knobs nothing changes: no 'No narration' item, no Pace row", () => {
+    const s = soundSection(html(<SettingsSheet {...sheetProps({ sound: sound("en") })} />));
+    expect(s).not.toContain("pace-row"); expect(voice({ startOpen: true })).not.toContain('data-pick="none"');
+  });
+  it("'No narration' is the LAST item of the voice list, with its one quiet line and no sample button", () => {
+    const m = html(<VoiceRow t={en} voices={voicesFor(caps8, "en")} value="auto" onChange={noop} languageName="English" exact={false} startOpen noNarration={caps8.noNarration} />);
+    expect(count(m, /role="radio"/g)).toBe(5); expect(count(m, /data-play=/g)).toBe(3);
+    expect(m.lastIndexOf('data-pick="none"')).toBeGreaterThan(m.indexOf('data-pick="Amy"'));
+    expect(m).toContain(">Music and pictures; your words appear as captions<");
+    const chosen = html(<VoiceRow t={en} voices={voicesFor(caps8, "en")} value="none" onChange={noop} languageName="English" exact={false} noNarration={caps8.noNarration} />);
+    expect(chosen).toMatch(/class="vs-value sp-head-value">No narration</);
+  });
+  it("Pace is a three-step segmented control under Voice, in the style of Music; hidden while there is no narration", () => {
+    const s = soundSection(html(<SettingsSheet {...sheetProps({ sound: s8() })} />));
+    const at = ['data-testid="voice-head"', 'data-testid="pace-row"', 'data-testid="music-row"'].map((x) => s.indexOf(x));
+    expect(at.every((n) => n > 0)).toBe(true); expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const pace = s.slice(s.indexOf('data-testid="pace-row"'), s.indexOf('data-testid="music-row"'));
+    expect(pace).toContain('<p class="label" id="vs-pace-l">Pace</p>'); expect(pace).toContain('class="vm-seg" role="radiogroup" aria-label="Pace"');
+    expect(count(pace, /role="radio"/g)).toBe(3); expect(pace).toMatch(/aria-checked="true"[^>]*>Normal</);
+    expect(soundSection(html(<SettingsSheet {...sheetProps({ sound: s8({ voice: "none" }) })} />))).not.toContain("pace-row");
+    expect(soundSection(html(<SettingsSheet {...sheetProps({ sound: s8({ pace: "slower" }) })} />))).toMatch(/aria-checked="true"[^>]*>Slower</);
+  });
+});

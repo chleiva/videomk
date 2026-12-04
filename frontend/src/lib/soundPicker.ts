@@ -6,6 +6,9 @@
 // Previews are static files shipped with the app (public/previews/, made by backend/scripts/sound_previews.py): no API call per view.
 
 export const AUTO = "auto";
+/** AI flow slice 8 (docs/NARRATION_PACE.md): "No narration", the last item of the voice list (sent as `voice: "none"`), and the Pace row. Each only when the server offers it. */
+export const NO_NARRATION = "none";
+export const NORMAL_PACE = "normal";
 export const PREVIEW_BASE = "/previews/";
 export const MIN_VOICES = 2;
 
@@ -18,6 +21,10 @@ export interface SoundCaps {
   /** the moods, WITHOUT the default one; `moodAuto` is the label of the default ("Any") */
   moods: MoodOption[]; moodAuto?: string; moodTitle?: string;
   tracks: TrackOption[]; trackTitle?: string;
+  /** slice 8: offered only while the server's knob `narration_off_on` is on */
+  noNarration?: { label: string; note: string };
+  /** slice 8: offered only while the server's knob `pace_on` is on: slower, normal, faster */
+  pace?: { title: string; options: { id: string; label: string }[] };
 }
 
 const str = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 80;
@@ -41,7 +48,12 @@ export function parseSoundCaps(voice: any, music: any): SoundCaps | undefined {
   const usable = moods.filter((m) => tracks.some((t) => t.mood === m.id));   // a mood with no track is not a choice
   if (!Object.keys(voices).length && !usable.length) return undefined;
   const auto = rawMoods.find((m) => m.id === AUTO);
-  return { voices, moods: usable, tracks, ...(auto ? { moodAuto: auto.label } : {}), ...(str(music?.moods?.title) ? { moodTitle: music.moods.title } : {}), ...(str(music?.tracks?.title) ? { trackTitle: music.tracks.title } : {}) };
+  const nn = voice?.no_narration;
+  const noNarration = nn && nn.id === NO_NARRATION && str(nn.label) ? { label: nn.label, note: typeof nn.note === "string" ? nn.note.slice(0, 120) : "" } : undefined;
+  const rawPace: any[] = voice?.pace?.param === "pace" && Array.isArray(voice.pace.options) ? voice.pace.options.filter((o: any) => o && ["slower", NORMAL_PACE, "faster"].includes(o.id) && str(o.label)) : [];
+  const pace = rawPace.length === 3 && str(voice.pace.title) ? { title: voice.pace.title, options: rawPace.map((o) => ({ id: o.id, label: o.label })) } : undefined;
+  return { voices, moods: usable, tracks, ...(auto ? { moodAuto: auto.label } : {}), ...(str(music?.moods?.title) ? { moodTitle: music.moods.title } : {}), ...(str(music?.tracks?.title) ? { trackTitle: music.tracks.title } : {}),
+    ...(noNarration ? { noNarration } : {}), ...(pace ? { pace } : {}) };
 }
 
 /** The language the voice list is for: the narration language chosen in the form, else (the form says "same as my description") the language the app is shown in. */
@@ -58,13 +70,15 @@ export function tracksFor(caps: SoundCaps | undefined, mood: string | undefined)
 }
 
 /** What the person chose in the two pickers (absent = the default: chosen for you / any). Kept with the other sheet extras (lib/createV2.ts `SettingsExtra`). */
-export interface SoundChoice { voice?: string; mood?: string; track?: string }
+export interface SoundChoice { voice?: string; mood?: string; track?: string; pace?: string }
 /** The choice as it can be shown and sent NOW: a voice that is not offered for the current language, a mood the server does not list, a track of another mood: back to the default. */
 export function liveSound(x: SoundChoice, caps: SoundCaps | undefined, language: string): Required<SoundChoice> {
-  const voice = x.voice && voicesFor(caps, language).some((v) => v.id === x.voice) ? x.voice : AUTO;
+  const list = voicesFor(caps, language);
+  const voice = x.voice && (list.some((v) => v.id === x.voice) || (x.voice === NO_NARRATION && !!caps?.noNarration && list.length > 0)) ? x.voice : AUTO;
   const mood = x.mood && caps?.moods.some((m) => m.id === x.mood) ? x.mood : AUTO;
   const track = x.track && mood !== AUTO && tracksFor(caps, mood).some((t) => t.id === x.track) ? x.track : AUTO;
-  return { voice, mood, track };
+  const pace = x.pace && caps?.pace?.options.some((o) => o.id === x.pace) && voice !== NO_NARRATION ? x.pace : NORMAL_PACE;   // no narration: there is no speech to pace
+  return { voice, mood, track, pace };
 }
 /** Choosing a mood forgets a track of another mood; choosing "any" forgets the track. */
 export function chooseMood(x: SoundChoice, mood: string, caps: SoundCaps | undefined): SoundChoice {
@@ -73,18 +87,19 @@ export function chooseMood(x: SoundChoice, mood: string, caps: SoundCaps | undef
 }
 
 /** The request keys. Only a choice that is not the default is sent; a track is sent with its mood (the server lets the track win); nothing while Music is Off. */
-export interface SoundRequest { voice?: string; music_mood?: string; music_track?: string }
+export interface SoundRequest { voice?: string; music_mood?: string; music_track?: string; pace?: string }
 export function soundRequest(x: SoundChoice, o: { caps: SoundCaps | undefined; language: string; musicOff: boolean }): SoundRequest {
   if (!o.caps) return {};
   const live = liveSound(x, o.caps, o.language), out: SoundRequest = {};
   if (live.voice !== AUTO) out.voice = live.voice;
+  if (live.pace !== NORMAL_PACE) out.pace = live.pace;
   if (!o.musicOff && live.mood !== AUTO) { out.music_mood = live.mood; if (live.track !== AUTO) out.music_track = live.track; }
   return out;
 }
 /** How many of the two pickers are off their default (for "N changed" on the summary chip). */
 export function soundChanged(x: SoundChoice, o: { caps: SoundCaps | undefined; language: string; musicOff: boolean }): number {
   const r = soundRequest(x, o);
-  return (r.voice ? 1 : 0) + (r.music_mood ? 1 : 0);
+  return (r.voice ? 1 : 0) + (r.music_mood ? 1 : 0) + (r.pace ? 1 : 0);
 }
 /** The value shown on the closed Mood row: "Any", "Calm", or "Calm · Jazz cafe". */
 export function moodValue(live: Required<SoundChoice>, caps: SoundCaps, anyLabel: string): string {
