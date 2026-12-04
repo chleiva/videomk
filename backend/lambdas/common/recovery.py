@@ -98,4 +98,4 @@ def requested(item: Dict[str, Any]) -> Dict[str, Any]:
 def card_fields(item: Dict[str, Any], locale: Optional[str] = None) -> Dict[str, Any]:
     """What every card needs to say what the video is: `title_or_preview`, `charged`, the recovery status of a failed one, what to do next (`can_retry`, `retry_kind`, `user_message`: R199,
     common/failure_kinds.py) and what was asked for while there is no duration yet."""
-    return {"title_or_preview": title_or_preview(item), "charged": charged(item), **status_fields(item), **failure_kinds.card_fields(item, locale), **(requested(item) if str(item.get("status") or "") != "COMPLETE" else {})}
+    return {"title_or_preview": title_or_preview(item), "charged": charged(item), **status_fields(item), **failure_kinds.card_fields(item, locale, say_charge=False), **(requested(item) if str(item.get("status") or "") != "COMPLETE" else {})}

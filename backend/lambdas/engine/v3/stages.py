@@ -773,6 +773,8 @@ def length_problems(run: Run, unit: Unit, beats: List[Dict[str, Any]]) -> List[D
     if target >= 60 and have and (have < SHORT_HARD * target or have > LONG_HARD * target):
         if have > LONG_HARD * target and not out:   # R255: over by far, yet no single beat is long (a photo story: 17 short moments, 150 words for 90): no beat was named, so no repair round would have run. Name every narrated beat that can give, each with its share of the cut
             out.extend(proportional_cuts(unit, beats, target, have))
+        elif have < SHORT_HARD * target and not out:   # R539 (QA failure 4 Dec 2026, a 5-minute cartoon): under by far, yet no beat was named (a section of a staged video is under the 250-word floor of `plan.length_problem`, or no beat is under 0.75 of the average): no repair round and no extra round of the ladder could run, the video failed at once. Name every narrated beat with its share of the words missing
+            out.extend(proportional_lengthens(unit, beats, target, have))
         out.append(_problem(None, "length", f"the narration totals {have} words for about {target} asked", hard=True))
     return out
 
@@ -795,6 +797,28 @@ def proportional_cuts(unit: Unit, beats: List[Dict[str, Any]], target: int, have
         if goal < w:
             out.append(_problem(i + 1, "length", f"narration has {w} words and the video is over its length (the narration totals {have} words for about {target} asked): cut it to about {goal} words (keep its one idea and its first sentence)"))
     return out
+
+
+def proportional_lengthens(unit: Unit, beats: List[Dict[str, Any]], target: int, have: int) -> List[Dict[str, Any]]:
+    """R539: the counterpart of `proportional_cuts` for a script far under its length in which no beat stands out: every narrated beat but the protected opening and closing lines (all of
+    them when nothing else is narrated) is asked to grow to its share, its words times target/have, never over the most a beat may have. Same problem shape as the short-beat case above."""
+    keep = protected_beats(unit, len(beats))
+    narrated = [i for i, b in enumerate(beats) if not b.get("pause") and _words(b)]
+    pick = [i for i in narrated if i not in keep] or narrated
+    out: List[Dict[str, Any]] = []
+    for i in pick:
+        w = _words(beats[i])
+        goal = min(plan_mod.MAX_BEAT_WORDS, round(w * target / max(1, have)))
+        if goal > w:
+            out.append(_share_problem(i + 1, f"narration has {w} words and the video is far under its length (the narration totals {have} words for about {target} asked): lengthen it to about "
+                                                 f"{goal} words with a new, concrete detail from the notes (no filler, no recap, keep its idea)"))
+    return out
+
+
+def _share_problem(beat: int, error: str) -> Dict[str, Any]:
+    """R539: a beat named only for its share of a total that is far under: it is the request of a repair round, not a fault of that beat, so it never counts among the beats still failing
+    (`HARD_SHARE`): the total length problem (hard, no beat) and the script ladder decide the stage."""
+    return {**_problem(beat, "length", error), "share": True}
 
 
 def length_budget(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Dict[str, int]:
@@ -1222,7 +1246,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     if degrade.on() and hard and all(p["field"] == "length" and p["beat"] is None for p in hard):   # slice 6 (knob `degrade_ladder_on`): a VALID script whose only fault is its length walks the script ladder (the 10 % rule) in place of failing here
         sheet, problems = length_ladder(run, unit, sheet, problems, bs.system, stage)
         hard = [p for p in problems if p["hard"]]
-    failing_now = {p["beat"] for p in problems if p["beat"] is not None and not (degrade.on() and p["field"] == brief_problems.FIELD) and p["field"] != pictures_choice.FIELD}   # (R521: a floor the rounds did not meet never fails a video: the record says it)   # (a wish of the brief the rounds did not meet never fails a video: it is said in the delivery record)
+    failing_now = {p["beat"] for p in problems if p["beat"] is not None and not (degrade.on() and p["field"] == brief_problems.FIELD) and p["field"] != pictures_choice.FIELD and not p.get("share")}   # (R521: a floor the rounds did not meet never fails a video: the record says it)   # (a wish of the brief the rounds did not meet never fails a video: it is said in the delivery record)
     if hard or len(failing_now) > HARD_SHARE * max(1, len(sheet["beats"])):
         raise V3Failure(f"{stage}: {len(problems)} problem(s) remain after {rounds} round(s): {S.repair_request(hard or problems)[:3]}")
     return SheetResult(sheet, problems, rounds, messages, bs.system)

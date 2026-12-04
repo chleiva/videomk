@@ -309,19 +309,21 @@ def charged(item: Dict[str, Any]) -> bool:
         return False
 
 
-def message(item: Dict[str, Any], v: Verdict, locale: Optional[str] = None) -> str:
-    """The friendly text for a failed video, in the person's language. "You were not charged" is said only when it is true (the failed attempt was refunded)."""
+def message(item: Dict[str, Any], v: Verdict, locale: Optional[str] = None, say_charge: bool = True) -> str:
+    """The friendly text for a failed video, in the person's language. "You were not charged" is said only when it is true (the failed attempt was refunded).
+    R539: `say_charge=False` leaves that sentence out, for a card that carries `charged` beside the text: every app (iOS, Android, web) writes its own "You weren't charged." line
+    from that field, and the two together showed the sentence twice (owner's screenshot, 4 Dec 2026)."""
     if not v.message_key:
         return ""
     text = i18n.t(v.message_key, locale)
-    if v.message_key in ("fail.internal", "fail.cost_hard", "fail.cost_hard_edit", "fail.repeated", "fail.repeated_edit", "fail.tried_enough", "fail.tried_enough_edit", "fail.try_again", "fail.continue", "fail.media", "fail.photos_lost") and not charged(item):
+    if say_charge and v.message_key in ("fail.internal", "fail.cost_hard", "fail.cost_hard_edit", "fail.repeated", "fail.repeated_edit", "fail.tried_enough", "fail.tried_enough_edit", "fail.try_again", "fail.continue", "fail.media", "fail.photos_lost") and not charged(item):
         text += " " + i18n.t("fail.not_charged", locale)
     if v.terminal and v.retry_kind == NONE and v.message_key in ("fail.internal", "fail.cost_hard", "fail.repeated", "fail.tried_enough"):
         text += " " + i18n.t("fail.nothing_to_do", locale)
     return text
 
 
-def card_fields(item: Dict[str, Any], locale: Optional[str] = None) -> Dict[str, Any]:
+def card_fields(item: Dict[str, Any], locale: Optional[str] = None, say_charge: bool = True) -> Dict[str, Any]:
     """The three fields every failed (and cancelled, and rejected) video carries in the list and in the single-video answer: `can_retry`, `retry_kind`, `user_message` (the last one only where
     there is something to say). Old apps ignore them."""
     status = str(item.get("status") or "")
@@ -332,7 +334,7 @@ def card_fields(item: Dict[str, Any], locale: Optional[str] = None) -> Dict[str,
     wait = continue_in_s(item) if status == "FAILED" and v.retry_kind != CONTINUE else 0
     if wait:
         out["continue_in_s"] = wait   # R257: held back only by the cool-down: "continue" comes back by itself after this many seconds
-    text = message(item, v, locale) if status != "CANCELLED" else ""
+    text = message(item, v, locale, say_charge) if status != "CANCELLED" else ""
     if text:
         out["user_message"] = text
     return out
