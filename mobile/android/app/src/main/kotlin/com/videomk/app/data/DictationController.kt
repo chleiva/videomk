@@ -18,6 +18,7 @@ import com.videomk.app.core.DictationLanguage
 import com.videomk.app.core.DictationLocale
 import com.videomk.app.core.DictationPlan
 import com.videomk.app.core.DictationRestartPolicy
+import com.videomk.app.core.EarconMute
 import com.videomk.app.core.DictationText
 import com.videomk.app.core.RecognizerAudio
 import com.videomk.app.core.Txt
@@ -66,6 +67,20 @@ class DictationController(context: Context) : DictationEngine {
     private var pipeRefused = false       // the recognizer answered the piped audio with an error before any text: it is started without the pipe for the rest of this dictation (today's way)
     private var onDeviceRefused = false   // the on-device recognizer has not got the language: the phone's default recognizer is used for the rest of this dictation
 
+    /**
+     * Owner defect (build 484784): the system recognizer plays its start / stop sound on every restart after a pause. The streams it uses are muted while a dictation session runs and given back
+     * [UNMUTE_AFTER_MS] after it ends (the recognizer's own stop sound comes a moment after stopListening). Never asks for any permission; a stream that needs one is skipped (core/EarconMute.kt).
+     */
+    private val earcons = EarconMute(AndroidStreams(appContext), PrefsMutedStreams(appContext), EARCON_STREAMS).also { runCatching { it.recover() } }
+    private val unmute = Runnable { runCatching { earcons.end() } }
+
+    /** Every state change goes through here: listening keeps the recognizer's sounds muted, anything else gives them back shortly after. */
+    private fun setState(s: State) {
+        _state.value = s
+        if (s is State.Listening || s is State.Starting) { handler.removeCallbacks(unmute); runCatching { earcons.begin() } }
+        else { handler.removeCallbacks(unmute); handler.postDelayed(unmute, UNMUTE_AFTER_MS) }
+    }
+
     override val isListening: Boolean get() = _state.value is State.Listening || _state.value is State.Starting
 
     /** The app's language (what the Create screen is in and what requests say), not the phone's: a Spanish app on an English phone dictates in Spanish. */
@@ -83,11 +98,11 @@ class DictationController(context: Context) : DictationEngine {
     /** [permission]: the microphone permission as the caller found it (Android has one runtime permission for dictation). */
     override fun start(currentText: String, permission: DictationPlan.Permission) {
         if (isListening) return
-        _state.value = State.Starting
+        setState(State.Starting)
         try {
             val available = try { SpeechRecognizer.isRecognitionAvailable(appContext) } catch (e: Throwable) { false }
             when (val plan = DictationPlan.decide(permission, permission, available, keyboardDictationEnabled())) {
-                is DictationPlan.Blocked -> { _state.value = State.Unavailable(plan.message); return }
+                is DictationPlan.Blocked -> { setState(State.Unavailable(plan.message)); return }
                 is DictationPlan.UseKeyboard -> { fallBackToKeyboard(plan.message); return }
                 DictationPlan.UseApp -> Unit
             }
@@ -137,14 +152,14 @@ class DictationController(context: Context) : DictationEngine {
         } else plan = plan.copy(pipe = false)
         policy.recognizerStarted(SystemClock.elapsedRealtime())
         try { r.startListening(intent) } finally { runCatching { pipe?.close() } }   // the recognizer has its own copy of the read end; ours is closed here (the capture owns the write end)
-        _state.value = State.Listening
+        setState(State.Listening)
     }
 
     override fun stop() {
         if (_state.value is State.Idle) return
         handler.removeCallbacks(restart)
         val r = recognizer
-        _state.value = State.Idle
+        setState(State.Idle)
         if (r == null) return
         try { r.stopListening() } catch (e: Throwable) { Log.w(TAG, "stopListening failed", e) }
         // the recognizer delivers its final result (which still lands in the field) and is then destroyed in the listener; make sure it does not linger if it never answers
@@ -154,7 +169,7 @@ class DictationController(context: Context) : DictationEngine {
 
     override fun clearHint() {
         val s = _state.value
-        if (s is State.Unavailable || s is State.KeyboardHint) _state.value = State.Idle
+        if (s is State.Unavailable || s is State.KeyboardHint) setState(State.Idle)
     }
 
     /** Ends everything (the screen is going away). */
@@ -162,6 +177,7 @@ class DictationController(context: Context) : DictationEngine {
         handler.removeCallbacksAndMessages(null)
         teardown()
         _state.value = State.Idle
+        runCatching { earcons.end() }   // the screen is going away: the sounds come back now, never later than this
     }
 
     private fun teardown() {
@@ -177,12 +193,12 @@ class DictationController(context: Context) : DictationEngine {
     }
 
     private fun fallBackToKeyboard(message: String) {
-        _state.value = State.KeyboardHint(message)
+        setState(State.KeyboardHint(message))
         onKeyboardFallback?.invoke()
     }
 
     private fun failOver(keyboardMessage: String, plainMessage: String) {
-        if (keyboardDictationEnabled()) fallBackToKeyboard(keyboardMessage) else _state.value = State.Unavailable(plainMessage)
+        if (keyboardDictationEnabled()) fallBackToKeyboard(keyboardMessage) else setState(State.Unavailable(plainMessage))
     }
 
     private val restart = Runnable {
@@ -190,7 +206,7 @@ class DictationController(context: Context) : DictationEngine {
         try { listen() } catch (e: Throwable) {
             Log.w(TAG, "dictation restart failed", e)
             teardown()
-            if (gotText) _state.value = State.Idle else failOver(Txt.s(R.string.dictation_start_failed_keyboard), Txt.s(R.string.dictation_start_failed))
+            if (gotText) setState(State.Idle) else failOver(Txt.s(R.string.dictation_start_failed_keyboard), Txt.s(R.string.dictation_start_failed))
         }
     }
 
@@ -260,9 +276,9 @@ class DictationController(context: Context) : DictationEngine {
         }
         when (policy.ended(hadText = segmentHadText, now = SystemClock.elapsedRealtime())) {
             DictationRestartPolicy.Action.Restart -> { handler.removeCallbacks(restart); handler.postDelayed(restart, DictationRestartPolicy.delayMillis(error)) }
-            DictationRestartPolicy.Action.StopTimeLimit, DictationRestartPolicy.Action.StopIdle -> _state.value = State.Idle
+            DictationRestartPolicy.Action.StopTimeLimit, DictationRestartPolicy.Action.StopIdle -> setState(State.Idle)
             DictationRestartPolicy.Action.StopFailing ->
-                if (gotText) _state.value = State.Idle else failOver(Txt.s(R.string.dictation_error_keyboard), Txt.s(R.string.dictation_error))
+                if (gotText) setState(State.Idle) else failOver(Txt.s(R.string.dictation_error_keyboard), Txt.s(R.string.dictation_error))
         }
     }
 
@@ -277,8 +293,27 @@ class DictationController(context: Context) : DictationEngine {
 
     companion object {
         private const val TAG = "Dictation"
+        /** The streams the recognizer's start / stop sound plays on (music on most phones; notification and system are skipped where they need special access). */
+        private val EARCON_STREAMS = listOf(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.STREAM_NOTIFICATION, android.media.AudioManager.STREAM_SYSTEM)
+        /** The stop sound plays a moment after stopListening: the streams are given back after this. */
+        private const val UNMUTE_AFTER_MS = 1_500L
         private const val COMPLETE_SILENCE_MS = 8_000L
         private const val POSSIBLY_COMPLETE_SILENCE_MS = 6_000L
         private const val MINIMUM_LENGTH_MS = 15_000L
     }
+}
+
+/** The phone's audio streams for [EarconMute]: ADJUST_MUTE / ADJUST_UNMUTE keep the volume the person set. */
+private class AndroidStreams(context: Context) : EarconMute.StreamControl {
+    private val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    override fun isMuted(stream: Int): Boolean = am.isStreamMute(stream)
+    override fun mute(stream: Int) = am.adjustStreamVolume(stream, android.media.AudioManager.ADJUST_MUTE, 0)
+    override fun unmute(stream: Int) = am.adjustStreamVolume(stream, android.media.AudioManager.ADJUST_UNMUTE, 0)
+}
+
+/** What [EarconMute] muted, kept in a preference until it is given back (a killed app gives it back at the next start). */
+private class PrefsMutedStreams(context: Context) : EarconMute.Store {
+    private val prefs = context.getSharedPreferences("dictation_earcons", Context.MODE_PRIVATE)
+    override fun read(): Set<Int> = runCatching { prefs.getStringSet("muted", emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet() }.getOrDefault(emptySet())
+    override fun write(streams: Set<Int>) { prefs.edit().putStringSet("muted", streams.map { it.toString() }.toSet()).commit() }
 }

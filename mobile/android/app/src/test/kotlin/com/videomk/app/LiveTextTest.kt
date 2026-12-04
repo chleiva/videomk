@@ -16,9 +16,10 @@ class LiveTextTest {
     @Test fun `the shared audio is piped only from Android 13 and only while the capture runs, and the on-device recognizer is preferred then`() {
         assertEquals(RecognizerAudio.Plan(pipe = true, onDevice = true), RecognizerAudio.plan(34, captureLive = true, onDeviceAvailable = true))
         assertEquals(RecognizerAudio.Plan(pipe = true, onDevice = false), RecognizerAudio.plan(33, captureLive = true, onDeviceAvailable = false))
-        assertEquals("below Android 13 the recognizer opens the microphone itself, as before", RecognizerAudio.Plan(pipe = false, onDevice = false), RecognizerAudio.plan(32, captureLive = true, onDeviceAvailable = true))
-        assertEquals("no capture, no pipe (the recorder could not start)", RecognizerAudio.Plan(pipe = false, onDevice = false), RecognizerAudio.plan(35, captureLive = false, onDeviceAvailable = true))
-        assertEquals("once the recognizer refused the pipe it is not offered again", RecognizerAudio.Plan(pipe = false, onDevice = false), RecognizerAudio.plan(35, captureLive = true, onDeviceAvailable = true, pipeRefused = true))
+        assertEquals("below Android 13 the recognizer opens the microphone itself; the on-device one is preferred (no restart sound)", RecognizerAudio.Plan(pipe = false, onDevice = true), RecognizerAudio.plan(32, captureLive = true, onDeviceAvailable = true))
+        assertEquals("Android 11 has no on-device recognizer", RecognizerAudio.Plan(pipe = false, onDevice = false), RecognizerAudio.plan(30, captureLive = true, onDeviceAvailable = true))
+        assertEquals("no capture, no pipe (the recorder could not start); still on-device", RecognizerAudio.Plan(pipe = false, onDevice = true), RecognizerAudio.plan(35, captureLive = false, onDeviceAvailable = true))
+        assertEquals("once the recognizer refused the pipe it is not offered again", RecognizerAudio.Plan(pipe = false, onDevice = true), RecognizerAudio.plan(35, captureLive = true, onDeviceAvailable = true, pipeRefused = true))
         assertEquals(33, RecognizerAudio.MIN_SDK); assertEquals(16_000, RecognizerAudio.SAMPLE_RATE); assertEquals(1, RecognizerAudio.CHANNELS)
     }
 

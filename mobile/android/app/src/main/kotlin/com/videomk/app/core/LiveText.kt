@@ -13,6 +13,8 @@ package com.videomk.app.core
 object RecognizerAudio {
     /** `EXTRA_AUDIO_SOURCE` exists from Android 13. */
     const val MIN_SDK = 33
+    /** createOnDeviceSpeechRecognizer exists from Android 12. */
+    const val ON_DEVICE_SDK = 31
     const val SAMPLE_RATE = 16_000
     const val CHANNELS = 1
 
@@ -25,7 +27,8 @@ object RecognizerAudio {
      */
     fun plan(sdk: Int, captureLive: Boolean, onDeviceAvailable: Boolean, pipeRefused: Boolean = false): Plan {
         val pipe = sdk >= MIN_SDK && captureLive && !pipeRefused
-        return Plan(pipe, onDevice = pipe && onDeviceAvailable)
+        // owner defect (build 484784): the phone's default recognizer plays a sound on every restart; the on-device one (Android 12+) usually does not, so it is preferred with or without the pipe
+        return Plan(pipe, onDevice = sdk >= ON_DEVICE_SDK && onDeviceAvailable)
     }
 
     /** What to do when a recognizer session ended with [error] (a `SpeechRecognizer.ERROR_*`, null for a normal end). */
