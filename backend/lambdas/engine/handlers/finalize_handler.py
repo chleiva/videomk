@@ -135,6 +135,28 @@ def _soften_row(video_id: str, tl: Dict[str, Any], segs: List[Dict[str, Any]]) -
         logging.exception("SOFTEN_ROW_FAILED video=%s", video_id)
 
 
+def matte_row(segs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """R515: the v2 matte's delivery record from the chunks rendered this run: {"cutout_matte": "v2", "cutout_safety_chunks": n, "cutout_safety": first reason} when any chunk fell back to v1's mask; {} when no
+    chunk used the v2 matte. Pure (tested)."""
+    used = [s for s in segs if isinstance(s, dict) and s.get("cutout_matte") in ("v2", "v1_safety")]
+    if not used:
+        return {}
+    bad = [s for s in used if s["cutout_matte"] == "v1_safety"]
+    return {"cutout_matte": "v2", "cutout_safety_chunks": len(bad), **({"cutout_safety": str(bad[0].get("cutout_safety") or "")[:40]} if bad else {})}
+
+
+def _matte_row(video_id: str, segs: List[Dict[str, Any]]) -> None:
+    """R515: writes matte_row on the video row. Never raises."""
+    try:
+        row = matte_row(segs)
+        if row:
+            set_attributes(video_id, row)
+            if row.get("cutout_safety_chunks"):
+                logging.warning("CUTOUT_SAFETY_ROW video=%s chunks=%s why=%s", video_id, row["cutout_safety_chunks"], row.get("cutout_safety"))
+    except Exception:   # noqa: BLE001
+        logging.exception("CUTOUT_MATTE_ROW_FAILED video=%s", video_id)
+
+
 def _billed(event: Dict[str, Any]) -> List[Any]:
     """[(what, gbs)] of the compute steps of this run that report their GB-seconds and are NOT render chunks (the chunks add their own, R199): (long watermarked videos) the probe, plan and mark steps."""
     out: List[Any] = []
@@ -186,6 +208,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         _dub_cost(video_id, event)
         _polish_row(video_id, event)
         _soften_row(video_id, tl, segs)
+        _matte_row(video_id, segs)
     if rev == 1 and mode != "preview":   # R199: the render chunks add their own compute to c_render as they finish (engine/costs, see render_chunk_handler); here the TOTAL cost is checked once more before the file is stitched and the console rows are refreshed
         costs.check_total(video_id, final=True)
         costs.add_render(video_id, sum(g for _, g in _billed(event)), token=costs.render_token(_billed(event)))   # the probe, plan and mark steps of a long watermarked video (the segments were added by their own chunks); once per result

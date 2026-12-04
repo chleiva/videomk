@@ -826,6 +826,8 @@ def matte_for(sv: Dict[str, Any], source: str, start: float, seconds: float, tmp
     except Exception as e:   # noqa: BLE001 - R374: ANY failure of the cut-out (MattingError or anything the model's runtime raised) keeps the plain rounded panel; the chunk is never lost to it
         log.warning("CUTOUT_UNAVAILABLE mode=%s reason=%s", mode, matting.reason_of(e))
         return None
+    if stats.get("matte") == "v1_safety":   # R515: the v2 matte looked wrong on this chunk (a region v1 does not keep, a pale block, an area jump): v1's mask was used; the chunk's info and the video row say so
+        log.warning("CUTOUT_SAFETY fallback=v1 start=%.2f why=%s suspect=%s", start, (stats.get("safety") or {}).get("why"), (stats.get("safety") or {}).get("suspect"))
     return {"path": path, "despill": matting.despill_chain(tuple(stats["color"])) if mode == "key" else "", "stats": stats}
 
 
@@ -1018,4 +1020,12 @@ def render_chunk(ct: Dict[str, Any], f0: int, f1: int, out_path: str, *, source:
                "-map", "[v]", "-an", "-sn", "-dn", "-frames:v", str(n),
                *media.segment_encoder_args(gop=fps * 2, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"], start_time=0.0), out_path]
         rr._run(cmd, layer_frames(ct, size, f0, f1, draft, stacked=True))
-    return {"frames": n, "split": True, **({"cutout": matte["stats"]["mode"]} if matte else {}), **((sof or {}).get("info") or {})}
+    return {"frames": n, "split": True, **({"cutout": matte["stats"]["mode"]} if matte else {}), **matte_trace(matte), **((sof or {}).get("info") or {})}
+
+
+def matte_trace(matte: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """R515: the chunk's render info about the v2 matte: {"cutout_matte": "v2" | "v1_safety", "cutout_safety": why} (nothing for v1 or no cut-out); finalize writes it on the video row."""
+    st = (matte or {}).get("stats") or {}
+    if st.get("matte") not in ("v2", "v1_safety"):
+        return {}
+    return {"cutout_matte": st["matte"], **({"cutout_safety": str((st.get("safety") or {}).get("why") or "")[:40]} if st["matte"] == "v1_safety" else {})}

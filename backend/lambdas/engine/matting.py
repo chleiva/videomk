@@ -51,22 +51,32 @@ def working_size(w: int, h: int, max_side: int = MAX_SIDE) -> Tuple[int, int]:
     return max(2, int(round(w * k / 2.0)) * 2), max(2, int(round(h * k / 2.0)) * 2)
 
 
-def probe(path: str) -> Dict[str, Any]:
-    """{w, h, fps, duration} of the first video stream (ffmpeg's own banner: no ffprobe on the Lambda layer)."""
+def probe(path: str, display_matrix: bool = False) -> Dict[str, Any]:
+    """{w, h, fps, duration, rotation} of the first video stream (ffmpeg's own banner: no ffprobe on the Lambda layer). w, h are the size AFTER ffmpeg's autorotation (what `decode` yields).
+    R515: ffmpeg 7 prints a phone's rotation as "displaymatrix: rotation of 90.00 degrees", not as the old "rotate : 90" tag. With `display_matrix` (the v2 matte) both forms are read; without it only the old
+    tag is (the mask of before, byte for byte: a rotated phone clip is then decoded upright but SQUEEZED into the landscape working size, docs/CUTOUT_REGRESSION_R515.md)."""
+    r = subprocess.run([media.ffmpeg_bin(), "-hide_banner", "-i", path], capture_output=True, text=True)
+    return probe_text(r.stderr, display_matrix)
+
+
+def probe_text(txt: str, display_matrix: bool = False) -> Dict[str, Any]:
+    """`probe` on ffmpeg's banner text (tested without ffmpeg)."""
     import re
 
-    r = subprocess.run([media.ffmpeg_bin(), "-hide_banner", "-i", path], capture_output=True, text=True)
-    txt = r.stderr
     m = re.search(r"Video:.*?,\s(\d{2,5})x(\d{2,5})", txt)
     f = re.search(r"(\d+(?:\.\d+)?)\s*fps", txt)
     d = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", txt)
     if not m:
         raise MattingError("no video stream")
     rot = re.search(r"rotate\s*:\s*(-?\d+)", txt)
+    deg = int(rot.group(1)) if rot else 0
+    if display_matrix and not rot:
+        dm = re.search(r"rotation of (-?\d+(?:\.\d+)?) degrees", txt)
+        deg = int(round(float(dm.group(1)))) if dm else 0
     w, h = int(m.group(1)), int(m.group(2))
-    if rot and abs(int(rot.group(1))) % 180 == 90:
+    if abs(deg) % 180 == 90:
         w, h = h, w   # ffmpeg autorotates on decode
-    return {"w": w, "h": h, "fps": float(f.group(1)) if f else 30.0, "duration": (int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3))) if d else 0.0}
+    return {"w": w, "h": h, "fps": float(f.group(1)) if f else 30.0, "duration": (int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3))) if d else 0.0, "rotation": deg % 360}
 
 
 # ----------------------------------------------------------------------------------------------- the model (person)
@@ -397,6 +407,7 @@ RESCUE_MIN_AREA = 0.01    # R491: the small model must see a person at all (shar
 RESCUE_HOLD = 0.8         # R491: weight of the previous frame's trust (the switch between the two models takes about 10 frames, never one)
 V2_THREADS = 4           # R491: the multiclass model is about 100 ms a frame on 2 threads; the render function has 6 vCPU
 V2_FEATHER = 0.8         # R491: px; the guided edge is already on the outline, a wide feather would only bring the wall back
+V2_TSMOOTH = 0.85        # R515: the most weight the previous frame's FINAL v2 alpha keeps where the picture holds still (0 = off, the R491 edge)
 
 
 def to_alpha_v2(conf: np.ndarray, rgb: np.ndarray, feather: float = V2_FEATHER) -> np.ndarray:
@@ -408,6 +419,56 @@ def to_alpha_v2(conf: np.ndarray, rgb: np.ndarray, feather: float = V2_FEATHER) 
     if feather > 0:
         im = im.filter(ImageFilter.GaussianBlur(feather))
     return np.asarray(im, dtype=np.uint8)
+
+
+# ----------------------------------------------------------------------------------------------- R515: the per-chunk safety net of the v2 matte (docs/CUTOUT_REGRESSION_R515.md)
+SAFE_EXTRA = 0.04          # R515: a connected region v2 keeps and v1 drops, larger than this share of the frame, is suspect whatever it looks like
+SAFE_BRIGHT_EXTRA = 0.008  # R515: ... and one larger than this share is suspect when it is a pale flat block (a wall, a door, a lamp shade): ...
+SAFE_BRIGHT_LUMA = 165.0   # ... at least half its pixels this bright (grey levels) ...
+SAFE_BRIGHT_SHARE = 0.5
+SAFE_AREA_RATIO = 1.35     # R515: v2's person area more than this times v1's (plus 1 % of the frame) is suspect
+SAFE_FRAMES = 0.08         # R515: the share of a chunk's frames that must be suspect before the whole chunk takes v1's mask (one odd frame does not switch; a whole chunk switches, never a frame, so nothing jumps)
+SAFE_MIN_FRAMES = 3
+
+
+def safety_frame(a2: np.ndarray, a1: np.ndarray, rgb: np.ndarray) -> Dict[str, Any]:
+    """R515: one frame of the v2 matte against v1's (the small model's mask of the SAME frame, smoothed the same way, both uint8 at the working size, after the padding guard) -> {"bad": bool, "why": str,
+    "extra": share of the frame of the largest region v2 keeps and v1 drops, "bright": share of that region that is pale, "ratio": v2 area / v1 area}. Cheap: at a quarter of the size, numpy only.
+    Nothing here finds a face or a head: it compares two masks and the brightness of what one adds."""
+    k = 4
+    h, w = a2.shape
+    hh, ww = h // k * k, w // k * k
+    def q(x: np.ndarray) -> np.ndarray:
+        return x[:hh, :ww].reshape(hh // k, k, ww // k, k).mean(axis=(1, 3))
+    m2, m1 = q(a2.astype(np.float32)), q(a1.astype(np.float32))
+    p2, p1 = float((m2 > 128).mean()), float((m1 > 128).mean())
+    extra = (m2 > 128) & (m1 < 64)
+    out: Dict[str, Any] = {"bad": False, "why": "", "extra": 0.0, "bright": 0.0, "ratio": round(p2 / max(p1, 1e-3), 3)}
+    if extra.any():
+        lab = _labels(extra)
+        ids, cnt = np.unique(lab[lab > 0], return_counts=True)
+        big = int(ids[int(np.argmax(cnt))])
+        reg = lab == big
+        luma = q(rgb[..., 0].astype(np.float32) * 0.299 + rgb[..., 1].astype(np.float32) * 0.587 + rgb[..., 2].astype(np.float32) * 0.114)
+        out["extra"] = round(float(reg.mean()), 4)
+        out["bright"] = round(float((luma[reg] >= SAFE_BRIGHT_LUMA).mean()), 3)
+    if out["extra"] >= SAFE_EXTRA:
+        out.update(bad=True, why="extra_region")
+    elif out["extra"] >= SAFE_BRIGHT_EXTRA and out["bright"] >= SAFE_BRIGHT_SHARE:
+        out.update(bad=True, why="bright_block")
+    elif p2 > SAFE_AREA_RATIO * p1 + 0.01:
+        out.update(bad=True, why="area_jump")
+    return out
+
+
+def safety_verdict(flags: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """R515: the chunk's frames -> {"fallback": bool, "frames": n, "suspect": share, "why": the commonest reason, "extra_max", "bright_max"}: v1's mask for the WHOLE chunk when enough frames are suspect."""
+    n = len(flags)
+    bad = [f for f in flags if f["bad"]]
+    share = len(bad) / float(max(n, 1))
+    whys = [f["why"] for f in bad]
+    return {"fallback": bool(n and len(bad) >= SAFE_MIN_FRAMES and share >= SAFE_FRAMES), "frames": n, "suspect": round(share, 3), "why": max(set(whys), key=whys.count) if whys else "",
+            "extra_max": max((f["extra"] for f in flags), default=0.0), "ratio_max": max((f["ratio"] for f in flags), default=0.0)}
 
 
 # ----------------------------------------------------------------------------------------------- decode / encode
@@ -441,7 +502,8 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
                 crop: Optional[Dict[str, Any]] = None, padding_guard: bool = True, v2: Optional[bool] = None) -> Dict[str, Any]:
     """The person's alpha for the span [start, start + duration) of `src_path` -> `out_path` (a grey H.264 video, one frame per source frame of the span, the working size). -> stats {frames, fps, size, model, model_ms,
     total_s}. `warmup` frames before `start` are decoded, run through the smoother and dropped, so a chunk that starts mid-video joins its neighbour. Raises MattingError (no runtime, no video)."""
-    info = probe(src_path)
+    v2 = v2_on(v2)   # R491: the better model, the region clean-up and the picture-guided edge; off = exactly the mask of before
+    info = probe(src_path, display_matrix=v2)   # R515: v2 reads ffmpeg 7's "rotation of 90 degrees": a phone's portrait clip is masked upright at its own shape, not squeezed into a landscape frame
     fps = float(fps or info["fps"] or 30.0)
     cw, ch = info["w"], info["h"]
     crop_vf = padding.crop_filter(cw, ch, crop)   # R383: the panel shows only the content rectangle of a clip with flat padding: the mask has that shape
@@ -449,7 +511,6 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
         cw, ch = padding.crop_box(cw, ch, crop)[2:]
     size = working_size(cw, ch, max_side)
     kind = model_kind(cw, ch)
-    v2 = v2_on(v2)   # R491: the better model, the region clean-up and the picture-guided edge; off = exactly the mask of before
     seg = None
     if v2:
         try:
@@ -469,10 +530,15 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
     want = int(round(duration * fps)) if duration is not None else None
     dec = decode(src_path, start - pre, None if duration is None else duration + pre, size, fps, crop_vf)
     enc = encoder(out_path, size, fps)
+    ref_path = out_path + ".v1.mp4"
+    ref_enc = encoder(ref_path, size, fps) if aid is not None else None   # R515: v1's mask of the same span, beside v2's; the chunk takes it when v2 looks wrong (safety_verdict)
+    ref_sm = Smoother(smooth) if aid is not None else None
+    flags: List[Dict[str, Any]] = []
     sm = Smoother(smooth)
+    v2_sm = Smoother(V2_TSMOOTH)
     choke, decontam = edge_params(edge_choke_px, edge_decontam)   # R377
     t0, t_model, kept, i = time.perf_counter(), 0.0, 0, 0
-    zone, zone_n, zone_cut, area_sum = None, 0, 0.0, 0.0
+    zone, zone_n, zone_cut, area_sum, ref_area_sum = None, 0, 0.0, 0.0, 0.0
     try:
         for rgb in _read(dec, size):
             if want is not None and kept >= want:
@@ -480,8 +546,11 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
             small = seg.small(rgb)
             t1 = time.perf_counter()
             conf = seg.confidence(small)
+            ref = None
             if aid is not None:   # R491 rescue: where the big model finds (almost) no person and the small one does, the small one's answer is used, blended over time so the mask never jumps
-                c1 = aid.confidence(aid.small(rgb))
+                small1 = aid.small(rgb)
+                c1 = c1_own = aid.confidence(small1)
+                ref = ref_sm(c1_own, small1)   # R515: exactly v1's smoothing of the small model, for the safety net
                 if c1.shape != conf.shape:
                     c1 = np.asarray(Image.fromarray(c1, mode="F").resize((conf.shape[1], conf.shape[0]), Image.BILINEAR), dtype=np.float32)
                 a_big, a_small = float((conf > 0.5).mean()), float((c1 > 0.5).mean())
@@ -493,13 +562,20 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
                     resc_sum += 1.0 - trust
             t_model += time.perf_counter() - t1
             conf = sm(conf, small)
+            al_v2 = None
+            if v2 and V2_TSMOOTH > 0 and i >= n_warm - 2:   # R515: the guided edge reads every frame's own sensor noise: the same motion-adaptive average over time as the model's answer, now on the final edge
+                conf2, inf = clean_regions(conf)                     # (still picture = still edge); started 2 warm-up frames early so two chunks agree at their join
+                al_v2 = (v2_sm(to_alpha_v2(conf2, rgb).astype(np.float32), rgb) + 0.5).astype(np.uint8)
             if i >= n_warm:
                 if v2:
-                    conf2, inf = clean_regions(conf)
+                    if al_v2 is None:
+                        conf2, inf = clean_regions(conf)
+                        al_v2 = to_alpha_v2(conf2, rgb)
                     isl_sum, hole_sum = isl_sum + inf["island"], hole_sum + inf["hole"]
-                    al = to_alpha_v2(conf2, rgb)
+                    al = al_v2
                 else:
                     al = to_alpha(conf, size, feather)
+                al1 = to_alpha(ref, size, feather) if ref is not None else None   # R515: v1's mask of this frame (the small model at the right orientation)
                 if padding_guard:   # R383: flat uniform-colour padding (a saturated band, a letterbox) is never the person, whatever the model says
                     if zone is None or i % ZONE_EVERY == 0:
                         zone = padding.padding_zone(rgb)
@@ -507,10 +583,19 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
                         zone_cut += float(((al > 12) & zone).mean())
                         zone_n += 1
                         al = np.where(zone, 0, al).astype(np.uint8)
+                        if al1 is not None:
+                            al1 = np.where(zone, 0, al1).astype(np.uint8)
+                if al1 is not None:
+                    flags.append(safety_frame(al, al1, rgb))
                 if choke > 0 or decontam > 0:
                     al = refine_edge(al, rgb, choke, decontam)   # R377: no pale fringe of the old wall
+                    if al1 is not None:
+                        al1 = refine_edge(al1, rgb, choke, decontam)
                 area_sum += float((al > 128).mean())
                 enc.stdin.write(al.tobytes())
+                if al1 is not None:
+                    ref_area_sum += float((al1 > 128).mean())
+                    ref_enc.stdin.write(al1.tobytes())
                 kept += 1
             i += 1
     finally:
@@ -519,13 +604,27 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
         except Exception:   # noqa: BLE001
             pass
         dec.wait()
-        enc.stdin.close()
-        enc.wait()
+        for e in (enc, ref_enc):
+            if e is not None:
+                e.stdin.close()
+                e.wait()
+    safety = safety_verdict(flags) if ref_enc is not None else None
+    if safety is not None:
+        if safety["fallback"]:   # R515: v2 kept something v1 did not, on enough frames: this chunk is v1's mask (the trace goes to the chunk's render info and the video row)
+            os.replace(ref_path, out_path)
+            area_sum = ref_area_sum
+        else:
+            try:
+                os.remove(ref_path)
+            except OSError:
+                pass
     if kept == 0:
         raise MattingError("no frames")
     if zone_n and area_sum / kept < MIN_PERSON_AREA:   # R383 gate: the model's answer was (almost) only flat padding: no person is left once it is dropped: the plain panel, typed reason in CUTOUT_UNAVAILABLE
         raise MattingError(f"CUTOUT_MASK_PADDING_ONLY person area {area_sum / kept:.3f} after dropping flat padding")
-    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "padding_cut": round(zone_cut / max(kept, 1), 4), "cropped": bool(crop_vf), **({"matte": "v2", "island": round(isl_sum / max(kept, 1), 5), "hole": round(hole_sum / max(kept, 1), 5), "rescue": round(resc_sum / max(kept, 1), 4)} if v2 else {}), "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
+    v2_info = {"matte": "v1_safety" if safety and safety["fallback"] else "v2", "island": round(isl_sum / max(kept, 1), 5), "hole": round(hole_sum / max(kept, 1), 5), "rescue": round(resc_sum / max(kept, 1), 4),
+               "rotation": info.get("rotation", 0), **({"safety": safety} if safety is not None else {})} if v2 else {}
+    return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "padding_cut": round(zone_cut / max(kept, 1), 4), "cropped": bool(crop_vf), **v2_info, "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
             "total_ms_per_frame": round((time.perf_counter() - t0) / max(i, 1) * 1000.0, 2), "total_s": round(time.perf_counter() - t0, 3)}
 
 
