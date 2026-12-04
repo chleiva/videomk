@@ -38,9 +38,9 @@ WORDS: Dict[str, Dict[str, str]] = {
     "slide_unavailable": {"en": "Slide unavailable", "es": "Diapositiva no disponible", "fr": "Diapositive indisponible", "de": "Folie nicht verfügbar", "pt": "Slide indisponível", "it": "Diapositiva non disponibile",
                           "nl": "Dia niet beschikbaar", "pl": "Slajd niedostępny", "fi": "Dia ei saatavilla", "ko": "슬라이드를 표시할 수 없음", "ja": "スライドを表示できません"},
     # R521 (common/pictures_choice.py): a generated picture of our catalog, and generic footage in a web-researched video
-    "illustration": {"en": "Illustration", "es": "Ilustración", "fr": "Illustration", "de": "Illustration", "pt": "Ilustração", "it": "Illustrazione", "nl": "Illustratie", "pl": "Ilustracja", "fi": "Kuvitus"},
+    "illustration": {"en": "Illustration", "es": "Ilustración", "fr": "Illustration", "de": "Illustration", "pt": "Ilustração", "it": "Illustrazione", "nl": "Illustratie", "pl": "Ilustracja", "fi": "Kuvitus", "ko": "일러스트", "ja": "イラスト"},
     "illustrative_footage": {"en": "Illustrative footage", "es": "Imágenes ilustrativas", "fr": "Images d'illustration", "de": "Symbolbilder", "pt": "Imagens ilustrativas", "it": "Immagini illustrative",
-                             "nl": "Illustratieve beelden", "pl": "Materiał poglądowy", "fi": "Kuvituskuvaa"},
+                             "nl": "Illustratieve beelden", "pl": "Materiał poglądowy", "fi": "Kuvituskuvaa", "ko": "참고 영상", "ja": "イメージ映像"},
 }
 # the R426 overlay kickers and the chapter word (en and es are the words style_plan always had)
 KICKERS: Dict[str, Dict[str, str]] = {
