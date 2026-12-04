@@ -15,8 +15,7 @@ final class VideoMKR511CaptureUITests: XCTestCase {
         guard let path = env["VMK_TOKENS_FILE"], let data = FileManager.default.contents(atPath: path),
               let t = try JSONSerialization.jsonObject(with: data) as? [String: String], let id = t["id"] else { throw XCTSkip("no QA tokens file") }
         let app = lang == "es" ? XCUIApplication.spanish() : XCUIApplication.english()
-        if mode.hasPrefix("dark") { app.launchArguments += ["-AppleInterfaceStyle", "Dark"] }
-        if mode.hasSuffix("large") { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+        // appearance and text size: set on the simulator by the caller (`xcrun simctl ui <device> appearance|content_size`)
         app.launchEnvironment["VMK_DEBUG_RESET"] = "1"
         app.launchEnvironment["VMK_DEBUG_ID_TOKEN"] = id
         app.launchEnvironment["VMK_DEBUG_REFRESH_TOKEN"] = t["refresh"] ?? ""
@@ -42,10 +41,12 @@ final class VideoMKR511CaptureUITests: XCTestCase {
     func testCaptures() throws {
         // Create and its attach menu (Photos and videos, Documents with its kinds, My VideoMK media)
         var app = try launch()
-        XCTAssertTrue(el(app, "photoButton").waitForExistence(timeout: 40), "Create is shown")
+        if el(app, "newVideo").waitForExistence(timeout: 30), !el(app, "photoButton").exists { el(app, "newVideo").tap() }
+        guard el(app, "photoButton").waitForExistence(timeout: 20) else { shot(app, "00_no_create"); return XCTFail("Create is shown") }
         sleep(4)      // capabilities: the Documents row needs them
         el(app, "photoButton").tap()
-        if el(app, "photosMenuItem").waitForExistence(timeout: 8) { shot(app, "01_attach_menu") }
+        if !el(app, "photosMenuItem").waitForExistence(timeout: 8) { el(app, "photoButton").tap(); _ = el(app, "photosMenuItem").waitForExistence(timeout: 8) }
+        shot(app, "01_attach_menu")
         app.terminate()
 
         // Video settings at the Look section, Cartoon chosen by a tap: tiles, Characters row, Background picture, Moving background
@@ -56,30 +57,35 @@ final class VideoMKR511CaptureUITests: XCTestCase {
             el(app, "v2Tile-cartoon").tap()
             sleep(2)
             shot(app, "03_look_cartoon")
-            scrollTo(app, "v2Characters")
-            shot(app, "04_characters_row")
-            scrollTo(app, "backdropLine")
-            shot(app, "05_background_picture")
-            if el(app, "backdrop-office_bright").exists { el(app, "backdrop-office_bright").tap(); sleep(1); shot(app, "06_background_chosen") }
-            if el(app, "v2Characters").exists && el(app, "v2Characters").isHittable {
+            // step through the sheet in small drags: tiles, Characters, Background picture, Moving background
+            for i in 1...5 {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+                shot(app, "04_step\(i)")
+                if i == 2, el(app, "backdrop-office_bright").isHittable { el(app, "backdrop-office_bright").tap(); shot(app, "05_background_chosen") }
+            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+            for _ in 0..<6 where !el(app, "v2Characters").isHittable { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))) }
+            if el(app, "v2Characters").isHittable {
                 el(app, "v2Characters").tap()
                 if el(app, "castDone").waitForExistence(timeout: 8) {
                     shot(app, "07_characters_sheet")
-                    scrollTo(app, "backdropLine")
-                    shot(app, "08_characters_sheet_background")
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+                    shot(app, "08_characters_sheet_lower")
                 }
-            }
-        } else { XCTFail("the Look tiles did not appear") }
+            } else { shot(app, "07_no_characters_row") }
+        } else { shot(app, "00_no_look"); XCTFail("the Look tiles did not appear") }
         app.terminate()
 
         // The classic Create (the version row's switch, `vmk.create_settings_v2` NO): the Look sheet and the Characters sheet from the pills
         app = try launch(["VMK_DEBUG_FORGET_CREATE": "1"], arguments: ["-vmk.create_settings_v2", "NO"])
-        if el(app, "lookPill").waitForExistence(timeout: 40) {
+        if el(app, "newVideo").waitForExistence(timeout: 30), !el(app, "lookPill").exists { el(app, "newVideo").tap() }
+        if el(app, "lookPill").waitForExistence(timeout: 20) {
             sleep(3)
             el(app, "lookPill").tap()
+            _ = el(app, "lookDone").waitForExistence(timeout: 5)
             sleep(2)
             shot(app, "09_look_sheet")
-        }
+        } else { shot(app, "09_no_look_pill") }
         app.terminate()
     }
 }

@@ -353,11 +353,21 @@ struct VideoSettingsSheet: View {
         let value = faces.isEmpty ? tr("look.auto") : Localization.shared.list(faces.map(\.name))
         return Button { showCast = true; Haptics.play(.selection) } label: {
             HStack(spacing: Theme.Space.m) {
-                Image(systemName: "person.2").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true)
-                // R511: the label keeps its one line (Android showed "Char / acter / s" while the names took the width); the names get what is left, truncated
-                Text(tr("looks.cast")).font(.role(.body)).foregroundStyle(Theme.text).lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-                Spacer(minLength: Theme.Space.s)
-                Text(value).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.tail)
+                // build 67: the decorative icon is left out at the largest sizes (it overlapped the title and pushed it to "Charac-ters")
+                if !typeSize.isAccessibilitySize { Image(systemName: "person.2").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true) }
+                if typeSize.isAccessibilitySize {
+                    // build 67: at the largest sizes the chosen names go under the title (beside it they were pushed out)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr("looks.cast")).font(.role(.body)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        Text(value).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: Theme.Space.s)
+                } else {
+                    // R511: the label keeps its one line (Android showed "Char / acter / s" while the names took the width); the names get what is left, truncated
+                    Text(tr("looks.cast")).font(.role(.body)).foregroundStyle(Theme.text).lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                    Spacer(minLength: Theme.Space.s)
+                    Text(value).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.tail)
+                }
                 Image(systemName: "chevron.right").font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.textSecondary).flipsForRightToLeftLayoutDirection(true).accessibilityHidden(true)
             }
             .frame(minHeight: 52).contentShape(Rectangle())

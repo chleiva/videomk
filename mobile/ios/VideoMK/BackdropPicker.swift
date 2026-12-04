@@ -12,16 +12,28 @@ struct BackdropTiles: View {
     private var choice: BackdropChoice { BackdropRules.normalized(create.form.backdrop, caps: caps) }
     private var aspect: String { create.form.aspect }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         if let caps, !caps.options.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionLabel(tr("backdrop.title"))
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: Theme.Space.m) {
-                        tile(id: BackdropChoice.auto, name: caps.autoLabel ?? tr("look.auto"), picture: nil)
-                        ForEach(caps.options) { o in tile(id: o.id, name: o.label, picture: BackdropRules.thumbnail(o, aspect: aspect)) }
+                if typeSize.isAccessibilitySize {
+                    // build 67: at the largest text sizes the names would collide in a strip; rows (the picture, the name beside it), like the look tiles
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        tile(id: BackdropChoice.auto, name: caps.autoLabel ?? tr("look.auto"), picture: nil, row: true)
+                        ForEach(caps.options) { o in tile(id: o.id, name: o.label, picture: BackdropRules.thumbnail(o, aspect: aspect), row: true) }
                     }
                     .padding(.vertical, 4).padding(.horizontal, 2)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: Theme.Space.m) {
+                            tile(id: BackdropChoice.auto, name: caps.autoLabel ?? tr("look.auto"), picture: nil)
+                            ForEach(caps.options) { o in tile(id: o.id, name: o.label, picture: BackdropRules.thumbnail(o, aspect: aspect)) }
+                        }
+                        .padding(.vertical, 4).padding(.horizontal, 2)
+                    }
+                    .scrollClipDisabled()      // build 67: the strip runs to the sheet's edge (a tile is never cut flat at the text inset)
                 }
                 Text(line).font(.role(.caption, weight: .regular)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("backdropLine")
@@ -40,24 +52,34 @@ struct BackdropTiles: View {
         }
     }
 
-    private func tile(id: String, name: String, picture: String?) -> some View {
+    private func tile(id: String, name: String, picture: String?, row: Bool = false) -> some View {
         let selected = choice.id == id
         let shape = RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous)
+        let thumb = ZStack {
+            Theme.surfaceRaised
+            if let image = InlineImage.image(picture) { Image(uiImage: image).resizable().scaledToFill() }
+            else { Image(systemName: "sparkles").font(.role(.headline)).foregroundStyle(Theme.primary) }
+        }
+        .aspectRatio(BackdropRules.ratio(aspect), contentMode: .fit).frame(height: row ? 48 : 72).clipShape(shape)      // a row keeps a smaller picture so the name has the width ("Automático" whole)
+        .overlay { if selected { ZStack { shape.strokeBorder(Theme.surface, lineWidth: 4.5); shape.strokeBorder(Theme.primary, lineWidth: 2.5) } } }
         return Button {
             create.form.backdrop = BackdropChoice(id: id)
             Haptics.play(.selection)
         } label: {
-            VStack(spacing: 6) {
-                ZStack {
-                    Theme.surfaceRaised
-                    if let image = InlineImage.image(picture) { Image(uiImage: image).resizable().scaledToFill() }
-                    else { Image(systemName: "sparkles").font(.role(.headline)).foregroundStyle(Theme.primary) }
+            if row {
+                HStack(spacing: Theme.Space.m) {
+                    thumb
+                    Text(name).font(.role(.caption, weight: .regular)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
-                .aspectRatio(BackdropRules.ratio(aspect), contentMode: .fit).frame(height: 72).clipShape(shape)
-                .overlay { if selected { ZStack { shape.strokeBorder(Theme.surface, lineWidth: 4.5); shape.strokeBorder(Theme.primary, lineWidth: 2.5) } } }
-                Text(name).font(.role(.caption, weight: .regular)).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: Theme.minTouch, alignment: .leading).contentShape(Rectangle())
+            } else {
+                VStack(spacing: 6) {
+                    thumb
+                    Text(name).font(.role(.caption, weight: .regular)).foregroundStyle(Theme.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(minWidth: 72, minHeight: Theme.minTouch, alignment: .top).contentShape(Rectangle())
             }
-            .frame(minWidth: 72, minHeight: Theme.minTouch, alignment: .top).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
