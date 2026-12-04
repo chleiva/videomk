@@ -281,8 +281,10 @@ textarea.field { resize: vertical; line-height: var(--lh-body); }
 :root:lang(ko) { --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "맑은 고딕", ui-sans-serif, system-ui, sans-serif; }
 :root:lang(ja) { --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Yu Gothic", Meiryo, ui-sans-serif, system-ui, sans-serif; }
 :root:lang(ko) body, :root:lang(ja) body { line-height: max(var(--lh-body), 1.6); }
-:root:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
-:root:lang(ja) { line-break: strict; word-break: normal; overflow-wrap: anywhere; }
+:root:lang(ko) { word-break: keep-all; }
+:root:lang(ja) { line-break: strict; word-break: normal; }
+/* a long URL or address in running text may break anywhere; labels keep their own truncation (an email in a row stays one line with an ellipsis) */
+:root:lang(ko) :is(p, li, dd, td), :root:lang(ja) :is(p, li, dd, td) { overflow-wrap: anywhere; }
 :root:lang(ko) :is(h1, h2, h3, .h1, .h2, p, li), :root:lang(ja) :is(h1, h2, h3, .h1, .h2, p, li) { line-height: max(1.4, var(--lh-tight, 1.2)); }
 :root:lang(ko) :is(p, li, .caption, .srow-note), :root:lang(ja) :is(p, li, .caption, .srow-note) { line-height: 1.6; }
 :root:lang(ko) *, :root:lang(ja) * { letter-spacing: normal !important; }

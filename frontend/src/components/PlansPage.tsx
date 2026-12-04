@@ -11,6 +11,7 @@ import { useLocale } from "../lib/useLocale";
 import { BADGE_FILES, liveStores } from "../lib/stores";
 import type { LiveStore } from "../lib/stores";
 import { siteUrl } from "../lib/links";
+import { withUnit } from "../lib/i18n";
 import type { Locale } from "../lib/i18n";
 import GetTheApp from "./app/GetTheApp";
 import { Skeleton } from "./ui/Skeleton";
@@ -124,7 +125,7 @@ export function PlansView(p: ViewProps) {
 export interface FreeLine { n: number; cadence: "week" | "day" }
 export const freeLine = (walletFree: number | null | undefined, f = PLAN_FACTS): FreeLine => ({ n: walletFree && walletFree > 0 ? walletFree : f.free.recurring_credits, cadence: f.free.cadence === "daily" ? "day" : "week" });
 
-const seconds = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.round((s / 60) * 10) / 10} min`);
+const seconds = (s: number) => (s < 60 ? withUnit(Math.round(s), "s") : withUnit(Math.round((s / 60) * 10) / 10, "min"));
 
 /** Where a paid plan can be bought today, as the server says: the web, the apps, or nowhere yet. */
 export function buyState(view: PlanView): "web" | "app" | "soon" { return view.webOn ? "web" : view.channels.apple || view.channels.google ? "app" : "soon"; }

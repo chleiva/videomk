@@ -4,7 +4,7 @@ import { getAuthorizationHeader, refreshAuthorizationNow } from "./auth";
 import { readCapsCache, requestCaps, saveCapsCache } from "./capsLoad";
 import type { KV } from "./capsLoad";
 import { apiGateway } from "./config";
-import { currentLocaleHeaders, getLocale } from "./i18n";
+import { currentLocaleHeaders, getLocale, withUnit } from "./i18n";
 import { AUTO, colorsApply, lookRequest, normalizeChoice, parseExperimental, parseLooks } from "./looks";
 import { parseBackdrop } from "./backdrop";
 import { parseSoundCaps } from "./soundPicker";
@@ -206,9 +206,9 @@ export function fourKAdvice(f: Form, c: Capabilities): string | null {
   return r && r.credits_multiplier > 1 && p && p.supports_4k === false && p.note_4k ? p.note_4k : null;
 }
 
-/** "15 s", "45 s", "1 min", "2 min": same abbreviations in English and Spanish (docs/I18N.md rule 7). */
+/** "15 s", "45 s", "1 min", "2 min": same abbreviations in English and Spanish (docs/I18N.md rule 7); 45초 / 45秒 in Korean and Japanese. */
 export function lengthLabel(minutes: number): string {
-  return minutes < 1 ? `${Math.round(minutes * 60)} s` : `${Number.isInteger(minutes) ? minutes : Math.round(minutes * 10) / 10} min`;
+  return minutes < 1 ? withUnit(Math.round(minutes * 60), "s") : withUnit(Number.isInteger(minutes) ? minutes : Math.round(minutes * 10) / 10, "min");
 }
 
 /** A soft limit of the platform ("TikTok videos can be longer"): true when the chosen length is above it. */

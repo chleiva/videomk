@@ -1,6 +1,7 @@
 // R283 Auto length on the web (docs/AUTO_LENGTH_2026-11-30.md): the length choice "Auto" next to the presets. The server picks the number (the quote answers `auto`); the page only decides
 // whether to offer it, whether it is the choice now, and what it says. Pure, tested in autoLength.test.ts.
 import type { Capabilities } from "./create";
+import { getLocale, withUnit } from "./i18n";
 import type { AutoQuote, Quote } from "./quote";
 
 /** Offered only where the server says so (`lengths.auto`, the knob `auto_length_on`) AND the quote exists (Auto has no number without it). An older server has no field: hidden. */
@@ -29,6 +30,8 @@ export function autoPill(on: boolean, quote: Quote | null): { key: "create.lengt
 /** A length as Auto names it: "45 s", "2 min", and "2:15 min" between whole minutes (the server's steps are 5 s and 15 s, so one decimal would be wrong: 2.25 is not 2.3). */
 export function autoLengthLabel(minutes: number): string {
   const s = Math.round(minutes * 60);
-  if (s < 60) return `${s} s`;
-  return s % 60 === 0 ? `${s / 60} min` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`;
+  if (s < 60) return withUnit(s, "s");
+  const loc = getLocale();
+  if (s % 60 !== 0 && (loc === "ko" || loc === "ja")) return withUnit(Math.floor(s / 60), "min", loc) + (loc === "ko" ? " " : "") + withUnit(s % 60, "s", loc);   // 2분 15초 / 2分15秒
+  return s % 60 === 0 ? withUnit(s / 60, "min") : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min`;
 }

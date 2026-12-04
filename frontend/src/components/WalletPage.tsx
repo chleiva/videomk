@@ -8,9 +8,10 @@ import { fetchCapabilities } from "../lib/create";
 import { PIcon } from "./PlayerIcons";
 import { Skeleton } from "./ui/Skeleton";
 import { useLocale } from "../lib/useLocale";
+import { withUnit } from "../lib/i18n";
 
 const KINDS = ["daily", "signup", "paid", "refund", "plan"];
-const seconds = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.round((s / 60) * 10) / 10} min`);
+const seconds = (s: number) => (s < 60 ? withUnit(Math.round(s), "s") : withUnit(Math.round((s / 60) * 10) / 10, "min"));
 
 export default function WalletPage() {
   const { t, locale } = useLocale();

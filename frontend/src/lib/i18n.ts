@@ -111,6 +111,13 @@ export function setLocale(locale: Locale): void {
   }
 }
 
+/** A number with a time unit: "45 s", "2 min" in English and Spanish (docs/I18N.md rule 7); "45초", "2분" in Korean and "45秒", "2分" in Japanese (no space). */
+export function withUnit(value: number | string, unit: "s" | "min", locale: Locale = getLocale()): string {
+  if (locale === "ko") return `${value}${unit === "s" ? "초" : "분"}`;
+  if (locale === "ja") return `${value}${unit === "s" ? "秒" : "分"}`;
+  return `${value} ${unit}`;
+}
+
 /** t() for code outside React: reads the browser's locale at call time. */
 export const t = (key: string, params?: Record<string, string | number>): string => translate(key, getLocale(), params);
 
