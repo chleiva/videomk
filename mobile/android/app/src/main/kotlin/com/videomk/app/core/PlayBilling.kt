@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -160,12 +161,14 @@ data class PlansUiState(
     val flow: PurchaseFlow = PurchaseFlow.Idle,
     /** The Play sheet is opening or a check is running: the buttons wait. */
     val busy: Boolean = false,
+    /** R545: a purchase is paid but not yet confirmed by our server. While it exists nothing can be bought (the plans sheet shows the waiting card instead). */
+    val pending: PendingMarker? = null,
 ) {
     val selectedProduct: StoreProduct? get() = products.firstOrNull { it.plan == selected && it.interval == interval }
     fun product(plan: PayPlan): StoreProduct? = products.firstOrNull { it.plan == plan && it.interval == interval }
     val isCurrentSelection: Boolean get() = current == (selected to interval)
     /** The one primary button is live: prices are there, nothing is running, and the choice is not the plan already held. */
-    val canBuy: Boolean get() = phase == PlansPhase.Ready && selectedProduct != null && !busy && flow !is PurchaseFlow.Verifying && flow !is PurchaseFlow.Pending && !isCurrentSelection
+    val canBuy: Boolean get() = phase == PlansPhase.Ready && selectedProduct != null && !busy && flow !is PurchaseFlow.Verifying && flow !is PurchaseFlow.Pending && !isCurrentSelection && pending == null
 }
 
 /** Whether the plans entry is drawn at all (the Credits sheet row): only when the server says Play billing is on. Off (the bundled default): the app is exactly as before. */
@@ -183,14 +186,79 @@ class PlansController(
     private val billing: BillingGateway,
     private val pay: PayApi,
     private val kept: PendingTokens,
+    /** R545: the durable "paid, not yet confirmed" marker. */
+    private val marker: PendingMarkerStore = MemoryPendingMarkerStore(),
+    private val clock: () -> Long = System::currentTimeMillis,
     /** Called after the server confirmed a plan, so the wallet and the plan row refresh. */
     private val onPlanChanged: suspend () -> Unit = {},
 ) {
-    private val _state = MutableStateFlow(PlansUiState())
+    private val _state = MutableStateFlow(PlansUiState(pending = marker.load()))
     val state: StateFlow<PlansUiState> = _state.asStateFlow()
     private var obfuscatedId: String? = null
+    private var loopScope: CoroutineScope? = null
+    private var retryJob: Job? = null
+    /** The plan each token is for, as Play told us in this process (a restart reads the plan from the marker). */
+    private val tokenPlan = HashMap<String, String>()
 
-    fun listen(scope: CoroutineScope): Job = scope.launch { billing.events.collect { handle(it) } }
+    fun listen(scope: CoroutineScope): Job {
+        loopScope = scope
+        if (_state.value.pending != null) startRetries()   // the app was closed while a purchase waited: keep trying
+        return scope.launch { billing.events.collect { handle(it) } }
+    }
+
+    // ---- R545: the pending purchase marker and its retries
+    private fun ensurePending(planId: String?, storeWaiting: Boolean = false) {
+        val old = marker.load()
+        val m = PendingMarker(planId ?: old?.planId, old?.startedAt ?: clock(), storeWaiting)
+        if (m != old) marker.save(m)
+        _state.update { it.copy(pending = m) }
+        startRetries()
+    }
+
+    private fun clearPending() {
+        if (marker.load() != null) marker.clear()
+        retryJob?.cancel(); retryJob = null
+        _state.update { it.copy(pending = null, flow = if (it.flow is PurchaseFlow.Pending || it.flow is PurchaseFlow.Finishing) PurchaseFlow.Idle else it.flow) }   // the waiting line goes with the card
+    }
+
+    /** Backoff 5 s, 15 s, 45 s, 2 min, then every 5 min, while the app is open and the marker exists. Every start and resume also checks at once ([syncQuiet]). Sending a token again is safe: the server's verify is idempotent. */
+    private fun startRetries() {
+        val scope = loopScope ?: return
+        if (retryJob?.isActive == true) return
+        retryJob = scope.launch {
+            var attempt = 0
+            while (marker.load() != null) {
+                delay(PendingPurchase.backoffMs(attempt++))
+                if (marker.load() == null) break
+                try { checkNow(manual = false) } catch (c: CancellationException) { throw c } catch (_: Exception) { }
+            }
+        }
+    }
+
+    /**
+     * "Check now" (manual) and the automatic retry: send every kept token and every purchase Play holds that the server has not accepted. Nothing held anywhere: Play's own pending payment is shown as
+     * waiting for the payment; an old marker with nothing behind it is dropped. A manual check shows the busy state; neither adds an error line (the card says what is happening).
+     */
+    suspend fun checkNow(manual: Boolean = true) {
+        if (manual) _state.update { it.copy(busy = true) }
+        try {
+            val owned = if (billing.connect()) billing.owned() else null
+            val paid = owned.orEmpty().filter { !it.pending && PaySkus.plan(it.productId) != null }
+            paid.forEach { tokenPlan[it.token] = PaySkus.plan(it.productId)!!.id }
+            val fresh = paid.filter { manual || it.token !in confirmed }.map { it.token }
+            fresh.forEach { kept.add(it) }
+            val tokens = (fresh + kept.all()).distinct()
+            if (tokens.isNotEmpty()) { confirm(tokens, quiet = !manual); return }
+            val m = marker.load() ?: return
+            when {
+                owned == null -> {}   // Play did not answer: try again later, change nothing
+                owned.any { it.pending } -> ensurePending(m.planId, storeWaiting = true)
+                m.storeWaiting -> clearPending()   // Play's own pending payment is gone and nothing was paid: the person cancelled it or it ran out
+                PendingPurchase.expired(m, clock()) -> clearPending()
+                else -> {}
+            }
+        } finally { if (manual) _state.update { it.copy(busy = false) } }
+    }
 
     /** Play's own page for the subscription the account holds. */
     fun manageUri(): String = billing.manageUri(_state.value.current?.first?.let { PaySkus.productId(it) })
@@ -245,24 +313,27 @@ class PlansController(
             is PurchaseEvent.Purchased -> {
                 val paid = e.items.filter { !it.pending && PaySkus.plan(it.productId) != null }
                 if (paid.isEmpty()) return
-                paid.forEach { kept.add(it.token) }   // BEFORE any call: a lost connection must never lose a payment
+                paid.forEach { kept.add(it.token); tokenPlan[it.token] = PaySkus.plan(it.productId)!!.id }   // BEFORE any call: a lost connection must never lose a payment
+                ensurePending(paid.first().let { PaySkus.plan(it.productId)?.id })   // and the marker too, so nothing can be bought a second time while the server decides
                 confirm(paid.map { it.token })
             }
-            is PurchaseEvent.Pending -> _state.update { it.copy(flow = PurchaseFlow.Pending) }
+            is PurchaseEvent.Pending -> { ensurePending(e.items.firstOrNull()?.let { PaySkus.plan(it.productId)?.id } ?: _state.value.selected.id, storeWaiting = true); _state.update { it.copy(flow = PurchaseFlow.Pending) } }
             PurchaseEvent.Cancelled -> _state.update { if (it.flow is PurchaseFlow.Pending) it else it.copy(flow = PurchaseFlow.Idle) }   // the person said no: nothing to tell
-            PurchaseEvent.AlreadyOwned -> restore()
+            PurchaseEvent.AlreadyOwned -> { ensurePending(_state.value.selected.id); restore(alreadyOwned = true) }   // Play says it is held: never a second purchase, whatever our server says
             is PurchaseEvent.Failed -> _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }
         }
     }
 
     /** "Check my purchases": what Play holds is sent to the server, which says which belong to this account. */
-    suspend fun restore() {
+    suspend fun restore(alreadyOwned: Boolean = false) {
         _state.update { it.copy(busy = true, flow = PurchaseFlow.Verifying) }
         try {
             val owned = billing.owned()
             if (owned == null) { _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }; return }
             val tokens = owned.filter { !it.pending && PaySkus.plan(it.productId) != null }.map { it.token }
-            if (tokens.isEmpty() && kept.all().isEmpty()) { _state.update { it.copy(flow = if (owned.any { it.pending }) PurchaseFlow.Pending else PurchaseFlow.NothingFound) }; return }
+            owned.forEach { o -> PaySkus.plan(o.productId)?.let { tokenPlan[o.token] = it.id } }
+            if (owned.any { it.pending } && tokens.isEmpty()) ensurePending(_state.value.pending?.planId ?: owned.firstOrNull { it.pending }?.let { PaySkus.plan(it.productId)?.id }, storeWaiting = true)
+            if (tokens.isEmpty() && kept.all().isEmpty()) { if (!alreadyOwned && !owned.any { it.pending }) clearPending(); _state.update { it.copy(flow = if (owned.any { it.pending }) PurchaseFlow.Pending else PurchaseFlow.NothingFound) }; return }
             tokens.forEach { kept.add(it) }
             confirm(tokens + kept.all().filter { it !in tokens })
         } finally { _state.update { it.copy(busy = false) } }
@@ -285,14 +356,16 @@ class PlansController(
      * when something changed, and "waiting for approval" when a payment is pending. At most once per [QUIET_GAP_MS].
      */
     suspend fun syncQuiet(now: Long = System.currentTimeMillis()) {
-        if (now - lastQuietSync < QUIET_GAP_MS) return
+        if (marker.load() == null && now - lastQuietSync < QUIET_GAP_MS) return   // a waiting purchase is checked at every start and resume, whatever the gap
         lastQuietSync = now
+        if (marker.load() != null) startRetries()
         val keptTokens = kept.all().toList()
         if (keptTokens.isNotEmpty()) confirm(keptTokens, quiet = true)
         if (!billing.connect()) return
         val owned = billing.owned() ?: return
         val fresh = owned.filter { !it.pending && PaySkus.plan(it.productId) != null && it.token !in confirmed }.map { it.token }
-        if (owned.any { it.pending } && fresh.isEmpty()) { _state.update { if (it.flow == PurchaseFlow.Idle) it.copy(flow = PurchaseFlow.Pending) else it }; return }
+        owned.forEach { o -> PaySkus.plan(o.productId)?.let { tokenPlan[o.token] = it.id } }
+        if (owned.any { it.pending } && fresh.isEmpty()) { ensurePending(marker.load()?.planId ?: owned.firstOrNull { it.pending }?.let { PaySkus.plan(it.productId)?.id }, storeWaiting = true); _state.update { if (it.flow == PurchaseFlow.Idle) it.copy(flow = PurchaseFlow.Pending) else it }; return }
         if (fresh.isEmpty()) return
         fresh.forEach { kept.add(it) }
         confirm(fresh, quiet = true)
@@ -302,13 +375,14 @@ class PlansController(
         if (!quiet) _state.update { it.copy(flow = PurchaseFlow.Verifying) }
         var best: PurchaseFlow? = null
         var changed = false
+        val hadMarker = marker.load() != null
         for (token in tokens.distinct()) {
             val flow: PurchaseFlow = try {
                 when (val r = pay.verify(token)) {
                     is VerifyOutcome.Ok -> when (r.result) {
                         "pending" -> PurchaseFlow.Pending   // the token stays: Play pays it later
                         "ended" -> { kept.remove(token); PurchaseFlow.Failed("verification_failed") }
-                        else -> { kept.remove(token); confirmed += token; changed = r.result == "verified" || !quiet; PurchaseFlow.Done(r.plan) }
+                        else -> { kept.remove(token); confirmed += token; changed = r.result == "verified" || !quiet || hadMarker; PurchaseFlow.Done(r.plan) }
                     }
                     is VerifyOutcome.Refused -> {
                         if (r.code != "plan_managed_elsewhere") kept.remove(token)   // it cannot become valid: stop sending it
@@ -321,8 +395,15 @@ class PlansController(
             } catch (c: CancellationException) { throw c } catch (_: Exception) { PurchaseFlow.Finishing }
             best = pick(best, flow)
         }
-        // a quiet check never puts a message on the screen, except that a payment is waiting for approval
-        if (!quiet || best is PurchaseFlow.Pending) _state.update { it.copy(flow = best ?: PurchaseFlow.Idle) }
+        // R545: the marker follows the answer. Confirmed or refused for good: gone. Not confirmed yet (server unreachable, Google not answering, or Play says the payment is waiting): it stays and the retries go on.
+        when (best) {
+            is PurchaseFlow.Done, is PurchaseFlow.Failed -> clearPending()
+            PurchaseFlow.Finishing -> ensurePending(tokens.firstNotNullOfOrNull { tokenPlan[it] })
+            PurchaseFlow.Pending -> ensurePending(tokens.firstNotNullOfOrNull { tokenPlan[it] }, storeWaiting = true)
+            else -> {}
+        }
+        // a quiet check never puts a message on the screen, except that a payment is waiting for approval, or that a purchase we were waiting for is settled
+        if (!quiet || hadMarker || best is PurchaseFlow.Pending) _state.update { it.copy(flow = best ?: PurchaseFlow.Idle) }
         if (changed) { runCatching { onPlanChanged() }; load2() }
     }
 

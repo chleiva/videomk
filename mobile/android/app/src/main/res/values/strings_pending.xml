@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R545: a purchase that is paid but not yet confirmed by our server. Never relates credits to minutes; no other way to pay is named. -->
+<resources>
+    <string name="pend_title">Your %1$s purchase is being confirmed</string>
+    <string name="pend_title_plain">Your purchase is being confirmed</string>
+    <string name="pend_body">This can take a few minutes. You don\'t need to pay again.</string>
+    <string name="pend_store">Waiting for your payment to complete in Google Play. You don\'t need to pay again.</string>
+    <string name="pend_delayed">This is taking longer than usual. Your payment is safe. We\'ll keep trying, and you can close the app.</string>
+    <string name="pend_help">Need help? hello@videomk.com</string>
+    <string name="pend_check">Check now</string>
+    <string name="pend_close">Close</string>
+    <string name="pend_banner">Confirming your %1$s plan…</string>
+    <string name="pend_banner_plain">Confirming your plan…</string>
+    <string name="pend_chip">Confirming</string>
+    <string name="pend_cd_working">Confirming your purchase</string>
+</resources>

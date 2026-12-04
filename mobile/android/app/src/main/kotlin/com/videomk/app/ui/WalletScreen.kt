@@ -58,7 +58,7 @@ import java.util.Date
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, onOpenPlans: (() -> Unit)? = null) {
+fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, onOpenPlans: (() -> Unit)? = null, pending: com.videomk.app.core.PendingMarker? = null, onOpenPending: () -> Unit = {}) {
     val state by app.state.collectAsState()
     LaunchedEffect(Unit) { app.refreshWallet() }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
@@ -68,6 +68,8 @@ fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, onOpenPlans: (() -> U
             if (w == null) { Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) { LiveRing(size = 28.dp) }; return@Column }
             // R263: one rule everywhere (the wallet's `unlimited`, in every build): the word, never the 999 the server keeps for older apps
             val m = com.videomk.app.core.CreditsSheetModel.of(w)
+            // R545: a plan that is paid but not yet confirmed: say so right here (the plan row below still says the old plan until the server confirms)
+            if (pending != null) PendingBanner(pending, onClick = onOpenPending)
             Row(Modifier.semantics(mergeDescendants = true) { contentDescription = m.heroSpoken }.testTag("balanceCard"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                 Icon(Sym.Bolt, null, tint = Vmk.colors.primary, modifier = Modifier.size(32.dp))
                 Text(m.heroValue, style = VmkType.hero, color = Vmk.colors.text, modifier = Modifier.testTag("balanceValue"))

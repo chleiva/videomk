@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R545: una compra pagada que nuestro servidor aún no ha confirmado. -->
+<resources>
+    <string name="pend_title">Estamos confirmando tu compra de %1$s</string>
+    <string name="pend_title_plain">Estamos confirmando tu compra</string>
+    <string name="pend_body">Esto puede tardar unos minutos. No tienes que pagar otra vez.</string>
+    <string name="pend_store">Esperando a que se complete tu pago en Google Play. No tienes que pagar otra vez.</string>
+    <string name="pend_delayed">Esto está tardando más de lo normal. Tu pago está a salvo. Seguiremos intentándolo y puedes cerrar la app.</string>
+    <string name="pend_help">¿Necesitas ayuda? hello@videomk.com</string>
+    <string name="pend_check">Comprobar ahora</string>
+    <string name="pend_close">Cerrar</string>
+    <string name="pend_banner">Confirmando tu plan %1$s…</string>
+    <string name="pend_banner_plain">Confirmando tu plan…</string>
+    <string name="pend_chip">Confirmando</string>
+    <string name="pend_cd_working">Confirmando tu compra</string>
+</resources>

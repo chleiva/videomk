@@ -114,6 +114,14 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     // photos picked in My media and sent to Create stay selected until the video is sent or the draft is discarded: back from Create returns to the same selection
     var pendingSelect by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var creditsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var plansOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val purchasesInfo = app.state.collectAsState().value.purchases
+    // R545: a purchase that is paid but not confirmed by the server yet (persisted marker): the chip by the credits, the banner on the Credits sheet and the card on the plans sheet read it from here
+    val plansCtl = if (purchasesInfo.googleOn) container.plansController(purchasesInfo.apiBase!!) { app.refreshWallet() } else null
+    val plansState = androidx.compose.runtime.remember(plansCtl) { plansCtl?.state ?: kotlinx.coroutines.flow.MutableStateFlow(com.videomk.app.core.PlansUiState()) }.collectAsState().value
+    val pendingPurchase = plansState.pending
+    // the plan arrived while no plans sheet is open: say so on the one bar
+    androidx.compose.runtime.LaunchedEffect(plansState.flow) { (plansState.flow as? com.videomk.app.core.PurchaseFlow.Done)?.let { d -> if (!plansOpen) container.undo.say(com.videomk.app.core.PayPlan.of(d.planId)?.let { com.videomk.app.core.Txt.s(R.string.pay_done, com.videomk.app.core.Txt.s(if (it == com.videomk.app.core.PayPlan.Pro) R.string.pay_plan_pro else R.string.pay_plan_max)) } ?: com.videomk.app.core.Txt.s(R.string.pay_done_plain)); plansCtl?.dismissMessage() } }
     var mediaSelecting by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var madeFromSelection by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val showTabs = (route == "library" || route == "media") && !(route == "media" && mediaSelecting)
@@ -133,6 +141,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
                 onOpenWallet = { creditsOpen = true },
                 onOpenSettings = { nav.navigate("settings") },
                 onOpenMedia = { navigateTab(nav, "media") },
+                purchasePending = pendingPurchase != null, onOpenPending = { plansOpen = true },
                 onNewVideo = { nav.navigate("create") },   // R373: LibraryScreen opens the draft itself (openCreate or startFresh) before this
             )
         }
@@ -213,15 +222,13 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
         undoItem?.let { UndoBar(it, onUndo = { container.undo.undo() }) }
     }
     }
-    var plansOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // R280: only with Play purchases on (server switch, bundled default off): ask Play quietly what the account holds at start and on every resume, so a purchase made elsewhere or approved later appears
     // with no screen open. With the switch off nothing below runs: no billing object is built and no connection is made.
-    val purchasesInfo = app.state.collectAsState().value.purchases
     val quietScope = androidx.compose.runtime.rememberCoroutineScope()
     val quietPlansCheck: () -> Unit = { if (purchasesInfo.googleOn) container.plansController(purchasesInfo.apiBase!!) { app.refreshWallet() }?.let { c -> quietScope.launch { c.syncQuiet() } } }
     androidx.compose.runtime.LaunchedEffect(purchasesInfo.googleOn, purchasesInfo.apiBase) { quietPlansCheck() }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { quietPlansCheck() }
-    if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false }, onOpenPlans = { plansOpen = true })
+    if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false }, onOpenPlans = { plansOpen = true }, pending = pendingPurchase, onOpenPending = { creditsOpen = false; plansOpen = true })
     // R280: Google Play plans, only reachable from the Credits row that the server's `purchases.google` switch shows
     // R543: the one upgrade nudge for every plan limit (core/UpgradeNudge.kt). Upgrade opens the Google Play plans where the server says they can be bought on this stage; otherwise "See plans" opens the
     // read-only view with "Subscriptions are not available yet." Never a buy button that cannot work.

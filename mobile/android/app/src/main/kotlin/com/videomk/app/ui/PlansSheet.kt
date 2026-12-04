@@ -62,8 +62,11 @@ fun PlansSheet(controller: PlansController, currentPlanId: String?, onDismiss: (
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Vmk.space.sheet).navigationBarsPadding().padding(bottom = Vmk.space.xxl).semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("plansSheet"), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
             SheetHeader(stringResource(R.string.pay_title), onDismiss, closeTag = "plansClose")
-            FlowMessage(s.flow, onDismiss = { controller.dismissMessage() }, onRestore = { scope.launch { controller.restore() } })
-            when (s.phase) {
+            // R545: a purchase that is paid but not confirmed yet: only the waiting card, never a plan list or a buy button (nothing can be bought twice)
+            val waiting = s.pending
+            if (waiting != null) PendingCard(waiting, busy = s.busy, onCheck = { scope.launch { controller.checkNow(manual = true) } }, onClose = onDismiss, onManage = { uri.openUri(controller.manageUri()) })
+            else FlowMessage(s.flow, onDismiss = { controller.dismissMessage() }, onRestore = { scope.launch { controller.restore() } })
+            if (waiting == null) when (s.phase) {
                 PlansPhase.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 120.dp).semantics { contentDescription = Txt.s(R.string.pay_loading) }, contentAlignment = Alignment.Center) { LiveRing(size = 28.dp) }
                 // R543: when nothing can be bought here (no Play on this device, the server switched purchases off, or Play gave no price) the plans are still shown, read-only, with the honest line: never a buy button that cannot work
                 PlansPhase.Unavailable -> { Note(stringResource(R.string.pay_unavailable), "plansUnavailable"); ReadOnlyPlans(catalog, currentPlanId) }

@@ -126,7 +126,7 @@ private val Examples = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
-    app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (String) -> Unit, onOpenWallet: () -> Unit, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit = {}, onNewVideo: () -> Unit = {},
+    app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (String) -> Unit, onOpenWallet: () -> Unit, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit = {}, onNewVideo: () -> Unit = {}, purchasePending: Boolean = false, onOpenPending: () -> Unit = {},
 ) {
     val state by app.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -177,7 +177,7 @@ fun LibraryScreen(
     Scaffold(
         containerColor = Vmk.colors.background,
         contentWindowInsets = WindowInsets(0),
-        topBar = { MainTopBar(state.wallet, person, onOpenWallet, onOpenSettings) },
+        topBar = { MainTopBar(state.wallet, person, onOpenWallet, onOpenSettings, purchasePending, onOpenPending) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             // the slim pill while photos upload or are being organized floats above the tab bar (never two pills: uploads first)
@@ -277,8 +277,9 @@ private fun PosterCard(video: VideoItem, day: String, large: Boolean, onClick: (
 
 /** Videos: the name of the place at the large-title size, the credits and the account on the right. Nothing else. */
 @Composable
-private fun MainTopBar(wallet: com.videomk.app.core.WalletInfo?, email: String?, onOpenWallet: () -> Unit, onOpenSettings: () -> Unit) {
+private fun MainTopBar(wallet: com.videomk.app.core.WalletInfo?, email: String?, onOpenWallet: () -> Unit, onOpenSettings: () -> Unit, purchasePending: Boolean = false, onOpenPending: () -> Unit = {}) {
     VmkTopBar(title = stringResource(R.string.lib_title), large = true) {
+        if (purchasePending) PendingChip(onOpenPending)   // R545: a paid plan the server has not confirmed yet
         wallet?.let { w ->
             val unlimitedDesc = stringResource(R.string.lib_unlimited_credits)
             val creditsDesc = pluralStringResource(R.plurals.lib_credits_desc, w.balance, w.balance)

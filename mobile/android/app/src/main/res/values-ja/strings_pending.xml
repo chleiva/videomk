@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_pending.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). -->
+<resources>
+    <string name="pend_title">%1$sのご購入を確認しています</string>
+    <string name="pend_title_plain">ご購入を確認しています</string>
+    <string name="pend_body">数分かかる場合があります。もう一度お支払いいただく必要はありません。</string>
+    <string name="pend_store">Google Playでのお支払いの完了を待っています。もう一度お支払いいただく必要はありません。</string>
+    <string name="pend_delayed">通常より時間がかかっています。お支払いは安全です。確認を続けますので、アプリを閉じても大丈夫です。</string>
+    <string name="pend_help">お困りですか？ hello@videomk.com</string>
+    <string name="pend_check">今すぐ確認</string>
+    <string name="pend_close">閉じる</string>
+    <string name="pend_banner">%1$sプランを確認中…</string>
+    <string name="pend_banner_plain">プランを確認中…</string>
+    <string name="pend_chip">確認中</string>
+    <string name="pend_cd_working">ご購入を確認中</string>
+</resources>

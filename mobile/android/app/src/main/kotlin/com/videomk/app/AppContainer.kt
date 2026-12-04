@@ -128,7 +128,7 @@ class AppContainer(
         val base = apiBase.toHttpUrlOrNull() ?: return null
         val api = ApiClient(cfg, a, http, appVersion = BuildConfig.VERSION_NAME)
         plansCtl?.third?.cancel()   // the previous account's controller stops listening to Play
-        val ctl = com.videomk.app.core.PlansController(billingGateway, com.videomk.app.core.ApiPayApi(api, base), com.videomk.app.data.PendingTokensPrefs(appContext), onPlanChanged)
+        val ctl = com.videomk.app.core.PlansController(billingGateway, com.videomk.app.core.ApiPayApi(api, base), com.videomk.app.data.PendingTokensPrefs(appContext), marker = com.videomk.app.data.PendingMarkerPrefs(appContext, a.userId.orEmpty()), onPlanChanged = onPlanChanged)
         plansCtl = Triple(key, ctl, ctl.listen(appScope))
         return ctl
     }
