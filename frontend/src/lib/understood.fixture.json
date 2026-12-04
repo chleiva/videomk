@@ -55,7 +55,7 @@
       "delivered": "none",
       "evidence": "no music",
       "field": "music",
-      "line": "Música: none.",
+      "line": "Música: ninguna.",
       "source": "words",
       "status": "applied",
       "title": "Sin música"
@@ -124,6 +124,7 @@
       "delivered": "still, light",
       "evidence": "plain white background",
       "field": "background",
+      "line": "Made as you asked: plain light background.",
       "source": "words",
       "status": "applied",
       "title": "Plain light background"
@@ -138,7 +139,7 @@
       "delivered": "none",
       "evidence": "No music",
       "field": "music",
-      "line": "Música: none.",
+      "line": "Música: ninguna.",
       "source": "words",
       "status": "applied",
       "title": "Sin música"
@@ -148,7 +149,7 @@
       "delivered": "off",
       "evidence": "no captions",
       "field": "captions",
-      "line": "Subtítulos: off.",
+      "line": "Subtítulos: desactivados.",
       "source": "words",
       "status": "applied",
       "title": "Sin subtítulos"
@@ -158,6 +159,7 @@
       "delivered": "still, light",
       "evidence": "plain white background",
       "field": "background",
+      "line": "Hecho como pediste: fondo liso claro.",
       "source": "words",
       "status": "applied",
       "title": "Fondo liso claro"

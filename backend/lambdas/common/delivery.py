@@ -251,6 +251,8 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
     if isinstance(lang, str) and lang not in ("", "auto"):
         got = str(plan.get("language") or "")
         out.append(_entry("language", "applied" if got[:2] == lang[:2] else "adapted", asked=lang, delivered=got or None, source="form", reason=None if got[:2] == lang[:2] else "language_of_the_script"))
+        if plan.get("narration") == "none":   # slice 8: no speech: the line names the language of the captions and screen words, never a narration (deploy round 4, V2)
+            out[-1]["voiceless"] = True
     if ev.get("own_media_only") is True:
         out.append(_entry("pictures", "applied", asked="own media only", delivered="own media only", source="form"))
     asked_sm = ev.get("script_mode") if isinstance(ev.get("script_mode"), dict) else None   # slice 7 (docs/SCRIPT_MODE.md): the creator's own text
@@ -482,6 +484,10 @@ LOOK_NAMES: Dict[str, Dict[str, str]] = {"whiteboard": {"en": "whiteboard", "es"
                                          "footage": {"en": "real pictures", "es": "imágenes reales"}, "cartoon": {"en": "cartoon", "es": "dibujos animados"}, "mix": {"en": "mixed", "es": "mixto"}}
 AS_ASKED_TEXT = {"en": "Made as you asked: {what}.", "es": "Hecho como pediste: {what}."}
 LANGUAGE_TEXT = {"en": "The video is narrated in {language}.", "es": "El video está narrado en {language}."}   # R493: was "Language: en." (the code, not the name)
+# deploy round 4 (docs/DEPLOY_LOG_2026-12-04c.md, V2): a video without narration said "The video is narrated in English." and "Music: music."
+LANGUAGE_VOICELESS_TEXT = {"en": "The captions and the words on screen are in {language}.", "es": "Los subtítulos y los textos en pantalla están en {language}."}
+MUSIC_ON_TEXT = {"en": "The video has background music.", "es": "El video tiene música de fondo."}
+MUSIC_MOOD_TEXT = {"en": "{mood}: “{track}”.", "es": "{mood}: “{track}”."}   # "Upbeat music: “Bright plucks, morning”." (the mood as the app's title says it, then the track)
 
 
 # W3.2 (docs/MAKE_ANOTHER.md): a video made from another finished video says so, with the first video's date and what changed
@@ -563,11 +569,29 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     if entry.get("field") == "language" and entry.get("status") == "applied" and entry.get("delivered"):
         name = _language_name(str(entry["delivered"]), loc)
         if name:
-            return LANGUAGE_TEXT[loc].format(language=name)
+            return (LANGUAGE_VOICELESS_TEXT if entry.get("voiceless") else LANGUAGE_TEXT)[loc].format(language=name)
+    if entry.get("field") == "music" and entry.get("status") == "applied" and entry.get("delivered") == "music":   # music on (the words asked for it): never "Music: music."
+        return MUSIC_ON_TEXT[loc]
+    if entry.get("field") == "music_mood" and entry.get("status") == "applied" and entry.get("delivered") not in (None, "", "none") and entry.get("asked"):
+        mood = _mood_title(str(entry["asked"]), loc)
+        if mood:
+            return MUSIC_MOOD_TEXT[loc].format(mood=mood, track=str(entry["delivered"]))
     if entry.get("status") == "applied" and entry.get("delivered") is not None:
         name = (FIELD_NAMES.get(str(entry.get("field"))) or {}).get(loc) or str(entry.get("field"))
-        return APPLIED_TEXT[loc].format(field=name, delivered=str(entry.get("delivered")).replace("_", " "))
+        got = str(entry.get("delivered"))
+        if loc == "es":   # the switch values are words too: "Música: none." / "Subtítulos: off." were English inside a Spanish sentence
+            got = VALUE_ES.get((str(entry.get("field")), got)) or VALUE_ES.get(("", got)) or (("página web" + got[len("web page"):]) if got.startswith("web page") else got)
+        return APPLIED_TEXT[loc].format(field=name, delivered=got.replace("_", " "))
     return ""
+
+
+# the delivered values the generic line names, in Spanish (by field when the word agrees with it; ("", value) for any field). Names (a voice, a track, a site) stay as they are.
+VALUE_ES = {("music", "none"): "ninguna", ("narration", "none"): "ninguna", ("music_mood", "none"): "ninguna", ("narration", "narrator"): "con narrador",
+            ("captions", "off"): "desactivados", ("captions", "on"): "activados", ("pace", "faster"): "más rápido", ("pace", "slower"): "más lento",
+            ("background_colour", "light"): "claro", ("background_colour", "warm"): "cálido", ("background_colour", "dark"): "oscuro",
+            ("background_motion", "still"): "quieto", ("background_motion", "moving"): "en movimiento", ("background_motion", "3d"): "3D",
+            ("backdrop", "behind the characters"): "detrás de los personajes", ("backdrop", "behind the text scenes"): "detrás de las escenas de texto", ("backdrop", "automatic"): "automático",
+            ("pictures", "own media only"): "solo tus fotos y videos", ("", "none"): "ninguno", ("", "off"): "desactivado", ("", "on"): "activado", ("", "normal"): "normal"}
 
 
 CLAIMS_PLAIN = {"claims_not_checked": REASON_TEXT["claims_unverified"],
@@ -587,6 +611,15 @@ def _claims_words(entry: Dict[str, Any], loc: str) -> Dict[str, Any]:
         quoted += (f" y {more} más" if loc == "es" else f" and {more} more")
     facts = ("dato" if n == 1 else "datos") if loc == "es" else ("fact" if n == 1 else "facts")
     return {"n": n, "facts": facts, "claims": quoted}
+
+
+def _mood_title(mood: str, loc: str) -> str:
+    """"Upbeat music" / "Música alegre": the mood as the app's title of the entry says it (common/understood); '' for a mood nobody names."""
+    try:
+        from common import understood
+        return understood._t("music_mood." + mood, loc) if ("music_mood." + mood) in understood.TEXT else ""   # noqa: SLF001
+    except Exception:   # noqa: BLE001 - the record is information
+        return ""
 
 
 def _language_name(code: str, loc: str) -> str:
@@ -609,8 +642,14 @@ def view(item: Optional[Dict[str, Any]], locale: Optional[str] = None) -> Dict[s
     if str(it.get("status") or "").upper() not in ("COMPLETE", "COMPLETED"):
         return {}
     rec = loads(it.get("delivery"))
+    voiceless = any(e.get("field") == "narration" and e.get("delivered") == "none" for e in rec if isinstance(e, dict))   # (rows stored before the language entry carried it)
+    named_music = any(e.get("field") in ("music_mood", "music_track") and e.get("status") == "applied" for e in rec if isinstance(e, dict))
     out, shown = [], []
     for e in rec:
+        if named_music and e.get("field") == "music" and e.get("status") == "applied" and e.get("delivered") == "music":
+            continue   # one music row: the one that names the mood and the track says more than "The video has background music."
+        if voiceless and e.get("field") == "language" and not e.get("voiceless"):
+            e = {**e, "voiceless": True}
         text = line(e, locale)
         row = {**e, **({"line": text} if text else {}), **_title(e, locale)}
         if row.get("line") and row.get("title"):
