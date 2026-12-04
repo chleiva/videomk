@@ -86,6 +86,9 @@ content text under `MIN_READABLE_PX`. 784 drawn combinations (8 more are refused
 
 ### Still open (not fixed this round)
 
+Update 4 Dec 2026 (R528, `docs/DIAGRAMS_SMALL_FIXES_R528.md`): item 1 is fixed (the guard acts on every diagram, the R431 pin re-recorded with the
+owner's OK); the audit now fails only the 12 timeline 16:9 rows (item 2, which waits for an OK on the R424 pin).
+
 1. **Diagram star without the flow v2 mark, 3-5 short sources, tall and square frames**: the legacy plan cuts "Ama-zon",
    "Citi-es". These are timelines built before the knob or with it off. The R431 calm pin (`diagram_hub_9x16`, `diagram_hub_1x1`,
    `diagram_ladder4_16x9`) pins exactly this defect ("Citi- es", "Far- mers", "Practi- se"): with the short-word guard on for
