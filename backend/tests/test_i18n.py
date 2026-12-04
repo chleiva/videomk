@@ -59,6 +59,26 @@ def test_catalog_check_script_passes():
     assert errors == []
 
 
+def test_the_catalog_check_reads_plurals_like_the_formatter_and_still_catches_every_defect():
+    """4 Dec 2026: the check counted a plural's branch WORDS as names ("add {n, plural, one {it} other {them}}" had the names it, them) and refused a Spanish plural where
+    English needs none ("{n} left" / "te queda 1, te quedan 2", R497): both were the check's own errors, not the catalog's. The real defects are still errors."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("i18n_check", os.path.join(HERE, "..", "scripts", "i18n_check.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    def errs(en, es):
+        return mod.compare("t", {"k": en}, {"k": es})[0]
+    assert mod.placeholders("add {n, plural, one {it} other {them}} {max}") == {"n", "max"}
+    assert errs("{n} left", "{n, plural, one {te queda #} other {te quedan #}}") == []                                  # Spanish agrees with the number
+    assert errs("Add {n, plural, one {it} other {them}}", "{n, plural, one {Añádelo} other {Añádelos}}") == []
+    assert errs("{n, plural, one {# credit} other {# credits}}", "{n} créditos")                                         # English counts, Spanish does not: an error
+    assert errs("{n, plural, one {# x} other {# xs}}", "{n, plural, one {# x} few {# y} other {# z}}")                  # a form the formatter would show raw
+    assert errs("{n} left", "{m} restantes")                                                                             # a different name
+    assert errs("{n, plural, one {# credit} other {# credits}}", "{count, plural, one {# crédito} other {# créditos}}")  # a different counted name
+    assert errs("Hello {name}", "")                                                                                      # empty
+
+
 # ---------- English output is byte-identical to before localization
 def _caps(env):
     for k in ("READY_ASPECTS", "BETA_ASPECTS", "READY_RESOLUTIONS", "INTAKE_ENABLED", "READY_LANGUAGES"):
@@ -92,6 +112,8 @@ ENGLISH_BEFORE = [
     ("create.photo_unfinished", {}, "One of your photos didn't finish uploading. Please try again."),
     ("create.photo_missing", {}, "One of the photos you chose is no longer in your library."), ("create.photo_prepare", {}, "Could not prepare your photos. Please try again."),
     ("create.test_limit", {}, "Daily limit for this test account reached."), ("create.credits_needed", {"needed": 1, "balance": 0}, "This video needs 1 credit and you have 0."),
+    ("create.script_too_long", {"minutes": 14, "max": "12"},   # slice 7 (docs/SCRIPT_MODE.md): Create and the quote refuse the creator's text that is longer than the longest video
+     "Your text takes about 14 minutes to read; the longest video is 12 minutes. Shorten the text, or choose “Make a video about it”."),
     ("create.credits_needed", {"needed": 3, "balance": 2}, "This video needs 3 credits and you have 2."), ("create.start_failed", {}, "Failed to start workflow"),
     ("uploads.too_many", {}, "Too many photos uploaded today. Try again tomorrow."), ("wallet.read_failed", {}, "Couldn't read your credits. Please try again."),
     ("account.reauth", {}, "Please sign in again to confirm."), ("account.delete_first", {}, "Delete the account first."),

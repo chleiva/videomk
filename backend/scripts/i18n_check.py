@@ -5,7 +5,8 @@
   python backend/scripts/i18n_check.py --strict  # warnings are errors too
 
 Catalogs checked: the server (backend/lambdas/common/i18n.py: EN and ES) and the web (frontend/src/i18n/<area>.en.json and <area>.es.json).
-Errors: a key missing in either language, placeholder names that differ ({name}, plural arguments), an empty string, different ICU plural shape.
+Errors: a key missing in either language, placeholder names that differ ({name}, plural arguments; a plural's branch words are not names), an empty string, a plural the
+formatters cannot render (only one/other), a number English counts that Spanish does not (Spanish may count more: its words agree with the number).
 Warnings: a Spanish text identical to the English one (allowed for a short list of names and numbers), a Spanish text that looks untranslated
 (many common English words in it), 'vídeo' with an accent, words the glossary avoids (ordenador, computadora, móvil, celular), or a text more than
 1.8 times longer than the English one (Spanish is about 25% longer; a lot more breaks a layout).
@@ -22,18 +23,27 @@ sys.path.insert(0, os.path.join(ROOT, "backend", "lambdas"))
 SAME_OK = {"ok", "error", "email", "total", "youtube", "tiktok", "4k", "720p", "1080p", "x", "vertical", "apple", "google", "videomk", "instagram", "linkedin", "english", "español"}   # lower case: names and words that are the same in both languages
 AVOID = re.compile(r"\b(ordenador|computadora|móvil|moviles|móviles|celular|vídeo|vídeos)\b", re.I)
 EN_WORDS = re.compile(r"\b(the|and|your|you|please|try|again|with|this|that|have|failed|error|video|loading)\b", re.I)
-PLACEHOLDER = re.compile(r"\{(\w+)(?:,\s*plural,[^{}]*(?:\{[^{}]*\}[^{}]*)*)?\}")
 PLURAL_ARG = re.compile(r"\{(\w+),\s*plural,")
 MAX_RATIO = 1.8
 
 
+# the ONE plural form both formatters render (common/i18n.t and frontend/src/lib/i18n.ts `PLURAL`): `{n, plural, one {...} other {...}}`, `#` is the number
+PLURAL_BLOCK = re.compile(r"\{(\w+),\s*plural,\s*one\s*\{([^{}]*)\}\s*other\s*\{([^{}]*)\}\s*\}")
+
+
 def placeholders(text: str) -> set:
-    names = set(re.findall(r"\{(\w+)\}", text)) | set(PLURAL_ARG.findall(text))
-    return names
+    """The placeholder names of a text, exactly as the web's parity test reads them (frontend/src/lib/i18n.ts `placeholderNames`): a plural block is its number's name and
+    its branch texts are words, not names ("add {n, plural, one {it} other {them}}" has the one name `n`; before 4 Dec 2026 `it` and `them` were counted as names)."""
+    return set(re.findall(r"\{(\w+)", PLURAL_BLOCK.sub(lambda m: "{" + m.group(1) + "}", text)))
 
 
-def plural_shape(text: str):
-    return sorted(re.findall(r"plural,\s*one\s*\{|other\s*\{", text))
+def plural_args(text: str) -> set:
+    return set(PLURAL_ARG.findall(text))
+
+
+def unrenderable_plural(text: str) -> bool:
+    """A plural the formatters cannot render (another shape than one/other): it would be shown raw to the person."""
+    return bool(PLURAL_ARG.search(PLURAL_BLOCK.sub("", text)))
 
 
 def compare(name: str, en: dict, es: dict):
@@ -52,8 +62,14 @@ def compare(name: str, en: dict, es: dict):
             continue
         if placeholders(a) != placeholders(b):
             errors.append(f"{name}: '{k}' placeholders differ: en {sorted(placeholders(a))} es {sorted(placeholders(b))}")
-        if plural_shape(a) != plural_shape(b):
-            errors.append(f"{name}: '{k}' plural forms differ")
+        # Plurals: every block must be the one/other form both formatters render, and a number English counts ("1 credit", "2 credits") must be counted in Spanish too
+        # (Spanish has the same two forms). Spanish may count a number English does not ("{n} left" / "te queda 1", "te quedan 2": its verbs and adjectives agree with
+        # the number, R497); that is the web catalog's own rule (frontend/src/lib/i18n.test.ts, "English '1 changed' reads right either way").
+        for lang, txt in (("en", a), ("es", b)):
+            if unrenderable_plural(txt):
+                errors.append(f"{name}: '{k}' has a plural form the formatter cannot render ({lang}): only one/other")
+        if plural_args(a) - plural_args(b):
+            errors.append(f"{name}: '{k}' plural forms differ: English counts {sorted(plural_args(a) - plural_args(b))}, Spanish does not")
         words = re.sub(r"videomk", "", re.sub(r"\{[^{}]*\}", "", a), flags=re.I)   # placeholders and the brand are not translatable text
         if a.strip() == b.strip() and a.strip().lower() not in SAME_OK and len(re.sub(r"[^A-Za-z]", "", words)) > 3:
             warnings.append(f"{name}: '{k}' is identical to English: {a!r}")
