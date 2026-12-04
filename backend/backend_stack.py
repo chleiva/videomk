@@ -844,7 +844,7 @@ class BackendStack(Stack):
                 type=apigw.JsonSchemaType.OBJECT,
                 # no "required": a prompt is required unless a deck is given, and the launcher decides (a deck needs no description). An empty list is invalid in JSON Schema draft 4.
                 properties={
-                    "prompt": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=10, max_length=50000),   # R407: the edge only keeps the hard ceiling (= common/prompt_limits.MAX_ALLOWED, a test checks it); the real limit is the server knob PROMPT_MAX_CHARS (default 10,000), enforced by the launcher
+                    "prompt": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, max_length=50000),   # R490: NO minimum at the edge. A minimum here answered "Invalid request body" (API Gateway's generic text) to a video made from own media with no or a short description, which the launcher accepts (it fills in a default) and to a too-short text, which the launcher answers in words (create.prompt_min). The launcher owns the minimum.   # R407: the edge only keeps the hard ceiling (= common/prompt_limits.MAX_ALLOWED, a test checks it); the real limit is the server knob PROMPT_MAX_CHARS (default 10,000), enforced by the launcher
                     "deck": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),   # a prepared presentation (docs/DECK_TO_VIDEO.md); ownership and readiness: the launcher
                     "client_request_id": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=8, max_length=64),
                     "price_token": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, max_length=600),   # R248: the signed price the quote gave; checked by the launcher (common/pricing.py)
