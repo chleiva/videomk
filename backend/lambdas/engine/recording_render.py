@@ -53,6 +53,14 @@ FPS = 30
 CHUNK_S = float(os.environ.get("RECORDING_CHUNK_SECONDS", "10"))        # one render chunk of the spine (the fan-out renders them in parallel)
 CHUNK_S_4K = float(os.environ.get("RECORDING_CHUNK_SECONDS_4K", "6"))   # a 4K output: shorter chunks, like every other 4K video (docs/FOUR_K.md)
 MIN_TAIL_S = 4.0                   # a last piece shorter than this joins the chunk before it (no sliver chunk)
+CHUNK_S_CUTOUT_V2 = float(os.environ.get("RECORDING_CHUNK_SECONDS_CUTOUT_V2", "5"))   # R525 (docs/CUTOUT_SPEED_R525.md): a person cut-out with the v2 matte: shorter chunks, so the slowest (an upright 4K 60 fps phone clip) stays far under the 600 s limit and a retry is cheap
+MIN_TAIL_S_CUTOUT_V2 = 2.0         # R525: ... and its last short piece joins the one before only under 2 s (the longest chunk is then 7 s, not 9)
+
+
+def cutout_v2(plan: Dict[str, Any]) -> bool:
+    """R525: does this recording plan cut the person out with the v2 matte (the split layer's `cutout: person` + `matte: v2`, decided once by the plan step from the knob cutout_v2_on)."""
+    sp = (plan.get("layers") or {}).get("split") if isinstance(plan.get("layers"), dict) else None
+    return isinstance(sp, dict) and sp.get("cutout") == "person" and sp.get("matte") == "v2"
 OUTRO_FADE_S = 0.7                 # the picture leaves on the closing fade of every video (renderer.OUTRO_FADE_S; the watermark's envelope and the closing card count on it)
 SOURCE_URL_S = 3600                # how long a signed link to the original is good for (one chunk takes well under a minute)
 CHUNK_TIMEOUT_S = int(os.environ.get("RECORDING_CHUNK_TIMEOUT_S", "540"))   # under the render function's 10 minutes
@@ -482,6 +490,9 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
     duration = total_frames / fps
     fr = Frame.parse((frame or {}).get("aspect"), (frame or {}).get("resolution")) if isinstance(frame, dict) and frame.get("aspect") else Frame.from_size(int(width), int(height))
     chunk_s = CHUNK_S_4K if fr.scale_factor > 1.0 else CHUNK_S
+    min_tail = MIN_TAIL_S
+    if cutout_v2(plan):   # R525: the v2 cut-out's chunks are shorter (every other plan: exactly the chunks of before)
+        chunk_s, min_tail = min(chunk_s, CHUNK_S_CUTOUT_V2), MIN_TAIL_S_CUTOUT_V2
     scenes: List[Dict[str, Any]] = []
     for e in spine:
         src = sources[e["src"]]
@@ -490,7 +501,7 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
         step = max(1, int(round(chunk_s * fps)))
         n = e["frames"]
         cuts = list(range(0, n, step))
-        if len(cuts) > 1 and n - cuts[-1] < MIN_TAIL_S * fps:
+        if len(cuts) > 1 and n - cuts[-1] < min_tail * fps:
             cuts.pop()   # the last piece is short: it joins the one before
         for j, a in enumerate(cuts):
             b = cuts[j + 1] if j + 1 < len(cuts) else n

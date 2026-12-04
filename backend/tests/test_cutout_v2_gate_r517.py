@@ -241,5 +241,8 @@ def test_v1_is_untouched_by_r517():
     import inspect
     src = inspect.getsource(matting.alpha_video)
     assert "if V2_TILES:" in src and "TiledSegmenter(seg)" in src
-    assert "if NOTCH_FILL:" in src.split("if aid is not None:   # R491 rescue")[1].split("t_model +=")[0]   # the fill runs only where the small model stands beside the big one (v2)
+    # R525: the loop was split (key frames); the fill still runs only on the path where the small model stands beside the big one (v2), after the big model's run and the R491 rescue
+    v2_part = src.split("if aid is None:")[1].split("emit(i, rgb, small, conf, ref)")[0]
+    assert "if NOTCH_FILL:" in v2_part and "aid.confidence(small1)" in v2_part and "# R491 rescue" in v2_part
+    assert "if NOTCH_FILL:" not in src.split("if aid is None:")[1].split("continue")[0]   # the v1 branch never fills
     assert matting.V2_TILES == "portrait" and matting.TILE_MERGE == "avg_full" and matting.NOTCH_FILL is True

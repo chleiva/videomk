@@ -109,6 +109,7 @@ class Segmenter:
 
     def __init__(self, kind: str, threads: int = 2):
         self.kind = kind
+        self.threads = threads
         self.size = MODELS[kind][1]
         self.it, self.i_in, self.i_out = _interpreter(kind, threads)
 
@@ -153,6 +154,7 @@ class TiledSegmenter:
 
     def __init__(self, seg: "Segmenter", mode: Optional[str] = None, merge: Optional[str] = None, overlap: Optional[float] = None, aspect: Optional[float] = None):
         self.seg, self.kind, self.size = seg, seg.kind, seg.size
+        self.threads = getattr(seg, "threads", None)
         self.mode = V2_TILES if mode is None else mode
         self.merge = TILE_MERGE if merge is None else merge
         self.overlap = float(TILE_OVERLAP if overlap is None else overlap)
@@ -491,7 +493,11 @@ V2_EDGE = (0.40, 0.60)    # R491: the guided alpha's band that becomes the edge 
 RESCUE_LO, RESCUE_HI = 0.15, 0.35   # R491: the big model's person area as a share of the small model's: below LO the small model's answer is used, above HI the big one's alone (it is normally 0.9 to 1.0: the small model keeps more wall)
 RESCUE_MIN_AREA = 0.01    # R491: the small model must see a person at all (share of the frame) before it can overrule the big one
 RESCUE_HOLD = 0.8         # R491: weight of the previous frame's trust (the switch between the two models takes about 10 frames, never one)
-V2_THREADS = 4           # R491: the multiclass model is about 100 ms a frame on 2 threads; the render function has 6 vCPU
+V2_THREADS = 4           # R491: the multiclass model is about 100 ms a frame on 2 threads; the render function has 6 vCPU. R525: the most threads; on Lambda `v2_threads` lowers it to the function's real CPU share
+LAMBDA_MB_PER_VCPU = 1769.0   # R525: Lambda gives one vCPU of CPU time per 1,769 MB (4,096 MB = 2.3 vCPU, 10,240 MB = 5.8): more model threads than that only spin and wait (docs/CUTOUT_SPEED_R525.md)
+V2_KEY_EVERY = 2          # R525: the multiclass model (3 runs on an upright frame) runs on every Nth frame only (1 = every frame, R517); the frames between take the two key frames' answers blended in time, moved where the picture moves by the small model's own change (it runs on every frame)
+V2_MAX_FPS = 30.0         # R525: the v2 mask is made at most at this rate (the render is 30 fps and re-times the mask; a 60 fps phone clip no longer pays the model twice per output frame)
+V2_MOTION_THR = 12.0      # R525: grey levels of (blurred) difference between a between-frame and its key frames' blend above which the small model's change is trusted fully there
 V2_FEATHER = 0.8         # R491: px; the guided edge is already on the outline, a wide feather would only bring the wall back
 V2_TSMOOTH = 0.85        # R515: the most weight the previous frame's FINAL v2 alpha keeps where the picture holds still (0 = off, the R491 edge)
 
@@ -544,6 +550,50 @@ def fill_notches(conf: np.ndarray, c1: np.ndarray, rgb: np.ndarray, *, band: flo
     give = np.where(ok, np.minimum(c1, t), 0.0)
     out = np.maximum(conf, give).astype(np.float32)
     return out, float(((out >= 0.5) & ~person).mean())
+
+
+def v2_threads(environ: Optional[Dict[str, str]] = None) -> int:
+    """R525: the multiclass model's thread count. CUTOUT_V2_THREADS when set; on Lambda (AWS_LAMBDA_FUNCTION_MEMORY_SIZE) the function's CPU share, memory / 1,769 MB rounded down, at least 1 and at most
+    V2_THREADS (4,096 MB -> 2, 10,240 MB -> 4); elsewhere V2_THREADS. The R524 render ran 4 threads on a 2.3 vCPU function next to ffmpeg's decoder and two encoders: threads beyond the CPU share only wait."""
+    env = os.environ if environ is None else environ
+    try:
+        n = int(str(env.get("CUTOUT_V2_THREADS", "")).strip() or 0)
+    except ValueError:
+        n = 0
+    if n > 0:
+        return min(n, 16)
+    try:
+        mb = float(str(env.get("AWS_LAMBDA_FUNCTION_MEMORY_SIZE", "")).strip() or 0)
+    except ValueError:
+        mb = 0.0
+    if mb > 0:
+        return max(1, min(V2_THREADS, int(mb / LAMBDA_MB_PER_VCPU)))
+    return V2_THREADS
+
+
+def v2_fps(src_fps: float, fps: Optional[float] = None, max_fps: Optional[float] = None) -> float:
+    """R525: the rate the v2 mask is made at: the caller's `fps` when given, else the source's, capped at V2_MAX_FPS (60 fps -> 30; 25, 29.97 and 30 unchanged)."""
+    if fps:
+        return float(fps)
+    cap = float(V2_MAX_FPS if max_fps is None else max_fps)
+    f = float(src_fps or 30.0)
+    return cap if cap > 0 and f > cap + 0.5 else f
+
+
+def is_key(i: int, n_total: Optional[int], every: int) -> bool:
+    """R525: does frame i (0 = the first decoded frame, warm-up included) run the multiclass model: every `every`th frame and the span's last one (so the frames before it are blended, never held)."""
+    return every <= 1 or i % every == 0 or (n_total is not None and i == n_total - 1)
+
+
+def between(conf_a: np.ndarray, conf_b: np.ndarray, u: float, c1: np.ndarray, c1_a: np.ndarray, c1_b: np.ndarray, g: np.ndarray, g_a: np.ndarray, g_b: np.ndarray, thr: float = V2_MOTION_THR) -> np.ndarray:
+    """R525: the big model's answer for a frame between two key frames (u = its place, 0 = key a, 1 = key b), all maps at the big model's size: the two answers blended in time; where the picture moved
+    away from the two key frames' blend (g, the frame's grey; g_a, g_b the keys'), the small model's change on THIS frame against its own blend is added (a fast hand: the small model sees it where it is now).
+    Where nothing moves the blend stays as it is (no shimmer of the small model comes in). -> float32 0..1."""
+    base = (1.0 - u) * conf_a + u * conf_b
+    d = c1 - ((1.0 - u) * c1_a + u * c1_b)
+    diff = np.abs(g - ((1.0 - u) * g_a + u * g_b))
+    mv = np.asarray(Image.fromarray(np.clip(diff, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.0)), dtype=np.float32) / max(thr, 1e-3)
+    return np.clip(base + np.clip(mv, 0.0, 1.0) * d, 0.0, 1.0).astype(np.float32)
 
 
 def to_alpha_v2(conf: np.ndarray, rgb: np.ndarray, feather: float = V2_FEATHER) -> np.ndarray:
@@ -599,7 +649,10 @@ def safety_frame(a2: np.ndarray, a1: np.ndarray, rgb: np.ndarray, state: Optiona
                 out["fl2"] = round(float(np.abs(m2 - state["m2"])[still].mean()), 4)
                 out["fl1"] = round(float(np.abs(m1 - state["m1"])[still].mean()), 4)
         state.update(l=lq, m2=m2, m1=m1)
-    out["core_loss"], out["core_lost"] = core_loss(m2, m1, np.stack([q(rgb[..., c].astype(np.float32)) for c in range(3)], -1))
+    qrgb = np.stack([q(rgb[..., c].astype(np.float32)) for c in range(3)], -1)
+    out["core_loss"], out["core_lost"] = core_loss(m2, m1, qrgb)
+    cf = core_loss(m2, m1, qrgb, 1.0)   # R525: the same over the person's whole height (judged per chunk only, with the flicker: `safety_verdict`)
+    out["core_full"] = bool(cf[0] > 1.0 - SAFE_CORE and cf[1] >= SAFE_CORE_MIN)
     if out["extra"] >= SAFE_EXTRA:
         out.update(bad=True, why="extra_region")
     elif out["extra"] >= SAFE_BRIGHT_EXTRA and out["bright"] >= SAFE_BRIGHT_SHARE:
@@ -611,15 +664,19 @@ def safety_frame(a2: np.ndarray, a1: np.ndarray, rgb: np.ndarray, state: Optiona
     return out
 
 
-SAFE_FLICKER_RATIO = 1.75  # R517: a chunk whose v2 mask changes, where the picture holds still, more than this times v1's ...
-SAFE_FLICKER_ABS = 0.1     # ... plus this many grey levels (quarter size) takes v1's mask (the cropped Davos clip: burned-in captions across the body make the big model shimmer, 3 to 4x v1)
+SAFE_FLICKER_RATIO = 1.25  # R517: a chunk whose v2 mask changes, where the picture holds still, more than this times v1's ... (R525: was 1.75, set on 3 s spans of a 1280 px proxy; re-measured on
+                           # the ORIGINAL Davos file in render chunks, v2 is 1.3 to 2.9 x v1 there, every clip where v2 is right is at most 0.65 x: docs/CUTOUT_SPEED_R525.md)
+SAFE_FLICKER_ABS = 0.1     # ... plus this many grey levels (quarter size) takes v1's mask (the cropped Davos clip: burned-in captions across the body make the big model shimmer)
+SAFE_CORE_FULL_FRAMES = 0.5   # R525: a chunk where v2 drops part of v1's sure core somewhere over the person's WHOLE height on at least this share of the frames ...
+SAFE_CORE_FULL_FLICKER = 1.0  # ... while it is not calmer than v1 (v2 flicker >= this x v1's) takes v1's mask (the Davos jacket below the burned-in captions: 62 to 100 % of frames; the
+                              # call clip's toy and door, where v2 is right and calmer: at most 30 %, flicker 0.2 to 0.4 x v1)
 SAFE_CORE = 0.97           # R517: v2 must keep at least this share of v1's sure person core in the upper part of the person (head, hair, shoulders) ...
 SAFE_CORE_MIN = 0.003      # ... a loss counts only when the lost region is also at least this share of the frame (a few pixels of edge never do)
 SAFE_CORE_BAND = 0.45      # R517: the upper share of v1's core (rows from its top to its bottom) that is checked: a chair, a desk or a caption box lower down is not
 SAFE_CORE_BG_T = 0.5       # R517: a lost pixel whose colour sits below this (nearer the background than the person) on the line background -> person is clearly background (a wall, a window v1 kept and v2 rightly dropped): not a loss
 
 
-def core_loss(m2: np.ndarray, m1: np.ndarray, rgb: np.ndarray) -> Tuple[float, float]:
+def core_loss(m2: np.ndarray, m1: np.ndarray, rgb: np.ndarray, band_share: Optional[float] = None) -> Tuple[float, float]:
     """R517 (docs/CUTOUT_V2_GATE_R517.md): v2 drops part of the person that v1 kept. `m2`, `m1` the two masks (0..255 float, quarter size), `rgb` the frame at the same size (float).
     -> (largest lost region as a share of v1's core in the band, the same region as a share of the frame). v1's core = its mask > 200, eroded one cell; the band = the upper SAFE_CORE_BAND of that core's
     rows. A lost pixel (v1 core, v2 < 64) is NOT counted when its colour is clearly the local background's (t < SAFE_CORE_BG_T on the line from what both masks call background to what both call
@@ -629,7 +686,7 @@ def core_loss(m2: np.ndarray, m1: np.ndarray, rgb: np.ndarray) -> Tuple[float, f
         return 0.0, 0.0
     rows = np.flatnonzero(core.any(1))
     band = np.zeros_like(core)
-    band[rows[0]:int(rows[0] + SAFE_CORE_BAND * (rows[-1] - rows[0])) + 1] = True
+    band[rows[0]:int(rows[0] + (SAFE_CORE_BAND if band_share is None else band_share) * (rows[-1] - rows[0])) + 1] = True   # R525: `band_share` 1.0 = the whole height (core_full)
     bc = core & band
     lost = bc & (m2 < 64)
     if not lost.any() or not bc.any():
@@ -668,7 +725,11 @@ def safety_verdict(flags: List[Dict[str, Any]]) -> Dict[str, Any]:
     why = max(set(whys), key=whys.count) if whys else ""
     if not fallback and len(fl) >= SAFE_MIN_FRAMES and fl2 > SAFE_FLICKER_RATIO * fl1 + SAFE_FLICKER_ABS:   # R517: v2 shimmers far more than v1 on the still parts of this chunk
         fallback, why = True, "flicker"
-    return {"fallback": fallback, "frames": n, "suspect": round(share, 3), "why": why, "flicker": [round(fl2, 3), round(fl1, 3)],
+    cf = [bool(f["core_full"]) for f in flags if "core_full" in f]
+    core_full = sum(cf) / float(len(cf)) if cf else 0.0
+    if not fallback and len(cf) >= SAFE_MIN_FRAMES and core_full >= SAFE_CORE_FULL_FRAMES and fl and fl2 >= SAFE_CORE_FULL_FLICKER * fl1:   # R525: v2 keeps dropping part of v1's person and is no calmer
+        fallback, why = True, "core_full"
+    return {"fallback": fallback, "frames": n, "suspect": round(share, 3), "why": why, "flicker": [round(fl2, 3), round(fl1, 3)], "core_full": round(core_full, 3),
             "extra_max": max((f["extra"] for f in flags), default=0.0), "ratio_max": max((f["ratio"] for f in flags), default=0.0),
             "core_loss_max": max((f.get("core_loss", 0.0) for f in flags), default=0.0)}
 
@@ -698,6 +759,39 @@ def _read(proc: subprocess.Popen, size: Tuple[int, int]) -> Iterator[np.ndarray]
         yield np.frombuffer(buf, np.uint8).reshape(size[1], size[0], 3)
 
 
+def _write_refs(refs: List[np.ndarray], path: str, src_path: str, start: float, duration: Optional[float], size: Tuple[int, int], fps: float, crop_vf: str, n_warm: int,
+                choke: float, decontam: float) -> float:
+    """R525: the safety net's v1 mask file, only for a chunk that falls back: v1's masks of the span (kept in memory before the R377 edge step) get that step against the frames of a second decode of
+    the same span (ffmpeg decodes the same frames again) -> `path`, the same bytes the R515 net wrote beside v2 on every chunk. -> the mean person area of what was written."""
+    dec = decode(src_path, start, duration, size, fps, crop_vf)
+    enc = encoder(path, size, fps)
+    area, k, j = 0.0, 0, 0
+    try:
+        for rgb in _read(dec, size):
+            if k >= len(refs):
+                break
+            if j >= n_warm:
+                al1 = refs[k]
+                if choke > 0 or decontam > 0:
+                    al1 = refine_edge(al1, rgb, choke, decontam)
+                area += float((al1 > 128).mean())
+                enc.stdin.write(al1.tobytes())
+                k += 1
+            j += 1
+        for al1 in refs[k:]:   # never expected (the same decode gives the same frames): the rest without the edge step rather than a short file
+            area += float((al1 > 128).mean())
+            enc.stdin.write(al1.tobytes())
+    finally:
+        try:
+            dec.stdout.close()
+        except Exception:   # noqa: BLE001
+            pass
+        dec.wait()
+        enc.stdin.close()
+        enc.wait()
+    return area
+
+
 # ----------------------------------------------------------------------------------------------- person: the alpha video
 def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: Optional[float] = None, warmup: int = WARMUP, smooth: float = SMOOTH, feather: float = FEATHER,
                 max_side: int = MAX_SIDE, threads: int = 2, fps: Optional[float] = None, edge_choke_px: Optional[float] = None, edge_decontam: Optional[float] = None,
@@ -706,7 +800,7 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
     total_s}. `warmup` frames before `start` are decoded, run through the smoother and dropped, so a chunk that starts mid-video joins its neighbour. Raises MattingError (no runtime, no video)."""
     v2 = v2_on(v2)   # R491: the better model, the region clean-up and the picture-guided edge; off = exactly the mask of before
     info = probe(src_path, display_matrix=v2)   # R515: v2 reads ffmpeg 7's "rotation of 90 degrees": a phone's portrait clip is masked upright at its own shape, not squeezed into a landscape frame
-    fps = float(fps or info["fps"] or 30.0)
+    fps = v2_fps(info["fps"], fps) if v2 else float(fps or info["fps"] or 30.0)   # R525: v2 at most V2_MAX_FPS (the render re-times the mask to its 30 fps)
     cw, ch = info["w"], info["h"]
     crop_vf = padding.crop_filter(cw, ch, crop)   # R383: the panel shows only the content rectangle of a clip with flat padding: the mask has that shape
     if crop_vf:
@@ -716,7 +810,7 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
     seg = None
     if v2:
         try:
-            seg = Segmenter("multi", max(threads, V2_THREADS))
+            seg = Segmenter("multi", max(threads, v2_threads()))   # R525: the function's real CPU share, not more
             if V2_TILES:
                 seg = TiledSegmenter(seg)   # R517: upright frames on square tiles (the chair clip's head notch)
         except MattingError:
@@ -732,107 +826,138 @@ def alpha_video(src_path: str, out_path: str, *, start: float = 0.0, duration: O
     pre = min(float(warmup) / fps, max(0.0, start))
     n_warm = int(round(pre * fps))
     want = int(round(duration * fps)) if duration is not None else None
+    n_total = (n_warm + want) if want is not None else None
+    every = max(1, int(V2_KEY_EVERY)) if aid is not None else 1   # R525: the multiclass model on every Nth frame (v2 only)
+    hold = RESCUE_HOLD ** every   # R525: the rescue's trust moves once per key frame: the same switch time in seconds
     dec = decode(src_path, start - pre, None if duration is None else duration + pre, size, fps, crop_vf)
     enc = encoder(out_path, size, fps)
     ref_path = out_path + ".v1.mp4"
-    ref_enc = encoder(ref_path, size, fps) if aid is not None else None   # R515: v1's mask of the same span, beside v2's; the chunk takes it when v2 looks wrong (safety_verdict)
+    refs: Optional[List[np.ndarray]] = [] if aid is not None else None   # R515: v1's mask of the same span, beside v2's; R525: kept before its edge step, which runs (on a second decode) only when the chunk takes it
     ref_sm = Smoother(smooth) if aid is not None else None
     flags: List[Dict[str, Any]] = []
     safe_state: Dict[str, Any] = {}
     sm = Smoother(smooth)
     v2_sm = Smoother(V2_TSMOOTH)
     choke, decontam = edge_params(edge_choke_px, edge_decontam)   # R377
-    t0, t_model, kept, i = time.perf_counter(), 0.0, 0, 0
-    zone, zone_n, zone_cut, area_sum, ref_area_sum = None, 0, 0.0, 0.0, 0.0
+    t0, t_model, kept, i, n_keys = time.perf_counter(), 0.0, 0, 0, 0
+    zone, zone_n, zone_cut, area_sum = None, 0, 0.0, 0.0
+    inf: Dict[str, float] = {"island": 0.0, "hole": 0.0}
+    pend: List[Tuple[int, np.ndarray, np.ndarray, np.ndarray, Optional[np.ndarray], np.ndarray]] = []   # R525: frames waiting for the next key frame: (i, rgb, small, c1, ref, grey)
+    last: Optional[Tuple[int, np.ndarray, np.ndarray, np.ndarray]] = None   # R525: the last key frame: (i, its big-model answer after rescue and notch fill, c1, grey)
+
+    def grey(x: np.ndarray) -> np.ndarray:
+        return np.asarray(Image.fromarray(x).convert("L"), dtype=np.float32)
+
+    def emit(j: int, rgb: np.ndarray, small: np.ndarray, conf: np.ndarray, ref: Optional[np.ndarray]) -> None:
+        """Everything after the model, for frame j, in order (the smoothers carry state from frame to frame)."""
+        nonlocal isl_sum, hole_sum, zone, zone_n, zone_cut, area_sum, kept, inf
+        conf = sm(conf, small)
+        al_v2 = None
+        if v2 and V2_TSMOOTH > 0 and j >= n_warm - 2:   # R515: the guided edge reads every frame's own sensor noise: the same motion-adaptive average over time as the model's answer, now on the final edge
+            conf2, inf = clean_regions(conf)                     # (still picture = still edge); started 2 warm-up frames early so two chunks agree at their join
+            al_v2 = (v2_sm(to_alpha_v2(conf2, rgb).astype(np.float32), rgb) + 0.5).astype(np.uint8)
+        if j < n_warm:
+            return
+        if v2:
+            if al_v2 is None:
+                conf2, inf = clean_regions(conf)
+                al_v2 = to_alpha_v2(conf2, rgb)
+            isl_sum, hole_sum = isl_sum + inf["island"], hole_sum + inf["hole"]
+            al = al_v2
+        else:
+            al = to_alpha(conf, size, feather)
+        al1 = to_alpha(ref, size, feather) if ref is not None else None   # R515: v1's mask of this frame (the small model at the right orientation)
+        if padding_guard:   # R383: flat uniform-colour padding (a saturated band, a letterbox) is never the person, whatever the model says
+            if zone is None or j % ZONE_EVERY == 0:
+                zone = padding.padding_zone(rgb)
+            if zone.any():
+                zone_cut += float(((al > 12) & zone).mean())
+                zone_n += 1
+                al = np.where(zone, 0, al).astype(np.uint8)
+                if al1 is not None:
+                    al1 = np.where(zone, 0, al1).astype(np.uint8)
+        if al1 is not None:
+            flags.append(safety_frame(al, al1, rgb, safe_state))
+            refs.append(al1)
+        if choke > 0 or decontam > 0:
+            al = refine_edge(al, rgb, choke, decontam)   # R377: no pale fringe of the old wall
+        area_sum += float((al > 128).mean())
+        enc.stdin.write(al.tobytes())
+        kept += 1
+
+    def flush(key: Optional[Tuple[int, np.ndarray, np.ndarray, np.ndarray]]) -> None:
+        """R525: the waiting frames between the last key frame and `key` (None: the span ended first; they hold the last key's answer, moved by the small model where the picture moves)."""
+        a = last
+        b = key or last
+        for (j, rgb_j, small_j, c1_j, ref_j, g_j) in pend:
+            u = (j - a[0]) / float(max(b[0] - a[0], 1)) if key is not None else 0.0
+            emit(j, rgb_j, small_j, between(a[1], b[1], u, c1_j, a[2], b[2], g_j, a[3], b[3]), ref_j)
+        pend.clear()
+
     try:
         for rgb in _read(dec, size):
-            if want is not None and kept >= want:
+            if n_total is not None and i >= n_total:
                 break
             small = seg.small(rgb)
             t1 = time.perf_counter()
+            if aid is None:
+                conf = seg.confidence(small)
+                t_model += time.perf_counter() - t1
+                emit(i, rgb, small, conf, None)
+                i += 1
+                continue
+            small1 = aid.small(rgb)
+            c1 = c1_own = aid.confidence(small1)
+            ref = ref_sm(c1_own, small1)   # R515: exactly v1's smoothing of the small model, for the safety net
+            mh, mw = small.shape[:2]
+            if c1.shape != (mh, mw):
+                c1 = np.asarray(Image.fromarray(c1, mode="F").resize((mw, mh), Image.BILINEAR), dtype=np.float32)
+            if last is not None and not is_key(i, n_total, every):   # R525: no big model on this frame: it waits for the next key frame
+                pend.append((i, rgb, small, c1, ref, grey(small)))
+                t_model += time.perf_counter() - t1
+                i += 1
+                continue
             conf = seg.confidence(small)
-            ref = None
-            if aid is not None:   # R491 rescue: where the big model finds (almost) no person and the small one does, the small one's answer is used, blended over time so the mask never jumps
-                small1 = aid.small(rgb)
-                c1 = c1_own = aid.confidence(small1)
-                ref = ref_sm(c1_own, small1)   # R515: exactly v1's smoothing of the small model, for the safety net
-                if c1.shape != conf.shape:
-                    c1 = np.asarray(Image.fromarray(c1, mode="F").resize((conf.shape[1], conf.shape[0]), Image.BILINEAR), dtype=np.float32)
-                a_big, a_small = float((conf > 0.5).mean()), float((c1 > 0.5).mean())
-                now = 1.0 if a_small < RESCUE_MIN_AREA else min(1.0, max(0.0, (a_big / a_small - RESCUE_LO) / (RESCUE_HI - RESCUE_LO)))
-                trust = now if trust is None else RESCUE_HOLD * trust + (1.0 - RESCUE_HOLD) * now
-                if trust < 0.999:
-                    conf = (trust * conf + (1.0 - trust) * c1).astype(np.float32)
-                if NOTCH_FILL:   # R517: the person v2 bites out of its own outline (hair at the back of a head) comes back where v1 is sure and the colour says person
-                    conf, nf = fill_notches(conf, c1, small)
-                    if i >= n_warm:
-                        notch_sum += nf
-                if i >= n_warm:
-                    resc_sum += 1.0 - trust
-            t_model += time.perf_counter() - t1
-            conf = sm(conf, small)
-            al_v2 = None
-            if v2 and V2_TSMOOTH > 0 and i >= n_warm - 2:   # R515: the guided edge reads every frame's own sensor noise: the same motion-adaptive average over time as the model's answer, now on the final edge
-                conf2, inf = clean_regions(conf)                     # (still picture = still edge); started 2 warm-up frames early so two chunks agree at their join
-                al_v2 = (v2_sm(to_alpha_v2(conf2, rgb).astype(np.float32), rgb) + 0.5).astype(np.uint8)
+            # R491 rescue: where the big model finds (almost) no person and the small one does, the small one's answer is used, blended over time so the mask never jumps
+            a_big, a_small = float((conf > 0.5).mean()), float((c1 > 0.5).mean())
+            now = 1.0 if a_small < RESCUE_MIN_AREA else min(1.0, max(0.0, (a_big / a_small - RESCUE_LO) / (RESCUE_HI - RESCUE_LO)))
+            trust = now if trust is None else hold * trust + (1.0 - hold) * now
+            if trust < 0.999:
+                conf = (trust * conf + (1.0 - trust) * c1).astype(np.float32)
+            nf = 0.0
+            if NOTCH_FILL:   # R517: the person v2 bites out of its own outline (hair at the back of a head) comes back where v1 is sure and the colour says person
+                conf, nf = fill_notches(conf, c1, small)
             if i >= n_warm:
-                if v2:
-                    if al_v2 is None:
-                        conf2, inf = clean_regions(conf)
-                        al_v2 = to_alpha_v2(conf2, rgb)
-                    isl_sum, hole_sum = isl_sum + inf["island"], hole_sum + inf["hole"]
-                    al = al_v2
-                else:
-                    al = to_alpha(conf, size, feather)
-                al1 = to_alpha(ref, size, feather) if ref is not None else None   # R515: v1's mask of this frame (the small model at the right orientation)
-                if padding_guard:   # R383: flat uniform-colour padding (a saturated band, a letterbox) is never the person, whatever the model says
-                    if zone is None or i % ZONE_EVERY == 0:
-                        zone = padding.padding_zone(rgb)
-                    if zone.any():
-                        zone_cut += float(((al > 12) & zone).mean())
-                        zone_n += 1
-                        al = np.where(zone, 0, al).astype(np.uint8)
-                        if al1 is not None:
-                            al1 = np.where(zone, 0, al1).astype(np.uint8)
-                if al1 is not None:
-                    flags.append(safety_frame(al, al1, rgb, safe_state))
-                if choke > 0 or decontam > 0:
-                    al = refine_edge(al, rgb, choke, decontam)   # R377: no pale fringe of the old wall
-                    if al1 is not None:
-                        al1 = refine_edge(al1, rgb, choke, decontam)
-                area_sum += float((al > 128).mean())
-                enc.stdin.write(al.tobytes())
-                if al1 is not None:
-                    ref_area_sum += float((al1 > 128).mean())
-                    ref_enc.stdin.write(al1.tobytes())
-                kept += 1
+                notch_sum += nf
+                resc_sum += 1.0 - trust
+                n_keys += 1
+            key = (i, conf, c1, grey(small) if every > 1 else c1)
+            t_model += time.perf_counter() - t1
+            if pend:
+                flush(key)
+            emit(i, rgb, small, conf, ref)
+            last = key
             i += 1
+        if pend:
+            flush(None)
     finally:
         try:
             dec.stdout.close()
         except Exception:   # noqa: BLE001
             pass
         dec.wait()
-        for e in (enc, ref_enc):
-            if e is not None:
-                e.stdin.close()
-                e.wait()
-    safety = safety_verdict(flags) if ref_enc is not None else None
-    if safety is not None:
-        if safety["fallback"]:   # R515: v2 kept something v1 did not, on enough frames: this chunk is v1's mask (the trace goes to the chunk's render info and the video row)
-            os.replace(ref_path, out_path)
-            area_sum = ref_area_sum
-        else:
-            try:
-                os.remove(ref_path)
-            except OSError:
-                pass
+        enc.stdin.close()
+        enc.wait()
+    safety = safety_verdict(flags) if refs is not None else None
+    if safety is not None and safety["fallback"]:   # R515: v2 kept something v1 did not, on enough frames: this chunk is v1's mask (the trace goes to the chunk's render info and the video row)
+        area_sum = _write_refs(refs, ref_path, src_path, start - pre, None if duration is None else duration + pre, size, fps, crop_vf, n_warm, choke, decontam)
+        os.replace(ref_path, out_path)
     if kept == 0:
         raise MattingError("no frames")
     if zone_n and area_sum / kept < MIN_PERSON_AREA:   # R383 gate: the model's answer was (almost) only flat padding: no person is left once it is dropped: the plain panel, typed reason in CUTOUT_UNAVAILABLE
         raise MattingError(f"CUTOUT_MASK_PADDING_ONLY person area {area_sum / kept:.3f} after dropping flat padding")
-    v2_info = {"matte": "v1_safety" if safety and safety["fallback"] else "v2", "island": round(isl_sum / max(kept, 1), 5), "hole": round(hole_sum / max(kept, 1), 5), "rescue": round(resc_sum / max(kept, 1), 4),
-               "notch_fill": round(notch_sum / max(kept, 1), 5), "tiles": getattr(seg, "tiles_used", 1),
+    v2_info = {"matte": "v1_safety" if safety and safety["fallback"] else "v2", "island": round(isl_sum / max(kept, 1), 5), "hole": round(hole_sum / max(kept, 1), 5), "rescue": round(resc_sum / max(n_keys, 1), 4),
+               "notch_fill": round(notch_sum / max(n_keys, 1), 5), "tiles": getattr(seg, "tiles_used", 1), "key_every": every, "key_frames": n_keys, "threads": getattr(seg, "threads", None),   # R525
                "rotation": info.get("rotation", 0), **({"safety": safety} if safety is not None else {})} if v2 else {}
     return {"mode": "person", "frames": kept, "fps": fps, "size": list(size), "model": MODELS[kind][0], "warmup": n_warm, "edge": [choke, decontam], "padding_cut": round(zone_cut / max(kept, 1), 4), "cropped": bool(crop_vf), **v2_info, "model_ms": round(t_model / max(i, 1) * 1000.0, 2),
             "total_ms_per_frame": round((time.perf_counter() - t0) / max(i, 1) * 1000.0, 2), "total_s": round(time.perf_counter() - t0, 3)}
