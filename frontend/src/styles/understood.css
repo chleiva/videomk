@@ -14,6 +14,17 @@
 .understood-use { flex: none; margin: calc(-1 * var(--space-2)) 0; min-height: var(--min-touch); min-width: var(--min-touch); padding: 0 var(--space-3); border-radius: var(--radius-field); color: var(--primary); font-size: var(--fs-subhead); font-weight: 600; cursor: pointer; }
 .understood-use:hover { background: var(--surface-3); }
 .understood-use:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Slice 7 (docs/SCRIPT_MODE.md): the one question and its two answers, a pair of pill buttons under it (side by side; stacked when they do not fit, e.g. large text) */
+.understood-line.is-ask .understood-mark { color: var(--primary); }
+.understood-question { display: grid; gap: var(--space-2); min-width: 0; flex: 1 1 auto; padding-bottom: var(--space-1); }
+.understood-question > .understood-text { padding-bottom: 0; font-weight: 600; }
+.understood-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+.understood-answer { flex: 0 1 auto; min-height: var(--min-touch); padding: 0 var(--space-4); border-radius: 999px; border: 1px solid var(--outline); background: var(--surface); color: var(--text); font-size: var(--fs-subhead); font-weight: 600; line-height: var(--lh-snug); cursor: pointer; transition: background var(--dur-select) var(--ease), border-color var(--dur-select) var(--ease); }
+.understood-answer.is-first { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.understood-answer:hover { background: var(--surface-3); }
+.understood-answer.is-first:hover { background: var(--primary); filter: brightness(1.06); }
+.understood-answer:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .understood-answer { transition: none; } }
 
 .did { margin-bottom: var(--space-8); padding-bottom: var(--space-6); border-bottom: 1px solid var(--outline); }
 .watch-side .did-title { margin-bottom: var(--space-2); }

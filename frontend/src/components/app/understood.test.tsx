@@ -86,3 +86,28 @@ describe("the stylesheet", () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
   });
 });
+
+describe("Script mode: the one question (slice 7, docs/SCRIPT_MODE.md)", () => {
+  const S = fx.understood as Record<string, Record<string, { understood: unknown }>>;
+  it("the question and its two answers are real buttons, the first one filled, labelled by the question", () => {
+    const m = html(<UnderstoodLines lines={parseUnderstood(S.script_ask.en.understood)} t={en} onAnswer={() => {}} />);
+    expect(count(m, /<button /g)).toBe(2);
+    expect(m).toMatch(/<span class="understood-text" id="uq-script\.ask">Use your text as written\?<\/span><span class="understood-answers" role="group" aria-labelledby="uq-script\.ask">/);
+    expect(m).toMatch(/<button type="button" class="understood-answer is-first" data-testid="understood-answer-as_written">As written<\/button>/);
+    expect(m).toMatch(/<button type="button" class="understood-answer" data-testid="understood-answer-about">Make a video about it<\/button>/);
+  });
+  it("while the question waits the card does not count down: no bar, no Pause, no Start now, the line says why", () => {
+    const card = (waiting: boolean, t = en) => html(<CreditConfirm credits={4} t={t} reducedMotion={false} waiting={waiting} onStart={() => {}} onCancel={() => {}}>
+      <UnderstoodLines lines={parseUnderstood(S.script_ask.en.understood)} t={t} onAnswer={() => {}} /></CreditConfirm>);
+    const m = card(true);
+    expect(m).not.toContain("cc-bar"); expect(m).not.toContain(">Pause</button>"); expect(m).not.toContain(">Start now</button>"); expect(m).toContain(">Cancel</button>");
+    expect(m).toMatch(/<p class="cc-sub" aria-hidden="true"[^>]*>Choose an answer to continue<\/p>/);
+    expect(card(true, es)).toContain(">Elige una respuesta para seguir</p>");
+    expect(card(false)).toContain(">Start now</button>");
+  });
+  it("the answers have a 44 px target, a focus ring and rest under reduced motion", () => {
+    const css = readFileSync(new URL("../../styles/understood.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.understood-answer \{[^}]*min-height: var\(--min-touch\)/); expect(css).toMatch(/\.understood-answer:focus-visible/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.understood-answer \{ transition: none; \}/);
+  });
+});

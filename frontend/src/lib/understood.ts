@@ -7,12 +7,16 @@ import { normalize, platformOf } from "./create";
 import type { Capabilities, Form } from "./create";
 import { CONFIRM_SECONDS } from "./creditConfirm";
 
-export type UnderstoodKind = "applied" | "noted" | "setting" | "not_available" | "offer";
+export type UnderstoodKind = "applied" | "noted" | "setting" | "not_available" | "offer" | "ask";
 export interface OfferChange { platform?: string; aspect?: string }
-export interface UnderstoodLine { code: string; kind: UnderstoodKind; line: string; source: "words" | "form"; action?: string; apply?: OfferChange }
+/** AI flow slice 7 (docs/SCRIPT_MODE.md): the creator's answer to "Use your text as written?", sent as `script_mode` with the review, the quote and Create. "auto": not answered. */
+export type ScriptAnswer = "auto" | "as_written" | "about";
+export interface AskAnswer { id: "as_written" | "about"; label: string }
+export interface UnderstoodLine { code: string; kind: UnderstoodKind; line: string; source: "words" | "form" | "inferred"; action?: string; apply?: OfferChange; answers?: AskAnswer[] }
 
 export const MAX_UNDERSTOOD = 4;
-const KINDS: readonly UnderstoodKind[] = ["applied", "noted", "setting", "not_available", "offer"];
+const KINDS: readonly UnderstoodKind[] = ["applied", "noted", "setting", "not_available", "offer", "ask"];
+const ANSWERS: readonly AskAnswer["id"][] = ["as_written", "about"];
 const short = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** The review's `understood` as the page uses it: known kinds only, one line per code, at most four, at most ONE offer (and an offer needs its change and its button word). */
@@ -24,8 +28,19 @@ export function parseUnderstood(raw: unknown): UnderstoodLine[] {
     const x = r as Record<string, unknown>;
     const code = short(x.code, 60), line = short(x.line, 90), kind = x.kind as UnderstoodKind;
     if (!code || !line || !KINDS.includes(kind) || out.some((o) => o.code === code)) continue;
-    const base: UnderstoodLine = { code, kind, line, source: x.source === "form" ? "form" : "words" };
-    if (kind === "offer") {
+    const base: UnderstoodLine = { code, kind, line, source: x.source === "form" ? "form" : x.source === "inferred" ? "inferred" : "words" };
+    if (kind === "ask") {   // slice 7: ONE question with exactly its two answers ("As written", "Make a video about it"), each a known form change; anything else is no question
+      const raw = Array.isArray(x.answers) ? x.answers : [];
+      const answers: AskAnswer[] = [];
+      for (const a of raw) {
+        const y = a && typeof a === "object" ? (a as Record<string, unknown>) : {};
+        const id = (y.id ?? (y.apply as Record<string, unknown> | undefined)?.script_mode) as AskAnswer["id"];
+        const label = short(y.label, 32);
+        if (ANSWERS.includes(id) && label && !answers.some((o) => o.id === id)) answers.push({ id, label });
+      }
+      if (answers.length !== 2 || out.some((o) => o.kind === "ask")) continue;
+      out.push({ ...base, answers });
+    } else if (kind === "offer") {
       const a = x.apply && typeof x.apply === "object" ? (x.apply as Record<string, unknown>) : {};
       const apply: OfferChange = { ...(short(a.platform, 24) ? { platform: short(a.platform, 24) } : {}), ...(short(a.aspect, 8) ? { aspect: short(a.aspect, 8) } : {}) };
       const action = short(x.action, 20);
@@ -60,6 +75,9 @@ export function applyOffer(f: Form, c: Capabilities, change: OfferChange | undef
 export function usableLines(lines: UnderstoodLine[] | undefined, f: Form, c: Capabilities): UnderstoodLine[] {
   return (lines ?? []).filter((l) => l.kind !== "offer" || applyOffer(f, c, l.apply) !== null);
 }
+
+/** Slice 7: the card waits for the answer while the question is shown: the countdown never ends a question by itself (no silent rewrite of the creator's text). */
+export const waitsForAnswer = (lines: UnderstoodLine[] | undefined): boolean => (lines ?? []).some((l) => l.kind === "ask");
 
 /** The countdown of the credit confirmation gets one more second per line shown (five seconds is enough for one number, not for a number and four lines). At most 9 s. */
 export function confirmSecondsWith(lines: number): number {

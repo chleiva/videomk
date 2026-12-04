@@ -55,8 +55,8 @@ import { QuoteClient, browserQuoteDeps, quoteBody, tokenFor } from "../../lib/qu
 import { CreditConfirm, CreditShort } from "./CreditConfirm";   // R340: the credits come from the first review, then a short confirmation
 import { confirmSeconds } from "../../lib/creditConfirm";
 import { UnderstoodLines, spokenUnderstood } from "./UnderstoodLines";   // AI flow slice 5: the quiet "We understood" lines, with the credit confirmation
-import { applyOffer, confirmSecondsWith, usableLines } from "../../lib/understood";
-import type { UnderstoodLine } from "../../lib/understood";
+import { applyOffer, confirmSecondsWith, usableLines, waitsForAnswer } from "../../lib/understood";
+import type { AskAnswer, ScriptAnswer, UnderstoodLine } from "../../lib/understood";
 import type { ReviewCredits } from "../../lib/creditConfirm";
 import { autoLengthLabel, autoMinutes, autoNoteKey, autoOffered, autoPill, autoSelected } from "../../lib/autoLength";
 import { filesFromDrop } from "../../lib/droppedFiles";
@@ -149,6 +149,7 @@ export default function Composer() {
   const [bg, setBg] = useState<BackdropChoice>(() => loadBackdrop() ?? AUTO_BACKDROP);   // R485: the Background choice (Automatic sends nothing)
   const [lookLine, setLookLine] = useState<string | null>(null);   // one line when a chosen look went back to Auto (photos or a deck were attached)
   const briefNote = useRef<string | undefined>(undefined);
+  const [scriptAnswer, setScriptAnswer] = useState<ScriptAnswer>("auto");   // AI flow slice 7 (docs/SCRIPT_MODE.md): the answer to "Use your text as written?"; back to "auto" whenever the text changes
   const [understood, setUnderstood] = useState<UnderstoodLine[]>([]);   // AI flow slice 5: what the review understood of THIS request (at most four lines); empty for none, an older server, or a failed review
   const [stage, setStage] = useState<Stage>({ k: "form" });
   const [hint, setHint] = useState<{ text: string; credits?: boolean; soft?: boolean; calm?: boolean } | null>(null);   // soft: a tap on the inactive Create said what is missing; it fades by itself
@@ -730,6 +731,8 @@ export default function Composer() {
   const quoteOn = !!c.quote && live && !ready && tplBlock?.kind !== "slot";   // R398: a template still missing its recording or photos asks nothing yet ("Nothing is charged until then")
   const autoOn = autoSelected(autoOffered(c, quoteOn), autoPick, attachedN);   // R283: Auto is the default once something is attached, where the server offers it
   const askedText = f?.text ?? "";
+  useEffect(() => { setScriptAnswer("auto"); }, [askedText]);   // slice 7: an answer belongs to the text it was given for
+  const scriptField = scriptAnswer !== "auto" ? { script_mode: scriptAnswer } : {};   // sent with the review, the quote and Create only once answered
   const baseMinutes = f ? (ready ? deckMinutes(ready, picked) : f.minutes) : 1;
   const minutes = autoMinutes(autoOn, qs.quote, baseMinutes);   // Auto: the server's number (the last good one stays while a new one is on its way)
   const localCredits = f ? (ready ? deckCredits(ready, picked, f.resolution, c) : creditsFor(minutes, f.resolution, c)) : 1;
@@ -753,9 +756,9 @@ export default function Composer() {
   const styleField = styleRequest(extra, { available: styleOffered });
   const editFields: { cutout?: "key" | "person"; layout?: "split"; voice_polish?: "on"; voice_polish_tighten?: "on"; soften?: "on"; motion_style?: "dynamic"; visual_style?: string; reduced_motion?: true } = { ...(xr.cutout ? { cutout: xr.cutout } : {}), ...(xr.layout ? { layout: xr.layout } : {}), ...polishField, ...softenField, ...motionField, ...styleField };   // R364: the typed `cutout` / `layout` (only what the person chose); R378: `voice_polish`
   const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libraryAll(), clips: readyClipIds, declaredPhotos, declaredVideos, ...editFields, ...docDocs });   // R408: the attached text rides in the quote as the typed `documents` field   // a whole video still on its way is declared with its REAL length (it is in `shown` with it)
-  const quoteBodyNow = (): Record<string, unknown> => ({ ...quoteBodyBase(), ...backdropRequest(bg, c.backdrop) });   // R485: a creator's own background picture is priced as one attached picture: the price check must see it
+  const quoteBodyNow = (): Record<string, unknown> => ({ ...quoteBodyBase(), ...backdropRequest(bg, c.backdrop), ...scriptField });   // R485: a creator's own background picture is priced as one attached picture: the price check must see it
   const quoteBodyBase = (): Record<string, unknown> => (tplItem && tpl ? shape({ ...touchedFields(options(), tplItem, tpl.touched), ...quoteBody(quoteInput()) }) : quoteBody(quoteInput()));   // R398: a template quote carries the touched settings (aspect, subtitles ...) like Create, so the price token matches
-  const qKey = [backdropKey(bg, c.backdrop), activeDoc ? `doc:${activeDoc.id}:${docMode}:${askedText.trim()}` : "", autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", editFields.motion_style ?? "", editFields.visual_style ?? "", ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
+  const qKey = [backdropKey(bg, c.backdrop), activeDoc ? `doc:${activeDoc.id}:${docMode}:${askedText.trim()}` : "", autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libraryAll().map((e) => JSON.stringify(e)).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(","), editFields.cutout ?? "", editFields.layout ?? "", editFields.voice_polish ?? "", editFields.voice_polish_tighten ?? "", editFields.soften ?? "", editFields.motion_style ?? "", editFields.visual_style ?? "", scriptAnswer, ...(tplItem && tpl ? [JSON.stringify(templateObject(tplItem, tpl.touched))] : [])].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
     qc.ask(quoteBodyNow());
@@ -797,7 +800,7 @@ export default function Composer() {
   }, [!!f && !!caps, locale, listening, credits, totalPhotos, deckActive, lockedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sending
-  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField, ...soundField, ...motionField, ...styleField, ...backdropRequest(bg, c.backdrop) });
+  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField, ...soundField, ...motionField, ...styleField, ...backdropRequest(bg, c.backdrop), ...scriptField });
   const optionsForCheck = () => shapeOptions(autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
@@ -809,7 +812,7 @@ export default function Composer() {
     const { target_minutes: _len, ...rest } = options();
     const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : autoOn ? { ...rest, target_minutes: "auto" } : options();   // R283: Auto is resolved by the server, with the same function as the quote the token belongs to
     const token = reviewToken;   // R340: only the token of the review the person just saw ("This video will use N credits"); a price from before the review is never sent
-    const sent = shape({ ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...docDocs, ...(token ? { price_token: token } : {}) });   // R398: with a template only the touched settings stay, plus `template`
+    const sent = { ...shape({ ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libraryAll(), photos.queue.metaById()), ...prepareAfterCreate(vcaps?.prepareAfterCreate === true, libraryAll()), ...clipExtra() }), ...dictIds.current.extra(), ...docDocs, ...(token ? { price_token: token } : {}) }), ...scriptField };   // R398: with a template only the touched settings stay, plus `template`   // (slice 7: the answer to the question always goes, it is the creator's, not a setting)
     const key = requestKey(text, sent, brief);
     if (req.current.key !== key) req.current = { key, id: newRequestId() };   // same request, same id: a retry cannot bill twice
     try {
@@ -976,7 +979,14 @@ export default function Composer() {
     if (!next) { setUnderstood((x) => x.filter((l) => l !== line)); return; }
     checkRun.current++; setUnderstood([]); touch("aspect", "platform"); setForm(next); setStage({ k: "form" }); setOfferRun((n) => n + 1);
   }
-  useLayoutEffect(() => { if (offerRun) void proceedRef.current(); }, [offerRun]);   // after the form holds the new shape, before the page is drawn: the bar never flashes back
+  useLayoutEffect(() => { if (offerRun) void proceedRef.current(); }, [offerRun]);
+  /** Slice 7, the one question ("Use your text as written?"). As written: the length and the price follow the text, so the request is reviewed again and the card comes back with
+   *  the new number and the line "Your text, as written (1 min 40 s)". Make a video about it: nothing changes in the price; the question goes and the countdown starts. */
+  function answerScript(id: AskAnswer["id"]) {
+    setScriptAnswer(id);
+    if (id === "about") { setUnderstood((x) => x.filter((l) => l.kind !== "ask")); return; }
+    checkRun.current++; setUnderstood([]); setStage({ k: "form" }); setOfferRun((n) => n + 1);
+  }   // after the form holds the new shape, before the page is drawn: the bar never flashes back
 
   // ---- screens
   if (!f || !caps) return <section className="page compose"><p className="muted" role="status"><Spinner /> {t("gen.loading")}</p></section>;
@@ -1130,9 +1140,9 @@ export default function Composer() {
         </div>
 
         {stage.k === "confirm" ? (
-          <CreditConfirm credits={stage.credits.credits} extra={stage.credits.extra} seconds={confirmSeconds({ seconds: confirmSecondsWith(understood.length) })} t={t}
+          <CreditConfirm credits={stage.credits.credits} extra={stage.credits.extra} seconds={confirmSeconds({ seconds: confirmSecondsWith(understood.length) })} t={t} waiting={waitsForAnswer(understood)}
             onStart={() => void generate(stage.brief, 0, stage.credits.token)} onCancel={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }}>
-            <UnderstoodLines lines={understood} t={t} onUse={takeOffer} />
+            <UnderstoodLines lines={understood} t={t} onUse={takeOffer} onAnswer={answerScript} />
           </CreditConfirm>
         ) : stage.k === "short" ? (
           <CreditShort needed={stage.needed} balance={stage.balance} t={t} onEdit={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }} />
