@@ -463,6 +463,9 @@ def record(kind: str, *, src_date: str, to: str, stats: Dict[str, Any], src_reco
     """The delivery record of the new video: one line that says what it was made from and what changed (common/delivery.line words it), what had to be found again,
     and the creator's own wishes of the first video that still hold (the shape or the language they asked before is left out: this video changed it)."""
     out: List[Dict[str, Any]] = [{"field": "made_from", "status": "applied", "reason": f"reuse_{kind}", "delivered": to, "from_date": src_date[:10], "source": "product"}]
+    if kind == "language":   # R505: the new language has its own "Language" entry, as a shape reuse carries the first video's ("The video is narrated in Spanish." / "El video está narrado en español.")
+        quiet = any(isinstance(e, dict) and (e.get("field") == "narration" and e.get("delivered") == "none" or e.get("field") == "language" and e.get("voiceless")) for e in src_record or [])
+        out.append({"field": "language", "status": "applied", "asked": to, "delivered": to, "source": "product", **({"voiceless": True} if quiet else {})})
     refresh = len(stats.get("refresh") or [])
     if refresh:
         out.append({"field": "pictures", "status": "adapted", "reason": "reuse_pictures_found_again", "n": refresh, "source": "product"})

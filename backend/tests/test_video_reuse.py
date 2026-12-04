@@ -316,6 +316,24 @@ def test_a_language_reuse_end_to_end_in_the_plan_step():
     assert all(dst.startswith("generation/v2/new1/assets/") for _, dst in store.copied) and not any("/audio/" in s for s, _ in store.copied)   # no old speech is copied
     assert p["target_seconds"] == 60 and p["reuse"]["kind"] == "language" and p["reuse"]["to"] == "es" and p["reuse"]["target_seconds"] == 60   # the first video's asked length
     assert out["record"][0] == {"field": "made_from", "status": "applied", "reason": "reuse_language", "delivered": "es", "from_date": "2026-12-02", "source": "product"}
+    assert out["record"][1] == {"field": "language", "status": "applied", "asked": "es", "delivered": "es", "source": "product"}   # R505: its own Language entry
+
+
+def test_a_language_reuse_has_a_language_entry_like_a_shape_reuse_r505():
+    """Deploy round 5 (deploy log 04d, B1/B2): the shape reuse showed "Language: English / The video is narrated in English." (the first video's entry, carried), the language reuse had none."""
+    stats = {"refresh": []}
+    lang = reuse.record("language", src_date="2026-12-04", to="es", stats=stats, src_record=[{"field": "language", "status": "applied", "asked": "en", "delivered": "en", "source": "form"}])
+    assert [e["field"] for e in lang] == ["made_from", "language"]   # the first video's English entry is dropped, the new one says Spanish
+    view_en = delivery.view({"status": "COMPLETE", "delivery": delivery.dumps(lang)}, "en")
+    view_es = delivery.view({"status": "COMPLETE", "delivery": delivery.dumps(lang)}, "es")
+    row = lambda v: next(e for e in v["delivery"] if e["field"] == "language")   # noqa: E731
+    assert row(view_en)["line"] == "The video is narrated in Spanish." and row(view_en)["title"] == "Language"
+    assert row(view_es)["line"] == "El video está narrado en español."
+    assert view_en["delivery_state"] == "as_asked"
+    shape = reuse.record("shape", src_date="2026-12-04", to="9:16", stats=stats, src_record=[{"field": "language", "status": "applied", "asked": "en", "delivered": "en", "source": "form"}])
+    assert [e["field"] for e in shape] == ["made_from", "language"] and shape[1]["delivered"] == "en"   # unchanged: the shape reuse carries the first video's
+    quiet = reuse.record("language", src_date="2026-12-04", to="es", stats=stats, src_record=[{"field": "narration", "status": "applied", "delivered": "none", "source": "form"}])
+    assert quiet[1]["voiceless"] is True and delivery.line(quiet[1], "en") == "The captions and the words on screen are in Spanish."   # a video without narration is not "narrated"
 
 
 def test_a_shape_reuse_end_to_end_in_the_plan_step_copies_the_speech_and_makes_nothing_again():
