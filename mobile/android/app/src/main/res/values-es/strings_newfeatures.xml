@@ -179,4 +179,7 @@
         <item quantity="one">Se empezó %1$d short. Los demás no se cobraron.</item>
         <item quantity="other">Se empezaron %1$d shorts. Los demás no se cobraron.</item>
     </plurals>
+    <!-- Android only (no system colour picker): the palette swatch for TalkBack -->
+    <string name="brandkit_swatch_desc">Color %1$s</string>
+    <string name="brandkit_preview_sample">Aa</string>
 </resources>

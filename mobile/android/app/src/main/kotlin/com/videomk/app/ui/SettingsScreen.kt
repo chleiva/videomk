@@ -56,6 +56,7 @@ fun SettingsScreen(
     email: String?, onBack: () -> Unit, onSignOut: () -> Unit, onFeedback: (() -> Unit)? = null, onAiConsent: (() -> Unit)? = null,
     deletion: DeletionState = DeletionState.Idle, onDeleteAccount: ((String) -> Unit)? = null, onCancelDeletion: () -> Unit = {}, onDeletionClosed: () -> Unit = {},
     initialSheetOpen: Boolean = false, initialTyped: String = "",
+    /** R474: Settings > Brand (the row shows only where the server has the brand kit). */ onBrand: (() -> Unit)? = null,
 ) {
     var deleteSheet by rememberSaveable { mutableStateOf(initialSheetOpen) }
     var typed by rememberSaveable { mutableStateOf(initialTyped) }
@@ -70,6 +71,7 @@ fun SettingsScreen(
                 VmkRow(stringResource(R.string.settings_sign_out), Modifier.testTag("signOutButton"), icon = Sym.Logout, onClick = onSignOut)
             }
             VmkGroup { LanguageSetting() }
+            if (onBrand != null) BrandRow(com.videomk.app.ui.LocalContainerOrNull.current?.features, onBrand)
             val context = androidx.compose.ui.platform.LocalContext.current
             // R362: Better dictation is an app preference, not a video option: it lives here when the redesigned Create is on (the Options sheet keeps it while the flag is off)
             var v2On by remember { mutableStateOf(CreateV2Flag.enabled(context)) }
