@@ -641,3 +641,16 @@ Where it differs from section 4.6, and why: **trimmed mode is not built** (owner
 **the card waits for the answer** (a countdown that answered the question would be the silent rewrite the owner ruled out); **the Script / Notes chip** of an attached document
 is the form's choice (unchanged), and "As written" on a pasted text is the same choice in words.
 
+### A12. Slice 8 as built (4 Dec 2026): voice and music in words, Pace, No narration
+
+Built on main, back end, engine and web app; knobs `pace_on` and `narration_off_on` (OFF on QA and production; nothing deployed, no knob flipped). Full description,
+proof, API, phone change notes and open points: `docs/NARRATION_PACE.md`. Tracker R495. Spend USD 0.0034 (20 recorded small-model answers).
+
+- Words read into typed fields with quotes (keyword rules EN/ES, 68-row corpus, all right; the reading call, 20 recorded answers, all right): voice gender and accent
+  (only locales of the catalogue), pace, music mood (the library's six moods), voice timbre (always "not possible yet"), no narration. Form > words > default.
+- **Pace is a real speed change, and correct**: the speech is time-stretched after synthesis (pitch kept, +-15 %), and every duration, word time, caption, pause fit,
+  overrun cut and gate check is measured on the stretched audio; proved on recorded Polly speech with exact marks. Polly's own rate is not used (it moves in steps).
+- **No narration**: no speech (cheaper: no `c_speech`), scene time = reading time, captions forced on and said; margin report line `NO NARRATION` (guard ratio <= 1.0).
+
+Where it differs from section 4.2: `pace`, `music_mood` and `voice_timbre` are fields of their own (not inside `voice` / `music`), so a form voice and a word pace, or a
+form mood and the words' music refusal, resolve independently.

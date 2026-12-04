@@ -214,7 +214,7 @@ plain row), and that every `preview` of the capabilities fixture resolves to a b
 
 1. **Owner listening pass.** Nobody has listened to the 21 voice samples and the 40 clips as a set. The clip is a fixed 10 s from second 20 of each track; a track whose
    best part is elsewhere can get its own offset in the script.
-2. **Voice in words** ("a female voice", "a British narrator") is still recorded as "not possible yet" (AI flow slice 8). The picker is the supported way today.
+2. **Voice in words** ("a female voice", "a British narrator"): built in AI flow slice 8 (docs/NARRATION_PACE.md): gender and accent are cast from the catalogue; the picker still wins.
 3. **Server labels in seven more languages** (French, German, Italian, Portuguese, Dutch, Polish, Finnish) for the phone apps: the backend's own strings are English and
    Spanish only.
 4. **Track titles are not translated** ("Jazz cafe" in every language): they are names in the library's catalogue.

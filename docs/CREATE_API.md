@@ -513,3 +513,10 @@ Additive: one optional key on one answer. With the knob off (it is off by defaul
 * **Honoured in the plan step.** The narrator takes the chosen voice; a voice of another language than the video's is replaced by the closest voice of the video's language (same gender where the language has one). A chosen track is the plan's music; a mood narrows the library. The plan keeps `voice_choice` and `music_choice` (asked, got, status, reason).
 * **Precedence.** A picker choice is a form choice: it beats the words of the request (Creative Brief: `voice` and `music` with `source: "form"`); the form's default is not a choice.
 * **Delivery record.** One line per choice: `field` `voice` or `music`, `asked`, `delivered`, `status` `applied` or `adapted` with `reason` `voice_other_language`, `voice_conversation`, `music_track_unavailable` or `music_mood_unavailable`.
+
+## Pace and No narration (AI flow slice 8, 2026-12-04; `lambdas/common/sound_choice.py`, knobs `pace_on`, `narration_off_on`; tests `tests/test_narration_pace.py`; design `docs/NARRATION_PACE.md`)
+
+- `voice: "none"`: no narration (music and pictures; captions forced on). `pace`: `slower` | `normal` | `faster`. Both accepted always, applied only while their knob is on.
+- `capabilities.voice.no_narration` and `capabilities.voice.pace` appear only while their knob is on. Same credits as a narrated video; nothing bound into the price token.
+- The same wishes in words ("no voiceover", "speak slowly", "a British accent", "calm music") go through the Creative Brief; delivery record fields `narration`, `pace`,
+  `voice`, `music_mood`, `voice_timbre`.
