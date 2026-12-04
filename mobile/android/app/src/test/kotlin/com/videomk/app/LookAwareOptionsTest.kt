@@ -195,7 +195,7 @@ class LookAwareOptionsTest {
         val en = strings("values").joinToString("\n"); val es = strings("values-es").joinToString("\n")
         for (bad in listOf("My media", "My Media", "Open Media<", "to Media<", "in Media.", "and Media,")) assertFalse("EN says '$bad'", en.contains(bad))
         for (bad in listOf("Mis medios", "Abrir Biblioteca", "y Biblioteca", "de Biblioteca")) assertFalse("ES says '$bad'", es.contains(bad))
-        assertTrue(en.contains(">VideoMK library<")); assertTrue(es.contains(">Biblioteca de VideoMK<"))
+        assertTrue(en.contains(">My VideoMK media<")); assertTrue(es.contains(">Mi biblioteca de VideoMK<"))   // R511 (d13c79cb): the picker's title is "My VideoMK media" / "Mi biblioteca de VideoMK"
         // the tab keeps the short word of its design (docs/MEDIA_LIBRARY.md: a "Media" tab; Spanish "Biblioteca", pinned on iOS by AuditRulingTests)
         assertTrue(en.contains("name=\"nav_tab_media\">Media<")); assertTrue(es.contains("name=\"nav_tab_media\">Biblioteca<"))
     }

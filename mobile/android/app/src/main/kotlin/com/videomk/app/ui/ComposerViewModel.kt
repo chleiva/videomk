@@ -593,7 +593,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         for ((_, p) in b.photos) photoQueue.remove(p.id)   // R249: the photo's upload stops and its file goes (an upload that already finished stays on the server until the server's own clean-up: there is no delete call for it)
     }
 
-    val canSend: Boolean get() = !restoring && !docBusy && !linkReading && (Brief.sendable(text, attachedTotal > 0 || activeDoc != null || link is com.videomk.app.core.LinkState.Ready) || deckState is DeckState.Ready)   // R475: Create waits while the page is read; a read page is enough to send
+    val canSend: Boolean get() = !restoring && !docBusy && (Brief.sendable(text, attachedTotal > 0 || activeDoc != null) || deckState is DeckState.Ready || (link is com.videomk.app.core.LinkState.Ready && Brief.sendable(text, true))) && !linkReading   // R475: Create waits while the page is read; a read page is enough to send
 
     /** Hands back what to send and clears the composer, ready for the next request. */
     fun takeForSend(): Outgoing { val out = peekForSend(); clearAfterSend(); return out }
