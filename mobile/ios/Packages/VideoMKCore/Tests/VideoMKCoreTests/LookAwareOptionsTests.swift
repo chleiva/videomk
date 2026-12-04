@@ -117,8 +117,9 @@ private func info(_ id: String, _ status: String = "ready") -> ClipInfo { ClipIn
         var en: [String] = [], es: [String] = []
         for (_, entry) in strings { if let loc = entry["localizations"] as? [String: Any] { if let e = loc["en"] { values(e, "en", &en) }; if let s = loc["es"] { values(s, "es", &es) } } }
         for bad in ["My media", "Opens My media", "and Media", "in Media "] { #expect(!en.contains { $0.contains(bad) }, Comment(rawValue: "EN says \(bad)")) }
-        for bad in ["Mi biblioteca", "Mis medios", "en Biblioteca", "y Biblioteca"] { #expect(!es.contains { $0.contains(bad) }, Comment(rawValue: "ES says \(bad)")) }
-        #expect(en.contains("VideoMK library") && es.contains("Biblioteca de VideoMK"))
+        // R511 (owner, 4 Dec 2026): the attach row and the library sheet are "My VideoMK media" / "Mi biblioteca de VideoMK"; a bare "Mi biblioteca" stays banned
+        for bad in ["Mi biblioteca", "Mis medios", "en Biblioteca", "y Biblioteca"] { #expect(!es.contains { $0.replacingOccurrences(of: "Mi biblioteca de VideoMK", with: "").contains(bad) }, Comment(rawValue: "ES says \(bad)")) }
+        #expect(en.contains("My VideoMK media") && es.contains("Mi biblioteca de VideoMK"))
         func v(_ key: String, _ lang: String) -> String? { ((strings[key]?["localizations"] as? [String: Any])?[lang] as? [String: Any]).flatMap { $0["stringUnit"] as? [String: Any] }?["value"] as? String }
         #expect(v("tab.media", "en") == "Media" && v("tab.media", "es") == "Biblioteca", "the tab keeps the short word of its design (AuditRulingTests)")
     }

@@ -230,7 +230,7 @@ struct VideoSettingsSheet: View {
     }
 
     private func dimmed(_ t: V2Rules.Tile, _ b: LookRules.Tile, mixOK: Bool) -> Bool { b.locked || (t == .mix && !mixOK) }
-    private func tagged(_ t: V2Rules.Tile, _ ing: IngredientCaps?, _ exp: ExperimentalCaps) -> Bool { ExperimentalRules.lookTagsShown && (t == .cartoon && exp.isExperimental("cartoon")) || (t == .mix && ing?.mixExperimental == true) }
+    private func tagged(_ t: V2Rules.Tile, _ ing: IngredientCaps?, _ exp: ExperimentalCaps) -> Bool { ExperimentalRules.lookTagsShown && ((t == .cartoon && exp.isExperimental("cartoon")) || (t == .mix && ing?.mixExperimental == true)) }      // R511: the switch covers both tiles (&& binds tighter than ||)
 
     private func tileView(_ t: V2Rules.Tile, _ b: LookRules.Tile, dimmed: Bool, mixOK: Bool, row: Bool, tagged: Bool, experimental: ExperimentalCaps) -> some View {
         let label = V2Words.tileName(t), selected = tile == t
