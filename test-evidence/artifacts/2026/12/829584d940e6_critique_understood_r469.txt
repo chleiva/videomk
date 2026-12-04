@@ -1,0 +1,25 @@
+AI flow slice 5 (R469): my own review of the screenshots (web app, local dev server, every API call mocked with the server code's real answers; USD 0).
+Looked at: create before / none / one / four / offer (focus, used) / mixed / setting, watch none / as asked (closed, open) / adapted; phone 390 and desktop 1440,
+light and dark, English and Spanish; large text 150 % and reduced motion on a phone in Spanish.
+
+What I changed after looking (first round was not good enough):
+1. Desktop first used a two-column grid for the lines: with lines of different length it looked ragged ("Sin música" beside a long sentence, one line alone below).
+   Now one column on every width.
+2. A hairline sat right under the countdown bar: two lines 12 px apart. Removed; the bar and the caption "We understood" separate the two parts.
+3. Large text (150 %), Spanish: the offer's mark sat alone on a line and "Usar" hung under it; the bar and the buttons ran out of the card (the buttons already did
+   before this work). Now the question wraps beside its mark, Use goes under the question, the card's column is the card's width, and Cancel / Start now stack.
+4. A mark beside a line that wraps was centred between the two lines; it now sits beside the first line.
+5. Watch page: adapted row titles were as heavy as the summary line ("Made with a few changes"), so the hierarchy was flat. Titles are now medium weight.
+
+What is good: no lines means the card is exactly the card of before (same height, checked); nothing above the card moves; the lines read in one glance; marks are quiet
+(green check, grey info, violet sparkle only on the offer); dark mode holds contrast; "Made as you asked" is one calm row; the adapted list puts what changed first.
+
+What is not perfect, honestly:
+- With four lines the card is tall on a phone (about 370 px). It fits without scrolling on 390 x 844 with a three-line prompt, but a long prompt will push the buttons
+  below the fold on small phones. The countdown gets 9 s then.
+- On desktop the card is 760 px wide and the lines use the left third: calm, but there is empty space to the right.
+- The watch section's title wraps to two lines in the narrow desktop column ("WHAT WE DID WITH / YOUR REQUEST").
+- The adapted summary and each adapted row use the same two-arrow mark: consistent, a little repetitive.
+- Spanish reason sentences still say the engine's English scene word ("Una escena de tipo chart ..."): slices 1 and 6 pin those sentences (open point 6 of the doc).
+- "Plain background" and "Light background" are two rows on the video where Create says "Plain light background" (one record entry per field).
+- Screens were checked in Chrome only (no Safari, no real phone); the phone apps are specified, not built.

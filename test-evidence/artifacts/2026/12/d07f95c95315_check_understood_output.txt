@@ -1,0 +1,701 @@
+PASS 390x844_light_en create before: 0 line(s), the server's words in its order 
+PASS 390x844_light_en create before: the prompt and everything above the card did not move 
+PASS 390x844_light_en create before: the countdown is 5 s plus one per line (5) 
+PASS 390x844_light_en create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 390x844_light_en create before: no page errors 
+PASS 390x844_light_en create none: 0 line(s), the server's words in its order 
+PASS 390x844_light_en create none: the prompt and everything above the card did not move 
+PASS 390x844_light_en create none: the countdown is 5 s plus one per line (5) 
+PASS 390x844_light_en create none: no block, and the card is exactly the card of before 
+PASS 390x844_light_en create none: no page errors 
+PASS 390x844_light_en create one: 1 line(s), the server's words in its order 
+PASS 390x844_light_en create one: the prompt and everything above the card did not move 
+PASS 390x844_light_en create one: the countdown is 5 s plus one per line (6) 
+PASS 390x844_light_en create one: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_light_en create one: said once by the page's polite region 
+PASS 390x844_light_en create one: no sideways scroll, every line inside the card 
+PASS 390x844_light_en create one: no text under 14 px 
+PASS 390x844_light_en create one: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_en create one: no button in the lines 
+PASS 390x844_light_en create one: no page errors 
+PASS 390x844_light_en create four: 4 line(s), the server's words in its order 
+PASS 390x844_light_en create four: the prompt and everything above the card did not move 
+PASS 390x844_light_en create four: the countdown is 5 s plus one per line (9) 
+PASS 390x844_light_en create four: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_light_en create four: said once by the page's polite region 
+PASS 390x844_light_en create four: no sideways scroll, every line inside the card 
+PASS 390x844_light_en create four: no text under 14 px 
+PASS 390x844_light_en create four: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_en create four: no button in the lines 
+PASS 390x844_light_en create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 390x844_light_en create four: no page errors 
+PASS 390x844_light_en create offer: 2 line(s), the server's words in its order 
+PASS 390x844_light_en create offer: the prompt and everything above the card did not move 
+PASS 390x844_light_en create offer: the countdown is 5 s plus one per line (7) 
+PASS 390x844_light_en create offer: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_light_en create offer: said once by the page's polite region 
+PASS 390x844_light_en create offer: no sideways scroll, every line inside the card 
+PASS 390x844_light_en create offer: no text under 14 px 
+PASS 390x844_light_en create offer: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_en create offer: one button (the offer) 
+PASS 390x844_light_en create offer: Use is 44 pt or more 
+PASS 390x844_light_en create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 390x844_light_en create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 390x844_light_en create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 390x844_light_en create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 390x844_light_en create offer: no page errors 
+PASS 390x844_light_en create mixed: 4 line(s), the server's words in its order 
+PASS 390x844_light_en create mixed: the prompt and everything above the card did not move 
+PASS 390x844_light_en create mixed: the countdown is 5 s plus one per line (9) 
+PASS 390x844_light_en create mixed: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_light_en create mixed: said once by the page's polite region 
+PASS 390x844_light_en create mixed: no sideways scroll, every line inside the card 
+PASS 390x844_light_en create mixed: no text under 14 px 
+PASS 390x844_light_en create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_en create mixed: one button (the offer) 
+PASS 390x844_light_en create mixed: no page errors 
+PASS 390x844_light_en create setting: 1 line(s), the server's words in its order 
+PASS 390x844_light_en create setting: the prompt and everything above the card did not move 
+PASS 390x844_light_en create setting: the countdown is 5 s plus one per line (6) 
+PASS 390x844_light_en create setting: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_light_en create setting: said once by the page's polite region 
+PASS 390x844_light_en create setting: no sideways scroll, every line inside the card 
+PASS 390x844_light_en create setting: no text under 14 px 
+PASS 390x844_light_en create setting: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_en create setting: no button in the lines 
+PASS 390x844_light_en create setting: no page errors 
+PASS 390x844_light_en watch none (an older video): no section at all 
+PASS 390x844_light_en watch none: no page errors 
+PASS 390x844_light_en watch as_asked: the title and the one calm line 
+PASS 390x844_light_en watch as_asked: closed by default 
+PASS 390x844_light_en watch as_asked: the row is a 44 pt target 
+PASS 390x844_light_en watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_light_en watch as_asked: every row of the record, what changed first 
+PASS 390x844_light_en watch as_asked: no sideways scroll, rows inside the section 
+PASS 390x844_light_en watch as_asked: no text under 14 px 
+PASS 390x844_light_en watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_en watch as_asked: no page errors 
+PASS 390x844_light_en watch adapted: the title and the one calm line 
+PASS 390x844_light_en watch adapted: open by itself 
+PASS 390x844_light_en watch adapted: the row is a 44 pt target 
+PASS 390x844_light_en watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_light_en watch adapted: every row of the record, what changed first 
+PASS 390x844_light_en watch adapted: no sideways scroll, rows inside the section 
+PASS 390x844_light_en watch adapted: no text under 14 px 
+PASS 390x844_light_en watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_en watch adapted: no page errors 
+PASS 390x844_light_es create before: 0 line(s), the server's words in its order 
+PASS 390x844_light_es create before: the prompt and everything above the card did not move 
+PASS 390x844_light_es create before: the countdown is 5 s plus one per line (5) 
+PASS 390x844_light_es create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 390x844_light_es create before: no page errors 
+PASS 390x844_light_es create none: 0 line(s), the server's words in its order 
+PASS 390x844_light_es create none: the prompt and everything above the card did not move 
+PASS 390x844_light_es create none: the countdown is 5 s plus one per line (5) 
+PASS 390x844_light_es create none: no block, and the card is exactly the card of before 
+PASS 390x844_light_es create none: no page errors 
+PASS 390x844_light_es create one: 1 line(s), the server's words in its order 
+PASS 390x844_light_es create one: the prompt and everything above the card did not move 
+PASS 390x844_light_es create one: the countdown is 5 s plus one per line (6) 
+PASS 390x844_light_es create one: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_light_es create one: said once by the page's polite region 
+PASS 390x844_light_es create one: no sideways scroll, every line inside the card 
+PASS 390x844_light_es create one: no text under 14 px 
+PASS 390x844_light_es create one: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_es create one: no button in the lines 
+PASS 390x844_light_es create one: no page errors 
+PASS 390x844_light_es create four: 4 line(s), the server's words in its order 
+PASS 390x844_light_es create four: the prompt and everything above the card did not move 
+PASS 390x844_light_es create four: the countdown is 5 s plus one per line (9) 
+PASS 390x844_light_es create four: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_light_es create four: said once by the page's polite region 
+PASS 390x844_light_es create four: no sideways scroll, every line inside the card 
+PASS 390x844_light_es create four: no text under 14 px 
+PASS 390x844_light_es create four: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_es create four: no button in the lines 
+PASS 390x844_light_es create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 390x844_light_es create four: no page errors 
+PASS 390x844_light_es create offer: 2 line(s), the server's words in its order 
+PASS 390x844_light_es create offer: the prompt and everything above the card did not move 
+PASS 390x844_light_es create offer: the countdown is 5 s plus one per line (7) 
+PASS 390x844_light_es create offer: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_light_es create offer: said once by the page's polite region 
+PASS 390x844_light_es create offer: no sideways scroll, every line inside the card 
+PASS 390x844_light_es create offer: no text under 14 px 
+PASS 390x844_light_es create offer: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_es create offer: one button (the offer) 
+PASS 390x844_light_es create offer: Use is 44 pt or more 
+PASS 390x844_light_es create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 390x844_light_es create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 390x844_light_es create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 390x844_light_es create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 390x844_light_es create offer: no page errors 
+PASS 390x844_light_es create mixed: 4 line(s), the server's words in its order 
+PASS 390x844_light_es create mixed: the prompt and everything above the card did not move 
+PASS 390x844_light_es create mixed: the countdown is 5 s plus one per line (9) 
+PASS 390x844_light_es create mixed: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_light_es create mixed: said once by the page's polite region 
+PASS 390x844_light_es create mixed: no sideways scroll, every line inside the card 
+PASS 390x844_light_es create mixed: no text under 14 px 
+PASS 390x844_light_es create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_es create mixed: one button (the offer) 
+PASS 390x844_light_es create mixed: no page errors 
+PASS 390x844_light_es create setting: 1 line(s), the server's words in its order 
+PASS 390x844_light_es create setting: the prompt and everything above the card did not move 
+PASS 390x844_light_es create setting: the countdown is 5 s plus one per line (6) 
+PASS 390x844_light_es create setting: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_light_es create setting: said once by the page's polite region 
+PASS 390x844_light_es create setting: no sideways scroll, every line inside the card 
+PASS 390x844_light_es create setting: no text under 14 px 
+PASS 390x844_light_es create setting: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_es create setting: no button in the lines 
+PASS 390x844_light_es create setting: no page errors 
+PASS 390x844_light_es watch none (an older video): no section at all 
+PASS 390x844_light_es watch none: no page errors 
+PASS 390x844_light_es watch as_asked: the title and the one calm line 
+PASS 390x844_light_es watch as_asked: closed by default 
+PASS 390x844_light_es watch as_asked: the row is a 44 pt target 
+PASS 390x844_light_es watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_light_es watch as_asked: every row of the record, what changed first 
+PASS 390x844_light_es watch as_asked: no sideways scroll, rows inside the section 
+PASS 390x844_light_es watch as_asked: no text under 14 px 
+PASS 390x844_light_es watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_es watch as_asked: no page errors 
+PASS 390x844_light_es watch adapted: the title and the one calm line 
+PASS 390x844_light_es watch adapted: open by itself 
+PASS 390x844_light_es watch adapted: the row is a 44 pt target 
+PASS 390x844_light_es watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_light_es watch adapted: every row of the record, what changed first 
+PASS 390x844_light_es watch adapted: no sideways scroll, rows inside the section 
+PASS 390x844_light_es watch adapted: no text under 14 px 
+PASS 390x844_light_es watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_light_es watch adapted: no page errors 
+PASS 1440x900_light_en create before: 0 line(s), the server's words in its order 
+PASS 1440x900_light_en create before: the prompt and everything above the card did not move 
+PASS 1440x900_light_en create before: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_light_en create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 1440x900_light_en create before: no page errors 
+PASS 1440x900_light_en create none: 0 line(s), the server's words in its order 
+PASS 1440x900_light_en create none: the prompt and everything above the card did not move 
+PASS 1440x900_light_en create none: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_light_en create none: no block, and the card is exactly the card of before 
+PASS 1440x900_light_en create none: no page errors 
+PASS 1440x900_light_en create one: 1 line(s), the server's words in its order 
+PASS 1440x900_light_en create one: the prompt and everything above the card did not move 
+PASS 1440x900_light_en create one: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_light_en create one: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_light_en create one: said once by the page's polite region 
+PASS 1440x900_light_en create one: no sideways scroll, every line inside the card 
+PASS 1440x900_light_en create one: no text under 14 px 
+PASS 1440x900_light_en create one: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_en create one: no button in the lines 
+PASS 1440x900_light_en create one: no page errors 
+PASS 1440x900_light_en create four: 4 line(s), the server's words in its order 
+PASS 1440x900_light_en create four: the prompt and everything above the card did not move 
+PASS 1440x900_light_en create four: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_light_en create four: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_light_en create four: said once by the page's polite region 
+PASS 1440x900_light_en create four: no sideways scroll, every line inside the card 
+PASS 1440x900_light_en create four: no text under 14 px 
+PASS 1440x900_light_en create four: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_en create four: no button in the lines 
+PASS 1440x900_light_en create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 1440x900_light_en create four: no page errors 
+PASS 1440x900_light_en create offer: 2 line(s), the server's words in its order 
+PASS 1440x900_light_en create offer: the prompt and everything above the card did not move 
+PASS 1440x900_light_en create offer: the countdown is 5 s plus one per line (7) 
+PASS 1440x900_light_en create offer: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_light_en create offer: said once by the page's polite region 
+PASS 1440x900_light_en create offer: no sideways scroll, every line inside the card 
+PASS 1440x900_light_en create offer: no text under 14 px 
+PASS 1440x900_light_en create offer: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_en create offer: one button (the offer) 
+PASS 1440x900_light_en create offer: Use is 44 pt or more 
+PASS 1440x900_light_en create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 1440x900_light_en create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 1440x900_light_en create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 1440x900_light_en create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 1440x900_light_en create offer: no page errors 
+PASS 1440x900_light_en create mixed: 4 line(s), the server's words in its order 
+PASS 1440x900_light_en create mixed: the prompt and everything above the card did not move 
+PASS 1440x900_light_en create mixed: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_light_en create mixed: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_light_en create mixed: said once by the page's polite region 
+PASS 1440x900_light_en create mixed: no sideways scroll, every line inside the card 
+PASS 1440x900_light_en create mixed: no text under 14 px 
+PASS 1440x900_light_en create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_en create mixed: one button (the offer) 
+PASS 1440x900_light_en create mixed: no page errors 
+PASS 1440x900_light_en create setting: 1 line(s), the server's words in its order 
+PASS 1440x900_light_en create setting: the prompt and everything above the card did not move 
+PASS 1440x900_light_en create setting: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_light_en create setting: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_light_en create setting: said once by the page's polite region 
+PASS 1440x900_light_en create setting: no sideways scroll, every line inside the card 
+PASS 1440x900_light_en create setting: no text under 14 px 
+PASS 1440x900_light_en create setting: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_en create setting: no button in the lines 
+PASS 1440x900_light_en create setting: no page errors 
+PASS 1440x900_light_en watch none (an older video): no section at all 
+PASS 1440x900_light_en watch none: no page errors 
+PASS 1440x900_light_en watch as_asked: the title and the one calm line 
+PASS 1440x900_light_en watch as_asked: closed by default 
+PASS 1440x900_light_en watch as_asked: the row is a 44 pt target 
+PASS 1440x900_light_en watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_light_en watch as_asked: every row of the record, what changed first 
+PASS 1440x900_light_en watch as_asked: no sideways scroll, rows inside the section 
+PASS 1440x900_light_en watch as_asked: no text under 14 px 
+PASS 1440x900_light_en watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_en watch as_asked: no page errors 
+PASS 1440x900_light_en watch adapted: the title and the one calm line 
+PASS 1440x900_light_en watch adapted: open by itself 
+PASS 1440x900_light_en watch adapted: the row is a 44 pt target 
+PASS 1440x900_light_en watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_light_en watch adapted: every row of the record, what changed first 
+PASS 1440x900_light_en watch adapted: no sideways scroll, rows inside the section 
+PASS 1440x900_light_en watch adapted: no text under 14 px 
+PASS 1440x900_light_en watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_en watch adapted: no page errors 
+PASS 1440x900_light_es create before: 0 line(s), the server's words in its order 
+PASS 1440x900_light_es create before: the prompt and everything above the card did not move 
+PASS 1440x900_light_es create before: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_light_es create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 1440x900_light_es create before: no page errors 
+PASS 1440x900_light_es create none: 0 line(s), the server's words in its order 
+PASS 1440x900_light_es create none: the prompt and everything above the card did not move 
+PASS 1440x900_light_es create none: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_light_es create none: no block, and the card is exactly the card of before 
+PASS 1440x900_light_es create none: no page errors 
+PASS 1440x900_light_es create one: 1 line(s), the server's words in its order 
+PASS 1440x900_light_es create one: the prompt and everything above the card did not move 
+PASS 1440x900_light_es create one: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_light_es create one: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_light_es create one: said once by the page's polite region 
+PASS 1440x900_light_es create one: no sideways scroll, every line inside the card 
+PASS 1440x900_light_es create one: no text under 14 px 
+PASS 1440x900_light_es create one: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_es create one: no button in the lines 
+PASS 1440x900_light_es create one: no page errors 
+PASS 1440x900_light_es create four: 4 line(s), the server's words in its order 
+PASS 1440x900_light_es create four: the prompt and everything above the card did not move 
+PASS 1440x900_light_es create four: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_light_es create four: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_light_es create four: said once by the page's polite region 
+PASS 1440x900_light_es create four: no sideways scroll, every line inside the card 
+PASS 1440x900_light_es create four: no text under 14 px 
+PASS 1440x900_light_es create four: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_es create four: no button in the lines 
+PASS 1440x900_light_es create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 1440x900_light_es create four: no page errors 
+PASS 1440x900_light_es create offer: 2 line(s), the server's words in its order 
+PASS 1440x900_light_es create offer: the prompt and everything above the card did not move 
+PASS 1440x900_light_es create offer: the countdown is 5 s plus one per line (7) 
+PASS 1440x900_light_es create offer: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_light_es create offer: said once by the page's polite region 
+PASS 1440x900_light_es create offer: no sideways scroll, every line inside the card 
+PASS 1440x900_light_es create offer: no text under 14 px 
+PASS 1440x900_light_es create offer: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_es create offer: one button (the offer) 
+PASS 1440x900_light_es create offer: Use is 44 pt or more 
+PASS 1440x900_light_es create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 1440x900_light_es create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 1440x900_light_es create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 1440x900_light_es create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 1440x900_light_es create offer: no page errors 
+PASS 1440x900_light_es create mixed: 4 line(s), the server's words in its order 
+PASS 1440x900_light_es create mixed: the prompt and everything above the card did not move 
+PASS 1440x900_light_es create mixed: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_light_es create mixed: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_light_es create mixed: said once by the page's polite region 
+PASS 1440x900_light_es create mixed: no sideways scroll, every line inside the card 
+PASS 1440x900_light_es create mixed: no text under 14 px 
+PASS 1440x900_light_es create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_es create mixed: one button (the offer) 
+PASS 1440x900_light_es create mixed: no page errors 
+PASS 1440x900_light_es create setting: 1 line(s), the server's words in its order 
+PASS 1440x900_light_es create setting: the prompt and everything above the card did not move 
+PASS 1440x900_light_es create setting: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_light_es create setting: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_light_es create setting: said once by the page's polite region 
+PASS 1440x900_light_es create setting: no sideways scroll, every line inside the card 
+PASS 1440x900_light_es create setting: no text under 14 px 
+PASS 1440x900_light_es create setting: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_es create setting: no button in the lines 
+PASS 1440x900_light_es create setting: no page errors 
+PASS 1440x900_light_es watch none (an older video): no section at all 
+PASS 1440x900_light_es watch none: no page errors 
+PASS 1440x900_light_es watch as_asked: the title and the one calm line 
+PASS 1440x900_light_es watch as_asked: closed by default 
+PASS 1440x900_light_es watch as_asked: the row is a 44 pt target 
+PASS 1440x900_light_es watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_light_es watch as_asked: every row of the record, what changed first 
+PASS 1440x900_light_es watch as_asked: no sideways scroll, rows inside the section 
+PASS 1440x900_light_es watch as_asked: no text under 14 px 
+PASS 1440x900_light_es watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_es watch as_asked: no page errors 
+PASS 1440x900_light_es watch adapted: the title and the one calm line 
+PASS 1440x900_light_es watch adapted: open by itself 
+PASS 1440x900_light_es watch adapted: the row is a 44 pt target 
+PASS 1440x900_light_es watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_light_es watch adapted: every row of the record, what changed first 
+PASS 1440x900_light_es watch adapted: no sideways scroll, rows inside the section 
+PASS 1440x900_light_es watch adapted: no text under 14 px 
+PASS 1440x900_light_es watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_light_es watch adapted: no page errors 
+PASS 390x844_dark_en create before: 0 line(s), the server's words in its order 
+PASS 390x844_dark_en create before: the prompt and everything above the card did not move 
+PASS 390x844_dark_en create before: the countdown is 5 s plus one per line (5) 
+PASS 390x844_dark_en create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 390x844_dark_en create before: no page errors 
+PASS 390x844_dark_en create none: 0 line(s), the server's words in its order 
+PASS 390x844_dark_en create none: the prompt and everything above the card did not move 
+PASS 390x844_dark_en create none: the countdown is 5 s plus one per line (5) 
+PASS 390x844_dark_en create none: no block, and the card is exactly the card of before 
+PASS 390x844_dark_en create none: no page errors 
+PASS 390x844_dark_en create one: 1 line(s), the server's words in its order 
+PASS 390x844_dark_en create one: the prompt and everything above the card did not move 
+PASS 390x844_dark_en create one: the countdown is 5 s plus one per line (6) 
+PASS 390x844_dark_en create one: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_dark_en create one: said once by the page's polite region 
+PASS 390x844_dark_en create one: no sideways scroll, every line inside the card 
+PASS 390x844_dark_en create one: no text under 14 px 
+PASS 390x844_dark_en create one: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_en create one: no button in the lines 
+PASS 390x844_dark_en create one: no page errors 
+PASS 390x844_dark_en create four: 4 line(s), the server's words in its order 
+PASS 390x844_dark_en create four: the prompt and everything above the card did not move 
+PASS 390x844_dark_en create four: the countdown is 5 s plus one per line (9) 
+PASS 390x844_dark_en create four: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_dark_en create four: said once by the page's polite region 
+PASS 390x844_dark_en create four: no sideways scroll, every line inside the card 
+PASS 390x844_dark_en create four: no text under 14 px 
+PASS 390x844_dark_en create four: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_en create four: no button in the lines 
+PASS 390x844_dark_en create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 390x844_dark_en create four: no page errors 
+PASS 390x844_dark_en create offer: 2 line(s), the server's words in its order 
+PASS 390x844_dark_en create offer: the prompt and everything above the card did not move 
+PASS 390x844_dark_en create offer: the countdown is 5 s plus one per line (7) 
+PASS 390x844_dark_en create offer: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_dark_en create offer: said once by the page's polite region 
+PASS 390x844_dark_en create offer: no sideways scroll, every line inside the card 
+PASS 390x844_dark_en create offer: no text under 14 px 
+PASS 390x844_dark_en create offer: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_en create offer: one button (the offer) 
+PASS 390x844_dark_en create offer: Use is 44 pt or more 
+PASS 390x844_dark_en create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 390x844_dark_en create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 390x844_dark_en create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 390x844_dark_en create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 390x844_dark_en create offer: no page errors 
+PASS 390x844_dark_en create mixed: 4 line(s), the server's words in its order 
+PASS 390x844_dark_en create mixed: the prompt and everything above the card did not move 
+PASS 390x844_dark_en create mixed: the countdown is 5 s plus one per line (9) 
+PASS 390x844_dark_en create mixed: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_dark_en create mixed: said once by the page's polite region 
+PASS 390x844_dark_en create mixed: no sideways scroll, every line inside the card 
+PASS 390x844_dark_en create mixed: no text under 14 px 
+PASS 390x844_dark_en create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_en create mixed: one button (the offer) 
+PASS 390x844_dark_en create mixed: no page errors 
+PASS 390x844_dark_en create setting: 1 line(s), the server's words in its order 
+PASS 390x844_dark_en create setting: the prompt and everything above the card did not move 
+PASS 390x844_dark_en create setting: the countdown is 5 s plus one per line (6) 
+PASS 390x844_dark_en create setting: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 390x844_dark_en create setting: said once by the page's polite region 
+PASS 390x844_dark_en create setting: no sideways scroll, every line inside the card 
+PASS 390x844_dark_en create setting: no text under 14 px 
+PASS 390x844_dark_en create setting: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_en create setting: no button in the lines 
+PASS 390x844_dark_en create setting: no page errors 
+PASS 390x844_dark_en watch none (an older video): no section at all 
+PASS 390x844_dark_en watch none: no page errors 
+PASS 390x844_dark_en watch as_asked: the title and the one calm line 
+PASS 390x844_dark_en watch as_asked: closed by default 
+PASS 390x844_dark_en watch as_asked: the row is a 44 pt target 
+PASS 390x844_dark_en watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_dark_en watch as_asked: every row of the record, what changed first 
+PASS 390x844_dark_en watch as_asked: no sideways scroll, rows inside the section 
+PASS 390x844_dark_en watch as_asked: no text under 14 px 
+PASS 390x844_dark_en watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_en watch as_asked: no page errors 
+PASS 390x844_dark_en watch adapted: the title and the one calm line 
+PASS 390x844_dark_en watch adapted: open by itself 
+PASS 390x844_dark_en watch adapted: the row is a 44 pt target 
+PASS 390x844_dark_en watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_dark_en watch adapted: every row of the record, what changed first 
+PASS 390x844_dark_en watch adapted: no sideways scroll, rows inside the section 
+PASS 390x844_dark_en watch adapted: no text under 14 px 
+PASS 390x844_dark_en watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_en watch adapted: no page errors 
+PASS 390x844_dark_es create before: 0 line(s), the server's words in its order 
+PASS 390x844_dark_es create before: the prompt and everything above the card did not move 
+PASS 390x844_dark_es create before: the countdown is 5 s plus one per line (5) 
+PASS 390x844_dark_es create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 390x844_dark_es create before: no page errors 
+PASS 390x844_dark_es create none: 0 line(s), the server's words in its order 
+PASS 390x844_dark_es create none: the prompt and everything above the card did not move 
+PASS 390x844_dark_es create none: the countdown is 5 s plus one per line (5) 
+PASS 390x844_dark_es create none: no block, and the card is exactly the card of before 
+PASS 390x844_dark_es create none: no page errors 
+PASS 390x844_dark_es create one: 1 line(s), the server's words in its order 
+PASS 390x844_dark_es create one: the prompt and everything above the card did not move 
+PASS 390x844_dark_es create one: the countdown is 5 s plus one per line (6) 
+PASS 390x844_dark_es create one: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_dark_es create one: said once by the page's polite region 
+PASS 390x844_dark_es create one: no sideways scroll, every line inside the card 
+PASS 390x844_dark_es create one: no text under 14 px 
+PASS 390x844_dark_es create one: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_es create one: no button in the lines 
+PASS 390x844_dark_es create one: no page errors 
+PASS 390x844_dark_es create four: 4 line(s), the server's words in its order 
+PASS 390x844_dark_es create four: the prompt and everything above the card did not move 
+PASS 390x844_dark_es create four: the countdown is 5 s plus one per line (9) 
+PASS 390x844_dark_es create four: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_dark_es create four: said once by the page's polite region 
+PASS 390x844_dark_es create four: no sideways scroll, every line inside the card 
+PASS 390x844_dark_es create four: no text under 14 px 
+PASS 390x844_dark_es create four: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_es create four: no button in the lines 
+PASS 390x844_dark_es create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 390x844_dark_es create four: no page errors 
+PASS 390x844_dark_es create offer: 2 line(s), the server's words in its order 
+PASS 390x844_dark_es create offer: the prompt and everything above the card did not move 
+PASS 390x844_dark_es create offer: the countdown is 5 s plus one per line (7) 
+PASS 390x844_dark_es create offer: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_dark_es create offer: said once by the page's polite region 
+PASS 390x844_dark_es create offer: no sideways scroll, every line inside the card 
+PASS 390x844_dark_es create offer: no text under 14 px 
+PASS 390x844_dark_es create offer: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_es create offer: one button (the offer) 
+PASS 390x844_dark_es create offer: Use is 44 pt or more 
+PASS 390x844_dark_es create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 390x844_dark_es create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 390x844_dark_es create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 390x844_dark_es create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 390x844_dark_es create offer: no page errors 
+PASS 390x844_dark_es create mixed: 4 line(s), the server's words in its order 
+PASS 390x844_dark_es create mixed: the prompt and everything above the card did not move 
+PASS 390x844_dark_es create mixed: the countdown is 5 s plus one per line (9) 
+PASS 390x844_dark_es create mixed: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_dark_es create mixed: said once by the page's polite region 
+PASS 390x844_dark_es create mixed: no sideways scroll, every line inside the card 
+PASS 390x844_dark_es create mixed: no text under 14 px 
+PASS 390x844_dark_es create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_es create mixed: one button (the offer) 
+PASS 390x844_dark_es create mixed: no page errors 
+PASS 390x844_dark_es create setting: 1 line(s), the server's words in its order 
+PASS 390x844_dark_es create setting: the prompt and everything above the card did not move 
+PASS 390x844_dark_es create setting: the countdown is 5 s plus one per line (6) 
+PASS 390x844_dark_es create setting: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 390x844_dark_es create setting: said once by the page's polite region 
+PASS 390x844_dark_es create setting: no sideways scroll, every line inside the card 
+PASS 390x844_dark_es create setting: no text under 14 px 
+PASS 390x844_dark_es create setting: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_es create setting: no button in the lines 
+PASS 390x844_dark_es create setting: no page errors 
+PASS 390x844_dark_es watch none (an older video): no section at all 
+PASS 390x844_dark_es watch none: no page errors 
+PASS 390x844_dark_es watch as_asked: the title and the one calm line 
+PASS 390x844_dark_es watch as_asked: closed by default 
+PASS 390x844_dark_es watch as_asked: the row is a 44 pt target 
+PASS 390x844_dark_es watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_dark_es watch as_asked: every row of the record, what changed first 
+PASS 390x844_dark_es watch as_asked: no sideways scroll, rows inside the section 
+PASS 390x844_dark_es watch as_asked: no text under 14 px 
+PASS 390x844_dark_es watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_es watch as_asked: no page errors 
+PASS 390x844_dark_es watch adapted: the title and the one calm line 
+PASS 390x844_dark_es watch adapted: open by itself 
+PASS 390x844_dark_es watch adapted: the row is a 44 pt target 
+PASS 390x844_dark_es watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 390x844_dark_es watch adapted: every row of the record, what changed first 
+PASS 390x844_dark_es watch adapted: no sideways scroll, rows inside the section 
+PASS 390x844_dark_es watch adapted: no text under 14 px 
+PASS 390x844_dark_es watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 390x844_dark_es watch adapted: no page errors 
+PASS 1440x900_dark_en create before: 0 line(s), the server's words in its order 
+PASS 1440x900_dark_en create before: the prompt and everything above the card did not move 
+PASS 1440x900_dark_en create before: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_dark_en create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 1440x900_dark_en create before: no page errors 
+PASS 1440x900_dark_en create none: 0 line(s), the server's words in its order 
+PASS 1440x900_dark_en create none: the prompt and everything above the card did not move 
+PASS 1440x900_dark_en create none: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_dark_en create none: no block, and the card is exactly the card of before 
+PASS 1440x900_dark_en create none: no page errors 
+PASS 1440x900_dark_en create one: 1 line(s), the server's words in its order 
+PASS 1440x900_dark_en create one: the prompt and everything above the card did not move 
+PASS 1440x900_dark_en create one: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_dark_en create one: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_dark_en create one: said once by the page's polite region 
+PASS 1440x900_dark_en create one: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_en create one: no text under 14 px 
+PASS 1440x900_dark_en create one: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_en create one: no button in the lines 
+PASS 1440x900_dark_en create one: no page errors 
+PASS 1440x900_dark_en create four: 4 line(s), the server's words in its order 
+PASS 1440x900_dark_en create four: the prompt and everything above the card did not move 
+PASS 1440x900_dark_en create four: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_dark_en create four: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_dark_en create four: said once by the page's polite region 
+PASS 1440x900_dark_en create four: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_en create four: no text under 14 px 
+PASS 1440x900_dark_en create four: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_en create four: no button in the lines 
+PASS 1440x900_dark_en create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 1440x900_dark_en create four: no page errors 
+PASS 1440x900_dark_en create offer: 2 line(s), the server's words in its order 
+PASS 1440x900_dark_en create offer: the prompt and everything above the card did not move 
+PASS 1440x900_dark_en create offer: the countdown is 5 s plus one per line (7) 
+PASS 1440x900_dark_en create offer: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_dark_en create offer: said once by the page's polite region 
+PASS 1440x900_dark_en create offer: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_en create offer: no text under 14 px 
+PASS 1440x900_dark_en create offer: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_en create offer: one button (the offer) 
+PASS 1440x900_dark_en create offer: Use is 44 pt or more 
+PASS 1440x900_dark_en create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 1440x900_dark_en create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 1440x900_dark_en create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 1440x900_dark_en create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 1440x900_dark_en create offer: no page errors 
+PASS 1440x900_dark_en create mixed: 4 line(s), the server's words in its order 
+PASS 1440x900_dark_en create mixed: the prompt and everything above the card did not move 
+PASS 1440x900_dark_en create mixed: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_dark_en create mixed: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_dark_en create mixed: said once by the page's polite region 
+PASS 1440x900_dark_en create mixed: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_en create mixed: no text under 14 px 
+PASS 1440x900_dark_en create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_en create mixed: one button (the offer) 
+PASS 1440x900_dark_en create mixed: no page errors 
+PASS 1440x900_dark_en create setting: 1 line(s), the server's words in its order 
+PASS 1440x900_dark_en create setting: the prompt and everything above the card did not move 
+PASS 1440x900_dark_en create setting: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_dark_en create setting: a labelled group ("We understood"), no dialog, nothing blocks 
+PASS 1440x900_dark_en create setting: said once by the page's polite region 
+PASS 1440x900_dark_en create setting: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_en create setting: no text under 14 px 
+PASS 1440x900_dark_en create setting: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_en create setting: no button in the lines 
+PASS 1440x900_dark_en create setting: no page errors 
+PASS 1440x900_dark_en watch none (an older video): no section at all 
+PASS 1440x900_dark_en watch none: no page errors 
+PASS 1440x900_dark_en watch as_asked: the title and the one calm line 
+PASS 1440x900_dark_en watch as_asked: closed by default 
+PASS 1440x900_dark_en watch as_asked: the row is a 44 pt target 
+PASS 1440x900_dark_en watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_dark_en watch as_asked: every row of the record, what changed first 
+PASS 1440x900_dark_en watch as_asked: no sideways scroll, rows inside the section 
+PASS 1440x900_dark_en watch as_asked: no text under 14 px 
+PASS 1440x900_dark_en watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_en watch as_asked: no page errors 
+PASS 1440x900_dark_en watch adapted: the title and the one calm line 
+PASS 1440x900_dark_en watch adapted: open by itself 
+PASS 1440x900_dark_en watch adapted: the row is a 44 pt target 
+PASS 1440x900_dark_en watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_dark_en watch adapted: every row of the record, what changed first 
+PASS 1440x900_dark_en watch adapted: no sideways scroll, rows inside the section 
+PASS 1440x900_dark_en watch adapted: no text under 14 px 
+PASS 1440x900_dark_en watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_en watch adapted: no page errors 
+PASS 1440x900_dark_es create before: 0 line(s), the server's words in its order 
+PASS 1440x900_dark_es create before: the prompt and everything above the card did not move 
+PASS 1440x900_dark_es create before: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_dark_es create before: the card as it always was (Cancel and Start now on one row, no lines) 
+PASS 1440x900_dark_es create before: no page errors 
+PASS 1440x900_dark_es create none: 0 line(s), the server's words in its order 
+PASS 1440x900_dark_es create none: the prompt and everything above the card did not move 
+PASS 1440x900_dark_es create none: the countdown is 5 s plus one per line (5) 
+PASS 1440x900_dark_es create none: no block, and the card is exactly the card of before 
+PASS 1440x900_dark_es create none: no page errors 
+PASS 1440x900_dark_es create one: 1 line(s), the server's words in its order 
+PASS 1440x900_dark_es create one: the prompt and everything above the card did not move 
+PASS 1440x900_dark_es create one: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_dark_es create one: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_dark_es create one: said once by the page's polite region 
+PASS 1440x900_dark_es create one: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_es create one: no text under 14 px 
+PASS 1440x900_dark_es create one: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_es create one: no button in the lines 
+PASS 1440x900_dark_es create one: no page errors 
+PASS 1440x900_dark_es create four: 4 line(s), the server's words in its order 
+PASS 1440x900_dark_es create four: the prompt and everything above the card did not move 
+PASS 1440x900_dark_es create four: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_dark_es create four: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_dark_es create four: said once by the page's polite region 
+PASS 1440x900_dark_es create four: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_es create four: no text under 14 px 
+PASS 1440x900_dark_es create four: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_es create four: no button in the lines 
+PASS 1440x900_dark_es create four: Start now makes the video with the review's token (nobody had to reply) 
+PASS 1440x900_dark_es create four: no page errors 
+PASS 1440x900_dark_es create offer: 2 line(s), the server's words in its order 
+PASS 1440x900_dark_es create offer: the prompt and everything above the card did not move 
+PASS 1440x900_dark_es create offer: the countdown is 5 s plus one per line (7) 
+PASS 1440x900_dark_es create offer: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_dark_es create offer: said once by the page's polite region 
+PASS 1440x900_dark_es create offer: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_es create offer: no text under 14 px 
+PASS 1440x900_dark_es create offer: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_es create offer: one button (the offer) 
+PASS 1440x900_dark_es create offer: Use is 44 pt or more 
+PASS 1440x900_dark_es create offer: the keyboard reaches Use (focus ring), and the countdown rests while it is there 
+PASS 1440x900_dark_es create offer: Use changes the form (TikTok, 9:16) and reviews again; the length is the one chosen 
+PASS 1440x900_dark_es create offer: the confirmation is back with the other line and no offer; nothing was started 
+PASS 1440x900_dark_es create offer: after Cancel the form is back and says TikTok; no lines stay on the form 
+PASS 1440x900_dark_es create offer: no page errors 
+PASS 1440x900_dark_es create mixed: 4 line(s), the server's words in its order 
+PASS 1440x900_dark_es create mixed: the prompt and everything above the card did not move 
+PASS 1440x900_dark_es create mixed: the countdown is 5 s plus one per line (9) 
+PASS 1440x900_dark_es create mixed: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_dark_es create mixed: said once by the page's polite region 
+PASS 1440x900_dark_es create mixed: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_es create mixed: no text under 14 px 
+PASS 1440x900_dark_es create mixed: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_es create mixed: one button (the offer) 
+PASS 1440x900_dark_es create mixed: no page errors 
+PASS 1440x900_dark_es create setting: 1 line(s), the server's words in its order 
+PASS 1440x900_dark_es create setting: the prompt and everything above the card did not move 
+PASS 1440x900_dark_es create setting: the countdown is 5 s plus one per line (6) 
+PASS 1440x900_dark_es create setting: a labelled group ("Entendimos"), no dialog, nothing blocks 
+PASS 1440x900_dark_es create setting: said once by the page's polite region 
+PASS 1440x900_dark_es create setting: no sideways scroll, every line inside the card 
+PASS 1440x900_dark_es create setting: no text under 14 px 
+PASS 1440x900_dark_es create setting: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_es create setting: no button in the lines 
+PASS 1440x900_dark_es create setting: no page errors 
+PASS 1440x900_dark_es watch none (an older video): no section at all 
+PASS 1440x900_dark_es watch none: no page errors 
+PASS 1440x900_dark_es watch as_asked: the title and the one calm line 
+PASS 1440x900_dark_es watch as_asked: closed by default 
+PASS 1440x900_dark_es watch as_asked: the row is a 44 pt target 
+PASS 1440x900_dark_es watch as_asked: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_dark_es watch as_asked: every row of the record, what changed first 
+PASS 1440x900_dark_es watch as_asked: no sideways scroll, rows inside the section 
+PASS 1440x900_dark_es watch as_asked: no text under 14 px 
+PASS 1440x900_dark_es watch as_asked: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_es watch as_asked: no page errors 
+PASS 1440x900_dark_es watch adapted: the title and the one calm line 
+PASS 1440x900_dark_es watch adapted: open by itself 
+PASS 1440x900_dark_es watch adapted: the row is a 44 pt target 
+PASS 1440x900_dark_es watch adapted: Enter toggles it (aria-expanded follows, the list shows or hides) 
+PASS 1440x900_dark_es watch adapted: every row of the record, what changed first 
+PASS 1440x900_dark_es watch adapted: no sideways scroll, rows inside the section 
+PASS 1440x900_dark_es watch adapted: no text under 14 px 
+PASS 1440x900_dark_es watch adapted: text 4.5:1 and marks 3:1 or better 
+PASS 1440x900_dark_es watch adapted: no page errors 
+PASS failed review: nothing is shown and Create goes on as it always did 
+PASS large text 150 %: four Spanish lines, the offer, the bar and the buttons stay inside the card, and the card is no wider than without the lines 
+PASS large text 150 %: Use is 44 pt or more 
+PASS large text 150 %: the adapted record fits a phone in Spanish (rows inside the section, the page no wider than without it) 
+PASS reduced motion: four Spanish lines, the offer, the bar and the buttons stay inside the card, and the card is no wider than without the lines 
+PASS reduced motion: Use is 44 pt or more 
+PASS reduced motion: the card (and the lines in it) only fades, no bar is drawn 
+PASS reduced motion: the adapted record fits a phone in Spanish (rows inside the section, the page no wider than without it) 
+PASS reduced motion: the chevron only takes the short reduced fade 
+
+697 of 697 checks passed
+
+[evidence] pass recorded in test-evidence/ledger.jsonl (raw log runs/2026/12/20261204T022822Z_9f4f9ec_web-browser-check-understood-r469.log.gz)
