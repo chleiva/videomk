@@ -390,6 +390,7 @@ KNOWN_REANCHORS = {
 
 # Content redactions on main (`record_test_run.py --redact`, README "Redaction"). Key: the line of the redaction record.
 KNOWN_REDACTIONS = {
+    1871: "4 Dec 2026 (owner order): harmful safety test text removed from six artifacts and the notes of line 1809",
 }
 
 
