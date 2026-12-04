@@ -18,3 +18,8 @@ export const EFFECTIVE_ES = "1 de diciembre de 2026";
 export const REGULATOR_ES = "la Information Commissioner’s Office (ICO) del Reino Unido, o tu autoridad local de protección de datos";
 export const GOVERNING_LAW_ES = "Inglaterra y Gales";
 export const effective = (l: "en" | "es") => (l === "es" ? EFFECTIVE_ES : EFFECTIVE);
+// Terms and Privacy were updated on 4 Dec 2026 (web pages, brand kit, script mode, shorts and versions, zero tolerance: docs/LEGAL_DRAFT_2026-12-04.md). The other legal pages keep EFFECTIVE.
+// The Terms acceptance version (frontend/src/lib/consents.ts WORDING.terms and the server's consents.WORDING) was NOT raised: raising it asks every account to accept again (a lead decision).
+export const TERMS_PRIVACY_UPDATED = "4 December 2026";
+export const TERMS_PRIVACY_UPDATED_ES = "4 de diciembre de 2026";
+export const updatedTermsPrivacy = (l: "en" | "es") => (l === "es" ? TERMS_PRIVACY_UPDATED_ES : TERMS_PRIVACY_UPDATED);
