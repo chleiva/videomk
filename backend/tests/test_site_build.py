@@ -124,7 +124,8 @@ def test_home_page_states_the_numbers_of_the_plans_and_nothing_else(site):
     en, es = _text(read(site, "index.html")), _text(read(site, "es/index.html"))
     assert f"New accounts get {w} credit" in en and f"then {r} free every {'week' if f['free']['cadence'] == 'weekly' else 'day'}" in en
     assert f"reciben {w} crédito" in es and f"{r} gratis cada {'semana' if f['free']['cadence'] == 'weekly' else 'día'}" in es
-    assert f"uses {k4} times the credits" in en and f"usa {k4} veces" in es
+    assert "A 4K video uses more credits than the same video in 1080p" in en and "Un video en 4K usa más créditos" in es   # no ratio (lead correction 4 Dec 2026)
+    assert f"{k4} times" not in en and f"{k4} veces" not in es
     assert f"{f['max_minutes']} minutes long with the Max plan" in en and f"up to {f['plans']['max']['attachments_per_video']} in one video with Max" in en
     for html in (en, es):
         for bad in ("5 credits", "5 créditos", "every day" if f["free"]["cadence"] == "weekly" else "every week", "cada día" if f["free"]["cadence"] == "weekly" else "cada semana", "Up to 100 photos", "or a presentation", "o una presentación"):

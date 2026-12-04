@@ -39,8 +39,8 @@ private func inSpanish<T>(_ body: () throws -> T) rethrows -> T { try Localizati
     /// R204: the 4K price text takes the server's multiplier; no number is written into the strings.
     @Test func fourKCostTextsTakeTheServersMultiplier() {
         inSpanish {
-            #expect(tr("create.cost_4k", 3) == "4K cuesta 3x los créditos.")
-            #expect(tr("wallet.rules_4k", 3) == "4K cuesta 3x.")
+            #expect(tr("create.cost_4k", 3) == "4K usa más créditos.")   // no ratio in words (lead correction 4 Dec 2026)
+            #expect(tr("wallet.rules_4k", 3) == "4K usa más créditos.")
             #expect(!tr("wallet.rules_short").contains("4K"))
         }
         #expect(CreateCapabilities.fallback.fourKMultiplier == nil)

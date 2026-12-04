@@ -40,6 +40,9 @@ SPLIT = re.compile(r"(?<=[.!?。！？])\s+|(?<=[。！？])|\n|\s[·・]\s|·")
 # (file glob, key or text fragment) -> why it is not a credits/minutes relation. Keep this list short and specific.
 ALLOW = {
     ("*", "delete.next.data"): "deleting an account removes credits 'within minutes': a time to delete, not a price",
+    ("frontend/src/data/legal/*.ts", "free credits being collected twice"): "free credits are not collected twice to one person: not a price ratio",
+    ("frontend/src/data/legal/*.ts", "se obtengan dos veces"): "the Spanish twin: free credits are not collected twice",
+    ("*", "lv.degraded"): "half of a degraded part's credits were RETURNED: a refund statement, not a price ratio",
     ("*", "settings.brand.card_hint"): "the brand end card adds about 2 seconds and uses NO credits: not a rate",
     ("*", "brandkit_card_hint"): "the Android twin of settings.brand.card_hint",
     ("docs/STORE_SUBMISSION_PACKAGE_2026-11-30.md", "videos up to 12 minutes"): "the review account's plan limits (longest video) and its balance: no rate",
@@ -54,11 +57,21 @@ def _strip_placeholders(s: str) -> str:
     return re.sub(r"%(?:\d+\$)?(?:lld|ld|d|@|s)", "{}", s)   # printf args
 
 
+# Lead correction 4 Dec 2026: no numeric ratio between prices either ("4K uses 3 times the credits", "{n}x credits", "twice as much", 3배, 3倍):
+# the real multipliers differ by server and by length (production v2 stores 6, long videos have their own rates), so a number misleads.
+RATIO = re.compile(
+    r"(?:\d|\})\s*(?:x|×)(?![\w])|(?<![\w])(?:x|×)\s*(?:\d|\{)"                       # 3x, {n}x, ×3, 4K = {}×
+    r"|\b(?:times|veces|twice|double|doble|triple|thrice|half as|la mitad)\b"           # N times, twice, el doble
+    r"|(?:\d|\})\s*(?:배|倍)|두\s?배|세\s?배|二倍|三倍|半分",                              # ko 3배, ja 3倍
+    re.I)
+COSTLY = re.compile(r"cr[eé]dit|크레딧|クレジット|\bcosts?\b|\bcuestan?\b|\bprice\b|\bprecio\b|가격|料金|4K(?![A-Za-z0-9])|\bcuesta\b", re.I)
+
+
 def sentence_violations(text: str):
-    """The sentences of `text` that relate credits (or a price) to a time unit."""
+    """The sentences of `text` that relate credits (or a price) to a time unit, or state a numeric ratio between credit prices."""
     out = []
     for sent in SPLIT.split(_strip_placeholders(text or "")):
-        if TIME.search(sent) and (CREDIT.search(sent) or PRICE.search(sent)):
+        if (TIME.search(sent) and (CREDIT.search(sent) or PRICE.search(sent))) or (RATIO.search(sent) and COSTLY.search(sent)):
             out.append(sent.strip())
     return out
 
@@ -212,6 +225,8 @@ def find_all():
     "20 credits for each started minute", "A 10-second and a 60-second video cost the same. A 61-second video costs twice as much.", "4K: 3 credits/min",
     "1 minute costs 1 credit.", "20 créditos alcanzan para un minuto de video.", "20 créditos por cada minuto iniciado", "+2 créditos por minuto",
     "{unit, plural, other {#크레딧}}으로 최대 1분 길이의 동영상을 만들 수 있어요.", "분당 +{count, plural, other {#크레딧}}", "시작된 매 분마다 20 크레딧",
+    "A 4K video uses {k4} times the credits of the same video in 1080p.", "4K costs %1$dx the credits.", "{n}x credits", "4K = {n}×", "4K cuesta {n} veces los créditos.",
+    "A 61-second video costs twice as much.", "4K는 %lld배예요.", "4K는 크레딧이 {n}배 들어요.", "4Kはクレジットが{n}倍かかります。", "クレジット%lld倍",
     "1分あたり+{count, plural, other {#クレジット}}", "開始した分ごとに20クレジット", "20クレジットで最長1分の動画を作成できます。", "1分 = 1クレジット",
 ])
 def test_the_rule_catches_every_form_of_a_rate(text):
@@ -223,7 +238,7 @@ def test_the_rule_catches_every_form_of_a_rate(text):
     "About {n} min left. Stopping now returns {returns} of {of, plural, one {# credit} other {# credits}}.",
     "Each video uses credits. The exact number depends on its length, look and quality, and you see it before you start.",
     "{count, plural, other {#크레딧}} · {seconds}초 후 시작", "内容の付与分のクレジット、毎週分けて付与されます。", "배경에서 인물을 분리하면 크레딧이 더 들어요.",
-    "Pro。毎月300クレジット、毎週分けて付与されます。最長5分の動画。",
+    "Pro。毎月300クレジット、毎週分けて付与されます。最長5分の動画。", "A 4K video uses more credits than the same video in 1080p.", "4K는 크레딧이 더 들어요.",
 ])
 def test_plan_allowances_countdowns_and_plain_explanations_pass(text):
     assert not sentence_violations(text), sentence_violations(text)

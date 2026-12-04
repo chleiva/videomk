@@ -92,7 +92,7 @@ class UxLogicTest {
                 val t = c[name] ?: error("missing $name in $dir")
                 assertFalse("$name ($dir) must not hard-code the 4K price: $t", Regex("(?i)double|doble|\\b2x|\\b2 cr").containsMatchIn(t))
             }
-            assertTrue(c["create_cost_4k"]!!.contains("%1\$d") && c["wallet_cost_4k"]!!.contains("%1\$d"))
+            assertFalse(c["create_cost_4k"]!!.contains("%1\$d") || c["wallet_cost_4k"]!!.contains("%1\$d"))   // no ratio in words (lead correction 4 Dec 2026): qualitative only
         }
     }
 

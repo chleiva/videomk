@@ -104,7 +104,8 @@ describe("what the pages say equals the facts", () => {
       if (/^(legal\.|gallery\.seconds|landing\.company|landing\.sample_alt|gallery\.about)/.test(k)) continue;
       expect(translate(k, l, marketingParams(l)), k).not.toMatch(/\{\w+/);
     }
-    expect(translate("faq.a_cost", "en", marketingParams("en"))).toContain(`uses ${facts.multiplier_4k} times`);
+    expect(translate("faq.a_cost", "en", marketingParams("en"))).toContain("uses more credits than the same video in 1080p");   // no ratio in words (lead correction 4 Dec 2026)
+    for (const l of ["en", "es", "ko", "ja"] as const) expect(translate("faq.a_cost", l, marketingParams(l))).not.toMatch(/\d\s*(x|×|times|veces|배|倍)/);
     expect(translate("landing.fmt_4k", "en", marketingParams("en"))).toContain(`${facts.max_minutes} minutes`);
     expect(translate("faq.a_photos", "es", marketingParams("es"))).toContain(String(facts.plans.max.attachments_per_video));
   });
@@ -128,6 +129,6 @@ describe("the app: one sentence about the next free credits, one source for the 
     expect(multiplier4k({ resolutions: [{ id: "1080p", credits_multiplier: 1 }, { id: "2160p", credits_multiplier: 3 }] })).toBe(3);
     expect(multiplier4k({ resolutions: [{ id: "1080p", credits_multiplier: 1 }] })).toBeNull();
     expect(multiplier4k(null)).toBeNull();
-    expect(translate("credits.row_4k", "en", { n: 3 })).toBe("4K = 3×");
+    expect(translate("credits.row_4k", "en", { n: 3 })).toBe("4K uses more credits");   // no ratio in words (lead correction 4 Dec 2026)
   });
 });

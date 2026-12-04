@@ -473,13 +473,13 @@ def test_capabilities_with_4k(four_k, monkeypatch):
     monkeypatch.setenv("READY_ASPECTS", "16:9,9:16")
     body = json.loads(capabilities_api.handler(cap_event(), None)["body"])
     assert body["resolutions"][2] == {"id": "2160p", "label": "4K", "credits_multiplier": 3, "aspects": ["16:9", "9:16"],
-                                      "note": "4K (2160p) costs 3x the credits. Best for YouTube and large screens."}
+                                      "note": "4K (2160p) uses more credits. Best for YouTube and large screens."}   # no ratio in words (lead correction 4 Dec 2026)
     assert [r["id"] for r in body["resolutions"]] == ["720p", "1080p", "2160p"] and all(r["credits_multiplier"] == wallet.credits_for_minutes(1, r["id"]) for r in body["resolutions"])
     plat = {p["id"]: p for p in body["platforms"]}
     assert {k for k, p in plat.items() if p["supports_4k"]} == {"youtube", "other"} and plat["youtube"]["note_4k"] is None and plat["other"]["note_4k"] is None
-    assert plat["tiktok"]["note_4k"] == "TikTok publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
+    assert plat["tiktok"]["note_4k"] == "TikTok publishes at 1080p or lower; 4K would use more credits for no visible gain."
     for pid in ("shorts", "tiktok", "reels", "instagram_feed", "linkedin", "x"):
-        assert plat[pid]["supports_4k"] is False and plat[pid]["label"] in plat[pid]["note_4k"] and "3x the credits" in plat[pid]["note_4k"]
+        assert plat[pid]["supports_4k"] is False and plat[pid]["label"] in plat[pid]["note_4k"] and "more credits" in plat[pid]["note_4k"]
     assert all(p["resolution"] == "1080p" for p in plat.values())   # the recommendation stays 1080p everywhere: 4K is the person's own choice
 
 

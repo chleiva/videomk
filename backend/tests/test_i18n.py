@@ -199,7 +199,7 @@ def test_capabilities_handler_spanish_and_english(monkeypatch):
     assert "auto" not in fo.capabilities()["lengths"]
     assert {k: v for k, v in b_en.items() if k not in ("looks", "looks_with_media", "quote", "pricing", "usage", "ai_consent", "consents", "experimental", "music", "voice", "cutout", "layout", "dub", "templates",
                                                        "voice_polish", "soften", "visual_style", "upload_optimise", "motion_style")} == base   # looks (and the top-level looks_with_media flag the Android client reads), quote, pricing and usage (R262): added by the handler (tests/test_looks.py)
-    assert next(r for r in b_es["resolutions"] if r["id"] == "2160p")["note"].startswith("4K (2160p) cuesta 3 veces los créditos")
+    assert next(r for r in b_es["resolutions"] if r["id"] == "2160p")["note"].startswith("4K (2160p) usa más créditos")
     youtube = next(p for p in b_es["platforms"] if p["id"] == "youtube")
     assert youtube["note"] == "Horizontal 16:9 · 1080p · unos 3 min" and youtube["note_4k"] is None
     assert next(p for p in b_es["platforms"] if p["id"] == "other")["label"] == "Solo un video"
