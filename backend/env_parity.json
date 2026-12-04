@@ -123,6 +123,13 @@
    "why": "R437: presenter backdrops stay hidden in production until the owner approves them (the code says so). Owner approval, then align."
   },
   {
+   "key": "knob:stage_background_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "keep",
+   "why": "R485/R488: the Background picker (five rooms) is LIVE in production since 4 Dec 2026 through the stored value (true); only the code default differs, which keeps a fresh stage hidden. Align the default when the stage defaults are next touched."
+  },
+  {
    "key": "knob:presenter_humans_on",
    "qa": "true",
    "prod": "false",
