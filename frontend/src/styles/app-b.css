@@ -41,6 +41,13 @@
 .vm-seg-item small { font-size: var(--fs-caption); color: var(--primary); font-weight: 700; }
 .vm-seg-item[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--elev-1); }
 .vm-seg-item:disabled { opacity: 0.5; cursor: default; }
+/* hit area: the segment draws 36 px tall, but it takes taps on a 44 pt box (Apple HIG) with no visual change. An invisible layer reaches
+   4 px above and below (into the empty margin under the label / above the hint) and 1 px to each side (it closes the 2 px gap between segments).
+   It sits behind the segments (z-index -1 inside the control's own stacking context), so where two layers meet (a wrapped second row)
+   the segment actually drawn there takes the tap, never its neighbour's layer. */
+.vm-seg { isolation: isolate; }
+.vm-seg-item { position: relative; }
+.vm-seg-item::before { content: ""; position: absolute; z-index: -1; inset-inline: -1px; inset-block: min(0px, calc((100% - var(--min-touch)) / 2)); }
 .vm-switch { appearance: none; width: 2.75rem; height: 1.625rem; border-radius: var(--radius-pill); background: var(--surface-3); position: relative; cursor: pointer; flex: none; transition: background-color var(--dur-select) var(--ease); }
 .vm-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: calc(1.625rem - 6px); height: calc(1.625rem - 6px); border-radius: 50%; background: var(--surface); box-shadow: var(--elev-1); transition: transform var(--dur-select) var(--ease); }
 .vm-switch:checked { background: var(--primary); }
