@@ -654,3 +654,29 @@ proof, API, phone change notes and open points: `docs/NARRATION_PACE.md`. Tracke
 
 Where it differs from section 4.2: `pace`, `music_mood` and `voice_timbre` are fields of their own (not inside `voice` / `music`), so a form voice and a word pace, or a
 form mood and the words' music refusal, resolve independently.
+
+### A13. Slice 9 as built (4 Dec 2026): the fact check on every scene; and the element field of the reading call
+
+**Slice 9** (owner decision 6), behind the existing knob `grounding_all_beats_on` (OFF on QA and production; nothing deployed, no knob flipped). Full description, the answers to the
+seven questions of R461, the creator's lines and the measured cost: `docs/FACT_CHECK_COVERAGE_R461.md` "Slice 9 as built". Tracker R473 and R461.
+
+- Every beat with a candidate is checked (14 per call); what no call saw is named. Own-media videos are checked: the creator's material (request, brief, captions, clip summaries and words)
+  is evidence for what it says, its specifics are listed "from your material", what the writer added is checked. A specific also on screen is checked and, when unsupported, kept and
+  listed. Assertions (cures, proofs, guarantees, records) are candidates. The finder reads FR, DE, IT, PT, NL, PL, FI, KO.
+- The record names the claims ("We could not check 3 facts: ..."), as information: "Made as you asked" still holds when nothing else changed.
+- Knob off: byte for byte the check of before (8 recorded scenarios, golden written on the old code).
+- Cost (R358): 4 real calls, USD 0.0138. Worst case USD 0.0057 a minute (0.038 credit); real plans USD 0.0001 to 0.0002 a minute. Base cost while the P90 per minute is at most
+  USD 0.0075 (row `c_ground`, margin-report line "FACT CHECK ON EVERY SCENE"); no credit price.
+
+Where it differs from section 4.5 ("with own media check only claims about the outside world"): the creator's own material is used as evidence instead, because "outside world" cannot
+be told apart by code; a specific about their own life that their material does not give is treated as added by the writer and checked, and what their material gives is listed, not
+checked against the web. Recording-led videos keep their own path (no check).
+
+**The element field** (knob `creative_brief_model_on`, as slices 3 and 4): the reading call has typed `elements` (chart, map, equation, diagram, timeline; want or refuse) and `numbering`
+fields with evidence and confidence (`brief_reading.extras_of`), carried in the packed reading and bound for the plan step (`creative_brief.model_extras`). `brief_problems.element_wishes`
+and `numbering_wish` merge them with the keyword rules: the model wins when sure and the rules are not sure of the opposite; both sure and opposite, the refusal stands (the lead's rule
+of the earlier cross-check); unsure changes nothing; no reading: the keyword rules exactly. The brief checks, the ladder's refusals and the record use the merged wishes. Corpus of 40 rows
+(EN, ES and the seven other languages; topics such as "The chart of the year"; numbering asked and not asked), 40 real answers recorded once (USD 0.0075): model 40 of 40, keyword
+rules 21 of 40, merged 40 of 40. The prompt grew to 6,337 characters and the schema to 3,240: their size guards were raised deliberately (6,000 to 6,500; 2,800 to 3,300). Tests
+`tests/test_reading_elements.py`.
+

@@ -45,7 +45,7 @@ video. The calls are booked on the existing stages (`grounding_flag`, `grounding
 
 Switch (no deploy): `plans_admin.py config set grounding_all_beats_on true`.
 
-## Open questions for the AI design
+## Open questions for the AI design (answered by slice 9: see "Slice 9 as built" below)
 
 1. **Own-media videos are still not checked** (`not own`). They have no research notes, so with today's prompt every specific about the person's own trip or business would be "unsupported".
    What is the evidence for such a video: the captions and summaries of their media, the brief, their own words? Until that is designed the skip stays.
@@ -60,3 +60,71 @@ Switch (no deploy): `plans_admin.py config set grounding_all_beats_on true`.
 6. **The 40 % rule** (`HARD_SHARE`): more than 40 % of the beats still failing soft checks after two rounds fails the stage even though the deterministic steps could carry on. Left as it is: the
    judgement "the writer is not following the task" belongs to the redesign.
 7. **Verdicts are not evidence.** "common" (well-known fact) is the model's own belief; nothing is looked up. A web or encyclopedia lookup per flagged claim is a paid path and needs a price.
+
+---
+
+## Slice 9 as built (4 Dec 2026): every scene, own media, every language, the claims named
+
+AI flow slice 9 (docs/AI_FLOW_REDESIGN.md appendix A13; owner decision 6: "the fact check covers all scenes and lists unchecked claims"). Everything is behind the SAME knob,
+`grounding_all_beats_on` (OFF on QA and production; nothing deployed, no knob flipped). With the knob off the check is byte for byte the check of before: 8 recorded scenarios
+(three live plans, a 40-beat plan, product claims, script mode and the v2 check) were run on the code BEFORE slice 9 and their every model request and result written to
+`tests/fixtures/fact_check_s9/knob_off_golden.json`; `tests/test_fact_check_s9.py` requires the same bytes. Tracker R473 (slice 9) and R461.
+
+### What the knob now does (planner v3, `engine/v3/small.grounding_check_and_rewrite`, `engine/quality.py`, `engine/v3/director.py`)
+
+1. **Every scene.** Every beat with a candidate is checked, 14 per FLAG call in script order, one REWRITE call per batch with a flagged beat. No silent cap: past 10 batches (140 beats;
+   the longest video, 12 minutes, has about 72) the specifics of the beats no call saw are listed in `unchecked_claims` and named to the creator.
+2. **Own media (question 1).** Videos made with the creator's own photos or clips are no longer skipped. The evidence is the creator's own material: their request, brief, each photo's
+   caption and place, each clip's summary and spoken words (what the plan step already read; no new reading, no model; `director.own_material`). It joins the corpus, so a specific it
+   gives is not a candidate, and the FLAG call gets it as THE CREATOR'S OWN MATERIAL (3,000 characters, the paragraphs closest to the beats) with one rule: "what it says counts as notes; a
+   specific about the creator's own people, places, dates or business that their material does not give is unsupported: the writer added it". Specific numbers and names the material
+   gives and the research notes do not are listed as **"from your material"** (information: taken as the creator's own account, not checked against the web). Only numbers and names are
+   listed; a general sentence is never listed. Recording-led videos (`kind: recording`) keep their own path: they never reach the director's check.
+3. **Assertions (question 2).** A sentence that states a cure, a prevention, a proof, a guarantee or a record ("cures the common cold", "scientifically proven", "the largest dam in the
+   world") becomes a candidate of kind `assertion` even with no number or name in it: deterministic cues per language (`quality._ASSERT`, precision first: "what causes rain" and "the
+   first step" are not cues). The model judges it like any candidate; when unsupported the sentence is rewritten or dropped by code like a number. Every other beat without a number,
+   name, quote or cue is still not shown to the model (except product videos, `review_claims`, as before): reviewing every sentence would double the FLAG input for little gain.
+4. **Every narration language (question 3).** The finder (`number_candidates_lang`, `entity_candidates_lang`) adds the units of FR, DE, IT, PT, NL, PL, FI and KO (a small number with a
+   local unit, "3 Jahre", is a candidate), their months, days and small words (never names), the ordinal dot of German, Polish and Finnish ("12. Mai" is a date, not a count), German
+   capitalised nouns (only a RUN of two or more capitalised words, "Berliner Mauer", or an acronym is a name; a lone "Einstein" is missed: precision first), and Korean (numbers only:
+   no capitals, no names). English and Spanish are the old finder exactly. Numbers over 10 were already found in every language.
+5. **On screen (question 4).** A specific also shown on screen is now checked (`[number, also on screen]`). It is never cut from the narration alone (narration and screen must agree):
+   when unsupported it is kept and listed (`unverified` with `on_screen: true`). Repairing narration and props together is left out: changing a chart's numbers by code would invent data.
+6. **Drop, keep, hold or regenerate (question 5): flag in the delivery record.** When a sentence cannot be dropped safely the claim stays and is NAMED to the creator. Holding the video
+   (first-video gate) would block a whole video for one unconfirmed number, and regenerating is a paid retry loop (owner rule R182). Nothing safer exists without a lookup (question 7).
+7. **The 40 % rule (question 6) stays.** `HARD_SHARE` judges the writer, not the facts; slice 6's best-valid-script rule already removed the length failures it caused. The fact check
+   never fails a video.
+8. **"Common knowledge" is the model's belief (question 7).** A verdict "common" means the small model is sure, not that anything was looked up. The record says "we could not check",
+   never "true". A web or encyclopedia lookup per flagged claim is a paid path of its own and is not built.
+
+### What the creator sees (delivery record, information only)
+
+| Entry | Line (EN / ES) |
+|---|---|
+| `facts.unverified`, reason `claims_not_checked`, `claims` (up to 3, 60 characters each), `n` | "We could not check 3 facts: "900 million", "Harold Finch", "1931"." / "No pudimos comprobar 3 datos: ..."; one: "1 fact" / "1 dato"; more than 3: "... and 2 more" / "y 2 más" |
+| `facts.material`, reason `facts_from_material`, `claims`, `n` | "From your material, not checked against other sources: "Porto", "1958"." / "De tu material, sin comprobar con otras fuentes: ..." |
+
+Both are `not_checked`: the video stays "Made as you asked" when nothing else changed (slice 5's rule). A sentence dropped by code keeps its own entry (`fact_sentence_dropped`, slice 6); a
+claim rewritten generally keeps `facts_rewritten`. A video where everything was checked and fine says nothing about facts. The web app's "What we did with your request" already shows
+these lines (no app change). Knob off: the entries of before (`claims_unverified`, `fact_check_cap`, `fact_check_own_media`).
+
+### Cost, measured (R358)
+
+`scripts/fact_check_cost_capture.py` (4 real calls, sequential, no retry, USD 0.0138 in total; answers in `tests/fixtures/fact_check_s9/live_calls.json`, replayed strictly):
+
+| Case | Calls | USD |
+|---|---|---|
+| Vaccines, 3 min, 19 beats, real notes (6,044 characters) | 1 FLAG (1 beat had a candidate) | 0.00028 |
+| Vaccines (Spanish), 8 beats; lighthouse, 18 beats | none (no candidate) | 0 |
+| Dense mix, 27 beats against the wrong notes | 1 FLAG (3 beats; the one unsupported specific was on screen: kept, no rewrite) | 0.00033 |
+| Worst case: 14 beats, each with an invented study (name, year, count) | 1 FLAG + 1 REWRITE of 14 beats (all 14 caught and rewritten) | 0.00066 + 0.01253 |
+
+Per minute (6 beats a minute): real plans USD 0.0001 to 0.0002; worst case (every beat of every batch flagged and rewritten) USD 0.0132 per 14 beats = **USD 0.0057 a minute = 0.038
+credit a minute**; a 12-minute video at worst USD 0.068 (0.45 credit). The first batch was already paid with the knob off; the knob adds the rest. **No credit price:** it is base cost
+inside `cost_usd` and every class's P90 while the P90 per started minute of the videos that carry it stays at or under **USD 0.0075 a minute** (5 % of a credit). The row carries `c_ground`
+(the FLAG and REWRITE calls of the run, `quality.ground_cost`), `scripts/margin_report.py` prints "FACT CHECK ON EVERY SCENE (c_ground ...)" and says OVER: needs a price above the guard;
+`tests/test_fact_check_s9.py` pins the measured numbers and the line. This P90 is a bound from the worst case, not a week of QA rows: read the real line after the first QA week.
+
+Switch (no deploy needed after a deploy of main): `plans_admin.py config set grounding_all_beats_on true` on QA first. To verify on QA (one video, about USD 0.15, no parallel videos):
+a 3-minute video with three of your own photos whose captions name a person and a place, request "the story of our trip". Expected: `research.grounding.coverage == "all"`, the FLAG
+call's request carries THE CREATOR'S OWN MATERIAL, the video's `delivery` has `facts.material` naming the person or place (when the narration says them), the row has `c_ground`.
