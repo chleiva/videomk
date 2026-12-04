@@ -96,7 +96,7 @@ def test_every_code_has_a_known_status_and_every_reason_has_both_languages():
         if reason:
             assert reason in delivery.REASON_TEXT, code
     for key, texts in delivery.REASON_TEXT.items():
-        assert set(texts) == {"en", "es"}, key
+        assert set(texts) == {"en", "es", "ko", "ja"}, key   # (ko/ja: common/lines_koja.py, tests/test_lines_koja.py)
 
 
 # ------------------------------------------------------------------------------ the record

@@ -19,7 +19,8 @@ Two small things, both pure (no model, no AWS, no clock):
   * `title(entry, locale)` and `state(record)`: the finished video's "What we did with your request" (the delivery record, `common/delivery.view`): a short label of what an
     entry is about ("No music", "Pictures"), and whether the video was made as asked (`as_asked`) or something was adapted or not available (`adapted`).
 
-Texts are English and Spanish (the two languages the apps have), short, plain, no full stop.
+Texts are English and Spanish, short, plain, no full stop; Korean and Japanese (4 Dec 2026, machine-translated, not natively reviewed) come from common/lines_koja.py,
+merged into the same tables at import (a missing ko/ja text is the English one).
 """
 import re
 import unicodedata
@@ -120,13 +121,22 @@ ACCENT_NAMES: Dict[str, Dict[str, str]] = {   # slice 8: the accents of the cata
 COLOURS: Dict[str, Dict[str, str]] = {
     "light": {"en": "light", "es": "claro"}, "dark": {"en": "dark", "es": "oscuro"}, "warm": {"en": "warm", "es": "cálido"}, "cool": {"en": "cool", "es": "frío"}, "brand": {"en": "violet", "es": "violeta"},
 }
+from common import lines_koja as _koja  # noqa: E402  (ko/ja texts, merged into the tables above; the en/es texts are unchanged)
+
+for _table, _extra in ((TEXT, _koja.UNDERSTOOD_TEXT), (ACCENT_NAMES, _koja.ACCENT_NAMES), (COLOURS, _koja.COLOURS)):
+    _koja.merge(_table, _extra)
 _REASON_CODE = {"cartoon_select_in_form": "look.cartoon_in_style", "whiteboard_soon": "look.whiteboard_unavailable", "no_narration_soon": "narration.unavailable",
                 "script_mode_soon": "script.unavailable", "sound_effects_fixed": "sound_effects.fixed", "pace_soon": "pace.unavailable", "voice_timbre_unknown": "voice.timbre_unavailable",
                 "captions_needed_no_narration": "captions.kept_no_narration"}
 
 
+LOCALES = ("en", "es", "ko", "ja")
+
+
 def _loc(locale: Any) -> str:
-    return "es" if str(locale or "")[:2].lower() == "es" else "en"
+    """'es', 'ko' or 'ja' for those locales ("es-MX", "ko-KR", "ja_JP"), else 'en'."""
+    p = str(locale or "")[:2].lower()
+    return p if p in LOCALES else "en"
 
 
 def _t(code: str, loc: str, **params: Any) -> str:
@@ -218,6 +228,8 @@ _LETTERS = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 def _lang_name(code: str, loc: str) -> str:
     from common import lang_names
+    if loc in _koja.LOCALES:
+        return _koja.language_name(code, loc)   # "스페인어", "スペイン語"
     return lang_names.name_of(code) if loc == "en" else lang_names.name_of(code, loc="es").lower()   # "Spanish" / "español" (Spanish writes languages in lowercase)
 
 
@@ -384,6 +396,12 @@ def lines(prompt: Any, options: Optional[Dict[str, Any]] = None, locale: Any = N
 # ------------------------------------------------------------------------------------------------ slice 7: script mode (common/script_mode.Decision.view, as the quote returns it)
 def _length(seconds: Any, loc: str) -> str:
     s = max(1, int(round(float(seconds or 0))))
+    u = _koja.UNITS.get(loc)
+    if u:   # "1분 40초", "1分40秒"
+        m, r = divmod(s, 60)
+        if s < 60:
+            return u["s"].format(s=s)
+        return (u["min_s"].format(m=m, s=r) if r else u["min"].format(m=m)) if m < 10 else u["min"].format(m=m + (1 if r >= 30 else 0))
     if s < 60:
         return f"{s} s"
     m, r = divmod(s, 60)
@@ -402,7 +420,7 @@ def script_line(view: Optional[Dict[str, Any]], locale: Any = None, evidence: An
         if view.get("too_long"):
             mx = view.get("max_minutes") or 12
             whole = max(1, -(-int(round(float(view.get("seconds") or 0))) // 60))   # rounded UP: "about 13 min" for 12 min 10 s, never "about 12 min; the longest is 12 min"
-            return _item("script.too_long", "script_mode", "not_available", src, _t("script.too_long", loc, length=f"{whole} min", max=f"{float(mx):g}"), evidence,
+            return _item("script.too_long", "script_mode", "not_available", src, _t("script.too_long", loc, length=_koja.UNITS[loc]["min"].format(m=whole) if loc in _koja.UNITS else f"{whole} min", max=f"{float(mx):g}"), evidence,
                          answers=[{"id": "about", "label": _t("script.answer.about", loc), "apply": {"script_mode": "about"}}])   # the one way on (Create refuses the text as written: never cut)
         return _item("script.as_written", "script_mode", "applied", src, _t("script.as_written", loc, length=_length(view.get("seconds"), loc)), evidence if src == "words" else None)
     if mode == "ask":

@@ -80,9 +80,9 @@ def test_the_language_the_words_ask_for_is_a_line_unless_it_is_the_apps_own():
 
 def test_every_text_exists_in_both_languages_short_and_without_a_full_stop():
     for code, t in un.TEXT.items():
-        assert set(t) == {"en", "es"} and all(t.values()), code
-        assert all(len(x) <= 60 and not x.endswith(".") for x in t.values()), code
-    assert all(set(v) == {"en", "es"} for v in un.COLOURS.values()) and set(un.COLOURS) == set(cb.FIELDS["background_colour"])
+        assert set(t) == {"en", "es", "ko", "ja"} and all(t.values()), code   # (ko/ja: common/lines_koja.py, tests/test_lines_koja.py)
+        assert all(len(x) <= 60 and not x.endswith((".", "。")) for x in t.values()), code
+    assert all(set(v) == {"en", "es", "ko", "ja"} for v in un.COLOURS.values()) and set(un.COLOURS) == set(cb.FIELDS["background_colour"])
     assert set(un._REASON_CODE.values()) <= set(un.TEXT)   # noqa: SLF001
 
 

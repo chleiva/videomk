@@ -547,15 +547,19 @@ _MONTHS = {"en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
 
 
 def _plural(text: str, n: int) -> str:
-    """The `{n, plural, one {...} other {...}}` of the reuse lines (the server's own small form of the apps' plural rule)."""
+    """The `{n, plural, one {...} other {...}}` of the reuse lines (the server's own small form of the apps' plural rule; Korean and Japanese: `other` only)."""
     def one(m: "re.Match[str]") -> str:
-        return (m.group(1) if n == 1 else m.group(2)).replace("#", str(n))
-    return re.sub(r"\{n, plural, one \{([^{}]*)\} other \{([^{}]*)\}\}", one, text)
+        return (m.group(1) if n == 1 and m.group(1) is not None else m.group(2)).replace("#", str(n))
+    return re.sub(r"\{n, plural, (?:one \{([^{}]*)\} )?other \{([^{}]*)\}\}", one, text)
 
 
 def _date(iso: str, loc: str) -> str:
     try:
         y, m, d = (int(x) for x in str(iso)[:10].split("-"))
+        if loc in lines_koja.DATE:   # numeric: 2026년 12월 4일, 2026年12月4日
+            if not (1 <= m <= 12 and 1 <= d <= 31):
+                raise ValueError(iso)
+            return lines_koja.DATE[loc].format(y=y, m=m, d=d)
         return f"{d} {_MONTHS[loc][m - 1]} {y}"
     except (ValueError, IndexError):
         return str(iso)[:10]
@@ -639,8 +643,8 @@ def enumeration_line(entry: Dict[str, Any], loc: str) -> str:
 
 
 def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
-    """One plain sentence for an entry, in English or Spanish ('' when there is nothing to say: an unknown code is counted, never worded)."""
-    loc = "es" if str(locale or "")[:2].lower() == "es" else "en"
+    """One plain sentence for an entry, in English, Spanish, Korean or Japanese ('' when there is nothing to say: an unknown code is counted, never worded)."""
+    loc = _loc(locale)
     reason = entry.get("reason")
     if entry.get("field") == "enumeration":   # A14
         try:
@@ -659,7 +663,7 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
         asked = str(entry.get("asked") or "").replace("_", " ")
         kind = asked[3:] if asked.startswith("no ") else asked
         count = "".join(re.findall(r"\d+", asked)[:1])
-        scene = (SCENE_NAMES.get(str(entry.get("asked") or "")) or {}).get(loc) or asked or ("escena" if loc == "es" else "scene")
+        scene = (SCENE_NAMES.get(str(entry.get("asked") or "")) or {}).get(loc) or asked or SCENE_NAMES["scene"].get(loc) or "scene"
         structure = STRUCTURE_NAMES["list" if count else (asked if asked in STRUCTURE_NAMES else "")][loc].format(n=count)
         got = str(entry.get("delivered") or "")
         return REASON_TEXT[reason][loc].format(asked=scene if str(entry.get("field") or "").startswith("elements.") else asked, delivered=got.replace("_", " "),
@@ -679,6 +683,9 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
         got = str(entry.get("delivered"))
         if loc == "es":   # the switch values are words too: "Música: none." / "Subtítulos: off." were English inside a Spanish sentence
             got = VALUE_ES.get((str(entry.get("field")), got)) or VALUE_ES.get(("", got)) or (("página web" + got[len("web page"):]) if got.startswith("web page") else got)
+        elif loc in lines_koja.VALUE_TEXT:   # the same in Korean and Japanese
+            vt = lines_koja.VALUE_TEXT[loc]
+            got = vt.get((str(entry.get("field")), got)) or vt.get(("", got)) or ((lines_koja.WEB_PAGE[loc] + got[len("web page"):].replace(", ", lines_koja.LIST_SEP[loc], 1)) if got.startswith("web page") else got)
         return APPLIED_TEXT[loc].format(field=name, delivered=got.replace("_", " "))
     return ""
 
@@ -716,6 +723,13 @@ def _claims_words(entry: Dict[str, Any], loc: str) -> Dict[str, Any]:
         n = len(claims)
     if len(claims) < MAX_CLAIMS:   # R506: fewer claims than a row keeps means every real claim is quoted; a row stored by R502 whose n also counted the checker's placeholder ("and 1 more") reads right
         n = len(claims)
+    cw = lines_koja.CLAIM_WORDS.get(loc)
+    if cw:   # Korean and Japanese: their own quotes and separator, a counter and no plural ("“A”, “B” 외 2건", "「A」、「B」ほか2件")
+        quoted = cw["sep"].join(cw["quote"].format(c=c) for c in claims)
+        more = n - len(claims)
+        if more > 0:
+            quoted += cw["more"].format(more=more)
+        return {"n": n, "facts": cw["facts"], "claims": quoted}
     quoted = ", ".join(f"“{c}”" for c in claims)
     more = n - len(claims)
     if more > 0:
@@ -740,6 +754,8 @@ def _language_name(code: str, loc: str) -> str:
         c = code[:2].lower()
         if c not in lang_names.ENGLISH_NAME:
             return ""
+        if loc in lines_koja.LOCALES:
+            return lines_koja.language_name(c, loc)   # "영어", "英語"
         return lang_names.name_of(c) if loc == "en" else lang_names.name_of(c, loc="es").lower()   # Spanish writes languages in lowercase
     except Exception:   # noqa: BLE001 - the record is information
         return ""
@@ -788,7 +804,7 @@ def _one_background(rows: List[Dict[str, Any]], locale: Optional[str]) -> List[D
             return rows
         one = {k: v for k, v in m.items() if k != "line"}
         one.update(field="background", asked=f"{m.get('asked')}, {c.get('asked')}", delivered=f"{m.get('delivered')}, {c.get('delivered')}", title=got[1],
-                   line=AS_ASKED_TEXT["es" if str(locale or "")[:2].lower() == "es" else "en"].format(what=got[1][:1].lower() + got[1][1:]))   # R493: every row the API shows has a line
+                   line=AS_ASKED_TEXT[_loc(locale)].format(what=got[1][:1].lower() + got[1][1:]))   # R493: every row the API shows has a line
         return [one if e is m else e for e in rows if e is not c]
     except Exception:   # noqa: BLE001 - the record is information
         return rows
@@ -797,7 +813,7 @@ def _one_background(rows: List[Dict[str, Any]], locale: Optional[str]) -> List[D
 def _title(entry: Dict[str, Any], locale: Optional[str]) -> Dict[str, str]:
     """Slice 5 (common/understood.py): `title`, a short label of what the entry is about ("No music", "Pictures"), for the app's "What we did with your request"."""
     if entry.get("field") in REUSE_TITLE:   # W3.2: "Made from your video"
-        return {"title": REUSE_TITLE[entry["field"]]["es" if str(locale or "")[:2].lower() == "es" else "en"]}
+        return {"title": REUSE_TITLE[entry["field"]][_loc(locale)]}
     try:
         from common import understood
         text = understood.title(entry, locale)
@@ -814,3 +830,22 @@ def _state(record: List[Dict[str, Any]]) -> Dict[str, str]:
         return {"delivery_state": got} if got else {}
     except Exception:   # noqa: BLE001
         return {}
+
+
+# ------------------------------------------------------------------------------------------------ Korean and Japanese (4 Dec 2026, common/lines_koja.py: machine-translated, not natively reviewed)
+def _loc(locale: Any) -> str:
+    """'es', 'ko' or 'ja' for those locales ("es-MX", "ko-KR", "ja_JP"), else 'en'."""
+    p = str(locale or "")[:2].lower()
+    return p if p in ("es", "ko", "ja") else "en"
+
+
+from common import lines_koja  # noqa: E402  (the ko/ja texts are merged into the tables above; the en/es texts are unchanged; a missing ko/ja text is the English one)
+
+for _table, _extra in ((REASON_TEXT, lines_koja.REASON_TEXT), (ELEMENT_NAMES, lines_koja.ELEMENT_NAMES), (SCENE_NAMES, lines_koja.SCENE_NAMES),
+                       (STRUCTURE_NAMES, lines_koja.STRUCTURE_NAMES), (FIELD_NAMES, lines_koja.FIELD_NAMES), (LOOK_NAMES, lines_koja.LOOK_NAMES),
+                       (REUSE_TEXT, lines_koja.REUSE_TEXT), (REUSE_TITLE, lines_koja.REUSE_TITLE), (SHAPE_NAMES, lines_koja.SHAPE_NAMES), (CLAIMS_PLAIN, lines_koja.CLAIMS_PLAIN)):
+    lines_koja.merge(_table, _extra)
+for _table, _extra in ((APPLIED_TEXT, lines_koja.APPLIED_TEXT), (AS_ASKED_TEXT, lines_koja.AS_ASKED_TEXT), (LANGUAGE_TEXT, lines_koja.LANGUAGE_TEXT),
+                       (LANGUAGE_VOICELESS_TEXT, lines_koja.LANGUAGE_VOICELESS_TEXT), (MUSIC_ON_TEXT, lines_koja.MUSIC_ON_TEXT), (MUSIC_MOOD_TEXT, lines_koja.MUSIC_MOOD_TEXT),
+                       (NARRATION_PART_NOT_CHECKED, lines_koja.NARRATION_PART_NOT_CHECKED)):
+    lines_koja.merge_flat(_table, _extra)
