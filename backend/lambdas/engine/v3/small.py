@@ -152,6 +152,13 @@ FLAG_SYSTEM = """You check the narration of an explainer video against its resea
 - unsupported: a specific the notes and the request do not give and that is not certain common knowledge.
 A candidate of kind [claim] stands for a product feature, policy, price, guarantee or result stated as fact in the beat: unsupported unless the notes, request or brief give it. Keep correct well-known facts: answer unsupported only for what you cannot stand behind. When the notes are empty, specifics about the person's own product or business are unsupported."""
 
+# Slice 9 (knob `grounding_all_beats_on`): the same rules, and what the every-scene check adds. Knob off: FLAG_SYSTEM, byte for byte.
+FLAG_SYSTEM_S9 = FLAG_SYSTEM + """
+A candidate marked "also on screen" is shown on screen as well: judge it like any other.
+A candidate of kind [assertion] is a sentence that states a cure, a prevention, a proof, a guarantee or a record (the first, the largest, the only) as fact: notes or common only when the notes support it or it is certain, well-established knowledge; otherwise unsupported.
+When THE CREATOR'S OWN MATERIAL is given (their photos' captions, their clips' summaries and words, their documents), it is their own account of their own life, trip or business: what it says counts as notes. A specific about the creator's own people, places, dates or business that their material does not give is unsupported: the writer added it."""
+OWN_MATERIAL_CHARS = 3000   # slice 9: the creator's own material shown to the FLAG call (the paragraphs closest to the beats checked)
+
 REWRITE_SYSTEM = """You correct the narration of an explainer video. For each beat, rewrite the narration so that the listed specifics are gone or stated generally ("for a long time", "many people", "recently") without inventing anything else. Change only the sentences that carry them; keep every other sentence word for word, in the same language, tone and person, and about the same length. Never mention the notes, the research or the sources as the writer's own material."""
 
 
@@ -164,22 +171,33 @@ def rewrite_schema() -> Dict[str, Any]:
 
 
 def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str], ask_flag: AskStructured, ask_rewrite: AskStructured, *, request: str, brief: str, review_claims: bool,
-                                max_beats: int = _quality.MAX_BEATS_CHECKED, all_beats: Optional[bool] = None, flag_only: bool = False) -> Dict[str, Any]:
+                                max_beats: int = _quality.MAX_BEATS_CHECKED, all_beats: Optional[bool] = None, flag_only: bool = False, s9: Optional[bool] = None,
+                                language: Optional[str] = None, material: Sequence[str] = (), own: bool = False) -> Dict[str, Any]:
     """v2's check, in two steps. The candidates (numbers, names, quotes the notes do not contain, a reference to the writer's own notes) are found by code, as in v2. FLAG: one Haiku call gives a verdict
     per candidate. REWRITE: one Sonnet call, only when a beat has an unsupported candidate or a leak, rewrites those beats; a rewrite is used only if v2's `_safe_rewrite` accepts it. No beat flagged: no
     Sonnet call. Never raises, a failure keeps the narration. -> the counts v2 returns, plus `flag_calls` and `rewrite_calls`.
     R461 (docs/FACT_CHECK_COVERAGE_R461.md): `all_beats` (None = the knob `grounding_all_beats_on`, OFF by default because it adds paid calls) checks EVERY beat, `max_beats` per FLAG call (and
     one REWRITE call per group that has a flagged beat); `unchecked` counts the beats with candidates no call saw. Slice 7 (`flag_only`, script mode): the narration is the creator's
     own text: the FLAG call runs, no REWRITE call is made and nothing is dropped; every unsupported specific is recorded in `unverified` with action "kept" (a note, never a rewrite). A flagged beat whose rewrite is not usable is degraded by code
-    (`quality.degrade_unrepaired`: the sentence that carries the specific is dropped when that is safe; `softened`, `kept_unverified` and the list `unverified` record it)."""
+    (`quality.degrade_unrepaired`: the sentence that carries the specific is dropped when that is safe; `softened`, `kept_unverified` and the list `unverified` record it).
+    Slice 9 (`s9`, None = the knob `grounding_all_beats_on`; docs/FACT_CHECK_COVERAGE_R461.md "Slice 9"): the finder of the narration `language`; a specific also on screen IS
+    checked (never rewritten: narration and screen must agree; an unsupported one is kept and listed, `on_screen`); a sentence that states a cure, a proof, a guarantee or a
+    record is an `assertion` candidate; with the creator's own media (`own`) their `material` (request, brief, captions, clip summaries and words, document) is evidence for what it
+    says, what it gives and the notes do not is listed as `from_material`, and what the writer added beyond it is checked; what no call saw is listed (`unchecked_claims`)."""
     stats: Dict[str, Any] = {"beats": 0, "candidates": 0, "checked": 0, "flagged": 0, "repaired": 0, "unsupported": 0, "common": 0, "supported": 0, "skipped_on_screen": 0, "leaks": 0, "calls": 0,
                              "flag_calls": 0, "rewrite_calls": 0, "unchecked": 0, "softened": 0, "kept_unverified": 0, "unverified": []}
     q = _quality
+    s9 = q.all_beats_on() if s9 is None else bool(s9)
+    if s9:
+        stats.update(coverage="all", on_screen_checked=0, assertions=0, from_material=[], unchecked_claims=[])
     try:
         beats = plan.get("beats") or []
         stats["beats"] = len(beats)
-        corpus = " ".join(q.norm(t) for t in [request if not flag_only else "", brief, *written_from] if t)   # (slice 7: the creator's text is checked against the notes, not against itself)
+        mat = [str(t) for t in (material or ()) if t] if s9 else []
+        corpus = " ".join(q.norm(t) for t in [request if not flag_only else "", brief, *written_from, *mat] if t)   # (slice 7: the creator's text is checked against the notes, not against itself)
         entities = not q.FICTION.search(request or "")
+        mat_corpus = " ".join(q.norm(t) for t in [request, brief, *mat] if t) if s9 and own else ""
+        notes_corpus = " ".join(q.norm(t) for t in written_from if t) if s9 and own else ""
         items: List[Dict[str, Any]] = []
         for i, b in enumerate(beats):
             narr = str(b.get("narration") or "")
@@ -187,11 +205,24 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
                 continue
             screen = q._screen_text(b.get("scene") or {})
             cands = []
-            for c in q.candidates(narr, corpus, entities):
+            for c in (q.candidates_lang(narr, corpus, entities, language) if s9 else q.candidates(narr, corpus, entities)):
                 if c["kind"] != "quote" and q.norm(c["text"].split(" ")[0] if c["kind"] == "number" else c["text"]) in screen:
+                    if s9:   # slice 9: checked too; never rewritten alone (the screen shows it), listed when unsupported
+                        stats["on_screen_checked"] += 1
+                        cands.append({**c, "on_screen": True})
+                        continue
                     stats["skipped_on_screen"] += 1   # the screen shows it too: cutting it from the narration alone would break the sync
                     continue
                 cands.append(c)
+            if s9 and not flag_only:
+                a = q.assertion_candidate(narr, language)
+                if a and not any(q._carries(a["text"], c) for c in cands):
+                    cands.append(a)
+                    stats["assertions"] += 1
+            if s9 and own and len(stats["from_material"]) < q.MAX_UNVERIFIED_KEPT:
+                for c in q.from_material(narr, mat_corpus, notes_corpus, language, entities)[:3]:
+                    if len(stats["from_material"]) < q.MAX_UNVERIFIED_KEPT and c["text"] not in [x["text"] for x in stats["from_material"]]:
+                        stats["from_material"].append({"beat": i + 1, "kind": c["kind"], "text": c["text"][:80]})
             leak = q.LEAK.search(narr)
             if review_claims and not cands and not leak and len(narr.split()) >= 8:
                 cands.append({"kind": "claim", "text": "any product feature, policy, price, guarantee or result stated as fact in this beat"})
@@ -202,18 +233,25 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
         stats["candidates"] = sum(len(x["cands"]) for x in items)
         if not items:
             return stats
-        groups = q.batches(items, max_beats, q.all_beats_on() if all_beats is None else bool(all_beats), lambda x: len(x["cands"]) + (1 if x["leak"] else 0))
+        groups = q.batches(items, max_beats, (s9 or q.all_beats_on()) if all_beats is None else bool(all_beats), lambda x: len(x["cands"]) + (1 if x["leak"] else 0))   # (slice 9 is the every-beat mode)
         stats["checked"] = sum(len(g) for g in groups)
         stats["unchecked"] = len(items) - stats["checked"]
+        if s9 and stats["unchecked"]:   # slice 9: no silent cap: the specifics of the beats no call saw are listed
+            seen_i = {x["i"] for g in groups for x in g}
+            for x in items:
+                for c in x["cands"] if x["i"] not in seen_i else []:
+                    if c["kind"] in ("number", "entity", "quote", "assertion") and len(stats["unchecked_claims"]) < q.MAX_UNVERIFIED_KEPT:
+                        stats["unchecked_claims"].append({"beat": x["i"] + 1, "kind": c["kind"], "text": str(c["text"])[:80]})
         for group in groups:   # one group unless the every-beat mode is on (R461)
             bad_by_beat: Dict[int, List[Dict[str, str]]] = {}
             asked = [x for x in group if x["cands"]]
             if asked:   # FLAG
-                lines = [f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + "; ".join(f"{k + 1}) [{c['kind']}] {c['text']}" for k, c in enumerate(x["cands"])) for x in asked]
+                lines = [f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + "; ".join(f"{k + 1}) [{c['kind']}{', also on screen' if c.get('on_screen') else ''}] {c['text']}" for k, c in enumerate(x["cands"])) for x in asked]
                 user = (f"REQUEST: {creative_brief.small_text(request, 1500)}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{q.relevant_notes(written_from, [x['narration'] for x in asked]) or '(none)'}\n\n"
-                        "BEATS TO CHECK:\n\n" + "\n\n".join(lines))
+                        + (f"THE CREATOR'S OWN MATERIAL (their photos' captions, their clips' summaries and words, their documents):\n{q.relevant_notes(mat, [x['narration'] for x in asked], OWN_MATERIAL_CHARS) or '(none)'}\n\n" if s9 and own else "")
+                        + "BEATS TO CHECK:\n\n" + "\n\n".join(lines))
                 stats["flag_calls"] += 1
-                d = _json(ask_flag(FLAG_SYSTEM, user, flag_schema(), 1200))
+                d = _json(ask_flag(FLAG_SYSTEM_S9 if s9 else FLAG_SYSTEM, user, flag_schema(), 1200))
                 by_beat = {int(r["beat"]): r for r in (d.get("beats") or []) if isinstance(r, dict) and str(r.get("beat", "")).lstrip("-").isdigit()}
                 for x in asked:
                     r = by_beat.get(x["i"] + 1)
@@ -222,6 +260,12 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
                         if v in ("notes", "common", "unsupported"):
                             stats[{"notes": "supported"}.get(v, v)] += 1
                     bad = [c for c, v in zip(x["cands"], verdicts) if v == "unsupported"]
+                    if s9 and not flag_only:   # slice 9: an unsupported specific that is also on screen is never cut from the narration alone: kept and listed
+                        for c in [c for c in bad if c.get("on_screen")]:
+                            stats["kept_unverified"] += 1
+                            if len(stats["unverified"]) < q.MAX_UNVERIFIED_KEPT:
+                                stats["unverified"].append({"beat": x["i"] + 1, "kind": c.get("kind"), "text": str(c.get("text") or "")[:80], "action": "kept", "on_screen": True})
+                        bad = [c for c in bad if not c.get("on_screen")]
                     if bad:
                         bad_by_beat[x["i"]] = bad
             todo = [x for x in group if x["i"] in bad_by_beat or x["leak"]]
@@ -231,7 +275,7 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
                     for c in bad_by_beat.get(x["i"], []):
                         stats["kept_unverified"] += 1
                         if len(stats["unverified"]) < q.MAX_UNVERIFIED_KEPT:
-                            stats["unverified"].append({"beat": x["i"] + 1, "kind": c.get("kind"), "text": str(c.get("text") or "")[:80], "action": "kept"})
+                            stats["unverified"].append({"beat": x["i"] + 1, "kind": c.get("kind"), "text": str(c.get("text") or "")[:80], "action": "kept", **({"on_screen": True} if c.get("on_screen") else {})})
                 continue
             if todo:   # REWRITE: only the flagged beats
                 rows = []

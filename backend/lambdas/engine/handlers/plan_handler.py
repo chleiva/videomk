@@ -914,6 +914,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         c_ladder = degrade.ladder_cost(((r.get("v3") or {}).get("stages")) or {})
         if c_ladder > 0:
             v3_attrs = {**v3_attrs, "c_ladder": Decimal(str(c_ladder))}
+    if ai_knobs.on("grounding_all_beats_on"):   # slice 9 (R358): what the fact check on every scene cost on this video, as its own line (inside cost_usd; scripts/margin_report.py `c_ground`)
+        from .. import quality as _quality
+        from decimal import Decimal
+        c_ground = _quality.ground_cost(((r.get("v3") or {}).get("stages")) or {})
+        if c_ground > 0:
+            v3_attrs = {**v3_attrs, "c_ground": Decimal(str(c_ground))}
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **({"script_mode": "creator_text"} if fixed_beats else {}), **({"narration": "none"} if sound["voiceless"] else {}), **({"pace": sound["pace"]} if sound["pace"] else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)

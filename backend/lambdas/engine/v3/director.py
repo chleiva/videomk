@@ -26,6 +26,7 @@ import os
 from .. import (art_direction, background, board_scenes, media_plan, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
                 voices, whiteboard_policy)
 from .. import language as lang_mod
+from .. import quality as quality_mod   # slice 9: the knob of the every-scene check
 from .. import brief_problems, degrade   # slice 6 of docs/AI_FLOW_REDESIGN.md: the degrade ladder and the brief checks (knob `degrade_ladder_on`; off: never called)
 from common import ai_knobs, creative_brief
 from common.delivery import note as _note   # slice 1 of docs/AI_FLOW_REDESIGN.md: typed codes on the plan step's notes
@@ -39,6 +40,19 @@ PHOTO_INTRO_S = 2.5   # seconds of music and pictures before the first word of a
 PHOTO_OUTRO_S = 3.5   # seconds of music alone after the last word
 SHORT_RESEARCH_BUDGET = researcher.Budget(max_iterations=3, max_searches=2, max_reads=1, max_seconds=30.0)   # a video under a minute: one or two searches, one page
 SHORT_NOTES_CHARS = 2500   # grounding notes for a video under a minute (15 seconds is about 30 words)
+
+
+def own_material(photos: Any, video_assets: Any) -> List[str]:
+    """Slice 9: the creator's own material as text, for the fact check of a video made with their media: each photo's caption and place, each clip's summary and spoken words
+    (what the plan step already read from them; no new reading, no model)."""
+    out: List[str] = []
+    for p in photos or []:
+        if isinstance(p, dict):
+            out.append(" ".join(str(p.get(k) or "") for k in ("caption", "where")).strip())
+    for a in video_assets or []:
+        if isinstance(a, dict):
+            out.append(" ".join([str(a.get("summary") or "")] + [str(x.get("text") if isinstance(x, dict) else x) for x in (a.get("lines") or [])]).strip())
+    return [t for t in out if t]
 
 
 def fit_to_target() -> bool:
@@ -371,11 +385,13 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if fetch_errors:
         info["fetch_errors"] = fetch_errors[:20]
         info["fetch_errors_n"] = len(fetch_errors)
-    if quality_fixes() and not own:
+    s9 = quality_mod.all_beats_on()   # slice 9 (docs/FACT_CHECK_COVERAGE_R461.md): every scene, the own-media rule, the finder of every language. Off: exactly as before
+    if quality_fixes() and (not own or s9):
         brief = options.get("brief") if isinstance((options or {}).get("brief"), dict) else {}
+        more = {"s9": True, "language": language, "own": own, "material": own_material(photos, video_assets)} if s9 else {}
         g = hooks.grounding_check_and_rewrite(plan, written_from, calls.role_structured("grounding_flag", "ground_flag", 1200), calls.role_structured("grounding_rewrite", "ground_rewrite", 2000),
                                               request=prompt, brief=" ".join(str(v) for v in brief.values() if v), review_claims="product-marketing" in skill_ids,
-                                              **({"flag_only": True} if fixed else {}))   # slice 7: the creator's text is checked against the notes (not against itself) and a concern is a note, never a rewrite
+                                              **({"flag_only": True} if fixed else {}), **more)   # slice 7: the creator's text is checked against the notes (not against itself) and a concern is a note, never a rewrite
         info["grounding"] = g
         if g["flagged"] and not fixed:   # (slice 7: nothing is rewritten in the creator's text; what is unsupported is listed below)
             warnings.append(_note("facts_rewritten", f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten", n=int(g['flagged'])))

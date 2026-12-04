@@ -43,12 +43,18 @@ C_LADDER_ROUND_MEAN = 0.0305   # USD, one beat-sheet repair call, measured befor
 # It removes the lengthening call and the fact rewrite and adds the text to the writer's prompt (about USD 0.005 for a 12-minute text): no price of its own while a script-mode
 # video costs per started minute at most SCRIPT_PER_MIN_RATIO times what the other videos cost (P90 against P90); above it the line says OVER and it needs a price.
 SCRIPT_PER_MIN_RATIO = 1.10
+# The fact check on every scene (docs/FACT_CHECK_COVERAGE_R461.md "Slice 9", knob `grounding_all_beats_on`; R358): one small FLAG call per 14 beats and one REWRITE call per batch with a
+# flagged beat. Measured 4 Dec 2026 (tests/fixtures/fact_check_s9/live_calls.json, 4 real calls): a FLAG call USD 0.00028 to 0.00066, the REWRITE of 14 flagged beats USD 0.0125; worst case
+# (every beat of every batch flagged and rewritten) USD 0.0132 per 14 beats = about USD 0.0057 per minute at 6 beats a minute. Base cost (inside cost_usd and every class's P90) while the P90 per
+# started minute of the videos that carry `c_ground` stays at or under C_GROUND_PER_MIN_MAX (5 % of a credit a minute, above the measured worst case); above it the line says OVER: needs a price.
+C_GROUND_PER_MIN_MAX = 0.0075
+C_GROUND_MEASURED = {"calls": 4, "flag_min": 0.0002833, "flag_max": 0.0006562, "rewrite_14": 0.012532, "worst_per_14_beats": 0.0131882, "beats_per_min": 6}
 # No narration (docs/NARRATION_PACE.md, AI flow slice 8, knob `narration_off_on`; owner decision 5: the SAME credit price at launch): no speech is made (no `c_speech`, no pronounce
 # call) and the render is the same, so a no-narration video must cost per started minute NO MORE than the narrated ones (P90 against P90); above it the line says OVER and the
 # same-price decision must be revisited. Pace (knob `pace_on`) adds a local time-stretch of the speech (ffmpeg, a few ms a beat): no line of its own.
 NARRATION_OFF_PER_MIN_RATIO = 1.00
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
-              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route",
+              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route",
               "refunded", "planner", "user_id"]
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
@@ -195,7 +201,7 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
 
 
 def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
@@ -241,6 +247,25 @@ def ladder_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     p90 = pct(xs, 90)
     return {"n": len(xs), "of": len(done), "share": len(xs) / len(done), "mean": sum(xs) / len(xs), "p90": p90, "max": max(xs), "credits_p90": p90 / USD_PER_CREDIT,
             "verdict": "ok" if p90 <= C_LADDER_P90_MAX + 1e-12 else "OVER: needs a price"}
+
+
+def _started_minutes(r: Dict[str, Any]) -> int:
+    d = num(r.get("duration_s"))
+    m = math.ceil(d / 60.0) if d > 0 else int(num(r.get("auto_minutes_resolved")) or 0)
+    return max(1, min(MAX_MINUTES, int(m) or 1))
+
+
+def ground_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """`c_ground`: what the fact check (FLAG and REWRITE calls) cost per started minute on the completed videos that carry the line (knob `grounding_all_beats_on`; inside cost_usd).
+    -> {n, of, p90_per_min, max_per_min, credits_p90_per_min, verdict}: "ok" while the P90 per started minute is at most C_GROUND_PER_MIN_MAX, "OVER: needs a price" above it,
+    "no data" when no video carries it (the knob is off)."""
+    done = [r for r in rows if r.get("status") == "COMPLETE" and not r.get("refunded")]
+    xs = [num(r.get("c_ground")) / _started_minutes(r) for r in done if num(r.get("c_ground")) > 0]
+    if not xs:
+        return {"n": 0, "of": len(done), "p90_per_min": None, "max_per_min": None, "credits_p90_per_min": None, "verdict": "no data"}
+    p90 = pct(xs, 90)
+    return {"n": len(xs), "of": len(done), "p90_per_min": p90, "max_per_min": max(xs), "credits_p90_per_min": p90 / USD_PER_CREDIT,
+            "verdict": "ok" if p90 <= C_GROUND_PER_MIN_MAX + 1e-12 else "OVER: needs a price"}
 
 
 def brief_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -377,6 +402,10 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
     out += ["", "DEGRADE LADDER REPAIR ROUNDS (c_ladder, inside cost_usd; completed rows that carry it): " + (
         f"n {d['n']} of {d['of']} ({d['share'] * 100:.0f} %), mean USD {fmt(d['mean'], 4)}, P90 {fmt(d['p90'], 4)}, max {fmt(d['max'], 4)} = {fmt(d['credits_p90'], 2)} credit at P90; guard P90 <= {C_LADDER_P90_MAX:g}: {d['verdict']}"
         if d["n"] else f"no video carries it yet (knob degrade_ladder_on off); guard P90 <= {C_LADDER_P90_MAX:g} (two repair rounds at the measured mean of USD {C_LADDER_ROUND_MEAN:g}); the rungs themselves are code, USD 0")]
+    gl = res.get("c_ground") or {"n": 0, "verdict": "no data"}
+    out += ["", "FACT CHECK ON EVERY SCENE (c_ground, inside cost_usd; per started minute): " + (
+        f"n {gl['n']} of {gl['of']}, P90 USD {fmt(gl['p90_per_min'], 4)} a minute, max {fmt(gl['max_per_min'], 4)} = {fmt(gl['credits_p90_per_min'], 3)} credit a minute at P90; guard <= {C_GROUND_PER_MIN_MAX:g}: {gl['verdict']}"
+        if gl["n"] else f"no video carries it yet (knob grounding_all_beats_on off); measured worst case USD {C_GROUND_MEASURED['worst_per_14_beats']:g} per 14 beats (about 0.0057 a minute); guard P90 <= {C_GROUND_PER_MIN_MAX:g} a minute")]
     out += ["", "BY PLAN (real accounts only; revenue = paid credits x net per credit of the monthly plan)", f"{'plan':8s} {'n':>4s} {'credits':>8s} {'cost USD':>9s} {'revenue':>8s} {'margin':>9s}"]
     for name, p in sorted(res["plans"].items()):
         out.append(f"{name:8s} {p['n']:4d} {p['credits']:8.1f} {p['cost']:9.2f} {p['revenue']:8.2f} {('%.0f%%' % (p['margin'] * 100)) if p['margin'] is not None else 'free/none':>9s}")

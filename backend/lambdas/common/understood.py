@@ -413,7 +413,7 @@ def title(entry: Dict[str, Any], locale: Any = None) -> str:
         return _t("about.scenes", loc)
     if field == "unmapped":
         return _t("about.unmapped", loc)
-    if field == "facts.unverified":
+    if field in ("facts.unverified", "facts.material"):   # (slice 9: what came from the creator's own material)
         field = "facts"
     if entry.get("source") in ("words", "form", "template", "inferred") and asked:
         refuse = asked.startswith("no ")

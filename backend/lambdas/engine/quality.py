@@ -105,6 +105,129 @@ def candidates(narration: str, corpus: str, entities: bool = True) -> List[Dict[
     return out
 
 
+# ------------------------------------------------------------------------------------------------ slice 9 (knob `grounding_all_beats_on`): the finder in every narration language
+# Deterministic, precision first (docs/FACT_CHECK_COVERAGE_R461.md, slice 9). With the knob OFF none of this is used: `candidates(..., language=None)` is the finder of before.
+# Numbers: any number over 10 is a candidate in every language (as before); the units below only make a small number ("3 Jahre") a candidate and label it.
+UNITS_BY_LANG = {
+    "fr": r"pour\s?cent|ans?|ann[ée]es?|mois|jours?|heures?|kilom[èe]tres?|m[èe]tres?|personnes?|habitants?|fois|euros?|dollars?",
+    "de": r"prozent|jahren?|jahre|monaten?|monate|tagen?|tage|stunden?|kilometern?|metern?|menschen|personen|einwohnern?|mal|euro|dollar",
+    "it": r"per\s?cento|anni|anno|mesi|mese|giorni|giorno|ore|chilometri|metri|persone|abitanti|volte|euro|dollari",
+    "pt": r"por\s?cento|anos?|meses|m[êe]s|dias?|horas?|quil[ôo]metros?|metros?|pessoas?|habitantes|vezes|reais|euros?|d[óo]lares?",
+    "nl": r"procent|jaar|jaren|maanden?|dagen?|uur|kilometer|meter|mensen|inwoners|keer|euro|dollar",
+    "pl": r"procent|lat|lata|rok|miesi[ęe]cy|dni|godzin|kilometr[óo]w|metr[óo]w|os[óo]b|ludzi|mieszka[ńn]c[óo]w|razy|z[łl]otych|euro|dolar[óo]w",
+    "fi": r"prosenttia|vuotta|vuoden|kuukautta|p[äa]iv[äa][äa]|tuntia|kilometri[äa]|metri[äa]|ihmist[äa]|asukasta|kertaa|euroa|dollaria",
+    "ko": r"년|개월|일|시간|킬로미터|미터|명|번|원|달러|퍼센트",
+}
+MONTHS_DAYS_BY_LANG = {
+    "fr": "janvier février fevrier mars avril mai juin juillet août aout septembre octobre novembre décembre decembre lundi mardi mercredi jeudi vendredi samedi dimanche",
+    "de": "januar februar märz maerz april mai juni juli august september oktober november dezember montag dienstag mittwoch donnerstag freitag samstag sonntag",
+    "it": "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre lunedì martedì mercoledì giovedì venerdì sabato domenica",
+    "pt": "janeiro fevereiro março marco abril maio junho julho agosto setembro outubro novembro dezembro segunda terça quarta quinta sexta sábado domingo",
+    "nl": "januari februari maart april mei juni juli augustus september oktober november december maandag dinsdag woensdag donderdag vrijdag zaterdag zondag",
+    "pl": "styczeń luty marzec kwiecień maj czerwiec lipiec sierpień wrzesień październik listopad grudzień poniedziałek wtorek środa czwartek piątek sobota niedziela",
+    "fi": "tammikuu helmikuu maaliskuu huhtikuu toukokuu kesäkuu heinäkuu elokuu syyskuu lokakuu marraskuu joulukuu maanantai tiistai keskiviikko torstai perjantai lauantai sunnuntai",
+}
+STOP_BY_LANG = {
+    "fr": "le la les un une des du de et ou mais en dans sur pour avec par est sont était ce cette ces il elle ils nous vous je tu on qui que",
+    "de": "der die das den dem des ein eine einen einem einer eines und oder aber in im auf für mit von zu ist sind war es sie er wir ihr ich du man wer was wie",
+    "it": "il lo la i gli le un una uno e o ma di da in con su per è sono era questo questa che chi come",
+    "pt": "o a os as um uma uns umas e ou mas de do da dos das em no na com por para é são era este esta que quem como",
+    "nl": "de het een en of maar in op voor met van te is zijn was dit dat die wie wat hoe",
+    "pl": "i w z na do od o po za jest są był to ten ta że jak kto co",
+    "fi": "ja tai mutta on ovat oli se ne hän me te minä sinä kuka mitä miten",
+}
+_NUM_BY_LANG: Dict[str, "re.Pattern[str]"] = {}
+
+
+def _num_re(language: Optional[str]) -> "re.Pattern[str]":
+    code = str(language or "")[:2].lower()
+    if code not in UNITS_BY_LANG:
+        return _NUM
+    if code not in _NUM_BY_LANG:
+        tail = r")" if code == "ko" else r")\b"   # Korean units are written onto the next syllable ("1950년에"): no word boundary after them
+        _NUM_BY_LANG[code] = re.compile(r"(?<![\w.])(\d[\d.,   ]*\d|\d)(\s?(?:" + UNITS + "|" + UNITS_BY_LANG[code] + tail + r"|\s?%)?(st|nd|rd|th|º|ª|\.º|\.)?", re.I)
+    return _NUM_BY_LANG[code]
+
+
+def number_candidates_lang(text: str, language: Optional[str]) -> List[str]:
+    """`number_candidates` with the language's own units (and its ordinal dot: "3." is an ordinal in German, Polish and Finnish when a word follows)."""
+    code = str(language or "")[:2].lower()
+    rx = _num_re(code)
+    out: List[str] = []
+    for m in rx.finditer(text or ""):
+        raw, unit, ordinal = m.group(1), m.group(2), m.group(3)
+        if ordinal and (ordinal != "." or (not unit and code in ("de", "pl", "fi") and re.match(r"\s+[^\W\d_]", (text or "")[m.end():]))):
+            continue
+        token = re.sub(r"(?<=\d)[.,   ](?=\d{3}\b)", "", raw).replace(" ", "")
+        if re.fullmatch(r"\d+", token) and int(token) <= 10 and not unit:
+            continue
+        label = (token + (" " + unit.strip() if unit else "")).strip()
+        if token not in [o.split(" ")[0] for o in out]:
+            out.append(label)
+    return out
+
+
+def entity_candidates_lang(text: str, language: Optional[str]) -> List[str]:
+    """`entity_candidates` for the narration language: the language's months, days and small words are never names; in German, where every noun is capitalised, only a RUN of
+    two or more capitalised words ("Berliner Mauer", "Albert Einstein") or an acronym counts (a single "Einstein" is missed: precision first); Korean has no capitals: none."""
+    code = str(language or "")[:2].lower()
+    if code == "ko":
+        return []
+    extra = set((MONTHS_DAYS_BY_LANG.get(code, "") + " " + STOP_BY_LANG.get(code, "")).split())
+    got = [e for e in entity_candidates(text) if not any(w.lower() in extra for w in e.split())] if extra else entity_candidates(text)
+    if code == "de":
+        got = [e for e in got if len(e.split()) >= 2 or (e.isupper() and len(e) > 1)]
+    return got
+
+
+# Assertions (question 2): a sentence that states a cause, a cure, a proof, a guarantee or a record as fact, with no number or name to find. Deterministic cues per language,
+# precision first (medical and absolute claims, records "in the world" / "in history"); the model then judges it like any candidate.
+_ASSERT = {
+    "en": r"\b(?:cures?|cured|heals?|prevents?\s+(?:cancer|disease|illness|infection)|(?:scientifically|clinically)\s+proven|proven\s+to|guarantee[sd]?|no\s+side\s+effects|100\s?%\s+(?:safe|effective|natural)|(?:the\s+)?(?:largest|biggest|oldest|tallest|fastest|first|only|deadliest|richest)\s+\w+(?:\s+\w+)?\s+(?:in\s+the\s+world|ever|in\s+history))\b",
+    "es": r"\b(?:cura(?:n)?|previene(?:n)?\s+(?:el\s+c[aá]ncer|enfermedades|infecciones)|cient[ií]ficamente\s+(?:probad|demostrad)[oa]s?|garantizad[oa]s?|sin\s+efectos\s+secundarios|100\s?%\s+(?:segur|eficaz|natural)\w*|(?:el|la)\s+(?:m[aá]s\s+\w+|primer[oa]?|[uú]nic[oa])\s+\w+(?:\s+\w+)?\s+(?:del\s+mundo|de\s+la\s+historia))\b",
+    "fr": r"\b(?:gu[ée]rit|pr[ée]vient\s+(?:le\s+cancer|les\s+maladies)|scientifiquement\s+prouv[ée]e?s?|garanti(?:e|s|es)?|sans\s+effets?\s+secondaires?|(?:le|la)\s+plus\s+\w+\s+du\s+monde)\b",
+    "de": r"\b(?:heilt|verhindert\s+(?:krebs|krankheiten)|wissenschaftlich\s+(?:bewiesen|belegt)|garantiert|keine\s+nebenwirkungen|\w+ste[nrs]?\s+\w+\s+der\s+welt)\b",
+    "it": r"\b(?:guarisce|previene\s+(?:il\s+cancro|le\s+malattie)|scientificamente\s+provat[oa]|garantit[oaie]|senza\s+effetti\s+collaterali|(?:il|la)\s+pi[uù]\s+\w+\s+del\s+mondo)\b",
+    "pt": r"\b(?:cura(?:m)?|previne(?:m)?\s+(?:o\s+c[aâ]ncer|doen[çc]as)|cientificamente\s+comprovad[oa]s?|garantid[oa]s?|sem\s+efeitos\s+colaterais|(?:o|a)\s+mais\s+\w+\s+do\s+mundo)\b",
+    "nl": r"\b(?:geneest|voorkomt\s+(?:kanker|ziektes)|wetenschappelijk\s+bewezen|gegarandeerd|geen\s+bijwerkingen|\w+ste\s+\w+\s+ter\s+wereld)\b",
+    "pl": r"\b(?:leczy|zapobiega\s+(?:rakowi|chorobom)|naukowo\s+udowodnion\w+|gwarantowan\w+|bez\s+skutk[óo]w\s+ubocznych|naj\w+\s+\w+\s+na\s+[śs]wiecie)\b",
+    "fi": r"\b(?:parantaa\s+(?:sy[öo]v[äa]n|taudin)|ehk[äa]isee\s+(?:sy[öo]p[äa][äa]|tauteja)|tieteellisesti\s+todistettu|taattu|ei\s+sivuvaikutuksia|maailman\s+\w+in)\b",
+}
+_ASSERT_RE = {k: re.compile(v, re.I) for k, v in _ASSERT.items()}
+
+
+def assertion_candidate(narration: str, language: Optional[str]) -> Optional[Dict[str, str]]:
+    """The first sentence of a beat that states a cure, a proof, a guarantee or a record as fact (cues of the narration language, and English), as a candidate {kind: "assertion",
+    text: the sentence}; None when there is none."""
+    code = str(language or "en")[:2].lower()
+    rxs = [r for r in (_ASSERT_RE.get(code), _ASSERT_RE["en"] if code != "en" else None) if r is not None]
+    for sen in split_sentences(narration):
+        if any(r.search(sen) for r in rxs):
+            return {"kind": "assertion", "text": sen.strip()[:160]}
+    return None
+
+
+def candidates_lang(narration: str, corpus: str, entities: bool, language: Optional[str]) -> List[Dict[str, str]]:
+    """Slice 9: `candidates` with the finder of the narration language."""
+    out: List[Dict[str, str]] = []
+    for kind, items in (("number", number_candidates_lang(narration, language)), ("entity", entity_candidates_lang(narration, language) if entities else []), ("quote", quote_candidates(narration))):
+        for it in items:
+            if not _in_corpus(it, corpus, kind):
+                out.append({"kind": kind, "text": it})
+    return out
+
+
+def from_material(narration: str, material: str, notes: str, language: Optional[str], entities: bool = True) -> List[Dict[str, str]]:
+    """Slice 9, own media: the specifics (numbers, names) of a beat that the creator's OWN material gives (their request, brief, captions, clip summaries and words, document)
+    and the research notes do not: "from your material" (taken as the creator's own account, not checked against the web)."""
+    out: List[Dict[str, str]] = []
+    for kind, items in (("number", number_candidates_lang(narration, language)), ("entity", entity_candidates_lang(narration, language) if entities else [])):
+        for it in items:
+            if _in_corpus(it, material, kind) and not _in_corpus(it, notes, kind):
+                out.append({"kind": kind, "text": it})
+    return out
+
+
 def _screen_text(scene: Dict[str, Any]) -> str:
     return norm(json.dumps((scene or {}).get("props") or {}, ensure_ascii=False))
 
@@ -180,6 +303,19 @@ def all_beats_on() -> bool:
         return False
 
 
+GROUND_STAGES = ("grounding_flag", "grounding_rewrite")   # the fact check's calls in a v3 run (engine/v3/director.py)
+
+
+def ground_cost(stages_summary: Optional[Dict[str, Any]]) -> float:
+    """Slice 9 (R358): USD of the fact check's FLAG and REWRITE calls in a planner run (`research["v3"]["stages"]`): the video row's `c_ground` (inside cost_usd; its line in
+    backend/scripts/margin_report.py, per started minute)."""
+    total = 0.0
+    for name, v in (stages_summary or {}).items():
+        if str(name).split(".")[0].split("+")[0] in GROUND_STAGES and isinstance(v, dict):
+            total += float(v.get("cost_usd") or 0.0)
+    return round(total, 6)
+
+
 def batches(items: List[Dict[str, Any]], max_beats: int, all_beats: bool, weight: Callable[[Dict[str, Any]], int]) -> List[List[Dict[str, Any]]]:
     """The beats to check, grouped per model call. Default (as always): ONE group, the `max_beats` beats with the most candidates, in script order. `all_beats` (R461): every beat, in script
     order, `max_beats` per group, at most MAX_BATCHES groups (so one call never carries more than it did, and its answer fits the same token cap)."""
@@ -208,7 +344,7 @@ def soften_unverified(narration: str, cands: Sequence[Dict[str, str]], *, keep_f
     from .plan import MIN_BEAT_WORDS
 
     sents = split_sentences(narration)
-    located = [c for c in cands if c.get("kind") in ("number", "entity", "quote", "leak")]
+    located = [c for c in cands if c.get("kind") in ("number", "entity", "quote", "leak", "assertion")]   # (an assertion exists only with slice 9's knob on)
     drop = {k for k, sen in enumerate(sents) if any(_carries(sen, c) for c in located)}
     if not drop or (keep_first and 0 in drop):
         return None
@@ -225,7 +361,7 @@ def degrade_unrepaired(beats: List[Dict[str, Any]], i: int, narration: str, bad:
     """R461: a flagged beat whose rewrite was not usable. The sentences that carry the unverified specifics are dropped by code when that is safe (`soften_unverified`), and EVERY unverified
     specific is recorded in `stats["unverified"]` with what happened to it ("sentence_dropped" | "kept"), so nothing unverified ships unseen. -> was the narration changed?"""
     new = soften_unverified(narration, bad, keep_first=i == 0)
-    gone = [c for c in bad if new is not None and c.get("kind") in ("number", "entity", "quote", "leak")]
+    gone = [c for c in bad if new is not None and c.get("kind") in ("number", "entity", "quote", "leak", "assertion")]
     if new is not None:
         beats[i]["narration"] = new
         stats["softened"] = stats.get("softened", 0) + 1
@@ -235,7 +371,7 @@ def degrade_unrepaired(beats: List[Dict[str, Any]], i: int, narration: str, bad:
             stats["kept_unverified"] = stats.get("kept_unverified", 0) + 1
         rec = stats.setdefault("unverified", [])
         if len(rec) < MAX_UNVERIFIED_KEPT:
-            rec.append({"beat": i + 1, "kind": c.get("kind"), "text": str(c.get("text") or "")[:80], "action": action})
+            rec.append({"beat": i + 1, "kind": c.get("kind"), "text": str(c.get("text") or "")[:80], "action": action, **({"on_screen": True} if c.get("on_screen") else {})})
     return new is not None
 
 

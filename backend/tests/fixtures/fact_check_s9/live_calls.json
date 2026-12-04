@@ -1,0 +1,233 @@
+{
+ "note": "Real calls of the slice 9 fact check (scripts/fact_check_cost_capture.py), made once; never edit by hand.",
+ "runs": [
+  {
+   "beats": 19,
+   "calls": [
+    {
+     "answer": "{\"beats\":[{\"beat\":1,\"verdicts\":[\"notes\"]}]}",
+     "beats_asked": 1,
+     "cache_read_tokens": 0,
+     "cache_write_tokens": 0,
+     "cost_usd": 0.0002833,
+     "stage": "grounding_flag",
+     "system_chars": 1611,
+     "tokens_in": 2693,
+     "tokens_out": 28,
+     "user_chars": 5834
+    }
+   ],
+   "language": "en",
+   "minutes": 3.0,
+   "notes": "A vaccine is a biological preparation that provides active acquired immunity to a particular infectious or malignant disease. The safety and effectiveness of vaccines has been widely studied and verified. A vaccine typically contains an agent that resembles a disease-causing microorganism and is often made from weakened or killed forms of the microbe, its toxins, or one of its surface proteins. The agent stimulates the immune system to recognize the agent as a threat, destroy it, and recognize further and destroy any of the microorganisms associated with that agent that it may encounter in the future.\nVaccines can be prophylactic (to prevent or alleviate the effects of a future infection by a natural or \"wild\" pathogen), or therapeutic (to fight a disease that has already occurred, such as cancer). Some vaccines offer full sterilizing immunity, in which infection is prevented.\nThe administration of vaccines is called vaccination. Vaccination is the most effective method of preventing infectious diseases; widespread immunity due to vaccination is largely responsible for the worldwide eradication of smallpox and the restriction of diseases such as polio, measles, and tetanus from much...\nA COVID‑19 vaccine is designed to induce immunity against SARS-CoV-2, the virus responsible for coronavirus disease 2019 (COVID-19). The vaccines reduce the risk of severe illness, hospitalization, and death from the virus.\nThey were developed at an unprecedented pace to tackle the COVID-19 pandemic, with the first clinical trials beginning in March 2020. Before approval, vaccines underwent the standard three phases of clinical trials, although phases were conducted in parallel to accelerate development. Vaccines have been developed based on both classical technologies (using inactivated virus or protein subunit) and novel platforms (mRNA or viral vector-based).\nPrior research on coronaviruses causing severe acute respiratory syndrome (SARS) and Middle East respiratory syndrome (MERS) accelerated the development of various vaccine platforms in early 2020. The 2023 Nobel Prize in Physiology or Medicine was awarded to Katalin Karikó and Drew Weissman for the development of effective mRNA vaccines against COVID‑19.\nMajor vaccines include the Pfizer–BioNTech mRNA vaccine, Moderna mRNA vaccine, and the Novavax protein subunit vaccine. With the emergence of new SARS-CoV-2 variants, the original...\nImmunization, or immunisation, is the process by which an individual's immune system becomes fortified against an infectious agent (known as the immunogen). When this system is exposed to molecules that are foreign to the body, called non-self, it will orchestrate an immune response, and it will also develop the ability to quickly respond to a subsequent encounter because of immunological memory. This is a function of the adaptive immune system. Therefore, by exposing a human, or an animal, to an immunogen in a controlled way, its body can learn to protect itself: this is called active immunization. The most important elements of the immune system that are improved by immunization are the T cells, B cells, and the antibodies B cells produce. Memory B cells and memory T cells are responsible for a swift response to a second encounter with a foreign molecule. Passive immunization is direct introduction of these elements into the body, instead of production of these elements by the body itself.\nImmunization happens in various ways, both in the wild and as done by human efforts in health care. Natural immunity is gained by those organisms whose immune systems succeed in fighting off a previous...\nThe adaptive immune system (AIS), also known as the acquired immune system or specific immune system, is a subsystem of the immune system that is composed of specialized cells, organs, and processes that eliminate pathogens specifically. The acquired immune system is one of the two main immunity strategies found in vertebrates (the other being the innate immune system).\nLike the innate system, the adaptive immune system includes both humoral immunity components and cell-mediated immunity components and destroys invading pathogens. Unlike the innate immune system, which is pre-programmed to react to common broad categories of pathogen, the adaptive immune system is highly specific to each particular pathogen the body has encountered.\nAdaptive immunity creates immunological memory after an initial response to a specific pathogen, and leads to an enhanced response to future encounters with that pathogen. Antibodies are a critical part of the adaptive immune system. Adaptive immunity can provide long-lasting protection, sometimes for the person's entire lifetime. For example, someone who recovers from measles is now protected against measles for their lifetime; in other cases it does not...\nThe immune system is a network of biological systems that protects an organism from diseases. It detects and responds to a wide variety of pathogens, such as viruses, bacteria, and parasites, as well as cancer cells and foreign objects, such as wood splinters—distinguishing them from the organism's own healthy tissue. Many species have two major subsystems of the immune system. The innate immune system provides a preconfigured response to broad groups of situations and stimuli. The adaptive immune system provides a tailored response to each stimulus by learning to recognize molecules it has previously encountered. Both use specialised molecules and cells to perform their functions.\nNearly all organisms have some kind of immune system. Bacteria have a rudimentary immune system in the form of enzymes that protect against viral infections. Other basic immune mechanisms evolved in ancient plants and animals (eukaryotes) and remain in their modern descendants. These mechanisms include phagocytosis, antimicrobial peptides called defensins, RNA interference, and the complement system. Jawed vertebrates, including humans, have a more sophisticated defense mechanism. For example, adaptive immunity...",
+   "notes_chars": 6044,
+   "plan": "live_en_3min_plan.json",
+   "stats": {
+    "assertions": 1,
+    "beats": 19,
+    "calls": 1,
+    "candidates": 1,
+    "checked": 1,
+    "common": 0,
+    "coverage": "all",
+    "flag_calls": 1,
+    "flagged": 0,
+    "from_material": [],
+    "kept_unverified": 0,
+    "leaks": 0,
+    "on_screen_checked": 0,
+    "repaired": 0,
+    "rewrite_calls": 0,
+    "skipped_on_screen": 0,
+    "softened": 0,
+    "supported": 1,
+    "unchecked": 0,
+    "unchecked_claims": [],
+    "unsupported": 0,
+    "unverified": []
+   }
+  },
+  {
+   "beats": 8,
+   "calls": [],
+   "language": "es",
+   "minutes": 1.0,
+   "notes": "Una vacuna es una preparación destinada a generar inmunidad adquirida contra una enfermedad, mediante la estimulación  de la producción de anticuerpos o linfocitos T.​ Normalmente una vacuna contiene un agente que se asemeja al microorganismo causante de la patología y a menudo se hace a partir de formas debilitadas o muertas del microbio, sus toxinas o una de sus proteínas de superficie. El agente estimula el sistema inmunológico del cuerpo a reconocer al agente como una amenaza, destruirla y guardar un registro de este, de modo que el sistema inmune puede reconocer y destruir más fácilmente cualquiera de estos microorganismos que encuentre más adelante.\nLa administración de una vacuna se llama vacunación.​ La efectividad de las vacunaciones ha sido ampliamente estudiada y confirmada; por ejemplo, la vacuna contra la gripe,​ la vacuna contra el VPH​ y la vacuna contra la varicela.​ La vacunación es el método más eficaz de prevenir las enfermedades infecciosas;​ la inmunidad generalizada debido a la vacunación es en gran parte responsable de la erradicación mundial de la viruela y la restricción de enfermedades como la poliomielitis, el sarampión y el tétanos en la mayor parte del mundo…\nEl sistema inmunitario es el conjunto de elementos y procesos biológicos en el interior de un organismo que le permite mantener la homeostasis o equilibrio interno frente a agresiones externas, ya sean de naturaleza biológica (agentes patógenos) o fisicoquímicas (como contaminantes o radiaciones) e internas (por ejemplo, células cancerosas).​​​ Reconoce lo dañino y reacciona frente a ello (ya sea una agresión externa o interna).​\nEl sistema inmunitario lo componen moléculas solubles (como las proteínas del sistema complemento, los anticuerpos, la histamina, etcétera) en diferentes fluidos (sangre y linfa, entre otros) y células localizadas en diferentes tejidos y órganos, principalmente: médula ósea, timo, bazo, ganglios linfáticos y MALT o tejido linfoide asociado a las mucosas. En la médula ósea se generan distintos tipos de leucocitos o glóbulos blancos, que son células especializadas en la función inmune: neutrófilos, linfocitos, eosinófilos, basófilos, mastocitos, monocitos, células dendríticas y macrófagos; todas ellas se movilizan a través de la sangre y el sistema linfático hacia los distintos órganos.​​​​​​\nHay diferentes niveles en la respuesta inmunitaria. Algunos elementos…\nEl sistema de inmunidad adquirida, adquirido, adaptativo o  específico se compone de células y procesos sistémicos altamente especializados que eliminan o evitan las amenazas de patógenos. Consiste tanto en el reconocimiento de un elemento extraño, o antígeno, como en su eliminación en un subsecuente encuentro, así como en la generación de la memoria inmunitaria y la tolerancia ante los propios antígenos.\nSe cree que apareció con los primeros vertebrados. El sistema inmunitario adaptativo o específico es activado por el sistema inmunitario innato, no específico, ya que una vez que los antígenos hayan atravesado el sistema de inmunidad innata, quedará por activarse el sistema de inmunidad adaptativo. El sistema inmunitario innato, en cambio, es el principal sistema de defensa contra los patógenos en casi todo el resto de seres vivos. \nLa respuesta inmune adaptativa proporciona al sistema inmunitario vertebrado la capacidad de reconocer y recordar patógenos específicos,​ generando inmunidad,​​ y ofreciendo respuestas más potentes cada vez que el patógeno es reencontrado.​ Es una inmunidad adaptiva para que el sistema inmunitario del cuerpo esté preparado para amenazas futuras.​ El sistema…",
+   "notes_chars": 3618,
+   "plan": "live_wp7_es_vacunas_916_whiteboard.plan.json",
+   "stats": {
+    "assertions": 0,
+    "beats": 8,
+    "calls": 0,
+    "candidates": 0,
+    "checked": 0,
+    "common": 0,
+    "coverage": "all",
+    "flag_calls": 0,
+    "flagged": 0,
+    "from_material": [],
+    "kept_unverified": 0,
+    "leaks": 0,
+    "on_screen_checked": 0,
+    "repaired": 0,
+    "rewrite_calls": 0,
+    "skipped_on_screen": 0,
+    "softened": 0,
+    "supported": 0,
+    "unchecked": 0,
+    "unchecked_claims": [],
+    "unsupported": 0,
+    "unverified": []
+   }
+  },
+  {
+   "beats": 18,
+   "calls": [],
+   "language": "en",
+   "minutes": 3.0,
+   "notes": "A Fresnel lens ( FRAY-nel, -⁠nəl;  FREN-el, -⁠əl; or  fray-NEL) is a type of composite compact lens which reduces the amount of material required compared to a conventional lens by dividing the lens into a set of concentric annular sections.\nThe simpler dioptric (purely refractive) form of the lens was first proposed by Georges-Louis Leclerc, Comte de Buffon, and independently reinvented by the French physicist Augustin-Jean Fresnel (1788–1827) for use in lighthouses. The catadioptric (combining refraction and reflection) form of the lens, entirely invented by Fresnel, has outer prismatic elements that use total internal reflection as well as refraction to capture more oblique light from the light source and add it to the beam, making it visible at greater distances.\nThe design allows the construction of lenses of large aperture and short focal length without the mass and volume of material that would be required by a lens of conventional design. A Fresnel lens can be made much thinner than a comparable conventional lens, in some cases taking the form of a flat sheet.\nBecause of its use in lighthouses, it has been called \"the invention that saved a million ships\".\nAugustin-Jean Fresnel (10 May 1788 – 14 July 1827) was a French civil engineer and physicist whose research in optics led to the almost unanimous acceptance of the wave theory of light, fully supplanting Newton's corpuscular theory, from the late 1830s  until the end of the 19th century. He is perhaps better known for inventing the catadioptric (reflective/refractive) Fresnel lens and for pioneering the use of \"stepped\" lenses to extend the visibility of lighthouses, saving countless lives at sea. The simpler dioptric (purely refractive) stepped lens, first proposed by Count Buffon  and independently reinvented by Fresnel, is used in screen magnifiers and in condenser lenses for overhead projectors.\nFresnel gave the first satisfactory explanation of diffraction by straight edges, including the first satisfactory wave-based explanation of rectilinear propagation. By further supposing that light waves are purely transverse, Fresnel explained the nature of polarization. He then worked on double refraction.\nFresnel had a lifelong battle with tuberculosis, to which he succumbed at the age of 39. He lived just long enough to receive recognition from his peers, including (on his deathbed)...\nAn automatic lamp changer (or lampchanger) is a device used to ensure that a navigational light such as a marine lighthouse or aero beacon stays lit even if a bulb burns out. Numerous types exist. The common design elements are an array of two or more lamps (or bulbs), installed on a mounting which can rotate to various positions. Each position brings a different lamp into the focal point of an optical assembly. Since signal and navigational lights use sophisticated optics to focus the beam, lampchangers are designed to position the new bulb at the focal point with high precision. The device automatically detects when the currently active lamp has ceased to function and moves the next lamp into place.\nA lighthouse keeper or lightkeeper is a person responsible for tending to and caring for a lighthouse, particularly the light and lens in the days when oil lamps and clockwork mechanisms were used. Lighthouse keepers were sometimes referred to as \"wickies\" because of their job trimming the wicks.\nFlannan Isles Lighthouse is a lighthouse near the highest point on Eilean Mòr, one of the Flannan Isles in the Outer Hebrides off the west coast of Scotland. In 1900, its three keepers disappeared under mysterious circumstances.",
+   "notes_chars": 3624,
+   "plan": "live_wp7_en_lighthouse_3min.plan.json",
+   "stats": {
+    "assertions": 0,
+    "beats": 18,
+    "calls": 0,
+    "candidates": 0,
+    "checked": 0,
+    "common": 0,
+    "coverage": "all",
+    "flag_calls": 0,
+    "flagged": 0,
+    "from_material": [],
+    "kept_unverified": 0,
+    "leaks": 0,
+    "on_screen_checked": 0,
+    "repaired": 0,
+    "rewrite_calls": 0,
+    "skipped_on_screen": 0,
+    "softened": 0,
+    "supported": 0,
+    "unchecked": 0,
+    "unchecked_claims": [],
+    "unsupported": 0,
+    "unverified": []
+   }
+  },
+  {
+   "beats": 27,
+   "calls": [
+    {
+     "answer": "{\"beats\":[{\"beat\":1,\"verdicts\":[\"common\"]},{\"beat\":14,\"verdicts\":[\"common\",\"common\",\"common\"]},{\"beat\":24,\"verdicts\":[\"common\",\"unsupported\",\"common\"]}]}",
+     "beats_asked": 3,
+     "cache_read_tokens": 0,
+     "cache_write_tokens": 0,
+     "cost_usd": 0.0003308,
+     "stage": "grounding_flag",
+     "system_chars": 1611,
+     "tokens_in": 2938,
+     "tokens_out": 74,
+     "user_chars": 6401
+    }
+   ],
+   "language": "en",
+   "minutes": 4.5,
+   "notes": "A vaccine is a biological preparation that provides active acquired immunity to a particular infectious or malignant disease. The safety and effectiveness of vaccines has been widely studied and verified. A vaccine typically contains an agent that resembles a disease-causing microorganism and is often made from weakened or killed forms of the microbe, its toxins, or one of its surface proteins. The agent stimulates the immune system to recognize the agent as a threat, destroy it, and recognize further and destroy any of the microorganisms associated with that agent that it may encounter in the future.\nVaccines can be prophylactic (to prevent or alleviate the effects of a future infection by a natural or \"wild\" pathogen), or therapeutic (to fight a disease that has already occurred, such as cancer). Some vaccines offer full sterilizing immunity, in which infection is prevented.\nThe administration of vaccines is called vaccination. Vaccination is the most effective method of preventing infectious diseases; widespread immunity due to vaccination is largely responsible for the worldwide eradication of smallpox and the restriction of diseases such as polio, measles, and tetanus from much...\nA COVID‑19 vaccine is designed to induce immunity against SARS-CoV-2, the virus responsible for coronavirus disease 2019 (COVID-19). The vaccines reduce the risk of severe illness, hospitalization, and death from the virus.\nThey were developed at an unprecedented pace to tackle the COVID-19 pandemic, with the first clinical trials beginning in March 2020. Before approval, vaccines underwent the standard three phases of clinical trials, although phases were conducted in parallel to accelerate development. Vaccines have been developed based on both classical technologies (using inactivated virus or protein subunit) and novel platforms (mRNA or viral vector-based).\nPrior research on coronaviruses causing severe acute respiratory syndrome (SARS) and Middle East respiratory syndrome (MERS) accelerated the development of various vaccine platforms in early 2020. The 2023 Nobel Prize in Physiology or Medicine was awarded to Katalin Karikó and Drew Weissman for the development of effective mRNA vaccines against COVID‑19.\nMajor vaccines include the Pfizer–BioNTech mRNA vaccine, Moderna mRNA vaccine, and the Novavax protein subunit vaccine. With the emergence of new SARS-CoV-2 variants, the original...\nImmunization, or immunisation, is the process by which an individual's immune system becomes fortified against an infectious agent (known as the immunogen). When this system is exposed to molecules that are foreign to the body, called non-self, it will orchestrate an immune response, and it will also develop the ability to quickly respond to a subsequent encounter because of immunological memory. This is a function of the adaptive immune system. Therefore, by exposing a human, or an animal, to an immunogen in a controlled way, its body can learn to protect itself: this is called active immunization. The most important elements of the immune system that are improved by immunization are the T cells, B cells, and the antibodies B cells produce. Memory B cells and memory T cells are responsible for a swift response to a second encounter with a foreign molecule. Passive immunization is direct introduction of these elements into the body, instead of production of these elements by the body itself.\nImmunization happens in various ways, both in the wild and as done by human efforts in health care. Natural immunity is gained by those organisms whose immune systems succeed in fighting off a previous...\nThe adaptive immune system (AIS), also known as the acquired immune system or specific immune system, is a subsystem of the immune system that is composed of specialized cells, organs, and processes that eliminate pathogens specifically. The acquired immune system is one of the two main immunity strategies found in vertebrates (the other being the innate immune system).\nLike the innate system, the adaptive immune system includes both humoral immunity components and cell-mediated immunity components and destroys invading pathogens. Unlike the innate immune system, which is pre-programmed to react to common broad categories of pathogen, the adaptive immune system is highly specific to each particular pathogen the body has encountered.\nAdaptive immunity creates immunological memory after an initial response to a specific pathogen, and leads to an enhanced response to future encounters with that pathogen. Antibodies are a critical part of the adaptive immune system. Adaptive immunity can provide long-lasting protection, sometimes for the person's entire lifetime. For example, someone who recovers from measles is now protected against measles for their lifetime; in other cases it does not...\nThe immune system is a network of biological systems that protects an organism from diseases. It detects and responds to a wide variety of pathogens, such as viruses, bacteria, and parasites, as well as cancer cells and foreign objects, such as wood splinters—distinguishing them from the organism's own healthy tissue. Many species have two major subsystems of the immune system. The innate immune system provides a preconfigured response to broad groups of situations and stimuli. The adaptive immune system provides a tailored response to each stimulus by learning to recognize molecules it has previously encountered. Both use specialised molecules and cells to perform their functions.\nNearly all organisms have some kind of immune system. Bacteria have a rudimentary immune system in the form of enzymes that protect against viral infections. Other basic immune mechanisms evolved in ancient plants and animals (eukaryotes) and remain in their modern descendants. These mechanisms include phagocytosis, antimicrobial peptides called defensins, RNA interference, and the complement system. Jawed vertebrates, including humans, have a more sophisticated defense mechanism. For example, adaptive immunity...",
+   "notes_chars": 6044,
+   "plan": "dense_mix",
+   "stats": {
+    "assertions": 1,
+    "beats": 27,
+    "calls": 1,
+    "candidates": 7,
+    "checked": 3,
+    "common": 6,
+    "coverage": "all",
+    "flag_calls": 1,
+    "flagged": 0,
+    "from_material": [],
+    "kept_unverified": 1,
+    "leaks": 0,
+    "on_screen_checked": 5,
+    "repaired": 0,
+    "rewrite_calls": 0,
+    "skipped_on_screen": 0,
+    "softened": 0,
+    "supported": 0,
+    "unchecked": 0,
+    "unchecked_claims": [],
+    "unsupported": 1,
+    "unverified": [
+     {
+      "action": "kept",
+      "beat": 24,
+      "kind": "entity",
+      "on_screen": true,
+      "text": "Flannan Isles Lighthouse"
+     }
+    ]
+   }
+  },
+  {
+   "beats": 14,
+   "calls": [
+    {
+     "answer": "{\"beats\":[{\"beat\":1,\"verdicts\":[\"common\",\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":2,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":3,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":4,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":5,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":6,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":7,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":8,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":9,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":10,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":11,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":12,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":13,\"verdicts\":[\"unsupported\",\"unsupported\",\"unsupported\"]},{\"beat\":14,\"verdicts\":[\"common\",\"unsupported\",\"unsupported\"]}]}",
+     "beats_asked": 14,
+     "cache_read_tokens": 0,
+     "cache_write_tokens": 0,
+     "cost_usd": 0.0006562,
+     "stage": "grounding_flag",
+     "system_chars": 1611,
+     "tokens_in": 4352,
+     "tokens_out": 442,
+     "user_chars": 9828
+    },
+    {
+     "answer": "{\"beats\":[{\"beat\":1,\"text\":\"Smallpox once killed millions of people, and today it is gone from the world. It was a vaccine that played the central role. An early study followed a large group of patients.\"},{\"beat\":2,\"text\":\"So how can a small injection of something harmless teach your body to beat a disease it has never met? An early study followed a large group of patients.\"},{\"beat\":3,\"text\":\"Start with your immune system, a network that finds germs, such as viruses and bacteria, and tells them apart from your own healthy tissue. An early study followed a large group of patients.\"},{\"beat\":4,\"text\":\"It has two parts. The innate part reacts the same way to broad kinds of threat. The adaptive part learns each specific germ it meets. An early study followed a large group of patients.\"},{\"beat\":5,\"text\":\"That learning is the key. But there is a catch: the first time a real germ arrives, learning takes time, and you may get sick meanwhile. An early study followed a large group of patients.\"},{\"beat\":6,\"text\":\"A vaccine skips that dangerous first lesson. It shows your body something that resembles the germ, without the disease. An early study followed a large group of patients.\"},{\"beat\":7,\"text\":\"That something is often a weakened or killed form of the microbe, its toxins, or just one of its surface proteins. An early study followed a large group of patients.\"},{\"beat\":8,\"text\":\"Here is what happens next. Your immune cells spot the unfamiliar look-alike and treat it as a threat. An early study followed a large group of patients.\"},{\"beat\":9,\"text\":\"B cells make antibodies, proteins that latch onto the invader. T cells help coordinate the attack and destroy infected cells. An early study followed a large group of patients.\"},{\"beat\":10,\"text\":\"Then comes the part that matters most. Some of those cells stay behind as memory B cells and memory T cells. An early study followed a large group of patients.\"},{\"beat\":11,\"text\":\"Think of a wanted poster pinned in every police station. If the real criminal shows up, officers know the face at once. An early study followed a large group of patients.\"},{\"beat\":12,\"text\":\"So when the real germ arrives, your body answers swiftly. Often the infection is stopped or made far milder. An early study followed a large group of patients.\"},{\"beat\":13,\"text\":\"Not every vaccine is built the same way. Classical ones use inactivated virus or a protein piece of it. An early study followed a large group of patients.\"},{\"beat\":14,\"text\":\"COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS. A study followed a large group of patients.\"}]}",
+     "beats_asked": 14,
+     "cache_read_tokens": 0,
+     "cache_write_tokens": 0,
+     "cost_usd": 0.012532,
+     "stage": "grounding_rewrite",
+     "system_chars": 456,
+     "tokens_in": 1936,
+     "tokens_out": 866,
+     "user_chars": 3932
+    }
+   ],
+   "language": "en",
+   "minutes": 2.3,
+   "notes": "A vaccine is a biological preparation that provides active acquired immunity to a particular infectious or malignant disease. The safety and effectiveness of vaccines has been widely studied and verified. A vaccine typically contains an agent that resembles a disease-causing microorganism and is often made from weakened or killed forms of the microbe, its toxins, or one of its surface proteins. The agent stimulates the immune system to recognize the agent as a threat, destroy it, and recognize further and destroy any of the microorganisms associated with that agent that it may encounter in the future.\nVaccines can be prophylactic (to prevent or alleviate the effects of a future infection by a natural or \"wild\" pathogen), or therapeutic (to fight a disease that has already occurred, such as cancer). Some vaccines offer full sterilizing immunity, in which infection is prevented.\nThe administration of vaccines is called vaccination. Vaccination is the most effective method of preventing infectious diseases; widespread immunity due to vaccination is largely responsible for the worldwide eradication of smallpox and the restriction of diseases such as polio, measles, and tetanus from much...\nA COVID‑19 vaccine is designed to induce immunity against SARS-CoV-2, the virus responsible for coronavirus disease 2019 (COVID-19). The vaccines reduce the risk of severe illness, hospitalization, and death from the virus.\nThey were developed at an unprecedented pace to tackle the COVID-19 pandemic, with the first clinical trials beginning in March 2020. Before approval, vaccines underwent the standard three phases of clinical trials, although phases were conducted in parallel to accelerate development. Vaccines have been developed based on both classical technologies (using inactivated virus or protein subunit) and novel platforms (mRNA or viral vector-based).\nPrior research on coronaviruses causing severe acute respiratory syndrome (SARS) and Middle East respiratory syndrome (MERS) accelerated the development of various vaccine platforms in early 2020. The 2023 Nobel Prize in Physiology or Medicine was awarded to Katalin Karikó and Drew Weissman for the development of effective mRNA vaccines against COVID‑19.\nMajor vaccines include the Pfizer–BioNTech mRNA vaccine, Moderna mRNA vaccine, and the Novavax protein subunit vaccine. With the emergence of new SARS-CoV-2 variants, the original...\nImmunization, or immunisation, is the process by which an individual's immune system becomes fortified against an infectious agent (known as the immunogen). When this system is exposed to molecules that are foreign to the body, called non-self, it will orchestrate an immune response, and it will also develop the ability to quickly respond to a subsequent encounter because of immunological memory. This is a function of the adaptive immune system. Therefore, by exposing a human, or an animal, to an immunogen in a controlled way, its body can learn to protect itself: this is called active immunization. The most important elements of the immune system that are improved by immunization are the T cells, B cells, and the antibodies B cells produce. Memory B cells and memory T cells are responsible for a swift response to a second encounter with a foreign molecule. Passive immunization is direct introduction of these elements into the body, instead of production of these elements by the body itself.\nImmunization happens in various ways, both in the wild and as done by human efforts in health care. Natural immunity is gained by those organisms whose immune systems succeed in fighting off a previous...\nThe adaptive immune system (AIS), also known as the acquired immune system or specific immune system, is a subsystem of the immune system that is composed of specialized cells, organs, and processes that eliminate pathogens specifically. The acquired immune system is one of the two main immunity strategies found in vertebrates (the other being the innate immune system).\nLike the innate system, the adaptive immune system includes both humoral immunity components and cell-mediated immunity components and destroys invading pathogens. Unlike the innate immune system, which is pre-programmed to react to common broad categories of pathogen, the adaptive immune system is highly specific to each particular pathogen the body has encountered.\nAdaptive immunity creates immunological memory after an initial response to a specific pathogen, and leads to an enhanced response to future encounters with that pathogen. Antibodies are a critical part of the adaptive immune system. Adaptive immunity can provide long-lasting protection, sometimes for the person's entire lifetime. For example, someone who recovers from measles is now protected against measles for their lifetime; in other cases it does not...\nThe immune system is a network of biological systems that protects an organism from diseases. It detects and responds to a wide variety of pathogens, such as viruses, bacteria, and parasites, as well as cancer cells and foreign objects, such as wood splinters—distinguishing them from the organism's own healthy tissue. Many species have two major subsystems of the immune system. The innate immune system provides a preconfigured response to broad groups of situations and stimuli. The adaptive immune system provides a tailored response to each stimulus by learning to recognize molecules it has previously encountered. Both use specialised molecules and cells to perform their functions.\nNearly all organisms have some kind of immune system. Bacteria have a rudimentary immune system in the form of enzymes that protect against viral infections. Other basic immune mechanisms evolved in ancient plants and animals (eukaryotes) and remain in their modern descendants. These mechanisms include phagocytosis, antimicrobial peptides called defensins, RNA interference, and the complement system. Jawed vertebrates, including humans, have a more sophisticated defense mechanism. For example, adaptive immunity...",
+   "notes_chars": 6044,
+   "plan": "worst_14",
+   "stats": {
+    "assertions": 1,
+    "beats": 14,
+    "calls": 2,
+    "candidates": 43,
+    "checked": 14,
+    "common": 2,
+    "coverage": "all",
+    "flag_calls": 1,
+    "flagged": 14,
+    "from_material": [],
+    "kept_unverified": 0,
+    "leaks": 0,
+    "on_screen_checked": 0,
+    "repaired": 14,
+    "rewrite_calls": 1,
+    "skipped_on_screen": 0,
+    "softened": 0,
+    "supported": 0,
+    "unchecked": 0,
+    "unchecked_claims": [],
+    "unsupported": 41,
+    "unverified": []
+   }
+  }
+ ],
+ "spend": {
+  "calls": 4,
+  "usd": 0.0138023
+ }
+}

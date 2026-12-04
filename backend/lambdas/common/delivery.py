@@ -167,8 +167,10 @@ def codes(warnings: Optional[Iterable[Any]]) -> List[Dict[str, Any]]:
 
 
 def _entry(field: str, status: str, *, asked: Any = None, delivered: Any = None, source: Optional[str] = None, evidence: Optional[str] = None, reason: Optional[str] = None,
-           code: Optional[str] = None, scene: Optional[int] = None, n: Optional[int] = None, rung: Optional[int] = None) -> Dict[str, Any]:
+           code: Optional[str] = None, scene: Optional[int] = None, n: Optional[int] = None, rung: Optional[int] = None, claims: Optional[List[str]] = None) -> Dict[str, Any]:
     e: Dict[str, Any] = {"field": field, "status": status if status in STATUSES else "adapted"}
+    if claims:   # slice 9: the claims themselves, short (the line names them)
+        e["claims"] = [str(c)[:CLAIM_CHARS] for c in claims[:MAX_CLAIMS]]
     for k, v in (("asked", asked), ("delivered", delivered), ("source", source), ("evidence", evidence), ("reason", reason), ("code", code), ("scene", scene), ("n", n), ("rung", rung)):
         if v is not None and v != "":
             e[k] = v[:_TEXT_CAP] if isinstance(v, str) else v
@@ -201,7 +203,32 @@ def from_warnings(warnings: Optional[Iterable[Any]], plan: Optional[Dict[str, An
     return out
 
 
-FACT_CHECK_CAP = 14   # engine/quality.MAX_BEATS_CHECKED: at most this many scenes are fact-checked today (slice 9 changes it)
+FACT_CHECK_CAP = 14   # engine/quality.MAX_BEATS_CHECKED: at most this many scenes are fact-checked with the knob `grounding_all_beats_on` off
+MAX_CLAIMS = 3        # slice 9: claims named in one line ("We could not check 4 facts: "...", "...", "..." and 1 more.")
+CLAIM_CHARS = 60
+
+
+def _claim_texts(rows: Any, keep: Any = None) -> List[str]:
+    out: List[str] = []
+    for r in rows if isinstance(rows, list) else []:
+        if isinstance(r, dict) and (keep is None or keep(r)):
+            t = " ".join(str(r.get("text") or "").split())
+            if t and t not in out:
+                out.append(t)
+    return out
+
+
+def _slice9_facts(g: Dict[str, Any], plan: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Slice 9 (every scene checked, knob `grounding_all_beats_on`): the claims that could not be checked or confirmed, named, as INFORMATION (status not_checked: the
+    video's state stays "Made as you asked" when nothing else changed), and with the creator's own media what was taken from their material."""
+    out: List[Dict[str, Any]] = []
+    kept = _claim_texts(plan.get("unverified_claims"), lambda r: r.get("action") == "kept") + _claim_texts(g.get("unchecked_claims"))
+    if kept:
+        out.append(_entry("facts.unverified", "not_checked", reason="claims_not_checked", n=len(kept), claims=kept))
+    mine = _claim_texts(g.get("from_material"))
+    if mine:
+        out.append(_entry("facts.material", "not_checked", reason="facts_from_material", n=len(mine), claims=mine))
+    return out
 
 
 def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]] = None, info: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
@@ -244,14 +271,16 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
     n_beats = len(plan.get("beats") or [])
     if plan.get("kind") != "recording" and n_beats:
         g = info.get("grounding") if isinstance(info.get("grounding"), dict) else None
-        if g is None:
+        if g is not None and g.get("coverage") == "all":   # slice 9: every scene was checked; what was not is named
+            out.extend(_slice9_facts(g, plan))
+        elif g is None:
             out.append(_entry("facts", "not_checked", reason="fact_check_own_media" if own else "fact_check_off"))
         elif "unchecked" in g:   # R461: the check counts the scenes with claims that no call saw (0 with the setting `grounding_all_beats_on`)
             if int(g.get("unchecked") or 0) > 0:
                 out.append(_entry("facts", "not_checked", reason="fact_check_cap", n=int(g["unchecked"])))
         elif n_beats > FACT_CHECK_CAP and int(g.get("checked") or 0) >= FACT_CHECK_CAP:   # a record made before R461: at most 14 scenes were checked
             out.append(_entry("facts", "not_checked", reason="fact_check_cap", n=n_beats - FACT_CHECK_CAP))
-        kept = plan.get("unverified_claims")
+        kept = plan.get("unverified_claims") if (g or {}).get("coverage") != "all" else None   # (slice 9 names them above)
         if isinstance(kept, list) and kept:   # R461: specifics no rewrite removed, kept with the plan: said, never shipped unseen
             out.append(_entry("facts.unverified", "not_checked", reason="claims_unverified", n=len(kept)))
     return out
@@ -335,6 +364,8 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "fact_check_own_media": {"en": "Facts were not checked: the video tells your own story from your own media.", "es": "No se comprobaron los datos: el video cuenta tu propia historia con tu propio material."},
     "fact_check_off": {"en": "Facts were not checked for this video.", "es": "No se comprobaron los datos de este video."},
     "fact_check_cap": {"en": "Facts were checked in the scenes with the most claims; the other scenes were not checked.", "es": "Se comprobaron los datos de las escenas con más afirmaciones; las demás no se comprobaron."},
+    "claims_not_checked": {"en": "We could not check {n} {facts}: {claims}.", "es": "No pudimos comprobar {n} {facts}: {claims}."},   # slice 9 (the claims named, plural by n)
+    "facts_from_material": {"en": "From your material, not checked against other sources: {claims}.", "es": "De tu material, sin comprobar con otras fuentes: {claims}."},   # slice 9
     "claims_unverified": {"en": "Some specific claims could not be confirmed and stay in the narration.", "es": "Algunas afirmaciones concretas no se pudieron confirmar y siguen en la narración."},
     "language_of_the_script": {"en": "The video is in the language the script was written in.", "es": "El video está en el idioma en que se escribió el guion."},
     "look_not_available": {"en": "The look you asked for is not available here yet.", "es": "El estilo que pediste aún no está disponible aquí."},
@@ -455,6 +486,10 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     """One plain sentence for an entry, in English or Spanish ('' when there is nothing to say: an unknown code is counted, never worded)."""
     loc = "es" if str(locale or "")[:2].lower() == "es" else "en"
     reason = entry.get("reason")
+    if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:
+        return REASON_TEXT[reason][loc].format(**_claims_words(entry, loc))
+    if reason in ("claims_not_checked", "facts_from_material"):   # (a row without its claims: the plain sentence)
+        return CLAIMS_PLAIN[reason][loc]
     if reason in REASON_TEXT:
         asked = str(entry.get("asked") or "").replace("_", " ")
         kind = asked[3:] if asked.startswith("no ") else asked
@@ -472,6 +507,25 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
         name = (FIELD_NAMES.get(str(entry.get("field"))) or {}).get(loc) or str(entry.get("field"))
         return APPLIED_TEXT[loc].format(field=name, delivered=str(entry.get("delivered")).replace("_", " "))
     return ""
+
+
+CLAIMS_PLAIN = {"claims_not_checked": REASON_TEXT["claims_unverified"],
+                "facts_from_material": {"en": "Some facts come from your material and were not checked against other sources.", "es": "Algunos datos vienen de tu material y no se comprobaron con otras fuentes."}}
+
+
+def _claims_words(entry: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    """Slice 9: {n, facts, claims} of a claims line: the count with its singular or plural ("1 fact", "3 facts"; "1 dato", "3 datos"), the first claims quoted, and how many more."""
+    claims = [str(c) for c in entry["claims"]][:MAX_CLAIMS]
+    try:
+        n = max(int(entry.get("n") or len(claims)), len(claims))
+    except (TypeError, ValueError):
+        n = len(claims)
+    quoted = ", ".join(f"“{c}”" for c in claims)
+    more = n - len(claims)
+    if more > 0:
+        quoted += (f" y {more} más" if loc == "es" else f" and {more} more")
+    facts = ("dato" if n == 1 else "datos") if loc == "es" else ("fact" if n == 1 else "facts")
+    return {"n": n, "facts": facts, "claims": quoted}
 
 
 def _language_name(code: str, loc: str) -> str:
