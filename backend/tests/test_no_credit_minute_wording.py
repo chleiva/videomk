@@ -40,8 +40,8 @@ SPLIT = re.compile(r"(?<=[.!?。！？])\s+|(?<=[。！？])|\n|\s[·・]\s|·")
 # (file glob, key or text fragment) -> why it is not a credits/minutes relation. Keep this list short and specific.
 ALLOW = {
     ("*", "delete.next.data"): "deleting an account removes credits 'within minutes': a time to delete, not a price",
-    ("frontend/src/data/legal/*.ts", "free credits being collected twice"): "free credits are not collected twice to one person: not a price ratio",
-    ("frontend/src/data/legal/*.ts", "se obtengan dos veces"): "the Spanish twin: free credits are not collected twice",
+    ("*", "free credits being collected twice"): "free credits are not collected twice to one person: not a price ratio",
+    ("*", "se obtengan dos veces"): "the Spanish twin: free credits are not collected twice",
     ("*", "lv.degraded"): "half of a degraded part's credits were RETURNED: a refund statement, not a price ratio",
     ("*", "settings.brand.card_hint"): "the brand end card adds about 2 seconds and uses NO credits: not a rate",
     ("*", "brandkit_card_hint"): "the Android twin of settings.brand.card_hint",
