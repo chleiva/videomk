@@ -32,8 +32,10 @@ V2_PER_MIN = {"hd": 1.0, "4k": 6.0}   # the v2 knobs at scale 10 (credits_per_ou
 ALLOWANCE = 0.02               # USD per completed video that the row does not track
 MAX_MINUTES = 12
 OVERPRICED_RATIO = 1.5         # charged per minute above this times the need = overpriced
+C_BRIEF_P90_MAX = 0.005        # USD: the request reading call (docs/AI_FLOW_REDESIGN.md section 5, R358) is part of every video's base cost while its P90 stays under this (under 4 % of one credit); above it the line says OVER and it needs a price
+C_BRIEF_MEASURED = {"n": 323, "warm_p90": 0.00016, "plain_p90": 0.000551, "cold_p90": 0.00066, "cold_max": 0.000903}   # USD per request, the reading eval of 3 Dec 2026 (tests/fixtures/creative_brief/reading_recorded.json, tokens from the API): prompt read from the cache / no cache / written to the cache; pinned by tests/test_margin_report_r358.py
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
-              "c_stt", "c_vidup", "c_script", "c_intake", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "plan", "edit_route",
+              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "plan", "edit_route",
               "refunded", "planner", "user_id"]
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
@@ -147,6 +149,7 @@ def margin(credits: float, cost: float, net: float) -> Optional[float]:
 
 def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render_only: bool = False) -> Dict[str, Any]:
     """rows: video dicts (a `_test` boolean says test account). -> classes (all completed rows: cost is account independent), realized margin per plan (real accounts), test cost."""
+    rows = list(rows)
     fs = [f for f in (facts(r, allowance) for r in rows) if f]
     if render_only:   # c_render is on the row only since 28 Nov 2026 (R199): older rows lack the render, which is about half the cost, so they understate it
         fs = [f for f in fs if f["has_render"]]
@@ -179,7 +182,18 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows)}
+
+
+def brief_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """`c_brief`: what the request reading call (common/brief_reading.py, knob `creative_brief_model_on`) cost per completed video that carries it (inside cost_usd, like c_intake).
+    -> {n, mean, p90, max, credits_p90 (in credits at USD 0.15 per credit), verdict}: "ok" while the P90 is at most C_BRIEF_P90_MAX (base cost, no credit price of its own),
+    "OVER: needs a price" above it, "no data" when no video carries the line (the knob is off)."""
+    xs = [num(r.get("c_brief")) for r in rows if r.get("status") == "COMPLETE" and not r.get("refunded") and num(r.get("c_brief")) > 0]
+    if not xs:
+        return {"n": 0, "mean": None, "p90": None, "max": None, "credits_p90": None, "verdict": "no data"}
+    p90 = pct(xs, 90)
+    return {"n": len(xs), "mean": sum(xs) / len(xs), "p90": p90, "max": max(xs), "credits_p90": p90 / USD_PER_CREDIT, "verdict": "ok" if p90 <= C_BRIEF_P90_MAX + 1e-12 else "OVER: needs a price"}
 
 
 def floor_table(classes: List[Dict[str, Any]]) -> Dict[str, Dict[str, float]]:
@@ -288,6 +302,10 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
                    f"{fmt(c['required_per_min'], 1):>9s} {mg:>11s}  {c['verdict']} | {c['verdict_v2']} ({c['basis']})")
     if lv:
         out.append(f"{lv['class']}: n {lv['n']}, cost median {fmt(lv['median'])} / P90 {fmt(lv['p90'])} / max {fmt(lv['max'])}; charged median {fmt(lv['charged_median'], 1)} credits; need {fmt(lv['required'], 1)} ({lv['basis']})")
+    b = res.get("c_brief") or {"n": 0, "verdict": "no data"}
+    out += ["", "REQUEST READING (c_brief, inside cost_usd; all completed rows that carry it): " + (
+        f"n {b['n']}, mean USD {fmt(b['mean'], 5)}, P90 {fmt(b['p90'], 5)}, max {fmt(b['max'], 5)} = {fmt(b['credits_p90'], 4)} credit at P90; guard P90 <= {C_BRIEF_P90_MAX:g}: {b['verdict']}"
+        if b["n"] else f"no video carries it yet (knob creative_brief_model_on off); guard P90 <= {C_BRIEF_P90_MAX:g}; measured in the reading eval of 3 Dec 2026 (n {C_BRIEF_MEASURED['n']} requests): P90 USD {C_BRIEF_MEASURED['warm_p90']:.6f} warm cache, {C_BRIEF_MEASURED['plain_p90']:.6f} no cache, {C_BRIEF_MEASURED['cold_p90']:.6f} cold; max {C_BRIEF_MEASURED['cold_max']:.6f}")]
     out += ["", "BY PLAN (real accounts only; revenue = paid credits x net per credit of the monthly plan)", f"{'plan':8s} {'n':>4s} {'credits':>8s} {'cost USD':>9s} {'revenue':>8s} {'margin':>9s}"]
     for name, p in sorted(res["plans"].items()):
         out.append(f"{name:8s} {p['n']:4d} {p['credits']:8.1f} {p['cost']:9.2f} {p['revenue']:8.2f} {('%.0f%%' % (p['margin'] * 100)) if p['margin'] is not None else 'free/none':>9s}")

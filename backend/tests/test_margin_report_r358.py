@@ -124,3 +124,36 @@ def test_render_text_has_no_user_field_and_runs_on_empty():
     text = mr.render(res, None)
     assert "BY CLASS" in text and "BY PLAN" in text and "user" not in text.lower().replace("users", "")
     assert "no real-account videos" in mr.render(mr.analyse([row(test=True)]), None)
+
+
+def test_c_brief_line_request_reading_is_base_cost_while_its_p90_is_under_the_guard():
+    """R358 / docs/AI_FLOW_REDESIGN.md section 5: the reading call has its own line; it needs no credit price while the P90 is at most USD 0.005, and the line says so when it is over."""
+    assert "c_brief" in mr.PROJECTION and mr.C_BRIEF_P90_MAX == 0.005
+    none = mr.analyse([row(), row()])["c_brief"]
+    assert none["n"] == 0 and none["verdict"] == "no data" and "no video carries it yet" in mr.render(mr.analyse([row()]), None)
+    rows = [row(c_brief=0.0002 + i * 0.0001) for i in range(10)] + [row(c_brief=0.5, status="FAILED"), row(c_brief=0.5, refunded=True), row()]
+    b = mr.analyse(rows)["c_brief"]
+    assert b["n"] == 10 and abs(b["p90"] - 0.0010) < 1e-9 and abs(b["max"] - 0.0011) < 1e-9 and abs(b["mean"] - 0.00065) < 1e-9 and b["verdict"] == "ok"
+    assert abs(b["credits_p90"] - 0.0010 / 0.15) < 1e-9 and b["credits_p90"] < 0.04                                   # under 4 % of one credit: part of the base cost
+    text = mr.render(mr.analyse(rows), None)
+    assert "REQUEST READING (c_brief" in text and "P90 0.00100" in text and ": ok" in text
+    over = mr.analyse([row(c_brief=0.004)] * 8 + [row(c_brief=0.02)] * 2)["c_brief"]
+    assert over["p90"] == 0.02 and over["verdict"] == "OVER: needs a price"
+    assert mr.facts(row(cost=0.10, render=0.05, c_brief=0.001))["cost"] == mr.facts(row(cost=0.10, render=0.05))["cost"]   # c_brief is INSIDE cost_usd: never added twice
+
+
+def test_c_brief_measured_in_the_reading_eval_is_under_the_guard():
+    """The real numbers of the ONE paid eval (tests/fixtures/creative_brief/reading_recorded.json `usage`: the tokens of every call, from the API responses): the cost per
+    request, priced warm (the fixed prompt read from the cache), cold (written to it) and with no cache at all, at the small model's prices. Its P90 is far under the guard,
+    and the constants the report prints are these numbers."""
+    import json
+    usage = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "creative_brief", "reading_recorded.json"), encoding="utf-8"))["usage"]
+    pin, pout = 0.10, 0.50                                                                                             # USD per million tokens, engine/llm.DEFAULT_PRICES["haiku-5"]
+    system = max(c[1] + c[2] for c in usage.values())                                                                  # the fixed prompt, in tokens
+    warm = [(c[0] * pin + system * pin * 0.1 + c[3] * pout) / 1e6 for c in usage.values()]
+    cold = [(c[0] * pin + system * pin * 1.25 + c[3] * pout) / 1e6 for c in usage.values()]
+    plain = [((c[0] + system) * pin + c[3] * pout) / 1e6 for c in usage.values()]
+    assert len(warm) >= 300 and mr.pct(warm, 90) < mr.pct(plain, 90) < mr.pct(cold, 90) < max(cold) < mr.C_BRIEF_P90_MAX
+    m = mr.C_BRIEF_MEASURED
+    assert (m["n"], m["warm_p90"], m["plain_p90"], m["cold_p90"], m["cold_max"]) == (len(warm), round(mr.pct(warm, 90), 6), round(mr.pct(plain, 90), 6), round(mr.pct(cold, 90), 6), round(max(cold), 6))
+    assert m["cold_max"] / mr.USD_PER_CREDIT < 0.02                                                                    # the dearest request seen is under 2 % of one credit
