@@ -322,9 +322,14 @@ def test_the_api_function_cannot_touch_user_data(synth):
     t = synth()
     e = env(t, "account_api")
     assert e["USER_POOL_ID"] and e["DELETION_QUEUE_URL"] and "SAFETY_TABLE" not in e
+    brand = []   # brand kit (3f4df2f6, docs/BRAND_KIT.md): the export includes the saved brand settings, so the function may READ that one file per account and nothing else of the bucket
     for s in statements(t, "account_api"):
+        if s["actions"] == ["s3:GetObject"] and len(s["resources"]) == 1 and json.dumps(s["resources"][0]).rstrip('"}]').endswith("/watermark/*/brand.json") and s["effect"] == "Allow":
+            brand.append(s)
+            continue
         assert not any(a.startswith(("s3:", "s3vectors:", "states:")) for a in s["actions"]), s
         assert not (set(s["actions"]) & {"cognito-idp:AdminDeleteUser", "cognito-idp:AdminDisableUser"}), s
+    assert len(brand) == 1
 
 
 # ----------------------------------------------------------------------------- R353: payments data
