@@ -91,6 +91,20 @@ Precedence, highest first:
 9. **Delivery record**: `script_mode` `applied` with reason `script_as_written` ("Your text was used as written: every word, in your order."); `adapted` with `script_not_verified`
    if the final check failed; `not_available` with `rewrite_asked`, `no_text` or `too_long` when declared but not done. The note `script_words_restored` (information) counts the
    beats the writer answered with other words.
+   **R498 (4 Dec 2026): nothing else says the text changed unless something did.** QA video D (`cf3bc217`, deploy round 3) was word for word, yet its record also said "The script
+   was shortened to fit the length you asked for." (`length_cut`) and "Some specific claims could not be confirmed and are stated more generally." (`facts_rewritten`), so the
+   video read "adapted". Root cause: the plan's final word-count check (`stages.assemble`: `plan.length_problem` / `long_problem`) still measured the fixed text ("the narration
+   totals 90 words ... a 33-second video needs about 65 ... Cut about 25 words": the speech estimate and the word rate of short videos differ), and the flag-only fact check left
+   "grounding: 0 beat(s) had the unverified sentence dropped by code, 2 unverified specific(s) stay ..."; both were untyped sentences and `common/delivery.py` read them by their
+   words (`^length: .*cut `, `^grounding: `). Now: the check does not run on a fixed text (no length note can exist for it); outside script mode it runs as before but its notes
+   are typed information (`length_check_long` / `length_check_short`: a measure of the writer's text before the length steps; a real cut or lengthening keeps its own typed
+   `length_cut` / `length_extended`); the fact check's kept-specifics line is typed where it is made: `fact_sentence_dropped` (ladder on) or `facts_rewritten` (ladder off) only
+   when a sentence was really dropped, else the information code `facts_kept_unverified` (the record's `facts.unverified` already says the specifics stay); the deck planner's
+   rewrite line is typed `facts_rewritten`; and the delivery table no longer matches `length:` / `grounding:` sentences by text (an untyped one is `other`: logged, never shown).
+   A script-mode video whose plan changed nothing has exactly: `script_mode` applied, the form's switches (e.g. `language`), and information (`facts.unverified`): state
+   `as_asked`. A real change (e.g. a picture over the image budget became a text card) still shows. Outside script mode one record changes: a video whose writer's text measured
+   long but that the length step did not cut no longer says "shortened" (QA logs of 3 Dec show such videos, e.g. "66 words ... Cut about 8 words" with no cut), and a video whose
+   fact check flagged beats counts them once (the kept-specifics line no longer added one to `n`).
 
 ## 4. Length, price, limits (R404, R358)
 
@@ -133,6 +147,10 @@ the writer's input price). Speech and render are per minute, which the per-minut
   arithmetic and the engine limits, the decision's precedence and the knob, **verbatim enforcement** (a recorded-answer planner run in which the writer rewrites a beat, changes
   words in another and drops a third: the finished plan says the creator's text word for word; no lengthening call, no length cut, no rewrite call), `settle_fixed`, the fact
   check in flag-only mode, the pronunciation help, the plan step's fingerprint check, the timeline rule, the brief, the review lines (EN, ES), the delivery record, Create's field.
+- `backend/tests/test_script_mode_delivery_r498.py` (R498): the recorded planner answers of the script-mode tests replayed for three scenarios (en, es, a 30-second TikTok)
+  at the text's own length: exactly one `script_mode` entry, no `length_s` / `facts` / `script` entry, state `as_asked`; the case of video D (a fixed text the old check would cut)
+  never runs the check, and a real change (image budget) still shows; QA video D's saved plan, logged warnings and stored record (`tests/fixtures/script_mode/video_d_r498.json`)
+  rebuilt: the stored record minus the two false entries, nothing else false; outside script mode a real cut still says "shortened" once and a flag counts its beats once.
 - `backend/tests/test_script_mode_price_s7.py` (moto): the quote's length and price, Create charges exactly the quote and hands the plan step the fingerprint not the words,
   a changed text is re-reviewed, the question then As written / Make a video about it, a text over the limit is never cut, the knob off changes nothing, the review's line and price.
 - `backend/tests/test_margin_report_r358.py`: the SCRIPT MODE line.
