@@ -270,6 +270,8 @@ KNOBS: Dict[str, tuple] = {
     "presenter_backdrops_on": (None, "bool", None, None),   # R437: the catalog offers the presenter backdrops (common/vector_catalog.load_index lists them only with this knob); off: the catalog is exactly what it was
     # ---- R447 (docs/SCENE_I18N_R447.md): the labels engine scenes draw are in the video's language, and a definition's example/origin is shown as such only when it is one. None = the stage default (PLANS_SCENE_I18N_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set scene_i18n_on true`
     "scene_i18n_on": (None, "bool", None, None),                 # R447: scene labels (definition footer ORIGIN / EXAMPLE and the other fixed English words) in the plan's language (EN ES FR DE PT IT, else English), the definition misuse guard (engine/scene_i18n.py), the planner's definition line. No paid call. Off: today's frames and prompt, byte for byte
+    # ---- R537 (docs/LANGUAGES.md "Numbers on screen"): numbers in drawn free text follow the video's language. None = the stage default (PLANS_NUMBER_LOCALISE_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy to flip: `plans_admin.py config set number_localise_on true`
+    "number_localise_on": (None, "bool", None, None),            # R537: a stat card, a big word over a picture, chart / table / timeline / map labels and kickers write their numbers the way the video's language does (engine/number_localise.py); no paid call. Off: today's timeline, byte for byte
     # ---- R431 (docs/FLOW_V2_R431.md): flow scenes (diagram) as a journey, ribbon, staircase, hub or loop, story cards or glass chips. None = the stage default (PLANS_FLOW_V2_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set flow_v2_on true`
     "flow_v2_on": (None, "bool", None, None),                    # R431: the `diagram` scene is laid out by engine/scenes/flow_v2.py (variant chosen from the content, the frame and the style by engine/flow_plan.py). Off: today's diagram, byte for byte
     "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
@@ -484,6 +486,8 @@ def clean_config(raw: Any) -> Dict[str, Any]:
         out["pictures_choice_on"] = os.environ.get("PLANS_PICTURES_CHOICE_DEFAULT", "0") == "1"
     if out["scene_i18n_on"] is None:   # R447: the same, as a statement of its own (the stage default PLANS_SCENE_I18N_DEFAULT: "1" on QA, "0" in production)
         out["scene_i18n_on"] = os.environ.get("PLANS_SCENE_I18N_DEFAULT", "0") == "1"
+    if out["number_localise_on"] is None:   # R537: the same, as a statement of its own (the stage default PLANS_NUMBER_LOCALISE_DEFAULT: "1" on QA, "0" in production)
+        out["number_localise_on"] = os.environ.get("PLANS_NUMBER_LOCALISE_DEFAULT", "0") == "1"
     if out["upload_optimise_on"] is None:   # R435: the same, as a statement of its own (the stage default PLANS_UPLOAD_OPTIMISE_DEFAULT: "1" on QA, "0" in production)
         out["upload_optimise_on"] = os.environ.get("PLANS_UPLOAD_OPTIMISE_DEFAULT", "0") == "1"
     if out["sourcing_v2_on"] is None:   # R427: the same, as a statement of its own (the stage default PLANS_SOURCING_V2_DEFAULT: "1" on QA, "0" in production)

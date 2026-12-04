@@ -78,6 +78,7 @@ class Plans(Construct):
         env["PLANS_SCENE_I18N_DEFAULT"] = "0" if is_prod else "1"   # R447 (docs/SCENE_I18N_R447.md): scene labels in the video's language and the definition misuse guard on QA, off in production until the lead flips `scene_i18n_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_CUTOUT_V2_DEFAULT"] = "0" if is_prod else "1"   # R491 (docs/CUTOUT_QUALITY_R491.md): the better person cut-out (multiclass model, region clean-up, picture-guided edge) on QA, off in production until the lead flips `cutout_v2_on` with `plans_admin.py config set` (a stored value always wins)
         env["PLANS_PICTURES_CHOICE_DEFAULT"] = "0" if is_prod else "1"   # R521 (docs/PICTURES_CHOICE_BUILD_R521.md): the creator's picture choice (On / Off / Auto, the picture floor) on QA, off in production until the lead flips `pictures_choice_on` with `plans_admin.py config set` (a stored value always wins)
+        env["PLANS_NUMBER_LOCALISE_DEFAULT"] = "0" if is_prod else "1"   # R537 (docs/LANGUAGES.md "Numbers on screen"): numbers in drawn free text in the video's language on QA, off in production until the lead flips `number_localise_on` with `plans_admin.py config set`
         env["PLANS_MAPS_V2_DEFAULT"] = "0" if is_prod else "1"   # R425 (docs/MAPS_V2_R425.md): maps v2 on QA, off in production until the lead flips `maps_v2_on` with `plans_admin.py config set`
 
         read_ent = iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[entitlements.table_arn])

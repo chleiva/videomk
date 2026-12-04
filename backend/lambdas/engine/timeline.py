@@ -386,6 +386,11 @@ def build_timeline(
         from . import flow_plan
 
         flow_rec = flow_plan.assign(scenes, orig_plan, loops=_dark_loops(), spread=ai_knobs.on("sourcing_v2_on"))
+    numbers_rec = None
+    if ai_knobs.on("number_localise_on"):   # R537 (docs/LANGUAGES.md "Numbers on screen"): every number in drawn free text in the video's language format ('1.2 km³' -> '1,2 km³' in German), after every repair above; knob off: nothing here runs
+        from . import number_localise
+
+        numbers_rec = number_localise.assign(scenes, plan.get("language"))
     dyn_grid = None
     if plan.get("motion_style") == "dynamic" and not plan.get("reduced_motion"):   # R341 (dynamic motion style): the beat grid, and the cuts between silent scenes snapped onto it (video length unchanged)
         from . import dynamic_kit
@@ -469,7 +474,8 @@ def build_timeline(
         **(_stage_background(orig_plan) if orig_plan.get("stage_background") else {}),   # R485: where a creator's own background picture is stored (written only for one)
         **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
-        **({"font_note": cjk_font_note} if cjk_font_note else {}),   # Korean and Japanese only: characters the video's Noto face has no glyph for (never written for another language)
+        **({"font_note": cjk_font_note} if cjk_font_note else {}),
+        **({"number_localise": numbers_rec} if numbers_rec else {}),   # R537: which drawn texts got the language's number format and which numbers were left as written (ambiguous); written only when something happened   # Korean and Japanese only: characters the video's Noto face has no glyph for (never written for another language)
         **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
     }
 

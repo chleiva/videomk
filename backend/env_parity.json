@@ -205,6 +205,13 @@
    "prod": "false",
    "decision": "align",
    "why": "CHANGES THE VIDEO (R426): the Style row (Editorial / Documentary / Social overlays) on QA only. Turn on in production once it runs the current code."
+  },
+  {
+   "key": "knob:number_localise_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R537): THE NUMBERS-ON-SCREEN FLAG. On QA a number the planner wrote as free text (stat card, big word over a picture, chart and table labels, dates, kickers) is drawn in the video's language format ('1,2 km³' in German); in production it is drawn as the planner wrote it ('1.2 km³'). Turn on in production once it runs code that has R537: plans_admin.py config set number_localise_on true."
   }
  ]
 }

@@ -1,4 +1,5 @@
 """Karaoke-style captions: the sentence being spoken, current word highlighted."""
+import re
 from typing import Dict, List, Sequence, Tuple
 
 from ..canvas import Canvas, with_alpha
@@ -28,12 +29,51 @@ CLEAR_FADE_S = 0.2    # ... fading out over this long; a scene without the mark 
 _pages_cache: Dict[Tuple[int, int], List[List[Word]]] = {}
 
 
+# R537 (docs/LANGUAGES.md "Captions"): a page never ends on a word that is glued to the next one: an abbreviation or a title with its period ("Mount St. | Helens",
+# "Dr. | Müller", "z. B."), an initial ("J. R. R. Tolkien"), a German or Finnish day number before its month ("18. | Mai"), or a bare number before its unit or noun
+# ("1,2 | Kubikkilometer"). Such a word does not end a sentence, and at the page's word limit the page takes the next word too (at most GLUE_EXTRA words more). Korean and Japanese
+# pages are not touched (Japanese has its own pages; a Korean page with Hangul keeps the old rule). Without such a word every page is what it was.
+GLUE_EXTRA = 3
+ABBREVIATIONS = frozenset("""st. sts. dr. drs. mr. mrs. ms. mx. prof. sr. sra. srta. sres. dra. hr. hrn. frl. bzw. ca. vgl. evtl. ggf. usw. inkl. exkl. str. approx. vs. etc.
+e.g. i.e. cf. jr. lt. col. capt. sgt. gov. sen. rep. rev. mt. dept. inc. ltd. corp. bros. jan. feb. apr. jul. aug. sep. sept. oct. nov. dec. mme. mlle. env. av. bd.
+sto. sta. aprox. ud. uds. dña. dott. avv. dhr. mevr. bijv. ong. ks. ul. np. tzn. tys. mln. mld. esim. jne. ym. núm.""".split())
+BEFORE_NUMBER = frozenset("""no. nr. nº. n.º art. abs. p. pp. fig. vol. ch. s. bd. kap. cap. núm. tab.""".split())   # an abbreviation only before a number ("No. 5", "Art. 3"): "no." also ends a sentence
+_MONTHS = frozenset("""januar jänner februar märz april mai juni juli august september oktober november dezember tammikuuta helmikuuta maaliskuuta huhtikuuta toukokuuta
+kesäkuuta heinäkuuta elokuuta syyskuuta lokakuuta marraskuuta joulukuuta""".split())
+_TRAIL = "\"'»“”’)]"
+_NUMBER_WORD = re.compile(r"^[\(\[\"'„“«$€£¥+\-−]*\d(?:[\d.,\u00a0\u2009\u202f']*\d)?$")   # ends with a digit: "1980." ends a sentence
+_INITIAL = re.compile(r"^(?:[A-ZÀ-ÖØ-Þ]\.)+$|^(?:[a-zà-öø-ÿ]\.){1,3}$|^(?:[A-Za-zÀ-ÿ]\.){2,}$")
+_DAY = re.compile(r"^\d{1,2}\.$")
+
+
+def glued(word: str, nxt: str = "") -> bool:
+    """True when a caption page must not end after `word` (the next word is `nxt`): an abbreviation, an initial, a day number before its month, a bare number before its unit."""
+    w = str(word).strip().rstrip(_TRAIL)
+    if not w:
+        return False
+    lw = w.lower()
+    if lw in BEFORE_NUMBER:
+        return str(nxt).strip()[:1].isdigit()
+    if lw in ABBREVIATIONS or _INITIAL.match(w):
+        return bool(nxt)
+    if _DAY.match(w):
+        return str(nxt).strip().strip(_TRAIL + ".,").lower() in _MONTHS
+    return bool(_NUMBER_WORD.match(str(word).strip())) and bool(nxt) and not str(nxt).strip()[:1].isdigit()
+
+
+def _hangul(words: Sequence[Word]) -> bool:
+    return any("\uac00" <= ch <= "\ud7a3" for w in words for ch in str(w[0]))
+
+
 def paginate(words: Sequence[Word], max_words: int = MAX_WORDS) -> List[List[Word]]:
-    """Split into pages <= max_words, preferring to break after sentence/clause punctuation."""
+    """Split into pages <= max_words, preferring to break after sentence/clause punctuation; never after a glued word (`glued`: up to GLUE_EXTRA words more at the limit)."""
     pages: List[List[Word]] = []
     cur: List[Word] = []
-    for w in words:
+    korean = _hangul(words)
+    for i, w in enumerate(words):
         cur.append(w)
+        if not korean and i + 1 < len(words) and glued(w[0], words[i + 1][0]) and len(cur) < max_words + GLUE_EXTRA:
+            continue   # R537: "Mount St." / "1,2" never ends a page (at most GLUE_EXTRA words over the limit, for a chain such as "J. R. R. Tolkien")
         end_sentence = w[0].rstrip().endswith((".", "!", "?"))
         end_clause = w[0].rstrip().endswith((",", ";", ":", "—"))
         if end_sentence and len(cur) >= 3 or len(cur) >= max_words or (end_clause and len(cur) >= max_words - 3):

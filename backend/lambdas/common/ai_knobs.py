@@ -81,6 +81,10 @@ R461 (docs/FACT_CHECK_COVERAGE_R461.md) rides on the same road, read by the plan
 
 R521 (docs/PICTURES_CHOICE_BUILD_R521.md) rides on the same road, read by the launcher (the form field), the plan step (engine/v3/director.py, stages.sheet_problems) and the beat step:
     pictures_choice_on             Pictures On / Off / Auto: chosen pictures are delivered (a floor in the repair rounds), Off drops photographs, clips and generated pictures, Auto is On except a code list. ON on QA, OFF in production
+
+R537 (docs/LANGUAGES.md "Numbers on screen") rides on the same road, read by the timeline step (engine/timeline.py, engine/number_localise.py):
+    number_localise_on             every number the planner wrote as free text for the screen (stat card, big word, chart and table labels, dates, kickers) is drawn in the video's language
+                                   format ('1.2 km³' -> '1,2 km³' in German; separators only, never a digit). ON on QA, OFF in production; off = the timeline byte for byte as before
 """
 import threading
 from typing import Any, Dict, Optional
@@ -105,6 +109,7 @@ BOOL += ("short_budget_up_on",)   # R500 (a statement of its own): the short-for
 BOOL += ("enumeration_check_on",)   # A14 of docs/AI_FLOW_REDESIGN.md (a statement of its own): what the creator enumerated, read and checked (common/enumeration.py, engine/brief_problems.py)
 BOOL += ("creative_brief_model_on",)   # slices 3 and 4 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the request reading call fills the brief (common/brief_reading.py), the plan step's small decisions come from it, no small step cuts the request
 BOOL += ("pictures_choice_on",)   # R521 (a statement of its own): the creator's picture choice, On / Off / Auto (common/pictures_choice.py); read by the launcher, the plan step and the beat step
+BOOL += ("number_localise_on",)   # R537 (a statement of its own): numbers in drawn free text in the video's language (engine/number_localise.py)
 BOOL += ("narration_cjk_on", "voice_longform_on")   # 4 Dec 2026 (owner order, a statement of its own): Korean and Japanese narration; every voice at Polly's best engine (engine/voices.cjk_on, longform_on)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.

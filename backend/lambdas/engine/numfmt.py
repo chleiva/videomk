@@ -18,7 +18,7 @@ every sanitize, so the shared helpers need no extra argument; every function als
 import contextlib
 import contextvars
 import re
-from typing import Iterator, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 NBSP = " "
 _SEPS = "    '’"
@@ -162,3 +162,119 @@ def localize(s: str, lang: Optional[str] = None) -> str:
     if lg != "es" or "," in s:
         return s
     return re.sub(r"(?<=\d)\.(?=\d)", ",", s)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# R537 (docs/LANGUAGES.md "Numbers on screen"): the numbers IN FREE TEXT the planner writes for the screen (a stat card's value, a big word over a picture, chart and table
+# labels, timeline dates, kickers) are written the way the video's language writes them. Only the separators change, never a digit; text that already follows the
+# language is returned unchanged (idempotent); anything that is not clearly a number in the other convention is left as it is. The SPOKEN text is never touched.
+# One function for every scene: engine/number_localise.py walks the scenes of a timeline and calls `localise_text` on every drawn text field.
+
+NNBSP = "\u202f"               # narrow no-break space: French and German write "12 %"
+_GROUP_SP = "\u00a0\u2009\u202f"   # no-break, thin and narrow no-break space: the thousands groups numfmt writes ("12 345,6")
+PERCENT_SPACE_LANGUAGES = ("fr", "de")
+# a number token in running text: digits grouped by no-break spaces (with a decimal part), or digits with . and , inside. Never preceded by a letter, a digit, a mark or
+# an identifier character ("v1.2", "A4.5", "#3.5", "x_1.5"), so codes and versions are left alone; a unit may follow at once ("1.2km").
+_TEXT_TOKEN = re.compile(r"(?<![\w.,/#:@" + _GROUP_SP + r"])(\d{1,3}(?:[" + _GROUP_SP + r"]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?![.,]?\d)", re.U)
+_SPOKEN_TOKEN = re.compile(r"\d+(?:[.,\u00a0\u202f]\d+)*")
+# a number right after one of these words is a version, a model or a section ("Web 2.0", "iOS 17.2", "Kapitel 3.1"): never changed
+_VERSION_WORDS = frozenset("""version versión versione versão versie wersja versio v ver web ios ipados macos android windows python java php node http https html css usb bluetooth wi-fi wifi
+ipv firmware release kapitel chapter capítulo capitolo chapitre hoofdstuk rozdział luku section abschnitt sección sezione article artikel artículo articolo art art. nr nr. no no. §
+paragraph absatz punkt gpt claude llama gemini""".split())
+_TIME_AFTER = re.compile(r"^\s*(?:uhr\b|h\b|heures?\b|horas?\b|ore\b|uur\b)", re.I)
+
+
+def _digits_grouped(ip: str, style: str) -> str:
+    """Integer digits in the language's grouping: English '1,234,567'; the comma languages a no-break space from five digits ('12 345'), four digits plain (numfmt.format_number)."""
+    if style == "es":
+        return f"{int(ip):,}".replace(",", NBSP) if len(ip) >= 5 else ip
+    return f"{int(ip):,}"
+
+
+def _as(ip: str, frac: Optional[str], style: str, grouped: bool) -> str:
+    head = _digits_grouped(ip, style) if grouped or (style == "es" and len(ip) >= 5) else ip
+    if frac is None:
+        return head
+    return head + ("," if style == "es" else ".") + frac
+
+
+def _spoken_values(spoken: str, lang: Optional[str]) -> Dict[str, float]:
+    """digits -> value of every number the voice says, read the way the video's language reads it ('1,2' -> {'12': 1.2} in German)."""
+    out: Dict[str, float] = {}
+    for m in _SPOKEN_TOKEN.finditer(str(spoken or "")):
+        tok = m.group(0).strip(" .,")
+        p = parse_amount(tok, lang) if tok else None
+        if p:
+            out.setdefault(re.sub(r"\D", "", tok), p[0])
+    return out
+
+
+def localise_token(tok: str, lang: Optional[str], spoken: Optional[Dict[str, float]] = None) -> Tuple[str, Optional[str]]:
+    """One number token -> (as the language writes it, None) or (unchanged, reason) when it cannot be decided. Rules in docs/LANGUAGES.md "Numbers on screen"."""
+    style = norm_lang(lang)
+    if re.search("[" + _GROUP_SP + "]", tok):        # '12 345,6' / '12 345.6': the groups are clear, only the decimal mark can be foreign
+        ip_g, mark, frac = re.match(r"^([\d" + _GROUP_SP + r"]+)(?:([.,])(\d+))?$", tok).groups()
+        if mark is None or (mark == "," and style == "es") or (mark == "." and style == "en"):
+            return tok, None
+        return _as(re.sub(r"\D", "", ip_g), frac, style, True), None
+    dots, commas = tok.count("."), tok.count(",")
+    if not dots and not commas:
+        return tok, None
+    if dots and commas:                              # both marks: the last is the decimal mark ('1,234.5' English, '1.234,5' German)
+        dec = "." if tok.rfind(".") > tok.rfind(",") else ","
+        thou = "," if dec == "." else "."
+        head, _, tail = tok.rpartition(dec)
+        if dec in head or not re.fullmatch(r"\d{1,3}(?:%s\d{3})+" % re.escape(thou), head):
+            return tok, "malformed"
+        if (dec == "," and style == "es") or (dec == "." and style == "en"):
+            return tok, None
+        return _as(head.replace(thou, ""), tail, style, True), None
+    mark = "." if dots else ","
+    if (dots or commas) > 1:                         # one mark, repeated: thousands groups ('1,234,567'), else not a number (a date, an address, a version: unchanged)
+        if not re.fullmatch(r"\d{1,3}(?:%s\d{3})+" % re.escape(mark), tok):
+            return tok, None
+        if (mark == "," and style == "en") or (mark == "." and style == "es"):
+            return tok, None
+        return _as(tok.replace(mark, ""), None, style, True), None
+    head, _, tail = tok.partition(mark)
+    ambiguous = len(tail) == 3 and 1 <= len(head) <= 3 and not head.startswith("0")
+    native_dec = "," if style == "es" else "."
+    if not ambiguous:                                # a decimal mark ('1.2', '0.500', '3,14159', '1234.5')
+        return (tok, None) if mark == native_dec else (head + native_dec + tail, None)
+    # '1.234' / '3,300': a thousands group or a decimal mark. The voice decides when it says the same digits; else the text is left as written (and noted)
+    said = (spoken or {}).get(head + tail)
+    as_dec, as_thou = float(head + "." + tail), float(head + tail)
+    if said is not None and abs(said - as_dec) < 1e-9:
+        return (tok, None) if mark == native_dec else (head + native_dec + tail, None)
+    if said is not None and abs(said - as_thou) < 1e-9:
+        return (tok, None) if mark != native_dec else (_as(head + tail, None, style, style == "en"), None)
+    return tok, ("ambiguous" if style == "es" else None)   # in an English-style video the English reading is the convention: nothing to note
+
+
+def localise_text(text: Any, lang: Optional[str], spoken: str = "") -> Tuple[Any, List[str]]:
+    """Free text drawn on screen -> (the same text with every number written the way `lang` writes it, notes). `spoken`: what the voice says over the scene (its
+    digits settle '1.234' / '3,300'). Not a string, or no digit: returned as it is. Never changes a digit, a year (no marks), a code, a version, a date or an address."""
+    if not isinstance(text, str) or not re.search(r"\d", text):
+        return text, []
+    lg2 = str(lang or "").strip().lower()[:2]
+    said = _spoken_values(spoken, lang) if spoken else {}
+    notes: List[str] = []
+    out: List[str] = []
+    pos = 0
+    for m in _TEXT_TOKEN.finditer(text):
+        tok = m.group(1)
+        before, after = text[:m.start()], text[m.end():]
+        prev = re.search(r"([^\s]+)\s*$", before)
+        skip = bool(prev and prev.group(1).lower().strip("()[]\"'«»„“") in _VERSION_WORDS) or bool(re.fullmatch(r"\d{1,2}[.:]\d{2}", tok) and _TIME_AFTER.match(after))   # "10.30 Uhr" is a clock time; "1.5 h" is a length of time
+        new, why = (tok, None) if skip else localise_token(tok, lang, said)
+        if why == "ambiguous":
+            notes.append(f"ambiguous number {tok!r} left as written")
+        out.append(text[pos:m.start()] + new)
+        pos = m.end()
+        if lg2 in PERCENT_SPACE_LANGUAGES and not skip:   # French and German: a narrow no-break space before the per cent sign ("12 %"); one already there (any space) becomes the narrow one
+            pm = re.match("^[ " + _GROUP_SP + "]?%", after)
+            if pm and pm.group(0) != NNBSP + "%":
+                out.append(NNBSP + "%")
+                pos = m.end() + len(pm.group(0))
+    out.append(text[pos:])
+    return "".join(out), notes
