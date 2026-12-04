@@ -86,15 +86,15 @@ export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reduc
 }
 
 /** Not enough credits: decided by the review, before any work. The request stays as the person wrote it. */
-export function CreditShort({ needed, balance, t, onEdit }: { needed: number; balance: number; t: T; onEdit: () => void }) {
+export function CreditShort({ needed, balance, t, onEdit, editLabel, body }: { needed: number; balance: number; t: T; onEdit: () => void; /** docs/MAKE_ANOTHER.md: the watch page's own words */ editLabel?: string; body?: string }) {
   return (
     <div className="credit-confirm is-short" role="group" aria-label={t("create.confirm_short_title", { needed, balance })} data-testid="credit-short">
       <div className="cc-main">
         <p className="cc-title" role="status">{t("create.confirm_short_title", { needed, balance })}</p>
-        <p className="cc-sub">{t("create.confirm_short_body")}</p>
+        <p className="cc-sub">{body ?? t("create.confirm_short_body")}</p>
       </div>
       <div className="cc-actions">
-        <button type="button" className="btn btn-line btn-sm" onClick={onEdit}>{t("create.confirm_short_edit")}</button>
+        <button type="button" className="btn btn-line btn-sm" onClick={onEdit}>{editLabel ?? t("create.confirm_short_edit")}</button>
         <a className="btn btn-primary btn-sm" href={APP_PATHS.credits}>{t("cx.get_credits")}</a>
       </div>
     </div>

@@ -1,5 +1,5 @@
 // The watch page (docs/WEB_REDESIGN_2026.md, docs/UX_2026_REDESIGN.md 4.1): the video, one caption line, ONE row of icons (Share, Save, Edit, Info, More).
-// "Make another" lives on the end card and in More. No labels around the player. Logic in lib/player.ts.
+// "Make another" lives on the end card and in the side column (components/MakeAnother.tsx). No labels around the player. Logic in lib/player.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Player from "./Player";
 import type { PlayerMeta } from "./Player";
@@ -28,7 +28,8 @@ import { shareAvailable } from "../lib/share";
 import { parseMaking, sceneCounter, stableSceneThumbs, stripTiles } from "../lib/videos";
 import type { Making } from "../lib/videos";
 import { useLocale } from "../lib/useLocale";
-import DeliveryNote from "./DeliveryNote";   // AI flow slice 5: "What we did with your request"
+import DeliveryNote from "./DeliveryNote";
+import MakeAnother from "./MakeAnother";   // docs/MAKE_ANOTHER.md: the shortcut (W2.3) and the reuse (W3.2)   // AI flow slice 5: "What we did with your request"
 import { parseDelivery } from "../lib/understood";
 import type { DeliveryView } from "../lib/understood";
 
@@ -195,10 +196,7 @@ export default function WatchPage() {
   };
 
   const newHref = "/new";
-  // "Make another": the same subject, pre-filled in Create with one thing changed (the person still presses Create; nothing is made from here)
-  const otherLang = locale === "es" ? "en" : "es";
-  const subject = (prompt || shown).slice(0, 500);
-  const againHref = (o: { aspect?: string; minutes?: number; language?: string }) => `/new?${new URLSearchParams({ prompt: subject, ...(o.aspect ? { aspect: o.aspect } : {}), ...(o.minutes ? { minutes: String(o.minutes) } : {}), ...(o.language ? { language: o.language } : {}) }).toString()}`;
+  // "Make another" (components/MakeAnother.tsx, docs/MAKE_ANOTHER.md): Create filled in with this video's whole request and one thing changed, or, when the server offers it, this video made again in another shape or language
   const feedbackHref = `/feedback?from=after_video&video=${encodeURIComponent(id)}`;
 
   return (
@@ -263,12 +261,7 @@ export default function WatchPage() {
             </div>
           )}
           {did && view.state === "ready" && <DeliveryNote view={did} t={t} />}
-          <p className="eyebrow">{t("watch.another")}</p>
-          <div className="watch-chips">
-            <a className="chip" href={againHref({ aspect: "9:16", minutes: 0.5 })}><AIcon name="sparkle" size={15} />{t("watch.another_short")}</a>
-            <a className="chip" href={againHref({ language: otherLang })}><AIcon name="sparkle" size={15} />{t(otherLang === "es" ? "watch.another_es" : "watch.another_en")}</a>
-            <a className="chip" href={againHref({})}><AIcon name="sparkle" size={15} />{t("watch.another_again")}</a>
-          </div>
+          <MakeAnother videoId={id} aspect={ratio ?? info.aspect ?? null} ready={view.state === "ready"} locale={locale} t={t} />
         </aside>
       </div>
 

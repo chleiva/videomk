@@ -75,6 +75,8 @@ import type { LookChoice } from "../../lib/looks";
 import BackdropPicker from "./BackdropPicker";   // R485: the Background choice beside the characters (docs/BACKGROUND_PICKER_R485.md)
 import { AUTO_BACKDROP, backdropKey, backdropRequest, loadBackdrop } from "../../lib/backdrop";
 import type { BackdropChoice } from "../../lib/backdrop";
+import { draftPatch } from "../../lib/makeAnother";   // docs/MAKE_ANOTHER.md (W2.3): "Make another" opens Create with the whole request of a finished video
+import { getDraft } from "../../lib/makeAnotherApi";
 import { noteRefundLineSeen, refundLineSeen, showRefundLine } from "../../lib/experimentalRefund";
 import { createLock, planName } from "../../lib/plan";
 import { DECK_ASPECT, deckAspectWarning, deckCredits, deckGenerateExtras, deckMinutes } from "../../lib/deck";
@@ -310,6 +312,35 @@ export default function Composer() {
     setLibPicks(handed); setOrder((o) => [...o, ...handed.map((p) => `l:${p.id}`)]);
     return () => { alive = false; dict.current?.stop(); urls.current.forEach((u) => URL.revokeObjectURL(u)); };
   }, []);
+
+  // W2.3 (docs/MAKE_ANOTHER.md): `?from=<video>`: the words, the My media items that still exist and every choice of that video (voice, pace, music, look, background), with the
+  // chip's one change (`aspect`, `minutes`, `language`) on top. Once, as soon as Create's options are known; nothing is sent: the price is shown and Create waits as always.
+  const fromDone = useRef(false);
+  const libPicksRef = useRef(libPicks); libPicksRef.current = libPicks;
+  useEffect(() => {
+    const qs = new URLSearchParams(location.search);
+    const from = qs.get("from");
+    if (!from || !caps || fromDone.current) return;
+    fromDone.current = true;
+    let alive = true;
+    void getDraft(from).then((d) => {
+      if (!alive || !d) return;
+      const m = Number(qs.get("minutes"));
+      const patch = draftPatch(d, { aspect: qs.get("aspect"), minutes: m > 0 && m <= 12 ? m : null, language: qs.get("language") });
+      setForm((y) => (y ? normalize({ ...y, ...patch.form, text: y.text.trim() ? y.text : d.prompt.slice(0, capsRef.current?.prompt_max ?? DEFAULT_PROMPT_MAX) }, capsRef.current ?? caps) : y));
+      setExtra((x) => ({ ...x, ...patch.extra }));
+      if (patch.backdrop) setBg(patch.backdrop.id === "custom" && patch.backdrop.media && patch.backdrop.from ? { id: "custom", own: { media: patch.backdrop.media, from: patch.backdrop.from } } as BackdropChoice : { id: patch.backdrop.id } as BackdropChoice);
+      if (d.items.length) {
+        const have = new Set(libPicksRef.current.map((p) => p.id));
+        const add = d.items.filter((i) => !have.has(i.id)).slice(0, maxVideoPhotos());
+        setLibPicks((p) => [...p, ...add]);
+        setOrder((o) => [...o, ...add.map((i) => `l:${i.id}`)]);
+      }
+      const missing = d.phonePhotos + d.gone;
+      setHint({ text: missing ? t("create.from_video_missing", { n: missing }) : t("create.from_video"), calm: true });
+    });
+    return () => { alive = false; };
+  }, [caps]);   // eslint-disable-line react-hooks/exhaustive-deps -- once, when the options are first known
 
   const notice = capsNotice(capsPhase, live, capsProblem);
   useEffect(() => { setCapsSpoken((prev) => spokenCaps(prev, notice, t)); }, [notice?.phase, notice?.key]); // eslint-disable-line react-hooks/exhaustive-deps

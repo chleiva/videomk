@@ -619,5 +619,7 @@
  "deck.link.err.needs_js": "Esta página solo muestra su texto dentro de un navegador, así que no pudimos leerla. Copia el texto de la página y pégalo.",
  "deck.link.err.too_many": "Llegaste al límite de enlaces de hoy. Inténtalo mañana o pega el texto.",
  "deck.link.err.unavailable": "Los enlaces no están disponibles ahora. Pega el texto.",
- "deck.link.err.expired": "Ya no tenemos el texto de esta página. Léela de nuevo para usarla."
+ "deck.link.err.expired": "Ya no tenemos el texto de esta página. Léela de nuevo para usarla.",
+ "create.from_video": "Relleno a partir de tu video. Cambia lo que quieras antes de crear.",
+ "create.from_video_missing": "Relleno a partir de tu video. {n, plural, one {Una foto o video ya no está} other {# fotos o videos ya no están}} aquí: {n, plural, one {añádelo} other {añádelos}} de nuevo si {n, plural, one {lo} other {los}} necesitas."
 }

@@ -619,5 +619,7 @@
  "deck.link.err.needs_js": "This page only shows its text inside a browser, so we could not read it. Copy the text from the page and paste it instead.",
  "deck.link.err.too_many": "You have reached today's limit of links. Try again tomorrow, or paste the text.",
  "deck.link.err.unavailable": "Links are not available right now. Paste the text instead.",
- "deck.link.err.expired": "We no longer have this page's text. Read it again to use it."
+ "deck.link.err.expired": "We no longer have this page's text. Read it again to use it.",
+ "create.from_video": "Filled in from your video. Change anything before you create.",
+ "create.from_video_missing": "Filled in from your video. {n, plural, one {One photo or video is} other {# photos or videos are}} no longer here: add {n, plural, one {it} other {them}} again if you need {n, plural, one {it} other {them}}."
 }
