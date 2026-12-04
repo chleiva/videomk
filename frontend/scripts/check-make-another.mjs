@@ -178,6 +178,8 @@ for (const scheme of ["light", "dark"]) {
           await page.click(".reuse-more");
           note(`${tag} language sheet: all eight languages after More`, (await page.locator("[data-testid=reuse-sheet] [role=radio]").count()) === 8);
           await page.evaluate(() => document.activeElement?.blur());
+          await page.mouse.move(2, 2);   // the pointer left over the "More" button hovered the language that took its place ("Finnish" looked dimmed in round 4's screenshot)
+          note(`${tag} language sheet: every language chip looks the same (none greyed)`, (await page.locator("[data-testid=reuse-sheet] [role=radio][aria-checked=false]").evaluateAll((els) => new Set(els.map((e) => getComputedStyle(e).backgroundColor + "|" + getComputedStyle(e).opacity)).size)) === 1);
           await shot(page, "after_sheet_language");
           await page.click("[data-testid=reuse-sheet] .cc-actions .cc-cancel");
           await page.waitForTimeout(300);
