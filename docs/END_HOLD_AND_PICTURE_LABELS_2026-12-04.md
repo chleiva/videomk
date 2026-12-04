@@ -258,3 +258,17 @@ the record's tags in small letters support a name but never make a description o
 words; a clip without a record gets none either (it was "not judged"). Unchanged: photographs (their R440/R451/R464/R487/R503 rules: round 5's "puesta de sol roja en el mar" photo strap stays),
 the "Illustrative image" notice, the creator's own clips (never a strap), script mode and promos (no names, R499), and everything with `sourcing_v2_on` off.
 Tests: `backend/tests/test_clip_name_lines_r504.py` (round 5's clip labels and ledger titles), and the R499 / R503 tests updated where they pinned a clip description being shown.
+
+## R500 re-check after deploy: cats video, en 3.15 (4 Dec 2026, QA at `ea8c58f0`): **PASS**
+
+`short_budget_up_on` set true on QA for this one video (the plan records `ai.short_budget_up_on: true`) and back to false right after; production not touched (knob not stored there).
+One video, the round 3/4 throwaway QA test user, planner v3, look auto, no uploads, captions on, default voice, 16:9 720p, no retry.
+
+| Prompt | Video | Words / count | Voice | Speech | Share | Length | After the last word | length_cut / lengthened | USD |
+|---|---|---|---|---|---|---|---|---|---|
+| Why do cats purr? 30 seconds (en 30 s) | `ea41c8fa-4487-57f9-ac90-a4e40d4cae52` | 73 / 75 (0.973) | Amy | 24.95 s | **0.832** | 30.4 s (+1.3 %) | 2.05 s | none / none | 0.0738 |
+
+COMPLETE, 984 frames = 32.8 s x 30 (30.4 s + the 2.4 s VideoMK card). Amy read at 2.93 words a second (round 5: 3.21), 4 beats, scenes stat / image / clip / image. The last caption
+("Next time, check the rest of the cat.") is on screen 0.3 s before the last word ends and cleared 1 s after it (`cap_clear` on the last spoken scene; stills in the evidence record).
+Delivery: `as_asked`, one line, "Language: English / The video is narrated in English." (es: "Idioma: inglés / El video está narrado en inglés."); no duplicates, no missing title or line.
+Spend: cost_usd 0.0546 + c_render 0.0185 + c_brief 0.0008 (c_stt, c_vidup 0) = **USD 0.0738** (cap 0.12). Evidence: `r500-cats-recheck-qa` (pass). Production switch: the lead's decision.
