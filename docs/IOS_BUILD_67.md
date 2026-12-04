@@ -44,6 +44,10 @@ The 50 old reds are stale UI tests, not app defects found here: most expect the 
 while Debug builds now open the redesigned Create by default (`VMK_CREATE_V2_DEFAULT`), or expect older words ("Add photos" against "Add photos or videos", "Files" against
 "Documents"). `VideoMKDeckUITests` (edited by d13c79cb) fails the same three tests on 66 and on 67. They need a separate clean-up pass; this build changes none of them.
 
+Evidence note: the first records of these runs were made in the worktree before a rebase; the rebase conflicted on `ledger.jsonl`, so main's ledger was kept (README rule)
+and the records were made again on top: `ios-core-unit` and `ios-string-gates` were re-run for real; the long UI runs (43 and 18 minutes) were re-recorded as manual records
+with their original raw xcodebuild logs attached as artifacts.
+
 ## Simulator check on QA (screenshots)
 
 Signed in on QA with the deploy agents' test account (tokens from the mode-600 credential file via admin auth, kept in the scratchpad, never printed or committed). The screens were
@@ -56,8 +60,7 @@ Cartoon chosen, five steps through the sheet, Characters sheet and its Backgroun
 ## Critique (looked at every picture)
 
 * **Attach menu**: the three rows read as what they bring; system icons (photo.on.rectangle, doc.text, photo.stack) in the accent colour; the kinds under Documents are a calm
-  secondary line. Spanish "Mi biblioteca de VideoMK" wraps to two lines in the native menu, which is fine. Not captured at the largest text size (the menu did not open in time in the
-  automation); it is a system menu, so it follows Dynamic Type by itself.
+  secondary line. Spanish "Mi biblioteca de VideoMK" wraps to two lines in the native menu, which is fine. Not captured at the largest text size (see below).
 * **Look tiles**: no Experimental chip on Mix or Cartoon in any mode (after the precedence fix the Mix chip is gone even when the server marks mix experimental); every name is
   whole on one line in EN and ES ("Dibujos", "Boceto", "Mixto"); the chosen ring is clear in light and dark.
 * **Characters row**: one line at normal sizes, value "Auto" with a chevron; at the largest sizes the value now sits under the title, nothing overlaps.
@@ -67,9 +70,10 @@ Cartoon chosen, five steps through the sheet, Characters sheet and its Backgroun
 * **Not outstanding yet (outside R511, reported, not changed)**: at the largest text size the sheet header ("Video set-tings" hyphenated, the four section chips) takes about 60 % of
   the screen before any content; the title could drop to a smaller role at accessibility sizes and the chips could scroll horizontally. Long backdrop names ("Sala de reuniones
   acristalada") wrap to three lines in row mode, which reads fine.
-* **Not visually confirmed**: the last tweak (48 pt pictures in row mode so "Automático" is not hyphenated) compiled and the UI tests ran on it, but its screenshot was lost: the
-  machine's free disk fell under 3 GB (other agents' worktrees) and captures were stopped by the owner rule. The lead or the next iOS job can confirm it with
-  `VideoMKR511CaptureUITests` (`TEST_RUNNER_VMK_SHOTS_MODE=darklarge`, `TEST_RUNNER_VMK_SHOTS_LANG=es`).
+* The last tweak (48 pt pictures in row mode) is confirmed in `ios_build67_es_darklarge.jpg` ("Automático" whole). It was captured after a disk stop: the machine's
+  free disk fell under 3 GB (other agents' worktrees), captures were paused under the owner rule, and resumed once the space came back (8.7 GB).
+* Attach menu at the largest size: not captured. In the last run the system keyboard's first-run "slide to type" tip covered the screen after a simulator erase; it is a
+  system menu and follows Dynamic Type by itself.
 
 ## Spend
 
