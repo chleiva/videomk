@@ -78,6 +78,8 @@ class LocalizationTest {
     @Test fun `any es locale maps to Spanish and everything else to English`() {
         for (t in listOf("es", "es-ES", "es-MX", "es-419", "es_AR", "ES")) assertEquals(t, "es", AppLocale.tagOf(t))
         for (t in listOf("en", "en-GB", "fr", "pt-BR", "zh-Hans", "", null)) assertEquals(t, "en", AppLocale.tagOf(t as String?))
+        for (t in listOf("ko", "ko-KR", "ko_KR")) assertEquals(t, "ko", AppLocale.tagOf(t))
+        for (t in listOf("ja", "ja-JP", "ja_JP")) assertEquals(t, "ja", AppLocale.tagOf(t))
         assertEquals("es", AppLocale.tagOf(Locale("es", "MX")))
     }
 
@@ -88,6 +90,9 @@ class LocalizationTest {
         assertEquals("es", AppLocale.effective(null, listOf("es-419")))
         assertEquals("en", AppLocale.effective(null, listOf("fr-FR", "es")))   // the first device language decides: French is not offered, so English
         assertEquals("en", AppLocale.effective(null, emptyList()))
+        assertEquals("ko", AppLocale.effective("ko", listOf("en-US")))
+        assertEquals("ja", AppLocale.effective(null, listOf("ja-JP", "en")))
+        assertEquals(listOf(AppLocale.SYSTEM, "en", "es", "ko", "ja"), AppLocale.choices)
     }
 
     @Test fun `X-Locale goes on every API call from the effective language`() = runBlocking {

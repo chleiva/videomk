@@ -21,6 +21,8 @@
     <string name="settings_language_system">Same as my phone</string>
     <string name="settings_language_en" translatable="false">English</string>
     <string name="settings_language_es" translatable="false">Español</string>
+    <string name="settings_language_ko" translatable="false">한국어</string>
+    <string name="settings_language_ja" translatable="false">日本語</string>
     <string name="media_location_title">Use the place of your photos and videos?</string>
     <string name="media_location_body">Your phone hides where a photo or video was taken from apps. If you allow it, VideoMK reads that place only on your phone, rounds it to about 1 km and uses it to name places in your video, like “Rome”. You can turn it off any time in Settings.</string>
     <string name="media_location_allow">Allow</string>

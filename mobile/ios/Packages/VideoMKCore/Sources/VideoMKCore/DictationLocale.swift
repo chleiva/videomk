@@ -3,9 +3,9 @@ import Foundation
 /// Which speech-recognition locale to use. The recognizer must match the language being spoken: a Spanish speaker on an English
 /// iPhone would otherwise get a garbled English transcript, which the server then can't recognise as Spanish.
 public enum DictationLanguage: String, CaseIterable, Sendable, Identifiable {
-    case english = "en", spanish = "es"
+    case english = "en", spanish = "es", korean = "ko", japanese = "ja"
     public var id: String { rawValue }
-    public var title: String { self == .english ? "English" : "Español" }
+    public var title: String { AppLanguage(rawValue: rawValue)?.nativeName ?? "English" }
 
     /// The saved choice if any, else the first supported language in the phone's preferred-language order, else English.
     public static func initial(saved: String?, preferred: [String]) -> DictationLanguage {
@@ -21,7 +21,7 @@ public enum DictationLanguage: String, CaseIterable, Sendable, Identifiable {
     public func locale(region: String?, supported: [String]) -> String {
         let mine = supported.filter { $0.lowercased().hasPrefix(rawValue + "-") || $0.lowercased() == rawValue }
         if let region, let exact = mine.first(where: { $0.uppercased().hasSuffix("-" + region.uppercased()) }) { return exact }
-        let preferred = self == .english ? "en-US" : "es-MX"  // largest audience when the phone's region has no match
+        let preferred = [DictationLanguage.english: "en-US", .spanish: "es-MX", .korean: "ko-KR", .japanese: "ja-JP"][self] ?? "en-US"  // largest audience when the phone's region has no match
         return mine.first(where: { $0 == preferred }) ?? mine.first ?? preferred
     }
 }

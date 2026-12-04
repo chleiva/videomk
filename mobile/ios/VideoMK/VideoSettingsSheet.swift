@@ -576,11 +576,11 @@ struct VideoSettingsSheet: View {
             Text(tr("v2.motion_title")).font(.role(.headline)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             WrapLayout(spacing: Theme.Space.s) {
                 V2Chip(title: motion.calmLabel ?? tr("v2.motion_calm"), selected: !dynamic, identifier: "v2Motion-calm") { var v = form.v2; v.motionDynamic = false; create.setV2(v); Haptics.play(.selection) }
-                V2Chip(title: motion.dynamicLabel ?? tr("v2.motion_dynamic"), selected: dynamic, identifier: "v2Motion-dynamic") { var v = form.v2; v.motionDynamic = true; create.setV2(v); Haptics.play(.selection) }
+                V2Chip(title: motion.dynamicLabel ?? tr("v2.motion_dynamic"), selected: dynamic, dim: create.reducedMotion ? tr("v2.motion_reduced") : nil, identifier: "v2Motion-dynamic") { var v = form.v2; v.motionDynamic = true; create.setV2(v); Haptics.play(.selection) }
             }
             .accessibilityElement(children: .contain).accessibilityLabel(tr("v2.motion_title"))
             if let note { Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MotionNote") }
-            if dynamic && create.reducedMotion {
+            if create.reducedMotion {   // R530: greyed (dim) with the reason whenever the phone asks for reduced motion, the one case Dynamic cannot apply
                 Text(tr("v2.motion_reduced")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MotionReduced")
             }
         }

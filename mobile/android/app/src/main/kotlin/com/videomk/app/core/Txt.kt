@@ -37,15 +37,16 @@ object Txt {
 /** The locale policy of docs/I18N.md: explicit choice, then the device language, then English; any `es-*` is Spanish, everything else English. */
 object AppLocale {
     const val SYSTEM = "system"
-    val choices = listOf(SYSTEM, "en", "es")
+    val choices = listOf(SYSTEM, "en", "es", "ko", "ja")
+    private val spoken = setOf("es", "ko", "ja")
 
-    /** `es` for es, es-MX, es_AR, es-419; `en` for everything else (including languages we do not have). */
+    /** `es` for es, es-MX, es_AR, es-419; `ko` for ko-*, `ja` for ja-* (4 Dec 2026); `en` for everything else (including languages we do not have). */
     fun tagOf(locale: Locale?): String = tagOf(locale?.language)
-    fun tagOf(language: String?): String = if (language?.lowercase()?.substringBefore('-')?.substringBefore('_') == "es") "es" else "en"
+    fun tagOf(language: String?): String = language?.lowercase()?.substringBefore('-')?.substringBefore('_')?.takeIf { it in spoken } ?: "en"
 
-    /** [explicit] is `en`, `es` or null/[SYSTEM]; [deviceLanguages] is the device's ordered list (language tags). */
+    /** [explicit] is `en`, `es`, `ko`, `ja` or null/[SYSTEM]; [deviceLanguages] is the device's ordered list (language tags). */
     fun effective(explicit: String?, deviceLanguages: List<String>): String = when (explicit) {
-        "en", "es" -> explicit
+        "en", "es", "ko", "ja" -> explicit
         else -> tagOf(deviceLanguages.firstOrNull())
     }
 }

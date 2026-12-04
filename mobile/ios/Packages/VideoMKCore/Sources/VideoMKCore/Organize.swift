@@ -44,7 +44,15 @@ public enum SuggestedNames {
         }
     }
 
-    static func label(_ point: Int) -> String { "\(Localization.shared.language == .es ? monthsES[point % 12] : months[point % 12]) \(point / 12)" }
+    static func label(_ point: Int) -> String {
+        let (year, month) = (point / 12, point % 12)
+        switch Localization.shared.language {
+        case .es: return "\(monthsES[month]) \(year)"
+        case .ko: return "\(year)년 \(month + 1)월"
+        case .ja: return "\(year)年\(month + 1)月"
+        case .en: return "\(months[month]) \(year)"
+        }
+    }
 
     /// Name ideas for "Put all in one collection": the main place with a date, then the date range. The first one is pre-filled.
     public static func suggest(groups: [OrganizeGroup]) -> [String] {

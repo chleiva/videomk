@@ -609,7 +609,7 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean, player: Sa
             Text(stringResource(R.string.v2_upload_quality_note), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth())
         }
     }
-    // R341: Motion: Calm / Dynamic. Hidden entirely where the server does not offer it. With the phone's reduced-motion setting on the row shows Calm (the choice is kept, a Dynamic goes out as `reduced_motion`) and says why.
+    // R341: Motion: Calm / Dynamic. Hidden entirely where the server does not offer it. R530: the Dynamic chip is greyed (dim, with the reason) only when the phone asks for reduced motion, the one case it cannot apply; the note under it is the server's `capabilities.motion_style` text. With the phone's reduced-motion setting on the row shows Calm (the choice is kept, a Dynamic goes out as `reduced_motion`) and says why.
     if (composer.motionShown) caps.v2.motion?.let { m ->
         val reduced = composer.reducedMotion
         val dynamic = o.v2.motionDynamic && !reduced
@@ -617,7 +617,7 @@ private fun SoundSection(composer: ComposerViewModel, video: Boolean, player: Sa
             Text(stringResource(R.string.v2_motion_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
             FlowRow(Modifier.fillMaxWidth().selectableGroup().testTag("v2Motion"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                 V2Chip(m.option("calm")?.label?.takeIf { it != "calm" } ?: stringResource(R.string.v2_motion_calm), !dynamic, Role.RadioButton, tag = "v2Motion-calm") { composer.setMotion(false) }
-                V2Chip(m.option("dynamic")?.label?.takeIf { it != "dynamic" } ?: stringResource(R.string.v2_motion_dynamic), dynamic, Role.RadioButton, tag = "v2Motion-dynamic", trailing = ExperimentalRules.label(caps.experimentalLooks)) { composer.setMotion(true) }
+                V2Chip(m.option("dynamic")?.label?.takeIf { it != "dynamic" } ?: stringResource(R.string.v2_motion_dynamic), dynamic, Role.RadioButton, dim = if (reduced) stringResource(R.string.v2_motion_reduced) else null, tag = "v2Motion-dynamic", trailing = ExperimentalRules.label(caps.experimentalLooks)) { composer.setMotion(true) }
             }
             val note = if (reduced) stringResource(R.string.v2_motion_reduced) else m.option(if (dynamic) "dynamic" else "calm")?.note
             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2MotionNote")) }

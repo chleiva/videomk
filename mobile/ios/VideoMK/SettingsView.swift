@@ -47,6 +47,8 @@ struct SettingsView: View {
                             Text(tr("settings.language_system")).tag(LanguageChoice.system)
                             Text(AppLanguage.en.nativeName).tag(LanguageChoice.en)
                             Text(AppLanguage.es.nativeName).tag(LanguageChoice.es)
+                            Text(AppLanguage.ko.nativeName).tag(LanguageChoice.ko)
+                            Text(AppLanguage.ja.nativeName).tag(LanguageChoice.ja)
                         }
                     } label: {
                         SettingsRow(symbol: "globe", value: languageValue, trailing: "chevron.up.chevron.down") { Text(tr("settings.language")).font(.role(.body)).foregroundStyle(Theme.text) }
@@ -209,7 +211,7 @@ struct SettingsView: View {
     static func breakable(_ email: String) -> String { email.replacingOccurrences(of: "@", with: "@\u{200B}").replacingOccurrences(of: ".", with: ".\u{200B}") }
 
     private var languageValue: String {
-        switch Localization.shared.choice { case .system: tr("settings.language_system"); case .en: AppLanguage.en.nativeName; case .es: AppLanguage.es.nativeName }
+        switch Localization.shared.choice { case .system: tr("settings.language_system"); case .en: AppLanguage.en.nativeName; case .es: AppLanguage.es.nativeName; case .ko: AppLanguage.ko.nativeName; case .ja: AppLanguage.ja.nativeName }
     }
 
     private func link(_ title: String, _ symbol: String, _ url: String, id: String) -> some View {

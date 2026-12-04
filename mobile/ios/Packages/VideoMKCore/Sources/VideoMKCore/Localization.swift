@@ -1,26 +1,30 @@
 import Foundation
 import Observation
 
-/// The two languages the app speaks (docs/I18N.md). English is the default and the fallback for any missing Spanish text.
+/// The languages the app speaks (docs/I18N.md; Korean and Japanese since 4 Dec 2026, docs/I18N_KO_JA_MOBILE_NOTES.md). English is the default and the fallback for any missing text.
 public enum AppLanguage: String, CaseIterable, Sendable {
-    case en, es
+    case en, es, ko, ja
 
-    /// Any `es-*` is Spanish, any `en-*` English; other languages are skipped (never guess a third one). Empty or unknown: English.
+    /// Any `es-*` is Spanish, `ko-*` Korean, `ja-*` Japanese, any `en-*` English; other languages are skipped (never guess a third one). Empty or unknown: English.
     public static func resolve(preferred: [String]) -> AppLanguage {
         for id in preferred {
             let code = id.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
             if code == "es" { return .es }
+            if code == "ko" { return .ko }
+            if code == "ja" { return .ja }
             if code == "en" { return .en }
         }
         return .en
     }
 
     /// The language's own name, written in that language in both locales ("English", "Español").
-    public var nativeName: String { self == .en ? "English" : "Español" }
+    public var nativeName: String {
+        switch self { case .en: "English"; case .es: "Español"; case .ko: "한국어"; case .ja: "日本語" }
+    }
 }
 
 /// The explicit choice in Settings: `system` follows the device (or the per-app language of iOS Settings).
-public enum LanguageChoice: String, CaseIterable, Sendable { case system, en, es }
+public enum LanguageChoice: String, CaseIterable, Sendable { case system, en, es, ko, ja }
 
 /// Which language the app shows right now. Observable: any view that calls `tr(...)` while building its body redraws when the choice changes,
 /// so a language switch needs no restart. Order (docs/I18N.md): explicit choice, then device language, then English.
@@ -57,11 +61,13 @@ public enum LanguageChoice: String, CaseIterable, Sendable { case system, en, es
         switch choice {
         case .en: return .en
         case .es: return .es
+        case .ko: return .ko
+        case .ja: return .ja
         case .system: return AppLanguage.resolve(preferred: preferred)
         }
     }
 
-    /// The value of the `X-Locale` header: `en` or `es`.
+    /// The value of the `X-Locale` header: `en`, `es`, `ko` or `ja`.
     public var headerValue: String { language.rawValue }
 
     /// For dates, numbers, durations and sizes. Keeps the device's region (es_MX, en_GB) when the language matches the device.

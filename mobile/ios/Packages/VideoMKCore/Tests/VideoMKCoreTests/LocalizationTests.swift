@@ -12,6 +12,18 @@ private func inSpanish<T>(_ body: () throws -> T) rethrows -> T { try Localizati
         #expect(AppLanguage.resolve(preferred: []) == .en)
     }
 
+    @Test func koreanAndJapaneseAreSelectableAndResolve() {
+        for id in ["ko", "ko-KR", "ko_KR"] { #expect(AppLanguage.resolve(preferred: [id]) == .ko) }
+        for id in ["ja", "ja-JP", "ja_JP"] { #expect(AppLanguage.resolve(preferred: [id]) == .ja) }
+        #expect(LanguageChoice.allCases.map(\.rawValue) == ["system", "en", "es", "ko", "ja"])
+        #expect(AppLanguage.ko.nativeName == "한국어" && AppLanguage.ja.nativeName == "日本語")
+        #expect(DictationLanguage.korean.locale(region: nil, supported: []) == "ko-KR")
+        #expect(DictationLanguage.japanese.locale(region: "JP", supported: ["ja-JP", "en-US"]) == "ja-JP")
+        let ko = Localization.$override.withValue(.ko) { tr("settings.language") }
+        let en = Localization.$override.withValue(.en) { tr("settings.language") }
+        #expect(ko != en && !ko.isEmpty, "the catalog carries Korean")
+    }
+
     @Test func explicitChoiceBeatsDeviceLanguageAndPersists() {
         let d = UserDefaults(suiteName: "loc-test-\(UUID().uuidString)")!
         let l = Localization(defaults: d, preferred: ["es-ES"])

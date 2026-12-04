@@ -39,7 +39,7 @@ fun LanguageSetting() {
     val language = remember { AppLanguage(context) }
     var choice by remember { mutableStateOf(language.choice) }
     var open by remember { mutableStateOf(false) }
-    @Composable fun nameOf(c: String) = stringResource(when (c) { "en" -> R.string.settings_language_en; "es" -> R.string.settings_language_es; else -> R.string.settings_language_system })
+    @Composable fun nameOf(c: String) = stringResource(when (c) { "en" -> R.string.settings_language_en; "es" -> R.string.settings_language_es; "ko" -> R.string.settings_language_ko; "ja" -> R.string.settings_language_ja; else -> R.string.settings_language_system })
     // the same row as every other setting: the name, the value and a chevron; the choices are a menu
     Box(Modifier.fillMaxWidth().testTag("languageSetting")) {
         VmkRow(stringResource(R.string.settings_language_title), icon = Sym.Language, value = nameOf(choice), trailing = Sym.ExpandMore, onClick = { open = true })

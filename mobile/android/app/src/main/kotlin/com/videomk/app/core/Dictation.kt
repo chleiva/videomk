@@ -7,7 +7,7 @@ import com.videomk.app.R
  * phone would otherwise get a garbled English transcript, which the server then can't recognise as Spanish.
  */
 enum class DictationLanguage(val code: String, val title: String) {
-    English("en", "English"), Spanish("es", "Español");
+    English("en", "English"), Spanish("es", "Español"), Korean("ko", "한국어"), Japanese("ja", "日本語");
 
     /**
      * The best recognizer locale tag for this language: same region as the phone when available, else the first one offered,
@@ -16,7 +16,7 @@ enum class DictationLanguage(val code: String, val title: String) {
     fun locale(region: String?, supported: List<String>): String {
         val mine = supported.filter { it.lowercase().startsWith("$code-") || it.lowercase() == code }
         if (region != null) mine.firstOrNull { it.uppercase().endsWith("-" + region.uppercase()) }?.let { return it }
-        val preferred = if (this == English) "en-US" else "es-MX"
+        val preferred = when (this) { English -> "en-US"; Spanish -> "es-MX"; Korean -> "ko-KR"; Japanese -> "ja-JP" }
         return mine.firstOrNull { it == preferred } ?: mine.firstOrNull() ?: preferred
     }
 

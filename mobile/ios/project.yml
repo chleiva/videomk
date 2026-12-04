@@ -38,7 +38,7 @@ targets:
       properties:
         CFBundleDisplayName: VideoMK
         CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, es]    # the app speaks English and Spanish (docs/I18N.md); iOS Settings > VideoMK > Language lists both
+        CFBundleLocalizations: [en, es, ko, ja]    # the app speaks English, Spanish, Korean and Japanese (docs/I18N.md); iOS Settings > VideoMK > Language lists both
         UILaunchScreen:
           UIColorName: LaunchBackground
         # iPhone is portrait. The full-screen player alone turns sideways, through AppDelegate.supportedInterfaceOrientationsFor (OrientationLock).
