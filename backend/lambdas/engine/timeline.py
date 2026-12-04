@@ -267,6 +267,7 @@ def build_timeline(
                 "words": words,
                 "audio_key": info.get("audio_key"),
                 **({"silent": True} if silent else {}),
+                **({"voiceless": True} if info.get("voiceless") and not silent else {}),   # slice 8: no narration: the words are on screen (captions) and nothing is spoken
                 "narration_offset": lead,
                 "cues": [round(c, 3) for c in cues[:8]],
                 "transition": "fade",
@@ -379,6 +380,7 @@ def build_timeline(
         **({"motion_style": "dynamic", "dyn": dyn_grid.to_dict()} if dyn_grid is not None else {}),   # R341: written ONLY for a dynamic video (a calm timeline and its chunk hashes are byte-identical)
         "mood": plan.get("mood", "calm"),
         "captions": bool(plan.get("captions", True)),
+        **({"narration": "none"} if plan.get("narration") == "none" else {}),   # slice 8 (docs/NARRATION_PACE.md): written ONLY for a video with no narration (every other timeline and chunk hash is byte-identical)
         **({"transitions": {"choice": plan["transitions"], **transitions_rec}} if transitions_rec else {}),   # R460: written ONLY when the creator chose other transitions than the crossfade
         **({"thumbnail": plan["thumbnail"]} if isinstance(plan.get("thumbnail"), dict) else {}),   # R460: the creator's choice of the poster frame ({"scene": n} | {"time_s": s}); read by the Finalize step (engine/poster_frame.py)
         "language": str(plan.get("language") or "en"),   # numbers are written the way this language does (engine/numfmt.py)
@@ -424,7 +426,7 @@ def beat_info_from_plan(plan: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []
     for b in plan["beats"]:
         m = b.get("media") or {}
-        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {}),
+        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), **({"voiceless": True} if m.get("voiceless") else {}), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {}),
                     **({"pic_meta": str((m.get("ledger") or {}).get("title") or "")[:120]} if m.get("asset") and (m.get("ledger") or {}).get("title") and ai_knobs.on("sourcing_v2_on") else {}),
                     **({"pic_caption": str(m["caption"])[:240]} if m.get("asset") and m.get("caption") and ai_knobs.on("sourcing_v2_on") else {})})   # R440: the photograph's own title, read by the lower third (a label never names more than it)
     return out

@@ -326,7 +326,7 @@ def test_a_voice_chosen_in_the_form_beats_a_voice_asked_in_words():
     v = b["fields"]["voice"]
     assert (v["value"], v["source"], v["status"]) == ("Matthew", "form", "applied") and v["conflict"]["source"] == "words" and v["reason"] == "form_choice_wins"
     words_only = _brief("The history of jazz, with a female voice.", {})["fields"]["voice"]
-    assert words_only["source"] == "words" and words_only["status"] == "not_available"           # unchanged: a voice in words is still "not possible yet"
+    assert words_only["source"] == "words" and words_only["status"] == "applied" and words_only["value"] == {"gender": "female"}   # slice 8: a voice in words is cast by the plan step
 
 
 def test_music_off_in_the_form_still_wins_and_carries_no_mood():

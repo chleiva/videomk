@@ -216,7 +216,8 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
     except Exception:   # noqa: BLE001 - the record is information
         pass
     if ev.get("captions") is False:
-        out.append(_entry("captions", "applied" if plan.get("captions") is False else "adapted", asked="off", delivered="off" if plan.get("captions") is False else "on", source="form"))
+        out.append(_entry("captions", "applied" if plan.get("captions") is False else "adapted", asked="off", delivered="off" if plan.get("captions") is False else "on", source="form",
+                          reason="captions_forced_no_narration" if plan.get("captions_forced") else None))   # slice 8: no narration keeps the captions
     lang = ev.get("language")
     if isinstance(lang, str) and lang not in ("", "auto"):
         got = str(plan.get("language") or "")
@@ -367,6 +368,15 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "backdrop_unreadable": {"en": "Your background picture could not be read, so the background was chosen for you.", "es": "No se pudo leer tu imagen de fondo, así que elegimos el fondo por ti."},
     "backdrop_not_shown": {"en": "This video has no scene that shows the background you chose.", "es": "Este video no tiene escenas que muestren el fondo que elegiste."},
     # ---- R476 / R477: the Voice and Music pickers (common/sound_choice.py)
+    # ---- slice 8 (docs/NARRATION_PACE.md)
+    "narration_kept": {"en": "A video without narration could not be made this time, so it is narrated.", "es": "Esta vez no se pudo hacer un video sin narración, así que tiene narración."},
+    "captions_needed_no_narration": {"en": "Captions stay on in a video without narration: they carry the words.", "es": "En un video sin narración los subtítulos se quedan: llevan las palabras."},
+    "captions_forced_no_narration": {"en": "Captions stay on in a video without narration: they carry the words.", "es": "En un video sin narración los subtítulos se quedan: llevan las palabras."},
+    "no_narration": {"en": "There is no narration, so no voice was chosen.", "es": "No hay narración, así que no se eligió ninguna voz."},
+    "pace_soon": {"en": "Changing the pace is not possible yet; the voice speaks at its normal speed.", "es": "Cambiar el ritmo aún no es posible; la voz habla a su velocidad normal."},
+    "pace_not_applied": {"en": "The pace could not be changed this time; the voice speaks at its normal speed.", "es": "Esta vez no se pudo cambiar el ritmo; la voz habla a su velocidad normal."},
+    "voice_timbre_unknown": {"en": "Choosing a voice by how it sounds is not possible yet; you can listen to the voices in Video settings.", "es": "Elegir una voz por cómo suena aún no es posible; puedes escuchar las voces en Ajustes del video."},
+    "music_off": {"en": "The music is off, so no mood was used.", "es": "La música está apagada, así que no se usó ningún ambiente."},
     "voice_other_language": {"en": "The voice you chose does not speak this video's language, so the closest voice speaks.", "es": "La voz que elegiste no habla el idioma de este video, así que habla la voz más parecida."},
     "voice_conversation": {"en": "This video is a conversation, so each character keeps its own voice.", "es": "Este video es una conversación, así que cada personaje conserva su voz."},
     "music_track_unavailable": {"en": "The track you chose is not available, so the music was chosen for you.", "es": "La pista que elegiste no está disponible, así que elegimos la música por ti."},
@@ -432,6 +442,7 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "backdrop": {"en": "Background", "es": "Fondo"},
     "facts": {"en": "Facts", "es": "Datos"}, "script": {"en": "Script", "es": "Guion"}, "brand": {"en": "Your brand", "es": "Tu marca"}, "source": {"en": "Source", "es": "Fuente"},
     "numbering": {"en": "Numbered items", "es": "Elementos numerados"},
+    "pace": {"en": "Pace", "es": "Ritmo"}, "music_mood": {"en": "Music", "es": "Música"}, "voice_timbre": {"en": "Voice", "es": "Voz"},
 }
 # R493: a look named inside a sentence ("We chose the whiteboard look ..."); a look that is not here is named as it is
 LOOK_NAMES: Dict[str, Dict[str, str]] = {"whiteboard": {"en": "whiteboard", "es": "pizarra"}, "real": {"en": "real pictures", "es": "imágenes reales"},

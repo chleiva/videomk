@@ -31,10 +31,12 @@ def main() -> int:
     ap.add_argument("--ids", default="", help="only these row ids (comma separated)")
     ap.add_argument("--limit", type=int, default=0, help="at most this many NEW calls")
     ap.add_argument("--out", default=os.path.join(FIX, "reading_recorded.json"))
+    ap.add_argument("--corpus", default="negation_corpus.json,long_requests.json,held_out_model.json", help="the corpus files (in tests/fixtures/creative_brief) the rows come from; "
+                    "slice 8: --corpus voice_music_corpus.json --out .../voice_music_recorded.json")
     a = ap.parse_args()
-    rows = json.load(open(os.path.join(FIX, "negation_corpus.json"), encoding="utf-8"))["rows"]
-    rows += json.load(open(os.path.join(FIX, "long_requests.json"), encoding="utf-8"))["rows"]
-    rows += json.load(open(os.path.join(FIX, "held_out_model.json"), encoding="utf-8"))["rows"]
+    rows = []
+    for name in a.corpus.split(","):
+        rows += json.load(open(os.path.join(FIX, name), encoding="utf-8"))["rows"]
     if a.ids:
         want = set(a.ids.split(","))
         rows = [r for r in rows if r["id"] in want]

@@ -489,6 +489,9 @@ EN: Dict[str, str] = {
     # R476 / R477 (docs/VOICE_MUSIC_PICKER.md): the Voice and Music pickers of Create
     "cap.voice.auto": "Chosen for you", "cap.voice.hint": "If your video is in another language, the closest voice speaks.",
     "cap.voice.gender.female": "Woman", "cap.voice.gender.male": "Man",
+    # slice 8 (docs/NARRATION_PACE.md): No narration and Pace
+    "cap.voice.none": "No narration", "cap.voice.none_note": "Music and pictures; your words appear as captions",
+    "cap.voice.pace": "Pace", "cap.voice.pace.slower": "Slower", "cap.voice.pace.normal": "Normal", "cap.voice.pace.faster": "Faster",
     "cap.voice.region.us": "United States", "cap.voice.region.gb": "United Kingdom", "cap.voice.region.latam": "Latin America", "cap.voice.region.es": "Spain", "cap.voice.region.fr": "France",
     "cap.voice.region.ca": "Canada", "cap.voice.region.de": "Germany", "cap.voice.region.at": "Austria", "cap.voice.region.it": "Italy", "cap.voice.region.br": "Brazil", "cap.voice.region.be": "Belgium",
     "cap.voice.region.nl": "Netherlands", "cap.voice.region.pl": "Poland",
@@ -1036,6 +1039,9 @@ ES: Dict[str, str] = {
     # R476 / R477 (docs/VOICE_MUSIC_PICKER.md)
     "cap.voice.auto": "Elegida por nosotros", "cap.voice.hint": "Si tu video está en otro idioma, hablará la voz más parecida.",
     "cap.voice.gender.female": "Mujer", "cap.voice.gender.male": "Hombre",
+    # slice 8 (docs/NARRATION_PACE.md)
+    "cap.voice.none": "Sin narración", "cap.voice.none_note": "Música e imágenes; tus palabras aparecen como subtítulos",
+    "cap.voice.pace": "Ritmo", "cap.voice.pace.slower": "Más lento", "cap.voice.pace.normal": "Normal", "cap.voice.pace.faster": "Más rápido",
     "cap.voice.region.us": "Estados Unidos", "cap.voice.region.gb": "Reino Unido", "cap.voice.region.latam": "Latinoamérica", "cap.voice.region.es": "España", "cap.voice.region.fr": "Francia",
     "cap.voice.region.ca": "Canadá", "cap.voice.region.de": "Alemania", "cap.voice.region.at": "Austria", "cap.voice.region.it": "Italia", "cap.voice.region.br": "Brasil", "cap.voice.region.be": "Bélgica",
     "cap.voice.region.nl": "Países Bajos", "cap.voice.region.pl": "Polonia",

@@ -85,7 +85,7 @@ def test_the_schema_is_small_typed_and_every_property_is_required():
     assert wish["properties"]["field"]["enum"] == list(br.WISH_FIELDS) and wish["properties"]["stance"]["enum"] == ["want", "refuse"] and wish["properties"]["confidence"]["enum"] == ["high", "low"]
     assert set(br.WISH_FIELDS) <= set(cb.FIELDS) and "board_scenes" not in br.WISH_FIELDS                # board scenes follow the look, by code
     assert s["properties"]["language"]["enum"][-1] == "other" and "en" in s["properties"]["language"]["enum"] and "listicle-ranking" in s["properties"]["kind"]["items"]["enum"]
-    assert len(json.dumps(s)) < 2500
+    assert len(json.dumps(s)) < 2800   # slice 8: + the accents (locales of the catalogue), the six music moods and the timbre words (was < 2500)
 
 
 def test_the_reading_prompt_is_its_own_and_the_safety_prompt_did_not_grow():
@@ -106,10 +106,10 @@ def test_cleaning_keeps_only_known_things_with_real_evidence():
                unmapped=[{"wish": "font Comic Sans", "evidence": "in Comic Sans"}, {"wish": "a logo", "evidence": "not in the text"}])
     got = br.fields_of(raw, text)
     f = got["fields"]
-    assert set(f) == {"music", "captions", "platform", "voice", "structure"}
+    assert set(f) == {"music", "captions", "platform", "voice", "pace", "structure"}   # slice 8: the pace is a field of its own
     assert (f["music"]["stance"], f["music"]["evidence"], f["music"]["source"], f["music"]["confidence"]) == ("refuse", "No music", "words", "high")
     assert f["captions"]["value"] == "captions" and f["captions"]["stance"] == "refuse"                    # the field IS the value: "none", "off", "epic" in its place change nothing
-    assert  f["voice"]["value"] == {"gender": "female", "pace": "slow"} and f["structure"]["value"] == "list of 5"
+    assert  f["voice"]["value"] == {"gender": "female"} and f["pace"]["value"] == "slower" and f["structure"]["value"] == "list of 5"
     assert got["unmapped"] == [{"wish": "font Comic Sans", "evidence": "in Comic Sans"}]
     assert br.fields_of("nonsense", text) == {"fields": {}, "unmapped": []} and br.fields_of({"wishes": "x"}, text)["fields"] == {}
 

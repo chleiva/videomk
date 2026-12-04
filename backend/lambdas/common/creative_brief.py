@@ -55,7 +55,11 @@ FIELDS: Dict[str, Optional[Tuple[str, ...]]] = {
     "background_motion": ("still", "moving", "3d"), "background_colour": ("light", "dark", "warm", "cool", "brand"),
     "platform": ("youtube", "shorts", "tiktok", "reels", "instagram_feed", "linkedin", "facebook", "x"), "aspect": ("16:9", "9:16", "1:1", "4:5"),
     "backdrop": ("office_bright", "meeting_glass", "home_office_cosy", "coworking_loft", "studio_neutral", "custom"),   # R485: the stage background, a form choice only (common/stage_background.py)
-    "voice": None, "script_mode": ("ours", "creator_text", "creator_text_trimmed"), "structure": None, "length_s": None, "language": None,
+    "voice": None,   # slice 8: {"gender": female | male, "locale": a Polly locale of the catalogue ("en-GB")} from words; a voice id (the Voice picker) from the form
+    "pace": ("slower", "faster"),   # slice 8 (docs/NARRATION_PACE.md): the speaking speed, a real speed change of about 15 % (knob `pace_on`)
+    "music_mood": ("calm", "warm", "upbeat", "inspiring", "dramatic", "modern"),   # slice 8: the six moods of the music library (common/sound_choice.MOODS, derived from the library's own tags)
+    "voice_timbre": ("deep", "warm", "soft", "raspy", "young", "old"),   # slice 8: how a voice SOUNDS: the catalogue has no such attribute (engine/voices.py), so it is always "not possible yet"
+    "script_mode": ("ours", "creator_text", "creator_text_trimmed"), "structure": None, "length_s": None, "language": None,
     "source": ("web_page",),   # R475 (docs/WEB_ADDRESS_INPUT.md; section 4.9): the video is made from a web page the creator linked: set by the launcher from the typed field, never read from words
     "brand": ("brand",),   # the creator's saved brand kit applies to this video (docs/BRAND_KIT.md; section 4.9 of the design): set by the launcher, never read from words
 }
@@ -310,14 +314,136 @@ _PLATFORM_ID = (("tiktok", r"tik\s?tok"), ("reels", r"(?:instagram\s+)?reels?"),
                 ("youtube", r"youtube"), ("x", r"twitter"))
 _ASPECT_RE = re.compile(r"(?<![\w])(?P<a>vertical|portrait|9\s?[:x]\s?16|horizontal|landscape|widescreen|16\s?[:x]\s?9|square|cuadrad[oa]|1\s?[:x]\s?1|4\s?[:x]\s?5)(?:\s+(?:video|v[ií]deo|format|formato))?(?![\w])", re.I)
 _ASPECT_ID = (("9:16", r"vertical|portrait|9\s?[:x]\s?16"), ("16:9", r"horizontal|landscape|widescreen|16\s?[:x]\s?9"), ("1:1", r"square|cuadrad[oa]|1\s?[:x]\s?1"), ("4:5", r"4\s?[:x]\s?5"))
-_PACE_RE = re.compile(r"(?<![\w])(?:(?P<slow>(?:speak|talk|narrate|read)\s+(?:more\s+)?slow(?:ly|er)|slow(?:er)?\s+(?:narration|voice|pace|speech)|habla(?:r)?\s+(?:m[aá]s\s+)?(?:lento|despacio)|narraci[oó]n\s+(?:lenta|pausada)|voz\s+(?:lenta|pausada))"
-                      r"|(?P<fast>(?:speak|talk|narrate|read)\s+(?:more\s+)?(?:fast(?:er)?|quick(?:ly|er))|fast(?:er)?\s+(?:narration|voice|pace|speech)|fast[- ]paced\s+(?:narration|voice)|habla(?:r)?\s+(?:m[aá]s\s+)?r[aá]pido|narraci[oó]n\s+r[aá]pida|voz\s+r[aá]pida))(?![\w])", re.I)
-_GENDER_RE = re.compile(r"(?<![\w])(?:(?P<female>(?:a\s+)?(?:female|woman['’]?s?|feminine)\s+(?:voice|narrator)|voz\s+(?:femenina|de\s+mujer)|narradora)|(?P<male>(?:a\s+)?(?:male|man['’]?s?|masculine)\s+(?:voice|narrator)|voz\s+(?:masculina|de\s+hombre)))(?![\w])", re.I)
 _SCRIPT_RE = re.compile(r"(?<![\w])(?:word\s+for\s+word|verbatim|use\s+my\s+(?:script|text|words)|read\s+(?:my|this|the)\s+(?:script|text)(?:\s+(?:exactly|as\s+(?:it\s+is|written)))?|exactly\s+as\s+written|do\s+not\s+(?:change|rewrite)\s+(?:my|the)\s+(?:text|script|words)|"
                         r"don['’]?t\s+(?:change|rewrite)\s+(?:my|the)\s+(?:text|script|words)|palabra\s+por\s+palabra|tal\s+cual|usa\s+mi\s+(?:gui[oó]n|texto)|lee\s+mi\s+(?:gui[oó]n|texto)|no\s+cambies\s+(?:mi|el)\s+(?:texto|gui[oó]n))(?![\w])", re.I)
 _STRUCTURE_RE = re.compile(r"(?<![\w])(?:(?:a\s+|un\s+|el\s+)?top\s+(?P<n>\d{1,2})|(?P<n2>\d{1,2})\s+(?:tips|reasons|ways|steps|facts|things|mistakes|ideas|consejos|razones|formas|pasos|datos|cosas|errores|ideas)|"
                            r"(?:step[- ]by[- ]step|paso\s+a\s+paso)|(?P<cmp>\bcomparison\b|\bversus\b|\bvs\.?\b|comparaci[oó]n))(?![\w])", re.I)
 _NO_VOICE_OWN = re.compile(r"\b(?:my|mi|our|nuestra)\s+(?:own\s+)?(?:voice|voz|narration|narraci[oó]n)\b", re.I)
+
+
+# ------------------------------------------------------------------------------------------------ slice 8: voice, pace and music mood in words (docs/NARRATION_PACE.md)
+# Only what the real catalogue has (engine/voices.py): a gender, and an accent that IS a locale of a generative voice. How a voice sounds ("deep", "warm") is not in the catalogue:
+# it is read as `voice_timbre`, always "not possible yet". Precision first, as everywhere in this module: a wish the rules are not sure about is not read.
+_NEG_NEAR = re.compile(r"(?:\bno|\bnot|\bwithout|\bsin|\bnada\s+de|\bni)\s+(?:\w+\s+){0,2}$", re.I)
+_SPEAK = r"(?:speak|speaking|talk|talking|narrate|narrated|narrating|read|reading|say\s+it|tell\s+it|told|explain(?:ed)?(?:\s+it)?)"
+_PACE_RE = re.compile(
+    r"(?<![\w])(?:(?P<slow>" + _SPEAK + r"\s+(?:a\s+(?:bit|little)\s+|more\s+|very\s+|nice\s+and\s+)?(?:slow(?:ly|er)?|calmly|unhurriedly)|(?:slow(?:er)?|unhurried|relaxed|calm)\s+(?:narration|voice(?:-?over)?|pace|pacing|speech|delivery|narrator)"
+    r"|slow[- ]paced|at\s+an?\s+(?:slow|slower|gentle|relaxed|unhurried)\s+pace|slowly,?\s+please"
+    r"|(?:habla(?:r)?|h[aá]blame|narra(?:r|lo)?|lee(?:r|lo)?|cu[eé]nta(?:lo)?|expl[ií]ca(?:lo|me)?|dilo)\s+(?:un\s+poco\s+)?(?:m[aá]s\s+|muy\s+|bien\s+)?(?:despacio|lento|pausad[oa]|tranquilo)"
+    r"|(?:narraci[oó]n|voz|ritmo|locuci[oó]n)\s+(?:m[aá]s\s+)?(?:lent[oa]|pausad[oa]|tranquil[oa]|calmad[oa])|(?:a|con)\s+(?:un\s+)?ritmo\s+(?:m[aá]s\s+)?(?:lento|pausado|tranquilo)|despacio,?\s+por\s+favor)"
+    r"|(?P<fast>" + _SPEAK + r"\s+(?:a\s+(?:bit|little)\s+|more\s+|very\s+)?(?:fast(?:er)?|quick(?:ly|er)?|briskly|rapidly)|(?:fast(?:er)?|quick(?:er)?|brisk|rapid|snappy)\s+(?:narration|voice(?:-?over)?|pace|pacing|speech|delivery|narrator)"
+    r"|fast[- ]paced|at\s+an?\s+(?:fast|faster|quick|brisk|rapid|lively)\s+pace|quickly,?\s+please"
+    r"|(?:habla(?:r)?|h[aá]blame|narra(?:r|lo)?|lee(?:r|lo)?|cu[eé]nta(?:lo)?|expl[ií]ca(?:lo|me)?|dilo)\s+(?:un\s+poco\s+)?(?:m[aá]s\s+|muy\s+)?(?:r[aá]pido|deprisa|r[aá]pidamente)"
+    r"|(?:narraci[oó]n|voz|ritmo|locuci[oó]n)\s+(?:m[aá]s\s+)?(?:r[aá]pid[oa]|[aá]gil|din[aá]mic[oa]|vivo)|(?:a|con)\s+(?:un\s+)?ritmo\s+(?:m[aá]s\s+)?(?:r[aá]pido|[aá]gil|vivo|din[aá]mico)|r[aá]pido,?\s+por\s+favor))(?![\w])", re.I)
+_GENDER_RE = re.compile(r"(?<![\w])(?:(?P<female>(?:an?\s+)?(?:female|woman['’]?s?|feminine|women['’]?s)\s+(?:voice(?:-?over)?|narrator|narration|speaker|presenter)|(?:narrated|voiced|told|read)\s+by\s+a\s+(?:woman|female(?:\s+voice)?)"
+                        r"|voz\s+(?:femenina|de\s+mujer)|narradora|locutora|narraci[oó]n\s+femenina|(?:narrad[oa]|contad[oa]|le[ií]d[oa])\s+por\s+una\s+mujer)"
+                        r"|(?P<male>(?:an?\s+)?(?:male|man['’]?s?|masculine|men['’]?s)\s+(?:voice(?:-?over)?|narrator|narration|speaker|presenter)|(?:narrated|voiced|told|read)\s+by\s+a\s+(?:man|male(?:\s+voice)?)"
+                        r"|voz\s+(?:masculina|de\s+hombre)|narrador\s+(?:hombre|masculino)|locutor\s+(?:hombre|masculino)|narraci[oó]n\s+masculina|(?:narrad[oa]|contad[oa]|le[ií]d[oa])\s+por\s+un\s+hombre))(?![\w])", re.I)
+# accent word -> the Polly locale (ONLY locales that have a generative voice: engine/voice_data.py; tests/test_narration_pace.py checks every one against the catalogue)
+ACCENTS: Tuple[Tuple[str, str], ...] = (
+    ("en-GB", r"british|english(?=\s+accent)|brit[aá]nic[oa]|ingl[eé]s(?:a)?\s+brit[aá]nic[oa]|del\s+reino\s+unido"), ("en-US", r"american|estadounidense|americano|americana|norteamerican[oa]"),
+    ("en-AU", r"australian|aussie|australian[oa]"), ("en-IE", r"irish|irland[eé]s(?:a)?"), ("en-NZ", r"new\s+zealand|kiwi|neozeland[eé]s(?:a)?"), ("en-ZA", r"south\s+african|sudafrican[oa]"),
+    ("en-IN", r"indian|hind[uú]|indi[oa]"), ("en-SG", r"singaporean|singapurense"), ("es-MX", r"mexican|mexican[oa]|mejican[oa]"),
+    ("es-ES", r"castilian|spanish\s+\(spain\)|peninsular|from\s+spain|castellan[oa]|espa[ñn]ol(?:a)?\s+de\s+espa[ñn]a|de\s+espa[ñn]a|espa[ñn]ol(?:a)?|ib[eé]ric[oa]"),
+    ("es-US", r"latin\s+american|latino|latina|latinoamerican[oa]|neutral\s+spanish|espa[ñn]ol\s+neutro|neutr[oa]"), ("fr-CA", r"canadian|qu[eé]b[eé]cois|canadiense|quebequense"),
+    ("fr-BE", r"belgian|belga"), ("de-AT", r"austrian|austr[ií]ac[oa]"), ("de-CH", r"swiss|suiz[oa]"), ("pt-BR", r"brazilian|brasile[ñn][oa]"),
+)
+_ACC_ALT = "|".join(f"(?P<a{i}>{rx})" for i, (_, rx) in enumerate(ACCENTS))
+_ACCENT_RE = re.compile(r"(?<![\w])(?:(?:an?\s+|with\s+an?\s+|in\s+an?\s+)?(?:" + _ACC_ALT + r")\s+(?:accent|voice(?:-?over)?|narrator|narration|speaker|woman|man|female\s+voice|male\s+voice)"
+                        r"|accent\s*:\s*(?:" + _ACC_ALT.replace("(?P<a", "(?P<b") + r")|(?:con\s+)?acento\s+(?:" + _ACC_ALT.replace("(?P<a", "(?P<c") + r")"
+                        r"|(?:una?\s+)?(?:voz|narrador(?:a)?|locutor(?:a)?)\s+(?:de\s+(?:mujer|hombre)\s+)?(?:" + _ACC_ALT.replace("(?P<a", "(?P<d") + r"))(?![\w])", re.I)
+# how a voice sounds: not in the catalogue (recorded, "not possible yet")
+_TIMBRE_RE = re.compile(r"(?<![\w])(?:(?P<w>deep|warm|soft|smooth|gentle|husky|raspy|gravelly|young|youthful|old|older|elderly)\s+(?:voice|narrator|voice-?over)"
+                        r"|(?:voz|narrador(?:a)?)\s+(?P<e>grave|profunda|c[aá]lida|suave|dulce|ronca|joven|mayor))(?![\w])", re.I)
+_TIMBRE_OF = {"deep": "deep", "grave": "deep", "profunda": "deep", "warm": "warm", "cálida": "warm", "calida": "warm", "soft": "soft", "smooth": "soft", "gentle": "soft", "suave": "soft",
+              "dulce": "soft", "husky": "raspy", "raspy": "raspy", "gravelly": "raspy", "ronca": "raspy", "young": "young", "youthful": "young", "joven": "young", "old": "old", "older": "old",
+              "elderly": "old", "mayor": "old"}
+# music mood words -> the library's six moods (common/sound_choice.MOOD_TAGS: every library tag is one of them; the words below are those tags and their everyday synonyms)
+MOOD_WORDS: Dict[str, Tuple[str, ...]] = {
+    "calm": ("calm", "calming", "peaceful", "soothing", "gentle", "soft", "quiet", "serene", "relaxing", "ambient", "mellow", "low-key", "tranquil", "still",
+             "tranquila", "tranquilo", "relajante", "suave", "calmada", "calmado", "serena", "sereno", "pacífica", "pacifica", "apacible", "ambiental"),
+    "warm": ("warm", "chill", "chilled", "relaxed", "romantic", "emotional", "nostalgic", "heartfelt", "tender", "acoustic",
+             "cálida", "calida", "cálido", "calido", "romántica", "romantica", "emotiva", "emotivo", "nostálgica", "nostalgica", "tierna", "acústica", "acustica"),
+    "upbeat": ("upbeat", "happy", "cheerful", "fun", "funny", "playful", "joyful", "joyous", "bouncy", "jaunty", "light-hearted", "lighthearted", "groovy",
+               "alegre", "divertida", "divertido", "animada", "animado", "feliz", "optimista", "juguetona", "festiva"),
+    "inspiring": ("inspiring", "inspirational", "uplifting", "motivational", "motivating", "hopeful", "triumphant",
+                  "inspiradora", "inspirador", "motivadora", "motivador", "esperanzadora", "edificante"),
+    "dramatic": ("epic", "dramatic", "cinematic", "intense", "tense", "suspenseful", "mysterious", "dark", "serious", "ominous",
+                 "épica", "epica", "épico", "epico", "dramática", "dramatica", "cinematográfica", "cinematografica", "intensa", "misteriosa", "oscura", "solemne", "de suspense", "de suspenso"),
+    "modern": ("modern", "energetic", "high-energy", "driving", "bold", "urban", "electronic", "futuristic", "punchy",
+               "moderna", "moderno", "enérgica", "energica", "electrónica", "electronica", "urbana", "futurista", "potente", "con energía", "con energia"),
+}
+_MOOD_OF = {w: m for m, ws in MOOD_WORDS.items() for w in ws}
+_MOOD_ALT = "|".join(sorted((re.escape(w) for w in _MOOD_OF), key=len, reverse=True))
+_MUSIC_N = NOUNS["music"]
+_MOOD_RE = re.compile(r"(?<![\w])(?:(?P<m1>" + _MOOD_ALT + r")(?:,?\s+(?:and\s+|y\s+)?(?:" + _MOOD_ALT + r"))?\s+(?:background\s+|backing\s+|piano\s+|instrumental\s+)?" + _MUSIC_N
+                      + r"|" + _MUSIC_N + r"(?:\s+de\s+fondo)?\s+(?:(?:that\s+is|that['’]s|which\s+is|should\s+be|que\s+sea|muy|bien|algo|m[aá]s|bastante|really|very|quite|a\s+bit|kind\s+of)\s+)?(?P<m2>" + _MOOD_ALT + r")"
+                      + r"|(?:for\s+the\s+music|as\s+music|music\s*:|de\s+m[uú]sica|como\s+m[uú]sica|m[uú]sica\s*:)\s*,?\s*(?:something|algo)\s+(?P<m3>" + _MOOD_ALT + r")"
+                      + r"|(?:something|algo)\s+(?P<m4>" + _MOOD_ALT + r")\s+(?:for\s+the\s+music|as\s+(?:the\s+)?music|de\s+m[uú]sica|como\s+m[uú]sica|para\s+la\s+m[uú]sica))(?![\w])", re.I)
+_ENERGY_RE = re.compile(r"(?<![\w])(?:(?P<hi>high[- ]energy|lots\s+of\s+energy|mucha\s+energ[ií]a|muy\s+en[eé]rgic[oa])|(?P<lo>low[- ]energy|low[- ]key|poca\s+energ[ií]a))(?:\s+(?:music|m[uú]sica|soundtrack|track))(?![\w])", re.I)
+
+
+def _accent_of(m: "re.Match[str]") -> Optional[str]:
+    for k, v in m.groupdict().items():
+        if v and k[:1] in "abcd" and k[1:].isdigit():
+            return ACCENTS[int(k[1:])][0]
+    return None
+
+
+# the voice, the accent or the music as the SUBJECT of the video: "The female voice in opera", "La historia de la música épica", "Why calm music helps you study"
+_SOUND_TOPIC_BEFORE = re.compile(r"(?:^|[\s(])(?:the|la|el|los|las|why|how|about|sobre|de\s+la|del|history\s+of(?:\s+the)?|historia\s+de(?:\s+la|l)?|origins?\s+of(?:\s+the)?|or[ií]gen(?:es)?\s+de(?:\s+la|l)?|por\s+qu[eé])\s*$", re.I)
+
+
+def _sure_here(text: str, m: "re.Match[str]") -> str:
+    before = text[:m.start()]
+    return "low" if _NEG_NEAR.search(before) or _SOUND_TOPIC_BEFORE.search(before) or re.search(r"(?:\bwithout|\bsin)\s*$", before, re.I) and _TOPIC_HEAD.search(before[:-8]) else "high"
+
+
+def _sound_words(text: str) -> Dict[str, Dict[str, Any]]:
+    """Slice 8: the voice (gender, accent), the pace, the music mood and the voice timbre the words ask for. Each with its quote; a wish under a negation ("not a female voice")
+    or about the topic is LOW (recorded, never enforced)."""
+    out: Dict[str, Dict[str, Any]] = {}
+    voice: Dict[str, str] = {}
+    ev: Optional[Tuple[str, str]] = None
+    m = _GENDER_RE.search(text)
+    if m:
+        voice["gender"] = "female" if m.group("female") else "male"
+        ev = (_evidence(text, m.start(), m.end()), _sure_here(text, m))
+    a = _ACCENT_RE.search(text)
+    if a and _accent_of(a):
+        voice["locale"] = _accent_of(a)   # type: ignore[assignment]
+        word = a.group(0).lower()
+        who = re.search(r"(?<![\w])(?:an?|una?)\s+(?P<g>woman|man|mujer|hombre)\s+(?:(?:with|con)\s*)?$", text[:a.start()], re.I)   # "a woman with a British accent"
+        if who and "gender" not in voice:
+            voice["gender"] = "female" if who.group("g").lower() in ("woman", "mujer") else "male"
+            a_start = who.start()
+        else:
+            a_start = a.start()
+        if "gender" not in voice and re.search(r"\b(?:woman|female|mujer)\b", word):
+            voice["gender"] = "female"
+        elif "gender" not in voice and re.search(r"\b(?:man|male|hombre)\b", word):
+            voice["gender"] = "male"
+        if ev is None or len(_evidence(text, a_start, a.end())) > len(ev[0]):
+            ev = (_evidence(text, a_start, a.end()), _sure_here(text, a))
+    if voice and ev:
+        out["voice"] = _field(voice, "want", ev[0], ev[1])
+    m = _PACE_RE.search(text)
+    if m:
+        out["pace"] = _field("slower" if m.group("slow") else "faster", "want", _evidence(text, m.start(), m.end()), _sure_here(text, m))
+    m = _TIMBRE_RE.search(text)
+    if m:
+        w = (m.group("w") or m.group("e") or "").lower()
+        if _TIMBRE_OF.get(w):
+            out["voice_timbre"] = _field(_TIMBRE_OF[w], "want", _evidence(text, m.start(), m.end()), _sure_here(text, m))
+    m = _MOOD_RE.search(text)
+    if m:
+        w = next(g for g in (m.group("m1"), m.group("m2"), m.group("m3"), m.group("m4")) if g).lower()
+        out["music_mood"] = _field(_MOOD_OF.get(w) or _MOOD_OF.get(w.replace("-", " "), "calm"), "want", _evidence(text, m.start(), m.end()), _sure_here(text, m))
+    else:
+        e = _ENERGY_RE.search(text)
+        if e:   # energy alone: the library's mood of that energy (the tag "energetic" is a Modern track, "calm" a Calm one)
+            out["music_mood"] = _field("modern" if e.group("hi") else "calm", "want", _evidence(text, e.start(), e.end()), _sure_here(text, e))
+    return out
 
 
 def _first_id(table: Tuple[Tuple[str, str], ...], word: str) -> Optional[str]:
@@ -356,18 +482,7 @@ def _read(text: str) -> Dict[str, Dict[str, Any]]:
     m = _ASPECT_RE.search(text)
     if m and _first_id(_ASPECT_ID, m.group("a")):
         out["aspect"] = _field(_first_id(_ASPECT_ID, m.group("a")), "want", _evidence(text, m.start(), m.end()))
-    voice: Dict[str, str] = {}
-    ev: List[str] = []
-    m = _PACE_RE.search(text)
-    if m:
-        voice["pace"] = "slow" if m.group("slow") else "fast"
-        ev.append(_evidence(text, m.start(), m.end()))
-    m = _GENDER_RE.search(text)
-    if m:
-        voice["gender"] = "female" if m.group("female") else "male"
-        ev.append(_evidence(text, m.start(), m.end()))
-    if voice:
-        out["voice"] = _field(voice, "want", ev[0])
+    out.update(_sound_words(text))   # slice 8: voice (gender, accent), pace, music mood, voice timbre
     m = _SCRIPT_RE.search(text)
     if not m:
         from common import script_mode   # slice 7: the declarations of script mode in the app's languages ("sin cambiar nada", "read this exactly", "mot pour mot" ...), negation-aware
@@ -566,8 +681,14 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     picked = sound_choice.chosen(options)   # R476 / R477 (docs/VOICE_MUSIC_PICKER.md): a voice, a mood or a track chosen in the pickers is a form choice (never set while Music is Off)
     if picked.get("music_track") or picked.get("music_mood"):
         out["music"] = {**_field("music", "want", None, source="form"), **{k[6:]: picked[k] for k in ("music_mood", "music_track") if k in picked}}
-    if picked.get("voice"):
+    if picked.get("voice") == sound_choice.NONE:   # slice 8: "No narration", the last item of the Voice list
+        out["narration"] = _field("none", "want", None, source="form")
+    elif picked.get("voice"):
         out["voice"] = _field(picked["voice"], "want", None, source="form")
+    if picked.get("music_mood") and not picked.get("music_track"):   # slice 8: the mood chosen in the Mood row is a form choice of the mood field too (it beats a mood in the words)
+        out["music_mood"] = _field(picked["music_mood"], "want", None, source="form")
+    if picked.get("pace"):   # slice 8: Pace slower / faster (normal is the default: not a choice)
+        out["pace"] = _field(picked["pace"], "want", None, source="form")
     if options.get("captions") is False:
         out["captions"] = _field("captions", "refuse", None, source="form")
     chosen = (look_choice.from_legacy(options) or {}).get("look") or (options.get("style") if options.get("style") in ("cartoon", "real", "whiteboard") else None)
@@ -599,6 +720,12 @@ def _availability(name: str, f: Dict[str, Any], flags: Dict[str, bool], options:
     """(status, reason) of a field that won the precedence: what this stage and the owner rules allow. Words only: a form choice was already validated by the launcher."""
     if f["confidence"] != "high":
         return "ignored", "not_sure"
+    if name in ("narration", "pace"):   # slice 8 (docs/NARRATION_PACE.md): each behind its own knob, form or words alike (an app shows the control only while it is on)
+        from common import sound_choice
+        if name == "narration" and f["value"] == "none":
+            return ("applied", None) if sound_choice.knob(sound_choice.NARRATION_KNOB) else ("not_available", "no_narration_soon")
+        if name == "pace":
+            return ("applied", None) if sound_choice.knob(sound_choice.PACE_KNOB) else ("not_available", "pace_soon")
     if f["source"] == "form":
         return "applied", None
     v, stance = f["value"], f["stance"]
@@ -610,8 +737,10 @@ def _availability(name: str, f: Dict[str, Any], flags: Dict[str, bool], options:
         return "applied", None
     if name == "narration":
         return "not_available", "no_narration_soon"
-    if name == "voice":
-        return "not_available", "voice_choice_soon"
+    if name == "voice":   # slice 8: a gender and an accent of the catalogue are cast by the plan step (engine/voices.resolve); what could not be met is said on the video
+        return ("applied", None) if isinstance(v, dict) and (v.get("gender") in ("female", "male") or v.get("locale")) else ("not_available", "voice_choice_soon")
+    if name == "voice_timbre":
+        return "not_available", "voice_timbre_unknown"
     if name == "script_mode":
         sm = options.get("script_mode")
         if isinstance(sm, dict):   # slice 7 (knob `script_mode_on`): the launcher decided with common/script_mode.decide (the review and the quote decided the same way)
@@ -654,12 +783,30 @@ def resolve(prompt: Any, options: Optional[Dict[str, Any]] = None, *, flags: Opt
             if win["source"] == "form":
                 f["reason"] = "form_choice_wins"
         fields[name] = f
+    _sound_pass(fields)
     out = {"v": 1, "fields": fields, "unmapped": words["unmapped"]}
     if model_enabled():   # slice 3: which reader answered (the model's reading, or the keyword rules when the call failed or was never made)
         out["reader"] = "model" if reading is not None else reader_of(prompt)
         if reading is None and out["reader"] == "model":
             out["unmapped"] = copy.deepcopy((_model_of(prompt) or {}).get("planner", {}).get("unmapped") or [])
     return out
+
+
+def _sound_pass(fields: Dict[str, Dict[str, Any]]) -> None:
+    """Slice 8: what one sound field means for another, after the precedence: with NO narration applied there is no voice to cast and no speech to pace (a voice or pace wish
+    is recorded, `ignored`, reason `no_narration`); with the music off (form or words) a mood is `ignored` (`music_off`)."""
+    nar = fields.get("narration")
+    if nar and nar.get("status") == "applied" and nar.get("value") == "none":
+        for name in ("voice", "pace", "voice_timbre"):
+            f = fields.get(name)
+            if f and f.get("status") in ("applied", "not_available"):
+                f["status"], f["reason"] = "ignored", "no_narration"
+        cap = fields.get("captions")
+        if cap and cap.get("stance") == "refuse" and cap.get("status") == "applied":   # owner rule: with no narration the captions carry the content, so they stay on, and the creator is told
+            cap["status"], cap["reason"] = "not_available", "captions_needed_no_narration"
+    mus, mood = fields.get("music"), fields.get("music_mood")
+    if mood and mood.get("status") == "applied" and mus and mus.get("stance") == "refuse" and mus.get("status") == "applied":
+        mood["status"], mood["reason"] = "ignored", "music_off"
 
 
 def for_event(event: Dict[str, Any], own_prompt: Any, full_prompt: Any = None) -> Dict[str, Any]:
@@ -680,12 +827,32 @@ def apply(event: Dict[str, Any], brief: Optional[Dict[str, Any]]) -> Dict[str, A
         out["music"] = "off"
     if c and c["status"] == "applied" and c["stance"] == "refuse":
         out["captions"] = False
+    # ---- slice 8 (docs/NARRATION_PACE.md): the words take the path of the typed fields the form sends (`voice: "none"`, `pace`, `music_mood`); a form choice is already there
+    from common import sound_choice
+    words: List[str] = []
+    nar, pace, mood, voice = fields.get("narration"), fields.get("pace"), fields.get("music_mood"), fields.get("voice")
+    if nar and nar["status"] == "applied" and nar["value"] == "none" and nar["source"] == "words":
+        out["voice"] = sound_choice.NONE
+        words.append("narration")
+    if pace and pace["status"] == "applied" and pace["source"] == "words" and pace["value"] in ("slower", "faster"):
+        out["pace"] = pace["value"]
+        words.append("pace")
+    if mood and mood["status"] == "applied" and mood["source"] == "words" and out.get("music") != "off" and not out.get("music_track"):
+        out["music_mood"] = mood["value"]
+        words.append("music_mood")
+    if voice and voice["status"] == "applied" and voice["source"] == "words" and isinstance(voice["value"], dict) and not sound_choice.chosen(out).get("voice"):
+        out["voice_wish"] = {k: voice["value"][k] for k in ("gender", "locale") if voice["value"].get(k)}
+        words.append("voice")
+    if words:
+        out["sound_words"] = words   # which of the typed sound fields came from the words (the delivery record says "your words", never "your setting")
     return out
 
 
 # ================================================================================================ the delivery record lines of the brief
 def _asked(f: Dict[str, Any]) -> str:
     v = f["value"]
+    if isinstance(v, dict) and set(v) <= {"gender", "locale"}:   # slice 8: "female, en-GB" (the voice asked in words)
+        return ", ".join(str(v[k]) for k in ("gender", "locale") if v.get(k))
     if isinstance(v, dict):
         v = ", ".join(f"{k} {x}" for k, x in sorted(v.items()))
     return ("no " if f["stance"] == "refuse" else "") + str(v).replace("_", " ")
@@ -732,6 +899,28 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
             elif name == "captions":
                 delivered = "off" if plan.get("captions") is False else "on"
                 status = "applied" if (f["stance"] == "refuse") == (plan.get("captions") is False) else "adapted"
+                if status == "adapted" and plan.get("captions_forced"):   # slice 8: a video with no narration keeps its captions (they carry the words): said, never silent
+                    reason = "captions_forced_no_narration"
+            elif name == "narration":   # slice 8: no speech was made; the captions carry the words
+                delivered = "none" if plan.get("narration") == "none" else "narrator"
+                if delivered != "none":
+                    status, reason = "adapted", "narration_kept"
+            elif name == "pace":   # slice 8: the speech was time-stretched (engine/audio.change_tempo); every length and caption follows the measured audio
+                got = (plan.get("pace_choice") or {}).get("pace") if isinstance(plan.get("pace_choice"), dict) else None
+                delivered = got or "normal"
+                if got != f["value"]:
+                    status, reason = "adapted", "pace_not_applied"
+            elif name == "music_mood":   # slice 8: the words' mood narrowed the library (common/sound_choice.narrow); what the video got
+                rec = plan.get("music_choice") if isinstance(plan.get("music_choice"), dict) else {}
+                from common import sound_choice
+                delivered = sound_choice.track_title(rec["track"]) if rec.get("track") else ("none" if not plan.get("music") else None)
+                if rec.get("status") != "applied":
+                    status, reason = "adapted", rec.get("reason") or "music_mood_unavailable"
+            elif name == "voice" and f["source"] == "words":   # slice 8: the gender and accent asked in words, cast by the plan step (common/sound_choice.settle_voice_wish)
+                rec = plan.get("voice_choice") if isinstance(plan.get("voice_choice"), dict) else {}
+                delivered = rec.get("voice")
+                if rec.get("status") != "applied":
+                    status, reason = "adapted", rec.get("reason") or "voice_closest"
             elif name == "background_colour":
                 theme = plan.get("theme") or "midnight"
                 delivered = {"paper": "light", "sunrise": "warm", "midnight": "dark"}.get(theme, theme)

@@ -1100,6 +1100,8 @@ def handler(event: Dict[str, Any], context: Any):
     # person's own library items and clip records (16 at a time) to know their durations; the token the quote gave is checked at the charge below.
     pcfg = plans.config()
     creative_brief.use(pcfg.get(creative_brief.KNOB) is True, model=pcfg.get(creative_brief.MODEL_KNOB) is True)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the look note, the price class and the first-video look read the request's words through the brief's one reading (off: the old readers)
+    from common import sound_choice as _sc   # slice 8 (docs/NARRATION_PACE.md): the knobs narration_off_on and pace_on for this request's brief
+    _sc.use(pcfg)
     doc_resolved, bad_doc = resolve_documents(user_id, options, prompt, loc)   # R408: a deck becomes options["deck"], a reference stays in options["documents"]; nothing is charged for any refusal
     if bad_doc:
         return bad_doc

@@ -262,6 +262,8 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         from common import brief_reading, creative_brief, plans
         brief_cfg = plans.config()
         creative_brief.use(brief_cfg.get(creative_brief.KNOB) is True, model=brief_cfg.get(creative_brief.MODEL_KNOB) is True)   # slice 3 (knob `creative_brief_model_on`): the request reading call fills the brief
+        from common import sound_choice as _sc   # slice 8 (docs/NARRATION_PACE.md): the knobs narration_off_on and pace_on for this request's brief
+        _sc.use(brief_cfg)
     except Exception:   # noqa: BLE001 - the knob can never stop a review
         logger.exception("CREATIVE_BRIEF_KNOB_FAILED")
         brief_cfg = None

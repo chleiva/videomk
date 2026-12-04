@@ -107,9 +107,30 @@ def settle_register(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, s
     return best["samples"], {"hz": best["hz"], "ref": round(ref, 1), "first_hz": first, "takes": len(takes)}
 
 
+def apply_pace(plan: Dict[str, Any], samples: np.ndarray) -> tuple:
+    """Slice 8 (docs/NARRATION_PACE.md): the plan's pace as a real speed change: the speech time-stretched by `plan.pace_choice.tempo` (pitch kept, engine/audio.change_tempo).
+    -> (samples, the tempo applied or None). Everything after this (the stored duration, the word times, the captions, the timeline's pauses, the cut of an overrun, the
+    first-video checks) is measured on the samples returned. A stretch that fails keeps the plain speech (logged; the plan's estimate was the only thing that assumed it)."""
+    pc = plan.get("pace_choice") if isinstance(plan.get("pace_choice"), dict) else None
+    try:
+        tempo = float((pc or {}).get("tempo") or 1.0)
+    except (TypeError, ValueError):
+        tempo = 1.0
+    if abs(tempo - 1.0) < 1e-3:
+        return samples, None
+    try:
+        return audio.change_tempo(samples, audio.SR, tempo), round(tempo, 4)
+    except Exception:   # noqa: BLE001 - never lose a video to the pace
+        logging.exception("PACE_NOT_APPLIED tempo=%s", tempo)
+        return samples, None
+
+
 def make_audio(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_field: str) -> Dict[str, Any]:
     if beat.get("silent"):  # a pause: no synthesis, no cost; the duration is how long the picture is held
         return {"tts_hash": plan_mod.tts_hash(plan, beat), "audio_key": None, "duration": round(float(beat.get("hold") or plan_mod.DEFAULT_HOLD_S), 3), "silent": True}
+    if plan.get("narration") == "none":   # slice 8 (docs/NARRATION_PACE.md): no narration: no speech, no cost; the scene lasts the reading time of its words (the timeline spreads the words for the captions)
+        from .. import length
+        return {"tts_hash": plan_mod.tts_hash(plan, beat), "audio_key": None, "duration": round(max(0.3, length.reading_seconds(beat.get("narration", ""), plan.get("language", "en"))), 3), "voiceless": True}
     pfx = awsio.prefix(video_id)
     h = plan_mod.tts_hash(plan, beat)
     key = f"{pfx}audio/{h}.wav"
@@ -142,10 +163,11 @@ def make_audio(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             samples, reg = settle_register(plan, beat, video_id, samples, again)
         except Exception:   # the first take stands
             logging.exception("register step failed for beat %s", beat.get("id"))
+    samples, paced = apply_pace(plan, samples)
     dur = round(samples.size / audio.SR, 3)
     awsio.put_bytes_meta(key, _wav_bytes(samples), "audio/wav", {"duration": str(dur)})
-    out = {"tts_hash": h, "audio_key": key, "duration": dur, "voice": voice, **({"register": reg} if reg else {})}
-    if _store_words(wkey, samples, text):
+    out = {"tts_hash": h, "audio_key": key, "duration": dur, "voice": voice, **({"register": reg} if reg else {}), **({"tempo": paced} if paced else {})}
+    if _store_words(wkey, samples, text):   # (slice 8: measured on the stretched audio: the captions follow what is heard)
         out["words_key"] = wkey
     return out
 

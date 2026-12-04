@@ -83,6 +83,16 @@ def _make_dub(tl: Dict[str, Any], video_id: str, event: Dict[str, Any], tmp: str
     return {"wav": wav, "items": plan["items"], "keep_original": layer.get("keep_original", True) is not False, "chars": chars}
 
 
+
+def speech_keys(tl: Dict[str, Any], prefix_audio: str) -> tuple:
+    """(the audio key of every scene, None for a scene that speaks nothing; the keys that exist). A silent pause and (slice 8, docs/NARRATION_PACE.md) a scene of a video with
+    no narration have none; every other scene must have one, inside this video's own audio folder. Raises ValueError otherwise."""
+    keys = [sc.get("audio_key") for sc in tl["scenes"]]
+    spoken = [k for k in keys if k is not None]   # silent beats have none
+    if len(spoken) != sum(1 for sc in tl["scenes"] if not sc.get("silent") and not sc.get("voiceless")) or not all(isinstance(k, str) and k.startswith(prefix_audio) and ".." not in k for k in spoken):
+        raise ValueError("timeline references audio outside this video")
+    return keys, spoken
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id, rev = str(event["video_id"]), int(event.get("rev", 1))
     pfx = awsio.prefix(video_id)
@@ -109,10 +119,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return {"key": key, **({"dub_chars": int(dub["chars"])} if dub else {}),
                 **({k: info[k] for k in ("voice_polish", "voice_polish_reason", "voice_polish_denoiser", "voice_polish_seconds") if k in info})}   # R378: what the voice polish did (finalize keeps it on the video row)   # R365: the finalize step adds the voice's characters to the video's cost (this function has no table right)
     prefix_audio = pfx + "audio/"
-    keys = [sc.get("audio_key") for sc in tl["scenes"]]
-    spoken = [k for k in keys if k is not None]   # silent beats have none
-    if len(spoken) != sum(1 for sc in tl["scenes"] if not sc.get("silent")) or not all(isinstance(k, str) and k.startswith(prefix_audio) and ".." not in k for k in spoken):
-        raise ValueError("timeline references audio outside this video")
+    keys, spoken = speech_keys(tl, prefix_audio)
     with tempfile.TemporaryDirectory() as tmp:
         with ThreadPoolExecutor(max_workers=8) as ex:
             loaded = dict(zip(spoken, ex.map(lambda k: _load_wav(k, tmp), spoken)))

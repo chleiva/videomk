@@ -31,7 +31,7 @@ KINDS = ("applied", "noted", "setting", "not_available", "offer", "ask")
 _KIND_ORDER = {"applied": 0, "noted": 1, "setting": 2, "not_available": 3, "offer": 4, "ask": 5}
 # which lines survive the cap of four: what will NOT be as the words say comes first (the creator must see it before Create), then what was applied, then what was only noted
 _KIND_PRIORITY = {"ask": 0, "not_available": 0, "setting": 0, "offer": 0, "applied": 1, "noted": 2}
-_FIELD_ORDER = ("music", "captions", "narration", "sound_effects", "look", "board_scenes", "background", "script_mode", "structure", "language", "voice", "platform", "aspect")
+_FIELD_ORDER = ("music", "captions", "narration", "sound_effects", "look", "board_scenes", "background", "script_mode", "structure", "language", "voice", "pace", "music_mood", "voice_timbre", "platform", "aspect")
 
 TEXT: Dict[str, Dict[str, str]] = {
     "music.off": {"en": "No music", "es": "Sin música"},
@@ -78,6 +78,20 @@ TEXT: Dict[str, Dict[str, str]] = {
     "voice.unavailable": {"en": "Choosing the voice in words is not possible yet", "es": "Elegir la voz con palabras aún no es posible"},
     "script.unavailable": {"en": "Word for word is not possible yet for typed text", "es": "Palabra por palabra aún no es posible con texto escrito"},
     "sound_effects.fixed": {"en": "Sound effects cannot be turned off yet", "es": "Los efectos de sonido aún no se pueden quitar"},
+    # ---- slice 8 (docs/NARRATION_PACE.md): voice, pace and music mood in words; no narration
+    "voice.gender.female": {"en": "A woman's voice", "es": "Voz de mujer"},
+    "voice.gender.male": {"en": "A man's voice", "es": "Voz de hombre"},
+    "voice.accent": {"en": "{accent} accent", "es": "Acento {accent}"},
+    "voice.gender_accent.female": {"en": "A woman's voice, {accent} accent", "es": "Voz de mujer, acento {accent}"},
+    "voice.gender_accent.male": {"en": "A man's voice, {accent} accent", "es": "Voz de hombre, acento {accent}"},
+    "pace.slower": {"en": "Slower narration", "es": "Narración más lenta"},
+    "pace.faster": {"en": "Faster narration", "es": "Narración más rápida"},
+    "pace.unavailable": {"en": "Changing the pace is not possible yet", "es": "Cambiar el ritmo aún no es posible"},
+    "voice.timbre_unavailable": {"en": "Choosing a voice by how it sounds is not possible yet", "es": "Elegir una voz por cómo suena aún no es posible"},
+    "captions.kept_no_narration": {"en": "Captions stay on: they carry the words", "es": "Los subtítulos se quedan: llevan las palabras"},
+    "music_mood.calm": {"en": "Calm music", "es": "Música tranquila"}, "music_mood.warm": {"en": "Warm music", "es": "Música cálida"},
+    "music_mood.upbeat": {"en": "Upbeat music", "es": "Música alegre"}, "music_mood.inspiring": {"en": "Inspiring music", "es": "Música inspiradora"},
+    "music_mood.dramatic": {"en": "Dramatic music", "es": "Música dramática"}, "music_mood.modern": {"en": "Modern music", "es": "Música moderna"},
     # ---- the form's choice is used
     "setting": {"en": "{line} (your setting)", "es": "{line} (tu ajuste)"},
     # ---- the one offer
@@ -92,11 +106,19 @@ TEXT: Dict[str, Dict[str, str]] = {
     "about.unmapped": {"en": "Another wish", "es": "Otro deseo"},
     "about.own_media": {"en": "Only your photos and videos", "es": "Solo tus fotos y videos"},
 }
+ACCENT_NAMES: Dict[str, Dict[str, str]] = {   # slice 8: the accents of the catalogue's locales (common/creative_brief.ACCENTS)
+    "en-GB": {"en": "British", "es": "británico"}, "en-US": {"en": "American", "es": "estadounidense"}, "en-AU": {"en": "Australian", "es": "australiano"},
+    "en-IE": {"en": "Irish", "es": "irlandés"}, "en-NZ": {"en": "New Zealand", "es": "neozelandés"}, "en-ZA": {"en": "South African", "es": "sudafricano"},
+    "en-IN": {"en": "Indian", "es": "indio"}, "en-SG": {"en": "Singaporean", "es": "de Singapur"}, "es-MX": {"en": "Mexican", "es": "mexicano"},
+    "es-ES": {"en": "Spanish (Spain)", "es": "de España"}, "es-US": {"en": "Latin American", "es": "latinoamericano"}, "fr-CA": {"en": "Canadian", "es": "canadiense"},
+    "fr-BE": {"en": "Belgian", "es": "belga"}, "de-AT": {"en": "Austrian", "es": "austriaco"}, "de-CH": {"en": "Swiss", "es": "suizo"}, "pt-BR": {"en": "Brazilian", "es": "brasileño"},
+}
 COLOURS: Dict[str, Dict[str, str]] = {
     "light": {"en": "light", "es": "claro"}, "dark": {"en": "dark", "es": "oscuro"}, "warm": {"en": "warm", "es": "cálido"}, "cool": {"en": "cool", "es": "frío"}, "brand": {"en": "violet", "es": "violeta"},
 }
 _REASON_CODE = {"cartoon_select_in_form": "look.cartoon_in_style", "whiteboard_soon": "look.whiteboard_unavailable", "no_narration_soon": "narration.unavailable",
-                "script_mode_soon": "script.unavailable", "sound_effects_fixed": "sound_effects.fixed"}
+                "script_mode_soon": "script.unavailable", "sound_effects_fixed": "sound_effects.fixed", "pace_soon": "pace.unavailable", "voice_timbre_unknown": "voice.timbre_unavailable",
+                "captions_needed_no_narration": "captions.kept_no_narration"}
 
 
 def _loc(locale: Any) -> str:
@@ -139,6 +161,19 @@ def label(field: str, value: Any, stance: str, loc: str) -> Optional[Tuple[str, 
         code = f"structure.{value}" if value in ("comparison", "steps", "story") else ""
     elif field == "aspect":
         code = f"aspect.{value}"
+    elif field == "pace":
+        code = f"pace.{value}" if value in ("slower", "faster") else ""
+    elif field == "music_mood":
+        code = f"music_mood.{value}" if not refuse else ""
+    elif field == "voice" and isinstance(value, dict):   # slice 8: the voice asked in words (gender, accent)
+        g, acc = value.get("gender"), (ACCENT_NAMES.get(str(value.get("locale"))) or {}).get(loc)
+        if g in ("female", "male") and acc:
+            return f"voice.gender_accent.{g}", _t(f"voice.gender_accent.{g}", loc, accent=acc)
+        if g in ("female", "male"):
+            return f"voice.gender.{g}", _t(f"voice.gender.{g}", loc)
+        if acc:
+            return "voice.accent", _t("voice.accent", loc, accent=acc)
+        code = ""
     else:
         code = ""
     return (code, _t(code, loc)) if code in TEXT else None
@@ -253,11 +288,14 @@ def from_brief(brief: Optional[Dict[str, Any]], locale: Any = None, *, options: 
     loc, o = _loc(locale), dict(options or {})
     fields = (brief or {}).get("fields") if isinstance((brief or {}).get("fields"), dict) else {}
     out: List[Dict[str, Any]] = []
-    for name in ("music", "captions", "narration", "sound_effects", "look", "board_scenes", "script_mode", "structure", "voice"):
+    for name in ("music", "captions", "narration", "sound_effects", "look", "board_scenes", "script_mode", "structure", "voice", "pace", "music_mood", "voice_timbre"):
         f = fields.get(name)
         if not _shown(f):
             continue
         status, reason, source = f.get("status"), f.get("reason"), f.get("source")
+        if reason == "captions_needed_no_narration":   # slice 8: "no captions" with no narration: said whether the words or the form asked for it (a video with neither would say nothing)
+            out.append(_item("captions.kept_no_narration", name, "not_available", source or "words", _t("captions.kept_no_narration", loc), f.get("evidence")))
+            continue
         if source == "form":
             c = f.get("conflict") if isinstance(f.get("conflict"), dict) else None
             got = label(name, f.get("value"), f.get("stance"), loc) if c and c.get("source") == "words" and c.get("evidence") else None

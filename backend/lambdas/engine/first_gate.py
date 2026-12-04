@@ -284,6 +284,8 @@ def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optiona
         extra = duration - float((tl or {}).get("duration") or 0.0)
         card = extra if words and 0.0 <= extra <= T["closing_card_s"] + 0.5 else T["closing_card_s"]   # the closing card: what the file has beyond its own timeline
         quiet = (lambda a, b: _designed_quiet(a, b, duration, tl or {}, words)) if words else (lambda a, b: _structural_tail(a, b, duration, tl))
+        if (tl or {}).get("narration") == "none" and not (tl or {}).get("music"):   # slice 8 (docs/NARRATION_PACE.md): no narration AND no music was asked: the quiet IS the video (the captions carry it)
+            quiet = lambda a, b: True   # noqa: E731
         gaps = [(a, b) for a, b in st["silences"] if a < duration - card - 0.05 and not quiet(a, b)]
         out.append(_check("audio_silence", not gaps, f"{len(gaps)} gap(s), first at {gaps[0][0]:.1f} s" if gaps else "none"))
     dark = [(a, b) for a, b in (black or black_intervals)(mp4) if not (a < T["black_head_s"] and b - a < 1.0) and a < duration - 1.5]   # a fade in from black (under a second) or out to black (the last 1.5 s) is not a defect
@@ -296,7 +298,7 @@ def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optiona
             bare = [s.get("id") for s in scenes if not s.get("words")]
             out.append(_check("captions", not bare, f"{len(bare)} spoken scene(s) without words" if bare else f"{len(scenes)} scenes"))
         lead = next(((float(s["start"]) + float(s["words"][0][1])) for s in scenes if s.get("words")), None)
-        if lead is not None:
+        if lead is not None and tl.get("narration") != "none":   # (slice 8: a video with no narration has no first spoken word)
             out.append(_check("narration_start", lead <= T["narration_start_s"], f"first word at {lead:.1f} s", hard=False))
         if plan:
             want = {str(b.get("id") or f"s{i + 1}"): (b.get("scene") or {}).get("type") for i, b in enumerate(plan.get("beats") or [])}

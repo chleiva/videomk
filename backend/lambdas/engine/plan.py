@@ -176,7 +176,9 @@ def words_per_s(language: str = "en") -> float:
 
     lang = str(language or "en").lower()[:2]
     real = length.WORDS_PER_S.get(lang)
-    return SPOKEN_WORDS_PER_S if lang in ("en", "es") or not real else SPOKEN_WORDS_PER_S * real / length.WORDS_PER_S["en"]
+    base = SPOKEN_WORDS_PER_S if lang in ("en", "es") or not real else SPOKEN_WORDS_PER_S * real / length.WORDS_PER_S["en"]
+    tempo, voiceless = length.run_settings()   # slice 8 (docs/NARRATION_PACE.md): a faster pace says more words in the same time; no narration keeps the narrated budget (the reading time)
+    return base if voiceless or tempo == 1.0 else base * tempo
 
 
 def expected_words(target_minutes: float, n_photos: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> int:
@@ -310,6 +312,8 @@ def tts_hash(plan: Dict[str, Any], beat: Dict[str, Any]) -> str:
     """Content address of a beat's narration audio: same text+voice => same wav, never re-synthesised."""
     if beat.get("silent"):  # nothing is synthesised: the "audio" is just how long the picture is held
         return hashlib.sha1(json.dumps(["silent", beat.get("hold", DEFAULT_HOLD_S)]).encode("utf-8")).hexdigest()[:16]
+    if plan.get("narration") == "none":   # slice 8: no narration: nothing is synthesised; the scene shows its words for their reading time
+        return hashlib.sha1(json.dumps(["voiceless", beat.get("narration", ""), plan.get("language", "en")], ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
     cfg = plan.get("tts", {})
     parts = [cfg.get("provider", ""), voice_mod.beat_voice(plan, beat), cfg.get("style", ""), pronounce.spoken(plan, beat) if plan.get("say") else beat["narration"]]   # R297: the text the voice is GIVEN (a foreign name written as the video's language says it); a plan without `say` hashes exactly as before
     if cfg.get("engine"):  # a different engine sounds different; plans made before engines were recorded keep their old hashes
@@ -318,6 +322,9 @@ def tts_hash(plan: Dict[str, Any], beat: Dict[str, Any]) -> str:
         parts.append(int(cfg["rate"]))
     if voice_mod.beat_rate(plan, beat):   # a voice two characters share is said at its own speaking rate (R297): another sound; every other plan keeps its hash
         parts.append(voice_mod.beat_rate(plan, beat))
+    tempo = (plan.get("pace_choice") or {}).get("tempo") if isinstance(plan.get("pace_choice"), dict) else None
+    if tempo:   # slice 8 (docs/NARRATION_PACE.md): the stretched speech is another sound; every other plan keeps its hash
+        parts.append(["tempo", float(tempo)])
     raw = json.dumps(parts, ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -335,7 +342,7 @@ def clip_signature(props: Dict[str, Any]) -> str:
 def needs_media(plan: Dict[str, Any], beat: Dict[str, Any]) -> bool:
     """True when the beat's audio/photo must be (re)made: new beat, edited text/voice, new image query or picked photo."""
     m = beat.get("media") or {}
-    if m.get("tts_hash") != tts_hash(plan, beat) or (not m.get("audio_key") and not beat.get("silent")) or not m.get("duration"):
+    if m.get("tts_hash") != tts_hash(plan, beat) or (not m.get("audio_key") and not beat.get("silent") and not m.get("voiceless")) or not m.get("duration"):
         return True
     if beat["scene"]["type"] == "gallery":
         if m.get("query") != "|".join(beat["scene"]["props"]["image_queries"]) or m.get("photos") != beat["scene"]["props"].get("photos") or (not m.get("gallery") and not m.get("no_photo")):

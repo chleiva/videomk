@@ -1,0 +1,658 @@
+{
+ "note": "AI flow slice 8 (docs/NARRATION_PACE.md): voice (gender, accent of the catalogue), voice timbre, pace, music mood and no narration in words, English and Spanish. `expect`: field -> value (a dict for the voice: each key listed must match); `absent`: a field the words must NOT give (\"name!\": not given with high confidence). The truth, not the reader: tests/test_narration_pace.py lists what the keyword rules miss (strict).",
+ "rows": [
+  {
+   "id": "v-en-01",
+   "lang": "en",
+   "text": "How bees make honey, with a female voice",
+   "expect": {
+    "voice": {
+     "gender": "female"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-02",
+   "lang": "en",
+   "text": "The history of jazz, narrated by a man",
+   "expect": {
+    "voice": {
+     "gender": "male"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-03",
+   "lang": "en",
+   "text": "Explain inflation with a male narrator please",
+   "expect": {
+    "voice": {
+     "gender": "male"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-04",
+   "lang": "en",
+   "text": "Tokyo at night, with a British accent",
+   "expect": {
+    "voice": {
+     "locale": "en-GB"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-05",
+   "lang": "en",
+   "text": "A guide to surfing in an Australian accent",
+   "expect": {
+    "voice": {
+     "locale": "en-AU"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-06",
+   "lang": "en",
+   "text": "Coffee origins, a woman's voice with an Irish accent",
+   "expect": {
+    "voice": {
+     "gender": "female",
+     "locale": "en-IE"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-07",
+   "lang": "en",
+   "text": "The Roman Empire. Use a British male voice.",
+   "expect": {
+    "voice": {
+     "locale": "en-GB"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-08",
+   "lang": "en",
+   "text": "How tides work, with an American narrator",
+   "expect": {
+    "voice": {
+     "locale": "en-US"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-09",
+   "lang": "en",
+   "text": "Indian spices explained, Indian accent please",
+   "expect": {
+    "voice": {
+     "locale": "en-IN"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-10",
+   "lang": "en",
+   "text": "Street food in Mexico City with a Mexican accent",
+   "expect": {
+    "voice": {
+     "locale": "es-MX"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-en-20",
+   "lang": "en",
+   "text": "Why do women's voices sound higher than men's?",
+   "expect": {},
+   "absent": [
+    "voice"
+   ]
+  },
+  {
+   "id": "v-en-21",
+   "lang": "en",
+   "text": "The British Empire and its colonies",
+   "expect": {},
+   "absent": [
+    "voice"
+   ]
+  },
+  {
+   "id": "v-en-22",
+   "lang": "en",
+   "text": "How Australian slang was born",
+   "expect": {},
+   "absent": [
+    "voice"
+   ]
+  },
+  {
+   "id": "v-en-23",
+   "lang": "en",
+   "text": "The female voice in opera history",
+   "expect": {},
+   "absent": [
+    "voice!"
+   ]
+  },
+  {
+   "id": "v-en-24",
+   "lang": "en",
+   "text": "A day in London, not a female voice please",
+   "expect": {},
+   "absent": [
+    "voice!"
+   ]
+  },
+  {
+   "id": "v-es-01",
+   "lang": "es",
+   "text": "Cómo hacen miel las abejas, con voz femenina",
+   "expect": {
+    "voice": {
+     "gender": "female"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-es-02",
+   "lang": "es",
+   "text": "La historia del jazz, con voz de hombre",
+   "expect": {
+    "voice": {
+     "gender": "male"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-es-03",
+   "lang": "es",
+   "text": "Recetas de Oaxaca con acento mexicano",
+   "expect": {
+    "voice": {
+     "locale": "es-MX"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-es-04",
+   "lang": "es",
+   "text": "Las tapas de Madrid, con acento de España",
+   "expect": {
+    "voice": {
+     "locale": "es-ES"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-es-05",
+   "lang": "es",
+   "text": "El café de Colombia, narradora con acento latino",
+   "expect": {
+    "voice": {
+     "gender": "female",
+     "locale": "es-US"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-es-06",
+   "lang": "es",
+   "text": "Historia de Londres con acento británico",
+   "expect": {
+    "voice": {
+     "locale": "en-GB"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-es-07",
+   "lang": "es",
+   "text": "Una voz masculina para explicar la inflación",
+   "expect": {
+    "voice": {
+     "gender": "male"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "v-es-08",
+   "lang": "es",
+   "text": "El acento mexicano y sus orígenes",
+   "expect": {},
+   "absent": [
+    "voice!"
+   ]
+  },
+  {
+   "id": "v-es-09",
+   "lang": "es",
+   "text": "La voz femenina en la ópera",
+   "expect": {},
+   "absent": [
+    "voice!"
+   ]
+  },
+  {
+   "id": "t-en-01",
+   "lang": "en",
+   "text": "Explain black holes with a deep voice",
+   "expect": {
+    "voice_timbre": "deep"
+   },
+   "absent": [
+    "voice"
+   ]
+  },
+  {
+   "id": "t-en-02",
+   "lang": "en",
+   "text": "A bedtime story read in a soft voice",
+   "expect": {
+    "voice_timbre": "soft"
+   },
+   "absent": []
+  },
+  {
+   "id": "t-es-01",
+   "lang": "es",
+   "text": "Explica los agujeros negros con voz grave",
+   "expect": {
+    "voice_timbre": "deep"
+   },
+   "absent": []
+  },
+  {
+   "id": "t-es-02",
+   "lang": "es",
+   "text": "Un cuento con una voz cálida",
+   "expect": {
+    "voice_timbre": "warm"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-en-01",
+   "lang": "en",
+   "text": "The French Revolution. Speak slowly, with a female voice",
+   "expect": {
+    "pace": "slower",
+    "voice": {
+     "gender": "female"
+    }
+   },
+   "absent": []
+  },
+  {
+   "id": "p-en-02",
+   "lang": "en",
+   "text": "Five money tips, fast-paced",
+   "expect": {
+    "pace": "faster"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-en-03",
+   "lang": "en",
+   "text": "Explain photosynthesis at a slow pace for kids",
+   "expect": {
+    "pace": "slower"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-en-04",
+   "lang": "en",
+   "text": "Narrate quickly, it's a short recap of the match",
+   "expect": {
+    "pace": "faster"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-en-05",
+   "lang": "en",
+   "text": "How sloths move so slowly",
+   "expect": {},
+   "absent": [
+    "pace"
+   ]
+  },
+  {
+   "id": "p-en-06",
+   "lang": "en",
+   "text": "The fastest animals on Earth",
+   "expect": {},
+   "absent": [
+    "pace"
+   ]
+  },
+  {
+   "id": "p-en-07",
+   "lang": "en",
+   "text": "Slow cooking for beginners",
+   "expect": {},
+   "absent": [
+    "pace"
+   ]
+  },
+  {
+   "id": "p-en-08",
+   "lang": "en",
+   "text": "Talk a bit slower than usual about mortgages",
+   "expect": {
+    "pace": "slower"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-en-09",
+   "lang": "en",
+   "text": "A brisk narration about the stock market",
+   "expect": {
+    "pace": "faster"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-es-01",
+   "lang": "es",
+   "text": "La Revolución Francesa. Habla despacio, por favor",
+   "expect": {
+    "pace": "slower"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-es-02",
+   "lang": "es",
+   "text": "Cinco consejos de ahorro, a un ritmo rápido",
+   "expect": {
+    "pace": "faster"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-es-03",
+   "lang": "es",
+   "text": "Explícalo despacio para niños: la fotosíntesis",
+   "expect": {
+    "pace": "slower"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-es-04",
+   "lang": "es",
+   "text": "Narración rápida sobre el partido de ayer",
+   "expect": {
+    "pace": "faster"
+   },
+   "absent": []
+  },
+  {
+   "id": "p-es-05",
+   "lang": "es",
+   "text": "Por qué los perezosos se mueven tan despacio",
+   "expect": {},
+   "absent": [
+    "pace"
+   ]
+  },
+  {
+   "id": "p-es-06",
+   "lang": "es",
+   "text": "Cocina lenta para principiantes",
+   "expect": {},
+   "absent": [
+    "pace"
+   ]
+  },
+  {
+   "id": "m-en-01",
+   "lang": "en",
+   "text": "How volcanoes erupt, with calm music",
+   "expect": {
+    "music_mood": "calm"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-en-02",
+   "lang": "en",
+   "text": "Add some upbeat music to a video about recycling",
+   "expect": {
+    "music_mood": "upbeat"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-en-03",
+   "lang": "en",
+   "text": "I want epic music for the story of Apollo 11",
+   "expect": {
+    "music_mood": "dramatic"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-en-04",
+   "lang": "en",
+   "text": "A wedding recap, something romantic for the music",
+   "expect": {
+    "music_mood": "warm"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-en-05",
+   "lang": "en",
+   "text": "Product launch video with high-energy music",
+   "expect": {
+    "music_mood": "modern"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-en-06",
+   "lang": "en",
+   "text": "A motivational talk about habits with inspiring background music",
+   "expect": {
+    "music_mood": "inspiring"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-en-07",
+   "lang": "en",
+   "text": "The history of epic poetry",
+   "expect": {},
+   "absent": [
+    "music_mood"
+   ]
+  },
+  {
+   "id": "m-en-08",
+   "lang": "en",
+   "text": "Why calm music helps you study",
+   "expect": {},
+   "absent": [
+    "music_mood!"
+   ]
+  },
+  {
+   "id": "m-en-09",
+   "lang": "en",
+   "text": "No dramatic music please, it is a calm topic",
+   "expect": {},
+   "absent": [
+    "music_mood!"
+   ]
+  },
+  {
+   "id": "m-en-10",
+   "lang": "en",
+   "text": "Yoga at sunrise, music: something relaxing",
+   "expect": {
+    "music_mood": "calm"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-es-01",
+   "lang": "es",
+   "text": "Cómo entran en erupción los volcanes, con música tranquila",
+   "expect": {
+    "music_mood": "calm"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-es-02",
+   "lang": "es",
+   "text": "Añade música alegre a un video sobre reciclaje",
+   "expect": {
+    "music_mood": "upbeat"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-es-03",
+   "lang": "es",
+   "text": "Quiero música épica para la historia del Apolo 11",
+   "expect": {
+    "music_mood": "dramatic"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-es-04",
+   "lang": "es",
+   "text": "Una boda, con música romántica de fondo",
+   "expect": {
+    "music_mood": "warm"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-es-05",
+   "lang": "es",
+   "text": "Lanzamiento de producto con música enérgica",
+   "expect": {
+    "music_mood": "modern"
+   },
+   "absent": []
+  },
+  {
+   "id": "m-es-06",
+   "lang": "es",
+   "text": "La historia de la música épica",
+   "expect": {},
+   "absent": [
+    "music_mood!"
+   ]
+  },
+  {
+   "id": "n-en-01",
+   "lang": "en",
+   "text": "The ocean at sunrise. No voiceover please",
+   "expect": {
+    "narration": "none"
+   },
+   "absent": []
+  },
+  {
+   "id": "n-en-02",
+   "lang": "en",
+   "text": "Mountains in winter, no voice-over, just music",
+   "expect": {
+    "narration": "none"
+   },
+   "absent": []
+  },
+  {
+   "id": "n-en-03",
+   "lang": "en",
+   "text": "A day in Tokyo, skip the narration",
+   "expect": {
+    "narration": "none"
+   },
+   "absent": []
+  },
+  {
+   "id": "n-en-04",
+   "lang": "en",
+   "text": "Our café in photos. Just music and text, no narrator",
+   "expect": {
+    "narration": "none"
+   },
+   "absent": []
+  },
+  {
+   "id": "n-en-05",
+   "lang": "en",
+   "text": "Life without narration: how silent films told stories",
+   "expect": {},
+   "absent": [
+    "narration!"
+   ]
+  },
+  {
+   "id": "n-es-01",
+   "lang": "es",
+   "text": "El océano al amanecer, sin voz en off",
+   "expect": {
+    "narration": "none"
+   },
+   "absent": []
+  },
+  {
+   "id": "n-es-02",
+   "lang": "es",
+   "text": "Montañas en invierno, sin narrador, solo música",
+   "expect": {
+    "narration": "none"
+   },
+   "absent": []
+  },
+  {
+   "id": "n-es-03",
+   "lang": "es",
+   "text": "Nuestra cafetería en fotos, sin narración",
+   "expect": {
+    "narration": "none"
+   },
+   "absent": []
+  },
+  {
+   "id": "n-es-04",
+   "lang": "es",
+   "text": "Las películas sin narración del cine mudo",
+   "expect": {},
+   "absent": [
+    "narration!"
+   ]
+  }
+ ]
+}

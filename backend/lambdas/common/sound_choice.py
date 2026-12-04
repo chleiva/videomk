@@ -25,6 +25,15 @@ from common import music_picker_data
 
 KNOB = "sound_picker_on"   # common/plans.py: true by default; false hides the pickers in the capabilities (the typed fields stay accepted, so an open app keeps working)
 AUTO = "auto"
+# ---- AI flow slice 8 (docs/NARRATION_PACE.md): two more typed choices, each behind its own knob (common/plans.py, OFF by default; they also travel as `ai` knobs to the plan step)
+NONE = "none"                       # `voice: "none"`: NO narration (music and pictures only, the captions carry the words; owner decision 5: the same credit price at launch)
+NARRATION_KNOB = "narration_off_on"
+PACE_KNOB = "pace_on"
+PACES = ("slower", "normal", "faster")   # `pace`: the speaking speed, three steps; "normal" (and absent) stores nothing
+# The real speed change of a pace step (owner decision 4: a narrow band, about plus or minus 15 %): the speech is TIME-STRETCHED after synthesis (pitch kept, engine/audio.change_tempo),
+# and every duration, word time, caption and length fit downstream is measured on the stretched audio. Polly's own `<prosody rate>` is NOT used: on the generative engine it moves in
+# steps (85 % gave +29 % longer, 90 % nothing, 115 % 21 % shorter; measured 30 Nov 2026, engine/voices.REUSE_RATES), so it cannot give a band of 15 %.
+TEMPO = {"slower": round(1 / 1.15, 4), "faster": 1.15}
 
 # language -> the offered voices, in the order shown: (id, gender, locale). The first is the stage default for most viewers.
 VOICES: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
@@ -98,6 +107,24 @@ def enabled(cfg: Any = None) -> bool:
     return cfg.get(KNOB, True) is not False
 
 
+_forced: Optional[Dict[str, bool]] = None
+
+
+def use(cfg: Any) -> None:
+    """Slice 8: the request-side functions (review, quote, Create) say which of the two knobs are on for this request (the plans config); None hands the answer back to the run's
+    `ai` knobs (the plan step). Called beside `creative_brief.use`: a warm function never keeps the last request's answer."""
+    global _forced
+    _forced = None if cfg is None else {k: (cfg or {}).get(k) is True for k in (NARRATION_KNOB, PACE_KNOB)}
+
+
+def knob(name: str) -> bool:
+    """`narration_off_on` / `pace_on` for this request (OFF by default everywhere)."""
+    if _forced is not None:
+        return bool(_forced.get(name))
+    from common import ai_knobs
+    return ai_knobs.on(name)
+
+
 # ================================================================================================ the typed fields
 def parse(body: Any) -> Dict[str, Any]:
     """The picker choices of a request: {"voice": id}, {"music_mood": id}, {"music_track": id}, any of them, or {}. "auto" and absent store nothing. With `music: "off"` a mood or
@@ -106,6 +133,14 @@ def parse(body: Any) -> Dict[str, Any]:
         return {}
     out: Dict[str, Any] = {}
     v = body.get("voice")
+    if v == NONE:   # slice 8: "No narration", the last item of the voice list (offered only while `narration_off_on` is on; the resolver says "not possible yet" otherwise)
+        out["voice"] = NONE
+        v = None
+    p = body.get("pace")
+    if p is not None and p != "normal":
+        if not isinstance(p, str) or p not in PACES:
+            raise Invalid("'pace' must be one of: " + ", ".join(PACES))
+        out["pace"] = p
     if v is not None and v != AUTO:
         if not isinstance(v, str) or v not in VOICE_IDS or not offered(VOICE_IDS[v][0]):
             raise Invalid("'voice' must be 'auto' or one of: " + ", ".join(i for lang in VOICES for i, _, _ in offered(lang)))
@@ -127,8 +162,10 @@ def chosen(options: Any) -> Dict[str, str]:
     """The picker choices in a request or an event, cleaned ({} for none). Never raises (the plan step reads a stored request)."""
     o = options if isinstance(options, dict) else {}
     out: Dict[str, str] = {}
-    if isinstance(o.get("voice"), str) and o["voice"] in VOICE_IDS:
+    if isinstance(o.get("voice"), str) and (o["voice"] in VOICE_IDS or o["voice"] == NONE):
         out["voice"] = o["voice"]
+    if o.get("pace") in ("slower", "faster"):
+        out["pace"] = o["pace"]
     if o.get("music") != "off":
         if isinstance(o.get("music_mood"), str) and o["music_mood"] in MOODS:
             out["music_mood"] = o["music_mood"]
@@ -154,6 +191,9 @@ def track_title(track_id: Any) -> str:
 def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
     """What is ADDED to `capabilities.voice` and `capabilities.music` (common/music_choice.py owns the two objects): the offered voices by narration language, the moods and
     the tracks, each with the path of its bundled preview. {} for both while the knob is off: the rows stay "Chosen for you" and Auto / Off."""
+    if cfg is None:
+        from common import plans
+        cfg = plans.config()
     if not enabled(cfg):
         return {"voice": {}, "music": {}}
     by_language = {lang: [{"id": vid, "name": vid, "gender": gender, "locale": locale, "label": voice_label(gender, locale, loc),
@@ -165,7 +205,11 @@ def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
     tracks = [{"id": t["id"], "title": t["title"], "mood": t["mood"], "preview": MUSIC_PREVIEW.format(id=t["id"])} for t in TRACKS]
     return {
         "voice": {"param": "voice", "default": AUTO, "auto_label": i18n.t("cap.voice.auto", loc), "by_language": by_language, "hint": i18n.t("cap.voice.hint", loc),
-                  "min_voices": MIN_VOICES, "no_picker": no_picker},
+                  "min_voices": MIN_VOICES, "no_picker": no_picker,
+                  # slice 8 (docs/NARRATION_PACE.md): each key only while its knob is on (absent: the app shows exactly what it showed before)
+                  **({"no_narration": {"id": NONE, "label": i18n.t("cap.voice.none", loc), "note": i18n.t("cap.voice.none_note", loc)}} if (cfg or {}).get(NARRATION_KNOB) is True else {}),
+                  **({"pace": {"param": "pace", "default": "normal", "title": i18n.t("cap.voice.pace", loc),
+                               "options": [{"id": p, "label": i18n.t(f"cap.voice.pace.{p}", loc)} for p in PACES]}} if (cfg or {}).get(PACE_KNOB) is True else {})},
         "music": {"moods": {"param": "music_mood", "default": AUTO, "title": i18n.t("cap.music.mood.title", loc), "options": moods},
                   "tracks": {"param": "music_track", "default": AUTO, "title": i18n.t("cap.music.track.title", loc), "auto_label": i18n.t("cap.music.track.auto", loc), "options": tracks}},
     }
@@ -228,7 +272,7 @@ def settle_voice(plan: Dict[str, Any], options: Any, language: str, *, safe_voic
       * a voice of another language than the video's: the closest voice of the video's language (the same gender where the language has one) speaks, `adapted`;
       * a conversation between characters with no narrator: every character keeps its own voice, `adapted` (the choice is the narrator's)."""
     c = chosen(options)
-    if not c.get("voice") or (plan.get("tts") or {}).get("provider", "polly") != "polly":
+    if not c.get("voice") or c["voice"] == NONE or (plan.get("tts") or {}).get("provider", "polly") != "polly":
         return None
     asked = c["voice"]
     cast = plan.get("voices") if isinstance(plan.get("voices"), dict) else {}
@@ -254,12 +298,43 @@ def settle_voice(plan: Dict[str, Any], options: Any, language: str, *, safe_voic
     return rec
 
 
+def settle_voice_wish(plan: Dict[str, Any], wish: Any, language: str, *, resolve: Any, language_of: Any) -> Optional[Dict[str, Any]]:
+    """Slice 8: a voice asked for in WORDS ({"gender": female | male, "locale": "en-GB"}; only attributes the catalogue has) becomes the narrator's voice. `resolve(want, taken)`
+    is the engine's resolver (engine/voices.resolve for the video's language and region: the closest voice there is, and a note when the wish could not be met), handed in so this
+    module stays free of the engine. The words lose to a voice chosen in the form (the caller does not call this then). -> the record written to `plan.voice_choice`."""
+    w = wish if isinstance(wish, dict) else {}
+    want = {k: w[k] for k in ("gender", "locale") if isinstance(w.get(k), str) and w[k]}
+    if not want or (plan.get("tts") or {}).get("provider", "polly") != "polly":
+        return None
+    cast = plan.get("voices") if isinstance(plan.get("voices"), dict) else {}
+    speaker = "narrator" if "narrator" in cast or not cast else (next(iter(cast)) if len(cast) == 1 else None)
+    asked = ", ".join(want[k] for k in ("gender", "locale") if k in want)
+    if speaker is None:
+        rec = {"asked": asked, "voice": None, "status": "adapted", "reason": "voice_conversation", "source": "words"}
+        plan["voice_choice"] = rec
+        return rec
+    others = [v for k, v in cast.items() if k != speaker]
+    voice, note = resolve({"gender": want.get("gender") or "", "accent": want.get("locale") or ""}, others)
+    before = cast.get(speaker)
+    cast = dict(cast)
+    for k, v in cast.items():
+        if k != speaker and v == voice and before and before != voice:
+            cast[k] = before
+    cast[speaker] = voice
+    plan["voices"] = cast
+    if speaker == "narrator" or len(cast) == 1:
+        plan.setdefault("tts", {})["voice"] = voice
+    rec = {"asked": asked, "voice": voice, "speaker": speaker, "source": "words", "status": "adapted" if note else "applied", **({"reason": "voice_closest", "note": str(note)[:160]} if note else {})}
+    plan["voice_choice"] = rec
+    return rec
+
+
 # ================================================================================================ the delivery record lines (common/delivery.py)
 def delivery(options: Any, plan: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """One line per picker choice: what was asked in the form and what the video got (`applied`, or `adapted` with the reason). [] when nothing was chosen."""
     c, plan = chosen(options), plan or {}
     out: List[Dict[str, Any]] = []
-    if c.get("voice"):
+    if c.get("voice") and c["voice"] != NONE:
         rec = plan.get("voice_choice") if isinstance(plan.get("voice_choice"), dict) else {}
         e = {"field": "voice", "status": rec.get("status") or "adapted", "asked": c["voice"], "source": "form"}
         if rec.get("voice"):
@@ -267,7 +342,20 @@ def delivery(options: Any, plan: Optional[Dict[str, Any]]) -> List[Dict[str, Any
         if e["status"] != "applied":
             e["reason"] = rec.get("reason") or "voice_closest"
         out.append(e)
-    if c.get("music_track") or c.get("music_mood"):
+    words = (options or {}).get("sound_words") if isinstance(options, dict) and isinstance((options or {}).get("sound_words"), list) else []
+    if c.get("voice") == NONE:   # slice 8: no narration (the form's last voice item, or the words)
+        e = {"field": "narration", "status": "applied" if plan.get("narration") == "none" else "adapted", "asked": "none", "source": "words" if "narration" in words else "form",
+             "delivered": "none" if plan.get("narration") == "none" else "narrator"}
+        if e["status"] != "applied":
+            e["reason"] = "narration_kept"
+        out.append(e)
+    if c.get("pace"):   # slice 8: Pace
+        got = (plan.get("pace_choice") or {}).get("pace") if isinstance(plan.get("pace_choice"), dict) else None
+        e = {"field": "pace", "status": "applied" if got == c["pace"] else "adapted", "asked": c["pace"], "source": "words" if "pace" in words else "form", "delivered": got or "normal"}
+        if e["status"] != "applied":
+            e["reason"] = "pace_not_applied"
+        out.append(e)
+    if (c.get("music_track") or c.get("music_mood")) and "music_mood" not in words:
         rec = plan.get("music_choice") if isinstance(plan.get("music_choice"), dict) else {}
         asked = track_title(c["music_track"]) if c.get("music_track") else c["music_mood"]
         e = {"field": "music", "status": rec.get("status") or "adapted", "asked": asked, "source": "form", "delivered": track_title(rec["track"]) if rec.get("track") else "none"}

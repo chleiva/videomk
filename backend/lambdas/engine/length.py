@@ -119,13 +119,53 @@ def rate_for(language: str = "en", voice: Optional[str] = None) -> Tuple[float, 
     return LANG_RATES[lang]
 
 
-def estimate_speech(text: str, language: str = "en", voice: Optional[str] = None) -> float:
-    """Seconds the voice needs for this text (an estimate: the real length is only known once the audio exists)."""
+# ---- AI flow slice 8 (docs/NARRATION_PACE.md): the run's pace and "no narration", set once per plan step (`set_run`) and stored in the plan for every later step and edit
+READ_CPS = 17.0   # the reading speed captions are made for (engine/recording_plan.READ_CPS): a voiceless scene is never shorter than its words take to READ
+_run_tempo = 1.0
+_run_voiceless = False
+
+
+def set_run(tempo: Optional[float] = None, voiceless: bool = False) -> None:
+    """The plan step of one video: its pace (the tempo the speech will be stretched by) and whether it has no narration. A warm function never keeps the last video's answer."""
+    global _run_tempo, _run_voiceless
+    _run_tempo = float(tempo) if tempo and 0.5 < float(tempo) < 2.0 else 1.0
+    _run_voiceless = bool(voiceless)
+
+
+def run_settings(plan: Optional[Dict[str, Any]] = None) -> Tuple[float, bool]:
+    """(tempo, voiceless) of a plan when it carries them (`pace_choice`, `narration`), else of this run (`set_run`)."""
+    if isinstance(plan, dict) and (plan.get("pace_choice") or plan.get("narration") == "none"):
+        pc = plan.get("pace_choice") if isinstance(plan.get("pace_choice"), dict) else {}
+        try:
+            t = float(pc.get("tempo") or 1.0)
+        except (TypeError, ValueError):
+            t = 1.0
+        return t, plan.get("narration") == "none"
+    return _run_tempo, _run_voiceless
+
+
+def reading_seconds(text: str, language: str = "en") -> float:
+    """Slice 8: how long a scene with NO narration shows its words: the time the default voice would have taken to say them (so the script, the length fit and the price are
+    exactly those of a narrated video of the same length), and never less than the words take to read at READ_CPS."""
     text = " ".join(str(text or "").split())
     if not text:
         return 0.0
+    c, p, d = rate_for(language, None)
+    said = len(text) * c + len(_PUNCT.findall(text)) * p + len(_DIGIT.findall(text)) * d
+    return max(said, len(text) / READ_CPS)
+
+
+def estimate_speech(text: str, language: str = "en", voice: Optional[str] = None, plan: Optional[Dict[str, Any]] = None) -> float:
+    """Seconds the voice needs for this text (an estimate: the real length is only known once the audio exists). Slice 8: at the run's pace (the stretched speech is
+    1/tempo as long), and for a video with no narration the reading time (`reading_seconds`)."""
+    text = " ".join(str(text or "").split())
+    if not text:
+        return 0.0
+    tempo, voiceless = run_settings(plan)
+    if voiceless:
+        return reading_seconds(text, language)
     c, p, d = rate_for(language, voice)
-    return len(text) * c + len(_PUNCT.findall(text)) * p + len(_DIGIT.findall(text)) * d
+    return (len(text) * c + len(_PUNCT.findall(text)) * p + len(_DIGIT.findall(text)) * d) / tempo
 
 
 def sentences(text: str) -> List[str]:
@@ -199,7 +239,7 @@ def beat_seconds(plan: Dict[str, Any], beat: Dict[str, Any], text: Optional[str]
             return max(min_scene, float(beat.get("hold") or 0.0))
         except (TypeError, ValueError):
             return min_scene
-    return max(min_scene, lead + estimate_speech(beat.get("narration", "") if text is None else text, plan.get("language", "en"), _voice_of(plan, beat)) + tail)
+    return max(min_scene, lead + estimate_speech(beat.get("narration", "") if text is None else text, plan.get("language", "en"), _voice_of(plan, beat), plan) + tail)
 
 
 def estimate_total(plan: Dict[str, Any]) -> float:

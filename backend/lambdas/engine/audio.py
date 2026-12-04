@@ -47,6 +47,30 @@ def trim_silence(a: np.ndarray, sr: int, thresh: float = 0.012, keep: float = 0.
     return a[max(0, idx[0] - k): min(a.size, idx[-1] + k)]
 
 
+# ----------------------------------------------------------------------------- pace (AI flow slice 8, docs/NARRATION_PACE.md)
+TEMPO_MIN, TEMPO_MAX = 0.8, 1.25   # the narrow band of the owner's decision (about plus or minus 15 %); anything outside is refused, never applied
+
+
+def change_tempo(a: np.ndarray, sr: int, tempo: float) -> np.ndarray:
+    """The same speech, `tempo` times as fast, at the SAME pitch (ffmpeg's `atempo`: a waveform-similarity overlap-add; the render image ships ffmpeg). 1.15 is 13 % shorter,
+    1/1.15 is 15 % longer. Every duration, word time and caption downstream is measured on what this returns (engine/handlers/beat_handler.py), never assumed from the factor.
+    Raises ValueError for a tempo outside the band, RuntimeError when ffmpeg fails (the caller keeps the plain speech and says so)."""
+    import subprocess
+
+    if not TEMPO_MIN <= float(tempo) <= TEMPO_MAX:
+        raise ValueError(f"tempo {tempo} outside {TEMPO_MIN}-{TEMPO_MAX}")
+    if abs(float(tempo) - 1.0) < 1e-3 or a.size == 0:
+        return a
+    from .media import ffmpeg_bin
+
+    raw = np.clip(a, -1.0, 1.0).astype("<f4").tobytes()
+    proc = subprocess.run([ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "pipe:0",
+                           "-filter:a", f"atempo={float(tempo):.6f}", "-f", "f32le", "-ar", str(sr), "-ac", "1", "pipe:1"], input=raw, capture_output=True, timeout=120)
+    if proc.returncode != 0 or not proc.stdout:
+        raise RuntimeError("atempo failed")
+    return np.frombuffer(proc.stdout, dtype="<f4").astype(np.float32)
+
+
 # The level every beat of narration is brought to before the mix: Ruth's own (measured on QA stems, 2026-11-27), the voice the music bed and its ducking were
 # tuned with. Polly's voices do not come at one level: Sergio -23.6 dB, Beatrice -22.9 (and -23.7 to -21.3 from one beat to the next), Ruth -21.7, Kiara
 # -20.4, Tina -16.3. The music is ducked by how loud the voice is (media.mix_audio), so under a quieter voice it was both ducked less and nearer to it: 9.9 dB

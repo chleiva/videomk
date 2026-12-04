@@ -43,8 +43,12 @@ C_LADDER_ROUND_MEAN = 0.0305   # USD, one beat-sheet repair call, measured befor
 # It removes the lengthening call and the fact rewrite and adds the text to the writer's prompt (about USD 0.005 for a 12-minute text): no price of its own while a script-mode
 # video costs per started minute at most SCRIPT_PER_MIN_RATIO times what the other videos cost (P90 against P90); above it the line says OVER and it needs a price.
 SCRIPT_PER_MIN_RATIO = 1.10
+# No narration (docs/NARRATION_PACE.md, AI flow slice 8, knob `narration_off_on`; owner decision 5: the SAME credit price at launch): no speech is made (no `c_speech`, no pronounce
+# call) and the render is the same, so a no-narration video must cost per started minute NO MORE than the narrated ones (P90 against P90); above it the line says OVER and the
+# same-price decision must be revisited. Pace (knob `pace_on`) adds a local time-stretch of the speech (ffmpeg, a few ms a beat): no line of its own.
+NARRATION_OFF_PER_MIN_RATIO = 1.00
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
-              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "plan", "edit_route",
+              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route",
               "refunded", "planner", "user_id"]
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
@@ -191,7 +195,7 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "script_mode": script_line(rows, allowance)}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
 
 
 def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
@@ -207,6 +211,24 @@ def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) ->
     ratio = (a / b) if b else None
     return {"n": len(mine), "of": len(mine) + len(others), "p90_per_min": a, "others_p90_per_min": b, "ratio": ratio,
             "verdict": "no data" if ratio is None else ("ok" if ratio <= SCRIPT_PER_MIN_RATIO + 1e-12 else "OVER: needs a price")}
+
+
+def narration_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
+    """No narration (slice 8): the cost per started minute of the completed videos with no narration (row attribute `narration: none`) against the narrated ones, and the
+    speech cost those videos did not have. -> {n, of, p90_per_min, others_p90_per_min, ratio, speech_saved_p90_per_min, verdict}: "ok" while the ratio is at most
+    NARRATION_OFF_PER_MIN_RATIO (the same price covers it with a wider margin), "OVER: revisit the same price" above it, "no data" when none exists (the knob is off)."""
+    rows = list(rows)
+    mine = [f for r in rows if r.get("narration") == "none" for f in [facts(r, allowance)] if f]
+    narrated = [r for r in rows if r.get("narration") != "none"]
+    others = [f for r in narrated for f in [facts(r, allowance)] if f]
+    speech = [num(r.get("c_speech")) / max(1, started_minutes(r)) for r in narrated if facts(r, allowance) and num(r.get("c_speech")) > 0]
+    saved = pct(speech, 90) if speech else None
+    if not mine:
+        return {"n": 0, "of": len(others), "p90_per_min": None, "others_p90_per_min": None, "ratio": None, "speech_saved_p90_per_min": saved, "verdict": "no data"}
+    a, b = pct([f["per_min"] for f in mine], 90), (pct([f["per_min"] for f in others], 90) if others else None)
+    ratio = (a / b) if b else None
+    return {"n": len(mine), "of": len(mine) + len(others), "p90_per_min": a, "others_p90_per_min": b, "ratio": ratio, "speech_saved_p90_per_min": saved,
+            "verdict": "no data" if ratio is None else ("ok" if ratio <= NARRATION_OFF_PER_MIN_RATIO + 1e-12 else "OVER: revisit the same price")}
 
 
 def ladder_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -346,6 +368,11 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
     out += ["", "SCRIPT MODE (the creator's text as written; credits per started minute of the text's own length): " + (
         f"n {sm['n']} of {sm['of']}, P90 USD {fmt(sm['p90_per_min'], 4)} a started minute against {fmt(sm['others_p90_per_min'], 4)} for the other videos (ratio {fmt(sm['ratio'], 2)}); guard ratio <= {SCRIPT_PER_MIN_RATIO:g}: {sm['verdict']}"
         if sm["n"] else f"no video carries it yet (knob script_mode_on off); guard: P90 per started minute at most {SCRIPT_PER_MIN_RATIO:g} x the other videos'; no credit price of its own")]
+    nn = res.get("narration_off") or {"n": 0, "verdict": "no data"}
+    saved = f"; the narrated videos' speech (c_speech) P90 USD {fmt(nn.get('speech_saved_p90_per_min'), 4)} a started minute is what a no-narration video does not spend" if nn.get("speech_saved_p90_per_min") is not None else ""
+    out += ["", "NO NARRATION (music and pictures, captions carry the words; same credits per started minute as narrated): " + (
+        f"n {nn['n']} of {nn['of']}, P90 USD {fmt(nn['p90_per_min'], 4)} a started minute against {fmt(nn['others_p90_per_min'], 4)} narrated (ratio {fmt(nn['ratio'], 2)}); guard ratio <= {NARRATION_OFF_PER_MIN_RATIO:g}: {nn['verdict']}{saved}"
+        if nn["n"] else f"no video carries it yet (knob narration_off_on off); guard: P90 per started minute at most {NARRATION_OFF_PER_MIN_RATIO:g} x the narrated videos'{saved}")]
     d = res.get("c_ladder") or {"n": 0, "verdict": "no data"}
     out += ["", "DEGRADE LADDER REPAIR ROUNDS (c_ladder, inside cost_usd; completed rows that carry it): " + (
         f"n {d['n']} of {d['of']} ({d['share'] * 100:.0f} %), mean USD {fmt(d['mean'], 4)}, P90 {fmt(d['p90'], 4)}, max {fmt(d['max'], 4)} = {fmt(d['credits_p90'], 2)} credit at P90; guard P90 <= {C_LADDER_P90_MAX:g}: {d['verdict']}"

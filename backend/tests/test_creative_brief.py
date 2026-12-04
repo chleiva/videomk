@@ -217,7 +217,7 @@ def test_availability_and_owner_rules_are_applied_in_the_resolver():
     assert cb.resolve("Explain cells as a whiteboard video", {}, flags=FLAGS)["fields"]["look"]["status"] == "applied"
     fields = cb.resolve("A day in Tokyo. No narration, for TikTok, speak slowly, no sound effects, a top 5. Use my script word for word.", {}, flags=FLAGS)["fields"]
     assert {k: (v["status"], v["reason"]) for k, v in fields.items()} == {
-        "narration": ("not_available", "no_narration_soon"), "platform": ("not_available", "platform_in_form"), "voice": ("not_available", "voice_choice_soon"),
+        "narration": ("not_available", "no_narration_soon"), "platform": ("not_available", "platform_in_form"), "pace": ("not_available", "pace_soon"),   # slice 8: the pace is its own field, "not possible yet" while the knob pace_on is off
         "sound_effects": ("not_available", "sound_effects_fixed"), "structure": ("not_checked", "structure_noted"), "script_mode": ("not_available", "script_mode_soon")}
     assert all(v["reason"] in delivery.REASON_TEXT for v in fields.values())
 

@@ -222,10 +222,24 @@ def _v3_attributes(research: Dict[str, Any], steps: Optional[Dict[str, float]] =
         return {}
 
 
+def _sound_run(event: Dict[str, Any]) -> Dict[str, Any]:
+    """Slice 8 (docs/NARRATION_PACE.md): {"voiceless": bool, "pace": "slower" | "faster" | None} for this video, from the typed fields (the form, or the words through
+    `creative_brief.apply`), each only while its knob is on; and the length module is told, so every speech estimate of this run (the writer's budget, the cut to length,
+    the first-video gate's length check) follows it. Knobs off or nothing asked: {voiceless False, pace None} and every estimate is what it was."""
+    from .. import length as length_mod
+    sound_choice.use(None)
+    picked = sound_choice.chosen(event)
+    voiceless = picked.get("voice") == sound_choice.NONE and sound_choice.knob(sound_choice.NARRATION_KNOB)
+    pace = picked.get("pace") if (picked.get("pace") and not voiceless and sound_choice.knob(sound_choice.PACE_KNOB)) else None
+    length_mod.set_run(sound_choice.TEMPO.get(pace) if pace else None, voiceless)
+    return {"voiceless": voiceless, "pace": pace}
+
+
 def _creative_brief(event: Dict[str, Any], own_prompt: str, full_prompt: str) -> Optional[Dict[str, Any]]:
     """Slice 2 of docs/AI_FLOW_REDESIGN.md: the resolved Creative Brief of this request (common/creative_brief.py), or None while the knob `creative_brief_on` is off. The plan
     step's longer text (the request plus an attached document) is bound to the creator's own words, so every reader of this run answers from the one reading. Never fails a plan."""
     creative_brief.use(None)   # this run's `ai` knobs decide (a warm function never keeps another request's answer)
+    sound_choice.use(None)     # slice 8: the same for `narration_off_on` and `pace_on`
     if not creative_brief.enabled():
         return None
     try:
@@ -584,6 +598,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     cbrief = _creative_brief(event, own_prompt, prompt)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the request's wishes read ONCE and resolved with the form by code (None: the knob `creative_brief_on` is off, everything as before)
     if cbrief:
         event = creative_brief.apply(event, cbrief)   # a sure "no music" / "no captions" in words takes the path of the typed switches below (`music: off`, `captions: false`)
+    sound = _sound_run(event)   # slice 8 (docs/NARRATION_PACE.md): no narration and the pace of THIS video (form or words), behind their knobs; the length estimates follow from here
     spent: Dict[str, float] = {}   # what was spent, by what it paid for (costs.PARTS)
     event, stage_bg = stage_backdrop.resolve(event, cbrief, video_id, user_id, spent)   # R485 (docs/BACKGROUND_PICKER_R485.md): the Background the creator chose, as ONE scene of the video's shape (None: Automatic, nothing changes)
     tokens: Dict[str, int] = {}    # prompt-cache tokens read and written by the script calls
@@ -830,6 +845,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     plan["frame"] = format_options.frame_dict(event.get("aspect"), event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer and every edit read it back
     stage_backdrop.stamp(plan, stage_bg, aspect=event.get("aspect"), prefix=awsio.prefix(video_id), put=lambda k, b: awsio.put_bytes(k, b, "image/jpeg"))   # R485: the plan's record of the chosen background (nothing without one)
     plan["captions"] = bool(event.get("captions", True))   # the creator's choice: subtitles on (default) or off
+    if sound["voiceless"]:   # slice 8: NO narration: nothing is spoken, the captions carry the words (owner rule: forced on, and said when the creator also asked for none)
+        plan["narration"] = "none"
+        if not plan["captions"]:
+            plan["captions"], plan["captions_forced"] = True, True
+    if sound["pace"]:   # slice 8: the speech of every beat is time-stretched by this tempo (engine/handlers/beat_handler.apply_pace); the plan keeps it for every later edit
+        plan["pace_choice"] = {"pace": sound["pace"], "tempo": sound_choice.TEMPO[sound["pace"]]}
     for field, clean in (("transitions", format_options.clean_transitions), ("thumbnail", format_options.clean_thumbnail)):   # R460: stored with the plan only when chosen (absent = the crossfade and the automatic poster)
         try:
             if clean(event.get(field)) is not None:
@@ -854,9 +875,14 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                                       speaker_language=(lambda sp: voices.beat_language(plan, {"speaker": sp})) if plan.get("polyglot") else None)
         except Exception:   # noqa: BLE001 - a voice choice never fails a plan: the director's casting stays
             logging.exception("VOICE_CHOICE_FAILED")
+        if isinstance(event.get("voice_wish"), dict) and not sound_choice.chosen(event).get("voice") and not sound["voiceless"]:   # slice 8: a voice asked in WORDS (gender, accent of the catalogue); a form choice beat it
+            try:
+                sound_choice.settle_voice_wish(plan, event["voice_wish"], language, resolve=lambda want, taken: voices.resolve(want, language, region, taken), language_of=voices.language_of)
+            except Exception:   # noqa: BLE001
+                logging.exception("VOICE_WISH_FAILED")
     if plan["tts"]["provider"] == "polly":  # recorded in the plan so edits months later still use the same voice
         before_script = spent.get("script", 0.0)
-        if plan.pop("_finished", None) is not True:   # (R308: with `ai_parallel_finish` the planner already ran it, beside the music choice, and its cost is in the planner's part above)
+        if plan.pop("_finished", None) is not True and not sound["voiceless"]:   # (R308: with `ai_parallel_finish` the planner already ran it, beside the music choice, and its cost is in the planner's part above; slice 8: no narration, nothing to pronounce)
             say(plan)
         if spent.get("script", 0.0) > before_script:
             costs.add_cost(video_id, spent["script"] - before_script, part="script")
@@ -888,7 +914,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         c_ladder = degrade.ladder_cost(((r.get("v3") or {}).get("stages")) or {})
         if c_ladder > 0:
             v3_attrs = {**v3_attrs, "c_ladder": Decimal(str(c_ladder))}
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **({"script_mode": "creator_text"} if fixed_beats else {}), **v3_attrs,
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **({"script_mode": "creator_text"} if fixed_beats else {}), **({"narration": "none"} if sound["voiceless"] else {}), **({"pace": sound["pace"]} if sound["pace"] else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {}), **({"delivery": delivery.dumps(record)} if record else {})},

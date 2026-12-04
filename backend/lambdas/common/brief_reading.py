@@ -37,13 +37,16 @@ WHOLE_CHARS = 12_000   # a request is read whole up to here (the form allows 10,
 TTL_S = 1800
 SUBJECT_CHARS = 200
 CARTOON_KINDS = ("kids", "concept", "light", "wellness", "travel", "story", "other")
-WISH_FIELDS = ("music", "captions", "narration", "sound_effects", "look", "background_motion", "background_colour", "platform", "aspect", "voice", "script_mode", "structure")
+WISH_FIELDS = ("music", "captions", "narration", "sound_effects", "look", "background_motion", "background_colour", "platform", "aspect", "voice", "script_mode", "structure",
+               "music_mood", "voice_timbre")   # slice 8 (docs/NARRATION_PACE.md): the music's mood, how a voice sounds
+VOICE_LOCALES = tuple(loc for loc, _ in creative_brief.ACCENTS)   # slice 8: an accent IS a locale of the generative catalogue (tests check each against engine/voice_data.py)
 # field -> the values the model may give (code checks them; the schema keeps `value` a plain string so the grammar stays small)
 VALUES: Dict[str, Tuple[str, ...]] = {
     "music": ("music",), "captions": ("captions",), "sound_effects": ("sound_effects",), "narration": ("none", "own_voice", "narrator"),
     "look": ("real", "whiteboard", "cartoon"), "background_motion": ("still", "moving", "3d"), "background_colour": ("light", "dark", "warm", "cool", "brand"),
     "platform": creative_brief.FIELDS["platform"], "aspect": creative_brief.FIELDS["aspect"], "script_mode": ("creator_text",),
-    "voice": ("slow", "fast", "female", "male"), "structure": ("list", "comparison", "steps", "story"),
+    "voice": ("slow", "fast", "female", "male") + VOICE_LOCALES, "structure": ("list", "comparison", "steps", "story"),
+    "music_mood": creative_brief.FIELDS["music_mood"], "voice_timbre": creative_brief.FIELDS["voice_timbre"],
 }
 ONE_VALUE = ("music", "captions", "sound_effects")   # the field IS the value: whatever the model wrote there ("none", "off", "epic") is ignored, the stance carries the wish
 ALL_VALUES = tuple(dict.fromkeys(v for vs in VALUES.values() for v in vs))
@@ -57,7 +60,9 @@ wishes: every wish about HOW the video is made that fits a field below, one entr
 - background_motion: value "still" for a plain, solid, simple, static or non-moving background, and also when the words refuse a moving or animated background; "moving" for an animated one; "3d". Always stance "want".
 - background_colour: value "light" (white, bright), "dark" (black), "warm" (orange, red), "cool" (green, teal), "brand" (purple, blue). Colour and motion are two wishes: "a plain black background" gives both, "a black background" only the colour, "a plain background" only the motion.
 - platform: value youtube, shorts, tiktok, reels, instagram_feed, linkedin, facebook or x. aspect: value "9:16" (vertical), "16:9" (horizontal), "1:1" (square) or "4:5".
-- voice: value "slow" or "fast" (speaking pace), "female" or "male". script_mode: value "creator_text" (use the creator's text word for word).
+- voice: "slow" or "fast" (speaking pace), "female" or "male", or an accent as a locale (en-GB British, en-US, en-AU, en-IE, en-NZ, en-ZA, en-IN, en-SG, es-MX Mexican, es-ES Spain, es-US Latin American, fr-CA, fr-BE, de-AT, de-CH, pt-BR); one entry each. voice_timbre: how a voice sounds: deep, warm, soft, raspy, young, old.
+- music_mood: calm (relaxing), warm (chill, emotional), upbeat (happy, fun), inspiring (uplifting), dramatic (epic, cinematic) or modern (energetic, high-energy).
+- script_mode: value "creator_text" (use the creator's text word for word).
 - structure: value "list" (a top N, N tips, N reasons: put N in `n`), "comparison", "steps" or "story".
 - n: the number of a list; 0 for every other wish.
 - evidence: the words of the request that say it: ONE continuous piece copied character for character from the request, at most 100 characters. Never join pieces, never reword.
@@ -183,6 +188,8 @@ def _value(name: str, value: Any, n: Any = None) -> Any:
     if name in ONE_VALUE:
         return name
     v = " ".join(str(value or "").split()).lower()
+    if name == "voice":   # slice 8: an accent is a locale, spelled as the catalogue spells it ("en-GB")
+        return next((x for x in VALUES["voice"] if x.lower() == v), None)
     if name == "structure":
         if v != "list":
             return v if v in VALUES["structure"] else None
@@ -212,16 +219,18 @@ def fields_of(raw: Any, prompt: Any) -> Dict[str, Any]:
                 continue   # "with a narrator" is the default and the creator's own voice is the recording route's typed edit intent (common/edit_intent.py): the brief lists neither
         if name == "look" and (value, stance) == ("cartoon", "refuse"):
             value, stance = "real", "want"   # "no cartoons" asks for real pictures (the product's rule since common/looks._REAL_RE)
-        if name in ("background_motion", "background_colour", "platform", "aspect", "voice", "script_mode", "structure") and stance == "refuse":
+        if name in ("background_motion", "background_colour", "platform", "aspect", "voice", "script_mode", "structure", "music_mood", "voice_timbre") and stance == "refuse":
             if name == "background_motion" and value in ("moving", "3d"):
                 value, stance = "still", "want"   # "no moving background" asks for a still one
             else:
                 continue
         f = {"value": value, "stance": stance, "source": "words", "evidence": w["evidence"], "confidence": "high" if w.get("confidence") == "high" else "low"}
-        if name == "voice":
-            if f["confidence"] == "high":
-                voice["pace" if value in ("slow", "fast") else "gender"] = value
-                voice_ev = voice_ev or f
+        if name == "voice":   # slice 8: the pace is a field of its own; gender and accent (a locale of the catalogue) stay the voice
+            if value in ("slow", "fast"):
+                cands.setdefault("pace", []).append({**f, "value": "slower" if value == "slow" else "faster"})
+            elif f["confidence"] == "high":
+                voice["gender" if value in ("female", "male") else "locale"] = value
+                voice_ev = voice_ev if voice_ev and len(voice_ev["evidence"]) >= len(f["evidence"]) else f
             continue
         cands.setdefault(name, []).append(f)
     picked: Dict[str, Dict[str, Any]] = {}

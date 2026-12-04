@@ -50,7 +50,11 @@ def codes(prompt, options=None, **kw):
     ("5 tips for better sleep", "structure.list", "Made as a list of 5", "En formato de lista de 5"),
     ("The life of Marie Curie as a cartoon", "look.cartoon_in_style", "Cartoon is chosen from Style", "Dibujos animados se elige en Estilo"),
     ("How bees make honey. No narration.", "narration.unavailable", "A video without narration is not possible yet", "Un video sin narración aún no es posible"),
-    ("How bees make honey, with a female voice", "voice.in_settings", "The voice is chosen in Video settings", "La voz se elige en Ajustes del video"),
+    ("How bees make honey, with a female voice", "voice.gender.female", "A woman's voice", "Voz de mujer"),   # slice 8: a voice in words is cast (was "chosen in Video settings")
+    ("How bees make honey, with a British accent", "voice.accent", "British accent", "Acento británico"),
+    ("How bees make honey. Speak slowly.", "pace.unavailable", "Changing the pace is not possible yet", "Cambiar el ritmo aún no es posible"),   # knob pace_on off
+    ("How bees make honey, with a deep voice", "voice.timbre_unavailable", "Choosing a voice by how it sounds is not possible yet", "Elegir una voz por cómo suena aún no es posible"),
+    ("How bees make honey, with upbeat music", "music_mood.upbeat", "Upbeat music", "Música alegre"),
     ("How bees make honey. No sound effects.", "sound_effects.fixed", "Sound effects cannot be turned off yet", "Los efectos de sonido aún no se pueden quitar"),
     ("Our company story. Use my text word for word.", "script.unavailable", "Word for word is not possible yet for typed text", "Palabra por palabra aún no es posible con texto escrito"),
     ("How tides work, for TikTok", "offer.platform.tiktok", "Make it for TikTok (9:16)?", "¿Hacerlo para TikTok (9:16)?"),
@@ -85,7 +89,8 @@ def test_every_text_exists_in_both_languages_short_and_without_a_full_stop():
 # ================================================================================================ never a field without evidence, never an unsure reading, never a default
 def test_nothing_is_said_for_a_plain_request_a_default_or_a_form_choice_nobody_contradicted():
     assert L("How tides work") == []
-    assert L("How tides work, with calm music and with subtitles") == []                                   # music and captions are the default: asking for them is not a line
+    assert L("How tides work, with music and with subtitles") == []                                        # music and captions are the default: asking for them is not a line
+    assert codes("How tides work, with calm music and with subtitles") == ["music_mood.calm"]               # slice 8: a MOOD is not the default
     assert L("How tides work", {"music": "off", "captions": False, "theme": "paper", "language": "es"}) == []   # the summary row already shows the form's choices
     assert L("How tides work", {"platform": "tiktok", "aspect": "9:16"}) == []
 
@@ -162,7 +167,7 @@ def test_no_whiteboard_is_one_line_not_two():
 
 
 def test_the_voice_line_follows_the_picker_and_a_whiteboard_wish_follows_the_stage():
-    assert texts("How bees make honey, with a female voice", voice_picker=False) == ["Choosing the voice in words is not possible yet"]
+    assert texts("How bees make honey, with a female voice", voice_picker=False) == ["A woman's voice"]   # slice 8: cast from the words, picker or not
     assert texts("How a bill becomes law, as a whiteboard video", flags={**FLAGS, "whiteboard": False}) == ["The whiteboard look is not available yet"]
 
 

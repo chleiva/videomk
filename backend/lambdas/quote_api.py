@@ -407,6 +407,8 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
         return json_response(400, {"message": str(e)})
     cfg = plans.config()
     sl.creative_brief.use(cfg.get(sl.creative_brief.KNOB) is True, model=cfg.get(sl.creative_brief.MODEL_KNOB) is True)
+    from common import sound_choice as _sc   # slice 8 (docs/NARRATION_PACE.md): the knobs narration_off_on and pace_on for this request's brief
+    _sc.use(cfg)
     _recall_reading(user, body.get("prompt"))   # slice 3: the reading the review kept for these words (no model call here, ever): the quote and Create read the request the same way   # slice 2 of docs/AI_FLOW_REDESIGN.md: the quote reads the words exactly as Create will (the price class must agree)
     doc_resolved, bad_doc = sl.resolve_documents(user, options, str(body.get("prompt") or ""), loc)   # R408: the SAME function Create calls: a deck becomes options["deck"], a reference stays in options["documents"]
     if bad_doc:
