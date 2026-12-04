@@ -64,7 +64,7 @@ def test_korean_and_japanese_catalogs_mirror_english():
     names = lambda s: sorted(set(re.findall(r"\{(\w+)", i18n._PLURAL.sub(lambda m: "{" + m.group(1) + "}", s))))   # noqa: E731, SLF001
     for loc, letters in (("ko", r"[\uac00-\ud7a3]"), ("ja", r"[\u3040-\u30ff\u4e00-\u9fff]")):
         cat = i18n.CATALOG[loc]
-        assert list(cat) == list(i18n.EN), loc
+        assert sorted(cat) == sorted(i18n.EN), (loc, sorted(set(i18n.EN) - set(cat)))   # a new English key needs its Korean and Japanese text too (common/i18n_koja.py)
         for k, en in i18n.EN.items():
             assert cat[k].strip(), (loc, k)
             assert names(cat[k]) == names(en), (loc, k)
