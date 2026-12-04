@@ -118,7 +118,7 @@ EXTRACT_SYSTEM = ("You read a request for a children's cartoon video and decide 
 
 def _model_intent(prompt: str, languages: List[str], characters: List[str], ask: Ask) -> Optional[Dict[str, Any]]:
     try:
-        raw = ask(EXTRACT_SYSTEM, f"Character ids: {', '.join(characters) or 'none given'}\nLanguages found by a word search: {', '.join(languages) or 'none'}\n<request>{str(prompt)[:700]}</request>")
+        raw = ask(EXTRACT_SYSTEM, f"Character ids: {', '.join(characters) or 'none given'}\nLanguages found by a word search: {', '.join(languages) or 'none'}\n<request>{_small_text(str(prompt), 700)}</request>")
         obj = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
         return obj if isinstance(obj, dict) else None
     except Exception:   # noqa: BLE001 - a failed call never fails a video: the words alone decide
@@ -424,3 +424,9 @@ def finish(plan: Dict[str, Any], poly: Optional[Polyglot], ask: Optional[Ask]) -
         logging.exception("POLYGLOT_FINISH_FAILED")
         warnings.append("polyglot: the language check failed; the plan was left as written")
     return warnings
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

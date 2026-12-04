@@ -127,7 +127,7 @@ def describe(sheets: List[Tuple[List[str], bytes]], request: str, ask_vision: Ca
     def one(item: Tuple[List[str], bytes]) -> Dict[str, Dict[str, Any]]:
         ids, jpeg = item
         nums = [number(i) for i in ids]
-        user = f"This sheet shows photos numbered {nums[0]} to {nums[-1]} ({len(ids)} photos). The person's request: {request[:300]}"
+        user = f"This sheet shows photos numbered {nums[0]} to {nums[-1]} ({len(ids)} photos). The person's request: {_small_text(request, 300)}"
         rows: Dict[int, Dict[str, Any]] = {}
         for _ in range(2):
             try:
@@ -1028,7 +1028,7 @@ def _make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_
     summary = trip_summary(photos)
     tl = _timeline_for_story(photos, None, timeline_on)
     groups = [] if tl else group_photos(photos)
-    user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {cap} photos fit{_fit_clause(minutes, min(len(photos), cap))})." + (f"\nAbout the photos: {summary}." if summary else "")
+    user = (f"The person's request: {_small_text(request, 500)}\nVideo length: {_len_text(minutes)} (about {cap} photos fit{_fit_clause(minutes, min(len(photos), cap))})." + (f"\nAbout the photos: {summary}." if summary else "")
             + (f"\n\nPhotos by moment, in time order (dates from the photos' own data):\n{timeline_catalogue_text(tl, photos, None, same_moment)}" if tl else
                (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "") + f"\n\nPhotos:\n{_catalogue_text(photos)}")
             + "\n\nReturn the JSON now.")
@@ -1070,7 +1070,7 @@ def _make_story_with_clips(request: str, minutes: float, photos: List[Dict[str, 
     share_s = CC.clip_share_s(budget, min(len(photos), budget), sum(CC.clip_seconds([a])[0] for a in clips))   # R256: how much of the pictures the videos can take (up to half, more when the photos need less)
     share = f", of which up to about {int(share_s)} seconds can be video clips" if share_s >= 1 else ""
     sound = f"; clips with speech play whole with their own sound, at most about {int(sound_cap)} seconds of them" if speech_s else ""
-    user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {budget} seconds of pictures fit{share}{fit}{sound})." + (f"\nAbout the photos: {summary}." if summary else "")
+    user = (f"The person's request: {_small_text(request, 500)}\nVideo length: {_len_text(minutes)} (about {budget} seconds of pictures fit{share}{fit}{sound})." + (f"\nAbout the photos: {summary}." if summary else "")
             + (f"\n\nPhotos and videos by moment, in time order (dates from their own data):\n{timeline_catalogue_text(tl, photos, clips, same_moment)}" if tl else
                (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "")
                + (f"\n\nPhotos:\n{_catalogue_text(photos)}" if photos else "") + f"\n\nVideos:\n{clip_catalogue_text(clips)}")
@@ -1171,3 +1171,9 @@ def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minu
         left = {u["id"] for u in story.get("unused") or []}
         story["unused"] = list(story.get("unused") or []) + [{"id": a, "reason": "same moment"} for al in alt.values() for a in al if a not in left]
     return flagged, story
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

@@ -170,7 +170,7 @@ def research_web(brief: str, *, decision: Decision, language: str, region: Optio
     by_url: Dict[str, str] = {}
     system = _system(language, region, today, b)
     seed = ("Start with these search ideas (adjust freely):\n" + "\n".join(f"- {q}" for q in decision.queries) + "\n\n") if decision.queries else ""
-    messages: List[Dict[str, Any]] = [{"role": "user", "content": [{"type": "text", "text": f"{seed}Request:\n{brief[:1500]}"}]}]
+    messages: List[Dict[str, Any]] = [{"role": "user", "content": [{"type": "text", "text": f"{seed}Request:\n{_small_text(brief, 1500)}"}]}]
 
     def run_tool(use: Dict[str, Any]) -> Tuple[str, bool]:
         name, args = use.get("name"), (use.get("input") if isinstance(use.get("input"), dict) else {})
@@ -260,3 +260,9 @@ def research_web(brief: str, *, decision: Decision, language: str, region: Optio
         out.sources.append({"title": label, "url": s["url"], "publisher": domain_of(s["url"]), "license": "", "date": s["date"]})
     out.notes = "\n\n".join(parts)[:MAX_NOTES_CHARS]
     return out
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

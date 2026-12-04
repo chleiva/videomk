@@ -266,8 +266,13 @@ def choose_auto(prompt: str, cands: List[str], *, skill_ids: List[str], minutes:
     """(direction, why). One candidate: no call. Otherwise one small model call; any failure is `footage` (a plain, coherent video is always a good answer)."""
     if len(cands) == 1 or ask is None:
         return cands[0], _why(cands[0], language)
+    from common import creative_brief
+    folded = creative_brief.planner(prompt)   # slice 4 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_model_on`): the request reading call judged the whole request: no second call
+    if folded and set(cands) == {"footage", "whiteboard"}:
+        pick = "whiteboard" if folded.get("whiteboard_fit") is True else "footage"
+        return pick, _why(pick, language)
     brief = options.get("brief") if isinstance(options.get("brief"), dict) else {}
-    user = (f"Video request: {(prompt or '')[:600]}\nKind of video: {', '.join(skill_ids[:3]) or 'general'}\nAudience: {brief.get('audience') or 'not stated'}\nTone: {brief.get('tone') or 'not stated'}\n"
+    user = (f"Video request: {creative_brief.small_text(prompt or '', 600)}\nKind of video: {', '.join(skill_ids[:3]) or 'general'}\nAudience: {brief.get('audience') or 'not stated'}\nTone: {brief.get('tone') or 'not stated'}\n"
             f"Platform: {options.get('platform') or 'not stated'}\nLength: {int(round(minutes * 60))} seconds\nDirections you may choose from: {', '.join(cands)}\n"
             f"Language of the reason: {'Spanish' if str(language)[:2] == 'es' else 'English'}")
     for _ in range(2):

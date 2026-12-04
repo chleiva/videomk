@@ -50,7 +50,7 @@ def queries_for(topic: str, language: str, ask: Optional[Callable[[str, str], st
         return [topic]
     try:
         text = ask(f"Write up to 3 short Wikipedia search queries (2 to 5 words each, in {_language_name(language)}) for the pages "
-                   "needed to explain the user's request accurately. One query per line, no numbering, no quotes.", topic[:600])
+                   "needed to explain the user's request accurately. One query per line, no numbering, no quotes.", _small_text(topic, 600))
     except Exception:
         return [topic]
     qs = [re.sub(r"^[\s\-*\d.)]+", "", ln).strip(" \"'") for ln in text.splitlines()]
@@ -166,3 +166,9 @@ def _gather_notes_legacy(topic: str, fetch: Callable[[str], Any], language: str,
     except (FetchError, KeyError, ValueError, TypeError):
         pass
     return "\n\n".join(notes)[:MAX_NOTES_CHARS], sources
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

@@ -168,7 +168,8 @@ def _ranks(scores: np.ndarray, valid: Optional[np.ndarray] = None) -> np.ndarray
 
 def queries(prompt: str, notes: str) -> List[str]:
     """What is embedded: the request, the request with the first lines of the notes, and up to two more passages of the notes (the narration is not written yet)."""
-    p = " ".join(str(prompt or "").split())[:300]
+    from common import creative_brief
+    p = creative_brief.small_text(" ".join(str(prompt or "").split()), 300)   # slice 4 of docs/AI_FLOW_REDESIGN.md: knob off = the first 300 characters, as before
     sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n+", str(notes or "")) if len(s.strip()) > 25]
     out = [p] if p else []
     if sents:

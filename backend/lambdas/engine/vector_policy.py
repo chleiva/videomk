@@ -79,10 +79,15 @@ def resolve_style(option: Any, prompt: str) -> str:
 def classify(prompt: str, ask: Callable[[str, str], str]) -> Dict[str, Any]:
     """One small-model call (one retry): does this request suit cartoon scenes, and what setting would illustrate it? Conservative: any doubt or failure is 'no'."""
     import json
+    from common import creative_brief
+
+    folded = creative_brief.planner(prompt).get("cartoon")   # slice 4 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_model_on`): the request reading call judged the whole request: no second call
+    if isinstance(folded, dict):
+        return {"fit": folded.get("fit") is True, "kind": str(folded.get("kind") or "other")[:20], "why": "request reading", "scene": " ".join(str(folded.get("scene") or "").split())[:80]}
 
     def once() -> Optional[Dict[str, Any]]:
         try:
-            raw = ask(CLASSIFY_SYSTEM, f"Video request: {(prompt or '')[:600]}")
+            raw = ask(CLASSIFY_SYSTEM, f"Video request: {creative_brief.small_text(prompt or '', 600)}")
             data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
         except Exception:
             return None
@@ -174,7 +179,8 @@ def _default_search(query: str, aspect: str, k: int) -> List[Dict[str, Any]]:
 
 
 def _search_query(prompt: str) -> str:
-    return " ".join((prompt or "").split())[:300]
+    from common import creative_brief
+    return creative_brief.small_text(" ".join((prompt or "").split()), 300)
 
 
 def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: Optional[List[str]] = None, photos: Optional[List[Any]] = None,

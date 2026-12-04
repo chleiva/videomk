@@ -6,7 +6,7 @@ German, Italian, Portuguese, Dutch, Polish and Finnish where switched on: docs/L
 supported, instead of getting a video in the wrong language.
 """
 import re
-from typing import Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from . import voices
 from .voices import LANGUAGES
@@ -63,7 +63,7 @@ def detect_variant(text: str, ask: Optional[Detector] = None, region: Optional[s
     if ask is None:
         return h or "en", None
     try:
-        out = ask(_ASK, (f"Device region: {region}\n" if region else "") + text[:400]).strip().lower()
+        out = ask(_ASK, (f"Device region: {region}\n" if region else "") + _small_text(text, 400)).strip().lower()
     except Exception:
         return h or "en", None
     m = re.match(r"([a-z]{2})(?:[-_]([a-z]{2})\b)?", out)
@@ -171,3 +171,9 @@ _MADE_WITH = {"en": "Made with VideoMK", "es": "Hecho con VideoMK", "fr": "Fait 
 def made_with(language: Optional[str]) -> str:
     """The line of the closing card, in the video's language."""
     return _MADE_WITH.get(str(language or "en").lower()[:2], _MADE_WITH["en"])
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

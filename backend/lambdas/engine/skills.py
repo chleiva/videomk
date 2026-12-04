@@ -18,7 +18,7 @@ import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 SKILL_DIR = os.path.join(os.path.dirname(__file__), "skills")
 MAX_PICKED = 2
@@ -99,7 +99,7 @@ def select(request: str, ask: Callable[[str, str], str], minutes: float = 3.0) -
     if not choices:
         return []
     try:
-        raw = ask(SELECT_SYSTEM + "\n\nGuides:\n" + catalog_text(), f"Request: {request[:600]}\nTarget length: {minutes:g} minutes")
+        raw = ask(SELECT_SYSTEM + "\n\nGuides:\n" + catalog_text(), f"Request: {_small_text(request, 600)}\nTarget length: {minutes:g} minutes")
     except Exception:   # the producer is an improvement, never a requirement
         logging.exception("skill selection failed")
         raw = ""
@@ -131,3 +131,9 @@ def render(ids: List[str], platform: Optional[str] = None) -> str:
     if not parts:
         return ""
     return "\n\n" + INTRO + "\n\n" + "\n\n".join(f"### {s.name}\n{s.body}" for s in parts)
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

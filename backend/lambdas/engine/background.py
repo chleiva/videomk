@@ -155,7 +155,7 @@ def choose(prompt: str, plan: Dict[str, Any], ask: Optional[Callable[[str, str],
     wish: Dict[str, Any] = {}
     if ask is not None:
         try:
-            user = f"Request: {str(prompt or '')[:400]}\nTitle: {str(plan.get('title') or '')[:80]}\nMood: {mood}\nTheme: {theme}"
+            user = f"Request: {_small_text(str(prompt or ''), 400)}\nTitle: {str(plan.get('title') or '')[:80]}\nMood: {mood}\nTheme: {theme}"
             system = SYSTEM.format(palettes=", ".join(THEME_PALETTES[theme]))
             if menu:   # the JSON line of the plain menu is replaced by the one that also asks for a loop
                 system = system.rsplit("\n", 1)[0] + LOOPS_MENU.format(loops=bg_loops.prompt_list(menu))
@@ -198,3 +198,9 @@ def phase(start: float, background: Dict[str, Any]) -> float:
         loop = LOOP_SECONDS
     loop = min(20.0, max(6.0, loop))
     return round(float(start) % loop, 3)
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

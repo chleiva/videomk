@@ -285,7 +285,7 @@ def ground_check(plan: Dict[str, Any], texts: Sequence[str], ask_small: Ask, *, 
                 real = [c for c in x["cands"] if c["kind"] != "leak"]
                 lines.append(f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + ("; ".join(f"{k + 1}) [{c['kind']}] {c['text']}" for k, c in enumerate(real)) or "(none: only remove the reference to the notes)")
                              + ("\nAlso remove this reference to the writer's own notes: " + next(c["text"] for c in x["cands"] if c["kind"] == "leak") if len(real) != len(x["cands"]) else ""))
-            user = (f"REQUEST: {request[:1500]}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{relevant_notes(texts, [x['narration'] for x in group]) or '(none)'}\n\n"
+            user = (f"REQUEST: {_small_text(request, 1500)}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{relevant_notes(texts, [x['narration'] for x in group]) or '(none)'}\n\n"
                     + "BEATS TO CHECK:\n\n" + "\n\n".join(lines) + "\n\nReturn the JSON now.")
             stats["calls"] += 1
             d = _json_obj(ask_small(SYSTEM, user, 4500))   # 14 rewritten beats took 2,380 tokens: a cap of 2,400 cut the answer off in the audit and the whole check came back empty
@@ -358,3 +358,9 @@ def repair_scenes(plan: Dict[str, Any], rejects: Sequence[Dict[str, Any]], ask_s
         logging.exception("scene repair failed")
     logging.warning("SCENE_REPAIR rejected=%s repaired=%s", stats["rejected"], stats["repaired"])
     return stats
+
+
+def _small_text(text: Any, limit: int) -> str:
+    """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
+    from common import creative_brief
+    return creative_brief.small_text(text, limit)

@@ -197,10 +197,14 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
 
 def _classify(prompt: str, ask: Callable[[str, str], str]) -> Dict[str, Any]:
     import json
+    from common import creative_brief
 
+    folded = creative_brief.planner(prompt)   # slice 4 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_model_on`): the request reading call judged the whole request: no second call
+    if folded:
+        return {"fit": folded.get("whiteboard_fit") is True, "why": "request reading"}
     for _ in range(2):
         try:
-            raw = ask(CLASSIFY_SYSTEM, f"Video request: {(prompt or '')[:600]}")
+            raw = ask(CLASSIFY_SYSTEM, f"Video request: {creative_brief.small_text(prompt or '', 600)}")
             data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
             return {"fit": data.get("fit") is True, "why": str(data.get("why") or "")[:80]}
         except Exception:  # noqa: BLE001

@@ -23,6 +23,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .. import art_direction as _art, background as _background, language as _lang, length as _length, llm, polyglot as _polyglot, quality as _quality, skills as _skills, vector_policy as _vector, voices
 from . import schemas as S
+from common import creative_brief   # slice 4 of docs/AI_FLOW_REDESIGN.md: no small step cuts the request (small_text), the reading call's decisions are reused (planner)
 
 Ask = Callable[..., str]   # ask(system, user, max_tokens=...) -> text
 AskStructured = Callable[..., str]   # ask(system, user, schema, max_tokens=...) -> JSON text
@@ -84,9 +85,13 @@ def small_decisions(prompt: str, region: Optional[str], minutes: float, ask: Ask
     choices = skill_choices()
     data: Dict[str, Any] = {}
     ok = True
+    folded = creative_brief.planner(text)   # slice 4 (knob `creative_brief_model_on`): the request reading call already decided these from the WHOLE request: no second call
     try:
-        user = (f"Device region: {region}\n" if region else "") + f"Target length: {minutes:g} minutes\nRequest: {text[:600]}"
-        data = _json(ask(s0_system(), user, s0_schema(list(voices.LANGUAGES), choices), 200))
+        if folded.get("language"):
+            data = {"language": folded["language"], "variant": folded.get("variant") or "", "skills": folded.get("skills") or [], "visual": folded.get("visual") is True}
+        else:
+            user = (f"Device region: {region}\n" if region else "") + f"Target length: {minutes:g} minutes\nRequest: {creative_brief.small_text(text, 600)}"
+            data = _json(ask(s0_system(), user, s0_schema(list(voices.LANGUAGES), choices), 200))
         ok = bool(data)
     except Exception:   # noqa: BLE001 - the decisions are an improvement, never a requirement
         logging.warning("V3_S0_FAILED", exc_info=True)
@@ -204,7 +209,7 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
             asked = [x for x in group if x["cands"]]
             if asked:   # FLAG
                 lines = [f"Beat {x['i'] + 1}\nNarration: {x['narration']}\nCandidates: " + "; ".join(f"{k + 1}) [{c['kind']}] {c['text']}" for k, c in enumerate(x["cands"])) for x in asked]
-                user = (f"REQUEST: {request[:1500]}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{q.relevant_notes(written_from, [x['narration'] for x in asked]) or '(none)'}\n\n"
+                user = (f"REQUEST: {creative_brief.small_text(request, 1500)}\n" + (f"BRIEF: {brief[:600]}\n" if brief else "") + f"\nRESEARCH NOTES (may be empty):\n{q.relevant_notes(written_from, [x['narration'] for x in asked]) or '(none)'}\n\n"
                         "BEATS TO CHECK:\n\n" + "\n\n".join(lines))
                 stats["flag_calls"] += 1
                 d = _json(ask_flag(FLAG_SYSTEM, user, flag_schema(), 1200))
