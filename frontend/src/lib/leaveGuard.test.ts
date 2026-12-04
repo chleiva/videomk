@@ -7,6 +7,8 @@ beforeAll(() => { (globalThis as any).window = new EventTarget(); });
 
 function fire(): BeforeUnloadEvent {
   const e = new Event("beforeunload", { cancelable: true }) as BeforeUnloadEvent;
+  // A browser's BeforeUnloadEvent has a writable `returnValue` (the guard sets it for older browsers); Node 22's plain Event has only a getter, which threw an unhandled error.
+  Object.defineProperty(e, "returnValue", { value: undefined, writable: true });
   window.dispatchEvent(e);
   return e;
 }
