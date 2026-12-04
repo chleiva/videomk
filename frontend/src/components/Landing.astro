@@ -35,11 +35,10 @@ const ld = [
 const features = [["voice", "voice"], ["media", "media"], ["clips", "clips"], ["edit", "edit"], ["captions", "cap"], ["devices", HAS_STORE ? "apps" : "web"]] as const;
 const faq = ["own", "lang", "photos", "google", "cost"] as const;
 const F = PLAN_FACTS;
-const unit = F.credits_per_minute_by_look.real;   // R358: the standard video (real footage, photos, cartoon) is 2 x the base; the sketch look is dearer, a recording-led video cheaper (stated in the Terms)
+// Owner decision 4 Dec 2026: no card or sentence relates credits to minutes of video (the app shows each video's exact credits before it starts); guard: backend/tests/test_no_credit_minute_wording.py
 const priceFacts = [
 	{ n: F.free.welcome_credits, label: tr(F.free.welcome_credits === 1 ? "pricing.fact_welcome_one" : "pricing.fact_welcome_other") },
 	...(F.free.recurring_credits > 0 ? [{ n: F.free.recurring_credits, label: tr(F.free.cadence === "weekly" ? "pricing.fact_weekly" : "pricing.fact_daily") }] : []),
-	{ n: unit, label: tr(unit === 1 ? "pricing.fact_unit_one" : "pricing.fact_unit_other") },
 ];
 ---
 <MarketingLayout title={tr("landing.meta_title")} description={tr("landing.meta_desc")} locale={locale} alternates={true}>

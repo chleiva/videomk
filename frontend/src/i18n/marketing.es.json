@@ -59,7 +59,7 @@
  "landing.feat_apps_t": "Web y teléfono",
  "landing.feat_apps_b": "Empieza en el teléfono y termina en el navegador.",
  "pricing.title": "Empieza gratis.",
- "pricing.body": "{unit, plural, one {# crédito alcanza} other {# créditos alcanzan}} para un minuto de video. Las cuentas nuevas reciben {welcome, plural, one {# crédito} other {# créditos}} y, después, {recurring} gratis cada semana.",
+ "pricing.body": "Cada video usa créditos. El número exacto depende de su duración, su estilo y su calidad, y lo ves antes de empezar: solo pagas cuando dices que sí. Las cuentas nuevas reciben {welcome, plural, one {# crédito} other {# créditos}} y, después, {recurring} gratis cada semana.",
  "pricing.cta": "Empezar gratis",
  "faq.title": "Preguntas",
  "faq.q_own": "¿De quién son mis videos?",
@@ -71,7 +71,7 @@
  "faq.q_google": "¿Qué hacen con mi cuenta cuando inicio sesión?",
  "faq.a_google": "El inicio de sesión solo usa tu nombre y tu correo para crear tu cuenta de VideoMK. Si entras con Google o Apple, nunca leemos nada más de esa cuenta. Consulta la Política de privacidad.",
  "faq.q_cost": "¿Cuánto cuesta?",
- "faq.a_cost": "{offer} Un video en 4K cuesta {k4} veces los créditos del mismo video en 1080p.",
+ "faq.a_cost": "{offer} Un video corto en 1080p usa menos créditos que uno largo en 4K, y un video en 4K usa {k4} veces los créditos del mismo video en 1080p.",
  "landing.final_title": "Tu primer video está a una frase de distancia.",
  "landing.final_cta": "Haz tu primer video",
  "landing.get_ios": "Descárgalo en el App Store",
@@ -85,8 +85,8 @@
  "hero.mic": "Dilo",
  "landing.feat_web_t": "Nada que instalar",
  "landing.feat_web_b": "Funciona en tu navegador, en el teléfono o en la computadora.",
- "pricing.body_daily": "{unit, plural, one {# crédito alcanza} other {# créditos alcanzan}} para un minuto de video. Las cuentas nuevas reciben {welcome, plural, one {# crédito} other {# créditos}} y, después, {recurring} gratis cada día.",
- "pricing.body_once": "{unit, plural, one {# crédito alcanza} other {# créditos alcanzan}} para un minuto de video. Las cuentas nuevas reciben {welcome, plural, one {# crédito gratis} other {# créditos gratis}}.",
+ "pricing.body_daily": "Cada video usa créditos. El número exacto depende de su duración, su estilo y su calidad, y lo ves antes de empezar: solo pagas cuando dices que sí. Las cuentas nuevas reciben {welcome, plural, one {# crédito} other {# créditos}} y, después, {recurring} gratis cada día.",
+ "pricing.body_once": "Cada video usa créditos. El número exacto depende de su duración, su estilo y su calidad, y lo ves antes de empezar: solo pagas cuando dices que sí. Las cuentas nuevas reciben {welcome, plural, one {# crédito gratis} other {# créditos gratis}}.",
  "faq.a_own_mark": "Los videos hechos con el plan Free llevan una pequeña marca de VideoMK.",
  "landing.nav_how": "Cómo funciona",
  "hero.said_label": "La frase",
@@ -97,7 +97,5 @@
  "landing.final_stores": "También en tu teléfono:",
  "legal.table_label": "Tabla: {title}. Desliza hacia los lados para leerla completa.",
  "pricing.fact_welcome_one": "crédito al crear tu cuenta",
- "pricing.fact_welcome_other": "créditos al crear tu cuenta",
- "pricing.fact_unit_one": "crédito alcanza para un minuto de video",
- "pricing.fact_unit_other": "créditos alcanzan para un minuto de video"
+ "pricing.fact_welcome_other": "créditos al crear tu cuenta"
 }

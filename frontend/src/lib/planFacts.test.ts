@@ -95,7 +95,8 @@ describe("what the pages say equals the facts", () => {
       expect(s).toContain(`${facts.free.recurring_credits} gratis cada ${facts.free.cadence === "weekly" ? "semana" : "día"}`);
     }
     // the same sentence under every cadence the knobs allow
-    expect(freeOffer("en", { ...facts, free: { ...facts.free, cadence: "daily", recurring_credits: 1, welcome_credits: 1 } })).toBe(`${facts.credits_per_minute_by_look.real} credits make up to a minute of video. New accounts get 1 credit, then 1 free every day.`);
+    expect(freeOffer("en", { ...facts, free: { ...facts.free, cadence: "daily", recurring_credits: 1, welcome_credits: 1 } })).toBe("Each video uses credits. The exact number depends on its length, look and quality, and you see it before you start: you only pay when you say go. New accounts get 1 credit, then 1 free every day.");
+    for (const l of ["en", "es"] as const) expect(freeOffer(l)).not.toMatch(/minut/i);   // owner decision 4 Dec 2026: no credits-per-minute rate
     expect(freeOffer("en", { ...facts, free: { ...facts.free, recurring_credits: 0 } })).not.toMatch(/every/);
   });
   it("every marketing string renders with the shared parameters and leaves no placeholder behind", () => {
@@ -103,7 +104,7 @@ describe("what the pages say equals the facts", () => {
       if (/^(legal\.|gallery\.seconds|landing\.company|landing\.sample_alt|gallery\.about)/.test(k)) continue;
       expect(translate(k, l, marketingParams(l)), k).not.toMatch(/\{\w+/);
     }
-    expect(translate("faq.a_cost", "en", marketingParams("en"))).toContain(`costs ${facts.multiplier_4k} times`);
+    expect(translate("faq.a_cost", "en", marketingParams("en"))).toContain(`uses ${facts.multiplier_4k} times`);
     expect(translate("landing.fmt_4k", "en", marketingParams("en"))).toContain(`${facts.max_minutes} minutes`);
     expect(translate("faq.a_photos", "es", marketingParams("es"))).toContain(String(facts.plans.max.attachments_per_video));
   });
