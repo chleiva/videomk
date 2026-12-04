@@ -33,6 +33,8 @@ def main() -> int:
     ap.add_argument("--out", default=os.path.join(FIX, "reading_recorded.json"))
     ap.add_argument("--corpus", default="negation_corpus.json,long_requests.json,held_out_model.json", help="the corpus files (in tests/fixtures/creative_brief) the rows come from; "
                     "slice 8: --corpus voice_music_corpus.json --out .../voice_music_recorded.json")
+    ap.add_argument("--enumeration", action="store_true", help="A14: the prompt and schema with the `enumeration` field (knob enumeration_check_on): "
+                    "--enumeration --corpus enumeration_corpus.json --out .../enumeration_recorded.json")
     a = ap.parse_args()
     rows = []
     for name in a.corpus.split(","):
@@ -44,7 +46,8 @@ def main() -> int:
     out["note"] = ("Recorded answers of the request reading call (common/brief_reading.py), one REAL call per request, made once by scripts/brief_reading_eval.py; replayed by "
                    "tests/test_brief_reading.py. `answers`: row id -> the model's JSON answer (null: the call failed; never retried); `usage`: row id -> [input tokens, cache read, cache write, output tokens]; `earlier_runs`: paid runs whose answers this file replaced (their spend counts). Never edit by hand: re-record a row by deleting it and running the script for that id.")
     sp, new = out["spend"], 0
-    system, schema = brief_reading.system(), brief_reading.schema()
+    system, schema = brief_reading.system(a.enumeration), brief_reading.schema(a.enumeration)
+    max_tokens = brief_reading.MAX_TOKENS + (brief_reading.ENUMERATION_MAX_TOKENS if a.enumeration else 0)
     for r in rows:
         if r["id"] in out["answers"]:
             continue
@@ -55,7 +58,7 @@ def main() -> int:
         sp["calls"] += 1
         t0 = time.time()
         try:
-            ans = brief_reading.bedrock_ask(system, brief_reading.build_user(r["text"]), schema, timeout=20)
+            ans = brief_reading.bedrock_ask(system, brief_reading.build_user(r["text"]), schema, max_tokens=max_tokens, timeout=20)
             for k in ("tokens_in", "tokens_out", "cache_read", "cache_write"):
                 sp[k] += int(getattr(ans, k))
             sp["usd"] = round(sp["usd"] + ans.cost_usd, 8)

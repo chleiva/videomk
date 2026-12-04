@@ -515,6 +515,7 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "backdrop": {"en": "Background", "es": "Fondo"},
     "facts": {"en": "Facts", "es": "Datos"}, "script": {"en": "Script", "es": "Guion"}, "brand": {"en": "Your brand", "es": "Tu marca"}, "source": {"en": "Source", "es": "Fuente"},
     "numbering": {"en": "Numbered items", "es": "Elementos numerados"},
+    "enumeration": {"en": "Your list", "es": "Tu lista"},   # A14
     "pace": {"en": "Pace", "es": "Ritmo"}, "music_mood": {"en": "Music", "es": "Música"}, "voice_timbre": {"en": "Voice", "es": "Voz"},
 }
 # R493: a look named inside a sentence ("We chose the whiteboard look ..."); a look that is not here is named as it is
@@ -585,10 +586,67 @@ def reuse_line(entry: Dict[str, Any], loc: str) -> str:
     return _plural(text, n)
 
 
+# A14 (engine/brief_problems.enumeration_entry): what the creator enumerated, said in one sentence: the head, then each typed issue. {count}, {named}, {said}: number words
+# (2 to 20, else digits); {noun}: the creator's own noun ("companies"), else "items"; {names}: the names, short.
+ENUMERATION_TEXT: Dict[str, Dict[str, str]] = {
+    "head.count_names": {"en": "You listed {count} {noun}", "es": "Listaste {count} {noun}"},
+    "head.names": {"en": "You listed {n} {noun}", "es": "Listaste {n} {noun}"},
+    "head.count": {"en": "You asked for {count} {noun}", "es": "Pediste {count} {noun}"},
+    "enumeration_names_missing": {"en": "the video names {named} (missing: {names})", "es": "el video nombra {named} (faltan: {names})"},
+    "enumeration_count_contradicted": {"en": "it says {said}", "es": "dice {said}"},
+    "enumeration_items_added": {"en": "it also names {names}", "es": "también nombra {names}"},
+    "enumeration_count_not_met": {"en": "the video counts {counted}", "es": "el video cuenta {counted}"},
+    "enumeration_met": {"en": "The video names all {count} {noun} you listed.", "es": "El video nombra todo lo que listaste: {count} {noun}."},
+    "enumeration_met_names": {"en": "The video names everything you listed ({noun}).", "es": "El video nombra todo lo que listaste ({noun})."},
+    "enumeration_met_count": {"en": "The video has the {count} {noun} you asked for.", "es": "El video tiene {count} {noun}, como pediste."},
+    "enumeration_count_kept": {"en": "Nothing in the video gives another number than your {count} {noun}.", "es": "Nada en el video da otro número que tus {count} {noun}."},
+}
+
+
+def enumeration_line(entry: Dict[str, Any], loc: str) -> str:
+    """A14: "You listed six companies; the video names four (missing: Amazon, Anthropic); it says eight." / "Listaste seis companies; el video nombra cuatro (...)"."""
+    from common import enumeration as en
+    T = ENUMERATION_TEXT
+    noun = str(entry.get("noun") or ("elementos" if loc == "es" else "items"))
+    n = _count(entry.get("count"))
+    names = [str(x) for x in entry.get("names") or []] if isinstance(entry.get("names"), list) else []
+    w = lambda k: en.number_word(k, loc) if k >= 2 else str(k)   # noqa: E731
+    issues = [i for i in (entry.get("issues") if isinstance(entry.get("issues"), list) else []) if i in T]
+    if not issues:
+        reason = str(entry.get("reason") or "")
+        if reason == "enumeration_count_kept" and n:
+            return T[reason][loc].format(count=w(n), noun=noun)
+        if reason != "enumeration_met":
+            return ""
+        if n and names:
+            return T["enumeration_met"][loc].format(count=w(n), noun=noun)
+        if names:
+            return T["enumeration_met_names"][loc].format(noun=noun)
+        return T["enumeration_met_count"][loc].format(count=w(n), noun=noun) if n else ""
+    head = (T["head.count_names"] if n and names else T["head.count"] if n else T["head.names"])[loc].format(count=w(n), n=w(len(names)), noun=noun)
+    parts = []
+    for i in issues:
+        if i == "enumeration_names_missing":
+            parts.append(T[i][loc].format(named=w(_count(entry.get("named"))) if _count(entry.get("named")) else ("ninguno" if loc == "es" else "none"), names=en.line_names([str(x) for x in entry.get("missing") or []], 50)))
+        elif i == "enumeration_count_contradicted":
+            said = [w(_count(x)) for x in entry.get("said") or [] if _count(x)]
+            parts.append(T[i][loc].format(said=(" y " if loc == "es" else " and ").join(said)))
+        elif i == "enumeration_items_added":
+            parts.append(T[i][loc].format(names=en.line_names([str(x) for x in entry.get("added") or []], 40)))
+        elif i == "enumeration_count_not_met":
+            parts.append(T[i][loc].format(counted=w(_count(entry.get("counted")))))
+    return head + "; " + "; ".join(parts) + "."
+
+
 def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
     """One plain sentence for an entry, in English or Spanish ('' when there is nothing to say: an unknown code is counted, never worded)."""
     loc = "es" if str(locale or "")[:2].lower() == "es" else "en"
     reason = entry.get("reason")
+    if entry.get("field") == "enumeration":   # A14
+        try:
+            return enumeration_line(entry, loc)
+        except Exception:   # noqa: BLE001 - the record is information
+            return ""
     if str(reason or "") in REUSE_TEXT:   # W3.2
         return reuse_line(entry, loc)
     if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:

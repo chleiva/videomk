@@ -131,7 +131,8 @@ def _understood(prompt: str, raw_opts: Dict[str, Any], raw_credits: Dict[str, An
             return None
         form = {k: v for k, v in {**raw_credits, **raw_opts}.items() if k in _FORM_KEYS}
         from common import script_mode
-        got = understood.lines(prompt, form, lang, app_locale=app_lang, voice_picker=sound_choice.enabled(cfg), script=script_mode.enabled(cfg))   # slice 7: the script line comes from the price's own decision (`_done`)
+        got = understood.lines(prompt, form, lang, app_locale=app_lang, voice_picker=sound_choice.enabled(cfg), script=script_mode.enabled(cfg),
+                               **({"enumeration": True} if (cfg or {}).get("enumeration_check_on") is True else {}))   # A14: "6 companies: Amazon, Apple ..." (knob off: the call of before)   # slice 7: the script line comes from the price's own decision (`_done`)
         if got:
             logger.info("BRIEF_UNDERSTOOD n=%s codes=%s", len(got), ",".join(e["code"] for e in got))   # codes only, never the words
         return got or None

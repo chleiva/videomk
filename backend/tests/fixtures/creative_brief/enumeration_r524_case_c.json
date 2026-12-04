@@ -1,0 +1,211 @@
+{
+ "note": "R524 QA video C (video 2aedf672-b9a6-5e2d-bd8a-4e13f9dc0655, QA, 4 Dec 2026; docs/QA_VERIFY_R524.md section 5): the request, the request reading that travelled with it, the writer's beat sheet (s1) and props (s2) as the run saved them, and the finished plan's beats. Text only, no media. Replayed offline by tests/test_enumeration_r525.py (A14); no model call.",
+ "video_id": "2aedf672-b9a6-5e2d-bd8a-4e13f9dc0655",
+ "prompt": "Six companies - Amazon, Apple, Google, Microsoft, OpenAI and Anthropic - signed a rare joint letter warning that AI threatens encryption. Show who signed it and explain in plain words why it matters.",
+ "aspect": "4:5",
+ "language": "en",
+ "ai": {
+  "ai_describe_schema": true,
+  "ai_parallel_finish": true,
+  "ai_parallel_prep": true,
+  "ai_parallel_props": true,
+  "ai_repair_as_new_request": true,
+  "ai_s1_cache_staged_only": true,
+  "ai_sentence_trim": true,
+  "ai_skip_encyclopedia_personal": true,
+  "ai_thinking_off": true,
+  "ai_word_target_bias": 0.12,
+  "board_scenes_in_any_video": true,
+  "creative_brief_model_on": true,
+  "creative_brief_on": true,
+  "degrade_ladder_on": true,
+  "delivery_record_on": true,
+  "flow_v2_on": true,
+  "grounding_all_beats_on": true,
+  "maps_v2_on": true,
+  "media_invariant_on": true,
+  "narration_off_on": true,
+  "pace_on": true,
+  "presenter_backdrops_on": true,
+  "presenter_humans_on": true,
+  "scene_i18n_on": true,
+  "sketchboard_layout_v3_on": true,
+  "sourcing_v2_on": true,
+  "stock_clip_pool": 18.0,
+  "stock_clip_tries": 5.0,
+  "stock_images_per_minute": 14.0,
+  "stock_photo_pool": 9.0,
+  "stock_verify_min_score": 6.0,
+  "text_backdrops_on": true,
+  "text_contrast_on": true,
+  "visual_style_on": true
+ },
+ "brief_reading": {
+  "extras": {
+   "elements": {}
+  },
+  "fields": {},
+  "planner": {
+   "cartoon": {
+    "fit": false,
+    "kind": "other",
+    "scene": ""
+   },
+   "language": "en",
+   "skills": [
+    "news-explainer"
+   ],
+   "subject": "Six companies (Amazon, Apple, Google, Microsoft, OpenAI and Anthropic) signed a rare joint letter warning that AI threatens encryption; show who signed it and explain in plain words why it matters.",
+   "variant": "",
+   "visual": false,
+   "whiteboard_fit": false
+  },
+  "unmapped": [],
+  "usd": 0.000777,
+  "v": 1
+ },
+ "sheet": {
+  "title": "Eight tech giants warn on encryption",
+  "description": "Eight tech companies, including Apple, Google, Microsoft and OpenAI, signed a rare joint letter backing a US call to adopt post-quantum encryption. This explains who signed and why AI-related discoveries matter for encryption.",
+  "beats": [
+   {
+    "narration": "Eight tech giants, including Apple, Google, Microsoft and OpenAI, signed a rare joint letter.",
+    "scene_type": "stat",
+    "intent": "Big number 8 with label 'companies signed'. Alt: Eight joint letter signers",
+    "chapter": "Who signed"
+   },
+   {
+    "narration": "They back a US call to adopt post-quantum encryption, built to resist quantum computers.",
+    "scene_type": "image",
+    "intent": "Photo of the National Security Agency headquarters. Alt: NSA headquarters, Fort Meade"
+   },
+   {
+    "narration": "Why now? AI firms disclosed discoveries affecting some encryption, which guards messages, payments and passwords.",
+    "scene_type": "bullets",
+    "intent": "Three big words appear in turn: Messages, Payments, Passwords. Alt: Digital padlock over data",
+    "chapter": "Why it matters"
+   },
+   {
+    "narration": "The NSA says there's no immediate, widespread threat yet. The advice: upgrade before there is.",
+    "scene_type": "image",
+    "intent": "Photo of a glowing padlock on a circuit board. Alt: Padlock on circuit board"
+   }
+  ]
+ },
+ "props": [
+  {
+   "n": 1,
+   "scene_type": "stat",
+   "props": {
+    "value": "8",
+    "label": "tech companies signed a rare joint letter"
+   }
+  },
+  {
+   "n": 2,
+   "scene_type": "image",
+   "props": {
+    "image_query": "National Security Agency headquarters Fort Meade",
+    "alt": "NSA headquarters, Fort Meade",
+    "word": "NSA"
+   }
+  },
+  {
+   "n": 3,
+   "scene_type": "bullets",
+   "props": {
+    "heading": "What encryption guards",
+    "items": [
+     "Messages",
+     "Payments",
+     "Passwords"
+    ],
+    "style": "spotlight",
+    "accent": "indigo"
+   }
+  },
+  {
+   "n": 4,
+   "scene_type": "image",
+   "props": {
+    "image_query": "glowing padlock on circuit board",
+    "alt": "Padlock on circuit board"
+   }
+  }
+ ],
+ "plan": {
+  "title": "Eight tech giants warn on encryption",
+  "language": "en",
+  "beats": [
+   {
+    "narration": "Eight tech giants, including Apple, Google, Microsoft and OpenAI, signed a rare joint letter.",
+    "chapter": "Who signed",
+    "scene": {
+     "type": "stat",
+     "props": {
+      "value": "8",
+      "label": "tech companies signed a rare joint letter"
+     }
+    }
+   },
+   {
+    "narration": "They back a US call to adopt post-quantum encryption, built to resist quantum computers.",
+    "chapter": null,
+    "scene": {
+     "type": "image",
+     "props": {
+      "image_query": "National Security Agency headquarters Fort Meade",
+      "alt": "NSA headquarters, Fort Meade",
+      "ken_burns": "in",
+      "word": "NSA"
+     }
+    }
+   },
+   {
+    "narration": "Why now? AI firms disclosed discoveries affecting some encryption, which guards messages, payments and passwords.",
+    "chapter": "Why it matters",
+    "scene": {
+     "type": "bullets",
+     "props": {
+      "heading": "What encryption guards",
+      "items": [
+       "Messages",
+       "Payments",
+       "Passwords"
+      ],
+      "style": "spotlight",
+      "accent": "indigo"
+     }
+    }
+   },
+   {
+    "narration": "The NSA says there's no immediate, widespread threat yet. The advice: upgrade before there is.",
+    "chapter": null,
+    "scene": {
+     "type": "image",
+     "props": {
+      "image_query": "glowing padlock on circuit board",
+      "alt": "Padlock on circuit board",
+      "ken_burns": "in"
+     }
+    }
+   }
+  ]
+ },
+ "delivery_stored": [
+  {
+   "field": "aspect",
+   "status": "applied",
+   "asked": "4:5",
+   "source": "form",
+   "delivered": "4:5"
+  },
+  {
+   "field": "language",
+   "status": "applied",
+   "asked": "en",
+   "source": "form",
+   "delivered": "en"
+  }
+ ]
+}

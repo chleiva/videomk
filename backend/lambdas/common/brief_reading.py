@@ -86,6 +86,12 @@ Also decide, from the whole request:
 Craft guides (id: name. Pick when ...):
 """
 
+# A14 (knob `enumeration_check_on`, OFF by default): what the creator ENUMERATED, appended to the prompt and the schema only with the knob (off: both byte for byte as before)
+ENUMERATION_SYSTEM = """
+enumeration: what the creator ENUMERATED, read only from the words of the request. count: the number of things the creator says the video is about or must show ("six companies", "3 tips", "doce pasos"); 0 when the request gives no such number. A length or a duration ("30 seconds", "2 minutes") is not a count. noun: the counted noun as written ("companies"), else "". items: the things the creator NAMES as the members of that group or as a list (companies, people, places, products, dates), each copied character for character from the request, at most 12; [] when none are named. Never add an item the request does not write and never complete a list from your own knowledge. evidence: the words that give the count or the list (one continuous piece, at most 100 characters). confidence as for wishes. Nothing enumerated: count 0, noun "", items [], evidence "".
+"""
+ENUMERATION_MAX_TOKENS = 120   # the field's answer (a dozen names and the quote) on top of MAX_TOKENS
+
 Ask = Callable[..., Any]   # ask(system, user, schema, max_tokens=..., timeout=...) -> the JSON text (an `Answer` carries the cost and the tokens)
 
 
@@ -99,9 +105,11 @@ class Answer(str):
     model: str = ""
 
 
-def system() -> str:
+def system(enumeration: bool = False) -> str:
+    """The fixed system prompt. `enumeration` (A14, knob `enumeration_check_on`): the enumeration lines are added before the craft guides; off: the prompt of before, byte for byte."""
     from engine import skills
-    return SYSTEM + skills.catalog_text()
+    base = SYSTEM if not enumeration else SYSTEM.replace("\nAlso decide, from the whole request:", ENUMERATION_SYSTEM + "\nAlso decide, from the whole request:", 1)
+    return base + skills.catalog_text()
 
 
 def _skill_ids() -> List[str]:
@@ -114,8 +122,8 @@ def _language_codes() -> List[str]:
     return list(voices.LANGUAGES)
 
 
-def schema() -> Dict[str, Any]:
-    """The answer's JSON schema: every property required (a small grammar), enums where code would drop anything else anyway."""
+def schema(enumeration: bool = False) -> Dict[str, Any]:
+    """The answer's JSON schema: every property required (a small grammar), enums where code would drop anything else anyway. `enumeration` (A14): one more object."""
     def obj(props: Dict[str, Any]) -> Dict[str, Any]:
         return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
     s, b = {"type": "string"}, {"type": "boolean"}
@@ -126,7 +134,8 @@ def schema() -> Dict[str, Any]:
                 "language": {"type": "string", "enum": _language_codes() + ["other"]}, "variant": s, "kind": {"type": "array", "items": {"type": "string", "enum": _skill_ids()}},
                 "visual": b, "subject": s, "whiteboard_fit": b, "cartoon": obj({"fit": b, "kind": {"type": "string", "enum": list(CARTOON_KINDS)}, "scene": s}),
                 "elements": {"type": "array", "items": obj({"element": {"type": "string", "enum": list(ELEMENTS)}, "stance": {"type": "string", "enum": ["want", "refuse"]}, "evidence": s, "confidence": conf})},
-                "numbering": obj({"asked": b, "evidence": s, "confidence": conf})})
+                "numbering": obj({"asked": b, "evidence": s, "confidence": conf}),
+                **({"enumeration": obj({"count": {"type": "integer"}, "noun": s, "items": {"type": "array", "items": s}, "evidence": s, "confidence": conf})} if enumeration else {})})
 
 
 def whole(prompt: Any) -> str:
@@ -313,6 +322,11 @@ def extras_of(raw: Any, prompt: Any) -> Dict[str, Any]:
     ev = quote(nb.get("evidence")) if nb.get("asked") is True else None
     if ev is not None:
         out["numbering"] = {"evidence": ev, "confidence": "high" if nb.get("confidence") == "high" else "low"}
+    if isinstance(src.get("enumeration"), dict):   # A14 (knob `enumeration_check_on`: only then does the schema ask for it): kept in its travelling shape, checked against the words
+        from common import enumeration
+        got = enumeration.packed(enumeration.from_model(src["enumeration"], prompt))
+        if got:
+            out["enumeration"] = got
     return out
 
 
@@ -369,15 +383,17 @@ def unpack(packed: Any, prompt: Any) -> Optional[Reading]:
         usd = 0.0
     x = packed.get("extras") if isinstance(packed.get("extras"), dict) else {}
     extras = extras_of({"elements": [{"element": k, **v} for k, v in (x.get("elements") or {}).items() if isinstance(v, dict)],
-                        "numbering": {"asked": True, **x["numbering"]} if isinstance(x.get("numbering"), dict) else {}}, prompt) if x else {}
+                        "numbering": {"asked": True, **x["numbering"]} if isinstance(x.get("numbering"), dict) else {},
+                        **({"enumeration": x["enumeration"]} if isinstance(x.get("enumeration"), dict) else {})}, prompt) if x else {}
     return Reading(fields=fields, unmapped=cleaned["unmapped"], planner=planner_of({**p, "kind": p.get("skills")}) if p else {}, source="memo", cost_usd=usd, extras=extras)
 
 
-def read(prompt: Any, *, ask: Optional[Ask] = None, timeout: int = TIMEOUT_S) -> Optional[Reading]:
-    """ONE call, no retry. None when it fails, times out or answers something unusable (the caller goes on with the keyword rules). Never raises."""
+def read(prompt: Any, *, ask: Optional[Ask] = None, timeout: int = TIMEOUT_S, enumeration: bool = False) -> Optional[Reading]:
+    """ONE call, no retry. None when it fails, times out or answers something unusable (the caller goes on with the keyword rules). Never raises.
+    `enumeration` (A14, knob `enumeration_check_on`): the call also reads what the creator enumerated (a longer prompt and schema, a few more output tokens)."""
     t0 = time.time()
     try:
-        answer = (ask or bedrock_ask)(system(), build_user(prompt), schema(), max_tokens=MAX_TOKENS, timeout=timeout)
+        answer = (ask or bedrock_ask)(system(enumeration), build_user(prompt), schema(enumeration), max_tokens=MAX_TOKENS + (ENUMERATION_MAX_TOKENS if enumeration else 0), timeout=timeout)
         raw = parse(answer)
         if raw is None:
             logger.warning("BRIEF_READING_UNUSABLE")
@@ -442,8 +458,9 @@ def get(user: str, prompt: Any, *, now: Optional[float] = None, table: Any = Non
 class Pending:
     """The reading of one request, asked on a thread of its own so it runs BESIDE the safety check (the creator waits no longer). `result()` never raises."""
 
-    def __init__(self, user: str, prompt: Any, *, ask: Optional[Ask] = None, timeout: int = TIMEOUT_S, use_memo: bool = False, table: Any = None) -> None:
+    def __init__(self, user: str, prompt: Any, *, ask: Optional[Ask] = None, timeout: int = TIMEOUT_S, use_memo: bool = False, table: Any = None, enumeration: bool = False) -> None:
         self._out: Optional[Reading] = None
+        self._enumeration = enumeration
         self._user, self._prompt, self._ask, self._timeout, self._use_memo, self._table = user, prompt, ask, timeout, use_memo, table
         self._thread = threading.Thread(target=self._work, name="brief-reading", daemon=True)
         self._thread.start()
@@ -454,7 +471,7 @@ class Pending:
             if kept is not None:
                 self._out = kept
                 return
-            r = read(self._prompt, ask=self._ask, timeout=self._timeout)
+            r = read(self._prompt, ask=self._ask, timeout=self._timeout, **({"enumeration": True} if self._enumeration else {}))
             if r is not None:
                 put(self._user, self._prompt, r, table=self._table)
             self._out = r
@@ -472,7 +489,8 @@ def start(user: str, prompt: Any, cfg: Optional[Dict[str, Any]], *, at_create: b
     try:
         if not ((cfg or {}).get(creative_brief.KNOB) is True and (cfg or {}).get(KNOB) is True):
             return None
-        return Pending(user, prompt, ask=ask, timeout=CREATE_TIMEOUT_S if at_create else TIMEOUT_S, use_memo=at_create, table=table)
+        return Pending(user, prompt, ask=ask, timeout=CREATE_TIMEOUT_S if at_create else TIMEOUT_S, use_memo=at_create, table=table,
+                       enumeration=(cfg or {}).get("enumeration_check_on") is True)   # A14: the extra field of the call only with its knob
     except Exception:   # noqa: BLE001
         logger.warning("BRIEF_READING_NOT_STARTED", exc_info=True)
         return None

@@ -958,7 +958,8 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
                 out.append(_problem(i + 1, "speaker", f"every beat is one line of one of {run.speakers}"))
     if degrade.on() and creative_brief.enabled():   # slice 6 of docs/AI_FLOW_REDESIGN.md: the checks that know what the creator asked ("the brief asked for ..."), inside the same rounds, never hard
         try:
-            out += [p for p in brief_problems.sheet_problems(run.topic, beats, run.types, whole=unit.section is None) if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out)]
+            out += [p for p in brief_problems.sheet_problems(run.topic, beats, run.types, whole=unit.section is None, fixed=bool(run.fixed), language=run.language)   # (A14: script mode never edits the creator's words; the enumeration is only recorded)
+                    if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out)]
         except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
             logging.exception("BRIEF_PROBLEMS_FAILED")
     if pictures_on(run) and not run.own:   # R521: the picture floor, as ordinary problems (never hard; at most one round of its own, below)

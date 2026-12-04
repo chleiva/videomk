@@ -31,7 +31,7 @@ KINDS = ("applied", "noted", "setting", "not_available", "offer", "ask")
 _KIND_ORDER = {"applied": 0, "noted": 1, "setting": 2, "not_available": 3, "offer": 4, "ask": 5}
 # which lines survive the cap of four: what will NOT be as the words say comes first (the creator must see it before Create), then what was applied, then what was only noted
 _KIND_PRIORITY = {"ask": 0, "not_available": 0, "setting": 0, "offer": 0, "applied": 1, "noted": 2}
-_FIELD_ORDER = ("music", "captions", "narration", "sound_effects", "look", "board_scenes", "background", "script_mode", "structure", "language", "voice", "pace", "music_mood", "voice_timbre", "platform", "aspect")
+_FIELD_ORDER = ("music", "captions", "narration", "sound_effects", "look", "board_scenes", "background", "script_mode", "structure", "enumeration", "language", "voice", "pace", "music_mood", "voice_timbre", "platform", "aspect")
 
 TEXT: Dict[str, Dict[str, str]] = {
     "music.off": {"en": "No music", "es": "Sin música"},
@@ -64,6 +64,10 @@ TEXT: Dict[str, Dict[str, str]] = {
     "structure.comparison": {"en": "Made as a comparison", "es": "En formato de comparación"},
     "structure.steps": {"en": "Made step by step", "es": "Paso a paso"},
     "structure.story": {"en": "Told as a story", "es": "Contado como una historia"},
+    # ---- A14 (knob `enumeration_check_on`): what the creator enumerated, short (digits: the noun is the creator's own word, in their language)
+    "enumeration.list": {"en": "{count} {noun}: {names}", "es": "{count} {noun}: {names}"},
+    "enumeration.names": {"en": "Your list: {names}", "es": "Tu lista: {names}"},
+    "enumeration.count": {"en": "{count} {noun}", "es": "{count} {noun}"},
     "language.asked": {"en": "Language: {language}", "es": "Idioma: {language}"},
     "platform.for": {"en": "For {platform}", "es": "Para {platform}"},
     "aspect.9:16": {"en": "Vertical (9:16)", "es": "Vertical (9:16)"},
@@ -282,9 +286,29 @@ def _offer(fields: Dict[str, Dict[str, Any]], options: Dict[str, Any], loc: str)
 _DEFAULTS = {("music", "want"), ("captions", "want")}   # the video has music and captions unless told otherwise: asking for them is not "understood in a non-default way"
 
 
+def enumeration_item(wish: Optional[Dict[str, Any]], locale: Any = None) -> Optional[Dict[str, Any]]:
+    """A14: the line of what the creator enumerated ("6 companies: Amazon, Apple, Google +3"), kind `noted` (the script is checked against it), only for a SURE reading with
+    its quote (common/enumeration.wish); None otherwise."""
+    from common import enumeration as en
+    if not isinstance(wish, dict) or wish.get("confidence") != "high" or not str(wish.get("evidence") or "").strip():
+        return None
+    loc, n, names = _loc(locale), wish.get("count"), list(wish.get("names") or [])
+    noun = str(wish.get("noun") or "").strip()
+    if n and names and noun:
+        code, text = "enumeration.list", _t("enumeration.list", loc, count=n, noun=noun, names=en.line_names(names, 44))
+    elif names:
+        code, text = "enumeration.names", _t("enumeration.names", loc, names=en.line_names(names, 48))
+    elif n and noun:
+        code, text = "enumeration.count", _t("enumeration.count", loc, count=n, noun=noun)
+    else:
+        return None
+    return _item(code, "enumeration", "noted", "words", text, wish.get("evidence"))
+
+
 def from_brief(brief: Optional[Dict[str, Any]], locale: Any = None, *, options: Optional[Dict[str, Any]] = None, prompt: Any = "", app_locale: Optional[str] = None,
-               voice_picker: bool = True) -> List[Dict[str, Any]]:
-    """The lines of ONE resolved brief (`creative_brief.resolve`), at most MAX_LINES, in the order they are shown. [] when nothing was understood in a non-default way."""
+               voice_picker: bool = True, enumeration: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """The lines of ONE resolved brief (`creative_brief.resolve`), at most MAX_LINES, in the order they are shown. [] when nothing was understood in a non-default way.
+    `enumeration` (A14): the sure reading of what the creator enumerated (common/enumeration.for_prompt), one `noted` line; None: none (the knob off)."""
     loc, o = _loc(locale), dict(options or {})
     fields = (brief or {}).get("fields") if isinstance((brief or {}).get("fields"), dict) else {}
     out: List[Dict[str, Any]] = []
@@ -330,6 +354,9 @@ def from_brief(brief: Optional[Dict[str, Any]], locale: Any = None, *, options: 
     offer = _offer(fields, o, loc)
     if offer:
         out.append(offer)
+    en_item = enumeration_item(enumeration, loc) if enumeration else None
+    if en_item:
+        out.append(en_item)
     order = {n: i for i, n in enumerate(_FIELD_ORDER)}
     canon = sorted(out, key=lambda e: order.get(e["field"], len(order)))
     kept = sorted(canon, key=lambda e: _KIND_PRIORITY[e["kind"]])[:MAX_LINES]   # stable: inside a priority the field order decides
@@ -337,7 +364,7 @@ def from_brief(brief: Optional[Dict[str, Any]], locale: Any = None, *, options: 
 
 
 def lines(prompt: Any, options: Optional[Dict[str, Any]] = None, locale: Any = None, *, app_locale: Optional[str] = None, flags: Optional[Dict[str, bool]] = None,
-          voice_picker: bool = True, script: bool = False) -> List[Dict[str, Any]]:
+          voice_picker: bool = True, script: bool = False, enumeration: bool = False) -> List[Dict[str, Any]]:
     """The review's `understood` list for a request: the brief is resolved exactly as Create will resolve it (same words, same reading, same precedence), then worded.
     `script` (slice 7, knob `script_mode_on`): the script-mode line comes from the decision the price was made with (`with_script`), so the brief's own reading of it is left out."""
     from common import creative_brief
@@ -347,7 +374,11 @@ def lines(prompt: Any, options: Optional[Dict[str, Any]] = None, locale: Any = N
     brief = creative_brief.resolve(prompt, o, flags=flags)
     if script:
         brief = {**brief, "fields": {k: v for k, v in (brief.get("fields") or {}).items() if k != "script_mode"}}
-    return from_brief(brief, locale, options=o, prompt=own, app_locale=app_locale, voice_picker=voice_picker)
+    wish = None
+    if enumeration:   # A14 (knob `enumeration_check_on`): what the creator enumerated
+        from common import enumeration as en
+        wish = en.for_prompt(prompt)
+    return from_brief(brief, locale, options=o, prompt=own, app_locale=app_locale, voice_picker=voice_picker, **({"enumeration": wish} if wish else {}))
 
 
 # ------------------------------------------------------------------------------------------------ slice 7: script mode (common/script_mode.Decision.view, as the quote returns it)
