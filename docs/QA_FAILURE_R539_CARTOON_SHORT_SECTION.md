@@ -46,11 +46,12 @@ Evidence (read-only):
 Tests: `backend/tests/test_qa_failure_r539_short_section.py` (offline, recorded answers, USD 0). On the old code 5 of its 8 tests fail (no beat
 named, no repair call, the ladder's extra round never asked, the card says "not charged" twice).
 
-Evidence labels (`--by r538-recovery-agent`; recorded before the number moved from R538 to R539 because the animation sets build took R538):
-`r538-short-section-and-related` (525 passed, the test file then named `_r538_`; re-recorded as `r539-short-section` after the rename), calm pins
-`r538-calm-pin-*` (all 7 pass), `r538-cartoon` (407 passed, 1 failed: `test_cartoon_layout_v2::test_the_v1_chunk_hash_is_the_one_from_before_this_work`
-fails the same on origin/main without this change: a render chunk hash, not touched here; two earlier `r538-cartoon`/`r538-presenter` records ran
-no tests because of a shell quoting slip), `r538-presenter` (826 passed), `r538-backdrop_r485` (106 passed), `r538-pictures_r521_r533` (112 passed).
+Evidence labels (`--by r539-recovery-agent`, recorded on top of main after the fix commit c3b33442): `r539-short-section-and-related`,
+calm pins `r539-calm-pin-*` (each in its own process), `r539-cartoon`, `r539-presenter`, `r539-backdrop_r485`, `r539-pictures_r521_r533`.
+Known and not from this change: `test_cartoon_layout_v2::test_the_v1_chunk_hash_is_the_one_from_before_this_work` fails the same on origin/main
+without this change (a render chunk hash this work does not touch). `test_cartoon_hero_stage::test_drawing_is_deterministic_and_does_not_depend_on_what_was_drawn_before`
+failed once in the `r539-cartoon` run but passes alone and with its neighbours, with and without this change (order-dependent drawing state, not
+the planner or the card text touched here).
 
 ## The failed video
 
