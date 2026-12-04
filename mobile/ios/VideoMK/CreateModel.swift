@@ -86,7 +86,9 @@ final class CreateModel {
     var soundOfVideos = true { didSet { guard soundOfVideos != oldValue else { return }; clips.setSound(soundOfVideos); libraryClips.setSound(soundOfVideos) } }
     /// One line under the attachments when "Edit and send again" could not bring everything back (an item that is gone was left out).
     var restoreNotice: String?
-    func restorePhotos(_ list: [RestoredPhoto]) { restoreNotice = nil; if !list.isEmpty { photos.restore(list) } }
+    /// The symbol of that line (W2.3 "Filled in from your video" is information, not a warning); nil: the warning mark.
+    var restoreNoticeSymbol: String?
+    func restorePhotos(_ list: [RestoredPhoto]) { restoreNotice = nil; restoreNoticeSymbol = nil; if !list.isEmpty { photos.restore(list) } }
     /// R287: the saved request Create replaces: it is deleted only when the new request is saved (`AppModel.submit(replacing:)`), never at the tap.
     var replacesPending: String?
     /// R287: the dictation clips of the restored request; the screen hands them to the dictation (their cost stays recorded on the video).

@@ -33,6 +33,11 @@ struct VideoDetailView: View {
     @State private var revealCover = false
     @State private var delivery: DeliveryView?     // slice 5: "What we did with your request" (nil: no record, no section)
     @State private var recordingLed = false        // R481: the server says this is a recording-led video (Make shorts may be offered)
+    @State private var reuse: ReuseOffer?           // W3.2: the server's offer of the same video in another shape or language (nil: the chips stay the shortcut)
+    @State private var shortsOn = false             // W3.3: the server offers "Make shorts" for this video
+    @State private var reuseAsk: ReuseAsk?
+    @State private var showShorts = false
+    struct ReuseAsk: Identifiable { let kind: ReuseOffer.Kind; let wanted: String; var id: String { kind.rawValue + wanted } }
 
     enum SaveState { case idle, saving, saved, failed }
 
@@ -262,18 +267,102 @@ struct VideoDetailView: View {
     /// "Make another": the same sentence with one choice changed. Each chip opens Create filled in (nothing is sent until Create is tapped there), so it is
     /// only offered when the sentence is known and the server can make that variant.
     @ViewBuilder private func remix(_ video: VideoItem) -> some View {
-        let options = RemixOption.make(video: video, sentence: model.brief(for: video.id) ?? video.title, caps: model.createModel.caps, appLanguage: Localization.shared.language)
+        let options = remixOptions(video)
         if !options.isEmpty {
-            WrapLayout(spacing: Theme.Space.s) {        // no header: the sparkle already says "a suggestion" (the video screen's budget is 8 words)
-                ForEach(options) { o in
-                    SparkleChip(title: o.title, identifier: "remix-\(o.id)", hint: tr("detail.remix_hint")) {
-                        Haptics.play(.selection); player?.pause()
-                        model.createPrefill = AppModel.CreatePrefill(text: o.sentence, platformChip: o.platformChip, minutes: o.minutes, language: o.language)
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                WrapLayout(spacing: Theme.Space.s) {        // no header: the sparkle already says "a suggestion" (the video screen's budget is 8 words)
+                    ForEach(options) { o in
+                        SparkleChip(title: o.title, identifier: "remix-\(o.id)", hint: tr("detail.remix_hint")) { Haptics.play(.selection); player?.pause(); tapRemix(o, video) }
                     }
+                }
+                ForEach(reuseLines(video), id: \.self) { line in
+                    Text(line).font(.role(.footnote)).monospacedDigit().foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("reuseLine")
                 }
             }
             .padding(.top, Theme.Space.xxl).accessibilityElement(children: .contain).accessibilityLabel(tr("detail.make_another"))
+            .sheet(item: $reuseAsk) { ask in
+                if let reuse { ReuseSheet(video: video, offer: reuse, kind: ask.kind, wanted: ask.wanted, api: model.client, onStarted: { id in startedElsewhere(id) }, onInCreate: { shortcut(video, ask) }) }
+            }
+            .sheet(isPresented: $showShorts) {
+                ShortsSheet(shorts: ShortsModel(videoID: video.id, api: model.client), playbackURL: playbackURL, onOpenVideos: { Task { await model.refresh() }; dismiss() })
+            }
         }
+    }
+
+    /// The chips: "Make shorts" first when the server offers it (then "Make it a Short" of a wide video is hidden: a confusing twin); with the reuse offer a tall video gets "Landscape version".
+    private func remixOptions(_ video: VideoItem) -> [RemixOption] {
+        var out = RemixOption.make(video: video, sentence: model.brief(for: video.id) ?? video.title, caps: model.createModel.caps, appLanguage: Localization.shared.language)
+        let sentence = out.first?.sentence ?? Brief.normalized(model.brief(for: video.id) ?? video.title ?? "")
+        if video.isPortrait, reuse?.shape?.options.contains(where: { $0.id == "16:9" }) == true, Brief.isValid(sentence) {
+            out.insert(RemixOption(id: "wide", title: tr("watch.another_wide"), sentence: sentence), at: 0)
+        }
+        if shortsOn {
+            if !video.isPortrait { out.removeAll { $0.id == "short" } }
+            out.insert(RemixOption(id: "shorts", title: tr("watch.shorts_chip"), sentence: sentence), at: 0)
+        }
+        return out
+    }
+
+    /// "Short: same pictures and script · 4 credits": one quiet line per reuse the server offers (none without the offer).
+    private func reuseLines(_ video: VideoItem) -> [String] {
+        guard let reuse else { return [] }
+        var out: [String] = []
+        if let s = reuse.shape {
+            let target = ReuseOffer.shapeTarget(video.aspect)
+            let name = ReuseSheet.shapeName(target.aspect, s.options.first?.label ?? target.aspect).components(separatedBy: " ").first ?? ""
+            if !(shortsOn && !video.isPortrait) { out.append(tr("watch.reuse_shape_line", name, tr("credits.count", s.credits))) }
+        }
+        if let l = reuse.language {
+            let lang = ReuseOffer.languageTarget(appLanguage: Localization.shared.language.rawValue, offer: reuse)
+            out.append(tr("watch.reuse_language_line", l.options.first { $0.id == lang }?.label ?? lang, tr("credits.count", l.credits)))
+        }
+        return out
+    }
+
+    private func tapRemix(_ o: RemixOption, _ video: VideoItem) {
+        switch o.id {
+        case "shorts": showShorts = true
+        case "short", "wide" where reuse?.shape != nil: reuseAsk = ReuseAsk(kind: .shape, wanted: ReuseOffer.shapeTarget(video.aspect).aspect)
+        case "language" where reuse?.language != nil: reuseAsk = ReuseAsk(kind: .language, wanted: ReuseOffer.languageTarget(appLanguage: Localization.shared.language.rawValue, offer: reuse))
+        default:
+            model.createPrefill = AppModel.CreatePrefill(text: o.sentence, platformChip: o.platformChip, minutes: o.minutes, language: o.language, fromVideo: video.id, aspect: o.id == "wide" ? "16:9" : (o.id == "short" ? "9:16" : nil))
+        }
+    }
+
+    /// "Make a new version in Create instead": the shortcut with the sheet's change.
+    private func shortcut(_ video: VideoItem, _ ask: ReuseAsk) {
+        let sentence = Brief.normalized(model.brief(for: video.id) ?? video.title ?? "")
+        model.createPrefill = ask.kind == .shape ? AppModel.CreatePrefill(text: sentence, platformChip: nil, minutes: ask.wanted == "9:16" ? 0.5 : nil, language: nil, fromVideo: video.id, aspect: ask.wanted)
+                                                 : AppModel.CreatePrefill(text: sentence, platformChip: nil, minutes: nil, language: ask.wanted, fromVideo: video.id)
+    }
+
+    /// A reuse was started: the list is read again and the new video opens (being made).
+    private func startedElsewhere(_ id: String) { Task { await model.refresh(); model.openVideoID = id } }
+
+    /// W3.2 / W3.3: one read-only quote each, once per screen: the reuse offer, and the shorts peek (no model call).
+    private func loadOffers() async {
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        if env["VMK_DEBUG_SHORTS"] != nil { shortsOn = true }
+        if env["VMK_DEBUG_REUSE"] == "1" {
+            reuse = ReuseOffer.parse(["reuse": ["video_id": videoID, "seconds": 46, "shape": ["available": true, "credits": 4, "from": "16:9", "options": [["id": "9:16", "label": "Vertical"], ["id": "1:1", "label": "Square"], ["id": "4:5", "label": "Portrait"]]],
+                                                "language": ["available": true, "credits": 8, "from": "en", "options": [["id": "es", "label": "Español"], ["id": "fr", "label": "Français"], ["id": "de", "label": "Deutsch"], ["id": "it", "label": "Italiano"], ["id": "pt", "label": "Português"], ["id": "nl", "label": "Nederlands"]]],
+                                                "balance": 120]])
+        }
+        if env["VMK_DEBUG_REUSE"] == nil && env["VMK_DEBUG_SHORTS"] == nil { await fetchOffers() }
+        if let chip = env["VMK_DEBUG_REMIX"], let v = model.video(videoID), let o = remixOptions(v).first(where: { $0.id == chip }) { try? await Task.sleep(for: .seconds(2)); tapRemix(o, v) }
+        if let open = env["VMK_DEBUG_OPEN_SHEET"] { try? await Task.sleep(for: .seconds(2)); if open == "shorts" { showShorts = true } else if open == "shape", reuse?.shape != nil { reuseAsk = ReuseAsk(kind: .shape, wanted: "9:16") } else if open == "language", reuse != nil { reuseAsk = ReuseAsk(kind: .language, wanted: "es") } }
+        #else
+        await fetchOffers()
+        #endif
+    }
+
+    private func fetchOffers() async {
+        guard let api = model.client, model.video(videoID)?.status == .complete else { return }
+        async let r = api.reuseOffer(videoID)
+        async let s = try? api.shortsOffer(videoID, peek: true)
+        let (offer, shorts) = await (r, s)
+        reuse = offer; shortsOn = shorts?.offered == true
     }
 
     // MARK: loading and saving
@@ -287,6 +376,7 @@ struct VideoDetailView: View {
             playbackURL = url
             videoDescription = info.description
             delivery = info.delivery; recordingLed = info.recordingLed
+            Task { await loadOffers() }
             let p = AVPlayer(url: url)
             player = p
             watcher?.stop()

@@ -60,8 +60,10 @@ struct LibraryView: View {
             model.createPrefill = nil
             model.createModel.open(prefill: p.text, minutes: p.minutes, platformChip: p.platformChip, language: p.language)
             if let restore = p.restore { model.restoreAttachments(restore) }      // "Edit and send again": the library items, clips and photos the request had
+            if let from = p.fromVideo { fillFromVideo(from, p) }      // W2.3: the whole request of the finished video, the chip's change on top
             showingCreate = true
         }
+        .onChange(of: model.openVideoID) { _, id in if let id { model.openVideoID = nil; path = [id] } }
         .onChange(of: model.requestCredits) { _, v in if v { model.requestCredits = false; showingCreate = false; Task { try? await Task.sleep(for: .milliseconds(400)); showingWallet = true } } }
     }
 
@@ -353,6 +355,22 @@ struct PairLayout: Layout {
 struct RoundRectangle: Shape {
     let radius: CGFloat
     func path(in rect: CGRect) -> Path { RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect) }
+}
+
+extension LibraryView {
+    /// W2.3 (docs/MAKE_ANOTHER.md section 7): Create already shows the sentence and the chip's change; the draft then brings back every choice of the first video and its My media items.
+    /// One calm line says so ("Filled in from your video", and how many items are gone). Nothing is charged until Create.
+    func fillFromVideo(_ id: String, _ p: AppModel.CreatePrefill) {
+        let create = model.createModel
+        Task {
+            guard let d = await model.client?.videoDraft(id) else { return }
+            if !d.prompt.isEmpty { create.form.text = d.prompt }
+            create.form = d.apply(to: create.form, caps: create.caps, change: (p.aspect, p.minutes, p.language))
+            if !d.library.isEmpty { model.restoreAttachments(RestoreSnapshot(library: d.library)) }
+            create.restoreNoticeSymbol = "arrow.uturn.backward.circle"
+            create.restoreNotice = d.gone > 0 ? tr("create.from_video_missing", d.gone) : tr("create.from_video")
+        }
+    }
 }
 
 #if DEBUG

@@ -93,7 +93,11 @@ final class AppModel {
     private(set) var startingSecond: Set<String> = []          // the one-tap second video is being sent for these first videos (the chip waits)
     private(set) var retryRefused: Set<String> = []            // R199: failed videos whose Try again or Continue the server refused with a friendly sentence: their card offers only Remove
     var createPrefill: CreatePrefill?                      // "Make another" on a finished video: Create opens with the same sentence and one choice changed
-    struct CreatePrefill: Equatable { var text: String; var platformChip: String?; var minutes: Double?; var language: String?; var restore: RestoreSnapshot? = nil }
+    struct CreatePrefill: Equatable { var text: String; var platformChip: String?; var minutes: Double?; var language: String?; var restore: RestoreSnapshot? = nil
+        /// W2.3: "Make another" fills Create from the finished video's whole request (`GET videos/{id}/draft`), with the chip's change (`aspect`, `minutes`, `language`) on top.
+        var fromVideo: String? = nil; var aspect: String? = nil }
+    /// W3.2 / W3.3: a video started from the video screen (a reuse, a short): the list opens it.
+    var openVideoID: String?
 
     /// How a held start ended (see `startOutcome`).
     enum StartOutcome: Equatable { case accepted, handedOff, failed(String), refused(CreateProblem) }

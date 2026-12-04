@@ -587,7 +587,7 @@ struct CreateView: View {
     /// What did not go in, in one plain sentence. Shown with the strip AND without it: a pick that brought nothing (three videos the plan cannot take) must never end in silence (R207).
     @ViewBuilder private var attachNotices: some View {
         if let n = create.photos.notice, !(v2 && n == TrayIdentities.note(duplicatesTotal)) { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("photosNotice") }
-        if let n = create.restoreNotice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("restoreNotice") }
+        if let n = create.restoreNotice { Label(n, systemImage: create.restoreNoticeSymbol ?? "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("restoreNotice") }
     }
 
     /// Create was opened from the Media tab with nothing ticked: the library is one tap away.
