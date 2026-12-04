@@ -95,14 +95,18 @@ def test_a_list_becomes_icons_or_bullets_dates_a_timeline_and_the_scene_is_marke
     assert all(s["props"]["backdrop"]["kind"] in ("photo", "clip", "loop", "gradient") for s in scenes if s["props"].get("diagram_v3"))   # never plain, never left on "auto"
 
 
-def test_more_than_two_diagrams_in_a_short_video_keeps_the_two_strongest():
-    scenes = [sc("diagram", CHAIN, 1), sc("diagram", RING, 2), sc("diagram", TREE, 3), sc("diagram", HUB, 4)]
+def test_diagrams_are_capped_by_length_and_never_adjacent_the_strongest_stay():
+    """R544 replaced R541's 'two in a video under 3 minutes': one per 45 seconds, never two in a row (common/diagram_caps.py)."""
+    scenes = [sc("diagram", CHAIN, 1), sc("diagram", RING, 2), sc("diagram", TREE, 3), sc("diagram", HUB, 4)]   # 24 s: one diagram
     D.assign(scenes, plan_of())
-    kept = [s["id"] for s in scenes if s["type"] == "diagram"]
-    assert len(kept) == 2 and "s1" in kept   # the labelled chain ("so") is among the strongest
-    long = [sc("diagram", CHAIN, i, 60.0) for i in range(1, 5)]
+    assert [s["type"] for s in scenes].count("diagram") == 1
+    long = [sc("diagram", CHAIN, i, 60.0) for i in range(1, 5)]   # 4 minutes: four allowed, but never two in a row: two stay
     D.assign(long, plan_of())
-    assert [s["type"] for s in long] == ["diagram"] * 4
+    kept = [i for i, s in enumerate(long) if s["type"] == "diagram"]
+    assert len(kept) == 2 and kept[1] - kept[0] > 1
+    spaced = [sc("diagram", CHAIN, 1, 60.0), sc("bullets", LIST, 2, 60.0), sc("diagram", RING, 3, 60.0), sc("bullets", LIST, 4, 60.0), sc("diagram", TREE, 5, 60.0)]
+    D.assign(spaced, plan_of())
+    assert [s["type"] for s in spaced] == ["diagram", "bullets", "diagram", "bullets", "diagram"]
 
 
 def test_hub_and_versus_never_get_a_picture_and_other_scenes_get_the_photo2_treatment():

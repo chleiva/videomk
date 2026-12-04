@@ -27,6 +27,7 @@ from .style_kit import icon, mix, soft_shadow
 ACC = {"indigo": ((99, 102, 241), (79, 70, 229)), "amber": ((245, 158, 11), (200, 78, 8)), "teal": ((20, 184, 166), (13, 130, 120)), "sky": ((56, 189, 248), (2, 118, 180)),
        "rose": ((251, 113, 133), (205, 24, 64))}
 MAX_SPOKES, MAX_RING, MAX_RIBBON = 7, 6, 6
+ROW_LABEL = 34.0           # design px: the small caps row label of a versus (R544; was 26)
 MIN_TEXT = 26.0            # design px: the smallest a label of this system is ever drawn (the legacy floor is 22)
 
 
@@ -759,14 +760,17 @@ def draw_versus(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Th
             s_ = "future" if lt < times[i] else ("active" if i == latest else "done")
             for side, key in enumerate(("a", "b")):
                 x = f.x0 + side * (cw + gut)
+                if s_ == "future":   # R544: a row not said yet is not drawn (an empty bordered slot from the first frame read as a broken scene); the layout of the rows is already fixed
+                    continue
                 surface(f, x, y, cw, rh, 24, "done" if s_ == "active" else s_)
                 if s_ == "active":
                     cv.rrect(x, y, cw, rh, 24, outline=f.a2 + (255,), width=4)
-                if s_ == "future":
-                    continue
-                cv.text(x + 30, y + 34, str(r.get("label") or "").upper(), "bold", 26, f.acc_text + (255,), anchor="lm")
-                size, ls = fit(cv, str(r.get(key) or ""), "bold", 48, cw - 60, 1 if rh < 128 else 2, 26, rh - 52)
-                text_lines(f, x + 30, y + 34 + (rh - 34) / 2 + 2, ls, "bold", size, tuple(f.ink) + (255,), anchor="lm", lh=1.08)
+                lab = str(r.get("label") or "").upper()   # R544: the row label at 34 design px (it was 26: 12 px on a 960-wide phone preview); it shrinks only to 24, never cut: no fit = the old drawing
+                ls_, lab_l = fit(cv, lab, "bold", ROW_LABEL, cw - 60, 1, 24)
+                cv.text(x + 30, y + 14 + ls_ * 0.6, lab_l[0], "bold", ls_, f.acc_text + (255,), anchor="lm")
+                top_v = y + 14 + ls_ * 1.2
+                size, ls = fit(cv, str(r.get(key) or ""), "bold", 48, cw - 60, 1 if rh < 128 else 2, 26, y + rh - 12 - top_v)
+                text_lines(f, x + 30, top_v + (y + rh - 12 - top_v) / 2, ls, "bold", size, tuple(f.ink) + (255,), anchor="lm", lh=1.08)
         if has_v:
             cu = props.get("cues")
             vt = float(cu[n]) if isinstance(cu, list) and len(cu) > n else max(float(times[-1]) + 0.9, dur * 0.8)

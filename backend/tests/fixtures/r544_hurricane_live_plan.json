@@ -1,0 +1,165 @@
+{
+ "source": "live QA run 2026-12-04, planner v3, look real, 16:9, ~2 min, diagram_v3_on ON; prompt: How a hurricane forms and how the water cycle feeds it: a cause-and-effect chain, the water cycle as a loop, then hurricane vs thunderstorm",
+ "pictures": {
+  "tier": "visual",
+  "share": [
+   2,
+   3
+  ],
+  "planned": {
+   "pictures": 12,
+   "beats": 17,
+   "need": 12,
+   "first_two": true,
+   "longest_run": 2,
+   "ok": true
+  },
+  "delivered": {
+   "scenes": 13,
+   "of": 17,
+   "seconds_share": 0.745,
+   "illustrations": 0,
+   "longest_without_s": 9.2,
+   "short": 0,
+   "floor_ok": true
+  }
+ },
+ "beats": [
+  {
+   "id": "63135b45",
+   "narration": "A hurricane cannot start without sea water at 26.5 degrees Celsius or warmer.",
+   "plan_type": "stat",
+   "timeline_type": "image",
+   "duration": 7.37,
+   "chapter": "Why a hurricane needs warm water"
+  },
+  {
+   "id": "06fa26a1",
+   "narration": "Why? Because the tropical sun makes that water evaporate.",
+   "plan_type": "clip",
+   "timeline_type": "clip",
+   "duration": 5.61,
+   "chapter": null
+  },
+  {
+   "id": "44ad6c60",
+   "narration": "Warm water evaporates, so moist air rises. Clouds and storms build, the wind spins, and the storm strengthens.",
+   "plan_type": "gallery",
+   "timeline_type": "gallery",
+   "duration": 9.72,
+   "chapter": null
+  },
+  {
+   "id": "839b161d",
+   "narration": "The spin comes from Earth's rotation, which bends the winds around a low-pressure centre.",
+   "plan_type": "image",
+   "timeline_type": "title",
+   "duration": 6.99,
+   "chapter": null
+  },
+  {
+   "id": "725df804",
+   "narration": "At 75 miles per hour, sustained, the storm counts as a hurricane.",
+   "plan_type": "gallery",
+   "timeline_type": "gallery",
+   "duration": 6.5,
+   "chapter": null
+  },
+  {
+   "id": "2520bbe4",
+   "narration": "In the Atlantic it is a hurricane; in the northwest Pacific, a typhoon.",
+   "plan_type": "map",
+   "timeline_type": "map",
+   "duration": 6.57,
+   "chapter": null
+  },
+  {
+   "id": "a4c5974b",
+   "narration": "That ocean also drives a bigger loop: it supplies about 86 percent of all evaporation.",
+   "plan_type": "stat",
+   "timeline_type": "stat",
+   "duration": 7.99,
+   "chapter": "The water cycle as a loop"
+  },
+  {
+   "id": "4f747422",
+   "narration": "Vapour rises, cools into clouds, and the clouds release rain.",
+   "plan_type": "clip",
+   "timeline_type": "image",
+   "duration": 6.33,
+   "chapter": null
+  },
+  {
+   "id": "87808d98",
+   "narration": "Rain feeds rivers, the rivers reach the sea, and the loop starts again.",
+   "plan_type": "gallery",
+   "timeline_type": "gallery",
+   "duration": 6.62,
+   "chapter": null
+  },
+  {
+   "id": "5cc1f7e5",
+   "narration": "The total water barely changes; it just moves around.",
+   "plan_type": "clip",
+   "timeline_type": "clip",
+   "duration": 5.49,
+   "chapter": null
+  },
+  {
+   "id": "57debe7b",
+   "narration": "A hurricane is that loop at violent speed, dumping ocean water as rain.",
+   "plan_type": "image",
+   "timeline_type": "image",
+   "duration": 6.5,
+   "chapter": null
+  },
+  {
+   "id": "02df003d",
+   "narration": "So how does it differ from a thunderstorm? Start with size.",
+   "plan_type": "clip",
+   "timeline_type": "image",
+   "duration": 5.58,
+   "chapter": "How a hurricane differs from a thunderstorm"
+  },
+  {
+   "id": "fde9df77",
+   "narration": "A thunderstorm spans a few miles. A hurricane spans hundreds of miles.",
+   "plan_type": "scale_compare",
+   "timeline_type": "scale_compare",
+   "duration": 6.62,
+   "chapter": null
+  },
+  {
+   "id": "bfab21d1",
+   "narration": "Wind: a hurricane holds 75 miles per hour or more, while a thunderstorm only gusts.",
+   "plan_type": "stat",
+   "timeline_type": "image",
+   "duration": 7.98,
+   "chapter": null
+  },
+  {
+   "id": "1f43ed8c",
+   "narration": "Time: a thunderstorm passes within hours, a hurricane can rage for days.",
+   "plan_type": "image",
+   "timeline_type": "image",
+   "duration": 7.02,
+   "chapter": null
+  },
+  {
+   "id": "a3753375",
+   "narration": "Side by side: a few miles against hundreds, gusts against steady gales, hours against days.",
+   "plan_type": "versus",
+   "timeline_type": "versus",
+   "duration": 9.23,
+   "chapter": null
+  },
+  {
+   "id": "da113302",
+   "narration": "Both start with warm, rising air. Only a hurricane has a warm ocean feeding it for days.",
+   "plan_type": "clip",
+   "timeline_type": "clip",
+   "duration": 8.89,
+   "chapter": null
+  }
+ ]
+}

@@ -21,3 +21,24 @@ Knob `diagram_v3_on` (stage default `PLANS_DIAGRAM_V3_ON_DEFAULT`: on QA, off in
 - A chain of 7-8 nodes, a stack and a cycle in a graph are drawn by the old code.
 - Places stay `bullets` (a map needs a located place); people are covered by the prompt only.
 - Spend: USD 0 offline; the live checks are in the evidence notes of the run.
+
+## R544: a chain or a loop stays a diagram (root cause of the "zero diagrams" live run)
+
+Live QA run of 4 Dec 2026 (planner v3, look real, 16:9, about 2 min, prompt: hurricane formation as a cause-and-effect chain, the water cycle as a loop, then hurricane vs thunderstorm): 17 scenes, no diagram; the chain and the loop became a gallery, a clip and an image.
+Found offline by replaying the stored plan (`tests/fixtures/r544_hurricane_live_plan.json`, no model call).
+
+**Root cause.** Not the writer and not the 2-per-video cap. The picture rule of the video (pictures On, visual tier: 2 beats in 3) counted only image, gallery, clip and map as pictures: 12 of 17 beats had to be photographs, leaving 5 beats for every stat, scale
+compare, versus and diagram. Those 5 were used (3 stats, a scale compare, a versus). The floor repair names the plain, non-photograph beats first, and a diagram is one of them, so a diagram beat was turned into a photograph; the prompt note ("a diagram between pictures is fine, at least 2 in 3 carry a
+picture") pushed the writer the same way before any repair. R541 also counted a diagram as specialised seasoning (30 % cap), which took one more of the same few slots.
+
+**Fix (all behind `diagram_v3_on`; knob off is byte-identical).**
+
+| Piece | Where |
+|---|---|
+| One cap for every place: at most one diagram per 45 s of video (at least one), never two in a row, the strongest stay. Replaces R541's "2 under 3 minutes" (a long video had no cap at all). | `common/diagram_caps.py`, `engine/diagram_v3_plan.py` (`assign`), `engine/v3/stages.py` (`sheet_problems`: "too many diagrams") |
+| Within that cap a diagram counts as a picture for the floor (it is drawn on a picture backdrop of its own): the floor no longer converts it, the verdict, the look record and the delivery record (`delivered.diagrams`, `floor_ok`) count it. | `common/pictures_choice.py` |
+| A diagram no longer counts as specialised seasoning. | `engine/v3/stages.py` |
+| Prompts: the menu line says a chain, loop or hub whose arrows the narration says IS a diagram (counts as a picture, about one per 45 s, never two in a row); the pictures notes say not to turn it into a photograph. Weak content (list, places, dates, parts of one thing, two nodes) is still refused and converted by the R541 net. | `engine/v3/prompts/menu.py`, `genres.py`, `pictures_choice.beat_sheet_note` |
+| Versus: rows not said yet are not drawn (no empty bordered slots from the first frame); row labels 34 design px instead of 26 (about 17 px on a 960-wide preview, was 12), shrinking to 24 only if needed, a word is never cut (no fit falls back to the old drawing). | `engine/scenes/diagram_v3.py` |
+
+Tests (replay of the stored plan, USD 0): `tests/test_diagram_natural_r544.py`, `tests/test_versus_slots_r544.py`; the R541 cap test was rewritten for the new cap.

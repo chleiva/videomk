@@ -272,7 +272,19 @@ _HOOK_TYPES = ("stat", "counter", "headline", "quote")
 _KEEP_LAST = ("chart", "stat", "counter", "timeline", "table", "equation", "code", "quote", "map", "versus", "pie", "scatter", "area", "stacked", "bar_race")   # numbers and structures: asked to change last
 
 
-def floor_problems(beats: Sequence[Dict[str, Any]], tier: str, *, first: bool = True, boards: bool = False, types: Sequence[str] = ()) -> List[Dict[str, Any]]:
+def _picture_flags(beats: Sequence[Dict[str, Any]], boards: bool, diagrams: bool) -> List[bool]:
+    """Which beats count as a picture for the floor. R544 (knob `diagram_v3_on`, `diagrams=True`): a diagram that is within the limits of common/diagram_caps (one per 45 s, never two in a row) is a picture
+    too: diagram v3 draws it on a picture backdrop of its own, and a chain or a loop must not be turned into a photograph to meet the floor (the live run of 4 Dec: 17 beats, 0 diagrams)."""
+    pic = [is_picture(x, boards) for x in beats]
+    if diagrams:
+        from common import diagram_caps
+
+        for i in diagram_caps.keep_beats(beats):
+            pic[i] = True
+    return pic
+
+
+def floor_problems(beats: Sequence[Dict[str, Any]], tier: str, *, first: bool = True, boards: bool = False, types: Sequence[str] = (), diagrams: bool = False) -> List[Dict[str, Any]]:
     """The picture floor of a beat sheet with pictures On, as ordinary problems ({beat, field: "pictures", error, hard: False}), each naming ONE beat to make a picture:
       * at least a in b beats are picture-class (TIERS; a pause counts as a beat), * a picture in the first two beats (of the video, `first`), * never three beats in a row without one.
     A Mix (`boards`): its drawn boards count as pictures (code places them; the real scenes follow the same rule). The beats named are spread over the video, plain text first."""
@@ -280,7 +292,7 @@ def floor_problems(beats: Sequence[Dict[str, Any]], tier: str, *, first: bool = 
     if n == 0:
         return []
     a, b = TIERS.get(tier, TIERS["news"])
-    pic = [is_picture(x, boards) for x in beats]
+    pic = _picture_flags(beats, boards, diagrams)
     flag: List[int] = []
 
     def add(i: int) -> None:
@@ -327,11 +339,11 @@ def floor_problems(beats: Sequence[Dict[str, Any]], tier: str, *, first: bool = 
     return [{"beat": i + 1, "field": FIELD, "error": msg, "hard": False} for i in sorted(flag)]
 
 
-def floor_verdict(beats: Sequence[Dict[str, Any]], tier: str, *, boards: bool = False) -> Dict[str, Any]:
+def floor_verdict(beats: Sequence[Dict[str, Any]], tier: str, *, boards: bool = False, diagrams: bool = False) -> Dict[str, Any]:
     """The floor measured on beats (sheet beats or plan beats): {pictures, beats, need, first_two, longest_run, ok}."""
     n = len(beats)
     a, b = TIERS.get(tier, TIERS["news"])
-    pic = [is_picture(x, boards) for x in beats]
+    pic = _picture_flags(beats, boards, diagrams)
     run = best = 0
     for x in pic:
         run = 0 if x else run + 1
@@ -350,6 +362,8 @@ def beat_sheet_note(tier: str, case_images: bool, case_clips: bool, web: bool) -
     if case_clips:
         parts.append("a `clip` of generic footage for motion and atmosphere" + (" (an office, a data centre, people at work: labelled illustrative, never the news event itself)" if web else ""))
     parts.append("a `map` where the narration names a place")
+    if ai_knobs.on("diagram_v3_on"):   # R544: a true chain or loop is not turned into a photograph
+        parts.append("a `diagram` where the narration says a real chain (so, then, leads to), a loop that comes back to its start, or a hub: it is drawn on a picture of its own and counts as a picture here")
     return ("PICTURES ON (the creator chose pictures, or this topic gets them): at least " + _share_words(a, b) + " with a picture: " + "; ".join(parts) + ". One of the first two beats is a picture, "
             "and never three beats in a row without one. Numbers and ideas can sit on a picture of their subject. For EVERY beat fill `visual`: its evidence (photo, clip, illustration, map, chart "
             "or text) and a concrete subject to search for. Never a company logo (name companies in words), never a made-up picture of a real person or of the event as if real.")
@@ -401,7 +415,7 @@ def settle_plan(plan: Dict[str, Any], pic: Dict[str, Any], *, look: str, web: bo
     labelled = label_illustrative_clips(plan) if pic.get("resolved") == "on" and web else 0
     beats = plan.get("beats") or []
     rec = dict(pic)
-    rec["planned"] = floor_verdict(beats, pic.get("tier") or "news", boards=boards) if pic.get("resolved") == "on" else plan_delivered(plan)
+    rec["planned"] = floor_verdict(beats, pic.get("tier") or "news", boards=boards, diagrams=ai_knobs.on("diagram_v3_on")) if pic.get("resolved") == "on" else plan_delivered(plan)
     if labelled:
         rec["illustrative_clips"] = labelled
     plan["pictures"] = rec
@@ -457,7 +471,14 @@ def timeline_settle(plan: Dict[str, Any], tl: Dict[str, Any]) -> Optional[Dict[s
         a, b = TIERS.get(rec.get("tier") or "news", TIERS["news"])
         asked_n = int((rec.get("planned") or {}).get("pictures") or 0)
         got["short"] = max(0, asked_n - got["scenes"])
-        got["floor_ok"] = got["scenes"] >= math.ceil(got["of"] * a / b - 1e-9)
+        credit = 0
+        if ai_knobs.on("diagram_v3_on"):   # R544: a diagram of diagram v3 (on its own picture backdrop, within common/diagram_caps) counts for the floor, as it did when the beat sheet was checked
+            from common import diagram_caps
+
+            sc = [s for s in (tl.get("scenes") or []) if isinstance(s, dict)]
+            credit = sum(1 for i in diagram_caps.keep([s.get("type") for s in sc], sum(float(s.get("duration") or 0.0) for s in sc)) if (sc[i].get("props") or {}).get("diagram_v3"))
+            got["diagrams"] = credit
+        got["floor_ok"] = got["scenes"] + credit >= math.ceil(got["of"] * a / b - 1e-9)
     rec["delivered"] = got
     entry = delivery_entry(rec, got)
     rows = plan.get("delivery")

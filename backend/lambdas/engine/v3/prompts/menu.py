@@ -89,8 +89,8 @@ CLIP_LINE_WEB = ("generic stock footage (an office, a data centre, people at wor
                  "never as the news event itself, never a named person, brand or event")
 
 
-DIAGRAM_LINE_V3 = ("a real mechanism, causal chain, process or architecture, 3-6 nodes, whose arrows the narration says out loud (so, makes, sends, feeds, leads to); "
-                   "never a list, places, dates, people or the parts of one thing, and at most 2 per video under 3 minutes")
+DIAGRAM_LINE_V3 = ("a real mechanism, causal chain, loop (a cycle that returns to its start), hub or process, 3-6 nodes, whose arrows the narration says out loud (so, then, makes, sends, feeds, leads to); "
+                   "use it whenever the narration IS such a chain or loop (it counts as a picture); never a list, places, dates, people or the parts of one thing; about one per 45 seconds, never two beats in a row")
 LIST_ADVICE_V3 = "For a list use bullets or icons, for dates a timeline, for numbers a chart; a diagram only where an arrow is true and the narration says it."
 OLD_ADVICE = "For structured content prefer a diagram, chart or timeline to bullets."
 

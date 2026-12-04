@@ -7,7 +7,7 @@ frame is what it was. Deterministic: no model, no network, no clock.
          dates or eras                               -> `timeline`
          places                                      -> `bullets` (a map needs a located place; the writer's own `map` beat is the place for that)
          two nodes, or more than 8                   -> `bullets` (two) / left as before (more than 8: the legacy drawing)
-         more than two diagrams in a video under 3 minutes: the weakest ones -> `bullets`
+         more diagrams than one per 45 s of video, or two in a row (R544, common/diagram_caps.py): the weakest ones -> `bullets`
        Recorded in the timeline (`diagram_v3.converted`), like the art-direction repairs.
     2. The mark.   props["diagram_v3"] = {"fam": "glass"} on every diagram, versus, icons and bullets (rail, cards, icons) scene of the real-look video: engine/scenes/diagram_v3.py draws it.
     3. One background family.   Every marked scene sits on a backdrop (R424 picker: the video's own verified picture, a clip frame, a shipped loop or the procedural dark background; never plain), drawn with the
@@ -16,10 +16,10 @@ frame is what it was. Deterministic: no model, no network, no clock.
 import zlib
 from typing import Any, Dict, List, Optional, Sequence
 
+from common import diagram_caps
+
 from . import backdrop_plan, flow_pick
 
-MAX_DIAGRAMS_SHORT = 2          # in a video under SHORT_VIDEO_S
-SHORT_VIDEO_S = 180.0
 LIST_STYLES_OK = ("rail", "cards", "icons")
 CONNECTIVES = frozenset("""so because which then therefore thus hence causes caused makes made leads led means sends sent feeds fed turns becomes became results triggers produces creates into
           así porque entonces causa provoca lleva""".split())
@@ -170,15 +170,13 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], loops: Optional[S
             if to:
                 rec["converted"].append({"scene": str(sc.get("id")), "to": to, "why": why})
     total = sum(float(s.get("duration") or 0.0) for s in scenes)
-    keep_n = MAX_DIAGRAMS_SHORT if total < SHORT_VIDEO_S else 99
     diag = [sc for sc in scenes if sc.get("type") == "diagram"]
-    if len(diag) > keep_n:
-        keep = {id(s) for s in sorted(diag, key=lambda s: -_score(s.get("props") or {}))[:keep_n]}
-        for sc in diag:
-            if id(sc) not in keep:
-                to = convert(sc, "many")
-                if to:
-                    rec["converted"].append({"scene": str(sc.get("id")), "to": to, "why": "too many"})
+    kept = diagram_caps.keep([sc.get("type") for sc in scenes], total, [_score(sc.get("props") or {}) if sc.get("type") == "diagram" else 0 for sc in scenes])   # R544: one per 45 s, never two in a row, the strongest stay
+    for i, sc in enumerate(scenes):
+        if sc.get("type") == "diagram" and i not in kept:
+            to = convert(sc, "many")
+            if to:
+                rec["converted"].append({"scene": str(sc.get("id")), "to": to, "why": "too many" if len(diag) > len(kept) else "adjacent"})
     marked: List[Dict[str, Any]] = []
     for sc in scenes:   # 2. the mark
         if not markable(sc):

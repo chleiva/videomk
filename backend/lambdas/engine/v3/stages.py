@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from botocore.exceptions import ClientError
 
-from common import ai_knobs, creative_brief, model_roles, pictures_choice, prompt_tap
+from common import ai_knobs, creative_brief, diagram_caps, model_roles, pictures_choice, prompt_tap
 from common.delivery import note   # typed codes on the plan step's notes (R498: the length check's notes)
 
 from .. import board_scenes, dup_beats, llm, place_nouns, plan as plan_mod, quality, sync as sync_mod, vector_policy
@@ -955,13 +955,17 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
                     out.append(_problem(i + 1, "scene_type", "too many clips: most beats need another picture (a photograph, a chart, bullets, a card); choose another type for this one"))
     # the menu's own rule: specialised types are seasoning, the plain ten (photographs, clips, bullets, diagrams, charts ...) carry the video. Judged on whole videos and on sections of 4 or more beats.
     if run.case.look == "real" and len(beats) >= 4:
-        special = [i for i, b in enumerate(beats) if (b["scene_type"] not in P.menu.PLAIN or (b["scene_type"] == "diagram" and ai_knobs.on("diagram_v3_on"))) and b["scene_type"] not in P.menu.PHOTO_TYPES and not (run.case.board_scenes and b["scene_type"] == board_scenes.TYPE) and not (b["scene_type"] == "map" and place_nouns.enabled())]   # (R425: with maps v2 a map is seasoning of its own, capped by map_cap; R317: a board has its own limits, below)
+        special = [i for i, b in enumerate(beats) if b["scene_type"] not in P.menu.PLAIN and b["scene_type"] not in P.menu.PHOTO_TYPES and not (run.case.board_scenes and b["scene_type"] == board_scenes.TYPE) and not (b["scene_type"] == "map" and place_nouns.enabled())]   # (R425: with maps v2 a map is seasoning of its own, capped by map_cap; R317: a board has its own limits, below)
         excess = len(special) - int(SPECIAL_MAX_SHARE * len(beats) + 0.999)
         if excess > 0:
             for i in dict.fromkeys(special[int(k * len(special) / excess)] for k in range(excess)):   # spread over the video
                 if not any(p["beat"] == i + 1 and p["field"] == "scene_type" for p in out):
                     out.append(_problem(i + 1, "scene_type", f"{len(special)} of {len(beats)} beats use specialised types (the menu asks for at most about one in four): choose a plain type for this beat "
                                                              "(image, clip, gallery, bullets, diagram, chart, stat or timeline) unless its narration names exactly what the specialised type shows"))
+    if run.case.look == "real" and ai_knobs.on("diagram_v3_on"):   # R544: a diagram that earns its arrow is plain (not seasoning): its own limits are one per 45 seconds and never two in a row (common/diagram_caps.py)
+        for i in diagram_caps.over(beats):
+            if not any(p["beat"] == i + 1 and p["field"] == "scene_type" for p in out):
+                out.append(_problem(i + 1, "scene_type", "too many diagrams (at most one per about 45 seconds of video, never two beats in a row): keep the diagram that is the truest chain, loop or hub and choose another type for this one"))
     # R317: board scenes of a general video have limits of their own (engine/board_scenes.py: how many, how long a run, how far apart, never beat 1): the writer chooses another type for what is over
     if run.case.board_scenes:
         for p in board_scenes.sheet_problems(beats, unit.minutes, unit.first, run.case.board_mix, run.case.mix_open):
@@ -990,7 +994,7 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
             logging.exception("BRIEF_PROBLEMS_FAILED")
     if pictures_on(run) and not run.own:   # R521: the picture floor, as ordinary problems (never hard; at most one round of its own, below)
         try:
-            out += [p for p in pictures_choice.floor_problems(beats, run.case.picture_tier or "news", first=unit.first, boards=run.case.board_mix, types=run.types)
+            out += [p for p in pictures_choice.floor_problems(beats, run.case.picture_tier or "news", first=unit.first, boards=run.case.board_mix, types=run.types, diagrams=ai_knobs.on("diagram_v3_on"))
                     if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out)]
         except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
             logging.exception("PICTURE_FLOOR_FAILED")

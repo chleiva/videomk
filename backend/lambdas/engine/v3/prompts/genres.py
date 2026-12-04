@@ -49,6 +49,10 @@ def genre_ids() -> List[str]:
     return sorted(load())
 
 
+DIAGRAM_PICTURE_NOTE = ("A real chain (each step causes the next, said with so, then, leads to), a loop that returns to its start, or a hub is a `diagram`, one per about 45 seconds and never two in a row; "
+                        "it is drawn on a picture of its own and counts as a picture, so do not turn it into a photograph or a gallery.")
+
+
 def _visual_note(case: Case) -> str:
     """The density of real pictures for a visual topic, said here and only here (v2 said it in three places and contradicted itself: 'one beat in three', 'sparingly', 'nearly every beat')."""
     parts = []
@@ -63,7 +67,8 @@ def _visual_note(case: Case) -> str:
                 "(a place, a building, a person, an object, a landscape: 'the walls of Xi'an', not 'the city') so there is a picture to find. A map only for where things are or a route, with the cities in order named "
                 "in the narration; a diagram only for a real mechanism or structure, never for a list of places or empires, never for the parts of one thing stacked or nested; a timeline only for three or more different dates; charts, counters and cards only for a number or an idea. "
                 "For a history, an event or a journey make three beats in four carry a picture. A beat that names two or three things or people (the three astronauts, the empires of a route) can carry a gallery of two or three photographs instead of one. "
-                "Never more than two beats in a row without a real picture: a title, quote, statistic, kinetic text, diagram or timeline between pictures is fine, three in a row (ten seconds of story with nothing to look at) is not.")
+                "Never more than two beats in a row without a real picture: a title, quote, statistic, kinetic text, diagram or timeline between pictures is fine, three in a row (ten seconds of story with nothing to look at) is not."
+                + (" " + DIAGRAM_PICTURE_NOTE if ai_knobs.on("diagram_v3_on") else ""))
     return "VISUAL TOPIC: most beats carry a real picture: " + " and ".join(parts) + "; charts, counters and cards only for the few beats about a number or an idea."
 
 
