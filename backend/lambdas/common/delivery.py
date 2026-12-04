@@ -97,6 +97,7 @@ CODES: Dict[str, Tuple[str, Optional[str], Optional[str], Optional[str]]] = {
     "timeline_as_dated_card":    ("elements.timeline", "adapted", "timeline_as_dated_card", "card with its date"),
     "element_refused_swapped":   ("elements.{asked}", "adapted", "element_refused_swapped", "another scene"),
     "script_length_off":         ("length_s", "adapted", "script_shorter_within_margin", None),
+    "script_words_restored":     ("", None, None, None),    # information (slice 7): the writer answered other words for some beats; the creator's own words were put back by code (the record's script_mode line says "as written")
     "script_extra_repair":       ("", None, None, None),    # information (and cost): one more repair round was made for the length; the creator got the length asked
     "fact_sentence_dropped":     ("facts", "adapted", "fact_sentence_dropped", "sentence removed"),
     "repeat_in_a_row":           ("", None, None, None),    # information for the writer's checks, not something the creator asked for
@@ -222,6 +223,14 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
         out.append(_entry("language", "applied" if got[:2] == lang[:2] else "adapted", asked=lang, delivered=got or None, source="form", reason=None if got[:2] == lang[:2] else "language_of_the_script"))
     if ev.get("own_media_only") is True:
         out.append(_entry("pictures", "applied", asked="own media only", delivered="own media only", source="form"))
+    asked_sm = ev.get("script_mode") if isinstance(ev.get("script_mode"), dict) else None   # slice 7 (docs/SCRIPT_MODE.md): the creator's own text
+    got_sm = plan.get("script_mode") if isinstance(plan.get("script_mode"), dict) else None
+    if asked_sm and asked_sm.get("mode") == "creator_text":
+        ok = bool(got_sm and got_sm.get("verified"))
+        out.append(_entry("script_mode", "applied" if ok else "adapted", asked="creator text", delivered="as written" if ok else None, source="words" if asked_sm.get("source") == "words" else "form",
+                          reason="script_as_written" if ok else "script_not_verified"))
+    elif asked_sm and asked_sm.get("reason") in ("rewrite_asked", "no_text", "too_long"):
+        out.append(_entry("script_mode", "not_available", asked="creator text", source="words", reason=str(asked_sm["reason"])))
     look = info.get("look") if isinstance(info.get("look"), dict) else {}
     chosen, applied = look.get("chosen"), look.get("applied")
     if chosen and chosen != "auto":
@@ -335,6 +344,11 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "whiteboard_soon": {"en": "The whiteboard look is not available here yet.", "es": "El estilo pizarra aún no está disponible aquí."},
     "no_narration_soon": {"en": "A video without narration is not possible yet.", "es": "Un video sin narración aún no es posible."},
     "voice_choice_soon": {"en": "Choosing the voice in words is not possible yet; the closest voice is chosen for you.", "es": "Elegir la voz con palabras aún no es posible; se elige la voz más parecida."},
+    "script_as_written": {"en": "Your text was used as written: every word, in your order.", "es": "Usamos tu texto tal como está: cada palabra, en tu orden."},
+    "script_not_verified": {"en": "Your text was used, but a check could not confirm every word was kept.", "es": "Usamos tu texto, pero una comprobación no pudo confirmar que se mantuvo cada palabra."},
+    "too_long": {"en": "Your text is longer than the longest video, so it was not used word for word.", "es": "Tu texto es más largo que el video más largo, así que no se usó palabra por palabra."},
+    "rewrite_asked": {"en": "You asked us to rewrite or shorten the text, so it was not read word for word.", "es": "Pediste reescribir o acortar el texto, así que no se leyó palabra por palabra."},
+    "no_text": {"en": "There was no text to read word for word, so the video was written for you.", "es": "No había texto para leer palabra por palabra, así que escribimos el video."},
     "script_mode_soon": {"en": "Using your text word for word is not possible yet for text in the request.", "es": "Usar tu texto palabra por palabra aún no es posible para el texto de la petición."},
     "platform_in_form": {"en": "Choose the platform or shape in the form to change the shape of the video.", "es": "Elige la plataforma o el formato en el formulario para cambiar el formato del video."},
     "sound_effects_fixed": {"en": "Sound effects cannot be changed in words yet.", "es": "Los efectos de sonido aún no se pueden cambiar con palabras."},

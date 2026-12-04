@@ -164,12 +164,13 @@ def rewrite_schema() -> Dict[str, Any]:
 
 
 def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str], ask_flag: AskStructured, ask_rewrite: AskStructured, *, request: str, brief: str, review_claims: bool,
-                                max_beats: int = _quality.MAX_BEATS_CHECKED, all_beats: Optional[bool] = None) -> Dict[str, Any]:
+                                max_beats: int = _quality.MAX_BEATS_CHECKED, all_beats: Optional[bool] = None, flag_only: bool = False) -> Dict[str, Any]:
     """v2's check, in two steps. The candidates (numbers, names, quotes the notes do not contain, a reference to the writer's own notes) are found by code, as in v2. FLAG: one Haiku call gives a verdict
     per candidate. REWRITE: one Sonnet call, only when a beat has an unsupported candidate or a leak, rewrites those beats; a rewrite is used only if v2's `_safe_rewrite` accepts it. No beat flagged: no
     Sonnet call. Never raises, a failure keeps the narration. -> the counts v2 returns, plus `flag_calls` and `rewrite_calls`.
     R461 (docs/FACT_CHECK_COVERAGE_R461.md): `all_beats` (None = the knob `grounding_all_beats_on`, OFF by default because it adds paid calls) checks EVERY beat, `max_beats` per FLAG call (and
-    one REWRITE call per group that has a flagged beat); `unchecked` counts the beats with candidates no call saw. A flagged beat whose rewrite is not usable is degraded by code
+    one REWRITE call per group that has a flagged beat); `unchecked` counts the beats with candidates no call saw. Slice 7 (`flag_only`, script mode): the narration is the creator's
+    own text: the FLAG call runs, no REWRITE call is made and nothing is dropped; every unsupported specific is recorded in `unverified` with action "kept" (a note, never a rewrite). A flagged beat whose rewrite is not usable is degraded by code
     (`quality.degrade_unrepaired`: the sentence that carries the specific is dropped when that is safe; `softened`, `kept_unverified` and the list `unverified` record it)."""
     stats: Dict[str, Any] = {"beats": 0, "candidates": 0, "checked": 0, "flagged": 0, "repaired": 0, "unsupported": 0, "common": 0, "supported": 0, "skipped_on_screen": 0, "leaks": 0, "calls": 0,
                              "flag_calls": 0, "rewrite_calls": 0, "unchecked": 0, "softened": 0, "kept_unverified": 0, "unverified": []}
@@ -177,7 +178,7 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
     try:
         beats = plan.get("beats") or []
         stats["beats"] = len(beats)
-        corpus = " ".join(q.norm(t) for t in [request, brief, *written_from] if t)
+        corpus = " ".join(q.norm(t) for t in [request if not flag_only else "", brief, *written_from] if t)   # (slice 7: the creator's text is checked against the notes, not against itself)
         entities = not q.FICTION.search(request or "")
         items: List[Dict[str, Any]] = []
         for i, b in enumerate(beats):
@@ -225,6 +226,13 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
                         bad_by_beat[x["i"]] = bad
             todo = [x for x in group if x["i"] in bad_by_beat or x["leak"]]
             stats["flagged"] += len(todo)
+            if flag_only:   # slice 7: the creator's words stay; what could not be supported is listed, never rewritten
+                for x in todo:
+                    for c in bad_by_beat.get(x["i"], []):
+                        stats["kept_unverified"] += 1
+                        if len(stats["unverified"]) < q.MAX_UNVERIFIED_KEPT:
+                            stats["unverified"].append({"beat": x["i"] + 1, "kind": c.get("kind"), "text": str(c.get("text") or "")[:80], "action": "kept"})
+                continue
             if todo:   # REWRITE: only the flagged beats
                 rows = []
                 for x in todo:

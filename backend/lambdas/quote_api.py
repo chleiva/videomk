@@ -425,11 +425,16 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     # R321: the price class of the request (None = today's price), from the SAME function Create asks: the chosen look (`look`, `style`) or the words of `prompt` when the app sends it. A first video is
     # not known here; it is only ever a request with no look choice, which is priced as today on both sides.
     look = price_floor.class_for_request(str(body.get("prompt") or ""), options, cfg)
+    script = sl.script_decision(user, str(body.get("prompt") or ""), options.pop("script_answer", None), doc_resolved, cfg, options.get("language"))   # slice 7 (docs/SCRIPT_MODE.md): the SAME decision the review shows and Create makes
     auto = None
     if options.pop("auto_length", False):   # R283: `target_minutes: "auto"`: the length is worked out here, from the attachments (counted, or declared while they upload) and the request text; the rest of the quote is the quote of THAT length
         auto = resolve_auto(facts, str(body.get("prompt") or ""), cfg, options.get("resolution"), plan_max_minutes=plan_max_minutes(gate), balance=balance, unlimited=unlimited,
                             deck_minutes=sl.deck_suggested_minutes(user, options["deck"]) if options.get("deck") else None, look=look)
         options["target_minutes"] = auto["minutes"]
+    if script.fixed:   # slice 7: the creator's text is narrated as written: the length is the text's own (whatever length the form says) and the price is the price of that length
+        options["target_minutes"] = script.minutes
+        if auto is not None:
+            auto = auto_length.for_script(auto, script.seconds)
     route_out: Dict[str, Any] = {}
     extra_scenes = 0
     cutout_ref = 0
@@ -466,6 +471,7 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
 
     if tpl:   # R393: the price token binds to the template id and version, the touched names and the expanded settings; no credit change (the price is what the same settings priced before)
         fields_key = templates.join_key(fields_key, tpl["key"])
+    fields_key = templates.join_key(fields_key, script.price_key())   # slice 7: the text (its words and their fingerprint) binds the price token: a changed text after the quote is re-reviewed
     fields_key = templates.join_key(fields_key, documents.price_key(doc_resolved), motion_style.price_key(options), style_choice.price_key(options))   # R426: a named visual style binds the price token too (no credit change)   # R341: motion_style dynamic binds the price token too (no credit change)   # R408: role, mode and pages of a reference document bind the price token (a changed role or mode is re-reviewed, `price_changed`)
 
     # the plan's limits, reported (never refused here): the same check Create runs, on a copy that has the right counts
@@ -475,6 +481,12 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     issues: List[Dict[str, Any]] = []
     plan_id, unlimited_plan = (gate.plan, bool(gate.ent.get("unlimited"))) if gate is not None else (None, False)
     default_minutes = float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
+    if script.mode == "creator_text" and script.too_long:   # slice 7: longer than the longest video: never cut; Create refuses with the same words (`script_too_long`)
+        from common import script_mode
+        issues.append({"code": "script_too_long", "message": i18n.t("create.script_too_long", loc, minutes=max(1, int(math.ceil(script.minutes))), max=f"{script_mode.MAX_MINUTES:g}"),
+                       "minutes": script.minutes, "max_minutes": script_mode.MAX_MINUTES})
+        probe["target_minutes"] = min(float(probe.get("target_minutes") or script.minutes), script_mode.MAX_MINUTES)
+        options["target_minutes"] = probe["target_minutes"]
     if gate is not None:   # R254: every limit the request breaks, in the plan gate's own order (length, resolution, video upload, items in total); a released app reads the first
         issues.extend(e.body(loc) for e in plans.violations(probe, gate.plan, gate.cfg, default_minutes=default_minutes, unlimited=unlimited_plan, user=user))
     minutes = float(options.get("target_minutes") or probe.get("target_minutes") or default_minutes)
@@ -519,6 +531,8 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
             logger.exception("QUOTE_TEMPLATE_SUGGEST_FAILED")
     if result.get("floor"):
         out["price_look"] = result["floor"]["class"]   # R321: the look this price is for (absent = today's price); an app that shows it can say why the number is higher
+    if script.reason != "knob_off" and (script.mode != "ours" or script.source):   # slice 7: what the review shows ("Your text, as written (1 min 40 s)", or the one question) and the apps can read
+        out["script_mode"] = script.view()
     if doc_resolved:   # R408: what the server decided for each document (role and mode with their source, pages, words) and what its pages cost: the chip and the calculator line read these
         out["documents"] = documents.view(doc_resolved, cfg)
     if options.get("deck"):   # R394: free, no credit change: the language the narration will be in and, when it differs from the slides', one quiet typed line (EN/ES); the slides are never translated

@@ -440,6 +440,8 @@ class Run:
     board_sessions: List[Any] = field(default_factory=list)   # the board-pass conversations (engine/v3/whiteboard.py), continued by the score loop
     talk: Optional[bool] = None   # the treatment gave the video several voices (docs/ENGINE_V3_TREATMENT.md): the beat sheet is asked for a conversation; None: the request's words decide, as before
     ladder_raw: Dict[Any, Dict[str, Any]] = field(default_factory=dict)   # slice 6: (unit tag, beat number) -> the props the writer last answered for a chart, map, equation or diagram the checks still refuse: what the ladder's rungs are made from
+    fixed: Optional[List[str]] = None   # slice 7 (docs/SCRIPT_MODE.md): the creator's own text, cut into beats by code (common/script_mode.split_beats): the narration is FIXED; the writer chooses the pictures only
+    fixed_restored: int = 0   # slice 7: how many beats the writer answered with other words than the creator's (put back by code, counted)
     ladder_notes: List[Any] = field(default_factory=list)   # slice 6 of docs/AI_FLOW_REDESIGN.md: the typed notes of the script's degrade ladder (engine/degrade.py), joined to the plan's warnings; empty with the knob `degrade_ladder_on` off
 
     def __post_init__(self) -> None:
@@ -616,11 +618,66 @@ def section_block(unit: Unit) -> str:
             "The rules above about the opening hook and the closing takeaway apply only where this section opens or closes the video. Pauses stay rare across the whole video: at most one in this section, only with a reason.")
 
 
+def fixed_block(fixed: Sequence[str]) -> str:
+    """Slice 7: the writer's task when the narration is the creator's own text (script mode). The words are given beat by beat; the writer chooses what each beat shows."""
+    return (f"THE NARRATION IS FIXED. The person wrote the words of this video and wants them read exactly as written, so the script below is already cut into {len(fixed)} beats. "
+            f"Return EXACTLY {len(fixed)} beats, in this order, one for each numbered line, and copy each line into `narration` unchanged: never reword, shorten, lengthen, merge, split, "
+            "correct or translate it (the words are checked against the person's text and theirs are used in any case). Add no beat, pause, greeting or closing line of your own. "
+            "Your work is the pictures: for each beat choose the `scene_type`, the `intent` and the `chapter` that best show what ITS words say, using the notes for the names, places and "
+            "dates on screen. Where the length rules above speak of words per beat or of the total length, they do not apply: the length is the length of this text.\n\n"
+            + "\n".join(f"{i + 1}. {t}" for i, t in enumerate(fixed)))
+
+
+def _first_words(text: Any, n: int = 10) -> str:
+    return " ".join(str(text or "").lower().split()[:n])
+
+
+def fix_narration(run: Run, sheet: Dict[str, Any]) -> Tuple[Dict[str, Any], int]:
+    """Slice 7 (script mode): the creator's words put back by CODE after every answer of the writer. The writer's narrated beats are matched to the fixed beats in order (by index
+    when the counts agree, else by the opening words, never backwards); each fixed beat keeps the writer's scene type, intent, chapter, speaker and media, and gets the creator's
+    words. A fixed beat the writer left out gets a plain picture beat (photograph where the menu has it). Pauses of the writer are dropped (the creator's text is the video).
+    -> (the sheet, how many beats had other words than the creator's)."""
+    import difflib
+    fixed = list(run.fixed or [])
+    sheet = copy.deepcopy(sheet)
+    got = [b for b in (sheet.get("beats") or []) if isinstance(b, dict) and not b.get("pause")]
+    if len(got) == len(fixed):
+        pairs: List[Optional[Dict[str, Any]]] = list(got)
+    else:
+        pairs, j = [], 0
+        for text in fixed:
+            want = _first_words(text)
+            best, score = None, 0.0
+            for k in range(j, min(len(got), j + 4)):
+                r = difflib.SequenceMatcher(None, want, _first_words(got[k].get("narration"))).ratio()
+                if r > score:
+                    best, score = k, r
+            if best is not None and score >= 0.5:
+                pairs.append(got[best])
+                j = best + 1
+            else:
+                pairs.append(None)
+    plain = "image" if "image" in run.types else ("bullets" if "bullets" in run.types else run.types[0])
+    out, restored, chapter = [], 0, None
+    for text, b in zip(fixed, pairs):
+        if b is None:
+            b = {"scene_type": plain, "intent": _trim(text, S.MAX_INTENT_CHARS), **({"chapter": chapter} if chapter else {})}
+            restored += 1
+        elif " ".join(str(b.get("narration") or "").split()) != " ".join(text.split()):
+            restored += 1
+        b = {k: v for k, v in b.items() if k not in ("pause", "narration", "translation")}
+        b["narration"] = text
+        chapter = b.get("chapter") or chapter
+        out.append(b)
+    sheet["beats"] = out
+    return sheet, restored
+
+
 def s1_prompt(run: Run, unit: Unit) -> P.BeatSheetPrompt:
     bs = P.beat_sheet_prompt(run.topic, unit.notes, unit.minutes, run.case, language=run.language, region=run.region, today=run.today, photos=run.photos or None, story=run.story,
                              video_assets=run.video_assets or None, options=run.options, skill_ids=run.skill_ids, max_images_per_minute=run.rate, frame=run.frame, poly_speakers=run.poly_speakers,
                              poly_translation=run.poly_translation, visual_topic=run.visual_topic, treatment=unit.treatment, dialogue=run.talk)
-    extra = FORMAT_NOTE + (("\n\n" + section_block(unit)) if unit.section else "")
+    extra = FORMAT_NOTE + (("\n\n" + section_block(unit)) if unit.section else "") + (("\n\n" + fixed_block(run.fixed)) if run.fixed else "")
     return dataclasses.replace(bs, user=bs.user.replace("Return the JSON beat sheet now.", extra + "\n\nReturn the JSON beat sheet now."))
 
 
@@ -891,6 +948,8 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
         except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
             logging.exception("BRIEF_PROBLEMS_FAILED")
     out += length_problems(run, unit, beats)
+    if run.fixed:   # slice 7: the narration is the creator's: its length, its words per beat and what it states are not ours to repair (a fact concern becomes a note, never a rewrite)
+        out = [p for p in out if p["field"] not in ("length", "narration")]
     return out
 
 
@@ -1038,6 +1097,9 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     if sheet.get("legit") is False:   # a refusal: nothing else to check
         return SheetResult(sheet, [], 0, messages, bs.system)
     sheet = normalise(sheet)
+    if run.fixed:   # slice 7: the creator's words, put back by code whatever the writer answered
+        sheet, n = fix_narration(run, sheet)
+        run.fixed_restored += n
     first = length_budget(run, unit, sheet)   # R308 (F4): what the writer was asked for and what it wrote, before any repair (numbers only)
     problems = sheet_problems(run, unit, sheet)
     top = [p for p in problems if p["hard"] and p["beat"] is None and p["field"] != "length"]
@@ -1070,6 +1132,9 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
         kept = (sheet, problems)
         if isinstance(patch, dict):
             sheet = apply_beat_patch(sheet, patch, failing, run.types)
+            if run.fixed:   # slice 7: a patch may change the pictures, never the words
+                sheet, n = fix_narration(run, sheet)
+                run.fixed_restored += n
         problems = sheet_problems(run, unit, sheet)
         if any(p["hard"] and p["beat"] is None and p["field"] != "length" for p in problems):
             if not degrade.on():
@@ -1108,7 +1173,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             logging.warning("V3_LENGTH_SHED stage=%s words=%s target=%s after=%s cut_sentences=%s silenced=%s", stage, rep["before"], target, rep["after"], rep["cut_sentences"], rep["silenced"])
             problems = sheet_problems(run, unit, sheet)
             hard = [p for p in problems if p["hard"]]
-    span = run.capture_span()
+    span = run.capture_span() if not run.fixed else None   # (slice 7: the creator's own words are never corrected)
     if span:   # R256: a wrong duration the rounds did not remove is corrected by code (the true number of days), never left in the narration
         from .. import curate
         fixed = 0

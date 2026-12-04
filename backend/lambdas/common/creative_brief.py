@@ -369,6 +369,9 @@ def _read(text: str) -> Dict[str, Dict[str, Any]]:
     if voice:
         out["voice"] = _field(voice, "want", ev[0])
     m = _SCRIPT_RE.search(text)
+    if not m:
+        from common import script_mode   # slice 7: the declarations of script mode in the app's languages ("sin cambiar nada", "read this exactly", "mot pour mot" ...), negation-aware
+        m = script_mode.declared(text)
     if m:
         out["script_mode"] = _field("creator_text", "want", _evidence(text, m.start(), m.end()))
     m = _STRUCTURE_RE.search(text)
@@ -584,6 +587,9 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     web = next((d for d in (options.get("documents") or []) if isinstance(d, dict) and d.get("kind") == "web"), None) if isinstance(options.get("documents"), list) else None
     if web is not None:   # R475: a linked web page is the source of this video (the launcher resolved it; `site` is the page's cleaned site name, for the delivery record)
         out["source"] = {**_field("web_page", "want", None, source="form"), "site": str(web.get("site") or "")[:80]}
+    sm = options.get("script_mode")
+    if isinstance(sm, dict) and sm.get("mode") == "creator_text" and sm.get("source") in ("form", "document"):   # slice 7: As written (the answer to the question) or a document marked Script
+        out["script_mode"] = _field("creator_text", "want", None, source="form")
     if isinstance(options.get("brand"), dict):   # docs/BRAND_KIT.md: the launcher settled that this video uses the creator's saved brand (a brand exists and "Use my brand" was not switched off)
         out["brand"] = _field("brand", "want", None, source="form")
     return out
@@ -607,6 +613,9 @@ def _availability(name: str, f: Dict[str, Any], flags: Dict[str, bool], options:
     if name == "voice":
         return "not_available", "voice_choice_soon"
     if name == "script_mode":
+        sm = options.get("script_mode")
+        if isinstance(sm, dict):   # slice 7 (knob `script_mode_on`): the launcher decided with common/script_mode.decide (the review and the quote decided the same way)
+            return ("applied", None) if sm.get("mode") == "creator_text" else ("not_available", str(sm.get("reason") or "script_mode_soon"))
         return ("applied", None) if options.get("documents") else ("not_available", "script_mode_soon")
     if name in ("platform", "aspect"):
         return "not_available", "platform_in_form"   # the shape of the video is shown and priced before Create: words change it only once the creator can see that (slice 3 and 5)
@@ -747,6 +756,12 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
                     status, reason = "adapted", sbg.get("reason") or "backdrop_not_shown"
             elif name == "board_scenes":
                 delivered = "none"
+            elif name == "script_mode" and isinstance(plan.get("script_mode"), dict):   # slice 7: the plan step narrated the creator's text word for word (checked by code, engine/v3/stages.fix_narration)
+                sm = plan["script_mode"]
+                delivered = "as written"
+                reason = "script_as_written"
+                if not sm.get("verified", True):
+                    status, reason = "adapted", "script_not_verified"
             elif name == "source":   # R475: the page was read and handed to the writer as fenced data
                 delivered = ("web page, " + f["site"]) if f.get("site") else "web page"
             elif name == "brand":   # docs/BRAND_KIT.md: the brand colour is used as given, or moved a little in lightness so titles and accents can be read on this video's theme

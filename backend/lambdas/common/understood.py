@@ -9,7 +9,9 @@ Two small things, both pure (no model, no AWS, no clock):
         noted          the writer is told, nothing checks it yet ("Made as a list of 5");
         setting        the words asked for something else, the form's choice is used ("No captions (your setting)");
         not_available  asked in words, not possible that way ("Cartoon is chosen from Style");
-        offer          a platform or shape named in the words: NOT applied (the shape is shown and priced before Create), offered with one tap (`apply` is the form change).
+        offer          a platform or shape named in the words: NOT applied (the shape is shown and priced before Create), offered with one tap (`apply` is the form change);
+        ask            slice 7 (script mode, docs/SCRIPT_MODE.md): ONE question with two answers, each a form change (`answers`: [{label, apply}]): "Use your text as written?"
+                       ("As written" / "Make a video about it"). Asked only when the text clearly looks like a script and nobody said what to do with it.
     Rules kept here: a line exists only for a field the resolver (`common/creative_brief.resolve`) lists with HIGH confidence and, for the words, a quote that is in the
     request (`evidence`); a default is never a line; an unsure reading is never a line; a wish that fits no field is never a line here (it is in the delivery record).
     Knob: `creative_brief_on`. Off: `lines` is never called by the review and the answer is what it was.
@@ -24,11 +26,11 @@ import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 
 MAX_LINES = 4
-KINDS = ("applied", "noted", "setting", "not_available", "offer")
+KINDS = ("applied", "noted", "setting", "not_available", "offer", "ask")
 # the order the lines are shown in: what the video gets first, then what stays as the form says, then what is not possible, then the one offer
-_KIND_ORDER = {"applied": 0, "noted": 1, "setting": 2, "not_available": 3, "offer": 4}
+_KIND_ORDER = {"applied": 0, "noted": 1, "setting": 2, "not_available": 3, "offer": 4, "ask": 5}
 # which lines survive the cap of four: what will NOT be as the words say comes first (the creator must see it before Create), then what was applied, then what was only noted
-_KIND_PRIORITY = {"not_available": 0, "setting": 0, "offer": 0, "applied": 1, "noted": 2}
+_KIND_PRIORITY = {"ask": 0, "not_available": 0, "setting": 0, "offer": 0, "applied": 1, "noted": 2}
 _FIELD_ORDER = ("music", "captions", "narration", "sound_effects", "look", "board_scenes", "background", "script_mode", "structure", "language", "voice", "platform", "aspect")
 
 TEXT: Dict[str, Dict[str, str]] = {
@@ -51,7 +53,13 @@ TEXT: Dict[str, Dict[str, str]] = {
     "background.still.colour": {"en": "Plain {colour} background", "es": "Fondo liso {colour}"},
     "background.moving.colour": {"en": "Moving {colour} background", "es": "Fondo {colour} en movimiento"},
     "background.3d.colour": {"en": "3D {colour} background", "es": "Fondo 3D {colour}"},
-    "script.verbatim": {"en": "Your text, word for word", "es": "Tu texto, palabra por palabra"},
+    "script.verbatim": {"en": "Your text, as written", "es": "Tu texto, tal como está"},
+    # ---- slice 7, script mode (common/script_mode.py): the length follows the text, so the line says how long it is
+    "script.as_written": {"en": "Your text, as written ({length})", "es": "Tu texto, tal como está ({length})"},
+    "script.too_long": {"en": "Your text is about {length}; the longest video is {max} min", "es": "Tu texto dura unos {length}; el máximo es {max} min"},
+    "script.ask": {"en": "Use your text as written?", "es": "¿Usar tu texto tal como está?"},
+    "script.answer.as_written": {"en": "As written", "es": "Tal como está"},
+    "script.answer.about": {"en": "Make a video about it", "es": "Hacer un video sobre él"},
     "structure.list": {"en": "Made as a list of {n}", "es": "En formato de lista de {n}"},
     "structure.comparison": {"en": "Made as a comparison", "es": "En formato de comparación"},
     "structure.steps": {"en": "Made step by step", "es": "Paso a paso"},
@@ -291,13 +299,59 @@ def from_brief(brief: Optional[Dict[str, Any]], locale: Any = None, *, options: 
 
 
 def lines(prompt: Any, options: Optional[Dict[str, Any]] = None, locale: Any = None, *, app_locale: Optional[str] = None, flags: Optional[Dict[str, bool]] = None,
-          voice_picker: bool = True) -> List[Dict[str, Any]]:
-    """The review's `understood` list for a request: the brief is resolved exactly as Create will resolve it (same words, same reading, same precedence), then worded."""
+          voice_picker: bool = True, script: bool = False) -> List[Dict[str, Any]]:
+    """The review's `understood` list for a request: the brief is resolved exactly as Create will resolve it (same words, same reading, same precedence), then worded.
+    `script` (slice 7, knob `script_mode_on`): the script-mode line comes from the decision the price was made with (`with_script`), so the brief's own reading of it is left out."""
     from common import creative_brief
 
     o = dict(options or {})
     own = creative_brief.own_words(prompt)
-    return from_brief(creative_brief.resolve(prompt, o, flags=flags), locale, options=o, prompt=own, app_locale=app_locale, voice_picker=voice_picker)
+    brief = creative_brief.resolve(prompt, o, flags=flags)
+    if script:
+        brief = {**brief, "fields": {k: v for k, v in (brief.get("fields") or {}).items() if k != "script_mode"}}
+    return from_brief(brief, locale, options=o, prompt=own, app_locale=app_locale, voice_picker=voice_picker)
+
+
+# ------------------------------------------------------------------------------------------------ slice 7: script mode (common/script_mode.Decision.view, as the quote returns it)
+def _length(seconds: Any, loc: str) -> str:
+    s = max(1, int(round(float(seconds or 0))))
+    if s < 60:
+        return f"{s} s"
+    m, r = divmod(s, 60)
+    return (f"{m} min {r} s" if r else f"{m} min") if m < 10 else f"{m + (1 if r >= 30 else 0)} min"
+
+
+def script_line(view: Optional[Dict[str, Any]], locale: Any = None, evidence: Any = None) -> Optional[Dict[str, Any]]:
+    """ONE line for the script-mode decision of a request, or None: "Your text, as written (1 min 40 s)" (applied), "Your text is about 14 min; the longest video is 12 min"
+    (not available: Create says the same and starts nothing), or the question with its two answers (ask)."""
+    if not isinstance(view, dict):
+        return None
+    loc = _loc(locale)
+    mode, source = view.get("mode"), view.get("source")
+    src = "words" if source == "words" else "form"
+    if mode == "creator_text":
+        if view.get("too_long"):
+            mx = view.get("max_minutes") or 12
+            whole = max(1, -(-int(round(float(view.get("seconds") or 0))) // 60))   # rounded UP: "about 13 min" for 12 min 10 s, never "about 12 min; the longest is 12 min"
+            return _item("script.too_long", "script_mode", "not_available", src, _t("script.too_long", loc, length=f"{whole} min", max=f"{float(mx):g}"), evidence)
+        return _item("script.as_written", "script_mode", "applied", src, _t("script.as_written", loc, length=_length(view.get("seconds"), loc)), evidence if src == "words" else None)
+    if mode == "ask":
+        return _item("script.ask", "script_mode", "ask", "inferred", _t("script.ask", loc), None,
+                     answers=[{"id": "as_written", "label": _t("script.answer.as_written", loc), "apply": {"script_mode": "as_written"}},
+                              {"id": "about", "label": _t("script.answer.about", loc), "apply": {"script_mode": "about"}}])
+    return None
+
+
+def with_script(found: Optional[List[Dict[str, Any]]], view: Optional[Dict[str, Any]], locale: Any = None, evidence: Any = None) -> List[Dict[str, Any]]:
+    """The review's lines with the script-mode line in its place (it always survives the cap: the creator must see the length rule or the question before paying)."""
+    one = script_line(view, locale, evidence)
+    rest = [e for e in (found or []) if e.get("field") != "script_mode"]
+    if not one:
+        return rest
+    order = {n: i for i, n in enumerate(_FIELD_ORDER)}
+    canon = sorted(rest, key=lambda e: order.get(e["field"], len(order)))
+    kept = [one] + sorted(canon, key=lambda e: _KIND_PRIORITY[e["kind"]])[:MAX_LINES - 1]
+    return sorted(kept, key=lambda e: (_KIND_ORDER[e["kind"]], order.get(e["field"], len(order))))
 
 
 # ------------------------------------------------------------------------------------------------ the finished video: "What we did with your request"

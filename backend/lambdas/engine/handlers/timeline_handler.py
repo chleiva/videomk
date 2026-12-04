@@ -36,6 +36,12 @@ def credits_ledger(plan: Dict[str, Any]) -> list:
     return out
 
 
+def fixed_text(plan: Dict[str, Any]) -> bool:
+    """Slice 7: the plan narrates the creator's own text, as written (engine/v3/director.settle_fixed)."""
+    sm = plan.get("script_mode")
+    return isinstance(sm, dict) and sm.get("mode") == "creator_text" and sm.get("verified") is True
+
+
 def fit_speech(plan: Dict[str, Any], video_id: str, asked: float) -> list:
     """The guard on the length, for any voice (engine/speechcut.py): when the speech that was really made leaves the video past its window (the length asked
     plus 5 percent) even with the shortest silences, whole sentences are cut out of the stored audio at their pauses, the ones the lengthening step added
@@ -212,7 +218,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             b["media"] = new_media[b["id"]]
         if not (b.get("media") or {}).get("duration"):
             raise ValueError(f"beat {b['id']} has no audio")
-    if rev == 1 and float(plan.get("target_seconds") or 0) and os.environ.get("FIT_TO_TARGET", "1") != "0":
+    if rev == 1 and float(plan.get("target_seconds") or 0) and os.environ.get("FIT_TO_TARGET", "1") != "0" and not fixed_text(plan):   # (slice 7: the creator's text is never cut out of the audio)
         try:   # a first render is never longer than asked plus the window: if the voice took longer than every estimate, sentences come out of the audio
             fit_speech(plan, video_id, float(plan["target_seconds"]))
         except Exception:   # never a reason to lose the video: it is then longer than asked, as before this guard
@@ -240,7 +246,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         missing = media_contract.missing_assets(infos, awsio.head)
     frame = format_options.frame_of(plan)   # a plan made before formats existed has no frame: 16:9 1080p
     first = rev == 1   # only a first render is fitted to the length asked: an edit that removes scenes must be allowed to be shorter, and keeps the pace of its video
-    asked = float(plan.get("target_seconds") or 0)
+    asked = 0.0 if fixed_text(plan) else float(plan.get("target_seconds") or 0)   # slice 7 (docs/SCRIPT_MODE.md): the length of the creator's text is the length of its measured narration: neither stretched to nor fitted at an estimate
     try:
         tl = build_timeline(plan, infos, video_id=video_id, fps=30, width=frame["width"], height=frame["height"],
                             min_seconds=asked if rev == 1 and os.environ.get("STRETCH_TO_TARGET", "1") != "0" else 0.0,

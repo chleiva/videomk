@@ -195,6 +195,38 @@
   "none": {
    "en": {},
    "es": {}
+  },
+  "script_as_written": {
+   "en": {
+    "delivery": [
+     {
+      "asked": "creator text",
+      "delivered": "as written",
+      "field": "script_mode",
+      "line": "Your text was used as written: every word, in your order.",
+      "reason": "script_as_written",
+      "source": "form",
+      "status": "applied",
+      "title": "Your text, as written"
+     }
+    ],
+    "delivery_state": "as_asked"
+   },
+   "es": {
+    "delivery": [
+     {
+      "asked": "creator text",
+      "delivered": "as written",
+      "field": "script_mode",
+      "line": "Usamos tu texto tal como está: cada palabra, en tu orden.",
+      "reason": "script_as_written",
+      "source": "form",
+      "status": "applied",
+      "title": "Tu texto, tal como está"
+     }
+    ],
+    "delivery_state": "as_asked"
+   }
   }
  },
  "note": "Made by backend/scripts/understood_fixture.py from the server code. Never edit by hand.",
@@ -458,6 +490,250 @@
       "field": "music",
       "kind": "applied",
       "line": "Sin música",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "script_as_written": {
+   "en": {
+    "options": {
+     "script_mode": "as_written"
+    },
+    "prompt": "Our bakery opened in 1998 with one oven and a borrowed table. Every morning at four, Maria lit the fire and kneaded the dough by hand. The first customers were the night nurses from the hospital across the street. They told their friends, and their friends told theirs. Today we bake two thousand loaves a day, but the recipe has not changed. Flour, water, salt and time. Come and taste the difference this weekend. We will be waiting for you with a warm loaf.",
+    "script_mode": {
+     "max_minutes": 12.0,
+     "minutes": 0.5567,
+     "mode": "creator_text",
+     "seconds": 33,
+     "source": "form",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 84
+    },
+    "understood": [
+     {
+      "code": "script.as_written",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Your text, as written (33 s)",
+      "source": "form"
+     }
+    ]
+   },
+   "es": {
+    "options": {
+     "script_mode": "as_written"
+    },
+    "prompt": "Hola a todos y bienvenidos de nuevo. Hoy les quiero contar cómo empezó nuestra panadería. Mi abuelo llegó a Madrid en 1962 con una maleta y una receta. Durante diez años trabajó de noche en un horno ajeno. Cuando por fin abrió su propio local, solo vendía tres tipos de pan. Los vecinos hacían cola antes de que saliera el sol. Hoy seguimos usando la misma masa madre. Pasen a probarla este fin de semana, los estaremos esperando.",
+    "script_mode": {
+     "max_minutes": 12.0,
+     "minutes": 0.4917,
+     "mode": "creator_text",
+     "seconds": 30,
+     "source": "form",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 78
+    },
+    "understood": [
+     {
+      "code": "script.as_written",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Tu texto, tal como está (30 s)",
+      "source": "form"
+     }
+    ]
+   }
+  },
+  "script_ask": {
+   "en": {
+    "options": {},
+    "prompt": "Our bakery opened in 1998 with one oven and a borrowed table. Every morning at four, Maria lit the fire and kneaded the dough by hand. The first customers were the night nurses from the hospital across the street. They told their friends, and their friends told theirs. Today we bake two thousand loaves a day, but the recipe has not changed. Flour, water, salt and time. Come and taste the difference this weekend. We will be waiting for you with a warm loaf.",
+    "script_mode": {
+     "mode": "ask",
+     "source": "inferred",
+     "text_from": "prompt"
+    },
+    "understood": [
+     {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "as_written"
+        },
+        "id": "as_written",
+        "label": "As written"
+       },
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Make a video about it"
+       }
+      ],
+      "code": "script.ask",
+      "field": "script_mode",
+      "kind": "ask",
+      "line": "Use your text as written?",
+      "source": "inferred"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Hola a todos y bienvenidos de nuevo. Hoy les quiero contar cómo empezó nuestra panadería. Mi abuelo llegó a Madrid en 1962 con una maleta y una receta. Durante diez años trabajó de noche en un horno ajeno. Cuando por fin abrió su propio local, solo vendía tres tipos de pan. Los vecinos hacían cola antes de que saliera el sol. Hoy seguimos usando la misma masa madre. Pasen a probarla este fin de semana, los estaremos esperando.",
+    "script_mode": {
+     "mode": "ask",
+     "source": "inferred",
+     "text_from": "prompt"
+    },
+    "understood": [
+     {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "as_written"
+        },
+        "id": "as_written",
+        "label": "Tal como está"
+       },
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Hacer un video sobre él"
+       }
+      ],
+      "code": "script.ask",
+      "field": "script_mode",
+      "kind": "ask",
+      "line": "¿Usar tu texto tal como está?",
+      "source": "inferred"
+     }
+    ]
+   }
+  },
+  "script_too_long": {
+   "en": {
+    "options": {},
+    "prompt": "(a 30-paragraph text)",
+    "script_mode": {
+     "evidence": "Read this exactly",
+     "max_minutes": 12.0,
+     "minutes": 16.3817,
+     "mode": "creator_text",
+     "reason": "too_long",
+     "seconds": 983,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": true,
+     "words": 2520
+    },
+    "understood": [
+     {
+      "code": "script.too_long",
+      "evidence": "Read this exactly",
+      "field": "script_mode",
+      "kind": "not_available",
+      "line": "Your text is about 17 min; the longest video is 12 min",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "(a 30-paragraph text)",
+    "script_mode": {
+     "evidence": "Read this exactly",
+     "max_minutes": 12.0,
+     "minutes": 16.3817,
+     "mode": "creator_text",
+     "reason": "too_long",
+     "seconds": 983,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": true,
+     "words": 2520
+    },
+    "understood": [
+     {
+      "code": "script.too_long",
+      "evidence": "Read this exactly",
+      "field": "script_mode",
+      "kind": "not_available",
+      "line": "Tu texto dura unos 17 min; el máximo es 12 min",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "script_words": {
+   "en": {
+    "options": {},
+    "prompt": "No music. Read this exactly: Our bakery opened in 1998 with one oven and a borrowed table. Every morning at four, Maria lit the fire and kneaded the dough by hand. The first customers were the night nurses from the hospital across the street. They told their friends, and their friends told theirs. Today we bake two thousand loaves a day, but the recipe has not changed. Flour, water, salt and time. Come and taste the difference this weekend. We will be waiting for you with a warm loaf.",
+    "script_mode": {
+     "evidence": "Read this exactly",
+     "max_minutes": 12.0,
+     "minutes": 0.57,
+     "mode": "creator_text",
+     "seconds": 34,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 86
+    },
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "code": "script.as_written",
+      "evidence": "Read this exactly",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Your text, as written (34 s)",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Sin música. Léelo tal cual: Hola a todos y bienvenidos de nuevo. Hoy les quiero contar cómo empezó nuestra panadería. Mi abuelo llegó a Madrid en 1962 con una maleta y una receta. Durante diez años trabajó de noche en un horno ajeno. Cuando por fin abrió su propio local, solo vendía tres tipos de pan. Los vecinos hacían cola antes de que saliera el sol. Hoy seguimos usando la misma masa madre. Pasen a probarla este fin de semana, los estaremos esperando.",
+    "script_mode": {
+     "evidence": "Léelo tal cual",
+     "max_minutes": 12.0,
+     "minutes": 0.5083,
+     "mode": "creator_text",
+     "seconds": 30,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 80
+    },
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "code": "script.as_written",
+      "evidence": "Léelo tal cual",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Tu texto, tal como está (30 s)",
       "source": "words"
      }
     ]

@@ -118,7 +118,7 @@ def _template_extra(tpl: Optional[Dict[str, Any]], edit: Optional[Dict[str, Any]
     return {"template": {"id": tpl["id"], "version": tpl["version"], "touched": tpl["touched"], "experimental": tpl["experimental"], "notes": templates.notes(tpl, edit, loc), "adaptation": "planned"}}
 
 
-_FORM_KEYS = ("music", "music_mood", "music_track", "voice", "captions", "style", "look", "cast", "extras", "ingredients", "sketch_style", "platform", "aspect", "language", "theme", "background", "documents")
+_FORM_KEYS = ("music", "music_mood", "music_track", "voice", "captions", "style", "look", "cast", "extras", "ingredients", "sketch_style", "platform", "aspect", "language", "theme", "background", "documents", "script_mode")
 
 
 def _understood(prompt: str, raw_opts: Dict[str, Any], raw_credits: Dict[str, Any], lang: str, app_lang: Optional[str], cfg: Any) -> Optional[list]:
@@ -130,7 +130,8 @@ def _understood(prompt: str, raw_opts: Dict[str, Any], raw_credits: Dict[str, An
         if not creative_brief.enabled():
             return None
         form = {k: v for k, v in {**raw_credits, **raw_opts}.items() if k in _FORM_KEYS}
-        got = understood.lines(prompt, form, lang, app_locale=app_lang, voice_picker=sound_choice.enabled(cfg))
+        from common import script_mode
+        got = understood.lines(prompt, form, lang, app_locale=app_lang, voice_picker=sound_choice.enabled(cfg), script=script_mode.enabled(cfg))   # slice 7: the script line comes from the price's own decision (`_done`)
         if got:
             logger.info("BRIEF_UNDERSTOOD n=%s codes=%s", len(got), ",".join(e["code"] for e in got))   # codes only, never the words
         return got or None
@@ -168,7 +169,7 @@ def review_credits(event: Dict[str, Any], body: Dict[str, Any], prompt: str) -> 
     out = {"credits": int(q["credits"]), "base_credits": int(extra["base_credits"]) if extra else int(q["credits"]), "extra_scenes": extra, "lines": q.get("credits_lines"), "breakdown": q.get("breakdown"),
            "minutes": q.get("minutes"), "balance": q.get("balance"), "enough": q.get("enough"), "unlimited": bool(q.get("unlimited")), "price_token": q.get("price_token"),
            "price_token_expires_at": q.get("price_token_expires_at"), "issues": q.get("issues") or [], "allowed": q.get("allowed", True)}
-    for k in ("edit_route", "edit_note", "auto", "price_look"):
+    for k in ("edit_route", "edit_note", "auto", "price_look", "script_mode"):
         if q.get(k) is not None:
             out[k] = q[k]
     return out
@@ -190,10 +191,19 @@ def _recording_led(user_id: str, prompt: str, edit: Optional[Dict[str, Any]] = N
 
 
 def _done(event: Dict[str, Any], body: Dict[str, Any], prompt: str, loc: str, brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None, extra: Optional[Dict[str, Any]] = None,
-          understood: Optional[list] = None):
+          understood: Optional[list] = None, line_lang: Optional[str] = None):
     """The answer that lets the video go on. With the credits of the review when the app asked; `needs_credits` (nothing started, nothing charged) when the balance cannot pay them.
-    `understood` (slice 5): the quiet "we understood" lines, only on the answer that goes on (`status: "ok"`)."""
+    `understood` (slice 5): the quiet "we understood" lines, only on the answer that goes on (`status: "ok"`). Slice 7: the script-mode line (as written, too long, or the one
+    question) comes from the decision the credits were priced with, so the line and the number cannot disagree."""
     c = review_credits(event, body, prompt)
+    if c is not None and c.get("script_mode") and (c.get("edit_route") or {}).get("route") != "recording":
+        try:
+            from common import understood as und
+            sm = c["script_mode"]
+            understood = und.with_script(understood, sm, line_lang or loc, sm.get("evidence")) or None
+            logger.info("BRIEF_SCRIPT_MODE mode=%s source=%s too_long=%s", sm.get("mode"), sm.get("source"), sm.get("too_long"))
+        except Exception:   # noqa: BLE001 - a line is never worth a failed review
+            logger.exception("BRIEF_SCRIPT_LINE_FAILED")
     if c is not None and (c.get("edit_route") or {}).get("route") == "recording":
         look = None   # R346: a recording-led route has no look and no look note
         understood = None   # ... and no brief (docs/AI_FLOW_REDESIGN.md A7): its own typed edit intent and note say what was read
@@ -297,7 +307,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         cat = safety.screen(prompt + " " + intake.free_text(answers))
         if cat:
             return json_response(200, intake.stop(user_id, intake.Check(block=cat, source="fallback"), prompt, lang))
-        return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang), _template_extra(tpl, None, note_lang))
+        return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang), _template_extra(tpl, None, note_lang), line_lang=note_lang)
     except Exception:
         logger.exception("brief rate limiter unavailable")
 
@@ -308,7 +318,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         _recall_reading(user_id, prompt, brief_cfg)
         led = _recording_led(user_id, prompt, None, choice, bool(clips))
         return _done(event, body, prompt, loc, brief, None if led else _look(prompt, options, media_count, note_lang), _template_extra(tpl, None, note_lang),
-                     None if led else _understood(prompt, raw_opts, raw_credits, note_lang, i18n.explicit_locale(event), brief_cfg))
+                     None if led else _understood(prompt, raw_opts, raw_credits, note_lang, i18n.explicit_locale(event), brief_cfg), line_lang=note_lang)
 
     app_lang = i18n.explicit_locale(event)
     reading = _start_reading(user_id, prompt, brief_cfg)   # slice 3 of docs/AI_FLOW_REDESIGN.md: the request reading call, BESIDE the safety check (its own thread, its own small prompt; None while the knob is off)
@@ -335,4 +345,4 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     if chk.questions and not (first_video.enabled() and first_video.plain_first_request(options, media_count) and first_video.is_first(user_id)):   # R196: never a question on a person's first video (the safety check above still ran)
         return json_response(200, {"status": "questions", "questions": chk.questions, **look})
     return _done(event, body, prompt, loc, brief, look, _template_extra(tpl, chk.edit, note_lang),
-                 None if rec_led else _understood(prompt, raw_opts, raw_credits, note_lang, app_lang, brief_cfg))
+                 None if rec_led else _understood(prompt, raw_opts, raw_credits, note_lang, app_lang, brief_cfg), line_lang=note_lang)

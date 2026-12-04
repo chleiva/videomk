@@ -115,6 +115,23 @@ class Prefetch:
         return self.notes if self.notes is not None and self.error is None and self.key[0] == prompt and self.notes["language"] == language else None
 
 
+def settle_fixed(plan: Dict[str, Any], fixed: List[str], restored: int = 0) -> Dict[str, Any]:
+    """Slice 7 (docs/SCRIPT_MODE.md): after every step of the plan, the spoken words must be the creator's text, beat for beat. A narrated beat whose words differ from its
+    fixed beat gets the creator's words back (when the beat count still matches); `verified` says whether the whole narration equals the text, word for word, in order.
+    -> the plan's `script_mode` record {mode, beats, words, restored_beats, verified}."""
+    from common import script_mode
+    spoken = [b for b in plan.get("beats") or [] if not b.get("silent") and str(b.get("narration") or "").strip()]
+    if len(spoken) == len(fixed):
+        for b, text in zip(spoken, fixed):
+            if not script_mode.same_words(b.get("narration"), text):
+                b["narration"] = text
+                restored += 1
+    verified = script_mode.same_words(" ".join(str(b.get("narration") or "") for b in spoken), " ".join(fixed))
+    if not verified:
+        logging.error("SCRIPT_MODE_NOT_VERIFIED beats=%s fixed=%s", len(spoken), len(fixed))   # expected never: a step dropped or added a beat
+    return {"mode": "creator_text", "beats": len(fixed), "words": len(" ".join(fixed).split()), "restored_beats": int(restored), "verified": bool(verified)}
+
+
 def _spend(ledger: stages.Ledger) -> Dict[str, Any]:
     return {"parts": {"script": round(ledger.total, 6)} if ledger.total > 0 else {}, "tokens": ledger.tokens()}
 
@@ -206,7 +223,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
             else:
                 info["fallback"] = True
     fetch_errors: List[Dict[str, Any]] = []
-    staged = staged_mod.is_staged(minutes, len(photos or []))
+    fixed = [str(t) for t in ((options or {}).get("fixed_beats") or []) if str(t).strip()] or None   # slice 7 (docs/SCRIPT_MODE.md): the creator's own text, cut into beats by code: the narration is fixed
+    staged = staged_mod.is_staged(minutes, len(photos or [])) and not fixed   # (a fixed text is written in one call: its sections are the creator's paragraphs, not ours to plan)
     ask_query = small("research_queries")
     early = prefetch.notes_for(prompt, language) if prefetch is not None and info["mode"] != "web" else None
     no_notes = researcher.skip_notes_reason(prompt, own=own, own_media_only=(options or {}).get("own_media_only") is True) if ai_knobs.on("ai_skip_encyclopedia_personal") and info["mode"] != "web" else ""
@@ -274,7 +292,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     run = stages.Run(calls=calls, case=case, language=language, region=region, today=today if info["mode"] == "web" else None, topic=prompt, photos=photos, story=story, video_assets=video_assets,
                      options=options, skill_ids=skill_ids, rate=rate, frame={"aspect": aspect, "resolution": resolution},
                      poly_speakers=dict(poly.speakers) if poly is not None and poly.speakers else None, poly_translation=poly is None or poly.translation != "off", visual_topic=visual,
-                     allow_clips=info["mode"] != "web", vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own)
+                     allow_clips=info["mode"] != "web", vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own, fixed=fixed)
     treat = None
     if treatment:   # S1a: the producer's plan (docs/ENGINE_V3_TREATMENT.md); the stage is skipped for a very short video or with nothing to work from, and a failed call leaves the writer on the raw notes
         skip = stages.treatment_skip(minutes, notes, photos, video_assets)
@@ -355,9 +373,11 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         info["fetch_errors_n"] = len(fetch_errors)
     if quality_fixes() and not own:
         brief = options.get("brief") if isinstance((options or {}).get("brief"), dict) else {}
-        g = hooks.grounding_check_and_rewrite(plan, written_from, calls.role_structured("grounding_flag", "ground_flag", 1200), calls.role_structured("grounding_rewrite", "ground_rewrite", 2000), request=prompt, brief=" ".join(str(v) for v in brief.values() if v), review_claims="product-marketing" in skill_ids)
+        g = hooks.grounding_check_and_rewrite(plan, written_from, calls.role_structured("grounding_flag", "ground_flag", 1200), calls.role_structured("grounding_rewrite", "ground_rewrite", 2000),
+                                              request=prompt, brief=" ".join(str(v) for v in brief.values() if v), review_claims="product-marketing" in skill_ids,
+                                              **({"flag_only": True} if fixed else {}))   # slice 7: the creator's text is checked against the notes (not against itself) and a concern is a note, never a rewrite
         info["grounding"] = g
-        if g["flagged"]:
+        if g["flagged"] and not fixed:   # (slice 7: nothing is rewritten in the creator's text; what is unsupported is listed below)
             warnings.append(_note("facts_rewritten", f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten", n=int(g['flagged'])))
         if g.get("unverified"):   # R461: what no rewrite removed is kept with the plan (a sentence dropped by code, or a specific that stays unverified): never shipped unseen
             plan["unverified_claims"] = g["unverified"]
@@ -401,12 +421,12 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if photos and direction.look == "real":   # (R246: a cartoon or whiteboard video that shows the person's photos starts with its character, not with music over silence)
         plan["intro_s"], plan["outro_s"] = ((SHORT_PHOTO_INTRO_S, SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
                                             else (PHOTO_INTRO_S, PHOTO_OUTRO_S))
-    if fit_to_target() and not own:
+    if fit_to_target() and not own and not fixed:   # (slice 7: the creator's text is never lengthened ...)
         ext = hooks.length_extension(plan, minutes * 60.0, calls.role("length_extension", "length_extension", 4000), max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n))
         if ext["asked"]:
             info["length_extended"] = ext
             warnings.append(_note("length_extended", f"length: estimated {ext['before']:.0f} s for {ext['target']:.0f} s asked, {ext['extended']} of {ext['asked']} beats lengthened by {ext['added_words']} words to {ext['after']:.0f} s"))
-    if fit_to_target():
+    if fit_to_target() and not fixed:   # (... nor cut to a length: the length follows the text)
         fit = length_mod.fit_script(plan, minutes * 60.0, min_beat_words=plan_mod.MIN_BEAT_WORDS, min_beats=plan_mod.expected_beats(minutes, len(photos or [])), drop_beats=not photos)
         if fit["cut_words"] or not fit["fits"]:
             info["length"] = fit
@@ -478,6 +498,10 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
             plan["maps_v2"] = place_nouns.plan_places(plan["beats"], short=plan_mod.is_short(minutes), language=language)
         except Exception:   # noqa: BLE001 - a pass that fails leaves the plan as it is: never a failed video
             logging.exception("MAPS_V2_PASS_FAILED")
+    if fixed:   # slice 7: the last word on the words: the finished plan says exactly the creator's text, checked by code (and put back by code if any step changed it)
+        plan["script_mode"] = settle_fixed(plan, fixed, run.fixed_restored)
+        if plan["script_mode"]["restored_beats"]:
+            warnings.append(_note("script_words_restored", f"script mode: {plan['script_mode']['restored_beats']} beat(s) had other words than the creator's text; the creator's words were put back by code"))
     # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue
     ask_music = calls.role_structured("s4_music", "music", 400)
     if together:   # R308 (F7): independent of each other: none reads what another writes (the background was shown the plan as it stood at its place; `finish` writes `plan.say` only)

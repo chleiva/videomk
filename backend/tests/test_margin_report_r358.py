@@ -178,3 +178,18 @@ def test_c_ladder_line_the_degrade_ladders_repair_rounds_are_base_cost_while_the
     stages = {"s1": {"cost_usd": 0.06}, "s1r": {"cost_usd": 0.03}, "s1x": {"cost_usd": 0.021}, "s1b.sec2": {"cost_usd": 0.019}, "s1x+retry": {"cost_usd": 0.01}, "s2": {"cost_usd": 0.02}}
     assert degrade.ladder_cost(stages) == 0.05 and degrade.ladder_cost({"s1": {"cost_usd": 0.06}, "s1r": {"cost_usd": 0.03}}) == 0.0 and degrade.ladder_cost(None) == 0.0
     assert degrade.EXTRA_ROUND == 1   # at most one extra round a unit: the bound the guard rests on
+
+
+def test_script_mode_line_the_creators_text_has_no_price_of_its_own_while_it_costs_per_minute_what_the_others_do():
+    """R358 / docs/SCRIPT_MODE.md (slice 7): script mode is priced by the per-minute credits of the text's own length; its own line compares its P90 cost per started minute with
+    the other videos' and says OVER (needs a price) when it is more than 10 % dearer."""
+    assert "script_mode" in mr.PROJECTION and mr.SCRIPT_PER_MIN_RATIO == 1.10
+    none = mr.analyse([row(), row()])["script_mode"]
+    assert none["n"] == 0 and none["verdict"] == "no data" and "knob script_mode_on off" in mr.render(mr.analyse([row()]), None)
+    rows = [row(cost=0.10, minutes=2, script_mode="creator_text") for _ in range(6)] + [row(cost=0.12, minutes=2) for _ in range(10)]
+    d = mr.analyse(rows)["script_mode"]
+    assert d["n"] == 6 and d["of"] == 16 and d["verdict"] == "ok" and d["ratio"] < 1
+    text = mr.render(mr.analyse(rows), None)
+    assert "SCRIPT MODE (the creator's text as written" in text and "n 6 of 16" in text and ": ok" in text
+    dear = [row(cost=0.30, minutes=2, script_mode="creator_text") for _ in range(6)] + [row(cost=0.12, minutes=2) for _ in range(10)]
+    assert mr.analyse(dear)["script_mode"]["verdict"] == "OVER: needs a price"

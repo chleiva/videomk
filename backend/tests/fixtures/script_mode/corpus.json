@@ -1,0 +1,229 @@
+{
+ "about": "Script-mode heuristic corpus (common/script_mode.looks_like_script). looks_like_script true = the one question 'Use your text as written?' is asked before Create; false = never asked (a 'make a video about ...' request must never trigger it). Written by hand 4 Dec 2026, AI flow slice 7. Do not tune the heuristic on held-out rows without adding new ones.",
+ "rows": [
+  {
+   "id": "en-pos-01",
+   "lang": "en",
+   "kind": "personal story",
+   "text": "Hello everyone, and welcome back to the channel. Today I want to tell you about the night my grandmother crossed the border with nothing but a suitcase. She was nineteen years old. The train left at midnight, and nobody on board said a word. When it stopped in the fields, she thought it was over. It was not. A farmer opened the door and pointed to the trees. She ran, and she never looked back. Sixty years later, she still keeps that suitcase under her bed.",
+   "looks_like_script": true
+  },
+  {
+   "id": "en-pos-02",
+   "lang": "en",
+   "kind": "history narration",
+   "text": "Coffee did not start in Italy. It started on a hillside in Ethiopia, where goats ate red berries and would not sleep. Monks heard about it and boiled the berries into a bitter drink. It kept them awake through long prayers at night. Traders carried the seeds across the Red Sea to Yemen. From the port of Mocha, the beans sailed to Venice, to London and to Amsterdam. By 1700, Europe had thousands of coffee houses. People called them penny universities, because for the price of a cup you could hear the news of the world.",
+   "looks_like_script": true
+  },
+  {
+   "id": "en-pos-03",
+   "lang": "en",
+   "kind": "business story with a call to action",
+   "text": "Our bakery opened in 1998 with one oven and a borrowed table. Every morning at four, Maria lit the fire and kneaded the dough by hand. The first customers were the night nurses from the hospital across the street. They told their friends, and their friends told theirs. Today we bake two thousand loaves a day, but the recipe has not changed. Flour, water, salt and time. Come and taste the difference this weekend. We will be waiting for you with a warm loaf.",
+   "looks_like_script": true
+  },
+  {
+   "id": "en-pos-04",
+   "lang": "en",
+   "kind": "facts monologue, opening question",
+   "text": "Did you know that octopuses have three hearts? Two of them pump blood to the gills, and the third sends it to the rest of the body. Their blood is blue, because it carries oxygen with copper instead of iron. Each arm has its own cluster of neurons, so an arm can taste and touch on its own. When an octopus is scared, it can change colour in less than a second. Scientists still do not fully understand how it sees colour at all, since its eyes have only one kind of light receptor.",
+   "looks_like_script": true
+  },
+  {
+   "id": "en-pos-05",
+   "lang": "en",
+   "kind": "founder story",
+   "text": "Five years ago, I quit my job to build a small app. Everyone told me it was a mistake. The first year, we had twelve users, and three of them were my cousins. The second year, a teacher in Ohio wrote to say her class used it every day. That email kept me going for months. Now, half a million students learn with it every week. If you are thinking about starting something, start small. Start today. The rest will follow.",
+   "looks_like_script": true
+  },
+  {
+   "id": "en-pos-06",
+   "lang": "en",
+   "kind": "one 'in this video' line is allowed",
+   "text": "In this video, I will walk you through the three habits that changed my mornings. First, I stopped checking my phone in bed. The news can wait twenty minutes. Second, I drink a full glass of water before coffee. It sounds simple, and it is. Third, I write one line in a notebook about what matters today. Just one line. After a month, my days felt calmer and more focused. Try one of these tomorrow and see how it feels.",
+   "looks_like_script": true
+  },
+  {
+   "id": "en-pos-07",
+   "lang": "en",
+   "kind": "one sentence per line",
+   "text": "It was raining when the ship came into the harbour. The captain had not slept for three days. On the deck, the sailors counted the barrels and said nothing. Somewhere below, a child was singing an old song about the sea. The harbour master read the papers twice, then let them pass. That night the town learned that the war was over.",
+   "looks_like_script": true
+  },
+  {
+   "id": "es-pos-01",
+   "lang": "es",
+   "kind": "Spanish business story",
+   "text": "Hola a todos y bienvenidos de nuevo. Hoy les quiero contar cómo empezó nuestra panadería. Mi abuelo llegó a Madrid en 1962 con una maleta y una receta. Durante diez años trabajó de noche en un horno ajeno. Cuando por fin abrió su propio local, solo vendía tres tipos de pan. Los vecinos hacían cola antes de que saliera el sol. Hoy seguimos usando la misma masa madre. Pasen a probarla este fin de semana, los estaremos esperando.",
+   "looks_like_script": true
+  },
+  {
+   "id": "es-pos-02",
+   "lang": "es",
+   "kind": "Spanish explainer monologue",
+   "text": "El cerebro humano consume una quinta parte de la energía del cuerpo. Pesa poco más de un kilo, pero nunca descansa del todo. Mientras dormimos, ordena los recuerdos del día y limpia los residuos de las neuronas. Por eso una noche sin dormir se nota tanto. La memoria falla, el humor cambia y las decisiones se vuelven más arriesgadas. Dormir bien no es un lujo. Es la forma en que el cerebro se repara a sí mismo cada noche.",
+   "looks_like_script": true
+  },
+  {
+   "id": "es-pos-03",
+   "lang": "es",
+   "kind": "Spanish facts, opening question",
+   "text": "¿Sabías que el Amazonas no tiene ni un solo puente que lo cruce? Mide más de seis mil kilómetros y atraviesa selvas donde casi nadie vive. En muchos tramos, su orilla cambia de lugar cada temporada de lluvias. Construir allí es caro y casi nunca hace falta. Las personas cruzan en barcas, como lo han hecho durante siglos. Y así, el río más caudaloso del mundo sigue sin un solo puente.",
+   "looks_like_script": true
+  },
+  {
+   "id": "fr-pos-01",
+   "lang": "fr",
+   "kind": "French narration",
+   "text": "Il y a cent ans, ce village comptait trois mille habitants. Aujourd'hui, ils ne sont plus que deux cents. Les jeunes sont partis travailler en ville, un par un. Mais depuis deux ans, quelque chose change. Des familles reviennent, attirées par le calme et par la fibre. L'école a rouvert une classe en septembre. Le boulanger a rallumé son four. Et chaque dimanche, la place du marché se remplit à nouveau.",
+   "looks_like_script": true
+  },
+  {
+   "id": "de-pos-01",
+   "lang": "de",
+   "kind": "German narration",
+   "text": "Vor hundert Jahren war dieser Wald ein Feld. Mein Urgroßvater hat jeden Baum selbst gepflanzt. Er wusste, dass er den Wald nie sehen würde. Trotzdem ging er jeden Sonntag hinaus und setzte zwanzig neue Bäume. Heute stehen hier mehr als zehntausend Eichen. Im Herbst kommen Familien aus der ganzen Gegend, um spazieren zu gehen. Und jedes Jahr pflanzen wir zwanzig neue Bäume, so wie er.",
+   "looks_like_script": true
+  },
+  {
+   "id": "en-neg-01",
+   "lang": "en",
+   "kind": "make a video about: never",
+   "text": "Make a video about the history of coffee. Coffee started in Ethiopia, where goats ate red berries and would not sleep. Monks boiled the berries into a drink. Traders carried the seeds to Yemen. From Mocha the beans sailed to Venice, London and Amsterdam. By 1700 Europe had thousands of coffee houses called penny universities.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-02",
+   "lang": "en",
+   "kind": "make a video, story inside",
+   "text": "Make a 2 minute video about my grandmother. She crossed the border at nineteen with a suitcase. The train left at midnight and nobody said a word. A farmer opened the door and pointed to the trees. She ran and never looked back. Sixty years later she still keeps the suitcase under her bed.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-03",
+   "lang": "en",
+   "kind": "imperative brief",
+   "text": "Explain how vaccines train the immune system, for teenagers. Keep it friendly and simple. Use examples from everyday life. Mention memory cells and antibodies. End with a short summary of why boosters matter. Avoid jargon wherever you can and keep it under three minutes.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-04",
+   "lang": "en",
+   "kind": "I need a video",
+   "text": "I need a short video for my bakery's Instagram. We opened in 1998 with one oven. Our first customers were night nurses from the hospital. Today we bake two thousand loaves a day with the same recipe. I want it warm and friendly with some nice music. Please end with our address and opening hours.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-05",
+   "lang": "en",
+   "kind": "a brief that directs the video",
+   "text": "The video should start with a strong hook about sleep. Then it should show what happens in the brain at night. Use simple animations for the neurons. Add calm background music. The narrator should sound warm and slow. End with three tips for better sleep and a call to action to subscribe.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-06",
+   "lang": "en",
+   "kind": "bullet notes",
+   "text": "Notes for the video: - coffee began in Ethiopia - goats and red berries - monks made a drink to stay awake - traders took seeds to Yemen - port of Mocha, then Venice and London - by 1700 thousands of coffee houses in Europe",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-07",
+   "lang": "en",
+   "kind": "short topic",
+   "text": "A world without music: what would we lose?",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-08",
+   "lang": "en",
+   "kind": "can you turn this into a video",
+   "text": "Can you turn this into a video? Our app helps students practise maths every day. It started with twelve users and now has half a million. Teachers love the weekly reports. Parents like the screen-time limits. We want to reach schools in Spain next year, so the tone should be professional but warm.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-09",
+   "lang": "en",
+   "kind": "questions to us",
+   "text": "Why do octopuses have three hearts? What does blue blood do? How can an arm taste on its own? Why do they change colour so fast? How do they see colour with one kind of receptor? Answer these in a fun way for kids.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-10",
+   "lang": "en",
+   "kind": "structured request",
+   "text": "Top 5 mistakes people make when learning to swim. Say the number of each one. Include breathing, kicking from the knees, lifting the head, tense shoulders and swimming too fast. Use real footage where you can and keep the tone encouraging and practical.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-11",
+   "lang": "en",
+   "kind": "create an explainer",
+   "text": "Create an explainer about inflation for beginners. It should cover what inflation is, why prices rise, how central banks react and what it means for savings. Use a chart of prices from 2020 to 2025. No music please. Make it about ninety seconds long and end with one practical tip.",
+   "looks_like_script": false
+  },
+  {
+   "id": "en-neg-12",
+   "lang": "en",
+   "kind": "run-on notes without sentences",
+   "text": "history of the roman empire from augustus to the fall of the west, the main emperors, the crisis of the third century, the split into east and west, the barbarian migrations, why rome fell and what it left behind for europe, laws, roads, latin and the church",
+   "looks_like_script": false
+  },
+  {
+   "id": "es-neg-01",
+   "lang": "es",
+   "kind": "haz un video sobre",
+   "text": "Haz un video sobre la historia del café. Empezó en Etiopía, donde las cabras comían bayas rojas. Los monjes hacían una bebida para no dormirse. Los comerciantes llevaron las semillas a Yemen. Desde Moca llegaron a Venecia, Londres y Ámsterdam. En 1700 Europa tenía miles de cafeterías.",
+   "looks_like_script": false
+  },
+  {
+   "id": "es-neg-02",
+   "lang": "es",
+   "kind": "quiero un vídeo",
+   "text": "Quiero un vídeo para la panadería de mi abuelo. Abrió en Madrid en 1962 con una receta. Trabajó diez años de noche. Los vecinos hacían cola antes del amanecer. Seguimos usando la misma masa madre. Me gustaría que tuviera música suave y que termine con nuestra dirección.",
+   "looks_like_script": false
+  },
+  {
+   "id": "es-neg-03",
+   "lang": "es",
+   "kind": "explícame",
+   "text": "Explícame cómo funciona el sueño para adolescentes. Usa ejemplos sencillos. Menciona la memoria y los residuos de las neuronas. El vídeo debe durar dos minutos. Termina con tres consejos prácticos para dormir mejor. Evita palabras técnicas siempre que puedas.",
+   "looks_like_script": false
+  },
+  {
+   "id": "es-neg-04",
+   "lang": "es",
+   "kind": "brief that directs the video, Spanish",
+   "text": "El video debe empezar con una pregunta sobre el Amazonas. Luego hay que mostrar el río desde el aire. Usa música tranquila de fondo. La narradora debe hablar despacio. Al final, una escena con barcas cruzando el río y un llamado a suscribirse al canal.",
+   "looks_like_script": false
+  },
+  {
+   "id": "es-neg-05",
+   "lang": "es",
+   "kind": "puedes hacer un video",
+   "text": "¿Puedes hacer un video con este texto? El cerebro consume una quinta parte de la energía del cuerpo. Mientras dormimos ordena los recuerdos. Por eso una noche sin dormir se nota tanto. Dormir bien no es un lujo, es la forma en que el cerebro se repara.",
+   "looks_like_script": false
+  },
+  {
+   "id": "es-neg-06",
+   "lang": "es",
+   "kind": "short topic, Spanish",
+   "text": "Un mundo sin música",
+   "looks_like_script": false
+  },
+  {
+   "id": "fr-neg-01",
+   "lang": "fr",
+   "kind": "fais une vidéo",
+   "text": "Fais une vidéo sur ce village. Il comptait trois mille habitants il y a cent ans. Aujourd'hui ils sont deux cents. Les jeunes sont partis en ville. Des familles reviennent depuis deux ans. L'école a rouvert une classe. Le boulanger a rallumé son four.",
+   "looks_like_script": false
+  },
+  {
+   "id": "de-neg-01",
+   "lang": "de",
+   "kind": "erstelle ein Video",
+   "text": "Erstelle ein Video über diesen Wald. Mein Urgroßvater hat jeden Baum gepflanzt. Er ging jeden Sonntag hinaus und setzte zwanzig Bäume. Heute stehen hier zehntausend Eichen. Im Herbst kommen Familien zum Spazieren. Wir pflanzen jedes Jahr zwanzig neue Bäume.",
+   "looks_like_script": false
+  }
+ ]
+}

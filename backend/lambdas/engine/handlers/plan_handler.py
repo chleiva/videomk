@@ -4,7 +4,7 @@ import logging
 import math
 import os
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from generate_video.db import get_video_item, set_attributes, update_status
 
@@ -529,6 +529,31 @@ def attach_documents(prompt: str, event: Dict[str, Any], user_id: str, read=None
     return prompt
 
 
+def script_beats(event: Dict[str, Any], own_prompt: str, user_id: str, read=None) -> Tuple[Optional[List[str]], Optional[Dict[str, Any]]]:
+    """Slice 7 (docs/SCRIPT_MODE.md): the creator's text, cut into beats by code, when Create decided script mode (`script_mode` {mode: creator_text, from, words, fingerprint}).
+    The text is read again from where it came from (the request, or the document under the person's own prefix) and must have the fingerprint Create priced: anything else
+    is today's video, with `verified: False` in the plan's record (never a failed plan). -> (beats or None, the record or None)."""
+    sm = event.get("script_mode")
+    if not isinstance(sm, dict) or sm.get("mode") != "creator_text":
+        return None, None
+    from common import documents, script_mode
+    doc = None
+    if sm.get("from") == "document":
+        ids = [str(d.get("id")) for d in (event.get("documents") or []) if isinstance(d, dict)]
+        try:
+            doc = documents.load_text(read or awsio.get_bytes, user_id, ids[0])
+        except Exception as e:   # noqa: BLE001 - expired or deleted: the video is made from the words as today, and the record says so
+            logging.warning("SCRIPT_MODE_TEXT_UNAVAILABLE %s", type(e).__name__)
+            return None, {**sm, "verified": False, "reason": "text_unavailable"}
+    text, _ = script_mode.creator_text(own_prompt, doc)
+    if script_mode.fingerprint(text) != sm.get("fingerprint"):
+        logging.error("SCRIPT_MODE_FINGERPRINT_MISMATCH words=%s priced=%s", len(text.split()), sm.get("words"))   # expected never: the launcher and this step read the same text with the same function
+        return None, {**sm, "verified": False, "reason": "fingerprint"}
+    beats = script_mode.split_beats(text)
+    logging.warning("SCRIPT_MODE beats=%s words=%s from=%s", len(beats), len(text.split()), sm.get("from"))   # counts only
+    return beats, {**sm, "beats": len(beats)}
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id = str(event["video_id"])
     if any(k not in event for k in exec_input.PERSONAL):   # R353: the workflow input carries no request text or coordinates (they would stay in AWS history 90 days): read them from the video's own record
@@ -537,6 +562,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     prompt = str(event.get("prompt", ""))[:prompt_limits.MAX_ALLOWED]   # R407: whole (the launcher enforced the server knob); only a hard backstop here
     own_prompt = prompt   # the creator's own words: what the Creative Brief reads (an attached document asks for nothing)
     prompt = attach_documents(prompt, event, user_id)   # R408: an attached text document, fenced, after the person's own words
+    fixed_beats, script_rec = script_beats(event, own_prompt, user_id)   # slice 7: the creator's own text, narrated as written (None: the writer writes the script, as always)
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
     prompt_tap.arm(event.get("prompt_tap") is True, video_id=video_id, user_id=user_id, phase="plan")   # R305: only True as the launcher wrote it (an allow-listed test account); anything else switches the tap off
@@ -671,7 +697,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
             plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=narration_language.requested(event.get("language"), prompt),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {}), **({"fixed_beats": fixed_beats} if fixed_beats else {})},   # (slice 7: `fixed_beats`, the creator's text cut into beats: the narration is fixed)   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, checkpoint=ckpt, **extra_kw,
@@ -799,6 +825,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if event.get("reduced_motion") is True:
             plan["reduced_motion"] = True   # reduced motion keeps the style and removes its motion (engine/overlays.py `calm`)
     plan["target_seconds"] = round(minutes * 60)   # the length asked and billed: the timeline never comes out shorter
+    if script_rec is not None:   # slice 7: the creator's text: the length follows the measured narration (the timeline neither stretches it to nor cuts it at `target_seconds`); the director's check is the record
+        plan["script_mode"] = {**{k: script_rec[k] for k in ("mode", "from", "source", "words", "seconds", "beats") if k in script_rec}, **(plan.get("script_mode") or {"verified": False, "reason": script_rec.get("reason")})}
     plan["frame"] = format_options.frame_dict(event.get("aspect"), event.get("resolution"), event.get("platform"))   # the picture size: the timeline, the renderer and every edit read it back
     stage_backdrop.stamp(plan, stage_bg, aspect=event.get("aspect"), prefix=awsio.prefix(video_id), put=lambda k, b: awsio.put_bytes(k, b, "image/jpeg"))   # R485: the plan's record of the chosen background (nothing without one)
     plan["captions"] = bool(event.get("captions", True))   # the creator's choice: subtitles on (default) or off
@@ -860,7 +888,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         c_ladder = degrade.ladder_cost(((r.get("v3") or {}).get("stages")) or {})
         if c_ladder > 0:
             v3_attrs = {**v3_attrs, "c_ladder": Decimal(str(c_ladder))}
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **({"script_mode": "creator_text"} if fixed_beats else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {}), **({"delivery": delivery.dumps(record)} if record else {})},

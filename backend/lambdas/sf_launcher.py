@@ -6,6 +6,7 @@ is passed to the state machine: never request headers (they carry the user's JWT
 and would be stored in execution history).
 """
 import hashlib
+import math
 import json
 import logging
 import os
@@ -292,6 +293,11 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(body["brand"], bool):
             raise BadRequest("'brand' must be true or false")
         out["brand"] = body["brand"]
+    if body.get("script_mode") is not None:   # slice 7 (docs/SCRIPT_MODE.md): the creator's answer to "Use your text as written?" (as_written | about; auto = not answered). Read by the review, the quote and Create through common/script_mode.decide; never reaches the engine as given
+        from common import script_mode
+        if body["script_mode"] not in script_mode.FORM_VALUES:
+            raise BadRequest("'script_mode' must be one of: " + ", ".join(script_mode.FORM_VALUES))
+        out["script_answer"] = body["script_mode"]
     if body.get("watermark") is not None:   # {mode, position, opacity, size, style, end_card}: docs/WATERMARK.md; who may use which mode is decided in the handler (it needs the account)
         try:
             out["watermark"] = watermark_spec.parse(body["watermark"], strict=True)
@@ -766,6 +772,36 @@ def resolve_documents(user_id: str, options: Dict[str, Any], prompt: str, loc: s
     return resolved, None
 
 
+def script_decision(user_id: str, prompt: str, answer: Any, doc_resolved: List[Dict[str, Any]], cfg: Dict[str, Any], language: Any = None) -> Any:
+    """Slice 7 (docs/SCRIPT_MODE.md, knob `script_mode_on`): the script mode of this request, decided by the ONE function the review, the quote and Create share
+    (common/script_mode.decide). The words of a document marked Script (or answered As written) are read from the person's own prefix here; a text that cannot be read is
+    "no_text" (the video is then made as today, and the record says why). Never raises: on any trouble it is today's video."""
+    from common import script_mode
+    try:
+        if not script_mode.enabled(cfg):
+            return script_mode.Decision(reason="knob_off")
+        doc_text = None
+        refs = [d for d in doc_resolved if d.get("role") == "reference" and not d.get("source")]
+        if refs and (answer == "as_written" or refs[0].get("mode") == "verbatim"):
+            try:
+                doc_text = documents.load_text(lambda k: _s3.get_object(Bucket=os.environ["ASSETS_BUCKET"], Key=k)["Body"].read(), user_id, refs[0]["id"])
+            except Exception:   # noqa: BLE001 - expired or unreadable: decided as "no text"
+                logger.warning("SCRIPT_MODE_DOC_UNREADABLE")
+        d = script_mode.decide(prompt, form=answer, documents=doc_resolved, document_text=doc_text, language=language, on=True)
+        logger.info("SCRIPT_MODE mode=%s source=%s from=%s words=%s seconds=%s too_long=%s reason=%s", d.mode, d.source, d.text_from, d.words, d.seconds, d.too_long, d.reason)   # counts only, never the words
+        return d
+    except Exception:   # noqa: BLE001
+        logger.exception("SCRIPT_MODE_DECIDE_FAILED")
+        return script_mode.Decision(reason="failed")
+
+
+def script_too_long(d: Any, loc: str) -> Dict[str, Any]:
+    """The 400 of a text declared as written that is longer than the longest video: nothing is started or charged, and nothing is cut (owner decision: the text is never cut to a length)."""
+    from common import script_mode
+    return json_response(400, {"code": "script_too_long", "message": i18n.t("create.script_too_long", loc, minutes=max(1, int(math.ceil(d.minutes))), max=f"{script_mode.MAX_MINUTES:g}"),
+                               "minutes": d.minutes, "max_minutes": script_mode.MAX_MINUTES})
+
+
 def document_safety(user_id: str, resolved: List[Dict[str, Any]], prompt: str, lang: str) -> Tuple[Optional[Dict[str, Any]], float]:
     """R408: the safety gate on the words of an attached reference document (the whole text when short, else eight samples), before any charge. (the 400 response or None, the check's USD).
     The text is read from the person's own prefix and never logged or stored here; a stop is recorded with the person's own request text like any other."""
@@ -1070,6 +1106,9 @@ def handler(event: Dict[str, Any], context: Any):
     if doc_default_prompt and any(r["role"] == "deck" for r in doc_resolved):
         prompt = DEFAULT_DECK_PROMPT   # the words were only our default: a presentation gets the presentation's default
     doc_ref, doc_key = documents.total_credits(doc_resolved, pcfg), documents.price_key(doc_resolved)   # R408: the pages after the first 10 (reference credits) and the part of the price fingerprint that binds role, mode and pages
+    script = script_decision(user_id, prompt, options.pop("script_answer", None), doc_resolved, pcfg, options.get("language"))   # slice 7 (docs/SCRIPT_MODE.md): the SAME decision the review showed and the quote priced
+    if script.mode == "creator_text" and script.too_long:
+        return script_too_long(script, loc)   # never cut to fit: nothing started, nothing charged
     price_token = body.get("price_token")
     n_attach = len(options.get("media") or []) + len(options.get("library_media") or []) + len(options.get("video_assets") or [])
     price_facts = quote_api.collect_facts(user_id, options, None, pcfg) if quote_api.wants_facts(pcfg) else None
@@ -1082,6 +1121,14 @@ def handler(event: Dict[str, Any], context: Any):
                                       deck_minutes=deck_suggested_minutes(user_id, options["deck"]) if options.get("deck") else None, look=price_floor.class_for_request(prompt, options, pcfg))   # (R321: the same price class the quote used) a presentation: Auto is the deck's own length rule (deck_limits.auto_minutes), shortened to the plan and the balance; an explicit length in the request still wins
         if auto["reason"] in ("asked", "media", "deck"):   # nothing attached and nothing asked (or the knob is off): the length stays unset, so the server default (and the first-video rules) apply exactly as for a request without a length
             options["target_minutes"] = auto["minutes"]
+    options.pop("script_mode", None)   # never from the body as given (the body's `script_mode` is the creator's answer, read above as `script_answer`)
+    if script.fixed:   # slice 7: the creator's text is narrated as written: the video is as long as the text (the form's length does not apply), priced for that length; the plan step reads the text again and checks its fingerprint
+        options["target_minutes"] = script.minutes
+        if auto is not None:
+            auto = quote_api.auto_length.for_script(auto, script.seconds)
+        options["script_mode"] = script.option()
+    elif script.reason in ("rewrite_asked", "no_text") and script.source:   # declared, but there is nothing to read as written (or the words also ask for a rewrite): the video is written for the creator and the record says why
+        options["script_mode"] = {"mode": "ours", "reason": script.reason}
 
     if options.get("video_assets") and vidup.retired():   # R227: clip ids in the request (the checks of validate_options above keep their texts)
         return clips_retired_response(user_id, loc, "sf_launcher.video_assets")
@@ -1167,7 +1214,7 @@ def handler(event: Dict[str, Any], context: Any):
     if hold:
         options["auto_hold"] = hold
 
-    explicit_length = (options.get("target_minutes") is not None and auto is None) or recording_led   # an Auto length is the server's choice: shortened to the plan, never refused (R314: a recording-led video is as long as the recording: it cannot be shortened, so the plan's limit answers as for a chosen length)
+    explicit_length = (options.get("target_minutes") is not None and auto is None) or recording_led or script.fixed   # (slice 7: the text's own length cannot be shortened either: the plan's limit answers as for a chosen length)   # an Auto length is the server's choice: shortened to the plan, never refused (R314: a recording-led video is as long as the recording: it cannot be shortened, so the plan's limit answers as for a chosen length)
     if options.get("deck"):
         bad = check_deck(user_id, options, loc)
         if bad:
@@ -1251,7 +1298,7 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -1261,7 +1308,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(edit_fields_key, doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)

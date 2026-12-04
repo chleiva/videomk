@@ -263,3 +263,9 @@ def for_recording(result: Optional[Dict[str, Any]], seconds: float) -> Dict[str,
     base = dict(result or {})
     return {**base, "enabled": base.get("enabled", True), "reason": "recording", "minutes": round(s / 60.0, 4), "seconds": int(math.ceil(s - EPS)), "recommended_minutes": round(s / 60.0, 4), "capped_by": None, "nudge": None,
             "asked_seconds": None}
+
+
+def for_script(result: Optional[Dict[str, Any]], seconds: float) -> Dict[str, Any]:
+    """Slice 7 (docs/SCRIPT_MODE.md): the creator's own text narrated as written: the length is the text's speaking time, whatever Auto would recommend; like a recording it is not
+    shortened to a plan or a balance here (the text is never cut): the plan's limit and the balance are checked as for a length the person chose."""
+    return {**for_recording(result, seconds), "reason": "script"}

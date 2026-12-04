@@ -39,8 +39,12 @@ C_BRIEF_MEASURED = {"n": 323, "warm_p90": 0.00016, "plain_p90": 0.000551, "cold_
 # carry the line stays at or under two repair rounds at the measured mean of one (USD 0.0305 a call: 27 calls, USD 0.824, docs/AI_AUDIT_2026-12-01.md section 5) = 0.4 credit.
 C_LADDER_P90_MAX = 0.061
 C_LADDER_ROUND_MEAN = 0.0305   # USD, one beat-sheet repair call, measured before the knob `ai_repair_as_new_request` made it a smaller request
+# Script mode (docs/SCRIPT_MODE.md, AI flow slice 7, knob `script_mode_on`; R358): the creator's text is narrated as written and the length (so the credits per started minute) follows the text.
+# It removes the lengthening call and the fact rewrite and adds the text to the writer's prompt (about USD 0.005 for a 12-minute text): no price of its own while a script-mode
+# video costs per started minute at most SCRIPT_PER_MIN_RATIO times what the other videos cost (P90 against P90); above it the line says OVER and it needs a price.
+SCRIPT_PER_MIN_RATIO = 1.10
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
-              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "plan", "edit_route",
+              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "plan", "edit_route",
               "refunded", "planner", "user_id"]
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
@@ -187,7 +191,22 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows)}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "script_mode": script_line(rows, allowance)}
+
+
+def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
+    """Script mode (slice 7): the cost per started minute of the completed videos that narrate the creator's own text (row attribute `script_mode`), against the other completed
+    videos. -> {n, of, p90_per_min, others_p90_per_min, ratio, verdict}: "ok" while the ratio is at most SCRIPT_PER_MIN_RATIO (the per-minute credits cover it, no price of its own),
+    "OVER: needs a price" above it, "no data" when no video carries it (the knob is off)."""
+    rows = list(rows)
+    mine = [f for r in rows if r.get("script_mode") == "creator_text" for f in [facts(r, allowance)] if f]
+    others = [f for r in rows if r.get("script_mode") != "creator_text" for f in [facts(r, allowance)] if f]
+    if not mine:
+        return {"n": 0, "of": len(mine) + len(others), "p90_per_min": None, "others_p90_per_min": None, "ratio": None, "verdict": "no data"}
+    a, b = pct([f["per_min"] for f in mine], 90), (pct([f["per_min"] for f in others], 90) if others else None)
+    ratio = (a / b) if b else None
+    return {"n": len(mine), "of": len(mine) + len(others), "p90_per_min": a, "others_p90_per_min": b, "ratio": ratio,
+            "verdict": "no data" if ratio is None else ("ok" if ratio <= SCRIPT_PER_MIN_RATIO + 1e-12 else "OVER: needs a price")}
 
 
 def ladder_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -323,6 +342,10 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
     out += ["", "REQUEST READING (c_brief, inside cost_usd; all completed rows that carry it): " + (
         f"n {b['n']}, mean USD {fmt(b['mean'], 5)}, P90 {fmt(b['p90'], 5)}, max {fmt(b['max'], 5)} = {fmt(b['credits_p90'], 4)} credit at P90; guard P90 <= {C_BRIEF_P90_MAX:g}: {b['verdict']}"
         if b["n"] else f"no video carries it yet (knob creative_brief_model_on off); guard P90 <= {C_BRIEF_P90_MAX:g}; measured in the reading eval of 3 Dec 2026 (n {C_BRIEF_MEASURED['n']} requests): P90 USD {C_BRIEF_MEASURED['warm_p90']:.6f} warm cache, {C_BRIEF_MEASURED['plain_p90']:.6f} no cache, {C_BRIEF_MEASURED['cold_p90']:.6f} cold; max {C_BRIEF_MEASURED['cold_max']:.6f}")]
+    sm = res.get("script_mode") or {"n": 0, "verdict": "no data"}
+    out += ["", "SCRIPT MODE (the creator's text as written; credits per started minute of the text's own length): " + (
+        f"n {sm['n']} of {sm['of']}, P90 USD {fmt(sm['p90_per_min'], 4)} a started minute against {fmt(sm['others_p90_per_min'], 4)} for the other videos (ratio {fmt(sm['ratio'], 2)}); guard ratio <= {SCRIPT_PER_MIN_RATIO:g}: {sm['verdict']}"
+        if sm["n"] else f"no video carries it yet (knob script_mode_on off); guard: P90 per started minute at most {SCRIPT_PER_MIN_RATIO:g} x the other videos'; no credit price of its own")]
     d = res.get("c_ladder") or {"n": 0, "verdict": "no data"}
     out += ["", "DEGRADE LADDER REPAIR ROUNDS (c_ladder, inside cost_usd; completed rows that carry it): " + (
         f"n {d['n']} of {d['of']} ({d['share'] * 100:.0f} %), mean USD {fmt(d['mean'], 4)}, P90 {fmt(d['p90'], 4)}, max {fmt(d['max'], 4)} = {fmt(d['credits_p90'], 2)} credit at P90; guard P90 <= {C_LADDER_P90_MAX:g}: {d['verdict']}"
