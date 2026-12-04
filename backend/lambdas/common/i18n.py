@@ -77,6 +77,8 @@ EN: Dict[str, str] = {
     # ---- retry / delete a video that did not finish
     "retry.not_found": "That video was not found.",
     "reuse.unavailable": "This video can't be made again in that shape or language. Open Create to make a new version.",
+    "shorts.unavailable": "Shorts can't be made from this video right now.",
+    "shorts.title_default": "My short",
     "retry.not_failed": "This video is not waiting for a retry.",
     "retry.rejected": "This request can't be made, so it can't be retried.",
     "retry.limit": "This video has been retried {max, plural, one {# time} other {# times}}. Start a new one instead.",
@@ -639,6 +641,8 @@ ES: Dict[str, str] = {
     # ---- reintentar / quitar un video que no terminó
     "retry.not_found": "No encontramos ese video.",
     "reuse.unavailable": "Este video no se puede rehacer en ese formato o idioma. Abre Crear para hacer una versión nueva.",
+    "shorts.unavailable": "Ahora no se pueden hacer shorts de este video.",
+    "shorts.title_default": "Mi short",
     "retry.not_failed": "Este video no está esperando un reintento.",
     "retry.rejected": "Este pedido no se puede hacer, así que no se puede reintentar.",
     "retry.limit": "Este video ya se reintentó {max, plural, one {# vez} other {# veces}}. Crea uno nuevo.",

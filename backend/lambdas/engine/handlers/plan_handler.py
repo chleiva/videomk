@@ -589,11 +589,50 @@ def _reuse_result(event: Dict[str, Any], video_id: str, base: Dict[str, Any]) ->
     return {**base, "plot": {"legit": True}, "plan_key": out["plan_key"], "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": out["beat_ids"]}
 
 
+def _shorts_result(event: Dict[str, Any], video_id: str, user_id: str, base: Dict[str, Any]) -> Dict[str, Any]:
+    """W3.3: the Plan step of a short (engine/clip_shorts_plan.py): the recording's range as the only spine entry, 9:16, whole picture, captions of its own words, the brand's closing card.
+    A short that cannot be made (the first video's recording is gone) FAILS with its reason: the workflow's MarkFailed gives the credits back."""
+    from common import i18n
+    from .. import clip_shorts_plan as csp
+    from .. import recording_plan as rp
+    update_status(video_id, "PLOT_CREATION")
+    making_progress.begin(video_id)
+    loc = str(event.get("locale") or "en")
+    began = time.monotonic()
+    try:
+        plan, info, record = csp.build(event, video_id, read_json=awsio.get_json, write_json=awsio.put_json, recording_key=lambda v: awsio.prefix(v) + "assets/recording.json",
+                                       locale=loc, default_title=i18n.t("shorts.title_default", loc), ready_aspects=format_options.ready_aspects())
+    except (csp.ShortUnavailable, rp.RecordingUnavailable) as e:
+        logging.warning("SHORTS_UNAVAILABLE video=%s reason=%s", video_id, e)
+        raise RuntimeError(f"short not possible: {e}")
+    plan["frame"] = format_options.frame_dict(plan["aspect"], event.get("resolution"), event.get("platform"))
+    plan["target_seconds"] = int(math.ceil(plan["duration"] - 1e-6))
+    wm = _watermark(event, video_id, user_id)
+    if wm:
+        plan["watermark"] = wm
+    br = _brand(event, video_id, user_id, wm)   # docs/BRAND_KIT.md: the closing card only (the recording keeps its picture)
+    if br:
+        plan["brand"] = br
+    errs = rp.validate(plan)
+    if errs:
+        raise RuntimeError("the short's plan failed its own rules: " + "; ".join(errs[:5]))
+    csp.finish_layers(plan, event)   # the optional title card (an overlay: edit_finish's rules, after the plan's own)
+    key = awsio.prefix(video_id) + "plan_r1.json"
+    awsio.put_json(key, plan)
+    logging.warning("SHORTS_PLAN video=%s from=%s seconds=%s words=%s cues=%s captions=%s", video_id, plan["shorts"]["from"], plan["duration"], info["words"], info["cues"], bool(plan.get("captions")))
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": 0, **making_progress.plan_attributes(plan), "planner": rp.PLANNER, "plan_kind": rp.KIND})
+    steps = json.dumps({"step": {"plan": round(time.monotonic() - began, 1)}}, separators=(",", ":"))
+    set_attributes(video_id, {"plan_key": key, "rev": 1, "v3_calls": steps, "delivery": delivery.dumps(record)})
+    return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": []}
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id = str(event["video_id"])
     if any(k not in event for k in exec_input.PERSONAL):   # R353: the workflow input carries no request text or coordinates (they would stay in AWS history 90 days): read them from the video's own record
         event = exec_input.hydrate(event, get_video_item(video_id))
     user_id = str(event.get("user_id", ""))
+    if isinstance(event.get("shorts"), dict):   # W3.3 (docs/CLIP_SHORTS.md): a short cut from the recording of a finished recording-led video: no planning call
+        return _shorts_result(event, video_id, user_id, {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")})
     if isinstance(event.get("reuse"), dict):   # W3.2 (docs/MAKE_ANOTHER.md): the same finished video in another shape or language, from its stored plan: no planning call
         ai_knobs.set(event.get("ai"))
         return _reuse_result(event, video_id, {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")})

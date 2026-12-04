@@ -73,3 +73,6 @@ EN.update({"credits.line.reuse_render": "Same video, made again in the new shape
            "credits.unit.video": "video"})
 ES.update({"credits.line.reuse_render": "El mismo video, hecho de nuevo en el nuevo formato o idioma", "credits.line.reuse_language": "Nuevo idioma: traducción y voz", "credits.line.reuse_fixed": "Por video",
            "credits.unit.video": "video"})
+# W3.3 (docs/CLIP_SHORTS.md): the lines of "Make shorts" (common/clip_shorts.price)
+EN.update({"credits.line.shorts_clip": "Shorts cut from your recording", "credits.line.shorts_select": "Finding the best moments"})
+ES.update({"credits.line.shorts_clip": "Shorts recortados de tu grabación", "credits.line.shorts_select": "Buscar los mejores momentos"})

@@ -492,6 +492,8 @@ REUSE_TEXT = {
                                    "es": "{n, plural, one {Una imagen} other {# imágenes}} del primer video {n, plural, one {había caducado y se buscó} other {habían caducado y se buscaron}} de nuevo."},
     "reuse_numbers_changed": {"en": "Check the numbers in {n, plural, one {one scene} other {# scenes}}: the translation wrote {n, plural, one {a number} other {numbers}} differently from your first video.",
                               "es": "Revisa las cifras de {n, plural, one {una escena} other {# escenas}}: la traducción escribió {n, plural, one {una cifra} other {cifras}} de otra forma que en tu primer video."},
+    # W3.3 (docs/CLIP_SHORTS.md): a short cut from the recording of another video
+    "shorts_clip": {"en": "Cut from your video of {date}: {start} to {end} of your recording, shown whole.", "es": "Recortado de tu video del {date}: de {start} a {end} de tu grabación, completa en pantalla."},
 }
 REUSE_TITLE = {"made_from": {"en": "Made from your video", "es": "Hecho a partir de tu video"}}
 SHAPE_NAMES = {"16:9": {"en": "landscape 16:9", "es": "horizontal 16:9"}, "9:16": {"en": "vertical 9:16", "es": "vertical 9:16"},
@@ -522,6 +524,13 @@ def reuse_line(entry: Dict[str, Any], loc: str) -> str:
     if reason == "reuse_shape":
         to = str(entry.get("delivered") or "")
         return text.format(date=_date(str(entry.get("from_date") or ""), loc), shape=(SHAPE_NAMES.get(to) or {}).get(loc) or to)
+    if reason == "shorts_clip":
+        try:
+            t0, t1 = (float(x) for x in str(entry.get("delivered") or "").split("-"))
+        except ValueError:
+            t0 = t1 = 0.0
+        clock = lambda t: f"{int(t // 60)}:{int(t % 60):02d}"   # noqa: E731
+        return text.format(date=_date(str(entry.get("from_date") or ""), loc), start=clock(t0), end=clock(t1))
     if reason == "reuse_language":
         to = str(entry.get("delivered") or "")
         return text.format(date=_date(str(entry.get("from_date") or ""), loc), language=_language_name(to, loc) or to)

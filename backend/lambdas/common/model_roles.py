@@ -138,3 +138,14 @@ BRIEF_ROLE = ("BRIEF_READING_MODEL_ID", "haiku", "medium")
 def brief_model_and_effort() -> Tuple[str, str]:
     var, family, effort = BRIEF_ROLE
     return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort
+
+
+# W3.3 (docs/CLIP_SHORTS.md): the ONE selection call of "Make shorts" (common/clip_shorts.SYSTEM; typed JSON in and out, thinking off, checked in code; any trouble = the deterministic choice).
+# Sonnet low by the recorded comparison (tests/fixtures/clip_shorts/select_calls.json: Haiku medium 20x cheaper but kept fewer clips and opened one on the greeting); the id by
+# SHORTS_SELECT_MODEL_ID, the effort by SHORTS_SELECT_EFFORT, no code change.
+SHORTS_ROLE = ("SHORTS_SELECT_MODEL_ID", "sonnet", "low")
+
+
+def shorts_model_and_effort() -> Tuple[str, str]:
+    var, family, effort = SHORTS_ROLE
+    return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort

@@ -680,7 +680,7 @@ def ledger_movement_retry(video_id: str, attempt: int, minutes: float, credits: 
 def retry_credits(item: Dict[str, Any], minutes: float, resolution: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> int:
     """What 'Try again' charges. v1 (and any row made under v1): the price of the length, as always. A row made under v2: what it paid, in today's ledger unit (the person accepted that price; a retry never costs more)."""
     cfg = plans.config() if cfg is None else cfg
-    if (str(item.get("pricing_model") or "") == "v2" or item.get("price_look") or item.get("reuse_kind")) and item.get("credits_charged"):   # W3.2: a video made from another one pays its own price again, never a new video's   # R321: a row that paid a look's floor pays the same again, whatever the knob says now
+    if (str(item.get("pricing_model") or "") == "v2" or item.get("price_look") or item.get("reuse_kind") or item.get("shorts_of")) and item.get("credits_charged"):   # W3.3: a short pays its own price again   # W3.2: a video made from another one pays its own price again, never a new video's   # R321: a row that paid a look's floor pays the same again, whatever the knob says now
         was = max(1, int(item.get("credit_scale") or 1))
         return max(1, int(round(float(item["credits_charged"]) * plans.credit_scale(cfg) / was)))
     return wallet.credits_for_minutes(minutes, resolution)

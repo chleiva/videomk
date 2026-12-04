@@ -57,7 +57,7 @@ NARRATION_OFF_PER_MIN_RATIO = 1.00
 # its real cost per started minute (P90) must stay under what its price covers at USD 0.015 a reference credit; above it the line says OVER: the reuse_* knobs need new numbers.
 REUSE_KINDS = ("shape", "language")
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
-              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route", "reuse_kind", "reuse_units", "c_reuse",
+              "c_stt", "c_vidup", "c_script", "c_intake", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route", "reuse_kind", "reuse_units", "c_reuse", "shorts_of", "shorts_units", "c_shorts_select", "shorts_offer_usd", "shorts_made",
               "refunded", "planner", "user_id"]
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
@@ -110,6 +110,8 @@ def classify(r: Dict[str, Any]) -> str:
     look = r.get("look") if isinstance(r.get("look"), dict) else {}
     applied = look.get("applied")
     rec = recording_state(r)
+    if r.get("shorts_of"):   # W3.3: a short cut from a recording (its own price: common/clip_shorts.price); never mixed into the recording-led class of the first video
+        return "shorts" + (" 4K" if (r.get("resolution") or "1080p") == "2160p" else "")
     if r.get("reuse_kind") in REUSE_KINDS:   # W3.2: its own class (a render of a stored plan, or one translation and new speech): never mixed into the class of the first video
         return f"reuse: {r['reuse_kind']}" + (" 4K" if (r.get("resolution") or "1080p") == "2160p" else "")
     media = num(r.get("c_photos")) > 0 or num(r.get("c_vidup")) > 0 or num(r.get("n_attach")) > 0 or bool(r.get("own_media_only"))
@@ -206,7 +208,7 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "reuse": reuse_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "reuse": reuse_line(rows, allowance), "shorts": shorts_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
 
 
 def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
@@ -291,6 +293,25 @@ def reuse_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> 
         out[kind] = {"n": len(mine), "p90_per_min": p90, "max_per_min": max(cost), "covered_per_min": low, "c_reuse_p90": pct([num(r.get("c_reuse")) for r in mine], 90),
                      "verdict": "no price recorded" if low is None else ("ok" if p90 <= low + 1e-12 else "OVER: raise the reuse_* knobs")}
     return out
+
+
+def shorts_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
+    """W3.3 (docs/CLIP_SHORTS.md): the completed shorts (rows with `shorts_of`): real cost per started minute (cost_usd, which holds the selection call on the first short of a make,
+    + c_render + the allowance) against what their price covers (`shorts_units` x USD 0.015, per started minute); and the selection calls that no make followed (the source rows
+    with `shorts_offer_usd` and no `shorts_made`: a cost with no revenue, kept small by one call per video). -> {n, p90_per_min, max_per_min, covered_per_min, verdict, offers, offers_usd,
+    unmade, unmade_usd}."""
+    rows = list(rows)
+    mine = [r for r in rows if r.get("status") == "COMPLETE" and not r.get("refunded") and r.get("shorts_of")]
+    offers = [r for r in rows if num(r.get("shorts_offer_usd")) > 0]
+    unmade = [r for r in offers if num(r.get("shorts_made")) <= 0]
+    base = {"offers": len(offers), "offers_usd": round(sum(num(r.get("shorts_offer_usd")) for r in offers), 5), "unmade": len(unmade), "unmade_usd": round(sum(num(r.get("shorts_offer_usd")) for r in unmade), 5)}
+    if not mine:
+        return {"n": 0, "verdict": "no data", **base}
+    cost = [(num(r.get("cost_usd")) + num(r.get("c_render")) + allowance) / _started_minutes(r) for r in mine]
+    cover = [num(r.get("shorts_units")) * 0.015 / _started_minutes(r) for r in mine if num(r.get("shorts_units")) > 0]
+    ratio = [(num(r.get("cost_usd")) + num(r.get("c_render")) + allowance) / (num(r.get("shorts_units")) * 0.015) for r in mine if num(r.get("shorts_units")) > 0]   # each short against its OWN price (the first of a make also paid the selection)
+    return {"n": len(mine), "p90_per_min": pct(cost, 90), "max_per_min": max(cost), "covered_per_min": pct(cover, 90) if cover else None, "cost_to_price_p90": pct(ratio, 90) if ratio else None, **base,
+            "verdict": "no price recorded" if not ratio else ("ok" if pct(ratio, 90) <= 1.0 + 1e-12 else "OVER: raise the shorts_* knobs")}
 
 
 def brief_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -437,6 +458,11 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
         out += ["", f"SAME VIDEO, NEW {kind.upper()} (reuse_kind {kind}; cost_usd + c_render + allowance per started minute, against its price at USD 0.015 a reference credit): " + (
             f"n {k['n']}, P90 USD {fmt(k['p90_per_min'], 4)} a minute, max {fmt(k['max_per_min'], 4)}, price covers {fmt(k['covered_per_min'], 4)}: {k['verdict']}" if k["n"] else
             "no video carries it yet (knob video_reuse_on off); priced from the measured P90 (docs/MAKE_ANOTHER.md section 3)")]
+    sh = res.get("shorts") or {"n": 0, "verdict": "no data", "offers": 0, "offers_usd": 0.0, "unmade": 0, "unmade_usd": 0.0}
+    out += ["", "SHORTS FROM A RECORDING (shorts_of; cost_usd + c_render + allowance per started minute, against its price at USD 0.015 a reference credit): " + (
+        f"n {sh['n']}, P90 USD {fmt(sh['p90_per_min'], 4)} a minute, max {fmt(sh['max_per_min'], 4)}, cost / own price P90 {fmt(sh['cost_to_price_p90'], 2)}: {sh['verdict']}" if sh["n"] else
+        "no short yet (knob clip_shorts_on off); priced from the measured recording-led render P90 (docs/CLIP_SHORTS.md section 4)") +
+        f"; selection calls {sh['offers']} (USD {sh['offers_usd']:.4f}), {sh['unmade']} with no short made (USD {sh['unmade_usd']:.4f}, a cost with no revenue)"]
     out += ["", "BY PLAN (real accounts only; revenue = paid credits x net per credit of the monthly plan)", f"{'plan':8s} {'n':>4s} {'credits':>8s} {'cost USD':>9s} {'revenue':>8s} {'margin':>9s}"]
     for name, p in sorted(res["plans"].items()):
         out.append(f"{name:8s} {p['n']:4d} {p['credits']:8.1f} {p['cost']:9.2f} {p['revenue']:8.2f} {('%.0f%%' % (p['margin'] * 100)) if p['margin'] is not None else 'free/none':>9s}")
