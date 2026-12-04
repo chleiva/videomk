@@ -1,0 +1,103 @@
+Knob-off identity, slice 6 (R470). Script: knob_off_identity.py (below). Two checkouts: commit 7ddeda78 (before the slice) and the slice on top of it. All knobs of the slice OFF.
+Each line: scenario, sha256 (first 16) of the plan, the warnings, the typed codes, the delivery record, the number of model calls and the hash of every request sent (system, messages, schema, max tokens), the planner events.
+
+=== before the slice (7ddeda78) ===
+en_3min plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 12120104840e7e27 v3 44136fa355b3678a
+es_3min plan b210e533b4aee8c4 warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 db0e99b0671cb6d9 v3 44136fa355b3678a
+tiktok_30s plan 45ca6c3f6a8c2ed8 warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 6 09b7cc9cb0f5c46d v3 44136fa355b3678a
+whiteboard_1min plan 2fe98563b105bbf2 warnings 3f2efa81db2b30a4 codes 773daf4b89ce2fc9 record 7dcf9165bdadc7f9 calls 6 b163518b21f26690 v3 44136fa355b3678a
+cartoon_2min plan b3b94de6e289edcb warnings 37aa126ba36ce4b4 codes 3cbc5ce1f0fe4bd1 record b1490b58e1a28513 calls 4 5081759bf42320fa v3 44136fa355b3678a
+bad_chart plan 960392d35d22ac34 warnings 4be91a4ecc0ebeb9 codes d9d0116878ba0dde record b8f612d263ff8c00 calls 10 1c2d3f7bed70d351 v3 0862578041284db8
+bad_chart_brief plan 960392d35d22ac34 warnings 4be91a4ecc0ebeb9 codes d9d0116878ba0dde record b8f612d263ff8c00 calls 10 1c2d3f7bed70d351 v3 0862578041284db8
+short_script RAISED V3Failure 885cfa4631f12d69 s1: 8 problem(s) remain after 2 round(s): [{'error': 'length: the narration totals 118 wor
+one_short_beat plan d8aaa48d62fb43b9 warnings da90f2d5f7f9da74 codes a35daa01e15ee7c7 record 1e21c64c77de0bdc calls 10 4f35e48be341fdd5 v3 a7ea387f7f95405e
+wish:How vaccines work. No ch plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 bf34eb028bfd7a8b v3 44136fa355b3678a
+wish_nobrief:How vaccines work. No ch plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 bf34eb028bfd7a8b v3 44136fa355b3678a
+wish:Top 5 facts about how va plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 1111fd4321fa9772 calls 8 bef29a9bfb3d8d41 v3 44136fa355b3678a
+wish_nobrief:Top 5 facts about how va plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 bef29a9bfb3d8d41 v3 44136fa355b3678a
+wish:How vaccines work, no wh plan 21fd01dfc7d26955 warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 45baaf09aea259fa calls 6 aa4311736deb59fc v3 44136fa355b3678a
+wish_nobrief:How vaccines work, no wh RAISED V3Failure 32ae038c1b82e22f s1: 18 problem(s) remain after 2 round(s): [{'beat': 1, 'error': "scene_type: 'image' is n
+validate_plan 22bfc62f2d5cc7e3 a6d808b3702f8ad1 e6eaae5beb751ecd 4228d03c2ccb17ae
+
+=== the slice ===
+en_3min plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 12120104840e7e27 v3 44136fa355b3678a
+es_3min plan b210e533b4aee8c4 warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 db0e99b0671cb6d9 v3 44136fa355b3678a
+tiktok_30s plan 45ca6c3f6a8c2ed8 warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 6 09b7cc9cb0f5c46d v3 44136fa355b3678a
+whiteboard_1min plan 2fe98563b105bbf2 warnings 3f2efa81db2b30a4 codes 773daf4b89ce2fc9 record 7dcf9165bdadc7f9 calls 6 b163518b21f26690 v3 44136fa355b3678a
+cartoon_2min plan b3b94de6e289edcb warnings 37aa126ba36ce4b4 codes 3cbc5ce1f0fe4bd1 record b1490b58e1a28513 calls 4 5081759bf42320fa v3 44136fa355b3678a
+bad_chart plan 960392d35d22ac34 warnings 4be91a4ecc0ebeb9 codes d9d0116878ba0dde record b8f612d263ff8c00 calls 10 1c2d3f7bed70d351 v3 0862578041284db8
+bad_chart_brief plan 960392d35d22ac34 warnings 4be91a4ecc0ebeb9 codes d9d0116878ba0dde record b8f612d263ff8c00 calls 10 1c2d3f7bed70d351 v3 0862578041284db8
+short_script RAISED V3Failure 885cfa4631f12d69 s1: 8 problem(s) remain after 2 round(s): [{'error': 'length: the narration totals 118 wor
+one_short_beat plan d8aaa48d62fb43b9 warnings da90f2d5f7f9da74 codes a35daa01e15ee7c7 record 1e21c64c77de0bdc calls 10 4f35e48be341fdd5 v3 a7ea387f7f95405e
+wish:How vaccines work. No ch plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 bf34eb028bfd7a8b v3 44136fa355b3678a
+wish_nobrief:How vaccines work. No ch plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 bf34eb028bfd7a8b v3 44136fa355b3678a
+wish:Top 5 facts about how va plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 1111fd4321fa9772 calls 8 bef29a9bfb3d8d41 v3 44136fa355b3678a
+wish_nobrief:Top 5 facts about how va plan e57225772ec204fa warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 4f53cda18c2baa0c calls 8 bef29a9bfb3d8d41 v3 44136fa355b3678a
+wish:How vaccines work, no wh plan 21fd01dfc7d26955 warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 45baaf09aea259fa calls 6 aa4311736deb59fc v3 44136fa355b3678a
+wish_nobrief:How vaccines work, no wh RAISED V3Failure 32ae038c1b82e22f s1: 18 problem(s) remain after 2 round(s): [{'beat': 1, 'error': "scene_type: 'image' is n
+validate_plan 22bfc62f2d5cc7e3 a6d808b3702f8ad1 e6eaae5beb751ecd 4228d03c2ccb17ae
+
+=== diff (empty = identical) ===
+
+The staged 12-minute scenario (sections written side by side: the ORDER of its calls varies run to run on both checkouts) with the call hash left out:
+staged_12min plan bd90ae79ac8aa81f warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 70820595cea52504 calls 22 v3 44136fa355b3678a
+staged_12min plan bd90ae79ac8aa81f warnings 4f53cda18c2baa0c codes 4f53cda18c2baa0c record 70820595cea52504 calls 22 v3 44136fa355b3678a
+
+=== knob_off_identity.py ===
+"""Knob-off identity: the plan, the warnings and the delivery record of recorded scenarios, hashed. Run in two checkouts (origin/main before slice 6, and the slice) and compare the lines.
+Usage: python knob_off_identity.py   (cwd = <checkout>/backend, PYTHONPATH=.:lambdas)"""
+import copy, hashlib, json, os, sys, uuid
+os.environ.update({"WHITEBOARD": "1", "PRESENTERS": "1", "VECTOR_SCENES": "0", "POLYGLOT": "0", "BG_ANIMATED": "0", "BG_LOOPS": "0"})
+from common import ai_knobs, creative_brief, delivery
+from engine import plan as plan_mod, research
+from engine.v3 import stages
+from engine.whiteboard import library as wb_library
+import tests.test_v3_director as T
+wb_library.search = lambda name, k=1: []
+_n = [0]
+plan_mod.new_beat_id = (lambda real: (lambda given=None, taken=None: real(given, taken) if given else (_n.__setitem__(0, _n[0] + 1) or f"b{_n[0]:04d}")))(plan_mod.new_beat_id)
+
+def h(x):
+    return hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+def one(label, fx, knobs, **over):
+    _n[0] = 0
+    ai_knobs.set(knobs); creative_brief.use(None)
+    try:
+        res, fake = T.run(fx, T.Fake(fx, **over))
+        rec = delivery.build(event={}, plan=res["plan"], warnings=res["warnings"], info=res["research"],
+                             brief_entries=creative_brief.delivery_entries(creative_brief.resolve(fx["request"]["prompt"], {}), res["plan"]) if knobs.get("creative_brief_on") else None)
+        calls = [(c["kind"], h([c["system"], c["messages"], c["schema"], c["max_tokens"]])) for c in fake.calls]
+        print(label, "plan", h(res["plan"]), "warnings", h([str(w) for w in res["warnings"]]), "codes", h(delivery.codes(res["warnings"])), "record", h(rec), "calls", len(calls), h(calls), "v3", h(res["research"].get("v3", {}).get("events")))
+    except Exception as e:  # noqa: BLE001
+        print(label, "RAISED", type(e).__name__, h(str(e)), str(e)[:90])
+
+BASE = {}
+BRIEF = {"creative_brief_on": True, "delivery_record_on": True}
+for name in T.SCENARIOS:
+    one(name, T.fixture(name), BASE)
+fx = T.fixture("en_3min")
+bad = {"kind": "bar", "title": "US measles cases", "labels": ["1960"], "values": [441], "unit": "k"}
+def s2(rec):
+    out = copy.deepcopy(fx["s2"][0])
+    for e in out["beats"]:
+        if e["n"] == 8: e["props"] = bad
+    return out
+one("bad_chart", fx, BASE, s2=s2, s2r=lambda rec: {"beats": [{"n": 8, "scene_type": "chart", "props": bad}]})
+one("bad_chart_brief", fx, BRIEF, s2=s2, s2r=lambda rec: {"beats": [{"n": 8, "scene_type": "chart", "props": bad}]})
+def short(sheet, share=0.3):
+    for b in sheet["beats"]:
+        w = b["narration"].split(); b["narration"] = " ".join(w[:max(plan_mod.MIN_BEAT_WORDS, int(len(w) * share))])
+one("short_script", T.broken("en_3min", short), BASE)
+one("one_short_beat", T.broken("en_3min", lambda sh: sh["beats"][1].__setitem__("narration", "Short one.")), BASE)
+for prompt in ("How vaccines work. No charts please.", "Top 5 facts about how vaccines work, with a map and a timeline. No music, no captions.", "How vaccines work, no whiteboard please, plain white background"):
+    f = T.fixture("en_3min"); f["request"]["prompt"] = prompt
+    one("wish:" + prompt[:24], f, BRIEF)
+    one("wish_nobrief:" + prompt[:24], f, BASE)
+raw = {"legit": True, "title": "T", "mood": "calm", "beats": [{"narration": "The numbers fell from four hundred to almost nothing in forty years.", "scene": s} for s in (
+    {"type": "chart", "props": {"labels": ["a"], "values": ["x"]}}, {"type": "map", "props": {}}, {"type": "equation", "props": {"formula": "\\frac{"}}, {"type": "diagram", "props": {"nodes": ["a", "b"]}},
+    *[{"type": "map", "props": {"mode": "focus", "focus": [p]}} for p in ("France", "Spain", "Italy", "Peru")], *[{"type": "equation", "props": {"formula": f"x = {i}"}} for i in range(4)])]}
+ai_knobs.set({})
+_n[0] = 0
+p, w = plan_mod.validate_plan(copy.deepcopy(raw))
+print("validate_plan", h(p), h([str(x) for x in w]), h(delivery.codes(w)), h(delivery.build(plan=p, warnings=w)))
