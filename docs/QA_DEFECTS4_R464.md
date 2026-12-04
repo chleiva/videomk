@@ -1,6 +1,6 @@
 # QA defects, fourth round: the visible defects of the R457 Apollo 11 video (D1 to D6)
 
-Date 4 Dec 2026. Tracker row R484 (the brief named this work R464; the files keep the briefed name).
+Date 4 Dec 2026. Tracker row R486 (the brief named this work R464; the files keep the briefed name).
 Spend of this work: USD 0.00. No model, speech, render or video call and no network request: everything is replayed from what the R457 run saved. (The one live video that checks it is in `docs/QA_VERIFY_R464.md`.)
 Source: `docs/QA_VERIFY_R457.md` (video `bd3c0885-5bcc-591d-af95-17297e15ca5f`, defects D1 to D6).
 Knob: everything is behind `sourcing_v2_on` (ON on QA, OFF on prod). No new knob, no new AWS resource. With the knob off the search, the beat step, the timeline and every frame are what they were (tests pin it; the seven calm pins pass, each in its own process).
