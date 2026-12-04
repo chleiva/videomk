@@ -252,7 +252,8 @@ textarea.field { resize: vertical; line-height: var(--lh-body); }
 /* R475: a pasted link (LinkChip): one quiet row, the page's title on one or two lines, a 44 pt remove button; errors sit in the same row, in plain words */
 .link-chip { margin-top: var(--space-3); border-radius: var(--radius-card); background: var(--surface-2); }
 .link-chip-row { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border-radius: inherit; }
-.link-chip-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.link-chip-row:focus { outline: none; }
+.link-chip-row:focus-visible { outline: 1px solid var(--text-secondary); outline-offset: 0; }   /* the row is never a Tab stop (tabindex -1): code moves the focus here so a keyboard or screen reader user lands on the new state. A hairline says where the focus is; the heavy ring around the whole card after a paste was noise. The buttons inside keep the usual ring */
 .link-chip-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; color: var(--text-secondary); }
 .link-chip-icon.is-ok { color: var(--primary); background: var(--primary-container); }
 .link-chip-icon.is-warn { color: var(--warning); background: var(--warning-container); }

@@ -52,7 +52,8 @@ export function styleRequest(x: { style?: VisualStyle }, o: { available: boolean
   return { ...(x.style && x.style !== "auto" ? { visual_style: x.style } : {}), ...((o.reduced ?? reducedMotion()) ? { reduced_motion: true as const } : {}) };
 }
 export type Cutout = "off" | "key" | "person";
-export interface SettingsExtra { motion?: MotionStyle; style?: VisualStyle; music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean }
+/** `voice`, `mood` and `track` (R476 / R477, lib/soundPicker.ts): what the person chose in the Voice and Mood rows; absent = chosen for you / any. */
+export interface SettingsExtra { motion?: MotionStyle; style?: VisualStyle; music: Music; cutout: Cutout; split: boolean; polish?: boolean; tighten?: boolean; soften?: boolean; voice?: string; mood?: string; track?: string }
 export const DEFAULT_EXTRA: SettingsExtra = { music: "auto", cutout: "off", split: false, polish: false, tighten: false, soften: false };
 
 /** R392: "Soften skin" (typed top-level `soften`, Experimental, free: no credits, no price change). Offered only when the video includes the person's own recording and the server lists it
@@ -160,10 +161,10 @@ export function chipParts(i: ChipInput, changedLabel: (n: number) => string): st
   return [shortName(i.format), i.length, ...(i.look ? [i.style ? `${i.look} ${i.style}` : i.look] : []), ...(i.changed > 0 ? [changedLabel(i.changed)] : [])];
 }
 export const chipText = (parts: string[]): string => parts.join(" · ");
-export interface ChangedInput { captions: boolean; coldOpen: boolean; language: string; watermarkChanged: boolean; fourK: boolean; soundOff: boolean; music: Music; cutout: Cutout; split: boolean; polish?: boolean; soften?: boolean; qualityChanged?: boolean; colorsChanged?: boolean; brandOff?: boolean }
+export interface ChangedInput { captions: boolean; coldOpen: boolean; language: string; watermarkChanged: boolean; fourK: boolean; soundOff: boolean; music: Music; cutout: Cutout; split: boolean; polish?: boolean; soften?: boolean; qualityChanged?: boolean; colorsChanged?: boolean; brandOff?: boolean; sound?: number }
 /** Extras that are not at their defaults, so nothing is hidden silently ("2 changed"). */
 export function changedCount(i: ChangedInput): number {
-  return [!i.captions, i.coldOpen, i.language !== "auto", i.watermarkChanged, i.fourK || !!i.qualityChanged, !!i.colorsChanged, i.soundOff, i.music === "off", i.cutout !== "off", i.split, i.polish === true, i.soften === true, i.brandOff === true].filter(Boolean).length;
+  return [!i.captions, i.coldOpen, i.language !== "auto", i.watermarkChanged, i.fourK || !!i.qualityChanged, !!i.colorsChanged, i.soundOff, i.music === "off", i.cutout !== "off", i.split, i.polish === true, i.soften === true, i.brandOff === true].filter(Boolean).length + Math.max(0, i.sound ?? 0);   // `sound`: the Voice and Mood rows off their default (lib/soundPicker.ts `soundChanged`)
 }
 
 // ---------------------------------------------------------------- the keyboard

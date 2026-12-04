@@ -24,6 +24,7 @@ import type { AttachCounts, TplItem } from "../../lib/templates";
 import type { ExtraRequest } from "../../lib/createV2";
 import { DEFAULT_EXTRA, changedCount, chipParts, chipText, createV2On, duplicatesLine, extraRequest, keyboardOpen, motionRequest, polishRequest, polishShown, shortName, softenRequest, softenShown, styleRequest, tightenRequest, tightenShown, tileOf } from "../../lib/createV2";
 import type { SettingsExtra } from "../../lib/createV2";
+import { chooseMood, liveSound, soundChanged, soundRequest, voiceLanguage, voicesFor } from "../../lib/soundPicker";
 import CreateLocked from "./CreateLocked";
 import Shortcuts from "./Shortcuts";
 import { AttachDock, DropOverlay, UndoBar } from "./AttachDock";
@@ -735,6 +736,10 @@ export default function Composer() {
   const polishOffered = polishShown(polishCtx);
   const tightenOffered = tightenShown(extra.polish === true, polishCtx);   // R388: the sub-switch, only while Polish is on and the server lists it
   const polishField = { ...polishRequest(extra.polish === true, polishCtx), ...tightenRequest(extra.polish === true, extra.tighten === true, polishCtx) };   // `voice_polish: "on"` only when chosen; the same in the current Create and in the v2 sheet
+  // R476 / R477 (docs/VOICE_MUSIC_PICKER.md): the Voice and Mood rows of the sheet. The voice list is for the narration language chosen in the form, else for the language the app is shown in
+  const soundLang = voiceLanguage(f?.language, locale);
+  const soundCtx = { caps: v2 ? caps?.sound : undefined, language: soundLang, musicOff: extra.music === "off" };
+  const soundField = soundRequest(extra, soundCtx);   // `voice`, `music_mood`, `music_track`: only a choice that is not the default, never while Music is Off
   const softenCtx = { hasVideo: hasVideos, available: caps?.soften?.available === true };   // R392: "Soften skin": Experimental, free, own recording only
   const softenOffered = softenShown(softenCtx);
   const softenField = softenRequest(extra.soften === true, softenCtx);   // `soften: "on"` only when chosen
@@ -788,7 +793,7 @@ export default function Composer() {
   }, [!!f && !!caps, locale, listening, credits, totalPhotos, deckActive, lockedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sending
-  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField, ...motionField, ...styleField, ...backdropRequest(bg, c.backdrop) });
+  const options = (): Record<string, unknown> => ({ ...buildOptions(f!, c, live, lookCtx), ...(v2 ? extraRequest(extra, { hasVideo: hasVideos, sketch: sketchOn }) : {}), ...polishField, ...softenField, ...soundField, ...motionField, ...styleField, ...backdropRequest(bg, c.backdrop) });
   const optionsForCheck = () => shapeOptions(autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
@@ -987,7 +992,7 @@ export default function Composer() {
   const tileNow = looks ? tileOf(pick, looks) : "auto";
   const styleLabel = looks?.sketchStyles && (tileNow === "sketch" || tileNow === "mix") && pick.sketch_style ? looks.sketchStyles.options.find((x) => x.id === pick.sketch_style)?.label ?? null : null;
   const moreCredits = (resolutionOf(c, f.resolution)?.credits_multiplier ?? 1) > 1;
-  const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, polish: polishOffered && extra.polish === true, soften: softenOffered && extra.soften === true, colorsChanged: f.look !== "auto", brandOff: c.brand?.exists === true && f.brand === false });
+  const changed = changedCount({ captions: f.captions, coldOpen: f.coldOpen === true, language: f.language, watermarkChanged: !!f.watermark, fourK: moreCredits, soundOff: hasVideos && !soundOn, music: extra.music, cutout: extra.cutout, split: extra.split, polish: polishOffered && extra.polish === true, soften: softenOffered && extra.soften === true, colorsChanged: f.look !== "auto", brandOff: c.brand?.exists === true && f.brand === false, sound: soundChanged(extra, soundCtx) });
   const chipLength = ready ? lengthLabel(minutes) : pillAuto ? t(pillAuto.key, { length: autoLengthLabel(pillAuto.minutes ?? 0) }) : pv.length;
   const chipIn = { format: forLabel, length: chipLength, look: tileNow === "auto" ? null : t(`cx2.look.${tileNow}`), style: styleLabel };
   const changedShown = tplItem && tpl ? tpl.touched.length : changed;   // R398: with a template "N changed" counts what the PERSON changed, not what the template set
@@ -1266,6 +1271,8 @@ export default function Composer() {
           onLength={(id) => { touch("length"); ready ? setPicked(id === "suggested" ? null : Number(id)) : id === "auto" ? setAutoPick(true) : (setAutoPick(false), set({ minutes: Number(id) })); }}
           sizeNote={limit != null && platform ? t("create.max_length", { platform: platform.label, length: lengthLabel(limit) }) : null}
           languages={c.languages} language={f.language} onLanguage={(v) => set({ language: v })}
+          sound={c.sound ? { caps: c.sound, voices: voicesFor(c.sound, soundLang), languageName: c.languages.find((l) => l.id === soundLang)?.label ?? soundLang.toUpperCase(), exact: f.language !== "auto", choice: liveSound(extra, c.sound, soundLang),
+            onVoice: (id) => setExtra((x) => ({ ...x, voice: id === "auto" ? undefined : id })), onMood: (id) => setExtra((x) => ({ ...x, ...chooseMood(x, id, c.sound) })), onTrack: (id) => setExtra((x) => ({ ...x, track: id === "auto" ? undefined : id })) } : null}
           captions={f.captions} onCaptions={(v) => { touch("captions"); set({ captions: v }); }} coldOpen={f.coldOpen === true} onColdOpen={(v) => set({ coldOpen: v })} coldHint={t("create.cold_open_hint")}
           quality={quality.map((r) => ({ id: r.id, label: r.label, disabled: r.available === false, hint: r.available === false ? nameOfPlan(r.requires_plan ?? null) ?? undefined : undefined }))} resolution={f.resolution} onResolution={(v) => set({ resolution: v })} moreCredits={moreCredits}
           brand={c.brand?.exists ? { on: f.brand !== false, onChange: (v) => set({ brand: v }) } : null}

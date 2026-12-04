@@ -11,6 +11,8 @@ import type { LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { chooseTile, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "../../lib/createV2";
 import type { Cutout, MotionStyle, Music, SettingsExtra, TileId, VisualStyle } from "../../lib/createV2";
 import { ingredientsOf } from "../../lib/looks";
+import { MoodRow, VoiceRow } from "./SoundPickers";
+import type { SoundCaps, SoundChoice, VoiceOption } from "../../lib/soundPicker";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
 export interface ChoiceItem { id: string; label: string; checked: boolean; disabled?: boolean; detail?: ReactNode; aspect?: string }
@@ -29,6 +31,8 @@ export interface SettingsSheetProps {
   formats: ChoiceItem[]; onFormat: (id: string) => void; lengths: ChoiceItem[]; onLength: (id: string) => void; sizeNote?: string | null;
   // Sound
   languages: { id: string; label: string }[]; language: string; onLanguage: (v: string) => void;
+  /** R476 / R477 (docs/VOICE_MUSIC_PICKER.md): the Voice and Mood rows. Absent (an older server, a language with fewer than two voices): the Voice row is the plain "Chosen for you" line and there is no Mood row, exactly as before. */
+  sound?: { caps: SoundCaps; voices: VoiceOption[]; languageName: string; exact: boolean; choice: Required<SoundChoice>; onVoice: (id: string) => void; onMood: (id: string) => void; onTrack: (id: string) => void; open?: "voice" | "mood" } | null;
   // Extras
   captions: boolean; onCaptions: (v: boolean) => void; coldOpen: boolean; onColdOpen: (v: boolean) => void; coldHint: string;
   quality: { id: string; label: string; disabled?: boolean; hint?: string }[]; resolution: string; onResolution: (id: string) => void; moreCredits: boolean;
@@ -265,12 +269,15 @@ export function SettingsSheet(p: SettingsSheetProps) {
                 <select id="vs-lang" className="field field-inline" value={p.language} onChange={(e) => p.onLanguage(e.target.value)}><option value="auto">{t("create.lang_auto")}</option>{p.languages.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
               </label>
             )}
-            <div className="opt-row" data-testid="voice-row"><span>{t("cx2.sound.voice")}</span><span className="vs-value">{t("cx2.sound.voice_auto")}</span></div>
+            {p.sound && p.sound.voices.length > 0
+              ? <VoiceRow t={t} voices={p.sound.voices} value={p.sound.choice.voice} onChange={p.sound.onVoice} languageName={p.sound.languageName} exact={p.sound.exact} startOpen={p.sound.open === "voice"} />
+              : <div className="opt-row" data-testid="voice-row"><span>{t("cx2.sound.voice")}</span><span className="vs-value">{t("cx2.sound.voice_auto")}</span></div>}
             <div className="vs-fs" data-testid="music-row">
               <p className="label" id="vs-music-l">{t("cx2.sound.music")}</p>
               <Segmented<Music> label={t("cx2.sound.music")} value={p.extra.music} onChange={(v) => p.onExtra({ music: v })}
                 options={[{ id: "auto", label: t("cx2.sound.music_auto") }, { id: "off", label: t("cx2.sound.music_off") }]} />
             </div>
+            {p.sound && p.sound.caps.moods.length > 0 && p.extra.music !== "off" && <MoodRow t={t} caps={p.sound.caps} choice={p.sound.choice} onMood={p.sound.onMood} onTrack={p.sound.onTrack} startOpen={p.sound.open === "mood"} />}
             {p.styleOffered && (
               <div className="vs-fs" data-testid="style-row">
                 <p className="label" id="vs-style-l">{t("cx2.sound.style")}</p>

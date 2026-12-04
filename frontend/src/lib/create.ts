@@ -7,6 +7,8 @@ import { apiGateway } from "./config";
 import { currentLocaleHeaders, getLocale } from "./i18n";
 import { AUTO, colorsApply, lookRequest, normalizeChoice, parseExperimental, parseLooks } from "./looks";
 import { parseBackdrop } from "./backdrop";
+import { parseSoundCaps } from "./soundPicker";
+import type { SoundCaps } from "./soundPicker";
 import type { BackdropCaps } from "./backdrop";
 import type { ExperimentalCaps } from "./looks";
 import type { LookChoice, LookContext, LooksCaps } from "./looks";
@@ -34,6 +36,7 @@ export interface Capabilities {
   web_address?: WebCaps;   // R475: a pasted link is read by the server and becomes the source text of the video; absent: links stay plain text in the prompt
   documents?: DocCaps;   // R408: texts that can be attached as script or notes (docx, txt, md, rtf, and a PDF whose role the server decides); absent: no document attach
   prompt_max?: number; paste_to_file?: number;   // R407: the longest request text and the paste length that becomes an attached text file (server knobs; absent on an older server: DEFAULT_PROMPT_MAX / DEFAULT_PASTE_TO_FILE)
+  sound?: SoundCaps;   // R476 / R477: the Voice and Music pickers (`voice.by_language`, `music.moods`, `music.tracks`); absent: the rows stay "Chosen for you" and Auto / Off
   backdrop?: BackdropCaps;  // R485: the Background choice beside the characters (`looks.backdrop`); absent: not offered, nothing is drawn or sent
   looks?: LooksCaps;        // the chosen, enforced look (docs/CREATE_API.md "Video look"); absent on a server without it: the Look pill is then the colour theme, as before
   experimental?: ExperimentalCaps;   // R275: the looks that carry the small "Experimental" tag; absent: the bundled list (cartoon). Label only
@@ -348,7 +351,7 @@ export function parseCapabilities(b: any): Capabilities | null {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, ...parsePromptCaps(b), deck: parseDeckCaps(b.deck), ...(parseDocCaps(b.documents) ? { documents: parseDocCaps(b.documents)! } : {}), ...(parseWebCaps(b.web_address) ? { web_address: parseWebCaps(b.web_address)! } : {}), watermark: parseWatermarkCaps(b.watermark), ...(parseBrandCaps(b.brand) ? { brand: parseBrandCaps(b.brand) } : {}),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseBackdrop(b.looks) ? { backdrop: parseBackdrop(b.looks) } : {}), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVisualStyleCaps(b.visual_style) ? { visual_style: parseVisualStyleCaps(b.visual_style) } : {}), ...(parseMotionStyleCaps(b.motion_style) ? { motion_style: parseMotionStyleCaps(b.motion_style) } : {}), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
+    video_upload: parseVideoUploadCaps(b.video_upload), ...(parseVisualStyleCaps(b.visual_style) ? { visual_style: parseVisualStyleCaps(b.visual_style) } : {}), ...(parseMotionStyleCaps(b.motion_style) ? { motion_style: parseMotionStyleCaps(b.motion_style) } : {}), ...(parseVoicePolishCaps(b.voice_polish) ? { voice_polish: parseVoicePolishCaps(b.voice_polish) } : {}), ...(parseSoftenCaps(b.soften) ? { soften: parseSoftenCaps(b.soften) } : {}), ...(parseSoundCaps(b.voice, b.music) ? { sound: parseSoundCaps(b.voice, b.music) } : {}), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseTemplates(b.templates) ? { templates: parseTemplates(b.templates)! } : {}), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
 
