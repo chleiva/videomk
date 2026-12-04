@@ -476,3 +476,53 @@ Where slice 2 differs from the text above, and why:
 - **Recording-led videos** keep their own typed edit intent and note (the pattern this design generalises); they get no brief and no delivery record yet.
 
 What the keyword reader gets wrong is measured, not guessed: `KNOWN_MISSES` in `tests/test_creative_brief.py` (7 of 305; 6 are misses that leave today's behaviour, 1 is a harmless "wants captions"; none reverses a refusal). On the 20 held-out phrasings written after the reader was finished, 14 are read right and 6 are missed. These are the cases slice 3's model reading is for.
+
+### A8. Slices 3 and 4 as built (3 and 4 Dec 2026)
+
+Built on main behind ONE knob, `creative_brief_model_on` (OFF by default on QA and production; it needs `creative_brief_on`). Nothing is deployed and no knob was flipped.
+
+**Slice 3, the request reading call** (`common/brief_reading.py`):
+
+- One small structured call (the small model at medium effort, thinking off, a JSON schema, the fixed prompt cached; role `BRIEF_ROLE` in `common/model_roles.py`, override `BRIEF_READING_MODEL_ID`). It has its own prompt; the safety prompt is untouched (its size guard still passes). One attempt, a hard timeout (6 s at the review, 4 s at Create), no retry.
+- Where: the review endpoint (`video_brief.py`) starts it on its own thread beside the safety check; Create (`sf_launcher.py`) first looks for the kept reading and makes the call beside its own gate only when none is kept. The quote never calls a model; it binds the kept reading (one table read).
+- Kept 30 minutes in the usage table, keyed by a hash of the whole request (`briefread:<user>`); the row holds the typed reading (the quotes of the wishes, the one-line subject), not the request.
+- It travels to the plan step in the request (`brief_reading`, never accepted from the body) and is checked against the request again there.
+- Validation by code: known fields and values only; the evidence must be one piece of the request, else the wish is dropped; music, captions and sound effects take their value from the field (whatever the model wrote there is ignored); "no narration" is the wish for none; "no cartoons" asks for real pictures; a sure refusal of the whiteboard also refuses board scenes; low confidence never enforces.
+- **The keyword rules are the fallback and a cross-check.** No reading (failed, slow, malformed, knob off): the keyword rules answer exactly as in slice 2. With a reading: a sure model reading becomes "not sure" when the keyword rules saw the same wish and judged it a topic, or are sure of the opposite stance. The paid eval showed why: the model read "Films without subtitles: how to learn a language" and "No music in space: ..." as refusals (4 rows of 305); the keyword rules know these are topics.
+- The resolver and its precedence are slice 2's, unchanged. The resolved brief says which reader answered (`reader: model | keywords`).
+
+**Slice 4, the small planner calls and the 600-character cuts:**
+
+- The reading also returns `language`, `variant`, `kind` (craft guides), `visual`, `subject`, `whiteboard_fit` and `cartoon {fit, kind, scene}`, judged on the whole request. With a reading bound, the planner's first small call (`engine/v3/small.small_decisions`), the Auto look choice (`art_direction.choose_auto`), the whiteboard fit (`whiteboard_policy._classify`) and the cartoon-scene classifier (`vector_policy.classify`) are answered from it and make no call. The code around them is unchanged (the R394 language rule, the heuristic, the R225 "other" rule, the default guide).
+- No reading (or a document attached, where the plan step's text is longer than the creator's words): the calls are made as before, and they see the request through `creative_brief.small_text(text, limit)`: the subject, the start AND the end, in no more characters than before.
+- Every request cut found is gone: `small.py` (600 and 1,500), `art_direction.py`, `whiteboard_policy.py`, `vector_policy.py` (600 and 300), `research.py`, `skills.py`, `language.py` (400), `background.py` (400), `polyglot.py` (700), `curate.py` (300 and 500), `quality.py` and `researcher.py` (1,500), `whiteboard/retrieval.py` (300). Knob off: `small_text` returns the first characters, byte for byte.
+- `tests/test_no_request_cuts.py` fails on a new `prompt[:N]`, `request[:N]` or `topic[:N]` anywhere under `lambdas/` (three listed exceptions that are not model inputs of the request).
+
+**The paid reading eval** (`scripts/brief_reading_eval.py`; real small model, one call per request, sequential, no retry; answers saved in `tests/fixtures/creative_brief/reading_recorded.json` and replayed by `tests/test_brief_reading.py` in every run):
+
+| | Keyword rules (slice 2) | Model reading + code (slice 3) |
+|---|---|---|
+| Corpus, 305 rows | 298 right, 7 missed | 302 right, 3 not |
+| The 7 known keyword misses | 0 of 7 | 7 of 7 |
+| Corpus held-out, 20 rows | 14 | 20 |
+| Topic read as a sure refusal (reversals) | 0 | 0 (4 before the cross-check) |
+| Long requests, instruction at the end of 5,000 characters, 3 rows | not read by the small steps | 3 of 3, and the kind of video follows it |
+| Fresh batch written before the final run, 15 rows | not measured | 14 of 15 |
+
+- The three corpus rows the model path gets wrong (`MODEL_MISSES`, strict in the test): es-152 "No estilo pizarra: ..." (the model read a wish; the keyword rules are sure of the refusal, so it is "not sure": today's Auto); es-165 "sin dibujos" (the model refuses the hand-drawn look where the corpus says "real pictures wanted": the same video); en-170 "a solid black background" (the colour is read, the stillness only with low confidence).
+- The fresh-batch miss: "Bitte nicht im Whiteboard-Look." The model reads the refusal; the keyword rules read a wish (their own reversal, in German, live in slice 2), so the cross-check makes it "not sure". Open choice for the lead: let a refusal stand when the two sure readings disagree. Not done here because it would be tuned on one held-out row.
+- No corpus expectation was changed. The first run of the eval (a free-text `value`) scored 238 of 305 against the contract, almost all of it value format ("none", "off", "epic" where the field name was expected), so the prompt and schema were revised once (typed `value`, `n` for a list) and the corpus was run a second time. The corpus's own held-out rows had been seen by then, which is why the fresh batch exists.
+- Spend: USD 0.0857 in total for 631 calls (0.0402 first run, 0.0455 second run), from the API usage. No video, no render, no speech.
+
+**Cost (`c_brief`, R358).** Measured on the 323 requests of the final run, at the small model's prices: P90 USD 0.00016 with the prompt read from the cache, 0.00055 with no cache, 0.00066 when the call writes the cache; the dearest request seen (5,000 characters, cold) USD 0.0009, under 1 % of one credit. The guard of section 5 (P90 at most USD 0.005) holds with a wide margin, so the call is base cost with no credit price. The video row carries `c_brief` (inside `cost_usd`, like `c_intake`); `scripts/margin_report.py` prints its line and says OVER when the P90 passes the guard; `tests/test_margin_report_r358.py` pins both. A reading made at a review that never becomes a video is not on any video row (the same as the safety check there).
+
+**Where this differs from the text above, and why:**
+
+- **One knob for slices 3 and 4.** The folded calls need the reading, and the cuts change only with it; a second knob would add states nobody tests.
+- **The keyword fallback still enforces what it is sure of** (as slice 2 decided), instead of "inferred, low" for everything. A failed reading must not make "no music" stop working.
+- **A document attached to the request is not sampled into the reading yet** (4.7). The reading reads the creator's own words; with a document the plan step's small calls run as before on the longer text (through `small_text`). It belongs with script mode (slice 7).
+- **Requests over 12,000 characters** (not reachable through the form, whose limit is 10,000) are read as start, end and an even sample.
+- **A narrator asked for and the creator's own voice are not brief fields**: the first is the default, the second is the recording route's typed edit intent.
+- **A platform or shape in words is still recorded, not applied** (slice 2's decision; slice 5 shows it before Create).
+
+**Switching on (lead, after a deploy of main):** `plans_admin.py config set creative_brief_on true`, then `plans_admin.py config set creative_brief_model_on true`, on QA first. Off again with `false`; no deploy. To verify on QA: (1) a review and a Create of "…I hate background music, leave it out. As for subtitles, leave them out too." gives a video with no music and no captions, `plan.creative_brief.reader == "model"`, and `c_brief` on the video row; (2) the log line `BRIEF_READING source=model|memo|fallback ms=… usd=…` at the review and at Create (Create should say `memo` after a review); (3) the plan step's ledger has no `s0` stage for a plain request; (4) a 5,000-character request ending in "make it a funny top 5" is planned as a list; (5) the review's latency is not higher than before (the two calls run side by side); (6) `margin_report.py` shows the `c_brief` line.
