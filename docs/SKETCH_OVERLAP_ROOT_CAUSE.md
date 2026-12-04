@@ -25,7 +25,7 @@ Before this change `compile_board` placed every solid thing ON ITS OWN:
 So there was no shared occupancy model: each element knew about the others only through a few special cases (text gap for two texts, marks fitted to ink), and no rule said "a region that is taken
 takes nothing else". Measured: 1500 random boards (5 shapes x 5 languages x 60 seeds, `tests/sketch_sweep_r542.py`) laid out by the old compiler: **760 (51 %) had at least one pair of solid
 things whose real ink crossed** (Spanish 169/300, English 163/300, Japanese 141/300, Chinese 143/300, Korean 144/300). With the occupancy settle: 0 of 1500, 36 low-priority things dropped in total.
-The owner's own case needs narrow columns (the card of a cast scene): the drawing in `/scratchpad` stills reproduces it as text on text.
+The owner's exact scene could not be rebuilt (his plan is not saved here); the same class reproduces as text on text on narrow boards (two xl texts in one zone, a wrapped "4 millones $" block over a callout).
 
 The tick: `fit_mark` allowed marks to run `MARK_OUT` (70 units) outside the board ("the frame keeps paper there"); in a cast scene the board is a card and the paper is cut. A tick or cross now stays inside.
 
@@ -89,3 +89,9 @@ no overlap, determinism, the degrade order on an impossibly small board, chart +
 * The planner still gets "overlap" complaints from `score.defects` (measured as written) and may spend a rewrite round on them; with the settle that rewrite is no longer needed for safety. Turning
   that check off would save model calls; left as it was so nothing else changes.
 * `test_calm_golden_text_scenes_r424` fails on `main` before and after this change (stat and long-title stills; another agent's diagram work), not touched.
+
+## 8. Live check (QA, commit 29549659)
+
+One Spanish cartoon-presenter video (David, board, 16:9 720p, 33 s, 4 beats), cost about USD 0.15, 2 credits, throwaway user and video deleted. Frames every 3 s: no title, drawing, chart or
+written line overlaps another (the pen on screen is the marker animation). The planner did not produce the owner's exact shirt + callout + unit + tick layout, so the proof of the fix is the offline sweep.
+Evidence: `test-evidence` record `r542-qa-live-spanx`.
