@@ -29,6 +29,7 @@ DRIFT_W = 0.004          # drift amplitude, share of the width
 POP_HOLD_S = 0.55        # an element springs over this long (shorter when the next cue comes sooner)
 GLOW_ALPHA = 0.6         # the accent flash around a revealed element: peak alpha (photosensitivity cap K.FLASH_CAP)
 GLOW_S = 0.5
+GLOW_MIN_H = 0.035     # an element shorter than this share of the frame height gets no accent flash
 CUE_MIN_GAP_S = K.FLASH_MIN_GAP_S   # two reveal effects are never closer than this: at most 3 a second
 CUE_MIN_LT = 0.4         # no reveal effect in the first 0.4 s of a scene (the cut has its own flash and punch)
 DIFF_THRESHOLD = 34      # a pixel belongs to the revealed element when a channel changed by more than this (out of 255)
@@ -87,7 +88,8 @@ def apply_camera(img: Image.Image, s: float, dx: float, dy: float) -> Image.Imag
         return img
     W, H = img.size
     a = 1.0 / s
-    return img.transform((W, H), Image.AFFINE, (a, 0.0, W / 2.0 - (W / 2.0 + dx * W) * a, 0.0, a, H / 2.0 - (H / 2.0 + dy * W) * a), Image.BICUBIC)
+    x0, y0 = W / 2.0 - (W / 2.0 + dx * W) * a, H / 2.0 - (H / 2.0 + dy * W) * a   # a scale and a shift only (no roll): a separable resize of the visible box, 4x cheaper than an affine
+    return img.resize((W, H), Image.BICUBIC, box=(x0, y0, x0 + W * a, y0 + H * a))
 
 
 # ------------------------------------------------------------------------------------------------ reveals
@@ -264,7 +266,7 @@ class SceneFx:
             if a <= 0.01:
                 continue
             el = self.element(sc, c, hold)
-            if el is None:
+            if el is None or el["bbox"][3] - el["bbox"][1] < GLOW_MIN_H * img.height:   # a sliver (a word of a caption line, a tick label) gets no box
                 continue
             if out is img:
                 out = img.copy()
@@ -292,10 +294,12 @@ class SceneFx:
             img = dynamic_type.render(r, sc, lt, self.dr.grid.period)
         else:
             img = self.calm_image(sc, lt)
-            if fam in (F.LIST, F.TYPE):
+            if sc.get("type") in F.ITEM_TYPES:                         # discrete items: each springs in, the newest lit
                 img = self.pop_reveals(img, sc, lt)
-            else:
+            elif fam == F.DATA:                                         # charts, maps, diagrams: an accent flash around what is revealed
                 img = self.glow_reveals(img, sc, lt)
+            # running text (definition, kinetic text, headline, counter, a text scene with a backdrop): the camera only; its words reveal part by part, and a box
+            # around half a line reads as a glitch (seen on the R516 news timeline)
         s, dx, dy = camera_params(sc, lt, T0, self.dr.grid, self.s_safe)
         return apply_camera(img, s, dx, dy)
 

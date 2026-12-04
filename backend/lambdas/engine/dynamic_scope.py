@@ -6,8 +6,9 @@ Families (docs/DYNAMIC_MOTION_V2_R530.md):
   gallery  gallery / photo_collage: sticker stack, 2x2 pop grid, or cut on the beat
   clip     stock footage: the camera and speed ramps
   type     title, quote, stat: KINETIC TYPE, redrawn word by word with a spring pop, the key word on an accent marker, numbers counting up with a size punch (engine/dynamic_type.py)
-  list     bullets, checklist, steps, icons, ranking, sequence, pictogram, definition, kinetic text, headline, counter: each revealed item SPRINGS in (scale and a small tilt) at its
-           cue and the newest item is lit with an accent outline; camera push, punch on the cut, downbeat pulse (engine/dynamic_scenes.py)
+  list     bullets, checklist, steps, icons, ranking, sequence, pictogram (ITEM_TYPES): each revealed item SPRINGS in (scale and a small tilt) at its cue and the newest item is
+           lit with an accent outline; definition, kinetic text, headline, counter, chapter card (running text): the camera only. All: camera push, punch on the cut, downbeat
+           pulse (engine/dynamic_scenes.py)
   data     charts, diagrams, maps, timelines, tables, code, versus, slides ...: the calm drawing unchanged in layout, a camera push, a punch on the cut, a downbeat pulse and an accent
            flash around each element as it is revealed (engine/dynamic_scenes.py)
   board    presenter (cartoon) and whiteboard / sketchboard boards: the drawn content exactly as calm draws it (no camera, no pop-in); the transitions, the finish layer and pop captions only
@@ -21,6 +22,7 @@ FAMILIES = (PHOTO, GALLERY, CLIP, TYPE, LIST, DATA, BOARD, OWN)
 KINETIC_TYPES = ("title", "quote", "stat")
 LIST_TYPES = ("bullets", "checklist", "steps", "icons", "ranking", "sequence", "pictogram", "definition", "kinetic_text", "headline", "counter", "chapter_card")
 BOARD_TYPES = ("presenter", "whiteboard")
+ITEM_TYPES = ("bullets", "checklist", "steps", "icons", "ranking", "sequence", "pictogram")   # the list scenes whose items spring in and get lit; the other `list` scenes (running text) get the camera only
 
 
 def family(sc: Dict[str, Any]) -> str:

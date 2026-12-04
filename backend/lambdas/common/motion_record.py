@@ -9,13 +9,13 @@ from typing import Any, Dict, List, Optional
 
 ORDER = ("type", "list", "data", "photo", "gallery", "clip", "board")
 FAMILY_WORDS = {
-    "en": {"type": "kinetic text", "list": "lists and text springing in", "data": "camera and highlights on charts, maps and diagrams", "photo": "photos as moving stickers",
+    "en": {"type": "kinetic text", "list": "lists springing in and text with camera moves", "data": "camera and highlights on charts, maps and diagrams", "photo": "photos as moving stickers",
            "gallery": "photo stacks on the beat", "clip": "footage with camera moves and speed ramps", "board": "cuts and finish on drawn scenes"},
-    "es": {"type": "texto cinético", "list": "listas y textos que entran con rebote", "data": "cámara y destellos en gráficos, mapas y diagramas", "photo": "fotos como pegatinas en movimiento",
+    "es": {"type": "texto cinético", "list": "listas que entran con rebote y textos con cámara en movimiento", "data": "cámara y destellos en gráficos, mapas y diagramas", "photo": "fotos como pegatinas en movimiento",
            "gallery": "fotos apiladas al ritmo", "clip": "vídeos con movimientos de cámara y cambios de velocidad", "board": "cortes y acabado en escenas dibujadas"},
-    "ko": {"type": "키네틱 텍스트", "list": "튀어나오는 목록과 텍스트", "data": "차트·지도·도표의 카메라와 강조", "photo": "움직이는 스티커 사진",
+    "ko": {"type": "키네틱 텍스트", "list": "튀어나오는 목록과 카메라가 움직이는 텍스트", "data": "차트·지도·도표의 카메라와 강조", "photo": "움직이는 스티커 사진",
            "gallery": "박자에 맞춘 사진 스택", "clip": "카메라 이동과 속도 변화가 있는 영상", "board": "그린 장면의 컷과 마감"},
-    "ja": {"type": "キネティックテキスト", "list": "弾んで現れるリストとテキスト", "data": "グラフ・地図・図のカメラとハイライト", "photo": "動くステッカー写真",
+    "ja": {"type": "キネティックテキスト", "list": "弾んで現れるリストとカメラが動くテキスト", "data": "グラフ・地図・図のカメラとハイライト", "photo": "動くステッカー写真",
            "gallery": "ビートに合わせた写真の重なり", "clip": "カメラの動きと速度変化のある映像", "board": "描いた場面のカットと仕上げ"},
 }
 TEXT = {
