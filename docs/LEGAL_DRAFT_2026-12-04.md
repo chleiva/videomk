@@ -398,6 +398,26 @@ Highlights:
     accurate enough, or drop `stix` as `docs/BRAND_KIT.md` suggests?
 16. **Spanish version.** Neutral Spanish, English prevails. Should the Spanish page carry a fuller "English prevails" statement for Spain and Latin
     America consumer law?
+17. **Korean and Japanese pages (4 Dec 2026).** Terms, Privacy, Refunds, Support and Delete account exist at `/ko/` and `/ja/` as **machine translations of
+    this English draft, not reviewed**; each page says so at the top and that the English prevails (`docs/I18N_KO_JA_REVIEW.md`). Is "the English prevails"
+    enforceable against Korean and Japanese consumers, or must the local-language text be authoritative (Korea: Act on the Regulation of Terms and Conditions;
+    Japan: Consumer Contract Act)? The Terms acceptance version was NOT raised; `pay_consent.VERSION` was not raised for the ko/ja checkout wording either.
+18. **Japan, Act on Specified Commercial Transactions (特定商取引法).** Paid plans and credits sold to consumers in Japan need a 特定商取引法に基づく表記 notice
+    (seller name, address, phone, representative, prices, payment timing, delivery, cancellation and returns) and, for subscriptions, the final confirmation
+    screen rules (最終確認画面). None exists. Also: the Payment Services Act (資金決済法) for credit packs that never expire (前払式支払手段: is a filing needed
+    above the threshold?), and the Electronic Consumer Contract Act.
+19. **Japan, APPI (個人情報保護法).** Transfers to third parties in foreign countries (AWS regions, Stripe, the UK company) need the country, its data
+    protection system and the recipient's measures to be disclosed (or consent). The Privacy Policy has no 保有個人データ section (who, address,
+    representative, how to request disclosure, correction, stop of use). Is the Personal Information Protection Commission to be named next to the ICO?
+20. **Korea, PIPA (개인정보 보호법).** Overseas transfer: each recipient's country, date and method of transfer, items, purpose, retention, and how to refuse;
+    a domestic agent (국내대리인) for overseas providers above the thresholds; a named privacy officer (개인정보 보호책임자); separate consents; destruction
+    "without delay" versus our retention periods (logs up to 430 days, CloudTrail 400 days, the 2-year free-credit fingerprint). Name the PIPC or KISA as authorities?
+21. **Korea, E-Commerce Act (전자상거래법) and Content Industry Promotion Act.** A 7-day 청약철회 right with digital-content exceptions that must be shown before
+    purchase (and a trial offered); our 14-day web refund sits beside it. The Korean pages use 청약철회 for "withdrawal": confirm it does not imply rights we
+    do not grant, or grant them. Unfavourable Terms changes may need 30 days' notice (we say 14).
+22. **App stores in Korea and Japan.** Store listings, age ratings and the in-app purchase texts (`frontend/src/data/legal/subscription.koja.ts`) in Korean and
+    Japanese; Korea's Telecommunications Business Act on in-app payment choice (alternative payment): does the web checkout link have to be offered or
+    forbidden in the Korean app? Age 18 self-declaration: enough under Korean youth-protection rules and the Japanese store ratings?
 
 ## 7. Not done here (by instruction)
 

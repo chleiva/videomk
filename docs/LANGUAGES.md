@@ -1,6 +1,8 @@
 # Video languages: what "support all" takes, and what is supported (2026-11-27)
 
-A video can be narrated in a language that the apps themselves are not translated into: the apps stay English and Spanish (`docs/I18N.md`), the VIDEO can be French. This document is about the language of the video.
+A video can be narrated in a language that the apps themselves are not translated into: the VIDEO can be French while the app is English. This document is about the language of the video.
+
+**Interface languages (4 Dec 2026): English, Spanish, Korean, Japanese** (web, server messages, iOS and Android strings, Terms / Privacy / Support pages; Korean and Japanese are machine translations, not natively reviewed: `docs/I18N.md`, `docs/I18N_KO_JA_REVIEW.md`). **Video languages: eleven** (below).
 
 ## In one screen
 
@@ -39,7 +41,7 @@ A video can be narrated in a language that the apps themselves are not translate
 | Presenter characters | a voice of the language for the character's gender (`presenter_policy.voice_for`) | English hand-picked; Spanish Lupe and Carlos (Spain: Lucia and Sergio) | a lively voice of the character's gender and the viewer's accent (Ambre, Florian, Vicki or Tina, Lennart, Beatrice, Lorenzo, Camila or Carolina, Leo); Dutch, Polish and Finnish have no male voice, so David, Mateo and the male animals get a woman's voice there | - |
 | Closing card | "Made with VideoMK" in the language | yes | yes | written, unused |
 | Description: "Image credits:", "Sources:", the "Intro" chapter | `engine/assets.LABELS` | yes | yes since 2026-11-27 (it was English: "Sources:" under a French description) | written |
-| App strings | EN/ES only (`docs/I18N.md`) | yes | the app stays in English or Spanish; server messages too | same |
+| App strings | EN/ES, and since 4 Dec 2026 KO/JA (`docs/I18N.md`) | yes | the app is in English, Spanish, Korean or Japanese; server messages too | the app and server messages in Korean and Japanese (machine translation) |
 
 ### Word timing, measured
 
