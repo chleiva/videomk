@@ -178,3 +178,17 @@ def test_a_wikipedia_page_is_titled_by_its_article_and_named_by_its_site():
 def test_the_site_part_of_a_title_goes_whatever_its_length(title, host, want):
     from common import web_extract as WX
     assert WX._strip_site(title, "", host) == want   # noqa: SLF001
+
+
+# ---------------------------------------------------------------------------------------------- (g): a narration language without a voice picker is said, not only left out
+def test_capabilities_say_why_finnish_has_no_voice_picker():
+    from common import lang_names, music_choice
+    from engine import voices
+    v = music_choice.capabilities("en", {})["voice"]
+    assert "fi" not in v["by_language"] and v["no_picker"] == {"fi": {"reason": "single_voice"}} and v["min_voices"] == 2   # intended: one voice (Suvi) is nothing to choose
+    assert set(v["by_language"]) | set(v["no_picker"]) == set(lang_names.READY) == set(voices.READY)                       # every narration language is in exactly one of the two
+    assert not set(v["by_language"]) & set(v["no_picker"])
+    assert all(len(vs) >= v["min_voices"] for vs in v["by_language"].values())                                            # the older apps' rule (2 or more) reads the same lists
+    assert v["chosen_for_you"] is True and v["options"] == []                                                              # the oldest apps keep "chosen for you"
+    off = music_choice.capabilities("en", {"sound_picker_on": False})["voice"]
+    assert "no_picker" not in off and "by_language" not in off

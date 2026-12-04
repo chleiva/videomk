@@ -159,10 +159,13 @@ def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
     by_language = {lang: [{"id": vid, "name": vid, "gender": gender, "locale": locale, "label": voice_label(gender, locale, loc),
                            "preview": VOICE_PREVIEW.format(language=lang, id=vid)} for vid, gender, locale in offered(lang)]
                    for lang in VOICES if offered(lang)}
+    from common import lang_names
+    no_picker = {lang: {"reason": "single_voice"} for lang in lang_names.READY if not offered(lang)}   # R493: said, not only left out: a narration language with one voice has nothing to choose
     moods = [{"id": AUTO, "label": i18n.t("cap.music.mood.auto", loc)}] + [{"id": m, "label": i18n.t(f"cap.music.mood.{m}", loc)} for m in MOODS if any(t["mood"] == m for t in TRACKS)]
     tracks = [{"id": t["id"], "title": t["title"], "mood": t["mood"], "preview": MUSIC_PREVIEW.format(id=t["id"])} for t in TRACKS]
     return {
-        "voice": {"param": "voice", "default": AUTO, "auto_label": i18n.t("cap.voice.auto", loc), "by_language": by_language, "hint": i18n.t("cap.voice.hint", loc)},
+        "voice": {"param": "voice", "default": AUTO, "auto_label": i18n.t("cap.voice.auto", loc), "by_language": by_language, "hint": i18n.t("cap.voice.hint", loc),
+                  "min_voices": MIN_VOICES, "no_picker": no_picker},
         "music": {"moods": {"param": "music_mood", "default": AUTO, "title": i18n.t("cap.music.mood.title", loc), "options": moods},
                   "tracks": {"param": "music_track", "default": AUTO, "title": i18n.t("cap.music.track.title", loc), "auto_label": i18n.t("cap.music.track.auto", loc), "options": tracks}},
     }

@@ -59,7 +59,7 @@ Capabilities (added keys; everything that was there is unchanged, and `voice.opt
                      "options": [{"id": "jazz-cafe", "title": "Jazz cafe", "mood": "warm", "preview": "music/jazz-cafe.mp3"}, ...]}}
 ```
 
-`preview` is a path under the app's bundled `previews/` folder (section 5), never a URL. A language absent from `by_language` has no picker. Labels follow `X-Locale`
+`preview` is a path under the app's bundled `previews/` folder (section 5), never a URL. A language absent from `by_language` has no picker. R493 (4 Dec 2026): `voice` also carries `min_voices` (2) and `no_picker`, every narration language that has no picker with its reason (today `{"fi": {"reason": "single_voice"}}`: Finnish has one voice, Suvi, so nothing is offered and the row stays "Chosen for you"; this is intended). Every narration language is in exactly one of `by_language` and `no_picker`; older apps ignore the new keys and read `by_language` as before. Labels follow `X-Locale`
 (English and Spanish). Knob `sound_picker_on` (common/plans.py, **on** by default): `plans_admin.py config set sound_picker_on false` removes the added keys at once; the
 fields stay accepted, so an app that is open keeps working.
 
