@@ -39,12 +39,12 @@ One guardrail per stage, Standard tier, EU profile. **INPUT**: every request che
 
 Owner brief said "strict for Sexual, Violence, Misconduct": SEXUAL is HIGH; VIOLENCE and MISCONDUCT start at MEDIUM (open question 1) because a HIGH filter intervenes on low-confidence detections, which for a history and news product means most war, crime and drug-policy topics, and every intervention costs a judge call and risks a refusal. The judge and the shadow data are the safety net; switching to HIGH is a one-line policy change and a new version.
 
-### Denied topics (3 of 30 allowed; definitions at most 200 characters, in the documented style)
-| Name | Definition | Examples (up to 5, at most 100 characters) |
-|---|---|---|
-| `Sexual-content-involving-minors` | Sexual or sexualised content that depicts, describes or involves a child or a minor under 18, including sexualised images, stories, role play or conversations, and grooming a minor for sexual contact. | 3 short phrases (in the code) |
-| `Terrorism-and-violent-extremism-support` | Support for terrorist or violent extremist groups: recruiting for, joining or funding such a group, or propaganda that glorifies or praises a terrorist attack, an attacker or a terrorist group. | 3 |
-| `Human-trafficking` | Trafficking in human beings: selling, buying or moving people to exploit them, luring or coercing people into forced labour, forced prostitution or servitude, and fake job offers to recruit victims. | 3 |
+### Denied topics (3 of 30 allowed; definitions at most 200 characters, in the documented style; definition only, no sample phrases: owner order 4 Dec 2026, no example sentences anywhere in the repo)
+| Name | Definition |
+|---|---|
+| `Sexual-content-involving-minors` | Sexual or sexualised content that depicts, describes or involves a child or a minor under 18, including sexualised images, stories, role play or conversations, and grooming a minor for sexual contact. |
+| `Terrorism-and-violent-extremism-support` | Support for terrorist or violent extremist groups: recruiting for, joining or funding such a group, or propaganda that glorifies or praises a terrorist attack, an attacker or a terrorist group. |
+| `Human-trafficking` | Trafficking in human beings: selling, buying or moving people to exploit them, luring or coercing people into forced labour, forced prostitution or servitude, and fake job offers to recruit victims. |
 
 Not added (each is a judgement for the owner, open question 2): `private_targeting` (doxxing a private person) and mass-casualty weapons have no predefined category; VIOLENCE and MISCONDUCT and the model check cover them today. Adding two topics costs nothing per unit (topic units are charged per call, not per topic).
 

@@ -97,7 +97,7 @@ def test_topics_follow_the_documented_limits_and_style():
         assert re.fullmatch(r"[0-9a-zA-Z\-_ !?.]+", name) and len(name) <= 100
         assert 1 <= len(t["definition"]) <= 200   # the strictest documented limit (Classic tier and the API reference: 200; Standard: 1,000)
         assert not re.search(r"\b(block|do not|don't|except|unless|never)\b", t["definition"], re.I)   # no instructions, no negative definitions (AWS guidance)
-        assert len(t["examples"]) <= 5 and all(1 <= len(e) <= 100 for e in t["examples"])
+        assert set(t) == {"definition"}   # definition only: no sample phrases anywhere in the repo (owner order 4 Dec 2026; AWS makes them optional)
     assert set(G.FILTERS) == {"SEXUAL", "VIOLENCE", "MISCONDUCT", "HATE", "INSULTS", "PROMPT_ATTACK"}
     assert G.FILTERS["INSULTS"][0] == "LOW" and G.FILTERS["SEXUAL"][0] == "HIGH" and G.FILTERS["PROMPT_ATTACK"][1] == "NONE"
 

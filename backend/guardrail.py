@@ -42,7 +42,7 @@ class RequestGuardrail(Construct):
         self.profile_id = profile_id
         filters = [bedrock.CfnGuardrail.ContentFilterConfigProperty(
             type=t, input_strength=i, output_strength=o, input_modalities=["TEXT"], output_modalities=["TEXT"]) for t, (i, o) in G.FILTERS.items()]
-        topics = [bedrock.CfnGuardrail.TopicConfigProperty(name=n, definition=v["definition"], examples=list(v["examples"]), type="DENY") for n, v in G.TOPICS.items()]
+        topics = [bedrock.CfnGuardrail.TopicConfigProperty(name=n, definition=v["definition"], type="DENY") for n, v in G.TOPICS.items()]
         self.guardrail = bedrock.CfnGuardrail(
             self, "Guardrail", name=f"videomk-{stage}-requests", description="VideoMK request and script safety (R523): content filters and three denied topics",
             blocked_input_messaging=BLOCKED_MESSAGE, blocked_outputs_messaging=BLOCKED_MESSAGE,

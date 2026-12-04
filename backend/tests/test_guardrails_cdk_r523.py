@@ -23,7 +23,7 @@ def test_the_guardrail_is_standard_tier_through_the_eu_profile(synth):  # noqa: 
     assert strengths == {"SEXUAL": ("HIGH", "HIGH"), "VIOLENCE": ("MEDIUM", "MEDIUM"), "MISCONDUCT": ("MEDIUM", "MEDIUM"), "HATE": ("MEDIUM", "MEDIUM"), "INSULTS": ("LOW", "LOW"),
                          "PROMPT_ATTACK": ("HIGH", "NONE")}
     assert sorted(x["Name"] for x in p["TopicPolicyConfig"]["TopicsConfig"]) == ["Human-trafficking", "Sexual-content-involving-minors", "Terrorism-and-violent-extremism-support"]
-    assert all(x["Type"] == "DENY" and len(x["Definition"]) <= 200 for x in p["TopicPolicyConfig"]["TopicsConfig"])
+    assert all(x["Type"] == "DENY" and len(x["Definition"]) <= 200 and "Examples" not in x for x in p["TopicPolicyConfig"]["TopicsConfig"])
     (v,) = of(t, "AWS::Bedrock::GuardrailVersion").values()
     assert v["Properties"]["Description"].startswith("policy ")
 
