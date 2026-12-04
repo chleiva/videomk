@@ -63,7 +63,9 @@ def test_on_new_clips_are_refused_with_the_code_and_sentence_released_apps_show_
 
 def test_on_the_released_strings_and_codes_are_kept():
     assert i18n.t("vidup.paused", "en") == PAUSED_TEXT and i18n.t("vidup.paused", "es").startswith("Agregar clips de video está en pausa")
-    assert i18n.t("vidup.too_many_clips", "en", max=6).startswith("One video can use up to 6 videos")
+    # R230/R231 (38ef6b6b, 30 Nov 2026): no separate cap on videos any more, photos and videos share ONE total per video, and the message says so. The key is kept; its text is pinned whole.
+    assert i18n.t("vidup.too_many_clips", "en", max=6) == "A video can use up to 6 photos and videos together. Remove some and send it again."
+    assert i18n.t("vidup.too_many_clips", "es", max=6) == "Un video puede usar hasta 6 fotos y videos juntos. Quita algunos y envíalo de nuevo."
     assert sf_launcher.too_many_clips_text() == f"'video_assets' must be a list of at most {V.MAX_IDS_PER_VIDEO} different clip ids"
     e = V.retired_refusal()
     assert (e.code, e.status, e.key) == ("video_upload_paused", 503, "vidup.paused")

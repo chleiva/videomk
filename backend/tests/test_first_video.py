@@ -697,7 +697,10 @@ def test_the_policy_is_on_for_qa_and_off_for_production_in_the_stack_source():
     stack = open(os.path.join(BACKEND, "backend_stack.py"), encoding="utf-8").read()
     assert '"1" if stage == "qa" or stage_cfg.get("firstVideoPolicy")' in stack
     stages = json.load(open(os.path.join(BACKEND, "stages.json")))
-    assert not stages["prod"].get("firstVideoPolicy") and "firstVideoPolicy" not in json.dumps(stages["prod"])
+    # R265 (4235881b, 30 Nov 2026; docs/PRODUCTION_STAGE_PLAN_2026-11-30.md D5): the production stage has the policy ON, written out in stages.json ("the experience the owner
+    # decided on 29 Nov"), together with videoRecovery, which it needs. The stack's own default is unchanged: ON for QA, OFF for any stage that does not ask for it (the line
+    # above). The test's name keeps its old wording (the evidence ledger refers to it).
+    assert stages["prod"].get("firstVideoPolicy") is True and stages["prod"].get("videoRecovery") is True and "firstVideoPolicy" not in stages["qa"]
 
 
 def test_replan_input_is_the_plan_steps_input_rebuilt_from_the_stored_request(monkeypatch):

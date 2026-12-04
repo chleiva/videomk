@@ -22,6 +22,7 @@ def _synth(**ctx):
     sys.path.insert(0, BACKEND)
     cwd = os.getcwd()
     os.chdir(BACKEND)   # Code.from_asset("lambdas") is relative to backend/
+    os.environ.setdefault("CDK_SKIP_LAYER_CHECK", "1")   # like every other CDK test: a clean checkout has no built engine layer (backend/layers/engine_deps/python is not in git) and this test reads the template only
     try:
         from backend_stack import BackendStack
         app = aws_cdk.App(context={"stage": "qa", **ctx}, outdir=os.path.join(os.environ.get("TMPDIR", "/tmp"), f"vmk-r210-{len(ctx)}-{ctx.get('engine', 'none')}"))

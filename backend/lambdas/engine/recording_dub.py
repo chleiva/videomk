@@ -252,13 +252,16 @@ def spans_of(items: Sequence[Dict[str, Any]]) -> List[Tuple[float, float]]:
 
 DUCK_RATIO, DUCK_THRESHOLD, DUCK_ATTACK_MS, DUCK_RELEASE_MS = 8.0, 0.01, 8, 250   # the original, keyed on the NEW voice: it sinks under it (about 15 dB at a normal level) and comes back in the pauses and in skipped lines
 NEW_VOICE_GAIN_DB = 0.0                                                            # each voiced line is levelled to the engine's speech level in `voice_segments`; the whole mix is levelled to the video's target after
+DUCK_TAIL_PAD_S = 5.0                                                              # silence after both inputs of the ducked mix, trimmed off again (see mix_graph): the mix is then always the full length
 
 
 def mix_graph(duration: float, items: Sequence[Dict[str, Any]], keep_original: bool = True) -> str:
     """Input 0 = the original voice (levelled), input 1 = the new voice's track. keep_original: the original is ducked by a sidechain keyed on the new voice, then both are added (the new voice is never
     reduced); not kept: the original is muted where the new voice speaks (a gate on the spans), so only skipped lines and pauses keep it."""
     if keep_original:
-        return (f"[0:a]aresample=44100,aformat=channel_layouts=stereo[o];[1:a]aresample=44100,aformat=channel_layouts=stereo,volume={NEW_VOICE_GAIN_DB:.1f}dB,asplit=2[n][nk];"
+        # Both inputs get DUCK_TAIL_PAD_S of silence after their end, cut off again by the last `atrim`: sidechaincompress stops at the first end-of-stream it sees and drops what its
+        # two queues still hold, so without the padding the mix came out up to about 1.2 s short in one run of four (ffmpeg 7.1, measured 4 Dec 2026). With it only silence is dropped.
+        return (f"[0:a]aresample=44100,aformat=channel_layouts=stereo,apad=pad_dur={DUCK_TAIL_PAD_S:.0f}[o];[1:a]aresample=44100,aformat=channel_layouts=stereo,volume={NEW_VOICE_GAIN_DB:.1f}dB,apad=pad_dur={DUCK_TAIL_PAD_S:.0f},asplit=2[n][nk];"
                 f"[o][nk]sidechaincompress=threshold={DUCK_THRESHOLD}:ratio={DUCK_RATIO}:attack={DUCK_ATTACK_MS}:release={DUCK_RELEASE_MS}:makeup=1[od];"
                 f"[od][n]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,atrim=0:{duration:.3f}[out]")
     gate = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in spans_of(items)) or "0"

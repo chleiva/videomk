@@ -85,6 +85,9 @@ def test_director_hint_and_validation(monkeypatch):
 
 # ---------------------------------------------------------------------------------------------------------------- 16:9 is unchanged
 def test_landscape_pixel_identical_to_before():
+    # The fixture is recorded with the project's .venv (the hashes depend on the Pillow version). Re-recorded on 4 Dec 2026, 8 of 52 entries, each an intended change:
+    # quote, quote_short, title (R190, c05cbe54, 29 Nov: headlines enter as one smooth fixed-time motion; red here since then, the same hashes at 6ff56423 and today) and
+    # image_user_portrait (R459, f1f21ef2, 3 Dec: the creator's own photo is shown whole at its own shape, never cropped). The other 44 are untouched.
     golden = json.load(open(GOLDEN))
     words = [(w, a, b) for w, a, b in WORDS] + [("and", 3.9, 4.2), ("runs", 4.2, 4.6), ("away", 4.6, 5.2)]
     from engine.renderer import Renderer

@@ -88,6 +88,15 @@ def test_the_translated_voice_is_placed_on_time_and_the_original_is_ducked_or_mu
     assert quiet_orig - under >= (10.0 if keep else 15.0)                                               # ducked by at least 10 dB, or muted (the probe's own floor is the new voice leaking into the band)
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout)
     assert dur == pytest.approx(12.0, abs=0.1)
+    if keep:
+        # The ducked mix must ALWAYS be the full length. sidechaincompress drops what its queues hold at the first end-of-stream, so the mix came out 0.05 to 1.2 s short in about
+        # one run of four (this test failed with 11.86 s on 4 Dec 2026). mix_graph now pads both inputs with silence and trims it off: pinned in the graph and by repeated runs.
+        g = RD.mix_graph(12.0, got["items"], True)
+        assert RD.DUCK_TAIL_PAD_S >= 3.0 and g.count(f"apad=pad_dur={RD.DUCK_TAIL_PAD_S:.0f}") == 2 and g.index("apad=") < g.index("sidechaincompress") and g.endswith("atrim=0:12.000[out]")
+        for _ in range(8):
+            RD.mix(orig, track, got["items"], 12.0, out, FFMPEG, keep_original=True)
+            again = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout)
+            assert again == pytest.approx(12.0, abs=0.01)
 
 
 @pytest.mark.skipif(subprocess.run(["which", FFMPEG], capture_output=True).returncode != 0, reason="no ffmpeg")

@@ -289,8 +289,14 @@ def test_the_handler_still_deletes_the_original_and_writes_status_with_fidelity(
 def test_dockerfile_and_fonts_are_consistent():
     root = os.path.join(HERE, "..", "deck_converter")
     df = open(os.path.join(root, "Dockerfile")).read()
-    for pkg in ("fonts-open-sans", "fonts-roboto", "fonts-lato", "fonts-montserrat", "fonts-inter"):
+    for pkg in ("fonts-open-sans", "fonts-roboto", "fonts-lato", "fonts-inter"):
         assert pkg in df
+    # 38904ed9 (2 Dec 2026): Debian has no fonts-montserrat package (the apt install would fail the image build), so Montserrat is vendored like Poppins: the font files and
+    # their OFL licence are in fonts/montserrat/ and the image copies them. The font is still in the image; only the way it gets there changed.
+    assert "fonts-montserrat" not in df and "COPY fonts/montserrat/ /usr/share/fonts/truetype/montserrat/" in df and "COPY fonts/poppins/ /usr/share/fonts/truetype/poppins/" in df
+    mont = os.listdir(os.path.join(root, "fonts", "montserrat"))
+    assert "OFL-Montserrat.txt" in mont and any(f.startswith("Montserrat") and f.endswith(".ttf") for f in mont)
+    assert sum(os.path.getsize(os.path.join(root, "fonts", "montserrat", f)) for f in mont) < 3 * 1024 * 1024
     for py in re.findall(r"^COPY ((?:\w+\.py ?)+) \./", df, re.M)[0].split():
         assert os.path.exists(os.path.join(root, py)), py                   # every module the image copies exists (deck_timing and deck_fidelity are needed by deck_extract and app)
     for mod in ("deck_timing.py", "deck_fidelity.py"):

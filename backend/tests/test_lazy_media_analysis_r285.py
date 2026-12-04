@@ -131,7 +131,11 @@ def test_a_refused_item_is_rejected_marked_struck_and_costs_nothing_the_next_tim
     r = row(A, mid)
     assert r["st"] == "ready" and r["safety"]["verdict"] == "refused" and r["safety"]["why"] == "policy:graphic_gore" and "analysis" in r and r["analysis"]["v"] == 0   # kept in the library, silently unusable (decision D2)
     assert V.is_bad_hash(sha_of(clips["end"])) and lazy.m.strikes == [(A, cid)]
-    assert V.get_record(A, cid)["status"] == "rejected" and "describe" not in json.dumps(V.get_record(A, cid), default=str)
+    # No description of refused content is asked for, paid for or stored. R308 item 8 (0d83e11f, 1 Dec 2026) writes the knob `describe_schema: true` on every clip record when
+    # the analysis is started (the worker cannot read the knob): a boolean switch, the one place where the word may appear. No description field, no description cost.
+    rec = V.get_record(A, cid)
+    assert rec["status"] == "rejected" and rec.pop("describe_schema") is True and "describe" not in json.dumps(rec, default=str)
+    assert not {"lines", "summary", "described", "transcript"} & set(rec) and set(rec["cost_parts"]) == {"vision_source", "compute"}
     calls, seen, spent = len(lazy.lam.calls), models(lazy), V.spent_today()
     code, b = prepare(A, mid, start=2)                                                              # a later video: refused before anything is reserved
     assert code == 400 and b["code"] == "rejected" and len(lazy.lam.calls) == calls and models(lazy) == seen

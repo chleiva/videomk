@@ -167,8 +167,17 @@ def test_up_to_four_videos_one_summary_each_priced_per_video_and_five_are_refuse
     inp = api.sf.started[0][2]
     assert [(v["video_id"], v["credits"]) for v in inp["videos"]] == [("v1", 3), ("v2", 1), ("v3", 1), ("v4", 6)]          # one branch, one result, one price per video
     assert [p["video_id"] for p in b["progress"]] == ["v1", "v2", "v3", "v4"]
-    st, b = call("POST /long-videos", {"videos": [{"upload_id": u} for u in ups + ["e" * 32 + ".mp4"]], "client_request_id": "client-request-0202"})
-    assert st == 400 and b["code"] == "bad_request"
+    # R230/R231 (38ef6b6b, 30 Nov 2026): the fixed cap of four videos is gone. The number is the plan's (the launcher's `max_videos`; tests/test_many_photos_r230.py) and, where the
+    # plan cannot be read as in this fixture, the technical backstop A.MAX_VIDEOS. One more than that is refused with its own code and the real numbers, before any file is
+    # probed (the probe here has no fifth answer: it would raise) and before anything is reserved or started. The test's name keeps its old count (the evidence ledger refers to it).
+    assert A.MAX_VIDEOS == 500   # R241: the technical ceiling of photos and videos together
+    assert A._cap_videos(None) == A.MAX_VIDEOS and A._cap_videos({"max_videos": 4}) == 4
+    over = [{"upload_id": f"{k:032x}.mp4"} for k in range(A.MAX_VIDEOS + 1)]
+    st, b = call("POST /long-videos", {"videos": over, "client_request_id": "client-request-0202"})
+    assert st == 400 and b == {"code": "too_many_videos", "message": f"You can use up to {A.MAX_VIDEOS} videos at once. Choose {A.MAX_VIDEOS} or fewer (you picked {A.MAX_VIDEOS + 1})."}
+    assert len(api.sf.started) == 1
+    r = A._facts_from_request(USER, [{"upload_id": u} for u in ups + ["e" * 32 + ".mp4"]], "en", 4)   # an account whose plan allows four: five are refused, as before
+    assert r["statusCode"] == 400 and json.loads(r["body"])["code"] == "too_many_videos"
 
 
 @pytest.mark.parametrize("body", [{"videos": [{"upload_id": "a" * 32 + ".jpg"}]}, {"videos": [{"upload_id": "a" * 32 + ".png"}]}, {"videos": [{"upload_id": "a" * 32 + ".heic"}]}, {"photos": ["p1"]}, {"media": ["p1"], "videos": []}])

@@ -45,11 +45,14 @@ def test_the_default_default_is_not_shared_between_reads():
 def test_capabilities_say_which_looks_are_experimental_with_a_calm_line(plans_on):  # noqa: F811
     knobs()
     c = caps()
-    assert c["experimental"] == {"looks": ["cartoon"], "label": "Experimental", "notes": {"cartoon": "Cartoon is experimental. Results can vary."}, "note": "Cartoon is experimental. Results can vary."}
+    # R360 (2b7608ed, 1 Dec 2026): the person cut-out is experimental too (knob `experimental_cutouts`, default `person`: hair is weak), so the same answer names it with its own calm line
+    assert c["experimental"] == {"looks": ["cartoon"], "label": "Experimental", "notes": {"cartoon": "Cartoon is experimental. Results can vary."}, "note": "Cartoon is experimental. Results can vary.",
+                                 "cutouts": ["person"], "cutout_note": "Cutting you out of your background is experimental: hair and fine edges can vary."}
     tiles = {t["id"]: t for t in c["looks"]["look"]["options"]}
     assert tiles["cartoon"]["experimental"] is True and all("experimental" not in tiles[k] for k in ("auto", "real", "whiteboard"))
     es = caps(headers={"Accept-Language": "es"})["experimental"]
     assert es["label"] == "Experimental" and es["note"] == "Animado es experimental. Los resultados pueden variar." and len(es["note"]) < 60
+    assert es["cutouts"] == ["person"] and es["cutout_note"] == "Recortarte del fondo es experimental: el pelo y los bordes finos pueden variar."
 
 
 def test_an_empty_knob_removes_every_label(plans_on):  # noqa: F811

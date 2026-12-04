@@ -568,7 +568,12 @@ def test_generate_with_a_ready_deck_uses_its_suggested_length_and_charges_that_m
     r = launcher.handler(_event(user=UID, body={"deck": deck, "client_request_id": "deck-req-0001"}), None)
     assert r["statusCode"] == 202, r["body"]
     sent = json.loads(launcher.fake.calls[0]["input"])
-    assert sent["deck"] == deck and sent["target_minutes"] == deck_plan.auto_minutes(10, ["content"] * 10) and sent["prompt"] and "media" not in sent and sent["locale"] == "en"
+    assert sent["deck"] == deck and sent["target_minutes"] == deck_plan.auto_minutes(10, ["content"] * 10) and "media" not in sent and sent["locale"] == "en"
+    # R353 (ecd39dfc, GDPR): the request text is not in the workflow input any more (AWS keeps that 90 days and it cannot be deleted); the video's own record holds it and the
+    # Plan step reads it back (common/exec_input.strip / hydrate, tests/test_gdpr_r353.py). A deck-only request still gets a non-empty prompt.
+    from common import exec_input
+    row = launcher._dynamodb.Table("Videos").get_item(Key={"video_id": sent["video_id"]})["Item"]
+    assert "prompt" not in sent and row["prompt"] and exec_input.hydrate(sent, row)["prompt"] == row["prompt"]
 
 
 def test_generate_refuses_missing_foreign_unready_failed_and_photo_mixed_decks(bucket, launcher):
@@ -639,14 +644,14 @@ def test_the_plan_handler_deck_path_reads_the_prepared_deck_checks_safety_and_st
     monkeypatch.setattr(ph.awsio, "delete", store.pop)
     monkeypatch.setattr(gdb, "set_attributes", lambda vid, a: attrs.append(a))
     verdict = {"block": None}
-    monkeypatch.setattr(intake, "check", lambda *a, **k: type("C", (), {"block": verdict["block"], "source": "x"})())
+    monkeypatch.setattr(intake, "check", lambda *a, **k: type("C", (), {"block": verdict["block"], "source": "x", "cost_usd": 0.0004})())   # R182 (8853aa1a): a check carries its own cost and the deck path records it as c_intake
     vid = "11111111-2222-3333-4444-555555555555"
     ev = {"deck": "a" * 16, "locale": "es", "language": "en", "aspect": "16:9"}
     vis = _vision()
     monkeypatch.setattr(ph.llm, "complete", lambda system, user, **k: (vis(system, user, k.get("images", [])), {"cost_usd": 0.001, "tokens_in": 1, "tokens_out": 1}))
     spent = {}
     r = ph._deck_result(ev, vid, UID, "Explain for the board", 3.0, spent, lambda s, u, n=100: "{}", lambda s, u: _story(d), [])
-    assert r["legit"] and len(r["plan"]["beats"]) == 10 and spent["deck"] > 0
+    assert r["legit"] and len(r["plan"]["beats"]) == 10 and spent["deck"] > 0 and spent["intake"] == pytest.approx(0.0004)
     assert store == {} and any(k.endswith("/assets/deck/slide_001.png") for k in puts) and [a["stage"] for a in attrs] == ["deck_reading", "deck_writing"]
     assert r["plan"]["beats"][0]["scene"]["props"]["asset"].startswith(f"generation/v2/{vid}/assets/deck/")
     # a safety stop on the deck's text: no storyboard, a localized reason, nothing left behind

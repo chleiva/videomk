@@ -86,7 +86,9 @@ def test_the_launcher_may_invoke_exactly_the_digest_api_and_the_analysis_functio
 def test_the_launcher_may_write_only_the_four_kinds_of_working_file_the_steps_need(tpl):
     puts = [r for s in statements(tpl["digest"], "sf_launcher.handler") if flat(s["Action"]) == ["s3:PutObject"] for r in flat(s["Resource"]) if "generation/v2" in r]
     ends = sorted(p.split("generation/v2/*/")[1] for p in puts if "generation/v2/*/" in p)
-    assert ends == ["assets/uclip_*", "assets/understood.json", "assets/video_assets.json", "plan_r1.json"]
+    # R314 (89157622, 1 Dec 2026): a fifth working file, the exact key `assets/recording.json` (understand_media._keep_recording keeps the recording's facts and words for the
+    # plan step; without the grant every recording-led request was refused with AccessDenied). One exact key, no wildcard. The test's name keeps its old count.
+    assert ends == ["assets/recording.json", "assets/uclip_*", "assets/understood.json", "assets/video_assets.json", "plan_r1.json"]
 
 
 def test_the_launcher_has_the_time_for_500_library_lookups_and_a_hundred_cuts_started_at_once(tpl):

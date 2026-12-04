@@ -467,8 +467,14 @@ def test_a_video_can_use_library_photos_only_of_the_caller_and_they_arrive_with_
     vid = sent["video_id"]
     mine = [video_media_id(vid, one), video_media_id(vid, two)]   # R255: each library photo has its OWN id inside the video (no other video can take it)
     assert sent["media"] == mine and "library_media" not in sent
-    assert sent["media_meta"][mine[0]]["taken"] == "2024-07-14T10:00:00" and "Thailand" in sent["media_meta"][mine[0]]["where"] and mine[1] not in sent["media_meta"]
-    assert not any(k in json.dumps(sent) for k in ("lat", "lon"))
+    # R353 (ecd39dfc, GDPR): capture time and place no longer travel in the workflow input (AWS keeps that 90 days and it cannot be deleted); the video's own record holds
+    # them and the Plan step reads them back (common/exec_input.strip / hydrate, tests/test_gdpr_r353.py). What the planner gets is the hydrated input.
+    from common import exec_input
+    row = launcher._dynamodb.Table("Videos").get_item(Key={"video_id": vid})["Item"]
+    assert "media_meta" not in sent and "Thailand" not in json.dumps(sent)
+    meta = exec_input.hydrate(sent, row)["media_meta"]
+    assert meta[mine[0]]["taken"] == "2024-07-14T10:00:00" and "Thailand" in meta[mine[0]]["where"] and mine[1] not in meta
+    assert not any(k in json.dumps(sent) for k in ("lat", "lon")) and not any(k in json.dumps(meta) for k in ("lat", "lon"))
     for mid in mine:                                         # copied into the video's own uploads, under the caller's folder
         assert s3c.head_object(Bucket="assets-bucket", Key=f"uploads/{A}/{mid}.jpg")["ContentType"] == "image/jpeg"
     assert go([theirs], "library-test-002")[ "statusCode"] == 400          # another person's photo

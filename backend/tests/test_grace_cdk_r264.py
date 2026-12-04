@@ -34,8 +34,24 @@ def test_the_editor_functions_may_invoke_only_the_launcher_for_the_edit_price_an
         assert env(t, name)["EDIT_PRICING_FN"] == "VideoGenerationSFLauncher", name
         inv = [s for s in statements(t, name) if "lambda:InvokeFunction" in s["actions"]]
         assert len(inv) == 1 and inv[0]["actions"] == ["lambda:InvokeFunction"] and "function:VideoGenerationSFLauncher" in inv[0]["resources"], name
-    other = [n for n in ("v2_plan", "v2_beat", "v2_timeline", "v2_render_chunk", "v2_render_chunk_hd", "v2_audio") if any("lambda:InvokeFunction" in s["actions"] and "VideoGenerationSFLauncher" in s["resources"] for s in statements(t, n))]
-    assert other == []   # the render path cannot call it
+    # Two steps of the workflow were given the same single grant on purpose, each to RETURN one paid line that was not delivered (engine_v2.py, the loop under `if launcher_fn_name`):
+    #   v2_finalize: R360 (2b7608ed, 1 Dec 2026), edit_op cutout_refund: the person cut-out fell back to the plain panel;
+    #   v2_audio:    R365 (b0f3f9ea, 2 Dec 2026), edit_op dub_refund: the second voice could not be made (audio_handler).
+    # Exactly these two, exactly one statement each, the launcher only; every other function of the render path still cannot call it.
+    launcher_calls = lambda n: [s for s in statements(t, n) if "lambda:InvokeFunction" in s["actions"] and "VideoGenerationSFLauncher" in s["resources"]]   # noqa: E731
+    for name in ("v2_finalize", "v2_audio"):
+        assert env(t, name)["EDIT_PRICING_FN"] == "VideoGenerationSFLauncher", name
+        inv = launcher_calls(name)
+        assert len(inv) == 1 and inv[0]["actions"] == ["lambda:InvokeFunction"] and json.loads(inv[0]["resources"]) == json.loads(statements_of_editor(t)), name
+    other = [n for n in ("v2_plan", "v2_beat", "v2_timeline", "v2_render_chunk", "v2_render_chunk_hd", "v2_audio", "v2_finalize") if launcher_calls(n)]
+    assert other == ["v2_audio", "v2_finalize"]   # the rest of the render path cannot call it
+    for n in ("v2_plan", "v2_beat", "v2_timeline", "v2_render_chunk", "v2_render_chunk_hd"):
+        assert "EDIT_PRICING_FN" not in env(t, n), n
+
+
+def statements_of_editor(t):
+    """The resource of the editor's one launcher grant (JSON text): the two workflow steps must hold exactly the same single function, nothing wider."""
+    return next(s["resources"] for s in statements(t, "v2_editor_apply") if "lambda:InvokeFunction" in s["actions"])
 
 
 def test_no_function_role_table_or_route_was_added_by_the_grace_window_and_edit_pricing(synth):  # noqa: F811
