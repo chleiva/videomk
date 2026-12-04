@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { AIcon as Icon, shapeGlyph } from "./icons";
 import { Segmented } from "./Menu";
-import { chooseSketchStyle, castFull, castGroups, toggleCast, toggleExtra, tiles, optionOf } from "../../lib/looks";
+import { LOOK_TAGS_SHOWN, chooseSketchStyle, castFull, castGroups, toggleCast, toggleExtra, tiles, optionOf } from "../../lib/looks";
 import type { LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { chooseTile, showsCutout, showsIngredients, showsSketchStyleV2, tickIngredient, tileOf, v2Tiles } from "../../lib/createV2";
 import type { Cutout, MotionStyle, Music, SettingsExtra, TileId, VisualStyle } from "../../lib/createV2";
@@ -146,14 +146,14 @@ export function SettingsSheet(p: SettingsSheetProps) {
                         className={`vs-tile ${on ? "is-on" : ""} ${dim ? "is-off" : ""}`} tabIndex={on ? 0 : -1}
                         onClick={() => { if (!dim) p.onChoice(chooseTile(choice, x.id, looks, ctx)); }}>
                         <span className={`vs-tile-pic vs-pic-${x.id}`} aria-hidden="true" />
-                        <span className="vs-tile-name">{x.label}{x.experimental && <small className="vs-exp">{t("cx2.look.experimental")}</small>}</span>
+                        <span className="vs-tile-name">{x.label}{LOOK_TAGS_SHOWN && x.experimental && <small className="vs-exp">{t("cx2.look.experimental")}</small>}</span>
                         {dim && <span className="vs-tile-why" id={`vs-why-${x.id}`}>{why}</span>}
                       </button>
                     );
                   })}
                 </div>
                 <p className="hint vs-note" data-testid="look-note">{t(noteKey)}</p>
-                {now === "mix" && looks.ingredients?.mixNote && <p className="hint vs-note" role="status" data-testid="mix-note">{looks.ingredients.mixNote}</p>}
+                {LOOK_TAGS_SHOWN && now === "mix" && looks.ingredients?.mixNote && <p className="hint vs-note" role="status" data-testid="mix-note">{looks.ingredients.mixNote}</p>}
 
                 {showsIngredients(choice, looks) && looks.ingredients && ing && (
                   <fieldset className="vs-fs" data-testid="ingredients">

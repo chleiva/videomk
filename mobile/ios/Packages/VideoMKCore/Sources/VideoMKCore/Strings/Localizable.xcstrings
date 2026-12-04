@@ -16733,13 +16733,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From VideoMK library"
+            "value" : "My VideoMK media"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desde la biblioteca de VideoMK"
+            "value" : "Mi biblioteca de VideoMK"
           }
         }
       }
@@ -16750,13 +16750,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From your phone"
+            "value" : "Photos and videos"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desde tu teléfono"
+            "value" : "Fotos y videos"
           }
         }
       }
@@ -16767,13 +16767,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "VideoMK library"
+            "value" : "My VideoMK media"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Biblioteca de VideoMK"
+            "value" : "Mi biblioteca de VideoMK"
           }
         }
       }
@@ -17505,13 +17505,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Background"
+            "value" : "Moving background"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fondo"
+            "value" : "Fondo en movimiento"
           }
         }
       }
@@ -22702,30 +22702,64 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Files (photos, videos, presentations)"
+            "value" : "Documents"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archivos (fotos, videos, presentaciones)"
+            "value" : "Documentos"
           }
         }
       }
     },
-    "cx.menu.files_hint" : {
+    "cx.menu.docs_all" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose a PowerPoint or PDF too"
+            "value" : "PowerPoint, PDF, Word, text"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige también un PowerPoint o PDF"
+            "value" : "PowerPoint, PDF, Word, texto"
+          }
+        }
+      }
+    },
+    "cx.menu.docs_slides" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PowerPoint, PDF"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PowerPoint, PDF"
+          }
+        }
+      }
+    },
+    "cx.menu.docs_text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, Word, text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, Word, texto"
           }
         }
       }
@@ -22736,13 +22770,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add photos, videos or a presentation"
+            "value" : "Add photos, videos or documents"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agregar fotos, videos o una presentación"
+            "value" : "Agregar fotos, videos o documentos"
           }
         }
       }

@@ -33,6 +33,11 @@ public struct ExperimentalCaps: Sendable, Equatable {
 }
 
 public enum ExperimentalRules {
+    /// Owner decision 4 Dec 2026 (R511): the look tiles carry NO "Experimental" chip (Cartoon, Mix) and no "Cartoon is experimental. Results can vary." line under them, on every
+    /// picker of Create. Only the visible words go: the server's list still drives the refund of R277/R412 ("Get my credits back" in Info), the tag in a finished video's Info,
+    /// templates and the cut-out / polish / soften tags. Set true to bring the look chips back.
+    public static let lookTagsShown = false
+
     /// The tag's word: the server's, else ours ("Experimental" in both languages).
     public static func label(_ caps: ExperimentalCaps) -> String { caps.label ?? tr("looks.experimental") }
 

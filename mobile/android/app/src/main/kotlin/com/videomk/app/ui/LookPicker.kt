@@ -143,6 +143,7 @@ fun LookSheet(composer: ComposerViewModel, onDismiss: () -> Unit) {
 /** R275: "Cartoon is experimental. Results can vary." Nothing for a look that is not experimental. */
 @Composable
 fun ExperimentalLine(look: String, looks: com.videomk.app.core.LookCaps?, experimental: com.videomk.app.core.ExperimentalCaps, modifier: Modifier = Modifier) {
+    if (!ExperimentalRules.LOOK_TAGS_SHOWN) return   // R511: no line under the look tiles
     val line = ExperimentalRules.line(experimental, look, looks?.option(look)?.label) ?: return
     Text(line, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
 }
@@ -223,7 +224,7 @@ private fun LookTile(tile: LookRules.Tile, chosen: Boolean, row: Boolean, modifi
     val o = tile.option
     val why = LookRules.reason(tile)
     val note = LookRules.note(o)
-    val tagged = ExperimentalRules.isExperimental(experimental, o.id) && !o.isAuto
+    val tagged = ExperimentalRules.LOOK_TAGS_SHOWN && ExperimentalRules.isExperimental(experimental, o.id) && !o.isAuto   // R511: no chip on the look tiles
     val tagWord = ExperimentalRules.label(experimental)
     val spoken = ExperimentalRules.spoken(listOfNotNull(o.label, why ?: note).joinToString(", "), tagged, experimental)
     val source = remember { MutableInteractionSource() }

@@ -79,8 +79,8 @@ describe("Composer wiring (drop, paste, picker and menus)", () => {
     expect(composer).toMatch(/pastedFiles\(e\.clipboardData\)[\s\S]{0,80}addRef\.current\(l\)/);
   });
   it("the attach button name is the same in EN and ES and says presentation", () => {
-    expect(en["cx.attach.a11y"]).toBe("Add photos, videos or a presentation");
-    expect(es["cx.attach.a11y"]).toBe("Agregar fotos, videos o una presentación");
+    expect(en["cx.attach.a11y"]).toBe("Add photos, videos or documents");
+    expect(es["cx.attach.a11y"]).toBe("Agregar fotos, videos o documentos");
     for (const k of ["deck.one_deck_recognised.a11y", "deck.one_deck_replaced", "deck.one_mixed", "deck.one_use_deck", "deck.one_use_media", "deck.one_deck_needs_empty", "deck.one_media_with_deck"]) {
       expect(en[k], k).toBeTruthy(); expect(es[k], k).toBeTruthy();
     }

@@ -4,7 +4,7 @@
 // Keyboard: arrow keys move between tiles (and between faces), Space or Enter chooses, Escape closes and gives the focus back to the pill.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AIcon as Icon } from "./icons";
-import { castFull, castGroups, chooseLook, chooseSketchStyle, experimentalLabel, experimentalLine, ingredientsOf, isConversation, isExperimental, optionOf, pillOf, showsSketchStyle, tiles, toggleCast, toggleExtra, toggleIngredient } from "../../lib/looks";
+import { LOOK_TAGS_SHOWN, castFull, castGroups, chooseLook, chooseSketchStyle, experimentalLabel, experimentalLine, ingredientsOf, isConversation, isExperimental, optionOf, pillOf, showsSketchStyle, tiles, toggleCast, toggleExtra, toggleIngredient } from "../../lib/looks";
 import type { CastMember, ExperimentalCaps, LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { useLocale } from "../../lib/useLocale";
 
@@ -52,7 +52,7 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
   const castLine = !cast ? null : names.length === 0 ? t("create.pick_cast_none", { max: cast.max }) : names.length === 1 || !isConversation(choice, caps) ? t("create.pick_cast_one", { name: listOf(names, locale) }) : t("create.pick_cast_talk", { names: listOf(names, locale) });
   const extras = chosen.extras.filter((x) => x.available);
   const expLabel = experimentalLabel(experimental, t("create.experimental"));
-  const expLine = chosen.id === "auto" ? null : experimentalLine(chosen.id, chosen.label, experimental, (name) => t("create.experimental_note", { look: name }));   // R275: one calm line while an experimental look is chosen
+  const expLine = chosen.id === "auto" || !LOOK_TAGS_SHOWN ? null : experimentalLine(chosen.id, chosen.label, experimental, (name) => t("create.experimental_note", { look: name }));   // R275: one calm line while an experimental look is chosen
   const pick = (id: string) => {
     const next = chooseLook(choice, id, caps, ctx);
     if (next !== choice) onChange(next);
@@ -75,7 +75,7 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
               <span className="look-pic">
                 {o.id === "auto" || !o.preview ? <span className="look-ph" aria-hidden="true">{o.id === "auto" && <Icon name="sparkle" size={28} />}</span> : <img src={o.preview} alt="" decoding="async" />}
               </span>
-              <span className="look-name">{o.id === "auto" ? t("create.look_auto") : o.label}{o.id !== "auto" && isExperimental(o.id, experimental) && <span className="plan-tag look-exp" data-testid={`exp-tag-${o.id}`}>{expLabel}</span>}</span>
+              <span className="look-name">{o.id === "auto" ? t("create.look_auto") : o.label}{LOOK_TAGS_SHOWN && o.id !== "auto" && isExperimental(o.id, experimental) && <span className="plan-tag look-exp" data-testid={`exp-tag-${o.id}`}>{expLabel}</span>}</span>
               {note && <span className="look-note" id={`look-note-${o.id}`}>{state === "locked" && <Icon name="lock" size={12} />}{note}</span>}
             </button>
           );
@@ -115,7 +115,7 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
               </label>
             );
           })}
-          {caps.ingredients.mixNote && (ingredientsOf(choice, caps) ?? []).includes("sketch") && (ingredientsOf(choice, caps) ?? []).length > 1 && <p className="look-exp-line" role="status">{caps.ingredients.mixNote}</p>}
+          {LOOK_TAGS_SHOWN && caps.ingredients.mixNote && (ingredientsOf(choice, caps) ?? []).includes("sketch") && (ingredientsOf(choice, caps) ?? []).length > 1 && <p className="look-exp-line" role="status">{caps.ingredients.mixNote}</p>}
         </fieldset>
       )}
       {caps.sketchStyles && showsSketchStyle(choice, caps) && (

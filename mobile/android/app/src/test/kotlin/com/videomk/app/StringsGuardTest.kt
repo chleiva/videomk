@@ -63,7 +63,7 @@ class StringsGuardTest {
         fun t(l: List<S>, k: String) = l.first { it.name == k }.text
         assertEquals("Tell the story of our trip", t(en, "cx_ex_1")); assertEquals("Cuenta la historia de nuestro viaje", t(es, "cx_ex_1"))
         assertEquals("Use the sound of my videos", t(en, "cx_opt_sound")); assertEquals("Usar el sonido de mis videos", t(es, "cx_opt_sound"))
-        assertEquals("From VideoMK library", t(en, "cx_menu_library")); assertEquals("Desde la biblioteca de VideoMK", t(es, "cx_menu_library"))
+        assertEquals("My VideoMK media", t(en, "cx_menu_library")); assertEquals("Mi biblioteca de VideoMK", t(es, "cx_menu_library"))
         assertEquals("Needs a connection", t(en, "cx_menu_offline")); assertEquals("Necesita conexión", t(es, "cx_menu_offline"))
     }
 }

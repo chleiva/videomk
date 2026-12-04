@@ -149,7 +149,7 @@ class QuickUiTest {
         Ui.launch(signedIn = true)
         Ui.openCreate()
         Ui.require("photoButton", 30_000).click()
-        Ui.clickText("From your phone", exists = true)   // the attach icon is a menu of two rows: this one opens the system picker at once
+        Ui.clickText("Photos and videos", exists = true)   // the attach icon is a menu of two rows: this one opens the system picker at once
         val picker = "com.google.android.providers.media.module"
         val tiles = device.wait(Until.findObjects(By.res("$picker:id/icon_thumbnail")), 15_000)
         org.junit.Assume.assumeTrue("no photos on the device (push p1..p4.jpg to /sdcard/Pictures)", !tiles.isNullOrEmpty())

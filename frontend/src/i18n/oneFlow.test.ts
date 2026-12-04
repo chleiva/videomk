@@ -49,7 +49,7 @@ describe("the new copy (cx.*)", () => {
     for (const k of cx) { expect(ES[k], k).toBeTruthy(); expect(ph(ES[k]), k).toBe(ph(EN[k])); }
   });
   it("carries the spec's words", () => {
-    expect(EN["cx.menu.library"]).toBe("VideoMK library"); expect(EN["cx.opt.sound"]).toBe("Use the sound of my videos"); expect(ES["cx.opt.sound"]).toBe("Usar el sonido de mis videos");
+    expect(EN["cx.menu.library"]).toBe("My VideoMK media"); expect(EN["cx.opt.sound"]).toBe("Use the sound of my videos"); expect(ES["cx.opt.sound"]).toBe("Usar el sonido de mis videos");
     expect(EN["cx.up.keep_open"]).toBe("Keep this tab open"); expect(EN["cx.grid.title"]).toBe("Photos and videos"); expect(ES["cx.grid.title"]).toBe("Fotos y videos");
     expect(EN["cx.fit"]).toBe("That's a lot for {length}. Some won't make it in."); expect(ES["cx.fit"]).toBe("Es mucho para {length}. Parte no cabrá.");
     expect(EN["cx.need_credits"]).toBe("You need {needed, plural, one {# credit} other {# credits}} and have {balance}."); expect(EN["cx.get_credits"]).toBe("Get credits"); expect(EN["cx.see_plans"]).toBe("See plans");

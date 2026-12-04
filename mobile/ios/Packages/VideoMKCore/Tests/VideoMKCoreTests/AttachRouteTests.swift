@@ -78,7 +78,7 @@ private func plan(_ list: [String], caps c: DeckCapabilities? = caps, attached: 
         #expect(tr("deck.one_recognised_a11y", "X.pptx") == "Presentation X.pptx recognised. It becomes its own video." || Localization.shared.language == .es)
         spanish {
             #expect(tr("deck.one_use_media") == "Usar las fotos y videos")
-            #expect(tr("create.add_any") == "Agregar fotos, videos o una presentación")
+            #expect(tr("create.add_any") == "Agregar fotos, videos o documentos")
             #expect(tr("deck.one_recognised_a11y", "X.pptx") == "Presentación X.pptx reconocida. Será su propio video.")
         }
     }

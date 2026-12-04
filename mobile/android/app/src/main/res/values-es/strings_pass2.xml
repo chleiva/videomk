@@ -40,11 +40,11 @@
     <string name="info_sources">Fuentes y créditos</string>
     <string name="photo_menu_videomk">Desde VideoMK</string>
     <string name="photo_menu_phone">Desde tu teléfono</string>
-    <string name="photo_picker_title">Biblioteca de VideoMK</string>
+    <string name="photo_picker_title">Mi biblioteca de VideoMK</string>
     <string name="create_with_length">Crear · %1$s</string>
     <string name="create_locked_default">Los videos gratis no están disponibles ahora.</string>
     <string name="opt_scenes">Escenas</string>
-    <string name="opt_background">Fondo</string>
+    <string name="opt_background">Fondo en movimiento</string>
     <string name="opt_watermark">Marca de agua</string>
     <string name="opt_watermark_default">Predeterminada</string>
     <string name="opt_presence">Se muestra</string>

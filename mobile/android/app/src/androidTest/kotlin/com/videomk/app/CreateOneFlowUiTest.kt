@@ -168,11 +168,11 @@ class CreateOneFlowUiTest {
         open(); hideKeyboard()
         val button = Ui.require("photoButton").visibleBounds
         Ui.require("photoButton").click()
-        val phone = device.wait(Until.findObject(By.text("From your phone")), 5_000) ?: error("no phone row")
-        val library = device.wait(Until.findObject(By.text("From VideoMK library")), 5_000) ?: error("no library row")
+        val phone = device.wait(Until.findObject(By.text("Photos and videos")), 5_000) ?: error("no phone row")
+        val library = device.wait(Until.findObject(By.text("My VideoMK media")), 5_000) ?: error("no library row")
         Thread.sleep(500); shot("05-attach-menu")
         assertTrue("the phone row comes first (the common choice)", phone.visibleBounds.top < library.visibleBounds.top)
-        assertEquals("exactly two rows, no third", 2, listOf("From your phone", "From VideoMK library", "Presentation to video", "Add a video").count { device.hasObject(By.text(it)) })
+        assertEquals("exactly two rows, no third", 2, listOf("Photos and videos", "My VideoMK media", "Presentation to video", "Add a video").count { device.hasObject(By.text(it)) })
         val big = Ui.context.resources.configuration.fontScale >= 1.5f
         if (!big) {
             val lastRow = generateSequence(library) { it.parent }.firstOrNull { it.isClickable }?.visibleBounds ?: library.visibleBounds
@@ -184,7 +184,7 @@ class CreateOneFlowUiTest {
             assertTrue("min width 272 dp", (generateSequence(phone) { it.parent }.firstOrNull { it.isClickable }?.visibleBounds?.width() ?: 0) / density >= 270f)
         } else assertTrue("at large text the same two rows are a bottom sheet", Ui.has("attachSheet"))
         device.pressBack(); Thread.sleep(500)
-        assertFalse(device.hasObject(By.text("From your phone")))
+        assertFalse(device.hasObject(By.text("Photos and videos")))
         Ui.require("photoButton")
     }
 
@@ -229,7 +229,7 @@ class CreateOneFlowUiTest {
     @Test fun libraryVideosSelectLikePhotosWithoutAnyMessage() {
         open(); hideKeyboard()
         Ui.require("photoButton").click()
-        (device.wait(Until.findObject(By.text("From VideoMK library")), 5_000) ?: error("no library row")).click()
+        (device.wait(Until.findObject(By.text("My VideoMK media")), 5_000) ?: error("no library row")).click()
         Ui.require("addPhotosSheet", 15_000); Thread.sleep(1500); shot("11-library-picker")
         Ui.require("kind-video").click(); Thread.sleep(1200)
         val video = device.wait(Until.findObject(By.descStartsWith("Video, ")), 10_000) ?: error("no video tile")

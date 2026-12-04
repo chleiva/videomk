@@ -11,6 +11,7 @@ import { translate } from "../../lib/i18n";
 import en from "../../i18n/app-create.en.json";
 import es from "../../i18n/app-create.es.json";
 import { lengthLabel } from "../../lib/create";
+import { uploadLabelKey } from "../../lib/attachRoute";
 import type { Photo } from "../../lib/library";
 
 const photo = (id: string, taken: string, place?: string): Photo => ({ id, kind: "photo", taken, added: taken, place, w: 1, h: 1, bytes: 1, thumb_url: `https://t/${id}.jpg`, collections: [] });
@@ -122,14 +123,15 @@ describe("the film strip of a video being made", () => {
 });
 
 describe("attach menu (R376b)", () => {
-  const items = [{ id: "device", icon: "upload", label: "Upload", detail: "Photos, videos, presentations" }, { id: "media", icon: "library", label: "VideoMK library", detail: "Your saved media" }];
-  const open = () => html(<Menu defaultOpen variant="attach" label="Add photos, videos or a presentation" trigger={<span>+</span>} items={items} onPick={noop} />);
-  it("is a menu of two menuitems, each with an icon, a short title and one line of text", () => {
+  const items = [{ id: "device", icon: "upload", label: "Photos, videos and documents", detail: "From this device" }, { id: "media", icon: "library", label: "My VideoMK media" }];
+  const open = () => html(<Menu defaultOpen variant="attach" label="Add photos, videos or documents" trigger={<span>+</span>} items={items} onPick={noop} />);
+  it("is a menu of two menuitems, each with an icon and a short title; the device row says where from", () => {
     const m = open();
     expect(m).toContain('role="menu"'); expect((m.match(/role="menuitem"/g) ?? []).length).toBe(2);
     expect(m).toContain('aria-haspopup="menu"'); expect(m).toContain('aria-expanded="true"');
     expect((m.match(/vm-menu-icon/g) ?? []).length).toBe(2);
-    expect(m).toContain("Upload"); expect(m).toContain("Photos, videos, presentations"); expect(m).toContain("Your saved media");
+    expect(m).toContain("Photos, videos and documents"); expect(m).toContain("From this device"); expect(m).toContain("My VideoMK media");
+    expect((m.match(/vm-menu-detail/g) ?? []).length).toBe(1);   // R511: the library row is its name alone
     expect(m).toContain("vm-menu-scrim");   // phone: bottom sheet
   });
   it("arrow keys wrap, Home and End jump, other keys are left alone", () => {
@@ -137,13 +139,17 @@ describe("attach menu (R376b)", () => {
     expect(menuTarget("ArrowUp", 0, 2)).toBe(1); expect(menuTarget("Home", 1, 2)).toBe(0); expect(menuTarget("End", 0, 2)).toBe(1);
     expect(menuTarget("a", 0, 2)).toBeNull(); expect(menuTarget("ArrowDown", 0, 0)).toBeNull();
   });
-  it("labels are short, one line each, in English and Spanish, and the old long labels are gone", () => {
+  it("R511: rows are named by what they bring, short, in English and Spanish; the old names are gone", () => {
     for (const cat of [en, es] as Record<string, string>[]) {
-      for (const k of ["cx.menu.upload", "cx.menu.upload_sub", "cx.menu.upload_sub_photos", "cx.menu.library", "cx.menu.library_sub"]) expect(cat[k], k).toBeTruthy();
-      expect(cat["cx.menu.upload"].length).toBeLessThanOrEqual(12); expect(cat["cx.menu.library"].length).toBeLessThanOrEqual(24);
-      expect(cat["cx.menu.upload_sub"].length).toBeLessThanOrEqual(34);
-      expect(cat["cx.menu.computer"]).toBeUndefined(); expect(cat["cx.menu.computer_photos"]).toBeUndefined();
+      for (const k of ["cx.menu.upload", "cx.menu.upload_media", "cx.menu.upload_photos_docs", "cx.menu.upload_photos", "cx.menu.upload_sub", "cx.menu.library"]) {
+        expect(cat[k], k).toBeTruthy(); expect(cat[k].length, k).toBeLessThanOrEqual(28);
+        if (k !== "cx.menu.upload_sub") expect(cat[k].toLowerCase(), k).not.toMatch(/phone|teléfono|files|archivos|upload|subir|library$/);
+      }
+      for (const gone of ["cx.menu.upload_sub_photos", "cx.menu.library_sub", "cx.menu.computer", "cx.menu.computer_photos"]) expect(cat[gone], gone).toBeUndefined();
     }
-    expect(en["cx.menu.upload"]).toBe("Upload"); expect(en["cx.menu.library"]).toBe("VideoMK library");
+    expect(en["cx.menu.upload"]).toBe("Photos, videos and documents"); expect(en["cx.menu.library"]).toBe("My VideoMK media"); expect(en["cx.lib.title"]).toBe("My VideoMK media");
+    expect(es["cx.menu.upload"]).toBe("Fotos, videos y documentos"); expect(es["cx.menu.library"]).toBe("Mi biblioteca de VideoMK"); expect(es["cx.lib.title"]).toBe("Mi biblioteca de VideoMK");
+    expect(uploadLabelKey(true, true)).toBe("cx.menu.upload"); expect(uploadLabelKey(true, false)).toBe("cx.menu.upload_media");
+    expect(uploadLabelKey(false, true)).toBe("cx.menu.upload_photos_docs"); expect(uploadLabelKey(false, false)).toBe("cx.menu.upload_photos");
   });
 });

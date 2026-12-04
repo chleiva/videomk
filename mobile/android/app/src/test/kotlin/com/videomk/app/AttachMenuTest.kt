@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -50,10 +51,34 @@ class AttachMenuTest {
         assertEquals(2, AttachMenu.items.size); assertEquals(2, AttachMenu.items.map { it.tag }.distinct().size)
     }
 
-    @Test fun `the two items and the library name read the same in English and Spanish`() {
-        assertEquals("From VideoMK", Txt.s(R.string.photo_menu_videomk)); assertEquals("From your phone", Txt.s(R.string.photo_menu_phone)); assertEquals("VideoMK library", Txt.s(R.string.photo_picker_title))
+    @Test fun `R511 the rows are named by what they bring, in English and Spanish, and the library sheet carries the same name`() {
+        assertEquals("Photos and videos", Txt.s(R.string.cx_menu_phone)); assertEquals("Documents", Txt.s(R.string.cx_menu_files)); assertEquals("My VideoMK media", Txt.s(R.string.cx_menu_library))
+        assertEquals("My VideoMK media", Txt.s(R.string.photo_picker_title)); assertEquals("Add photos, videos or documents", Txt.s(R.string.create_add_any))
         Txt.provider = JvmStringProvider("es")
-        assertEquals("Desde VideoMK", Txt.s(R.string.photo_menu_videomk)); assertEquals("Desde tu teléfono", Txt.s(R.string.photo_menu_phone)); assertEquals("Biblioteca de VideoMK", Txt.s(R.string.photo_picker_title))
+        assertEquals("Fotos y videos", Txt.s(R.string.cx_menu_phone)); assertEquals("Documentos", Txt.s(R.string.cx_menu_files)); assertEquals("Mi biblioteca de VideoMK", Txt.s(R.string.cx_menu_library))
+        assertEquals("Mi biblioteca de VideoMK", Txt.s(R.string.photo_picker_title)); assertEquals("Agregar fotos, videos o documentos", Txt.s(R.string.create_add_any))
+    }
+
+    @Test fun `R511 no row says phone or files any more, and every row fits a 360 dp popup`() {
+        for (lang in listOf("en", "es")) {
+            Txt.provider = JvmStringProvider(lang)
+            val rows = listOf(R.string.cx_menu_phone, R.string.cx_menu_files, R.string.cx_menu_library).map { Txt.s(it) }
+            for (r in rows) {
+                assertTrue("$lang '$r' is short", r.length <= 24)
+                assertTrue("$lang '$r' does not name the phone or files", listOf("phone", "teléfono", "files", "archivos", "from ", "desde ").none { r.lowercase().contains(it) })
+            }
+            for (h in listOf(R.string.cx_menu_docs_all, R.string.cx_menu_docs_slides, R.string.cx_menu_docs_text)) assertTrue("$lang hint short", Txt.s(h).length <= 30)
+        }
+    }
+
+    @Test fun `R511 the line under Documents names exactly the kinds the server reads`() {
+        assertEquals(R.string.cx_menu_docs_all, AttachMenu.docsHint(deckOffered = true, docsOffered = true))
+        assertEquals(R.string.cx_menu_docs_slides, AttachMenu.docsHint(deckOffered = true, docsOffered = false))
+        assertEquals(R.string.cx_menu_docs_text, AttachMenu.docsHint(deckOffered = false, docsOffered = true))
+        assertNull(AttachMenu.docsHint(deckOffered = false, docsOffered = false))
+        assertEquals("PowerPoint, PDF, Word, text", Txt.s(R.string.cx_menu_docs_all)); assertEquals("PowerPoint, PDF", Txt.s(R.string.cx_menu_docs_slides)); assertEquals("PDF, Word, text", Txt.s(R.string.cx_menu_docs_text))
+        assertEquals(listOf(AttachMenu.Item.FromPhone, AttachMenu.Item.Files, AttachMenu.Item.FromVideoMK), AttachMenu.items(filesOffered = true))
+        assertEquals(listOf(AttachMenu.Item.FromPhone, AttachMenu.Item.FromVideoMK), AttachMenu.items(filesOffered = false))
     }
 
     @Test fun `From your phone always offers photos and videos together, whatever the plan says about clips (R203)`() {

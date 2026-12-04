@@ -188,9 +188,9 @@ struct VideoSettingsSheet: View {
             }
             if let looks = caps.looks { tiles(looks) }
             let sections = OptionsRules.sections(form.lookChoice, caps: caps.looks, attached: attached)
+            BackdropTiles(create: create)      // R485/R511: the Background picture, right under Characters (draws nothing unless the server offers it)
             if sections.colors { colorsControl }
             if sections.background { backgroundControl }
-            BackdropTiles(create: create)      // R485: the Background picture (draws nothing unless the server offers it)
         }
     }
 
@@ -220,7 +220,7 @@ struct VideoSettingsSheet: View {
             // one line under the tiles that says what the choice means
             Text(V2Words.tileNote(tile)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("v2LookNote")
             if ing != nil, entries.contains(where: { $0.0 == .mix }), !mixOK { Text(tr("v2.mix_unavailable")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MixUnavailable") }
-            if tile == .mix, ing?.mixExperimental == true, let note = ing?.mixNote { Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MixNote") }
+            if ExperimentalRules.lookTagsShown, tile == .mix, ing?.mixExperimental == true, let note = ing?.mixNote { Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("v2MixNote") }
             ExperimentalLine(look: form.lookChoice.look, looks: looks, experimental: experimental)
             // the length was moved for the look ("Length changed to 45 s. Cartoon needs 45 s or more.")
             if let line = create.lookNotice { Text(line).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("lookNotice") }
@@ -230,7 +230,7 @@ struct VideoSettingsSheet: View {
     }
 
     private func dimmed(_ t: V2Rules.Tile, _ b: LookRules.Tile, mixOK: Bool) -> Bool { b.locked || (t == .mix && !mixOK) }
-    private func tagged(_ t: V2Rules.Tile, _ ing: IngredientCaps?, _ exp: ExperimentalCaps) -> Bool { (t == .cartoon && exp.isExperimental("cartoon")) || (t == .mix && ing?.mixExperimental == true) }
+    private func tagged(_ t: V2Rules.Tile, _ ing: IngredientCaps?, _ exp: ExperimentalCaps) -> Bool { ExperimentalRules.lookTagsShown && (t == .cartoon && exp.isExperimental("cartoon")) || (t == .mix && ing?.mixExperimental == true) }
 
     private func tileView(_ t: V2Rules.Tile, _ b: LookRules.Tile, dimmed: Bool, mixOK: Bool, row: Bool, tagged: Bool, experimental: ExperimentalCaps) -> some View {
         let label = V2Words.tileName(t), selected = tile == t
@@ -238,7 +238,7 @@ struct VideoSettingsSheet: View {
         if t == .mix { option = LookCapabilities.Option(id: "mix", label: label) }
         let reason: String? = t == .mix && !mixOK && !b.locked ? tr("v2.mix_dimmed_desc") : lockReason(b)
         let words = HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-            Text(label).font(.role(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).lineLimit(row ? 1 : nil).minimumScaleFactor(row ? 0.7 : 1).fixedSize(horizontal: false, vertical: true)
+            Text(label).font(.role(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.leading).lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)   // R511: one line, never "Cart-oon"
             if tagged { ExperimentalTag(experimental: experimental) }
         }
         let face = Group {
@@ -354,9 +354,10 @@ struct VideoSettingsSheet: View {
         return Button { showCast = true; Haptics.play(.selection) } label: {
             HStack(spacing: Theme.Space.m) {
                 Image(systemName: "person.2").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true)
-                Text(tr("looks.cast")).font(.role(.body)).foregroundStyle(Theme.text)
+                // R511: the label keeps its one line (Android showed "Char / acter / s" while the names took the width); the names get what is left, truncated
+                Text(tr("looks.cast")).font(.role(.body)).foregroundStyle(Theme.text).lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1)
                 Spacer(minLength: Theme.Space.s)
-                Text(value).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                Text(value).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.tail)
                 Image(systemName: "chevron.right").font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.textSecondary).flipsForRightToLeftLayoutDirection(true).accessibilityHidden(true)
             }
             .frame(minHeight: 52).contentShape(Rectangle())

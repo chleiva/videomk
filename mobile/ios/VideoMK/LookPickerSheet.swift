@@ -99,11 +99,11 @@ struct LookTiles: View {
 
     @ViewBuilder private func tile(_ t: LookRules.Tile, row: Bool) -> some View {
         let o = t.option, chosen = selected == o.id, why = reason(t)
-        let tagged = !o.isAuto && experimental.isExperimental(o.id)
+        let tagged = ExperimentalRules.lookTagsShown && !o.isAuto && experimental.isExperimental(o.id)      // R511: no chip on the look tiles
         let words = VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Text(o.label).font(.role(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                    .lineLimit(row ? 1 : nil).minimumScaleFactor(row ? 0.7 : 1).fixedSize(horizontal: false, vertical: true)      // a row: the name whole on one line, never "White-board"
+                    .lineLimit(1).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)      // R511: the name whole on one line, never "White-board" or "Cart-oon"
                 if tagged { ExperimentalTag(experimental: experimental).accessibilityIdentifier("experimentalTag-\(o.id)") }
             }
             if let why {
@@ -171,7 +171,7 @@ struct ExperimentalLine: View {
     let looks: LookCapabilities?
     let experimental: ExperimentalCaps
     var body: some View {
-        if look != LookChoice.auto, let line = ExperimentalRules.line(experimental, look: look, lookLabel: looks?.option(look)?.label) {
+        if ExperimentalRules.lookTagsShown, look != LookChoice.auto, let line = ExperimentalRules.line(experimental, look: look, lookLabel: looks?.option(look)?.label) {
             Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("experimentalLine")
         }

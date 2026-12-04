@@ -20,6 +20,15 @@ export function isDeckFile(f: { name: string; type?: string }, caps: DeckCaps | 
   return !ext && (caps.formats as string[]).some((x) => DECK_MIME[x] === mime);
 }
 
+/**
+ * R511 (owner, 4 Dec 2026): the attach rows are named by WHAT they bring, the same words as the phones ("Photos and videos", "Documents", "My VideoMK media"). The web has ONE file
+ * chooser for everything, so its first row names what that chooser takes: "Photos, videos and documents", or less when the server offers less (docs/ATTACH_MENU_R511.md).
+ */
+export function uploadLabelKey(videosOffered: boolean, docsOffered: boolean): string {
+  if (videosOffered) return docsOffered ? "cx.menu.upload" : "cx.menu.upload_media";
+  return docsOffered ? "cx.menu.upload_photos_docs" : "cx.menu.upload_photos";
+}
+
 /** The `accept` attribute of the ONE file input: pictures, videos (when offered) and the presentation types the server lists. */
 export function attachAccept(videosOffered: boolean, caps: DeckCaps | undefined, docs?: DocCaps): string {
   const media = videosOffered ? "image/*,video/*" : "image/*";

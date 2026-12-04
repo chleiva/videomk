@@ -151,6 +151,13 @@ export const isCutoutExperimental = (id: string, x: ExperimentalCaps | undefined
 /** The tag's word: the server's, else ours (`own`, from the page's catalog). */
 export const experimentalLabel = (x: ExperimentalCaps | undefined, own: string): string => x?.label ?? own;
 /** The one calm line while an experimental look is chosen: the server's, else ours with the look's name. Null for any other look. */
+/**
+ * Owner decision 4 Dec 2026 (R511): the look tiles carry NO "Experimental" chip (Cartoon, Mix) and no "Cartoon is experimental. Results can vary." or "Mix is experimental: ..."
+ * line under them, on every picker of Create. Only the visible words go: the server's list still drives the refund of R277/R412 ("Get my credits back" in Info), the tag in a
+ * finished video's Details, templates and the cut-out / polish / soften tags. Set true to bring the look chips back.
+ */
+export const LOOK_TAGS_SHOWN = false;
+
 export function experimentalLine(look: string, lookName: string, x: ExperimentalCaps | undefined, own: (name: string) => string): string | null {
   const e = x ?? BUNDLED_EXPERIMENTAL;
   return isExperimental(look, e) ? e.notes[look] ?? own(lookName) : null;

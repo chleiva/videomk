@@ -426,12 +426,14 @@ fun VmkRow(
     Row(interactive.padding(horizontal = Vmk.space.l, vertical = Vmk.space.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
         if (icon != null) Icon(icon, null, tint = if (danger) Vmk.colors.danger else Vmk.colors.textSecondary, modifier = Modifier.size(22.dp))
         val stacked = value != null && isLargeText()   // at large text the value moves under the title, so neither is squeezed or broken mid-word
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) Vmk.colors.danger else Vmk.colors.text)
+        val inline = value != null && !stacked
+        // R511: with a value beside it the title is measured first and keeps ONE line (owner screenshot: "Char / acter / s" while "Daniel, Elena and Samuel, ..." took the width); the value takes what is left, ellipsised
+        androidx.compose.foundation.layout.Column(if (inline) Modifier else Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (danger) Vmk.colors.danger else Vmk.colors.text, maxLines = if (inline) 1 else Int.MAX_VALUE, softWrap = !inline, overflow = TextOverflow.Ellipsis)
             if (stacked) Text(value!!, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
         }
-        if (value != null && !stacked) Text(value, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.widthIn(max = 200.dp))
+        if (inline) Text(value!!, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
         if (checked != null) androidx.compose.material3.Switch(checked, onCheckedChange = null, colors = vmkSwitchColors())
         if (trailing != null) Icon(trailing, null, tint = Vmk.colors.textTertiary, modifier = Modifier.size(20.dp))
     }

@@ -41,11 +41,11 @@
     <string name="info_sources">Sources and credits</string>
     <string name="photo_menu_videomk">From VideoMK</string>
     <string name="photo_menu_phone">From your phone</string>
-    <string name="photo_picker_title">VideoMK library</string>
+    <string name="photo_picker_title">My VideoMK media</string>
     <string name="create_with_length">Create · %1$s</string>
     <string name="create_locked_default">Free videos aren\'t available right now.</string>
     <string name="opt_scenes">Scenes</string>
-    <string name="opt_background">Background</string>
+    <string name="opt_background">Moving background</string>
     <string name="opt_watermark">Watermark</string>
     <string name="opt_watermark_default">Default</string>
     <string name="opt_presence">Shows</string>

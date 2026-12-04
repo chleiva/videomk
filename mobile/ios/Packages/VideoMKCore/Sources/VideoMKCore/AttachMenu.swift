@@ -3,14 +3,27 @@ import Foundation
 /// The attach menu on Create (tracker R191, R252, R371): three rows, in plain words. "From your phone" is the system photo picker (the common choice, first, photos AND videos);
 /// "Files (photos, videos, presentations)" is the Files picker, the ONE door for a presentation (the photo picker cannot return a PowerPoint or PDF), routed by type (`AttachRoute`);
 /// "From VideoMK library" is the person's library (All | Photos | Videos, All first). There is no separate "Presentation to video" entry anywhere.
+/// R511 (owner, 4 Dec 2026: "From your phone" and "Files" both read as "my phone"): the rows are named by WHAT they bring: "Photos and videos", "Documents" (with the kinds the
+/// server reads under it, shown only where presentations or texts are offered) and "My VideoMK media". Same words on Android and web (docs/ATTACH_MENU_R511.md).
 public enum AttachMenu {
     public enum Item: String, CaseIterable, Sendable {
         case fromVideoMK, fromPhone, fromFiles
         public var identifier: String { switch self { case .fromVideoMK: "mediaMenuItem"; case .fromPhone: "photosMenuItem"; case .fromFiles: "filesMenuItem" } }
         public var titleKey: String { switch self { case .fromVideoMK: "create.from_videomk"; case .fromPhone: "create.from_phone"; case .fromFiles: "cx.menu.files" } }
     }
-    /// Always these three, the phone first.
+    /// All three, the photo picker first.
     public static let items: [Item] = [.fromPhone, .fromFiles, .fromVideoMK]
+    /// R511: "Documents" only where the server reads presentations or texts (it would otherwise promise what is refused after the pick).
+    public static func items(documentsOffered: Bool) -> [Item] { documentsOffered ? items : [.fromPhone, .fromVideoMK] }
+    /// R511: the line under "Documents": the kinds this server reads. Nil when neither is offered.
+    public static func docsHintKey(deck: Bool, docs: Bool) -> String? {
+        switch (deck, docs) {
+        case (true, true): "cx.menu.docs_all"
+        case (true, false): "cx.menu.docs_slides"
+        case (false, true): "cx.menu.docs_text"
+        case (false, false): nil
+        }
+    }
 
     /// What "From your phone" lets the picker offer (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides
     /// videos (an images-only picker made people ask "where are the videos?"); a video the plan cannot take is answered after the pick with one plain sentence, and the photos still go in.

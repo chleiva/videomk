@@ -266,7 +266,7 @@ private fun LookSection(composer: ComposerViewModel, tile: V2Rules.Tile, own: Bo
         @Composable fun one(t: V2Rules.Tile, base: LookRules.Tile, modifier: Modifier) {
             val label = tileLabel(t)
             val dimmed = base.locked || (t == V2Rules.Tile.Mix && !mixOk)
-            val tag = (t == V2Rules.Tile.Cartoon && ExperimentalRules.isExperimental(experimental, "cartoon")) || (t == V2Rules.Tile.Mix && mixTag)
+            val tag = ExperimentalRules.LOOK_TAGS_SHOWN && ((t == V2Rules.Tile.Cartoon && ExperimentalRules.isExperimental(experimental, "cartoon")) || (t == V2Rules.Tile.Mix && mixTag))   // R511: no chip
             val option = if (t == V2Rules.Tile.Mix) LookOption("mix", label) else base.option.copy(label = label)
             val note = stringResource(when (t) { V2Rules.Tile.Auto -> R.string.v2_note_auto; V2Rules.Tile.Real -> R.string.v2_note_real; V2Rules.Tile.Sketch -> R.string.v2_note_sketch; V2Rules.Tile.Mix -> R.string.v2_note_mix; V2Rules.Tile.Cartoon -> R.string.v2_note_cartoon })
             V2Tile(option, label, selected = tile == t, dimmed = dimmed, reason = if (t == V2Rules.Tile.Mix && !mixOk) stringResource(R.string.v2_mix_dimmed_desc) else LookRules.reason(base), experimental = if (tag) ExperimentalRules.label(experimental) else null, row = large, modifier = modifier.testTag("v2Tile-${t.id}"), note = note) { onPick(t, dimmed) }
@@ -285,7 +285,7 @@ private fun LookSection(composer: ComposerViewModel, tile: V2Rules.Tile, own: Bo
         }
         Text(line, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2LookNote"))
         if (ing != null && entries.any { it.first == V2Rules.Tile.Mix } && !mixOk) Text(stringResource(R.string.v2_mix_unavailable), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("v2MixUnavailable"))
-        if (tile == V2Rules.Tile.Mix && ing?.mixExperimental == true) ing.mixNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2MixNote")) }
+        if (ExperimentalRules.LOOK_TAGS_SHOWN && tile == V2Rules.Tile.Mix && ing?.mixExperimental == true) ing.mixNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("v2MixNote")) }
         ExperimentalLine(o.lookChoice.look, picker, experimental, Modifier.testTag("v2ExperimentalLine"))
         // Cartoon with a length under its minimum moves the length and says so ("Length changed to 45 s. Cartoon needs 45 s or more.")
         composer.lookNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.text, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("lookNotice")) }
@@ -295,11 +295,11 @@ private fun LookSection(composer: ComposerViewModel, tile: V2Rules.Tile, own: Bo
             val spoken = LookRules.castSpoken(o.lookChoice, picker)
             VmkGroup(onSheet = true) { VmkRow(stringResource(R.string.looks_cast), Modifier.testTag("v2Characters"), icon = Sym.Person, value = spoken, trailing = Sym.ChevronRight, onClick = onOpenCast, onClickLabel = stringResource(R.string.looks_cast)) }
         }
+        BackdropTiles(composer)   // R485/R511: the Background picture, right under Characters (draws nothing unless the server offers it)
         // the older server rows for how it looks: Colors and Background (hidden where the look cannot show them)
         val sections = OptionsRules.sections(o.lookChoice, caps, composer.attached)
         if (sections.colors) ColorsBlock(composer)
-        if (sections.background) BackgroundBlock(composer)
-        BackdropTiles(composer)   // R485: the Background picture (draws nothing unless the server offers it)
+        if (sections.background) BackgroundBlock(composer)   // R511: "Moving background" (a phrase for the animated background), never confused with the Background picture above
     } else {
         // an older server: no look picker; the Colors the server always had
         ColorsBlock(composer)
@@ -318,10 +318,9 @@ private fun V2Tile(option: LookOption, label: String, selected: Boolean, dimmed:
         else m.selectable(selected = selected, role = Role.RadioButton, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = spoken } }
     val words: @Composable () -> Unit = {
         Column(Modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-                Text(label, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (experimental != null) ExperimentalTag(experimental)
-            }
+            // R511: the label owns its line (one line, never broken mid-word: "Cart / oon" beside the chip on a 360 dp Samsung); a chip, when shown, goes on its own line below
+            Text(label, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (experimental != null) ExperimentalTag(experimental)
         }
     }
     if (row) Row(body.heightIn(min = Vmk.minTouch), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.l)) { LookPicture(option, selected, row = true, Modifier.size(96.dp, 60.dp)); Box(Modifier.weight(1f)) { words() } }

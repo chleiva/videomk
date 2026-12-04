@@ -70,7 +70,7 @@ import type { Answer, Capabilities, Form, Question } from "../../lib/create";
 import { capsNotice, classifyCaps, loadCaps } from "../../lib/capsLoad";
 import type { CapsPhase, CapsProblem } from "../../lib/capsLoad";
 import CapsLine, { SpokenCaps, spokenCaps } from "./CapsLine";
-import { AUTO, colorsApply, experimentalLine, isCutoutExperimental, isExperimental, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
+import { AUTO, LOOK_TAGS_SHOWN, colorsApply, experimentalLine, isCutoutExperimental, isExperimental, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
 import type { LookChoice } from "../../lib/looks";
 import BackdropPicker from "./BackdropPicker";   // R485: the Background choice beside the characters (docs/BACKGROUND_PICKER_R485.md)
 import { AUTO_BACKDROP, backdropKey, backdropRequest, loadBackdrop } from "../../lib/backdrop";
@@ -88,7 +88,7 @@ import { announcementKey, effectiveLimitS, elapsedS, feedbackReduce, initialFeed
 import DictationPanel from "./DictationPanel";
 import { APP_PATHS } from "../../lib/links";
 import { rememberPrompt } from "../../lib/prompts";
-import { attachAccept, planFiles } from "../../lib/attachRoute";
+import { attachAccept, planFiles, uploadLabelKey } from "../../lib/attachRoute";
 import { fromClip, fromLib, fromPhoto, fromPrep, fromWhole } from "../../lib/attachItems";
 import { directDeps } from "../../lib/uploadDeps";
 import { useLocale } from "../../lib/useLocale";
@@ -1166,7 +1166,7 @@ export default function Composer() {
 
         {tplSuggestion && (() => { const it = findTemplate(tplCaps, tplSuggestion.template); return it ? <SuggestionLine line={tplSuggestion.line} t={t} onUse={() => chooseTemplate(it)} onNo={() => setTplDismissed(addDismissed(it.id))} /> : null; })()}
         {lookLine && <p className="look-reset" role="status">{lookLine}</p>}{/* right above the pill it explains; it goes with the next choice */}
-        {looks && pick.look !== "auto" && (() => { const l = experimentalLine(pick.look, optionOf(looks, pick.look)?.label ?? pick.look, c.experimental, (name) => t("create.experimental_note", { look: name })); return l ? <p className="look-reset" data-testid="exp-line-create">{l}</p> : null; })()}{/* R275: one calm line while an experimental look is chosen; no dialog, no question */}
+        {LOOK_TAGS_SHOWN && looks && pick.look !== "auto" && (() => { const l = experimentalLine(pick.look, optionOf(looks, pick.look)?.label ?? pick.look, c.experimental, (name) => t("create.experimental_note", { look: name })); return l ? <p className="look-reset" data-testid="exp-line-create">{l}</p> : null; })()}{/* R275: one calm line while an experimental look is chosen; no dialog, no question */}
         {xrefLine && <p className="look-reset" data-testid="xref-line-create">{t("create.xref_used_line")}</p>}
         </div>
 
@@ -1219,8 +1219,8 @@ export default function Composer() {
                 {!deckActive && (
                   <Menu variant="attach" label={t("cx.attach.a11y")} className="tool" triggerClass="icon-btn tool-btn" disabled={listening} trigger={<Icon name="addphoto" size={22} />} align="start"
                     items={[
-                      { id: "device", icon: "upload", label: t("cx.menu.upload"), disabled: room === 0, detail: room === 0 ? t("cx.menu.full", { n: attachedN, max: photoMax }) : t(vcaps ? "cx.menu.upload_sub" : "cx.menu.upload_sub_photos") },
-                      { id: "media", icon: "library", label: t("cx.menu.library"), disabled: room === 0 || !online, detail: room === 0 ? t("cx.menu.full", { n: attachedN, max: photoMax }) : !online ? t("cx.menu.offline") : t("cx.menu.library_sub") },
+                      { id: "device", icon: "upload", label: t(uploadLabelKey(!!vcaps, !!(live && c.deck) || !!docCaps)), disabled: room === 0, detail: room === 0 ? t("cx.menu.full", { n: attachedN, max: photoMax }) : t("cx.menu.upload_sub") },
+                      { id: "media", icon: "library", label: t("cx.menu.library"), disabled: room === 0 || !online, detail: room === 0 ? t("cx.menu.full", { n: attachedN, max: photoMax }) : !online ? t("cx.menu.offline") : undefined },
                     ]}
                     onPick={(id) => { if (id === "device") files.current?.click(); else setPicker(true); }} />
                 )}

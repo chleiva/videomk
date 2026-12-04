@@ -56,12 +56,12 @@ describe("settings sheet: shape", () => {
 });
 
 describe("settings sheet: Look", () => {
-  it("five tiles as a radio group, Auto selected, Mix its own tile, Cartoon tagged Experimental and nothing else", () => {
+  it("five tiles as a radio group, Auto selected, Mix its own tile, no Experimental chip on any look (R511, owner 4 Dec 2026)", () => {
     const m = sheet();
     expect(m).toContain('role="radiogroup"'); expect(count(m, /data-tile="/g)).toBe(5);
     expect(["auto", "real", "sketch", "mix", "cartoon"].map((id) => m.indexOf(`data-tile="${id}"`)).every((n, i, a) => n > 0 && (i === 0 || n > a[i - 1]))).toBe(true);
     expect(m).toMatch(/data-tile="auto"[^>]*aria-checked="true"/); expect(count(m, /aria-checked="true"/g)).toBeGreaterThanOrEqual(1);
-    expect(count(m, /class="vs-exp"/g)).toBe(1); expect(m).toContain(">Sketch<"); expect(m).not.toContain("Whiteboard");
+    expect(count(m, /class="vs-exp"/g)).toBe(0); expect(m).not.toContain("Experimental"); expect(m).toContain(">Sketch<"); expect(m).not.toContain("Whiteboard");
     expect(m).toContain("We choose the mix from your idea");
   });
   it("no ingredient chips, style or cast under Auto", () => {
@@ -87,9 +87,9 @@ describe("settings sheet: Look", () => {
   it("a chosen neon style draws the neon preview", () => {
     expect(sheet({ choice: { ...pick("sketch"), sketch_style: "neon" } })).toContain("vs-prev-neon");
   });
-  it("Mix: the server's experimental note, the ingredients and the style", () => {
+  it("Mix: the ingredients and the style; the server's 'Mix is experimental' note is not shown (R511)", () => {
     const m = sheet({ choice: pick("mix") });
-    expect(m).toContain('data-testid="mix-note"'); expect(m).toContain("Mix is experimental"); expect(m).toContain('data-testid="ingredients"'); expect(m).toContain('data-testid="sketch-style"');
+    expect(m).not.toContain('data-testid="mix-note"'); expect(m).not.toContain("Mix is experimental"); expect(m).toContain('data-testid="ingredients"'); expect(m).toContain('data-testid="sketch-style"');
     expect(m).toMatch(/data-tile="mix"[^>]*aria-checked="true"/);
   });
   it("Cartoon: the cast row and the board switch, no ingredients", () => {

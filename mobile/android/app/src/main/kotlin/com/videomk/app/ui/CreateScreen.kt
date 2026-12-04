@@ -602,14 +602,14 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 Modifier.fillMaxWidth(),
                 tools = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // the attach icon opens a menu of exactly two rows (spec 3.3): From your phone, From VideoMK library. It is a popup in its own layer, 8 dp above the button (a bottom sheet at large text)
+                        // the attach icon opens a menu (spec 3.3, R511 names): Photos and videos, Documents (where offered), My VideoMK media. It is a popup in its own layer, 8 dp above the button (a bottom sheet at large text)
                         if (!deckState.attached) Box {
                             GlassIconButton(Sym.AddPhotoAlternate, stringResource(if (caps.deck != null || docsOffered) R.string.create_add_any else R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening)
                             AttachMenuPopup(
                                 photoMenu, { photoMenu = false }, asSheet = isLargeText(), offline = !(container?.isOnline() ?: true), total = composer.attachedTotal, cap = com.videomk.app.core.VideoCap.MAX,
                                 phoneReason = phoneReason(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.attachedTotal, known = caps.fromServer), caps.videoUpload),
                                 onPhone = { photoMenu = false; pickFromPhone() }, onLibrary = { photoMenu = false; composer.openAddPhotos(1) },
-                                filesOffered = caps.deck != null || docsOffered, onFiles = { photoMenu = false; launchFilesPicker() },
+                                filesOffered = caps.deck != null || docsOffered, onFiles = { photoMenu = false; launchFilesPicker() }, docsHint = AttachMenu.docsHint(caps.deck != null, docsOffered),
                             )
                         }
                         GlassIconButton(if (listening) Sym.Stop else Sym.Mic, stringResource(if (listening) R.string.create_stop_dictation else R.string.create_dictate_desc), ::onMic, Modifier.testTag("micButton"), danger = listening)

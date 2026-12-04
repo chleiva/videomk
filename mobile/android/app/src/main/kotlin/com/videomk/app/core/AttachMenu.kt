@@ -5,6 +5,8 @@ package com.videomk.app.core
  * "From your phone" is the system picker; "From VideoMK library" is the person's VideoMK library (All | Photos | Videos, All first).
  * R371: a third row, "Files (photos, videos, presentations)", opens the ONE document picker where a presentation can be chosen with photos and videos; it is shown only where the server offers presentations.
  * There is no separate "Presentation to video" row anywhere (Options and the video settings sheet no longer have one).
+ * R511 (owner, 4 Dec 2026: "From your phone" and "Files" both read as "my phone"): the rows are named by WHAT they bring, not where it lives: "Photos and videos" (the photo picker),
+ * "Documents" with the kinds the server reads under it ("PowerPoint, PDF, Word, text"), and "My VideoMK media". Same words on iPhone and web (docs/ATTACH_MENU_R511.md).
  */
 object AttachMenu {
     enum class Item(val tag: String) { FromVideoMK("photoMenuMedia"), FromPhone("photoMenuLibrary"), Files("photoMenuFiles") }
@@ -14,6 +16,14 @@ object AttachMenu {
 
     /** R371: the phone, then Files (only when presentations are on offer), then the VideoMK library. */
     fun items(filesOffered: Boolean): List<Item> = if (filesOffered) listOf(Item.FromPhone, Item.Files, Item.FromVideoMK) else items
+
+    /** R511: the line under "Documents": the kinds this server reads (presentations from `caps.deck`, texts from `caps.documents`). Null when neither is offered (the row is hidden then). */
+    fun docsHint(deckOffered: Boolean, docsOffered: Boolean): Int? = when {
+        deckOffered && docsOffered -> com.videomk.app.R.string.cx_menu_docs_all
+        deckOffered -> com.videomk.app.R.string.cx_menu_docs_slides
+        docsOffered -> com.videomk.app.R.string.cx_menu_docs_text
+        else -> null
+    }
 
     /**
      * What the "From your phone" picker offers (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides videos

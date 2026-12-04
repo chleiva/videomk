@@ -30,6 +30,13 @@ data class ExperimentalCaps(val looks: Set<String>, /** The server's word for th
 }
 
 object ExperimentalRules {
+    /**
+     * Owner decision 4 Dec 2026 (R511): the look tiles carry NO "Experimental" chip (Cartoon, Mix) and no "Cartoon is experimental. Results can vary." line under them, on every
+     * picker of Create. Only the visible words go: the server's list still drives the refund of R277/R412 ([ExperimentalRefundRules], "Get my credits back" in Info), the tag in a
+     * finished video's Info sheet, templates and the cut-out / polish / soften tags. Set true to bring the look chips back.
+     */
+    const val LOOK_TAGS_SHOWN = false
+
     /** The tag's word: the server's, else ours ("Experimental" in both languages). */
     fun label(caps: ExperimentalCaps): String = caps.label ?: Txt.s(R.string.looks_experimental)
 

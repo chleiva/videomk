@@ -5,8 +5,8 @@
     <string name="cx_ex_2">Cartoon friends react to my videos</string>
     <string name="cx_ex_3">The best moments, with music</string>
 
-    <string name="cx_menu_phone">From your phone</string>
-    <string name="cx_menu_library">From VideoMK library</string>
+    <string name="cx_menu_phone">Photos and videos</string>
+    <string name="cx_menu_library">My VideoMK media</string>
     <string name="cx_menu_offline">Needs a connection</string>
     <string name="cx_menu_full">Full: %1$d of %2$d</string>
 
@@ -74,8 +74,11 @@
     <string name="cx_cap_added">Added %1$d. %2$d is the most in one video.</string>
     <string name="cx_added_more">Added %1$d. Add more any time.</string>
     <string name="cx_cap_plan">Your %1$s plan allows %2$d in one video.</string>
-    <string name="cx_menu_files">Files (photos, videos, presentations)</string>
-    <string name="cx_menu_files_hint">Choose a PowerPoint or PDF too</string>
+    <!-- R511: the attach menu is "Photos and videos" (the phone's photo picker), "Documents" (the file picker) and "My VideoMK media" (docs/ATTACH_MENU_R511.md). -->
+    <string name="cx_menu_files">Documents</string>
+    <string name="cx_menu_docs_all">PowerPoint, PDF, Word, text</string>
+    <string name="cx_menu_docs_slides">PowerPoint, PDF</string>
+    <string name="cx_menu_docs_text">PDF, Word, text</string>
     <string name="deck_one_recognised_a11y">Presentation %1$s recognised. It becomes its own video.</string>
     <string name="deck_one_replaced">Replaced your presentation with %1$s.</string>
     <string name="deck_one_mixed">A presentation is its own video. You picked it together with photos or videos: which should we use?</string>
@@ -83,5 +86,5 @@
     <string name="deck_one_use_media">Use the photos and videos</string>
     <string name="deck_one_needs_empty">A presentation is its own video. Remove your photos and videos first, or add the presentation on its own.</string>
     <string name="deck_one_media_with_deck">A presentation is its own video, so photos and videos were not added. Remove the presentation to use them.</string>
-    <string name="create_add_any">Add photos, videos or a presentation</string>
+    <string name="create_add_any">Add photos, videos or documents</string>
 </resources>

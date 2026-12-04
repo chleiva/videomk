@@ -18,15 +18,40 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
         #expect(AttachMenu.items == [.fromPhone, .fromFiles, .fromVideoMK])
         #expect(Set(AttachMenu.items.map(\.identifier)).count == 3)
         #expect(AttachMenu.Item.fromFiles.identifier == "filesMenuItem")
-        #expect(tr("cx.menu.files") == "Files (photos, videos, presentations)" || Localization.shared.language == .es)
-        spanish { #expect(tr("cx.menu.files") == "Archivos (fotos, videos, presentaciones)") }
+        #expect(tr("cx.menu.files") == "Documents" || Localization.shared.language == .es)
+        spanish { #expect(tr("cx.menu.files") == "Documentos") }
     }
 
-    @Test func theTwoRowsReadTheSameInEnglishAndSpanish() {
-        #expect(tr("create.from_videomk") == "From VideoMK library" || Localization.shared.language == .es)
-        #expect(tr("create.from_phone") == "From your phone" || Localization.shared.language == .es)
+    /// R511 (owner, 4 Dec 2026): the rows are named by what they bring, never "phone" or "files"; the library sheet carries the row's name.
+    @Test func theRowsAreNamedByWhatTheyBringInEnglishAndSpanish() {
         spanish {
-            #expect(tr("create.from_videomk") == "Desde la biblioteca de VideoMK"); #expect(tr("create.from_phone") == "Desde tu teléfono"); #expect(tr("create.library_title") == "Biblioteca de VideoMK")
+            #expect(tr("create.from_videomk") == "Mi biblioteca de VideoMK"); #expect(tr("create.from_phone") == "Fotos y videos"); #expect(tr("create.library_title") == "Mi biblioteca de VideoMK")
+            #expect(tr("create.add_any") == "Agregar fotos, videos o documentos")
+        }
+        Localization.$override.withValue(.en) {
+            #expect(tr("create.from_videomk") == "My VideoMK media"); #expect(tr("create.from_phone") == "Photos and videos"); #expect(tr("create.library_title") == "My VideoMK media")
+            #expect(tr("create.add_any") == "Add photos, videos or documents")
+        }
+        for lang in [AppLanguage.en, .es] {
+            Localization.$override.withValue(lang) {
+                for item in AttachMenu.items {
+                    let t = tr(item.titleKey).lowercased()
+                    #expect(t.count <= 24, "\(t) is short")
+                    #expect(!["phone", "teléfono", "files", "archivos", "from ", "desde "].contains { t.contains($0) }, "\(t)")
+                }
+            }
+        }
+    }
+
+    @Test func documentsIsShownOnlyWhereOfferedAndItsLineNamesTheKindsTheServerReads() {
+        #expect(AttachMenu.items(documentsOffered: true) == [.fromPhone, .fromFiles, .fromVideoMK])
+        #expect(AttachMenu.items(documentsOffered: false) == [.fromPhone, .fromVideoMK])
+        #expect(AttachMenu.docsHintKey(deck: true, docs: true) == "cx.menu.docs_all")
+        #expect(AttachMenu.docsHintKey(deck: true, docs: false) == "cx.menu.docs_slides")
+        #expect(AttachMenu.docsHintKey(deck: false, docs: true) == "cx.menu.docs_text")
+        #expect(AttachMenu.docsHintKey(deck: false, docs: false) == nil)
+        Localization.$override.withValue(.en) {
+            #expect(tr("cx.menu.docs_all") == "PowerPoint, PDF, Word, text" && tr("cx.menu.docs_slides") == "PowerPoint, PDF" && tr("cx.menu.docs_text") == "PDF, Word, text")
         }
     }
 

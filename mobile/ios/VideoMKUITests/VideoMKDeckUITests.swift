@@ -40,7 +40,7 @@ final class VideoMKDeckUITests: XCTestCase {
         return launch(spanish: spanish, large: large, env)
     }
 
-    /// R371: a presentation has no entry of its own anywhere: it is chosen in the attach menu's "Files (photos, videos, presentations)" row (id `filesMenuItem`), together with photos and videos.
+    /// R371: a presentation has no entry of its own anywhere: it is chosen in the attach menu's "Documents" row (id `filesMenuItem`), together with photos and videos.
     @discardableResult private func openDeckMenu(_ app: XCUIApplication) -> Bool {
         guard el(app, "photoButton").waitForExistence(timeout: 15) else { return false }
         el(app, "photoButton").tap()
@@ -96,7 +96,7 @@ final class VideoMKDeckUITests: XCTestCase {
     func testRowAppearsWhenEnabledAndOffersTheFilesPicker() {
         let app = create("ok", file: nil)
         XCTAssertTrue(openDeckMenu(app), "the attach menu offers Files, which takes a presentation")
-        XCTAssertTrue(el(app, "filesMenuItem").label.hasPrefix("Files (photos, videos, presentations)"))
+        XCTAssertTrue(el(app, "filesMenuItem").label.hasPrefix("Documents"))
         shot(app, "deck-01-row")
         el(app, "filesMenuItem").tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), "the Files picker opens")
@@ -267,7 +267,7 @@ final class VideoMKDeckUITests: XCTestCase {
         shot(app, "es-deck-err-deck_encrypted")
         app.terminate()
         app = create("ok", file: nil, spanish: true)
-        XCTAssertTrue(openDeckMenu(app)); XCTAssertTrue(el(app, "filesMenuItem").label.hasPrefix("Archivos (fotos, videos, presentaciones)"))
+        XCTAssertTrue(openDeckMenu(app)); XCTAssertTrue(el(app, "filesMenuItem").label.hasPrefix("Documentos"))
         shot(app, "es-deck-01-row")
         app.terminate()
         app = create("uploading", spanish: true); XCTAssertTrue(el(app, "deckUploading").waitForExistence(timeout: 15)); shot(app, "es-deck-03-uploading"); app.terminate()

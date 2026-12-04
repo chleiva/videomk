@@ -5,8 +5,8 @@
     <string name="cx_ex_2">Amigos de dibujos animados reaccionan a mis videos</string>
     <string name="cx_ex_3">Los mejores momentos, con música</string>
 
-    <string name="cx_menu_phone">Desde tu teléfono</string>
-    <string name="cx_menu_library">Desde la biblioteca de VideoMK</string>
+    <string name="cx_menu_phone">Fotos y videos</string>
+    <string name="cx_menu_library">Mi biblioteca de VideoMK</string>
     <string name="cx_menu_offline">Necesita conexión</string>
     <string name="cx_menu_full">Lleno: %1$d de %2$d</string>
 
@@ -74,8 +74,10 @@
     <string name="cx_cap_added">Se agregaron %1$d. %2$d es el máximo en un video.</string>
     <string name="cx_added_more">Se agregaron %1$d. Puedes agregar más cuando quieras.</string>
     <string name="cx_cap_plan">Tu plan %1$s permite %2$d en un video.</string>
-    <string name="cx_menu_files">Archivos (fotos, videos, presentaciones)</string>
-    <string name="cx_menu_files_hint">Elige también un PowerPoint o PDF</string>
+    <string name="cx_menu_files">Documentos</string>
+    <string name="cx_menu_docs_all">PowerPoint, PDF, Word, texto</string>
+    <string name="cx_menu_docs_slides">PowerPoint, PDF</string>
+    <string name="cx_menu_docs_text">PDF, Word, texto</string>
     <string name="deck_one_recognised_a11y">Presentación %1$s reconocida. Será su propio video.</string>
     <string name="deck_one_replaced">Se reemplazó tu presentación por %1$s.</string>
     <string name="deck_one_mixed">Una presentación es su propio video. La elegiste junto con fotos o videos: ¿cuál usamos?</string>
@@ -83,5 +85,5 @@
     <string name="deck_one_use_media">Usar las fotos y videos</string>
     <string name="deck_one_needs_empty">Una presentación es su propio video. Quita primero tus fotos y videos, o agrega la presentación sola.</string>
     <string name="deck_one_media_with_deck">Una presentación es su propio video, así que no se agregaron fotos ni videos. Quita la presentación para usarlos.</string>
-    <string name="create_add_any">Agregar fotos, videos o una presentación</string>
+    <string name="create_add_any">Agregar fotos, videos o documentos</string>
 </resources>

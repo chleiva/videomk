@@ -55,9 +55,9 @@ private func source(_ relative: String) -> String? { try? String(contentsOf: ios
             #expect(e["en"] != nil && e["es"] != nil, "\(k) has both languages")
         }
         #expect(tr("cx.menu.offline") == "Needs a connection" && tr("cx.up.wifi") == "Waiting for Wi-Fi" && tr("cx.grid.title") == "Photos and videos" && tr("cx.opt.sound") == "Use the sound of my videos")
-        #expect(tr("create.from_phone") == "From your phone" && tr("create.from_videomk") == "From VideoMK library")
+        #expect(tr("create.from_phone") == "Photos and videos" && tr("create.from_videomk") == "My VideoMK media")
         Localization.$override.withValue(.es) {
-            #expect(tr("cx.opt.sound") == "Usar el sonido de mis videos" && tr("cx.grid.title") == "Fotos y videos" && tr("create.from_videomk") == "Desde la biblioteca de VideoMK")
+            #expect(tr("cx.opt.sound") == "Usar el sonido de mis videos" && tr("cx.grid.title") == "Fotos y videos" && tr("create.from_videomk") == "Mi biblioteca de VideoMK")
             #expect(!tr("cx.up.mobile").lowercased().contains("móvil") && !tr("cx.settings.mobile").lowercased().contains("celular"), "docs/I18N.md: never móvil or celular")
         }
     }

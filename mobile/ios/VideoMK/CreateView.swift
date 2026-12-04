@@ -438,9 +438,9 @@ struct CreateView: View {
 
     // photos
 
-    /// One attach icon ("Add photos or videos"). It is a native menu of exactly two rows (spec 3.3), in plain words: "From your phone" opens the system picker (photos and videos together),
-    /// "From VideoMK library" opens the person's library (photos and videos together). Offline the library row says "Needs a connection"; at the total both rows say "Full: 500 of 500". A row is never hidden.
-    /// R371: the middle row, "Files (photos, videos, presentations)", is the one door for a presentation (no separate entry in Options). No explainer in between.
+    /// One attach icon ("Add photos, videos or documents"). A native menu (spec 3.3, R511 names): "Photos and videos" opens the system photo picker (photos and videos together),
+    /// "My VideoMK media" opens the person's library (photos and videos together). Offline the library row says "Needs a connection"; at the total both rows say "Full: 500 of 500". A row is never hidden.
+    /// R371/R511: the middle row, "Documents" (only where presentations or texts are offered), is the one door for a presentation or a text; photos and videos picked there still go in.
     private var photoButton: some View {
         Menu { photoMenuItems } label: { IconButtonFace(symbol: "photo.badge.plus") }
             .menuOrder(.fixed)
@@ -448,18 +448,18 @@ struct CreateView: View {
     }
 
     @ViewBuilder private var photoMenuItems: some View {
-        ForEach(AttachMenu.items, id: \.self) { item in
+        ForEach(AttachMenu.items(documentsOffered: create.deckAvailable || create.docsAvailable), id: \.self) { item in
             switch item {
             case .fromPhone:
                 Button { open(.phone) } label: {
-                    Label(tr(item.titleKey), systemImage: "iphone")
+                    Label(tr(item.titleKey), systemImage: "photo.on.rectangle")
                     if let why = phoneReason { Text(why) }
                 }
                 .disabled(phoneKinds == .nothing).accessibilityIdentifier(item.identifier)
             case .fromFiles:
                 Button { openFiles() } label: {
-                    Label(tr(item.titleKey), systemImage: "folder")
-                    if create.deckAvailable { Text(tr("cx.menu.files_hint")) }
+                    Label(tr(item.titleKey), systemImage: "doc.text")
+                    if let hint = AttachMenu.docsHintKey(deck: create.deckAvailable, docs: create.docsAvailable) { Text(tr(hint)) }
                 }
                 .accessibilityIdentifier(item.identifier)
             case .fromVideoMK:
