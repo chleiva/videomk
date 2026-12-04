@@ -579,8 +579,8 @@ EN: Dict[str, str] = {
     "cap.aspect.4:5": "Portrait",
     "cap.platform.other": "Just a video",
     "cap.platform_note": "{shape} {aspect} · 1080p · about {dur}",
-    "cap.resolution.2160p.note": "4K (2160p) costs {n}x the credits. Best for YouTube and large screens.",
-    "cap.note_4k": "{platform} publishes at 1080p or lower; 4K would cost {n}x the credits for no visible gain.",
+    "cap.resolution.2160p.note": "4K (2160p) uses more credits. Best for YouTube and large screens.",
+    "cap.note_4k": "{platform} publishes at 1080p or lower; 4K would use more credits for no visible gain.",
 }
 
 ES: Dict[str, str] = {
@@ -1131,8 +1131,8 @@ ES: Dict[str, str] = {
     "cap.aspect.4:5": "Retrato",
     "cap.platform.other": "Solo un video",
     "cap.platform_note": "{shape} {aspect} · 1080p · unos {dur}",
-    "cap.resolution.2160p.note": "4K (2160p) cuesta {n} veces los créditos. Ideal para YouTube y pantallas grandes.",
-    "cap.note_4k": "{platform} publica en 1080p o menos; el 4K costaría {n} veces los créditos sin una mejora visible.",
+    "cap.resolution.2160p.note": "4K (2160p) usa más créditos. Ideal para YouTube y pantallas grandes.",
+    "cap.note_4k": "{platform} publica en 1080p o menos; el 4K usaría más créditos sin una mejora visible.",
 }
 
 from common.i18n_koja import JA, KO   # noqa: E402 - the Korean and Japanese catalogs live in their own module (4 Dec 2026)

@@ -223,7 +223,7 @@
  "player.loading": "動画を読み込み中",
  "credits.how": "クレジットのしくみ",
  "credits.row_minute": "開始前に正確なクレジット数を表示",
- "credits.row_4k": "4K = {n}×",
+ "credits.row_4k": "4Kはクレジットが多くかかります",
  "credits.row_free": "無料クレジットには有効期限があります",
  "credits.row_paid": "購入したクレジットは期限なし",
  "credits.word": "クレジット",

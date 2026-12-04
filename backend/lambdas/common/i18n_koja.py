@@ -573,8 +573,8 @@ KO: Dict[str, str] = {
     "cap.aspect.4:5": "포트레이트",
     "cap.platform.other": "일반 동영상",
     "cap.platform_note": "{shape} {aspect} · 1080p · 약 {dur}",
-    "cap.resolution.2160p.note": "4K(2160p)는 크레딧이 {n}배 들어요. YouTube와 큰 화면에 가장 좋아요.",
-    "cap.note_4k": "{platform}은(는) 1080p 이하로 게시돼요. 4K는 크레딧이 {n}배 들지만 눈에 띄는 차이는 없어요.",
+    "cap.resolution.2160p.note": "4K(2160p)는 크레딧이 더 들어요. YouTube와 큰 화면에 가장 좋아요.",
+    "cap.note_4k": "{platform}은(는) 1080p 이하로 게시돼요. 4K는 크레딧이 더 들지만 눈에 띄는 차이는 없어요.",
 }
 
 JA: Dict[str, str] = {
@@ -1141,6 +1141,6 @@ JA: Dict[str, str] = {
     "cap.aspect.4:5": "ポートレート",
     "cap.platform.other": "一般的な動画",
     "cap.platform_note": "{shape} {aspect} · 1080p · 約{dur}",
-    "cap.resolution.2160p.note": "4K（2160p）はクレジットが{n}倍かかります。YouTubeや大きな画面に最適です。",
-    "cap.note_4k": "{platform}は1080p以下で公開されます。4Kはクレジットが{n}倍かかりますが、見た目の違いはありません。",
+    "cap.resolution.2160p.note": "4K（2160p）はクレジットが多くかかります。YouTubeや大きな画面に最適です。",
+    "cap.note_4k": "{platform}は1080p以下で公開されます。4Kはクレジットが多くかかりますが、見た目の違いはありません。",
 }

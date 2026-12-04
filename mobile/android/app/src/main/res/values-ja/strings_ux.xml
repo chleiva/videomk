@@ -27,12 +27,12 @@
     <string name="video_make_another_sub">次のアイデアを説明してください。</string>
     <string name="video_edit_desc">この動画を編集</string>
     <string name="create_cost_why">費用はいくらですか？</string>
-    <string name="create_cost_4k">4Kはクレジットが%1$d倍かかります。</string>
+    <string name="create_cost_4k">4Kはクレジットが多くかかります。</string>
     <string name="create_cost_line">%1$s · %2$s</string>
     <string name="wallet_cost_title">クレジットのしくみ</string>
     <string name="wallet_cost_minute">動画ごとにクレジットを使います。正確なクレジット数は長さ、スタイル、画質によって変わり、開始前に確認できます。開始を選んだときにだけ支払いが発生します。</string>
     <string name="wallet_cost_example">1080pの短い動画は、4Kの長い動画よりも使うクレジットが少なくなります。</string>
-    <string name="wallet_cost_4k">4Kは、同じ動画を1080pで作る場合の%1$d倍のクレジットを使います。</string>
+    <string name="wallet_cost_4k">4Kは、同じ動画を1080pで作るよりも多くのクレジットを使います。</string>
     <string name="wallet_cost_expiry">無料クレジットには有効期限があります。購入したクレジットは失効しません。</string>
     <string name="wallet_hero_desc">現在%1$sあります</string>
     <string name="settings_support">サポート</string>

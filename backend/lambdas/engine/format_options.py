@@ -28,7 +28,7 @@ MULTIPLIER_4K = 3
 RESOLUTIONS: List[Dict[str, Any]] = [
     {"id": "720p", "label": "720p", "credits_multiplier": 1},
     {"id": "1080p", "label": "1080p", "credits_multiplier": 1},
-    {"id": "2160p", "label": "4K", "credits_multiplier": MULTIPLIER_4K, "note": f"4K (2160p) costs {MULTIPLIER_4K}x the credits. Best for YouTube and large screens."},
+    {"id": "2160p", "label": "4K", "credits_multiplier": MULTIPLIER_4K, "note": "4K (2160p) uses more credits. Best for YouTube and large screens."},
 ]
 RESOLUTION_4K = "2160p"
 PLATFORMS_4K = ("youtube", "other")   # where a 4K file is worth making (owner decision); every other platform publishes at 1080p or lower
@@ -103,7 +103,7 @@ def note_4k(platform: Dict[str, Any]) -> Optional[str]:
     """What the app shows when the person picks 4K for a platform that does not deliver it (None where 4K makes sense)."""
     if platform["id"] in PLATFORMS_4K:
         return None
-    return f"{platform['label']} publishes at 1080p or lower; 4K would cost {credits_multiplier(RESOLUTION_4K)}x the credits for no visible gain."
+    return f"{platform['label']} publishes at 1080p or lower; 4K would use more credits for no visible gain."   # no ratio in words (lead correction 4 Dec 2026)
 
 
 # What each platform is for. The note is shown under the chips; aspect/resolution/recommended_minutes are the RECOMMENDATION (a default in the app), never a restriction.

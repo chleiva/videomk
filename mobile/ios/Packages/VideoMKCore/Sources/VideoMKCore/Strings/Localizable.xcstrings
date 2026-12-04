@@ -2803,25 +2803,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K costs %lldx the credits."
+            "value" : "4K uses more credits."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K cuesta %lldx los créditos."
+            "value" : "4K usa más créditos."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4Kはクレジットが%lld倍かかります。"
+            "value" : "4Kはクレジットが多くかかります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K는 크레딧이 %lld배 들어요."
+            "value" : "4K는 크레딧이 더 들어요."
           }
         }
       }
@@ -2919,25 +2919,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lldx credits"
+            "value" : "More credits"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lldx créditos"
+            "value" : "Más créditos"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クレジット%lld倍"
+            "value" : "クレジット多め"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "크레딧 %lld배"
+            "value" : "크레딧 더 사용"
           }
         }
       }
@@ -2948,25 +2948,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, costs %2$lld times the credits"
+            "value" : "%1$@, uses more credits"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, cuesta %2$lld veces los créditos"
+            "value" : "%1$@, usa más créditos"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@、クレジットが%2$lld倍かかります"
+            "value" : "%1$@、クレジットが多くかかります"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, 크레딧 %2$lld배 사용"
+            "value" : "%1$@, 크레딧 더 사용"
           }
         }
       }
@@ -3180,25 +3180,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ does not show %2$@; it would cost %3$lld times the credits for no visible gain."
+            "value" : "%1$@ does not show %2$@; it would use more credits for no visible gain."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ no muestra %2$@; costaría %3$lld veces los créditos sin ninguna ganancia visible."
+            "value" : "%1$@ no muestra %2$@; usaría más créditos sin ninguna ganancia visible."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@では%2$@の画質は表示されません。クレジットが%3$lld倍かかりますが、見た目の違いはありません。"
+            "value" : "%1$@では%2$@の画質は表示されません。クレジットが多くかかりますが、見た目の違いはありません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@에서는 %2$@ 화질이 표시되지 않아요. 크레딧이 %3$lld배 들지만 눈에 보이는 차이는 없어요."
+            "value" : "%1$@에서는 %2$@ 화질이 표시되지 않아요. 크레딧이 더 들지만 눈에 보이는 차이는 없어요."
           }
         }
       }
@@ -21201,25 +21201,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K costs %lldx."
+            "value" : "4K uses more credits."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K cuesta %lldx."
+            "value" : "4K usa más créditos."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4Kは%lld倍です。"
+            "value" : "4Kはクレジットが多くかかります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K는 %lld배예요."
+            "value" : "4K는 크레딧이 더 들어요."
           }
         }
       }

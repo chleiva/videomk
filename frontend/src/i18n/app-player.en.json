@@ -223,7 +223,7 @@
  "player.loading": "Loading video",
  "credits.how": "How credits work",
  "credits.row_minute": "Exact credits shown before you start",
- "credits.row_4k": "4K = {n}×",
+ "credits.row_4k": "4K uses more credits",
  "credits.row_free": "Free credits expire",
  "credits.row_paid": "Bought credits don’t",
  "credits.word": "credits",
