@@ -56,6 +56,7 @@ FIELDS: Dict[str, Optional[Tuple[str, ...]]] = {
     "platform": ("youtube", "shorts", "tiktok", "reels", "instagram_feed", "linkedin", "facebook", "x"), "aspect": ("16:9", "9:16", "1:1", "4:5"),
     "backdrop": ("office_bright", "meeting_glass", "home_office_cosy", "coworking_loft", "studio_neutral", "custom"),   # R485: the stage background, a form choice only (common/stage_background.py)
     "voice": None, "script_mode": ("ours", "creator_text", "creator_text_trimmed"), "structure": None, "length_s": None, "language": None,
+    "source": ("web_page",),   # R475 (docs/WEB_ADDRESS_INPUT.md; section 4.9): the video is made from a web page the creator linked: set by the launcher from the typed field, never read from words
     "brand": ("brand",),   # the creator's saved brand kit applies to this video (docs/BRAND_KIT.md; section 4.9 of the design): set by the launcher, never read from words
 }
 
@@ -574,6 +575,9 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         out["backdrop"] = _field(stage_background.form_value(options), "want", None, source="form")
     if options.get("theme") in ("midnight", "paper", "sunrise"):
         out["background_colour"] = _field({"paper": "light", "sunrise": "warm", "midnight": "dark"}[options["theme"]], "want", None, source="form")
+    web = next((d for d in (options.get("documents") or []) if isinstance(d, dict) and d.get("kind") == "web"), None) if isinstance(options.get("documents"), list) else None
+    if web is not None:   # R475: a linked web page is the source of this video (the launcher resolved it; `site` is the page's cleaned site name, for the delivery record)
+        out["source"] = {**_field("web_page", "want", None, source="form"), "site": str(web.get("site") or "")[:80]}
     if isinstance(options.get("brand"), dict):   # docs/BRAND_KIT.md: the launcher settled that this video uses the creator's saved brand (a brand exists and "Use my brand" was not switched off)
         out["brand"] = _field("brand", "want", None, source="form")
     return out
@@ -726,6 +730,8 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
                     status, reason = "adapted", sbg.get("reason") or "backdrop_not_shown"
             elif name == "board_scenes":
                 delivered = "none"
+            elif name == "source":   # R475: the page was read and handed to the writer as fenced data
+                delivered = ("web page, " + f["site"]) if f.get("site") else "web page"
             elif name == "brand":   # docs/BRAND_KIT.md: the brand colour is used as given, or moved a little in lightness so titles and accents can be read on this video's theme
                 delivered, adjusted = _brand_delivered(plan)
                 if adjusted:

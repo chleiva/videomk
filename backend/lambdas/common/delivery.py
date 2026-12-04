@@ -331,7 +331,7 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "background_motion": {"en": "Background", "es": "Fondo"}, "background_colour": {"en": "Background colour", "es": "Color de fondo"}, "platform": {"en": "Platform", "es": "Plataforma"},
     "length_s": {"en": "Length", "es": "Duración"}, "script_mode": {"en": "Your text", "es": "Tu texto"}, "sound_effects": {"en": "Sound effects", "es": "Efectos de sonido"}, "structure": {"en": "Structure", "es": "Estructura"},
     "backdrop": {"en": "Background", "es": "Fondo"},
-    "facts": {"en": "Facts", "es": "Datos"}, "script": {"en": "Script", "es": "Guion"}, "brand": {"en": "Your brand", "es": "Tu marca"},
+    "facts": {"en": "Facts", "es": "Datos"}, "script": {"en": "Script", "es": "Guion"}, "brand": {"en": "Your brand", "es": "Tu marca"}, "source": {"en": "Source", "es": "Fuente"},
 }
 
 

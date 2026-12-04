@@ -130,6 +130,7 @@ KNOBS: Dict[str, tuple] = {
     "doc_free_pages": (10, "int", 0, 200),                       # R408: pages of attached documents that cost nothing (R404 section 5)
     "doc_pages_per_credit": (10, "int", 1, 200),                 # R408: then 1 credit per started this-many pages (R404: 1 per started 10 pages)
     "doc_planner_max_chars": (36000, "int", 2000, 300000),       # R408: the most characters of an attached document the planner reads (about 6,000 words); the rest is not used until the long-document slice (map and reduce)
+    "web_address_on": (True, "bool", None, None),                # R475 (docs/WEB_ADDRESS_INPUT.md): a pasted link is read as a reference document (`capabilities.web_address`, POST .../decks {format: "web"}); false switches the reading off at once (links already read stay usable for their two days)
     "attachments_free": (20, "int", 0, 500),                     # v2: photos and videos together that cost nothing
     "attachments_per_credit": (7.0, "float", 0.1, 100000.0),     # v2: above attachments_free, one reference credit per started block of this many
     "quote_max_credits": (1000.0, "float", 1.0, 1000000.0),       # v2: a price above this (reference units) is refused with a plain message. R262: 600 -> 800; 30 Nov 2026: 800 -> 1000 because a 12 minute 4K video is now 720 before extras

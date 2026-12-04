@@ -170,7 +170,7 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         raise BadRequest(i18n.Localized("plan.photos_max", max=MAX_PHOTOS, picked=picked))
     if set(out.get("media", [])) & set(out.get("library_media", [])):
         raise BadRequest("a photo cannot be in both 'media' and 'library_media'")
-    if body.get("documents") is not None:   # R408: [{id, role, mode}] of prepared files (POST .../decks, then .../process); the role and mode are resolved in the handler (`resolve_documents`), the old `deck` id is one of them
+    if body.get("documents") is not None or body.get("web_address") is not None:   # R475: `web_address` (a link already read by POST .../decks {format: "web"}) is one more reference document   # R408: [{id, role, mode}] of prepared files (POST .../decks, then .../process); the role and mode are resolved in the handler (`resolve_documents`), the old `deck` id is one of them
         try:
             out["documents"] = documents.parse(body)
         except ValueError as e:
@@ -757,7 +757,7 @@ def resolve_documents(user_id: str, options: Dict[str, Any], prompt: str, loc: s
             return [], json_response(400, {"message": i18n.t("deck.with_photos", loc)})
         options["deck"] = decks[0]["id"]
     if refs:
-        options["documents"] = [{"id": r["id"], "mode": r["mode"]} for r in refs]
+        options["documents"] = [{"id": r["id"], "mode": r["mode"], **({"kind": "web", "site": r["source"]["site"]} if r.get("source") else {})} for r in refs]   # R475: a web page carries its kind and site name (never the address or the title: those stay in the person's own files and video row)
     return resolved, None
 
 
@@ -1005,8 +1005,8 @@ def handler(event: Dict[str, Any], context: Any):
             body, followup = first_video.followup_body(user_id, body)
         if body.get("deck") is not None and not body.get("prompt"):   # a deck needs no description: the request only steers audience and tone
             body = {**body, "prompt": DEFAULT_DECK_PROMPT}
-        elif body.get("documents") and len(" ".join(str(body.get("prompt") or "").split())) < MIN_PROMPT_CHARS:   # R408: a document (script or notes) needs no description either: the words only steer
-            body = {**body, "prompt": i18n.t("intake.default_doc_prompt", loc)}
+        elif (body.get("documents") or body.get("web_address")) and len(" ".join(str(body.get("prompt") or "").split())) < MIN_PROMPT_CHARS:   # R408: a document (script or notes) needs no description either: the words only steer
+            body = {**body, "prompt": i18n.t("intake.default_web_prompt" if body.get("web_address") else "intake.default_doc_prompt", loc)}
             doc_default_prompt = True
         elif _has_own_media(body) and len(" ".join(str(body.get("prompt") or "").split())) < MIN_PROMPT_CHARS:   # photos or videos need no description (owner, 30 Nov 2026): Create works with media alone, the media is the brief
             body = {**body, "prompt": i18n.t("intake.default_media_prompt", loc)}
@@ -1281,7 +1281,7 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **upload_optimise.row_fields(opt_notes), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **templates.row_fields(tpl), **({"documents_used": [{k: d[k] for k in ("id", "role", "mode", "pages", "words")} for d in doc_resolved]} if doc_resolved else {}), **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **upload_optimise.row_fields(opt_notes), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **edit_row, **templates.row_fields(tpl), **({"documents_used": [{k: d[k] for k in ("id", "role", "mode", "pages", "words")} | ({"source": d["source"]} if d.get("source") else {}) for d in doc_resolved]} if doc_resolved else {}), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast

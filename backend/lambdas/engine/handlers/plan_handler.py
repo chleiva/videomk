@@ -491,14 +491,19 @@ def attach_documents(prompt: str, event: Dict[str, Any], user_id: str, read=None
         if not isinstance(d, dict):
             continue
         try:
-            text = documents.load_text(read or awsio.get_bytes, user_id, str(d.get("id")))
+            stored = documents.load_doc(read or awsio.get_bytes, user_id, str(d.get("id")))
+            text = str(stored.get("text") or "")
         except Exception as e:   # noqa: BLE001
             logging.warning("DOCUMENT_TEXT_UNAVAILABLE %s", type(e).__name__)
             continue
         if not text.strip():
             continue
         mode = d.get("mode") if d.get("mode") in ("verbatim", "brief") else "brief"
-        prompt = documents.planner_text(prompt, {"id": str(d.get("id")), "mode": mode, "words": len(text.split())}, text, cap)
+        source = None
+        if stored.get("format") == "web":   # R475 (docs/WEB_ADDRESS_INPUT.md): a web page is retold with its source named; its title, site, date and address are data inside the fence
+            from common import web_source
+            source, mode = web_source.source_of(stored), "brief"
+        prompt = documents.planner_text(prompt, {"id": str(d.get("id")), "mode": mode, "words": len(text.split())}, text, cap, source=source)
     return prompt
 
 

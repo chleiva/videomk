@@ -131,3 +131,24 @@ def test_callers_of_template_availability_are_covered():
         if re.search(r"templates\.(expand|visible_templates|visible|capabilities|stage_missing)\(", open(f).read()):
             users.add(os.path.basename(f))
     assert users == {"quote_api.py", "capabilities_api.py", "sf_launcher.py", "video_brief.py"}
+
+
+def test_the_decks_api_can_read_a_pasted_link_without_any_new_resource(synth):
+    """R475 (docs/WEB_ADDRESS_INPUT.md): the page fetch runs in the decks API function. It is NOT in the converter's VPC (it reaches the internet like the engine's fetches),
+    its timeout fits robots.txt and the page under the API's 29 seconds, and nothing was added to the stack for it: no function, route, role or policy."""
+    off, on = synth(), synth(deckToVideo="1")
+    api_fn = fn(on, "decks_api")
+    assert api_fn["Properties"]["Timeout"] == 28 and "VpcConfig" not in api_fn["Properties"]
+    kinds = lambda t: sorted(v["Type"] for v in t["Resources"].values())  # noqa: E731
+    added = [k for k in kinds(on) if k not in set(kinds(off))] + [k for k in set(kinds(on)) if kinds(on).count(k) - kinds(off).count(k) > 0]
+    assert kinds(on).count("AWS::Lambda::Function") - kinds(off).count("AWS::Lambda::Function") == 2   # the converter and the decks API: as before R475
+    assert kinds(on).count("AWS::ApiGateway::Method") - kinds(off).count("AWS::ApiGateway::Method") == 6   # POST decks, GET deck, POST process and their three OPTIONS: as before R475
+    assert "AWS::SQS::Queue" not in added and "AWS::EC2::NatGateway" not in added
+    plans_on = synth(deckToVideo="1", plans="1")
+    env = fn(plans_on, "decks_api")["Properties"]["Environment"]["Variables"]
+    assert "PLANS_CONFIG_PARAM" in env   # the knob `web_address_on` switches link reading off without a deploy
+    role = fn(plans_on, "decks_api")["Properties"]["Role"]["Fn::GetAtt"][0]
+    pols = [p for p in of(plans_on, "AWS::IAM::Policy").values() if any(r.get("Ref") == role for r in p["Properties"]["Roles"])]
+    assert len(pols) == 1 and "ssm:GetParameter" in json.dumps(pols[0])   # on the function's own default policy: no extra policy resource
+    ua = synth(deckToVideo="1", httpUserAgent="videomk/1.0 (hello@example.com)")
+    assert fn(ua, "decks_api")["Properties"]["Environment"]["Variables"]["HTTP_USER_AGENT"] == "videomk/1.0 (hello@example.com)"

@@ -50,7 +50,9 @@ class DeckToVideo(Construct):
         )
         self.prep_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources=[decks_objects]))
 
-        decks_fn = make_fn("DecksApiFunction", "decks_api", "decks_api.handler", timeout=Duration.seconds(15), env={"DECKS_ENABLED": "1", "DECK_PREP_FN": self.prep_fn.function_name})
+        self.decks_fn = decks_fn = make_fn("DecksApiFunction", "decks_api", "decks_api.handler", timeout=Duration.seconds(28), env={"DECKS_ENABLED": "1", "DECK_PREP_FN": self.prep_fn.function_name})   # R475: 15 -> 28 s (under the API's 29): reading a pasted link (robots.txt and the page, at most 20 s) happens in this function; it is not in the converter's VPC, so it reaches the internet like the engine's fetches do
+        if self.node.try_get_context("httpUserAgent"):   # R475: the page fetch identifies itself like the engine's fetches (engine/netsafe.user_agent)
+            decks_fn.add_environment("HTTP_USER_AGENT", str(self.node.try_get_context("httpUserAgent")))
         decks_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject", "s3:GetObject"], resources=[decks_objects]))   # presigned POSTs are signed with this role; status files
         usage_table.grant_read_write_data(decks_fn)
         self.prep_fn.grant_invoke(decks_fn)
