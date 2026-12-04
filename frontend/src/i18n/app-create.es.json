@@ -430,6 +430,7 @@
  "cx2.sound.music_off": "No",
  "cx2.sound.voice_hint_auto": "Voces para videos en {language}. Si tu video está en otro idioma, hablará la voz más parecida.",
  "cx2.sound.voice_hint_exact": "Voces para videos en {language}.",
+ "cx2.sound.none_hint": "Nadie habla. Los subtítulos se quedan: llevan tus palabras.",
  "cx2.sound.sample_play": "Escuchar una muestra de {name}",
  "cx2.sound.sample_stop": "Detener la muestra de {name}",
  "cx2.sound.sample_error": "No se pudo reproducir esta muestra.",

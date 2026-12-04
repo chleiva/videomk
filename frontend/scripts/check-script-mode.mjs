@@ -77,7 +77,7 @@ async function open(browser, { width, height, scheme = "light", locale = "en-US"
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
   await page.goto(BASE + (where === "watch" ? "/watch?id=v1" : "/new"));
-  await page.addStyleTag({ content: `.consent-note { display: none !important; }${fontScale !== 1 ? ` html { font-size: ${fontScale * 100}% !important; }` : ""}` });
+  await page.addStyleTag({ content: `.consent-note { display: none !important; } astro-dev-toolbar { display: none !important; }${fontScale !== 1 ? ` html { font-size: ${fontScale * 100}% !important; }` : ""}` });
   if (where === "watch") { await page.waitForSelector(".watch-title"); await page.waitForSelector("video", { timeout: 8000 }).catch(() => {}); }
   else { await page.waitForSelector("#create-text"); await page.waitForFunction(() => !document.querySelector(".caps-line.is-loading"), null, { timeout: 8000 }).catch(() => {}); }
   await page.waitForTimeout(600);

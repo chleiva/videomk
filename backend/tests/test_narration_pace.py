@@ -209,7 +209,7 @@ def test_typed_fields_parse_and_capabilities_follow_the_knobs():
     caps = sc.capabilities("en", cfg)["voice"]
     assert "no_narration" not in caps and "pace" not in caps                                  # knobs off: exactly what the app saw before
     caps = sc.capabilities("es", {**cfg, "narration_off_on": True, "pace_on": True})["voice"]
-    assert caps["no_narration"] == {"id": "none", "label": "Sin narración", "note": "Música e imágenes; tus palabras aparecen como subtítulos"}
+    assert caps["no_narration"] == {"id": "none", "label": "Sin narración", "note": "Música, imágenes y subtítulos"}
     assert caps["pace"]["param"] == "pace" and [o["id"] for o in caps["pace"]["options"]] == ["slower", "normal", "faster"] and caps["pace"]["title"] == "Ritmo"
 
 

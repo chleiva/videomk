@@ -127,7 +127,7 @@ describe("the Sound section of the sheet", () => {
 
 // AI flow slice 8 (docs/NARRATION_PACE.md): "No narration" as the last item of the voice list and the Pace row under Voice; both only where the server offers them
 describe("slice 8: No narration and Pace", () => {
-  const caps8 = parseSoundCaps({ ...VOICE_CAPS, no_narration: { id: "none", label: "No narration", note: "Music and pictures; your words appear as captions" },
+  const caps8 = parseSoundCaps({ ...VOICE_CAPS, no_narration: { id: "none", label: "No narration", note: "Music, pictures and captions" },
     pace: { param: "pace", default: "normal", title: "Pace", options: [{ id: "slower", label: "Slower" }, { id: "normal", label: "Normal" }, { id: "faster", label: "Faster" }] } }, MUSIC_CAPS)!;
   const s8 = (choice = {}) => ({ caps: caps8, voices: voicesFor(caps8, "en"), languageName: "English", exact: false, choice: liveSound(choice, caps8, "en"), onVoice: noop, onMood: noop, onTrack: noop, onPace: noop });
   it("without the knobs nothing changes: no 'No narration' item, no Pace row", () => {
@@ -138,9 +138,11 @@ describe("slice 8: No narration and Pace", () => {
     const m = html(<VoiceRow t={en} voices={voicesFor(caps8, "en")} value="auto" onChange={noop} languageName="English" exact={false} startOpen noNarration={caps8.noNarration} />);
     expect(count(m, /role="radio"/g)).toBe(5); expect(count(m, /data-play=/g)).toBe(3);
     expect(m.lastIndexOf('data-pick="none"')).toBeGreaterThan(m.indexOf('data-pick="Amy"'));
-    expect(m).toContain(">Music and pictures; your words appear as captions<");
+    expect(m).toContain(">Music, pictures and captions<");
     const chosen = html(<VoiceRow t={en} voices={voicesFor(caps8, "en")} value="none" onChange={noop} languageName="English" exact={false} noNarration={caps8.noNarration} />);
     expect(chosen).toMatch(/class="vs-value sp-head-value">No narration</);
+    const open = html(<VoiceRow t={en} voices={voicesFor(caps8, "en")} value="none" onChange={noop} languageName="English" exact={false} startOpen noNarration={caps8.noNarration} />);
+    expect(open).toContain("Nothing is spoken. Captions stay on: they carry your words."); expect(open).not.toContain("closest voice speaks");
   });
   it("Pace is a three-step segmented control under Voice, in the style of Music; hidden while there is no narration", () => {
     const s = soundSection(html(<SettingsSheet {...sheetProps({ sound: s8() })} />));

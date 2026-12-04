@@ -430,6 +430,7 @@
  "cx2.sound.music_off": "Off",
  "cx2.sound.voice_hint_auto": "Voices for videos in {language}. If your video is in another language, the closest voice speaks.",
  "cx2.sound.voice_hint_exact": "Voices for videos in {language}.",
+ "cx2.sound.none_hint": "Nothing is spoken. Captions stay on: they carry your words.",
  "cx2.sound.sample_play": "Play a sample of {name}",
  "cx2.sound.sample_stop": "Stop the sample of {name}",
  "cx2.sound.sample_error": "This sample could not be played.",

@@ -103,7 +103,7 @@ export function VoiceRow({ t, voices, value, onChange, languageName, exact, star
       {open && (
         <div id={id} className="sp-body" data-testid="voice-list">
           <PickList t={t} label={t("cx2.sound.voice")} items={items} value={none ? NO_NARRATION : chosen ? chosen.id : AUTO} onChange={onChange} state={state} kind="voice" />
-          <Line t={t} items={items} state={state} testid="voice-line">{t(exact ? "cx2.sound.voice_hint_exact" : "cx2.sound.voice_hint_auto", { language: languageName })}</Line>
+          <Line t={t} items={items} state={state} testid="voice-line">{none ? t("cx2.sound.none_hint") : t(exact ? "cx2.sound.voice_hint_exact" : "cx2.sound.voice_hint_auto", { language: languageName })}</Line>
         </div>
       )}
     </div>
