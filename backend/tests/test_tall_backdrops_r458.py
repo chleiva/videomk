@@ -29,6 +29,25 @@ def embed(_q):
     return [1.0] + [0.0] * 1023
 
 
+@pytest.fixture
+def pending(monkeypatch):
+    """The six items as they were before their search vectors were made (4 Dec 2026, `tall_backdrops_r458_build.py --vectors`): no vectors, found by keywords. The keyword road stays for the next
+    item that ships before its vectors, so it is tested on this copy; the shipped index now carries the real vectors (see test_the_shipped_items_have_their_search_vectors)."""
+    real = vc.load_index
+
+    def load(*a, **k):
+        idx = real(*a, **k)
+        return {**idx, "items": [{**it, "vi": [], "vt": []} if it["id"] in IDS else it for it in idx["items"]]}
+    monkeypatch.setattr(vc, "load_index", load)
+
+
+def test_the_shipped_items_have_their_search_vectors():
+    items = {it["id"]: it for it in vc.load_index(hidden=True)["items"]}
+    dim = vc.load_index(hidden=True)["dim"]
+    for sid in IDS:
+        assert len(items[sid]["vi"]) == dim == len(items[sid]["vt"]) and items[sid].get("vectors") != "pending", sid
+
+
 def test_six_backdrops_ship_with_the_code_and_are_what_the_code_draws():
     assert len(IDS) == 6 and tb.check() == 0
     total = 0
@@ -83,7 +102,7 @@ def test_the_lower_forty_percent_is_flat_empty_ground(sid):
     assert low.std() < 22                                                                         # calm: captions sit on it
 
 
-def test_a_pending_item_is_found_by_its_keywords_without_a_model():
+def test_a_pending_item_is_found_by_its_keywords_without_a_model(pending):
     assert vc.keyword_score("a city street", ["city", "street"]) == vc.KEYWORD_MORE > vc.KEYWORD_ONE == vc.keyword_score("my City!", ["city"]) > vc.MIN_SCORE
     assert vc.keyword_score("electricity", ["city"]) == 0.0 and vc.keyword_score("city", None) == 0.0 and vc.keyword_score("", ["city"]) == 0.0   # whole words only
     for text, want in TOPICS.items():
@@ -100,7 +119,7 @@ def test_an_item_with_vectors_is_never_scored_by_keywords(monkeypatch):
 
 
 @pytest.mark.parametrize("text,want", list(TOPICS.items()))
-def test_the_cast_of_a_tall_cartoon_stands_in_the_place_its_topic_names(text, want):
+def test_the_cast_of_a_tall_cartoon_stands_in_the_place_its_topic_names(text, want, pending):
     def search(q, aspect, k):
         return vc.search(q, aspect=vp.SCENE_SHAPE[aspect], k=k, embed=embed, min_score=0.0)
     for aspect in ("9:16", "4:5"):

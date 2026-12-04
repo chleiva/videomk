@@ -513,3 +513,4 @@
 {"ts": "2026-11-27T01:57:25.249455Z", "run": "vector-catalog-2", "item": "vineyard_hills", "what": "motion audit", "usd": 0.00019, "run_total": 6.6814}
 {"ts": "2026-11-27T01:57:28.065715Z", "run": "vector-catalog-2", "item": "wheat_field_tractor", "what": "motion audit", "usd": 0.00028, "run_total": 6.68168}
 {"ts": "2026-11-27T02:23:45.635543Z", "run": "vector-catalog-2", "item": "embeddings", "what": "Cohere Embed v4 x314 (estimate)", "usd": 0.09734}
+{"ts": "2026-12-04T02:12:12.886909Z", "run": "tall-backdrops-r458", "item": "search vectors", "what": "Cohere Embed v4 (Bedrock) x12: 6 images and 6 texts (estimate)", "usd": 0.00372}
