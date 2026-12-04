@@ -593,7 +593,13 @@ def _radial_tall(F: _F, fr, feat, order, labels, icons, box: Rect, boost: float)
         spoke = 90.0 if rows <= 2 else 64.0
         total = hh + spoke + rows * chh + (rows - 1) * vgap
         if total > bot - top:
-            return None
+            # R514 (docs/SCENE_OVERFLOW_R514.md): six spokes in a 4:5 frame missed by a few px and the scene fell back to the old diagram, which crammed six cards into one row
+            # ('1Amazon', 'Mi-cr-os-oft'). Only here, where this variant used to give up: the cards shrink to their words (never under the badge), the gaps and the spoke get shorter.
+            chh = max(bs + 2 * pad - 4.0, max(r_.height for r_ in fits) + 2 * pad - 8.0)
+            vgap, spoke = 26.0, 52.0
+            total = hh + spoke + rows * chh + (rows - 1) * vgap
+            if total > bot - top:
+                return None
         extra = min(bot - top - total, 260.0)
         spoke += extra * 0.45
         vgap += extra * 0.55 / max(1, rows - 1)
@@ -656,6 +662,21 @@ def _radial_tall(F: _F, fr, feat, order, labels, icons, box: Rect, boost: float)
             cp = (ci, its[i].body[1] - 14.0)
             midy = (hp[1] + cp[1]) / 2
             pts = [_hermite(hp, cp, (0.0, (cp[1] - hp[1]) * 1.2), (0.0, (cp[1] - hp[1]) * 1.2), 24)][0]
+            others = [_inflate(its[j].body, 4.0) for j in sat if j != i]
+            if any(_hits(pts, r_) for r_ in others):
+                # R514: a spoke to a card of the second or third row ran across the cards above it (the glass shows it through). It now leaves the card on its inner side and runs up
+                # the gutter between the two columns to the hub: never over a card.
+                b = its[i].body
+                left_col = (b[0] + b[2]) / 2 < cx_h
+                gx = cx_h + (-8.0 if left_col else 8.0)
+                y_c = (b[1] + b[3]) / 2
+                x_end = b[2] + 4.0 if left_col else b[0] - 4.0          # just outside the card's inner side
+                y0_ = hub_rect[3] + 6.0
+                rr = min(10.0, abs(gx - x_end))
+                sg = -1.0 if left_col else 1.0
+                pts = [(gx, y0_ + (y_c - rr - y0_) * k / 16) for k in range(17)]
+                pts += [(gx + sg * rr * (1 - math.cos(math.pi / 2 * k / 4)), y_c - rr + rr * math.sin(math.pi / 2 * k / 4)) for k in range(1, 5)]
+                pts += [(x_end, y_c)] if abs(x_end - pts[-1][0]) > 0.5 else []
             routes.append(pts if topo == "star_out" else pts[::-1])
             pairs.append((src, dst))
     obstacles = [_inflate(it.body, 4.0) for it in its if it.body]
@@ -823,6 +844,9 @@ def build(cv: Canvas, props: Dict[str, Any], fr, box: Rect, candidates: Optional
         lay = LAYOUTS[v](F, fr, feat, order, labels, icons, box, boost)
         if lay is None:
             continue
+        rects = lay.text_rects()
+        if any(text_fit.overlaps(rects[a], rects[b]) for a in range(len(rects)) for b in range(a + 1, len(rects))):
+            continue   # R514: two labels drawn over each other (long words on a 16:9 journey): this variant is not used, the next one (or the old diagram, itself guarded) is
         lay.degraded = list(F.degraded)
         if not lay.degraded:
             return lay

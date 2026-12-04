@@ -305,6 +305,9 @@ def _node(cv: Canvas, th: Theme, pal: Pal, rect: Rect, variant: str, label: str,
         _tile(cv, pal, tx + tile / 2, cy2, tile, name, a, fe, strong, sc, circle=variant == "pill")
         text_x0 = tx + tile + 16
         text_w = x + w - 18 - text_x0
+        if lines and max(cv.measure(l, "semibold", size) for l in lines) > text_w + 0.5:   # R514: a plan that still overflows (logged SCENE_OVERFLOW) never prints its words over the badge
+            draw_lines(cv, text_x0, cy2, lines, "semibold", size, tcol, anchor="lm", lh=1.14)
+            return
         draw_lines(cv, text_x0 + text_w / 2 - 0, cy2, lines, "semibold", size, tcol, anchor="mm", lh=1.14)
 
 
@@ -331,7 +334,7 @@ def plan_for(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float) -> "
     import json
 
     nodes, by_id, layer, n_layers, order, edges = _model(props)
-    key = (json.dumps([props.get("nodes"), props.get("edges"), props.get("style")], sort_keys=True, default=str), fr.aspect, round(top), round(bot), cv.ss)
+    key = (json.dumps([props.get("nodes"), props.get("edges"), props.get("style")], sort_keys=True, default=str), fr.aspect, round(top), round(bot), cv.ss, isinstance(props.get("flow_v2"), dict))   # R514: the mark switches the short-word guard
     if key not in _PLANS:
         if len(_PLANS) > 48:
             _PLANS.clear()

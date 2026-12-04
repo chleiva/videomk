@@ -47,6 +47,16 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+def _lit_spill(cv, texts, fits, size, weight, max_w, max_lines, nudge, grow) -> bool:
+    """R514 guard predicate: the lines as they will be drawn (each item's own fit at the shared size, or re-wrapped) are wider than `max_w` once the lit item moves `nudge` px and
+    grows by `grow`. Only then is the look fitted again with that headroom: a list that fits keeps its pixels."""
+    for t, f in zip(texts, fits):
+        lines = f[1] if f[0] == size else cv.wrap(t, weight, size, max_w)[:max_lines]
+        if any(cv.measure(l, weight, size * grow) + nudge > max_w + 0.5 for l in lines):
+            return True
+    return False
+
+
 # ----------------------------------------------------------------------------- rail
 def _rail(cv, items, props, lt, times, th, pal, top, bot, emph, ctx):
     fr = ctx.frame
@@ -104,6 +114,10 @@ def _spotlight(cv, items, props, lt, times, th, pal, top, bot, emph, ctx):
     max_w = RIGHT - tx
     fits = [fit_lines(cv, t, "bold", max_w, 2 if land else 3, fs, 34, pitch * 0.9, 1.14) for t in items]
     size = min(f[0] for f in fits)
+    if _lit_spill(cv, items, fits, size, "bold", max_w, 2 if land else 3, 10.0, 1.0):   # R514: the lit item moves 10 px right; a line that filled the width then left the frame
+        max_w -= 10
+        fits = [fit_lines(cv, t, "bold", max_w, 2 if land else 3, fs, 34, pitch * 0.9, 1.14) for t in items]
+        size = min(f[0] for f in fits)
     cys = [y0 + pitch * (i + 0.5) for i in range(n)]
     for i in range(n - 1):                                         # hairlines between rows, drawn on left to right
         p = ease_out_cubic(progress(lt, times[i + 1] - 0.3, 0.6))
@@ -292,6 +306,13 @@ def _keywords(cv, items, props, lt, times, th, pal, top, bot, emph, ctx):
         kfits = [fit_lines(cv, k, "bold", col_w, 2, ks * 1.12, 34, pitch * 0.9, 1.1) for k, _ in split]
         ksize = min(f[0] for f in kfits)
         div_x, dx0, dsize, dfit = 0, 0, 0, {}
+    if (stacked or not has_desc) and _lit_spill(cv, [k if d else t for (k, d), t in zip(split, items)] if stacked else [k for k, _ in split], kfits, ksize, "bold", col_w, 1 if stacked else 2, 16.0, 1.03):
+        col_w = (col_w - 16.0) / 1.03          # R514: the lit keyword grows 3 % and the emphasised one moves 16 px right; a word that filled the width then left the frame
+        if stacked:
+            kfits = [fit_lines(cv, k if d else t, "bold", col_w, 1, ks, 34) for (k, d), t in zip(split, items)]
+        else:
+            kfits = [fit_lines(cv, k, "bold", col_w, 2, ks * 1.12, 34, pitch * 0.9, 1.1) for k, _ in split]
+        ksize = min(f[0] for f in kfits)
     for i in range(n):
         p = ease_out_cubic(progress(lt, times[i] - 0.2, 0.6))
         if p > 0:

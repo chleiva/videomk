@@ -1,0 +1,81 @@
+{
+ "note": "R514: the diagram scene of QA video 292666c3 (4 Dec 2026, 4:5, built by 61a86ae9): the props as the timeline stored them (no account data). Six cards in one row, Mi-cr-os-oft.",
+ "video_id": "292666c3",
+ "aspect": "4:5",
+ "theme": "paper",
+ "duration": 11.799,
+ "props": {
+  "title": "A rare joint warning on encryption",
+  "nodes": [
+   {
+    "id": "a",
+    "label": "Amazon"
+   },
+   {
+    "id": "b",
+    "label": "Apple"
+   },
+   {
+    "id": "c",
+    "label": "Google"
+   },
+   {
+    "id": "d",
+    "label": "Microsoft"
+   },
+   {
+    "id": "e",
+    "label": "OpenAI"
+   },
+   {
+    "id": "f",
+    "label": "Anthropic"
+   },
+   {
+    "id": "g",
+    "label": "AI threatens encryption"
+   }
+  ],
+  "edges": [
+   [
+    "a",
+    "g"
+   ],
+   [
+    "b",
+    "g"
+   ],
+   [
+    "c",
+    "g"
+   ],
+   [
+    "d",
+    "g"
+   ],
+   [
+    "e",
+    "g"
+   ],
+   [
+    "f",
+    "g"
+   ]
+  ],
+  "style": "cards",
+  "accent": "indigo",
+  "emphasis": 6,
+  "cues": [
+   0.98,
+   1.72,
+   2.36,
+   3.05,
+   4.1,
+   5.16,
+   9.46
+  ],
+  "flow_v2": {
+   "st": "editorial"
+  }
+ }
+}

@@ -38,6 +38,13 @@ def reset_stats() -> None:
         _STATS[k] = 0
 
 
+def note_overflow(kind: str, detail: str) -> None:
+    """R514 (docs/SCENE_OVERFLOW_R514.md): the runtime guard's record of a scene whose text could not be kept inside its boxes even after the fallback layout: one counter (`scene_overflow`)
+    and one log line `SCENE_OVERFLOW kind=... ...` that a metric filter on the render logs counts. Never raises, never draws."""
+    _STATS["scene_overflow"] = _STATS.get("scene_overflow", 0) + 1
+    log.warning("SCENE_OVERFLOW kind=%s %s", kind, detail)
+
+
 # ----------------------------------------------------------------------------- graphemes and breaking
 def graphemes(s: str) -> List[str]:
     """Characters as a reader sees them: a base character with its combining marks, joiner sequences (emoji families), variation selectors, skin tones and regional-indicator pairs (flags)."""

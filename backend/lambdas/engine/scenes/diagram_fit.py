@@ -71,8 +71,29 @@ def split_word(cv: Canvas, word: str, size: float, max_w: float, weight: str = "
     return out
 
 
-def wrap_text(cv: Canvas, text: str, size: float, max_w: float, hyphenate: bool = False, weight: str = "semibold") -> List[str]:
-    """The words wrapped to `max_w`. Never drops a word. A word wider than max_w stays whole on its line (the caller sees the width) unless `hyphenate`, which splits it."""
+def wrap_text(cv: Canvas, text: str, size: float, max_w: float, hyphenate: bool = False, weight: str = "semibold", min_word: int = 0) -> List[str]:
+    """The words wrapped to `max_w`. Never drops a word. A word wider than max_w stays whole on its line (the caller sees the width) unless `hyphenate`, which splits it.
+    `min_word` (R514): a word shorter than this is never split, whatever `hyphenate` says (it stays whole and too wide, so the caller rejects the box and tries another layout)."""
+    if min_word:
+        lines: List[str] = []
+        cur = ""
+        for word in text.split():
+            if cv.measure(word, weight, size) > max_w and hyphenate and len(word) >= min_word:
+                if cur:
+                    lines.append(cur)
+                pieces = split_word(cv, word, size, max_w, weight)
+                lines += pieces[:-1]
+                cur = pieces[-1]
+                continue
+            trial = f"{cur} {word}".strip()
+            if cv.measure(trial, weight, size) <= max_w or not cur:
+                cur = trial
+            else:
+                lines.append(cur)
+                cur = word
+        if cur:
+            lines.append(cur)
+        return lines
     if not hyphenate:
         return cv.wrap(text, weight, size, max_w)
     lines: List[str] = []
@@ -135,12 +156,12 @@ def variant_for(style: str, h: float, tall: bool) -> str:
     return "col" if (style == "cards" and not tall and h >= 190) else "row"
 
 
-def fit_lines_for(cv: Canvas, label: str, variant: str, w: float, h: float, size: float, hyphenate: bool = False) -> Optional[List[str]]:
+def fit_lines_for(cv: Canvas, label: str, variant: str, w: float, h: float, size: float, hyphenate: bool = False, min_word: int = 0) -> Optional[List[str]]:
     """The full label's lines at `size` in a node of w x h, or None when it does not fit (a word too wide, or too many lines for the height)."""
     mw, mh = node_text_box(variant, w, h)
     if mw < 20 or mh < size:
         return None
-    lines = wrap_text(cv, label, size, mw, hyphenate)
+    lines = wrap_text(cv, label, size, mw, hyphenate, min_word=min_word)
     if widest(cv, lines, size) > mw + 0.01 or len(lines) * size * LH > mh + 0.01:
         return None
     return lines
@@ -254,7 +275,7 @@ def _wall(fr, top: float, bot: float) -> Rect:
     return (left - 20, top - 10, right - left + 40, bot - top + 40)
 
 
-def _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style, variant, pos, size, route, point_at, lab_size, lab_w, top, bot, hyphen, vertical, strict=True) -> Optional[Plan]:
+def _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style, variant, pos, size, route, point_at, lab_size, lab_w, top, bot, hyphen, vertical, strict=True, min_word=0) -> Optional[Plan]:
     """The plan of this geometry at `size`, or None when a text does not fit its box / an edge label finds no free place."""
     left, right = lr(fr)
     if any(px < left - 1 or px + pw > right + 1 or py < top - 1 or py + ph > bot + 1 for px, py, pw, ph in pos.values()):      # a layout that puts a box outside the content area is no layout
@@ -262,7 +283,7 @@ def _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style, variant,
     lines: Dict[str, List[str]] = {}
     for nid in order:
         x, y, w, h = pos[nid]
-        ls = fit_lines_for(cv, labels[nid], variant, w, h, size, hyphen)
+        ls = fit_lines_for(cv, labels[nid], variant, w, h, size, hyphen, min_word)
         if ls is None:
             return None
         lines[nid] = ls
@@ -307,9 +328,51 @@ def _gap_for(cv, edges, lab_size: float, tall: bool, base: float, lab_w: Optiona
     return max(base, need)
 
 
+SHORT_WORD = 12              # R514 (owner, 4 Dec 2026): a word shorter than this ('Microsoft', 'Anthropic') is never cut with a hyphen: the layout changes instead
+
+
+def short_word_cut(lines: Sequence[str], label: str, min_word: int = SHORT_WORD) -> bool:
+    """True when the lines cut a word of `label` shorter than `min_word` with a hyphen ('Mi-', 'cr-', 'os-', 'oft')."""
+    for ln in lines:
+        s = ln.rstrip()
+        if s.endswith(HYPHEN) and len(s) > 1 and s[-2].isalpha():
+            frag = s.split()[-1][:-1]
+            if any(len(w) < min_word and frag in w and (frag + HYPHEN) not in w for w in label.split()):   # a word's own hyphen ('Rolls-Royce') is not a cut
+                return True
+    return False
+
+
+def plan_is_broken(plan: Plan, labels: Dict[str, str], short_words: bool = True) -> bool:
+    """The R514 guard predicate: the plan could not keep the text inside its boxes (overflow) or (`short_words`) cut a short word with a hyphen."""
+    return bool(plan.report.get("overflow")) or (short_words and any(short_word_cut(plan.lines.get(nid) or [], lab) for nid, lab in labels.items()))
+
+
 def plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float, model, layout_fn, route, point_at) -> Plan:
-    """Chooses the geometry, the one type size, every node's lines and every edge label's place. See the module docstring for the order of the rules."""
+    """Chooses the geometry, the one type size, every node's lines and every edge label's place. See the module docstring for the order of the rules.
+    R514 (docs/SCENE_OVERFLOW_R514.md): when the plan of today overflows its boxes or cuts a short word ('Mi-cr-os-oft': six cards in one row of a 4:5 frame), the diagram is planned again with
+    the wrapped rows (`grid`: a wide layer in rows of 2 to 4 boxes, a star's hub between the two rows of its spokes) and no short word ever cut; the new plan is taken when it is clean. A plan that
+    was fine is never re-planned (its pixels do not change). What stays broken is logged as SCENE_OVERFLOW.
+    The short-word rule acts on the diagrams of timelines built with the knob `flow_v2_on` (they carry the `flow_v2` mark: every video made now); a diagram without the mark (an older timeline,
+    the R431 calm pin) is re-planned only when it overflows, because its pinned stills show today's cut ('Citi-es', 'Practi-se': docs/SCENE_OVERFLOW_R514.md, open item for the owner)."""
     nodes, by_id, layer, n_layers, order, edges = model
+    plan = _plan_diagram(cv, props, fr, top, bot, model, layout_fn, route, point_at, False)
+    labels = {nid: str(by_id[nid].get("label") or nid) for nid in order}
+    marked = isinstance(props.get("flow_v2"), dict)
+    if not plan_is_broken(plan, labels, marked):
+        return plan
+    alt = _plan_diagram(cv, props, fr, top, bot, model, layout_fn, route, point_at, True)
+    if not plan_is_broken(alt, labels):
+        alt.report["replanned"] = alt.report.get("arrangement")
+        logging.warning("SCENE_OVERFLOW_FIXED kind=diagram aspect=%s nodes=%d was=%s now=%s size=%.1f", fr.aspect, len(order), plan.report.get("arrangement"), alt.report.get("arrangement"), alt.size)
+        return alt
+    from .. import text_fit
+    text_fit.note_overflow("diagram", "aspect=%s nodes=%d arrangement=%s" % (fr.aspect, len(order), plan.report.get("arrangement")))
+    return plan
+
+
+def _plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float, model, layout_fn, route, point_at, guard: bool) -> Plan:
+    nodes, by_id, layer, n_layers, order, edges = model
+    mw_ = SHORT_WORD if guard else 0
     from .style_kit import flow_style
 
     style0 = flow_style(props)
@@ -336,6 +399,8 @@ def plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float, 
             yield from _tall_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_col, w_area, left, top, avail, lab_size, labels)
         else:
             yield from _land_candidates(cv, style0, cols, layer, order, edges, n_layers, max_col, top, avail, lab_size, labels)
+        if guard:
+            yield from _grid_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_col, w_area, left, top, avail, lab_size, labels)
 
     cand = list(candidates())
     hard = max(size0 * DEEP_FLOOR, min(DEEP_MIN_PX, size0 * SHRINK_FLOOR))
@@ -350,7 +415,7 @@ def plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float, 
                     continue
                 pos, variant, style_g = g
                 vertical = vertical0 if name == "legacy" else tall
-                plan = _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style_g, variant, pos, s, route, point_at, ls, lab_w, top, bot, False, vertical, strict)
+                plan = _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style_g, variant, pos, s, route, point_at, ls, lab_w, top, bot, False, vertical, strict, mw_)
                 if plan is not None:
                     rep.update(arrangement=name, shrunk=s < size0 - 1e-6, size=round(s, 1), depth=_depth(s, size0))
                     plan.report = rep
@@ -367,7 +432,7 @@ def plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float, 
             continue
         pos, variant, style_g = g
         vertical = vertical0 if name == "legacy" else tall
-        plan = _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style_g, variant, pos, s, route, point_at, min(lab_size, ls), lab_w, top, bot, True, vertical, False)
+        plan = _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style_g, variant, pos, s, route, point_at, min(lab_size, ls), lab_w, top, bot, True, vertical, False, mw_)
         if plan is not None:
             rep.update(arrangement=name, shrunk=True, hyphenated=True, size=round(s, 1), depth="deep")
             plan.report = rep
@@ -538,6 +603,57 @@ def _tall_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_co
             return pos, variant_for(style, h, True), style
 
         yield "u", two_cols
+
+
+def _grid_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_col, w_area, left, top, avail, lab_size, labels):
+    """R514, only when the plan of today broke (see plan_diagram): the layers run top to bottom as rows and a layer wider than `per` boxes wraps into rows of at most `per` (the last row centred).
+    A star (two layers, one of them a single hub) whose spokes take exactly two rows gets its hub BETWEEN them, so every connector is short and never passes behind another card.
+    Landscape tries 4 then 3 per row, tall and square frames 3 then 2."""
+    style = "cards" if style0 in ("ladder", "stack") else style0
+    gv = _gap_for(cv, edges, lab_size, True, 64.0)       # the connectors between the rows need room to read as arrows
+    wgap = max(36.0, (_same_layer_need(cv, edges, layer, lab_size, EDGE_LAB_W_TALL)[1] + 48) if any(layer[a] == layer[b] and t for a, b, t in edges) else 0.0)
+    for per in ((4, 3) if fr.landscape else (3, 2)):
+        if max_col <= per:
+            continue
+
+        def grid(s, hyph=False, per=per):
+            split: List[List[List[str]]] = []
+            for li in range(n_layers):
+                ids = cols.get(li, [])
+                chunks = [ids[k:k + per] for k in range(0, len(ids), per)] or [[]]
+                split.append(chunks)
+            if n_layers == 2 and len(split[1]) == 1 and len(split[1][0]) == 1 and len(split[0]) == 2:
+                rows = [split[0][0], split[1][0], split[0][1]]          # star in: spokes, hub, spokes
+            elif n_layers == 2 and len(split[0]) == 1 and len(split[0][0]) == 1 and len(split[1]) == 2:
+                rows = [split[1][0], split[0][0], split[1][1]]          # star out: the same, the hub still between its spokes
+            else:
+                rows = [c for chunks in split for c in chunks]
+            nrows = len(rows)
+            h_cap = min(360.0, (avail - gv * (nrows - 1)) / nrows)
+            if h_cap < 70:
+                return None
+            wide = [len(r) > 1 or len(cols.get(layer[r[0]], [])) > 1 for r in rows]   # a box that shares its layer is as wide as its row-mates
+            w_multi = (w_area - wgap * (per - 1)) / per                  # every box of a wrapped or shared row has the same width
+            best = None
+            for h in _steps(78.0 if style != "pills" else 84.0, h_cap, 10):
+                v = variant_for(style, h, True)
+                if all(fit_lines_for(cv, labels[nid], v, (w_multi if wide[k] else w_area - 100), h, s, hyph, SHORT_WORD) is not None for k, r in enumerate(rows) for nid in r):
+                    best = h
+                    break
+            if best is None:
+                return None
+            h = best
+            total = h * nrows + gv * (nrows - 1)
+            y0 = top + max(0.0, avail - total) / 2
+            pos: Dict[str, Rect] = {}
+            for k, r in enumerate(rows):
+                w = w_multi if wide[k] else w_area - 100
+                row_w = w * len(r) + wgap * (len(r) - 1)
+                for j, nid in enumerate(r):
+                    pos[nid] = (left + (w_area - row_w) / 2 + j * (w + wgap), y0 + k * (h + gv), w, h)
+            return pos, variant_for(style, h, True), style
+
+        yield "grid%d" % per, grid
 
 
 # ----------------------------------------------------------------------------- the guard
