@@ -210,6 +210,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                     rec = clip_record(plan, sc.get("id"))
                     if rec and q87.supported_label(lab, rec, "", props.get("credit"), str(props.get("alt") or ""), int(pre["label_words"])) is not None:
                         lab = ""
+                if lab and lab != note and qd.raw_title(lab):   # R502: whatever chose it, a file's or a camera's name is never drawn ("2014-10-18 Suckling His Blankey" over a cat, QA V3)
+                    lab = ""
                 if illus and not lab:
                     lab = note
             regular = dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"])

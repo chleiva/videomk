@@ -86,6 +86,8 @@ def record_label(title: Any, max_words: int = 5) -> str:
     that names nothing (a stock library's description of what is seen, all in small letters; a file name) is no label."""
     t = _EXT.sub("", qd.clean_text(title).strip("[] "))
     t = _ID_TAIL.sub("", _ID_PAREN.sub("", t)).strip(" ,.;:-–—")
+    if qd.raw_title(t):   # R502: a file's or a camera's name ("2014-10-18 Suckling His Blankey", "IMG_2041") is no label (an archive's id number, cut above, is not what makes it one)
+        return ""
     if not t or re.search(r"\d{5,}|_", t):
         return ""
     letters = [c for c in t if c.isalpha()]

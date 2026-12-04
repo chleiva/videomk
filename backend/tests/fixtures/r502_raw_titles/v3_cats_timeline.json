@@ -1,0 +1,131 @@
+{
+ "about": "QA deploy round 4, video V3 (afc65076-c5ba-5799-b760-61a9e0a7a163), timeline_r1.json read-only from the QA bucket: the scenes without their overlay (the overlay QA drew is kept beside each), and the plan fields the lower third reads.",
+ "plan": {
+  "visual_style": "documentary",
+  "language": "en",
+  "skills": [
+   "explainer-education",
+   "science-wonder"
+  ],
+  "look": {
+   "chosen": "auto",
+   "applied": "real",
+   "recipe": "footage",
+   "by": "auto",
+   "why": "Real pictures tell this topic best.",
+   "reason": null,
+   "cast": [],
+   "extras": [],
+   "candidates": [
+    "footage"
+   ],
+   "share": 1.0,
+   "share_written": 1.0,
+   "min_share": 1.0,
+   "ok": true,
+   "systems": 2,
+   "families": {
+    "graphics": 0.272,
+    "media": 0.728
+   },
+   "repaired": 0,
+   "repairs": []
+  }
+ },
+ "beat_ids": [
+  "1286e005",
+  "900b3c54",
+  "51c2366b",
+  "aded910d"
+ ],
+ "scenes": [
+  {
+   "id": "1286e005",
+   "type": "clip",
+   "start": 0.0,
+   "duration": 7.3602,
+   "props": {
+    "asset": "generation/v2/afc65076-c5ba-5799-b760-61a9e0a7a163/assets/clip_1286e005_58c0e783.mp4",
+    "alt": "Domestic cat resting on a person's lap, close-up",
+    "credit": "Video: asurawill / Pixabay"
+   },
+   "overlay_on_qa": {
+    "style": "documentary",
+    "lt": {
+     "v": "strap",
+     "a": "Domestic cat resting on a person's lap",
+     "t0": 0.7
+    }
+   }
+  },
+  {
+   "id": "900b3c54",
+   "type": "stat",
+   "start": 7.3602,
+   "duration": 7.0553,
+   "props": {
+    "value": "25 Hz",
+    "label": "Purr frequency, about 25 hertz",
+    "cues": [
+     1.36
+    ],
+    "backdrop": {
+     "kind": "clip",
+     "asset": "generation/v2/afc65076-c5ba-5799-b760-61a9e0a7a163/assets/clip_aded910d_824e4660.mp4",
+     "x": 1
+    }
+   },
+   "overlay_on_qa": {
+    "style": "documentary",
+    "ch": {
+     "v": "full",
+     "n": 1,
+     "k": "Chapter 1",
+     "t": "The purring puzzle",
+     "s": 3.0
+    }
+   }
+  },
+  {
+   "id": "51c2366b",
+   "type": "image",
+   "start": 14.4155,
+   "duration": 6.6182,
+   "props": {
+    "image_query": "cat kneading soft blanket paws",
+    "alt": "Cat kneading a blanket, making biscuits",
+    "ken_burns": "in",
+    "asset": "generation/v2/afc65076-c5ba-5799-b760-61a9e0a7a163/assets/img_51c2366b_8e785fa5.jpg",
+    "credit": "Photo: Michael Scialdone (BY 2.0)",
+    "pic_meta": "2014-10-18 Suckling His Blankey"
+   },
+   "overlay_on_qa": {
+    "style": "documentary",
+    "lt": {
+     "v": "strap",
+     "a": "2014-10-18 Suckling His Blankey",
+     "t0": 0.7
+    },
+    "ch": {
+     "v": "full",
+     "n": 2,
+     "k": "Chapter 2",
+     "t": "What a purr really means",
+     "s": 3.0
+    }
+   }
+  },
+  {
+   "id": "aded910d",
+   "type": "clip",
+   "start": 21.0337,
+   "duration": 9.3663,
+   "props": {
+    "asset": "generation/v2/afc65076-c5ba-5799-b760-61a9e0a7a163/assets/clip_aded910d_824e4660.mp4",
+    "alt": "Sleepy cat relaxing indoors, eyes half closed",
+    "credit": "Video: Bernard_Townsend / Pixabay"
+   },
+   "overlay_on_qa": null
+  }
+ ]
+}
