@@ -1,0 +1,681 @@
+{
+"answers": {
+"m-en-03": {
+"cartoon": {
+"fit": false,
+"kind": "story",
+"scene": "Lunar surface with Earth rising over grey craters"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The story of Apollo 11, told as a narrated history of the first crewed Moon landing.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I want epic music",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "epic music",
+"field": "music_mood",
+"n": 0,
+"stance": "want",
+"value": "dramatic"
+}
+]
+},
+"m-en-08": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a quiet study desk with soft light"
+},
+"kind": [
+"explainer-education",
+"health-wellbeing"
+],
+"language": "en",
+"subject": "Why calm music helps you study: how calm music can improve focus and learning while studying.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"m-es-02": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "recycling bins and sorted materials in a bright town"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Un video sobre reciclaje, con música alegre.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Añade música alegre",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "música alegre",
+"field": "music_mood",
+"n": 0,
+"stance": "want",
+"value": "upbeat"
+}
+]
+},
+"m-es-06": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "orchestral concert hall with dramatic lighting"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La historia de la música épica, contada como una historia de su evolución a lo largo del tiempo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"n-en-04": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "cozy neighborhood café interior with tables"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "A café shown in photos, with music and on-screen text and no narrator.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Just music and text",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "no narrator",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"n-es-04": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early silent film sets and cinema"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "Las películas sin narración del cine mudo",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin narración",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"p-en-02": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "stacks of coins rising beside a bright growing savings jar"
+},
+"kind": [
+"finance-business",
+"listicle-ranking"
+],
+"language": "en",
+"subject": "Five money tips, told in a fast-paced list",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Five money tips",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+},
+{
+"confidence": "low",
+"evidence": "fast-paced",
+"field": "music_mood",
+"n": 0,
+"stance": "want",
+"value": "upbeat"
+},
+{
+"confidence": "high",
+"evidence": "fast-paced",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "fast"
+}
+]
+},
+"p-en-05": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "sloth hanging from tropical rainforest tree"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "How sloths move so slowly, explained in a short narrated video about their biology and slow metabolism.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"p-es-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Paris streets during revolutionary upheaval"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La Revolución Francesa, contada en español con un ritmo pausado.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Habla despacio, por favor",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "slow"
+}
+]
+},
+"p-es-05": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "sloth hanging from tropical rainforest tree branch"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "Por qué los perezosos se mueven tan despacio, explicado de forma sencilla",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"t-en-01": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "deep space with swirling black hole"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain black holes, how they form and what they are, in simple clear terms.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a deep voice",
+"field": "voice_timbre",
+"n": 0,
+"stance": "want",
+"value": "deep"
+}
+]
+},
+"t-es-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "deep space with a black hole"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué son los agujeros negros y cómo funcionan, con voz grave.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "voz grave",
+"field": "voice_timbre",
+"n": 0,
+"stance": "want",
+"value": "deep"
+}
+]
+},
+"v-en-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How bees make honey, explained as a clear process.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a female voice",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "female"
+}
+]
+},
+"v-en-04": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "neon-lit Tokyo streets at night"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "Tokyo at night, a visual tour of the city's lights and streets after dark",
+"unmapped": [],
+"variant": "en-GB",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a British accent",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "en-GB"
+}
+]
+},
+"v-en-06": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "coffee plantations on green mountain slopes"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "Coffee origins: where coffee comes from and how it spread around the world.",
+"unmapped": [],
+"variant": "en-IE",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "a woman's voice",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "female"
+},
+{
+"confidence": "high",
+"evidence": "an Irish accent",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "en-IE"
+}
+]
+},
+"v-en-10": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "busy Mexico City street food stalls at dusk"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "Street food in Mexico City, told as a travel-style food guide.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Mexican accent",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "es-MX"
+}
+]
+},
+"v-en-23": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "grand opera house stage with singers"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "The history of the female voice in opera, told as an educational overview.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "The female voice",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "female"
+}
+]
+},
+"v-es-03": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "traditional Oaxacan kitchen with colorful market produce"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "es",
+"subject": "Recetas tradicionales de Oaxaca, México, explicadas paso a paso.",
+"unmapped": [],
+"variant": "es-MX",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "acento mexicano",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "es-MX"
+}
+]
+},
+"v-es-05": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Coffee plantation on Colombian mountain slopes"
+},
+"kind": [
+"product-marketing"
+],
+"language": "es",
+"subject": "El café de Colombia: origen, cultivo y sabor del café colombiano.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "narradora con acento latino",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "es-US"
+},
+{
+"confidence": "high",
+"evidence": "narradora con acento latino",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "female"
+},
+{
+"confidence": "high",
+"evidence": "narradora con acento latino",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+}
+]
+},
+"v-es-09": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "opera house stage with singer"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "La voz femenina en la ópera: tipos de voz, registros y su papel en el canto lírico.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+}
+},
+"note": "Recorded answers of the request reading call (common/brief_reading.py), one REAL call per request, made once by scripts/brief_reading_eval.py; replayed by tests/test_brief_reading.py. `answers`: row id -> the model's JSON answer (null: the call failed; never retried); `usage`: row id -> [input tokens, cache read, cache write, output tokens]; `earlier_runs`: paid runs whose answers this file replaced (their spend counts). Never edit by hand: re-record a row by deleting it and running the script for that id.",
+"spend": {
+"cache_read": 90706,
+"cache_write": 4774,
+"calls": 20,
+"failed": 0,
+"model": "global.anthropic.claude-haiku-5-5",
+"tokens_in": 521,
+"tokens_out": 3617,
+"usd": 0.00336441
+},
+"usage": {
+"m-en-03": [
+27,
+4774,
+0,
+221
+],
+"m-en-08": [
+21,
+4774,
+0,
+135
+],
+"m-es-02": [
+30,
+4774,
+0,
+215
+],
+"m-es-06": [
+20,
+4774,
+0,
+134
+],
+"n-en-04": [
+29,
+4774,
+0,
+208
+],
+"n-es-04": [
+26,
+4774,
+0,
+153
+],
+"p-en-02": [
+23,
+4774,
+0,
+266
+],
+"p-en-05": [
+21,
+4774,
+0,
+136
+],
+"p-es-01": [
+32,
+4774,
+0,
+175
+],
+"p-es-05": [
+30,
+4774,
+0,
+136
+],
+"t-en-01": [
+24,
+4774,
+0,
+178
+],
+"t-es-01": [
+27,
+4774,
+0,
+180
+],
+"v-en-01": [
+24,
+0,
+4774,
+152
+],
+"v-en-04": [
+25,
+4774,
+0,
+178
+],
+"v-en-06": [
+32,
+4774,
+0,
+221
+],
+"v-en-10": [
+29,
+4774,
+0,
+173
+],
+"v-en-23": [
+20,
+4774,
+0,
+160
+],
+"v-es-03": [
+30,
+4774,
+0,
+191
+],
+"v-es-05": [
+28,
+4774,
+0,
+275
+],
+"v-es-09": [
+23,
+4774,
+0,
+130
+]
+}
+}
