@@ -282,11 +282,114 @@ def test_concurrent_writers_keep_one_intact_chain(root):
     assert E.verify_detail(root)[0] == [] and E.chain_breaks(E.read_ledger_lines(root)) == []
 
 
+# ----------------------------------------------------------------------------- content redaction (README, "Redaction")
+REASON = "owner order: this test text may not be kept in the repository"
+
+
+def _with_artifact_and_log(root, tmp_path):
+    art = tmp_path / "note.txt"
+    art.write_text("keep this\nSECRET-TEST-TEXT\nkeep that\n")
+    assert rec(root, ["--by", "u", "--label", "m", "--manual", "--result", "pass", "--notes", "SECRET-TEST-TEXT in notes",
+                      "--artifact", str(art)]) == 0
+    rec(root, ["--by", "u", "--label", "f", "--", sys.executable, "-c", "import sys;print('SECRET-' + 'TEST-TEXT');sys.exit(2)"])
+    rec(root, ["--by", "u", "--label", "a", "--", sys.executable, "-c", "print(1)"])
+    recs = E.read_ledger(root)
+    return recs[0]["artifacts"][0]["stored"], recs[1]["log"]
+
+
+def test_redaction_replaces_an_artifact_a_log_and_a_line_and_the_chain_still_verifies(root, tmp_path, capsys):
+    stored, log = _with_artifact_and_log(root, tmp_path)
+    clean = tmp_path / "clean.txt"
+    clean.write_text("keep this\n[removed]\nkeep that\n")
+    line = json.loads(E.read_ledger_lines(root)[0])
+    line.update(notes="[removed]", redacted_fields=["notes"])
+    lf = tmp_path / "line1.json"
+    lf.write_text(json.dumps(line))
+    before = E.read_ledger_lines(root)
+    assert rec(root, ["--by", "auditor", "--notes", REASON, "--redact", f"{stored}={clean}", "--redact", f"{log}={clean}",
+                      "--redact-line", f"1={lf}"]) == 0
+    after = E.read_ledger_lines(root)
+    assert len(after) == len(before) + 1 and after[1:len(before)] == before[1:]   # only line 1 changed, one record appended
+    blob = b"".join(after) + open(os.path.join(root, "test-evidence", stored), "rb").read()
+    import gzip
+    blob += gzip.open(os.path.join(root, "test-evidence", log)).read()
+    assert b"SECRET-TEST-TEXT" not in blob
+    r = E.read_ledger(root)[-1]
+    assert r["kind"] == "content-redaction" and r["by"] == "auditor" and r["notes"] == REASON
+    assert {e["path"] for e in r["redaction"]["files"]} == {stored, log} and r["redaction"]["lines"][0]["line"] == 1
+    assert r["redaction"]["lines"][0]["original_sha256"] == E.sha256_bytes(before[0])
+    capsys.readouterr()
+    assert verify_test_evidence.main(["--root", root]) == 0
+    out = capsys.readouterr().out
+    assert "REDACTED: line 1" in out and "auditor" in out and REASON in out   # shown on every run
+    rec(root, ["--by", "u", "--label", "a", "--", sys.executable, "-c", "print(9)"])   # the chain carries on
+    assert verify_test_evidence.main(["--root", root]) == 0 and E.chain_breaks(E.read_ledger_lines(root)) == []
+
+
+def test_redaction_is_refused_without_a_reason_or_for_what_is_not_stored_evidence(root, tmp_path):
+    stored, _ = _with_artifact_and_log(root, tmp_path)
+    clean = tmp_path / "clean.txt"
+    clean.write_text("x")
+    n = len(E.read_ledger(root))
+    for argv in (["--by", "a", "--redact", f"{stored}={clean}"],                                   # no reason
+                 ["--by", "a", "--notes", "short", "--redact", f"{stored}={clean}"],               # no real reason
+                 ["--by", "a", "--notes", REASON, "--redact", f"artifacts/none.txt={clean}"]):     # not stored evidence
+        with pytest.raises(SystemExit):
+            rec(root, argv)
+    line = json.loads(E.read_ledger_lines(root)[0])
+    line.update(notes="[removed]", by="someone else", redacted_fields=["notes"])                  # a field it does not name
+    lf = tmp_path / "l.json"
+    lf.write_text(json.dumps(line))
+    with pytest.raises(SystemExit):
+        rec(root, ["--by", "a", "--notes", REASON, "--redact-line", f"1={lf}"])
+    last = json.loads(E.read_ledger_lines(root)[-1])
+    last.update(notes="x", redacted_fields=["by"])
+    lf.write_text(json.dumps(last))
+    with pytest.raises(SystemExit):                                                                  # the last line
+        rec(root, ["--by", "a", "--notes", REASON, "--redact-line", f"{n}={lf}"])
+    assert len(E.read_ledger(root)) == n and verify_test_evidence.main(["--root", root]) == 0
+    assert rec(root, ["--by", "a", "--notes", REASON, "--redact", f"{stored}={clean}"]) == 0
+    with pytest.raises(SystemExit):                                                                  # twice
+        rec(root, ["--by", "a", "--notes", REASON, "--redact", f"{stored}={clean}"])
+
+
+def test_redaction_does_not_hide_later_tampering(root, tmp_path):
+    stored, log = _with_artifact_and_log(root, tmp_path)
+    clean = tmp_path / "clean.txt"
+    clean.write_text("clean")
+    line = json.loads(E.read_ledger_lines(root)[0])
+    line.update(notes="[removed]", redacted_fields=["notes"])
+    lf = tmp_path / "l.json"
+    lf.write_text(json.dumps(line))
+    rec(root, ["--by", "a", "--notes", REASON, "--redact", f"{stored}={clean}", "--redact-line", f"1={lf}"])
+    rec(root, ["--by", "u", "--label", "a", "--", sys.executable, "-c", "print(9)"])
+    p = E.ledger_path(root)
+    good = open(p).read()
+    art = os.path.join(root, "test-evidence", stored)
+    assert verify_test_evidence.main(["--root", root]) == 0
+    open(art, "w").write("changed after the redaction")
+    assert verify_test_evidence.main(["--root", root]) == 1                         # the redacted copy is pinned too
+    open(art, "w").write("clean")
+    open(p, "w").write(good.replace('"notes":"[removed]"', '"notes":"[other]"'))
+    assert verify_test_evidence.main(["--root", root]) == 1                         # the redacted line is pinned
+    open(p, "w").write(good.replace(REASON, "nothing to see here at all, really"))
+    assert verify_test_evidence.main(["--root", root]) == 1                         # the redaction record itself is chained
+    lines = good.splitlines()
+    open(p, "w").write("\n".join(lines[:-2] + lines[-1:]) + "\n")
+    assert verify_test_evidence.main(["--root", root]) == 1                         # the record removed: line 1 and the file no longer verify
+    open(p, "w").write(good)
+    assert verify_test_evidence.main(["--root", root]) == 0
+
+
 # Chain breaks on main that were acknowledged with `record_test_run.py --reanchor`. A new one needs a new line here,
 # in the same commit, so a re-anchor never lands without a reviewed code change. Key: the broken line.
 KNOWN_REANCHORS = {
     1181: "3 Dec 2026: commit c0c911a1 was rebased onto merge 264d7b8e; two worktrees had both recorded on line 1178",
     1730: "4 Dec 2026: re-anchor record by agent-r510-qa (the R508/R510 cut-out and Silk Road check): its rebase forked the chain, explained by a chained record (R510)",
+}
+
+# Content redactions on main (`record_test_run.py --redact`, README "Redaction"). Key: the line of the redaction record.
+KNOWN_REDACTIONS = {
 }
 
 
@@ -296,3 +399,4 @@ def test_repo_ledger_is_intact():
     errors, _, _, acknowledged = E.verify_detail(repo)
     assert errors == []
     assert sorted(k["line"] for k in acknowledged) == sorted(KNOWN_REANCHORS)
+    assert sorted(r["anchor_line"] for r in E.redaction_report(repo)) == sorted(KNOWN_REDACTIONS)

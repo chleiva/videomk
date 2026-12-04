@@ -6,6 +6,8 @@
   scripts/record_test_run.py --by me --label qa-video --manual --result pass \
         --notes "watched 3 videos" --artifact report.png
   scripts/record_test_run.py --by me --reanchor 1181 --notes "what broke the chain, how it was found"
+  scripts/record_test_run.py --by me --redact artifacts/2026/12/abc_x.txt=/tmp/x.redacted.txt \
+        --redact-line 1809=/tmp/line1809.json --notes "why this content may not be kept (owner order ...)"
 Raw output (redacted, gzip) is kept for failures, --keep and --release (or VMK_RELEASE=1) runs; otherwise only the summary.
 """
 import argparse
@@ -24,6 +26,10 @@ def main(argv=None):
     ap.add_argument("--label", default="backend-pytest", help="suite / verification name")
     ap.add_argument("--reanchor", type=int, metavar="LINE",
                     help="acknowledge the chain break at this ledger line with a chained record (needs --notes)")
+    ap.add_argument("--redact", action="append", default=[], metavar="PATH=REPLACEMENT",
+                    help="replace a stored artifact or raw log (path under test-evidence/) by a redacted copy (needs --notes; README 'Redaction')")
+    ap.add_argument("--redact-line", action="append", default=[], metavar="LINE=JSONFILE",
+                    help="replace a ledger line by the record in JSONFILE (only the fields it lists in redacted_fields may differ)")
     ap.add_argument("--keep", action="store_true", help="store the raw output even if it passed")
     ap.add_argument("--release", action="store_true", help="release run: store the raw output (also VMK_RELEASE=1)")
     ap.add_argument("--manual", action="store_true", help="record a non-command verification")
@@ -43,6 +49,17 @@ def main(argv=None):
             ap.error(str(e))
         print(f"re-anchored the chain break at line {a.reanchor} (expected {out['reanchor']['expected_prev'][:12]}, "
               f"found {str(out['reanchor']['found_prev'])[:12]})")
+        return 0
+
+    if a.redact or a.redact_line:
+        try:
+            files = dict(x.split("=", 1) for x in a.redact)
+            lines = {int(k): __import__("json").load(open(v, encoding="utf-8")) for k, v in (x.split("=", 1) for x in a.redact_line)}
+            out = E.append_redaction(a.root, a.by, a.notes, files=files, lines=lines)
+        except (ValueError, OSError) as e:
+            ap.error(str(e))
+        r = out["redaction"]
+        print(f"redacted {len(r['files'])} stored file(s) and {len(r['lines'])} ledger line(s); record appended")
         return 0
 
     release = a.release or os.environ.get("VMK_RELEASE") == "1"

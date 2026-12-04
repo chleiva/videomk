@@ -189,13 +189,15 @@ def _parse(ln):
 def chain_breaks(lines):
     """Every line whose `prev` is not the hash of the line before it: {line, line_sha256, expected_prev,
     found_prev, fork_line}. fork_line is the earlier line `prev` does point at (two ledgers that grew apart in two
-    checkouts and were joined by a merge), or None."""
+    checkouts and were joined by a merge), or None. A line replaced by a content redaction counts with its ORIGINAL hash
+    (the one the redaction record pins), so the chain still runs through it."""
     where = {}
     out = []
     prev = ZERO
+    eff = effective_hashes(lines)
     for i, ln in enumerate(lines, 1):
         rec = _parse(ln)
-        h = sha256_bytes(ln)
+        h = eff[i - 1]
         if rec is not None and rec.get("prev") != prev:
             out.append({"line": i, "line_sha256": h, "expected_prev": prev, "found_prev": rec.get("prev"),
                         "fork_line": where.get(rec.get("prev"))})
@@ -240,6 +242,143 @@ def append_reanchor(root, line, by, notes, extra=None):
     return append_record(root, rec)
 
 
+# ----------------------------------------------------------------------------- content redaction (README, "Redaction")
+REDACTION_KIND = "content-redaction"
+
+
+def redactions(lines):
+    """[(line number of the redaction record, its record)] in file order."""
+    return [(i, rec) for i, rec in ((i, _parse(ln)) for i, ln in enumerate(lines, 1)) if rec is not None and rec.get("kind") == REDACTION_KIND]
+
+
+def _line_redactions(lines):
+    """line number -> (original sha256, redacted sha256, line of the redaction record) for every redacted ledger line."""
+    out = {}
+    for n, rec in redactions(lines):
+        for e in (rec.get("redaction") or {}).get("lines", []):
+            if isinstance(e, dict) and isinstance(e.get("line"), int) and e["line"] < n:
+                out[e["line"]] = (e.get("original_sha256"), e.get("redacted_sha256"), n)
+    return out
+
+
+def effective_hashes(lines):
+    """The hash each line counts with in the chain: its own, or for a redacted line (whose current bytes hash to the
+    redacted hash a later redaction record pins) the original hash that record pins."""
+    red = _line_redactions(lines)
+    out = []
+    for i, ln in enumerate(lines, 1):
+        h = sha256_bytes(ln)
+        r = red.get(i)
+        out.append(r[0] if r and r[1] == h and r[0] else h)
+    return out
+
+
+def _file_redaction(lines, path, original_sha):
+    """The redaction entry of a stored file (artifact or log) whose recorded hash is `original_sha`, or None."""
+    for n, rec in redactions(lines):
+        for e in (rec.get("redaction") or {}).get("files", []):
+            if isinstance(e, dict) and e.get("path") == path and e.get("original_sha256") == original_sha:
+                return n, rec, e
+    return None
+
+
+def _same_but(orig, new, fields):
+    keys = (set(orig) | set(new)) - set(fields) - {"redacted_fields", "redaction_note"}
+    return all(orig.get(k) == new.get(k) for k in keys) and orig.get("prev") == new.get("prev")
+
+
+def append_redaction(root, by, notes, files=None, lines=None):
+    """Replace stored evidence content that must not be kept (owner order: harmful test text) by a redacted copy, with
+    an explicit, chained record (see README, "Redaction"). `files`: {path under test-evidence/: replacement file}
+    (a stored artifact or a raw log; a log replacement is plain text and is gzipped here). `lines`: {ledger line number:
+    replacement record (dict)}: the record must equal the original except the fields it lists in `redacted_fields`.
+    The record pins the original and the redacted hash of everything it replaces; the chain keeps running through the
+    original hashes. Refused without a reason, when the evidence does not verify first, for a file that is not stored
+    evidence or no longer has its recorded hash, and for the last line or a re-anchor or redaction record."""
+    if not (by or "").strip() or len((notes or "").strip()) < 20:
+        raise ValueError("a redaction needs --by and --notes with the reason (at least 20 characters)")
+    files, lines = dict(files or {}), dict(lines or {})
+    if not files and not lines:
+        raise ValueError("nothing to redact")
+    errors = verify_detail(root)[0]
+    if errors:
+        raise ValueError("the evidence does not verify before the redaction: " + errors[0])
+    ev = evidence_dir(root)
+    led = read_ledger_lines(root)
+    recs = [_parse(ln) for ln in led]
+    stored = {}
+    for i, r in enumerate(recs, 1):
+        if not r:
+            continue
+        if r.get("log"):
+            stored[r["log"]] = ("log", r.get("log_sha256"), r.get("output_sha256"))
+        for a in r.get("artifacts", []):
+            if a.get("stored"):
+                stored[a["stored"]] = ("artifact", a.get("sha256"), None)
+    entries = []
+    for path, repl in sorted(files.items()):
+        if path not in stored:
+            raise ValueError(f"{path} is not a stored artifact or log of the ledger")
+        kind, want, want_out = stored[path]
+        full = os.path.join(ev, path)
+        cur = sha256_file(full)
+        if cur != want:
+            raise ValueError(f"{path} does not have its recorded hash (already redacted or altered)")
+        data = open(repl, "rb").read()
+        e = {"path": path, "what": kind, "original_sha256": want}
+        if kind == "log":
+            raw = redact(data.decode("utf-8", "replace")).encode("utf-8")
+            with open(full, "wb") as f:
+                with gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as gz:
+                    gz.write(raw)
+            e.update(original_output_sha256=want_out, redacted_output_sha256=sha256_bytes(raw))
+        else:
+            with open(full, "wb") as f:
+                f.write(data)
+        e["redacted_sha256"] = sha256_file(full)
+        e["redacted_bytes"] = os.path.getsize(full)
+        entries.append(e)
+    line_entries = []
+    if lines:
+        protected = {n for n, _ in reanchors(led)} | {n for n, _ in redactions(led)}
+        for n, new in sorted(lines.items()):
+            if not (1 <= n < len(led)) or n in protected:
+                raise ValueError(f"line {n} cannot be redacted (the last line, a re-anchor or a redaction record, or out of range)")
+            orig = recs[n - 1]
+            fields = list(new.get("redacted_fields") or [])
+            if not orig or not fields or not set(fields) <= set(orig) or not _same_but(orig, new, fields):
+                raise ValueError(f"line {n}: the replacement must equal the original except the fields named in redacted_fields")
+            led[n - 1] = json.dumps(new, sort_keys=True, separators=(",", ":")).encode()
+            line_entries.append({"line": n, "original_sha256": sha256_bytes(read_ledger_lines(root)[n - 1]),
+                                 "redacted_sha256": sha256_bytes(led[n - 1]), "fields": fields})
+        lp = ledger_path(root)
+        with open(lp, "r+b") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            if [ln for ln in f.read().split(b"\n") if ln.strip()] != read_ledger_lines(root):
+                raise ValueError("the ledger changed while redacting; run again")
+            f.seek(0)
+            f.write(b"\n".join(led) + b"\n")
+            f.truncate()
+            f.flush()
+            os.fsync(f.fileno())
+    rec = {"by": by, "label": REDACTION_KIND, "kind": REDACTION_KIND, "source": "live", "command": None,
+           "result": "redaction", "exit_code": 0, "notes": redact(notes),
+           "redaction": {"files": entries, "lines": line_entries}, **git_info(root), **env_info()}
+    out = append_record(root, rec)
+    errors = verify_detail(root)[0]
+    if errors:
+        raise ValueError("the evidence does not verify after the redaction: " + errors[0])
+    return out
+
+
+def redaction_report(root):
+    """[{anchor_line, by, ts, notes, files, lines}] of every redaction record (printed on every verification)."""
+    return [{"anchor_line": n, "by": r.get("by"), "ts": r.get("ts"), "notes": r.get("notes"),
+             "files": [e.get("path") for e in (r.get("redaction") or {}).get("files", [])],
+             "lines": [e.get("line") for e in (r.get("redaction") or {}).get("lines", [])]}
+            for n, r in redactions(read_ledger_lines(root))]
+
+
 def verify_detail(root):
     """Return (errors, count, head_hash, acknowledged). `acknowledged` lists chain breaks covered by a re-anchor
     record: they are not errors, but every verification prints them."""
@@ -263,6 +402,8 @@ def verify_detail(root):
         if n not in used:
             errors.append(f"line {n}: re-anchor record does not match exactly one chain break "
                           "(the lines it names were altered, or it is a duplicate)")
+    red_lines = _line_redactions(lines)
+    used_red = set()
     for i, ln in enumerate(lines, 1):
         try:
             rec = json.loads(ln)
@@ -272,14 +413,33 @@ def verify_detail(root):
             continue
         if i in breaks:
             errors.append(f"line {i}: hash chain broken (previous line altered, removed or reordered)")
+        if i in red_lines:
+            o, r, n = red_lines[i]
+            if sha256_bytes(ln) != r or not rec.get("redacted_fields"):
+                errors.append(f"line {i}: redacted line does not match the redaction record at line {n}")
+            used_red.add((n, "line", i))
         prev = sha256_bytes(ln)
+        if rec.get("kind") == REDACTION_KIND:
+            for e in (rec.get("redaction") or {}).get("lines", []):
+                if not (isinstance(e, dict) and isinstance(e.get("line"), int) and e["line"] < i and red_lines.get(e["line"], (0, 0, 0))[2] == i):
+                    errors.append(f"line {i}: redaction record names a line it cannot cover")
         log = rec.get("log")
         if log:
             p = os.path.join(ev, log)
+            red = _file_redaction(lines, log, rec.get("log_sha256"))
             if not os.path.exists(p):
                 errors.append(f"line {i}: log file missing: {log}")
             elif sha256_file(p) != rec.get("log_sha256"):
-                errors.append(f"line {i}: log file hash mismatch: {log}")
+                if red and red[0] > i and red[2].get("redacted_sha256") == sha256_file(p) and red[2].get("original_output_sha256") == rec.get("output_sha256"):
+                    used_red.add((red[0], "file", log))
+                    try:
+                        with gzip.open(p, "rb") as g:
+                            if sha256_bytes(g.read()) != red[2].get("redacted_output_sha256"):
+                                errors.append(f"line {i}: redacted log output hash mismatch: {log}")
+                    except Exception as e:
+                        errors.append(f"line {i}: log unreadable: {log} ({e})")
+                else:
+                    errors.append(f"line {i}: log file hash mismatch: {log}")
             else:
                 try:
                     with gzip.open(p, "rb") as g:
@@ -293,7 +453,15 @@ def verify_detail(root):
                 if not os.path.exists(p):
                     errors.append(f"line {i}: artifact missing: {a['stored']}")
                 elif sha256_file(p) != a.get("sha256"):
-                    errors.append(f"line {i}: artifact hash mismatch: {a['stored']}")
+                    red = _file_redaction(lines, a["stored"], a.get("sha256"))
+                    if red and red[0] > i and red[2].get("redacted_sha256") == sha256_file(p):
+                        used_red.add((red[0], "file", a["stored"]))
+                    else:
+                        errors.append(f"line {i}: artifact hash mismatch: {a['stored']}")
+    for n, r in redactions(lines):
+        for e in (r.get("redaction") or {}).get("files", []):
+            if (n, "file", e.get("path")) not in used_red:
+                errors.append(f"line {n}: redaction record names a file that is not a redacted copy of stored evidence: {e.get('path')}")
     errors.sort(key=lambda e: int(re.match(r"line (\d+)", e).group(1)))
     return errors, len(lines), prev, acknowledged
 

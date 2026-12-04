@@ -17,6 +17,9 @@ def main(argv=None):
         fork = f", a second ledger that grew from line {k['fork_line']}" if k.get("fork_line") else ""
         print(f"RE-ANCHORED: chain break at line {k['line']}{fork}; acknowledged at line {k['anchor_line']} "
               f"by {k['by']} on {k['ts']}: {k['notes']}")
+    for r in E.redaction_report(a.root):
+        what = ", ".join([f"line {n}" for n in r["lines"]] + r["files"])
+        print(f"REDACTED: {what}; record at line {r['anchor_line']} by {r['by']} on {r['ts']}: {r['notes']}")
     for e in errors:
         print("TAMPERING/ERROR:", e)
     if errors:

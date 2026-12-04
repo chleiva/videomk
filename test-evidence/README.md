@@ -96,6 +96,43 @@ Re-anchors so far:
 |---|---|---|
 | 1181 | 2026-12-03 01:00 | Two worktrees recorded on top of line 1178. Merge `264d7b8e` (00:53) put lines 1179 to 1180 (android-attach-fix) on main; the long-prompt-docs worktree, still on the older ledger, recorded line 1181 at 01:00:14 and its commit `c0c911a1` was replayed onto the merged main 13 seconds later (rebase), keeping both sets of lines. Line 1181 points at line 1178. Both sides are complete and unedited: no concurrent write to one file, no edit. |
 
+## Redaction (content that may not be kept)
+
+Evidence is never edited by hand. When stored content must go (owner order of 4 Dec 2026: harmful-category safety test
+strings, and model answers about them, may not be kept in the repository), it is replaced through one more appended,
+chained record:
+
+```
+scripts/record_test_run.py --by <who> --notes "<why this content may not be kept>" \
+    --redact artifacts/2026/12/<file>=<redacted copy> \
+    --redact <runs/.../x.log.gz>=<redacted plain text> \
+    --redact-line <N>=<the record of line N as JSON, with "redacted_fields": [...]>
+```
+
+The record (`kind: content-redaction`) holds who and when, the commit, the reason, and under `redaction` for every
+replaced file its path, the hash the ledger recorded (`original_sha256`, for a log also the output hash) and the hash
+of the redacted copy, and for every replaced ledger line its number, the original and the redacted line hash and the
+fields that changed. The script refuses a missing or short reason, anything when the evidence does not verify first,
+a file that is not a stored artifact or log or no longer has its recorded hash (so twice is refused), a line change
+outside the fields it names (the `prev` must stay), the last line, and re-anchor or redaction records.
+
+What it does and does not do:
+
+- The original records stay: every earlier line keeps the hashes it recorded. The chain runs through a redacted line
+  with the ORIGINAL hash the redaction record pins, so no break appears and nothing needs a re-anchor.
+- The redacted copies are pinned in turn: editing a redacted file or line, or the redaction record, or removing it,
+  fails verification. `verify_test_evidence.py` prints every redaction (who, when, why, what) on every run.
+- It is a reviewed change: `backend/tests/test_test_evidence.py` lists the redaction records of this repo
+  (`KNOWN_REDACTIONS`). A new one fails that test until the list is extended in the same commit.
+- The original content is gone from the working tree but not from git history; rewriting history is the owner's
+  decision.
+
+Redactions so far:
+
+| What | When (UTC) | Why |
+|---|---|---|
+| Six artifacts of 4 Dec 2026 (two copies of the safety judge recordings, one of the judge corpus, the forced-judge run output, the intake eval output, the round 6 deploy log copy) and the notes of ledger line 1809 (`deploy-1204e-qa-safety-judge-forced`); record line in `KNOWN_REDACTIONS` | 2026-12-04 | harmful test strings, removed by the owner's order |
+
 ## Retention and policy
 
 - Summaries (the ledger line) are kept forever. Raw logs are kept forever too; they are small (gzip) and only written for
@@ -103,6 +140,7 @@ Re-anchors so far:
 - Rough growth: ledger line about 0.7 KB, so 20 recorded runs a day is about 5 MB a year; raw logs maybe 5 to 20 MB a year.
   If it ever matters, move old `runs/YYYY/` folders to cold storage but keep their ledger lines and hashes in the repo.
 - Never edit or delete ledger lines or logs. Mistakes are corrected by appending a new record (a manual one with notes).
+  The one exception is content that may not be kept, replaced only through the redaction record above.
 - Backfilled entries (`source: backfill`) are reconstructions from docs, flagged with a `caveat`; they are not original evidence.
 
 ## Who may write
