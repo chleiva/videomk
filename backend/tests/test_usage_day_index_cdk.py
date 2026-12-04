@@ -46,7 +46,10 @@ def test_the_videos_table_has_an_index_by_day_with_small_fields_only(template):
 def test_the_switches_need_no_new_permission_variable_or_resource(template):
     """The launcher already reads the account-flags table (and cannot write it); nothing in the main stack mentions an ops parameter."""
     text = json.dumps(template)
-    assert "ops/config" not in text and "OPS_" not in text
+    import re
+    # a name that STARTS with OPS_ (a variable or a parameter), not the letters inside another word: R437/R485 added the knob defaults PLANS_..._BACKDROPS_DEFAULT (commits bbdf87c7, 59a20554), which are not ops parameters
+    assert "ops/config" not in text and re.findall(r"(?<![A-Za-z0-9])OPS_\w*", text) == []
+    assert not [n for v in template["Resources"].values() if v["Type"] == "AWS::Lambda::Function" for n in ((v["Properties"].get("Environment") or {}).get("Variables") or {}) if n.startswith("OPS_") or "_OPS_" in n]
     fns = {v["Properties"].get("FunctionName"): v for v in template["Resources"].values() if v["Type"] == "AWS::Lambda::Function"}
     launcher = fns["VideoGenerationSFLauncher"]
     assert "FLAGS_TABLE" in launcher["Properties"]["Environment"]["Variables"]

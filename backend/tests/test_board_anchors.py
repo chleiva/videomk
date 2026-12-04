@@ -386,3 +386,21 @@ def test_r384_alarm_drawing_needs_words_that_ask_for_it(lib):
     assert any(i.get("draw") == "stop_sign" for i in beside)
     assert drawn("octagon", say="octagon") == ("draw", "stop_sign")            # the stop sign is right for an octagon, when the words say octagon (R384)
     assert drawn("octagon", say="cheating")[0] == "written"
+
+
+def test_r384_the_alarm_rule_knows_spanish_words_and_accents(lib):
+    """A Spanish video about vaccines lost every virus it drew: the rule only knew English words (tests/fixtures/v3/live_wp7_es_vacunas_916_whiteboard.plan.json). The cue word or the label beside
+    the drawing names it in Spanish too; a word that does not name it ('amenaza', 'sistema') still does not, and the stop sign beside 'Hacer trampa con IA' is still dropped."""
+    import re
+
+    from engine import card_style as cs
+    assert set(cs.DRAWING_WORDS_ES) == set(cs.FORBIDDEN_DRAWINGS)
+    assert all(w == w.lower() and re.fullmatch(r"[a-z]+", w) for ws in cs.DRAWING_WORDS_ES.values() for w in ws)       # folded: matched against words without accents
+    assert drawn("virus", say="microbio") == ("draw", "virus") and drawn("virus", say="infección") == ("draw", "virus") and drawn("virus", say="microbe") == ("draw", "virus")
+    assert drawn("virus", say="amenaza")[0] == "written" and drawn("virus", say="sistema")[0] == "written" and drawn("virus", say="threat")[0] == "written"
+    beside = EL.sanitize({"items": [{"id": "vr", "draw": "virus", "zone": "left", "say": "real"}, {"id": "l", "write": "microbio real", "near": "vr", "say": "microbio"}]})["items"]
+    assert any(i.get("draw") == "virus" for i in beside)
+    assert drawn("warning", say="peligro") == ("draw", "warning") and drawn("warning", say="amenaza")[0] == "written"
+    trampa = EL.sanitize({"items": [{"id": "d", "draw": "stop_sign", "zone": "left", "say": "trampa"}, {"id": "l", "write": "Hacer trampa con IA", "near": "d", "say": "IA"}, {"id": "t", "write": "Honestidad", "zone": "top", "say": "honestidad"}]})["items"]
+    assert not any(i.get("draw") == "stop_sign" for i in trampa) and any(i.get("write") == "Hacer trampa con IA" for i in trampa)
+    assert cs.drawing_allowed("virus", "Infección vírica") and cs.drawing_allowed("stop_sign", "Señal de stop") and not cs.drawing_allowed("stop_sign", "Los radiadores suenan")

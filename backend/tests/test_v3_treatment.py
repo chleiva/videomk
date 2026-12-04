@@ -32,8 +32,14 @@ GOLDEN_CALLS = {
     "en_3min": "ab4f7a517fe526582e04e9b9d6f61e412056ed05e45b994cc18560ab0e40f279",
     "es_3min": "9d022cfb26c5331ec4ef5b20f2c1d007486821e19bc618e6176b24689d1aa9fc",
     "tiktok_30s": "5af322b8f3d0a8f84064e6c51d83b678fcb89a0e3bebe3bac2a004edb2b160fc",
-    "staged_12min": "4d2e3bf7ce68e935d078ef81ef31d50c010ff18aed435063f9a381915c4cd2fa",
-    "whiteboard_1min": "dcc9f8eba85f865d6d2d7ab99fa37ab4299a6e8bb65e1571b3470f9be956c644",
+    # staged: the digest is taken with the side-by-side sections in section order (`in_section_order`). In that order the value pinned on 29 Nov (4d2e3bf7...) is reproduced exactly on its own commit
+    # (951f1ea2); it was never re-pinned with its five siblings in 85e7e497 (R406) because the recorded order changes from run to run. Since 951f1ea2 the 16 section bodies are byte for byte the same;
+    # what changed: effort low -> medium on the three Haiku calls (s0, grounding, music: R406, 85e7e497) and the art director's prompt without the cartoon directions (R319/R323, a74e77c6, 4a1eb6dc).
+    "staged_12min": "7f5a4a3ad1bfa36b11c6bfe758820e02817d1b6742511ddc28d7ff15baee68bd",
+    # whiteboard (a Spanish vaccines video): dcc9f8eb... was pinned on 3 Dec (85e7e497) with R384 dropping the virus of beat 5 because its cue word 'microbio' is Spanish. The alarm rule knows Spanish now
+    # (card_style.DRAWING_WORDS_ES), so that virus stays on its board and the two board-review requests, which describe the boards as they are, say so. Nothing else moved: the system prompts and
+    # the four other requests are the same (checked call by call against the old rule).
+    "whiteboard_1min": "429bb41bdfa0c3673d3cd7e6c9017e088b5b1b49f45e578d2696f0f20ce36bb4",
     "cartoon_2min": "da8c2219a0d5dc88ed4595382e77c6e5a1839ae98ec9c91c0430b98d44da7e5b",
 }
 
@@ -42,9 +48,25 @@ def tfx(name: str) -> Dict[str, Any]:
     return json.load(open(os.path.join(FX, name + ".json"), encoding="utf-8"))
 
 
+def in_section_order(calls):
+    """A staged video writes its sections after the first side by side (stages: `ex.map(write, range(1, len(sections)))`), so their calls are recorded in the order the threads happened to run:
+    different on every run. For the digest they are put in the order of the sections; the calls of one section keep their own order, and nothing else moves. Any other scenario: unchanged."""
+    def sec(c):
+        text = c["messages"][0]["content"]
+        m = re.search(r"ONE SECTION, (\d+) of", text) or re.search(r"Intent: scene (\d+)\.", text)   # the same two marks tests/test_v3_director.Fake.section reads
+        return int(m.group(1)) if m else 0
+
+    calls = list(calls)
+    if not any("ONE SECTION, " in c["messages"][0]["content"] for c in calls):
+        return calls
+    side = [i for i, c in enumerate(calls) if c["kind"] in ("s1", "s1r", "s2", "s2r") and sec(c) >= 2]
+    assert side == list(range(side[0], side[-1] + 1)), "a call that belongs to no section was made while the sections were being written: it cannot be put in order"
+    return calls[:side[0]] + sorted((calls[i] for i in side), key=sec) + calls[side[-1] + 1:]
+
+
 def digest(calls) -> str:
     h = hashlib.sha256()
-    for c in calls:
+    for c in in_section_order(calls):
         h.update(json.dumps({k: c[k] for k in ("system", "messages", "schema", "model", "effort", "thinking", "max_tokens", "kind")}, sort_keys=True, ensure_ascii=False).encode())
     return h.hexdigest()
 

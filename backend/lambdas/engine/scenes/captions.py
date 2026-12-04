@@ -18,6 +18,7 @@ BOTTOM = 1010
 TRANSLATION_SCALE = 0.62                                   # its type size, as a share of the caption's
 TRANSLATION_MIN_SIZE = 24                                  # design px (frame.MIN_READABLE_PX is 22)
 TRANSLATION_GAP = 8
+BAND_SOFT_EDGE = 12                                        # how far the top pill's soft edge may reach into the content box (design px): the room the two rows are fitted to
 WITH_TRANSLATION_SCALE = 0.9
 WITH_TRANSLATION_WORDS = {"16:9": 8, "9:16": 5, "1:1": 6, "4:5": 6}
 
@@ -129,6 +130,14 @@ def translation_layout(cv: Canvas, frame: Frame, text: str) -> Tuple[List[str], 
     size = float(cap["size"]) * TRANSLATION_SCALE
     lines = cv.wrap(text, "regular", size, max_w)
     while len(lines) > 2 and size > TRANSLATION_MIN_SIZE:
+        size = max(float(TRANSLATION_MIN_SIZE), size - 2)
+        lines = cv.wrap(text, "regular", size, max_w)
+    # A tight band (1:1 since its content box ends at 840 and not 780: frame._CONTENT_BOTTOM_CAP, titles clear of the corner mark): the row also shrinks, down to the same smallest size, until it and a
+    # one-line caption above it fit the band the scenes leave free. The other shapes have the room at the full size, so nothing changes there; a video without a translation never comes here.
+    cap_size = float(cap["size"]) * WITH_TRANSLATION_SCALE
+    one_line_caption = cap_size * 1.32 + 2 * (PAD_Y if frame.landscape else 20) - (cap_size * 1.32 - cap_size) * 0.4
+    room = float(cap["bottom"]) - frame.content_bottom(True) + BAND_SOFT_EDGE - TRANSLATION_GAP - one_line_caption
+    while min(len(lines), 2) * size * 1.3 + 2 * pad_y - (size * 1.3 - size) * 0.4 > room and size > TRANSLATION_MIN_SIZE:
         size = max(float(TRANSLATION_MIN_SIZE), size - 2)
         lines = cv.wrap(text, "regular", size, max_w)
     if len(lines) > 2:   # still longer than two lines at the smallest size: the end is cut, never a third line

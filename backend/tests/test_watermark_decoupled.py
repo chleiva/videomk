@@ -136,7 +136,12 @@ def test_segment_keys_scene_times_and_the_length_fit_do_not_depend_on_the_waterm
 
 def test_the_director_and_the_plan_step_no_longer_hear_about_the_end_card():
     root = os.path.join(os.path.dirname(__file__), "..", "lambdas", "engine")
-    assert "end_card" not in open(os.path.join(root, "director.py"), encoding="utf-8").read()
+    # R210 (commit 74ac3e01, 29 Nov 2026) removed engine/director.py with the legacy planner: the director is planner v3 now (engine/v3: director, stages, schemas, prompts), so the same rule is checked there, on every file
+    assert not os.path.exists(os.path.join(root, "director.py"))
+    v3 = [os.path.join(d, f) for d, _, fs in os.walk(os.path.join(root, "v3")) for f in fs if not f.endswith(".pyc")]
+    assert len(v3) >= 10 and os.path.join(root, "v3", "director.py") in v3
+    heard = [p for p in v3 if any(w in open(p, encoding="utf-8").read() for w in ("end_card", "end card", "endcard"))]
+    assert heard == []
     src = open(os.path.join(root, "handlers", "plan_handler.py"), encoding="utf-8").read()
     assert '"end_card": bool(' not in src   # the option is stored on the plan and nothing else: the script is written and fitted without it
 

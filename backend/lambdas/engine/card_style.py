@@ -43,8 +43,19 @@ FORBIDDEN_DRAWINGS: Dict[str, Sequence[str]] = {
     "explosion": ("explosion", "explode", "blast", "bomb"),
     "spark": ("spark", "sparks", "sparkle"),
     "stop_sign": ("stop", "sign", "octagon", "octagonal", "halt"),
-    "virus": ("virus", "viral", "infection", "flu"),
-    "bacteria": ("bacteria", "germ", "germs", "infection"),
+    "virus": ("virus", "viruses", "viral", "infection", "infections", "flu", "germ", "germs", "microbe", "microbes", "pathogen", "pathogens"),
+    "bacteria": ("bacteria", "bacterium", "germ", "germs", "infection", "infections", "microbe", "microbes", "pathogen", "pathogens"),
+}
+# The same words in Spanish (folded: lower case, no accents), row for row what the English row means and nothing wider. Without them a Spanish video ABOUT microbes lost every virus it drew: the
+# rule only knew English ("microbio", "infección" asked for nothing). The other narration languages are matched by the words they share with these two rows (virus, viral, stop, explosion ...).
+DRAWING_WORDS_ES: Dict[str, Sequence[str]] = {
+    "warning": ("advertencia", "advertencias", "peligro", "peligros", "precaucion", "cuidado", "riesgo", "riesgos"),
+    "exclamation": ("exclamacion", "alerta", "alertas", "importante", "importantes"),
+    "explosion": ("explosion", "explosiones", "explota", "explotar", "estallido", "bomba", "bombas"),
+    "spark": ("chispa", "chispas", "destello", "destellos"),
+    "stop_sign": ("stop", "senal", "senales", "octagono", "octagonal"),
+    "virus": ("virus", "viral", "virico", "virica", "infeccion", "infecciones", "gripe", "germen", "germenes", "microbio", "microbios", "patogeno", "patogenos"),
+    "bacteria": ("bacteria", "bacterias", "germen", "germenes", "infeccion", "infecciones", "microbio", "microbios", "patogeno", "patogenos"),
 }
 # A word that names a container or a quantity, never the thing on the card.
 GENERIC = {"bag", "bags", "box", "boxes", "pile", "piece", "pieces", "slice", "bunch", "pack", "lump", "ball", "bowl", "jar", "can", "sack", "drawing", "picture", "icon", "symbol", "thing", "things",
@@ -115,10 +126,14 @@ def _content(label: str) -> List[str]:
 
 
 def drawing_allowed(oid: str, label: str) -> bool:
+    """False for a drawing that reads as an alarm when the words do not name it (whole words, English or Spanish; accents do not matter: 'Infección' is 'infeccion')."""
     words = FORBIDDEN_DRAWINGS.get(oid)
     if words is None:
         return True
-    return bool(set(re.findall(r"[a-z]+", str(label).lower())) & set(words))
+    import unicodedata
+
+    text = "".join(c for c in unicodedata.normalize("NFD", str(label).lower()) if unicodedata.category(c) != "Mn")
+    return bool(set(re.findall(r"[a-z]+", text)) & (set(words) | set(DRAWING_WORDS_ES.get(oid, ()))))
 
 
 SemanticSearch = Callable[[str], List[Dict[str, Any]]]   # label -> [{id, score}] best first: the hook for Cohere Embed v4 (common/library_search); never called in tests, a recorded fixture stands in

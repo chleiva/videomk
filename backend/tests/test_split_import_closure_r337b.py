@@ -74,8 +74,10 @@ def test_the_split_wish_is_quoted_with_its_extra_scenes_on_a_layer_without_numpy
     assert all(v["layout"] == "split_left" and v["split"] == {"supplement": v["supplement"]} for v in r.values())
     base = lambda s: int(-(-s // 60))   # noqa: E731 - one credit per started minute
     got = {float(k): base(float(k)) + v["supplement"] for k, v in r.items()}
-    assert got[87.0] == 4 and got[180.0] == 7 and got[300.0] == 11                  # 87 s: 2 + 2; 3 min: 3 + 4; 5 min: 5 + 6
-    assert got[64.12] == 4                                                           # the invented 64 s clip: 2 started minutes + 2 extra-scene credits
+    # plan prices of 1 Dec 2026 (commit 78b3ef9d): a credit nets USD 0.354 at worst (was 0.236), so the same board cost is fewer credits (engine/edit_director/pricing.supplement_credits; split_rules.quote says the same numbers)
+    assert {float(k): v["supplement"] for k, v in r.items()} == {87.0: 2, 64.12: 1, 180.0: 3, 300.0: 4}
+    assert got[87.0] == 4 and got[180.0] == 6 and got[300.0] == 9                   # 87 s: 2 + 2; 3 min: 3 + 3; 5 min: 5 + 4
+    assert got[64.12] == 3                                                           # the invented 64 s clip: 2 started minutes + 1 extra-scene credit
 
 
 def _imports_of(path):

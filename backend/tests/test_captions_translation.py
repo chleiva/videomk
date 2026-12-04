@@ -59,6 +59,28 @@ def test_the_translation_row_is_smaller_than_the_caption_and_below_it(aspect):
     assert cap_only[1] < tr_only[0]                                          # the caption sits above the translation, without touching it
 
 
+def test_only_the_square_band_is_tight_enough_to_shrink_a_two_line_translation(monkeypatch):
+    """1:1 leaves 180 units under its content box since commit 3bad289f (28 Nov 2026: titles clear of the corner mark, box bottom 780 -> 840): a two-line translation at the full size and a one-line
+    caption reached 23 units into the box. There the row is set smaller, never under the smallest size; in every other shape the row is exactly what it was without the rule, and a one-line row
+    keeps the full size in every shape."""
+    texts = [SHORT, LONG, LONG[:60], LONG[:80], LONG * 2, "Una frase de longitud media para la fila de traducción, ni corta ni larga.", "Wort " * 14]
+    for aspect in ASPECTS:
+        fr = Frame(aspect)
+        cv = blank(fr)
+        full = fr.caption["size"] * C.TRANSLATION_SCALE
+        assert C.translation_layout(cv, fr, SHORT)[1] == full                # one line: the full size everywhere
+        now = [C.translation_layout(cv, fr, t) for t in texts]
+        with monkeypatch.context() as m:
+            m.setattr(C, "BAND_SOFT_EDGE", 1e9)                              # all the room in the world: the layout before the rule
+            was = [C.translation_layout(cv, fr, t) for t in texts]
+        if aspect != "1:1":
+            assert now == was
+            continue
+        assert was[1][1] == full and len(was[1][0]) == 2
+        assert len(now[1][0]) == 2 and now[1][1] == 25.0 and C.TRANSLATION_MIN_SIZE <= now[1][1] < full
+        assert all(n[1] >= C.TRANSLATION_MIN_SIZE and len(n[0]) <= 2 and n[3] <= w[3] for n, w in zip(now, was))
+
+
 def test_a_video_without_a_translation_draws_exactly_what_it_drew():
     fr = Frame("16:9")
     a, b = blank(fr), blank(fr)

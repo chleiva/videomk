@@ -657,12 +657,18 @@ def test_a_clip_cut_from_a_my_media_video_gets_the_library_time_in_the_planner_a
     assert "taken" not in opts["video_assets"][0]
 
 
-def test_a_raw_video_row_keeps_where_the_phone_said_its_time_came_from():
+def test_a_raw_video_row_keeps_where_the_phone_said_its_time_came_from(monkeypatch):
     from common import library_video_raw as raw
+    from common import video_meta
     assert raw._time_source({"src": "gallery", "tz": "+02:00"}) == ("gallery", "+02:00")
     assert raw._time_source({"src": "gps", "tz": "later"}) == (None, None)
     assert raw.capture_time({"taken": "2026-06-05T09:00:00"}, {"created": "2026-06-05T07:00:00"}) == "2026-06-05T09:00:00"       # what the phone sent wins over the container
-    assert raw.capture_time({}, {"created": "2026-06-05T07:00:00"}) == "2026-06-05T07:00:00"                                       # else the container's (UTC): the row says `tsrc: container` when it is stored
+    # R351 (commit e106f57c, 1 Dec 2026): the container's own time is time metadata, used only with the photo time/place consent (default OFF); without it, or with no account, the add time is used
+    monkeypatch.setattr(video_meta, "allowed", lambda user: False)
+    assert raw.capture_time({}, {"created": "2026-06-05T07:00:00"}, "u") is None
+    assert raw.capture_time({}, {"created": "2026-06-05T07:00:00"}) is None
+    monkeypatch.setattr(video_meta, "allowed", lambda user: True)
+    assert raw.capture_time({}, {"created": "2026-06-05T07:00:00"}, "u") == "2026-06-05T07:00:00"                                  # with consent: the container's (UTC): the row says `tsrc: container` when it is stored
 
 
 def test_a_long_video_carries_where_its_time_came_from_into_its_moments():

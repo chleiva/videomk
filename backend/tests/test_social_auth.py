@@ -1,6 +1,8 @@
 """Sign in with Google / Apple (docs/AUTH_SOCIAL.md): the pre sign-up linking trigger (mocked Cognito, no network) and the CDK template with the flags off and on."""
 import json
 import os
+
+os.environ.setdefault("CDK_SKIP_LAYER_CHECK", "1")   # like the other CDK tests: a clean checkout has no built engine layer (layers/engine_deps/python is not in git); these tests read the template only
 import re
 import sys
 

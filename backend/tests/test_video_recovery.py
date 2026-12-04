@@ -448,10 +448,12 @@ def stacks():
         os.environ.setdefault("CDK_SKIP_LAYER_CHECK", "1")
         from backend_stack import BackendStack
         out = {}
-        for name, ctx in (("on", {}), ("off", {"videoRecovery": "0", "firstVideoPolicy": "0"}), ("prod", {"stage": "prod"})):
+        with open(os.path.join(ROOT, "stages.json"), encoding="utf-8") as f:
+            prod_flags = {k: v for k, v in json.load(f)["prod"].items() if k in ("videoRecovery", "firstVideoPolicy")}   # "prod_cfg": the prod stage with what stages.json says about these two flags
+        for name, ctx, cfg in (("on", {}, {}), ("off", {"videoRecovery": "0", "firstVideoPolicy": "0"}, {}), ("prod", {"stage": "prod"}, {}), ("prod_cfg", {"stage": "prod"}, prod_flags)):
             app = cdk.App(context={"stage": "qa", "engine": "v2", **ctx}, outdir=os.path.join(os.environ.get("TMPDIR", "/tmp"), f"vmk-rec-{name}"))
             stage = ctx.get("stage", "qa")
-            stack = BackendStack(app, f"videomk-{stage}", stage=stage, stage_cfg={"account": "123456789012", "region": "eu-west-1", "domain": None, "callbackUrls": ["https://qa.videomk.com/auth/callback"]},
+            stack = BackendStack(app, f"videomk-{stage}", stage=stage, stage_cfg={"account": "123456789012", "region": "eu-west-1", "domain": None, "callbackUrls": ["https://qa.videomk.com/auth/callback"], **cfg},
                                  env=cdk.Environment(account="123456789012", region="eu-west-1"))
             out[name] = Template.from_stack(stack).to_json()
         yield out
@@ -492,10 +494,28 @@ def test_with_the_flag_off_the_workflow_is_the_old_one(stacks):
     assert _fn(stacks["off"], "v2_finalize")["Properties"]["Timeout"] == 600
 
 
-def test_prod_keeps_it_off_until_the_owner_says(stacks):
-    assert _fn(stacks["prod"], "v2_recover") is None
-    j, _ = _machine(stacks["prod"])
-    assert j["StartAt"] == "V2Plan"
+def test_the_stack_default_is_off_outside_qa_and_prod_has_it_on_by_owner_decision(stacks):
+    """Was `test_prod_keeps_it_off_until_the_owner_says`. The owner said: stages.json sets videoRecovery and firstVideoPolicy true for prod (R265, commit 4235881b; docs/PRODUCTION_STAGE_PLAN_2026-11-30.md
+    decision D5: "On in prod ... the experience the owner decided on 29 Nov"). The stack default is unchanged: a stage that is not qa and does not set the flag gets the old workflow.
+    Prod names carry the stage (R265, stage_names.scoped), so the functions and the workflow are looked up by their prod names (and the bare names must not exist there)."""
+    import stage_names
+    n = lambda name: stage_names.scoped("prod", name)   # noqa: E731
+    assert n("v2_recover") == "videomk-prod-v2_recover"
+    for t in (stacks["prod"], stacks["prod_cfg"]):
+        assert _fn(t, "v2_recover") is None and _fn(t, "execution_guard") is None and _fn(t, n("v2_finalize")) is not None
+    # the stack default (no flag in the stage's config, no -c): off
+    assert _fn(stacks["prod"], n("v2_recover")) is None and _fn(stacks["prod"], n("execution_guard")) is None
+    j, _ = _machine(stacks["prod"], n("generate_video_workflow_v2"))
+    assert j["StartAt"] == "V2Plan" and "V2Recover" not in j["States"] and j["TimeoutSeconds"] == 2700
+    # prod as stages.json configures it: on, with the same workflow shape as QA
+    with open(os.path.join(ROOT, "stages.json"), encoding="utf-8") as f:
+        prod = json.load(f)["prod"]
+    assert prod["videoRecovery"] is True and prod["firstVideoPolicy"] is True
+    assert _fn(stacks["prod_cfg"], n("v2_recover")) is not None and _fn(stacks["prod_cfg"], n("execution_guard")) is not None
+    j, _ = _machine(stacks["prod_cfg"], n("generate_video_workflow_v2"))
+    assert j["StartAt"] == "V2Resume?" and "V2Recover" in j["States"] and j["TimeoutSeconds"] == 3600
+    env = _fn(stacks["prod_cfg"], n("v2_recover"))["Properties"]["Environment"]["Variables"]
+    assert env.get("VIDEO_RECOVERY") == "1" and env.get("FIRST_VIDEO_POLICY") == "1"
 
 
 def test_the_edit_workflow_is_untouched(stacks):

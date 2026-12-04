@@ -302,7 +302,10 @@ def test_the_policy_scope_lets_a_board_through_only_for_such_a_video():
 
 
 # ---------------------------------------------------------------------------------------------- nothing else changed: saved plans and prompts against origin/main
-GOLDEN_MAIN = {"v3/live_wp7_es_vacunas_916_whiteboard.plan.json": ["51c093349bb798e7", "2ecfbad703e95815", 8, 8], "whiteboard_plans/es_vacuna_916_r2.json": ["7b7dc1a7c9ca3d76", "0f00ed20be188b0d", 4, 4],
+# The Spanish vaccines plan was 51c093349bb798e7 until R384 (commit b21aa060, 2 Dec 2026: an alarm drawing only when its own cue word or the label beside it names it). With the rule knowing Spanish
+# (card_style.DRAWING_WORDS_ES) the virus of board 2 (cue 'microbio') and of board 6 (label 'microbio real') are drawn as before; the virus of board 3 (cue 'amenaza', label 'sin daño') and of board 5
+# (cue 'sistema', no label) are not, each with the arrow that pointed at it (the labels stay): no word of theirs names a microbe, exactly as 'threat' and 'system' would not in English.
+GOLDEN_MAIN = {"v3/live_wp7_es_vacunas_916_whiteboard.plan.json": ["70bd375e950d5960", "2ecfbad703e95815", 8, 8], "whiteboard_plans/es_vacuna_916_r2.json": ["7b7dc1a7c9ca3d76", "0f00ed20be188b0d", 4, 4],
                "whiteboard_plans/fr_sea_salt_r2.json": ["e842e2a732aae4cf", "0f00ed20be188b0d", 4, 4], "plans/pl_rainbow_wb_plan.json": ["5ff69fae6646a612", "0f00ed20be188b0d", 4, 4],
                "v3/live_en_3min_plan.json": ["4fb2e2f1d6cb963f", "4f53cda18c2baa0c", 19, 0], "v3/live_wp7_en_lighthouse_3min.plan.json": ["a422cc5e14d7ddfe", "4f53cda18c2baa0c", 18, 0],
                "plans/pt_moon_phases_plan.json": ["0d3c2967f14973d5", "4f53cda18c2baa0c", 4, 0], "board_system_16x9": "52401547b7cbeaef", "board_system_9x16_new": "bc73a42bdfa6083d",

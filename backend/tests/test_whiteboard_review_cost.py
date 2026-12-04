@@ -53,7 +53,8 @@ def test_mend_clears_blocked_arrows_without_touching_what_is_said():
     before = repaired(copy.deepcopy(p), d, False)
     q = copy.deepcopy(p)
     after = repaired(q, d, True)
-    assert sum(1 for s in before if "arrow" in s["kinds"]) == 2
+    # 1 since the square board's box moved (top 70 -> 150, bottom 780 -> 840: commit 3bad289f, 28 Nov 2026, titles clear of the corner mark); it was 2 in the old box. Mend still has to clear it
+    assert sum(1 for s in before if "arrow" in s["kinds"]) == 1
     assert sum(1 for s in after if "arrow" in s["kinds"]) == 0
     assert mend._key(after)[0] < mend._key(before)[0]
     assert shape(q) == shape(p)                               # nothing added, taken off or reworded; the narration is the same

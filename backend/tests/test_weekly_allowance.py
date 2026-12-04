@@ -133,11 +133,13 @@ def test_pro_is_released_weekly_and_the_month_adds_up_to_30(weekly):
 
 def test_max_weekly_with_rollover_and_cap(weekly):
     give_plan(USER, "max", now=T0)
-    assert [pc(USER, T0 + j * WEEK + 60) for j in range(4)] == [30, 60, 90, 120]
+    # plan prices of 1 Dec 2026 (commit 78b3ef9d): Max is 200 credits a month (was 120), rollover 1 month, cap 400 (was 240)
+    assert (plans.PLANS["max"]["credits_per_month"], plans.PLANS["max"]["rollover_months"], plans.PLANS["max"]["credits_cap"]) == (200, 1, 400) and wallet.tranches(200) == [50, 50, 50, 50]
+    assert [pc(USER, T0 + j * WEEK + 60) for j in range(4)] == [50, 100, 150, 200]
     m1 = entitlements.add_months(T0, 1)
-    assert pc(USER, m1 + 60) == 150                                           # month 0 lives one month longer (rollover) + 30 of month 1
-    assert pc(USER, m1 + 3 * WEEK + 60) == 240                                # capped at 240, never 120 + 120 + ...
-    assert pc(USER, entitlements.add_months(T0, 2) + 60) == 150               # month 0 ended; month 1 (120, rollover) + week 1 of month 2 (30)
+    assert pc(USER, m1 + 60) == 250                                           # month 0 lives one month longer (rollover) + 50 of month 1
+    assert pc(USER, m1 + 3 * WEEK + 60) == 400                                # capped at 400, never 200 + 200 + ...
+    assert pc(USER, entitlements.add_months(T0, 2) + 60) == 250               # month 0 ended; month 1 (200, rollover) + week 1 of month 2 (50)
 
 
 def test_a_wallet_first_read_mid_cycle_gets_the_elapsed_weeks_at_once(weekly):

@@ -273,6 +273,8 @@ backend/layers/bin/
 .scratch/
 *.mp4
 !**/tests/fixtures/*.mp4
+# the 6 s template preview loops the bundled catalog names (templates_publish.py --strict checks they exist; R393)
+!backend/scripts/template_previews/previews/*.mp4
 
 # Apple/App Store Connect private keys and signing material: never commit
 *.p8

@@ -71,7 +71,9 @@ def test_the_measure_sees_what_the_videos_showed(name, pairs):
 def test_no_board_ships_with_a_mark_or_arrow_touching_anything(name):
     fx = _fx(name)
     before = sum(len(rep["collisions"]) for rep in _reports(fx, tidy=False))
-    assert before >= 3, before                                           # every one of these real boards had some
+    # every one of these real boards had some. es_vacuna_qa (9:16) has 2 since the top of a vertical board moved from 150 to 310 to clear the corner mark (commit 3bad289f, 28 Nov 2026,
+    # docs/TITLES_AND_CLIP_NARRATION_2026-11-28.md): the shorter board lays one arrow out clear of everything by itself. Every other board keeps its floor of 3.
+    assert before >= (2 if name == "es_vacuna_qa" else 3), before
     for rep in _reports(fx):
         assert rep["collisions"] == [] and rep["crossed"] == [], (name, rep["collisions"])
         assert rep["overlaps"] == []
