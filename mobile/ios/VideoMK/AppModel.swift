@@ -43,6 +43,26 @@ final class AppModel {
     @ObservationIgnored private var consentWaiters: [CheckedContinuation<Bool, Never>] = []
     /// R351 (docs/R351_CODE_NOTES.md): photo and video time and place (OFF until the person says yes), news and offers by email (OFF until chosen), and the Terms/age line at sign-in (proof only).
     let consents = ConsentsModel(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
+    /// R474: Settings > Brand. Made on first use (a fake-library run never reaches the real service).
+    @ObservationIgnored private var brandModel: BrandModel?
+    var brand: BrandModel {
+        if let b = brandModel { return b }
+        var service: (any BrandServing)? = api
+        #if DEBUG
+        if media?.isFake == true { service = nil }
+        #endif
+        let b = BrandModel(api: service)
+        b.onChanged = { [weak self] in guard let self else { return }; self.createModel.retryCapabilities(userID: self.userID) }      // "Use my brand" shows only for a saved brand
+        brandModel = b
+        return b
+    }
+    /// The signed-in client for the new screens (link reading, Make another, Make shorts); nil on fake-library runs.
+    var client: APIClient? {
+        #if DEBUG
+        if media?.isFake == true { return nil }
+        #endif
+        return api
+    }
     @ObservationIgnored private var photoMetaWaiters: [CheckedContinuation<Bool, Never>] = []
     let rating = RatingPrompt(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")   // on-device rating logic (docs/FEEDBACK.md)
     var isPlayingVideo = false                             // a video is playing right now: the rating question never opens over it
@@ -414,6 +434,7 @@ final class AppModel {
         lookNotes = [:]; startedLooks = [:]
         aiConsent.reset()      // R269: nothing about this account's consent stays in memory
         consents.reset()       // R351: nor the time-and-place choice (the phone's mirror is switched off)
+        brandModel = nil       // R474: nor the brand of this account
         queueOwner.set(nil); pathMonitor?.cancel(); pathMonitor = nil      // the saved requests stay on the phone for their own account: they go on after its next sign-in
         wallet = nil; videos = []; pending = []; deckIDs = [:]; deckMinutes = [:]; deckPrompts = [:]; deckVideos = []; photoData = [:]; photoMeta = [:]; stageSince = [:]; briefs = [:]; minutes = [:]; loadState = .idle
         phase = .signedOut

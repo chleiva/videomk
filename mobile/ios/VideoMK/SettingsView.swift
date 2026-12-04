@@ -17,7 +17,14 @@ struct SettingsView: View {
     @AppStorage(BetterDictationPreference.key) private var betterOn = true
     @AppStorage(MobilePolicy.defaultsKey) private var mobilePolicy = MobilePolicy.waitForWifi.rawValue
 
+    @State private var showBrand = false
+
     var body: some View {
+        NavigationStack { page.toolbar(.hidden, for: .navigationBar).navigationDestination(isPresented: $showBrand) { BrandSettingsView(brand: model.brand) } }
+            .presentationBackground(Theme.background).presentationDragIndicator(.visible)
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 SheetHeader(title: tr("settings.title"), closeLabel: tr("common.done"), closeID: "settingsDone") { dismiss() }
@@ -79,6 +86,11 @@ struct SettingsView: View {
                     Text(tr("settings.photos_info")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).accessibilityIdentifier("photosInfo")
                 }
 
+                // R474: Settings > Brand, only where the server has the brand kit (`capabilities.brand`)
+                if model.createModel.caps.brand != nil {
+                    SettingsCard { Button { showBrand = true } label: { BrandSettingsRow(brand: model.brand) }.buttonStyle(.plain) }
+                }
+
                 // R363: Better dictation is an app preference, not a video option: it moved here from the Options sheet (with the redesigned Create)
                 betterDictationSetting
 
@@ -129,7 +141,7 @@ struct SettingsView: View {
             .padding(.horizontal, Theme.gutter).padding(.bottom, Theme.Space.xxl)
             .frame(maxWidth: 640).frame(maxWidth: .infinity)
         }
-        .presentationBackground(Theme.background).presentationDragIndicator(.visible)
+        .background(Theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) { devBanner }
         .sheet(isPresented: $showDelete) { DeleteAccountView() }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.settings)) }
@@ -137,10 +149,12 @@ struct SettingsView: View {
         #if DEBUG
         .onAppear { if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "delete" { showDelete = true }
             if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "feedback" { showFeedback = true }
-            if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "consent" { showConsent = true } }
+            if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "consent" { showConsent = true }
+            if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "brand" { showBrand = true } }
         #endif
         .task { if model.media?.summary == nil { await model.media?.loadSummary() } }
         .task { await model.refreshAIConsent(); await model.consents.refresh() }
+        .task { if model.createModel.caps.brand != nil { await model.brand.load() } }
     }
 
     /// R363: the hidden developer setting. Seven taps on the version row flip `create_settings_v2` (the redesigned Create); it is announced once and applies the next time Create opens.

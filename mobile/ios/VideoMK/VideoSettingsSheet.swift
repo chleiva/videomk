@@ -601,6 +601,16 @@ struct VideoSettingsSheet: View {
                     }
                 }
                 .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("coldOpenToggle")
+                if create.caps.brand?.exists == true {      // R474: only for an account with a saved brand; on by default; `brand: false` only when off
+                    Divider().overlay(Theme.outline)
+                    Toggle(isOn: $create.form.brandOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label(tr("create.brand_title"), systemImage: "paintpalette").font(.role(.body)).foregroundStyle(Theme.text)
+                            Text(tr("create.brand_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("brandToggle")
+                }
                 if ownMediaAttached {
                     Divider().overlay(Theme.outline)
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {

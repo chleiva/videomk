@@ -52,6 +52,16 @@ struct CreateOptionsSheet: View {
                         }
                     }
                     .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("coldOpenToggle")
+                    if create.caps.brand?.exists == true {      // R474: only for an account with a saved brand; on by default
+                        Divider().overlay(Theme.outline)
+                        Toggle(isOn: $create.form.brandOn) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(tr("create.brand_title"), systemImage: "paintpalette").font(.role(.body)).foregroundStyle(Theme.text)
+                                Text(tr("create.brand_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("brandToggle")
+                    }
                     Divider().overlay(Theme.outline)
                     languageRow
                 }
