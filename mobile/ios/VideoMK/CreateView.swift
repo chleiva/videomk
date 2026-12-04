@@ -137,6 +137,12 @@ struct CreateView: View {
                     guard y != nil else { return }
                     Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation(reduceMotion ? nil : Theme.Motion.select) { proxy.scrollTo("prompt", anchor: .top) } }
                 }
+                #if DEBUG
+                .task {      // screenshots: `VMK_DEBUG_AUTOCREATE=hold` taps Create once the screen is ready; the card's countdown is frozen (nothing starts, nothing is charged). `go` lets it run.
+                    guard ProcessInfo.processInfo.environment["VMK_DEBUG_AUTOCREATE"] != nil else { return }
+                    try? await Task.sleep(for: .seconds(4)); tapCreate(status, proxy)
+                }
+                #endif
                 .onChange(of: create.link) { _, state in
                     switch state { case .ready, .failed: withAnimation(reduceMotion ? nil : Theme.Motion.spring) { proxy.scrollTo("doc", anchor: .bottom) }; default: break }
                 }

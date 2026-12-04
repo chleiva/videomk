@@ -125,6 +125,7 @@ final class CreateModel {
     /// R475: a pasted web address as the source text (`capabilities.web_address`): reading, ready (title, site, words) or a plain reason. The same slot as the attached text.
     var link: LinkState = .idle
     @ObservationIgnored var linkTask: Task<Void, Never>?
+    @ObservationIgnored var debugAnswered = false
     /// The person's own short video clips: picked, asked about their sound, uploaded and checked. Photos and clips share the strip.
     let clips: ClipsModel
     /// Videos of My media attached to the draft: once per video, which 5 seconds and whether to use the sound; the server prepares that cut (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6).
@@ -626,6 +627,12 @@ final class CreateModel {
         confirm = ConfirmSession(credits: credits, brief: brief, countdown: ConfirmCountdown(seconds: ConfirmCountdown.seconds(assistive: assistive, base: Understood.confirmSeconds(lines: lines.count))), assistive: assistive, generation: generation,
                                  lines: lines, waiting: Understood.waitsForAnswer(lines))
         lastSubmit = submit
+        #if DEBUG
+        // screenshots: `VMK_DEBUG_ANSWER=as_written|about` answers the question once; `VMK_DEBUG_USE_OFFER=1` taps Use once
+        let env = ProcessInfo.processInfo.environment
+        if !debugAnswered, let a = env["VMK_DEBUG_ANSWER"].flatMap(ScriptAnswer.init(rawValue:)), confirm?.waiting == true { debugAnswered = true; Task { try? await Task.sleep(for: .seconds(2)); answerScript(a) } }
+        if !debugAnswered, env["VMK_DEBUG_USE_OFFER"] == "1", let o = lines.first(where: { $0.kind == .offer }) { debugAnswered = true; Task { try? await Task.sleep(for: .seconds(2)); useOffer(o) } }
+        #endif
     }
 
     private func showShort(needed: Int, balance: Int) {
@@ -635,11 +642,19 @@ final class CreateModel {
     }
 
     /// Feeds the countdown elapsed time (the screen's clock); starts the video when it ends.
-    func tickConfirm(_ dtMs: Int) { guard var c = confirm, !c.waiting else { return }; c.countdown.tick(dtMs); confirm = c; finishConfirmIfStarted() }
+    func tickConfirm(_ dtMs: Int) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["VMK_DEBUG_AUTOCREATE"] == "hold" { return }      // screenshots: the card stays, nothing starts
+        #endif
+        guard var c = confirm, !c.waiting else { return }; c.countdown.tick(dtMs); confirm = c; finishConfirmIfStarted() }
     func pauseConfirm(_ on: Bool) { guard var c = confirm else { return }; if on { c.countdown.pause() } else { c.countdown.resume() }; confirm = c }
     func startConfirmNow() { guard var c = confirm else { return }; c.countdown.startNow(); confirm = c; finishConfirmIfStarted() }
     /// The app went to the background (or the screen was left) while counting: the video starts right away, never lost.
-    func leftAppDuringConfirm() { guard var c = confirm, !c.waiting else { return }; c.countdown.leftApp(); confirm = c; finishConfirmIfStarted() }      // a question waits: leaving never answers it
+    func leftAppDuringConfirm() {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["VMK_DEBUG_AUTOCREATE"] == "hold" { return }
+        #endif
+        guard var c = confirm, !c.waiting else { return }; c.countdown.leftApp(); confirm = c; finishConfirmIfStarted() }      // a question waits: leaving never answers it
 
     /// Slice 5: "Use" on an offer ("Make it for TikTok (9:16)?"): the platform and shape change in the form (length and quality stay), the request is reviewed again and the card comes
     /// back with the number for the new shape. Nothing starts by the tap.
