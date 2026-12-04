@@ -277,6 +277,7 @@ ENUMERATION_WORDS = {"ko": {"items": "항목", "none": "0", "and": " 및 ", "sep
 APPLIED_TEXT = {"ko": "{field}: {delivered}.", "ja": "{field}：{delivered}。"}
 FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "enumeration": {"ko": "내 목록", "ja": "リスト"},
+    "illustrations": {"ko": "일러스트", "ja": "イラスト"},   # R533: the unused part of the illustrations line came back (common/illustrations_refund.py)
     "music": {"ko": "음악", "ja": "音楽"}, "captions": {"ko": "자막", "ja": "字幕"}, "language": {"ko": "언어", "ja": "言語"}, "look": {"ko": "스타일", "ja": "スタイル"},
     "pictures": {"ko": "이미지", "ja": "画像"}, "narration": {"ko": "내레이션", "ja": "ナレーション"}, "voice": {"ko": "목소리", "ja": "声"},
     "board_scenes": {"ko": "화이트보드 장면", "ja": "ホワイトボードのシーン"}, "background_motion": {"ko": "배경", "ja": "背景"}, "background_colour": {"ko": "배경 색", "ja": "背景色"},

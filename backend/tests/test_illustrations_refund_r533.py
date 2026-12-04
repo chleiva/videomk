@@ -318,6 +318,10 @@ def test_the_delivery_record_says_it_in_plain_words():
     assert part == "Your video shows 2 of the drawn pictures; the unused part, 3 credits, came back to your balance."
     one = delivery.view({**item, "illus_refund_credits": 1}, "en")["delivery"][-1]["line"]
     assert one == "We did not need the drawn pictures, so 1 credit came back to your balance."
+    for loc in ("ko", "ja"):                                                             # the machine-translated locales say it too (never an empty row)
+        got = delivery.view({**item, "illus_refund_credits": 6, "illus_refund_made": 1}, loc)["delivery"][-1]
+        assert "6" in got["line"] and "1" in got["line"] and got["title"] == {"ko": "일러스트", "ja": "イラスト"}[loc]
+        assert pricing_labels.labels()[loc]["credits.reason.illustrations_unused"]
     assert delivery.view({**item, "illus_refund_credits": 0}, "en") == {}                # nothing came back: nothing to say
     assert delivery.view({**item, "status": "MAKING"}, "en") == {}
     assert delivery.view(item, "en")["delivery_state"] == "as_asked"                     # information, never "adapted" by itself

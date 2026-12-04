@@ -240,9 +240,13 @@ def _write(item: Dict[str, Any], n: int, shown: int, line: int, left: List[Dict[
 # ================================================================================================ the words (the delivery record)
 WORDS = {
     "none": {"en": "We did not need the drawn pictures, so {n} {credits} came back to your balance.",
-             "es": "No necesitamos las ilustraciones, así que te devolvimos {n} {credits}."},
+             "es": "No necesitamos las ilustraciones, así que te devolvimos {n} {credits}.",
+             "ko": "일러스트가 필요하지 않아서 {n} 크레딧을 잔액으로 돌려드렸어요.",                        # ko/ja: machine translation (docs/I18N_KO_JA_GLOSSARY.md), the unit is literal (no particle after a placeholder)
+             "ja": "イラストは不要だったため、{n}クレジットを残高に返却しました。"},
     "some": {"en": "Your video shows {shown} of the drawn pictures; the unused part, {n} {credits}, came back to your balance.",
-             "es": "Tu video muestra {shown} de las ilustraciones; la parte no usada, {n} {credits}, volvió a tu saldo."},
+             "es": "Tu video muestra {shown} de las ilustraciones; la parte no usada, {n} {credits}, volvió a tu saldo.",
+             "ko": "동영상에 일러스트 {shown}개가 나와요. 사용하지 않은 부분인 {n} 크레딧을 잔액으로 돌려드렸어요.",
+             "ja": "動画にはイラストが{shown}点使われています。使わなかった分の{n}クレジットを残高に返却しました。"},
 }
 
 
@@ -262,4 +266,5 @@ def delivery_entry(item: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 def line(entry: Dict[str, Any], loc: str) -> str:
     n, shown = int(entry.get("credits") or 0), int(entry.get("shown") or 0)
     word = ("crédito" if n == 1 else "créditos") if loc == "es" else ("credit" if n == 1 else "credits")
-    return WORDS["some" if shown > 0 else "none"][loc].format(n=n, credits=word, shown=shown)
+    texts = WORDS["some" if shown > 0 else "none"]
+    return texts.get(loc, texts["en"]).format(n=n, credits=word, shown=shown)

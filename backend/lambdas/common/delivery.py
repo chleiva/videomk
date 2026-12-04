@@ -517,7 +517,7 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "numbering": {"en": "Numbered items", "es": "Elementos numerados"},
     "enumeration": {"en": "Your list", "es": "Tu lista"},   # A14
     "pace": {"en": "Pace", "es": "Ritmo"}, "music_mood": {"en": "Music", "es": "Música"}, "voice_timbre": {"en": "Voice", "es": "Voz"},
-    "illustrations": {"en": "Drawn pictures", "es": "Ilustraciones"},   # R533 (common/illustrations_refund.py)
+    "illustrations": {"en": "Drawn pictures", "es": "Ilustraciones"},   # R533 (common/illustrations_refund.py; ko/ja in common/lines_koja.FIELD_NAMES)
 }
 # R493: a look named inside a sentence ("We chose the whiteboard look ..."); a look that is not here is named as it is
 LOOK_NAMES: Dict[str, Dict[str, str]] = {"whiteboard": {"en": "whiteboard", "es": "pizarra"}, "real": {"en": "real pictures", "es": "imágenes reales"},
