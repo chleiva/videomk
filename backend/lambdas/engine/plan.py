@@ -428,7 +428,7 @@ def _clean_id(v: Any) -> str:
 
 
 def _diagram_nodes_kept(p: Dict[str, Any]) -> List[Any]:
-    """R525 (docs/DIAGRAMS_SMALL_FIXES_R525.md): the raw nodes the sanitizer keeps, at most 8, in the writer's order. A star written spokes first puts its hub after the 8th node; cutting
+    """R528 (docs/DIAGRAMS_SMALL_FIXES_R528.md): the raw nodes the sanitizer keeps, at most 8, in the writer's order. A star written spokes first puts its hub after the 8th node; cutting
     at 8 dropped the hub and left 8 unrelated names (docs/DIAGRAMS_REVIEW_R522.md). Now the node with the most connections (3 or more) is kept in place of the last spoke when it falls beyond
     the cut. Nothing changes for a diagram of 8 nodes or fewer."""
     raw = p.get("nodes")
@@ -483,7 +483,7 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
                 continue
             seen.add(nid)
             node = {"id": nid, "label": clamp_words(n.get("label") or nid, NODE_LABEL_MAX)}   # R235: words are never cut (it was 26 characters, mid-word); the renderer fits the box to the words
-            ic = confident_glyph(n.get("icon"), node["label"]) if isinstance(n.get("icon"), str) else ""   # R525: only a sure icon (its name or a curated synonym); 'alert' no longer becomes the rss glyph
+            ic = confident_glyph(n.get("icon"), node["label"]) if isinstance(n.get("icon"), str) else ""   # R528: only a sure icon (its name or a curated synonym); 'alert' no longer becomes the rss glyph
             if ic:
                 node["icon"] = ic
             nodes.append(node)

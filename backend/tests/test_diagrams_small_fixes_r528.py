@@ -1,4 +1,4 @@
-"""R525 (docs/DIAGRAMS_SMALL_FIXES_R525.md): item 2 of the diagrams review (docs/DIAGRAMS_REVIEW_R522.md), the small renderer fixes. Deterministic: no model, no network, USD 0.
+"""R528 (docs/DIAGRAMS_SMALL_FIXES_R528.md): item 2 of the diagrams review (docs/DIAGRAMS_REVIEW_R522.md), the small renderer fixes. Deterministic: no model, no network, USD 0.
 
   - numbers 1, 2, 3 only where the content has an order (a chain, a loop); never on a hub's members, a free graph, the parts of a stack or nodes without arrows
   - the writer's node icon only when sure (its name or a curated synonym): 'alert' is no longer the rss glyph, 'arrow' no longer log-in

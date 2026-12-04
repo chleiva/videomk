@@ -168,7 +168,7 @@ def layout(cv: Canvas, style: str, nodes, layer, n_layers: int, edges, top: floa
             else:
                 y = y_start + row * (full_h + row_gap) + (full_h - col_h) / 2 + k * (h + vgap)
             pos[nid] = (x, y, w, h)
-    if not snake and style != "ladder" and n_layers == 2:   # R525: a star's hub is the hero: up to 1.6x a spoke's height (never past its spokes' column), centred where it was
+    if not snake and style != "ladder" and n_layers == 2:   # R528: a star's hub is the hero: up to 1.6x a spoke's height (never past its spokes' column), centred where it was
         sizes = sorted(len(cols.get(li, [])) for li in range(2))
         if sizes[0] == 1 and sizes[1] >= 3:
             hub = next(cols[li][0] for li in range(2) if len(cols.get(li, [])) == 1)
@@ -300,7 +300,7 @@ def _node(cv: Canvas, th: Theme, pal: Pal, rect: Rect, variant: str, label: str,
         paste_sprite(cv, sprite(cv, w, h, r, pal.c1, pal.c2), cx, cy2, sc, a)
     ink = pal.ink if strong else th.text
     tcol = with_alpha(ink, a * (0.86 + 0.14 * fe))
-    if not name:   # R525: no badge (an unordered diagram whose nodes no icon fits): the words centred in the whole card (they were fitted to the narrower box beside a tile, so they fit)
+    if not name:   # R528: no badge (an unordered diagram whose nodes no icon fits): the words centred in the whole card (they were fitted to the narrower box beside a tile, so they fit)
         draw_lines(cv, cx, cy2, lines, "semibold", size, tcol, anchor="mm", lh=1.16 if variant == "col" else 1.14)
         return
     if variant == "col":
@@ -367,7 +367,7 @@ def draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ct
     t_of = {nid: times[i] for i, nid in enumerate(order)}
     rank = {nid: i for i, nid in enumerate(order)}
     emph_i = emphasis_of(props, len(nodes))
-    strong_id = str(nodes[emph_i]["id"]) if emph_i is not None else hub_of(props)   # R525: without an emphasis, a star's hub is the hero (filled in the accent)
+    strong_id = str(nodes[emph_i]["id"]) if emph_i is not None else hub_of(props)   # R528: without an emphasis, a star's hub is the hero (filled in the accent)
     lab = {nid: str(by_id[nid].get("label") or nid) for nid in order}
     # connectors under the nodes
     for a_id, b_id, label in edges:
@@ -384,7 +384,7 @@ def draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ct
 
 
 def hub_of(props: Dict[str, Any]) -> Optional[str]:
-    """R525: the id of a star's hub (a node joined to every other one, 3 or more), else None."""
+    """R528: the id of a star's hub (a node joined to every other one, 3 or more), else None."""
     from .. import flow_pick
 
     ids, labels, edges = flow_pick._nodes_edges(props)
@@ -397,7 +397,7 @@ def hub_of(props: Dict[str, Any]) -> Optional[str]:
 
 
 def diagram_ordered(props: Dict[str, Any]) -> bool:
-    """R525 (docs/DIAGRAMS_SMALL_FIXES_R525.md): True when the diagram's content has an ORDER (a chain of steps, a cycle), so its nodes may carry numbers 1, 2, 3.
+    """R528 (docs/DIAGRAMS_SMALL_FIXES_R528.md): True when the diagram's content has an ORDER (a chain of steps, a cycle), so its nodes may carry numbers 1, 2, 3.
     A star (a hub with its members: the UN and its five countries), a free graph, the parts of one thing (a stack) or nodes without arrows have no order: never numbered.
     A boolean `ordered` prop (a planner hint) wins when present."""
     o = props.get("ordered")
@@ -416,7 +416,7 @@ def diagram_ordered(props: Dict[str, Any]) -> bool:
 
 
 def sure_icon(v: Any, label: str = "") -> str:
-    """R525: the writer's icon only when it is an icon's own name or a curated synonym ('alert' no longer becomes the rss glyph, 'arrow' the log-in glyph); '' otherwise."""
+    """R528: the writer's icon only when it is an icon's own name or a curated synonym ('alert' no longer becomes the rss glyph, 'arrow' the log-in glyph); '' otherwise."""
     if not isinstance(v, str) or not v.strip():
         return ""
     from ..card_style import confident_glyph
@@ -441,7 +441,7 @@ def icon_for_node(props: Dict[str, Any], node: Dict[str, Any], i: int, label: st
             found[k] = mine
         if sum(1 for f in found if f) * 2 < len(found):
             if not diagram_ordered(props):
-                return ""   # R525: no order, no numbers (and no stray glyph): the node has no badge
+                return ""   # R528: no order, no numbers (and no stray glyph): the node has no badge
             from .style_kit import number_icon
 
             return number_icon(i)   # i is the step's place in the order shown
