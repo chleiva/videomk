@@ -1,6 +1,6 @@
 /* R340: the credits confirmation (components/app/CreditConfirm.tsx). Same slot, same height class and the same surface as the composer capsule: nothing around it moves.
    Tokens only. The bar drains left to right with ease-linear; the number settles in once. Reduced motion: no bar, no settle, a number that changes once a second. */
-.credit-confirm { display: grid; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-4) var(--space-5) var(--space-3); border-radius: var(--radius-card); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--outline); animation: vmk-cc-in var(--dur-insert) var(--ease); }
+.credit-confirm { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-4) var(--space-5) var(--space-3); border-radius: var(--radius-card); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--outline); animation: vmk-cc-in var(--dur-insert) var(--ease); }
 .cc-main { display: grid; gap: var(--space-1); min-width: 0; }
 .cc-title { margin: 0; font-size: var(--fs-title3); font-weight: 700; line-height: var(--lh-snug); letter-spacing: var(--track-title); color: var(--text); font-variant-numeric: tabular-nums; }
 .cc-count { display: inline-block; animation: vmk-cc-settle var(--dur-insert) var(--ease); }
@@ -23,4 +23,5 @@
   .cc-count { animation: none; }
   .cc-bar > span { transition: none; }
 }
-@media (max-width: 30rem) { .cc-actions { display: grid; grid-template-columns: 1fr 1fr; } .cc-pause { grid-column: 1 / -1; order: 3; margin: 0; } .cc-actions > .btn-primary { order: 2; } }
+/* phone: Cancel and Start now side by side, Pause under them. With large text (or a very narrow phone) two buttons no longer fit a row: they stack, inside the card. */
+@media (max-width: 30rem) { .cc-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); justify-content: stretch; } .cc-pause { grid-column: 1 / -1; order: 3; margin: 0; } .cc-actions > .btn-primary { order: 2; } }

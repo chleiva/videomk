@@ -16,7 +16,7 @@ from common import creative_brief as cb, delivery, understood  # noqa: E402
 
 FLAGS = {"whiteboard": True, "cartoon": True, "presenters": True}
 REQUESTS = {
-    "none": {"en": "How tides work", "es": "Cómo funcionan las mareas"},
+    "none": {"en": "How tides work, explained for a school newsletter", "es": "Cómo funcionan las mareas, para el boletín del colegio"},
     "one": {"en": "How tides work. No music please.", "es": "Cómo funcionan las mareas, sin música por favor."},
     "four": {"en": "Explain photosynthesis for kids. No music, no captions, plain white background, top 5 tips.",
              "es": "Explica la fotosíntesis para niños. Sin música, sin subtítulos, fondo blanco liso, 5 consejos."},

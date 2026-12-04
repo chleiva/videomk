@@ -390,12 +390,12 @@
   "none": {
    "en": {
     "options": {},
-    "prompt": "How tides work",
+    "prompt": "How tides work, explained for a school newsletter",
     "understood": []
    },
    "es": {
     "options": {},
-    "prompt": "Cómo funcionan las mareas",
+    "prompt": "Cómo funcionan las mareas, para el boletín del colegio",
     "understood": []
    }
   },

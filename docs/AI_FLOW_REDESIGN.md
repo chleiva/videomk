@@ -605,3 +605,20 @@ Found and left as they are, because they are not a chart, map, equation or diagr
 5. A rung of a scene (a refused chart, map, equation or diagram) and the failing script cannot be forced from a request; they are covered by the recorded-answer tests. Watch `PLAN_NOTE_CODES` for `chart_*`, `map_*`, `equation_*`, `diagram_*` and the row attribute `plan_failed_code` over the first week instead of making videos for them.
 6. Knob off again (`plans_admin.py config set degrade_ladder_on false`): the next video has no `rung` in its `delivery`, no `s1b` or `s1x` stage and no `c_ladder` (seen on any later QA video; no extra video for this).
 
+### A10. Slice 5 as built (4 Dec 2026)
+
+Built on main, back end and web app; nothing deployed, no knob flipped, no model call (USD 0). Full description, API, accessibility, tests and the phone apps' change notes: `docs/UNDERSTOOD_LINES.md`. Tracker R469.
+
+- **Before Create** (`common/understood.py` `lines`, added to the review answer by `video_brief.py` as `understood`): at most four typed lines (`code`, `kind`, `line` in English or Spanish, `source` words or form, the quote), worded from `creative_brief.resolve` of the same words, reading and form values Create will use. Kinds: applied, noted, setting, not_available, offer. Knob: `creative_brief_on` (no new knob).
+- **On the finished video** (`delivery.view`): each entry gains `title`, the answer gains `delivery_state` (`as_asked` or `adapted`). Knob: `delivery_record_on`.
+- **Web:** the lines sit inside the credit confirmation (R340), between the bar and the buttons; "What we did with your request" sits under the prompt on the watch page, one calm line when made as asked, open when something was adapted.
+
+Where it differs from sections 4.2 and 4.8, and why:
+
+- **A platform or shape in the words is still not applied** (slices 2 to 4 left it for this slice). It is now an OFFER: shown only when a tap changes the form, applied only by that tap, followed by a new review so the creator confirms the price of the new shape. The resolver is unchanged (`platform_in_form`).
+- **"The quiet-note slot R396 designed"** became the credit card itself: the review answer exists only after the Create tap, so the card is the one place where the lines can appear without moving the composer while the person types.
+- **The countdown of the card** grows by one second per line (5 s to 9 s).
+- **"Language: Spanish"** is not a brief field read from words; it comes from the deterministic narration rule (R394), which is what the engine applies.
+- **Unmapped wishes** are not shown before Create (open point 1 of the design note); they are in the delivery record.
+- **Not-available wishes are lines**, and outrank applied ones under the cap: the creator should know before paying what will not be as written.
+

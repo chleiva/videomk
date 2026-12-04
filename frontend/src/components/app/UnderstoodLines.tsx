@@ -21,8 +21,12 @@ export function UnderstoodLines({ lines, t, onUse }: { lines: UnderstoodLine[]; 
         {lines.map((l) => (
           <li key={l.code} className={`understood-line is-${l.kind}`} data-code={l.code} data-source={l.source}>
             <span className="understood-mark" aria-hidden="true">{MARK[l.kind].app ? <AIcon name={MARK[l.kind].icon} size={16} /> : <PIcon name={MARK[l.kind].icon} size={16} />}</span>
-            <span className="understood-text">{l.line}</span>
-            {l.kind === "offer" && onUse && <button type="button" className="understood-use" data-testid="understood-use" onClick={() => onUse(l)}>{l.action}</button>}
+            {l.kind === "offer" && onUse ? (
+              <span className="understood-ask">
+                <span className="understood-text">{l.line}</span>
+                <button type="button" className="understood-use" data-testid="understood-use" onClick={() => onUse(l)}>{l.action}</button>
+              </span>
+            ) : <span className="understood-text">{l.line}</span>}
           </li>
         ))}
       </ul>

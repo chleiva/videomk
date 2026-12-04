@@ -31,7 +31,7 @@ describe("We understood", () => {
   it("the offer is the only line with a button, a real one with the server's word", () => {
     const m = html(<UnderstoodLines lines={parseUnderstood(U.mixed.en.understood)} t={en} onUse={() => {}} />);
     expect(count(m, /<button /g)).toBe(1);
-    expect(m).toMatch(/<li class="understood-line is-offer"[^>]*>.*Make it for TikTok \(9:16\)\?<\/span><button type="button" class="understood-use"[^>]*>Use<\/button><\/li>/);
+    expect(m).toMatch(/<li class="understood-line is-offer"[^>]*>.*Make it for TikTok \(9:16\)\?<\/span><button type="button" class="understood-use"[^>]*>Use<\/button><\/span><\/li>/);
     expect(m).toContain('class="understood-line is-not_available" data-code="look.cartoon_in_style"');
   });
   it("marks are decorative; the lines are said once by the page's polite region", () => {
