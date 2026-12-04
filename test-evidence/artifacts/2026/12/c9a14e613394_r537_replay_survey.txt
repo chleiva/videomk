@@ -1,0 +1,4 @@
+Counter({('en', True, False): 17, ('es', True, False): 4, ('de', False, True): 3})
+('../test-evidence/artifacts/2026/12/8b13eb1f68b6_plan_r1.json', 'de', None, [('image', 'word', '1.2 km³', '1,2 km³')])
+('hde_work/dlDE1/plan_r1.json', 'de', None, [('image', 'word', '1.2 km³', '1,2 km³')])
+('hero_de/plan_r1.json', 'de', None, [('image', 'word', '1.2 km³', '1,2 km³')])
