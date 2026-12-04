@@ -147,7 +147,9 @@ def test_an_item_no_icon_fits_gets_a_plain_marker_and_a_list_with_mostly_none_is
     assert [style_kit.icon_for(given, i, t) for i, t in enumerate(given["items"])] == ["rocket", style_kit.NEUTRAL_ICON, "trophy"]
     assert style_kit.group_icon(["a", "", "", ""], 1) == "#2" and style_kit.group_icon(["a", "b", "", ""], 3) == style_kit.NEUTRAL_ICON and style_kit.group_icon([], 0) == "#1"
     nodes = [{"id": "a", "label": "Apps"}, {"id": "b", "label": "Services"}, {"id": "c", "label": "Runtime"}]
-    assert [icon_for_node({"nodes": nodes}, n, i, n["label"]) for i, n in enumerate(nodes)] == ["#1", "#2", "#3"]
+    chain = {"nodes": nodes, "edges": [["a", "b"], ["b", "c"]]}                              # R525: numbers only where the content has an order (a chain)
+    assert [icon_for_node(chain, n, i, n["label"]) for i, n in enumerate(nodes)] == ["#1", "#2", "#3"]
+    assert [icon_for_node({"nodes": nodes}, n, i, n["label"]) for i, n in enumerate(nodes)] == ["", "", ""]   # no arrows, no order: no badge
     nodes = [{"id": "a", "label": "Browser"}, {"id": "b", "label": "App server"}, {"id": "c", "label": "Database"}]
     assert [icon_for_node({"nodes": nodes}, n, i, n["label"]) for i, n in enumerate(nodes)] == [style_kit.NEUTRAL_ICON, "server", "database"]
     for name in ("sparkles", "target", "lightbulb", "star", "zap", "flag", "compass", "layers"):

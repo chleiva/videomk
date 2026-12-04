@@ -117,13 +117,21 @@ class Layout:
 
 
 # ----------------------------------------------------------------------------- icons
-def _icons(props: Dict[str, Any], labels: Sequence[str], order_nodes: Sequence[Dict[str, Any]], numbered_ok: bool = True) -> List[str]:
-    """One icon name per node (in reveal order): the one the writer gave, else the words' own, else the number. Fewer than half have a picture: all are numbered (as in a list); a mixed list gets a plain marker."""
+NO_BADGE = "\u00b7"   # R525: a node of a diagram without order whose words no icon fits: a plain dot in its marker, never a number (`icon` draws nothing for this name)
+
+
+def _icons(props: Dict[str, Any], labels: Sequence[str], order_nodes: Sequence[Dict[str, Any]], numbered_ok: bool = True, ordered: bool = True) -> List[str]:
+    """One icon name per node (in reveal order): the one the writer gave (only a sure match, R525), else the words' own, else the number. Fewer than half have a picture: all are numbered (as in
+    a list) when the content has an order (`ordered`), else none is (NO_BADGE); a mixed list gets a plain marker."""
+    from .flow_scenes import sure_icon
+
     found = []
     for n, lab in zip(order_nodes, labels):
-        g = clean_icon(n.get("icon")) if n.get("icon") else ""
+        g = sure_icon(n.get("icon"), lab) if n.get("icon") else ""
         found.append(g or flow_pick.hint_icon(lab) or match_icon(lab))
     if sum(1 for f in found if f) * 2 < len(found):
+        if not ordered:
+            return [NO_BADGE] * len(found)
         return [number_icon(i) if numbered_ok else "" for i in range(len(found))]
     return [f or NEUTRAL_ICON for f in found]
 
@@ -838,9 +846,12 @@ def build(cv: Canvas, props: Dict[str, Any], fr, box: Rect, candidates: Optional
     onodes = [by_id[i] for i in order]
     boost = SIZE_BOOST[style]
     first_degraded: Optional[Layout] = None
+    from .flow_scenes import diagram_ordered
+
+    ordered = diagram_ordered(props)   # R525: a hub's spokes and the parts of a stack are never numbered
     for v in cands:
         F = _F(cv)
-        icons = _icons(props, labels, onodes, numbered_ok=v != "ribbon" or not fr.landscape)
+        icons = _icons(props, labels, onodes, numbered_ok=v != "ribbon" or not fr.landscape, ordered=ordered)
         lay = LAYOUTS[v](F, fr, feat, order, labels, icons, box, boost)
         if lay is None:
             continue
@@ -939,6 +950,9 @@ def _marker(S: _S, it: Item, cx: float, cy: float, r: float, name: str, a: float
     ring = (255, 255, 255) if pal.dark else (255, 255, 255)
     cv.ellipse(cx, cy, (r + 5) * sc, (r + 5) * sc, fill=with_alpha(ring, 0.92 * a))
     c1, c2 = _shade(pal.c1, pal.c2, pal.ink, dim)
+    if name == NO_BADGE:   # R525: no order and no icon: a small plain dot, no number
+        cv.ellipse(cx, cy, r * 0.45 * sc, r * 0.45 * sc, fill=c1 + (int(255 * a),))
+        return
     paste_sprite(cv, sprite(cv, 2 * r, 2 * r, r, c1, c2), cx, cy, sc, a)
     icon(cv, cx, cy, name, r * 1.0, with_alpha(pal.ink, a), sc)
 

@@ -8,7 +8,8 @@ import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from .scenes import ELEMENTS, SCENE_TYPES
-from .scenes.style_kit import clean_icon, sanitize_style_props
+from .scenes.style_kit import sanitize_style_props
+from .card_style import confident_glyph
 from .scenes.diagram_fit import EDGE_LABEL_MAX, NODE_LABEL_MAX, clamp_words
 from .theme import THEMES
 from common import ai_knobs as _ai_knobs
@@ -419,6 +420,35 @@ def _list(v: Any, lo: int, hi: int) -> List[Any]:
     return v
 
 
+DIAGRAM_MAX_NODES = 8
+
+
+def _clean_id(v: Any) -> str:
+    return re.sub(r"[^A-Za-z0-9_]", "", str(v))[:12]
+
+
+def _diagram_nodes_kept(p: Dict[str, Any]) -> List[Any]:
+    """R525 (docs/DIAGRAMS_SMALL_FIXES_R525.md): the raw nodes the sanitizer keeps, at most 8, in the writer's order. A star written spokes first puts its hub after the 8th node; cutting
+    at 8 dropped the hub and left 8 unrelated names (docs/DIAGRAMS_REVIEW_R522.md). Now the node with the most connections (3 or more) is kept in place of the last spoke when it falls beyond
+    the cut. Nothing changes for a diagram of 8 nodes or fewer."""
+    raw = p.get("nodes")
+    kept = _list(raw, 2, DIAGRAM_MAX_NODES)
+    if len(raw) <= DIAGRAM_MAX_NODES:
+        return kept
+    deg: Dict[str, int] = {}
+    for e in p.get("edges") or []:
+        if isinstance(e, (list, tuple)) and len(e) >= 2:
+            a, b = _clean_id(e[0]), _clean_id(e[1])
+            if a and b and a != b:
+                deg[a] = deg.get(a, 0) + 1
+                deg[b] = deg.get(b, 0) + 1
+    ids = [_clean_id(n.get("id", "")) if isinstance(n, dict) else "" for n in raw]
+    best = max(range(len(raw)), key=lambda i: (deg.get(ids[i], 0), -i))
+    if deg.get(ids[best], 0) < 3 or best < DIAGRAM_MAX_NODES or ids[best] in ids[:DIAGRAM_MAX_NODES]:
+        return kept
+    return kept[:DIAGRAM_MAX_NODES - 1] + [raw[best]]
+
+
 def _num(v: Any) -> float:
     if isinstance(v, bool):
         raise ValueError("not a number")
@@ -447,13 +477,13 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
         return sanitize_style_props("bullets", p, out, len(items))
     if stype == "diagram":
         nodes, seen = [], set()
-        for n in _list(p.get("nodes"), 2, 8):
+        for n in _diagram_nodes_kept(p):
             nid = re.sub(r"[^A-Za-z0-9_]", "", str(n.get("id", "")))[:12]
             if not nid or nid in seen:
                 continue
             seen.add(nid)
             node = {"id": nid, "label": clamp_words(n.get("label") or nid, NODE_LABEL_MAX)}   # R235: words are never cut (it was 26 characters, mid-word); the renderer fits the box to the words
-            ic = clean_icon(n.get("icon"))
+            ic = confident_glyph(n.get("icon"), node["label"]) if isinstance(n.get("icon"), str) else ""   # R525: only a sure icon (its name or a curated synonym); 'alert' no longer becomes the rss glyph
             if ic:
                 node["icon"] = ic
             nodes.append(node)

@@ -169,9 +169,11 @@ def fit_lines_for(cv: Canvas, label: str, variant: str, w: float, h: float, size
 
 # ----------------------------------------------------------------------------- the reference size (today's)
 REFERENCE_MIN = 30.0         # the reference size is never below this (x the frame's type scale): today's fit shrank to 22 for a long word, which nobody can read
+FRAME_MIN = 38.0             # R525: the size the diagram AIMS for (x the frame's type scale), from the frame and not from its longest label: a label that needs more room gets a taller or
+                             # re-arranged box first; the type goes down from here to the label's reference size before any arrangement counts as shrunk (last resort)
 
 
-def reference_size(cv: Canvas, labels: Dict[str, str], pos: Dict[str, Rect], variant: str, landscape: bool, type_scale: float = 1.0) -> float:
+def reference_size(cv: Canvas, labels: Dict[str, str], pos: Dict[str, Rect], variant: str, landscape: bool, type_scale: float = 1.0, floor: float = REFERENCE_MIN) -> float:
     """The type size today's renderer picks for these nodes when each label is cut at the old 26 characters: the smallest of the per-node fits (one size for the row)."""
     from .style_kit import fit_lines
 
@@ -188,7 +190,7 @@ def reference_size(cv: Canvas, labels: Dict[str, str], pos: Dict[str, Rect], var
         else:
             mw, ml, start, mh = w - 18 - row_tile("row", w, h) - 16 - 18, 2, _clamp(h * 0.4, 30, 54 if landscape else 66), h - 20
         sizes.append(fit_lines(cv, lab, "semibold", mw, ml, start, 22, mh, 1.16)[0])
-    return max(min(sizes), REFERENCE_MIN * type_scale) if sizes else 30.0
+    return max(min(sizes), floor * type_scale) if sizes else 30.0
 
 
 # ----------------------------------------------------------------------------- edge labels
@@ -352,22 +354,57 @@ def plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float, 
     R514 (docs/SCENE_OVERFLOW_R514.md): when the plan of today overflows its boxes or cuts a short word ('Mi-cr-os-oft': six cards in one row of a 4:5 frame), the diagram is planned again with
     the wrapped rows (`grid`: a wide layer in rows of 2 to 4 boxes, a star's hub between the two rows of its spokes) and no short word ever cut; the new plan is taken when it is clean. A plan that
     was fine is never re-planned (its pixels do not change). What stays broken is logged as SCENE_OVERFLOW.
-    The short-word rule acts on the diagrams of timelines built with the knob `flow_v2_on` (they carry the `flow_v2` mark: every video made now); a diagram without the mark (an older timeline,
-    the R431 calm pin) is re-planned only when it overflows, because its pinned stills show today's cut ('Citi-es', 'Practi-se': docs/SCENE_OVERFLOW_R514.md, open item for the owner)."""
+    R525 (owner OK, 4 Dec 2026): the short-word rule acts on EVERY diagram (it used to need the `flow_v2` mark; the R431 calm pin was re-recorded for the frames it changes)."""
     nodes, by_id, layer, n_layers, order, edges = model
     plan = _plan_diagram(cv, props, fr, top, bot, model, layout_fn, route, point_at, False)
     labels = {nid: str(by_id[nid].get("label") or nid) for nid in order}
-    marked = isinstance(props.get("flow_v2"), dict)
-    if not plan_is_broken(plan, labels, marked):
-        return plan
+    if not plan_is_broken(plan, labels):
+        return fit_to_frame(cv, fr, top, bot, model, route, point_at, plan, labels)
     alt = _plan_diagram(cv, props, fr, top, bot, model, layout_fn, route, point_at, True)
     if not plan_is_broken(alt, labels):
         alt.report["replanned"] = alt.report.get("arrangement")
         logging.warning("SCENE_OVERFLOW_FIXED kind=diagram aspect=%s nodes=%d was=%s now=%s size=%.1f", fr.aspect, len(order), plan.report.get("arrangement"), alt.report.get("arrangement"), alt.size)
-        return alt
+        return fit_to_frame(cv, fr, top, bot, model, route, point_at, alt, labels)
     from .. import text_fit
     text_fit.note_overflow("diagram", "aspect=%s nodes=%d arrangement=%s" % (fr.aspect, len(order), plan.report.get("arrangement")))
     return plan
+
+
+FRAME_GROW_MAX = 1.25       # R525: a diagram that leaves room in its frame grows (boxes, gaps, type, edge labels together) by at most this much
+FRAME_GROW_MIN = 1.04       # ... and only when it gains at least this much (a plan that already fills its frame keeps its pixels)
+FRAME_SIZE_CAP = 56.0       # the node type never grows beyond this (x the frame's type scale), or beyond the size it already had
+
+
+def fit_to_frame(cv: Canvas, fr, top: float, bot: float, model, route, point_at, plan: Plan, labels: Dict[str, str]) -> Plan:
+    """R525 (docs/DIAGRAMS_SMALL_FIXES_R525.md): the size of the diagram from the frame, not only from its longest label. A clean plan whose structure (boxes and edge labels) fills less than
+    its content box is scaled up as a whole, up to 1.25x, and centred in the box: the boxes, the gaps, the node type and the edge labels grow together, so the text keeps its wrap. The scaled plan
+    is evaluated again with the same rules (every word in its box, every edge label in free space, nothing outside the content area, no short word cut); if anything fails the plan is kept."""
+    rep = plan.report
+    if rep.get("overflow") or "vertical" not in rep or not plan.pos:
+        return plan
+    nodes, by_id, layer, n_layers, order, edges = model
+    left, right = lr(fr)
+    rects = list(plan.pos.values()) + [lab.rect(6) for lab in plan.labels.values()]
+    x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+    x1, y1 = max(r[0] + r[2] for r in rects), max(r[1] + r[3] for r in rects)
+    bw, bh = max(1.0, x1 - x0), max(1.0, y1 - y0)
+    cap = max(plan.size, FRAME_SIZE_CAP * fr.type_scale) / plan.size
+    k = min(FRAME_GROW_MAX, (right - left) / bw, (bot - top) / bh, cap)
+    if k < FRAME_GROW_MIN:
+        return plan
+    k = math.floor(k * 100) / 100.0
+    cx0, cy0 = (x0 + x1) / 2, (y0 + y1) / 2
+    ncx, ncy = (left + right) / 2, (top + bot) / 2
+    pos = {nid: (ncx + (x - cx0) * k, ncy + (y - cy0) * k, w * k, h * k) for nid, (x, y, w, h) in plan.pos.items()}
+    ls = float(rep.get("lab_size") or 32.0) * k
+    lab_w = (EDGE_LAB_W_TALL if not fr.landscape else EDGE_LAB_W) * k
+    new = _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, plan.style, plan.variant, pos, plan.size * k, route, point_at, ls, lab_w, top, bot, bool(rep.get("hyphenated")),
+                    rep["vertical"], bool(rep.get("strict", True)), int(rep.get("min_word") or 0))
+    if new is None or plan_is_broken(new, labels) or any(new.lines[n] != plan.lines[n] for n in order):
+        return plan
+    new.report = dict(rep, grown=k, size=round(plan.size * k, 1))
+    new.report["label_on_line"] = any(l.side == "on_line" for l in new.labels.values())
+    return new
 
 
 def _plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float, model, layout_fn, route, point_at, guard: bool) -> Plan:
@@ -383,7 +420,8 @@ def _plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float,
     vertical0 = style0 == "stack" or tall
     pos0, variant0, style_e = layout_fn(cv, style0, nodes, layer, n_layers, edges, top, bot, fr)
     size0 = reference_size(cv, labels, pos0, variant0, fr.landscape, fr.type_scale)
-    rep: Dict[str, Any] = {"size_ref": size0, "arrangement": "legacy", "depth": "none", "shrunk": False, "hyphenated": False, "label_on_line": False}
+    size_aim = max(size0, reference_size(cv, labels, pos0, variant0, fr.landscape, fr.type_scale, FRAME_MIN))   # R525: tried first, then down to size0 in the same 4 % steps
+    rep: Dict[str, Any] = {"size_ref": size0, "size_aim": size_aim, "arrangement": "legacy", "depth": "none", "shrunk": False, "hyphenated": False, "label_on_line": False}
     cols: Dict[int, List[str]] = {}
     for nid in order:
         cols.setdefault(layer[nid], []).append(nid)
@@ -404,7 +442,7 @@ def _plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float,
 
     cand = list(candidates())
     hard = max(size0 * DEEP_FLOOR, min(DEEP_MIN_PX, size0 * SHRINK_FLOOR))
-    s = size0
+    s = size_aim
     steps = 0
     while True:
         ls = lab_size if s >= size0 - 1e-6 else max(24.0, lab_size * s / size0)       # the edge labels shrink with the type, only when the type had to shrink
@@ -417,12 +455,12 @@ def _plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float,
                 vertical = vertical0 if name == "legacy" else tall
                 plan = _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style_g, variant, pos, s, route, point_at, ls, lab_w, top, bot, False, vertical, strict, mw_)
                 if plan is not None:
-                    rep.update(arrangement=name, shrunk=s < size0 - 1e-6, size=round(s, 1), depth=_depth(s, size0))
+                    rep.update(arrangement=name, shrunk=s < size0 - 1e-6, size=round(s, 1), depth=_depth(s, size0), vertical=vertical, strict=strict, min_word=mw_, lab_size=ls)
                     plan.report = rep
                     return _finish(plan, rep)
         if s * SHRINK_STEP < hard - 1e-6:
             break
-        s *= SHRINK_STEP
+        s = size0 if s > size0 + 1e-6 and s * SHRINK_STEP < size0 else s * SHRINK_STEP    # R525: the label's own reference size is always tried exactly
         steps += 1
     # beyond the floor: a word wider than any box is split with a hyphen (letters never lost), at the floor size, in the roomiest arrangement that works
     s = hard
@@ -434,7 +472,7 @@ def _plan_diagram(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float,
         vertical = vertical0 if name == "legacy" else tall
         plan = _evaluate(cv, fr, nodes, by_id, layer, edges, order, labels, style_g, variant, pos, s, route, point_at, min(lab_size, ls), lab_w, top, bot, True, vertical, False, mw_)
         if plan is not None:
-            rep.update(arrangement=name, shrunk=True, hyphenated=True, size=round(s, 1), depth="deep")
+            rep.update(arrangement=name, shrunk=True, hyphenated=True, size=round(s, 1), depth="deep", vertical=vertical, strict=False, min_word=mw_, lab_size=min(lab_size, ls))
             plan.report = rep
             return _finish(plan, rep)
     # nothing fits (a pathological diagram): the roomiest geometry, the largest lines that fit its width, every word still written; the guard reports it
@@ -605,6 +643,9 @@ def _tall_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_co
         yield "u", two_cols
 
 
+GRID_ROW_H = 140.0           # R525: the row height a wrapped (grid) diagram aims for (x the frame's type scale in tall and square frames), when the room allows
+
+
 def _grid_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_col, w_area, left, top, avail, lab_size, labels):
     """R514, only when the plan of today broke (see plan_diagram): the layers run top to bottom as rows and a layer wider than `per` boxes wraps into rows of at most `per` (the last row centred).
     A star (two layers, one of them a single hub) whose spokes take exactly two rows gets its hub BETWEEN them, so every connector is short and never passes behind another card.
@@ -612,9 +653,13 @@ def _grid_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_co
     style = "cards" if style0 in ("ladder", "stack") else style0
     gv = _gap_for(cv, edges, lab_size, True, 64.0)       # the connectors between the rows need room to read as arrows
     wgap = max(36.0, (_same_layer_need(cv, edges, layer, lab_size, EDGE_LAB_W_TALL)[1] + 48) if any(layer[a] == layer[b] and t for a, b, t in edges) else 0.0)
-    for per in ((4, 3) if fr.landscape else (3, 2)):
+    pers = (4, 3) if fr.landscape else (3, 2)
+    star = n_layers == 2 and sorted(len(cols.get(li, [])) for li in range(2))[0] == 1
+    for per in pers:
         if max_col <= per:
             continue
+        if star and math.ceil(max_col / per) > 2 and any(math.ceil(max_col / p) <= 2 for p in pers):
+            continue   # R525: a star keeps its spokes in two rows with the hub between them (narrower boxes in more rows put the hub below them all)
 
         def grid(s, hyph=False, per=per):
             split: List[List[List[str]]] = []
@@ -622,35 +667,61 @@ def _grid_candidates(cv, fr, style0, cols, layer, order, edges, n_layers, max_co
                 ids = cols.get(li, [])
                 chunks = [ids[k:k + per] for k in range(0, len(ids), per)] or [[]]
                 split.append(chunks)
-            if n_layers == 2 and len(split[1]) == 1 and len(split[1][0]) == 1 and len(split[0]) == 2:
-                rows = [split[0][0], split[1][0], split[0][1]]          # star in: spokes, hub, spokes
-            elif n_layers == 2 and len(split[0]) == 1 and len(split[0][0]) == 1 and len(split[1]) == 2:
-                rows = [split[1][0], split[0][0], split[1][1]]          # star out: the same, the hub still between its spokes
+            hub_k = -1
+            if n_layers == 2 and len(split[1]) == 1 and len(split[1][0]) == 1 and len(split[0]) >= 2:
+                hub_k = len(split[0]) // 2
+                rows = split[0][:hub_k] + [split[1][0]] + split[0][hub_k:]          # star in: spokes, hub, spokes (R525: also with more than two rows of spokes)
+            elif n_layers == 2 and len(split[0]) == 1 and len(split[0][0]) == 1 and len(split[1]) >= 2:
+                hub_k = len(split[1]) // 2
+                rows = split[1][:hub_k] + [split[0][0]] + split[1][hub_k:]          # star out: the same, the hub still between its spokes
             else:
                 rows = [c for chunks in split for c in chunks]
             nrows = len(rows)
-            h_cap = min(360.0, (avail - gv * (nrows - 1)) / nrows)
+            gvl = gv
+            if (avail - gvl * (nrows - 1)) / nrows < 70 and not any(t for _, _, t in edges):
+                gvl = 34.0                                                   # R525: without edge labels the rows may sit closer when the frame is short (a square with many rows)
+            h_cap = min(360.0, (avail - gvl * (nrows - 1)) / nrows)
             if h_cap < 70:
                 return None
             wide = [len(r) > 1 or len(cols.get(layer[r[0]], [])) > 1 for r in rows]   # a box that shares its layer is as wide as its row-mates
             w_multi = (w_area - wgap * (per - 1)) / per                  # every box of a wrapped or shared row has the same width
+            # R525: the hub is the hero: in landscape a card about twice a spoke's width (not a thin bar across the frame), and in every shape up to 1.3x a spoke's height
+            w_hub = min(w_area - 100, max(2 * w_multi + wgap, 560.0)) if fr.landscape else w_area - 100
+
+            def width(k):
+                return w_multi if wide[k] else (w_hub if k == hub_k else w_area - 100)
+
             best = None
             for h in _steps(78.0 if style != "pills" else 84.0, h_cap, 10):
                 v = variant_for(style, h, True)
-                if all(fit_lines_for(cv, labels[nid], v, (w_multi if wide[k] else w_area - 100), h, s, hyph, SHORT_WORD) is not None for k, r in enumerate(rows) for nid in r):
+                if all(fit_lines_for(cv, labels[nid], v, width(k), h, s, hyph, SHORT_WORD) is not None for k, r in enumerate(rows) for nid in r):
                     best = h
                     break
+            if best is None and hub_k >= 0 and w_hub < w_area - 100:      # the hub's words need the whole width after all
+                w_hub = w_area - 100
+                for h in _steps(78.0 if style != "pills" else 84.0, h_cap, 10):
+                    v = variant_for(style, h, True)
+                    if all(fit_lines_for(cv, labels[nid], v, width(k), h, s, hyph, SHORT_WORD) is not None for k, r in enumerate(rows) for nid in r):
+                        best = h
+                        break
             if best is None:
                 return None
-            h = best
-            total = h * nrows + gv * (nrows - 1)
+            h = max(best, min(h_cap, GRID_ROW_H * (1.0 if fr.landscape else fr.type_scale)))   # R525: rows of a usable height (the smallest that fit left the diagram a thin band)
+            hh = h
+            if hub_k >= 0:
+                hh = min(h * 1.3, avail - (h + gvl) * (nrows - 1))
+                hh = max(h, hh)
+            heights = [hh if k == hub_k else h for k in range(nrows)]
+            total = sum(heights) + gvl * (nrows - 1)
             y0 = top + max(0.0, avail - total) / 2
             pos: Dict[str, Rect] = {}
+            y = y0
             for k, r in enumerate(rows):
-                w = w_multi if wide[k] else w_area - 100
+                w = width(k)
                 row_w = w * len(r) + wgap * (len(r) - 1)
                 for j, nid in enumerate(r):
-                    pos[nid] = (left + (w_area - row_w) / 2 + j * (w + wgap), y0 + k * (h + gv), w, h)
+                    pos[nid] = (left + (w_area - row_w) / 2 + j * (w + wgap), y, w, heights[k])
+                y += heights[k] + gvl
             return pos, variant_for(style, h, True), style
 
         yield "grid%d" % per, grid
