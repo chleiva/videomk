@@ -122,13 +122,16 @@ final class CreateModel {
     /// A PDF read as slides while photos are attached: the one question (three answers).
     var mixedDoc = false
     @ObservationIgnored var docID = ""
+    /// R475: a pasted web address as the source text (`capabilities.web_address`): reading, ready (title, site, words) or a plain reason. The same slot as the attached text.
+    var link: LinkState = .idle
+    @ObservationIgnored var linkTask: Task<Void, Never>?
     /// The person's own short video clips: picked, asked about their sound, uploaded and checked. Photos and clips share the strip.
     let clips: ClipsModel
     /// Videos of My media attached to the draft: once per video, which 5 seconds and whether to use the sound; the server prepares that cut (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6).
     let libraryClips = LibraryClipsModel()
     /// R315: phone videos that go up WHOLE (where the server says `whole_file`): their queue is app scoped, so the uploads outlive this screen. Nil without a real backend (fake runs keep the clip road).
     let whole: WholeVideosModel?
-    private let api: (any CreateServing)?
+    let api: (any CreateServing)?
     /// R196: does this person have a video making or finished (the app answers); with the server's `first_video` it decides the first-run Create.
     @ObservationIgnored var hasVideos: () -> Bool = { true }
     /// The starter ideas and the first-run defaults are on: the server lets this person make a first video here and none exists yet.
@@ -298,6 +301,7 @@ final class CreateModel {
         // A draft (a sentence, photos or a presentation left when Create was closed) is kept: closing never asks and never loses anything.
         // Anything that opens Create with its own content (an example, "Make another", Try again) starts fresh.
         if prefill == nil, minutes == nil, platformChip == nil, language == nil, hasEdits { return }
+        removeLink()      // R475: a fresh start has no page
         replacesPending = nil; restoredDictationIDs = []      // R287: a fresh start replaces nothing (a restore sets it again right after)
         form = CreateDefaults.load(userID: userID).form(caps); lookNotice = nil
         templatePrev = nil; templatePrevOwnMedia = nil; templateInserted = nil; templateNote = nil; templateError = nil; showTemplates = false      // a fresh start has no template
@@ -314,7 +318,7 @@ final class CreateModel {
 
     func clearPhotos(library: inout [LibraryPhoto]) { photos.clear(); library = [] }
 
-    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || docs.isActive || !clips.isEmpty || !(whole?.isEmpty ?? true) }
+    var hasEdits: Bool { form.hasContent || link.isActive || !photos.isEmpty || deck.isActive || docs.isActive || !clips.isEmpty || !(whole?.isEmpty ?? true) }
 
     // MARK: whole phone videos (R315)
 
@@ -380,7 +384,7 @@ final class CreateModel {
 
     var deckComposer: DeckComposer {
         switch deck.state {
-        case .idle: docs.isWorking ? .working : .none      // R408: a text still being read holds Create like a presentation does
+        case .idle: docs.isWorking || link.isReading ? .working : .none      // R475: a page being read holds Create too; R408: a text still being read holds Create like a presentation does
         case .uploading, .processing: .working
         case .failed: .problem
         case .ready: .ready
@@ -435,7 +439,7 @@ final class CreateModel {
                           script: form.scriptAnswer, webAddress: linkAddress)
     }
     /// R475: the address of the read page (set by the link journey); nil without one.
-    var linkAddress: String? { nil }
+    var linkAddress: String? { link.ready?.source.url }
 
     // MARK: the Video settings sheet (R362 / R363, docs/CREATE_UX_R362.md)
 

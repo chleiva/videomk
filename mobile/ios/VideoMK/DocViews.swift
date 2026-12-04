@@ -173,3 +173,80 @@ func documentContentTypes(_ caps: DocumentCaps?) -> [UTType] {
     }
     return out
 }
+
+/// R475 (docs/WEB_ADDRESS_INPUT.md section 10): a link pasted on its own is this ONE quiet card. Reading (the site, a spinner), then "Use this page" with the page title, the site and the word
+/// count (and what the long page costs), or one plain reason with "Nothing was charged". One remove button. No question, no script/notes switch for a page: it is always retold.
+struct LinkCard: View {
+    let create: CreateModel
+    var onRemoved: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            switch create.link {
+            case .idle: EmptyView()
+            case .reading(_, let site): reading(site)
+            case .ready(let r): ready(r)
+            case .failed(_, let site, let code): failed(site: site, code: code)
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radii.videoCard, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radii.videoCard, style: .continuous).stroke(isProblem ? Theme.warning.opacity(0.7) : Theme.outline, lineWidth: 1))
+        .accessibilityElement(children: .contain).accessibilityIdentifier("linkCard")
+    }
+
+    private var isProblem: Bool { if case .failed = create.link { true } else { false } }
+
+    private func row(symbol: String, tint: Color, container: Color, kicker: String, title: String, subtitle: String?) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.role(.headline, weight: .regular)).foregroundStyle(tint).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 40, height: 40)
+                .background(container, in: RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous)).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(kicker).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                Text(title).font(.role(.body, weight: .bold)).foregroundStyle(Theme.text).lineLimit(typeSize.isAccessibilitySize ? 5 : 2).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("linkTitle")
+                if let subtitle { Text(subtitle).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("linkFacts") }
+            }
+            Spacer(minLength: 0)
+            removeButton
+        }
+    }
+
+    private var removeButton: some View {
+        Button { Haptics.play(.selection); create.removeLink(); onRemoved() } label: {
+            Image(systemName: "xmark").font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.textSecondary).frame(width: Theme.minTouch, height: Theme.minTouch).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(tr("deck.link.remove")).accessibilityIdentifier("linkRemove")
+    }
+
+    private func reading(_ site: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            row(symbol: "globe", tint: Theme.primary, container: Theme.primaryContainer, kicker: tr("deck.link.label"), title: tr("deck.link.reading"), subtitle: site.isEmpty ? nil : site)
+            ProgressView().progressViewStyle(.linear).tint(Theme.primary).accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine).accessibilityLabel(tr("deck.link.a11y_reading", site)).accessibilityIdentifier("linkReading")
+    }
+
+    private func ready(_ r: LinkReady) -> some View {
+        let facts = tr("deck.link.facts", r.source.site, tr("deck.link.words", r.words))
+        return VStack(alignment: .leading, spacing: 8) {
+            row(symbol: "checkmark.circle.fill", tint: Theme.success, container: Theme.successContainer, kicker: tr("deck.link.use"), title: r.source.title.isEmpty ? r.source.site : r.source.title, subtitle: facts)
+            if r.credits > 0 {
+                Text(tr("deck.link.cost", tr("deck.link.pages", r.pages), tr("credits.count", r.credits))).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("linkCost")
+            }
+            Text(tr("deck.link.hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func failed(site: String, code: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row(symbol: "exclamationmark.triangle", tint: Theme.warning, container: Theme.warningContainer, kicker: tr("deck.link.label"), title: tr(WebLink.problemKey(code)), subtitle: nil)
+            Text(site.isEmpty ? tr("create.nothing_charged") : tr("deck.link.nothing_charged", site)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            if WebLink.canRetry(code) {
+                Button(tr("common.try_again")) { Haptics.play(.selection); create.retryLink() }.buttonStyle(TonalButtonStyle(fullWidth: false)).accessibilityIdentifier("linkRetry")
+            }
+        }
+        .accessibilityIdentifier("linkFailed")
+    }
+}

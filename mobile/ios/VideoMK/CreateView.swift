@@ -137,6 +137,9 @@ struct CreateView: View {
                     guard y != nil else { return }
                     Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation(reduceMotion ? nil : Theme.Motion.select) { proxy.scrollTo("prompt", anchor: .top) } }
                 }
+                .onChange(of: create.link) { _, state in
+                    switch state { case .ready, .failed: withAnimation(reduceMotion ? nil : Theme.Motion.spring) { proxy.scrollTo("doc", anchor: .bottom) }; default: break }
+                }
                 .onChange(of: create.docs.state) { _, state in
                     switch state { case .ready, .failed: withAnimation(reduceMotion ? nil : Theme.Motion.spring) { proxy.scrollTo("doc", anchor: .bottom) }; default: break }
                 }
@@ -606,7 +609,8 @@ struct CreateView: View {
 
     /// R408: the attached text. Not drawn while a PDF read as slides waits for its question or is being adopted as the presentation.
     @ViewBuilder private var docSection: some View {
-        if create.docs.isActive, !(create.mixedDoc && create.docReady != nil), !(create.docReady?.kind == .deck && !create.docScript) { DocCard(create: create) { openFiles() }.id("doc") }
+        if create.link.isActive { LinkCard(create: create) { focused = true }.id("doc") }      // R475: a page is the source text (the same slot)
+        else if create.docs.isActive, !(create.mixedDoc && create.docReady != nil), !(create.docReady?.kind == .deck && !create.docScript) { DocCard(create: create) { openFiles() }.id("doc") }
     }
 
     // three choices already made: platform, length, look. Values only, no key labels.

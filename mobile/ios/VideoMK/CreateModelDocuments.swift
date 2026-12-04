@@ -14,17 +14,21 @@ extension CreateModel {
     var docReady: DeckReady? { docs.ready }
     /// The text that goes with this request: a document, or a PDF read as slides only after the person said "use the text as the script".
     var activeDoc: DeckReady? { guard let r = docs.ready, r.kind == .document || docScript else { return nil }; return r }
-    var docActive: Bool { activeDoc != nil }
+    var docActive: Bool { activeDoc != nil || link.ready != nil }
     /// The typed `documents` field of quote, review and Create (nothing without a text).
-    var docRefs: [DocRef] { DocRules.field(id: activeDoc == nil ? nil : docs.deckID, mode: docMode) }
+    var docRefs: [DocRef] {
+        if let r = link.ready { return [WebLink.docRef(r)] }      // R475: a read page is the one reference document of the video
+        return DocRules.field(id: activeDoc == nil ? nil : docs.deckID, mode: docMode)
+    }
     /// The mode the server resolved for this request (the quote), for the chip while the choice is "auto".
     var docResolvedMode: String? { quoteView.result?.documents.first?.mode }
     /// The name the pending row shows when the request has no words.
-    var docTitleName: String { pastedText != nil ? tr("deck.doc.pasted", (pastedText ?? "").count.formatted()) : (docs.fileName ?? "") }
+    var docTitleName: String { if let r = link.ready { return r.source.title.isEmpty ? r.source.site : r.source.title }; return pastedText != nil ? tr("deck.doc.pasted", (pastedText ?? "").count.formatted()) : (docs.fileName ?? "") }
 
     /// A file from Files (a text file, or a PDF read as text): never a question; the photos stay.
     func pickDocument(_ url: URL) {
         guard let c = docCaps else { return }
+        removeLink()
         resetDocChoices()
         docs.pick(url, caps: c)
         docPreview = DocPreviewReader.read(url)
@@ -36,6 +40,7 @@ extension CreateModel {
     /// A long paste: attached as a text (the box keeps the person's own words).
     func attachPasted(_ text: String) {
         guard let c = docCaps else { return }
+        removeLink()      // one source text per video: a text replaces a page
         let replaced = docs.isActive
         docMode = .auto; docScript = false; mixedDoc = false; docPreview = nil
         pastedText = text
@@ -43,8 +48,13 @@ extension CreateModel {
         UIAccessibility.post(notification: .announcement, argument: replaced ? tr("deck.doc.replaced", tr("deck.doc.pasted", text.count.formatted())) : tr("deck.doc.a11y_attached", tr("deck.doc.pasted", text.count.formatted())))
     }
 
-    /// The text box changed: a long paste becomes the attached text. Only while the form is open and no presentation is in place.
+    /// The text box changed: a link pasted on its own becomes the "Use this page" chip (R475); a long paste becomes the attached text. Only while the form is open and no presentation is in place.
     func textChanged(old: String, new: String) {
+        if linkAvailable, stage == .form, !capsule.isLocked, let found = WebLink.pastedLink(old: old, new: new) {
+            form.text = found.rest
+            startLink(found.url)
+            return
+        }
         guard stage == .form, !capsule.isLocked, !deck.isActive, !docs.isWorking,
               let split = DocRules.pasteSplit(old: old, new: new, threshold: PromptLimits.paste, docsOffered: docsAvailable) else { return }
         form.text = split.rest
@@ -94,7 +104,68 @@ extension CreateModel {
     }
 
     /// The request was accepted: the server deletes the file's copy, the phone forgets the text.
-    func consumeDoc() { docs.consume(); resetDocChoices() }
+    func consumeDoc() { docs.consume(); resetDocChoices(); removeLink() }
+}
+
+// MARK: R475 a web address as the source text (docs/WEB_ADDRESS_INPUT.md section 10)
+
+extension CreateModel {
+    /// Links are offered only where the server says `capabilities.web_address`, and never next to a presentation.
+    var linkAvailable: Bool { caps.webAddress && !deck.isActive && !form.hasDeck }
+
+    /// A link pasted on its own: the server reads the page now (one call; nothing is charged for any outcome). A page replaces an attached text.
+    func startLink(_ url: String) {
+        let replaced = docs.isActive
+        if replaced { removeDoc() }
+        linkTask?.cancel()
+        let site = WebLink.host(url)
+        link = .reading(url: url, site: site)
+        UIAccessibility.post(notification: .announcement, argument: replaced ? tr("deck.link.replaced") : tr("deck.link.a11y_reading", site))
+        let reader: (any LinkServing)? = api as? APIClient
+        #if DEBUG
+        let fake = ProcessInfo.processInfo.environment["VMK_DEBUG_LINK"]
+        #endif
+        linkTask = Task { [weak self] in
+            var result: LinkReadResult = .failed(code: "network")
+            #if DEBUG
+            if let fake { try? await Task.sleep(for: .milliseconds(900)); result = Self.fakeLink(fake, url: url) }
+            else if let reader { result = await reader.readLink(url) }
+            #else
+            if let reader { result = await reader.readLink(url) }
+            #endif
+            guard !Task.isCancelled, let self, case .reading(let u, _) = self.link, u == url else { return }
+            switch result {
+            case .ready(let r):
+                self.link = .ready(r)
+                UIAccessibility.post(notification: .announcement, argument: tr("deck.link.a11y_ready", r.source.title.isEmpty ? r.source.site : r.source.title))
+            case .failed(let code):
+                if code == "cancelled" { return }
+                self.link = .failed(url: url, site: site, code: code)
+                UIAccessibility.post(notification: .announcement, argument: tr(WebLink.problemKey(code)))
+            }
+        }
+    }
+
+    func retryLink() {
+        switch link { case .failed(let url, _, _): startLink(url); case .ready(let r): startLink(r.source.url); default: break }
+    }
+
+    func removeLink() { linkTask?.cancel(); linkTask = nil; if link != .idle { link = .idle } }
+
+    /// Create or the quote said the stored text is gone (`deck_missing`): the chip says so, with Try again (reads the page again).
+    func linkExpired() { if let r = link.ready { link = .failed(url: r.source.url, site: r.source.site, code: "deck_missing") } }
+
+    #if DEBUG
+    /// Screenshots: `VMK_DEBUG_LINK=ready|long|<web_code>` answers the read without the network.
+    nonisolated static func fakeLink(_ spec: String, url: String) -> LinkReadResult {
+        switch spec {
+        case "ready": return .ready(LinkReady(id: "0123456789abcdef", source: LinkSource(url: url, title: "How honey bees make honey, from flower to jar", site: WebLink.host(url), published: "2026-11-02", lang: "en"), pages: 3, words: 1240, credits: 0))
+        case "long": return .ready(LinkReady(id: "0123456789abcdef", source: LinkSource(url: url, title: "The complete history of beekeeping in Europe", site: WebLink.host(url), published: "", lang: "en"), pages: 24, words: 10_800, credits: 2))
+        case "slow": return .failed(code: "cancelled")
+        default: return .failed(code: spec)
+        }
+    }
+    #endif
 }
 
 /// The first 4 KB of a plain text file for the chip's preview (txt and md only; Word and PDF have no preview on the phone).
