@@ -15,6 +15,18 @@
             "state" : "translated",
             "value" : "VideoMK"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMK"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMK"
+          }
         }
       }
     },
@@ -31,6 +43,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VideoMK usa el micrófono solo mientras mantienes activado el dictado, para que puedas decir qué video quieres en lugar de escribirlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMKは、音声入力をオンにしている間だけマイクを使用します。入力する代わりに、作りたい動画を声で伝えられます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMK는 받아쓰기를 켜고 있는 동안에만 마이크를 사용해요. 입력하는 대신 원하는 동영상을 말로 설명할 수 있어요."
           }
         }
       }
@@ -49,6 +73,18 @@
             "state" : "translated",
             "value" : "VideoMK convierte tu voz en texto para la descripción de tu video. Si tu iPhone lo admite, esto ocurre en el dispositivo."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMKは、動画の説明のために話した内容をテキストに変換します。iPhoneが対応している場合、この処理は端末上で行われます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMK는 동영상 설명을 위해 말한 내용을 텍스트로 바꿔요. iPhone이 지원하는 경우 이 처리는 기기에서 이루어져요."
+          }
         }
       }
     },
@@ -65,6 +101,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VideoMK guarda un video terminado en Fotos solo cuando tocas Guardar en Fotos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMKは、「写真に保存」をタップしたときだけ、完成した動画を写真に保存します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VideoMK는 ‘사진에 저장’을 탭할 때만 완성된 동영상을 사진 앱에 저장해요."
           }
         }
       }
