@@ -135,6 +135,14 @@ def _maps_v2() -> bool:
         return False
 
 
+def _sourcing_v2() -> bool:
+    try:
+        from common import ai_knobs
+        return ai_knobs.on("sourcing_v2_on")
+    except Exception:   # noqa: BLE001
+        return False
+
+
 def _still_of(beat: Dict[str, Any], info: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The neighbour's verified still (never footage, never a gallery): {asset, ken, photo}, or None."""
     t = (beat.get("scene") or {}).get("type")
@@ -163,6 +171,7 @@ def repair_one(i: int, beats: List[Dict[str, Any]], infos: List[Dict[str, Any]],
             infos[i] = {**inf, "asset": None, "clip_asset": None, "gallery": None, "element": patch, "element_failed": False}
             return {"a": "map", "names": mp["focus"]}
     # 2. merge with a neighbour's verified still, continuing its motion
+    v2 = _sourcing_v2()   # R487 (2): with the knob no repair shows a picture twice: a lost picture is never the neighbour's found picture again, it is the calm text scene below (or a spare picture: engine/qa_defects_r464.repair_pacing)
     for j in (i - 1, i + 1):
         if j < 0 or j >= len(beats) or inf.get("no_repeat"):   # R451 (N1): a beat that lost its picture BECAUSE it repeated another scene's is not given a neighbour's picture to repeat: it becomes the calm text scene below
             continue
@@ -170,6 +179,8 @@ def repair_one(i: int, beats: List[Dict[str, Any]], infos: List[Dict[str, Any]],
             continue
         s = _still_of(beats[j], infos[j])
         if s is None or used.get(s["asset"], 0) >= MERGE_PER_PICTURE:
+            continue
+        if v2 and not s["photo"]:   # (the person's own photo may still run on: they chose it)
             continue
         used[s["asset"]] = used.get(s["asset"], 0) + 1
         query = str(props.get("image_query") or props.get("clip_query") or props.get("alt") or "")[:80]
@@ -182,6 +193,9 @@ def repair_one(i: int, beats: List[Dict[str, Any]], infos: List[Dict[str, Any]],
 
     narration = str(b.get("narration") or "").strip()
     text = card_text(narration) if narration else (str(props.get("word") or "").strip() or str(props.get("alt") or "").strip())
+    if v2 and narration:   # R487 (4): a whole clause, never a sentence cut with an ellipsis
+        from . import qa_defects_r487
+        text = qa_defects_r487.card_line(narration) or text
     beats[i] = {**b, "scene": {"type": "title", "props": {"title": text, "subtitle": "", "backdrop": {"kind": "auto"}}}}
     infos[i] = {**inf, "asset": None, "clip_asset": None, "gallery": None, "element": None, "element_failed": False}
     return {"a": "backdrop"}

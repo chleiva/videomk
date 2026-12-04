@@ -292,6 +292,14 @@ def build_timeline(
             for sc in scenes:
                 if str(sc.get("id")) in repair_rec["converted"]:
                     sc["cues"] = [round(c, 3) for c in SCENES[sc["type"]][1](sc["props"], sc["duration"])[:8]]
+            from . import qa_defects_r487
+
+            net = qa_defects_r487.no_repeat(scenes, orig_plan)   # R487 (2): the last net: no found picture is sharp in two scenes, whatever repaired it (a picture chosen by hand stays)
+            for sc in scenes:
+                if str(sc.get("id")) in net["retyped"]:
+                    sc["cues"] = [round(c, 3) for c in SCENES[sc["type"]][1](sc["props"], sc["duration"])[:8]]
+            if net["retyped"]:
+                repair_rec = {**repair_rec, "no_repeat": net["retyped"]}
     media_backdrops = None
     if orig_plan.get("stage_background"):   # R485: a video without characters shows the creator's Background behind its text scenes (engine/stage_backdrop.py); before the automatic backdrops, which skip a scene that has one
         from . import stage_backdrop
@@ -307,6 +315,8 @@ def build_timeline(
         pacing_rec = qa_defects_r440.pacing(scenes)
         if repair_rec and repair_rec["converted"]:   # R449: what was repaired (the scenes, the longest stretch before and after)
             pacing_rec = {**pacing_rec, "repaired": repair_rec["converted"], "before_s": repair_rec["before"]}
+        if repair_rec and repair_rec.get("no_repeat"):
+            pacing_rec = {**pacing_rec, "no_repeat": repair_rec["no_repeat"]}
     style_rec = None
     if plan.get("visual_style") in ("editorial", "documentary", "social"):   # R426 (docs/STYLE_ROW_R426.md): the overlay vocabulary of the video's visual style (lower thirds, chapter headers, kickers, glass panels, title layouts), chosen here from what the planner wrote; the plan carries the style only where the knob `visual_style_on` was on when it was made
         from . import style_plan

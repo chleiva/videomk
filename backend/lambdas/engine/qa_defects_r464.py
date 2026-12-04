@@ -316,7 +316,7 @@ def credit_line(creator: Any, licence: Any, unsplash: bool = False) -> str:
 
 # ----------------------------------------------------------------------------- D5: a spare picture, and the pacing repair that shows it
 ALSO_RULE = """
-Add one more field to the JSON: "also": [<1-based numbers of at most 2 OTHER images that are also real photographs fitting this moment exactly and that show a clearly different view than your choice>], or [] when there is none."""
+Add one more field to the JSON: "also": [<1-based numbers of at most 2 OTHER images that are also real photographs fitting this moment as well as your choice does (exactly, when your choice is exact) and that show a clearly different view than your choice>], or [] when there is none."""
 
 
 def parse_also(text: Any, n: int, chosen: Optional[int]) -> List[int]:
@@ -444,7 +444,11 @@ def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[st
                 ok = [(i, sp) for i, sp in spares if not qd.mismatch(text, f"{(sp.get('ledger') or {}).get('title') or ''} {(sp.get('ledger') or {}).get('id') or ''}", topic)]
                 if not ok:
                     continue
-                i, sp = min(ok, key=lambda t: (abs(t[0] - bi), t[0]))
+                try:   # R487 (3): a genuine picture of the video's own subject first, then the spare whose record says most of what this beat is about, then the nearest beat's (before: the nearest only)
+                    from . import qa_defects_r487 as q87
+                    i, sp = min(ok, key=lambda t: (*q87.spare_rank(t[1], beat, props), abs(t[0] - bi), t[0]))
+                except Exception:   # noqa: BLE001 - a ranking never loses the repair
+                    i, sp = min(ok, key=lambda t: (abs(t[0] - bi), t[0]))
                 spares = [t for t in spares if t[1] is not sp]
                 meta = str((sp.get("ledger") or {}).get("title") or "")[:120]
                 new: Dict[str, Any] = {"asset": sp["asset"], "ken_burns": "in", "spare_of": str(beats[i].get("id") or ""), **({"credit": sp["credit"]} if sp.get("credit") else {}),
@@ -454,8 +458,7 @@ def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[st
                 if sc.get("type") == "stat":
                     new["alt"] = str(props.get("label") or props.get("value") or "").strip()
                     new["word"] = _word_of(props)
-                    if q51.people_picture(meta, sp.get("caption")):
-                        new["word_at"] = "low"
+                    new["word_at"] = "low"   # R487: always the lower band over a spare (before: only when its record said people): nobody chose this picture for the number, and a record that names three men by name says no "people" word
                 else:
                     new["alt"] = own_label(meta)
                 sc["type"], sc["props"] = "image", new

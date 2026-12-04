@@ -45,7 +45,24 @@ def test_d_the_replay_of_the_saved_plan_is_the_live_timeline_and_the_live_gap_is
     assert tl["media_pacing"] == live["media_pacing"] and tl["duration"] == live["duration"]
 
 
-def test_d_a_stretch_of_more_than_10_s_without_a_picture_is_repaired_from_the_nearest_pictures():
+def test_d_a_stretch_without_a_picture_is_no_longer_repaired_with_a_picture_another_scene_shows():
+    """R487 (2): the reuse of R449 is off (one sharp use per file, whatever the repair): without a spare the two beats stay text scenes and the trace says the stretch is over the limit."""
+    tl = build_tl()
+    pz = tl["media_pacing"]
+    assert pz["over"] is True and pz["longest_s"] == 14.7 and "repaired" not in pz
+    by = {s["id"]: s for s in tl["scenes"]}
+    assert by[LANDING]["type"] == "title" and by[KENNEDY]["type"] == "title" and all("reused" not in s["props"] for s in tl["scenes"])
+    sharp = [a for s in tl["scenes"] for a in ([s["props"].get("asset")] if s["type"] == "image" else s["props"].get("assets") or []) if a]
+    assert len(sharp) == len(set(sharp))
+
+
+def test_d_the_reuse_of_r449_is_still_there_behind_its_switch(monkeypatch):
+    monkeypatch.setattr(q9, "REUSE", True)
+    tl = build_tl()
+    pz = tl["media_pacing"]
+    assert pz["before_s"] == 14.7 and sorted(pz["repaired"]) == sorted([KENNEDY, LANDING]) and sorted(pz["no_repeat"]) == sorted([KENNEDY, LANDING])   # and the last net of R487 turns the repeats back into text scenes
+    assert all("reused" not in s["props"] for s in tl["scenes"])
+    monkeypatch.setattr("engine.qa_defects_r487.no_repeat", lambda scenes, plan, **k: {"retyped": []})
     tl = build_tl()
     pz = tl["media_pacing"]
     assert pz["over"] is False and pz["longest_s"] <= 10.0 and pz["before_s"] == 14.7 and sorted(pz["repaired"]) == sorted([KENNEDY, LANDING])
@@ -124,7 +141,7 @@ def test_f_a_lower_third_is_a_whole_phrase_never_cut_in_the_middle(text, words, 
 def test_f_the_lower_thirds_of_the_live_video_are_no_longer_cut_mid_phrase():
     tl = build_tl()
     labels = {s["id"]: s["props"]["overlay"]["lt"]["a"] for s in tl["scenes"] if (s["props"].get("overlay") or {}).get("lt")}
-    assert labels["6b7eb792"] == "Buzz Aldrin" and labels[SPLASH] == "Columbia descending under parachutes"
+    assert labels["6b7eb792"] == "Buzz Aldrin" and labels[SPLASH] == "Illustrative image"   # R487 (1): the splashdown picture only illustrates and its record does not name Columbia: no name, the notice alone (before: "Columbia descending under parachutes")
     live = {s["id"]: s["props"]["overlay"]["lt"]["a"] for s in FIX["timeline"]["scenes"] if (s["props"].get("overlay") or {}).get("lt")}
     assert live["6b7eb792"] == "Buzz Aldrin standing on the lunar" and live[SPLASH] == "Columbia descending under parachutes into"   # what QA showed
     stop = {"the", "on", "in", "into", "of", "a", "an", "to", "under", "at", "and"}

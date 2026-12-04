@@ -221,7 +221,7 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             if got_sig:
                 out["sig"] = got_sig
             sp = result.get("spare")
-            if isinstance(sp, dict) and sp.get("jpeg") and not beat.get("shot_of"):
+            if isinstance(sp, dict) and sp.get("jpeg"):   # (R487: a gallery shot may bring one too; the gallery keeps the first)
                 skey = f"{pfx}assets/img_{beat['id']}x_{hashlib.sha1(sp['jpeg']).hexdigest()[:8]}.jpg"
                 awsio.put_bytes(skey, sp["jpeg"], "image/jpeg")
                 out["spare"] = {"asset": skey, "credit": sp.get("credit", ""), "ledger": sp.get("entry"), "chosen": sp.get("chosen"), **({"sig": sp["sig"]} if sp.get("sig") else {}), **({"caption": sp["caption"]} if sp.get("caption") else {}), **({"genuine": True} if sp.get("genuine") else {})}
@@ -270,6 +270,13 @@ def make_gallery(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost
         from .. import qa_defects_r464
         shots = qa_defects_r464.distinct_shots(shots)   # R464 (D2): nor two scans of one photograph (the official crew portrait from two sources)
     out: Dict[str, Any] = {"query": "|".join(queries), "pick": None, "gallery": shots}
+    if v2:   # R487 (3): the spare picture of the gallery: the first one a shot's search brought that is no scan of a picture the gallery shows
+        from .. import qa_defects_r464 as q64
+        for r in results:
+            sp = r.get("spare")
+            if isinstance(sp, dict) and sp.get("asset") and not any(g.get("sig") and sp.get("sig") and q64.same_sig(g["sig"], sp["sig"]) for g in shots) and all(g.get("chosen") != sp.get("chosen") for g in shots):
+                out["spare"] = sp
+                break
     if not shots:
         out["no_photo"] = True
     return out

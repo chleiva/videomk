@@ -277,7 +277,7 @@ def test_n4_second_choices_that_are_the_missions_own_pictures_carry_no_notice(fr
         assert m["chosen"] == file and "pic_kind" not in m, bid                    # the same pictures as live, where each was marked `illustrative`
         assert m["search"]["src"]["review"]["out"] == "picked_second" and m["search"]["src"]["review"]["kind"] == "same_mission"   # still a second choice (the exact moment was looked for first), and the trace says why it carries no notice
     assert R.stats(tl)["notices"] == 0 and R.stats(LIVE)["notices"] == 3
-    assert "pic_kind" not in by_id(tl)[LM]["props"] and by_id(tl)[LM]["props"]["overlay"]["lt"] == {"v": "strap", "a": "Lunar module Eagle", "t0": 0.7}
+    assert "pic_kind" not in by_id(tl)[LM]["props"] and by_id(tl)[LM]["props"]["overlay"]["lt"] == {"v": "strap", "a": "Lunar module", "t0": 0.7}   # (R487: the record says "Lunar Module", not "Eagle")
 
 
 def test_n4_a_second_choice_whose_record_does_not_name_the_mission_stays_illustrative():
@@ -320,7 +320,7 @@ def test_n5_liftoff_over_the_rollout_photograph_is_rollout_1969(fresh):
     assert m["caption"].startswith("The Apollo 11 Saturn V moves down the crawlerway")
     sc = by_id(tl)[LAUNCH]
     assert sc["props"]["pic_caption"] == m["caption"] and sc["props"]["overlay"]["lt"]["a"] == "Saturn V rollout, 1969"   # live: "Saturn V liftoff"
-    assert by_id(tl)[ALDRIN]["props"]["overlay"]["lt"]["a"] == "Buzz Aldrin, Tranquility Base, 1969"                        # a label that claims no launch is not touched
+    assert by_id(tl)[ALDRIN]["props"]["overlay"]["lt"]["a"] == "Buzz Aldrin"                        # a label that claims no launch is not touched by N5 (R487: the record names Aldrin, not Tranquility Base or the year)
 
 
 @pytest.mark.parametrize("label,file_text,want", [

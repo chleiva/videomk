@@ -180,7 +180,7 @@ def test_d1_a_label_that_names_people_needs_the_photograph_to_name_some():
 
 def test_d1_the_saved_plan_no_longer_says_astronaut_over_the_panorama(saved):
     assert lt(saved, MOON) == "Tranquility Base, 1969"
-    assert lt(saved, LAUNCH) == "Saturn V rollout" and lt(saved, SPLASH) == "Columbia splashdown"   # the others keep their labels
+    assert lt(saved, LAUNCH) == "Saturn V rollout" and lt(saved, SPLASH) == "Astronauts in Lifeboat After Apollo 11 Splashdown"   # (R487: the record of the splashdown picture does not name Columbia: its own title)
 
 
 # ============================================================================= D2: two scans of one photograph are one picture
@@ -310,7 +310,7 @@ def test_d2_a_shot_whose_own_person_is_only_an_illustration_keeps_it_without_a_n
 
 # ============================================================================= D3: a picture is not left without a label
 def test_d3_the_lunar_module_gets_its_label(saved):
-    assert lt(saved, LM) == "Lunar module Eagle"
+    assert lt(saved, LM) == "Lunar module"   # (R487: the record says "Lunar Module", not "Eagle")
     starts = sorted(s["start"] for s in saved["scenes"] if (s["props"].get("overlay") or {}).get("lt"))
     assert starts == [7.7212, 19.5747, 33.2921, 46.1366] and min(b - a for a, b in zip(starts, starts[1:])) >= q64.LT_CROWD_S
 
@@ -402,8 +402,8 @@ def test_d5_the_search_keeps_the_second_picture_the_reviewer_named(monkeypatch):
     assert trace["src"]["spare"]["n"] == 1 and "_exact" not in got
     got, _ = _one_candidate_waterfall(monkeypatch, [CAND, second], lambda u, **k: jpeg(1920, 1440, 5), review=review)   # the second is the same picture: no spare
     assert "spare" not in got
-    got, _ = _one_candidate_waterfall(monkeypatch, [CAND, second], lambda u, **k: jpeg(1920, 1440, 5 if u.endswith("a.jpg") else 6), review=review, own_first=True)   # a gallery shot keeps none
-    assert "spare" not in got
+    got, _ = _one_candidate_waterfall(monkeypatch, [CAND, second], lambda u, **k: jpeg(1920, 1440, 5 if u.endswith("a.jpg") else 6), review=review, own_first=True)   # a gallery shot keeps one too since R487 (the gallery stores the first)
+    assert got["spare"]["chosen"].endswith("5873).jpg")
 
 
 def test_d5_the_beat_step_stores_the_spare_beside_the_picture(spared):
@@ -411,7 +411,7 @@ def test_d5_the_beat_step_stores_the_spare_beside_the_picture(spared):
     sp = media(plan, LAUNCH)["spare"]
     assert sp["chosen"] == "wikimedia:Saturn V 1.jpg" and f"/assets/img_{LAUNCH}x_" in sp["asset"] and q51.file_id(sp["asset"]) and sp["sig"] and sp["ledger"]["title"] == "Saturn V 1" and "genuine" not in sp
     assert media(plan, LM)["spare"]["genuine"] is True and media(plan, SPLASH)["spare"]["genuine"] is True   # their records name Apollo 11
-    assert "spare" not in media(plan, GALLERY) and all("spare" not in g for g in media(plan, GALLERY)["gallery"])
+    assert media(plan, GALLERY)["spare"]["chosen"] == "wikimedia:Neil Armstrong standing at Langley.jpg" and all("spare" not in g for g in media(plan, GALLERY)["gallery"])   # R487: the gallery keeps ONE spare, beside its shots
     assert media(plan, LAUNCH)["sig"] and all(g["sig"] for g in media(plan, GALLERY)["gallery"])
 
 
@@ -421,8 +421,8 @@ def test_d5_with_spares_the_first_picture_is_at_the_start_and_there_are_more_pic
     assert (before["first_picture_s"], before["picture_scenes"], before["sharp_s"]) == (7.7, 5, 30.4)
     assert (st["first_picture_s"], st["picture_scenes"], st["sharp_s"], st["repeats"]) == (0.0, 6, 38.1, {})   # one sharp use per file stays true
     s1 = by_id(tl)[S1]["props"]
-    assert by_id(tl)[S1]["type"] == "image" and s1["word"] == "650 million" and s1["spare_of"] == LAUNCH and s1["asset"] == media(plan, LAUNCH)["spare"]["asset"]
-    assert s1["pic_kind"] == "illustrative" and by_id(tl)[S1]["props"]["overlay"]["lt"] == {"v": "strap", "a": "Illustrative image", "t0": 0.7, "sm": True}   # "Saturn V 1" names no mission: it says so (R451 N2, N4)
+    assert by_id(tl)[S1]["type"] == "image" and s1["word"] == "650 million" and s1["spare_of"] == SPLASH and s1["asset"] == media(plan, SPLASH)["spare"]["asset"]   # R487: a genuine picture of the mission before "Saturn V 1", which names no mission
+    assert "pic_kind" not in s1 and s1["word_at"] == "low" and "lt" not in (by_id(tl)[S1]["props"].get("overlay") or {})   # genuine: no notice; the number sits low over a picture nobody chose for it
     moon = by_id(tl)[MOON]
     assert moon["type"] == "image" and moon["props"]["spare_of"] == LM and "reused" not in moon["props"] and "pic_kind" not in moon["props"]   # the picture the gate refused: a spare, not a repeat
     assert lt(tl, MOON) is None   # its title is an archive dateline: no label rather than the lost picture's words
@@ -502,11 +502,15 @@ def test_d5_a_label_from_a_photographs_own_title():
     assert q64.own_label("Apollo 11 lunar surface (AS11-40-5873)") == "Apollo 11 lunar surface"
 
 
-def test_d5_the_old_repair_still_runs_after_the_spares():
-    """R449 (a stretch over 10 s with a title scene, from a picture of the video, marked as reused) is untouched when there is no spare."""
+def test_d5_the_old_repair_no_longer_repeats_a_picture_when_there_is_no_spare(monkeypatch):
+    """R487 (2): R449 (a stretch over 10 s with a title scene, from a picture of the video, marked as reused) is switched off: the scene stays a text scene. Behind `REUSE` it is what it was."""
     sc = _scenes(("image", 6.0, {"asset": "v/assets/img_b0_11111111.jpg", "credit": "c"}), ("title", 11.0, {"title": "Three days later"}))
-    rec = q9.repair_pacing(sc, {"title": "Apollo 11", "beats": [{"id": "b0", "narration": "x", "scene": {"type": "image", "props": {}}, "media": {"asset": "v/assets/img_b0_11111111.jpg", "ledger": {"title": "Apollo 11 x"}}},
-                                                                 {"id": "b1", "narration": "Three days later they were there.", "scene": {"type": "title", "props": {}}}]})
+    plan = {"title": "Apollo 11", "beats": [{"id": "b0", "narration": "x", "scene": {"type": "image", "props": {}}, "media": {"asset": "v/assets/img_b0_11111111.jpg", "ledger": {"title": "Apollo 11 x"}}},
+                                            {"id": "b1", "narration": "Three days later they were there.", "scene": {"type": "title", "props": {}}}]}
+    rec = q9.repair_pacing(sc, plan)
+    assert rec["converted"] == [] and sc[1]["type"] == "title"
+    monkeypatch.setattr(q9, "REUSE", True)
+    rec = q9.repair_pacing(sc, plan)
     assert rec["converted"] == ["b1"] and sc[1]["props"]["reused"] is True
 
 

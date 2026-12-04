@@ -175,6 +175,10 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                     from . import qa_defects_r464 as q64
                     swapped = q64.people_label(lab, f"{meta}. {cap}", str(props.get("alt") or ""), strict=bool(props.get("spare_of")))
                     lab = lab if swapped is None else swapped
+                if lab and (meta or cap) and lab != note:   # R487 (1): "Saturn V launch" over a press crowd, "President Kennedy" over a picture whose record names nobody: a label names only what the photograph's own record names
+                    from . import qa_defects_r487 as q87
+                    swapped = q87.supported_label(lab, meta, cap, props.get("credit"), str(props.get("alt") or ""), int(pre["label_words"]))
+                    lab = lab if swapped is None else swapped
                 if illus and not lab:
                     lab = note
             regular = dur >= MIN_LT_S and start - last_lt >= float(pre["lt_gap_s"])

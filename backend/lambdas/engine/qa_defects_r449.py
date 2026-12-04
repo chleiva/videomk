@@ -5,7 +5,7 @@ knobs (`sourcing_v2_on`, `media_invariant_on`, `flow_v2_on`, `text_contrast_on`)
   subject_terms/ladders   E1, density   what to ask the NASA library and Wikimedia Commons for a beat of that mission: the mission, then the beat's own names and the event word of the vocabulary, most specific first
   severity                E1, E8        a guard reason is HARD (another mission number, year, ship or event: the picture is never used) or SOFT (a programme the beat does not name: used only as the last resort, marked)
   short_label             E7            a lower third never ends mid-phrase
-  repair_pacing           E3            a stretch of more than 10 s with no picture is repaired from the nearest picture of the video
+  repair_pacing           E3            a stretch with no picture is repaired with a SPARE picture (engine/qa_defects_r464.repair_pacing); the reuse of a picture another scene shows is off since R487 (`REUSE`)
 """
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -233,6 +233,7 @@ def short_label(text: str, max_words: int, max_chars: int = 80) -> str:
 PACE_MAX_S = qd.PACE_MAX_S
 _SHARP = qd._SHARP   # noqa: SLF001
 _NO_REUSE = ("diagram", "map", "drawing", "illustrative")
+REUSE = False   # R487: the reuse of a picture another scene shows (R449, E3) is switched off: one sharp use per file, whatever the repair
 
 
 def _runs(scenes: Sequence[Dict[str, Any]]) -> List[Tuple[float, int, int]]:
@@ -280,7 +281,8 @@ def _titles_of_assets(plan: Dict[str, Any]) -> Dict[str, str]:
 
 
 def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[str, Any]:
-    """While a stretch of more than PACE_MAX_S seconds has no picture scene and holds a TITLE scene (the beat whose own picture was not found: its words are one line), that title scene becomes a picture scene showing a
+    """Since R487 only the spare pictures repair a stretch (see `REUSE`); what follows describes the reuse that is switched off.
+    While a stretch of more than PACE_MAX_S seconds has no picture scene and holds a TITLE scene (the beat whose own picture was not found: its words are one line), that title scene becomes a picture scene showing a
     picture of the video that may be reused (not a diagram, a map, an illustration) and that passes the guard for THIS beat (a Skylab frame is not "Three days later"): one not used by an earlier repair first, then one not
     next to the scene that shows it, then the nearest; it moves the other way than its source scene, carries the title's words as its lower third and the notice that it only illustrates, and is never a backdrop. The title scene
     nearest to the middle of the stretch goes first. Scenes are changed in place. -> {"converted": [scene ids], "before": s, "after": s}."""
@@ -292,6 +294,8 @@ def repair_pacing(scenes: List[Dict[str, Any]], plan: Dict[str, Any]) -> Dict[st
     except Exception:   # noqa: BLE001 - never loses the timeline
         import logging
         logging.exception("spare pacing repair failed")
+    if not REUSE:   # R487 (2): no repair path shows a picture twice. The lunar module photograph of the R464 video was sharp in scenes 5 and 7: the reuse below is off; a stretch without a spare stays a text scene
+        return {"converted": done, "before": round(before, 1), "after": round(max([r[0] for r in _runs(scenes)] or [0.0]), 1)}
     beats = {str(b.get("id") or "s%d" % (i + 1)): b for i, b in enumerate(plan.get("beats") or [])}
     names = _titles_of_assets(plan)
     topic = (str(plan.get("title") or "") + ". " + str(plan.get("description") or ""))[:400]
