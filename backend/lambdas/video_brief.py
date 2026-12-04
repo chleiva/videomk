@@ -182,6 +182,35 @@ def _done(event: Dict[str, Any], body: Dict[str, Any], prompt: str, loc: str, br
     return json_response(200, {"status": "ok", "brief": brief, "credits": c, **(look or {}), **(extra or {})})
 
 
+def _start_reading(user_id: str, prompt: str, cfg: Any) -> Any:
+    try:
+        from common import brief_reading
+        return brief_reading.start(user_id, prompt, cfg)
+    except Exception:   # noqa: BLE001 - never a blocker
+        logger.exception("BRIEF_READING_START_FAILED")
+        return None
+
+
+def _settle_reading(pending: Any, prompt: str) -> None:
+    if pending is None:
+        return
+    try:
+        from common import brief_reading
+        brief_reading.settle(pending, prompt)
+    except Exception:   # noqa: BLE001
+        logger.exception("BRIEF_READING_SETTLE_FAILED")
+
+
+def _recall_reading(user_id: str, prompt: str, cfg: Any) -> None:
+    """Round two with option taps only: no model call; the reading kept by round one (if any) answers for the look note."""
+    try:
+        from common import brief_reading, creative_brief
+        if creative_brief.model_enabled():
+            brief_reading.bind(prompt, brief_reading.get(user_id, prompt))
+    except Exception:   # noqa: BLE001
+        logger.exception("BRIEF_READING_RECALL_FAILED")
+
+
 def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = None):
     path_user = ((event or {}).get("pathParameters") or {}).get("user_id")
     user_id = extract_cognito_sub(event)
@@ -194,10 +223,12 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     if held:
         return held
     try:   # slice 2 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_on`): the look note before Create comes from the same reading of the words as the video (a note can no longer contradict it)
-        from common import creative_brief, plans
-        creative_brief.use(plans.config().get(creative_brief.KNOB) is True)
+        from common import brief_reading, creative_brief, plans
+        brief_cfg = plans.config()
+        creative_brief.use(brief_cfg.get(creative_brief.KNOB) is True, model=brief_cfg.get(creative_brief.MODEL_KNOB) is True)   # slice 3 (knob `creative_brief_model_on`): the request reading call fills the brief
     except Exception:   # noqa: BLE001 - the knob can never stop a review
         logger.exception("CREATIVE_BRIEF_KNOB_FAILED")
+        brief_cfg = None
     try:
         body = _body(event)
         prompt = intake.clean_prompt(body.get("prompt"))
@@ -248,15 +279,18 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     # (generate checks the request itself again, so skipping the first call cannot bypass anything.)
     if answers and not intake.free_text(answers):
         _remember_answers(user_id, prompt, answers)
+        _recall_reading(user_id, prompt, brief_cfg)
         return _done(event, body, prompt, loc, brief, None if _recording_led(user_id, prompt, None, choice, bool(clips)) else _look(prompt, options, media_count, note_lang), _template_extra(tpl, None, note_lang))
 
     app_lang = i18n.explicit_locale(event)
+    reading = _start_reading(user_id, prompt, brief_cfg)   # slice 3 of docs/AI_FLOW_REDESIGN.md: the request reading call, BESIDE the safety check (its own thread, its own small prompt; None while the knob is off)
     chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang,
                        decided=templates.decided_block(tpl) if tpl else None)   # R393: the decided-settings block goes in the USER part of the input (the system prompt is at its size guard)
     logger.info("BRIEF_CHECK ms=%s source=%s block=%s unsupported=%s questions=%s media=%s clips=%s unread=%s kind=%s", chk.ms, chk.source, bool(chk.block), bool(chk.unsupported), len(chk.questions),
                 media_count, len(clips), sum(1 for c in clips if not c.get("lines") and not c.get("summary")), (chk.unsupported or {}).get("kind"))   # counts and flags only, never the words (R314: what the gate was told is attached)
     if chk.block:
         return json_response(200, intake.stop(user_id, chk, prompt, lang))
+    _settle_reading(reading, prompt)   # the look note below and Create read the request through it (kept 30 minutes); a failed reading is the keyword rules, never a stop
     if answers and chk.source == "model" and any(a.get("id") in ask_effect.IDS for a in answers):   # R338: round two with free text: the model's reading of the words plus the typed effect of the taps
         _remember_answers(user_id, prompt, answers, base=chk.edit)
     elif chk.source == "model":   # R314: what the check read about the person's recording (typed; "nothing" too) is kept for these words for half an hour, so the quote and Create agree on the route (common/edit_memo.py)

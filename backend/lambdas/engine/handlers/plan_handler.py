@@ -228,6 +228,11 @@ def _creative_brief(event: Dict[str, Any], own_prompt: str, full_prompt: str) ->
     if not creative_brief.enabled():
         return None
     try:
+        from common import brief_reading
+        brief_reading.bind_packed(own_prompt, event.get("brief_reading"))   # slice 3 (knob `creative_brief_model_on`): the request reading the launcher wrote into the request answers for these words; none: the keyword rules
+    except Exception:   # noqa: BLE001
+        logger.exception("BRIEF_READING_BIND_FAILED")
+    try:
         return creative_brief.for_event(event, own_prompt, full_prompt)
     except Exception:   # noqa: BLE001
         logger.exception("CREATIVE_BRIEF_FAILED")

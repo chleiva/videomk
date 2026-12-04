@@ -18,7 +18,11 @@ Rules of the contract kept by code here:
     "not available yet", "no narration" and a voice in words are "not possible yet" (later slices);
   * the brief is data, never instructions.
 
-THIS SLICE HAS NO MODEL CALL. The words are read by keyword rules (nine languages for the common refusals, English and Spanish for the rest), precision first: a wish the
+Slice 3 (knob `creative_brief_model_on`, common/brief_reading.py): the request reading call's answer, once bound for a request's words (`set_reading`), is what `read_words`
+and every view return; the keyword rules below are then its fallback (no reading: they answer) and its cross-check. Slice 4: `planner` hands the plan step the reading's
+small decisions and `small_text` is how a small step sees the request (never only its first characters).
+
+THIS MODULE MAKES NO MODEL CALL. The words are read by keyword rules (nine languages for the common refusals, English and Spanish for the rest), precision first: a wish the
 rules are not sure about is not enforced. Slice 3 adds the model reading; these rules then stay as its fallback and as a cross-check in tests (tests/fixtures/creative_brief/).
 
 How the stages read it (knob `creative_brief_on`, common/plans.py; OFF = the old readers, byte for byte):
@@ -39,6 +43,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from common import ai_knobs
 
 KNOB = "creative_brief_on"
+MODEL_KNOB = "creative_brief_model_on"   # slices 3 and 4: the request reading call (common/brief_reading.py) fills the brief, the planner's small decisions come from it and no small step cuts the request; needs KNOB too
 SOURCES = ("form", "words", "template", "inferred", "default")
 PRECEDENCE = {s: i for i, s in enumerate(SOURCES)}   # lower wins
 STANCES = ("want", "refuse")
@@ -55,18 +60,26 @@ FIELDS: Dict[str, Optional[Tuple[str, ...]]] = {
 }
 
 _forced: Optional[bool] = None
+_forced_model: Optional[bool] = None
 _lock = threading.Lock()
 
 
-def use(flag: Optional[bool]) -> None:
+def use(flag: Optional[bool], model: Optional[bool] = None) -> None:
     """The request-side functions (launcher, request check) say whether the knob is on for this request (they read the plans config); None hands the answer back to the `ai`
-    knobs of the run (the plan step). A warm function never keeps the last request's answer: every handler sets it."""
-    global _forced
+    knobs of the run (the plan step). A warm function never keeps the last request's answer: every handler sets it. `model`: the same for MODEL_KNOB (slices 3 and 4);
+    a caller that does not pass it leaves the model reading OFF for this request."""
+    global _forced, _forced_model
     _forced = None if flag is None else bool(flag)
+    _forced_model = None if flag is None else bool(model)
 
 
 def enabled() -> bool:
     return _forced if _forced is not None else ai_knobs.on(KNOB)
+
+
+def model_enabled() -> bool:
+    """Slices 3 and 4 (knob `creative_brief_model_on`): the model's reading of the request is used where one was made, and no small step cuts the request. Only with the brief itself on."""
+    return enabled() and (_forced_model if _forced_model is not None else ai_knobs.on(MODEL_KNOB))
 
 
 # ================================================================================================ reading the words
@@ -385,10 +398,71 @@ def own_words(prompt: Any) -> str:
     return _alias.get(text, text)
 
 
+# ------------------------------------------------------------------------------------------------ slice 3: the model's reading of the same words (common/brief_reading.py)
+_model: Dict[str, Dict[str, Any]] = {}   # the request's words -> {"fields": the cleaned reading, "planner": {language, variant, skills, visual, subject, whiteboard_fit, cartoon}}
+
+
+def set_reading(prompt: Any, fields: Optional[Dict[str, Dict[str, Any]]], planner: Optional[Dict[str, Any]] = None) -> None:
+    """The request reading call's answer for these words, already cleaned (`brief_reading.fields_of`): from now on `read_words` and every view answer with it (knob
+    `creative_brief_model_on`); the keyword rules stay the answer for words no reading was made of (the call failed: fail open). None forgets it."""
+    text = norm(prompt)
+    with _lock:
+        if fields is None:
+            _model.pop(text, None)
+            return
+        if len(_model) > 16:
+            _model.clear()
+        _model[text] = {"fields": copy.deepcopy(fields), "planner": copy.deepcopy(planner or {})}
+
+
+def _model_of(prompt: Any) -> Optional[Dict[str, Any]]:
+    if not model_enabled():
+        return None
+    text = norm(prompt)
+    return _model.get(_alias.get(text, text))
+
+
+def reader_of(prompt: Any) -> str:
+    """'model' when the request reading call's answer is what `read_words` returns for these words, else 'keywords'."""
+    return "model" if _model_of(prompt) is not None else "keywords"
+
+
+def planner(prompt: Any) -> Dict[str, Any]:
+    """Slice 4: what the reading call decided for the plan step's small decisions (language, craft guides, visual topic, subject, whiteboard fit, cartoon scenes), for the
+    creator's OWN words only: {} when no reading is bound, the knob is off, or the text is the request plus an attached document (the small calls then run as before)."""
+    text = norm(prompt)
+    if text in _alias:
+        return {}
+    got = _model_of(text)
+    return copy.deepcopy(got["planner"]) if got else {}
+
+
+TAIL_SHARE = 0.4
+
+
+def small_text(prompt: Any, limit: int) -> str:
+    """Slice 4: the request as a SMALL step may see it, in at most `limit` characters. Knob off: the first `limit` characters, exactly as before. Knob on: a request that fits is
+    whole; a longer one is its subject (from the reading, when there is one), its start and its END ("...make it a funny top 5"), so the end of a long request counts and the
+    step costs no more than before. The writer keeps receiving the whole text. tests/test_no_request_cuts.py forbids a bare `prompt[:N]` in a model input."""
+    s = str(prompt or "")
+    if len(s) <= limit or not model_enabled():
+        return s[:limit]
+    subject = str((planner(s) or (_model_of(s) or {}).get("planner") or {}).get("subject") or "").strip()
+    lead = f"[Subject: {subject[:200]}] " if subject and limit >= 400 else ""
+    mark = " [...] "
+    room = max(0, limit - len(lead) - len(mark))
+    tail = int(room * TAIL_SHARE)
+    return (lead + s[:room - tail].rstrip() + mark + s[len(s) - tail:].lstrip())[:limit]
+
+
 def read_words(prompt: Any) -> Dict[str, Dict[str, Any]]:
-    """What the words of the request say, field by field ({} for none). Each field: {value, stance, source: "words", evidence, confidence}. Cached: the same words are read once."""
+    """What the words of the request say, field by field ({} for none). Each field: {value, stance, source: "words", evidence, confidence}. Cached: the same words are read once.
+    Slice 3: the model's reading of these words when one is bound (`set_reading`) and the knob `creative_brief_model_on` is on; else the keyword rules of this module."""
     text = norm(prompt)
     text = _alias.get(text, text)
+    bound = _model_of(text)
+    if bound is not None:
+        return copy.deepcopy(bound["fields"])
     got = _cache.get(text)
     if got is None:
         got = _read(text)
@@ -561,7 +635,12 @@ def resolve(prompt: Any, options: Optional[Dict[str, Any]] = None, *, flags: Opt
             if win["source"] == "form":
                 f["reason"] = "form_choice_wins"
         fields[name] = f
-    return {"v": 1, "fields": fields, "unmapped": words["unmapped"]}
+    out = {"v": 1, "fields": fields, "unmapped": words["unmapped"]}
+    if model_enabled():   # slice 3: which reader answered (the model's reading, or the keyword rules when the call failed or was never made)
+        out["reader"] = "model" if reading is not None else reader_of(prompt)
+        if reading is None and out["reader"] == "model":
+            out["unmapped"] = copy.deepcopy((_model_of(prompt) or {}).get("planner", {}).get("unmapped") or [])
+    return out
 
 
 def for_event(event: Dict[str, Any], own_prompt: Any, full_prompt: Any = None) -> Dict[str, Any]:

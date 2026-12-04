@@ -128,3 +128,13 @@ REC_TRANSLATE_ROLE = ("REC_TRANSLATE_MODEL_ID", "sonnet", "low")
 def rec_translate_model_and_effort() -> Tuple[str, str]:
     var, family, effort = REC_TRANSLATE_ROLE
     return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort
+
+
+# The request reading call (common/brief_reading.py, docs/AI_FLOW_REDESIGN.md slice 3): the Creative Brief of one request, read beside the safety check. Not a safety role (it never
+# blocks anything), so it is not in ROLES; the same rules: the id by BRIEF_READING_MODEL_ID, the effort by BRIEF_READING_EFFORT, no code change. Structured answer, thinking off.
+BRIEF_ROLE = ("BRIEF_READING_MODEL_ID", "haiku", "medium")
+
+
+def brief_model_and_effort() -> Tuple[str, str]:
+    var, family, effort = BRIEF_ROLE
+    return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort

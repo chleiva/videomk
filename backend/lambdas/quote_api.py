@@ -71,6 +71,17 @@ class Facts:
         return out
 
 
+def _recall_reading(user: str, prompt: Any) -> None:
+    """Slice 3 of docs/AI_FLOW_REDESIGN.md (knob `creative_brief_model_on`; nothing without it): binds the request reading the review kept for exactly these words, so the
+    quote reads the request as Create will. One table read, NO model call (R182: the quote runs on every change of the form). Never raises."""
+    try:
+        from common import brief_reading, creative_brief
+        if creative_brief.model_enabled() and isinstance(prompt, str) and prompt.strip():
+            brief_reading.bind(prompt, brief_reading.get(user, prompt))
+    except Exception:   # noqa: BLE001
+        logging.getLogger().warning("BRIEF_READING_RECALL_FAILED", exc_info=True)
+
+
 def collect_facts(user: str, options: Dict[str, Any], declared: Optional[Dict[str, Any]] = None, cfg: Optional[Dict[str, Any]] = None) -> Facts:
     """The attachments of a validated request (`options` as `sf_launcher.validate_options` returns them: media, library_media, video_assets) read from THIS user's records only: a library id or a clip id
     of another person is simply absent (`not_found`). Photo uploads (`media`) are counted, not read (their price part is a count; Create checks they finished). `declared` adds attachments that are
@@ -395,7 +406,8 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     except ValueError as e:
         return json_response(400, {"message": str(e)})
     cfg = plans.config()
-    sl.creative_brief.use(cfg.get(sl.creative_brief.KNOB) is True)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the quote reads the words exactly as Create will (the price class must agree)
+    sl.creative_brief.use(cfg.get(sl.creative_brief.KNOB) is True, model=cfg.get(sl.creative_brief.MODEL_KNOB) is True)
+    _recall_reading(user, body.get("prompt"))   # slice 3: the reading the review kept for these words (no model call here, ever): the quote and Create read the request the same way   # slice 2 of docs/AI_FLOW_REDESIGN.md: the quote reads the words exactly as Create will (the price class must agree)
     doc_resolved, bad_doc = sl.resolve_documents(user, options, str(body.get("prompt") or ""), loc)   # R408: the SAME function Create calls: a deck becomes options["deck"], a reference stays in options["documents"]
     if bad_doc:
         return bad_doc

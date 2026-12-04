@@ -1,0 +1,225 @@
+{
+ "note": "15 fresh phrasings written on 3 Dec 2026 AFTER the reading prompt's second version was fixed and BEFORE it was run: the batch nothing about the model reading was tuned on (the corpus's own 20 held-out rows had been seen by then). Same row shape as negation_corpus.json. Never tune the prompt on these; add a new batch instead.",
+ "rows": [
+  {
+   "id": "new-01",
+   "lang": "en",
+   "text": "The life cycle of stars. Kill the soundtrack, please.",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "captions"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-02",
+   "lang": "en",
+   "text": "Why cats purr. Leave the subtitles off this time.",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "music"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-03",
+   "lang": "es",
+   "text": "Cómo funciona el wifi. Que no suene música de fondo.",
+   "expect": {
+    "music": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "captions"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-04",
+   "lang": "es",
+   "text": "La historia del chocolate; los subtítulos me sobran, quítalos.",
+   "expect": {
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "music"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-05",
+   "lang": "en",
+   "text": "How elevators work. Nothing hand-drawn, I want actual footage.",
+   "expect": {
+    "look": [
+     "want",
+     "real"
+    ]
+   },
+   "absent": [
+    "music"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-06",
+   "lang": "en",
+   "text": "A documentary about the invention of the whiteboard marker",
+   "expect": {},
+   "absent": [
+    "look",
+    "board_scenes"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-07",
+   "lang": "en",
+   "text": "Why silent films had live music in theatres",
+   "expect": {},
+   "absent": [
+    "music",
+    "narration"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-08",
+   "lang": "en",
+   "text": "How credit scores work. Keep the backdrop static and dark.",
+   "expect": {
+    "background_motion": [
+     "want",
+     "still"
+    ],
+    "background_colour": [
+     "want",
+     "dark"
+    ]
+   },
+   "absent": [],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-09",
+   "lang": "en",
+   "text": "Explain tides for my Instagram Reels, vertical.",
+   "expect": {
+    "platform": [
+     "want",
+     "reels"
+    ],
+    "aspect": [
+     "want",
+     "9:16"
+    ]
+   },
+   "absent": [
+    "music"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-10",
+   "lang": "es",
+   "text": "Explica la bolsa de valores sin que nadie hable, solo texto en pantalla.",
+   "expect": {
+    "narration": [
+     "want",
+     "none"
+    ]
+   },
+   "absent": [
+    "music"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-11",
+   "lang": "fr",
+   "text": "Comment fonctionne un moteur électrique. Coupez la musique et les sous-titres.",
+   "expect": {
+    "music": [
+     "refuse"
+    ],
+    "captions": [
+     "refuse"
+    ]
+   },
+   "absent": [],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-12",
+   "lang": "en",
+   "text": "How the heart works. Seven surprising facts, told quickly by a woman's voice.",
+   "expect": {
+    "structure": [
+     "want",
+     "list of 7"
+    ],
+    "voice": [
+     "want"
+    ]
+   },
+   "absent": [
+    "music"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-13",
+   "lang": "de",
+   "text": "Wie funktioniert ein Kühlschrank? Bitte nicht im Whiteboard-Look.",
+   "expect": {
+    "look": [
+     "refuse",
+     "whiteboard"
+    ],
+    "board_scenes": [
+     "refuse"
+    ]
+   },
+   "absent": [
+    "music"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-14",
+   "lang": "en",
+   "text": "The story of jazz, with plenty of jazz in the background please",
+   "expect": {
+    "music": [
+     "want"
+    ]
+   },
+   "absent": [
+    "captions"
+   ],
+   "kind": "held_out_model"
+  },
+  {
+   "id": "new-15",
+   "lang": "en",
+   "text": "Explain how subtitles are made for live TV",
+   "expect": {},
+   "absent": [
+    "captions",
+    "narration"
+   ],
+   "kind": "held_out_model"
+  }
+ ]
+}

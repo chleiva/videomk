@@ -858,6 +858,31 @@ def _register_intent(user_id: str, prompt: str, video_id: str, usage_day: str, *
     _dynamodb.Table(os.environ.get("VIDEOS_TABLE", "Videos")).put_item(**kwargs)
 
 
+def _start_brief_reading(user_id: str, prompt: str, cfg: Dict[str, Any]) -> Any:
+    try:
+        from common import brief_reading
+        return brief_reading.start(user_id, prompt, cfg, at_create=True)
+    except Exception:   # noqa: BLE001 - a reading can never stop a Create
+        logger.exception("BRIEF_READING_START_FAILED")
+        return None
+
+
+def _settle_brief_reading(pending: Any, prompt: str, options: Dict[str, Any]) -> float:
+    """Waits for the reading (at most its timeout), binds it for this request and writes it into the request for the plan step. -> its cost in USD (0.0: none was made)."""
+    if pending is None:
+        return 0.0
+    try:
+        from common import brief_reading
+        r = brief_reading.settle(pending, prompt)
+        if r is None:
+            return 0.0
+        options["brief_reading"] = r.packed()
+        return float(r.cost_usd or 0.0)
+    except Exception:   # noqa: BLE001
+        logger.exception("BRIEF_READING_SETTLE_FAILED")
+        return 0.0
+
+
 def safety_gate(user_id: str, prompt: str, brief: Dict[str, Any], options: Dict[str, Any], locale: Optional[str] = None) -> Optional[Dict[str, Any]]:
     return gate_and_look(user_id, prompt, brief, options, locale)[0]
 
@@ -1033,7 +1058,7 @@ def handler(event: Dict[str, Any], context: Any):
     # R248: what the price may depend on, read BEFORE the library videos and clips are turned into clip ids. v1 (default) charges by length alone: no read, nothing changes for a released app. v2 reads the
     # person's own library items and clip records (16 at a time) to know their durations; the token the quote gave is checked at the charge below.
     pcfg = plans.config()
-    creative_brief.use(pcfg.get(creative_brief.KNOB) is True)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the look note, the price class and the first-video look read the request's words through the brief's one reading (off: the old readers)
+    creative_brief.use(pcfg.get(creative_brief.KNOB) is True, model=pcfg.get(creative_brief.MODEL_KNOB) is True)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the look note, the price class and the first-video look read the request's words through the brief's one reading (off: the old readers)
     doc_resolved, bad_doc = resolve_documents(user_id, options, prompt, loc)   # R408: a deck becomes options["deck"], a reference stays in options["documents"]; nothing is charged for any refusal
     if bad_doc:
         return bad_doc
@@ -1079,9 +1104,12 @@ def handler(event: Dict[str, Any], context: Any):
     options.pop("edit_route", None)   # R314, never from the body: the route is decided below, from the request check's typed reading
     options.pop("edit", None)
     _gate_edit.clear()
+    options.pop("brief_reading", None)   # slice 3 of docs/AI_FLOW_REDESIGN.md, never from the body: the request reading (common/brief_reading.py), written below for the plan step
+    brief_pending = _start_brief_reading(user_id, prompt, pcfg)   # the reading kept by the review (no second payment), else ONE call beside the gate; None while the knob `creative_brief_model_on` is off
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
         return gated
+    brief_usd = _settle_brief_reading(brief_pending, prompt, options)   # bound for the readers below (look note, price class); its cost is the video's `c_brief`
     gated_doc, doc_usd = document_safety(user_id, doc_resolved, prompt, i18n.explicit_locale(event) or safety.guess_language(prompt, options.get("language")))   # R408
     if gated_doc:
         return gated_doc
@@ -1183,6 +1211,8 @@ def handler(event: Dict[str, Any], context: Any):
     if vid_extra:   # one cost_usd on the record: dictation + clips
         stt_extra = {**stt_extra, **{k: v for k, v in vid_extra.items() if k != "cost_usd"}, "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + vid_extra["cost_usd"]}
 
+    if brief_usd > 0:   # slice 3: the request reading call's cost (R358: its own line, `c_brief`, in the margin report), part of the video's cost_usd like c_intake
+        stt_extra = {**stt_extra, "c_brief": Decimal(str(round(brief_usd, 6))), "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + Decimal(str(round(brief_usd, 6)))}
     if intake_usd > 0:   # the request check's own cost (R182): c_intake, and part of the video's cost_usd like the dictation and the clips
         stt_extra = {**stt_extra, "c_intake": Decimal(str(round(intake_usd, 6))), "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + Decimal(str(round(intake_usd, 6)))}
 

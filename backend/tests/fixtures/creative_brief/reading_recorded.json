@@ -1,0 +1,10587 @@
+{
+"answers": {
+"de-218": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting with lava and ash clouds"
+},
+"kind": [
+"science-wonder"
+],
+"language": "de",
+"subject": "Wie Vulkane ausbrechen: Erklärung der Vorgänge beim Vulkanausbruch.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ohne Musik",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"de-219": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain erupting with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "de",
+"subject": "Vulkane: wie sie entstehen und funktionieren.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Keine Musik bitte",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"de-220": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain erupting with lava"
+},
+"kind": [
+"science-wonder"
+],
+"language": "de",
+"subject": "Vulkane",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ohne Untertitel",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"de-221": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "de",
+"subject": "Vulkane",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "keine Untertitel",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"de-222": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic eruption over a dramatic landscape"
+},
+"kind": [
+"science-wonder"
+],
+"language": "de",
+"subject": "Vulkane",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ohne Sprecher",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"de-223": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava and smoke"
+},
+"kind": [
+"science-wonder"
+],
+"language": "de",
+"subject": "Vulkane, ihre Entstehung und Funktionsweise",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ohne Whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"de-224": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava flows and ash clouds"
+},
+"kind": [
+"science-wonder"
+],
+"language": "de",
+"subject": "Vulkane, erklärt im Whiteboard-Stil",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Whiteboard-Stil",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"de-225": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "concert hall or film studio with orchestra"
+},
+"kind": [
+"explainer-education"
+],
+"language": "de",
+"subject": "Ein Video über Filmmusik",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-001": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "green leaves and sunlight over a sunny meadow"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain photosynthesis: how plants use sunlight, water and carbon dioxide to make sugar and release oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No whiteboard please.",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-002": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "rising price tags and coins on a plain background"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is and why prices rise over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "on a plain white background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "on a plain white background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-003": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract financial concept illustration with coins"
+},
+"kind": [
+"explainer-education",
+"finance-business"
+],
+"language": "en",
+"subject": "Explain how taxes work, in plain simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "plain background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-004": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Ancient Roman stone aqueduct arches crossing green valleys"
+},
+"kind": [
+"listicle-ranking",
+"history-story"
+],
+"language": "en",
+"subject": "The history of Roman aqueducts: how they carried water across valleys for hundreds of kilometres, who built them and why they lasted, told as a funny top 5 list.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Make it a funny top 5",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"en-005": {
+"cartoon": {
+"fit": true,
+"kind": "kids",
+"scene": "a sunny meadow with flowers and a hive"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Bees: a short 30 second video about bees.",
+"unmapped": [
+{
+"evidence": "A 30 second video",
+"wish": "30 second length"
+}
+],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "no captions",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+},
+{
+"confidence": "high",
+"evidence": "plain white background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "plain white background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+},
+{
+"confidence": "high",
+"evidence": "not a whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+},
+{
+"confidence": "high",
+"evidence": "for TikTok",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "tiktok"
+},
+{
+"confidence": "low",
+"evidence": "for TikTok",
+"field": "aspect",
+"n": 0,
+"stance": "want",
+"value": "9:16"
+}
+]
+},
+"en-006": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flows"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How volcanoes erupt, explained clearly as a natural process: magma rising, pressure building, and the different kinds of eruption.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No music.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-007": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "erupting volcano over rocky landscape with magma"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How volcanoes erupt, explained clearly and simply.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no music please",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-008": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flows"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How volcanoes erupt, explained clearly from the geology and physics behind eruptions.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-009": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "volcano erupting over a rocky mountain landscape"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How volcanoes erupt, explained as an educational science explainer.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without any background music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-010": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a sandy beach with rising and falling ocean waves"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain how tides work.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Don't add music.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-011": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "ocean coastline with rising and falling tide"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain tides: how and why they happen, in a clear, simple explanatory way.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Do not use any music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-012": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "coastline with rising and falling ocean tide"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain how tides work, the causes of tides and why they rise and fall, in simple clear terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "please don't use music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-013": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a sunny sky, clouds, rivers and oceans below"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "The water cycle: how water evaporates, condenses, precipitates and collects again, explained simply.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I don't want music in this one.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-014": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain how planes fly: how lift, thrust, drag and weight act on an aircraft and its wings.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Skip the music.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-015": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "clouds above a sunny runway with an airplane wing"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How airplanes fly: the physics of lift, wings, air pressure and thrust, explained simply.",
+"unmapped": [],
+"variant": "en-",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with no music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "low",
+"evidence": "Explain how planes fly",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+}
+]
+},
+"en-016": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain how planes fly: the physics of lift, thrust, drag and weight.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "music off",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-017": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How planes fly: explain the physics of lift, thrust, drag and weight in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Remove the music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-018": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "abstract concept of money growing over time"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Compound interest explained: how interest earns interest over time, with the key formula and simple examples.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No background music at all",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-019": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract growing coins over time"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "A short explainer on compound interest, how it grows money over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no soundtrack",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-020": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a growing tree with coins on its branches"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Compound interest explained: what it is and how it makes money grow over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no songs, thanks",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-021": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "deep space with a swirling black hole"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain black holes: what they are and how they form, told as a clear explainer.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "leave out the music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-022": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "deep space with swirling stars and a dark void"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Black holes explained in one minute.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Music: none",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-023": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a kitchen counter with rising dough and bubbles"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How bread rises: explain the process of yeast fermentation and gas production that makes dough rise.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Make it music-free",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-024": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "warm kitchen countertop with rising bread dough"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How bread rises: the process of yeast fermentation producing carbon dioxide gas that gets trapped in the gluten dough, explained step by step.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "There should be no music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-025": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early twentieth century Paris laboratory with scientific equipment"
+},
+"kind": [
+"biography-profile",
+"history-story"
+],
+"language": "en",
+"subject": "The life of Marie Curie, told as a biography of her life and scientific work.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Zero music please",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-026": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain erupting with lava flows"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How volcanoes erupt, explained in a clear, calm way: what happens underground and why magma rises and bursts out.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with calm music",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"en-027": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "bright green city streets with recycling bins"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "A video about recycling, with upbeat background music.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Add some upbeat music",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"en-028": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "calm coastline with rising and falling tide"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain how tides work, in a calm, relaxing tone.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with relaxing background music",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+},
+{
+"confidence": "low",
+"evidence": "Explain tides with relaxing background music",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-029": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "a sunny Paris street with cafes and landmarks"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "A video about Paris, told as a travel overview of the city.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "include soft music",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"en-030": {
+"cartoon": {
+"fit": false,
+"kind": "story",
+"scene": "Rocket launch and lunar surface in space"
+},
+"kind": [
+"history-story",
+"science-wonder"
+],
+"language": "en",
+"subject": "The story of the Apollo 11 moon landing, told as a narrative.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I want epic music",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"en-031": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "concert hall orchestra playing for film screen"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "A video about film music, its history, craft and role in storytelling.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-032": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The history of jazz music in New Orleans, told as a historical story of its origins, key musicians and places.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-033": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "How music affects the brain, explained in an educational, science-focused way.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-034": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "outer space with planets and stars"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Why there is no music in space: explain that sound needs a medium like air to travel, so space's vacuum carries no sound waves.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-035": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "A thought experiment on what a world without music would be like, explored as an idea.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-036": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "quiet city street with no musicians"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Life without music: a short essay on what the world would be like without music.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-037": {
+"cartoon": {
+"fit": false,
+"kind": "story",
+"scene": "snowy Midwestern farmland at night"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The day the music died: what happened in 1959, the plane crash that killed Buddy Holly, Ritchie Valens and The Big Bopper.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-038": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a concert hall with people feeling vibrations"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How deaf people experience music, explained in an educational way.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-039": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain why some films have no music at all",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-040": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcano erupting with lava and smoke"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How volcanoes erupt, explained as a natural process of magma, pressure and gas.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-041": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early twentieth century Paris laboratory"
+},
+"kind": [
+"biography-profile"
+],
+"language": "en",
+"subject": "The life of Marie Curie told in one minute as a biography.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "The life of Marie Curie",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "story"
+}
+]
+},
+"en-042": {
+"cartoon": {
+"fit": true,
+"kind": "wellness",
+"scene": "calm bedroom at night with soft moonlight"
+},
+"kind": [
+"health-wellbeing"
+],
+"language": "en",
+"subject": "Three tips for better sleep, told as a list of three practical tips.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Three tips for better sleep",
+"field": "structure",
+"n": 3,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"en-070": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "simple magnet field lines and iron filings on a plain background"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How magnets work, explained as a clear educational concept.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No captions.",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-071": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "simple illustrated magnetic field lines around bar magnets"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How magnets work, explained simply and clearly for a general audience.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no subtitles please",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-072": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a bar magnet attracting iron filings"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How magnets work, explained in simple terms",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without captions",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-073": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "close-up of magnets attracting iron filings"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain how magnets work, what makes them attract and repel, and the basic science behind magnetism.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Don't add subtitles",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-074": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "simple illustration of magnetic field lines around a bar magnet"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain how magnets work, covering what magnetism is and why magnets attract or repel.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "captions off",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-075": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "sunlight passing through rain showers after storm"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How rainbows form: explain the physics of sunlight refraction, reflection and dispersion in water droplets, in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Turn off the captions.",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-076": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunlit sky after rain with raindrops and a rainbow"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How rainbows form: sunlight refracting, reflecting and dispersing inside raindrops, explained step by step.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with no subtitles",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-077": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "sunlit sky after rain with a rainbow"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "Rainbows: what they are and how they form from sunlight and water droplets.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I don't want captions on this video about rainbows",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-078": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "rainbow over green hills after rain"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "Rainbows, explained in about 30 seconds.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Skip the subtitles",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-079": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "glass furnace factory with molten glass"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How glass is made: the process from raw materials such as sand, soda ash and limestone through melting and forming to annealing.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Do not include captions",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-080": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "factory furnace melting sand into molten glass"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How glass is made: the process from raw materials such as sand, soda ash and limestone through melting and forming into finished glass.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no subs",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-081": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "factory furnace with molten glass"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "How glass is made: the process from raw sand and soda ash to molten glass and finished glass products.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Subtitles: off",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-082": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a magnet attracting metal objects on a table"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How magnets work, explained in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with captions",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"en-083": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "rain showers meeting sunlight over open countryside"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "A video about rainbows, explaining what they are and how they form.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Add subtitles to a video about rainbows",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"en-084": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "factory furnace and molten glass production"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How glass is made, explained as a process from raw materials to finished glass.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "captions on",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"en-085": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "streaming service interface on a television screen"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Why Netflix has no captions on some old films",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-086": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early cinema theatre with projected film screen"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The history of subtitles in cinema, told as a historical story of how subtitles developed alongside film.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-087": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a television studio control room with captioning equipment"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How closed captions are made for live TV, explained as a process of how captioning works in real time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-088": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "quiet living room with a glowing television screen"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Why some people watch everything with subtitles, explained as an educational explainer",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-089": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "cozy home cinema with a film playing"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How to learn a language by watching films without subtitles.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Films without subtitles",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+},
+{
+"confidence": "low",
+"evidence": "Films without subtitles",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-103": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "calm open ocean waves at sunset"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "A calm video of the ocean, with no narration.",
+"unmapped": [],
+"variant": "en-US",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No narration.",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+},
+{
+"confidence": "low",
+"evidence": "A calm video of the ocean.",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "moving"
+}
+]
+},
+"en-104": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "calm ocean horizon at sunrise with soft light"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "The ocean at sunrise, shown as a calm, atmospheric visual piece without narration.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without narration",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-105": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "calm ocean horizon at sunrise with soft light"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "The ocean at sunrise, shown as calm, atmospheric scenery with no spoken narration.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No voiceover please",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-106": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "snowy mountain peaks under winter sky"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "Mountains in winter, shown as a visual mood piece with no narration, only music.",
+"unmapped": [],
+"variant": "en-",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no voice-over",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+},
+{
+"confidence": "high",
+"evidence": "just music",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"en-107": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "snowy mountain peaks under winter skies"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "Mountains in winter, shown as a visual piece with no narration.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Don't add narration.",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-108": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "snowy mountain peaks under winter sky"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "Mountains in winter, shown through scenic footage with no narration.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with no narrator",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-109": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "busy Tokyo streets with neon signs"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "A day in Tokyo, told as a travel journey through its streets, food and sights.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I don't want a narrator",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+},
+{
+"confidence": "high",
+"evidence": "I don't want a narrator",
+"field": "narration",
+"n": 0,
+"stance": "refuse",
+"value": "narrator"
+}
+]
+},
+"en-110": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "busy Tokyo streets with neon signs and temples"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "A day in Tokyo, told as a visual travel journey through the city.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "skip the narration",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-111": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "busy Tokyo street with neon signs and trains"
+},
+"kind": [
+"travel-places"
+],
+"language": "en",
+"subject": "A day in Tokyo, shown through the city's places and street life, with no spoken narration.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No talking please",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-112": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early radio studio with vintage microphones"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The history of radio narration, told as a historical story of how radio narration developed.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-113": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "recording studio with microphone and headphones"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How voice-over actors work, explained for a general audience.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-114": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early cinema theatre with silent film projector"
+},
+"kind": [
+"explainer-education",
+"history-story"
+],
+"language": "en",
+"subject": "Why silent films had no narration: the technical limits of early film, the role of live accompaniment and intertitles, and when and why sound arrived.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "silent films",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-115": {
+"cartoon": {
+"fit": false,
+"kind": "story",
+"scene": "warm family home with an elderly woman"
+},
+"kind": [
+"biography-profile"
+],
+"language": "en",
+"subject": "A personal tribute video about the creator's grandmother, centred on her voice and memories of her.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-124": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "green leaves sunlight over a sunny meadow"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain photosynthesis: how plants use light, water and carbon dioxide to make sugar and release oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-125": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunlit green leaves and a bright sky"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain photosynthesis: how plants use light, water and carbon dioxide to make sugar and release oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without a whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-126": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunlit green leaves and a bright sky"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain photosynthesis: how plants turn light, water and carbon dioxide into sugar and oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Don't use a whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-127": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "green leaves in bright sunlight with floating oxygen bubbles"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Photosynthesis explained: how plants turn light, water and carbon dioxide into sugar and oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "not a whiteboard video",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-128": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunlit green leaves and plant cells"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Photosynthesis explained: how plants turn light, water and carbon dioxide into sugar and oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Do not make it a whiteboard video",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-129": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a laboratory or doctor's clinic with medical equipment"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How vaccines work, explained in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No whiteboard style please",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-130": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a clean lab or a human body illustrated in simple shapes"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How vaccines work, explained clearly and simply for a general audience.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I don't want a whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-131": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "clinic and laboratory settings with medical staff"
+},
+"kind": [
+"explainer-education",
+"health-wellbeing"
+],
+"language": "en",
+"subject": "How vaccines work, explained clearly and simply.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "anything but a whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-132": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "laboratory and human immune system illustration"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How vaccines work: how the immune system is trained to recognise and fight a disease, explained clearly.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "not as a whiteboard animation please",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-133": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "laboratory with glowing cells and microscope"
+},
+"kind": [
+"explainer-education",
+"health-wellbeing"
+],
+"language": "en",
+"subject": "How vaccines work, explained without drawings, using real pictures or footage instead.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without drawings",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-134": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "laboratory with microscopes and cells"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How vaccines work, explained clearly for a general audience.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No hand-drawn style",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-135": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "simple illustrated bank cards and money flowing between people"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "How credit cards work, explained clearly for a general audience.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Skip the whiteboard.",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-136": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a bright stylised wallet and floating payment cards"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "How credit cards work, explained as a clear explainer of the process behind them.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no whiteboard look",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-137": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "green leafy plants in sunlight"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain photosynthesis: how plants use light, water and carbon dioxide to make sugar and release oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "as a whiteboard video",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"en-138": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "green leaves in sunlight on a plant"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Photosynthesis, explained simply as a process that plants use to turn light, water and carbon dioxide into sugar and oxygen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "whiteboard style",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"en-139": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "laboratory and immune system illustration"
+},
+"kind": [
+"explainer-education",
+"health-wellbeing"
+],
+"language": "en",
+"subject": "How vaccines work, explained step by step for a general audience, drawn on a whiteboard.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "drawn on a whiteboard",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"en-140": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "stacked coins beside a credit card"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "An explainer about how credit cards work.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "A hand-drawn explainer",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"en-141": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a bank office with floating payment cards"
+},
+"kind": [
+"explainer-education",
+"finance-business"
+],
+"language": "en",
+"subject": "How credit cards work, explained as a process in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "How credit cards work in a whiteboard animation",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"en-142": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "simple abstract diagram of growing money"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Compound interest explained: how money grows when interest is earned on interest over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Whiteboard explainer",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"en-143": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "classroom and office history over time"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The history of the whiteboard, told as a historical story.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-144": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explains whiteboard markers and why they dry out.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-145": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early classroom with chalkboards and modern office"
+},
+"kind": [
+"science-wonder"
+],
+"language": "en",
+"subject": "Who invented the whiteboard and how it came to be.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-146": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "office or classroom with a whiteboard being cleaned"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"subject": "How to clean a whiteboard properly, step by step, explaining the right method and materials.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-161": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "clouds over rivers, oceans and mountains"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "The water cycle, explained with real footage of evaporation, condensation, precipitation and collection.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "real footage only",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "real"
+},
+{
+"confidence": "low",
+"evidence": "real footage only",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+},
+{
+"confidence": "low",
+"evidence": "real footage only",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "cartoon"
+}
+]
+},
+"en-162": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a sunny ocean coastline with clouds"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "The water cycle: how water evaporates, condenses, falls as precipitation and returns to the oceans, explained as a process.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no cartoons",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "cartoon"
+}
+]
+},
+"en-163": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a sunny lake with clouds, rain and rivers"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "The water cycle explained in a cartoon style: evaporation, condensation, precipitation and collection.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "The water cycle as a cartoon",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "cartoon"
+}
+]
+},
+"en-167": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract concept"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is, why prices rise over time, and how it affects money and purchasing power.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a white background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+}
+]
+},
+"en-168": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract economic concept illustrated with simple everyday objects"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is and how it works, in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "on a plain background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-169": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "simple shop shelves with rising price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is, why prices rise over time, and how it affects money and purchasing power.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "white plain background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "plain background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-170": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "abstract financial concepts shown with simple shapes"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is, why prices rise over time and how it affects money and purchasing power.",
+"unmapped": [],
+"variant": "en-US",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "a solid black background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "dark"
+},
+{
+"confidence": "low",
+"evidence": "a solid black background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-171": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract shapes of rising coins and price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is, why prices rise, and what it means for money.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a dark background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "dark"
+},
+{
+"confidence": "low",
+"evidence": "with a dark background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-172": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "rising price tags across a simple city market"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is and why prices rise over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "purple",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "brand"
+},
+{
+"confidence": "high",
+"evidence": "3D background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "3d"
+}
+]
+},
+"en-173": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract city street with rising price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is and how rising prices reduce the value of money over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with an animated background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "moving"
+}
+]
+},
+"en-174": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract economic growth and rising price symbols"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is and how it affects prices and purchasing power, told as a simple explainer.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a moving background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "moving"
+}
+]
+},
+"en-175": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract shopping street with rising price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation, what it is and why it happens, in simple general terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no animated background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-176": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "busy city market with price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is, why prices rise over time, and what it means for money.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without a moving background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-177": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "stacks of coins and rising price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is and why prices rise over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a static background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+},
+{
+"confidence": "low",
+"evidence": "Explain inflation with a static background",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-178": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "simple abstract illustration of rising prices"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation, what it is and why prices rise over time.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with a warm background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "warm"
+}
+]
+},
+"en-179": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract rising prices and coins"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "background in white",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+}
+]
+},
+"en-180": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "stacks of coins and rising price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no background animation",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-181": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "rising prices in a busy city market"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain inflation: what it is and how it affects prices and money, in simple terms.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no background music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-182": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "18th century France, Palace of Versailles, Paris streets"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The background of the French Revolution, told as an explanation of its causes and context.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-183": {
+"cartoon": {
+"fit": true,
+"kind": "wellness",
+"scene": "calm bedroom at night with soft moonlight"
+},
+"kind": [
+"health-wellbeing"
+],
+"language": "en",
+"subject": "White noise and how it affects sleep, explained for a general audience.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-196": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "simple paper airplane folding on a table"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"subject": "How to fold a paper plane, step by step, for TikTok.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "for TikTok",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "tiktok"
+}
+]
+},
+"en-197": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "simple paper plane folding on a table"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"subject": "How to fold a paper plane, told as a step-by-step tutorial for Instagram Reels.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "for my Instagram Reels",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "reels"
+},
+{
+"confidence": "low",
+"evidence": "Instagram Reels",
+"field": "platform",
+"n": 0,
+"stance": "refuse",
+"value": "instagram_feed"
+}
+]
+},
+"en-198": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "a sunny park with paper planes flying"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"subject": "How to fold a paper plane, told as step-by-step instructions for YouTube Shorts.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "for YouTube Shorts",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "shorts"
+},
+{
+"confidence": "low",
+"evidence": "How to fold a paper plane",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "steps"
+}
+]
+},
+"en-199": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "a sunny open field with paper planes"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "en",
+"subject": "How to fold a paper plane, step by step, for a vertical video.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "vertical video",
+"field": "aspect",
+"n": 0,
+"stance": "want",
+"value": "9:16"
+}
+]
+},
+"en-200": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Why TikTok changed how teenagers watch video, explained as a short educational explainer on the platform's influence on teen viewing habits.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-202": {
+"cartoon": {
+"fit": false,
+"kind": "wellness",
+"scene": "calm bedroom at night with soft moonlight"
+},
+"kind": [
+"health-wellbeing",
+"listicle-ranking"
+],
+"language": "en",
+"subject": "5 tips for better sleep, told as a list of five practical tips for improving sleep.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "5 tips for better sleep",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"en-204": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Paris streets during the French Revolution"
+},
+"kind": [
+"history-story",
+"explainer-education"
+],
+"language": "en",
+"subject": "The French Revolution, told as a historical narrative with its causes, key events and consequences.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Speak slowly",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "slow"
+},
+{
+"confidence": "high",
+"evidence": "with a female voice",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "female"
+}
+]
+},
+"en-206": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "clouds over a rain-soaked landscape"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How rain forms: water begins as vapour, rises and cools, using the creator's script word for word.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Use my script word for word",
+"field": "script_mode",
+"n": 0,
+"stance": "want",
+"value": "creator_text"
+}
+]
+},
+"en-208": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Paris streets during the 1789 revolution"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The French Revolution, told as a historical story of its causes, key events and consequences.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no sound effects",
+"field": "sound_effects",
+"n": 0,
+"stance": "refuse",
+"value": "sound_effects"
+}
+]
+},
+"en-258": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "ancient Roman ruins and cities under open sky"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The Roman empire, told as a historical overview.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-259": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "small town streets and buildings"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "A documentary about a town, told as a documentary.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "with no music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-260": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "empty outer space with distant planets and stars"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain why sound needs air to travel, using the idea that there is no music in space.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No music in space",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-261": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [],
+"language": "en",
+"subject": "",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "make the video silent, no music or narration",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "make the video silent, no music or narration",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"en-262": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunny sky, sea, clouds, rain falling on hills"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "The rain cycle: how water evaporates, condenses, falls as rain and returns to the ground and sea.",
+"unmapped": [],
+"variant": "en-",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No captions or music",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+},
+{
+"confidence": "high",
+"evidence": "No captions or music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-263": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "clouds over a green hillside with a river"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "The rain cycle: how water evaporates, condenses into clouds and falls back as rain.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "neither music nor subtitles",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "neither music nor subtitles",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-264": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "clouds over a green landscape with rivers and sun"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "The rain cycle: how rain forms and returns to the ground, explained as a process.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I'd rather not have music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-265": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunny sky, clouds, rain falling onto green hills and a blue sea"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "The rain cycle: how water evaporates, condenses, falls as rain and returns to the ground and sea.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Can you leave the subtitles off?",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-266": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "blue sky over a green valley with clouds and rain"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "The rain cycle: how water evaporates, condenses into clouds, and falls as rain, explained as a process.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Music isn't necessary",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-267": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "abstract network of servers and cables"
+},
+"kind": [
+"explainer-education",
+"coding-tutorial"
+],
+"language": "en",
+"subject": "Explain DNS (the Domain Name System): how it translates domain names into IP addresses, step by step.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Whiteboard? No thanks.",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-268": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract network of servers and cables"
+},
+"kind": [
+"explainer-education",
+"coding-tutorial"
+],
+"language": "en",
+"subject": "Explain what DNS (the Domain Name System) is and how it works, in a clear educational explainer style.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "not whiteboard style",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+},
+{
+"confidence": "high",
+"evidence": "use real footage",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "real"
+}
+]
+},
+"en-269": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How pianos make music: how hammers strike strings and how the sound is produced, told as an educational explainer.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-270": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract network connections between computers and servers"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain DNS (the Domain Name System): how domain names are turned into IP addresses.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Explain DNS",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+},
+{
+"confidence": "high",
+"evidence": "on a white background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "no motion",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-271": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "abstract network connections between servers"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain DNS (the Domain Name System): how domain names are turned into IP addresses.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "keep the background still",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+},
+{
+"confidence": "high",
+"evidence": "keep the background still and white",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+}
+]
+},
+"en-272": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "vintage black and white street scenes of old Paris"
+},
+"kind": [
+"travel-places",
+"history-story"
+],
+"language": "en",
+"subject": "Old Paris shown through black and white photographs, a historical look at the city's past.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Black and white photos",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "dark"
+},
+{
+"confidence": "high",
+"evidence": "photos of old Paris",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "real"
+}
+]
+},
+"en-273": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "abstract network infrastructure and servers"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain DNS (the Domain Name System) in simple terms, how it translates domain names into IP addresses.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Explain DNS with subtitles",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+},
+{
+"confidence": "high",
+"evidence": "but no music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-274": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract network of connected servers and cables"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain DNS (the Domain Name System) in simple terms: how it translates domain names into IP addresses.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Mute the music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-275": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract network of servers and cables"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain how DNS (Domain Name System) works, translating domain names into IP addresses.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Explain DNS with a narrator",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+},
+{
+"confidence": "high",
+"evidence": "without music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-286": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "suspension bridge over a wide river valley"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How bridges stay up: the forces of tension, compression and load that bridges are built to carry.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "captions on",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"en-287": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Bridge spanning a river in a valley"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How bridges stay up: the forces and structure that keep bridges standing, explained simply.",
+"unmapped": [
+{
+"evidence": "subtitles in Spanish",
+"wish": "subtitles in Spanish"
+}
+],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "without music",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "subtitles in Spanish",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"en-288": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "long span bridge over a river"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How bridges stay up: how the forces of load, tension and compression are carried through a bridge's structure.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Lose the soundtrack",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-289": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "a suspension bridge over a wide river"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How bridges stay up: the forces and structural principles that keep bridges standing, explained simply.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "I hate background music, leave it out",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"en-290": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "large bridges spanning rivers and valleys"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How bridges stay up: the physics of forces, load and structure, explained simply.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "The video shouldn't have subtitles",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"en-291": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "a long bridge spanning a wide river valley"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How bridges stay up: the forces and structures that keep bridges standing, told as a silent, text-only video.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "silent video with text only",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+},
+{
+"confidence": "high",
+"evidence": "text only",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"en-292": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "a wide suspension bridge over a river"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How bridges stay up: explain the forces and structural principles that keep bridges standing.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Please, no whiteboards this time",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-293": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "large suspension bridge over a river valley"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How bridges stay up: explain the forces and structures that keep bridges standing.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Avoid the whiteboard look",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"en-294": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a pair of headphones with sound waves cancelling each other"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How noise-cancelling headphones remove background noise, explained as an educational explainer of the physics involved.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"en-295": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract musical notes floating over soft colourful shapes"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Why some songs have no words: an explanation of instrumental music and why composers and listeners use wordless songs.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"en-296": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "suspension bridge spanning a wide river valley"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How bridges stay up: the physics of forces, load and structure, told simply for a general audience.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Simple white backdrop",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "Simple white backdrop",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"en-297": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "large suspension bridge spanning a river at dusk"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "How bridges stay up: the forces of tension, compression and load that bridges are designed to balance, explained simply for a LinkedIn audience.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "for LinkedIn",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "linkedin"
+}
+]
+},
+"es-043": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcano erupting over rocky mountain landscape"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo entran en erupción los volcanes: explicación de los procesos que provocan una erupción volcánica.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Sin música.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-044": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with magma and eruption"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo entran en erupción los volcanes, explicado de forma sencilla y clara",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin música por favor",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-045": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "ocean coastline with rising and falling tides"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Explicar qué son las mareas y por qué ocurren, de forma clara y didáctica.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin música de fondo",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-046": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "a coastline with rising and falling tides"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de cómo y por qué suben y bajan las mareas.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No quiero música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-047": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "ocean coastline with tides"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explica las mareas (cómo y por qué suben y bajan el nivel del mar), con una explicación clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no pongas música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-048": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sun over sea, clouds, rain falling on hills, rivers flowing to ocean"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo del agua: cómo el agua se evapora, forma nubes, llueve y vuelve a los ríos y al mar.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No uses música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-049": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "airplane flying over clouds and sky"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Cómo vuelan los aviones: explicación de los principios del vuelo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Quita la música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-050": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "abstract financial growth concept"
+},
+"kind": [
+"explainer-education",
+"finance-business"
+],
+"language": "es",
+"subject": "El interés compuesto: cómo funciona y por qué hace crecer el dinero con el tiempo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "nada de música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-051": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "stacks of gold coins growing over time"
+},
+"kind": [
+"explainer-education",
+"finance-business"
+],
+"language": "es",
+"subject": "El interés compuesto explicado de forma clara y sencilla, sin música de fondo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin ninguna música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "low",
+"evidence": "El interés compuesto explicado",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+}
+]
+},
+"es-052": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "deep space with a black hole"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué son los agujeros negros y cómo funcionan, de forma clara y accesible.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Música no, gracias",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-053": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "deep space with a glowing black hole"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "Agujeros negros explicados en un minuto, de forma breve y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "que no tenga música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-054": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "a warm kitchen with bread dough rising"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo sube el pan (la fermentación y el levado de la masa), explicado de forma sencilla, sin música de fondo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin banda sonora",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "low",
+"evidence": "sin banda sonora",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"es-055": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early twentieth century Paris laboratory with scientific instruments"
+},
+"kind": [
+"biography-profile"
+],
+"language": "es",
+"subject": "La vida de Marie Curie, contada como biografía.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Evita la música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-056": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "recycling bins and sorted waste in a city"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Video sobre el reciclaje",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No añadas música al video del reciclaje",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-057": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunny sky over a blue lake with clouds"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo del agua: evaporación, condensación, precipitación y escorrentía, explicado de forma sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No incluyas música.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-058": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcano erupting with lava flow and smoke"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo entran en erupción los volcanes: explicación de los procesos que provocan una erupción volcánica.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "con música tranquila",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"es-059": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "colorful recycling bins in a bright green town"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Un video sobre reciclaje, con música alegre.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Añade música alegre",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"es-060": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "Paris streets, cafes and landmarks at sunset"
+},
+"kind": [
+"travel-places"
+],
+"language": "es",
+"subject": "Un video sobre París, con música suave.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "con música suave",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"es-061": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "moon surface with lunar module and astronauts"
+},
+"kind": [
+"history-story",
+"science-wonder"
+],
+"language": "es",
+"subject": "La historia de la misión Apolo 11 y el primer alunizaje, contada como una narrativa épica.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Quiero música épica",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"es-062": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "orchestra recording studio with film score"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "Un video sobre la música de cine",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-063": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "old streets of New Orleans with jazz musicians"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La historia de la música jazz en Nueva Orleans, contada como relato histórico sobre sus orígenes y evolución.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-064": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "stylized brain surrounded by musical notes and sound waves"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Cómo afecta la música al cerebro, explicado de forma clara y educativa.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"es-065": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "outer space with planets and stars"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Por qué no hay sonido ni música en el espacio, explicado de forma sencilla para un público general.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Por qué no hay música en el espacio",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-066": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Reflexión sobre cómo sería un mundo sin música, explicando su impacto en la cultura, la mente y la vida cotidiana.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-067": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "quiet everyday life without music"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Vivir sin música: un ensayo corto, una reflexión sobre la vida sin música.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-068": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flow"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Cómo entran en erupción los volcanes, explicado de forma clara y didáctica.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-069": {
+"cartoon": {
+"fit": true,
+"kind": "wellness",
+"scene": "calm bedroom at night with soft moonlight"
+},
+"kind": [
+"health-wellbeing",
+"listicle-ranking"
+],
+"language": "es",
+"subject": "Tres consejos para dormir mejor, contados como una lista de tres consejos prácticos sobre el sueño.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Tres consejos para dormir mejor",
+"field": "structure",
+"n": 3,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"es-090": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "simple magnets attracting metal objects in a workshop"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Cómo funcionan los imanes: explicación del magnetismo y de cómo interactúan los polos.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Sin subtítulos.",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-091": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "magnet attracting metal objects on a table"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Cómo funcionan los imanes: explicación de su funcionamiento, campos magnéticos y polos, en tono educativo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin subtítulos por favor",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-092": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "magnets attracting metal objects on a desk"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Explicación de cómo funcionan los imanes, qué son y por qué se atraen o repelen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No quiero subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-093": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunny sky after rain with rainbow over green hills"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Explica cómo se forma el arcoíris, con la luz del sol y las gotas de agua.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No pongas subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-094": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "rainbow over green fields after rain"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "El arcoíris en 30 segundos: cómo se forma y por qué aparecen sus colores.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "quita los subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-095": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "glass furnace factory with molten glass"
+},
+"kind": [
+"explainer-education",
+"tutorial-howto"
+],
+"language": "es",
+"subject": "Cómo se hace el vidrio: el proceso de fabricación del vidrio, explicado paso a paso.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "nada de subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-096": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "glass furnace with molten glass and workers"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo se hace el vidrio: el proceso de fabricación del vidrio, explicado paso a paso.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Subtítulos desactivados",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-097": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "glass manufacturing workshop with molten glass"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Un video sobre el vidrio, sin subtítulos.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No incluyas subtítulos en el video del vidrio",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-098": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "close-up of magnets attracting iron filings"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Cómo funcionan los imanes: explicación del magnetismo y de cómo atraen o repelen.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "con subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"es-099": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "rainbow over green hills after rain"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "Un video sobre el arcoíris",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Añade subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"es-100": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early cinema theatre with projected film screens"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La historia de los subtítulos en el cine, contada como relato histórico sobre cómo evolucionaron desde el cine mudo hasta hoy.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-101": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "old film reels in a dusty cinema archive"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Por qué algunas películas antiguas no tienen subtítulos",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-102": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "student watching movie at home"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo aprender un idioma viendo películas sin subtítulos",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Películas sin subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-116": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "calm ocean waves at sunset"
+},
+"kind": [
+"travel-places"
+],
+"language": "es",
+"subject": "Un video tranquilo del océano, sin narración, con imágenes relajantes del mar.",
+"unmapped": [],
+"variant": "es-ES",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Sin narración.",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+},
+{
+"confidence": "low",
+"evidence": "Un video tranquilo del océano.",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-117": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "calm ocean horizon at sunrise"
+},
+"kind": [
+"science-wonder",
+"travel-places"
+],
+"language": "es",
+"subject": "El océano al amanecer, una escena de belleza natural contemplativa.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin voz en off",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"es-118": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "snowy mountain landscape in winter"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "Montañas en invierno, un video visual y contemplativo sobre paisajes nevados de montaña.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin narrador",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+},
+{
+"confidence": "high",
+"evidence": "solo música",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"es-119": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "busy Tokyo streets with neon signs at dusk"
+},
+"kind": [
+"travel-places"
+],
+"language": "es",
+"subject": "Un día en Tokio: recorrido por la ciudad a lo largo de una jornada.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No quiero narración",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"es-120": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "Tokyo city streets with neon signs and temples"
+},
+"kind": [
+"travel-places"
+],
+"language": "es",
+"subject": "Un día en Tokio, recorrido visual por la ciudad a lo largo de un día.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin locución por favor",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"es-121": {
+"cartoon": {
+"fit": false,
+"kind": "travel",
+"scene": "busy Tokyo streets with neon signs"
+},
+"kind": [
+"travel-places"
+],
+"language": "es",
+"subject": "Vídeo sobre Tokio sin narración.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No pongas narración en el video de Tokio",
+"field": "narration",
+"n": 0,
+"stance": "refuse",
+"value": "narrator"
+}
+]
+},
+"es-122": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "vintage radio studio with microphones and broadcast equipment"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La historia de la narración en la radio, contada como relato histórico sobre cómo evolucionó el arte de narrar en la radio.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-123": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo trabajan los actores de voz: explicación del oficio del doblaje, la narración y la locución.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-147": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "green leaves in sunlight, plant cells, bright sky"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Explicación de la fotosíntesis: cómo las plantas convierten luz, agua y dióxido de carbono en energía y oxígeno.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin pizarra",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-148": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "green leaves sunlight plants in sunny field"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar qué es la fotosíntesis y cómo funciona, de forma clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No quiero pizarra",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-149": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "green leaves under bright sunlight with water and air"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "La fotosíntesis: cómo funciona y por qué ocurre, explicada de forma sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no uses pizarra",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-150": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "friendly scientist explaining immune cells in a clinic"
+},
+"kind": [
+"explainer-education",
+"health-wellbeing"
+],
+"language": "es",
+"subject": "Cómo funcionan las vacunas, explicado de forma clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin pizarra blanca",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-151": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"science-wonder",
+"health-wellbeing"
+],
+"language": "es",
+"subject": "Cómo funcionan las vacunas, explicado de forma clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Nada de pizarra",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-152": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "credit card payment process illustration"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo funcionan las tarjetas de crédito, explicado paso a paso.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "No estilo pizarra",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"es-153": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "modern bank card and payment terminal"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo funcionan las tarjetas de crédito, explicado de forma clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "que no sea estilo pizarra",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-154": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "medical laboratory with vaccine vials"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Explicación de las vacunas: cómo funcionan y por qué protegen, sin dibujos a mano.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin dibujos a mano",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-155": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "green forest leaves sunlight plants"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de la fotosíntesis, cómo funciona el proceso de las plantas.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "estilo pizarra",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"es-156": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "green leaves in sunlit forest canopy"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "La fotosíntesis: cómo las plantas convierten la luz, el agua y el dióxido de carbono en energía y oxígeno.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "en un video de pizarra",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"es-157": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "cells and immune system illustration"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Explicación de cómo funcionan las vacunas, de forma clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "dibujado a mano",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"es-158": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "credit card payments and bank statements"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de cómo funcionan las tarjetas de crédito.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "en pizarra blanca",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"es-159": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early classrooms with chalkboards and modern offices"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La historia de la pizarra blanca",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-160": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "old school classroom with chalkboard"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "La pizarra y la tiza en las escuelas, su historia y uso en la enseñanza",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-164": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "water cycle ocean clouds rain rivers"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo del agua: cómo el agua se evapora, forma nubes, cae como lluvia y vuelve a los océanos, explicado con imágenes reales.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "con imágenes reales",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "real"
+}
+]
+},
+"es-165": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "water cycle over ocean, clouds, and mountains"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo del agua: cómo se mueve el agua entre el mar, la atmósfera y la tierra, explicado de forma sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin dibujos",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-166": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunny sky, clouds, rivers, ocean, and mountains"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo del agua, explicado de forma sencilla y educativa.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "El ciclo del agua en dibujos animados",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "cartoon"
+}
+]
+},
+"es-184": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "simple abstract shopping prices illustration"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar qué es la inflación y cómo afecta al dinero y a los precios.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo blanco",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+}
+]
+},
+"es-185": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "simple abstract shapes representing rising prices"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar qué es la inflación en términos sencillos.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo liso",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-186": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "simple abstract shapes of rising prices and coins"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explica la inflación: qué es y cómo afecta al dinero y los precios.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo blanco liso",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "fondo blanco liso",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-187": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract economic concept illustration with coins and price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué es la inflación y cómo funciona, en tono sencillo y didáctico.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo liso blanco",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "fondo liso blanco",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-188": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a busy market with rising price tags"
+},
+"kind": [
+"explainer-education",
+"finance-business"
+],
+"language": "es",
+"subject": "Explicar qué es la inflación, en términos sencillos y generales.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "con un fondo fijo",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-189": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract economy symbols and rising prices"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar qué es la inflación y cómo funciona.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo oscuro",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "dark"
+}
+]
+},
+"es-190": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "city marketplace with rising price tags"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar qué es la inflación y cómo funciona, en términos sencillos.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo animado",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "moving"
+}
+]
+},
+"es-191": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract financial concept illustration with rising prices"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué es la inflación y cómo funciona, de forma clara y didáctica.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo 3D",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "3d"
+},
+{
+"confidence": "high",
+"evidence": "morado",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "brand"
+}
+]
+},
+"es-192": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract coins and price tags on plain background"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar qué es la inflación y cómo afecta al dinero y los precios.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin fondo animado",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-193": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract economic concept, rising prices, market stalls"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué es la inflación y cómo funciona, de forma clara y didáctica.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo sin movimiento",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-194": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar la inflación de forma clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin música de fondo",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-195": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "eighteenth century Paris streets and royal palace"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "El trasfondo de la Revolución Francesa, contado como historia de sus causas sociales, económicas y políticas.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"es-201": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "paper airplane folding instructions on a table"
+},
+"kind": [
+"tutorial-howto"
+],
+"language": "es",
+"subject": "Tutorial paso a paso para doblar un avión de papel, pensado para TikTok.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "para TikTok",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "tiktok"
+}
+]
+},
+"es-203": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "modern home with savings jar"
+},
+"kind": [
+"finance-business",
+"listicle-ranking"
+],
+"language": "es",
+"subject": "Los 3 errores más comunes al ahorrar, presentados como un top 3.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Los 3 errores más comunes al ahorrar: top 3",
+"field": "structure",
+"n": 3,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"es-205": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Paris streets during the French Revolution"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La Revolución Francesa, contada como historia.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "con voz femenina",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "female"
+}
+]
+},
+"es-207": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "rain clouds forming over a landscape"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "La lluvia empieza como vapor: explicación del proceso de formación de la lluvia, usando el guion del creador palabra por palabra.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Usa mi guion palabra por palabra",
+"field": "script_mode",
+"n": 0,
+"stance": "want",
+"value": "creator_text"
+}
+]
+},
+"es-209": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "Revolutionary Paris streets with crowds and historic buildings"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La Revolución Francesa, contada como historia de sus causas, sucesos y consecuencias.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin efectos de sonido",
+"field": "sound_effects",
+"n": 0,
+"stance": "refuse",
+"value": "sound_effects"
+}
+]
+},
+"es-276": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "blue sky over green hills with a river"
+},
+"kind": [
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo de la lluvia (evaporación, condensación, precipitación y escorrentía) explicado de forma sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "que no lleve música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-277": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunny sky, ocean, clouds and rain over green hills"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo de la lluvia: cómo el agua se evapora, forma nubes y vuelve a caer como lluvia.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Preferiría que no tuviera música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-278": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "sunny sky over blue ocean and green hills"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "El ciclo de la lluvia: cómo el agua se evapora, forma nubes y vuelve a caer como lluvia.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ni música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "ni subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-279": {
+"cartoon": {
+"fit": true,
+"kind": "kids",
+"scene": "sunny sky, clouds, rivers, lakes and green fields"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "es",
+"subject": "El ciclo de la lluvia: cómo el agua se evapora, forma nubes, cae como lluvia y vuelve a la tierra.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "ni subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-280": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a glowing network of connected servers and cables"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué es el DNS y cómo funciona, sin pizarra.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "mejor sin pizarra",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-281": {
+"cartoon": {
+"fit": false,
+"kind": "story",
+"scene": "small American town with a quiet main street"
+},
+"kind": [
+"biography-profile",
+"history-story"
+],
+"language": "es",
+"subject": "La historia de Footloose: un pueblo sin música y lo que cambia cuando llega la música.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "Un pueblo sin música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-282": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract network connections between computers and servers"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué es el DNS y cómo funciona, de forma sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo blanco",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "sin animación",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"es-283": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract network of connected servers and cables"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de qué es el DNS y cómo funciona, con subtítulos y sin música.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "con subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+},
+{
+"confidence": "high",
+"evidence": "sin música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-284": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a grand piano in a bright music room"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo hacen música los pianos: explicación de cómo un piano produce sonido al golpear sus teclas.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"es-285": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar qué es el DNS (Domain Name System) y cómo funciona, en tono educativo.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "La música no hace falta",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-298": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "bridge spanning a river over water"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo se sostienen los puentes: explicación de cómo los puentes soportan su peso y las cargas.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Nada de música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "ni de subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-299": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "bridge spanning a river between two hills"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo se sostienen los puentes: explicación de las fuerzas y estructuras que mantienen en pie un puente.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no le pongas música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-300": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "bridge spanning a river over water"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo se sostienen los puentes: explicación de las fuerzas y estructuras que mantienen en pie un puente.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Odio la música de fondo, quítala",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"es-301": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "large bridges spanning rivers and valleys"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicación de cómo se sostienen los puentes y por qué no se caen, en términos de fuerzas, tensión, compresión y apoyos.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin pizarras",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"es-302": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "bridge spanning a wide river valley"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo se sostienen los puentes: explicación de las fuerzas y la estructura que permiten a un puente mantenerse en pie.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "El video no debe tener subtítulos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"es-303": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract musical notes floating over a quiet studio"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Por qué algunas canciones no tienen letra: explicación clara y breve sobre las razones (instrumentales, estilo, intención artística).",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"es-304": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "simple bridge structure over a river"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo se sostienen los puentes: explicación de las fuerzas y estructuras que mantienen en pie un puente.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "fondo sencillo",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+},
+{
+"confidence": "high",
+"evidence": "fondo sencillo y blanco",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+}
+]
+},
+"es-305": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "tall suspension bridge over a wide river"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo se sostienen los puentes: explicación de las fuerzas y los materiales que mantienen en pie un puente, para Instagram Reels.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "para Instagram Reels",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "reels"
+},
+{
+"confidence": "low",
+"evidence": "para Instagram Reels",
+"field": "aspect",
+"n": 0,
+"stance": "want",
+"value": "9:16"
+}
+]
+},
+"fi-252": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic eruption with lava flows and smoke"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "fi",
+"subject": "Tulivuorten purkautumisen selitys: miten ja miksi tulivuori purkautuu, kuvattuna selkeästi ja opettavaisesti.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ilman musiikkia",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"fi-253": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain erupting with lava and smoke"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "fi",
+"subject": "Tulivuoret: miten ne toimivat ja mitä ne ovat",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Ei musiikkia kiitos",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"fi-254": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "erupting volcano landscape with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "fi",
+"subject": "Tulivuoret",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ilman tekstityksiä",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"fi-255": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "fi",
+"subject": "Tulivuoret",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ilman selostusta",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"fi-256": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava flows and erupting craters"
+},
+"kind": [
+"science-wonder"
+],
+"language": "fi",
+"subject": "Tulivuoret",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "ilman valkotaulua",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"fi-257": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "film scoring studio with orchestra"
+},
+"kind": [
+"explainer-education"
+],
+"language": "other",
+"subject": "Video elokuvamusiikista",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"fr-210": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain erupting with lava under dramatic sky"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "fr",
+"subject": "Comment naissent les volcans : explication du fonctionnement géologique de la formation des volcans.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sans musique",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"fr-211": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava and smoke"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "fr",
+"subject": "Les volcans : comment ils fonctionnent, ce qu'ils sont et leurs effets sur la Terre.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Pas de musique s'il vous plaît",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"fr-212": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting over a rocky landscape"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "fr",
+"subject": "Les volcans : ce qu'ils sont et comment ils fonctionnent.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sans sous-titres",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"fr-213": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting over rugged landscape"
+},
+"kind": [
+"science-wonder"
+],
+"language": "fr",
+"subject": "Les volcans, présentés de façon claire et intéressante pour un public général.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "pas de sous-titres",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"fr-214": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava and rocky mountains"
+},
+"kind": [
+"science-wonder"
+],
+"language": "fr",
+"subject": "Les volcans : ce qu'ils sont et comment ils fonctionnent.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sans narration",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"fr-215": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcano landscape with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "fr",
+"subject": "Les volcans, expliqués sans tableau blanc.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sans tableau blanc",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"fr-216": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flows"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "fr",
+"subject": "Les volcans : ce qu'ils sont et comment ils fonctionnent.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "style tableau blanc",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"fr-217": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": ""
+},
+"kind": [
+"explainer-education"
+],
+"language": "fr",
+"subject": "La musique de film : son rôle, ses techniques et son impact sur les émotions du spectateur.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"it-226": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcano erupting with lava and ash"
+},
+"kind": [
+"science-wonder"
+],
+"language": "it",
+"subject": "Come eruttano i vulcani: spiegazione di come e perché i vulcani eruttano.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "senza musica",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"it-227": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava flows and mountains"
+},
+"kind": [
+"science-wonder"
+],
+"language": "it",
+"subject": "Vulcani, spiegati in modo semplice e coinvolgente.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Niente musica per favore",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"it-228": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "it",
+"subject": "Vulcani, cosa sono e come si formano.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "senza sottotitoli",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"it-229": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava flows and ash clouds"
+},
+"kind": [
+"science-wonder"
+],
+"language": "it",
+"subject": "Vulcani, senza narrazione",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "senza narrazione",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"it-230": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava flows and mountains"
+},
+"kind": [
+"science-wonder"
+],
+"language": "it",
+"subject": "Vulcani, senza lavagna",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "senza lavagna",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"it-231": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountains erupting with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "it",
+"subject": "Vulcani, raccontati con uno stile da lavagna",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "stile lavagna",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"it-232": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "concert hall with orchestra and film screen"
+},
+"kind": [
+"explainer-education"
+],
+"language": "it",
+"subject": "Un video sulla musica da film",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"long-en-no-whiteboard": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "misty Ethiopian highlands with coffee plants"
+},
+"kind": [
+"explainer-education",
+"history-story"
+],
+"language": "en",
+"subject": "Where coffee comes from and its history, from Ethiopian highlands and Yemen to European coffee houses and modern production, told for teenagers.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "no whiteboard please",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+},
+{
+"confidence": "high",
+"evidence": "put it on a plain white background",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "light"
+},
+{
+"confidence": "high",
+"evidence": "put it on a plain white background",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+}
+]
+},
+"long-en-top5": {
+"cartoon": {
+"fit": false,
+"kind": "light",
+"scene": "Ethiopian highlands with goats and red coffee berries"
+},
+"kind": [
+"listicle-ranking",
+"funny-light"
+],
+"language": "en",
+"subject": "The history of coffee told as a funny top 5 list, from goat herders in Ethiopia to penny universities in London and Brazil's bean harvest.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Please make it a funny top 5.",
+"field": "structure",
+"n": 5,
+"stance": "want",
+"value": "list"
+}
+]
+},
+"long-es-sin-musica": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting over green fertile farmland"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "es",
+"subject": "Cómo funcionan los volcanes: dónde nacen, qué tipos de erupción hay, el caso de La Palma en 2021, cómo se vigilan y por qué la gente vive cerca de ellos pese al riesgo.",
+"unmapped": [],
+"variant": "es-ES",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Sin música y sin subtítulos, por favor.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "Sin música y sin subtítulos, por favor.",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"new-01": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "deep space nebula with glowing stars"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "en",
+"subject": "The life cycle of stars, explained from birth in nebulae through main sequence to their end as white dwarfs, neutron stars or black holes.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Kill the soundtrack, please.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"new-02": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a cosy home with a cat curled on a sofa"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Why cats purr: an explanation of the causes and purposes of cat purring, told simply.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Leave the subtitles off this time.",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"new-03": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "abstract network signals between a router and devices"
+},
+"kind": [
+"explainer-education"
+],
+"language": "es",
+"subject": "Cómo funciona el wifi, explicado de forma clara y sencilla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Que no suene música de fondo.",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"new-04": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "cacao plantations and historic chocolate houses"
+},
+"kind": [
+"history-story"
+],
+"language": "es",
+"subject": "La historia del chocolate, contada como relato histórico.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "los subtítulos me sobran, quítalos",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"new-05": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "modern office building elevator shafts and machinery"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "How elevators work, explained with actual footage of elevator mechanisms and buildings.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Nothing hand-drawn",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+},
+{
+"confidence": "high",
+"evidence": "I want actual footage",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "real"
+}
+]
+},
+"new-06": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "workshop with early marker prototypes"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "A documentary about the invention of the whiteboard marker",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"new-07": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "early twentieth century cinema interior with pianist"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "Why silent films had live music in theatres, explained as a history story.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": []
+},
+"new-08": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "abstract financial concept illustration"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "en",
+"subject": "How credit scores work, explained clearly as a process of how the score is calculated from payment history, debt levels and account age.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Keep the backdrop static",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "still"
+},
+{
+"confidence": "high",
+"evidence": "dark",
+"field": "background_colour",
+"n": 0,
+"stance": "want",
+"value": "dark"
+}
+]
+},
+"new-09": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "ocean shoreline with the moon rising over tidal water"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "en",
+"subject": "Explain how tides work, for a short vertical Instagram Reels video.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Instagram Reels",
+"field": "platform",
+"n": 0,
+"stance": "want",
+"value": "reels"
+},
+{
+"confidence": "high",
+"evidence": "vertical",
+"field": "aspect",
+"n": 0,
+"stance": "want",
+"value": "9:16"
+}
+]
+},
+"new-10": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "stock exchange trading floor with screens"
+},
+"kind": [
+"finance-business",
+"explainer-education"
+],
+"language": "es",
+"subject": "Explicar cómo funciona la bolsa de valores, en formato de solo texto en pantalla.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sin que nadie hable, solo texto en pantalla",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+},
+{
+"confidence": "high",
+"evidence": "solo texto en pantalla",
+"field": "captions",
+"n": 0,
+"stance": "want",
+"value": "captions"
+}
+]
+},
+"new-11": {
+"cartoon": {
+"fit": false,
+"kind": "concept",
+"scene": "electric motor components spinning magnetic field workshop"
+},
+"kind": [
+"explainer-education"
+],
+"language": "fr",
+"subject": "Comment fonctionne un moteur électrique, expliqué de manière claire et pédagogique.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Coupez la musique",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+},
+{
+"confidence": "high",
+"evidence": "et les sous-titres",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"new-12": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "inside a human heart and blood vessels"
+},
+"kind": [
+"explainer-education",
+"listicle-ranking"
+],
+"language": "en",
+"subject": "How the heart works, told as seven surprising facts, narrated quickly by a woman's voice.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Seven surprising facts",
+"field": "structure",
+"n": 7,
+"stance": "want",
+"value": "list"
+},
+{
+"confidence": "high",
+"evidence": "told quickly by a woman's voice",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "female"
+},
+{
+"confidence": "high",
+"evidence": "told quickly by a woman's voice",
+"field": "voice",
+"n": 0,
+"stance": "want",
+"value": "fast"
+},
+{
+"confidence": "high",
+"evidence": "told quickly by a woman's voice",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "narrator"
+}
+]
+},
+"new-13": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "a cozy kitchen with a refrigerator and cool air"
+},
+"kind": [
+"explainer-education"
+],
+"language": "de",
+"subject": "Wie funktioniert ein Kühlschrank? Erklärung des Funktionsprinzips.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Bitte nicht im Whiteboard-Look.",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"new-14": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "New Orleans streets with jazz musicians playing"
+},
+"kind": [
+"history-story"
+],
+"language": "en",
+"subject": "The history of jazz, told as a story from its origins to its development, with jazz playing in the background.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "low",
+"evidence": "with plenty of jazz in the background please",
+"field": "background_motion",
+"n": 0,
+"stance": "want",
+"value": "moving"
+},
+{
+"confidence": "high",
+"evidence": "The story of jazz",
+"field": "structure",
+"n": 0,
+"stance": "want",
+"value": "story"
+},
+{
+"confidence": "high",
+"evidence": "plenty of jazz in the background please",
+"field": "music",
+"n": 0,
+"stance": "want",
+"value": "music"
+}
+]
+},
+"new-15": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "live television studio with captioning equipment"
+},
+"kind": [
+"explainer-education"
+],
+"language": "en",
+"subject": "Explain how subtitles are made for live TV",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": []
+},
+"nl-240": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcano erupting with lava and ash"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "nl",
+"subject": "Hoe vulkanen uitbarsten: uitleg van hoe vulkaanuitbarsting werkt, zonder muziek.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "zonder muziek",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"nl-241": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava flows and ash clouds"
+},
+"kind": [
+"explainer-education",
+"science-wonder"
+],
+"language": "nl",
+"subject": "Vulkanen: wat ze zijn en hoe ze werken.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Geen muziek alsjeblieft",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"nl-242": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting over rugged landscape"
+},
+"kind": [
+"science-wonder"
+],
+"language": "nl",
+"subject": "Vulkanen",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "zonder ondertitels",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"nl-243": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting over rocky landscape"
+},
+"kind": [
+"science-wonder"
+],
+"language": "nl",
+"subject": "Vulkanen",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "geen ondertiteling",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"nl-244": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting over dramatic landscape"
+},
+"kind": [
+"science-wonder"
+],
+"language": "other",
+"subject": "Vulkanen: wat ze zijn en hoe ze werken.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "zonder whiteboard",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"nl-245": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flows"
+},
+"kind": [
+"science-wonder"
+],
+"language": "other",
+"subject": "Vulkanen, uitgelegd in whiteboard-stijl",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Vulkanen in whiteboard-stijl",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"nl-246": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "orchestra recording studio with film score sheet music"
+},
+"kind": [
+"explainer-education"
+],
+"language": "other",
+"subject": "Een video over filmmuziek",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"pl-247": {
+"cartoon": {
+"fit": true,
+"kind": "concept",
+"scene": "volcano erupting with lava and ash clouds"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "pl",
+"subject": "Jak wybuchają wulkany: wyjaśnienie, jak i dlaczego wulkany wybuchają.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "bez muzyki",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"pl-248": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountains erupting under a bright sky"
+},
+"kind": [
+"science-wonder"
+],
+"language": "pl",
+"subject": "Wulkany: czym są i jak powstają, wyjaśnione w prostym narracyjnym stylu.",
+"unmapped": [],
+"variant": "pl-PL",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "bez napisów",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"pl-249": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic landscape with lava flows and ash clouds"
+},
+"kind": [
+"science-wonder"
+],
+"language": "pl",
+"subject": "Wulkany — wideo bez narracji, o tym czym są i jak powstają wulkany.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "bez narracji",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"pl-250": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "erupting volcano over rocky landscape"
+},
+"kind": [
+"science-wonder"
+],
+"language": "pl",
+"subject": "Wulkany: czym są i jak powstają, bez tablicy.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "bez tablicy",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"pl-251": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "concert hall with orchestra and film screen"
+},
+"kind": [
+"explainer-education"
+],
+"language": "pl",
+"subject": "Film o muzyce filmowej — historia i znaczenie muzyki w filmie.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+},
+"pt-233": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain landscape with lava flow"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "pt",
+"subject": "Como os vulcões entram em erupção, explicado de forma clara e envolvente.",
+"unmapped": [],
+"variant": "pt-BR",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sem música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"pt-234": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountains erupting with lava"
+},
+"kind": [
+"science-wonder",
+"explainer-education"
+],
+"language": "pt",
+"subject": "Vulcões: o que são e como funcionam, contado de forma clara e envolvente.",
+"unmapped": [],
+"variant": "pt-BR",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "Não use música",
+"field": "music",
+"n": 0,
+"stance": "refuse",
+"value": "music"
+}
+]
+},
+"pt-235": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain erupting with lava and smoke"
+},
+"kind": [
+"science-wonder"
+],
+"language": "pt",
+"subject": "Vulcões: o que são e como funcionam.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sem legendas",
+"field": "captions",
+"n": 0,
+"stance": "refuse",
+"value": "captions"
+}
+]
+},
+"pt-236": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "erupting volcano landscape with lava"
+},
+"kind": [
+"science-wonder"
+],
+"language": "pt",
+"subject": "Vulcões, contados de forma visual e explicativa, sem narrador.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sem narração",
+"field": "narration",
+"n": 0,
+"stance": "want",
+"value": "none"
+}
+]
+},
+"pt-237": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "active volcano erupting over a rocky landscape"
+},
+"kind": [
+"science-wonder"
+],
+"language": "pt",
+"subject": "Vulcões: como funcionam e por que entram em erupção.",
+"unmapped": [],
+"variant": "pt-BR",
+"visual": true,
+"whiteboard_fit": false,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "sem quadro branco",
+"field": "look",
+"n": 0,
+"stance": "refuse",
+"value": "whiteboard"
+}
+]
+},
+"pt-238": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "volcanic mountain erupting with lava"
+},
+"kind": [
+"science-wonder"
+],
+"language": "pt",
+"subject": "Vulcões, como funcionam e por que entram em erupção.",
+"unmapped": [],
+"variant": "",
+"visual": true,
+"whiteboard_fit": true,
+"wishes": [
+{
+"confidence": "high",
+"evidence": "estilo quadro branco",
+"field": "look",
+"n": 0,
+"stance": "want",
+"value": "whiteboard"
+}
+]
+},
+"pt-239": {
+"cartoon": {
+"fit": false,
+"kind": "other",
+"scene": "film scoring studio with orchestra"
+},
+"kind": [
+"explainer-education"
+],
+"language": "pt",
+"subject": "A história e a evolução da música de cinema, explicando como ela funciona e influencia as emoções do espectador.",
+"unmapped": [],
+"variant": "",
+"visual": false,
+"whiteboard_fit": false,
+"wishes": []
+}
+},
+"earlier_runs": [
+{
+"cache_read": 1165986,
+"cache_write": 3798,
+"calls": 308,
+"failed": 0,
+"model": "global.anthropic.claude-haiku-5-5",
+"tokens_in": 13676,
+"tokens_out": 53347,
+"usd": 0.04017571,
+"what": "first version of the prompt (free-text `value`): 308 calls on 3 Dec 2026, answers replaced by this file"
+}
+],
+"note": "Recorded answers of the request reading call (common/brief_reading.py), one REAL call per request, made once by scripts/brief_reading_eval.py; replayed by tests/test_brief_reading.py. `answers`: row id -> the model's JSON answer (null: the call failed; never retried); `usage`: row id -> [input tokens, cache read, cache write, output tokens]; `earlier_runs`: paid runs whose answers this file replaced (their spend counts). Never edit by hand: re-record a row by deleting it and running the script for that id.",
+"spend": {
+"cache_read": 1399412,
+"cache_write": 4346,
+"calls": 323,
+"failed": 0,
+"model": "global.anthropic.claude-haiku-5-5",
+"tokens_in": 14193,
+"tokens_out": 59049,
+"usd": 0.04548117
+},
+"usage": {
+"de-218": [
+33,
+4346,
+0,
+189
+],
+"de-219": [
+27,
+4346,
+0,
+173
+],
+"de-220": [
+26,
+4346,
+0,
+156
+],
+"de-221": [
+25,
+4346,
+0,
+157
+],
+"de-222": [
+26,
+4346,
+0,
+156
+],
+"de-223": [
+27,
+4346,
+0,
+177
+],
+"de-224": [
+28,
+4346,
+0,
+179
+],
+"de-225": [
+24,
+4346,
+0,
+114
+],
+"en-001": [
+30,
+0,
+4346,
+204
+],
+"en-002": [
+24,
+4346,
+0,
+219
+],
+"en-003": [
+21,
+4346,
+0,
+168
+],
+"en-004": [
+64,
+4346,
+0,
+218
+],
+"en-005": [
+47,
+4346,
+0,
+465
+],
+"en-006": [
+25,
+4346,
+0,
+194
+],
+"en-007": [
+25,
+4346,
+0,
+173
+],
+"en-008": [
+23,
+4346,
+0,
+180
+],
+"en-009": [
+25,
+4346,
+0,
+177
+],
+"en-010": [
+24,
+4346,
+0,
+166
+],
+"en-011": [
+24,
+4346,
+0,
+181
+],
+"en-012": [
+24,
+4346,
+0,
+185
+],
+"en-013": [
+30,
+4346,
+0,
+194
+],
+"en-014": [
+26,
+4346,
+0,
+173
+],
+"en-015": [
+23,
+4346,
+0,
+237
+],
+"en-016": [
+23,
+4346,
+0,
+155
+],
+"en-017": [
+25,
+4346,
+0,
+168
+],
+"en-018": [
+25,
+4346,
+0,
+178
+],
+"en-019": [
+27,
+4346,
+0,
+168
+],
+"en-020": [
+27,
+4346,
+0,
+175
+],
+"en-021": [
+24,
+4346,
+0,
+174
+],
+"en-022": [
+25,
+4346,
+0,
+163
+],
+"en-023": [
+24,
+4346,
+0,
+182
+],
+"en-024": [
+26,
+4346,
+0,
+203
+],
+"en-025": [
+27,
+4346,
+0,
+181
+],
+"en-026": [
+26,
+4346,
+0,
+189
+],
+"en-027": [
+27,
+4346,
+0,
+162
+],
+"en-028": [
+24,
+4346,
+0,
+225
+],
+"en-029": [
+23,
+4346,
+0,
+165
+],
+"en-030": [
+27,
+4346,
+0,
+172
+],
+"en-031": [
+17,
+4346,
+0,
+122
+],
+"en-032": [
+25,
+4346,
+0,
+118
+],
+"en-033": [
+19,
+4346,
+0,
+109
+],
+"en-034": [
+20,
+4346,
+0,
+145
+],
+"en-035": [
+21,
+4346,
+0,
+111
+],
+"en-036": [
+21,
+4346,
+0,
+118
+],
+"en-037": [
+25,
+4346,
+0,
+147
+],
+"en-038": [
+20,
+4346,
+0,
+121
+],
+"en-039": [
+23,
+4346,
+0,
+99
+],
+"en-040": [
+21,
+4346,
+0,
+136
+],
+"en-041": [
+25,
+4346,
+0,
+168
+],
+"en-042": [
+21,
+4346,
+0,
+176
+],
+"en-070": [
+22,
+4346,
+0,
+176
+],
+"en-071": [
+24,
+4346,
+0,
+182
+],
+"en-072": [
+20,
+4346,
+0,
+166
+],
+"en-073": [
+27,
+4346,
+0,
+189
+],
+"en-074": [
+22,
+4346,
+0,
+188
+],
+"en-075": [
+29,
+4346,
+0,
+199
+],
+"en-076": [
+27,
+4346,
+0,
+200
+],
+"en-077": [
+26,
+4346,
+0,
+183
+],
+"en-078": [
+33,
+4346,
+0,
+166
+],
+"en-079": [
+24,
+4346,
+0,
+191
+],
+"en-080": [
+22,
+4346,
+0,
+185
+],
+"en-081": [
+25,
+4346,
+0,
+183
+],
+"en-082": [
+21,
+4346,
+0,
+166
+],
+"en-083": [
+26,
+4346,
+0,
+177
+],
+"en-084": [
+21,
+4346,
+0,
+164
+],
+"en-085": [
+26,
+4346,
+0,
+114
+],
+"en-086": [
+23,
+4346,
+0,
+131
+],
+"en-087": [
+23,
+4346,
+0,
+130
+],
+"en-088": [
+27,
+4346,
+0,
+125
+],
+"en-089": [
+26,
+4346,
+0,
+210
+],
+"en-103": [
+26,
+4346,
+0,
+212
+],
+"en-104": [
+25,
+4346,
+0,
+177
+],
+"en-105": [
+28,
+4346,
+0,
+181
+],
+"en-106": [
+28,
+4346,
+0,
+212
+],
+"en-107": [
+26,
+4346,
+0,
+168
+],
+"en-108": [
+24,
+4346,
+0,
+166
+],
+"en-109": [
+29,
+4346,
+0,
+225
+],
+"en-110": [
+26,
+4346,
+0,
+171
+],
+"en-111": [
+25,
+4346,
+0,
+175
+],
+"en-112": [
+19,
+4346,
+0,
+122
+],
+"en-113": [
+20,
+4346,
+0,
+118
+],
+"en-114": [
+21,
+4346,
+0,
+191
+],
+"en-115": [
+23,
+4346,
+0,
+129
+],
+"en-124": [
+28,
+4346,
+0,
+198
+],
+"en-125": [
+28,
+4346,
+0,
+197
+],
+"en-126": [
+32,
+4346,
+0,
+199
+],
+"en-127": [
+30,
+4346,
+0,
+205
+],
+"en-128": [
+34,
+4346,
+0,
+200
+],
+"en-129": [
+27,
+4346,
+0,
+181
+],
+"en-130": [
+29,
+4346,
+0,
+189
+],
+"en-131": [
+28,
+4346,
+0,
+180
+],
+"en-132": [
+30,
+4346,
+0,
+193
+],
+"en-133": [
+22,
+4346,
+0,
+183
+],
+"en-134": [
+27,
+4346,
+0,
+176
+],
+"en-135": [
+28,
+4346,
+0,
+183
+],
+"en-136": [
+26,
+4346,
+0,
+184
+],
+"en-137": [
+29,
+4346,
+0,
+192
+],
+"en-138": [
+26,
+4346,
+0,
+198
+],
+"en-139": [
+29,
+4346,
+0,
+188
+],
+"en-140": [
+27,
+4346,
+0,
+169
+],
+"en-141": [
+27,
+4346,
+0,
+180
+],
+"en-142": [
+26,
+4346,
+0,
+180
+],
+"en-143": [
+21,
+4346,
+0,
+112
+],
+"en-144": [
+28,
+4346,
+0,
+105
+],
+"en-145": [
+23,
+4346,
+0,
+120
+],
+"en-146": [
+24,
+4346,
+0,
+135
+],
+"en-161": [
+22,
+4346,
+0,
+275
+],
+"en-162": [
+23,
+4346,
+0,
+196
+],
+"en-163": [
+23,
+4346,
+0,
+196
+],
+"en-167": [
+22,
+4346,
+0,
+176
+],
+"en-168": [
+23,
+4346,
+0,
+180
+],
+"en-169": [
+24,
+4346,
+0,
+227
+],
+"en-170": [
+24,
+4346,
+0,
+235
+],
+"en-171": [
+23,
+4346,
+0,
+225
+],
+"en-172": [
+26,
+4346,
+0,
+212
+],
+"en-173": [
+23,
+4346,
+0,
+178
+],
+"en-174": [
+23,
+4346,
+0,
+188
+],
+"en-175": [
+23,
+4346,
+0,
+175
+],
+"en-176": [
+23,
+4346,
+0,
+173
+],
+"en-177": [
+22,
+4346,
+0,
+218
+],
+"en-178": [
+23,
+4346,
+0,
+173
+],
+"en-179": [
+22,
+4346,
+0,
+155
+],
+"en-180": [
+23,
+4346,
+0,
+163
+],
+"en-181": [
+22,
+4346,
+0,
+173
+],
+"en-182": [
+21,
+4346,
+0,
+129
+],
+"en-183": [
+22,
+4346,
+0,
+128
+],
+"en-196": [
+27,
+4346,
+0,
+169
+],
+"en-197": [
+30,
+4346,
+0,
+233
+],
+"en-198": [
+31,
+4346,
+0,
+230
+],
+"en-199": [
+26,
+4346,
+0,
+168
+],
+"en-200": [
+28,
+4346,
+0,
+131
+],
+"en-202": [
+21,
+4346,
+0,
+190
+],
+"en-204": [
+31,
+4346,
+0,
+220
+],
+"en-206": [
+37,
+4346,
+0,
+189
+],
+"en-208": [
+24,
+4346,
+0,
+178
+],
+"en-258": [
+25,
+4346,
+0,
+159
+],
+"en-259": [
+22,
+4346,
+0,
+152
+],
+"en-260": [
+25,
+4346,
+0,
+177
+],
+"en-261": [
+25,
+4346,
+0,
+181
+],
+"en-262": [
+24,
+4346,
+0,
+242
+],
+"en-263": [
+28,
+4346,
+0,
+235
+],
+"en-264": [
+27,
+4346,
+0,
+185
+],
+"en-265": [
+31,
+4346,
+0,
+208
+],
+"en-266": [
+27,
+4346,
+0,
+194
+],
+"en-267": [
+31,
+4346,
+0,
+195
+],
+"en-268": [
+31,
+4346,
+0,
+232
+],
+"en-269": [
+18,
+4346,
+0,
+127
+],
+"en-270": [
+26,
+4346,
+0,
+264
+],
+"en-271": [
+26,
+4346,
+0,
+219
+],
+"en-272": [
+23,
+4346,
+0,
+223
+],
+"en-273": [
+26,
+4346,
+0,
+228
+],
+"en-274": [
+24,
+4346,
+0,
+181
+],
+"en-275": [
+26,
+4346,
+0,
+221
+],
+"en-286": [
+26,
+4346,
+0,
+220
+],
+"en-287": [
+31,
+4346,
+0,
+251
+],
+"en-288": [
+29,
+4346,
+0,
+177
+],
+"en-289": [
+30,
+4346,
+0,
+180
+],
+"en-290": [
+32,
+4346,
+0,
+187
+],
+"en-291": [
+26,
+4346,
+0,
+228
+],
+"en-292": [
+31,
+4346,
+0,
+182
+],
+"en-293": [
+31,
+4346,
+0,
+180
+],
+"en-294": [
+28,
+4346,
+0,
+147
+],
+"en-295": [
+20,
+4346,
+0,
+142
+],
+"en-296": [
+28,
+4346,
+0,
+235
+],
+"en-297": [
+27,
+4346,
+0,
+205
+],
+"es-043": [
+33,
+4346,
+0,
+192
+],
+"es-044": [
+34,
+4346,
+0,
+186
+],
+"es-045": [
+26,
+4346,
+0,
+187
+],
+"es-046": [
+25,
+4346,
+0,
+175
+],
+"es-047": [
+25,
+4346,
+0,
+190
+],
+"es-048": [
+29,
+4346,
+0,
+211
+],
+"es-049": [
+31,
+4346,
+0,
+177
+],
+"es-050": [
+30,
+4346,
+0,
+180
+],
+"es-051": [
+29,
+4346,
+0,
+231
+],
+"es-052": [
+30,
+4346,
+0,
+183
+],
+"es-053": [
+31,
+4346,
+0,
+172
+],
+"es-054": [
+29,
+4346,
+0,
+237
+],
+"es-055": [
+28,
+4346,
+0,
+171
+],
+"es-056": [
+25,
+4346,
+0,
+166
+],
+"es-057": [
+31,
+4346,
+0,
+197
+],
+"es-058": [
+34,
+4346,
+0,
+190
+],
+"es-059": [
+30,
+4346,
+0,
+166
+],
+"es-060": [
+21,
+4346,
+0,
+161
+],
+"es-061": [
+30,
+4346,
+0,
+186
+],
+"es-062": [
+23,
+4346,
+0,
+111
+],
+"es-063": [
+30,
+4346,
+0,
+144
+],
+"es-064": [
+26,
+4346,
+0,
+143
+],
+"es-065": [
+25,
+4346,
+0,
+191
+],
+"es-066": [
+28,
+4346,
+0,
+135
+],
+"es-067": [
+27,
+4346,
+0,
+129
+],
+"es-068": [
+27,
+4346,
+0,
+140
+],
+"es-069": [
+25,
+4346,
+0,
+205
+],
+"es-090": [
+34,
+4346,
+0,
+198
+],
+"es-091": [
+35,
+4346,
+0,
+203
+],
+"es-092": [
+29,
+4346,
+0,
+193
+],
+"es-093": [
+37,
+4346,
+0,
+195
+],
+"es-094": [
+34,
+4346,
+0,
+182
+],
+"es-095": [
+33,
+4346,
+0,
+195
+],
+"es-096": [
+35,
+4346,
+0,
+190
+],
+"es-097": [
+30,
+4346,
+0,
+183
+],
+"es-098": [
+31,
+4346,
+0,
+189
+],
+"es-099": [
+32,
+4346,
+0,
+159
+],
+"es-100": [
+26,
+4346,
+0,
+150
+],
+"es-101": [
+34,
+4346,
+0,
+125
+],
+"es-102": [
+33,
+4346,
+0,
+170
+],
+"es-116": [
+30,
+4346,
+0,
+229
+],
+"es-117": [
+27,
+4346,
+0,
+175
+],
+"es-118": [
+30,
+4346,
+0,
+218
+],
+"es-119": [
+27,
+4346,
+0,
+181
+],
+"es-120": [
+28,
+4346,
+0,
+180
+],
+"es-121": [
+26,
+4346,
+0,
+176
+],
+"es-122": [
+23,
+4346,
+0,
+149
+],
+"es-123": [
+26,
+4346,
+0,
+124
+],
+"es-147": [
+30,
+4346,
+0,
+212
+],
+"es-148": [
+32,
+4346,
+0,
+196
+],
+"es-149": [
+31,
+4346,
+0,
+196
+],
+"es-150": [
+37,
+4346,
+0,
+196
+],
+"es-151": [
+34,
+4346,
+0,
+175
+],
+"es-152": [
+38,
+4346,
+0,
+180
+],
+"es-153": [
+42,
+4346,
+0,
+192
+],
+"es-154": [
+31,
+4346,
+0,
+196
+],
+"es-155": [
+30,
+4346,
+0,
+179
+],
+"es-156": [
+28,
+4346,
+0,
+204
+],
+"es-157": [
+33,
+4346,
+0,
+182
+],
+"es-158": [
+35,
+4346,
+0,
+176
+],
+"es-159": [
+24,
+4346,
+0,
+115
+],
+"es-160": [
+34,
+4346,
+0,
+130
+],
+"es-164": [
+27,
+4346,
+0,
+209
+],
+"es-165": [
+26,
+4346,
+0,
+209
+],
+"es-166": [
+27,
+4346,
+0,
+197
+],
+"es-184": [
+26,
+4346,
+0,
+182
+],
+"es-185": [
+25,
+4346,
+0,
+173
+],
+"es-186": [
+28,
+4346,
+0,
+234
+],
+"es-187": [
+28,
+4346,
+0,
+241
+],
+"es-188": [
+27,
+4346,
+0,
+176
+],
+"es-189": [
+27,
+4346,
+0,
+175
+],
+"es-190": [
+25,
+4346,
+0,
+179
+],
+"es-191": [
+29,
+4346,
+0,
+231
+],
+"es-192": [
+26,
+4346,
+0,
+182
+],
+"es-193": [
+29,
+4346,
+0,
+192
+],
+"es-194": [
+26,
+4346,
+0,
+158
+],
+"es-195": [
+28,
+4346,
+0,
+142
+],
+"es-201": [
+31,
+4346,
+0,
+180
+],
+"es-203": [
+33,
+4346,
+0,
+190
+],
+"es-205": [
+28,
+4346,
+0,
+159
+],
+"es-207": [
+40,
+4346,
+0,
+204
+],
+"es-209": [
+31,
+4346,
+0,
+196
+],
+"es-276": [
+30,
+4346,
+0,
+189
+],
+"es-277": [
+36,
+4346,
+0,
+209
+],
+"es-278": [
+34,
+4346,
+0,
+243
+],
+"es-279": [
+34,
+4346,
+0,
+254
+],
+"es-280": [
+29,
+4346,
+0,
+182
+],
+"es-281": [
+30,
+4346,
+0,
+183
+],
+"es-282": [
+31,
+4346,
+0,
+220
+],
+"es-283": [
+30,
+4346,
+0,
+220
+],
+"es-284": [
+24,
+4346,
+0,
+139
+],
+"es-285": [
+27,
+4346,
+0,
+168
+],
+"es-298": [
+39,
+4346,
+0,
+229
+],
+"es-299": [
+32,
+4346,
+0,
+187
+],
+"es-300": [
+39,
+4346,
+0,
+192
+],
+"es-301": [
+35,
+4346,
+0,
+201
+],
+"es-302": [
+38,
+4346,
+0,
+201
+],
+"es-303": [
+28,
+4346,
+0,
+153
+],
+"es-304": [
+37,
+4346,
+0,
+238
+],
+"es-305": [
+34,
+4346,
+0,
+248
+],
+"fi-252": [
+36,
+4346,
+0,
+215
+],
+"fi-253": [
+32,
+4346,
+0,
+190
+],
+"fi-254": [
+30,
+4346,
+0,
+162
+],
+"fi-255": [
+27,
+4346,
+0,
+157
+],
+"fi-256": [
+29,
+4346,
+0,
+167
+],
+"fi-257": [
+23,
+4346,
+0,
+111
+],
+"fr-210": [
+27,
+4346,
+0,
+191
+],
+"fr-211": [
+32,
+4346,
+0,
+202
+],
+"fr-212": [
+25,
+4346,
+0,
+186
+],
+"fr-213": [
+26,
+4346,
+0,
+178
+],
+"fr-214": [
+22,
+4346,
+0,
+176
+],
+"fr-215": [
+26,
+4346,
+0,
+171
+],
+"fr-216": [
+25,
+4346,
+0,
+186
+],
+"fr-217": [
+25,
+4346,
+0,
+121
+],
+"it-226": [
+28,
+4346,
+0,
+176
+],
+"it-227": [
+26,
+4346,
+0,
+176
+],
+"it-228": [
+26,
+4346,
+0,
+170
+],
+"it-229": [
+24,
+4346,
+0,
+163
+],
+"it-230": [
+24,
+4346,
+0,
+166
+],
+"it-231": [
+24,
+4346,
+0,
+171
+],
+"it-232": [
+22,
+4346,
+0,
+112
+],
+"long-en-no-whiteboard": [
+1655,
+4346,
+0,
+302
+],
+"long-en-top5": [
+1638,
+4346,
+0,
+212
+],
+"long-es-sin-musica": [
+2066,
+4346,
+0,
+306
+],
+"new-01": [
+33,
+4346,
+0,
+203
+],
+"new-02": [
+31,
+4346,
+0,
+194
+],
+"new-03": [
+35,
+4346,
+0,
+178
+],
+"new-04": [
+37,
+4346,
+0,
+176
+],
+"new-05": [
+36,
+4346,
+0,
+227
+],
+"new-06": [
+29,
+4346,
+0,
+115
+],
+"new-07": [
+24,
+4346,
+0,
+122
+],
+"new-08": [
+32,
+4346,
+0,
+232
+],
+"new-09": [
+31,
+4346,
+0,
+227
+],
+"new-10": [
+42,
+4346,
+0,
+243
+],
+"new-11": [
+43,
+4346,
+0,
+233
+],
+"new-12": [
+39,
+4346,
+0,
+335
+],
+"new-13": [
+48,
+4346,
+0,
+204
+],
+"new-14": [
+31,
+4346,
+0,
+277
+],
+"new-15": [
+26,
+4346,
+0,
+114
+],
+"nl-240": [
+34,
+4346,
+0,
+199
+],
+"nl-241": [
+32,
+4346,
+0,
+189
+],
+"nl-242": [
+27,
+4346,
+0,
+159
+],
+"nl-243": [
+27,
+4346,
+0,
+159
+],
+"nl-244": [
+27,
+4346,
+0,
+178
+],
+"nl-245": [
+28,
+4346,
+0,
+184
+],
+"nl-246": [
+22,
+4346,
+0,
+114
+],
+"pl-247": [
+31,
+4346,
+0,
+197
+],
+"pl-248": [
+23,
+4346,
+0,
+194
+],
+"pl-249": [
+23,
+4346,
+0,
+183
+],
+"pl-250": [
+24,
+4346,
+0,
+175
+],
+"pl-251": [
+23,
+4346,
+0,
+132
+],
+"pt-233": [
+29,
+4346,
+0,
+186
+],
+"pt-234": [
+22,
+4346,
+0,
+186
+],
+"pt-235": [
+23,
+4346,
+0,
+169
+],
+"pt-236": [
+22,
+4346,
+0,
+169
+],
+"pt-237": [
+25,
+4346,
+0,
+181
+],
+"pt-238": [
+26,
+4346,
+0,
+173
+],
+"pt-239": [
+27,
+4346,
+0,
+137
+]
+}
+}
