@@ -51,7 +51,7 @@ class TemplateError(Exception):
     def message(self, locale: Optional[str] = None) -> str:
         p = dict(self.params)
         if isinstance(p.get("label"), dict):
-            p["label"] = p["label"][_lang(locale or "en")]
+            p["label"] = _text(p["label"], _lang(locale or "en"))
         return i18n.t(self.key, locale, **p)
 
     def body(self, locale: Optional[str] = None) -> Dict[str, Any]:
@@ -337,7 +337,13 @@ def visible_templates(cfg: Optional[Dict[str, Any]] = None) -> List[Dict[str, An
 
 # ------------------------------------------------------------------------------------------------ capabilities
 def _lang(loc: str) -> str:
-    return "es" if str(loc or "").lower().startswith("es") else "en"
+    """en, es, ko or ja (anything else is English). ko and ja texts are optional in the catalog (the validator requires en and es only): `_text` falls back to English."""
+    l = str(loc or "").lower()
+    return next((x for x in ("es", "ko", "ja") if l.startswith(x)), "en")
+
+
+def _text(v: Dict[str, Any], l: str) -> Any:
+    return v.get(l) or v["en"]
 
 
 def capabilities(loc: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -351,10 +357,11 @@ def capabilities(loc: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, An
         pv = t.get("preview") or {}
         url = (lambda k: (f"{base}/{k}" if base and k else None))
         items.append({
-            "id": t["id"], "version": t["version"], "order": t["order"], "name": t["name"][l], "promise": t["promise"][l], "gated": bool(t.get("gated")), "experimental": bool(t.get("experimental")),
-            "slots": [{"id": s["id"], "kind": s["kind"], "required": s["required"], **{k: s[k] for k in ("min", "max", "max_chars", "needs_speech", "min_s", "max_s") if k in s}, "label": s["label"][l]} for s in t["slots"]],
+            "id": t["id"], "version": t["version"], "order": t["order"], "name": _text(t["name"], l), "promise": _text(t["promise"], l), "gated": bool(t.get("gated")), "experimental": bool(t.get("experimental")),
+            "slots": [{"id": s["id"], "kind": s["kind"], "required": s["required"], **{k: s[k] for k in ("min", "max", "max_chars", "needs_speech", "min_s", "max_s") if k in s}, "label": _text(s["label"], l)} for s in t["slots"]],
             "settings": copy.deepcopy(t["settings"]), "changeable": list(t.get("changeable", [])), "planned": copy.deepcopy(t.get("planned", {})), "planned_active": False,
-            "scaffold": t["scaffold"][l], "keywords": list(t["keywords"][l]), "keywords_all": {"en": list(t["keywords"]["en"]), "es": list(t["keywords"]["es"])},   # R402: `keywords` stays the request-locale list (built clients); `keywords_all` has both languages
+            "scaffold": _text(t["scaffold"], l), "keywords": list(_text(t["keywords"], l)),
+            "keywords_all": {"en": list(t["keywords"]["en"]), "es": list(t["keywords"]["es"])},   # R402: `keywords` stays the request-locale list (built clients, ko and ja included); `keywords_all` has en and es (the clients' word matcher reads Latin words only)
            
             "preview": {"image": url(pv.get("image")), "loop": url(pv.get("loop")), "placeholder": bool(pv.get("placeholder"))},
             "request": {"field": "template", "shape": {"id": t["id"], "version": t["version"], "touched": []}},
@@ -599,11 +606,11 @@ RETENTION_DAYS = 90
 
 def stats_row(info: Dict[str, Any], event: str, video_id: str, locale: str = "", platform: str = "", now: Optional[float] = None) -> Dict[str, Any]:
     """One usage-table item, counts only (R385 rules): partition `tpl:<UTC day>`, sort key = first 16 hex of sha256(event + video id) (the video id is never stored), `ttl` 90 days. Kept: template id, version, the event
-    name, the touched setting NAMES, locale (en|es), platform (web|ios|android|''). NOT kept: the account id, prompt text, file names, name or role text."""
+    name, the touched setting NAMES, locale (en|es|ko|ja), platform (web|ios|android|''). NOT kept: the account id, prompt text, file names, name or role text."""
     now = time.time() if now is None else now
     h = hashlib.sha256(f"{event}:{video_id}".encode()).hexdigest()[:16]
     return {"user_id": STATS_PARTITION + time.strftime("%Y-%m-%d", time.gmtime(now)), "day": h, "ttl": int(now) + RETENTION_DAYS * 86400, "tpl": info["id"], "tpl_v": int(info["version"]), "ev": event,
-            "touched": list(info["touched"]), "loc": "es" if str(locale).startswith("es") else "en", **({"pf": platform} if platform in ("web", "ios", "android") else {})}
+            "touched": list(info["touched"]), "loc": next((x for x in ("es", "ko", "ja") if str(locale).startswith(x)), "en"), **({"pf": platform} if platform in ("web", "ios", "android") else {})}
 
 
 def record_stats(info: Optional[Dict[str, Any]], event: str, video_id: str, user_id: str, *, locale: str = "", platform: str = "", put=None, is_test=None) -> bool:

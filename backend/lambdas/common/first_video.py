@@ -51,14 +51,17 @@ def _load() -> Dict[str, Any]:
 
 
 def starters(loc: Optional[str] = None) -> List[Dict[str, Any]]:
-    """The starter ideas in the person's language (en or es; anything else is English): [{id, title, prompt, look, tag, second_look, second_tag}]."""
+    """The starter ideas in the person's language (en or es; anything else is English): [{id, title, prompt, look, tag, second_look, second_tag}].
+    Korean and Japanese (4 Dec 2026): the tags follow the app language, but the titles and prompts stay English until the ko/ja prompts are vetted
+    (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md) AND Korean and Japanese narration is enabled: a Korean prompt on a stage without Korean narration would be refused."""
     lang = "es" if loc == "es" else "en"
+    tag_lang = loc if loc in ("es", "ko", "ja") else "en"
     out = []
     for s in _load()["starters"]:
         look = s.get("look") or FIRST_LOOK
         other = OTHER_LOOK if look == FIRST_LOOK else FIRST_LOOK
-        out.append({"id": s["id"], "title": s["title"][lang], "prompt": s["prompt"][lang], "look": look, "tag": i18n.t(f"plan.fv.tag.{look}", lang),
-                    "second_look": other, "second_tag": i18n.t(f"plan.fv.tag.{other}", lang)})
+        out.append({"id": s["id"], "title": s["title"].get(lang) or s["title"]["en"], "prompt": s["prompt"].get(lang) or s["prompt"]["en"], "look": look, "tag": i18n.t(f"plan.fv.tag.{look}", tag_lang),
+                    "second_look": other, "second_tag": i18n.t(f"plan.fv.tag.{other}", tag_lang)})
     return out
 
 
@@ -67,10 +70,10 @@ def starter_ids() -> List[str]:
 
 
 def starter_for_prompt(prompt: Any) -> Optional[str]:
-    """The id of the starter whose text this request is (either language), else None. Used for statistics only: a typed or spoken idea is a first video too."""
+    """The id of the starter whose text this request is (any of its languages), else None. Used for statistics only: a typed or spoken idea is a first video too."""
     text = " ".join(str(prompt or "").split())
     for s in _load()["starters"]:
-        if text in (s["prompt"]["en"], s["prompt"]["es"]):
+        if text in s["prompt"].values():
             return s["id"]
     return None
 

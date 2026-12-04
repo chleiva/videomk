@@ -61,7 +61,8 @@ def grace_info(cfg: Dict[str, Any]) -> Dict[str, Any]:
     return {"enabled": int(cfg.get("grace_seconds", 10) or 0) > 0, "seconds": int(cfg.get("grace_seconds", 10) or 0), "hold_max_s": int(cfg.get("grace_hold_max_s", 600)), "request_field": "grace",
             "actions": {"route": "resume", "hold": {"grace": "hold"}, "start": {"grace": "start"}}, "staged_cancel": cfg.get("cancel_policy") == "staged", "cancel_preview": {"route": "cancel", "body": {"preview": True}},
             "edit": {"pricing_on": bool(cfg.get("edit_pricing_on")), "length_rule_on": bool(cfg.get("edit_length_rule_on")), "quote_field": "quote", "token_field": "price_token"},
-            "copy": {"en": {k: _i.EN[k] for k in keys}, "es": {k: _i.CATALOG["es"][k] for k in keys}}}
+            "copy": {"en": {k: _i.EN[k] for k in keys}, "es": {k: _i.CATALOG["es"][k] for k in keys},
+                     **{l: {k: _i.CATALOG[l].get(k) or _i.EN[k] for k in keys} for l in ("ko", "ja") if l in _i.CATALOG}}}   # ko, ja once common/i18n.py carries them (English for a missing key)
 
 
 def long_video(plan: str, unlimited: bool) -> Dict[str, Any]:
@@ -96,6 +97,19 @@ def looks(loc: str) -> Dict[str, Any]:
 
 _THUMBS: Dict[str, str] = {}
 
+# ko, ja role names of the first cast (engine/presenter_policy.CAST has en and es only; 4 Dec 2026, machine-translated, not yet reviewed). The human presenters' are common/presenter_humans.ROLE_KOJA.
+CAST_ROLES_KOJA: Dict[str, Dict[str, str]] = {
+    "ines": {"ko": "선생님", "ja": "先生"}, "david": {"ko": "엔지니어", "ja": "エンジニア"}, "priya": {"ko": "의사", "ja": "医師"}, "mateo": {"ko": "셰프", "ja": "シェフ"},
+    "fox": {"ko": "어린이 가이드", "ja": "子ども向けガイド"}, "owl": {"ko": "부엉이 교수", "ja": "フクロウ教授"}, "bear": {"ko": "다정한 곰", "ja": "やさしいクマ"},
+    "cat": {"ko": "호기심 많은 고양이", "ja": "好奇心旺盛なネコ"}, "parrot": {"ko": "여행하는 앵무새", "ja": "旅するオウム"}, "turtle": {"ko": "지혜로운 거북", "ja": "かしこいカメ"},
+}
+
+
+def role_of(cid: str, role: Dict[str, str], lang: str) -> str:
+    """The role name in `lang` (en, es, ko, ja), English when that language has none."""
+    from common import presenter_humans as ph
+    return role.get(lang) or CAST_ROLES_KOJA.get(cid, {}).get(lang) or ph.ROLE_KOJA.get(cid, {}).get(lang) or role["en"]
+
 
 _HUMAN_THUMBS: Dict[str, str] = {}
 
@@ -115,7 +129,7 @@ def _human_cast(lang: str, humans: Any) -> list:
                 _HUMAN_THUMBS.update(json.load(fh))
         except Exception:   # noqa: BLE001 - a missing picture never stops the creation options
             logger.exception("CAPABILITIES_PRESENTER_HUMAN_THUMBS_FAILED")
-    return [{"id": cid, "name": ph.HUMANS[cid]["name"], "role": ph.HUMANS[cid]["role"][lang], "thumbnail": _HUMAN_THUMBS.get(cid)} for cid in ph.IDS if cid in ids]
+    return [{"id": cid, "name": ph.HUMANS[cid]["name"], "role": role_of(cid, ph.HUMANS[cid]["role"], lang), "thumbnail": _HUMAN_THUMBS.get(cid)} for cid in ph.IDS if cid in ids]
 
 
 def presenter(loc: str, on: bool, humans: Any = ()) -> Dict[str, Any]:
@@ -133,11 +147,11 @@ def presenter(loc: str, on: bool, humans: Any = ()) -> Dict[str, Any]:
                 _THUMBS.update(json.load(fh))
         except Exception:   # noqa: BLE001 - a missing picture never stops the creation options
             logger.exception("CAPABILITIES_PRESENTER_THUMBS_FAILED")
-    lang = "es" if loc == "es" else "en"
+    lang = loc if loc in ("es", "ko", "ja") else "en"
     return {"param": "presenter", "default": "auto", "available": on,
             "options": [{"id": "auto", "label": i18n.t("cap.presenter.auto", loc), "note": i18n.t("cap.presenter.auto_note", loc)},
                         {"id": "none", "label": i18n.t("cap.presenter.none", loc), "note": i18n.t("cap.presenter.none_note", loc)}],
-            "cast": [{"id": cid, "name": pp.CAST[cid]["name"], "role": pp.CAST[cid]["role"][lang], "thumbnail": _THUMBS.get(cid)} for cid in pp.ORDER] + _human_cast(lang, humans),
+            "cast": [{"id": cid, "name": pp.CAST[cid]["name"], "role": role_of(cid, pp.CAST[cid]["role"], lang), "thumbnail": _THUMBS.get(cid)} for cid in pp.ORDER] + _human_cast(lang, humans),
             "say": i18n.t("cap.presenter.say", loc), "note": i18n.t("cap.presenter.note" if on else "cap.presenter.soon", loc)}
 
 

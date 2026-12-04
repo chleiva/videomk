@@ -55,6 +55,17 @@ STRINGS: Dict[str, Dict[str, str]] = {
            "text": "Más detalles (opcional)", "send": "Enviar denuncia", "back": "Volver al video", "thanks": "Gracias", "thanks_body": "Recibimos tu denuncia y la revisaremos en un plazo de 2 días hábiles.",
            "pick": "Elige cuál es el problema.", "limit": "Hay demasiadas denuncias en este momento. Inténtalo más tarde.", "bad": "No pudimos enviar la denuncia. Revísala e inténtalo de nuevo.",
            "gone": "Este video ya no se comparte."},
+    # ko, ja (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md): machine-translated, not yet reviewed by a native speaker
+    "ko": {"title": "이 동영상 신고", "intro": "무엇이 문제인지 알려 주세요. 모든 신고는 영업일 기준 2일 이내에 검토해요.", "why": "어떤 문제인가요?",
+           "harmful": "불쾌하거나 해로운 내용", "misleading": "잘못되었거나 오해의 소지가 있는 내용", "privacy": "누군가의 개인정보", "other": "기타",
+           "text": "자세한 내용(선택)", "send": "신고 보내기", "back": "동영상으로 돌아가기", "thanks": "감사합니다", "thanks_body": "신고가 접수되었어요. 영업일 기준 2일 이내에 검토할게요.",
+           "pick": "어떤 문제인지 선택해 주세요.", "limit": "지금은 신고가 너무 많아요. 나중에 다시 시도해 주세요.", "bad": "신고를 보내지 못했어요. 내용을 확인하고 다시 시도해 주세요.",
+           "gone": "이 동영상은 더 이상 공유되지 않아요."},
+    "ja": {"title": "この動画を報告", "intro": "問題の内容をお知らせください。すべての報告を2営業日以内に確認します。", "why": "どのような問題ですか？",
+           "harmful": "不快または有害", "misleading": "誤りまたは誤解を招く内容", "privacy": "誰かのプライバシー", "other": "その他",
+           "text": "詳細（任意）", "send": "報告を送信", "back": "動画に戻る", "thanks": "ありがとうございます", "thanks_body": "報告を受け付けました。2営業日以内に確認します。",
+           "pick": "問題の種類を選択してください。", "limit": "現在、報告が集中しています。しばらくしてからもう一度お試しください。", "bad": "報告を送信できませんでした。内容を確認して、もう一度お試しください。",
+           "gone": "この動画は現在共有されていません。"},
 }
 
 CSP = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
@@ -166,7 +177,7 @@ def _lang(value: Any, event: Optional[Dict[str, Any]] = None) -> str:
     if v in STRINGS:
         return v
     accept = str(((event or {}).get("headers") or {}).get("accept-language") or "").lower()
-    return "es" if accept.startswith("es") else "en"
+    return next((l for l in ("es", "ko", "ja") if accept.startswith(l)), "en")
 
 
 def _page(lang: str, body: str, status: int = 200) -> Dict[str, Any]:

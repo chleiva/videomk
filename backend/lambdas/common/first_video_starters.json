@@ -1,50 +1,85 @@
 {
   "version": 1,
-  "note": "R196 starter ideas for a person's first video: timeless, encyclopedia-grounded, no names, dates, numbers or news, drawn well as a sketch (whiteboard). Each is one idea a 30 second video can finish. The prompt is the request text sent to the engine (so the same words are the request check's and the planner's input). Changing a prompt means the vetting run (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md) is repeated for it.",
+  "note": "R196 starter ideas for a person's first video: timeless, encyclopedia-grounded, no names, dates, numbers or news, drawn well as a sketch (whiteboard). Each is one idea a 30 second video can finish. The prompt is the request text sent to the engine (so the same words are the request check's and the planner's input). Changing a prompt means the vetting run (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md) is repeated for it. ko and ja (4 Dec 2026): machine-translated by Claude, not yet reviewed by a native speaker and NOT yet vetted (the vetting run of docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md has not been repeated for them).",
   "starters": [
     {
       "id": "rainbow",
       "look": "whiteboard",
-      "title": {"en": "How a rainbow forms", "es": "Cómo se forma un arcoíris"},
+      "title": {
+        "en": "How a rainbow forms",
+        "es": "Cómo se forma un arcoíris",
+        "ko": "무지개가 생기는 원리",
+        "ja": "虹ができるしくみ"
+      },
       "prompt": {
         "en": "How a rainbow forms: sunlight enters a raindrop, bends, bounces off the back and splits into its colors.",
-        "es": "Cómo se forma un arcoíris: la luz del sol entra en una gota de lluvia, se desvía, rebota en el fondo y se separa en sus colores."
+        "es": "Cómo se forma un arcoíris: la luz del sol entra en una gota de lluvia, se desvía, rebota en el fondo y se separa en sus colores.",
+        "ko": "무지개가 생기는 원리: 햇빛이 빗방울 안으로 들어가 꺾이고, 뒤쪽에서 반사된 뒤 여러 색으로 나뉘어요.",
+        "ja": "虹ができるしくみ：太陽の光が雨粒に入って曲がり、奥で反射して、さまざまな色に分かれます。"
       }
     },
     {
       "id": "sky",
       "look": "whiteboard",
-      "title": {"en": "Why the sky is blue", "es": "Por qué el cielo es azul"},
+      "title": {
+        "en": "Why the sky is blue",
+        "es": "Por qué el cielo es azul",
+        "ko": "하늘이 파란 이유",
+        "ja": "空が青い理由"
+      },
       "prompt": {
         "en": "Why the sky is blue: sunlight holds every color, and the air scatters blue light across the sky more than the rest.",
-        "es": "Por qué el cielo es azul: la luz del sol tiene todos los colores, y el aire dispersa la luz azul por todo el cielo más que el resto."
+        "es": "Por qué el cielo es azul: la luz del sol tiene todos los colores, y el aire dispersa la luz azul por todo el cielo más que el resto.",
+        "ko": "하늘이 파란 이유: 햇빛에는 모든 색이 들어 있는데, 공기가 파란빛을 다른 색보다 더 많이 하늘 전체로 흩뜨려요.",
+        "ja": "空が青い理由：太陽の光にはすべての色が含まれていて、空気は青い光をほかの色よりも多く空全体に散乱させます。"
       }
     },
     {
       "id": "vaccines",
       "look": "whiteboard",
-      "title": {"en": "How vaccines work", "es": "Cómo funcionan las vacunas"},
+      "title": {
+        "en": "How vaccines work",
+        "es": "Cómo funcionan las vacunas",
+        "ko": "백신이 작용하는 원리",
+        "ja": "ワクチンのしくみ"
+      },
       "prompt": {
         "en": "How vaccines work: a harmless piece of a germ shows the body what to look for, so the immune system is ready to respond fast.",
-        "es": "Cómo funcionan las vacunas: una parte inofensiva de un germen le muestra al cuerpo qué buscar, y así el sistema inmune está listo para responder rápido."
+        "es": "Cómo funcionan las vacunas: una parte inofensiva de un germen le muestra al cuerpo qué buscar, y así el sistema inmune está listo para responder rápido.",
+        "ko": "백신이 작용하는 원리: 병원균의 해롭지 않은 일부가 몸에 무엇을 찾아야 하는지 알려 주어, 면역 체계가 빠르게 대응할 준비를 해요.",
+        "ja": "ワクチンのしくみ：病原体の無害な一部が、何を探せばよいかを体に教えるので、免疫システムはすばやく反応する準備ができます。"
       }
     },
     {
       "id": "sleep",
       "look": "whiteboard",
-      "title": {"en": "Why we sleep", "es": "Por qué dormimos"},
+      "title": {
+        "en": "Why we sleep",
+        "es": "Por qué dormimos",
+        "ko": "우리가 잠을 자는 이유",
+        "ja": "なぜ眠るのか"
+      },
       "prompt": {
         "en": "Why we sleep: while we rest, the brain sorts memories, the body repairs itself and energy is restored for the next day.",
-        "es": "Por qué dormimos: mientras descansamos, el cerebro ordena los recuerdos, el cuerpo se repara y se recupera la energía para el día siguiente."
+        "es": "Por qué dormimos: mientras descansamos, el cerebro ordena los recuerdos, el cuerpo se repara y se recupera la energía para el día siguiente.",
+        "ko": "우리가 잠을 자는 이유: 쉬는 동안 뇌는 기억을 정리하고, 몸은 스스로를 회복하며, 다음 날을 위한 에너지가 다시 채워져요.",
+        "ja": "なぜ眠るのか：休んでいる間に、脳は記憶を整理し、体は自らを修復し、次の日のためのエネルギーが回復します。"
       }
     },
     {
       "id": "moon",
       "look": "whiteboard",
-      "title": {"en": "How the moon changes shape", "es": "Por qué la luna cambia de forma"},
+      "title": {
+        "en": "How the moon changes shape",
+        "es": "Por qué la luna cambia de forma",
+        "ko": "달의 모양이 바뀌는 이유",
+        "ja": "月の形が変わる理由"
+      },
       "prompt": {
         "en": "How the moon changes shape: the moon circles the Earth, the sun always lights half of it, and we see a different part of that lit half each night.",
-        "es": "Por qué la luna cambia de forma: la luna gira alrededor de la Tierra, el sol siempre ilumina la mitad, y cada noche vemos una parte distinta de esa mitad iluminada."
+        "es": "Por qué la luna cambia de forma: la luna gira alrededor de la Tierra, el sol siempre ilumina la mitad, y cada noche vemos una parte distinta de esa mitad iluminada.",
+        "ko": "달의 모양이 바뀌는 이유: 달은 지구 주위를 돌고, 태양은 언제나 달의 절반을 비추며, 우리는 밤마다 그 밝은 절반의 다른 부분을 보게 돼요.",
+        "ja": "月の形が変わる理由：月は地球のまわりを回り、太陽はいつも月の半分を照らしていて、私たちは毎晩、その照らされた半分の違う部分を見ています。"
       }
     }
   ]

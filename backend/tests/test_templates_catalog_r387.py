@@ -69,11 +69,11 @@ def test_slot_kinds_known():
 # ---- R409 (owner, 3 Dec 2026): scaffolds are plain, general, never ask to fill a blank
 def test_scaffolds_have_no_placeholders_and_are_short_in_both_languages():
     for t in D["templates"]:
-        assert set(t["scaffold"]) == {"en", "es"}
+        assert {"en", "es"} <= set(t["scaffold"]) <= {"en", "es", "ko", "ja"}   # ko, ja optional (4 Dec 2026)
         for lang, text in t["scaffold"].items():
             assert "[" not in text and "]" not in text, (t["id"], lang)
             assert 10 <= len(text) <= 160, (t["id"], lang, len(text))
-            assert text.endswith("."), (t["id"], lang)
+            assert text.endswith("。" if lang == "ja" else "."), (t["id"], lang)
 
 
 def test_scaffolds_do_not_bias_what_appears_beside_the_person():

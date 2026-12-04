@@ -61,7 +61,8 @@ def _host(event: Dict[str, Any]) -> str:
 
 def _lang(event: Dict[str, Any]) -> str:
     al = str((event.get("headers") or {}).get("accept-language") or "").lower()
-    return "es" if re.match(r"^\s*es\b", al) else "en"
+    m = re.match(r"^\s*(es|ko|ja)\b", al)
+    return m.group(1) if m else "en"
 
 
 def _live(token: str, ddb: Any = None) -> Optional[Tuple[Dict[str, Any], Dict[str, Any]]]:

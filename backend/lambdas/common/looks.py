@@ -150,11 +150,33 @@ _ES_WORDS = set("el la los las un una unos unas de del que con por para sobre co
 _EN_WORDS = set("the a an of that with by for about how what why is are and or today my your to it this make made explain explained explaining want fun characters cartoon cartoons animated animals kids news".split())
 
 
+_HANGUL = re.compile(r"[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f]")
+_KANA = re.compile(r"[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f]")
+_KANJI = re.compile(r"[\u4e00-\u9fff]")
+_LATIN = re.compile(r"[A-Za-zÀ-ÿ]")
+
+
+def script_lang(text: Any) -> Optional[str]:
+    """'ko' when a text is mostly written in Hangul, 'ja' when mostly in kana and kanji (at least one kana), else None (4 Dec 2026: the interface languages ko and ja). One CJK character counts as two
+    Latin letters; at least two such characters are needed. A text with no Hangul and no kana is always None, so English and Spanish requests are judged exactly as before."""
+    s = str(text or "")
+    ko, ja = len(_HANGUL.findall(s)), len(_KANA.findall(s))
+    if ja:   # kanji count as Japanese only next to kana (kanji alone may be Chinese)
+        ja += len(_KANJI.findall(s))
+    n = max(ko, ja)
+    if n < 2 or n * 2 < len(_LATIN.findall(s)):
+        return None
+    return "ko" if ko >= ja else "ja"
+
+
 def guess_lang(prompt: Any, preferred: Any = None) -> str:
-    """'es' or 'en' for the wording of a note. A short request ("Las noticias de hoy en dibujos animados") has too few words for the engine's strict detector, which then
-    says nothing; here the question is only which of the two languages a line is written in, so plain common-word counts decide (English on a tie)."""
-    if preferred in ("en", "es"):
+    """'es' or 'en' for the wording of a note ('ko' or 'ja' for a request written in Korean or Japanese, or preferred). A short request ("Las noticias de hoy en dibujos animados") has too few
+    words for the engine's strict detector, which then says nothing; here the question is only which of the two languages a line is written in, so plain common-word counts decide (English on a tie)."""
+    if preferred in ("en", "es", "ko", "ja"):
         return preferred
+    cjk = script_lang(prompt)
+    if cjk:
+        return cjk
     text = str(prompt or "").lower()
     words = re.findall(r"[a-záéíóúüñ]+", text)
     es = sum(w in _ES_WORDS for w in words) + 3 * len(re.findall(r"[¿¡ñ]", text))

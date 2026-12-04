@@ -619,7 +619,7 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
                                                          "videos": [{"duration_s": v["source_s"], "has_speech": (len(str(v.get("speech") or "").split()) >= template_suggest.SPEECH_WORDS) or None} for v in facts.videos]},
                                                         str(body.get("prompt") or ""), available=[t["id"] for t in templates.visible_templates(cfg)], uploading=bool(facts.not_ready))
                 if sug:
-                    out["template_suggestion"] = {"template": sug["template"], "rule": sug["rule"], "line": sug["line"]["es" if loc.startswith("es") else "en"]}
+                    out["template_suggestion"] = {"template": sug["template"], "rule": sug["rule"], "line": sug["line"].get(loc[:2]) or sug["line"]["en"]}
         except Exception:   # noqa: BLE001
             logger.exception("QUOTE_TEMPLATE_SUGGEST_FAILED")
     if result.get("floor"):

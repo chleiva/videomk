@@ -99,7 +99,7 @@ def web_page(body: Dict[str, Any], user: str, bucket: str, s3, loc: str, fetch=N
 
     began = time.monotonic()
     try:
-        st = web_source.prepare(user, body.get("url"), read=read, write=write, consume=consume, fetch=fetch, accept_language="es,en;q=0.8" if loc == "es" else "en")
+        st = web_source.prepare(user, body.get("url"), read=read, write=write, consume=consume, fetch=fetch, accept_language=f"{loc},en;q=0.8" if loc in ("es", "ko", "ja") else "en")
     except web_source.WebError as e:
         logger.info("WEB_PAGE %s %.1fs %s", e.code, time.monotonic() - began, e.detail[:60] if e.code not in ("web_bad_address", "web_not_public") else "")
         return json_response(web_source.ERRORS.get(e.code, 422), {"code": e.code, "message": i18n.t(f"web.err.{e.code}", loc, min_words=web_source.MIN_WORDS, per_day=DAILY_WEB)},

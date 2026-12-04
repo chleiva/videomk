@@ -11,7 +11,7 @@ Rules, first match wins, attachments beat words:
     A3  photos + videos >= 8 (<= 500), >= 5 photos, at most 2 videos with speech   -> family_trip
     A4  1 to 7 items, or a video without speech, or mixed kinds matching nothing   -> none
     A5  nothing attached and an empty prompt                                       -> none
-    T1  nothing attached or A4, prompt >= 4 words, lexical score of the top template >= 3 and >= 1.5 above the second -> that template (EN + ES keywords of the catalog)
+    T1  nothing attached or A4, prompt >= 4 words, lexical score of the top template >= 3 and >= 1.5 above the second -> that template (EN + ES keywords of the catalog; KO + JA by substring, 8 Hangul/kana/kanji characters instead of 4 words)
 Never suggests when a template is already chosen, a setting was touched, the template was dismissed, an upload is in progress, or the template is not in `available` (the ids the server lists). The apps can port this file
 and `backend/tests/test_template_suggest_r393.py` vectors; the quote also returns it as `template_suggestion` when it receives attachment facts.
 """
@@ -26,7 +26,15 @@ LINES = {
     "A3": {"en": "Looks like a set of memories. Tell it as a story with {name}?", "es": "Parece un conjunto de recuerdos. ¿Contarlo como una historia con {name}?"},
     "T1": {"en": "Looks like a match for {name}. Use it?", "es": "Parece encajar con {name}. ¿Usarla?"},
 }
+# ko, ja (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md): machine-translated, not yet reviewed by a native speaker
+LINES["A1"].update(ko="프레젠테이션 같아요. “{name}” 템플릿을 사용할까요?", ja="プレゼンテーションのようです。「{name}」を使いますか？")
+LINES["A2"].update(ko="누군가 말하는 녹화 영상 같아요. “{name}” 템플릿으로 만들까요?", ja="人が話している録画のようです。「{name}」にしますか？")
+LINES["A3"].update(ko="추억이 담긴 사진과 동영상 같아요. “{name}” 템플릿으로 이야기처럼 들려줄까요?", ja="思い出の写真や動画のようです。「{name}」で物語として伝えますか？")
+LINES["T1"].update(ko="“{name}” 템플릿과 잘 맞는 것 같아요. 사용할까요?", ja="「{name}」にぴったりのようです。使いますか？")
+LINE_LANGS = ("en", "es", "ko", "ja")
 MIN_WORDS_T1, MIN_SCORE, MIN_MARGIN = 4, 3.0, 1.5
+MIN_CJK_T1 = 8   # a Korean or Japanese request has few (or no) spaces: 8 Hangul or kana/kanji characters stand for the 4 words
+_CJK = re.compile(r"[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f\u3040-\u30ff\u31f0-\u31ff\u4e00-\u9fff\uff66-\uff9f]")
 SPEECH_WORDS, SPEECH_SHARE = 20, 0.4
 VIDEO_MIN_S, VIDEO_MAX_S = 15.0, 600.0
 FAMILY_MIN, FAMILY_MAX, FAMILY_MIN_PHOTOS, SPEECH_VIDEOS_MAX = 8, 500, 5, 2
@@ -46,7 +54,7 @@ def normalise(text: Any) -> str:
 
 
 def lexical_scores(prompt: str, catalog: Dict[str, Any], ids: Optional[Iterable[str]] = None) -> Dict[str, float]:
-    """Score per template: 1 per single-word keyword hit, 2 per phrase hit, over both languages. A keyword of 5+ letters matches a word that STARTS with it (plurals, endings); a shorter one must be the whole word."""
+    """Score per template: 1 per single-word keyword hit, 2 per phrase hit, over every language of the catalog (ko and ja by substring). A keyword of 5+ letters matches a word that STARTS with it (plurals, endings); a shorter one must be the whole word."""
     text = normalise(prompt)
     words = text.split()
     padded = f" {text} "
@@ -69,13 +77,24 @@ def lexical_scores(prompt: str, catalog: Dict[str, Any], ids: Optional[Iterable[
                 if hit:
                     seen.add(k)
                     score += pts
+        cjk_text = None
+        for lang in ("ko", "ja"):   # ko, ja keywords (with Hangul, kana or kanji) are found as plain substrings: Japanese has no spaces. A keyword without such characters is never read here,
+            for kw in t.get("keywords", {}).get(lang, []):   # so an English or Spanish request scores exactly as before
+                k = " ".join(unicodedata.normalize("NFKC", str(kw)).lower().split())
+                if not _CJK.search(k) or k in seen:
+                    continue
+                if cjk_text is None:
+                    cjk_text = " ".join(unicodedata.normalize("NFKC", str(prompt or "")).lower().split())
+                if k in cjk_text:
+                    seen.add(k)
+                    score += 2.0 if " " in k else 1.0
         out[t["id"]] = score
     return out
 
 
 def _result(rule: str, tid: str, catalog: Dict[str, Any]) -> Dict[str, Any]:
     t = next(x for x in catalog["templates"] if x["id"] == tid)
-    return {"template": tid, "rule": rule, "line": {l: LINES[rule][l].format(name=t["name"][l]) for l in ("en", "es")}}
+    return {"template": tid, "rule": rule, "line": {l: LINES[rule][l].format(name=t["name"].get(l) or t["name"]["en"]) for l in LINE_LANGS}}
 
 
 def suggest_template(attachments_summary: Optional[Dict[str, Any]], prompt_text: Any, *, catalog: Optional[Dict[str, Any]] = None, available: Optional[Sequence[str]] = None, chosen: Optional[str] = None,
@@ -122,7 +141,7 @@ def suggest_template(attachments_summary: Optional[Dict[str, Any]], prompt_text:
 
     cands = {t["id"] for t in catalog["templates"] if allowed(t["id"]) and fits(t)}
     words = normalise(prompt_text).split()
-    if len(words) < MIN_WORDS_T1:
+    if len(words) < MIN_WORDS_T1 and len(_CJK.findall(str(prompt_text or ""))) < MIN_CJK_T1:
         return None
     scores = lexical_scores(str(prompt_text), catalog, cands)
     ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))

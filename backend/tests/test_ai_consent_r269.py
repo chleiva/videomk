@@ -288,7 +288,7 @@ def test_provider_texts_are_plain_and_true_to_the_audit(world):
     assert set(names) == {"aws", "openai", "tavily"}
     for p in ai_consent.PROVIDERS:
         for lang, text in p["what"].items():
-            assert text and text[-1] == "." and not re.search(r"\s[-–—]\s|[–—]", text), (p["id"], lang)
+            assert text and text[-1] in ".。" and not re.search(r"\s[-–—]\s|[–—]", text), (p["id"], lang)
     assert "Anthropic" in names["aws"]["what"]["en"] and "Cohere" in names["aws"]["what"]["en"] and "Polly" in names["aws"]["what"]["en"]
     assert "speech" in names["openai"]["what"]["en"] and "safe" in names["openai"]["what"]["en"]
     assert "never your photos" in names["tavily"]["what"]["en"] and "improve its own service" in names["tavily"]["what"]["en"]   # what the privacy page says about Tavily

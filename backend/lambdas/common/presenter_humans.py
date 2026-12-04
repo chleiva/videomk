@@ -78,6 +78,12 @@ MEASURED: Dict[str, Tuple[float, float, float]] = {"amara": (41.0, 40.0, 268.0),
 for _cid, (_l, _r, _a) in MEASURED.items():
     HUMANS[_cid]["sil"], HUMANS[_cid]["above"] = (_l, _r), _a
 IDS: Tuple[str, ...] = tuple(HUMANS)
+# The role names in Korean and Japanese (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md; machine-translated, not yet reviewed), apart from HUMANS so that `role` (shared with engine/presenter_policy.CAST) keeps en and es only.
+# capabilities_api.role_of reads them; a missing one is English.
+ROLE_KOJA: Dict[str, Dict[str, str]] = {
+    "amara": {"ko": "비즈니스 진행자", "ja": "ビジネスプレゼンター"}, "elena": {"ko": "수석 애널리스트", "ja": "シニアアナリスト"}, "daniel": {"ko": "기조연설자", "ja": "基調講演者"},
+    "kenji": {"ko": "제품 책임자", "ja": "プロダクトリード"}, "samuel": {"ko": "멘토", "ja": "メンター"},
+}
 
 
 def default_on() -> bool:

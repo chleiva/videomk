@@ -1,6 +1,6 @@
 {
  "schema": "vmk.templates.v1",
- "note": "R393 slice 1: served at runtime by common/templates.py (S3 copy per stage, this file is the bundled fallback). Active settings are typed fields the engine supports today; `planned` holds the slice 2 fields (narration, structure, titles, card_style), reserved and NOT active. R409: scaffolds are short plain sentences with no [placeholders] (the recording or attachments say what the video is about); music and background are soft defaults.",
+ "note": "R393 slice 1: served at runtime by common/templates.py (S3 copy per stage, this file is the bundled fallback). Active settings are typed fields the engine supports today; `planned` holds the slice 2 fields (narration, structure, titles, card_style), reserved and NOT active. R409: scaffolds are short plain sentences with no [placeholders] (the recording or attachments say what the video is about); music and background are soft defaults. ko and ja (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md): optional, machine-translated, not yet reviewed by a native speaker; a missing ko or ja text falls back to English (en and es stay required).",
  "fields": {
   "structure": [
    "auto",
@@ -59,11 +59,15 @@
    "order": 1,
    "name": {
     "en": "Talking head on black",
-    "es": "Tú hablando sobre negro"
+    "es": "Tú hablando sobre negro",
+    "ko": "검은 배경에서 말하기",
+    "ja": "黒背景でトーク"
    },
    "promise": {
     "en": "You talk, neon drawings appear beside you.",
-    "es": "Hablas tú y los dibujos de neón aparecen a tu lado."
+    "es": "Hablas tú y los dibujos de neón aparecen a tu lado.",
+    "ko": "내가 말하면 옆에 네온 그림이 나타나요.",
+    "ja": "話すと、横にネオンの絵が現れます。"
    },
    "slots": [
     {
@@ -77,7 +81,9 @@
      "max_s": 600,
      "label": {
       "en": "A video of you talking",
-      "es": "Un vídeo tuyo hablando"
+      "es": "Un vídeo tuyo hablando",
+      "ko": "내가 말하는 동영상",
+      "ja": "話している自分の動画"
      }
     },
     {
@@ -87,7 +93,9 @@
      "max_chars": 40,
      "label": {
       "en": "Your name",
-      "es": "Tu nombre"
+      "es": "Tu nombre",
+      "ko": "이름",
+      "ja": "名前"
      }
     },
     {
@@ -97,7 +105,9 @@
      "max_chars": 40,
      "label": {
       "en": "Your role",
-      "es": "Tu cargo"
+      "es": "Tu cargo",
+      "ko": "직함",
+      "ja": "役職"
      }
     }
    ],
@@ -122,7 +132,9 @@
    ],
    "scaffold": {
     "en": "Use my recording. Show what I say next to me and keep my voice.",
-    "es": "Usa mi grabación. Muestra a mi lado lo que digo y conserva mi voz."
+    "es": "Usa mi grabación. Muestra a mi lado lo que digo y conserva mi voz.",
+    "ko": "내 녹화 영상을 사용해 주세요. 내가 말하는 내용을 내 옆에 보여 주고 목소리는 그대로 유지해 주세요.",
+    "ja": "私の録画を使ってください。話している内容を横に表示し、声はそのまま残してください。"
    },
    "keywords": {
     "en": [
@@ -140,6 +152,22 @@
      "neón",
      "sobre negro",
      "recórtame"
+    ],
+    "ko": [
+     "토킹 헤드",
+     "유튜버",
+     "라이트보드",
+     "네온",
+     "검은 배경",
+     "배경 제거"
+    ],
+    "ja": [
+     "トーキングヘッド",
+     "ユーチューバー",
+     "ライトボード",
+     "ネオン",
+     "黒背景",
+     "切り抜き"
     ]
    },
    "golden": "Invented recording (synthetic speaker or the owner's own clip kept outside the repo), 45 s, Spanish and English.",
@@ -193,11 +221,15 @@
    "order": 2,
    "name": {
     "en": "Family trip",
-    "es": "Viaje en familia"
+    "es": "Viaje en familia",
+    "ko": "가족 여행",
+    "ja": "家族旅行"
    },
    "promise": {
     "en": "Your photos and clips, told as a story in a warm voice.",
-    "es": "Tus fotos y vídeos, contados como una historia con voz cálida."
+    "es": "Tus fotos y vídeos, contados como una historia con voz cálida.",
+    "ko": "사진과 클립을 따뜻한 목소리의 이야기로 들려줘요.",
+    "ja": "写真やクリップを、温かい声で物語として伝えます。"
    },
    "slots": [
     {
@@ -208,7 +240,9 @@
      "max": 500,
      "label": {
       "en": "Photos and short clips",
-      "es": "Fotos y vídeos cortos"
+      "es": "Fotos y vídeos cortos",
+      "ko": "사진과 짧은 클립",
+      "ja": "写真と短いクリップ"
      }
     },
     {
@@ -218,7 +252,9 @@
      "max_chars": 60,
      "label": {
       "en": "Where and when",
-      "es": "Dónde y cuándo"
+      "es": "Dónde y cuándo",
+      "ko": "장소와 시기",
+      "ja": "場所と時期"
      }
     }
    ],
@@ -239,7 +275,9 @@
    ],
    "scaffold": {
     "en": "Tell the story of these photos and videos in the order they happened.",
-    "es": "Cuenta la historia de estas fotos y vídeos en el orden en que ocurrieron."
+    "es": "Cuenta la historia de estas fotos y vídeos en el orden en que ocurrieron.",
+    "ko": "이 사진과 동영상의 이야기를 일어난 순서대로 들려주세요.",
+    "ja": "これらの写真と動画の物語を、起きた順番に伝えてください。"
    },
    "keywords": {
     "en": [
@@ -258,6 +296,22 @@
      "recuerdos",
      "boda",
      "cumpleaños"
+    ],
+    "ko": [
+     "여행",
+     "휴가",
+     "가족",
+     "추억",
+     "결혼식",
+     "생일"
+    ],
+    "ja": [
+     "旅行",
+     "休暇",
+     "家族",
+     "思い出",
+     "結婚式",
+     "誕生日"
     ]
    },
    "golden": "Invented photo set (generated or stock, 14 items) with 2 clips.",
@@ -311,11 +365,15 @@
    "order": 3,
    "name": {
     "en": "Slides to video",
-    "es": "Presentación a vídeo"
+    "es": "Presentación a vídeo",
+    "ko": "슬라이드를 동영상으로",
+    "ja": "スライドを動画に"
    },
    "promise": {
     "en": "Your slides, explained by a narrator.",
-    "es": "Tus diapositivas, explicadas por un narrador."
+    "es": "Tus diapositivas, explicadas por un narrador.",
+    "ko": "슬라이드를 내레이터가 설명해요.",
+    "ja": "スライドをナレーターが解説します。"
    },
    "slots": [
     {
@@ -332,7 +390,9 @@
      "max_mb": 50,
      "label": {
       "en": "A presentation (PowerPoint or PDF)",
-      "es": "Una presentación (PowerPoint o PDF)"
+      "es": "Una presentación (PowerPoint o PDF)",
+      "ko": "프레젠테이션(PowerPoint 또는 PDF)",
+      "ja": "プレゼンテーション（PowerPointまたはPDF）"
      }
     }
    ],
@@ -349,7 +409,9 @@
    ],
    "scaffold": {
     "en": "Turn this presentation into a video with a clear narration.",
-    "es": "Convierte esta presentación en un vídeo con una narración clara."
+    "es": "Convierte esta presentación en un vídeo con una narración clara.",
+    "ko": "이 프레젠테이션을 명확한 내레이션이 있는 동영상으로 만들어 주세요.",
+    "ja": "このプレゼンテーションを、わかりやすいナレーション付きの動画にしてください。"
    },
    "keywords": {
     "en": [
@@ -365,6 +427,20 @@
      "presentación",
      "diapositivas",
      "pdf"
+    ],
+    "ko": [
+     "파워포인트",
+     "프레젠테이션",
+     "슬라이드",
+     "발표 자료",
+     "피피티"
+    ],
+    "ja": [
+     "パワーポイント",
+     "プレゼンテーション",
+     "スライド",
+     "プレゼン資料",
+     "パワポ"
     ]
    },
    "golden": "Invented 10-slide business deck (the one measured in DECK_TO_VIDEO.md).",
@@ -415,11 +491,15 @@
    "order": 4,
    "name": {
     "en": "Sketchboard explainer",
-    "es": "Explicación en pizarra"
+    "es": "Explicación en pizarra",
+    "ko": "스케치보드 설명",
+    "ja": "スケッチボード解説"
    },
    "promise": {
     "en": "Draw an idea, hear it explained.",
-    "es": "Dibuja una idea y escúchala explicada."
+    "es": "Dibuja una idea y escúchala explicada.",
+    "ko": "아이디어를 그리고, 설명을 들어 보세요.",
+    "ja": "アイデアを描いて、解説を聞けます。"
    },
    "slots": [
     {
@@ -429,7 +509,9 @@
      "max_chars": 200,
      "label": {
       "en": "The idea",
-      "es": "La idea"
+      "es": "La idea",
+      "ko": "아이디어",
+      "ja": "アイデア"
      }
     }
    ],
@@ -451,7 +533,9 @@
    ],
    "scaffold": {
     "en": "Explain this idea clearly with simple drawings.",
-    "es": "Explica esta idea con claridad y dibujos sencillos."
+    "es": "Explica esta idea con claridad y dibujos sencillos.",
+    "ko": "간단한 그림으로 이 아이디어를 알기 쉽게 설명해 주세요.",
+    "ja": "シンプルな絵で、このアイデアをわかりやすく説明してください。"
    },
    "keywords": {
     "en": [
@@ -468,6 +552,22 @@
      "por qué",
      "pizarra",
      "dibujo"
+    ],
+    "ko": [
+     "설명",
+     "원리",
+     "왜",
+     "스케치",
+     "화이트보드",
+     "어떻게 작동"
+    ],
+    "ja": [
+     "説明",
+     "しくみ",
+     "なぜ",
+     "スケッチ",
+     "ホワイトボード",
+     "どうやって"
     ]
    },
    "golden": "Existing QA explainers (reuse saved plans, no new video).",
@@ -518,11 +618,15 @@
    "order": 5,
    "name": {
     "en": "Quick tips",
-    "es": "Consejos rápidos"
+    "es": "Consejos rápidos",
+    "ko": "빠른 팁",
+    "ja": "クイックヒント"
    },
    "promise": {
     "en": "Numbered tips, one idea each.",
-    "es": "Consejos numerados, una idea cada uno."
+    "es": "Consejos numerados, una idea cada uno.",
+    "ko": "번호를 붙인 팁, 팁 하나에 아이디어 하나씩.",
+    "ja": "番号付きのヒント。1つのヒントに1つのアイデア。"
    },
    "slots": [
     {
@@ -532,7 +636,9 @@
      "max_chars": 200,
      "label": {
       "en": "What the tips are about",
-      "es": "De qué son los consejos"
+      "es": "De qué son los consejos",
+      "ko": "팁의 주제",
+      "ja": "ヒントのテーマ"
      }
     },
     {
@@ -544,7 +650,9 @@
      "default": 5,
      "label": {
       "en": "How many tips",
-      "es": "Cuántos consejos"
+      "es": "Cuántos consejos",
+      "ko": "팁 개수",
+      "ja": "ヒントの数"
      }
     }
    ],
@@ -561,7 +669,9 @@
    ],
    "scaffold": {
     "en": "Give a few short, useful tips, one idea each.",
-    "es": "Da unos consejos cortos y útiles, una idea cada uno."
+    "es": "Da unos consejos cortos y útiles, una idea cada uno.",
+    "ko": "팁 하나에 아이디어 하나씩, 짧고 유용한 팁을 몇 가지 알려 주세요.",
+    "ja": "1つのヒントに1つのアイデアで、短く役立つヒントをいくつか紹介してください。"
    },
    "keywords": {
     "en": [
@@ -578,6 +688,22 @@
      "formas de",
      "hábitos",
      "cosas para"
+    ],
+    "ko": [
+     "팁",
+     "꿀팁",
+     "방법",
+     "습관",
+     "요령",
+     "노하우"
+    ],
+    "ja": [
+     "コツ",
+     "ヒント",
+     "方法",
+     "習慣",
+     "裏技",
+     "秘訣"
     ]
    },
    "golden": "Invented topic in EN and ES; reuse card stills (R376).",
@@ -628,11 +754,15 @@
    "order": 6,
    "name": {
     "en": "Product promo",
-    "es": "Promo de producto"
+    "es": "Promo de producto",
+    "ko": "제품 홍보",
+    "ja": "商品プロモーション"
    },
    "promise": {
     "en": "A short vertical ad with your call to action.",
-    "es": "Un anuncio vertical corto con tu llamada a la acción."
+    "es": "Un anuncio vertical corto con tu llamada a la acción.",
+    "ko": "행동 유도 문구가 들어간 짧은 세로형 광고.",
+    "ja": "行動を促すひと言が入った、短い縦型広告。"
    },
    "slots": [
     {
@@ -642,7 +772,9 @@
      "max_chars": 200,
      "label": {
       "en": "What you are promoting",
-      "es": "Qué promocionas"
+      "es": "Qué promocionas",
+      "ko": "홍보할 내용",
+      "ja": "宣伝する内容"
      }
     },
     {
@@ -652,7 +784,9 @@
      "max_chars": 40,
      "label": {
       "en": "Product or business name",
-      "es": "Nombre del producto o negocio"
+      "es": "Nombre del producto o negocio",
+      "ko": "제품 또는 비즈니스 이름",
+      "ja": "商品名またはビジネス名"
      }
     },
     {
@@ -662,7 +796,9 @@
      "max_chars": 60,
      "label": {
       "en": "Call to action",
-      "es": "Llamada a la acción"
+      "es": "Llamada a la acción",
+      "ko": "행동 유도 문구",
+      "ja": "行動を促すひと言"
      }
     },
     {
@@ -673,7 +809,9 @@
      "max": 20,
      "label": {
       "en": "Product photos or clips",
-      "es": "Fotos o vídeos del producto"
+      "es": "Fotos o vídeos del producto",
+      "ko": "제품 사진 또는 클립",
+      "ja": "商品の写真またはクリップ"
      }
     }
    ],
@@ -690,7 +828,9 @@
    ],
    "scaffold": {
     "en": "Make a short ad for my product or business.",
-    "es": "Haz un anuncio corto de mi producto o negocio."
+    "es": "Haz un anuncio corto de mi producto o negocio.",
+    "ko": "내 제품이나 비즈니스의 짧은 광고를 만들어 주세요.",
+    "ja": "私の商品やビジネスの短い広告を作ってください。"
    },
    "keywords": {
     "en": [
@@ -711,6 +851,26 @@
      "tienda",
      "negocio",
      "oferta"
+    ],
+    "ko": [
+     "홍보",
+     "광고",
+     "제품",
+     "출시",
+     "가게",
+     "쇼핑몰",
+     "소상공인",
+     "세일"
+    ],
+    "ja": [
+     "プロモーション",
+     "広告",
+     "商品",
+     "製品",
+     "発売",
+     "ショップ",
+     "お店",
+     "セール"
     ]
    },
    "golden": "Invented bakery, 6 photos, CTA 'Order at example.com'.",
@@ -763,11 +923,15 @@
    "order": 7,
    "name": {
     "en": "Slideshow recording",
-    "es": "Grabación de presentación"
+    "es": "Grabación de presentación",
+    "ko": "슬라이드쇼 녹화",
+    "ja": "スライドショーの録画"
    },
    "promise": {
     "en": "Upload the recording of your slideshow (PowerPoint: Export > Create a Video). We keep your animations and add captions.",
-    "es": "Sube la grabación de tu presentación (PowerPoint: Exportar > Crear un vídeo). Mantenemos tus animaciones y añadimos subtítulos."
+    "es": "Sube la grabación de tu presentación (PowerPoint: Exportar > Crear un vídeo). Mantenemos tus animaciones y añadimos subtítulos.",
+    "ko": "슬라이드쇼 녹화 영상을 올려 주세요(PowerPoint: 내보내기 > 비디오 만들기). 애니메이션은 그대로 두고 자막을 넣어요.",
+    "ja": "スライドショーの録画をアップロードしてください（PowerPoint：エクスポート > ビデオの作成）。アニメーションはそのままに、字幕を追加します。"
    },
    "slots": [
     {
@@ -780,7 +944,9 @@
      "max_s": 3600,
      "label": {
       "en": "The recording of your slideshow",
-      "es": "La grabación de tu presentación"
+      "es": "La grabación de tu presentación",
+      "ko": "슬라이드쇼 녹화 영상",
+      "ja": "スライドショーの録画"
      }
     }
    ],
@@ -798,7 +964,9 @@
    ],
    "scaffold": {
     "en": "Keep my recording whole and add captions.",
-    "es": "Deja mi grabación entera y añade subtítulos."
+    "es": "Deja mi grabación entera y añade subtítulos.",
+    "ko": "내 녹화 영상을 자르지 말고 그대로 두고 자막을 넣어 주세요.",
+    "ja": "録画はカットせずにそのまま使い、字幕を追加してください。"
    },
    "keywords": {
     "en": [
@@ -820,6 +988,26 @@
      "exportar como vídeo",
      "webinar",
      "charla"
+    ],
+    "ko": [
+     "슬라이드쇼",
+     "파워포인트 녹화",
+     "키노트",
+     "구글 슬라이드",
+     "동영상으로 내보내기",
+     "발표 영상",
+     "웨비나",
+     "강연"
+    ],
+    "ja": [
+     "スライドショー",
+     "パワーポイントの録画",
+     "キーノート",
+     "Googleスライド",
+     "ビデオとしてエクスポート",
+     "プレゼン動画",
+     "ウェビナー",
+     "講演"
     ]
    },
    "golden": "Invented 60 s slideshow export (3 slides with build animations, synthetic voice) kept outside the repo; also a silent export of the same deck. Spanish and English.",

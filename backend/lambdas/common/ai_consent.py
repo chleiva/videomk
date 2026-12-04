@@ -31,20 +31,26 @@ DAY_KEY = "v"
 PLATFORMS = ("ios", "android", "web")
 APP_VERSION_MAX = 32
 CODE = "ai_consent_required"
-PRIVACY_URL = {"en": "https://videomk.com/privacy", "es": "https://videomk.com/es/privacy"}
+PRIVACY_URL = {"en": "https://videomk.com/privacy", "es": "https://videomk.com/es/privacy", "ko": "https://videomk.com/ko/privacy", "ja": "https://videomk.com/ja/privacy"}
 
 # The ONE provider list (id, name, what it receives and does, per language). Keep it true to the code: a provider is listed when personal content (words, photos, frames, sound) can reach it.
 # Google (generic clip prompts only), the stock libraries (search words about scenes) and the stores receive none of the person's content and are not listed.
 PROVIDERS: List[Dict[str, Any]] = [
     {"id": "aws", "name": "Amazon Web Services",
      "what": {"en": "Amazon Bedrock (Anthropic Claude and Cohere models) writes and checks the script, describes and checks your photos and videos, and finds your media. Amazon Polly narrates.",
-              "es": "Amazon Bedrock (modelos Claude de Anthropic y Cohere) escribe y revisa el guion, describe y revisa tus fotos y videos, y encuentra tu contenido. Amazon Polly narra."}},
+              "es": "Amazon Bedrock (modelos Claude de Anthropic y Cohere) escribe y revisa el guion, describe y revisa tus fotos y videos, y encuentra tu contenido. Amazon Polly narra.",
+              "ko": "Amazon Bedrock(Anthropic의 Claude 모델과 Cohere 모델)이 대본을 작성하고 검토하며, 사진과 동영상을 설명하고 검토하고, 미디어를 찾아요. Amazon Polly가 내레이션을 해요.",
+              "ja": "Amazon Bedrock（AnthropicのClaudeモデルとCohereのモデル）が台本を作成・確認し、写真や動画の説明と確認を行い、メディアを検索します。Amazon Pollyがナレーションを行います。"}},
     {"id": "openai", "name": "OpenAI",
      "what": {"en": "Turns speech into text (Better dictation and the sound of your videos) and checks photos and videos are safe.",
-              "es": "Convierte la voz en texto (dictado mejorado y el sonido de tus videos) y revisa que las fotos y los videos sean seguros."}},
+              "es": "Convierte la voz en texto (dictado mejorado y el sonido de tus videos) y revisa que las fotos y los videos sean seguros.",
+              "ko": "음성을 텍스트로 변환하고(고급 받아쓰기와 동영상의 소리), 사진과 동영상이 안전한지 확인해요.",
+              "ja": "音声をテキストに変換し（高精度の音声入力と動画の音声）、写真や動画が安全かどうかを確認します。"}},
     {"id": "tavily", "name": "Tavily",
      "what": {"en": "Searches the web for current facts, only when your topic needs them, with a short query from your topic and never your photos. It may use queries to improve its own service.",
-              "es": "Busca datos actuales en la web, solo cuando tu tema los necesita, con una consulta corta de tu tema y nunca tus fotos. Puede usar las consultas para mejorar su propio servicio."}},
+              "es": "Busca datos actuales en la web, solo cuando tu tema los necesita, con una consulta corta de tu tema y nunca tus fotos. Puede usar las consultas para mejorar su propio servicio.",
+              "ko": "주제에 필요한 경우에만, 주제에서 뽑은 짧은 검색어로 웹에서 최신 정보를 검색해요. 사진은 절대 보내지 않아요. 검색어를 자체 서비스 개선에 사용할 수 있어요.",
+              "ja": "トピックに必要な場合に限り、トピックから作成した短い検索語でウェブ上の最新情報を検索します。写真が送られることはありません。検索語を自社サービスの改善に利用する場合があります。"}},
 ]
 
 _ddb = None
@@ -91,8 +97,13 @@ def is_current(record: Optional[Dict[str, Any]], version: int) -> bool:
     return bool(record) and int(record["version"]) >= version
 
 
+def _lang(loc: Any) -> str:
+    """The language of the provider texts and the privacy page: en, es, ko or ja (anything else is English). ko and ja (4 Dec 2026): machine-translated, not yet reviewed."""
+    return loc if loc in ("es", "ko", "ja") else "en"
+
+
 def providers(loc: str) -> List[Dict[str, str]]:
-    lang = "es" if loc == "es" else "en"
+    lang = _lang(loc)
     return [{"id": p["id"], "name": p["name"], "what": p["what"][lang]} for p in PROVIDERS]
 
 
@@ -104,7 +115,7 @@ def status(user: str, loc: str, cfg: Optional[Dict[str, Any]] = None, record: Op
     version = required_version(cfg)
     if record is None and read:
         record = get(user)
-    lang = "es" if loc == "es" else "en"
+    lang = _lang(loc)
     return {"required": enforced(cfg), "version": version, "consented": is_current(record, version), "consent": record, "providers": providers(loc), "privacy_url": PRIVACY_URL[lang]}
 
 

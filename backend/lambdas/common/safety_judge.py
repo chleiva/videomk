@@ -352,4 +352,4 @@ def _decide(text: str, category: str, ask: Optional[Ask], confirm: Optional[Ask]
 # ----------------------------------------------------------------------------- the polite refusal (no record, no hold)
 def soft_message(lang: Optional[str] = None) -> str:
     from common import i18n
-    return i18n.t("safety.soft_refusal", "es" if lang == "es" else "en")
+    return i18n.t("safety.soft_refusal", lang if lang in ("es", "ko", "ja") else "en")

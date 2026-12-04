@@ -62,10 +62,14 @@ def job(estimates) -> Optional[Tuple[int, int]]:
 NOTE = {
     "en": "This is a long video: about {lo} to {hi} minutes. You can leave: we will tell you when it is ready.",
     "es": "Este es un video largo: tardará entre {lo} y {hi} minutos. Puedes salir: te avisaremos cuando esté listo.",
+    "ko": "긴 동영상이에요. 약 {lo}~{hi}분 걸려요. 나가셔도 괜찮아요. 준비되면 알려 드릴게요.",   # ko, ja (4 Dec 2026): machine-translated, not yet reviewed
+    "ja": "長い動画です。約{lo}～{hi}分かかります。この画面を離れても大丈夫です。完成したらお知らせします。",
 }
 SHORT_NOTE = {
     "en": "This takes about {lo} to {hi} minutes.",
     "es": "Esto tarda entre {lo} y {hi} minutos.",
+    "ko": "약 {lo}~{hi}분 걸려요.",
+    "ja": "約{lo}～{hi}分かかります。",
 }
 
 

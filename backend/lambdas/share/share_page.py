@@ -30,13 +30,18 @@ STRINGS: Dict[str, Dict[str, str]] = {
     "nl": {"made": "Gemaakt met VideoMK", "default_desc": "Een korte uitlegvideo met verteller, gemaakt met VideoMK.", "cta": "Maak je eigen video"},
     "pl": {"made": "Stworzone w VideoMK", "default_desc": "Krótki film objaśniający z lektorem, stworzony w VideoMK.", "cta": "Stwórz własny film"},
     "fi": {"made": "Tehty VideoMK:lla", "default_desc": "Lyhyt selittävä video selostuksella, tehty VideoMK:lla.", "cta": "Tee oma videosi"},
+    # ko, ja (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md): machine-translated, not yet reviewed by a native speaker
+    "ko": {"made": "VideoMK로 제작", "default_desc": "VideoMK로 만든, 내레이션이 있는 짧은 설명 동영상이에요.", "cta": "내 동영상 만들기"},
+    "ja": {"made": "VideoMKで作成", "default_desc": "VideoMKで作成した、ナレーション付きの短い解説動画です。", "cta": "自分の動画を作成"},
 }
 OFF = {   # the page of a link that is off, unknown or expired: the SAME words for all three, so the page never says which (nothing to learn about what exists)
     "en": {"title": "This link was turned off", "body": "The person who shared this video turned the link off, or the link is not right. The video can't be watched here.", "cta": "Make your own video with VideoMK"},
     "es": {"title": "Este enlace se desactivó", "body": "La persona que compartió este video desactivó el enlace, o el enlace no es correcto. El video no se puede ver aquí.", "cta": "Crea tu propio video con VideoMK"},
+    "ko": {"title": "이 링크는 사용 중지되었어요", "body": "이 동영상을 공유한 사람이 링크를 사용 중지했거나 링크가 올바르지 않아요. 여기에서는 이 동영상을 볼 수 없어요.", "cta": "VideoMK로 내 동영상 만들기"},
+    "ja": {"title": "このリンクは無効になりました", "body": "この動画を共有した人がリンクを無効にしたか、リンクが正しくありません。ここでは動画を視聴できません。", "cta": "VideoMKで自分の動画を作成"},
 }
-REPORT_LINK = {"en": "Report this video", "es": "Denunciar este video"}   # R269: the report form (share_report.py) is in English and Spanish; the other languages show the English link
-OG_LOCALE = {"en": "en_US", "es": "es_ES", "fr": "fr_FR", "de": "de_DE", "it": "it_IT", "pt": "pt_PT", "nl": "nl_NL", "pl": "pl_PL", "fi": "fi_FI"}
+REPORT_LINK = {"en": "Report this video", "es": "Denunciar este video", "ko": "이 동영상 신고", "ja": "この動画を報告"}   # R269: the report form (share_report.py) is in English, Spanish, Korean and Japanese; the other languages show the English link
+OG_LOCALE = {"en": "en_US", "es": "es_ES", "fr": "fr_FR", "de": "de_DE", "it": "it_IT", "pt": "pt_PT", "nl": "nl_NL", "pl": "pl_PL", "fi": "fi_FI", "ko": "ko_KR", "ja": "ja_JP"}
 RATIOS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 
 

@@ -75,7 +75,7 @@ _HOLD = {l: i18n.t("safety.hold", l) for l in i18n.LOCALES}
 
 
 def _lang(lang: Optional[str]) -> str:
-    return "es" if lang == "es" else "en"
+    return lang if lang in ("es", "ko", "ja") and lang in _BLOCKED else "en"   # ko, ja once common/i18n.LOCALES lists them (the texts are catalog keys safety.*)
 
 
 def blocked_message(lang: Optional[str] = None) -> str:
@@ -83,9 +83,13 @@ def blocked_message(lang: Optional[str] = None) -> str:
 
 
 def guess_language(text: str, preferred: Optional[str] = None) -> str:
-    """'es' or 'en', only to pick the wording of a message."""
-    if preferred in ("en", "es"):
+    """'es' or 'en' ('ko' or 'ja' for a request written in Korean or Japanese), only to pick the wording of a message."""
+    if preferred in ("en", "es", "ko", "ja"):
         return preferred
+    from common.looks import script_lang
+    cjk = script_lang(text)
+    if cjk:
+        return cjk
     try:
         from engine import language
         return language.heuristic(text) or "en"

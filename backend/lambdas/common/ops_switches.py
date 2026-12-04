@@ -29,6 +29,8 @@ RETRY_AFTER_S = 300
 MESSAGES = {
     "en": "VideoMK is briefly paused for maintenance. Your videos are safe. Please try again in a little while.",
     "es": "VideoMK está en pausa por mantenimiento durante un momento. Tus videos están a salvo. Inténtalo de nuevo en un rato.",
+    "ko": "VideoMK가 점검을 위해 잠시 멈췄어요. 동영상은 안전하게 보관되어 있어요. 잠시 후 다시 시도해 주세요.",   # ko, ja (4 Dec 2026): machine-translated, not yet reviewed
+    "ja": "VideoMKはメンテナンスのため一時停止しています。動画は安全に保存されています。しばらくしてからもう一度お試しください。",
 }
 
 _cache: Dict[str, Any] = {"at": 0.0, "item": None}
@@ -79,8 +81,8 @@ def stopped(name: str, now: Optional[float] = None) -> bool:
 
 
 def message(locale: Optional[str]) -> str:
-    """The maintenance sentence. The stored item may carry its own short text (`message_en`, `message_es`, set by hand: the console cannot write them)."""
-    lang = "es" if locale == "es" else "en"
+    """The maintenance sentence. The stored item may carry its own short text (`message_en`, `message_es`, `message_ko`, `message_ja`, set by hand: the console cannot write them)."""
+    lang = locale if locale in ("es", "ko", "ja") else "en"
     own = state().get(f"message_{lang}")
     return own.strip()[:300] if isinstance(own, str) and own.strip() else MESSAGES[lang]
 

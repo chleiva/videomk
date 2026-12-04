@@ -54,7 +54,7 @@ ES.update({"credits.line.look_whiteboard": "Estilo dibujado", "credits.line.look
 
 
 def labels() -> Dict[str, Dict[str, str]]:
-    return {"en": dict(EN), "es": dict(ES)}
+    return {"en": dict(EN), "es": dict(ES), "ko": dict(KO), "ja": dict(JA)}   # ko, ja (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md): machine-translated, not yet reviewed by a native speaker
 EN.update({"credits.line.edit_scenes": "Extra scenes over your recording (returned if none are made)", "credits.unit.credit": "credit"})   # R333
 ES.update({"credits.line.edit_scenes": "Escenas extra sobre tu grabación (se devuelven si no se hace ninguna)", "credits.unit.credit": "crédito"})
 
@@ -81,3 +81,42 @@ EN.update({"credits.line.shorts_clip": "Shorts cut from your recording", "credit
 ES.update({"credits.line.shorts_clip": "Shorts recortados de tu grabación", "credits.line.shorts_select": "Buscar los mejores momentos"})
 EN.update({"credits.line.voice_longform": "Long-form narrator voice (premium speech)"})   # 4 Dec 2026, knob voice_longform_on (quote_api.with_longform)
 ES.update({"credits.line.voice_longform": "Voz de narración de formato largo (voz premium)"})
+
+
+# Korean and Japanese (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md; machine-translated by Claude, not yet reviewed by a native speaker: docs/I18N_KO_JA_REVIEW.md). Same keys as EN (tests/test_server_texts_koja.py).
+KO: Dict[str, str] = {
+    "credits.line.video": "동영상", "credits.line.video_long": "동영상, 4분째부터", "credits.line.video_4k": "4K 동영상", "credits.line.video_4k_long": "4K 동영상, 4분째부터",
+    "credits.line.sources": "분석하는 긴 동영상", "credits.line.items": "사진과 짧은 동영상(처음 몇 개는 무료)", "credits.line.rounding": "한 번만 올림", "credits.line.total": "합계",
+    "credits.unit.minute": "분", "credits.unit.attachment": "사진 또는 짧은 동영상", "credits.list.title": "크레딧 요금 계산 방법",
+    "credits.reason.failed": "완성하지 못했어요", "credits.reason.cancelled": "직접 중지했어요", "credits.reason.lower_use": "견적보다 적게 사용했어요", "credits.reason.part_dropped": "동영상 하나를 사용하지 못했어요",
+    "credits.reason.not_started": "시작되지 않았어요", "credits.reason.window_cancel": "시작 전에 취소됨", "credits.reason.make_good": "VideoMK 지원팀 제공",
+    "credits.line.edit_scenes": "녹화 영상 위에 더하는 장면(하나도 만들지 못하면 크레딧 반환)", "credits.line.edit_voices": "다시 만든 목소리", "credits.line.edit_length": "늘어난 길이",
+    "credits.line.edit_minimum": "편집 최소 요금", "credits.unit.scene": "장면", "credits.unit.second": "초",
+    "credits.stage.watching": "동영상과 사진 확인", "credits.stage.writing": "스토리 작성", "credits.stage.voices": "목소리와 그림", "credits.stage.making": "하나로 합치기",
+    "credits.kept.title": "이미 시작된 작업",
+    "credits.line.look_recording": "내 녹화 영상", "credits.line.look_recording_boards": "내 녹화 영상과 스케치 장면",
+    "credits.line.look_whiteboard": "스케치 스타일", "credits.line.look_cartoon": "카툰 스타일", "credits.line.look_real": "실사 영상과 사진",
+    "credits.unit.credit": "크레딧", "credits.line.edit_cutout": "배경에서 인물만 분리(만들지 못하면 크레딧 반환)", "credits.line.edit_dub": "다른 언어로 된 두 번째 목소리(만들지 못하면 크레딧 반환)",
+    "credits.line.documents": "문서 읽기(무료 페이지 이후)", "credits.line.illustrations": "사진이 없는 내용을 위해 만든 일러스트",
+    "credits.line.reuse_render": "같은 동영상을 새 화면 비율이나 언어로 다시 만들기", "credits.line.reuse_language": "새 언어: 번역과 목소리", "credits.line.reuse_fixed": "동영상당",
+    "credits.unit.video": "동영상", "credits.line.shorts_clip": "녹화 영상에서 잘라 낸 쇼츠", "credits.line.shorts_select": "가장 좋은 순간 찾기",
+    "credits.line.voice_longform": "긴 형식 내레이션 목소리(프리미엄 음성)",
+}
+JA: Dict[str, str] = {
+    "credits.line.video": "動画", "credits.line.video_long": "動画（4分目以降）", "credits.line.video_4k": "4K動画", "credits.line.video_4k_long": "4K動画（4分目以降）",
+    "credits.line.sources": "解析する長い動画", "credits.line.items": "写真と短い動画（最初の数点は無料）", "credits.line.rounding": "切り上げ（1回のみ）", "credits.line.total": "合計",
+    "credits.unit.minute": "分", "credits.unit.attachment": "写真または短い動画", "credits.list.title": "クレジットの料金の仕組み",
+    "credits.reason.failed": "完成できませんでした", "credits.reason.cancelled": "ご自身で停止しました", "credits.reason.lower_use": "見積もりより使用量が少なくなりました", "credits.reason.part_dropped": "動画の1本を使用できませんでした",
+    "credits.reason.not_started": "開始されませんでした", "credits.reason.window_cancel": "開始前にキャンセル", "credits.reason.make_good": "VideoMKサポートより",
+    "credits.line.edit_scenes": "録画に重ねる追加シーン（1つも作成できない場合はクレジットを返却）", "credits.line.edit_voices": "作り直した声", "credits.line.edit_length": "追加した長さ",
+    "credits.line.edit_minimum": "編集の最低料金", "credits.unit.scene": "シーン", "credits.unit.second": "秒",
+    "credits.stage.watching": "動画と写真の確認", "credits.stage.writing": "ストーリーの作成", "credits.stage.voices": "声と画像", "credits.stage.making": "仕上げ",
+    "credits.kept.title": "すでに開始した作業",
+    "credits.line.look_recording": "ご自身の録画", "credits.line.look_recording_boards": "ご自身の録画とスケッチのシーン",
+    "credits.line.look_whiteboard": "スケッチスタイル", "credits.line.look_cartoon": "カートゥーンスタイル", "credits.line.look_real": "実写映像と写真",
+    "credits.unit.credit": "クレジット", "credits.line.edit_cutout": "背景から人物を切り抜き（作成できない場合はクレジットを返却）", "credits.line.edit_dub": "別の言語の2つ目の声（作成できない場合はクレジットを返却）",
+    "credits.line.documents": "ドキュメントの読み込み（無料ページ以降）", "credits.line.illustrations": "写真のない内容のために作成したイラスト",
+    "credits.line.reuse_render": "同じ動画を新しい形または言語で作り直し", "credits.line.reuse_language": "新しい言語：翻訳と声", "credits.line.reuse_fixed": "動画1本あたり",
+    "credits.unit.video": "動画", "credits.line.shorts_clip": "録画から切り出したショート動画", "credits.line.shorts_select": "ベストな場面の検出",
+    "credits.line.voice_longform": "長尺向けナレーションの声（プレミアム音声）",
+}

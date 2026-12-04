@@ -74,6 +74,8 @@ _MONTHS = {"en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
 
 def _date(epoch: Any, loc: str) -> str:
     t = time.gmtime(int(epoch))
+    if loc in ("ko", "ja"):   # 4 Dec 2026 (docs/I18N_KO_JA_GLOSSARY.md "Numbers, dates, money"): 2026년 12월 4일, 2026年12月4日
+        return f"{t.tm_year}년 {t.tm_mon}월 {t.tm_mday}일" if loc == "ko" else f"{t.tm_year}年{t.tm_mon}月{t.tm_mday}日"
     lang = "es" if loc == "es" else "en"
     return f"{t.tm_mday} {_MONTHS[lang][t.tm_mon - 1]} {t.tm_year}"
 

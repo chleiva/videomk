@@ -96,7 +96,7 @@ def status(user: str, loc: str, cfg: Optional[Dict[str, Any]] = None, *, read: b
     """{photo_meta: {version, granted, at, platform, withdrawn_at}, terms: {..., min_age, accepted}, marketing: {...}, privacy_url}. The same block comes in `capabilities.consents`."""
     cfg = cfg if cfg is not None else plans.config()
     out: Dict[str, Any] = {k: _block(k, get(k, user) if read else None) for k in KINDS}
-    out["privacy_url"] = {"en": "https://videomk.com/privacy", "es": "https://videomk.com/es/privacy"}["es" if loc == "es" else "en"]
+    out["privacy_url"] = {"en": "https://videomk.com/privacy", "es": "https://videomk.com/es/privacy", "ko": "https://videomk.com/ko/privacy", "ja": "https://videomk.com/ja/privacy"}[loc if loc in ("es", "ko", "ja") else "en"]
     return out
 
 

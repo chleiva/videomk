@@ -12,9 +12,13 @@ VERSION = "2026-12-03.1"   # was "2026-11-30.1": the same two texts with the bra
 
 BOXES: List[Dict[str, Dict[str, str]]] = [
     {"en": "I want my credits and plan to start now, and I agree that VideoMK can begin providing the service immediately.",
-     "es": "Quiero que mis créditos y mi plan empiecen ahora y acepto que VideoMK comience a prestar el servicio de inmediato."},
+     "es": "Quiero que mis créditos y mi plan empiecen ahora y acepto que VideoMK comience a prestar el servicio de inmediato.",
+     "ko": "크레딧과 요금제가 지금 바로 시작되기를 원하며, VideoMK가 즉시 서비스 제공을 시작하는 것에 동의합니다.",
+     "ja": "クレジットとプランを今すぐ開始することを希望し、VideoMKが直ちにサービスの提供を開始することに同意します。"},
     {"en": "I understand that once I use credits or the service has been provided, I lose my right to cancel for those credits and that service.",
-     "es": "Entiendo que, cuando use créditos o el servicio se haya prestado, pierdo mi derecho de desistimiento respecto de esos créditos y ese servicio."},
+     "es": "Entiendo que, cuando use créditos o el servicio se haya prestado, pierdo mi derecho de desistimiento respecto de esos créditos y ese servicio.",
+     "ko": "크레딧을 사용하거나 서비스가 제공된 후에는 해당 크레딧과 해당 서비스에 대한 청약철회 권리를 잃게 된다는 것을 이해합니다.",
+     "ja": "クレジットを使用した後、またはサービスが提供された後は、当該クレジットおよび当該サービスについてキャンセル（撤回）する権利を失うことを理解しています。"},
 ]
 
 REFUND_POLICY = {
@@ -24,6 +28,12 @@ REFUND_POLICY = {
     "es": ("Compras en la web: puedes pedir el reembolso completo de los créditos que no hayas usado dentro de los 14 días posteriores a la compra, en cualquier país, desde la página del plan o en hello@videomk.com. "
            "Los créditos ya usados no se reembolsan, salvo que la ley diga otra cosa o que el servicio no haya funcionado. Si cancelas un plan, sigue activo hasta el final del periodo que pagaste y no se renueva. "
            "Las compras hechas en App Store o Google Play las reembolsan Apple o Google según sus reglas: usa el historial de pedidos de tu tienda. Los créditos de una compra reembolsada se quitan de tu monedero cuando aún no se han usado."),
+    "ko": ("웹 구매: 어느 국가에서든 구매 후 14일 이내에 사용하지 않은 크레딧의 전액 환불을 요금제 페이지 또는 hello@videomk.com에서 요청할 수 있습니다. "
+           "이미 사용한 크레딧은 법률이 달리 정하는 경우나 서비스가 작동하지 않은 경우를 제외하고 환불되지 않습니다. 요금제를 해지하면 결제한 기간이 끝날 때까지 유지되며 갱신되지 않습니다. "
+           "App Store 또는 Google Play에서 한 구매는 Apple 또는 Google이 자체 규정에 따라 환불합니다. 스토어의 주문 내역을 이용해 주세요. 환불된 구매의 크레딧은 아직 사용하지 않은 경우 지갑에서 제거됩니다."),
+    "ja": ("ウェブでの購入：どの国からでも、購入から14日以内であれば、未使用のクレジットの全額返金をプランのページまたは hello@videomk.com から請求できます。"
+           "すでに使用したクレジットは、法律で別段の定めがある場合またはサービスが機能しなかった場合を除き、返金されません。プランを解約した場合、支払済みの期間の終了まで有効で、更新はされません。"
+           "App StoreまたはGoogle Playでの購入は、AppleまたはGoogleが各社の規定に従って返金します。ストアの注文履歴をご利用ください。返金された購入のクレジットは、未使用の場合ウォレットから削除されます。"),
 }
 
 
@@ -33,6 +43,10 @@ CHECKOUT_NOTE = {
            "Cancel any time from Manage subscription: the plan stays active to the end of the period you paid for and does not renew."),
     "es": ("Reembolso de 14 días: dentro de los 14 días posteriores a la compra puedes recuperar los créditos que no hayas usado (página del plan o hello@videomk.com). "
            "Cancela cuando quieras desde Gestionar suscripción: el plan sigue activo hasta el final del periodo pagado y no se renueva."),
+    "ko": ("14일 환불: 구매 후 14일 이내에 사용하지 않은 크레딧을 환불받을 수 있습니다(요금제 페이지 또는 hello@videomk.com). "
+           "구독 관리에서 언제든지 해지할 수 있습니다. 요금제는 결제한 기간이 끝날 때까지 유지되며 갱신되지 않습니다."),
+    "ja": ("14日間の返金：購入から14日以内であれば、未使用のクレジットの返金を受けられます（プランのページまたは hello@videomk.com）。"
+           "サブスクリプションの管理からいつでも解約できます。プランは支払済みの期間の終了まで有効で、更新はされません。"),
 }
 
 
@@ -41,7 +55,9 @@ def checkout_note(locale: Optional[str]) -> str:
 
 
 def lang(locale: Optional[str]) -> str:
-    return "es" if str(locale or "").lower().startswith("es") else "en"
+    """'es', 'ko', 'ja' or 'en' (anything else). Also the Stripe Checkout `locale`, which accepts all four."""
+    l = str(locale or "").lower()
+    return "es" if l.startswith("es") else "ko" if l.startswith("ko") else "ja" if l.startswith("ja") else "en"
 
 
 def texts(locale: Optional[str]) -> Dict[str, Any]:
