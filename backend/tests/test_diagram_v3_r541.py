@@ -114,6 +114,12 @@ def test_hub_and_versus_never_get_a_picture_and_other_scenes_get_the_photo2_trea
     assert D.assign([sc("title", {"title": "x"})], plan_of())["scenes"] == 0
 
 
+def test_the_glass_panel_of_a_list_is_dropped_when_v3_draws_its_own_cards():
+    s = sc("bullets", {**LIST, "overlay": {"style": "documentary", "panel": True}})
+    D.assign([s], plan_of())
+    assert s["props"]["overlay"] == {"style": "documentary"} and s["props"]["diagram_v3"]
+
+
 def test_not_the_real_look_and_recordings_are_left_alone():
     s = [sc("diagram", {"nodes": HUB["nodes"], "edges": []})]
     assert D.assign(s, {"look": {"applied": "whiteboard"}})["scenes"] == 0 and s[0]["type"] == "diagram" and "diagram_v3" not in s[0]["props"]

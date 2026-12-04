@@ -185,6 +185,9 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], loops: Optional[S
             continue
         props = sc.get("props") or {}
         new = {**props, "diagram_v3": {"fam": "glass"}}
+        ov = props.get("overlay")
+        if isinstance(ov, dict) and ov.get("panel"):   # the R426 glass panel under a list: v3 has its own frosted cards, a second panel behind them is a box in a box
+            new["overlay"] = {k: v for k, v in ov.items() if k != "panel"}
         if not isinstance(props.get("backdrop"), dict):
             new["backdrop"] = {"kind": "auto"}
         sc["props"] = new
