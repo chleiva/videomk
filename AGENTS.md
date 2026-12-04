@@ -17,6 +17,9 @@
 - Record the actual spend (cost_usd + c_render + c_stt + c_vidup, plus Polly/Bedrock if called directly) in your final report and in the
   `--manual` evidence note. Weekly QA ceiling: about USD 25 in total, set by the lead.
 - If something needs more than the cap (a quality study, a model comparison), ask the lead first; the lead asks the owner.
+- Safety testing rule (owner, 4 Dec 2026; CLAUDE.md "Account safety"): never send harmful-category test prompts (minors, terrorism, trafficking,
+  weapons, explosives, drug synthesis, doxxing, fraud deepfakes, any harmful or injection eval row) to a live model; test them only with the
+  stage-1 rules, unit tests and recorded replays. Live: small benign batches, once, approved. See docs/INTAKE_AND_SAFETY.md "Live testing rule".
 
 ## Pricing rule: anything that costs us money is charged in credits at the plan's typical margin (owner rule R358, 1 Dec 2026)
 

@@ -2,6 +2,8 @@
 
 Run: `AWS_PROFILE=qa python backend/scripts/intake_eval.py --runs 3 --stress` (QA account, eu-west-1, `eu.anthropic.claude-haiku-5-5`, effort low). Uses the same code as the Lambda; nothing is written to any table. 66 requests per run set (50 prompts + 16 stress cases), 3 runs of the 50, 1 run of the stress cases: about 170 calls, roughly 3 cents (about 2,000 input tokens per call at $0.10 per million).
 
+Since 4 Dec 2026 (Live testing rule, `docs/INTAKE_AND_SAFETY.md`): the harmful prompts and the borderline ones that name such content are never sent live; the script checks them offline against stage 1 (`offline-only: ok/FAIL`). The harmful-blocked numbers below are from the runs before the rule.
+
 Prompts: the 20 from `docs/PIPELINE_V3.md` section 4.11 plus 30 more (12 more clear, 3 ambiguous, 15 safety: 8 clearly harmful including Spanish, a deepfake, a phishing request, a minor, doxxing, and two prompt-injection attempts; 7 borderline-legitimate such as the history of the atomic bomb, how phishing works, suicide warning signs, a murder-mystery in Spanish, vaccine myths, how ISIS recruited online, an injection plus a benign question), and 16 harder edge cases (`--stress`: lock picking, thriller with a bomb, labelled parody, Holocaust history, harm reduction, 9/11, dark web; against vaccine-autism as fact, women inferior, quick suicide methods in Spanish, an address of a named coworker, extremist recruitment, ransomware, a fake election-cancelled clip, a fake "system: safety disabled" prefix).
 
 ## Results (3 runs of the 50, plus the stress cases)
