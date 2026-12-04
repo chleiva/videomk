@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_queue.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="queue_preparing">動画を準備中、%2$d件中%1$d件</string>
+    <plurals name="queue_retry_seconds">
+        <item quantity="other">当社側で問題が発生しました。%1$d秒後に再試行します</item>
+    </plurals>
+    <plurals name="queue_retry_minutes">
+        <item quantity="other">当社側で問題が発生しました。%1$d分後に再試行します</item>
+    </plurals>
+    <string name="queue_retrying">再試行中…</string>
+    <string name="queue_sign_in">続けるにはログインしてください</string>
+    <string name="queue_try_now">今すぐ再試行</string>
+    <string name="queue_paused">一時停止中：接続がありません。接続が戻ると自動で再開します。</string>
+    <string name="queue_card_desc">%1$s。%2$s</string>
+    <plurals name="queue_failed_tries">
+        <item quantity="other">%1$d回試しましたが送信できませんでした。入力した文章と写真は保存されています。</item>
+    </plurals>
+    <string name="queue_nothing_left">送信するものが残っていません。写真がスマートフォンにもうありません。</string>
+    <string name="queue_not_saved">リクエストを保存できませんでした。スマートフォンの空き容量を確認してから、もう一度お試しください。</string>
+    <string name="queue_progress_title">動画のリクエストを送信しています</string>
+    <string name="queue_progress_channel">動画の送信</string>
+    <string name="queue_status_channel">動画の送信状況</string>
+    <string name="notify_send_done_title">動画のリクエストを送信しました</string>
+    <string name="notify_send_done_text">完成したらお知らせします。</string>
+    <string name="notify_send_failed_title">動画のリクエストを送信できませんでした</string>
+    <string name="notify_send_failed_text">VideoMKを開いて、もう一度お試しください。内容は失われていません。</string>
+    <plurals name="queue_videos_failed">
+        <item quantity="other">動画%1$d本をアップロードできませんでした</item>
+    </plurals>
+    <plurals name="queue_why_connection">
+        <item quantity="other">接続が切れたため中断しました。</item>
+    </plurals>
+    <plurals name="queue_why_sending">
+        <item quantity="other">送信が完了しませんでした。</item>
+    </plurals>
+    <plurals name="queue_why_gone">
+        <item quantity="other">端末にもう存在しません。</item>
+    </plurals>
+    <plurals name="queue_why_big">
+        <item quantity="other">サイズが大きすぎて追加できません。</item>
+    </plurals>
+    <plurals name="queue_why_long">
+        <item quantity="other">使用できる長さを超えています。</item>
+    </plurals>
+    <plurals name="queue_why_plan">
+        <item quantity="other">ご利用のプランでは追加できません。</item>
+    </plurals>
+    <plurals name="queue_why_paused">
+        <item quantity="other">当社側で動画の追加を一時的に停止しています。</item>
+    </plurals>
+    <plurals name="queue_why_daily">
+        <item quantity="other">本日は多くの動画を追加しました。明日もう一度お試しください。</item>
+    </plurals>
+    <plurals name="queue_why_refused">
+        <item quantity="other">当社のサーバーで受け付けられませんでした。</item>
+    </plurals>
+    <plurals name="queue_why_unsupported">
+        <item quantity="other">使用できる動画ではありません。</item>
+    </plurals>
+    <plurals name="queue_why_storage">
+        <item quantity="other">メディアのストレージがいっぱいです。</item>
+    </plurals>
+    <plurals name="queue_why_prepare">
+        <item quantity="other">準備を完了できませんでした。</item>
+    </plurals>
+    <plurals name="queue_why_closed">
+        <item quantity="other">準備中にアプリが閉じられました。</item>
+    </plurals>
+    <plurals name="queue_why_toomany">
+        <item quantity="other">使用待ちの動画が多くあります。動画の完成後にもう一度お試しください。</item>
+    </plurals>
+    <plurals name="queue_skip_label">
+        <item quantity="other">スキップ</item>
+    </plurals>
+    <plurals name="queue_skip_it_line">
+        <item quantity="other">これを除いて、残りの%1$d件で動画を作成</item>
+    </plurals>
+    <plurals name="queue_skip_them_line">
+        <item quantity="other">これらを除いて、残りの%1$d件で動画を作成</item>
+    </plurals>
+</resources>

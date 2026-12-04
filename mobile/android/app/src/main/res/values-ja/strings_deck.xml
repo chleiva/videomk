@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_deck.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="deck_add_title">プレゼンテーションを追加</string>
+    <string name="deck_add_subtitle">PowerPointまたはPDF · すべてのスライドを解説します</string>
+    <string name="deck_add_desc">プレゼンテーションを追加。PowerPointまたはPDF、すべてのスライドを解説します</string>
+    <string name="deck_replace_photos_title">代わりにプレゼンテーションを使いますか？</string>
+    <string name="deck_replace_photos_text">この動画から写真が外されます。動画は写真かプレゼンテーションのどちらか一方から作成します。</string>
+    <string name="deck_replace_photos_confirm">プレゼンテーションを使う</string>
+    <string name="deck_replace_photos_keep">写真を残す</string>
+    <string name="deck_card_label">プレゼン</string>
+    <string name="deck_copying">ファイルを準備中…</string>
+    <string name="deck_uploading">アップロード中… %1$d%%</string>
+    <string name="deck_processing">スライドを準備中…</string>
+    <string name="deck_processing_hint">通常30秒ほどかかります。この画面でお待ちください。</string>
+    <string name="deck_cancel_upload">キャンセル</string>
+    <string name="deck_remove_desc">プレゼンテーションを外す</string>
+    <string name="deck_ready_line">%1$s · 約%2$s</string>
+    <string name="deck_promise">ナレーションですべてのスライドを解説します。</string>
+    <string name="deck_choose_again">ファイルを選び直す</string>
+    <string name="deck_choose_another">別のファイルを選択</string>
+    <string name="deck_keep_waiting">待ち続ける</string>
+    <string name="deck_vertical_warning">スライドは横長です。縦型の動画では小さく表示され、上下に余白ができます。横型（16:9）が最もきれいに表示されます。</string>
+    <string name="deck_use_landscape">横型を使う</string>
+    <string name="deck_use_landscape_desc">スライドに最適な横型（16:9）を使用</string>
+    <string name="deck_prompt_hint">任意：誰に向けたものですか？例：経営層向け、学生向け。</string>
+    <string name="deck_suggested">おすすめ</string>
+    <string name="deck_status_waiting">プレゼンテーションを準備しています</string>
+    <string name="deck_status_failed">続けるにはプレゼンテーションを修正してください</string>
+    <string name="deck_status_short">もう少し言葉を足すか、説明を空欄にしてください</string>
+    <string name="deck_title_fallback">ナレーション付きプレゼンテーション</string>
+    <string name="lib_sentence_deck_reading">スライドを読み込み中</string>
+    <string name="lib_sentence_deck_writing">ナレーションを書いています</string>
+    <string name="deck_err_too_large_title">ファイルが大きすぎます</string>
+    <string name="deck_err_too_large_body">プレゼンテーションは最大%1$d MBまでです。画像を小さくするか、PDFとして書き出してください。</string>
+    <string name="deck_err_too_many_slides_title">スライドが多すぎます</string>
+    <string name="deck_err_too_many_slides_body">ナレーションできるスライドは最大%1$d枚です。2つのファイルに分けるか、短いファイルを選んでください。</string>
+    <string name="deck_err_encrypted_title">パスワードで保護されたファイルです</string>
+    <string name="deck_err_encrypted_body">パスワードなしでコピーを保存して、もう一度選んでください。古い.pptファイルも.pptxまたはPDFとして保存する必要があります。</string>
+    <string name="deck_err_macro_title">マクロを含むファイルです</string>
+    <string name="deck_err_macro_body">安全のため、マクロや埋め込みプログラムを含むファイルは開けません。マクロなしの.pptxとして保存するか、PDFとして書き出してください。</string>
+    <string name="deck_err_corrupt_title">ファイルを開けませんでした</string>
+    <string name="deck_err_corrupt_body">ファイルが破損している可能性があります。パソコンで開いてPDFとして書き出し、そのファイルを選んでください。</string>
+    <string name="deck_err_unsupported_title">この種類のファイルは使用できません</string>
+    <string name="deck_err_unsupported_body">PowerPoint（.pptx）またはPDFを選んでください。Keynote、Google スライド、古いPowerPointからは、.pptxまたはPDFとして書き出してください。</string>
+    <string name="deck_err_empty_title">プレゼンテーションが空です</string>
+    <string name="deck_err_empty_body">スライドが見つかりませんでした。スライドが1枚以上あるファイルを選んでください。</string>
+    <string name="deck_err_unsafe_title">このファイルは使用できません</string>
+    <string name="deck_err_unsafe_body">安全性チェックを通過しませんでした。別のプレゼンテーションを選んでください。</string>
+    <string name="deck_err_timeout_title">時間がかかりすぎました</string>
+    <string name="deck_err_timeout_body">プレゼンテーションが重すぎて準備できませんでした。もう一度選ぶか、PDFとして書き出して軽くしてください。</string>
+    <string name="deck_err_convert_title">ファイルを準備できませんでした</string>
+    <string name="deck_err_convert_body">一部を変換できませんでした。PDFとして書き出してそのファイルを選ぶか、同じファイルでもう一度お試しください。</string>
+    <string name="deck_err_network_title">接続なし</string>
+    <string name="deck_err_network_body">プレゼンテーションのアップロードが完了しませんでした。接続を確認して、もう一度お試しください。</string>
+    <string name="deck_err_upload_title">アップロードが完了しませんでした</string>
+    <string name="deck_err_upload_body">データは失われていません。しばらくしてからもう一度お試しください。</string>
+    <string name="deck_err_daily_title">本日のプレゼンテーションの上限に達しました</string>
+    <string name="deck_err_daily_body">1日に追加できるのは最大10件です。明日もう一度お試しください。</string>
+    <string name="deck_err_unavailable_title">現在、プレゼンテーションは利用できません</string>
+    <string name="deck_err_unavailable_body">しばらくしてからもう一度お試しください。写真やアイデアからは引き続き作成できます。</string>
+    <string name="deck_err_stalled_title">通常より時間がかかっています</string>
+    <string name="deck_err_stalled_body">プレゼンテーションはまだ準備中です。このままお待ちいただくか、別のファイルを選んでください。</string>
+    <string name="deck_err_other_title">問題が発生しました</string>
+    <string name="deck_err_other_body">プレゼンテーションを準備できませんでした。もう一度ファイルを選んでください。</string>
+    <plurals name="deck_slides">
+        <item quantity="other">スライド%1$d枚</item>
+    </plurals>
+    <plurals name="deck_cost">
+        <item quantity="other">おすすめの長さで%1$dクレジット</item>
+    </plurals>
+    <plurals name="deck_suggested_desc">
+        <item quantity="other">おすすめの長さ、%2$s、%1$dクレジット</item>
+    </plurals>
+</resources>

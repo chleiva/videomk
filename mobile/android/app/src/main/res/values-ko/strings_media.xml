@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_media.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="media_title">미디어</string>
+    <string name="media_privacy_copy">사진은 비공개로 보관돼요. 본인만 볼 수 있으며, VideoMK의 누구도 사진을 열람하지 않아요. 사진은 사진 검색과 요청한 동영상 제작에만 사용돼요. 언제든지 사진을 하나씩 또는 전부 삭제할 수 있어요.</string>
+    <string name="media_add_photos">사진 추가</string>
+    <string name="media_add_to_library">VideoMK 라이브러리에 사진 추가</string>
+    <string name="media_select">선택</string>
+    <string name="media_more">더보기</string>
+    <string name="media_organize_library">내 라이브러리 정리</string>
+    <string name="media_storage">저장 공간</string>
+    <string name="media_read_only">저장 공간 한도 아래로 내려갈 때까지 읽기 전용이에요. 사진 보기와 삭제는 계속할 수 있어요.</string>
+    <string name="media_close_upload_details">업로드 세부정보 닫기</string>
+    <string name="media_got_it">확인</string>
+    <string name="media_view">보기</string>
+    <string name="media_announce_storage_full">저장 공간이 가득 찼어요</string>
+    <string name="media_announce_offline">연결 대기 중</string>
+    <string name="media_announce_paused">업로드 일시 중지됨</string>
+    <string name="media_collection_default">컬렉션</string>
+    <string name="media_edit">편집</string>
+    <string name="media_rename">이름 변경</string>
+    <string name="media_delete_collection">컬렉션 삭제</string>
+    <string name="media_rename_collection">컬렉션 이름 변경</string>
+    <string name="media_delete_collection_title">“%1$s”을(를) 삭제할까요?</string>
+    <string name="media_delete_collection_text">사진은 라이브러리에 그대로 남아 있어요. 컬렉션만 사라져요.</string>
+    <string name="media_load_failed">사진을 불러오지 못했어요</string>
+    <string name="media_no_match_title">일치하는 사진이 없어요</string>
+    <string name="media_no_match_text">단어 수를 줄이거나 위의 필터를 해제해 보세요.</string>
+    <string name="media_clear_search">검색어 지우기</string>
+    <string name="media_empty_title">내 사진을 한곳에, 비공개로</string>
+    <string name="media_empty_text">사진을 한 번만 추가하면, 설명으로 찾아서 동영상을 만들 수 있어요.</string>
+    <string name="media_empty_text_pick">아직 사진이 없어요. 미디어 탭에서 사진을 추가해 주세요.</string>
+    <string name="media_offline">오프라인 상태예요. 이 휴대폰에 저장된 사진을 보여 드려요.</string>
+    <string name="media_select_all_in_view">이 화면에서 모두 선택</string>
+    <string name="media_private_title">처음부터 개인정보를 보호하도록 설계</string>
+    <string name="media_collections">컬렉션</string>
+    <string name="media_see_all">모두 보기</string>
+    <string name="media_create_collection">컬렉션 만들기</string>
+    <string name="media_new">새로 만들기</string>
+    <string name="media_open_collection">컬렉션 열기</string>
+    <string name="media_rename_or_delete">이름 변경 또는 삭제</string>
+    <string name="media_new_collection">새 컬렉션</string>
+    <string name="media_create">만들기</string>
+    <string name="media_collection_menu_note">사진은 VideoMK 라이브러리에 그대로 남아 있어요. 컬렉션만 삭제돼요.</string>
+    <string name="media_name">이름</string>
+    <string name="media_cancel_selection">선택 취소</string>
+    <string name="media_collection">컬렉션</string>
+    <string name="media_video">동영상</string>
+    <string name="media_delete_selected">선택한 사진 삭제</string>
+    <string name="media_create_and_add">만들고 추가</string>
+    <string name="media_add_to_collection">컬렉션에 추가</string>
+    <string name="media_new_collection_row">+ 새 컬렉션</string>
+    <string name="media_plan">요금제</string>
+    <string name="media_plan_pro">Pro</string>
+    <string name="media_plan_free">무료</string>
+    <string name="media_photos_label">사진</string>
+    <string name="media_used">사용량</string>
+    <string name="media_storage_full_text">저장 공간이 가득 차도 사진 보기, 다운로드, 삭제는 할 수 있지만, 일부를 삭제하기 전까지 새 사진은 추가할 수 없어요. 저희가 임의로 삭제하는 것은 없어요.</string>
+    <string name="media_storage_of">%1$s/%2$s</string>
+    <string name="media_undated">날짜 없음</string>
+    <string name="media_month_year">%2$d년 %1$s</string>
+    <string name="media_day_header">%4$d년 %3$s %2$d일 %1$s</string>
+    <string name="media_date_full">%3$d년 %2$s %1$d일</string>
+    <string name="media_photo">사진</string>
+    <string name="media_photo_date">%1$s에 찍은 사진</string>
+    <string name="media_photo_place">%1$s에서 찍은 사진</string>
+    <string name="media_photo_date_place">%1$s %2$s에서 찍은 사진</string>
+    <string name="media_select_limit">처음 %1$d개를 선택했어요. 동영상 하나에 쓸 수 있는 최대 개수예요.</string>
+    <string name="media_select_limit_phone">처음 %1$d개를 선택했어요. 동영상 하나에 쓸 수 있는 최대 개수는 %2$d개이고, %3$d개는 휴대폰에서 가져와요.</string>
+    <string name="media_select_clear">해제</string>
+    <string name="media_select_all_count">%1$d개 모두 선택</string>
+    <string name="media_select_all">모두 선택</string>
+    <string name="media_err_unavailable">이 버전에서는 VideoMK 라이브러리를 사용할 수 없어요.</string>
+    <string name="media_added_to">%1$s에 추가했어요.</string>
+    <string name="upload_banner">%2$d개 중 %1$d번째 업로드 중 · %3$s</string>
+    <string name="upload_err_post">사진 하나를 업로드하지 못했어요.</string>
+    <string name="upload_err_no_space">저장 공간 부족</string>
+    <string name="upload_err_no_address">서버에서 업로드 주소를 받지 못했어요.</string>
+    <string name="upload_err_rejected">사진이 허용되지 않았어요.</string>
+    <string name="upload_err_file_gone">사진 파일이 없어졌어요.</string>
+    <string name="organize_pref_ask">묻기</string>
+    <string name="organize_pref_always">항상</string>
+    <string name="organize_pref_never">안 함</string>
+    <string name="organize_done_nothing">이미 모두 정리되어 있어요</string>
+    <string name="organize_err_unfinished">정리를 마치지 못했어요.</string>
+    <string name="organize_progress">정리하는 중… %2$,d장 중 %1$,d장</string>
+    <string name="organize_waiting">연결 대기 중</string>
+    <string name="media_best_first">관련도순</string>
+    <string name="media_state_selected">선택됨</string>
+    <string name="media_state_not_selected">선택 안 됨</string>
+    <string name="media_deselect">선택 해제</string>
+    <string name="media_open_photo">사진 열기</string>
+    <string name="media_select_photos">사진 선택</string>
+    <string name="media_search_hint">사진과 동영상 검색. 예: ‘소파 위의 고양이’</string>
+    <string name="media_meter_full">%1$s - 가득 참</string>
+    <string name="media_meter_almost_full">%1$s - 거의 가득 참</string>
+    <string name="media_storage_desc">저장 공간: %1$s</string>
+    <string name="media_open_storage">저장 공간 세부정보 열기</string>
+    <string name="media_close_viewer">뷰어 닫기</string>
+    <string name="media_viewer_position">%1$d/%2$d</string>
+    <string name="media_photo_details">사진 세부정보</string>
+    <string name="media_make_video">동영상 만들기</string>
+    <string name="media_delete_this_photo">이 사진 삭제</string>
+    <string name="media_date_unknown">날짜 알 수 없음</string>
+    <string name="media_no_collection">컬렉션에 없음</string>
+    <string name="media_in_collections">포함된 컬렉션: %1$s</string>
+    <string name="collections_subtitle">최신순으로 표시해요. 자동 컬렉션은 자동으로 만들어져요.</string>
+    <string name="collections_more_for">%1$s 더보기</string>
+    <string name="organize_check_failed">사진을 확인하지 못했어요</string>
+    <string name="organize_check_failed_text">잠시 후 다시 시도해 주세요.</string>
+    <string name="organize_not_now">나중에</string>
+    <string name="organize_nothing_title">지금은 정리할 항목이 없어요</string>
+    <string name="organize_nothing_text">사진이 이미 컬렉션에 있거나, 같은 장소와 같은 달에 찍은 사진이 아직 5장 이상 없어요.</string>
+    <string name="organize_loading_title">사진을 정리하는 중</string>
+    <string name="organize_checking">사진을 확인하는 중</string>
+    <string name="organize_explain">장소와 월별로 묶어 컬렉션으로 정리해요. 옮기거나 삭제되는 것은 없어요.</string>
+    <string name="organize_state_on">켜짐</string>
+    <string name="organize_state_off">꺼짐</string>
+    <string name="organize_always_title">새로 업로드한 사진 항상 정리</string>
+    <string name="organize_always_text">나중에 업로드한 사진은 일치하는 컬렉션에 자동으로 추가돼요.</string>
+    <string name="organize_go">정리</string>
+    <string name="organize_one_collection">모두 한 컬렉션에 넣기</string>
+    <string name="organize_adds_existing">+ 기존 컬렉션에 추가</string>
+    <string name="organize_single_text">이름을 지어 주세요. 언제든 바꿀 수 있어요.</string>
+    <string name="organize_suggestions">추천</string>
+    <string name="organize_use_name">%1$s(이)라는 이름 사용</string>
+    <string name="organize_create">컬렉션 만들기</string>
+    <string name="organize_resuming">다시 시작하는 중…</string>
+    <string name="organize_resuming_progress">다시 시작하는 중… %2$,d장 중 %1$,d장</string>
+    <string name="organize_offline_sub">%2$,d장 중 %1$,d장 정리됨</string>
+    <string name="organize_leave_screen">이 화면을 나가도 돼요.</string>
+    <string name="organize_percent">%1$d퍼센트</string>
+    <string name="organize_stop">정리 중지</string>
+    <string name="organize_stop_title">정리를 중지할까요?</string>
+    <string name="organize_stop_text">이미 만든 컬렉션은 그대로 유지돼요.</string>
+    <string name="organize_keep_going">계속하기</string>
+    <string name="organize_stop_button">중지</string>
+    <string name="organize_paused">정리 일시중지됨</string>
+    <string name="organize_pill_progress">%2$,d장 중 %1$,d장 정리 중</string>
+    <string name="organize_open_media">VideoMK 라이브러리 열기</string>
+    <string name="organize_auto">자동</string>
+    <string name="organize_auto_desc">자동 컬렉션</string>
+    <string name="upload_newest_first">최신순</string>
+    <string name="upload_tile_failed_desc">사진을 업로드하지 못했어요. 두 번 탭하면 다시 시도해요.</string>
+    <string name="upload_retry_photo">이 사진 다시 시도</string>
+    <string name="upload_tap_retry">탭해서 다시 시도</string>
+    <string name="upload_already_there">이미 있음</string>
+    <string name="upload_preparing">%1$d/%2$d 준비 중</string>
+    <string name="upload_storage_full">저장 공간이 가득 찼어요</string>
+    <string name="upload_manage_storage">저장 공간 관리</string>
+    <string name="upload_paused_progress">일시정지됨 · %2$d개 중 %1$d개</string>
+    <string name="upload_progress">업로드 중 %2$d개 중 %1$d개</string>
+    <string name="upload_left">%1$s 남음</string>
+    <string name="upload_tap_review">탭해서 확인</string>
+    <string name="upload_collapse">접기</string>
+    <string name="upload_expand">펼치기</string>
+    <string name="upload_collapse_details">업로드 세부정보 접기</string>
+    <string name="upload_expand_details">업로드 세부정보 펼치기</string>
+    <string name="upload_bar_desc">%1$s. %2$s. %3$s</string>
+    <string name="upload_resume_uploads">업로드 재개</string>
+    <string name="upload_pause_uploads">업로드 일시 중지</string>
+    <string name="upload_cancel_text">이미 추가된 사진은 그대로 남아요.</string>
+    <string name="upload_cancel_remaining">나머지 취소</string>
+    <string name="upload_keep">계속 업로드</string>
+    <string name="upload_stat_added">추가됨</string>
+    <string name="upload_stat_getting_ready">준비하는 중</string>
+    <string name="upload_stat_waiting">대기 중</string>
+    <string name="upload_stat_need_you">확인 필요</string>
+    <string name="upload_needs_attention">확인 필요</string>
+    <string name="upload_photo_n">사진 %1$d</string>
+    <string name="upload_failed_default">업로드하지 못했어요. 탭해서 다시 시도해 주세요.</string>
+    <string name="upload_retry">다시 시도</string>
+    <string name="upload_close_app_note">앱을 닫아도 괜찮아요. 업로드는 계속되고, 다시 돌아오면 멈춘 곳부터 이어서 진행돼요.</string>
+    <string name="upload_retry_all">모두 다시 시도</string>
+    <string name="upload_resume">재개</string>
+    <string name="upload_pause_all">모두 일시 중지</string>
+    <string name="photos_tab_phone">이 휴대폰</string>
+    <string name="photos_tab_media">미디어</string>
+    <string name="photos_tab_desc">%1$s, 탭 %2$d/2</string>
+    <string name="photos_choose_title">휴대폰에서 사진 선택</string>
+    <string name="photos_picker_explain">시스템 사진 선택 도구에 갤러리가 표시돼요. VideoMK는 선택한 사진만 받으며, 나머지 사진에 접근할 필요가 없어요.</string>
+    <string name="photos_open_picker">사진 선택 도구 열기</string>
+    <string name="photos_picker_note">시스템 선택 도구로 휴대폰에서 사진을 선택하세요. VideoMK는 선택한 사진만 받으며, 갤러리 전체에 접근할 필요가 없어요.</string>
+    <string name="photos_open_picker_label">사진 선택 도구 열기</string>
+    <string name="photos_choose_desc">이 휴대폰에서 사진 선택</string>
+    <string name="photos_choose">사진 선택</string>
+    <string name="photos_tile_desc">사진 %1$d, 선택됨</string>
+    <string name="photos_from_prompt">아이디어에 맞는 사진</string>
+    <plurals name="media_announce_uploaded">
+        <item quantity="other">사진 %1$d장 중 %2$d장을 업로드했어요.</item>
+    </plurals>
+    <plurals name="media_getting_ready">
+        <item quantity="other">사진 %1$d장을 준비하는 중…</item>
+    </plurals>
+    <plurals name="media_collection_desc">
+        <item quantity="other">%2$s, 사진 %1$d장</item>
+    </plurals>
+    <plurals name="media_collection_desc_auto">
+        <item quantity="other">%2$s, 자동 컬렉션, 사진 %1$d장</item>
+    </plurals>
+    <plurals name="media_photos">
+        <item quantity="other">사진 %1$d장</item>
+    </plurals>
+    <plurals name="media_delete_collection_body">
+        <item quantity="other">컬렉션이 삭제돼요. 사진 %1$d장은 VideoMK 라이브러리에 그대로 남아 있어요.</item>
+    </plurals>
+    <plurals name="media_delete_collection_body_auto">
+        <item quantity="other">컬렉션이 삭제돼요. 사진 %1$d장은 VideoMK 라이브러리에 그대로 남아 있어요. 같은 달의 사진을 새로 업로드하면 컬렉션이 다시 만들어질 수 있어요.</item>
+    </plurals>
+    <plurals name="media_selected">
+        <item quantity="other">%1$d개 선택됨</item>
+    </plurals>
+    <plurals name="media_selected_desc">
+        <item quantity="other">사진 %1$d장 선택됨</item>
+    </plurals>
+    <plurals name="media_delete_title">
+        <item quantity="other">사진 %1$d장을 삭제할까요?</item>
+    </plurals>
+    <plurals name="media_delete_text">
+        <item quantity="other">라이브러리에서 영구적으로 삭제돼요. 되돌릴 수 없어요.</item>
+    </plurals>
+    <plurals name="media_deleted">
+        <item quantity="other">사진 %1$d장을 삭제했어요.</item>
+    </plurals>
+    <plurals name="organize_title_add">
+        <item quantity="other">사진 %1$,d장을 컬렉션에 추가할까요?</item>
+    </plurals>
+    <plurals name="organize_title_library">
+        <item quantity="other">사진 %1$,d장을 정리할까요?</item>
+    </plurals>
+    <plurals name="organize_title_new">
+        <item quantity="other">새 사진 %1$,d장을 정리할까요?</item>
+    </plurals>
+    <plurals name="organize_more_collections">
+        <item quantity="other">+ 컬렉션 %1$d개 더</item>
+    </plurals>
+    <plurals name="organize_skipped">
+        <item quantity="other">사진 %1$,d장은 분명한 그룹이 없어 그대로 두었어요.</item>
+    </plurals>
+    <plurals name="organize_done_created">
+        <item quantity="other">컬렉션 %1$d개로 정리했어요</item>
+    </plurals>
+    <plurals name="organize_done_updated">
+        <item quantity="other">컬렉션 %1$d개에 추가했어요</item>
+    </plurals>
+    <plurals name="media_section_desc">
+        <item quantity="other">%2$s, 사진 %1$d장</item>
+    </plurals>
+    <plurals name="organize_group_desc">
+        <item quantity="other">%2$s. 사진 %1$d장.</item>
+    </plurals>
+    <plurals name="organize_group_desc_existing">
+        <item quantity="other">%2$s. 사진 %1$d장. 기존 컬렉션에 추가돼요.</item>
+    </plurals>
+    <plurals name="organize_group_count">
+        <item quantity="other">사진 %1$,d장</item>
+    </plurals>
+    <plurals name="organize_single_title">
+        <item quantity="other">사진 %1$,d장을 모두 한 컬렉션에 넣기</item>
+    </plurals>
+    <plurals name="organize_announce">
+        <item quantity="other">사진 %1$d장 중 %2$d장 정리됨</item>
+    </plurals>
+    <plurals name="upload_adding">
+        <item quantity="other">사진 %1$d장 추가 중</item>
+    </plurals>
+    <plurals name="upload_adding_desc">
+        <item quantity="other">사진 %1$d장 추가 중, %2$d장 완료</item>
+    </plurals>
+    <plurals name="upload_no_space_waiting">
+        <item quantity="other">사진 %1$d장이 대기 중이에요. 저장 공간을 확보하면 자동으로 계속돼요.</item>
+    </plurals>
+    <plurals name="upload_need_you">
+        <item quantity="other">%1$d개 확인 필요</item>
+    </plurals>
+    <plurals name="upload_auto_resume">
+        <item quantity="other">사진 %1$d장이 자동으로 업로드돼요</item>
+    </plurals>
+    <plurals name="upload_cancel_title">
+        <item quantity="other">업로드 %1$d개를 취소할까요?</item>
+    </plurals>
+    <string name="media_loading_photos">사진을 불러오는 중</string>
+    <string name="media_search_failed">검색하지 못했어요</string>
+    <string name="media_search_relaxed">%1$s와(과) 일치하는 항목이 없어 가장 비슷한 결과를 보여 드려요.</string>
+</resources>

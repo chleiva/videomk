@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AREA_PREFIXES, BY_AREA, EN, ES } from "./catalog";
+import { AREA_PREFIXES, BY_AREA, EN, ES, JA, KO } from "./catalog";
 import type { Area } from "./catalog";
 import { placeholderNames } from "../lib/i18n";
 
@@ -15,6 +15,18 @@ describe("per-area catalogue", () => {
       expect(es[k].trim(), k).not.toBe("");
     }
   });
+  // Korean and Japanese (4 Dec 2026): the same keys and placeholders; plural blocks carry only `other` (no plural forms in either language)
+  it.each(areas)("%s: Korean and Japanese have the same keys, placeholders, other-only plurals and no empty text", (a) => {
+    const { en, ko, ja } = BY_AREA[a];
+    for (const [lang, cat] of [["ko", ko], ["ja", ja]] as const) {
+      expect(Object.keys(cat).sort(), lang).toEqual(Object.keys(en).sort());
+      for (const k of Object.keys(en)) {
+        expect(ph(cat[k]), `${lang} ${k}`).toBe(ph(en[k]));
+        expect(cat[k].trim(), `${lang} ${k}`).not.toBe("");
+        expect(cat[k], `${lang} ${k}: one branch`).not.toMatch(/plural,\s*one\s*\{/);
+      }
+    }
+  });
   it.each(areas)("%s: every key starts with a segment the area owns", (a) => {
     for (const k of Object.keys(BY_AREA[a].en)) expect(AREA_PREFIXES[a], `${k} in ${a}`).toContain(k.split(".")[0]);
   });
@@ -23,5 +35,7 @@ describe("per-area catalogue", () => {
     for (const a of areas) for (const p of AREA_PREFIXES[a]) { expect(seen.has(p), `${p} owned twice`).toBe(false); seen.set(p, a); }
     expect(Object.keys(EN).length).toBe(areas.reduce((n, a) => n + Object.keys(BY_AREA[a].en).length, 0));
     expect(Object.keys(ES).length).toBe(Object.keys(EN).length);
+    expect(Object.keys(KO).length).toBe(Object.keys(EN).length);
+    expect(Object.keys(JA).length).toBe(Object.keys(EN).length);
   });
 });

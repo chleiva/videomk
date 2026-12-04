@@ -137,9 +137,10 @@ export function startDictation(o: DictationOptions): Dictation | null {
   };
 }
 
-/** The language to listen in: the app's own (en or es); the browser's preferred languages only choose the variant (es-MX rather than es-ES). */
+/** The language to listen in: the app's own (en, es, ko or ja); the browser's preferred languages only choose the variant (es-MX rather than es-ES). */
+const SPEECH_DEFAULT: Record<string, string> = { en: "en-US", es: "es-ES", ko: "ko-KR", ja: "ja-JP" };
 export function speechLang(locale: string, preferred: readonly string[] = typeof navigator !== "undefined" ? (navigator.languages ?? [navigator.language ?? ""]) : []): string {
-  const code = locale === "es" ? "es" : "en";
+  const code = locale in SPEECH_DEFAULT ? locale : "en";
   const same = preferred.find((p) => p && p.toLowerCase().split("-")[0] === code && p.includes("-"));
-  return same ?? (code === "es" ? "es-ES" : "en-US");
+  return same ?? SPEECH_DEFAULT[code];
 }

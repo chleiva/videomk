@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_xref.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="xref_title">期待どおりではありませんでしたか？</string>
+    <string name="xref_action">クレジットを戻す</string>
+    <plurals name="xref_confirm_title">
+        <item quantity="other">%1$dクレジットを戻しますか？</item>
+    </plurals>
+    <string name="xref_confirm">クレジットを戻す</string>
+    <string name="xref_keep">このままにする</string>
+    <plurals name="xref_done">
+        <item quantity="other">完了しました。%1$dクレジットが残高に戻りました。</item>
+    </plurals>
+    <string name="xref_used">%1$sに使用した実験的な機能に対する1回限りの返金です。</string>
+    <string name="xref_error">完了できませんでした。もう一度お試しください。</string>
+    <string name="xref_line">1回限りのカートゥーン返金はすでに使用済みです。今後、カートゥーン動画もほかの動画と同じようにクレジットを使用します。カートゥーンは引き続き改善しています。</string>
+</resources>

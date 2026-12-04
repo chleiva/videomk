@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_retry.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="retry_unavailable">現在、この動画は再試行できません。「作成」から新しい動画を始めてください。</string>
+    <string name="retry_remove_unavailable">現在、この動画を削除できません。しばらくしてからもう一度お試しください。</string>
+    <plurals name="retry_photos_unusable">
+        <item quantity="other">写真%1$d枚は最初に使用できなかったため、除外しました。</item>
+    </plurals>
+    <string name="failed_stage_planning">ストーリーの作成に失敗しました</string>
+    <string name="failed_stage_producing">シーンの作成に失敗しました</string>
+    <string name="failed_stage_finishing">動画の仕上げに失敗しました</string>
+    <string name="failed_stage_unknown">この動画は完成しませんでした</string>
+    <string name="failed_not_charged">料金は請求されていません。</string>
+    <string name="failed_resume">止まったところから再開</string>
+    <string name="failed_resume_sub">作成済みの部分を使います。追加料金はかかりません。</string>
+    <string name="failed_start_again">最初から作成</string>
+    <string name="failed_start_again_sub">最初からやり直します。新しい動画と同じくクレジットを使います。</string>
+    <string name="failed_resume_unavailable">現在、この動画の続きから再開することはできません。最初からやり直すことはできます。</string>
+    <string name="failed_a11y_continue_hint">停止した所から再開します。追加料金はかかりません</string>
+    <string name="video_card_fallback_title">動画</string>
+</resources>

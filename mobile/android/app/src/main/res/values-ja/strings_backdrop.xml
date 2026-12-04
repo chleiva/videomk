@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_backdrop.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="backdrop_title">背景画像</string>
+    <string name="backdrop_shown_stage">キャラクターの後ろに表示されます。</string>
+    <string name="backdrop_shown_text">キャラクターがいない場合は、テキストのシーンの背後に控えめに表示されます。</string>
+    <string name="backdrop_shown_none">ホワイトボードのスタイルは専用の用紙に描くため、背景画像は表示されません。</string>
+    <string name="backdrop_shown_either">キャラクターの後ろに表示されます。キャラクターがいない場合は、テキストのシーンの後ろにうっすらと表示されます。</string>
+</resources>

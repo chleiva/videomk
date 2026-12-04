@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_pass2.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="lib_status_cancelled">キャンセル済み</string>
+    <string name="video_cancelled_body">クレジットは返却されました。</string>
+    <string name="err_plan_default">ご利用のプランには含まれていません。</string>
+    <string name="question_skip_all">すべてスキップ</string>
+    <string name="question_position">質問 %1$d/%2$d</string>
+    <plurals name="stop_paused_hours">
+        <item quantity="other">一時停止中 · 約%1$d時間後にもう一度お試しください</item>
+    </plurals>
+    <plurals name="stop_paused_minutes">
+        <item quantity="other">一時停止中 · %1$d分後にもう一度お試しください</item>
+    </plurals>
+    <string name="stop_paused_minute">一時停止中 · 1分後にもう一度お試しください</string>
+    <string name="stop_plan_title">プランに含まれていません</string>
+    <string name="stop_photos_title">写真が多すぎます</string>
+    <string name="stop_free_paused_title">本日の無料動画は終了しました</string>
+    <string name="stop_free_unavailable_title">無料の動画は利用できません</string>
+    <string name="stop_resumes">%1$sに再開します。</string>
+    <string name="plan_today_at">今日 %1$s</string>
+    <string name="plan_tomorrow_at">明日 %1$s</string>
+    <string name="plan_tomorrow">明日</string>
+    <string name="create_use_length">%1$sを使う</string>
+    <string name="common_undo">元に戻す</string>
+    <string name="common_deleted">削除済み</string>
+    <string name="cancel_done">キャンセル済み</string>
+    <plurals name="cancel_done_credits">
+        <item quantity="other">キャンセル済み · %1$dクレジット返却</item>
+    </plurals>
+    <string name="cancel_unavailable">現在、この画面からこの動画をキャンセルすることはできません。</string>
+    <string name="making_cancel">動画をキャンセル</string>
+    <string name="video_delete">削除</string>
+    <string name="video_cancelled_title">キャンセル済み</string>
+    <string name="info_about">情報</string>
+    <string name="info_made_with_ai">VideoMKがAIで作成しました。</string>
+    <string name="info_captions">字幕は映像に焼き込まれています。</string>
+    <string name="info_sources">出典とクレジット</string>
+    <string name="photo_menu_videomk">VideoMKから</string>
+    <string name="photo_menu_phone">端末から</string>
+    <string name="photo_picker_title">マイメディア</string>
+    <string name="create_with_length">作成 · %1$s</string>
+    <string name="create_locked_default">現在、無料の動画は利用できません。</string>
+    <string name="opt_scenes">シーン</string>
+    <string name="opt_background">動く背景</string>
+    <string name="opt_watermark">透かし</string>
+    <string name="opt_watermark_default">デフォルト</string>
+    <string name="opt_presence">表示</string>
+    <plurals name="wallet_next_free_credit">
+        <item quantity="other">次の無料クレジット：%1$s</item>
+    </plurals>
+    <string name="wallet_plan">プラン</string>
+    <string name="wallet_plan_longest">最長%1$sの動画</string>
+    <string name="wallet_plan_watermark">VideoMKのウォーターマーク</string>
+    <string name="wallet_bucket_plan">プランのクレジット</string>
+    <string name="media_storage_short">ストレージがいっぱいでも、写真の表示と削除はできます。新しい写真は待機します。</string>
+    <string name="player_controls">コントロールの表示／非表示</string>
+    <string name="player_play">再生</string>
+    <string name="player_pause">一時停止</string>
+    <string name="player_seek">動画の再生位置</string>
+    <string name="collection_empty_title">まだ写真がありません</string>
+    <string name="reject_too_many_videos">1本の動画に使える写真と動画は、合わせて最大%1$d点です。いくつか外して、もう一度送信してください。</string>
+    <string name="reject_edit_generic">このリクエストの一部を使用できませんでした。内容を変更して、もう一度送信してください。</string>
+    <string name="reject_edit_send">編集して再送信</string>
+    <string name="reject_edit_send_sub">入力した文章で作成画面を開きます</string>
+</resources>

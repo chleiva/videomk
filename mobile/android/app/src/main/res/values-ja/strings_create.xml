@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_create.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="create_title">新しい動画</string>
+    <string name="create_what_for">用途</string>
+    <string name="create_change">変更</string>
+    <string name="create_also_works">こんな例もどうぞ：</string>
+    <string name="create_use_format">%1$s形式を使用</string>
+    <string name="create_length">長さ</string>
+    <string name="create_over_max">%1$sは最大%2$sまでです</string>
+    <string name="create_over_max_use">%1$sを使う</string>
+    <string name="create_over_max_use_desc">代わりに%1$sを使う</string>
+    <string name="create_error_retry">%1$s</string>
+    <string name="create_discard_title">この動画を破棄しますか？</string>
+    <string name="create_discard_text">入力した内容は失われます。</string>
+    <string name="create_discard">破棄</string>
+    <string name="create_keep_editing">編集を続ける</string>
+    <string name="create_prompt_hint">…についての動画</string>
+    <string name="create_tap_mic">マイクをタップして話す</string>
+    <string name="create_stop_dictation">音声入力を停止</string>
+    <string name="create_dictate">音声入力</string>
+    <string name="create_dictate_desc">音声入力。入力する代わりに、作りたい動画を話してください</string>
+    <string name="create_add_photos">写真や動画を追加</string>
+    <string name="create_edit">編集</string>
+    <string name="create_more_options">その他のオプション</string>
+    <string name="create_expand_more">その他のオプションを表示</string>
+    <string name="create_collapse_more">その他のオプションを閉じる</string>
+    <string name="create_state_expanded">展開</string>
+    <string name="create_state_collapsed">折りたたみ</string>
+    <string name="create_state_on">オン</string>
+    <string name="create_state_off">オフ</string>
+    <string name="create_look">スタイル</string>
+    <string name="create_look_auto">自動</string>
+    <string name="create_look_auto_desc">おまかせ</string>
+    <string name="create_look_desc">%1$sスタイル</string>
+    <string name="create_look_midnight">ミッドナイト</string>
+    <string name="create_look_paper">ペーパー</string>
+    <string name="create_look_sunrise">サンライズ</string>
+    <string name="create_subtitles">字幕</string>
+    <string name="create_cold_open">ベストな瞬間から始める</string>
+    <string name="create_cold_open_hint">いちばん良い一文を最初に流してから、動画全体を再生します。</string>
+    <string name="create_language">言語</string>
+    <string name="create_language_desc">ナレーションの言語を選択</string>
+    <string name="create_narration_language">ナレーションの言語</string>
+    <string name="create_same_as_description">説明と同じ</string>
+    <string name="create_format">フォーマット</string>
+    <string name="create_aspect_landscape">横型</string>
+    <string name="create_aspect_vertical">縦型</string>
+    <string name="create_aspect_square">正方形</string>
+    <string name="create_aspect_portrait">ポートレート</string>
+    <string name="create_aspect_other">フォーマット</string>
+    <string name="create_format_desc">%1$s %2$s</string>
+    <string name="create_create_video">作成</string>
+    <string name="create_explain_not_ready">まだ作成できない理由を説明</string>
+    <string name="create_state_checking">ご依頼を確認中</string>
+    <string name="create_state_not_ready">準備ができていません。%1$s</string>
+    <string name="create_state_not_ready_fix">準備ができていません。%1$s。ダブルタップで修正を適用します。</string>
+    <string name="create_platform_other">動画</string>
+    <string name="create_custom">カスタム</string>
+    <string name="create_summary_look">%1$sスタイル</string>
+    <string name="create_summary_look_auto">自動スタイル</string>
+    <string name="create_summary_subtitles_on">字幕オン</string>
+    <string name="create_summary_subtitles_off">字幕オフ</string>
+    <string name="create_summary_same_language">説明と同じ言語</string>
+    <string name="create_default_not_supported">このリクエストはVideoMKで作成できる範囲外です。テーマを別の言い方で説明してみてください。</string>
+    <string name="create_default_blocked">この動画は作成できません。</string>
+    <string name="create_retry_minute">1分後にもう一度お試しいただけます。</string>
+    <string name="question_overline">質問 %1$d/%2$d</string>
+    <string name="question_make_it_now">今すぐ作成</string>
+    <string name="question_previous">前の質問</string>
+    <string name="question_skip">スキップ</string>
+    <string name="question_announce">質問 %1$d/%2$d。%3$s</string>
+    <string name="question_type_answer">回答を入力</string>
+    <string name="question_chip_desc">%1$s、%3$d件中%2$d件目</string>
+    <string name="question_other">その他…</string>
+    <string name="question_other_desc">その他（回答を入力）</string>
+    <string name="question_you_decide">自分で決める</string>
+    <string name="summary_title">いつでも始められます</string>
+    <string name="summary_your_request">ご依頼内容</string>
+    <string name="summary_change_answer">この回答を変更</string>
+    <string name="summary_tap_hint">回答をタップすると変更できます。</string>
+    <string name="summary_edit_request">リクエストを編集</string>
+    <string name="stop_title">この動画は作成できません</string>
+    <string name="stop_needs_media_title">録画を添付</string>
+    <string name="stop_paused_title">動画の作成は一時停止中</string>
+    <string name="stop_example">例</string>
+    <string name="stop_use_this">これを使う</string>
+    <string name="stop_nothing_charged">料金は発生していません。</string>
+    <string name="options_title">動画のオプション</string>
+    <string name="options_done_dot">完了 ·</string>
+    <string name="options_minutes_short">%1$d分</string>
+    <string name="composer_add_credits">クレジットを見る</string>
+    <string name="composer_fix_use">%1$sを使用 · ⚡%2$d</string>
+    <string name="composer_checking">リクエストを確認中…</string>
+    <string name="composer_listening">聞き取り中…</string>
+    <string name="composer_starting">動画を開始中…</string>
+    <string name="composer_too_long">%1$,d/%2$,d。短くしてください。</string>
+    <string name="composer_no_credits">クレジットがありません</string>
+    <string name="composer_describe">動画の説明</string>
+    <string name="composer_add_words">もう少し言葉を追加してください（あと%1$d）</string>
+    <string name="composer_limit_message">写真と動画は最大%1$d件まで追加できます。別のものを選ぶには、1件外してください。</string>
+    <string name="composer_choose_photos">写真を選択</string>
+    <string name="composer_choose_up_to">写真と動画を最大%1$d件まで選択</string>
+    <string name="composer_from_phone">端末から%1$d件</string>
+    <string name="composer_from_library">VideoMKから%1$d件</string>
+    <string name="composer_n_of_max">%2$d件中%1$d件。</string>
+    <string name="composer_about_fit">%2$sに約%1$dが収まります。</string>
+    <string name="composer_add">追加</string>
+    <string name="composer_add_n">%1$d件を追加</string>
+    <string name="composer_processing_long">通常より時間がかかっています</string>
+    <string name="composer_processing_still">まだ準備しています</string>
+    <string name="composer_processing">準備中</string>
+    <string name="composer_summary_none_added">新しい写真は追加されませんでした。</string>
+    <string name="composer_eta_under_minute">1分未満</string>
+    <string name="composer_eta_minutes">約%1$d分</string>
+    <string name="photos_preparing">準備中 %1$d/%2$d</string>
+    <string name="photos_choose_between">写真と動画を1〜%1$d点選んでください。</string>
+    <string name="photos_upload_failed_one">写真を1枚アップロードできませんでした。もう一度お試しください。</string>
+    <string name="photos_upload_failed_some">写真%2$d枚のうち%1$d枚をアップロードできませんでした。「再試行」をタップしてください。写真はそのまま残っています。</string>
+    <string name="dictation_mic_off_keyboard">VideoMKのマイクへのアクセスがオフになっています。代わりにキーボードのマイクキーを使ってください。</string>
+    <string name="dictation_speech_off_keyboard">VideoMKの音声認識がオフになっています。代わりにキーボードのマイクキーを使ってください。</string>
+    <string name="dictation_unavailable_keyboard">この端末では音声認識を利用できないため、代わりにキーボードのマイクキーを使ってください。</string>
+    <string name="dictation_tap_keyboard">キーボードのマイクキーをタップして音声入力してください。</string>
+    <string name="dictation_allow_mic">設定でVideoMKのマイクへのアクセスを許可するか、キーボードの設定で音声入力をオンにしてください。</string>
+    <string name="dictation_allow_speech">設定でVideoMKの音声認識を許可するか、キーボードの設定で音声入力をオンにしてください。</string>
+    <string name="dictation_unavailable">現在、音声入力は利用できません。キーボードの設定で音声入力をオンにするか、アイデアを入力してください。</string>
+    <string name="dictation_start_failed_keyboard">現在、音声入力にマイクを使用できません。キーボードのマイクキーを使ってください。</string>
+    <string name="dictation_start_failed">音声入力を開始できませんでした。別のアプリや通話がマイクを使用していませんか？</string>
+    <string name="dictation_network_keyboard">現在、音声認識にはインターネット接続が必要なため、キーボードのマイクキーを使ってください。</string>
+    <string name="dictation_network">現在、音声入力にはインターネット接続が必要です。代わりにアイデアを入力してください。</string>
+    <string name="dictation_error_keyboard">現在、音声入力が使えないため、キーボードのマイクキーを使ってください。</string>
+    <string name="dictation_error">現在、音声入力は利用できません。代わりにアイデアを入力してください。</string>
+    <string name="dictation_language_unavailable_keyboard">この端末では%1$sの音声入力を利用できないため、キーボードのマイクキーを使ってください。</string>
+    <string name="dictation_language_unavailable">この端末では%1$sの音声入力を利用できません。代わりにアイデアを入力してください。</string>
+    <plurals name="create_length_desc">
+        <item quantity="other">%2$s、%1$dクレジット</item>
+    </plurals>
+    <plurals name="create_length_desc_selected">
+        <item quantity="other">%2$s、%1$dクレジット、選択済み</item>
+    </plurals>
+    <plurals name="create_state_ready">
+        <item quantity="other">準備完了、%1$dクレジット</item>
+    </plurals>
+    <plurals name="create_retry_hours">
+        <item quantity="other">約%1$d時間後にもう一度お試しいただけます。</item>
+    </plurals>
+    <plurals name="create_retry_minutes">
+        <item quantity="other">約%1$d分後にもう一度お試しいただけます。</item>
+    </plurals>
+    <plurals name="options_credits">
+        <item quantity="other">%1$dクレジット</item>
+    </plurals>
+    <plurals name="options_minutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <plurals name="options_length_desc">
+        <item quantity="other">%2$s、%1$dクレジット</item>
+    </plurals>
+    <plurals name="composer_fix_description">
+        <item quantity="other">代わりに%2$sを使用（%1$dクレジット）</item>
+    </plurals>
+    <plurals name="composer_needs_credits">
+        <item quantity="other">必要：%1$dクレジット、残り：%2$d</item>
+    </plurals>
+    <plurals name="composer_idle_cost">
+        <item quantity="other">%2$s：%1$dクレジット</item>
+    </plurals>
+    <plurals name="composer_video_minutes">
+        <item quantity="other">%1$d分の動画</item>
+    </plurals>
+    <plurals name="composer_video_seconds">
+        <item quantity="other">%1$d秒の動画</item>
+    </plurals>
+    <plurals name="composer_ready_credits">
+        <item quantity="other">%1$dクレジット</item>
+    </plurals>
+    <plurals name="composer_ready_credits_left">
+        <item quantity="other">%1$dクレジット · 残り%2$dになります</item>
+    </plurals>
+    <plurals name="composer_selected">
+        <item quantity="other">%1$d件を選択中</item>
+    </plurals>
+    <plurals name="composer_summary_added">
+        <item quantity="other">写真%1$d枚を追加しました。</item>
+    </plurals>
+    <plurals name="composer_summary_duplicates">
+        <item quantity="other">%1$d件はすでに追加済みでした。</item>
+    </plurals>
+    <plurals name="composer_summary_failed">
+        <item quantity="other">%1$d件の確認が必要です。</item>
+    </plurals>
+    <plurals name="composer_summary_no_space">
+        <item quantity="other">%1$d件はストレージの空き容量が足りず、追加できませんでした。</item>
+    </plurals>
+    <plurals name="photos_hint_suggest">
+        <item quantity="other">写真%1$d枚のうち、%3$sに入るのは約%2$d枚です。</item>
+    </plurals>
+    <plurals name="photos_hint_longest">
+        <item quantity="other">写真%1$d枚のうち、最も長い動画に入るのは約%2$d枚です。</item>
+    </plurals>
+    <plurals name="photos_left_out">
+        <item quantity="other">写真%1$d枚が除外されました。1本の動画に使えるのは、写真と動画を合わせて最大%2$d件です。</item>
+    </plurals>
+    <plurals name="photos_unreadable">
+        <item quantity="other">写真%1$d枚を読み込めなかったため、スキップしました。</item>
+    </plurals>
+    <plurals name="create_first_cost">
+        <item quantity="other">%1$dクレジット。保有：%2$dクレジット。</item>
+    </plurals>
+    <string name="create_video_desc">動画を作成</string>
+    <string name="better_title">高精度音声入力</string>
+    <string name="better_hint">声を録音して、より正確なテキストに変換します。録音は文字起こしのためだけに音声サービスへ送信され、音声は保存しません。</string>
+    <string name="better_pro">Proで高精度音声入力</string>
+    <string name="better_working">テキストを改善中…</string>
+    <string name="better_quota">本日の高精度の音声入力の上限に達しました。端末の音声入力を使用しました。</string>
+    <string name="better_failed">現在、高精度の音声入力は利用できません。端末の音声入力を使用しました。</string>
+    <string name="better_limit">録音は6分で停止しました。</string>
+    <string name="voice_listening">聞き取り中…</string>
+    <string name="voice_transcribing">文字起こし中…</string>
+    <string name="voice_slow">通常より時間がかかっています…</string>
+    <string name="voice_stop">停止して文字起こし</string>
+    <string name="voice_stop_native">音声入力を停止</string>
+    <string name="voice_left">残り%1$d秒</string>
+    <string name="voice_cancel">キャンセル</string>
+    <string name="voice_failed">文字起こしできませんでした</string>
+    <string name="voice_retry">再試行</string>
+    <string name="voice_device">端末の音声入力を使う</string>
+    <string name="voice_rec_a11y">録音中、%1$s</string>
+    <string name="voice_wait_a11y">録音を文字起こししています</string>
+    <string name="voice_slow_a11y">まだ文字起こし中です。通常より時間がかかっています</string>
+    <string name="voice_soon_a11y">あと%1$d秒で録音が停止します</string>
+    <string name="voice_final_a11y">まもなく録音が停止します</string>
+    <string name="voice_failed_a11y">文字に変換できませんでした。再試行するか、端末の音声入力を使ってください。</string>
+    <string name="voice_inserted_a11y">テキストを追加しました</string>
+    <string name="voice_cancelled_a11y">録音を破棄しました</string>
+    <string name="caps_loading">オプションを読み込み中…</string>
+    <string name="caps_failed">オプションを読み込めませんでした。接続を確認してから「再試行」をタップしてください。</string>
+    <string name="caps_failed_kept">オプションを更新できなかったため、最後に取得したオプションを表示しています。接続を確認してから「再試行」をタップしてください。</string>
+    <string name="caps_failed_server">オプションを読み込めませんでした。接続ではなく、当社のサーバーに問題がありました。自動で再試行を続けています。「再試行」をタップすることもできます。</string>
+    <string name="caps_failed_server_kept">オプションを更新できなかったため（接続ではなく、当社のサーバーに問題がありました）、最後に取得したオプションを表示しています。自動で再試行を続けています。「再試行」をタップすることもできます。</string>
+    <string name="caps_failed_signin">オプションを読み込むには、もう一度ログインしてください。</string>
+    <string name="caps_try_again">再試行</string>
+</resources>

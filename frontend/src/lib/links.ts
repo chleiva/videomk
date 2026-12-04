@@ -20,10 +20,10 @@ export function appUrl(path: string = "/", query?: Record<string, string | numbe
   return q ? url + (url.includes("?") ? "&" : "?") + q : url;
 }
 
-/** Absolute URL of a marketing page in the person's language ("/es/privacy" for Spanish). */
+/** Absolute URL of a marketing page in the person's language ("/es/privacy" for Spanish, "/ko/privacy", "/ja/privacy"). */
 export function siteUrl(path: string = "/", locale: Locale = "en"): string {
   const p = path.startsWith("/") ? path : "/" + path;
-  const localized = locale === "es" ? (p === "/" ? "/es/" : "/es" + p) : p;
+  const localized = locale !== "en" ? (p === "/" ? `/${locale}/` : `/${locale}` + p) : p;
   return join(SITE_URL, localized);
 }
 

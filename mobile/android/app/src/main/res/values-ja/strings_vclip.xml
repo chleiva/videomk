@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_vclip.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="vclip_reason_paused">動画の追加は一時停止中です。写真は引き続き追加できます。</string>
+    <string name="vclip_reason_daily">本日追加できる動画クリップの上限に達しました。明日また追加できるようになります。</string>
+    <string name="vclip_reason_off">現在、動画は追加できません。写真は引き続き使えます。</string>
+    <string name="vclip_reason_plan">%1$sプランで利用可能</string>
+    <plurals name="vclip_reason_full">
+        <item quantity="other">この動画はいっぱいです。写真と動画を合わせて最大%1$d点まで使用できます。</item>
+    </plurals>
+    <string name="vclip_err_large_title">クリップがまだ大きすぎます</string>
+    <string name="vclip_err_large_body">トリミング後もクリップが大きすぎます（上限%1$d MB）。もっと短いか、解像度の低いクリップをお試しください。</string>
+    <string name="vclip_err_cut_title">このクリップを準備できませんでした</string>
+    <string name="vclip_err_cut_body">この端末で動画の冒頭をカットできませんでした。空き容量が少ない場合は容量を空けてからもう一度お試しいただくか、別の動画を選んでください。</string>
+    <string name="vclip_err_bad_title">このクリップは使用できませんでした</string>
+    <string name="vclip_err_bad_body">別の動画を試すか、もう一度録画してください。</string>
+    <string name="vclip_err_rejected_title">このクリップは使用できませんでした</string>
+    <string name="vclip_err_rejected_body">別の動画をお試しください。</string>
+    <string name="vclip_err_prep_title">このクリップを準備できません</string>
+    <string name="vclip_err_prep_body">もう一度お試しください。今回の分は本日のクリップ数に含まれません。</string>
+    <string name="vclip_err_daily_title">本日のクリップは上限に達しました</string>
+    <string name="vclip_err_daily_body">明日また追加できます。</string>
+    <string name="vclip_err_paused_title">クリップの追加は一時停止中です</string>
+    <string name="vclip_err_paused_body">しばらく一時停止しています。写真は引き続き使えます。</string>
+    <string name="vclip_err_plan_title">クリップには別のプランが必要です</string>
+    <string name="vclip_err_plan_body">ご利用のプランには、まだ動画クリップが含まれていません。</string>
+    <string name="vclip_err_network_title">アップロードが中断されました</string>
+    <string name="vclip_err_network_body">インターネットに接続されていることを確認して、もう一度お試しください。</string>
+    <string name="vclip_err_stalled_title">まだ準備中</string>
+    <string name="vclip_err_stalled_body">クリップの処理に予想より時間がかかっています。このまま待つか、外すことができます。</string>
+    <string name="vclip_err_other_title">問題が発生しました</string>
+    <string name="vclip_err_other_body">もう一度お試しください。</string>
+    <string name="vclip_picked_some">最初の%1$d件を追加しました。今はこれ以上追加できません。</string>
+    <string name="vclip_loading_options">オプションをまだ読み込んでいます。少し待ってから、もう一度動画を選んでください。</string>
+</resources>

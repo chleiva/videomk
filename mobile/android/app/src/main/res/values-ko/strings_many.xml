@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_many.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="add_choice_phone">사진 및 동영상</string>
+    <string name="add_choice_phone_hint">휴대폰의 선택 도구로는 한 번에 최대 100개까지 고를 수 있어요.</string>
+    <string name="add_choice_many">한 번에 여러 개 선택</string>
+    <string name="add_choice_many_hint">앨범이나 폴더를 열고 모두 선택하세요. 개수 제한이 없어요.</string>
+    <plurals name="lib_status_adding_n">
+        <item quantity="other">파일 %1$d개 추가 중</item>
+    </plurals>
+    <plurals name="lib_status_adding_done">
+        <item quantity="other">파일 %1$d개 추가 중, %2$d개 완료</item>
+    </plurals>
+</resources>

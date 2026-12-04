@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_account.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="nav_tab_videos">동영상</string>
+    <string name="nav_tab_media">미디어</string>
+    <string name="nav_load_videos_failed">동영상을 불러오지 못했어요.</string>
+    <string name="nav_minutes_short">%1$d분</string>
+    <string name="player_full_screen">전체 화면</string>
+    <string name="player_close_full_screen">전체 화면 닫기</string>
+    <string name="stage_starting_short">시작하는 중</string>
+    <string name="stage_starting">시작하는 중</string>
+    <string name="stage_writing_short">스토리를 쓰고 있어요</string>
+    <string name="stage_writing">스토리를 쓰고 있어요</string>
+    <string name="stage_voice_short">목소리와 이미지</string>
+    <string name="stage_voice">목소리를 녹음하고 이미지를 찾고 있어요</string>
+    <string name="stage_rendering_short">처리 중</string>
+    <string name="stage_rendering">처리 중</string>
+    <string name="video_untitled">제목 없는 동영상</string>
+    <string name="look_midnight">미드나이트</string>
+    <string name="look_paper">페이퍼</string>
+    <string name="look_sunrise">선라이즈</string>
+    <string name="err_session_expired">세션이 만료됐어요. 다시 로그인해 주세요.</string>
+    <string name="err_video_not_ready">이 동영상은 아직 준비되지 않았어요.</string>
+    <string name="err_storage_full">미디어 저장 공간이 가득 찼어요. 사진을 일부 삭제하거나 저장 공간 옵션을 확인해 주세요.</string>
+    <string name="err_not_found">그 사진이나 컬렉션은 더 이상 없어요.</string>
+    <string name="err_network_create">연결 문제가 있어요. 연결 상태를 확인한 뒤 “만들기”를 다시 탭해 주세요. 두 번 청구되지 않아요.</string>
+    <string name="err_network">연결 문제가 있어요. 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="err_server">저희 쪽에서 문제가 발생했어요. 다시 시도해 주세요.</string>
+    <string name="err_photo_too_large">사진이 너무 커요.</string>
+    <string name="err_brief_unusable">이 설명은 사용할 수 없어요.</string>
+    <string name="err_changed_meanwhile">그사이에 내용이 바뀌었어요. 다시 시도해 주세요.</string>
+    <string name="err_video_changed">이 동영상이 변경되었어요. 계속하려면 새로고침해 주세요.</string>
+    <string name="err_blocked_default">이 동영상은 만들 수 없어요.</string>
+    <string name="err_paused_default">지금은 동영상 만들기가 일시 중지되었어요.</string>
+    <string name="err_rate_limited">요청이 너무 많아요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="err_daily_limit">오늘의 한도에 도달했어요. 내일 다시 시도해 주세요.</string>
+    <plurals name="err_insufficient_credits">
+        <item quantity="other">이 동영상에는 %1$d크레딧이 필요하지만, 남은 크레딧은 %2$d크레딧이에요.</item>
+    </plurals>
+    <plurals name="err_rate_limited_minutes">
+        <item quantity="other">요청이 너무 많아요. %1$d분 후에 다시 시도해 주세요.</item>
+    </plurals>
+    <plurals name="err_rate_limited_seconds">
+        <item quantity="other">요청이 너무 많아요. %1$d초 후에 다시 시도해 주세요.</item>
+    </plurals>
+    <string name="auth_tagline">설명만 하세요.\n동영상은 저희가 만들어요.</string>
+    <string name="auth_not_configured">구성되지 않음. 이 빌드에는 아직 서버 주소가 없어요.</string>
+    <string name="auth_signing_in">로그인하는 중</string>
+    <string name="auth_continue_google">Google로 계속하기</string>
+    <string name="auth_continue_apple">Apple로 계속하기</string>
+    <string name="auth_continue_email">이메일로 계속하기</string>
+    <string name="auth_sign_in_or_create">로그인 또는 계정 만들기</string>
+    <string name="auth_sign_in_failed">로그인하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="auth_account_link_failed">계정을 연결했지만 로그인을 완료하지 못했어요. 버튼을 한 번 더 탭해 주세요.</string>
+    <string name="auth_legal_line">계속하면 18세 이상임을 확인하고 %1$s 및 %2$s에 동의하는 것으로 간주돼요.</string>
+    <string name="auth_terms">이용약관</string>
+    <string name="auth_privacy_policy">개인정보 처리방침</string>
+    <string name="settings_title">설정</string>
+    <string name="settings_account">계정</string>
+    <string name="settings_signed_in_as">로그인 계정</string>
+    <string name="settings_sign_out">로그아웃</string>
+    <string name="settings_sign_out_confirm">VideoMK에서 로그아웃할까요?</string>
+    <string name="settings_photos">사진</string>
+    <string name="settings_media_privacy">사진은 비공개로 보관돼요. 본인만 볼 수 있으며, VideoMK의 누구도 사진을 열람하지 않아요. 사진은 사진 검색과 요청한 동영상 제작에만 사용돼요. 언제든지 사진을 하나씩 또는 전부 삭제할 수 있어요.</string>
+    <string name="settings_organize_title">새 업로드 정리</string>
+    <string name="settings_organize_hint">‘묻기’는 많이 업로드한 뒤 정리를 제안해요. ‘항상’은 사진을 장소와 월별로 묶고, 나중에 올린 사진도 맞는 컬렉션에 추가해요. ‘안 함’은 모두 그대로 두어요.</string>
+    <string name="settings_about">정보</string>
+    <string name="settings_version">버전</string>
+    <string name="settings_privacy_policy">개인정보 처리방침</string>
+    <string name="settings_privacy_open">개인정보 처리방침 열기</string>
+    <string name="deletion_card_title">계정 삭제</string>
+    <string name="deletion_card_button">내 계정 삭제…</string>
+    <string name="deletion_settings_body">계정, 동영상, 사진과 VideoMK 라이브러리, 크레딧, 로그인 정보가 영구적으로 삭제돼요. 되돌릴 수 없어요.</string>
+    <string name="deletion_header">계정을 삭제할까요?</string>
+    <string name="deletion_deletes_title">다음 항목이 영구적으로 삭제돼요:</string>
+    <string name="deletion_item_videos">내 동영상</string>
+    <string name="deletion_item_photos">사진과 VideoMK 라이브러리의 모든 항목</string>
+    <string name="deletion_item_credits">남은 크레딧을 포함한 모든 크레딧</string>
+    <string name="deletion_item_signin">로그인 정보</string>
+    <string name="deletion_irreversible">되돌릴 수 없어요.</string>
+    <string name="deletion_next_title">이후 진행 과정</string>
+    <string name="deletion_next">데이터는 몇 분 안에, 로그인 정보는 약 1~2시간 안에 삭제돼요. 같은 이메일로 다시 가입하려면 그때까지 기다려 주세요.</string>
+    <string name="deletion_reauth_note">본인 확인을 위해 먼저 다시 로그인하라는 요청을 받을 수 있어요.</string>
+    <string name="deletion_type_to_confirm">확인하려면 %1$s을(를) 입력하세요</string>
+    <string name="deletion_confirm_button">내 계정 삭제</string>
+    <string name="deletion_working_title">계정을 삭제하는 중</string>
+    <string name="deletion_working_body">잠시 기다려 주세요. 몇 초 정도 걸려요.</string>
+    <string name="deletion_reauth_title">본인 확인</string>
+    <string name="deletion_reauth_opening">브라우저에서 로그인 페이지를 여는 중이에요. 그곳에서 다시 로그인해 확인해 주세요. 로그인하기 전에는 아무것도 삭제되지 않아요.</string>
+    <string name="deletion_reauth_body">본인 확인을 위해 브라우저에서 다시 로그인해 주세요. 로그인하기 전에는 아무것도 삭제되지 않아요.</string>
+    <string name="deletion_done_title">계정을 삭제하고 있어요</string>
+    <string name="deletion_apple_available">Apple로 로그인하셨어요. 마무리하려면 Apple에서 확인해 VideoMK와 Apple ID의 연결을 해제하세요. 이 단계는 선택 사항이며, 어느 경우든 계정은 삭제돼요.</string>
+    <string name="deletion_apple_manual">마무리하려면 appleid.apple.com에 접속해 로그인한 후, 로그인 및 보안 › Apple로 로그인에서 VideoMK를 선택하고 Apple ID 사용 중단을 선택하세요.</string>
+    <string name="deletion_apple_done">완료: VideoMK는 더 이상 Apple ID를 통해 접근할 수 없어요.</string>
+    <string name="deletion_apple_button">Apple에서 마무리하기</string>
+    <string name="deletion_skip_close">건너뛰고 닫기</string>
+    <string name="deletion_fail_offline">VideoMK에 연결하지 못해 삭제가 시작되었는지 알 수 없어요. 연결을 확인하고 다시 시도해 주세요. 다시 시도해도 안전해요.</string>
+    <string name="deletion_fail_server">저희 쪽에 문제가 생겨 아무것도 삭제되지 않았어요. 다시 시도해 주세요.</string>
+    <string name="deletion_fail_forbidden">이 요청이 로그인한 계정과 일치하지 않아 아무것도 삭제되지 않았어요. 로그아웃한 후 다시 로그인해서 다시 시도해 주세요.</string>
+    <string name="deletion_fail_rejected">확인 문구가 승인되지 않아 아무것도 삭제되지 않았어요. 입력한 단어를 확인하고 다시 시도해 주세요.</string>
+    <string name="deletion_fail_reauth_cancelled">다시 로그인을 완료하지 않아 아무것도 삭제되지 않았어요. 아직 로그인된 상태예요.</string>
+    <string name="deletion_fail_reauth_failed">본인 확인을 하지 못해 아무것도 삭제되지 않았어요. 아직 로그인된 상태예요. 다시 시도해 주세요.</string>
+    <string name="deletion_fail_wrong_account">다른 계정으로 로그인해서 아무것도 삭제되지 않았어요. 삭제하려는 계정으로 로그인해 주세요.</string>
+    <string name="deletion_fail_still_stale">최근 로그인을 아직 확인하지 못해 아무것도 삭제되지 않았어요. 다시 시도해 주세요. 계속 실패하면 videomk.com/delete-account의 안내를 따라 주세요.</string>
+    <string name="wallet_title">크레딧</string>
+    <plurals name="wallet_credit_word">
+        <item quantity="other">크레딧</item>
+    </plurals>
+    <string name="wallet_what_you_have">보유 크레딧</string>
+    <string name="wallet_none">지금은 크레딧이 없어요.</string>
+    <string name="wallet_next_free">다음 무료 크레딧: %1$s</string>
+    <plurals name="wallet_daily_rule">
+        <item quantity="other">매일 무료 %1$d크레딧을 드려요. 그날 밤에 만료돼요.</item>
+    </plurals>
+    <string name="wallet_pricing_note">1크레딧으로 최대 1분 길이의 동영상을 만들 수 있으며, 길이는 올림으로 계산해요. 10초 동영상과 60초 동영상은 1크레딧, 61초 동영상은 2크레딧이에요. 무료 크레딧은 만료되지만 구매한 크레딧은 만료되지 않아요.</string>
+    <string name="wallet_get_more">크레딧 더 받기</string>
+    <string name="wallet_bucket_daily">오늘 무료</string>
+    <string name="wallet_bucket_signup">가입 환영 크레딧</string>
+    <string name="wallet_bucket_paid">구매</string>
+    <string name="wallet_bucket_refund">돌려받은 크레딧</string>
+    <string name="wallet_bucket_other">크레딧</string>
+    <string name="wallet_never_expire">만료 없음</string>
+    <string name="wallet_expire_tonight">오늘 밤 만료</string>
+    <string name="wallet_expire_on">%1$s 만료</string>
+    <string name="wallet_in_a_moment">잠시 후</string>
+    <plurals name="wallet_in_minutes">
+        <item quantity="other">%1$d분 후</item>
+    </plurals>
+    <plurals name="wallet_in_hours">
+        <item quantity="other">%1$d시간 후</item>
+    </plurals>
+    <plurals name="wallet_in_days">
+        <item quantity="other">%1$d일 후</item>
+    </plurals>
+</resources>

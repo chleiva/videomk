@@ -1,0 +1,22 @@
+{
+ "signin.page_title": "로그인 · VideoMK",
+ "signin.description": "VideoMK에 로그인하세요.",
+ "signin.google": "Google로 계속하기",
+ "signin.apple": "Apple로 계속하기",
+ "signin.email": "이메일로 계속하기",
+ "signin.error": "로그인을 시작하지 못했어요. 다시 시도해 주세요.",
+ "signin.terms_link": "이용약관",
+ "signin.privacy_link": "개인정보 처리방침",
+ "signin.fine": "계속하면 18세 이상임을 확인하고 {terms} 및 {privacy}에 동의하는 것으로 간주돼요.",
+ "callback.page_title": "로그인하는 중…",
+ "callback.signing_in": "로그인하는 중…",
+ "callback.failed": "로그인하지 못했어요.",
+ "callback.try_again": "다시 시도",
+ "authErr.cancelled": "로그인이 취소됐어요.",
+ "authErr.link": "계정 연결을 완료하지 못했어요. 다시 로그인해 주세요.",
+ "authErr.failed_with": "로그인하지 못했어요: {detail}",
+ "authErr.failed": "로그인하지 못했어요. 다시 시도해 주세요.",
+ "signin.tagline": "설명만 해 주세요. 동영상은 저희가 만들어요.",
+ "signin.working": "여는 중…",
+ "callback.error_title": "로그인이 완료되지 않았어요"
+}

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_account.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="nav_tab_videos">動画</string>
+    <string name="nav_tab_media">メディア</string>
+    <string name="nav_load_videos_failed">動画を読み込めませんでした。</string>
+    <string name="nav_minutes_short">%1$d分</string>
+    <string name="player_full_screen">全画面</string>
+    <string name="player_close_full_screen">全画面表示を終了</string>
+    <string name="stage_starting_short">開始中</string>
+    <string name="stage_starting">開始しています</string>
+    <string name="stage_writing_short">ストーリーを作成中</string>
+    <string name="stage_writing">ストーリーを作成中</string>
+    <string name="stage_voice_short">声と映像</string>
+    <string name="stage_voice">声を録音し、映像を探しています</string>
+    <string name="stage_rendering_short">処理中</string>
+    <string name="stage_rendering">処理中</string>
+    <string name="video_untitled">無題の動画</string>
+    <string name="look_midnight">ミッドナイト</string>
+    <string name="look_paper">ペーパー</string>
+    <string name="look_sunrise">サンライズ</string>
+    <string name="err_session_expired">セッションの有効期限が切れました。もう一度ログインしてください。</string>
+    <string name="err_video_not_ready">この動画はまだ準備ができていません。</string>
+    <string name="err_storage_full">メディアのストレージがいっぱいです。写真をいくつか削除するか、ストレージのオプションをご確認ください。</string>
+    <string name="err_not_found">その写真またはコレクションはもうありません。</string>
+    <string name="err_network_create">接続の問題が発生しました。接続を確認してから、もう一度「作成」をタップしてください。二重に請求されることはありません。</string>
+    <string name="err_network">接続の問題が発生しました。接続を確認して、もう一度お試しください。</string>
+    <string name="err_server">こちら側で問題が発生しました。もう一度お試しください。</string>
+    <string name="err_photo_too_large">写真のサイズが大きすぎます。</string>
+    <string name="err_brief_unusable">この説明は使用できません。</string>
+    <string name="err_changed_meanwhile">その間に内容が変更されました。もう一度お試しください。</string>
+    <string name="err_video_changed">この動画は変更されました。続けるには再読み込みしてください。</string>
+    <string name="err_blocked_default">この動画は作成できません。</string>
+    <string name="err_paused_default">現在、動画の作成は一時停止しています。</string>
+    <string name="err_rate_limited">リクエストが多すぎます。しばらくしてからもう一度お試しください。</string>
+    <string name="err_daily_limit">本日の上限に達しました。明日もう一度お試しください。</string>
+    <plurals name="err_insufficient_credits">
+        <item quantity="other">この動画には%1$dクレジットが必要ですが、残りは%2$dクレジットです。</item>
+    </plurals>
+    <plurals name="err_rate_limited_minutes">
+        <item quantity="other">リクエストが多すぎます。%1$d分後にもう一度お試しください。</item>
+    </plurals>
+    <plurals name="err_rate_limited_seconds">
+        <item quantity="other">リクエストが多すぎます。%1$d秒後にもう一度お試しください。</item>
+    </plurals>
+    <string name="auth_tagline">説明するだけ。\n動画はおまかせください。</string>
+    <string name="auth_not_configured">未設定です。このビルドにはまだサーバーのアドレスがありません。</string>
+    <string name="auth_signing_in">ログイン中</string>
+    <string name="auth_continue_google">Googleで続ける</string>
+    <string name="auth_continue_apple">Appleで続ける</string>
+    <string name="auth_continue_email">メールで続ける</string>
+    <string name="auth_sign_in_or_create">ログインまたはアカウントを作成</string>
+    <string name="auth_sign_in_failed">ログインできませんでした。もう一度お試しください。</string>
+    <string name="auth_account_link_failed">アカウントを連携しましたが、ログインを完了できませんでした。もう一度ボタンをタップしてください。</string>
+    <string name="auth_legal_line">続行すると、18歳以上であることを確認し、%1$sと%2$sに同意したものとみなされます。</string>
+    <string name="auth_terms">利用規約</string>
+    <string name="auth_privacy_policy">プライバシーポリシー</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_account">アカウント</string>
+    <string name="settings_signed_in_as">ログイン中のアカウント</string>
+    <string name="settings_sign_out">ログアウト</string>
+    <string name="settings_sign_out_confirm">VideoMKからログアウトしますか？</string>
+    <string name="settings_photos">写真</string>
+    <string name="settings_media_privacy">写真は非公開で、本人しか見ることができません。VideoMKのスタッフが閲覧することはありません。写真は、写真の検索とリクエストされた動画の作成に使用されます。写真は1枚ずつでも、すべてでも、いつでも削除できます。</string>
+    <string name="settings_organize_title">新しいアップロードを整理</string>
+    <string name="settings_organize_hint">「確認する」は、大量にアップロードした後に整理を提案します。「常に」は、写真を場所と月ごとにまとめ、後からアップロードした写真も該当するコレクションに追加します。「しない」は、すべてそのままにします。</string>
+    <string name="settings_about">情報</string>
+    <string name="settings_version">バージョン</string>
+    <string name="settings_privacy_policy">プライバシーポリシー</string>
+    <string name="settings_privacy_open">プライバシーポリシーを開く</string>
+    <string name="deletion_card_title">アカウントを削除</string>
+    <string name="deletion_card_button">アカウントを削除…</string>
+    <string name="deletion_settings_body">アカウント、動画、写真とVideoMKライブラリ、クレジット、ログイン情報を完全に削除します。この操作は取り消せません。</string>
+    <string name="deletion_header">アカウントを削除しますか？</string>
+    <string name="deletion_deletes_title">次の内容が完全に削除されます：</string>
+    <string name="deletion_item_videos">マイ動画</string>
+    <string name="deletion_item_photos">写真とVideoMKライブラリ内のすべてのデータ</string>
+    <string name="deletion_item_credits">残っている分を含むすべてのクレジット</string>
+    <string name="deletion_item_signin">ログイン情報</string>
+    <string name="deletion_irreversible">この操作は取り消せません。</string>
+    <string name="deletion_next_title">この後の流れ</string>
+    <string name="deletion_next">データは数分以内に、ログイン情報は1〜2時間ほどで削除されます。同じメールアドレスで再登録する場合は、それまでお待ちください。</string>
+    <string name="deletion_reauth_note">ご本人確認のため、最初にもう一度ログインを求められる場合があります。</string>
+    <string name="deletion_type_to_confirm">確認のため%1$sと入力してください</string>
+    <string name="deletion_confirm_button">アカウントを削除</string>
+    <string name="deletion_working_title">アカウントを削除しています</string>
+    <string name="deletion_working_body">しばらくお待ちください。数秒かかります。</string>
+    <string name="deletion_reauth_title">ご本人確認</string>
+    <string name="deletion_reauth_opening">ブラウザでログインページを開いています。そこでもう一度ログインして確認してください。ログインするまで何も削除されません。</string>
+    <string name="deletion_reauth_body">ご本人確認のため、ブラウザでもう一度ログインしてください。ログインするまで何も削除されません。</string>
+    <string name="deletion_done_title">アカウントを削除しています</string>
+    <string name="deletion_apple_available">Appleでサインインしています。最後に、Appleで確認して、VideoMKとApple IDの連携を解除してください。この手順は任意で、どちらの場合もアカウントは削除されます。</string>
+    <string name="deletion_apple_manual">最後に、appleid.apple.comにアクセスしてサインインし、「サインインとセキュリティ」›「Appleでサインイン」を開き、VideoMKを選んで「Apple IDの使用を停止」を選択してください。</string>
+    <string name="deletion_apple_done">完了：VideoMKはApple IDを通じてアクセスできなくなりました。</string>
+    <string name="deletion_apple_button">Appleで手続きを完了</string>
+    <string name="deletion_skip_close">スキップして閉じる</string>
+    <string name="deletion_fail_offline">VideoMKに接続できなかったため、削除が開始されたかどうかわかりません。接続を確認して、もう一度お試しください。再試行しても問題ありません。</string>
+    <string name="deletion_fail_server">当社側で問題が発生したため、何も削除されていません。もう一度お試しください。</string>
+    <string name="deletion_fail_forbidden">このリクエストはログイン中のアカウントと一致しないため、何も削除されていません。ログアウトしてもう一度ログインし、再試行してください。</string>
+    <string name="deletion_fail_rejected">確認が受け付けられなかったため、何も削除されていません。入力した語句を確認して、もう一度お試しください。</string>
+    <string name="deletion_fail_reauth_cancelled">再ログインが完了しなかったため、何も削除されていません。ログインしたままです。</string>
+    <string name="deletion_fail_reauth_failed">本人確認ができなかったため、何も削除されていません。ログインしたままです。もう一度お試しください。</string>
+    <string name="deletion_fail_wrong_account">別のアカウントでログインしたため、何も削除されていません。削除するアカウントでログインしてください。</string>
+    <string name="deletion_fail_still_stale">最近のログインをまだ確認できないため、何も削除されていません。もう一度お試しください。それでも失敗する場合は、videomk.com/delete-account の手順に従ってください。</string>
+    <string name="wallet_title">クレジット</string>
+    <plurals name="wallet_credit_word">
+        <item quantity="other">クレジット</item>
+    </plurals>
+    <string name="wallet_what_you_have">保有クレジット</string>
+    <string name="wallet_none">現在、クレジットはありません。</string>
+    <string name="wallet_next_free">次の無料クレジット：%1$s</string>
+    <plurals name="wallet_daily_rule">
+        <item quantity="other">毎日%1$dクレジットを無料で付与します。その日の夜に失効します。</item>
+    </plurals>
+    <string name="wallet_pricing_note">1クレジットで最長1分の動画を作成できます（長さは切り上げ）。10秒の動画も60秒の動画も1クレジット、61秒の動画は2クレジットです。無料クレジットには有効期限がありますが、購入したクレジットは失効しません。</string>
+    <string name="wallet_get_more">クレジットを増やす</string>
+    <string name="wallet_bucket_daily">今日の無料分</string>
+    <string name="wallet_bucket_signup">ウェルカムクレジット</string>
+    <string name="wallet_bucket_paid">購入分</string>
+    <string name="wallet_bucket_refund">返却されたクレジット</string>
+    <string name="wallet_bucket_other">クレジット</string>
+    <string name="wallet_never_expire">有効期限なし</string>
+    <string name="wallet_expire_tonight">今夜失効</string>
+    <string name="wallet_expire_on">%1$sに失効</string>
+    <string name="wallet_in_a_moment">まもなく</string>
+    <plurals name="wallet_in_minutes">
+        <item quantity="other">%1$d分後</item>
+    </plurals>
+    <plurals name="wallet_in_hours">
+        <item quantity="other">%1$d時間後</item>
+    </plurals>
+    <plurals name="wallet_in_days">
+        <item quantity="other">%1$d日後</item>
+    </plurals>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="common_cancel">취소</string>
+    <string name="common_close">닫기</string>
+    <string name="common_back">뒤로</string>
+    <string name="common_next">다음</string>
+    <string name="common_done">완료</string>
+    <string name="common_try_again">다시 시도</string>
+    <string name="common_loading">불러오는 중…</string>
+    <string name="common_delete">삭제</string>
+    <string name="common_remove">제거</string>
+    <string name="common_save">저장</string>
+    <string name="common_ok">확인</string>
+    <string name="settings_language_title">언어</string>
+    <string name="settings_language_hint">앱의 언어예요. 동영상의 언어는 바뀌지 않아요.</string>
+    <string name="settings_language_system">휴대폰 설정과 동일</string>
+    <string name="media_location_title">사진과 동영상의 촬영 장소를 사용할까요?</string>
+    <string name="media_location_body">휴대폰은 사진이나 동영상을 찍은 장소를 앱에 숨겨요. 허용하면 VideoMK는 그 장소를 휴대폰 안에서만 읽고 약 1km 단위로 대략화한 뒤, “로마”처럼 동영상 속 장소 이름을 붙이는 데 사용해요. 설정에서 언제든지 끌 수 있어요.</string>
+    <string name="media_location_allow">허용</string>
+    <string name="media_location_not_now">나중에</string>
+    <string name="draft_continue_title">초안을 이어서 작성할까요?</string>
+    <string name="draft_continue">계속</string>
+    <string name="draft_start_new">새로 시작</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_first.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="first_welcome">アイデアを選ぶか、自分のアイデアを話してください。</string>
+    <string name="first_starter_desc">%1$s、%2$s</string>
+    <string name="first_phase_sketching">動画をスケッチしています</string>
+    <string name="first_phase_almost">もうすぐです</string>
+    <string name="first_reveal_title">初めての動画が完成しました</string>
+    <string name="first_second_real">実写で見る</string>
+    <string name="first_second_sketch">スケッチで見る</string>
+    <string name="first_err_budget">本日は初めての動画を作成する方が非常に多く、上限に達しました。明日もう一度お試しください。無料の動画はそのままご利用いただけます。</string>
+    <string name="first_err_gone">その動画が見つかりませんでした。</string>
+    <string name="first_err_not_ready">その動画はまだ完成していません。</string>
+    <string name="first_gate_failed">この動画を十分な品質で作成できませんでした。無料動画は戻りましたので、別のアイデアでお試しください。</string>
+</resources>

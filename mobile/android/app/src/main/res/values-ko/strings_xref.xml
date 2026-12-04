@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_xref.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="xref_title">기대와 달랐나요?</string>
+    <string name="xref_action">크레딧 돌려받기</string>
+    <plurals name="xref_confirm_title">
+        <item quantity="other">%1$d크레딧을 돌려받을까요?</item>
+    </plurals>
+    <string name="xref_confirm">크레딧 돌려받기</string>
+    <string name="xref_keep">그대로 두기</string>
+    <plurals name="xref_done">
+        <item quantity="other">완료. %1$d크레딧이 잔액으로 돌아왔어요.</item>
+    </plurals>
+    <string name="xref_used">%1$s에 사용한 실험적 기능에 대한 1회 환불이에요.</string>
+    <string name="xref_error">처리되지 않았어요. 다시 시도해 주세요.</string>
+    <string name="xref_line">1회 제공되는 카툰 환불을 이미 사용했어요. 이제부터 카툰 동영상도 다른 동영상과 똑같이 크레딧을 사용해요. 카툰은 계속 개선하고 있어요.</string>
+</resources>

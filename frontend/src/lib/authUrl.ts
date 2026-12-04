@@ -39,7 +39,7 @@ export function buildAuthorizeUrl(i: AuthorizeInput): string {
     code_challenge: i.challenge,
   });
   if (i.provider) q.set("identity_provider", i.provider);
-  if (i.locale === "es") q.set("lang", "es");
+  if (i.locale === "es" || i.locale === "ko" || i.locale === "ja") q.set("lang", i.locale);   // Cognito managed login has Spanish, Korean and Japanese
   return `${i.authDomain}/oauth2/authorize?${q.toString()}`;
 }
 

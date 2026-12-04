@@ -6,12 +6,14 @@ import { getSupport } from "./support";
 import { getTerms } from "./terms";
 import type { LegalContent, Section } from "./types";
 
-const pages: Record<string, (l: "en" | "es") => LegalContent> = { privacy: getPrivacy, terms: getTerms, refunds: getRefunds, support: getSupport, delete: getDelete };
+const pages: Record<string, (l: "en" | "es" | "ko" | "ja") => LegalContent> = { privacy: getPrivacy, terms: getTerms, refunds: getRefunds, support: getSupport, delete: getDelete };
 const nums = (s: Section) => (JSON.stringify(s).match(/\d+/g) ?? []).sort().join(",");
 // the unit of a number in running text may differ ("2 días" / "2 days"), so compare the digits only
 
-describe.each(Object.entries(pages))("legal page %s", (_name, get) => {
+// Korean and Japanese (4 Dec 2026): machine translations of the English; the same structure and numbers are required of them as of the Spanish.
+describe.each(Object.entries(pages).flatMap(([n, g]) => (["es", "ko", "ja"] as const).map((l) => [`${n} (${l})`, (x: "en" | "es" | "ko" | "ja") => g(x === "es" ? l : x)] as const)))("legal page %s", (_name, get) => {
 	const en = get("en"), es = get("es");
+	it("is translated (not the English text)", () => expect(es.title).not.toBe(en.title));
 	it("has the same structure in both languages", () => {
 		expect(es.sections.length).toBe(en.sections.length);
 		expect(es.glance.length).toBe(en.glance.length);
@@ -30,6 +32,7 @@ describe.each(Object.entries(pages))("legal page %s", (_name, get) => {
 		expect(es.glance.join(" ").match(/\d+/g)?.sort()).toEqual(en.glance.join(" ").match(/\d+/g)?.sort());
 	});
 	it("uses the neutral Spanish glossary", () => {
+		if (!_name.endsWith("(es)")) return;
 		const text = JSON.stringify(es).toLowerCase();
 		for (const w of ["ordenador", "computadora", "móvil", "celular", "vídeo"]) expect(text).not.toContain(w);
 	});
@@ -47,6 +50,12 @@ describe("retention facts", () => {
 			expect(t, l).toMatch(/24 (months|meses)/);
 			expect(t, l).toMatch(/7 (years|años) (from the payment|desde el pago)/);
 		}
+		const ko = flat(getPrivacy("ko")), ja = flat(getPrivacy("ja"));   // machine translations (4 Dec 2026)
+		expect(ko).toMatch(/\["[^"]*지원 주소[^"]*","7일"\]/); expect(ja).toMatch(/\["[^"]*サポート用アドレス[^"]*","7日"\]/);
+		expect(ko).toMatch(/30일[^"]*결제[^"]*이메일 전달/); expect(ja).toMatch(/30日[^"]*決済[^"]*メール転送/);
+		expect(ko).toMatch(/400일/); expect(ja).toMatch(/400日/);
+		expect(ko).toMatch(/24개월/); expect(ja).toMatch(/24か月/);
+		expect(ko).toMatch(/결제일로부터 7년/); expect(ja).toMatch(/支払いから7年/);
 	});
 	it("delete page: logs 30 days with payments, security log 400 days, support mail 7 days", () => {
 		for (const l of ["en", "es"] as const) {
@@ -55,5 +64,9 @@ describe("retention facts", () => {
 			expect(t, l).toMatch(/400 (days|días)/);
 			expect(t, l).toMatch(/7 (days|días)/);
 		}
+		const ko = flat(getDelete("ko")), ja = flat(getDelete("ja"));
+		expect(ko).toMatch(/30일[^"]*결제/); expect(ja).toMatch(/30日[^"]*決済/);
+		expect(ko).toMatch(/400일/); expect(ja).toMatch(/400日/);
+		expect(ko).toMatch(/7일/); expect(ja).toMatch(/7日/);
 	});
 });

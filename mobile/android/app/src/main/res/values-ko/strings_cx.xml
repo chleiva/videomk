@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_cx.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="cx_ex_1">우리 여행 이야기 들려주기</string>
+    <string name="cx_ex_2">카툰 친구들이 내 동영상에 반응하기</string>
+    <string name="cx_ex_3">음악과 함께 보는 베스트 순간</string>
+    <string name="cx_menu_phone">사진 및 동영상</string>
+    <string name="cx_menu_library">내 VideoMK 미디어</string>
+    <string name="cx_menu_offline">연결 필요</string>
+    <string name="cx_menu_full">가득 참: %1$d/%2$d</string>
+    <plurals name="cx_count_photos">
+        <item quantity="other">사진 %d장</item>
+    </plurals>
+    <plurals name="cx_count_videos">
+        <item quantity="other">동영상 %d개</item>
+    </plurals>
+    <string name="cx_count_both">%1$s · %2$s</string>
+    <string name="cx_count_cap">%1$d/%2$d</string>
+    <string name="cx_count_full">%1$d/%2$d · 가득 참</string>
+    <string name="cx_count_a11y">%1$s개 첨부됨. 모두 보기 및 제거.</string>
+    <string name="cx_up_progress">업로드 중 %d%%</string>
+    <string name="cx_up_preparing">%1$d/%2$d 준비 중</string>
+    <plurals name="cx_up_failed">
+        <item quantity="other">%d개 업로드 실패</item>
+    </plurals>
+    <string name="cx_up_retry">다시 시도</string>
+    <string name="cx_video_trim">자르기</string>
+    <string name="cx_video_remove">제거</string>
+    <string name="cx_video_using">%1$s~%2$s 사용 중</string>
+    <string name="cx_eta">약 %s 걸려요. 앱을 나가도 괜찮아요.</string>
+    <string name="cx_eta_min">%d분</string>
+    <string name="cx_eta_h">%d시간</string>
+    <string name="cx_eta_h_min">%1$d시간 %2$d분</string>
+    <string name="cx_tile_photo">사진 %1$d/%2$d</string>
+    <string name="cx_tile_video">동영상, %1$s</string>
+    <string name="cx_tile_video_plain">동영상</string>
+    <string name="cx_tile_uploading">%d퍼센트 업로드 중</string>
+    <string name="cx_tile_waiting">대기 중</string>
+    <string name="cx_tile_failed">업로드되지 않음. 다시 시도하려면 두 번 탭하세요</string>
+    <string name="cx_tile_failed_remove">업로드되지 않음</string>
+    <string name="cx_attached_a11y">%1$s 추가됨</string>
+    <string name="cx_strip_a11y">%1$s, 목록</string>
+    <string name="cx_grid_title">사진 및 동영상</string>
+    <string name="cx_grid_sub">%1$d/%2$d</string>
+    <string name="cx_grid_f_all">전체 %d</string>
+    <string name="cx_grid_f_photos">사진 %d</string>
+    <string name="cx_grid_f_videos">동영상 %d</string>
+    <string name="cx_grid_select">선택</string>
+    <string name="cx_grid_done">완료</string>
+    <string name="cx_grid_selected">%d개 선택됨</string>
+    <string name="cx_grid_select_all">%d개 모두 선택</string>
+    <string name="cx_grid_remove">%d 제거</string>
+    <string name="cx_grid_removed">%d개 제거됨</string>
+    <string name="cx_grid_empty">첨부된 항목이 없어요.</string>
+    <string name="cx_grid_tile_selected">%1$s, 선택됨</string>
+    <string name="cx_grid_tile_unselected">%1$s, 선택 안 됨</string>
+    <string name="cx_lib_add">%d개 추가</string>
+    <string name="cx_lib_room">%d개 더 추가 가능</string>
+    <string name="cx_lib_all">전체</string>
+    <string name="cx_opt_sound">내 동영상 소리 사용</string>
+    <string name="cx_opt_sound_help">사람이 말하거나 들을 만한 소리가 있는 부분은 그대로 살리고, 그 앞뒤로 내레이션을 넣어요.</string>
+    <string name="cx_cap_added">%1$d개를 추가했어요. 동영상 하나에 최대 %2$d개까지 넣을 수 있어요.</string>
+    <string name="cx_added_more">%1$d을(를) 추가했어요. 언제든지 더 추가할 수 있어요.</string>
+    <string name="cx_cap_plan">%1$s 요금제에서는 동영상 하나에 %2$d까지 넣을 수 있어요.</string>
+    <string name="cx_menu_files">문서</string>
+    <string name="cx_menu_docs_all">PowerPoint, PDF, Word, 텍스트</string>
+    <string name="cx_menu_docs_slides">PowerPoint 및 PDF</string>
+    <string name="cx_menu_docs_text">PDF, Word, 텍스트</string>
+    <string name="deck_one_recognised_a11y">프레젠테이션 %1$s을(를) 인식했어요. 단독 동영상으로 만들어져요.</string>
+    <string name="deck_one_replaced">프레젠테이션을 %1$s(으)로 바꿨어요.</string>
+    <string name="deck_one_mixed">프레젠테이션은 단독 동영상으로 만들어져요. 사진이나 동영상과 함께 선택했는데, 어느 쪽을 사용할까요?</string>
+    <string name="deck_one_use_deck">프레젠테이션 사용</string>
+    <string name="deck_one_use_media">사진과 동영상 사용</string>
+    <string name="deck_one_needs_empty">프레젠테이션은 단독 동영상으로 만들어져요. 먼저 사진과 동영상을 제거하거나 프레젠테이션만 추가해 주세요.</string>
+    <string name="deck_one_media_with_deck">프레젠테이션은 단독 동영상으로 만들어지므로 사진과 동영상은 추가되지 않았어요. 사용하려면 프레젠테이션을 제거해 주세요.</string>
+    <string name="create_add_any">사진, 동영상, 문서 추가</string>
+</resources>

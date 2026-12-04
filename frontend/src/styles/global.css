@@ -273,3 +273,17 @@ textarea.field { resize: vertical; line-height: var(--lh-body); }
 @keyframes vmk-slide { from { transform: translateX(0); } to { transform: translateX(150%); } }
 .deck-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (prefers-reduced-motion: reduce) { .deck-bar.is-wait > i { animation: none; width: 100%; opacity: 0.5; } }
+
+/* ---------------------------------------------------------------- Korean and Japanese (4 Dec 2026, docs/I18N_KO_JA_GLOSSARY.md)
+   System CJK fonts only (no downloads): Apple SD Gothic Neo / Hiragino on Apple, Malgun Gothic / Yu Gothic on Windows, Noto CJK on Android and Linux.
+   Latin letters still come from the system UI font listed first. Body text gets more line height; Korean breaks between words (keep-all), Japanese follows
+   the strict kinsoku rules; long URLs may still break anywhere. Tracking and uppercase are for Latin labels only. */
+:root:lang(ko) { --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", "맑은 고딕", ui-sans-serif, system-ui, sans-serif; }
+:root:lang(ja) { --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Yu Gothic", Meiryo, ui-sans-serif, system-ui, sans-serif; }
+:root:lang(ko) body, :root:lang(ja) body { line-height: max(var(--lh-body), 1.6); }
+:root:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
+:root:lang(ja) { line-break: strict; word-break: normal; overflow-wrap: anywhere; }
+:root:lang(ko) :is(h1, h2, h3, .h1, .h2, p, li), :root:lang(ja) :is(h1, h2, h3, .h1, .h2, p, li) { line-height: max(1.4, var(--lh-tight, 1.2)); }
+:root:lang(ko) :is(p, li, .caption, .srow-note), :root:lang(ja) :is(p, li, .caption, .srow-note) { line-height: 1.6; }
+:root:lang(ko) *, :root:lang(ja) * { letter-spacing: normal !important; }
+:root:lang(ko) .eyebrow, :root:lang(ja) .eyebrow { text-transform: none; }

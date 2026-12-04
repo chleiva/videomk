@@ -1,0 +1,22 @@
+{
+ "signin.page_title": "ログイン · VideoMK",
+ "signin.description": "VideoMKにログインします。",
+ "signin.google": "Googleで続ける",
+ "signin.apple": "Appleで続ける",
+ "signin.email": "メールで続ける",
+ "signin.error": "ログインを開始できませんでした。もう一度お試しください。",
+ "signin.terms_link": "利用規約",
+ "signin.privacy_link": "プライバシーポリシー",
+ "signin.fine": "続行すると、18歳以上であることを確認し、{terms}と{privacy}に同意したものとみなされます。",
+ "callback.page_title": "ログイン中…",
+ "callback.signing_in": "ログイン中…",
+ "callback.failed": "ログインできませんでした。",
+ "callback.try_again": "再試行",
+ "authErr.cancelled": "ログインがキャンセルされました。",
+ "authErr.link": "アカウントの連携を完了できませんでした。もう一度ログインしてください。",
+ "authErr.failed_with": "ログインできませんでした：{detail}",
+ "authErr.failed": "ログインできませんでした。もう一度お試しください。",
+ "signin.tagline": "説明するだけで、動画はVideoMKが作成します。",
+ "signin.working": "開いています…",
+ "callback.error_title": "ログインが完了しませんでした"
+}

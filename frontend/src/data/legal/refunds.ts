@@ -2,6 +2,8 @@ import type { LegalContent, Locale } from "./types";
 import { CONTACT_EMAIL, SITE } from "../legal";
 import { EXPERIMENTAL, WITHDRAW_DAYS } from "./facts";
 import { esRefunds } from "./refunds.es";
+import { jaRefunds } from "./refunds.ja";
+import { koRefunds } from "./refunds.ko";
 
 // Published 1 December 2026 (R310, changelog docs/LEGAL_PUBLISHED_2026-12-01.md). Basis: docs/PAYMENTS_DESIGN_2026-11-30.md sections 3.8 and 5.3 (recommended text; one lawyer reads it before the first live charge).
 // This page describes the website checkout too, so do not link it from the iPhone app (docs/LEGAL_SIGNOFF_2026-11-30.md).
@@ -52,5 +54,5 @@ function en(): LegalContent {
 }
 
 export function getRefunds(locale: Locale): LegalContent {
-	return locale === "es" ? esRefunds() : en();
+	return locale === "es" ? esRefunds() : locale === "ko" ? koRefunds() : locale === "ja" ? jaRefunds() : en();   // ko, ja: machine translation, English prevails
 }

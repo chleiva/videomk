@@ -2,6 +2,8 @@ import type { LegalContent, Locale } from "./types";
 import { COMPANY, COMPANY_ADDRESS, CONTACT_EMAIL, GOVERNING_LAW, MIN_AGE, SITE } from "../legal";
 import { EXPERIMENTAL, FREE, PLAN, PRICE, WELCOME_DAYS, WITHDRAW_DAYS } from "./facts";
 import { esTerms } from "./terms.es";
+import { jaTerms } from "./terms.ja";
+import { koTerms } from "./terms.ko";
 
 // Published 1 December 2026 (R310): docs/LEGAL_PUBLISHED_2026-12-01.md is the changelog; docs/LEGAL_SIGNOFF_2026-11-30.md holds the evidence and the open questions for the lawyer.
 // Updated 4 December 2026 (draft for legal review, not deployed): web pages, brand kit, script mode, shorts and versions, fact checks, zero tolerance (aligned with the code's five zero-tolerance categories, R513). docs/LEGAL_DRAFT_2026-12-04.md
@@ -175,5 +177,5 @@ function en(): LegalContent {
 }
 
 export function getTerms(locale: Locale): LegalContent {
-	return locale === "es" ? esTerms() : en();
+	return locale === "es" ? esTerms() : locale === "ko" ? koTerms() : locale === "ja" ? jaTerms() : en();   // ko, ja: machine translation, English prevails
 }

@@ -6,6 +6,7 @@
  "legal.provider_number": "Proveedor: {company} (n.º de empresa {number})",
  "legal.contact": "Contacto: {email}",
  "legal.english_prevails": "Este documento es una traducción de la versión en inglés. Si hay alguna diferencia, prevalece la versión en inglés.",
+ "legal.machine_translation": "Esta página es una traducción automática de la versión en inglés y no la ha revisado un hablante nativo ni un abogado. Prevalece la versión en inglés.",
  "legal.page_title": "{title} — VideoMK",
  "landing.how_title": "Lo dices. Lo hacemos. Lo compartes.",
  "landing.step1_title": "Dilo",

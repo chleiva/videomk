@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_sharelink.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="sharel_title">共有</string>
+    <string name="sharel_choose">共有方法を選んでください</string>
+    <string name="sharel_recommended">おすすめ</string>
+    <string name="sharel_opt_link">リンクを共有</string>
+    <string name="sharel_opt_link_hint">ブラウザで視聴でき、ダウンロードはできません。</string>
+    <string name="sharel_opt_file">動画ファイルを共有</string>
+    <string name="sharel_opt_file_hint">ファイルそのものを送信します。受け取った人は誰でも、保存したり他の人に渡したりできます。</string>
+    <string name="sharel_opt_download">ダウンロード</string>
+    <string name="sharel_opt_download_hint">動画をこのスマートフォンに保存します。この操作は本人のみ可能です。</string>
+    <string name="sharel_notice_title">共有する前に</string>
+    <string name="sharel_notice">このリンクを知っている人は誰でもこの動画を視聴できます。ダウンロードはできません。リンクはいつでもオフにできます。</string>
+    <string name="sharel_checking">リンクを確認中…</string>
+    <string name="sharel_status_on">リンクは有効です</string>
+    <string name="sharel_status_off">リンクは無効です</string>
+    <string name="sharel_create">リンクを作成</string>
+    <string name="sharel_create_new">新しいリンクを作成</string>
+    <string name="sharel_creating">リンクを作成中…</string>
+    <string name="sharel_link_label">この動画へのリンク</string>
+    <string name="sharel_copy">コピー</string>
+    <string name="sharel_copied">リンクをコピーしました</string>
+    <string name="sharel_copy_a11y">リンクをコピー</string>
+    <string name="sharel_share_btn">共有</string>
+    <string name="sharel_share_a11y">ほかのアプリでリンクを共有</string>
+    <string name="sharel_turn_off">リンクを無効化</string>
+    <string name="sharel_turning_off">無効にしています…</string>
+    <string name="sharel_confirm_title">このリンクを無効にしますか？</string>
+    <string name="sharel_confirm_body">リンクを知っている人は、この動画を見られなくなります。新しいリンクは後から作成できます。</string>
+    <string name="sharel_keep_on">リンクを維持</string>
+    <string name="sharel_off_done">リンクを無効にしました。このリンクではもう誰も見られません。</string>
+    <string name="sharel_err_load">リンクを確認できませんでした。もう一度お試しください。</string>
+    <string name="sharel_err_create">リンクを作成できませんでした。もう一度お試しください。</string>
+    <string name="sharel_err_turnoff">リンクをオフにできませんでした。リンクはまだ有効です。もう一度お試しください。</string>
+    <string name="sharel_err_notready">動画はまだ共有できる状態ではありません。</string>
+    <string name="sharel_retry">再試行</string>
+    <string name="sharel_chooser_title">リンクを共有</string>
+</resources>

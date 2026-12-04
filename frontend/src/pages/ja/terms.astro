@@ -1,0 +1,7 @@
+---
+import LegalDoc from "../../components/LegalDoc.astro";
+import { getTerms } from "../../data/legal/terms";
+import { updatedTermsPrivacy } from "../../data/legal";
+const c = getTerms("ja");
+---
+<LegalDoc locale="ja" title={c.title} intro={c.intro} effective={updatedTermsPrivacy("ja")} glance={c.glance} sections={c.sections} />

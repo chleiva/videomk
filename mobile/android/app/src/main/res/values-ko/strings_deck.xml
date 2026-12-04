@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_deck.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="deck_add_title">프레젠테이션 추가</string>
+    <string name="deck_add_subtitle">PowerPoint 또는 PDF · 모든 슬라이드를 설명해 드려요</string>
+    <string name="deck_add_desc">프레젠테이션 추가. PowerPoint 또는 PDF, 모든 슬라이드를 설명해 드려요</string>
+    <string name="deck_replace_photos_title">대신 프레젠테이션을 사용할까요?</string>
+    <string name="deck_replace_photos_text">이 동영상에서 사진이 제거돼요. 동영상은 사진 또는 프레젠테이션 중 하나로만 만들 수 있어요.</string>
+    <string name="deck_replace_photos_confirm">프레젠테이션 사용</string>
+    <string name="deck_replace_photos_keep">사진 유지</string>
+    <string name="deck_card_label">프레젠테이션</string>
+    <string name="deck_copying">파일을 준비하는 중…</string>
+    <string name="deck_uploading">업로드 중… %1$d%%</string>
+    <string name="deck_processing">슬라이드를 준비하는 중…</string>
+    <string name="deck_processing_hint">보통 30초 정도 걸려요. 여기에서 기다려 주세요.</string>
+    <string name="deck_cancel_upload">취소</string>
+    <string name="deck_remove_desc">프레젠테이션 제거</string>
+    <string name="deck_ready_line">%1$s · 약 %2$s</string>
+    <string name="deck_promise">내레이션에서 모든 슬라이드를 설명해 드려요.</string>
+    <string name="deck_choose_again">파일 다시 선택</string>
+    <string name="deck_choose_another">다른 파일 선택</string>
+    <string name="deck_keep_waiting">계속 기다리기</string>
+    <string name="deck_vertical_warning">슬라이드는 가로로 넓어요. 세로형 동영상에서는 작게 보이고 위아래에 빈 공간이 생겨요. 가로형 16:9가 가장 잘 보여요.</string>
+    <string name="deck_use_landscape">가로형 사용</string>
+    <string name="deck_use_landscape_desc">슬라이드에 가장 잘 맞는 가로형 16:9 사용</string>
+    <string name="deck_prompt_hint">선택 사항: 누구를 위한 건가요? 예: 임원용, 학생용.</string>
+    <string name="deck_suggested">추천</string>
+    <string name="deck_status_waiting">프레젠테이션을 준비하고 있어요</string>
+    <string name="deck_status_failed">계속하려면 프레젠테이션을 수정해 주세요</string>
+    <string name="deck_status_short">몇 단어 더 추가하거나 설명을 비워 두세요</string>
+    <string name="deck_title_fallback">내레이션 프레젠테이션</string>
+    <string name="lib_sentence_deck_reading">슬라이드를 읽는 중</string>
+    <string name="lib_sentence_deck_writing">내레이션을 쓰고 있어요</string>
+    <string name="deck_err_too_large_title">파일이 너무 커요</string>
+    <string name="deck_err_too_large_body">프레젠테이션은 최대 %1$d MB까지 가능해요. 이미지 크기를 줄이거나 PDF로 내보내 주세요.</string>
+    <string name="deck_err_too_many_slides_title">슬라이드가 너무 많아요</string>
+    <string name="deck_err_too_many_slides_body">슬라이드는 최대 %1$d장까지 내레이션할 수 있어요. 파일 두 개로 나누거나 더 짧은 파일을 선택해 주세요.</string>
+    <string name="deck_err_encrypted_title">비밀번호로 보호된 파일이에요</string>
+    <string name="deck_err_encrypted_body">비밀번호 없이 사본을 저장한 뒤 다시 선택해 주세요. 오래된 .ppt 파일도 .pptx나 PDF로 저장해야 해요.</string>
+    <string name="deck_err_macro_title">매크로가 포함된 파일이에요</string>
+    <string name="deck_err_macro_body">안전을 위해 매크로나 포함된 프로그램이 있는 파일은 열 수 없어요. 매크로 없이 .pptx로 저장하거나 PDF로 내보내 주세요.</string>
+    <string name="deck_err_corrupt_title">파일을 열지 못했어요</string>
+    <string name="deck_err_corrupt_body">파일이 손상되었을 수 있어요. 컴퓨터에서 파일을 열어 PDF로 내보낸 뒤 그 파일을 선택해 주세요.</string>
+    <string name="deck_err_unsupported_title">이 유형의 파일은 사용할 수 없어요</string>
+    <string name="deck_err_unsupported_body">PowerPoint(.pptx) 또는 PDF를 선택해 주세요. Keynote, Google Slides, 오래된 PowerPoint에서는 .pptx나 PDF로 내보내기를 사용해 주세요.</string>
+    <string name="deck_err_empty_title">빈 프레젠테이션이에요</string>
+    <string name="deck_err_empty_body">슬라이드를 찾지 못했어요. 슬라이드가 한 장 이상 있는 파일을 선택해 주세요.</string>
+    <string name="deck_err_unsafe_title">이 파일은 사용할 수 없어요</string>
+    <string name="deck_err_unsafe_body">안전 검사를 통과하지 못했어요. 다른 프레젠테이션을 선택해 주세요.</string>
+    <string name="deck_err_timeout_title">시간이 너무 오래 걸렸어요</string>
+    <string name="deck_err_timeout_body">프레젠테이션이 너무 무거워서 준비하지 못했어요. 다시 선택하거나, PDF로 내보내 용량을 줄여 주세요.</string>
+    <string name="deck_err_convert_title">파일을 준비하지 못했어요</string>
+    <string name="deck_err_convert_body">일부 내용을 변환하지 못했어요. PDF로 내보낸 뒤 그 파일을 선택하거나, 같은 파일로 다시 시도해 주세요.</string>
+    <string name="deck_err_network_title">연결 없음</string>
+    <string name="deck_err_network_body">프레젠테이션 업로드가 끝나지 않았어요. 연결 상태를 확인하고 다시 시도해 주세요.</string>
+    <string name="deck_err_upload_title">업로드가 끝나지 않았어요</string>
+    <string name="deck_err_upload_body">잃어버린 것은 없어요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="deck_err_daily_title">오늘은 프레젠테이션을 더 추가할 수 없어요</string>
+    <string name="deck_err_daily_body">하루에 최대 10개까지 추가할 수 있어요. 내일 다시 시도해 주세요.</string>
+    <string name="deck_err_unavailable_title">지금은 프레젠테이션을 사용할 수 없어요</string>
+    <string name="deck_err_unavailable_body">나중에 다시 시도해 주세요. 사진과 아이디어로는 계속 만들 수 있어요.</string>
+    <string name="deck_err_stalled_title">평소보다 오래 걸리고 있어요</string>
+    <string name="deck_err_stalled_body">프레젠테이션을 아직 준비하고 있어요. 계속 기다리거나 다른 파일을 선택할 수 있어요.</string>
+    <string name="deck_err_other_title">문제가 발생했어요</string>
+    <string name="deck_err_other_body">프레젠테이션을 준비하지 못했어요. 파일을 다시 선택해 주세요.</string>
+    <plurals name="deck_slides">
+        <item quantity="other">슬라이드 %1$d장</item>
+    </plurals>
+    <plurals name="deck_cost">
+        <item quantity="other">추천 길이 기준 %1$d크레딧</item>
+    </plurals>
+    <plurals name="deck_suggested_desc">
+        <item quantity="other">추천 길이, %2$s, %1$d크레딧</item>
+    </plurals>
+</resources>

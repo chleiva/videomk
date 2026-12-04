@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_retry.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="retry_unavailable">지금은 이 동영상을 다시 시도할 수 없어요. 만들기에서 새 동영상을 시작해 주세요.</string>
+    <string name="retry_remove_unavailable">지금은 이 동영상을 제거할 수 없어요. 나중에 다시 시도해 주세요.</string>
+    <plurals name="retry_photos_unusable">
+        <item quantity="other">사진 %1$d장은 처음에 사용할 수 없어서 제외했어요.</item>
+    </plurals>
+    <string name="failed_stage_planning">스토리를 쓰지 못했어요</string>
+    <string name="failed_stage_producing">장면을 만들지 못했어요</string>
+    <string name="failed_stage_finishing">동영상을 마무리하지 못했어요</string>
+    <string name="failed_stage_unknown">이 동영상을 완성하지 못했어요</string>
+    <string name="failed_not_charged">요금이 청구되지 않았어요.</string>
+    <string name="failed_resume">멈춘 곳부터 이어서 하기</string>
+    <string name="failed_resume_sub">이미 만든 부분을 사용해요. 추가 요금은 없어요.</string>
+    <string name="failed_start_again">처음부터 다시</string>
+    <string name="failed_start_again_sub">처음부터 다시 시작해요. 새 동영상처럼 크레딧이 사용돼요.</string>
+    <string name="failed_resume_unavailable">지금은 이 동영상을 이어서 만들 수 없어요. 처음부터 다시 시작할 수 있어요.</string>
+    <string name="failed_a11y_continue_hint">멈춘 곳부터 이어서 진행하며, 추가 요금은 없어요</string>
+    <string name="video_card_fallback_title">동영상</string>
+</resources>

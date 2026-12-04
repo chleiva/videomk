@@ -13,6 +13,7 @@ import MIcon from "./MIcon.astro";
 import { COMPANY, COMPANY_NUMBER, CONTACT_EMAIL } from "../data/legal";
 import { heroFor, shapesFor } from "../data/samples";
 import { pathForLocale, translate } from "../lib/i18n";
+import { speechLang } from "../lib/dictation";
 import type { Locale } from "../lib/i18n";
 import { APP_PATHS, appUrl, siteUrl, tryPromptUrl } from "../lib/links";
 import { PLAN_FACTS, freeOffer, marketingParams } from "../lib/planFacts";
@@ -27,7 +28,7 @@ const heroShort = hero.promptShort ?? heroPrompt;
 const { shapes, more } = shapesFor(locale);
 const url = siteUrl("/", locale);
 const ld = [
-	{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "VideoMK", applicationCategory: "MultimediaApplication", operatingSystem: ["Web", ...(IOS_URL ? ["iOS"] : []), ...(ANDROID_URL ? ["Android"] : [])].join(", "), description: tr("landing.meta_desc"), url, image: "https://videomk.com/og.jpg", inLanguage: ["en", "es"], offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: { "@type": "Organization", name: COMPANY, url: "https://videomk.com/", logo: "https://videomk.com/icon-512.png", email: CONTACT_EMAIL } },
+	{ "@context": "https://schema.org", "@type": "SoftwareApplication", name: "VideoMK", applicationCategory: "MultimediaApplication", operatingSystem: ["Web", ...(IOS_URL ? ["iOS"] : []), ...(ANDROID_URL ? ["Android"] : [])].join(", "), description: tr("landing.meta_desc"), url, image: "https://videomk.com/og.jpg", inLanguage: ["en", "es", "ko", "ja"], offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: { "@type": "Organization", name: COMPANY, url: "https://videomk.com/", logo: "https://videomk.com/icon-512.png", email: CONTACT_EMAIL } },
 	{ "@context": "https://schema.org", "@type": "VideoObject", name: hero.title[locale], description: hero.description[locale], thumbnailUrl: `https://videomk.com${hero.poster}`, uploadDate: hero.made ?? "2026-11-27", duration: `PT${hero.seconds}S`, contentUrl: `https://videomk.com${hero.file1080 ?? hero.file}`, inLanguage: hero.lang },
 ];
 // "Web and mobile" is only said when a store link exists; otherwise the tile says what is true today: it runs in the browser
@@ -60,7 +61,7 @@ const priceFacts = [
 						<input id="hero-prompt" class="mk-ask-input" type="text" name="prompt" maxlength="500" placeholder={heroShort} autocomplete="off" enterkeyhint="go" lang={hero.lang} />
 						<span class="mk-ask-typed" data-typed aria-hidden="true"></span>
 					</span>
-					<button class="mk-ask-mic" type="button" hidden data-mic data-lang={locale === "es" ? "es-ES" : "en-US"} aria-label={tr("hero.mic")} title={tr("hero.mic")}><MIcon name="mic" size={20} /></button>
+					<button class="mk-ask-mic" type="button" hidden data-mic data-lang={speechLang(locale, [])} aria-label={tr("hero.mic")} title={tr("hero.mic")}><MIcon name="mic" size={20} /></button>
 					<button class="btn btn-primary mk-ask-btn" type="submit">{tr("hero.cta")}</button>
 				</form>
 				<p class="mk-fine">{tr("hero.fine")}</p>

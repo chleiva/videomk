@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_mvid.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="mvid_thousands">%1$sk</string>
+    <string name="mvid_filter_all">전체</string>
+    <string name="mvid_filter_photos">사진</string>
+    <string name="mvid_filter_videos">동영상</string>
+    <string name="mvid_filter_group">표시</string>
+    <plurals name="mvid_seg_desc">
+        <item quantity="other">%2$s, 항목 %3$s개</item>
+    </plurals>
+    <string name="mvid_seg_selected">%1$s, 선택됨</string>
+    <string name="mvid_add">추가</string>
+    <string name="mvid_add_menu_title">VideoMK 라이브러리에 추가</string>
+    <string name="mvid_add_menu_photos">사진</string>
+    <string name="mvid_add_menu_videos">동영상</string>
+    <string name="mvid_add_a_video">동영상 추가</string>
+    <string name="mvid_paused_line">동영상 추가가 잠시 중지되었어요. 동영상은 그대로 있어요.</string>
+    <plurals name="mvid_reason_full">
+        <item quantity="other">동영상 보관 한도(%1$d개)에 도달했어요. 더 추가하려면 일부를 삭제해 주세요.</item>
+    </plurals>
+    <string name="mvid_reason_storage">저장 공간이 가득 찼어요. 더 추가하려면 항목을 삭제해 주세요.</string>
+    <string name="mvid_reason_other">지금은 동영상을 추가할 수 없어요.</string>
+    <string name="mvid_err_full_default">동영상 보관 한도에 도달했어요. 더 추가하려면 일부를 삭제해 주세요.</string>
+    <string name="mvid_err_daily">오늘 추가할 수 있는 클립을 모두 추가했어요. 내일 다시 추가할 수 있어요.</string>
+    <string name="mvid_err_paused">동영상 추가가 잠시 중지되었어요. 동영상은 그대로 있어요.</string>
+    <string name="mvid_err_gone">이 클립은 더 이상 사용할 수 없어요. 다시 선택해 주세요.</string>
+    <string name="mvid_err_keep_failed">이 동영상을 추가하지 못했어요. 다시 시도하거나 다른 동영상을 선택해 주세요.</string>
+    <string name="mvid_add_failed">이 동영상을 추가하지 못했어요. 다시 시도하거나 다른 동영상을 선택해 주세요.</string>
+    <string name="mvid_retry">다시 시도</string>
+    <string name="mvid_adding">추가하는 중</string>
+    <plurals name="mvid_status_adding">
+        <item quantity="other">동영상 %1$d개 추가 중</item>
+    </plurals>
+    <string name="mvid_status_added">추가됨</string>
+    <string name="mvid_a11y_adding">동영상 추가 중</string>
+    <string name="mvid_a11y_adding_percent">동영상 추가 중, %1$d퍼센트</string>
+    <string name="mvid_a11y_add_failed">동영상이 추가되지 않았어요. 두 번 탭해서 다시 시도해 주세요.</string>
+    <string name="mvid_remove_adding">동영상 제거</string>
+    <string name="mvid_a11y_video">동영상</string>
+    <string name="mvid_a11y_with_sound">소리 포함</string>
+    <plurals name="mvid_a11y_seconds">
+        <item quantity="other">%1$d초</item>
+    </plurals>
+    <string name="mvid_open_video">동영상 열기</string>
+    <string name="mvid_preview">미리보기</string>
+    <string name="mvid_close_preview">미리보기 닫기</string>
+    <string name="mvid_empty_videos_title">아직 동영상이 없어요</string>
+    <string name="mvid_empty_videos_button">동영상 추가</string>
+    <string name="mvid_no_video_match">일치하는 동영상이 없어요. 다른 단어로 검색해 보세요.</string>
+    <string name="mvid_empty_photos_title">아직 사진이 없어요</string>
+    <string name="mvid_viewer_play">재생</string>
+    <string name="mvid_viewer_pause">일시정지</string>
+    <string name="mvid_viewer_video_page">동영상, %1$s</string>
+    <string name="mvid_what_happens">이렇게 사용돼요</string>
+    <string name="mvid_use_in_video">동영상에 사용</string>
+    <string name="mvid_keep">VideoMK 라이브러리에 보관</string>
+    <string name="mvid_kept">VideoMK 라이브러리에 있음</string>
+    <string name="mvid_keeping">보관하는 중</string>
+    <string name="mvid_cannot_play">지금은 이 동영상을 재생할 수 없어요.</string>
+    <plurals name="mvid_n_photos">
+        <item quantity="other">사진 %1$d장</item>
+    </plurals>
+    <plurals name="mvid_n_videos">
+        <item quantity="other">동영상 %1$d개</item>
+    </plurals>
+    <plurals name="mvid_n_items">
+        <item quantity="other">%1$d개 항목</item>
+    </plurals>
+    <string name="mvid_and">%1$s 및 %2$s</string>
+    <string name="mvid_delete_title">%1$s을(를) 삭제할까요?</string>
+    <string name="mvid_delete_confirm">삭제</string>
+    <string name="mvid_delete_cancel">취소</string>
+    <string name="mvid_attach_with_videos">%1$d 추가(%2$s)</string>
+    <plurals name="mvid_room_note">
+        <item quantity="other">이 요금제에서는 동영상 하나에 내 동영상 %1$d개가 들어가요.</item>
+    </plurals>
+    <string name="mvid_delete_this_video">이 동영상 삭제</string>
+    <string name="mvid_storage_videos_value">%1$d/%2$d</string>
+    <string name="mvid_add_menu_videos_hint">원하는 만큼 추가하세요. 원본 그대로 보관돼요.</string>
+    <string name="mvid_empty_videos_text">내 동영상에 사용할 영상을 추가하세요. 원본 그대로 보관돼요.</string>
+    <string name="mvid_raw_err_unsupported">이 파일은 추가할 수 있는 동영상이 아니에요. 다른 파일을 선택해 주세요.</string>
+    <string name="mvid_raw_err_too_big">이 동영상은 너무 커서 추가할 수 없어요.</string>
+    <string name="mvid_raw_err_daily">오늘 동영상을 많이 추가했어요. 내일 다시 시도해 주세요.</string>
+    <string name="mvid_raw_err_offline">연결되어 있지 않아요. 다시 시도하면 멈춘 곳부터 이어서 진행돼요.</string>
+    <string name="mvid_raw_err_upload">업로드가 완료되지 않았어요. 다시 시도해 주세요.</string>
+    <string name="mvid_raw_err_server">이 동영상을 끝까지 추가하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="mvid_raw_err_gone">이 동영상이 더 이상 휴대폰에 없어요. 다시 선택해 주세요.</string>
+    <plurals name="mvid_raw_failed_n">
+        <item quantity="other">동영상 %1$d개가 추가되지 않았어요</item>
+    </plurals>
+    <plurals name="mvid_raw_skipped">
+        <item quantity="other">동영상 %1$d개를 읽을 수 없었어요.</item>
+    </plurals>
+    <plurals name="mvid_status_adding_n">
+        <item quantity="other">동영상 %1$d개 추가 중</item>
+    </plurals>
+    <plurals name="mvid_status_adding_done">
+        <item quantity="other">동영상 %1$d개 추가 중, %2$d개 완료</item>
+    </plurals>
+    <plurals name="mvid_status_added_n">
+        <item quantity="other">동영상 %1$d개 추가됨</item>
+    </plurals>
+    <plurals name="mvid_status_dupes">
+        <item quantity="other">동영상 %1$d개는 이미 VideoMK 라이브러리에 있어요.</item>
+    </plurals>
+    <plurals name="mvid_viewer_used_note">
+        <item quantity="other">이 영상에서 %1$d초가 동영상에 사용돼요. 어느 부분을 쓸지는 동영상을 만들 때 선택할 수 있어요.</item>
+    </plurals>
+    <string name="mvid_raw_a11y_waiting">%1$s, 추가 대기 중</string>
+    <string name="mvid_raw_a11y_uploading">%1$s, 추가하는 중, %2$d퍼센트</string>
+    <string name="mvid_raw_a11y_finishing">%1$s, 거의 추가됨</string>
+    <string name="mvid_raw_a11y_added">%1$s, 추가됨</string>
+    <string name="mvid_raw_a11y_failed">%1$s, 추가되지 않음. %2$s</string>
+    <string name="mvid_raw_a11y_failed_retry">%1$s, 추가되지 않음. %2$s 다시 시도하려면 두 번 탭하세요.</string>
+    <string name="mvid_channel_uploads">동영상 추가 중</string>
+    <string name="mvid_notify_adding_one">VideoMK 라이브러리에 동영상을 추가하는 중</string>
+    <string name="mvid_create_preparing_wait">동영상을 준비하고 있어요. 잠시 후 만들기를 사용할 수 있어요.</string>
+    <string name="mvid_raw_err_too_big_size">이 동영상은 %1$s이에요. 최대 %2$s까지 추가할 수 있어요.</string>
+    <string name="mvid_status_wifi">Wi-Fi 대기 중</string>
+    <string name="mvid_raw_a11y_wifi">%1$s, Wi-Fi 대기 중</string>
+    <string name="mvid_estimate_under_minute">현재 연결 상태로 1분 이내</string>
+    <string name="mvid_estimate_min">현재 연결로 약 %1$d분</string>
+    <string name="mvid_estimate_h">현재 연결로 약 %1$d시간</string>
+    <string name="mvid_estimate_h_min">현재 연결로 약 %1$d시간 %2$d분</string>
+    <string name="upload_notify_n_of_m">%2$d개 중 %1$d개 추가됨</string>
+    <plurals name="rawpanel_title">
+        <item quantity="other">동영상 %1$d개 추가 중</item>
+    </plurals>
+    <plurals name="rawpanel_done_line">
+        <item quantity="other">%1$d개 완료</item>
+    </plurals>
+    <plurals name="rawpanel_attention">
+        <item quantity="other">%1$d개 확인 필요</item>
+    </plurals>
+    <plurals name="rawpanel_waiting_more">
+        <item quantity="other">%1$d개 더 대기 중</item>
+    </plurals>
+    <string name="rawpanel_join">%1$s, %2$s</string>
+    <string name="rawpanel_pause">일시정지</string>
+    <string name="rawpanel_resume">재개</string>
+    <string name="rawpanel_cancel_all">모두 취소</string>
+    <string name="rawpanel_paused">일시중지됐어요. 이미 보낸 항목은 유지돼요.</string>
+    <string name="rawpanel_pace_heat">휴대폰이 식는 동안 속도를 낮췄어요.</string>
+    <string name="rawpanel_pace_battery">배터리를 아끼기 위해 속도를 낮췄어요.</string>
+    <string name="rawpanel_pace_saver">절전 모드가 켜져 있어 속도를 낮췄어요.</string>
+    <string name="rawpanel_pace_mobile">모바일 데이터에서는 연결 수를 줄여 사용해요.</string>
+    <plurals name="upload_photos_more">
+        <item quantity="other">외 사진 %1$d장</item>
+    </plurals>
+</resources>

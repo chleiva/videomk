@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_feedback.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="feedback_title">의견 보내기</string>
+    <string name="feedback_subtitle">모든 메시지를 읽어요</string>
+    <string name="feedback_open">VideoMK 팀에 메시지 보내기</string>
+    <string name="feedback_intro">무엇이든 알려 주세요.</string>
+    <string name="feedback_field_label">메시지</string>
+    <string name="feedback_field_hint">여기에 입력…</string>
+    <string name="feedback_counter">%1$d / %2$d</string>
+    <string name="feedback_counter_a11y">%2$d자 중 %1$d자</string>
+    <string name="feedback_min_hint">조금 더 적어 주세요(최소 %1$d자).</string>
+    <string name="feedback_kind_label">주제</string>
+    <string name="feedback_kind_idea">아이디어</string>
+    <string name="feedback_kind_problem">문제</string>
+    <string name="feedback_kind_other">기타</string>
+    <string name="feedback_send">보내기</string>
+    <string name="feedback_sending">보내는 중…</string>
+    <string name="feedback_thanks_title">감사해요</string>
+    <string name="feedback_thanks_body">모든 메시지는 사람이 직접 읽고, 보내 주신 의견을 반영해요.</string>
+    <string name="feedback_sent_a11y">메시지를 보냈어요</string>
+    <string name="feedback_err_offline">지금은 연결되어 있지 않아요. 메시지는 여기에 저장되어 있어요. 다시 연결되면 시도해 주세요.</string>
+    <string name="feedback_err_failed">보내지 못했어요. 메시지는 여기에 저장되어 있어요. 다시 시도해 주세요.</string>
+    <string name="feedback_err_rate_limited">메시지를 많이 보냈어요. 메시지는 여기에 저장되어 있으니 나중에 다시 시도해 주세요.</string>
+    <string name="feedback_err_invalid">메시지를 보내지 못했어요. 내용을 확인하고 다시 시도해 주세요.</string>
+    <string name="feedback_after_video">더 나아질 점이 있을까요? 알려 주세요</string>
+</resources>

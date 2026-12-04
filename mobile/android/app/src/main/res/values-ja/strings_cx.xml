@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_cx.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="cx_ex_1">私たちの旅の物語</string>
+    <string name="cx_ex_2">カートゥーンの仲間が自分の動画にリアクション</string>
+    <string name="cx_ex_3">ベストな瞬間を音楽と一緒に</string>
+    <string name="cx_menu_phone">写真と動画</string>
+    <string name="cx_menu_library">マイメディア</string>
+    <string name="cx_menu_offline">接続が必要</string>
+    <string name="cx_menu_full">上限：%1$d/%2$d</string>
+    <plurals name="cx_count_photos">
+        <item quantity="other">写真%d枚</item>
+    </plurals>
+    <plurals name="cx_count_videos">
+        <item quantity="other">動画%d本</item>
+    </plurals>
+    <string name="cx_count_both">%1$s · %2$s</string>
+    <string name="cx_count_cap">%1$d/%2$d</string>
+    <string name="cx_count_full">%1$d/%2$d · 上限</string>
+    <string name="cx_count_a11y">%1$s件を添付済み。すべて表示して外す。</string>
+    <string name="cx_up_progress">アップロード中 %d%%</string>
+    <string name="cx_up_preparing">準備中 %1$d/%2$d</string>
+    <plurals name="cx_up_failed">
+        <item quantity="other">%d件をアップロードできませんでした</item>
+    </plurals>
+    <string name="cx_up_retry">再試行</string>
+    <string name="cx_video_trim">トリミング</string>
+    <string name="cx_video_remove">外す</string>
+    <string name="cx_video_using">%1$s〜%2$sを使用</string>
+    <string name="cx_eta">約%sかかります。アプリを閉じても大丈夫です。</string>
+    <string name="cx_eta_min">%d分</string>
+    <string name="cx_eta_h">%d時間</string>
+    <string name="cx_eta_h_min">%1$d時間%2$d分</string>
+    <string name="cx_tile_photo">写真 %1$d/%2$d</string>
+    <string name="cx_tile_video">動画、%1$s</string>
+    <string name="cx_tile_video_plain">動画</string>
+    <string name="cx_tile_uploading">%dパーセントアップロード中</string>
+    <string name="cx_tile_waiting">待機中</string>
+    <string name="cx_tile_failed">アップロードされませんでした。ダブルタップで再試行</string>
+    <string name="cx_tile_failed_remove">アップロード失敗</string>
+    <string name="cx_attached_a11y">%1$sを追加しました</string>
+    <string name="cx_strip_a11y">%1$s、リスト</string>
+    <string name="cx_grid_title">写真と動画</string>
+    <string name="cx_grid_sub">%1$d/%2$d</string>
+    <string name="cx_grid_f_all">すべて %d</string>
+    <string name="cx_grid_f_photos">写真 %d</string>
+    <string name="cx_grid_f_videos">動画 %d</string>
+    <string name="cx_grid_select">選択</string>
+    <string name="cx_grid_done">完了</string>
+    <string name="cx_grid_selected">%d件を選択中</string>
+    <string name="cx_grid_select_all">%d件をすべて選択</string>
+    <string name="cx_grid_remove">%dを外す</string>
+    <string name="cx_grid_removed">%d件を外しました</string>
+    <string name="cx_grid_empty">添付されたものはありません。</string>
+    <string name="cx_grid_tile_selected">%1$s、選択済み</string>
+    <string name="cx_grid_tile_unselected">%1$s、未選択</string>
+    <string name="cx_lib_add">%d件を追加</string>
+    <string name="cx_lib_room">あと%d件追加可能</string>
+    <string name="cx_lib_all">すべて</string>
+    <string name="cx_opt_sound">自分の動画の音声を使う</string>
+    <string name="cx_opt_sound_help">人が話している部分や聞く価値のある音はそのまま残し、その前後にナレーションを入れます。</string>
+    <string name="cx_cap_added">%1$d件を追加しました。1本の動画に入れられるのは最大%2$d件です。</string>
+    <string name="cx_added_more">%1$dを追加しました。いつでも追加できます。</string>
+    <string name="cx_cap_plan">%1$sプランでは、1本の動画に%2$dまで入れられます。</string>
+    <string name="cx_menu_files">書類</string>
+    <string name="cx_menu_docs_all">PowerPoint、PDF、Word、テキスト</string>
+    <string name="cx_menu_docs_slides">PowerPointとPDF</string>
+    <string name="cx_menu_docs_text">PDF、Word、テキスト</string>
+    <string name="deck_one_recognised_a11y">プレゼンテーション「%1$s」を認識しました。単独の動画になります。</string>
+    <string name="deck_one_replaced">プレゼンテーションを「%1$s」に置き換えました。</string>
+    <string name="deck_one_mixed">プレゼンテーションは単独の動画になります。写真や動画と一緒に選択されましたが、どちらを使いますか？</string>
+    <string name="deck_one_use_deck">プレゼンテーションを使う</string>
+    <string name="deck_one_use_media">写真と動画を使う</string>
+    <string name="deck_one_needs_empty">プレゼンテーションは単独の動画になります。先に写真と動画を外すか、プレゼンテーションだけを追加してください。</string>
+    <string name="deck_one_media_with_deck">プレゼンテーションは単独の動画になるため、写真と動画は追加されませんでした。使うにはプレゼンテーションを外してください。</string>
+    <string name="create_add_any">写真・動画・ドキュメントを追加</string>
+</resources>

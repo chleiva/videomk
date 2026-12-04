@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_pay.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="pay_entry_title">プラン</string>
+    <string name="pay_entry_sub">毎月クレジットが付与されるProとMax</string>
+    <string name="pay_title">プラン</string>
+    <string name="pay_plan_free">無料</string>
+    <string name="pay_plan_pro">Pro</string>
+    <string name="pay_plan_max">Max</string>
+    <string name="pay_your_plan">ご利用中のプラン</string>
+    <string name="pay_interval_monthly">月額</string>
+    <string name="pay_interval_yearly">年額</string>
+    <string name="pay_price_month">月額%1$s</string>
+    <string name="pay_price_year">年額%1$s</string>
+    <string name="pay_price_year_per_month">月額%1$s</string>
+    <string name="pay_includes">毎月のクレジット付与分が含まれ、1週間ごとに分けて付与されます。</string>
+    <string name="pay_free_includes">無料の動画と、毎日の無料クレジット。</string>
+    <string name="pay_button_choose">%1$sを選択</string>
+    <string name="pay_button_change">%1$sに変更</string>
+    <string name="pay_button_current">現在のプラン</string>
+    <string name="pay_renews_month">解約するまで毎月自動的に更新されます。Play ストアの定期購入からいつでも解約できます。</string>
+    <string name="pay_renews_year">解約するまで毎年自動的に更新されます。Play ストアの定期購入からいつでも解約できます。</string>
+    <string name="pay_manage">サブスクリプションを管理</string>
+    <string name="pay_restore">購入履歴を確認</string>
+    <string name="pay_terms">利用規約</string>
+    <string name="pay_privacy">プライバシーポリシー</string>
+    <string name="pay_loading">価格を読み込んでいます</string>
+    <string name="pay_prices_failed">現在、価格を読み込めません。もう一度お試しください。</string>
+    <string name="pay_try_again">再試行</string>
+    <string name="pay_unavailable">このデバイスでは購入できません。</string>
+    <string name="pay_pending">承認を待っています。承認され次第、プランが開始されます。</string>
+    <string name="pay_verifying">プランを設定しています</string>
+    <string name="pay_finishing">お支払いを受け付けました。設定を完了しています。アプリを開いたままにするか、あとでもう一度開いてください。内容が失われることはありません。</string>
+    <string name="pay_done">%1$sプランをご利用中です。</string>
+    <string name="pay_done_plain">プランの準備ができました。</string>
+    <string name="pay_failed">購入を確認できませんでした。もう一度お試しください。</string>
+    <string name="pay_other_account">この購入は別のVideoMKアカウントのものです。</string>
+    <string name="pay_elsewhere">このプランはこのアプリ以外で購入されています。変更や解約は購入した場所で行ってください。</string>
+    <string name="pay_nothing_found">このアカウントの購入履歴は見つかりませんでした。</string>
+    <string name="pay_dismiss">わかりました</string>
+    <string name="pay_cd_selected">%1$s、選択済み</string>
+    <string name="pay_cd_row">%1$s、%2$s</string>
+</resources>

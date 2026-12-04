@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_mediaflow.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="media_make_video_count">動画を作成・%1$d</string>
+    <string name="media_make_video_none">写真を選択</string>
+    <string name="media_select_hint">「選択」をタップして写真を選び、「動画を作成」をタップしてください。</string>
+    <string name="media_remove_photo">写真を外す</string>
+    <string name="media_new_collection_text">新しいコレクション</string>
+    <string name="media_selection_top_desc">写真を選択中です。終了するには閉じてください。</string>
+    <string name="media_make_video_desc">選択した写真%1$d枚で動画を作成</string>
+    <string name="create_phase_checking">リクエストを確認中…</string>
+    <string name="create_phase_starting">動画を開始中…</string>
+    <string name="media_make_video_limit">1本の動画に使えるのは、写真と動画を合わせて最大%1$d件です。最初の%1$d件が使われます。</string>
+</resources>

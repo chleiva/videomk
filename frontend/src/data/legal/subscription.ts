@@ -1,5 +1,6 @@
 import type { Locale } from "./types";
 import { PLAN, WITHDRAW_DAYS } from "./facts";
+import { jaSubscriptionCopy, koSubscriptionCopy } from "./subscription.koja";
 
 // R270 draft: the subscription summary for the purchase screens (iPhone, Android, web) and the short strings the app stores ask for near the buy button.
 // NOT a web page. The apps and the website copy these strings. Rules for whoever builds the screens (docs/PAYMENTS_DESIGN_2026-11-30.md sections 4.1 and 4.5):
@@ -21,10 +22,12 @@ export interface SubscriptionCopy {
 	checkout: { consent1: string; consent2: string; withdraw: string };
 }
 
-const n = (x: number, l: Locale) => (l === "en" ? x.toLocaleString("en-US") : String(x));
+const n = (x: number, l: Locale) => (l === "en" || l === "ko" || l === "ja" ? x.toLocaleString("en-US") : String(x));   // Korean and Japanese group thousands with commas too
 
 export function getSubscriptionCopy(l: Locale): SubscriptionCopy {
 	const pro = n(PLAN.proCredits, l), max = n(PLAN.maxCredits, l), cap = n(PLAN.maxCap, l);
+	if (l === "ko") return koSubscriptionCopy(pro, max, cap);   // machine translation (4 Dec 2026), English prevails
+	if (l === "ja") return jaSubscriptionCopy(pro, max, cap);
 	if (l === "es") return {
 		includes: {
 			pro: `Pro. ${pro} créditos al mes, liberados cada semana. Videos de hasta ${PLAN.proMinutes} minutos. Sin marca de agua. ${PLAN.proStorageGb} GB de almacenamiento en Mi biblioteca.`,

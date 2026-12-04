@@ -1,0 +1,285 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_media.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="media_title">メディア</string>
+    <string name="media_privacy_copy">写真は非公開で、本人しか見ることができません。VideoMKのスタッフが閲覧することはありません。写真は、写真の検索とリクエストされた動画の作成に使用されます。写真は1枚ずつでも、すべてでも、いつでも削除できます。</string>
+    <string name="media_add_photos">写真を追加</string>
+    <string name="media_add_to_library">VideoMKのライブラリに写真を追加</string>
+    <string name="media_select">選択</string>
+    <string name="media_more">その他</string>
+    <string name="media_organize_library">ライブラリを整理</string>
+    <string name="media_storage">ストレージ</string>
+    <string name="media_read_only">ストレージの上限を下回るまでは読み取り専用です。写真の表示と削除は引き続き行えます。</string>
+    <string name="media_close_upload_details">アップロードの詳細を閉じる</string>
+    <string name="media_got_it">わかりました</string>
+    <string name="media_view">表示</string>
+    <string name="media_announce_storage_full">ストレージがいっぱいです</string>
+    <string name="media_announce_offline">接続を待機中</string>
+    <string name="media_announce_paused">アップロードを一時停止しました</string>
+    <string name="media_collection_default">コレクション</string>
+    <string name="media_edit">編集</string>
+    <string name="media_rename">名前を変更</string>
+    <string name="media_delete_collection">コレクションを削除</string>
+    <string name="media_rename_collection">コレクション名を変更</string>
+    <string name="media_delete_collection_title">「%1$s」を削除しますか？</string>
+    <string name="media_delete_collection_text">写真はライブラリに残ります。削除されるのはコレクションだけです。</string>
+    <string name="media_load_failed">写真を読み込めませんでした</string>
+    <string name="media_no_match_title">一致する写真がありません</string>
+    <string name="media_no_match_text">言葉を減らすか、上のフィルタを外してみてください。</string>
+    <string name="media_clear_search">検索をクリア</string>
+    <string name="media_empty_title">写真をひとつの場所に、非公開で</string>
+    <string name="media_empty_text">写真を一度追加すれば、説明で検索して動画を作成できます。</string>
+    <string name="media_empty_text_pick">まだ写真がありません。メディアタブで写真を追加してください。</string>
+    <string name="media_offline">オフラインです。この端末に保存されている写真を表示しています。</string>
+    <string name="media_select_all_in_view">この画面ですべて選択</string>
+    <string name="media_private_title">プライバシーを守る設計</string>
+    <string name="media_collections">コレクション</string>
+    <string name="media_see_all">すべて表示</string>
+    <string name="media_create_collection">コレクションを作成</string>
+    <string name="media_new">新規</string>
+    <string name="media_open_collection">コレクションを開く</string>
+    <string name="media_rename_or_delete">名前を変更または削除</string>
+    <string name="media_new_collection">新しいコレクション</string>
+    <string name="media_create">作成</string>
+    <string name="media_collection_menu_note">写真はVideoMKライブラリに残ります。削除されるのはコレクションだけです。</string>
+    <string name="media_name">名前</string>
+    <string name="media_cancel_selection">選択をキャンセル</string>
+    <string name="media_collection">コレクション</string>
+    <string name="media_video">動画</string>
+    <string name="media_delete_selected">選択した写真を削除</string>
+    <string name="media_create_and_add">作成して追加</string>
+    <string name="media_add_to_collection">コレクションに追加</string>
+    <string name="media_new_collection_row">+ 新しいコレクション</string>
+    <string name="media_plan">プラン</string>
+    <string name="media_plan_pro">Pro</string>
+    <string name="media_plan_free">無料</string>
+    <string name="media_photos_label">写真</string>
+    <string name="media_used">使用済み</string>
+    <string name="media_storage_full_text">ストレージがいっぱいになっても、写真の表示、ダウンロード、削除はできますが、一部を削除するまで新しい写真は追加できません。当社が代わりに何かを削除することはありません。</string>
+    <string name="media_storage_of">%1$s/%2$s</string>
+    <string name="media_undated">日付なし</string>
+    <string name="media_month_year">%2$d年%1$s</string>
+    <string name="media_day_header">%4$d年%3$s%2$d日（%1$s）</string>
+    <string name="media_date_full">%3$d年%2$s%1$d日</string>
+    <string name="media_photo">写真</string>
+    <string name="media_photo_date">%1$sの写真</string>
+    <string name="media_photo_place">%1$sで撮影した写真</string>
+    <string name="media_photo_date_place">%1$s、%2$sで撮影した写真</string>
+    <string name="media_select_limit">最初の%1$d件を選択しました。1本の動画に使える上限です。</string>
+    <string name="media_select_limit_phone">最初の%1$d件を選択しました。1本の動画に使える上限は%2$d件で、そのうち%3$d件は端末からのものです。</string>
+    <string name="media_select_clear">クリア</string>
+    <string name="media_select_all_count">%1$d件をすべて選択</string>
+    <string name="media_select_all">すべて選択</string>
+    <string name="media_err_unavailable">このバージョンではVideoMKライブラリを利用できません。</string>
+    <string name="media_added_to">%1$sに追加しました。</string>
+    <string name="upload_banner">%2$d件中%1$d件目をアップロード中 · %3$s</string>
+    <string name="upload_err_post">写真を1枚アップロードできませんでした。</string>
+    <string name="upload_err_no_space">ストレージ不足</string>
+    <string name="upload_err_no_address">サーバーからアップロード先のアドレスを取得できませんでした。</string>
+    <string name="upload_err_rejected">写真が受け付けられませんでした。</string>
+    <string name="upload_err_file_gone">写真のファイルが見つかりません。</string>
+    <string name="organize_pref_ask">確認する</string>
+    <string name="organize_pref_always">常に</string>
+    <string name="organize_pref_never">しない</string>
+    <string name="organize_done_nothing">すべて整理済みです</string>
+    <string name="organize_err_unfinished">整理を完了できませんでした。</string>
+    <string name="organize_progress">整理中… %2$,d枚中%1$,d枚</string>
+    <string name="organize_waiting">接続を待機中</string>
+    <string name="media_best_first">関連度の高い順</string>
+    <string name="media_state_selected">選択済み</string>
+    <string name="media_state_not_selected">未選択</string>
+    <string name="media_deselect">選択を解除</string>
+    <string name="media_open_photo">写真を開く</string>
+    <string name="media_select_photos">写真を選択</string>
+    <string name="media_search_hint">写真と動画を検索。例：「ソファの上の猫」</string>
+    <string name="media_meter_full">%1$s - 空きなし</string>
+    <string name="media_meter_almost_full">%1$s - 残りわずか</string>
+    <string name="media_storage_desc">ストレージ：%1$s</string>
+    <string name="media_open_storage">ストレージの詳細を開く</string>
+    <string name="media_close_viewer">ビューアを閉じる</string>
+    <string name="media_viewer_position">%1$d/%2$d</string>
+    <string name="media_photo_details">写真の詳細</string>
+    <string name="media_make_video">動画を作成</string>
+    <string name="media_delete_this_photo">この写真を削除</string>
+    <string name="media_date_unknown">日付不明</string>
+    <string name="media_no_collection">コレクションに未追加</string>
+    <string name="media_in_collections">コレクション：%1$s</string>
+    <string name="collections_subtitle">新しい順に表示しています。自動コレクションは自動的に作成されます。</string>
+    <string name="collections_more_for">%1$sのその他の操作</string>
+    <string name="organize_check_failed">写真を確認できませんでした</string>
+    <string name="organize_check_failed_text">しばらくしてから、もう一度お試しください。</string>
+    <string name="organize_not_now">今はしない</string>
+    <string name="organize_nothing_title">現在、整理するものはありません</string>
+    <string name="organize_nothing_text">写真はすでにコレクションに入っているか、同じ場所・同じ月の写真がまだ5枚以上ありません。</string>
+    <string name="organize_loading_title">写真を整理しています</string>
+    <string name="organize_checking">写真を確認しています</string>
+    <string name="organize_explain">場所と月ごとにまとめてコレクションにします。移動や削除は行いません。</string>
+    <string name="organize_state_on">オン</string>
+    <string name="organize_state_off">オフ</string>
+    <string name="organize_always_title">新しいアップロードを常に整理</string>
+    <string name="organize_always_text">あとからアップロードした写真は、一致するコレクションに自動で追加されます。</string>
+    <string name="organize_go">整理</string>
+    <string name="organize_one_collection">すべて1つのコレクションに入れる</string>
+    <string name="organize_adds_existing">+ 既存のコレクションに追加</string>
+    <string name="organize_single_text">名前を付けてください。いつでも変更できます。</string>
+    <string name="organize_suggestions">おすすめ</string>
+    <string name="organize_use_name">「%1$s」という名前を使う</string>
+    <string name="organize_create">コレクションを作成</string>
+    <string name="organize_resuming">再開中…</string>
+    <string name="organize_resuming_progress">再開中… %2$,d枚中%1$,d枚</string>
+    <string name="organize_offline_sub">%2$,d枚中%1$,d枚を整理済み</string>
+    <string name="organize_leave_screen">この画面を離れても大丈夫です。</string>
+    <string name="organize_percent">%1$dパーセント</string>
+    <string name="organize_stop">整理を中止</string>
+    <string name="organize_stop_title">整理を中止しますか？</string>
+    <string name="organize_stop_text">作成済みのコレクションはそのまま残ります。</string>
+    <string name="organize_keep_going">続ける</string>
+    <string name="organize_stop_button">停止</string>
+    <string name="organize_paused">整理を一時停止中</string>
+    <string name="organize_pill_progress">%2$,d枚中%1$,d枚を整理中</string>
+    <string name="organize_open_media">VideoMKライブラリを開く</string>
+    <string name="organize_auto">自動</string>
+    <string name="organize_auto_desc">自動コレクション</string>
+    <string name="upload_newest_first">新しい順</string>
+    <string name="upload_tile_failed_desc">写真をアップロードできませんでした。ダブルタップで再試行します。</string>
+    <string name="upload_retry_photo">この写真を再試行</string>
+    <string name="upload_tap_retry">タップして再試行</string>
+    <string name="upload_already_there">追加済み</string>
+    <string name="upload_preparing">準備中 %1$d/%2$d</string>
+    <string name="upload_storage_full">ストレージがいっぱいです</string>
+    <string name="upload_manage_storage">ストレージを管理</string>
+    <string name="upload_paused_progress">一時停止中・%1$d/%2$d</string>
+    <string name="upload_progress">アップロード中 %1$d/%2$d</string>
+    <string name="upload_left">残り%1$s</string>
+    <string name="upload_tap_review">タップして確認</string>
+    <string name="upload_collapse">折りたたむ</string>
+    <string name="upload_expand">展開</string>
+    <string name="upload_collapse_details">アップロードの詳細を折りたたむ</string>
+    <string name="upload_expand_details">アップロードの詳細を展開</string>
+    <string name="upload_bar_desc">%1$s。%2$s。%3$s</string>
+    <string name="upload_resume_uploads">アップロードを再開</string>
+    <string name="upload_pause_uploads">アップロードを一時停止</string>
+    <string name="upload_cancel_text">追加済みの写真はそのまま残ります。</string>
+    <string name="upload_cancel_remaining">残りをキャンセル</string>
+    <string name="upload_keep">アップロードを続ける</string>
+    <string name="upload_stat_added">追加日</string>
+    <string name="upload_stat_getting_ready">準備中</string>
+    <string name="upload_stat_waiting">待機中</string>
+    <string name="upload_stat_need_you">要確認</string>
+    <string name="upload_needs_attention">要確認</string>
+    <string name="upload_photo_n">写真%1$d</string>
+    <string name="upload_failed_default">アップロードできませんでした。タップして再試行してください。</string>
+    <string name="upload_retry">再試行</string>
+    <string name="upload_close_app_note">アプリを閉じても大丈夫です。アップロードは続行され、戻ったときに中断したところから再開します。</string>
+    <string name="upload_retry_all">すべて再試行</string>
+    <string name="upload_resume">再開</string>
+    <string name="upload_pause_all">すべて一時停止</string>
+    <string name="photos_tab_phone">この端末</string>
+    <string name="photos_tab_media">メディア</string>
+    <string name="photos_tab_desc">%1$s、タブ %2$d/2</string>
+    <string name="photos_choose_title">端末から写真を選択</string>
+    <string name="photos_picker_explain">システムの写真選択画面にギャラリーが表示されます。VideoMKが受け取るのは選んだ写真だけで、それ以外の写真へのアクセスは必要ありません。</string>
+    <string name="photos_open_picker">写真の選択画面を開く</string>
+    <string name="photos_picker_note">システムの選択画面で端末から写真を選んでください。VideoMKが受け取るのは選んだ写真だけで、ギャラリー全体へのアクセスは必要ありません。</string>
+    <string name="photos_open_picker_label">写真の選択画面を開く</string>
+    <string name="photos_choose_desc">この端末から写真を選択</string>
+    <string name="photos_choose">写真を選択</string>
+    <string name="photos_tile_desc">写真%1$d、選択済み</string>
+    <string name="photos_from_prompt">説明に合う写真</string>
+    <plurals name="media_announce_uploaded">
+        <item quantity="other">写真%1$d枚中%2$d枚をアップロードしました。</item>
+    </plurals>
+    <plurals name="media_getting_ready">
+        <item quantity="other">写真%1$d枚を準備中…</item>
+    </plurals>
+    <plurals name="media_collection_desc">
+        <item quantity="other">%2$s、写真%1$d枚</item>
+    </plurals>
+    <plurals name="media_collection_desc_auto">
+        <item quantity="other">%2$s、自動コレクション、写真%1$d枚</item>
+    </plurals>
+    <plurals name="media_photos">
+        <item quantity="other">写真%1$d枚</item>
+    </plurals>
+    <plurals name="media_delete_collection_body">
+        <item quantity="other">コレクションは削除されます。写真%1$d枚はVideoMKライブラリに残ります。</item>
+    </plurals>
+    <plurals name="media_delete_collection_body_auto">
+        <item quantity="other">コレクションは削除されます。写真%1$d枚はVideoMKライブラリに残ります。同じ月の写真を新しくアップロードすると、コレクションが再び作成される場合があります。</item>
+    </plurals>
+    <plurals name="media_selected">
+        <item quantity="other">%1$d件を選択中</item>
+    </plurals>
+    <plurals name="media_selected_desc">
+        <item quantity="other">写真%1$d枚を選択済み</item>
+    </plurals>
+    <plurals name="media_delete_title">
+        <item quantity="other">写真%1$d枚を削除しますか？</item>
+    </plurals>
+    <plurals name="media_delete_text">
+        <item quantity="other">ライブラリから完全に削除されます。この操作は取り消せません。</item>
+    </plurals>
+    <plurals name="media_deleted">
+        <item quantity="other">写真%1$d枚を削除しました。</item>
+    </plurals>
+    <plurals name="organize_title_add">
+        <item quantity="other">写真%1$,d枚をコレクションに追加しますか？</item>
+    </plurals>
+    <plurals name="organize_title_library">
+        <item quantity="other">写真%1$,d枚を整理しますか？</item>
+    </plurals>
+    <plurals name="organize_title_new">
+        <item quantity="other">新しい写真%1$,d枚を整理しますか？</item>
+    </plurals>
+    <plurals name="organize_more_collections">
+        <item quantity="other">+ ほか%1$d件</item>
+    </plurals>
+    <plurals name="organize_skipped">
+        <item quantity="other">写真%1$,d枚ははっきりしたグループがないため、そのままにしました。</item>
+    </plurals>
+    <plurals name="organize_done_created">
+        <item quantity="other">%1$d件のコレクションに整理しました</item>
+    </plurals>
+    <plurals name="organize_done_updated">
+        <item quantity="other">%1$d件のコレクションに追加しました</item>
+    </plurals>
+    <plurals name="media_section_desc">
+        <item quantity="other">%2$s、写真%1$d枚</item>
+    </plurals>
+    <plurals name="organize_group_desc">
+        <item quantity="other">%2$s。写真%1$d枚。</item>
+    </plurals>
+    <plurals name="organize_group_desc_existing">
+        <item quantity="other">%2$s。写真%1$d枚。既存のコレクションに追加します。</item>
+    </plurals>
+    <plurals name="organize_group_count">
+        <item quantity="other">写真%1$,d枚</item>
+    </plurals>
+    <plurals name="organize_single_title">
+        <item quantity="other">写真%1$,d枚をすべて1つのコレクションにまとめる</item>
+    </plurals>
+    <plurals name="organize_announce">
+        <item quantity="other">写真%1$d枚中%2$d枚を整理しました</item>
+    </plurals>
+    <plurals name="upload_adding">
+        <item quantity="other">写真%1$d枚を追加中</item>
+    </plurals>
+    <plurals name="upload_adding_desc">
+        <item quantity="other">写真%1$d枚を追加中、%2$d枚完了</item>
+    </plurals>
+    <plurals name="upload_no_space_waiting">
+        <item quantity="other">写真%1$d枚が待機中です。空き容量を増やすと自動で再開します。</item>
+    </plurals>
+    <plurals name="upload_need_you">
+        <item quantity="other">%1$d件の確認が必要</item>
+    </plurals>
+    <plurals name="upload_auto_resume">
+        <item quantity="other">写真%1$d枚が自動でアップロードされます</item>
+    </plurals>
+    <plurals name="upload_cancel_title">
+        <item quantity="other">%1$d件のアップロードをキャンセルしますか？</item>
+    </plurals>
+    <string name="media_loading_photos">写真を読み込んでいます</string>
+    <string name="media_search_failed">検索できませんでした</string>
+    <string name="media_search_relaxed">%1$sに一致するものがないため、最も近い結果を表示しています。</string>
+</resources>

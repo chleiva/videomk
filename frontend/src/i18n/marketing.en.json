@@ -6,6 +6,7 @@
  "legal.provider_number": "Provider: {company} (company no. {number})",
  "legal.contact": "Contact: {email}",
  "legal.english_prevails": "This document is also available in Spanish. If the two versions differ, the English version prevails.",
+ "legal.machine_translation": "This page is a machine translation of the English version and has not been reviewed by a native speaker or a lawyer. The English version prevails.",
  "legal.page_title": "{title} — VideoMK",
  "landing.how_title": "Say it. We make it. Share it.",
  "landing.step1_title": "Say it",

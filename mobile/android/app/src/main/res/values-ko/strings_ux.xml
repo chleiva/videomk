@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_ux.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="lib_group_today">오늘</string>
+    <string name="lib_group_yesterday">어제</string>
+    <string name="lib_group_earlier">이전</string>
+    <string name="lib_row_meta">%1$s · %2$s</string>
+    <string name="lib_row_desc">%1$s. %2$s</string>
+    <string name="lib_more">옵션 더보기</string>
+    <string name="making_leave_promise">나가도 괜찮아요. 완료되면 알려 드릴게요.</string>
+    <string name="making_scene_counter">장면 %1$d/%2$d</string>
+    <string name="making_ready_announce">%1$s 준비 완료.</string>
+    <string name="making_stage_desc">%1$s, %2$s</string>
+    <string name="making_step_done">%1$s, 완료</string>
+    <string name="making_step_active">%1$s, 진행 중</string>
+    <string name="making_step_waiting">%1$s, 대기 중</string>
+    <string name="lib_first_title">첫 동영상 만들기</string>
+    <string name="lib_first_sub">아이디어를 바꾸거나 그대로 만들어 보세요. 약 30초, 1크레딧.</string>
+    <string name="lib_first_prompt">꿀벌은 어떻게 꿀을 만들까? 30초 설명</string>
+    <string name="lib_first_cta">첫 동영상 만들기</string>
+    <string name="lib_first_edit">아이디어 변경</string>
+    <string name="video_save">갤러리에 저장</string>
+    <string name="video_saving">저장 중</string>
+    <string name="video_saved">저장됨</string>
+    <string name="video_save_failed">동영상을 저장하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="video_make_another">동영상 하나 더 만들기</string>
+    <string name="video_make_another_sub">다음 아이디어를 설명해 주세요.</string>
+    <string name="video_edit_desc">이 동영상 편집</string>
+    <string name="create_cost_why">비용이 얼마인가요?</string>
+    <string name="create_cost_4k">4K는 크레딧이 %1$d배 들어요.</string>
+    <string name="create_cost_line">%1$s · %2$s</string>
+    <string name="wallet_cost_title">크레딧 사용 방법</string>
+    <string name="wallet_cost_minute">1크레딧으로 최대 1분 길이의 동영상을 만들 수 있으며, 길이는 올림으로 계산해요.</string>
+    <string name="wallet_cost_example">10초 동영상과 60초 동영상은 1크레딧이에요. 61초 동영상은 2크레딧이에요.</string>
+    <string name="wallet_cost_4k">4K는 %1$d배의 크레딧이 들어요. 4K 1분 동영상은 %1$d크레딧이에요.</string>
+    <string name="wallet_cost_expiry">무료 크레딧은 만료돼요. 구매한 크레딧은 만료되지 않아요.</string>
+    <string name="wallet_hero_desc">현재 %1$s 있어요</string>
+    <string name="settings_support">지원</string>
+    <string name="settings_support_open">지원팀에 이메일 보내기</string>
+    <string name="settings_support_mailto">mailto:hello@videomk.com</string>
+    <string name="settings_terms">이용약관</string>
+    <string name="settings_terms_open">이용약관 열기</string>
+    <string name="settings_terms_url">https://videomk.com/ko/terms</string>
+    <string name="create_summary_line">%1$s · %2$s</string>
+    <string name="quoted">“%1$s”</string>
+</resources>

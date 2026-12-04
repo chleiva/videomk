@@ -2,6 +2,8 @@ import type { LegalContent, Locale } from "./types";
 import { CONTACT_EMAIL } from "../legal";
 import { WITHDRAW_DAYS } from "./facts";
 import { esDelete } from "./delete.es";
+import { jaDelete } from "./delete.ja";
+import { koDelete } from "./delete.ko";
 
 // Published 1 December 2026 (R310, changelog docs/LEGAL_PUBLISHED_2026-12-01.md): checked against docs/ACCOUNT_DELETION.md and backend/lambdas/common/deletion.py (see docs/LEGAL_SIGNOFF_2026-11-30.md).
 function en(): LegalContent {
@@ -36,5 +38,5 @@ function en(): LegalContent {
 }
 
 export function getDelete(locale: Locale): LegalContent {
-	return locale === "es" ? esDelete() : en();
+	return locale === "es" ? esDelete() : locale === "ko" ? koDelete() : locale === "ja" ? jaDelete() : en();   // ko, ja: machine translation, English prevails
 }

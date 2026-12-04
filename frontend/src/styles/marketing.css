@@ -221,3 +221,7 @@ html.marketing .site-footer { padding: var(--space-16) var(--mk-gutter) var(--sp
   html.marketing *, html.marketing *::before, html.marketing *::after { animation: none !important; transition: none !important; }
   .mk-card:hover, .mk-shape .mk-frame:hover, .mk-more .mk-frame:hover, .mk-badge:hover { transform: none; }
 }
+
+/* Korean and Japanese legal pages: the machine-translation notice (4 Dec 2026) */
+.legal-mt-note { margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--mk-r-card); background: var(--warning-container, var(--surface-2)); color: var(--text); font-size: var(--mk-caption); line-height: 1.6; }
+.legal-mt-note a { font-weight: 600; }

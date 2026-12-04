@@ -126,3 +126,31 @@ describe("catalog parity", () => {
     }
   });
 });
+
+// Korean and Japanese (4 Dec 2026): four interface languages; ICU plurals with only `other`; /ko/ and /ja/ pages.
+describe("Korean and Japanese", () => {
+  it("normalizes ko-* and ja-* and keeps unknown languages English", () => {
+    expect(["ko", "ko-KR", "KO_kr", "ja", "ja-JP", "ja_JP"].map(normalizeLocale)).toEqual(["ko", "ko", "ko", "ja", "ja", "ja"]);
+    expect(pickLocale(null, ["zh-CN", "ja-JP", "en"])).toBe("ja");
+    expect(pickLocale("ko", ["es"])).toBe("ko");
+    expect(pickLocale(null, ["zh-Hant"])).toBe("en");
+  });
+  it("formats an other-only plural for every number and still picks `one` in English", () => {
+    expect(format("{n, plural, other {#개}} 남음", "ko", { n: 1 })).toBe("1개 남음");
+    expect(format("{n, plural, other {#本}}", "ja", { n: 0 })).toBe("0本");
+    expect(format("{n, plural, one {# credit} other {# credits}}", "en", { n: 1 })).toBe("1 credit");
+    expect(placeholderNames("{n, plural, other {#개}} {title}")).toEqual(["n", "title"]);
+  });
+  it("routes /ko/ and /ja/ pages", () => {
+    expect(pathForLocale("/privacy/", "ko")).toBe("/ko/privacy/");
+    expect(pathForLocale("/ja/terms/?a=1", "es")).toBe("/es/terms/?a=1");
+    expect(pathForLocale("/ko/", "en")).toBe("/");
+    expect(pathForLocale("/", "ja")).toBe("/ja/");
+    expect(localeOfPath("/ja/support/")).toBe("ja");
+    expect(localeOfPath("/ko")).toBe("ko");
+    expect(localeOfPath("/kotlin")).toBe(null);
+  });
+  it("translates a key in all four languages", () => {
+    for (const l of ["ko", "ja"] as const) expect(translate("settings.language", l)).not.toBe(translate("settings.language", "en"));
+  });
+});

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_feedback.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="feedback_title">フィードバックを送信</string>
+    <string name="feedback_subtitle">すべてのメッセージに目を通しています</string>
+    <string name="feedback_open">VideoMKチームにメッセージを送る</string>
+    <string name="feedback_intro">何でもお聞かせください。</string>
+    <string name="feedback_field_label">メッセージ</string>
+    <string name="feedback_field_hint">ここに入力…</string>
+    <string name="feedback_counter">%1$d / %2$d</string>
+    <string name="feedback_counter_a11y">%2$d文字中%1$d文字</string>
+    <string name="feedback_min_hint">もう少し詳しく書いてください（%1$d文字以上）。</string>
+    <string name="feedback_kind_label">トピック</string>
+    <string name="feedback_kind_idea">アイデア</string>
+    <string name="feedback_kind_problem">問題</string>
+    <string name="feedback_kind_other">その他</string>
+    <string name="feedback_send">送信</string>
+    <string name="feedback_sending">送信中…</string>
+    <string name="feedback_thanks_title">ありがとうございます</string>
+    <string name="feedback_thanks_body">すべてのメッセージはスタッフが読み、いただいたご意見をもとに改善しています。</string>
+    <string name="feedback_sent_a11y">メッセージを送信しました</string>
+    <string name="feedback_err_offline">現在オフラインです。メッセージはここに保存されています。オンラインに戻ったらもう一度お試しください。</string>
+    <string name="feedback_err_failed">送信できませんでした。メッセージはここに保存されています。もう一度お試しください。</string>
+    <string name="feedback_err_rate_limited">送信したメッセージが多すぎます。メッセージはここに保存されています。しばらくしてからもう一度お試しください。</string>
+    <string name="feedback_err_invalid">メッセージを送信できませんでした。内容を確認して、もう一度お試しください。</string>
+    <string name="feedback_after_video">改善できる点はありますか？ ぜひお聞かせください</string>
+</resources>

@@ -1,6 +1,8 @@
 import type { LegalContent, Locale } from "./types";
 import { CONTACT_EMAIL, SITE } from "../legal";
 import { esSupport } from "./support.es";
+import { jaSupport } from "./support.ja";
+import { koSupport } from "./support.ko";
 
 function en(): LegalContent {
 	const glance = [`Email ${CONTACT_EMAIL} for help, privacy requests, account deletion or to report a video.`, "Please include the email address of your account and, for a video, its title."];
@@ -14,5 +16,5 @@ function en(): LegalContent {
 }
 
 export function getSupport(locale: Locale): LegalContent {
-	return locale === "es" ? esSupport() : en();
+	return locale === "es" ? esSupport() : locale === "ko" ? koSupport() : locale === "ja" ? jaSupport() : en();   // ko, ja: machine translation, English prevails
 }

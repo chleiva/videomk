@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_ux.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="lib_group_today">今日</string>
+    <string name="lib_group_yesterday">昨日</string>
+    <string name="lib_group_earlier">それ以前</string>
+    <string name="lib_row_meta">%1$s · %2$s</string>
+    <string name="lib_row_desc">%1$s。%2$s</string>
+    <string name="lib_more">その他のオプション</string>
+    <string name="making_leave_promise">画面を離れても大丈夫です。完成したらお知らせします。</string>
+    <string name="making_scene_counter">シーン %1$d/%2$d</string>
+    <string name="making_ready_announce">%1$sの準備ができました。</string>
+    <string name="making_stage_desc">%1$s、%2$s</string>
+    <string name="making_step_done">%1$s、完了</string>
+    <string name="making_step_active">%1$s、処理中</string>
+    <string name="making_step_waiting">%1$s、待機中</string>
+    <string name="lib_first_title">初めての動画を作成</string>
+    <string name="lib_first_sub">アイデアを変更するか、そのまま作成できます。約30秒、1クレジット。</string>
+    <string name="lib_first_prompt">ミツバチがハチミツを作るしくみを30秒で解説</string>
+    <string name="lib_first_cta">最初の動画を作成</string>
+    <string name="lib_first_edit">アイデアを変更</string>
+    <string name="video_save">ギャラリーに保存</string>
+    <string name="video_saving">保存中</string>
+    <string name="video_saved">保存済み</string>
+    <string name="video_save_failed">動画を保存できませんでした。もう一度お試しください。</string>
+    <string name="video_make_another">動画をもう1本作成</string>
+    <string name="video_make_another_sub">次のアイデアを説明してください。</string>
+    <string name="video_edit_desc">この動画を編集</string>
+    <string name="create_cost_why">費用はいくらですか？</string>
+    <string name="create_cost_4k">4Kはクレジットが%1$d倍かかります。</string>
+    <string name="create_cost_line">%1$s · %2$s</string>
+    <string name="wallet_cost_title">クレジットのしくみ</string>
+    <string name="wallet_cost_minute">1クレジットで最長1分の動画を作成できます（長さは切り上げ）。</string>
+    <string name="wallet_cost_example">10秒の動画も60秒の動画も1クレジットです。61秒の動画は2クレジットです。</string>
+    <string name="wallet_cost_4k">4Kは%1$d倍のクレジットを使います。4Kの1分の動画は%1$dクレジットです。</string>
+    <string name="wallet_cost_expiry">無料クレジットには有効期限があります。購入したクレジットは失効しません。</string>
+    <string name="wallet_hero_desc">現在%1$sあります</string>
+    <string name="settings_support">サポート</string>
+    <string name="settings_support_open">サポートにメール</string>
+    <string name="settings_support_mailto">mailto:hello@videomk.com</string>
+    <string name="settings_terms">利用規約</string>
+    <string name="settings_terms_open">利用規約を開く</string>
+    <string name="settings_terms_url">https://videomk.com/ja/terms</string>
+    <string name="create_summary_line">%1$s · %2$s</string>
+    <string name="quoted">「%1$s」</string>
+</resources>

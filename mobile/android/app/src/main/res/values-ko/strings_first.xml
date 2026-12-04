@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_first.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="first_welcome">아이디어를 고르거나 직접 말해 주세요.</string>
+    <string name="first_starter_desc">%1$s, %2$s</string>
+    <string name="first_phase_sketching">동영상을 스케치하고 있어요</string>
+    <string name="first_phase_almost">거의 다 됐어요</string>
+    <string name="first_reveal_title">첫 동영상이 완성됐어요</string>
+    <string name="first_second_real">실사로 보기</string>
+    <string name="first_second_sketch">스케치로 보기</string>
+    <string name="first_err_budget">오늘 첫 동영상을 만드는 분이 너무 많아서 한도에 도달했어요. 내일 다시 시도해 주세요. 무료 동영상은 그대로 기다리고 있어요.</string>
+    <string name="first_err_gone">해당 동영상을 찾을 수 없어요.</string>
+    <string name="first_err_not_ready">해당 동영상은 아직 완료되지 않았어요.</string>
+    <string name="first_gate_failed">이 동영상을 충분한 품질로 만들지 못했어요. 무료 동영상은 다시 사용할 수 있으니 다른 아이디어로 시도해 주세요.</string>
+</resources>

@@ -17,9 +17,14 @@ export const RETENTION_DAYS = { safety: 90, logs: 14, working: 7, uploads: 2, wo
 export const EFFECTIVE_ES = "1 de diciembre de 2026";
 export const REGULATOR_ES = "la Information Commissioner’s Office (ICO) del Reino Unido, o tu autoridad local de protección de datos";
 export const GOVERNING_LAW_ES = "Inglaterra y Gales";
-export const effective = (l: "en" | "es") => (l === "es" ? EFFECTIVE_ES : EFFECTIVE);
+// Korean and Japanese pages (4 Dec 2026): machine translation of the English, not reviewed; the English prevails.
+export const EFFECTIVE_KO = "2026년 12월 1일";
+export const EFFECTIVE_JA = "2026年12月1日";
+export const effective = (l: "en" | "es" | "ko" | "ja") => (l === "es" ? EFFECTIVE_ES : l === "ko" ? EFFECTIVE_KO : l === "ja" ? EFFECTIVE_JA : EFFECTIVE);
 // Terms and Privacy were updated on 4 Dec 2026 (web pages, brand kit, script mode, shorts and versions, zero tolerance: docs/LEGAL_DRAFT_2026-12-04.md). The other legal pages keep EFFECTIVE.
 // The Terms acceptance version (frontend/src/lib/consents.ts WORDING.terms and the server's consents.WORDING) was NOT raised: raising it asks every account to accept again (a lead decision).
 export const TERMS_PRIVACY_UPDATED = "4 December 2026";
 export const TERMS_PRIVACY_UPDATED_ES = "4 de diciembre de 2026";
-export const updatedTermsPrivacy = (l: "en" | "es") => (l === "es" ? TERMS_PRIVACY_UPDATED_ES : TERMS_PRIVACY_UPDATED);
+export const TERMS_PRIVACY_UPDATED_KO = "2026년 12월 4일";
+export const TERMS_PRIVACY_UPDATED_JA = "2026年12月4日";
+export const updatedTermsPrivacy = (l: "en" | "es" | "ko" | "ja") => (l === "es" ? TERMS_PRIVACY_UPDATED_ES : l === "ko" ? TERMS_PRIVACY_UPDATED_KO : l === "ja" ? TERMS_PRIVACY_UPDATED_JA : TERMS_PRIVACY_UPDATED);

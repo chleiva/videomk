@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_cx3.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="cx_wf_too_long">この動画は%1$sです。使用できる上限は%2$sです。</string>
+    <string name="cx_wf_full">使用待ちの動画がたくさんあります。動画が完成してから、もう一度お試しください。</string>
+    <string name="cx_notify_up">写真と動画を送信しています</string>
+    <string name="cx_phase_upload_row">アップロード中 · %d%%</string>
+    <string name="cx_phase_uploaded">アップロード完了</string>
+    <string name="cx_phase_watch">動画を確認しています</string>
+    <string name="cx_phase_write">ストーリーを書いています</string>
+    <string name="cx_phase_make">動画を作成しています</string>
+    <string name="cx_phase_step_done">%s、完了</string>
+    <string name="cx_phase_step_now">%s、処理中</string>
+    <string name="cx_phase_step_next">%s、次</string>
+    <string name="cx_progress_size">%1$s · 残り約%2$s</string>
+    <string name="cx_progress_size_only">送信するデータ：%s</string>
+    <string name="cx_eta_left">残り約%s</string>
+    <string name="eta_stalled">通常より時間がかかっています</string>
+    <string name="cx_eta_overrun">通常より時間がかかっています。引き続き処理しています。</string>
+    <string name="cx_leave">アプリを閉じても大丈夫です。完成したらお知らせします。</string>
+    <string name="cx_cancel_title">この動画をキャンセルしますか？</string>
+    <string name="cx_cancel_body">クレジットは返却されます。</string>
+    <string name="cx_cancel_keep">続ける</string>
+    <string name="cx_notify_wifi_title">動画はWi-Fi接続を待っています</string>
+    <string name="cx_notify_wifi_text">%sを送信するにはWi-Fiに接続するか、モバイルデータを使用してください。</string>
+    <string name="cx_notify_wifi_text_plain">写真と動画を送信するにはWi-Fiに接続するか、モバイルデータを使用してください。</string>
+    <string name="cx_notify_wifi_channel">Wi-Fiを待機中</string>
+</resources>

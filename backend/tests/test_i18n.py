@@ -49,6 +49,39 @@ def test_t_fallbacks_and_params():
     assert i18n.t("create.prompt_min", "es", min=10) == "La descripción debe tener al menos 10 caracteres."
 
 
+# ---------- Korean and Japanese (4 Dec 2026, machine translation: docs/I18N_KO_JA_REVIEW.md)
+@pytest.mark.parametrize("headers,expected", [
+    ({"X-Locale": "ko"}, "ko"), ({"X-Locale": "ko-KR"}, "ko"), ({"X-Locale": "ja"}, "ja"), ({"X-Locale": "ja_JP"}, "ja"), ({"X-Locale": "zh-Hans"}, "en"),
+    ({"Accept-Language": "ja-JP,ja;q=0.9,en;q=0.8"}, "ja"), ({"Accept-Language": "ko-KR,ko;q=0.9"}, "ko"), ({"Accept-Language": "zh-CN,ko;q=0.5"}, "ko"),
+    ({"X-Locale": "en", "Accept-Language": "ja"}, "en"),
+])
+def test_pick_locale_korean_and_japanese(headers, expected):
+    assert i18n.pick_locale({"headers": headers}) == expected
+
+
+def test_korean_and_japanese_catalogs_mirror_english():
+    import re
+    names = lambda s: sorted(set(re.findall(r"\{(\w+)", i18n._PLURAL.sub(lambda m: "{" + m.group(1) + "}", s))))   # noqa: E731, SLF001
+    for loc, letters in (("ko", r"[\uac00-\ud7a3]"), ("ja", r"[\u3040-\u30ff\u4e00-\u9fff]")):
+        cat = i18n.CATALOG[loc]
+        assert list(cat) == list(i18n.EN), loc
+        for k, en in i18n.EN.items():
+            assert cat[k].strip(), (loc, k)
+            assert names(cat[k]) == names(en), (loc, k)
+            assert not re.search(r"plural,\s*one\s*\{", cat[k]), (loc, k)   # no plural forms in either language: `other` only
+            assert re.search(letters, cat[k]), (loc, k)
+
+
+def test_t_korean_and_japanese_plurals_are_other_only():
+    assert i18n.t("create.credits_needed", "ko", needed=1, balance=0) == i18n.t("create.credits_needed", "ko-KR", needed=1, balance=0)
+    for loc in ("ko", "ja"):
+        one, two = i18n.t("create.credits_needed", loc, needed=1, balance=0), i18n.t("create.credits_needed", loc, needed=2, balance=0)
+        assert "1" in one and "2" in two and "plural" not in one and "{" not in one
+    assert i18n.t("err.forbidden", "ko") != "Forbidden" and i18n.t("err.forbidden", "ja") != "Forbidden"
+    # the English and Spanish one/other blocks still pick `one` for 1 with the widened pattern
+    assert i18n.t("create.credits_needed", "en", needed=1, balance=0) == "This video needs 1 credit and you have 0."
+
+
 # ---------- catalog parity (the same checks as scripts/i18n_check.py)
 def test_catalog_check_script_passes():
     import importlib.util

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_ux2.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="action_info">정보</string>
+    <string name="action_more">더보기</string>
+    <string name="video_info_title">정보</string>
+    <string name="video_copy">복사</string>
+    <string name="video_replay">다시 재생</string>
+    <string name="lib_format_badge">형식 %1$s</string>
+    <string name="create_options">옵션</string>
+    <string name="create_pill_video">동영상</string>
+    <string name="create_quality">화질</string>
+    <string name="create_quality_info">화질과 크레딧 안내</string>
+    <plurals name="create_credits_left">
+        <item quantity="other">%1$d크레딧 남음</item>
+    </plurals>
+    <string name="settings_photos_info">사진 설정 안내</string>
+    <string name="wallet_how_short">시작하기 전에 가격을 확인할 수 있어요. 무료 크레딧은 표시된 날짜에 만료되고, 구매한 크레딧은 만료되지 않아요.</string>
+    <string name="wallet_unlimited_word">무제한</string>
+    <string name="wallet_unlimited_line">동영상을 만들어도 크레딧이 사용되지 않아요.</string>
+    <string name="lib_example_chip_lighthouse">등대</string>
+    <string name="lib_example_chip_bees">꿀벌</string>
+    <string name="lib_example_chip_holiday">여행 사진</string>
+</resources>

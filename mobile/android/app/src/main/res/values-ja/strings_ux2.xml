@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_ux2.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="action_info">情報</string>
+    <string name="action_more">その他</string>
+    <string name="video_info_title">情報</string>
+    <string name="video_copy">コピー</string>
+    <string name="video_replay">もう一度再生</string>
+    <string name="lib_format_badge">形式 %1$s</string>
+    <string name="create_options">オプション</string>
+    <string name="create_pill_video">動画</string>
+    <string name="create_quality">画質</string>
+    <string name="create_quality_info">画質とクレジットについて</string>
+    <plurals name="create_credits_left">
+        <item quantity="other">残り%1$dクレジット</item>
+    </plurals>
+    <string name="settings_photos_info">写真の設定について</string>
+    <string name="wallet_how_short">開始前に料金を確認できます。無料クレジットは表示された日付に失効し、購入したクレジットは失効しません。</string>
+    <string name="wallet_unlimited_word">無制限</string>
+    <string name="wallet_unlimited_line">動画の作成にクレジットは使用されません。</string>
+    <string name="lib_example_chip_lighthouse">灯台</string>
+    <string name="lib_example_chip_bees">ミツバチ</string>
+    <string name="lib_example_chip_holiday">旅行の写真</string>
+</resources>

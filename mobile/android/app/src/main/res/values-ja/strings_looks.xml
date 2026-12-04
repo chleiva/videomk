@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_looks.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="looks_auto">自動</string>
+    <string name="looks_experimental">実験的</string>
+    <string name="looks_experimental_note">%1$sは実験的な機能です。結果は異なる場合があります。</string>
+    <string name="looks_cast">キャラクター</string>
+    <string name="looks_cast_none">自動で選びます。最大%1$dまで自分で選ぶこともできます。</string>
+    <string name="looks_cast_one">%1$sが進行します。</string>
+    <string name="looks_cast_talk">%1$sが会話しながら説明します。</string>
+    <string name="looks_list_two">%1$sと%2$s</string>
+    <string name="looks_list_two_e">%1$sと%2$s</string>
+    <string name="looks_list_more">%1$sと%2$s</string>
+    <string name="looks_list_more_e">%1$sと%2$s</string>
+    <string name="looks_chosen_for_you">%1$s · おすすめ</string>
+    <string name="looks_length_moved_look">長さを%1$sに変更しました。%2$sには%3$s以上が必要です。</string>
+    <string name="looks_length_moved_talk">長さを%1$sに変更しました。会話形式には%2$s以上が必要です。</string>
+    <string name="looks_needs_look">%1$sには%2$sが必要です。</string>
+    <string name="looks_needs_talk">会話形式には%1$sが必要です。</string>
+    <string name="looks_name_real">実写</string>
+    <string name="looks_name_whiteboard">ホワイトボード</string>
+    <string name="looks_name_cartoon">カートゥーン</string>
+    <string name="looks_no_deck">スライドとは併用不可</string>
+    <string name="looks_no_photos">写真とは併用不可</string>
+    <string name="looks_plan">%1$sプラン</string>
+    <string name="looks_plan_none">現在のプランに含まれていません</string>
+    <string name="looks_reset_deck">スタイルを自動に変更しました。%1$sではプレゼンテーションを使用できません。</string>
+    <string name="looks_reset_gone">スタイルを自動に変更しました。%1$sは利用できません。</string>
+    <string name="looks_reset_photos">スタイルを自動に変更しました。%1$sでは写真を使用できません。</string>
+    <string name="looks_colours">カラー</string>
+    <string name="looks_not_available">利用できません</string>
+    <string name="opt_own_media">自分のメディアのみ使用</string>
+    <string name="opt_own_media_on">オープンライブラリからの追加画像は使いません。クリップや写真が静止画として繰り返される場合があります。</string>
+    <string name="opt_own_media_off">ストック写真とクリップを追加</string>
+    <string name="opt_background_reset">背景を自動に設定しました</string>
+    <string name="opt_note_whiteboard">ホワイトボードの動画は紙の上に描かれるため、色と背景はあらかじめ決まっています。</string>
+    <string name="opt_note_cartoon">カートゥーンのシーンには専用の背景があるため、背景を選ぶ必要はありません。</string>
+    <string name="restore_left_out">一部のファイルが利用できなくなったため、除外しました。</string>
+    <string name="composer_restoring">写真と動画を復元しています…</string>
+    <string name="restore_a11y_done">写真と動画を復元しました。</string>
+    <plurals name="restore_gone">
+        <item quantity="other">ファイル%1$d件が利用できなくなったため、除外しました。</item>
+    </plurals>
+    <plurals name="restore_phone_photos">
+        <item quantity="other">端末の写真%1$d枚は保持されませんでした。必要な場合はもう一度追加してください。</item>
+    </plurals>
+    <string name="failed_retrying_line">少し時間がかかっています。再試行しています。</string>
+</resources>

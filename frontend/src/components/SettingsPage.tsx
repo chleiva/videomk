@@ -13,7 +13,7 @@ import { PhotoMetaHost, useConsents } from "./app/PhotoMetaConsent";
 import { agreedDate } from "../lib/aiConsent";
 import { getTokensIfAvailable, signOut } from "../lib/auth";
 import { SITE_URL } from "../lib/config";
-import { setLocale } from "../lib/i18n";
+import { LOCALE_NAMES, LOCALES, setLocale } from "../lib/i18n";
 import type { Locale } from "../lib/i18n";
 import { savedTheme, setTheme } from "../lib/theme";
 import type { ThemeChoice } from "../lib/theme";
@@ -54,6 +54,20 @@ function Segments<T extends string>({ value, options, onChange, label }: { value
     <div className="segs" role="radiogroup" aria-label={label}>
       {options.map((o) => <button key={o.id} type="button" role="radio" aria-checked={value === o.id} className="seg" onClick={() => onChange(o.id)}>{o.label}</button>)}
     </div>
+  );
+}
+
+// Four interface languages (4 Dec 2026): a two-option segmented control no longer fits a phone row, so the language is a native menu showing the current
+// language's own name and a chevron (the iOS Settings "value >" pattern). The native <select> brings the system picker, keyboard (arrows, type-ahead) and
+// screen-reader support; each option carries its own `lang` so a screen reader reads 한국어 and 日本語 in their language.
+function LanguageMenu({ value, onChange, label }: { value: Locale; onChange: (v: Locale) => void; label: string }) {
+  return (
+    <span className="svalue">
+      <select className="svalue-select" aria-label={label} value={value} lang={value} onChange={(e) => onChange(e.target.value as Locale)} data-testid="language-menu">
+        {LOCALES.map((l) => <option key={l} value={l} lang={l}>{LOCALE_NAMES[l]}</option>)}
+      </select>
+      <span className="svalue-chev" aria-hidden="true"><PIcon name="chevron" size={16} /></span>
+    </span>
   );
 }
 
@@ -225,7 +239,7 @@ export default function SettingsPage({ initialBrand }: { initialBrand?: BrandVie
 
       <div className="sgroup">
         <Row icon="globe" label={t("settings.language")}>
-          <Segments<Locale> value={locale} label={t("settings.language")} onChange={(l) => setLocale(l)} options={[{ id: "en", label: "English" }, { id: "es", label: "Español" }]} />
+          <LanguageMenu value={locale} label={t("settings.language")} onChange={(l) => setLocale(l)} />
         </Row>
         <Row icon="moon" label={t("settings.theme")}>
           <Segments<ThemeChoice> value={theme} label={t("settings.theme")} onChange={pickTheme} options={[{ id: "auto", label: t("settings.theme_auto") }, { id: "light", label: t("settings.theme_light") }, { id: "dark", label: t("settings.theme_dark") }]} />

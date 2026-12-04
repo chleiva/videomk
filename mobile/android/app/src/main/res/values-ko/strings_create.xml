@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_create.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="create_title">새 동영상</string>
+    <string name="create_what_for">용도</string>
+    <string name="create_change">변경</string>
+    <string name="create_also_works">이런 것도 돼요:</string>
+    <string name="create_use_format">%1$s 형식 사용</string>
+    <string name="create_length">길이</string>
+    <string name="create_over_max">%1$s은(는) 최대 %2$s까지 가능해요</string>
+    <string name="create_over_max_use">%1$s 사용</string>
+    <string name="create_over_max_use_desc">대신 %1$s 사용</string>
+    <string name="create_error_retry">%1$s</string>
+    <string name="create_discard_title">이 동영상을 버릴까요?</string>
+    <string name="create_discard_text">입력한 내용이 사라져요.</string>
+    <string name="create_discard">버리기</string>
+    <string name="create_keep_editing">계속 편집</string>
+    <string name="create_prompt_hint">…에 관한 동영상</string>
+    <string name="create_tap_mic">마이크를 탭해서 말하기</string>
+    <string name="create_stop_dictation">받아쓰기 중지</string>
+    <string name="create_dictate">받아쓰기</string>
+    <string name="create_dictate_desc">받아쓰기. 입력하는 대신 원하는 동영상을 말해 보세요</string>
+    <string name="create_add_photos">사진 또는 동영상 추가</string>
+    <string name="create_edit">편집</string>
+    <string name="create_more_options">옵션 더보기</string>
+    <string name="create_expand_more">추가 옵션 펼치기</string>
+    <string name="create_collapse_more">추가 옵션 접기</string>
+    <string name="create_state_expanded">펼쳐짐</string>
+    <string name="create_state_collapsed">접힘</string>
+    <string name="create_state_on">켜짐</string>
+    <string name="create_state_off">꺼짐</string>
+    <string name="create_look">스타일</string>
+    <string name="create_look_auto">자동</string>
+    <string name="create_look_auto_desc">알아서 정해 드려요</string>
+    <string name="create_look_desc">%1$s 스타일</string>
+    <string name="create_look_midnight">미드나이트</string>
+    <string name="create_look_paper">페이퍼</string>
+    <string name="create_look_sunrise">선라이즈</string>
+    <string name="create_subtitles">자막</string>
+    <string name="create_cold_open">가장 좋은 순간으로 시작</string>
+    <string name="create_cold_open_hint">가장 좋은 문장을 먼저 보여 준 뒤 전체 동영상을 재생해요.</string>
+    <string name="create_language">언어</string>
+    <string name="create_language_desc">내레이션 언어 선택</string>
+    <string name="create_narration_language">내레이션 언어</string>
+    <string name="create_same_as_description">내 설명과 같게</string>
+    <string name="create_format">형식</string>
+    <string name="create_aspect_landscape">가로형</string>
+    <string name="create_aspect_vertical">세로형</string>
+    <string name="create_aspect_square">정사각형</string>
+    <string name="create_aspect_portrait">포트레이트</string>
+    <string name="create_aspect_other">형식</string>
+    <string name="create_format_desc">%1$s %2$s</string>
+    <string name="create_create_video">만들기</string>
+    <string name="create_explain_not_ready">아직 만들 수 없는 이유 설명</string>
+    <string name="create_state_checking">요청 확인 중</string>
+    <string name="create_state_not_ready">준비되지 않음. %1$s</string>
+    <string name="create_state_not_ready_fix">준비되지 않음. %1$s. 두 번 탭하면 해결 방법을 적용해요.</string>
+    <string name="create_platform_other">동영상</string>
+    <string name="create_custom">직접 설정</string>
+    <string name="create_summary_look">%1$s 스타일</string>
+    <string name="create_summary_look_auto">자동 스타일</string>
+    <string name="create_summary_subtitles_on">자막 켜짐</string>
+    <string name="create_summary_subtitles_off">자막 꺼짐</string>
+    <string name="create_summary_same_language">설명과 같은 언어</string>
+    <string name="create_default_not_supported">이 요청은 VideoMK로 만들 수 있는 범위를 벗어나요. 주제를 다른 방식으로 설명해 보세요.</string>
+    <string name="create_default_blocked">이 동영상은 만들 수 없어요.</string>
+    <string name="create_retry_minute">1분 후에 다시 시도할 수 있어요.</string>
+    <string name="question_overline">질문 %1$d/%2$d</string>
+    <string name="question_make_it_now">지금 만들기</string>
+    <string name="question_previous">이전 질문</string>
+    <string name="question_skip">건너뛰기</string>
+    <string name="question_announce">질문 %1$d/%2$d. %3$s</string>
+    <string name="question_type_answer">답 입력</string>
+    <string name="question_chip_desc">%1$s, %3$d개 중 %2$d번째</string>
+    <string name="question_other">기타…</string>
+    <string name="question_other_desc">기타, 직접 답변 입력</string>
+    <string name="question_you_decide">직접 결정</string>
+    <string name="summary_title">준비됐어요</string>
+    <string name="summary_your_request">내 요청</string>
+    <string name="summary_change_answer">이 답변 변경</string>
+    <string name="summary_tap_hint">답변을 탭하면 변경할 수 있어요.</string>
+    <string name="summary_edit_request">요청 편집</string>
+    <string name="stop_title">이 동영상은 만들 수 없어요</string>
+    <string name="stop_needs_media_title">녹화 영상 첨부</string>
+    <string name="stop_paused_title">동영상 만들기가 일시 중지됨</string>
+    <string name="stop_example">예시</string>
+    <string name="stop_use_this">이걸로 사용</string>
+    <string name="stop_nothing_charged">요금이 청구되지 않았어요.</string>
+    <string name="options_title">동영상 옵션</string>
+    <string name="options_done_dot">완료 ·</string>
+    <string name="options_minutes_short">%1$d분</string>
+    <string name="composer_add_credits">크레딧 보기</string>
+    <string name="composer_fix_use">%1$s 사용 · ⚡%2$d</string>
+    <string name="composer_checking">요청을 확인하는 중…</string>
+    <string name="composer_listening">듣는 중…</string>
+    <string name="composer_starting">동영상을 시작하는 중…</string>
+    <string name="composer_too_long">%1$,d/%2$,d. 내용을 줄여 주세요.</string>
+    <string name="composer_no_credits">크레딧이 없어요</string>
+    <string name="composer_describe">동영상 설명</string>
+    <string name="composer_add_words">몇 단어 더 추가해 주세요(%1$d 남음)</string>
+    <string name="composer_limit_message">사진과 동영상은 최대 %1$d개까지 추가할 수 있어요. 다른 항목을 선택하려면 하나를 제거해 주세요.</string>
+    <string name="composer_choose_photos">사진 선택</string>
+    <string name="composer_choose_up_to">사진과 동영상을 최대 %1$d개까지 선택</string>
+    <string name="composer_from_phone">휴대폰에서 %1$d개</string>
+    <string name="composer_from_library">VideoMK에서 %1$d개</string>
+    <string name="composer_n_of_max">%2$d개 중 %1$d개.</string>
+    <string name="composer_about_fit">%2$s에 약 %1$d 들어가요.</string>
+    <string name="composer_add">추가</string>
+    <string name="composer_add_n">%1$d개 추가</string>
+    <string name="composer_processing_long">평소보다 오래 걸리고 있어요</string>
+    <string name="composer_processing_still">아직 준비하고 있어요</string>
+    <string name="composer_processing">준비 중</string>
+    <string name="composer_summary_none_added">새 사진이 추가되지 않았어요.</string>
+    <string name="composer_eta_under_minute">1분 미만</string>
+    <string name="composer_eta_minutes">약 %1$d분</string>
+    <string name="photos_preparing">%1$d/%2$d 준비 중</string>
+    <string name="photos_choose_between">사진과 동영상을 1~%1$d개 선택해 주세요.</string>
+    <string name="photos_upload_failed_one">사진 한 장을 업로드하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="photos_upload_failed_some">사진 %2$d장 중 %1$d장을 업로드하지 못했어요. “다시 시도”를 탭해 주세요. 사진은 그대로 남아 있어요.</string>
+    <string name="dictation_mic_off_keyboard">VideoMK의 마이크 접근이 꺼져 있어요. 대신 키보드의 마이크 키를 사용해 주세요.</string>
+    <string name="dictation_speech_off_keyboard">VideoMK의 음성 인식이 꺼져 있어요. 대신 키보드의 마이크 키를 사용해 주세요.</string>
+    <string name="dictation_unavailable_keyboard">이 휴대폰에서는 음성 인식을 사용할 수 없으니 대신 키보드의 마이크 키를 사용해 주세요.</string>
+    <string name="dictation_tap_keyboard">키보드의 마이크 키를 탭해서 받아쓰기를 하세요.</string>
+    <string name="dictation_allow_mic">설정에서 VideoMK의 마이크 접근을 허용하거나, 키보드 설정에서 음성 입력을 켜 주세요.</string>
+    <string name="dictation_allow_speech">설정에서 VideoMK의 음성 인식을 허용하거나, 키보드 설정에서 음성 입력을 켜 주세요.</string>
+    <string name="dictation_unavailable">지금은 받아쓰기를 사용할 수 없어요. 키보드 설정에서 음성 입력을 켜거나 아이디어를 직접 입력해 주세요.</string>
+    <string name="dictation_start_failed_keyboard">지금은 받아쓰기에 마이크를 사용할 수 없어요. 키보드의 마이크 키를 사용해 주세요.</string>
+    <string name="dictation_start_failed">받아쓰기를 시작하지 못했어요. 다른 앱이나 통화에서 마이크를 사용하고 있나요?</string>
+    <string name="dictation_network_keyboard">지금은 음성 인식에 인터넷 연결이 필요하니 키보드의 마이크 키를 사용해 주세요.</string>
+    <string name="dictation_network">지금은 받아쓰기에 인터넷 연결이 필요해요. 대신 아이디어를 입력해 주세요.</string>
+    <string name="dictation_error_keyboard">지금은 받아쓰기가 작동하지 않으니 키보드의 마이크 키를 사용해 주세요.</string>
+    <string name="dictation_error">지금은 받아쓰기를 사용할 수 없어요. 대신 아이디어를 입력해 주세요.</string>
+    <string name="dictation_language_unavailable_keyboard">이 휴대폰에서는 %1$s 받아쓰기를 사용할 수 없으니 키보드의 마이크 키를 사용해 주세요.</string>
+    <string name="dictation_language_unavailable">이 휴대폰에서는 %1$s 받아쓰기를 사용할 수 없어요. 대신 아이디어를 입력해 주세요.</string>
+    <plurals name="create_length_desc">
+        <item quantity="other">%2$s, %1$d크레딧</item>
+    </plurals>
+    <plurals name="create_length_desc_selected">
+        <item quantity="other">%2$s, %1$d크레딧, 선택됨</item>
+    </plurals>
+    <plurals name="create_state_ready">
+        <item quantity="other">준비 완료, %1$d크레딧</item>
+    </plurals>
+    <plurals name="create_retry_hours">
+        <item quantity="other">약 %1$d시간 후에 다시 시도할 수 있어요.</item>
+    </plurals>
+    <plurals name="create_retry_minutes">
+        <item quantity="other">약 %1$d분 후에 다시 시도할 수 있어요.</item>
+    </plurals>
+    <plurals name="options_credits">
+        <item quantity="other">%1$d크레딧</item>
+    </plurals>
+    <plurals name="options_minutes">
+        <item quantity="other">%1$d분</item>
+    </plurals>
+    <plurals name="options_length_desc">
+        <item quantity="other">%2$s, %1$d크레딧</item>
+    </plurals>
+    <plurals name="composer_fix_description">
+        <item quantity="other">대신 %2$s 사용, %1$d크레딧</item>
+    </plurals>
+    <plurals name="composer_needs_credits">
+        <item quantity="other">%1$d크레딧 필요, 보유 %2$d</item>
+    </plurals>
+    <plurals name="composer_idle_cost">
+        <item quantity="other">%2$s: %1$d크레딧</item>
+    </plurals>
+    <plurals name="composer_video_minutes">
+        <item quantity="other">%1$d분 동영상</item>
+    </plurals>
+    <plurals name="composer_video_seconds">
+        <item quantity="other">%1$d초 동영상</item>
+    </plurals>
+    <plurals name="composer_ready_credits">
+        <item quantity="other">%1$d크레딧</item>
+    </plurals>
+    <plurals name="composer_ready_credits_left">
+        <item quantity="other">%1$d크레딧 · 사용 후 %2$d 남음</item>
+    </plurals>
+    <plurals name="composer_selected">
+        <item quantity="other">%1$d개 선택됨</item>
+    </plurals>
+    <plurals name="composer_summary_added">
+        <item quantity="other">사진 %1$d장을 추가했어요.</item>
+    </plurals>
+    <plurals name="composer_summary_duplicates">
+        <item quantity="other">%1$d개는 이미 있었어요.</item>
+    </plurals>
+    <plurals name="composer_summary_failed">
+        <item quantity="other">%1$d개 항목을 확인해 주세요.</item>
+    </plurals>
+    <plurals name="composer_summary_no_space">
+        <item quantity="other">%1$d개 항목은 저장 공간이 부족해 추가하지 못했어요.</item>
+    </plurals>
+    <plurals name="photos_hint_suggest">
+        <item quantity="other">사진 %1$d장 중 약 %2$d장이 %3$s에 들어가요.</item>
+    </plurals>
+    <plurals name="photos_hint_longest">
+        <item quantity="other">사진 %1$d장 중 약 %2$d장이 가장 긴 동영상에 들어가요.</item>
+    </plurals>
+    <plurals name="photos_left_out">
+        <item quantity="other">사진 %1$d장이 제외됐어요. 동영상 하나에는 사진과 동영상을 합쳐 최대 %2$d개까지 사용할 수 있어요.</item>
+    </plurals>
+    <plurals name="photos_unreadable">
+        <item quantity="other">사진 %1$d장을 읽을 수 없어 건너뛰었어요.</item>
+    </plurals>
+    <plurals name="create_first_cost">
+        <item quantity="other">%1$d크레딧. 보유: %2$d크레딧.</item>
+    </plurals>
+    <string name="create_video_desc">동영상 만들기</string>
+    <string name="better_title">고급 받아쓰기</string>
+    <string name="better_hint">목소리를 녹음해 더 정확한 텍스트로 바꿔 줘요. 녹음은 텍스트로 변환하는 용도로만 음성 서비스에 전송되며, 오디오는 보관하지 않아요.</string>
+    <string name="better_pro">Pro로 고급 받아쓰기</string>
+    <string name="better_working">텍스트를 다듬는 중…</string>
+    <string name="better_quota">오늘의 고급 받아쓰기 한도에 도달했어요. 휴대폰의 받아쓰기를 사용했어요.</string>
+    <string name="better_failed">지금은 고급 받아쓰기를 사용할 수 없어요. 휴대폰의 받아쓰기를 사용했어요.</string>
+    <string name="better_limit">녹음이 6분에서 멈췄어요.</string>
+    <string name="voice_listening">듣는 중…</string>
+    <string name="voice_transcribing">텍스트로 변환하는 중…</string>
+    <string name="voice_slow">평소보다 오래 걸리고 있어요…</string>
+    <string name="voice_stop">중지하고 변환</string>
+    <string name="voice_stop_native">받아쓰기 중지</string>
+    <string name="voice_left">%1$d초 남음</string>
+    <string name="voice_cancel">취소</string>
+    <string name="voice_failed">텍스트로 변환하지 못함</string>
+    <string name="voice_retry">다시 시도</string>
+    <string name="voice_device">휴대폰 받아쓰기 사용</string>
+    <string name="voice_rec_a11y">녹음 중, %1$s</string>
+    <string name="voice_wait_a11y">녹음을 텍스트로 변환하는 중</string>
+    <string name="voice_slow_a11y">아직 텍스트로 변환하는 중이에요. 평소보다 오래 걸리고 있어요</string>
+    <string name="voice_soon_a11y">%1$d초 후 녹음이 멈춰요</string>
+    <string name="voice_final_a11y">녹음이 곧 끝나요</string>
+    <string name="voice_failed_a11y">텍스트로 변환하지 못했어요. 다시 시도하거나 휴대폰 받아쓰기를 사용해 주세요.</string>
+    <string name="voice_inserted_a11y">텍스트를 추가했어요</string>
+    <string name="voice_cancelled_a11y">녹음이 삭제됐어요</string>
+    <string name="caps_loading">옵션을 불러오는 중…</string>
+    <string name="caps_failed">옵션을 불러오지 못했어요. 연결 상태를 확인한 후 다시 시도를 눌러 주세요.</string>
+    <string name="caps_failed_kept">옵션을 새로고침하지 못해 마지막으로 불러온 옵션을 표시하고 있어요. 연결 상태를 확인한 후 다시 시도를 눌러 주세요.</string>
+    <string name="caps_failed_server">옵션을 불러오지 못했어요. 연결 문제가 아니라 서버에 문제가 있었어요. 계속 다시 시도하고 있으니 기다리거나 다시 시도를 눌러 주세요.</string>
+    <string name="caps_failed_server_kept">옵션을 새로고침하지 못해(연결 문제가 아니라 서버에 문제가 있었어요) 마지막으로 불러온 옵션을 표시하고 있어요. 계속 다시 시도하고 있으니 기다리거나 다시 시도를 눌러 주세요.</string>
+    <string name="caps_failed_signin">옵션을 불러오려면 다시 로그인해 주세요.</string>
+    <string name="caps_try_again">다시 시도</string>
+</resources>

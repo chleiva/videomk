@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_queue.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="queue_preparing">동영상 준비 중, %2$d개 중 %1$d개</string>
+    <plurals name="queue_retry_seconds">
+        <item quantity="other">저희 쪽에 문제가 생겼어요. %1$d초 후에 다시 시도해요</item>
+    </plurals>
+    <plurals name="queue_retry_minutes">
+        <item quantity="other">저희 쪽에 문제가 생겼어요. %1$d분 후에 다시 시도해요</item>
+    </plurals>
+    <string name="queue_retrying">다시 시도하는 중…</string>
+    <string name="queue_sign_in">계속하려면 로그인하세요</string>
+    <string name="queue_try_now">지금 시도</string>
+    <string name="queue_paused">일시 중지됨: 연결 없음. 다시 연결되면 자동으로 이어서 진행돼요.</string>
+    <string name="queue_card_desc">%1$s. %2$s</string>
+    <plurals name="queue_failed_tries">
+        <item quantity="other">%1$d번 시도했지만 보내지 못했어요. 입력한 글과 사진은 저장되어 있어요.</item>
+    </plurals>
+    <string name="queue_nothing_left">보낼 항목이 없어요. 사진이 더 이상 휴대폰에 없어요.</string>
+    <string name="queue_not_saved">요청을 저장하지 못했어요. 휴대폰에 여유 공간이 있는지 확인한 후 다시 시도해 주세요.</string>
+    <string name="queue_progress_title">동영상 요청을 보내는 중</string>
+    <string name="queue_progress_channel">동영상 보내기</string>
+    <string name="queue_status_channel">동영상 전송 상태</string>
+    <string name="notify_send_done_title">동영상 요청을 보냈어요</string>
+    <string name="notify_send_done_text">완성되면 알려 드릴게요.</string>
+    <string name="notify_send_failed_title">동영상 요청을 보내지 못했어요</string>
+    <string name="notify_send_failed_text">VideoMK를 열어 다시 시도해 주세요. 잃어버린 내용은 없어요.</string>
+    <plurals name="queue_videos_failed">
+        <item quantity="other">동영상 %1$d개를 업로드하지 못했어요</item>
+    </plurals>
+    <plurals name="queue_why_connection">
+        <item quantity="other">연결이 끊겨 중단됐어요.</item>
+    </plurals>
+    <plurals name="queue_why_sending">
+        <item quantity="other">전송을 마치지 못했어요.</item>
+    </plurals>
+    <plurals name="queue_why_gone">
+        <item quantity="other">휴대폰에 더 이상 없어요.</item>
+    </plurals>
+    <plurals name="queue_why_big">
+        <item quantity="other">너무 커서 추가할 수 없어요.</item>
+    </plurals>
+    <plurals name="queue_why_long">
+        <item quantity="other">사용할 수 있는 길이보다 길어요.</item>
+    </plurals>
+    <plurals name="queue_why_plan">
+        <item quantity="other">현재 요금제에는 추가 기능이 포함되어 있지 않아요.</item>
+    </plurals>
+    <plurals name="queue_why_paused">
+        <item quantity="other">저희 쪽에서 잠시 동영상 추가를 일시중지했어요.</item>
+    </plurals>
+    <plurals name="queue_why_daily">
+        <item quantity="other">오늘 동영상을 많이 추가했어요. 내일 다시 시도해 주세요.</item>
+    </plurals>
+    <plurals name="queue_why_refused">
+        <item quantity="other">저희 서버에서 받을 수 없었어요.</item>
+    </plurals>
+    <plurals name="queue_why_unsupported">
+        <item quantity="other">사용할 수 있는 동영상이 아니에요.</item>
+    </plurals>
+    <plurals name="queue_why_storage">
+        <item quantity="other">미디어 저장 공간이 가득 찼어요.</item>
+    </plurals>
+    <plurals name="queue_why_prepare">
+        <item quantity="other">준비를 마치지 못했어요.</item>
+    </plurals>
+    <plurals name="queue_why_closed">
+        <item quantity="other">준비하는 동안 앱이 닫혔어요.</item>
+    </plurals>
+    <plurals name="queue_why_toomany">
+        <item quantity="other">사용 대기 중인 동영상이 많아요. 동영상이 완성된 후에 다시 시도해 주세요.</item>
+    </plurals>
+    <plurals name="queue_skip_label">
+        <item quantity="other">건너뛰기</item>
+    </plurals>
+    <plurals name="queue_skip_it_line">
+        <item quantity="other">이 항목을 빼고 나머지 %1$d개로 동영상 만들기</item>
+    </plurals>
+    <plurals name="queue_skip_them_line">
+        <item quantity="other">이 항목들을 빼고 나머지 %1$d개로 동영상 만들기</item>
+    </plurals>
+</resources>

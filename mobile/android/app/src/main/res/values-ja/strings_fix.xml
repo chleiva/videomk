@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_fix.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="fix_menu">単語や名前が間違っている</string>
+    <string name="fix_title">単語や名前を修正</string>
+    <string name="fix_intro">動画に表示されている内容と、正しい内容を教えてください。表示されるすべての箇所を変更し、変わった部分だけを作り直します。</string>
+    <string name="fix_wrong_label">誤表記</string>
+    <string name="fix_right_label">正表記</string>
+    <string name="fix_wrong_ph">マティアス</string>
+    <string name="fix_right_ph">マッティア</string>
+    <string name="fix_case_note">入力したとおり、大文字も含めてそのまま表示します。動画で大文字になっている箇所は大文字のままです。単語を探すときアクセント記号は区別しません。</string>
+    <string name="fix_remember">今後の動画でもこの表記を記憶する</string>
+    <string name="fix_remember_note">初期設定はオフです。オンにすると、この組み合わせを（この組み合わせのみ）アカウントに紐づけて保存し、今後の動画の音声認識の修正に使います。設定で確認・削除でき、アカウントを削除すると一緒に削除されます。</string>
+    <string name="fix_preview">変更箇所を見る</string>
+    <string name="fix_working">単語を検索中…</string>
+    <plurals name="fix_places">
+        <item quantity="other">%1$dか所が変わります</item>
+    </plurals>
+    <string name="fix_in_captions">字幕 %1$dか所</string>
+    <string name="fix_in_board">ボードの文字 %1$dか所</string>
+    <string name="fix_in_titles">タイトル %1$dか所</string>
+    <string name="fix_in_narration">ナレーション %1$dか所</string>
+    <string name="fix_in_cards">カード %1$dか所</string>
+    <string name="fix_in_other">その他 %1$dか所</string>
+    <string name="fix_sound_kept">自分の音声は変わりません。変わるのは画面上のテキストだけです。</string>
+    <plurals name="fix_voice_lines">
+        <item quantity="other">%1$d行のナレーションを録り直します。</item>
+    </plurals>
+    <string name="fix_voice_kept">発音が同じなので、音声はそのままにします。</string>
+    <string name="fix_dub_note">翻訳された音声は以前のまま話します。</string>
+    <plurals name="fix_free_left">
+        <item quantity="other">無料です。この修正の後、この動画で無料修正があと%1$d回できます。</item>
+    </plurals>
+    <string name="fix_free_last">無料です。この動画で最後の無料修正です。</string>
+    <plurals name="fix_price">
+        <item quantity="other">この修正には%1$dクレジットかかります。この動画の無料修正はすべて使用済みです。</item>
+    </plurals>
+    <string name="fix_confirm">修正</string>
+    <plurals name="fix_confirm_paid">
+        <item quantity="other">%1$dクレジットで修正</item>
+    </plurals>
+    <string name="fix_back">言葉を変更</string>
+    <string name="fix_cancel">キャンセル</string>
+    <string name="fix_started">完了しました。変更した部分だけを作り直しています。元に戻せるよう、以前のバージョンは残しておきます。</string>
+    <string name="fix_saved">今後の動画用に保存しました。</string>
+    <string name="fix_undo">この修正を元に戻す</string>
+    <string name="fix_undone">元に戻しました。以前のテキストに戻しています。</string>
+    <string name="fix_err_empty">単語を入力してください。</string>
+    <string name="fix_err_chars">使えるのは文字、数字、スペース、ハイフン、アポストロフィのみです。</string>
+    <string name="fix_err_long">長すぎます。40文字以内にしてください。</string>
+    <string name="fix_err_same">2つが同じです。</string>
+    <string name="fix_err_not_found">この動画でその単語が見つかりませんでした。</string>
+    <string name="fix_err_too_long">新しいテキストが長すぎて画面に収まりません。短くしてみてください。</string>
+    <string name="fix_err_blocked">このテキストは使用できません。</string>
+    <string name="fix_err_busy">動画を更新しています。完了するまでお待ちください。</string>
+    <string name="fix_err_stale">動画が変更されました。これを閉じて、もう一度お試しください。</string>
+    <string name="fix_err_credits">この修正にはクレジットが足りません。</string>
+    <string name="fix_err_generic">うまくいきませんでした。もう一度お試しください。</string>
+    <string name="fix_spellings_title">保存した表記</string>
+    <string name="fix_spellings_empty">保存した表記はありません。</string>
+    <string name="fix_spellings_delete">%1$sを削除</string>
+    <string name="fix_spellings_clear">すべて削除</string>
+</resources>

@@ -36,7 +36,7 @@ const columns: { title: string; links: [string, string][] }[] = [
 		<script define:vars={{ staticLocale: L }}>window.__vmkStaticLocale = staticLocale;</script>
 		<script>
 			import { initLocale } from "../lib/i18nDom";
-			const w = window as unknown as { __vmkStaticLocale?: "en" | "es" };
+			const w = window as unknown as { __vmkStaticLocale?: "en" | "es" | "ko" | "ja" };
 			initLocale(w.__vmkStaticLocale || "en");
 		</script>
 	</head>
@@ -64,9 +64,7 @@ const columns: { title: string; links: [string, string][] }[] = [
 						</ul>
 						<a href={createUrl} class="btn btn-primary mk-sheet-cta">{tr("hero.cta")}</a>
 						<p class="mk-sheet-lang">
-							<a href={pathForLocale(here, "en")} lang="en" hreflang="en" aria-current={L === "en" ? "true" : "false"}>English</a>
-							<span aria-hidden="true">·</span>
-							<a href={pathForLocale(here, "es")} lang="es" hreflang="es" aria-current={L === "es" ? "true" : "false"}>Español</a>
+							{LOCALES.map((l, i) => <>{i > 0 && <span aria-hidden="true">·</span>}<a href={pathForLocale(here, l)} lang={l} hreflang={l} aria-current={L === l ? "true" : "false"}>{LOCALE_NAMES[l]}</a></>)}
 						</p>
 					</nav>
 				</details>
@@ -87,9 +85,7 @@ const columns: { title: string; links: [string, string][] }[] = [
 			<div class="mk-foot-base">
 				<p class="mk-foot-lang" data-lang-switch>
 					<span class="sr-only-vmk">{tr("footer.language")}</span>
-					<a href={pathForLocale(here, "en")} lang="en" hreflang="en" data-lang-option="en" aria-current={L === "en" ? "true" : "false"}>English</a>
-					<span aria-hidden="true">·</span>
-					<a href={pathForLocale(here, "es")} lang="es" hreflang="es" data-lang-option="es" aria-current={L === "es" ? "true" : "false"}>Español</a>
+					{LOCALES.map((l, i) => <>{i > 0 && <span aria-hidden="true">·</span>}<a href={pathForLocale(here, l)} lang={l} hreflang={l} data-lang-option={l} aria-current={L === l ? "true" : "false"}>{LOCALE_NAMES[l]}</a></>)}
 				</p>
 				<slot name="footer-extra" />
 				{HAS_STORE && <p class="mk-foot-fine">{tr("footer.trademarks")}</p>}

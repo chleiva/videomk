@@ -1,6 +1,6 @@
-"""Server-sent user-facing text in English and Spanish (docs/I18N.md).
+"""Server-sent user-facing text in English and Spanish (docs/I18N.md), Korean and Japanese (common/i18n_koja.py, machine-translated, docs/I18N_KO_JA_REVIEW.md).
 
-  pick_locale(event)   -> 'en' | 'es'   from X-Locale (the apps), else Accept-Language (browsers), else English
+  pick_locale(event)   -> 'en' | 'es' | 'ko' | 'ja'   from X-Locale (the apps), else Accept-Language (browsers), else English
   explicit_locale(ev)  -> 'en' | 'es' | None   only when X-Locale is present (None: the caller may fall back on its own guess, e.g. the prompt language)
   t(key, locale, **p)  -> the message; `{name}` placeholders and `{n, plural, one {# x} other {# xs}}` (one/other only, `#` is the number)
 
@@ -11,7 +11,7 @@ errors ("'media' must be a non-empty list") stay English on purpose: the apps ne
 import re
 from typing import Any, Dict, Optional
 
-LOCALES = ("en", "es")
+LOCALES = ("en", "es", "ko", "ja")   # ko and ja since 4 Dec 2026 (common/i18n_koja.py: machine translation, docs/I18N_KO_JA_REVIEW.md)
 DEFAULT = "en"
 
 EN: Dict[str, str] = {
@@ -1133,9 +1133,12 @@ ES: Dict[str, str] = {
     "cap.note_4k": "{platform} publica en 1080p o menos; el 4K costaría {n} veces los créditos sin una mejora visible.",
 }
 
-CATALOG: Dict[str, Dict[str, str]] = {"en": EN, "es": ES}
+from common.i18n_koja import JA, KO   # noqa: E402 - the Korean and Japanese catalogs live in their own module (4 Dec 2026)
 
-_PLURAL = re.compile(r"\{(\w+),\s*plural,\s*one\s*\{([^{}]*)\}\s*other\s*\{([^{}]*)\}\s*\}")
+CATALOG: Dict[str, Dict[str, str]] = {"en": EN, "es": ES, "ko": KO, "ja": JA}
+
+# `one` is optional: Korean and Japanese have no plural forms, so their blocks carry only `other` (docs/I18N_KO_JA_GLOSSARY.md)
+_PLURAL = re.compile(r"\{(\w+),\s*plural,\s*(?:one\s*\{([^{}]*)\}\s*)?other\s*\{([^{}]*)\}\s*\}")
 _PARAM = re.compile(r"\{(\w+)\}")
 
 
@@ -1192,7 +1195,7 @@ def pick_locale(event: Any) -> str:
 def _plural(text: str, params: Dict[str, Any]) -> str:
     def sub(m: "re.Match[str]") -> str:
         n = params.get(m.group(1), 0)
-        body = m.group(2) if n == 1 else m.group(3)
+        body = m.group(2) if n == 1 and m.group(2) is not None else m.group(3)
         return body.replace("#", str(n))
     return _PLURAL.sub(sub, text)
 

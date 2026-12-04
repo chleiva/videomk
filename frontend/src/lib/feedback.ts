@@ -1,7 +1,7 @@
 // Send feedback (docs/FEEDBACK.md): POST /users/{userId}/feedback. The request builder and the status mapping are pure (tested); `sendFeedback` is the fetch around them.
 import { getAuthorizationHeader } from "./auth";
 import { apiGateway } from "./config";
-import { currentLocaleHeaders, getLocale } from "./i18n";
+import { LOCALES, currentLocaleHeaders, getLocale } from "./i18n";
 import type { Locale } from "./i18n";
 
 export const TEXT_MIN = 3;
@@ -44,7 +44,7 @@ export function buildFeedbackRequest(input: { text: string; kind?: Kind | null; 
   if (textProblem(text)) return null;
   const body: FeedbackBody = { text, app: "web" };
   if (input.kind && (KINDS as readonly string[]).includes(input.kind)) body.kind = input.kind;
-  if (input.locale === "en" || input.locale === "es") body.locale = input.locale;
+  if (input.locale && (LOCALES as readonly string[]).includes(input.locale)) body.locale = input.locale;   // ko and ja need the server of 4 Dec 2026 (common/feedback.LOCALES)
   if (input.context) body.context = input.context.slice(0, 64);
   return body;
 }

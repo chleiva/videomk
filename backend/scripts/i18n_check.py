@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Checks the Spanish text against the English text (docs/I18N.md).
+"""Checks the Spanish, Korean and Japanese text against the English text (docs/I18N.md, docs/I18N_KO_JA_GLOSSARY.md).
 
   python backend/scripts/i18n_check.py           # human report; exit 1 on errors
   python backend/scripts/i18n_check.py --strict  # warnings are errors too
 
-Catalogs checked: the server (backend/lambdas/common/i18n.py: EN and ES) and the web (frontend/src/i18n/<area>.en.json and <area>.es.json).
+Catalogs checked: the server (backend/lambdas/common/i18n.py: EN, ES, KO, JA) and the web (frontend/src/i18n/<area>.<en|es|ko|ja>.json).
+Korean and Japanese (4 Dec 2026): a plural block carries only `other` (no plural forms in these languages); a text with no Hangul (ko) or kana/kanji (ja) where English
+has words is a warning (untranslated), and the length check counts width (one CJK character = two Latin ones).
 Errors: a key missing in either language, placeholder names that differ ({name}, plural arguments; a plural's branch words are not names), an empty string, a plural the
 formatters cannot render (only one/other), a number English counts that Spanish does not (Spanish may count more: its words agree with the number).
 Warnings: a Spanish text identical to the English one (allowed for a short list of names and numbers), a Spanish text that looks untranslated
@@ -27,8 +29,17 @@ PLURAL_ARG = re.compile(r"\{(\w+),\s*plural,")
 MAX_RATIO = 1.8
 
 
-# the ONE plural form both formatters render (common/i18n.t and frontend/src/lib/i18n.ts `PLURAL`): `{n, plural, one {...} other {...}}`, `#` is the number
-PLURAL_BLOCK = re.compile(r"\{(\w+),\s*plural,\s*one\s*\{([^{}]*)\}\s*other\s*\{([^{}]*)\}\s*\}")
+# the ONE plural form both formatters render (common/i18n.t and frontend/src/lib/i18n.ts `PLURAL`): `{n, plural, one {...} other {...}}`, `#` is the number;
+# `one` is optional (Korean and Japanese: `{n, plural, other {#개}}`)
+PLURAL_BLOCK = re.compile(r"\{(\w+),\s*plural,\s*(?:one\s*\{([^{}]*)\}\s*)?other\s*\{([^{}]*)\}\s*\}")
+ONE_BRANCH = re.compile(r"\{\w+,\s*plural,\s*one\s*\{")
+CJK = {"ko": re.compile(r"[\uac00-\ud7a3]"), "ja": re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")}
+NAMES = {"es": "Spanish", "ko": "Korean", "ja": "Japanese"}
+
+
+def width(text: str) -> int:
+    """Display width: a CJK character (Hangul, kana, kanji, full-width forms) counts two."""
+    return sum(2 if re.match(r"[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]", c) else 1 for c in text)
 
 
 def placeholders(text: str) -> set:
@@ -46,61 +57,72 @@ def unrenderable_plural(text: str) -> bool:
     return bool(PLURAL_ARG.search(PLURAL_BLOCK.sub("", text)))
 
 
-def compare(name: str, en: dict, es: dict):
+def compare(name: str, en: dict, es: dict, lang: str = "es"):
     errors, warnings = [], []
+    lname = NAMES[lang]
+    if lang != "es":
+        name = f"{name}/{lang}"
     for k in sorted(set(en) - set(es)):
-        errors.append(f"{name}: '{k}' is missing in Spanish")
+        errors.append(f"{name}: '{k}' is missing in {lname}")
     for k in sorted(set(es) - set(en)):
-        errors.append(f"{name}: '{k}' exists only in Spanish")
+        errors.append(f"{name}: '{k}' exists only in {lname}")
     for k in sorted(set(en) & set(es)):
         a, b = en[k], es[k]
         if not isinstance(a, str) or not isinstance(b, str):
             errors.append(f"{name}: '{k}' is not a string")
             continue
         if not b.strip():
-            errors.append(f"{name}: '{k}' is empty in Spanish")
+            errors.append(f"{name}: '{k}' is empty in {lname}")
             continue
         if placeholders(a) != placeholders(b):
-            errors.append(f"{name}: '{k}' placeholders differ: en {sorted(placeholders(a))} es {sorted(placeholders(b))}")
+            errors.append(f"{name}: '{k}' placeholders differ: en {sorted(placeholders(a))} {lang} {sorted(placeholders(b))}")
         # Plurals: every block must be the one/other form both formatters render, and a number English counts ("1 credit", "2 credits") must be counted in Spanish too
         # (Spanish has the same two forms). Spanish may count a number English does not ("{n} left" / "te queda 1", "te quedan 2": its verbs and adjectives agree with
         # the number, R497); that is the web catalog's own rule (frontend/src/lib/i18n.test.ts, "English '1 changed' reads right either way").
-        for lang, txt in (("en", a), ("es", b)):
+        for tl, txt in (("en", a), (lang, b)):
             if unrenderable_plural(txt):
-                errors.append(f"{name}: '{k}' has a plural form the formatter cannot render ({lang}): only one/other")
+                errors.append(f"{name}: '{k}' has a plural form the formatter cannot render ({tl}): only one/other")
+        if lang in CJK and ONE_BRANCH.search(b):
+            errors.append(f"{name}: '{k}' has a `one` branch: {lname} has no plural forms, write `other` only")
         if plural_args(a) - plural_args(b):
-            errors.append(f"{name}: '{k}' plural forms differ: English counts {sorted(plural_args(a) - plural_args(b))}, Spanish does not")
+            errors.append(f"{name}: '{k}' plural forms differ: English counts {sorted(plural_args(a) - plural_args(b))}, {lname} does not")
         words = re.sub(r"videomk", "", re.sub(r"\{[^{}]*\}", "", a), flags=re.I)   # placeholders and the brand are not translatable text
         if a.strip() == b.strip() and a.strip().lower() not in SAME_OK and len(re.sub(r"[^A-Za-z]", "", words)) > 3:
             warnings.append(f"{name}: '{k}' is identical to English: {a!r}")
-        elif len(EN_WORDS.findall(b)) >= 3:
+        elif lang in CJK and len(re.sub(r"[^A-Za-z]", "", words)) > 3 and not CJK[lang].search(b) and a.strip().lower() not in SAME_OK:
+            warnings.append(f"{name}: '{k}' has no {lname} letters: {b!r}")
+        elif len(EN_WORDS.findall(re.sub(r"\{[^{}]*\}", "", b))) >= 3:
             warnings.append(f"{name}: '{k}' looks untranslated: {b!r}")
-        if AVOID.search(b):
+        if lang == "es" and AVOID.search(b):
             warnings.append(f"{name}: '{k}' uses a word the glossary avoids: {b!r}")
-        if len(a) >= 24 and len(b) > MAX_RATIO * len(a):
+        if lang == "es" and len(a) >= 24 and len(b) > MAX_RATIO * len(a):
             warnings.append(f"{name}: '{k}' is {len(b) / len(a):.1f}x longer than English")
+        if lang in CJK and len(a) >= 24 and width(b) > MAX_RATIO * width(a):
+            warnings.append(f"{name}: '{k}' is {width(b) / width(a):.1f}x wider than English")
     return errors, warnings
 
 
 def check_all():
     errors, warnings = [], []
     from common import i18n
-    e, w = compare("server", i18n.EN, i18n.ES)
-    errors += e
-    warnings += w
-    web = os.path.join(ROOT, "frontend", "src", "i18n")
-    if os.path.isdir(web):
-        en, es = {}, {}
-        for fn in sorted(os.listdir(web)):   # per-area catalogs (common, marketing, auth, app-create, app-library, app-player): `<area>.en.json` / `<area>.es.json`
-            for lang, target in (("en", en), ("es", es)):
-                if fn.endswith(f".{lang}.json"):
-                    target.update(json.load(open(os.path.join(web, fn), encoding="utf-8")))
-        for legacy, target in (("en.json", en), ("es.json", es)):   # the old single files, if a branch still has them
-            if os.path.isfile(os.path.join(web, legacy)):
-                target.update(json.load(open(os.path.join(web, legacy), encoding="utf-8")))
-        e, w = compare("web", en, es)
+    for lang in ("es", "ko", "ja"):
+        e, w = compare("server", i18n.EN, i18n.CATALOG[lang], lang)
         errors += e
         warnings += w
+    web = os.path.join(ROOT, "frontend", "src", "i18n")
+    if os.path.isdir(web):
+        cats = {"en": {}, "es": {}, "ko": {}, "ja": {}}
+        for fn in sorted(os.listdir(web)):   # per-area catalogs (common, marketing, auth, app-create, app-library, app-player): `<area>.<lang>.json`
+            for lang, target in cats.items():
+                if fn.endswith(f".{lang}.json"):
+                    target.update(json.load(open(os.path.join(web, fn), encoding="utf-8")))
+        for legacy, target in (("en.json", cats["en"]), ("es.json", cats["es"])):   # the old single files, if a branch still has them
+            if os.path.isfile(os.path.join(web, legacy)):
+                target.update(json.load(open(os.path.join(web, legacy), encoding="utf-8")))
+        for lang in ("es", "ko", "ja"):
+            e, w = compare("web", cats["en"], cats[lang], lang)
+            errors += e
+            warnings += w
     return errors, warnings
 
 

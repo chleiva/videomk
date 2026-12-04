@@ -135,6 +135,14 @@ a.srow:hover, button.srow:hover { background: var(--surface-2); }
 .row-go { color: var(--text-tertiary); display: inline-flex; }
 .slink { min-height: var(--min-touch); padding: 0 var(--space-2); color: var(--primary); font-weight: 600; }
 .slink:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* A value row with a native menu (Settings > Language, 4 Dec 2026): the current value in secondary text and a chevron, the whole value is the tap target.
+   The native <select> is kept (system picker on phones, keyboard and screen readers); only its box is restyled. */
+.svalue { position: relative; display: inline-flex; align-items: center; min-height: var(--min-touch); }
+.svalue-select { appearance: none; -webkit-appearance: none; min-height: var(--min-touch); max-width: 12rem; padding: 0 calc(var(--space-2) + 18px) 0 var(--space-2); border: 0; border-radius: var(--radius-sm, 8px); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--fs-body); text-align: right; text-align-last: right; cursor: pointer; }
+.svalue-select:hover { color: var(--text); }
+.svalue-select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; color: var(--text); }
+.svalue-select option { color: var(--text); background: var(--surface); text-align: left; }
+.svalue-chev { position: absolute; right: var(--space-1, 4px); top: 50%; transform: translateY(-50%) rotate(90deg); color: var(--text-secondary); pointer-events: none; display: inline-flex; }
 .switch { position: relative; width: 3.25rem; height: 2rem; border-radius: var(--radius-pill); background: var(--surface-3); transition: background-color var(--dur-select) var(--ease); }
 .switch span { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); transition: transform var(--dur-select) var(--ease); }
 .switch[aria-checked="true"] { background: var(--success); }

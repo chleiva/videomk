@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_pass2.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="lib_status_cancelled">취소됨</string>
+    <string name="video_cancelled_body">크레딧이 반환됐어요.</string>
+    <string name="err_plan_default">현재 요금제에 포함되어 있지 않아요.</string>
+    <string name="question_skip_all">모두 건너뛰기</string>
+    <string name="question_position">질문 %1$d/%2$d</string>
+    <plurals name="stop_paused_hours">
+        <item quantity="other">일시중지됨 · 약 %1$d시간 후에 다시 시도해 주세요</item>
+    </plurals>
+    <plurals name="stop_paused_minutes">
+        <item quantity="other">일시중지됨 · %1$d분 후에 다시 시도해 주세요</item>
+    </plurals>
+    <string name="stop_paused_minute">일시중지됨 · 1분 후에 다시 시도해 주세요</string>
+    <string name="stop_plan_title">요금제에 포함되지 않음</string>
+    <string name="stop_photos_title">사진이 너무 많아요</string>
+    <string name="stop_free_paused_title">오늘 무료 동영상을 모두 사용했어요</string>
+    <string name="stop_free_unavailable_title">무료 동영상을 사용할 수 없어요</string>
+    <string name="stop_resumes">%1$s 다시 이용할 수 있어요.</string>
+    <string name="plan_today_at">오늘 %1$s</string>
+    <string name="plan_tomorrow_at">내일 %1$s</string>
+    <string name="plan_tomorrow">내일</string>
+    <string name="create_use_length">%1$s 사용</string>
+    <string name="common_undo">실행 취소</string>
+    <string name="common_deleted">삭제됨</string>
+    <string name="cancel_done">취소됨</string>
+    <plurals name="cancel_done_credits">
+        <item quantity="other">취소됨 · %1$d크레딧 환급</item>
+    </plurals>
+    <string name="cancel_unavailable">지금은 여기에서 이 동영상을 취소할 수 없어요.</string>
+    <string name="making_cancel">동영상 취소</string>
+    <string name="video_delete">삭제</string>
+    <string name="video_cancelled_title">취소됨</string>
+    <string name="info_about">정보</string>
+    <string name="info_made_with_ai">VideoMK가 AI로 만들었어요.</string>
+    <string name="info_captions">자막은 화면에 직접 들어가 있어요.</string>
+    <string name="info_sources">출처 및 크레딧</string>
+    <string name="photo_menu_videomk">VideoMK에서</string>
+    <string name="photo_menu_phone">휴대폰에서</string>
+    <string name="photo_picker_title">내 VideoMK 미디어</string>
+    <string name="create_with_length">만들기 · %1$s</string>
+    <string name="create_locked_default">지금은 무료 동영상을 만들 수 없어요.</string>
+    <string name="opt_scenes">장면</string>
+    <string name="opt_background">움직이는 배경</string>
+    <string name="opt_watermark">워터마크</string>
+    <string name="opt_watermark_default">기본값</string>
+    <string name="opt_presence">표시</string>
+    <plurals name="wallet_next_free_credit">
+        <item quantity="other">다음 무료 크레딧: %1$s</item>
+    </plurals>
+    <string name="wallet_plan">요금제</string>
+    <string name="wallet_plan_longest">최대 %1$s 길이의 동영상</string>
+    <string name="wallet_plan_watermark">VideoMK 워터마크</string>
+    <string name="wallet_bucket_plan">요금제 크레딧</string>
+    <string name="media_storage_short">저장 공간이 가득 차도 사진 보기와 삭제는 할 수 있어요. 새 사진은 대기해요.</string>
+    <string name="player_controls">컨트롤 표시 또는 숨기기</string>
+    <string name="player_play">재생</string>
+    <string name="player_pause">일시정지</string>
+    <string name="player_seek">동영상 재생 위치</string>
+    <string name="collection_empty_title">아직 사진이 없어요</string>
+    <string name="reject_too_many_videos">동영상 하나에 사진과 동영상을 합쳐 최대 %1$d개까지 사용할 수 있어요. 일부를 제거한 후 다시 보내 주세요.</string>
+    <string name="reject_edit_generic">이 요청의 일부를 사용할 수 없었어요. 수정한 후 다시 보내 주세요.</string>
+    <string name="reject_edit_send">편집 후 다시 보내기</string>
+    <string name="reject_edit_send_sub">입력한 글로 만들기 화면을 열어요</string>
+</resources>

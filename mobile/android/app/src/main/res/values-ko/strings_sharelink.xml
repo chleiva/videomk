@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_sharelink.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="sharel_title">공유</string>
+    <string name="sharel_choose">어떻게 공유할까요?</string>
+    <string name="sharel_recommended">추천</string>
+    <string name="sharel_opt_link">링크 공유</string>
+    <string name="sharel_opt_link_hint">브라우저에서 시청하며, 다운로드는 할 수 없어요.</string>
+    <string name="sharel_opt_file">동영상 파일 공유</string>
+    <string name="sharel_opt_file_hint">파일 자체를 보내요. 받은 사람은 누구나 파일을 보관하고 다른 사람에게 전달할 수 있어요.</string>
+    <string name="sharel_opt_download">다운로드</string>
+    <string name="sharel_opt_download_hint">동영상을 이 휴대폰에 저장해요. 본인만 할 수 있어요.</string>
+    <string name="sharel_notice_title">공유하기 전에</string>
+    <string name="sharel_notice">이 링크가 있는 사람은 누구나 이 동영상을 볼 수 있어요. 다운로드는 할 수 없어요. 링크는 언제든지 끌 수 있어요.</string>
+    <string name="sharel_checking">링크를 확인하는 중…</string>
+    <string name="sharel_status_on">링크 켜짐</string>
+    <string name="sharel_status_off">링크 꺼짐</string>
+    <string name="sharel_create">링크 만들기</string>
+    <string name="sharel_create_new">새 링크 만들기</string>
+    <string name="sharel_creating">링크를 만드는 중…</string>
+    <string name="sharel_link_label">이 동영상 링크</string>
+    <string name="sharel_copy">복사</string>
+    <string name="sharel_copied">링크를 복사했어요</string>
+    <string name="sharel_copy_a11y">링크 복사</string>
+    <string name="sharel_share_btn">공유</string>
+    <string name="sharel_share_a11y">다른 앱으로 링크 공유</string>
+    <string name="sharel_turn_off">링크 끄기</string>
+    <string name="sharel_turning_off">끄는 중…</string>
+    <string name="sharel_confirm_title">이 링크를 끌까요?</string>
+    <string name="sharel_confirm_body">링크를 가진 사람은 더 이상 이 동영상을 볼 수 없어요. 나중에 새 링크를 만들 수 있어요.</string>
+    <string name="sharel_keep_on">링크 유지</string>
+    <string name="sharel_off_done">링크를 껐어요. 이제 이 링크로는 아무도 볼 수 없어요.</string>
+    <string name="sharel_err_load">링크를 확인하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="sharel_err_create">링크를 만들지 못했어요. 다시 시도해 주세요.</string>
+    <string name="sharel_err_turnoff">링크를 끄지 못했어요. 링크는 아직 켜져 있어요. 다시 시도해 주세요.</string>
+    <string name="sharel_err_notready">동영상을 아직 공유할 수 없어요.</string>
+    <string name="sharel_retry">다시 시도</string>
+    <string name="sharel_chooser_title">링크 공유</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_confirm.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <plurals name="create_confirm_title">
+        <item quantity="other">この動画には%1$dクレジットを使用します</item>
+    </plurals>
+    <string name="create_confirm_starts_in">%1$d秒後に開始</string>
+    <string name="create_confirm_paused">一時停止中</string>
+    <string name="create_confirm_sr_hint">%1$d秒後に自動で開始します。一時停止するにはボタンに移動してください。</string>
+    <plurals name="create_confirm_announce">
+        <item quantity="other">この動画には%1$dクレジットを使います。%2$d秒後に開始します。キャンセルまたは今すぐ開始。</item>
+    </plurals>
+    <string name="create_confirm_extra">追加シーンに%1$d＋%2$d。</string>
+    <string name="create_confirm_extra_refund">不要だった場合は返金されます。</string>
+    <string name="create_confirm_cancel">キャンセル</string>
+    <string name="create_confirm_pause">一時停止</string>
+    <string name="create_confirm_resume">再開</string>
+    <string name="create_confirm_start_now">今すぐ開始</string>
+    <plurals name="create_confirm_short_title">
+        <item quantity="other">必要：%1$dクレジット、保有：%2$dクレジット</item>
+    </plurals>
+    <string name="create_confirm_short_body">何も開始されておらず、何も消費されていません。リクエストはそのまま保存されています。</string>
+    <string name="create_confirm_short_edit">リクエストを編集</string>
+    <string name="create_confirm_short_get">クレジットを入手</string>
+    <string name="create_confirm_ready">準備完了。</string>
+    <plurals name="queue_needs_credits">
+        <item quantity="other">%1$dクレジットが必要です。何も開始されていません。</item>
+    </plurals>
+    <string name="queue_get_credits">クレジットを入手</string>
+</resources>

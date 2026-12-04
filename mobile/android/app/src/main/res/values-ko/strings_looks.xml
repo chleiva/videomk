@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_looks.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="looks_auto">자동</string>
+    <string name="looks_experimental">실험적</string>
+    <string name="looks_experimental_note">%1$s은(는) 실험적 기능이에요. 결과가 달라질 수 있어요.</string>
+    <string name="looks_cast">캐릭터</string>
+    <string name="looks_cast_none">자동으로 골라 드려요. 최대 %1$d까지 직접 고를 수도 있어요.</string>
+    <string name="looks_cast_one">%1$s이(가) 진행해요.</string>
+    <string name="looks_cast_talk">%1$s이(가) 대화하며 설명해요.</string>
+    <string name="looks_list_two">%1$s 및 %2$s</string>
+    <string name="looks_list_two_e">%1$s 및 %2$s</string>
+    <string name="looks_list_more">%1$s 및 %2$s</string>
+    <string name="looks_list_more_e">%1$s 및 %2$s</string>
+    <string name="looks_chosen_for_you">%1$s · 추천 선택</string>
+    <string name="looks_length_moved_look">길이를 %1$s(으)로 바꿨어요. %2$s에는 %3$s 이상이 필요해요.</string>
+    <string name="looks_length_moved_talk">길이를 %1$s(으)로 바꿨어요. 대화형은 %2$s 이상이 필요해요.</string>
+    <string name="looks_needs_look">%1$s에는 %2$s이(가) 필요해요.</string>
+    <string name="looks_needs_talk">대화형에는 %1$s이(가) 필요해요.</string>
+    <string name="looks_name_real">실사</string>
+    <string name="looks_name_whiteboard">화이트보드</string>
+    <string name="looks_name_cartoon">카툰</string>
+    <string name="looks_no_deck">슬라이드와 함께 사용 불가</string>
+    <string name="looks_no_photos">사진과 함께 사용 불가</string>
+    <string name="looks_plan">%1$s 요금제</string>
+    <string name="looks_plan_none">현재 요금제에 포함되지 않음</string>
+    <string name="looks_reset_deck">스타일을 자동으로 바꿨어요. %1$s은(는) 프레젠테이션을 사용할 수 없어요.</string>
+    <string name="looks_reset_gone">스타일을 자동으로 바꿨어요. %1$s은(는) 사용할 수 없어요.</string>
+    <string name="looks_reset_photos">스타일을 자동으로 바꿨어요. %1$s은(는) 내 사진을 사용할 수 없어요.</string>
+    <string name="looks_colours">색상</string>
+    <string name="looks_not_available">이용할 수 없음</string>
+    <string name="opt_own_media">내 미디어만 사용</string>
+    <string name="opt_own_media_on">공개 라이브러리의 추가 이미지는 넣지 않아요. 내 클립과 사진이 정지 화면으로 반복될 수 있어요.</string>
+    <string name="opt_own_media_off">스톡 사진 및 클립 추가</string>
+    <string name="opt_background_reset">배경이 자동으로 설정됐어요</string>
+    <string name="opt_note_whiteboard">화이트보드 동영상은 종이 위에 그려지기 때문에 색상과 배경이 자동으로 정해져요.</string>
+    <string name="opt_note_cartoon">카툰 장면에는 자체 배경이 있어서 배경을 선택할 필요가 없어요.</string>
+    <string name="restore_left_out">일부 파일을 더 이상 사용할 수 없어서 제외했어요.</string>
+    <string name="composer_restoring">사진과 동영상을 다시 불러오는 중…</string>
+    <string name="restore_a11y_done">사진과 동영상을 다시 불러왔어요.</string>
+    <plurals name="restore_gone">
+        <item quantity="other">파일 %1$d개를 더 이상 사용할 수 없어 제외했어요.</item>
+    </plurals>
+    <plurals name="restore_phone_photos">
+        <item quantity="other">휴대폰의 사진 %1$d장은 유지되지 않았어요. 필요하면 다시 추가해 주세요.</item>
+    </plurals>
+    <string name="failed_retrying_line">조금 더 걸리고 있어요. 다시 시도하는 중이에요.</string>
+</resources>

@@ -39,9 +39,9 @@ export function shapeTarget(fromAspect: string | null | undefined): { aspect: st
 
 /** The language chip: the other of English and Spanish from the app's language (the chip the page always had); with a reuse offer, the first language it offers when that one is not. */
 export function languageTarget(locale: string, offer: ReuseOffer | null, videoLanguage?: string | null): string {
-  const pref = locale === "es" ? "en" : "es";
+  const pref = locale === "en" ? "es" : "en";   // Korean and Japanese apps (4 Dec 2026): English first, like Spanish
   const lang = offer && offer.language.available ? offer.language : null;
-  if (!lang) return pref === videoLanguage ? (locale === "es" ? "es" : "en") : pref;
+  if (!lang) return pref === videoLanguage ? (locale === "en" ? "en" : "es") : pref;
   return lang.options.some((o) => o.id === pref) ? pref : lang.options[0].id;
 }
 

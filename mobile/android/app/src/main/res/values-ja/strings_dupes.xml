@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_dupes.xml in Japanese: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <plurals name="attach_duplicates_skipped">
+        <item quantity="other">重複する%d件をスキップしました</item>
+    </plurals>
+</resources>

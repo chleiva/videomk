@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- strings_fix.xml in Korean: machine translation by Claude (4 Dec 2026), not natively reviewed (docs/I18N_KO_JA_REVIEW.md). Plurals carry only `other`. -->
+<resources>
+    <string name="fix_menu">단어나 이름이 틀렸어요</string>
+    <string name="fix_title">단어 또는 이름 수정</string>
+    <string name="fix_intro">동영상에 나온 내용과 원래 나와야 할 내용을 알려 주세요. 나오는 모든 곳에서 바꾸고, 바뀐 부분만 다시 만들어요.</string>
+    <string name="fix_wrong_label">틀린 표기</string>
+    <string name="fix_right_label">바른 표기</string>
+    <string name="fix_wrong_ph">마티아스</string>
+    <string name="fix_right_ph">마티아</string>
+    <string name="fix_case_note">입력한 그대로, 대문자까지 똑같이 써요. 동영상에서 대문자로 나오는 곳은 대문자로 유지돼요. 단어를 찾을 때 악센트 부호는 구분하지 않아요.</string>
+    <string name="fix_remember">앞으로 만들 동영상에도 이 표기 기억하기</string>
+    <string name="fix_remember_note">기본값은 꺼짐이에요. 켜면 이 한 쌍을, 오직 이 한 쌍만 계정에 연결해 보관하고, 이후 동영상의 음성 인식 결과를 고치는 데 사용해요. 설정에서 확인하고 삭제할 수 있으며, 계정을 삭제하면 함께 삭제돼요.</string>
+    <string name="fix_preview">바뀔 내용 보기</string>
+    <string name="fix_working">단어를 찾는 중…</string>
+    <plurals name="fix_places">
+        <item quantity="other">%1$d곳이 바뀌어요</item>
+    </plurals>
+    <string name="fix_in_captions">자막 %1$d곳</string>
+    <string name="fix_in_board">보드 텍스트 %1$d곳</string>
+    <string name="fix_in_titles">제목 %1$d곳</string>
+    <string name="fix_in_narration">내레이션 %1$d곳</string>
+    <string name="fix_in_cards">카드 %1$d곳</string>
+    <string name="fix_in_other">기타 %1$d곳</string>
+    <string name="fix_sound_kept">내 소리는 바뀌지 않아요. 화면의 텍스트만 바뀌어요.</string>
+    <plurals name="fix_voice_lines">
+        <item quantity="other">음성 %1$d줄을 다시 녹음해요.</item>
+    </plurals>
+    <string name="fix_voice_kept">발음이 같아서 목소리는 그대로 유지해요.</string>
+    <string name="fix_dub_note">번역된 목소리는 이전과 같이 말해요.</string>
+    <plurals name="fix_free_left">
+        <item quantity="other">무료예요. 이번 수정 후 이 동영상에서 무료 수정이 %1$d회 더 남아요.</item>
+    </plurals>
+    <string name="fix_free_last">무료예요. 이 동영상의 마지막 무료 수정이에요.</string>
+    <plurals name="fix_price">
+        <item quantity="other">이번 수정에는 %1$d크레딧이 들어요. 이 동영상의 무료 수정은 모두 사용했어요.</item>
+    </plurals>
+    <string name="fix_confirm">수정</string>
+    <plurals name="fix_confirm_paid">
+        <item quantity="other">%1$d크레딧으로 수정</item>
+    </plurals>
+    <string name="fix_back">단어 바꾸기</string>
+    <string name="fix_cancel">취소</string>
+    <string name="fix_started">완료했어요. 바뀐 부분만 다시 만들고 있어요. 되돌릴 수 있도록 이전 버전은 그대로 남겨 둬요.</string>
+    <string name="fix_saved">앞으로 만들 동영상을 위해 저장했어요.</string>
+    <string name="fix_undo">이 수정 되돌리기</string>
+    <string name="fix_undone">되돌렸어요. 이전 텍스트로 돌아가고 있어요.</string>
+    <string name="fix_err_empty">단어를 입력해 주세요.</string>
+    <string name="fix_err_chars">문자, 숫자, 공백, 하이픈, 아포스트로피만 사용해 주세요.</string>
+    <string name="fix_err_long">너무 길어요. 최대 40자까지 입력할 수 있어요.</string>
+    <string name="fix_err_same">두 단어가 같아요.</string>
+    <string name="fix_err_not_found">이 동영상에서 그 단어를 찾지 못했어요.</string>
+    <string name="fix_err_too_long">새 텍스트가 너무 길어서 화면에 들어가지 않아요. 더 짧게 써 보세요.</string>
+    <string name="fix_err_blocked">이 텍스트는 사용할 수 없어요.</string>
+    <string name="fix_err_busy">동영상을 업데이트하고 있어요. 끝날 때까지 기다려 주세요.</string>
+    <string name="fix_err_stale">동영상이 바뀌었어요. 이 창을 닫고 다시 시도해 주세요.</string>
+    <string name="fix_err_credits">이 수정에 필요한 크레딧이 부족해요.</string>
+    <string name="fix_err_generic">잘 되지 않았어요. 다시 시도해 주세요.</string>
+    <string name="fix_spellings_title">저장된 표기</string>
+    <string name="fix_spellings_empty">저장된 표기가 없어요.</string>
+    <string name="fix_spellings_delete">%1$s 삭제</string>
+    <string name="fix_spellings_clear">모두 삭제</string>
+</resources>

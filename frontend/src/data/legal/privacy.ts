@@ -2,6 +2,8 @@ import type { LegalContent, Locale } from "./types";
 import { COMPANY, COMPANY_ADDRESS, CONTACT_EMAIL, MIN_AGE, REGULATOR, SITE } from "../legal";
 import { HOSTING, KEEP, POLLY_REGION } from "./facts";
 import { esPrivacy } from "./privacy.es";
+import { jaPrivacy } from "./privacy.ja";
+import { koPrivacy } from "./privacy.ko";
 
 // Published 1 December 2026 (R310): docs/LEGAL_PUBLISHED_2026-12-01.md is the changelog; docs/LEGAL_SIGNOFF_2026-11-30.md holds the evidence and the open questions for the lawyer.
 // Updated 4 December 2026 (draft for legal review, not deployed): web pages, brand kit, script mode, shorts and versions, fact checks, zero tolerance. docs/LEGAL_DRAFT_2026-12-04.md
@@ -172,5 +174,5 @@ function en(): LegalContent {
 }
 
 export function getPrivacy(locale: Locale): LegalContent {
-	return locale === "es" ? esPrivacy() : en();
+	return locale === "es" ? esPrivacy() : locale === "ko" ? koPrivacy() : locale === "ja" ? jaPrivacy() : en();   // ko, ja: machine translation, English prevails
 }
