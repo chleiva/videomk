@@ -35,6 +35,8 @@ THRESHOLDS: Dict[str, float] = {
     "peak_note_db": -0.5,                        # the mix is limited to about -1 dBFS (measured -0.9 to -1.0 on three QA videos), so -1.0 would flag every video
     "silence_s": 1.5, "silence_db": -45.0, "closing_card_s": 2.6,   # a silent stretch this long inside the video (not the closing card) is a dropout
     "tail_s": 0.55, "outro_s": 1.4, "tail_slack_s": 0.3,           # the way a video ENDS is quiet by design: breathing room after the last word + the outro hold, then the closing card (see _structural_tail)
+    "tail_max_s": 5.15,       # R494: the longest quiet the timeline itself designs after the last word, before its outro: TAIL 0.55 + MAX_SPOKEN_STRETCH 1.6 + MAX_END_FREEZE 2.5 + 0.5 slack (engine/timeline.py; a test keeps them in step)
+    "quiet_tol_s": 0.4,       # R494: word times against the measured silence (alignment precision, the voice fading out)
     "black_s": 0.5, "black_head_s": 0.3,         # a black picture this long after the first 0.3 s
     "motion_window_s": 3.0, "motion_changed": 0.005,   # in the first 3 s at least this share of pixels (160x90) changes by more than 16 levels
     "narration_start_s": 1.2,                    # the first spoken word starts by then (soft)
@@ -206,12 +208,50 @@ def motion_share(path: str) -> float:
 
 
 def _structural_tail(a: float, b: float, duration: float, tl: Optional[Dict[str, Any]]) -> bool:
-    """True for the silence that runs from the last spoken word to the end of the file: the breathing room after the last word (TAIL) + the outro hold + the closing card. Where a music bed
-    plays (QA) that stretch is never silent; with NO music (production had an empty music library on 1 Dec 2026) it is about 4.4 s of silence in EVERY video, which the first gate read as a
-    dropout and refused (FIRST_GATE fail=['audio_silence'], attempts 1 and 2, same on every regeneration). Only a silence that reaches the end of the file counts, never one in the middle."""
+    """The fallback when the timeline carries no word times: True for a silence that reaches the end of the file and starts no earlier than a fixed estimate of the quiet ending (breathing
+    room + outro hold + closing card). Production had an empty music library on 1 Dec 2026 (R360): that tail is silent in EVERY music-less video. The estimate misses a script the timeline
+    pads at the end to reach the length asked (R494); `_spoken` below measures the real tail from the timeline instead."""
     T = THRESHOLDS
     outro = float((tl or {}).get("outro_s") or T["outro_s"])
     return b >= duration - 0.25 and a >= duration - (T["closing_card_s"] + outro + T["tail_s"] + T["tail_slack_s"])
+
+
+def _spoken(tl: Optional[Dict[str, Any]]) -> List[Tuple[float, float]]:
+    """Every spoken word of the timeline as (start, end) in video seconds, in order. [] when the timeline has no word times (the caller then falls back to `_structural_tail`)."""
+    out: List[Tuple[float, float]] = []
+    for sc in (tl or {}).get("scenes") or []:
+        if sc.get("silent"):
+            continue
+        t0 = float(sc.get("start") or 0.0)
+        for w in sc.get("words") or []:
+            try:
+                out.append((t0 + float(w[1]), t0 + float(w[2])))
+            except (TypeError, ValueError, IndexError):
+                continue
+    return sorted(out)
+
+
+def _designed_quiet(a: float, b: float, duration: float, tl: Dict[str, Any], words: List[Tuple[float, float]]) -> bool:
+    """R494: True when the silence (a, b) of the finished file is a quiet stretch the TIMELINE made on purpose, measured from its own word times (not a fixed offset from the end):
+      * the ending: from the last spoken word to the end of the file (breathing room, the hold that pads a short script to the length asked, the outro, the closing card). Allowed only
+        when the timeline's own tail after the last word is no longer than the most it can design (`tail_max_s` + its outro): a script that stops talking at 18 s of a 30 s video is a
+        defect, with or without music;
+      * with NO music bed only (Music: Off, "no music" in words, an empty library): the stretch before the first word (the intro) and every gap between two words (the pause between
+        scenes, a held scene, a silent pause beat). With a bed those are never silent, so a silence there is the bed dropping out and still fails.
+    A silence that covers a spoken word is always a dropout (a silent mix, a voice that dies in the middle or before the end). `quiet_tol_s` absorbs the word-time precision and the
+    fade of the voice into silence."""
+    T = THRESHOLDS
+    tol = T["quiet_tol_s"]
+    tl_end = float(tl.get("duration") or 0.0) or duration
+    first, last = words[0][0], words[-1][1]
+    if b >= duration - 0.25 and a >= last - tol:
+        outro = float(tl.get("outro_s") or T["outro_s"])
+        return tl_end - last <= T["tail_max_s"] + outro
+    if tl.get("music"):
+        return False
+    if a >= -tol and b <= first + tol:
+        return True
+    return any(a >= e - tol and b <= s + tol for (_, e), (s, _) in zip(words, words[1:]))
 
 
 def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optional[Dict[str, Any]] = None, plan: Optional[Dict[str, Any]] = None,
@@ -240,7 +280,11 @@ def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optiona
         out.append(_check("audio_peak", not loud, f"peak {st['max_db']:.1f} dB"))
         if not loud and st["max_db"] > T["peak_note_db"]:
             out.append(_check("audio_headroom", False, f"peak {st['max_db']:.1f} dB", hard=False))
-        gaps = [(a, b) for a, b in st["silences"] if a < duration - T["closing_card_s"] and not _structural_tail(a, b, duration, tl)]
+        words = _spoken(tl)
+        extra = duration - float((tl or {}).get("duration") or 0.0)
+        card = extra if words and 0.0 <= extra <= T["closing_card_s"] + 0.5 else T["closing_card_s"]   # the closing card: what the file has beyond its own timeline
+        quiet = (lambda a, b: _designed_quiet(a, b, duration, tl or {}, words)) if words else (lambda a, b: _structural_tail(a, b, duration, tl))
+        gaps = [(a, b) for a, b in st["silences"] if a < duration - card - 0.05 and not quiet(a, b)]
         out.append(_check("audio_silence", not gaps, f"{len(gaps)} gap(s), first at {gaps[0][0]:.1f} s" if gaps else "none"))
     dark = [(a, b) for a, b in (black or black_intervals)(mp4) if not (a < T["black_head_s"] and b - a < 1.0) and a < duration - 1.5]   # a fade in from black (under a second) or out to black (the last 1.5 s) is not a defect
     out.append(_check("black_frames", not dark, f"black {dark[0][0]:.1f}-{dark[0][1]:.1f} s" if dark else "none"))

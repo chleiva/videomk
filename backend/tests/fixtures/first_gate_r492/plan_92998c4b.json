@@ -1,0 +1,56 @@
+{
+ "_note": "R492: the plan of QA video 92998c4b (4 Dec 2026) reduced to what the timeline reads; speech_s = the measured length of each beat (media.duration)",
+ "title": "How Bees Make Honey: The Top 5 Steps",
+ "language": "en",
+ "music_mode": "off",
+ "captions": false,
+ "target_seconds": 30,
+ "beats": [
+  {
+   "id": "47f08b0b",
+   "narration": "Honey is regurgitated nectar, and it takes five steps. Number five: foragers gather nectar from flowers.",
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "Honey is regurgitated nectar, and it tak"
+    }
+   }
+  },
+  {
+   "id": "1d2710a4",
+   "narration": "Number four: enzymes start breaking it down. Number three: bees pass it mouth to mouth.",
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "Number four: enzymes start breaking it d"
+    }
+   }
+  },
+  {
+   "id": "997f9ab5",
+   "narration": "Number two: bees fan their wings, driving off water until it thickens.",
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "Number two: bees fan their wings, drivin"
+    }
+   }
+  },
+  {
+   "id": "fb1ca4df",
+   "narration": "And number one: they seal each wax cell shut, storing honey for winter.",
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "And number one: they seal each wax cell "
+    }
+   }
+  }
+ ],
+ "speech_s": [
+  7.237,
+  6.188,
+  4.639,
+  4.902
+ ]
+}
