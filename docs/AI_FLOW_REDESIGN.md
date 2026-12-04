@@ -680,3 +680,52 @@ of the earlier cross-check); unsure changes nothing; no reading: the keyword rul
 rules 21 of 40, merged 40 of 40. The prompt grew to 6,337 characters and the schema to 3,240: their size guards were raised deliberately (6,000 to 6,500; 2,800 to 3,300). Tests
 `tests/test_reading_elements.py`.
 
+
+### A14. What the creator enumerated (4 Dec 2026, tracker R525): a count and a named list, read and checked
+
+**Why.** R524 (docs/QA_VERIFY_R524.md section 5): the request said "Six companies - Amazon, Apple, Google, Microsoft, OpenAI and Anthropic - signed ..."; the video said "Eight
+tech giants, including Apple, Google, Microsoft and OpenAI" and showed "8". Root cause: the brief carried no typed "what the creator enumerated", and the checks of 4.5 knew only
+"top N" numbering; the research notes (a news item naming other signatories) won over the creator's own list and nothing compared them.
+
+**Built** (knob `enumeration_check_on`, OFF on QA and production; it needs `creative_brief_on` and `degrade_ladder_on`, and `creative_brief_model_on` for the model reading;
+nothing deployed, no knob flipped):
+
+- **The reading** (`common/enumeration.py`). One shape `{count, noun, names, evidence, confidence, by}`. The reading call (`common/brief_reading.py`) gets one more typed field
+  `enumeration` `{count, noun, items, evidence, confidence}`, added to the prompt and the schema ONLY with the knob (off: both byte for byte as before). Code validates it: every
+  item must be in the request (accent- and case-insensitive; it is its own quote), at most 12, two or more to be a list; the count (2 to 20) must be written in its evidence quote
+  as a digit or a number word of any of the nine languages, else it is dropped; unsure never enforces. It travels in the packed reading (`extras.enumeration`) and is checked
+  against the words again when unpacked. Keyword fallback (English and Spanish, precision first): "<number> <noun> <: , - ( such as / como> A, B and C" with exactly that many
+  items, units and lengths excluded ("30 seconds"). Merge: a sure model reading wins; it borrows the keyword list only when it has no names and the counts agree.
+- **The checks** (`engine/brief_problems.enumeration_problems`, pure): (a) another count of the creator's things: a number (digits or the script language's number words, English
+  always: "due" is two only in Italian, "elf" eleven only in German) followed within three words by the creator's noun ("8 tech companies"), or standing before the first of two or
+  more named items in one sentence ("Eight tech giants, including Apple, Google ..."); not a count: 1, units, years, decimals, percentages, money, "two of them", "two other
+  companies", "top 5", "step 3"; (b) every named item appears in the narration, the chapter title or (beat sheet) the picture intent / (finished plan) the words on screen; a
+  variant counts only when the creator wrote both ("Meta (Facebook)"), no alias table; (c) when the creator gave N names and the count N, no other capitalised item stands in the
+  creator's list ("Apple, Google, Meta and OpenAI": Meta; "Today, Apple and Google" is not a list item; lowercase lists are not judged); (d) a count without names: a numbered
+  script numbers N (the list-of-N logic, with the creator's words), unless the "top N" check already counts the same list.
+- **In the repair rounds** (4.5): the problems ride in the existing two rounds of the beat sheet, one per beat, capped by CAP_SHARE with the other brief problems, never hard:
+  "the brief lists six companies ("Six companies - Amazon, ..."): Amazon, Apple, Google, Microsoft, OpenAI, Anthropic; the script names Apple, Google, Microsoft, OpenAI and says
+  eight: in this beat name all six (add Amazon, Anthropic), and say six". The beat chosen is the one that names most of the items. Script mode (4.6, `fixed`): no problem is sent
+  (the creator's words are never edited); the record still says what the text does.
+- **The record** (`enumeration_entry`, after the rounds, on the finished plan including the words on screen and the title): field `enumeration`, `applied` / `enumeration_met`
+  (or `enumeration_count_kept`), or `adapted` with typed `issues` (`enumeration_names_missing`, `enumeration_count_contradicted`, `enumeration_items_added`,
+  `enumeration_count_not_met`) and EN/ES lines: "You listed six companies; the video names four (missing: Amazon, Anthropic); it says eight." Never silent.
+- **Before Create** (`common/understood.enumeration_item`, through the review endpoint with the knob): one `noted` line, "6 companies: Amazon, Apple, Google, Microsoft, OpenAI,
+  Anthropic" (digits and the creator's own noun, so the line reads in either app language), only for a sure reading with its quote.
+
+**The six-company video replayed** (offline, `tests/test_enumeration_r525.py`, fixture `tests/fixtures/creative_brief/enumeration_r524_case_c.json` = the run's request, its
+packed reading, its beat sheet and its finished plan): with the knob off nothing changes (as on QA); with it on the keyword fallback reads "six companies" and the six names (the
+QA reading was made before A14), beat 1 gets the problem above in the first repair round, a repaired beat passes; the finished plan as QA made it is recorded `adapted`
+(`missing` Amazon, Anthropic; `said` 8, from the narration and the stat card). With a recorded model reading (corpus row en-01) the same.
+
+**Corpus and spend.** Reading: 30 requests (EN 12, ES 8, FR 2, DE 3, IT 2, PT 2, NL 1; companies, planets, countries, cities, fruits, tips, steps; counts, names only,
+counts only, lengths that are not counts), 30 real Haiku 5.5 answers recorded once (USD 0.00639, no failure, no retry): merged reading 30 of 30, keyword fallback alone 12 of 30.
+Checks: 24 deterministic rows (EN, ES, FR, DE, IT, PT: met, another count, an item left out, an item added, a count on screen only, numbers that are not counts, "due", "Today,",
+an alias, names only, count only numbered and unnumbered, low confidence), plus the v3 director with the recorded writer: two rounds, never a third, an unmet list never fails
+the video; an obeying writer needs one round. Cost per request with the knob on: the prompt grows by 867 characters (5,854 cached tokens instead of 5,372) and the answer by about
+40 output tokens (the field averages 146 characters): about USD 0.00003 a request, inside `c_brief` (no new margin line; P90 guard USD 0.005 unchanged). A repair round made for
+an enumeration problem alone is an `s1b` round and is already on the row as `c_ladder`. The prompt guard for the knob-on prompt is 7,300 characters (7,204 now) and the schema's
+3,700 (3,609); the knob-off guards are unchanged.
+
+Not done (out of scope): the writer is not told the list up front (the request already holds it; a line in the writer's prompt would change its cache); the research notes are not
+filtered against the creator's list; the props stage (on-screen words) has no round of its own for this, so a wrong number written only on screen is recorded, not repaired.
