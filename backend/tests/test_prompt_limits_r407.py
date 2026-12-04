@@ -82,5 +82,12 @@ def test_a_10k_prompt_fits_the_video_record():
 def test_the_api_edge_does_not_keep_the_old_limit():
     """The API Gateway request model rejected a prompt over 2,000 characters before any Lambda ran: it now holds only the hard ceiling of prompt_limits (the knob is the launcher's)."""
     src = (LAMBDAS.parent / "backend_stack.py").read_text()
-    m = re.search(r'"prompt": apigw\.JsonSchema\(type=apigw\.JsonSchemaType\.STRING, min_length=10, max_length=(\d+)\)', src)
+    m = re.search(r'"prompt": apigw\.JsonSchema\(type=apigw\.JsonSchemaType\.STRING, max_length=(\d+)\)', src)
     assert m and int(m.group(1)) == prompt_limits.MAX_ALLOWED
+
+
+def test_the_api_edge_has_no_minimum_for_the_prompt():
+    """R490: an empty or short prompt with own media is valid (the launcher fills in a default); a minimum at the edge made API Gateway answer the generic "Invalid request body" before any Lambda ran."""
+    src = (LAMBDAS.parent / "backend_stack.py").read_text()
+    m = re.search(r'"prompt": apigw\.JsonSchema\(([^)]*)\)', src)
+    assert m and "min_length" not in m.group(1)
