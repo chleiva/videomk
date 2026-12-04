@@ -671,6 +671,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         onSlides = { composer.docToSlides() }, onRemove = { composer.removeDoc() }, onRetry = { composer.docs.retry() }, onChooseOther = { launchFilesPicker() }, onKeepWaiting = { composer.docs.keepWaiting() },
                         onSaveText = { composer.attachPasted(it) },
                     )
+                    // R475: the read web page ("Use this page"), the one reference document of the video
+                    if (composer.link.active) LinkCard(composer.link, composer.linkReplaced, onRemove = { composer.removeLink() }, onRetry = { composer.retryLink() })
+                    composer.fromVideoNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("fromVideoNote")) }   // W2.3
                     tip?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { contentDescription = it }) }
                     // only when there is something to say: slides are wide, a platform's limit, what the photos can fill
                     if (composer.deckVerticalWarning) Column(Modifier.fillMaxWidth().testTag("deckVerticalWarning")) {
@@ -939,7 +942,7 @@ private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: 
     var lastLength by remember { mutableStateOf(composer.text.length) }
     BasicTextField(
         value = composer.text,
-        onValueChange = { v -> composer.onTextEdited(v) },   // R407: a paste longer than the server's threshold becomes an attached text; the box keeps the person's own words
+        onValueChange = { v -> if (!composer.onLinkPaste(composer.text, v)) composer.onTextEdited(v) },   // R475: a paste of exactly one web address becomes the "Use this page" card   // R407: a paste longer than the server's threshold becomes an attached text; the box keeps the person's own words
         readOnly = listening,
         onTextLayout = { l ->
             lastLayout = l
