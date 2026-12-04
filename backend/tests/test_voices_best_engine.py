@@ -228,20 +228,18 @@ def test_the_picker_offers_the_spain_voices_and_the_cjk_voices_only_with_their_k
             assert voices.INFO[vid]["gender"] == gender and voices.INFO[vid]["locale"] == locale and voices.INFO[vid]["language"] == lang
 
 
-def test_capabilities_mark_the_studio_voices_with_their_price_and_label_korea_and_japan():
+def test_capabilities_mark_the_studio_voices_without_any_rate_and_label_korea_and_japan():
     cfg = {"sound_picker_on": True, "voice_longform_on": True, "narration_cjk_on": True}
     cap = sound_choice.capabilities("en", cfg)["voice"]["by_language"]
+    hint = "Uses more credits; you see the number before you start."
     assert [(v["id"], v.get("engine"), v.get("badge"), v.get("price_note")) for v in cap["en"]] == [
-        ("Ruth", None, None, None), ("Matthew", None, None, None), ("Amy", None, None, None), ("Gregory", "long-form", "Studio quality", "Uses more credits")]
+        ("Ruth", None, None, None), ("Matthew", None, None, None), ("Amy", None, None, None), ("Gregory", "long-form", "Studio quality", hint)]
     assert [v["id"] for v in cap["es"] if v.get("engine")] == ["Alba", "Raul"]
-    x10 = sound_choice.capabilities("es", {**cfg, "credit_scale": 10})["voice"]["by_language"]["es"][-1]   # the app's credit scale: the quote's own number
-    assert x10["badge"] == "Calidad de estudio" and x10["price_note"] == "Usa más créditos" and x10["extra_credits_per_minute"] == 10
-    from common import plans
-    q = __import__("quote_api")
-    c10 = plans.clean_config({**cfg, "credit_scale": 10})
-    assert q.dub_ledger(q.longform_ref(1, "Raul", c10), 10) == x10["extra_credits_per_minute"]
+    es = sound_choice.capabilities("es", {**cfg, "credit_scale": 10})["voice"]["by_language"]["es"][-1]
+    assert es["badge"] == "Calidad de estudio" and es["price_note"] == "Usa más créditos; verás el número antes de empezar."
+    assert not any("per_minute" in k or "rate" in k for vs in cap.values() for v in vs for k in v)   # owner rule: no credits-to-minutes rate anywhere a viewer sees
     assert sound_choice.capabilities("ko", cfg)["voice"]["by_language"]["en"][-1]["badge"] == "스튜디오 품질"
-    assert sound_choice.capabilities("ja", cfg)["voice"]["by_language"]["en"][-1]["price_note"] == "クレジットが多めにかかります"   # owner decision 4 Dec 2026: no credits-per-minute wording
+    assert sound_choice.capabilities("ja", cfg)["voice"]["by_language"]["en"][-1]["price_note"] == "クレジットが多めにかかります。開始前に正確な数をお見せします。"
     assert cap["ja"][0]["label"] == "Woman · Japan" and cap["ko"][1]["label"] == "Man · South Korea"
     off = sound_choice.capabilities("en", {"sound_picker_on": True})["voice"]["by_language"]
     assert "ko" not in off and "ja" not in off and all("engine" not in v and "badge" not in v for vs in off.values() for v in vs)

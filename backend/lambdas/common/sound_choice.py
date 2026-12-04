@@ -249,23 +249,10 @@ def track_title(track_id: Any) -> str:
     return next((t["title"] for t in TRACKS if t["id"] == track_id), str(track_id or ""))
 
 
-def studio_credits_per_minute(cfg: Any) -> int:
-    """What picking a Studio voice adds per started minute, in the APP's credits (the quote's own number: quote_api.longform_ref x scale / 10, rounded up, for one minute)."""
-    import math
-    from common import plans
-    c = cfg or {}
-    per_ref = float(c.get("longform_credits_per_minute", plans.KNOBS["longform_credits_per_minute"][0]))
-    try:
-        scale = int(plans.credit_scale(c) or 1)
-    except Exception:   # noqa: BLE001
-        scale = 1
-    return max(1, int(math.ceil(per_ref * scale / 10.0 - 1e-9)))
-
-
 def _studio_tag(loc: str, cfg: Any) -> Dict[str, Any]:
-    """The keys a Studio (long-form) voice carries in `by_language`: `engine`, the badge "Studio quality" and the price in the row ("+1 credit per minute")."""
-    n = studio_credits_per_minute(cfg)
-    return {"engine": "long-form", "badge": i18n.t("cap.voice.studio", loc), "price_note": i18n.t("cap.voice.studio_price", loc, count=n), "extra_credits_per_minute": n}
+    """The keys a Studio (long-form) voice carries in `by_language`: `engine`, the badge ("Studio quality") and the row hint ("Uses more credits; you see the number before you
+    start."). No rate (owner rule of 4 Dec 2026: no text relates credits to minutes): the quote shows this video's exact credits before Create (`voice_longform` line)."""
+    return {"engine": "long-form", "badge": i18n.t("cap.voice.studio", loc), "price_note": i18n.t("cap.voice.studio_price", loc)}
 
 
 def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:

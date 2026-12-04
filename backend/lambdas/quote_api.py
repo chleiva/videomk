@@ -311,9 +311,9 @@ def with_longform(result: Dict[str, Any], lf_ref: int, voice: Optional[str] = No
     if n <= 0:
         return result
     scale = int(result.get("scale") or 1)
-    mins = int((result.get("inputs") or {}).get("minutes") or 1)
-    line = {"key": "voice_longform", "label_key": "credits.line.voice_longform", "quantity": mins, "unit": "minute", "per": 1, "rate": round(n / float(mins), 4), "credits": float(n),
-            **({"detail": {"voice": voice}} if voice else {})}
+    # this video's credits only, no rate shown (owner rule of 4 Dec 2026: no text relates credits to minutes): the same shape as the second-voice line
+    line = {"key": "voice_longform", "label_key": "credits.line.voice_longform", "quantity": int(math.ceil(n / float(scale))) if scale else n, "unit": "credit", "per": 1, "rate": float(scale),
+            "credits": float(n), **({"detail": {"voice": voice}} if voice else {})}
     return {**result, "credits": int(result["credits"]) + n, "total": (result.get("total") or 0) + n, "parts": list(result["parts"]) + [{"kind": "voice_longform", "credits": float(n)}],
             "lines": list(result.get("lines") or []) + [line], "inputs": {**result["inputs"], "voice_longform": int(lf_ref), **({"longform_voice": voice} if voice else {})}}
 

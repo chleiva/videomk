@@ -46,6 +46,7 @@ def test_price_against_cost_at_every_length(minutes, base):
     assert 1 - cost / revenue >= TYPICAL_MARGIN_MAX, (minutes, base, revenue, cost)
     line = [x for x in lf["lines"] if x["key"] == "voice_longform"]
     assert len(line) == 1 and line[0]["credits"] == added and line[0]["detail"] == {"voice": "Gregory"} and line[0]["label_key"] == "credits.line.voice_longform"
+    assert line[0]["unit"] == "credit" and line[0]["quantity"] * line[0]["rate"] >= added and "minute" not in str(line[0])   # this video's credits only, no per-minute rate
     assert [p for p in lf["parts"] if p["kind"] == "voice_longform"] == [{"kind": "voice_longform", "credits": float(added)}]
 
 

@@ -68,8 +68,10 @@ fields stay accepted, so an app that is open keeps working.
 The offered set is `common/sound_choice.VOICES` (both knobs of 4 Dec 2026 off) and `sound_choice.LONGFORM_VOICES` (knob `voice_longform_on` on): the stage default first, a man where
 Polly has one, and other accents or timbres. Every id, gender and accent is checked against the catalogue (`engine/voices.py`) by `tests/test_sound_picker.py` and
 `tests/test_voices_best_engine.py`. **Studio voices are opt-in only** (lead decision of 4 Dec 2026): with the knob on they are ADDED at the end of the list, the default
-selection is never one of them, and each carries `engine: "long-form"`, `badge` ("Studio quality" / "Calidad de estudio" / "스튜디오 품질" / "スタジオ品質"), `price_note`
-("+1 credit per minute", in the app's credit scale: the quote's own number, "+10 credits per minute" at x10) and `extra_credits_per_minute` in `capabilities.voice.by_language`.
+selection is never one of them, and each carries `engine: "long-form"`, `badge` ("Studio quality" / "Calidad de estudio" / "스튜디오 품질" / "スタジオ品質") and `price_note`
+("Uses more credits; you see the number before you start." in the four languages). **No rate is shown anywhere** (owner rule of 4 Dec 2026, guarded by
+`tests/test_no_credit_minute_wording.py`): the quote before Create shows this video's exact extra credits in its "Long-form narrator voice" line (unit `credit`, the same shape as
+the second-voice line). `longform_credits_per_minute` is an internal config name only.
 
 | Language | Offered (knobs off) | Offered with `voice_longform_on` | Note |
 |---|---|---|---|
