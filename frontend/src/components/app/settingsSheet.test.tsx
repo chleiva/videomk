@@ -222,3 +222,15 @@ describe("settings sheet: Soften skin (R392)", () => {
     expect(m).toContain("Suavizar piel"); expect(m).toContain("Suavizado discreto, aspecto natural");
   });
 });
+
+describe("settings sheet: Motion (R530)", () => {
+  it("says in plain words what each motion style does, without promising cuts on the beat; EN and ES", () => {
+    const calm = sheet({ motionOffered: true });
+    expect(calm).toContain('data-testid="motion-note"'); expect(calm).toContain("Gentle, steady motion.");
+    const dynamic = sheet({ motionOffered: true, extra: { ...DEFAULT_EXTRA, motion: "dynamic" } });
+    expect(dynamic).toContain("words that pop in on every scene"); expect(dynamic).toContain("Your own clips stay as filmed"); expect(dynamic).not.toMatch(/on the beat/i);
+    const esm = sheet({ t: es, motionOffered: true, extra: { ...DEFAULT_EXTRA, motion: "dynamic" } });
+    expect(esm).toContain("Tus propios clips no cambian");
+    expect(sheet()).not.toContain('data-testid="motion-note"');
+  });
+});

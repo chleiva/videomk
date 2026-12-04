@@ -299,6 +299,13 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
         same = chosen == applied or (applied == "mix" and chosen in ("real", "whiteboard"))
         out.append(_entry("look", "applied" if same and not look.get("reason") else ("not_available" if look.get("reason") == "not_available" else "adapted"), asked=chosen, delivered=applied,
                           source="form" if look.get("by") == "you" else "words", reason=None if same and not look.get("reason") else "look_" + str(look.get("reason") or "adapted")))
+    try:   # R530: the dynamic motion style, from the real counts of the scenes (common/motion_record.py); calm adds nothing
+        from common import motion_record
+        me = motion_record.entry(ev, plan)
+        if me:
+            out.append(me)
+    except Exception:   # noqa: BLE001 - the record is information
+        pass
     own = bool(ev.get("media") or ev.get("video_assets") or plan.get("media_items") or plan.get("video_assets"))
     n_beats = len(plan.get("beats") or [])
     if plan.get("kind") != "recording" and n_beats:
@@ -662,6 +669,9 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
             return ""
     if str(reason or "") in REUSE_TEXT:   # W3.2
         return reuse_line(entry, loc)
+    if entry.get("field") == "motion":   # R530 (common/motion_record.py)
+        from common import motion_record
+        return motion_record.line(entry, loc)
     if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:
         return REASON_TEXT[reason][loc].format(**_claims_words(entry, loc))
     if reason == "claims_not_checked" and (_count(entry.get("n")) > 0 or _count(entry.get("scenes")) > 0):   # R502/R506: only the checker's placeholder was unconfirmed (rows stored by R502
@@ -830,6 +840,9 @@ def _title(entry: Dict[str, Any], locale: Optional[str]) -> Dict[str, str]:
     """Slice 5 (common/understood.py): `title`, a short label of what the entry is about ("No music", "Pictures"), for the app's "What we did with your request"."""
     if entry.get("field") in REUSE_TITLE:   # W3.2: "Made from your video"
         return {"title": REUSE_TITLE[entry["field"]][_loc(locale)]}
+    if entry.get("field") == "motion":   # R530
+        from common import motion_record
+        return {"title": motion_record.TITLE["es" if str(locale or "")[:2].lower() == "es" else "en"]}
     try:
         from common import understood
         text = understood.title(entry, locale)

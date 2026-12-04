@@ -116,8 +116,9 @@ def test_whip_and_zoom_frames_blend_both_pictures_and_settle_on_the_plain_frame(
         assert end.tobytes() == plain.tobytes()                                             # no leftover of the effect once it is over
 
 
-def test_a_calm_scene_keeps_the_crossfade_and_gets_no_transition():
-    tl = dyn_tl("16:9", [("photo_frame", {"asset": "P1"}, 4.0, []), ("title", {"title": "x"}, 3.0, [])])
+def test_the_persons_own_clip_keeps_the_crossfade_and_gets_no_transition():
+    # R530: a title is dynamic now (kinetic type); the scene that keeps the calm crossfade is the person's own clip
+    tl = dyn_tl("16:9", [("photo_frame", {"asset": "P1"}, 4.0, []), ("clip", {"asset": "k", "user_clip": True, "fit": "fit"}, 3.0, [])])
     r = renderer(tl)
     assert r.dyn.kind(r.scenes[1]) is None
     a, b = r.frame_at(4.05), r.frame_at(4.2)

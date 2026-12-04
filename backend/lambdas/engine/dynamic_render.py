@@ -7,7 +7,10 @@ What it draws (all at the OUTPUT size, as a pure function of global time, see dy
   * `gallery` and `photo_collage` scenes: the pictures one after the other, cut on the beat
   * `clip` scenes of stock footage: the footage with the same camera. The person's OWN clips are drawn exactly as in calm (never warped, graded or flashed)
   * a white flash on a cut (capped), vignette + grade + film grain as a last layer, and pop captions (one to three words, a spring pop, one accent colour on the key word)
-Every other scene (text, charts, boards, maps ...) is drawn by the calm engine, unchanged; a cut into one of those keeps today's crossfade.
+R530 (dynamic motion v2): every other scene gets a dynamic treatment too (engine/dynamic_scope.py names the families): kinetic type for titles, quotes and stats
+(engine/dynamic_type.py), springing reveals and a camera for lists and text, a camera and accent flashes for charts, diagrams and maps, the transitions, the finish layer and pop
+captions for cartoon and board scenes (their drawing untouched) (engine/dynamic_scenes.py). Only the person's own clip keeps the calm picture (pop captions over it) and a cut into
+or out of it keeps the calm crossfade.
 """
 import math
 import re
@@ -23,6 +26,8 @@ TRANSITION_S = 0.4          # the calm crossfade, kept for a cut into a calm sce
 OUTRO_FADE_S = 0.7
 REST = 0.93                 # a picture rests at 93 percent of the content box: room for the punch to land without leaving the frame
 EDGE = 0.02                 # a picture never comes closer than this share of the frame width to an edge
+WIDE_ROOM = 1.05            # R530: a full-width landscape picture in a tall frame keeps this much room for the camera (punch, push, roll)
+FLASH_SOFT = 0.3            # R530: the cut flash into a text, chart or board scene (pictures keep K.FLASH_ALPHA)
 CAPTION_SCALE = 1.5
 ACCENT = (255, 214, 10)
 INK = (14, 14, 22)
@@ -236,7 +241,12 @@ def rest_geometry(src: Image.Image, frame, S: float, captions: bool) -> Tuple[in
     sw, sh = src.size
     k = min((x1 - x0) / sw, (y1 - y0) / sh)
     k = min(k, 3.0 * S)                                   # never enlarged past three design-pixels per picture pixel
-    return max(8, int(round(sw * k * REST))), max(8, int(round(sh * k * REST))), (x0 + x1) / 2, (y0 + y1) / 2
+    rest = REST
+    if frame.H > frame.W * 1.05 and sw > sh:              # R530: a landscape picture in a tall frame uses the frame's full width (whole, outlined) instead of the narrower content box
+        W = frame.W * S
+        k = min(W * (1.0 - 2 * EDGE) / WIDE_ROOM / sw, (y1 - y0) / sh, 3.0 * S)
+        rest = 1.0
+    return max(8, int(round(sw * k * rest))), max(8, int(round(sh * k * rest))), (x0 + x1) / 2, (y0 + y1) / 2
 
 
 def place(rw: int, rh: int, cx: float, cy: float, s: float, dx: float, dy: float, rot: float, W: int, H: int) -> Tuple[float, float, float, float, float]:
@@ -339,6 +349,9 @@ class DynRender:
         self.grid = K.BeatGrid.from_dict(tl.get("dyn"))
         self.fps = int(tl.get("fps", 30))
         self._flash_cuts: Dict[str, Any] = {}
+        from .dynamic_scenes import SceneFx
+
+        self.fx = SceneFx(self)
 
     # ----- which scenes are dynamic
     def items(self, sc: Dict[str, Any]) -> Tuple[Optional[str], List[Image.Image]]:
@@ -357,7 +370,17 @@ class DynRender:
         return None, []
 
     def kind(self, sc: Dict[str, Any]) -> Optional[str]:
-        return self.items(sc)[0]
+        """R530: the treatment of a scene: 'photo', 'gallery', 'clip' (pictures, as before), 'type', 'list', 'data', 'board' (engine/dynamic_scope.py), or None for the person's own
+        clip (the calm picture). A picture scene whose picture cannot be loaded is drawn by the calm engine inside the 'data' camera."""
+        from . import dynamic_scope as F
+
+        fam = F.family(sc)
+        if fam == F.OWN:
+            return None
+        if fam in (F.PHOTO, F.GALLERY, F.CLIP):
+            got = self.items(sc)[0]
+            return got if got is not None else F.DATA
+        return fam
 
     # ----- one scene at local time lt (past its end it holds its last state)
     def scene_image(self, sc: Dict[str, Any], lt: float, T0: float, with_flash: bool, flash_override: Optional[float] = None) -> Tuple[Image.Image, Optional[str]]:
@@ -374,19 +397,20 @@ class DynRender:
 
     def post(self, img: Image.Image, sc: Dict[str, Any], kind: str, lt: float, T0: float, flash: float) -> Image.Image:
         img = K.finish(img, T0 + lt, self.fps, flash)
-        self.extras(img, sc, kind, lt, float(sc["duration"]))
+        if kind in ("photo", "gallery", "clip"):                 # the calm engine already drew the other scenes' own words
+            self.extras(img, sc, kind, lt, float(sc["duration"]))
         return img
 
     def raw_scene(self, sc: Dict[str, Any], lt: float, T0: float) -> Tuple[Image.Image, Optional[str], Dict[str, Any]]:
         """The picture of a scene at local time lt before the grade, the flash and the text: (image, kind or None for a calm scene, {"shot", "shot_start"})."""
         r = self.r
         W, H = r.out_w, r.out_h
+        fam = self.kind(sc)
+        if fam is None:                                          # the person's own clip: the calm picture, nothing else (pop captions are drawn over it by compose)
+            return self.fx.calm_image(sc, lt), None, {}
+        if fam not in ("photo", "gallery", "clip"):              # R530: text, lists, charts, boards (engine/dynamic_scenes.py)
+            return self.fx.draw(sc, fam, lt, T0), fam, {"shot": 0, "shot_start": T0}
         kind, ims = self.items(sc)
-        if kind is None:
-            img = r._draw_spec(sc, lt)
-            if img.size != (W, H):
-                img = img.resize((W, H), Image.BILINEAR if r.draft else Image.LANCZOS)
-            return img, None, {}
         dur = float(sc["duration"])
         p = sc.get("props") or {}
         sno = zlib.crc32(str(sc.get("id", "")).encode()) % 4
@@ -401,9 +425,8 @@ class DynRender:
         move = K.move_for(sno, j)
         if kind == "clip":
             frames = r.ctx.resolve_clip(str(p["asset"]))
-            if frames is None:                                   # unreadable footage: the calm placeholder
-                img = r._draw_spec(sc, lt)
-                return (img if img.size == (W, H) else img.resize((W, H), Image.LANCZOS)), None, {}
+            if frames is None:                                   # unreadable footage: the calm placeholder inside the data camera (R530)
+                return self.fx.draw(sc, "data", lt, T0), "data", {"shot": 0, "shot_start": T0}
             ramped = kind == "clip" and sno % 2 == 0 and dur >= 1.2
             s, dx, dy, rot = K.shot_scale(move, T, a, b, first, self.grid, K.ramp_shot(sno, j, b - a) if not ramped else False)
             L = min(dur, len(frames) / float(frames.fps))
@@ -444,7 +467,7 @@ class DynRender:
         (cuts are at least half a second apart; a scene shorter than the flash gap does not flash)."""
         if float(sc["duration"]) < K.FLASH_MIN_GAP_S:
             return 0.0
-        a = K.flash_alpha(T - T0)
+        a = K.flash_alpha(T - T0, K.FLASH_ALPHA if kind in ("photo", "gallery", "clip") else FLASH_SOFT)   # R530: a softer flash into text, charts and boards
         if kind == "gallery" and j > 0:
             a = max(a, K.flash_alpha(T - shot_start, 0.35))
         return a
@@ -679,32 +702,31 @@ class DynRender:
         T0 = self.t0 + r.starts[idx]
         prev = r.scenes[idx - 1] if idx > 0 else r.lead
         kind = self.kind(sc)
+        # R530: every cut between two dynamic scenes (any family) gets a transition; a cut into or out of the person's own clip keeps the calm crossfade (never a whip of their picture)
+        dyn_cut = kind is not None and prev is not None and self.kind(prev) is not None
         kt, fl = "cut", None
-        if kind is not None and prev is not None:
+        if dyn_cut:
             pd = float(prev["duration"])
             kt = K.transition_for(sc.get("id", ""), T0, pd, float(sc["duration"]))
             if kt != "cut" or lt < K.TRANSITION_S:
                 fl = K.transition_flash(kt, lt, float(sc["duration"]), pd) if kt != "cut" else None
-        if kind is not None and prev is not None and kt in ("whip", "zoom") and lt < K.TRANSITION_S:
+        if dyn_cut and kt in ("whip", "zoom") and lt < K.TRANSITION_S:
             inc, _, info = self.raw_scene(sc, lt, T0)
             img = self.transition_image(kt, self.held_scene(prev, T0), inc, lt)
             img = self.post(img, sc, kind, lt, T0, fl or 0.0)
-        elif kind is not None and prev is not None and kt == "glitch" and lt < 0.1:
+        elif dyn_cut and kt == "glitch" and lt < 0.1:
             inc, _, info = self.raw_scene(sc, lt, T0)
             img = self.post(self.transition_image("glitch", None, inc, lt), sc, kind, lt, T0, self.flash(sc, kind, T0 + lt, T0, info["shot_start"], info["shot"]))
         else:
-            img, kind = self.scene_image(sc, lt, T0, True)
-        if kind is not None:
-            img = self.captions(img, sc, lt)
+            img, kind = self.scene_image(sc, lt, T0, dyn_cut)
+        img = self.captions(img, sc, lt)                         # R530: pop captions over every scene (the calm caption style for another script or a translation row)
         tr = min(TRANSITION_S, float(sc["duration"]) * 0.4)
-        if kind is None and lt < tr and sc.get("transition", "fade") != "none":
-            if prev is not None:                                 # a cut into a calm scene keeps today's crossfade (the outgoing scene holds its last state)
-                pd = float(prev["duration"])
-                held, pk = self.scene_image(prev, pd + lt, T0 - pd, False)
-                if pk is not None:
-                    held = self.captions(held, prev, pd)
-                a = lt / tr
-                img = Image.blend(held, img, a * a * (3 - 2 * a))
+        if not dyn_cut and prev is not None and lt < tr and sc.get("transition", "fade") != "none":
+            pd = float(prev["duration"])                         # the calm crossfade (the outgoing scene holds its last state)
+            held, _pk = self.scene_image(prev, pd + lt, T0 - pd, False)
+            held = self.captions(held, prev, pd)
+            a = lt / tr
+            img = Image.blend(held, img, a * a * (3 - 2 * a))
         if r.outro and t > r.total - OUTRO_FADE_S:
             k = max(0.0, min(1.0, (t - (r.total - OUTRO_FADE_S)) / OUTRO_FADE_S))
             img = Image.blend(img, Image.new("RGB", img.size, (0, 0, 0)), k * k * (3 - 2 * k))

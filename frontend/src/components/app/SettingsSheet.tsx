@@ -298,6 +298,7 @@ export function SettingsSheet(p: SettingsSheetProps) {
                 <p className="label" id="vs-motion-l">{t("cx2.sound.motion")}</p>
                 <Segmented<MotionStyle> label={t("cx2.sound.motion")} value={p.extra.motion ?? "calm"} onChange={(v) => p.onExtra({ motion: v })}
                   options={[{ id: "calm", label: t("cx2.sound.motion_calm") }, { id: "dynamic", label: t("cx2.sound.motion_dynamic") }]} />
+                <p className="hint" data-testid="motion-note">{t(`cx2.sound.motion_${p.extra.motion === "dynamic" ? "dynamic" : "calm"}_note`)}</p>{/* R530: what each style does, in plain words */}
               </div>
             )}
             {p.polishOffered && <div data-testid="polish-row"><Switch id="vs-polish" label={t("cx2.sound.polish")} on={p.extra.polish === true} onChange={(v) => p.onExtra({ polish: v })} hint={t("cx2.sound.polish_hint")} badge={t("cx2.look.experimental")} />{p.tightenOffered && <div data-testid="tighten-row"><Switch id="vs-tighten" label={t("cx2.sound.tighten")} on={p.extra.tighten === true} onChange={(v) => p.onExtra({ tighten: v })} hint={t("cx2.sound.tighten_hint")} /></div>}</div>}

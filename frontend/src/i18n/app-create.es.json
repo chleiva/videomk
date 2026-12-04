@@ -454,6 +454,8 @@
  "cx2.sound.motion": "Movimiento",
  "cx2.sound.motion_calm": "Tranquilo",
  "cx2.sound.motion_dynamic": "Dinámico",
+ "cx2.sound.motion_calm_note": "Movimiento suave y constante.",
+ "cx2.sound.motion_dynamic_note": "Cámara en movimiento, transiciones rápidas y palabras que aparecen con fuerza en cada escena, al pulso de la música. Tus propios clips no cambian. Experimental.",
  "cx2.sound.polish": "Mejorar mi voz",
  "cx2.sound.tighten": "Recortar pausas y muletillas",
  "cx2.sound.tighten_hint": "Corta pausas largas y palabras como um y eh",
