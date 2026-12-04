@@ -257,6 +257,7 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
             options["target_minutes"] = FIRST_MINUTES
         if "style" not in options and "look" not in options and not looks.wishes(prompt) and not _refuses_first_look(prompt) and looks.flags().get("whiteboard") and FIRST_LOOK not in _experimental_looks():   # R278: the product never picks an experimental look for the person
             options["style"] = FIRST_LOOK
+            options["fv_look"] = FIRST_LOOK   # R493: the policy chose it (engine/art_direction.asked: by "auto", policy "first_video"; the delivery record says it as delivered, not as asked)
     options["no_web_research"] = True
     return {"kind": kind, "starter": starter_for_prompt(prompt), "first_budget": kind == "first" or options.get("fv_first_budget") is True}
 

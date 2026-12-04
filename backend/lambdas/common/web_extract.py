@@ -540,14 +540,51 @@ def _meta(tree: _Tree, *names: str) -> str:
     return ""
 
 
-def _strip_site(title: str, site: str) -> str:
-    """"Headline | Site" and "Headline - Site" lose the site part (only a short tail or head that is not most of the title)."""
-    for sep in (" | ", " – ", " — ", " - ", " · ", " :: "):
+_SEPS = (" | ", " – ", " — ", " - ", " · ", " :: ")
+_HOST_WORDS = frozenset({"www", "com", "org", "net", "edu", "gov", "example", "news", "blog", "blogs", "mobile", "amp", "web", "site", "home", "online", "info", "media"})
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def _names_site(part: str, site: str, host: str) -> bool:
+    """Is this piece of a title the site's own name? It is the site name, or the host names it ("Wikipedia" on en.wikipedia.org, "BBC News" on bbc.co.uk)."""
+    sq = _squash(part)
+    if not sq:
+        return False
+    if site and sq == _squash(site):
+        return True
+    labels = [_squash(x) for x in (host or "").split(".")[:-1] if len(x) >= 3 and x not in _HOST_WORDS]   # never the top-level domain or a generic word ("example", "news")
+    bare = re.sub(r"^(?:the|el|la|le|les|los|las|der|die|das|il)(?=[a-z0-9]{4})", "", sq)   # "The Harbour Courier" on harbourcourier.example.org
+    return any(lab in (sq, bare) or (len(lab) >= 5 and (sq.startswith(lab) or bare.startswith(lab))) for lab in labels)
+
+
+def _site_part(title: str, site: str, host: str = "") -> Tuple[str, str]:
+    """(the title without its site part, the site part) of "Headline | Site", "Site - Headline"; (title, "") when no head or tail names the site."""
+    for sep in _SEPS:
+        if sep in title:
+            parts = [p.strip() for p in title.split(sep) if p.strip()]
+            if len(parts) >= 2:
+                for i, rest in ((-1, parts[:-1]), (0, parts[1:])):
+                    head = parts[i].split(",")[0].strip()   # "Wikipedia, la enciclopedia libre": the name is "Wikipedia"
+                    if _names_site(parts[i], site, host) or _names_site(head, site, host):
+                        return sep.join(rest), head if _names_site(head, site, host) else parts[i]
+    return title, ""
+
+
+def _strip_site(title: str, site: str, host: str = "") -> str:
+    """"Headline | Site" and "Headline - Site" lose the site part. R493: the part that NAMES the site goes, whatever its length (a Wikipedia page "Honey - Wikipedia" was read
+    as "Wikipedia": the longer half was kept); without such a part, a short tail or head that is not most of the title goes, as before."""
+    rest, part = _site_part(title, site, host)
+    if part:
+        return rest
+    for sep in _SEPS:
         if sep in title:
             parts = [p.strip() for p in title.split(sep) if p.strip()]
             if len(parts) >= 2:
                 longest = max(parts, key=len)
-                if len(longest) >= 0.5 * len(title) or (site and any(p.lower() == site.lower() for p in parts)):
+                if len(longest) >= 0.5 * len(title):
                     return longest
     return title
 
@@ -574,12 +611,15 @@ def extract(html: str, url: str = "") -> Dict[str, Any]:
         text = clean_text(re.sub(r"<[^>]{0,400}>", " ", body_ld))
     desc = one_line(_meta(tree, "og:description", "description", "twitter:description") or (art.get("description") if isinstance(art.get("description"), str) else ""), 600)
 
-    site = one_line(_meta(tree, "og:site_name", "application-name") or ((art.get("publisher") or {}).get("name") if isinstance(art.get("publisher"), dict) else ""), 80) or host_of(url)
+    host = host_of(url)
+    raw_title = one_line(" ".join(tree.title_parts), 300)
+    named = _site_part(raw_title, "", host)[1] or _site_part(one_line(_meta(tree, "og:title", "twitter:title"), 200), "", host)[1]   # R493: "Honey - Wikipedia" on en.wikipedia.org names the site
+    site = one_line(_meta(tree, "og:site_name", "application-name") or named or ((art.get("publisher") or {}).get("name") if isinstance(art.get("publisher"), dict) else ""), 80) or host
     h1 = next((_inner(n) for n in _walk(top) if n.tag == "h1"), "") if top is not None else ""
     h1 = h1 or next((_inner(n) for n in _walk(root) if n.tag == "h1"), "")
-    doc_title = _strip_site(one_line(" ".join(tree.title_parts), 300), site)
+    doc_title = _strip_site(raw_title, site, host)
     title = one_line(_meta(tree, "og:title", "twitter:title"), 200) or one_line(art.get("headline") if isinstance(art.get("headline"), str) else "", 200) or one_line(h1, 200) or doc_title[:200]
-    title = _strip_site(title, site)
+    title = _strip_site(title, site, host)
     heads = [h for h in heads if h != title]
     if title and text.startswith("## " + title):   # the headline is the title: not repeated as the first line of the text
         text = text[len("## " + title):].lstrip()

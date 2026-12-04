@@ -78,6 +78,24 @@ def list_size(prompt: Any) -> Optional[Tuple[int, str]]:
     return int(m.group(1)), str(f.get("evidence") or "")
 
 
+# R493: "Say the number of each one", "number each item", "di el número de cada uno": the creator wants to HEAR each item's number (checked on the finished script, below)
+_NUMBERING = re.compile(
+    r"(?<![\w])(?:(?:say|state|read\s+out|announce|call\s+out|mention)\s+(?:out\s+)?(?:the\s+)?(?:item\s+|step\s+|place\s+)?numbers?\s+of\s+(?:each|every|all)(?:\s+(?:one|item|step|of\s+them))?"
+    r"|(?:say|state|read\s+out|announce|call\s+out|mention)\s+(?:out\s+)?(?:each|every|its|their)\s+(?:item'?s?\s+|step'?s?\s+)?numbers?"
+    r"|numbers?\s+(?:each|every|all)\s+(?:one|item|step|of\s+them)|number\s+(?:them|the\s+(?:items|steps|points))"
+    r"|(?:di|diga|digan|decir|dime|menciona|mencionar|anuncia|anunciar)\s+(?:el|los)\s+n[uú]meros?\s+de\s+(?:cada|todos|todas)(?:\s+(?:uno|una|elemento|paso))?"
+    r"|(?:di|diga|digan|decir|dime|menciona|mencionar|anuncia|anunciar)\s+(?:su|sus)\s+n[uú]meros?|num[eé]r(?:a|ad|ando)(?:los|las)|num[eé]r(?:a|ad)\s+(?:cada|los|las|todos|todas)|con\s+su\s+n[uú]mero)(?![\w])", re.I)
+
+
+def numbering_wish(prompt: Any) -> Optional[str]:
+    """The creator's words when they ask to hear the number of each item, else None (English and Spanish, precision first)."""
+    text = creative_brief.own_words(prompt)
+    for m in _NUMBERING.finditer(text):
+        if not _HOW_TO.search(text[:m.start()]):   # "how to number the pages", "cómo numerar": the topic, not a wish
+            return m.group(0).strip()[:120]
+    return None
+
+
 def no_whiteboard(prompt: Any) -> Optional[str]:
     """The creator's words when they surely refuse the hand-drawn board, else None."""
     words = creative_brief.read_words(prompt)
@@ -247,6 +265,13 @@ def record_entries(prompt: Any, plan: Dict[str, Any], record: Optional[List[Dict
                 line.update(settled)
             else:
                 out.append({"field": "structure", "asked": f"list of {want}", "source": "words", **({"evidence": ev} if ev else {}), **settled})
+    ask_numbers = numbering_wish(prompt)
+    if ask_numbers:   # R493: the script says each item's number (counted from the narration only: a chapter title is not heard)
+        said = sorted({n for b in v for n in numbers_of(b["narration"])})
+        want_n = size[0] if size else None
+        met = len(said) >= 2 and (said == list(range(1, want_n + 1)) if want_n else said == list(range(1, len(said) + 1)))
+        out.append({"field": "numbering", "asked": "say each number", "source": "words", "evidence": ask_numbers, "status": "applied" if met else "adapted",
+                    "delivered": ", ".join(str(n) for n in said[:20]) or "none", "reason": "numbers_said" if met else "numbers_not_said"})
     swapped = {str(e.get("field") or "")[len("elements."):] for e in record or [] if str(e.get("field") or "").startswith("elements.") and e.get("status") == "adapted" and e.get("code") != "element_refused_swapped"}
     for e, w in element_wishes(prompt).items():
         base = {"field": f"elements.{e}", "source": "words", "evidence": w["evidence"]}
@@ -260,6 +285,38 @@ def record_entries(prompt: Any, plan: Dict[str, Any], record: Optional[List[Dict
         else:
             out.append({**base, "asked": e, "status": "adapted", "delivered": "none", "reason": "element_not_shown"})
     return out
+
+
+def _squash(text: Any) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", str(text or "").lower()).split())
+
+
+def covered(unmapped: Dict[str, Any], entries: Sequence[Dict[str, Any]]) -> bool:
+    """R493: is this `unmapped` wish ("no charts", "Say the number of each one") the same wish a checked entry already answers? One entry per wish: the reading model has no
+    element or numbering field, so it keeps those wishes in `unmapped` ("not possible yet") while this module checks them. Same wish = the checked entry's quote and the wish's
+    quote are one inside the other, and the wish's own words name the same thing (so a longer quote that also holds another wish is never dropped)."""
+    wish, quote = str(unmapped.get("asked") or ""), _squash(unmapped.get("evidence") or unmapped.get("asked"))
+    if not quote:
+        return False
+    for e in entries:
+        ev = _squash(e.get("evidence"))
+        if not ev or not (ev in quote or quote in ev):
+            continue
+        field = str(e.get("field") or "")
+        if field.startswith("elements."):
+            w = element_wishes(wish).get(field[len("elements."):])
+            if w and ("no " in str(e.get("asked") or "")) == (w["stance"] == "refuse"):
+                return True
+        elif field == "numbering" and numbering_wish(wish):
+            return True
+        elif field == "structure" and list_size(wish):
+            return True
+    return False
+
+
+def merge(record: List[Dict[str, Any]], entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The record with the checked entries added and every `unmapped` wish they answer left out (one entry per wish)."""
+    return [e for e in record if not (e.get("field") == "unmapped" and covered(e, entries))] + list(entries)
 
 
 def plan_violations(brief: Optional[Dict[str, Any]], plan: Dict[str, Any]) -> List[str]:

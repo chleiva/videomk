@@ -571,7 +571,7 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     if options.get("captions") is False:
         out["captions"] = _field("captions", "refuse", None, source="form")
     chosen = (look_choice.from_legacy(options) or {}).get("look") or (options.get("style") if options.get("style") in ("cartoon", "real", "whiteboard") else None)
-    if chosen in FIELDS["look"]:
+    if chosen in FIELDS["look"] and not (options.get("fv_look") == chosen and not options.get("look")):   # R493: a look the first-video policy set (common/first_video.decide) is the product's choice, not the creator's
         out["look"] = _field(chosen, "want", None, source="form")
     if options.get("platform") in FIELDS["platform"]:
         out["platform"] = _field(options["platform"], "want", None, source="form")

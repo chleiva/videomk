@@ -48,7 +48,7 @@ class Direction:
     """The decision for one video."""
 
     def __init__(self, recipe: str, *, by: str = "auto", chosen: str = "auto", cast: Optional[List[str]] = None, why: str = "", reason: Optional[str] = None,
-                 candidates: Optional[List[str]] = None, ingredients: Optional[List[str]] = None, sketch_style: Optional[str] = None, mix_open: bool = False):
+                 candidates: Optional[List[str]] = None, ingredients: Optional[List[str]] = None, sketch_style: Optional[str] = None, mix_open: bool = False, policy: Optional[str] = None):
         self.recipe = recipe if recipe in RECIPES else "footage"
         self.look = LOOK_OF[self.recipe]
         self.by, self.chosen, self.cast, self.why, self.reason = by, chosen, list(cast or []), why, reason
@@ -60,12 +60,14 @@ class Direction:
         self.mix = self.recipe == "mix"
         self.mix_open = bool(mix_open) and self.mix
         self.sketch_style = sketch_style
+        self.policy = policy   # R493: "first_video" when the product's first-video policy chose the look (by "auto"), not the creator
 
     def summary(self) -> Dict[str, Any]:
         return {"chosen": self.chosen, "applied": "mix" if self.mix else self.look, "recipe": self.recipe, "by": self.by, "why": self.why, "reason": self.reason,
                 "cast": list(self.cast) if self.look == "cartoon" else [], "extras": ["board"] if self.board else [],
                 **({"candidates": self.candidates} if self.candidates else {}),
-                **({"ingredients": self.ingredients} if self.ingredients is not None else {}), **({"sketch_style": self.sketch_style} if self.sketch_style else {}), **({"mix_open": True} if self.mix_open else {})}
+                **({"ingredients": self.ingredients} if self.ingredients is not None else {}), **({"sketch_style": self.sketch_style} if self.sketch_style else {}), **({"mix_open": True} if self.mix_open else {}),
+                **({"policy": self.policy} if self.policy else {})}
 
 
 def beat_seconds(b: Dict[str, Any]) -> float:
@@ -128,6 +130,8 @@ def asked(prompt: str, options: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         cast = list(c.get("cast") or [])
         if c["look"] == "cartoon" and not cast and options.get("presenter") != "none":   # the look was chosen but not the cast ("auto"): characters the words name still win
             cast = named_cast(prompt)
+        if options.get("fv_look") and options.get("fv_look") == c["look"] and not options.get("look"):   # R493: the first-video policy set this look (common/first_video.decide), the creator did not choose it
+            return {"look": c["look"], "cast": [], "board": False, "by": "auto", "policy": "first_video", "n": None}
         return {"look": c["look"], "cast": cast, "board": "board" in (c.get("extras") or []), "by": "you", "n": len(cast) or None,
                 **({"ingredients": list(c["ingredients"])} if c.get("ingredients") else {}), **({"sketch_style": c["sketch_style"]} if c.get("sketch_style") else {})}
     pres = options.get("presenter") if isinstance(options.get("presenter"), str) else None
@@ -213,11 +217,11 @@ AUTO_SYSTEM = (
     'Answer with JSON only: {"direction": "<one of the listed ids>", "why": "<one plain sentence, at most 18 words, in the language asked for, saying why this look suits THIS video>"}'
 )
 WHY = {
-    "en": {"you": "You chose this look.", "words": "You asked for this look in your request.", "own_photos": "Made from your own photos.", "deck": "Made from your slides.",
+    "en": {"you": "You chose this look.", "first_video": "Your first video is a quick sketch: easy to follow and fast to make.", "words": "You asked for this look in your request.", "own_photos": "Made from your own photos.", "deck": "Made from your slides.",
            "footage": "Real pictures tell this topic best.", "whiteboard": "A process like this is clearest drawn step by step.", "presenter": "A friendly character suits this audience.",
            "conversation": "Two characters make the questions and answers lively.", "presenter_board": "A character at a board makes the steps easy to follow.",
            "current": "A topic about real events is shown with real pictures.", "mix": "Real pictures for what you can see, sketches for how it works."},
-    "es": {"you": "Elegiste este estilo.", "words": "Pediste este estilo en tu solicitud.", "own_photos": "Hecho con tus propias fotos.", "deck": "Hecho con tus diapositivas.",
+    "es": {"you": "Elegiste este estilo.", "first_video": "Tu primer video es un boceto rápido: fácil de seguir y rápido de hacer.", "words": "Pediste este estilo en tu solicitud.", "own_photos": "Hecho con tus propias fotos.", "deck": "Hecho con tus diapositivas.",
            "footage": "Las imágenes reales cuentan mejor este tema.", "whiteboard": "Un proceso así se entiende mejor dibujado paso a paso.", "presenter": "Un personaje cercano encaja con este público.",
            "conversation": "Dos personajes hacen más vivas las preguntas y respuestas.", "presenter_board": "Un personaje junto a una pizarra hace fáciles los pasos.",
            "current": "Un tema sobre hechos reales se muestra con imágenes reales.", "mix": "Imágenes reales para lo que se ve, bocetos para cómo funciona."},
@@ -346,10 +350,11 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
             d = _by_ingredients(a, prompt, ids, bool(photos), minutes, language, chosen)
             if d is not None:
                 return d
+        key = a.get("policy") or a["by"]
         if a["look"] == "real":
-            return Direction("footage", by=a["by"], chosen=chosen, why=_why(a["by"], language))
+            return Direction("footage", by=a["by"], chosen=chosen, why=_why(key, language), policy=a.get("policy"))
         if a["look"] == "whiteboard" and whiteboard_policy.enabled():
-            return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(a["by"], language), sketch_style=sketch_style_of(a))
+            return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(key, language), sketch_style=sketch_style_of(a), policy=a.get("policy"))
         serious = a["by"] == "words" and (research_mode == "web" or set(ids) & (presenter_policy.NEVER_SKILLS - {"photo-memories"}))     # (R323: a cartoon is never "by words" any more, so this is False for it; kept for a look that could be asked in words again)
         if a["look"] == "cartoon" and presenter_policy.enabled() and not serious:
             n = a["n"] or (2 if (minutes * 60.0 >= 30.0 and set(ids) & {"kids-family", "funny-light"} and not a["cast"]) else 1)

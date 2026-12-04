@@ -72,8 +72,8 @@ def test_every_older_sentence_has_a_code(sentence, code):
 
 def test_an_unknown_sentence_is_counted_never_lost():
     assert delivery.classify("something nobody typed yet") == {"code": "other"}
-    rec = delivery.from_warnings(["something nobody typed yet", "another one"])
-    assert rec == [{"field": "other", "status": "adapted", "reason": "other", "code": "other", "n": 2}]
+    assert delivery.codes(["something nobody typed yet", "another one"]) == [{"code": "other"}, {"code": "other"}]   # counted in the log (PLAN_NOTE_CODES)
+    assert delivery.from_warnings(["something nobody typed yet", "another one"]) == []   # R493: never an entry the creator cannot read
 
 
 def test_every_code_has_a_known_status_and_every_reason_has_both_languages():
@@ -163,7 +163,7 @@ def test_the_api_view_is_only_for_a_finished_video_and_adds_a_plain_line():
            {"field": "other", "status": "adapted", "reason": "other", "code": "other"}]
     item = {"status": "COMPLETE", "delivery": delivery.dumps(rec)}
     out = delivery.view(item, "en")["delivery"]
-    assert out[0]["line"] == "Music: none." and out[1]["line"] == "A chart scene could not be drawn correctly and is shown as a text card." and "line" not in out[2]
+    assert out[0]["line"] == "Music: none." and out[1]["line"] == "A chart scene could not be drawn correctly and is shown as a text card." and len(out) == 2   # R493: the unreadable `other` of an older row is left out
     assert delivery.view(item, "es-MX")["delivery"][1]["line"].startswith("Una escena de tipo gráfico")
     assert delivery.view({**item, "status": "ASSETS_CREATION"}, "en") == {} and delivery.view({"status": "COMPLETE"}, "en") == {} and delivery.view(None) == {}
 

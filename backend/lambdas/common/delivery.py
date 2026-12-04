@@ -10,7 +10,7 @@ count, translate or show those sentences. This module gives them TYPED CODES and
 Three pieces:
   * `note(code, text, **data)` makes a warning that is still the same sentence (a `str`, so every caller, filter and test that reads the text is unchanged) and also carries its
     code and data. `classify` reads the code of any warning: a typed note directly, an older free-text sentence through the pattern table `PATTERNS`. Nothing is ever dropped:
-    a sentence nobody typed yet is `other`.
+    a sentence nobody typed yet is `other` (counted in the log, not part of the record: it has no plain line).
   * `build(...)` composes the record of a plan from the typed notes, the typed switches of the request (music, captions, language, own media only), the look the video got, and
     (slice 2) the resolved Creative Brief. `dumps` / `loads` keep it on the video row; the plan file carries the same list as `plan["delivery"]`.
   * `view(item, locale)` is what the API returns for a FINISHED video: the same entries plus one plain line each in English or Spanish (`line`), composed here from the reason key.
@@ -101,7 +101,7 @@ CODES: Dict[str, Tuple[str, Optional[str], Optional[str], Optional[str]]] = {
     "script_extra_repair":       ("", None, None, None),    # information (and cost): one more repair round was made for the length; the creator got the length asked
     "fact_sentence_dropped":     ("facts", "adapted", "fact_sentence_dropped", "sentence removed"),
     "repeat_in_a_row":           ("", None, None, None),    # information for the writer's checks, not something the creator asked for
-    "other":                     ("other", "adapted", "other", None),
+    "other":                     ("", None, None, None),    # R493: a sentence nobody typed yet is counted in the log (PLAN_NOTE_CODES), never shown: an entry the creator cannot read ("other", no line) made the video "adapted" without saying why
 }
 
 # Older free-text sentences -> code (first match wins). `scene` is read from "beat N:" (0-based in the sentence, 1-based in the record); `asked` from the named group.
@@ -233,7 +233,9 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
         out.append(_entry("script_mode", "not_available", asked="creator text", source="words", reason=str(asked_sm["reason"])))
     look = info.get("look") if isinstance(info.get("look"), dict) else {}
     chosen, applied = look.get("chosen"), look.get("applied")
-    if chosen and chosen != "auto":
+    if look.get("policy") == "first_video" and applied:   # R493: the first-video policy chose the look, not the creator: said as delivered, never as asked in the form
+        out.append(_entry("look", "applied", delivered=applied, source="product", reason="look_first_video"))
+    elif chosen and chosen != "auto":
         same = chosen == applied or (applied == "mix" and chosen in ("real", "whiteboard"))
         out.append(_entry("look", "applied" if same and not look.get("reason") else ("not_available" if look.get("reason") == "not_available" else "adapted"), asked=chosen, delivered=applied,
                           source="form" if look.get("by") == "you" else "words", reason=None if same and not look.get("reason") else "look_" + str(look.get("reason") or "adapted")))
@@ -338,6 +340,11 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "look_serious": {"en": "A topic about real events is shown with real pictures.", "es": "Un tema sobre hechos reales se muestra con imágenes reales."},
     "look_too_short": {"en": "The video is too short for the look you asked for.", "es": "El video es demasiado corto para el estilo que pediste."},
     "look_deck": {"en": "A presentation keeps its own pages as the look.", "es": "Una presentación mantiene sus propias páginas como estilo."},
+    "look_adapted": {"en": "The look of the video was adapted to what this video can show.", "es": "El estilo del video se adaptó a lo que este video puede mostrar."},
+    "look_first_video": {"en": "We chose the {look} look for your first video.", "es": "Elegimos el estilo {look} para tu primer video."},   # R493
+    # ---- R493: the creator asked to hear the number of each item (engine/brief_problems.numbering_wish), checked on the finished script
+    "numbers_said": {"en": "Each item is said with its number, as you asked.", "es": "Cada elemento se dice con su número, como pediste."},
+    "numbers_not_said": {"en": "You asked to hear the number of each item; the script does not say every number.", "es": "Pediste oír el número de cada elemento; el guion no dice todos los números."},
     # ---- slice 2: the Creative Brief's own reasons (common/creative_brief.py)
     "form_choice_wins": {"en": "Your choice in the form was used, not the words of the request.", "es": "Se usó tu elección del formulario, no las palabras de la petición."},
     "not_sure": {"en": "We were not sure about this wish, so nothing was changed.", "es": "No estábamos seguros de este deseo, así que no se cambió nada."},
@@ -424,7 +431,13 @@ FIELD_NAMES: Dict[str, Dict[str, str]] = {
     "length_s": {"en": "Length", "es": "Duración"}, "script_mode": {"en": "Your text", "es": "Tu texto"}, "sound_effects": {"en": "Sound effects", "es": "Efectos de sonido"}, "structure": {"en": "Structure", "es": "Estructura"},
     "backdrop": {"en": "Background", "es": "Fondo"},
     "facts": {"en": "Facts", "es": "Datos"}, "script": {"en": "Script", "es": "Guion"}, "brand": {"en": "Your brand", "es": "Tu marca"}, "source": {"en": "Source", "es": "Fuente"},
+    "numbering": {"en": "Numbered items", "es": "Elementos numerados"},
 }
+# R493: a look named inside a sentence ("We chose the whiteboard look ..."); a look that is not here is named as it is
+LOOK_NAMES: Dict[str, Dict[str, str]] = {"whiteboard": {"en": "whiteboard", "es": "pizarra"}, "real": {"en": "real pictures", "es": "imágenes reales"},
+                                         "footage": {"en": "real pictures", "es": "imágenes reales"}, "cartoon": {"en": "cartoon", "es": "dibujos animados"}, "mix": {"en": "mixed", "es": "mixto"}}
+AS_ASKED_TEXT = {"en": "Made as you asked: {what}.", "es": "Hecho como pediste: {what}."}
+LANGUAGE_TEXT = {"en": "The video is narrated in {language}.", "es": "El video está narrado en {language}."}   # R493: was "Language: en." (the code, not the name)
 
 
 def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
@@ -437,28 +450,49 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
         count = "".join(re.findall(r"\d+", asked)[:1])
         scene = (SCENE_NAMES.get(str(entry.get("asked") or "")) or {}).get(loc) or asked or ("escena" if loc == "es" else "scene")
         structure = STRUCTURE_NAMES["list" if count else (asked if asked in STRUCTURE_NAMES else "")][loc].format(n=count)
-        return REASON_TEXT[reason][loc].format(asked=scene if str(entry.get("field") or "").startswith("elements.") else asked, delivered=str(entry.get("delivered") or "").replace("_", " "),
-                                               what=(ELEMENT_NAMES.get(kind) or {}).get(loc) or kind, count=count, structure=structure)
+        got = str(entry.get("delivered") or "")
+        return REASON_TEXT[reason][loc].format(asked=scene if str(entry.get("field") or "").startswith("elements.") else asked, delivered=got.replace("_", " "),
+                                               what=(ELEMENT_NAMES.get(kind) or {}).get(loc) or kind, count=count, structure=structure, look=(LOOK_NAMES.get(got) or {}).get(loc) or got.replace("_", " "))
+    if entry.get("field") == "language" and entry.get("status") == "applied" and entry.get("delivered"):
+        name = _language_name(str(entry["delivered"]), loc)
+        if name:
+            return LANGUAGE_TEXT[loc].format(language=name)
     if entry.get("status") == "applied" and entry.get("delivered") is not None:
         name = (FIELD_NAMES.get(str(entry.get("field"))) or {}).get(loc) or str(entry.get("field"))
         return APPLIED_TEXT[loc].format(field=name, delivered=str(entry.get("delivered")).replace("_", " "))
     return ""
 
 
+def _language_name(code: str, loc: str) -> str:
+    """The name of a narration language in the creator's UI language ("English", "inglés"); '' for a code nobody names."""
+    try:
+        from common import lang_names
+        c = code[:2].lower()
+        if c not in lang_names.ENGLISH_NAME:
+            return ""
+        return lang_names.name_of(c) if loc == "en" else lang_names.name_of(c, loc="es").lower()   # Spanish writes languages in lowercase
+    except Exception:   # noqa: BLE001 - the record is information
+        return ""
+
+
 def view(item: Optional[Dict[str, Any]], locale: Optional[str] = None) -> Dict[str, Any]:
     """What the API adds to a FINISHED video: {"delivery": [entry + "line" + "title"], "delivery_state": "as_asked" | "adapted"}; {} for a video without a record (made
-    before this, the knob off, not finished)."""
+    before this, the knob off, not finished). R493: an entry the creator cannot read (no plain line or no title, e.g. the untyped `other` of an older row) is left out, and the
+    state is that of the entries shown (an unreadable entry never makes the video "adapted" without saying why)."""
     it = item or {}
     if str(it.get("status") or "").upper() not in ("COMPLETE", "COMPLETED"):
         return {}
     rec = loads(it.get("delivery"))
-    if not rec:
-        return {}
-    out = []
+    out, shown = [], []
     for e in rec:
         text = line(e, locale)
-        out.append({**e, **({"line": text} if text else {}), **_title(e, locale)})
-    return {"delivery": _one_background(out, locale), **_state(rec)}
+        row = {**e, **({"line": text} if text else {}), **_title(e, locale)}
+        if row.get("line") and row.get("title"):
+            out.append(row)
+            shown.append(e)
+    if not out:
+        return {}
+    return {"delivery": _one_background(out, locale), **_state(shown)}
 
 
 def _one_background(rows: List[Dict[str, Any]], locale: Optional[str]) -> List[Dict[str, Any]]:
@@ -477,7 +511,8 @@ def _one_background(rows: List[Dict[str, Any]], locale: Optional[str]) -> List[D
         if not got or "." not in got[0][len("background."):]:
             return rows
         one = {k: v for k, v in m.items() if k != "line"}
-        one.update(field="background", asked=f"{m.get('asked')}, {c.get('asked')}", delivered=f"{m.get('delivered')}, {c.get('delivered')}", title=got[1])
+        one.update(field="background", asked=f"{m.get('asked')}, {c.get('asked')}", delivered=f"{m.get('delivered')}, {c.get('delivered')}", title=got[1],
+                   line=AS_ASKED_TEXT["es" if str(locale or "")[:2].lower() == "es" else "en"].format(what=got[1][:1].lower() + got[1][1:]))   # R493: every row the API shows has a line
         return [one if e is m else e for e in rows if e is not c]
     except Exception:   # noqa: BLE001 - the record is information
         return rows

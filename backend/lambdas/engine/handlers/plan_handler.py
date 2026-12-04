@@ -246,7 +246,7 @@ def _ladder_record(record: list, plan: Dict[str, Any], cbrief: Optional[Dict[str
     No element of the ladder has a price of its own, so a swap alone never reads the row and never returns anything."""
     from .. import brief_problems, degrade
     if cbrief:
-        record = delivery.compact(record + brief_problems.record_entries(own_prompt, plan, record))
+        record = delivery.compact(brief_problems.merge(record, brief_problems.record_entries(own_prompt, plan, record)))   # R493: an `unmapped` wish a check answers is listed once
         for v in brief_problems.plan_violations(cbrief, plan):
             logger.warning("BRIEF_VIOLATION %s", v)   # expected: never (the typed switches are enforced by code)
     if video_id and any(e.get("item") in degrade.PRICED and e.get("status") in degrade.NOT_DELIVERED for e in record):
@@ -697,7 +697,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
             plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=narration_language.requested(event.get("language"), prompt),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {}), **({"fixed_beats": fixed_beats} if fixed_beats else {})},   # (slice 7: `fixed_beats`, the creator's text cut into beats: the narration is fixed)   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold", "fv_look") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {}), **({"fixed_beats": fixed_beats} if fixed_beats else {})},   # (slice 7: `fixed_beats`, the creator's text cut into beats: the narration is fixed)   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, checkpoint=ckpt, **extra_kw,

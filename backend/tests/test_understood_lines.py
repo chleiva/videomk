@@ -297,7 +297,7 @@ def test_made_as_asked_when_everything_was_applied():
     # the video says the background exactly as Create said it: ONE row, "Plain light background" (the stored record keeps its two entries)
     assert [e["title"] for e in out["delivery"]] == ["No music", "No captions", "Plain light background"]
     assert [e["title"] for e in _view(rec, "es")["delivery"]] == ["Sin música", "Sin subtítulos", "Fondo liso claro"]
-    assert out["delivery"][2]["field"] == "background" and "line" not in out["delivery"][2] and [e["field"] for e in rec][2:4] == ["background_motion", "background_colour"]
+    assert out["delivery"][2]["field"] == "background" and out["delivery"][2]["line"] == "Made as you asked: plain light background." and [e["field"] for e in rec][2:4] == ["background_motion", "background_colour"]
     assert un.lines("How tides work. No music, no captions, plain white background", {}, "en", flags=FLAGS)[2]["line"] == out["delivery"][2]["title"]
 
 
