@@ -1,0 +1,354 @@
+{
+ "A": {
+  "video_id": "92998c4b-f931-5ba0-88cf-9e657f14c258",
+  "status": "FAILED",
+  "spend_total_usd": 0.0936,
+  "parts": {
+   "cost_usd": 0.066214,
+   "c_render": 0.027408,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000739,
+   "c_ladder": 0.0
+  },
+  "first_video_gate": {
+   "action": "refund",
+   "attempt": 2,
+   "cost": 0.0828,
+   "fail": [
+    "audio_silence"
+   ],
+   "first": {
+    "action": "regen",
+    "attempt": 1,
+    "fail": [
+     "audio_silence"
+    ],
+    "stage": "video",
+    "why": {
+     "audio_silence": "1 gap(s), first at 27.9 s"
+    }
+   },
+   "mode": "enforce",
+   "n": 7,
+   "note": [],
+   "ok": 6,
+   "prev": {
+    "action": "pass",
+    "attempt": 2,
+    "fail": [],
+    "stage": "plan"
+   },
+   "stage": "video",
+   "why": {
+    "audio_silence": "1 gap(s), first at 27.9 s"
+   }
+  },
+  "v3_stages": {
+   "background": [
+    1,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "s1": [
+    1,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "s2": [
+    1,
+    0.0,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "delivery_row": [
+   {
+    "field": "music",
+    "status": "applied",
+    "asked": "no music",
+    "source": "words",
+    "delivered": "none",
+    "evidence": "No music"
+   },
+   {
+    "field": "captions",
+    "status": "applied",
+    "asked": "no captions",
+    "source": "words",
+    "delivered": "off",
+    "evidence": "no captions"
+   },
+   {
+    "field": "look",
+    "status": "applied",
+    "asked": "no whiteboard",
+    "source": "words",
+    "delivered": "real",
+    "evidence": "no whiteboard"
+   },
+   {
+    "field": "board_scenes",
+    "status": "applied",
+    "asked": "no board scenes",
+    "source": "words",
+    "delivered": "none",
+    "evidence": "no whiteboard"
+   },
+   {
+    "field": "structure",
+    "status": "applied",
+    "asked": "list of 5",
+    "source": "words",
+    "evidence": "A 30-second top 5 about how bees make honey",
+    "reason": "structure_met",
+    "delivered": "5"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en"
+   },
+   {
+    "field": "unmapped",
+    "status": "not_available",
+    "asked": "Say the number of each one",
+    "source": "words",
+    "evidence": "Say the number of each one",
+    "reason": "not_possible_yet"
+   },
+   {
+    "field": "unmapped",
+    "status": "not_available",
+    "asked": "no charts",
+    "source": "words",
+    "evidence": "no charts please",
+    "reason": "not_possible_yet"
+   },
+   {
+    "field": "elements.chart",
+    "source": "words",
+    "evidence": "no charts",
+    "asked": "no chart",
+    "status": "applied",
+    "delivered": "none",
+    "reason": "element_refused_kept"
+   }
+  ],
+  "get_delivery_state": null,
+  "get_delivery": null,
+  "failure_code": "FirstVideoGateFailed",
+  "title": "How Bees Make Honey: The Top 5 Steps",
+  "planner": "v3"
+ },
+ "B": {
+  "video_id": "4ad2119e-de21-5a5f-9143-d67f2b07b9a8",
+  "status": "COMPLETE",
+  "spend_total_usd": 0.1537,
+  "parts": {
+   "cost_usd": 0.138594,
+   "c_render": 0.015085,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000619,
+   "c_ladder": 0.0
+  },
+  "first_video_gate": {
+   "action": "pass",
+   "attempt": 1,
+   "cost": 0.1479,
+   "fail": [],
+   "mode": "enforce",
+   "n": 8,
+   "note": [],
+   "ok": 8,
+   "prev": {
+    "action": "pass",
+    "attempt": 1,
+    "fail": [],
+    "stage": "plan"
+   },
+   "stage": "video"
+  },
+  "v3_stages": {
+   "grounding_flag": [
+    1,
+    0.0002,
+    1825,
+    87,
+    0,
+    0
+   ],
+   "grounding_rewrite": [
+    1,
+    0.0017,
+    557,
+    54,
+    0,
+    0
+   ],
+   "research_queries": [
+    1,
+    0.0,
+    110,
+    18,
+    0,
+    0
+   ],
+   "s1": [
+    1,
+    0.0304,
+    4782,
+    2088,
+    0,
+    0
+   ],
+   "s2.board": [
+    1,
+    0.0184,
+    5265,
+    786,
+    0,
+    0
+   ],
+   "s2r.board": [
+    1,
+    0.0459,
+    5190,
+    3553,
+    0,
+    0
+   ],
+   "s2r.board.fix1": [
+    1,
+    0.027,
+    5149,
+    1673,
+    0,
+    0
+   ],
+   "s4_music": [
+    1,
+    0.0008,
+    101,
+    22,
+    0,
+    6597
+   ]
+  },
+  "delivery_row": [
+   {
+    "field": "look",
+    "status": "applied",
+    "asked": "whiteboard",
+    "source": "form",
+    "delivered": "whiteboard"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en"
+   },
+   {
+    "field": "brand",
+    "status": "adapted",
+    "asked": "brand",
+    "source": "form",
+    "delivered": "colour, font and closing card",
+    "reason": "brand_contrast"
+   },
+   {
+    "field": "facts.unverified",
+    "status": "not_checked",
+    "reason": "claims_unverified",
+    "n": 1
+   },
+   {
+    "field": "facts",
+    "status": "adapted",
+    "delivered": "stated generally",
+    "reason": "fact_not_supported",
+    "code": "facts_rewritten",
+    "n": 3
+   },
+   {
+    "field": "other",
+    "status": "adapted",
+    "reason": "other",
+    "code": "other",
+    "n": 3
+   }
+  ],
+  "get_delivery_state": "adapted",
+  "get_delivery": [
+   {
+    "field": "look",
+    "status": "applied",
+    "asked": "whiteboard",
+    "source": "form",
+    "delivered": "whiteboard",
+    "line": "Look: whiteboard.",
+    "title": "Whiteboard look"
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "asked": "en",
+    "source": "form",
+    "delivered": "en",
+    "line": "Language: en.",
+    "title": "Language: English"
+   },
+   {
+    "field": "brand",
+    "status": "adapted",
+    "asked": "brand",
+    "source": "form",
+    "delivered": "colour, font and closing card",
+    "reason": "brand_contrast",
+    "line": "Your brand colour was adjusted a little so titles stay easy to read on this background.",
+    "title": "Your brand"
+   },
+   {
+    "field": "facts.unverified",
+    "status": "not_checked",
+    "reason": "claims_unverified",
+    "n": 1,
+    "line": "Some specific claims could not be confirmed and stay in the narration.",
+    "title": "Facts"
+   },
+   {
+    "field": "facts",
+    "status": "adapted",
+    "delivered": "stated generally",
+    "reason": "fact_not_supported",
+    "code": "facts_rewritten",
+    "n": 3,
+    "line": "Some specific claims could not be confirmed and are stated more generally.",
+    "title": "Facts"
+   },
+   {
+    "field": "other",
+    "status": "adapted",
+    "reason": "other",
+    "code": "other",
+    "n": 3
+   }
+  ],
+  "failure_code": null,
+  "title": "Bee Co: Local Honey From a Small Family Shop",
+  "planner": "v3"
+ }
+}

@@ -83,6 +83,13 @@ Recommendation on the mechanism itself: move the QA deploy flags into `stages.js
   every non-English video. Steps for the owner or lead, none done here: deploy production from a commit that contains R447, then
   `backend/scripts/plans_admin.py --stage prod config set scene_i18n_on true` (or change the default in `plans_feature.py`).
 
+## Live update, 4 Dec 2026 about 03:05 UTC (deploy, docs/DEPLOY_LOG_2026-12-04.md)
+
+* Both stages run server code `4ab391e7` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged). Production carries every `PLANS_*_DEFAULT`
+  variable named in the snapshot below (they read `0` there), so those knobs now work in production when stored.
+* Stored on both stages now: `delivery_record_on`, `creative_brief_on`, `creative_brief_model_on`, `degrade_ladder_on`, `web_address_on` true. Production also stores
+  `scene_i18n_on` true (the localized-labels flag is aligned in effect; only its code default still differs). Everything else in the tables below is as it was.
+
 ## Live snapshot, 3 Dec 2026 about 22:45 UTC (read-only, `--live`)
 
 Read from the two live stages; nothing was changed. This part is a dated record, not checked by the test.
