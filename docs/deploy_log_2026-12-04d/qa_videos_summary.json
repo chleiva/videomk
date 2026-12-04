@@ -1,0 +1,222 @@
+{
+ "A1": {
+  "video_id": "b4bab864-c305-5507-a24e-a2ff33cba187",
+  "status": "COMPLETE",
+  "spend_total": 0.0751,
+  "parts": {
+   "cost_usd": 0.058216,
+   "c_render": 0.0169,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000755,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "reason": null,
+    "title": "Language: English",
+    "line": "The video is narrated in English."
+   }
+  ]
+ },
+ "A2": {
+  "video_id": "ff7167ab-785e-5069-b958-50af071c38a5",
+  "status": "COMPLETE",
+  "spend_total": 0.0951,
+  "parts": {
+   "cost_usd": 0.069328,
+   "c_render": 0.025774,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000124,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "reason": null,
+    "title": "Language: English",
+    "line": "The video is narrated in English."
+   }
+  ]
+ },
+ "A3": {
+  "video_id": "8bb45115-70df-5bdf-a666-83143374524a",
+  "status": "COMPLETE",
+  "spend_total": 0.0832,
+  "parts": {
+   "cost_usd": 0.065405,
+   "c_render": 0.01775,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000137,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "language",
+    "status": "applied",
+    "reason": null,
+    "title": "Language: Spanish",
+    "line": "The video is narrated in Spanish."
+   }
+  ]
+ },
+ "B1": {
+  "video_id": "21f9eecd-f0e9-512b-81ac-291c22926864",
+  "status": "COMPLETE",
+  "spend_total": 0.0174,
+  "parts": {
+   "cost_usd": 0.0,
+   "c_render": 0.017389,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.0,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "made_from",
+    "status": "applied",
+    "reason": "reuse_shape",
+    "title": "Made from your video",
+    "line": "Made from your video of 4 Dec 2026: same pictures and script, new shape (vertical 9:16)."
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "reason": null,
+    "title": "Language: English",
+    "line": "The video is narrated in English."
+   }
+  ]
+ },
+ "B2": {
+  "video_id": "3df02903-f9a7-5be5-9e4f-4f77858307e7",
+  "status": "COMPLETE",
+  "spend_total": 0.0376,
+  "parts": {
+   "cost_usd": 0.020694,
+   "c_render": 0.016856,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.0,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "made_from",
+    "status": "applied",
+    "reason": "reuse_language",
+    "title": "Made from your video",
+    "line": "Made from your video of 4 Dec 2026: same pictures, new language (Spanish)."
+   }
+  ]
+ },
+ "D1": {
+  "video_id": "0fef2581-e468-5d73-bf98-6137412dfb57",
+  "status": "COMPLETE",
+  "spend_total": 0.0812,
+  "parts": {
+   "cost_usd": 0.055714,
+   "c_render": 0.025497,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000816,
+   "c_ladder": 0.0
+  },
+  "delivery_state": "as_asked",
+  "delivery": [
+   {
+    "field": "script_mode",
+    "status": "applied",
+    "reason": "script_as_written",
+    "title": "Your text, as written",
+    "line": "Your text was used as written: every word, in your order."
+   },
+   {
+    "field": "language",
+    "status": "applied",
+    "reason": null,
+    "title": "Language: English",
+    "line": "The video is narrated in English."
+   },
+   {
+    "field": "facts.unverified",
+    "status": "not_checked",
+    "reason": "claims_not_checked",
+    "title": "Facts",
+    "line": "We could not check 3 facts: “Rosa's Bakery”, “Mill Street” and 1 more."
+   }
+  ]
+ },
+ "REC": {
+  "video_id": "3f767404-bffa-57d4-8b3a-cca02913ec45",
+  "status": "COMPLETE",
+  "spend_total": 0.049,
+  "parts": {
+   "cost_usd": 0.027079,
+   "c_render": 0.021938,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.000214,
+   "c_ladder": 0.0
+  },
+  "delivery_state": null,
+  "delivery": []
+ },
+ "short_c1": {
+  "video_id": "c9ece528-87ba-5e65-8eb2-21da9eeccb52",
+  "status": "COMPLETE",
+  "spend_total": 0.0122,
+  "parts": {
+   "cost_usd": 0.00759,
+   "c_render": 0.00459,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.0,
+   "c_ladder": 0.0
+  },
+  "shorts_of": "3f767404-bffa-57d4-8b3a-cca02913ec45",
+  "shorts_units": "4.5",
+  "credits_charged": "1",
+  "delivery": [
+   {
+    "field": "made_from",
+    "title": "Made from your video",
+    "line": "Cut from your video of 4 Dec 2026: 0:07 to 0:34 of your recording, shown whole."
+   }
+  ]
+ },
+ "short_c2": {
+  "video_id": "19ef6763-6726-556b-b735-1071df0c0c3e",
+  "status": "COMPLETE",
+  "spend_total": 0.0045,
+  "parts": {
+   "cost_usd": 0.0,
+   "c_render": 0.004509,
+   "c_stt": 0.0,
+   "c_vidup": 0.0,
+   "c_brief": 0.0,
+   "c_ladder": 0.0
+  },
+  "shorts_of": "3f767404-bffa-57d4-8b3a-cca02913ec45",
+  "shorts_units": "3",
+  "credits_charged": "1",
+  "delivery": [
+   {
+    "field": "made_from",
+    "title": "Made from your video",
+    "line": "Cut from your video of 4 Dec 2026: 0:34 to 0:59 of your recording, shown whole."
+   }
+  ]
+ }
+}

@@ -83,6 +83,15 @@ Recommendation on the mechanism itself: move the QA deploy flags into `stages.js
   every non-English video. Steps for the owner or lead, none done here: deploy production from a commit that contains R447, then
   `backend/scripts/plans_admin.py --stage prod config set scene_i18n_on true` (or change the default in `plans_feature.py`).
 
+## Live update, 4 Dec 2026 about 08:15 UTC (deploy round 5, docs/DEPLOY_LOG_2026-12-04d.md)
+
+* Both stages run server code `61a86ae9` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged, no diff); `app.videomk.com` built from `61a86ae9`. The plan
+  function of both main stacks has one more IAM statement (`s3:PutObjectTagging` on `generation/v2/*`, the copy of a stock clip for Make another).
+* Knobs (stored), QA / prod: `video_reuse_on` true / **true**; `clip_shorts_on` true / **true**; `grounding_all_beats_on` true / **true** (R502 checked live); `short_budget_up_on`
+  false / off (not stored: the R500 re-check missed by one number, cats share 0.747 against 0.75); `script_mode_on`, `narration_off_on` true / true; `pace_on` true / off (not
+  stored: the owner listens first). Differences QA vs prod among these: `pace_on` only.
+* Every other stored knob is as in the updates below.
+
 ## Live update, 4 Dec 2026 about 06:35 UTC (deploy round 4, docs/DEPLOY_LOG_2026-12-04c.md)
 
 * Both stages run server code `d2f1731e` (QA main, vidup, lv, lvd; prod vidup, main, lv, lvd; prod share unchanged, no diff); `app.videomk.com` built from `d2f1731e`.

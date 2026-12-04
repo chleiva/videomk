@@ -1,0 +1,50 @@
+{
+ "shorts": {
+  "video_id": "3f767404-bffa-57d4-8b3a-cca02913ec45",
+  "status": "ready",
+  "clips": [
+   {
+    "id": "c1",
+    "start_s": 7.566667,
+    "end_s": 34.3,
+    "seconds": 26.73,
+    "title": "Why going to bed earlier rarely fixes your sleep",
+    "why": "Opens with a counterintuitive claim, then gives a clear fix and result in one complete thought.",
+    "hook": 88,
+    "source": "model",
+    "credits": 1,
+    "preview_t": 8.17
+   },
+   {
+    "id": "c2",
+    "start_s": 34.3,
+    "end_s": 59.3,
+    "seconds": 25.0,
+    "title": "Go outside within an hour of waking",
+    "why": "Concrete, easy tip with a surprising fact about outdoor light and a clear payoff.",
+    "hook": 72,
+    "source": "model",
+    "credits": 1,
+    "preview_t": 34.9
+   },
+   {
+    "id": "c3",
+    "start_s": 101.3,
+    "end_s": 130.0,
+    "seconds": 28.7,
+    "title": "Our brains do not have an off switch",
+    "why": "Relatable problem, practical wind down routine, ends on a clear takeaway.",
+    "hook": 70,
+    "source": "model",
+    "credits": 1,
+    "preview_t": 101.9
+   }
+  ],
+  "select_credits": 0,
+  "language": "en",
+  "how": "model",
+  "captions": true,
+  "balance": 999,
+  "unlimited": true
+ }
+}
