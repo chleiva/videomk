@@ -169,11 +169,12 @@ def codes(warnings: Optional[Iterable[Any]]) -> List[Dict[str, Any]]:
 
 
 def _entry(field: str, status: str, *, asked: Any = None, delivered: Any = None, source: Optional[str] = None, evidence: Optional[str] = None, reason: Optional[str] = None,
-           code: Optional[str] = None, scene: Optional[int] = None, n: Optional[int] = None, rung: Optional[int] = None, claims: Optional[List[str]] = None) -> Dict[str, Any]:
+           code: Optional[str] = None, scene: Optional[int] = None, n: Optional[int] = None, rung: Optional[int] = None, claims: Optional[List[str]] = None,
+           scenes: Optional[int] = None) -> Dict[str, Any]:
     e: Dict[str, Any] = {"field": field, "status": status if status in STATUSES else "adapted"}
     if claims:   # slice 9: the claims themselves, short (the line names them)
         e["claims"] = [str(c)[:CLAIM_CHARS] for c in claims[:MAX_CLAIMS]]
-    for k, v in (("asked", asked), ("delivered", delivered), ("source", source), ("evidence", evidence), ("reason", reason), ("code", code), ("scene", scene), ("n", n), ("rung", rung)):
+    for k, v in (("asked", asked), ("delivered", delivered), ("source", source), ("evidence", evidence), ("reason", reason), ("code", code), ("scene", scene), ("n", n), ("rung", rung), ("scenes", scenes)):
         if v is not None and v != "":
             e[k] = v[:_TEXT_CAP] if isinstance(v, str) else v
     return e
@@ -237,7 +238,7 @@ def _claim_texts(rows: Any, keep: Any = None) -> List[str]:
 
 
 def _unnamed_claims(rows: Any, keep: Any = None) -> int:
-    """How many scenes the fact check could not confirm with only its placeholder to show for it (counted, never named)."""
+    """How many scenes the fact check could not confirm with only its placeholder to show for it (never named; R506: never counted as facts either)."""
     return len({r.get("beat") if r.get("beat") is not None else k for k, r in enumerate(rows if isinstance(rows, list) else []) if placeholder(r) and (keep is None or keep(r))})
 
 
@@ -247,9 +248,13 @@ def _slice9_facts(g: Dict[str, Any], plan: Dict[str, Any]) -> List[Dict[str, Any
     out: List[Dict[str, Any]] = []
     kept = _claim_texts(plan.get("unverified_claims"), lambda r: r.get("action") == "kept") + _claim_texts(g.get("unchecked_claims"))
     kept = list(dict.fromkeys(kept))
-    unnamed = _unnamed_claims(plan.get("unverified_claims"), lambda r: r.get("action") == "kept")   # the checker's placeholder: counted ("... and 1 more", "We could not check 1 fact in the narration."), never quoted
-    if kept or unnamed:
-        out.append(_entry("facts.unverified", "not_checked", reason="claims_not_checked", n=len(kept) + unnamed, claims=kept or None))
+    unnamed = _unnamed_claims(plan.get("unverified_claims"), lambda r: r.get("action") == "kept")   # the checker's placeholder: never quoted
+    # R506 (deploy log 04d): a placeholder row is not a fact. With real claims the line counts and names only them ("We could not check 2 facts: “Rosa's Bakery”, “Mill Street”.", no
+    # "and 1 more" for the placeholder); with only placeholders it says that a part of the narration could not be checked, with no count of "facts" (`scenes` keeps how many scenes).
+    if kept:
+        out.append(_entry("facts.unverified", "not_checked", reason="claims_not_checked", n=len(kept), claims=kept))
+    elif unnamed:
+        out.append(_entry("facts.unverified", "not_checked", reason="claims_not_checked", scenes=unnamed))
     mine = _claim_texts(g.get("from_material"))
     if mine:
         out.append(_entry("facts.material", "not_checked", reason="facts_from_material", n=len(mine), claims=mine))
@@ -578,9 +583,8 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
         return reuse_line(entry, loc)
     if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:
         return REASON_TEXT[reason][loc].format(**_claims_words(entry, loc))
-    if reason == "claims_not_checked" and _count(entry.get("n")) > 0:   # R502: only the checker's placeholder was unconfirmed: the count, no quote
-        n = _count(entry.get("n"))
-        return CLAIMS_COUNTED[loc].format(n=n, facts=("dato" if n == 1 else "datos") if loc == "es" else ("fact" if n == 1 else "facts"))
+    if reason == "claims_not_checked" and (_count(entry.get("n")) > 0 or _count(entry.get("scenes")) > 0):   # R502/R506: only the checker's placeholder was unconfirmed (rows stored by R502
+        return NARRATION_PART_NOT_CHECKED[loc]                                                                  # carried its count as "n"): a part of the narration, never "N facts"
     if reason in ("claims_not_checked", "facts_from_material"):   # (a row without its claims: the plain sentence)
         return CLAIMS_PLAIN[reason][loc]
     if reason in REASON_TEXT:
@@ -624,7 +628,8 @@ CLAIMS_PLAIN = {"claims_not_checked": REASON_TEXT["claims_unverified"],
                 "facts_from_material": {"en": "Some facts come from your material and were not checked against other sources.", "es": "Algunos datos vienen de tu material y no se comprobaron con otras fuentes."}}
 
 
-CLAIMS_COUNTED = {"en": "We could not check {n} {facts} in the narration.", "es": "No pudimos comprobar {n} {facts} de la narración."}
+# R506: only the fact check's placeholder (a product beat with no specific to quote) was left unconfirmed: it is no fact, so no count of facts (R502 said "We could not check 1 fact in the narration.")
+NARRATION_PART_NOT_CHECKED = {"en": "We could not check part of the narration.", "es": "No pudimos comprobar una parte de la narración."}
 
 
 def _count(v: Any) -> int:
@@ -640,6 +645,8 @@ def _claims_words(entry: Dict[str, Any], loc: str) -> Dict[str, Any]:
     try:
         n = max(int(entry.get("n") or len(claims)), len(claims))
     except (TypeError, ValueError):
+        n = len(claims)
+    if len(claims) < MAX_CLAIMS:   # R506: fewer claims than a row keeps means every real claim is quoted; a row stored by R502 whose n also counted the checker's placeholder ("and 1 more") reads right
         n = len(claims)
     quoted = ", ".join(f"“{c}”" for c in claims)
     more = n - len(claims)

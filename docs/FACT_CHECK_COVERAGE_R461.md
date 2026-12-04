@@ -145,3 +145,21 @@ check is byte-identical); what the creator reads is fixed in `common/delivery`: 
 
 Tests: `backend/tests/test_claim_placeholder_r502.py` (V1's saved plan, video D, the recorded `product_claims` scenario with and without `flag_only`). After the deploy, `grounding_all_beats_on` can
 be stored in production (the reason it was left off in round 4).
+
+## R506: a placeholder is no fact (4 Dec 2026, after deploy round 5; on main, NOT deployed)
+
+Round 5 (deploy log 04d, D1, the V1 bakery text) said "We could not check 3 facts: "Rosa's Bakery", "Mill Street" and 1 more.": the "1 more" was the checker's placeholder, not a third fact.
+Lead decision, the rule now: **placeholder rows are not facts.** With real claims the line counts and names only them (no "and N more" for placeholders; "and N more" only for real claims past
+the three quoted). With only placeholders there is no count of facts: the line says a part of the narration could not be checked (the row keeps `scenes`, how many scenes, and no `n`).
+Rows stored by R502 read by the same rule (`common/delivery.line`): a row with fewer claims than a row keeps (3) quotes every real claim, so its `n` is the number quoted; a
+`claims_not_checked` row without claims was only ever the placeholder.
+
+| Case | EN | ES |
+|---|---|---|
+| real claims and a placeholder (V1, D1) | We could not check 2 facts: "Rosa's Bakery", "Mill Street". | No pudimos comprobar 2 datos: "Rosa's Bakery", "Mill Street". |
+| 4 real claims and a placeholder | We could not check 4 facts: "...", "...", "..." and 1 more. (the 1 more is real) | No pudimos comprobar 4 datos: ... y 1 más. |
+| only placeholders (video D) | We could not check part of the narration. | No pudimos comprobar una parte de la narración. |
+| knob off (unchanged) | Some specific claims could not be confirmed and stay in the narration. | (unchanged) |
+
+The entry stays information (`not_checked`): the video is still "Made as you asked". Tests: `backend/tests/test_claim_placeholder_r502.py` (V1 / D1 bakery text, video D, the stored R502 rows,
+more than three real claims).

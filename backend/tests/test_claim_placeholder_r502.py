@@ -42,9 +42,9 @@ def test_the_placeholder_is_one_constant_and_the_record_knows_it():
 def test_v1_what_qa_showed_and_what_the_record_says_now():
     assert SECRET in V1["stored_delivery"][0]["line"]   # the defect, as stored on QA
     rec = delivery._slice9_facts(V1["grounding"], v1_plan())
-    assert rec == [{"field": "facts.unverified", "status": "not_checked", "reason": "claims_not_checked", "n": 3, "claims": ["Rosa's Bakery", "Mill Street"]}]
-    assert delivery.line(rec[0], "en") == "We could not check 3 facts: “Rosa's Bakery”, “Mill Street” and 1 more."
-    assert delivery.line(rec[0], "es") == "No pudimos comprobar 3 datos: “Rosa's Bakery”, “Mill Street” y 1 más."
+    assert rec == [{"field": "facts.unverified", "status": "not_checked", "reason": "claims_not_checked", "n": 2, "claims": ["Rosa's Bakery", "Mill Street"]}]   # R506: the placeholder is no fact
+    assert delivery.line(rec[0], "en") == "We could not check 2 facts: “Rosa's Bakery”, “Mill Street”."   # R502 said "3 facts: ... and 1 more" (QA round 5, D1)
+    assert delivery.line(rec[0], "es") == "No pudimos comprobar 2 datos: “Rosa's Bakery”, “Mill Street”."
     assert not any(SECRET in t for t in lines(rec) + rec[0]["claims"])
 
 
@@ -52,23 +52,44 @@ def test_v1_through_the_whole_record_and_its_titles():
     ev = {"language": "en", "script_mode": {"mode": "creator_text", "source": "words"}}
     rec = delivery.build(event=ev, plan=v1_plan(), info={"grounding": V1["grounding"]})
     facts = [e for e in rec if e["field"] == "facts.unverified"]
-    assert len(facts) == 1 and facts[0]["n"] == 3
+    assert len(facts) == 1 and facts[0]["n"] == 2
     assert not any(SECRET in json.dumps(e, ensure_ascii=False) for e in rec)
     assert not any(SECRET in t for t in lines(rec)) and all(un.title(e, "en") for e in facts)
     assert un.state(rec) == "as_asked"
 
 
-def test_only_placeholders_are_counted_without_a_quote():
-    """Video D (round 3, product video, script mode): its two unconfirmed rows are both the placeholder."""
+def test_only_placeholders_say_a_part_of_the_narration_was_not_checked():
+    """Video D (round 3, product video, script mode): its two unconfirmed rows are both the placeholder. R506: a placeholder is no fact, so no "N facts": a part of the narration."""
     plan = copy.deepcopy(VIDEO_D["plan"])
     assert [r["kind"] for r in plan["unverified_claims"]] == ["claim", "claim"]
     rec = delivery._slice9_facts({"coverage": "all"}, plan)
-    assert rec == [{"field": "facts.unverified", "status": "not_checked", "reason": "claims_not_checked", "n": 2}]
-    assert delivery.line(rec[0], "en") == "We could not check 2 facts in the narration."
-    assert delivery.line(rec[0], "es") == "No pudimos comprobar 2 datos de la narración."
+    assert rec == [{"field": "facts.unverified", "status": "not_checked", "reason": "claims_not_checked", "scenes": 2}]
+    assert delivery.line(rec[0], "en") == "We could not check part of the narration."
+    assert delivery.line(rec[0], "es") == "No pudimos comprobar una parte de la narración."
     one = {**plan, "unverified_claims": plan["unverified_claims"][:1]}
-    assert [delivery.line(e, "en") for e in delivery._slice9_facts({"coverage": "all"}, one)] == ["We could not check 1 fact in the narration."]
-    assert [delivery.line(e, "es") for e in delivery._slice9_facts({"coverage": "all"}, one)] == ["No pudimos comprobar 1 dato de la narración."]
+    assert [delivery.line(e, "en") for e in delivery._slice9_facts({"coverage": "all"}, one)] == ["We could not check part of the narration."]
+    assert [delivery.line(e, "es") for e in delivery._slice9_facts({"coverage": "all"}, one)] == ["No pudimos comprobar una parte de la narración."]
+    assert un.title(rec[0], "en") and un.state(rec) == "as_asked"   # information: the video stays "Made as you asked"
+
+
+def test_rows_stored_by_r502_read_by_the_new_rule():
+    """The rows R502 stored (QA round 5 D1, the V1 bakery text: "We could not check 3 facts: “Rosa's Bakery”, “Mill Street” and 1 more."; video D: "We could not check 2 facts in the
+    narration.") are worded again at read time: fewer claims than a row keeps means every real claim is quoted, so the placeholder is not counted; a count without claims was only ever
+    the placeholder."""
+    d1 = {"field": "facts.unverified", "status": "not_checked", "reason": "claims_not_checked", "n": 3, "claims": ["Rosa's Bakery", "Mill Street"]}
+    assert delivery.line(d1, "en") == "We could not check 2 facts: “Rosa's Bakery”, “Mill Street”."
+    assert delivery.line(d1, "es") == "No pudimos comprobar 2 datos: “Rosa's Bakery”, “Mill Street”."
+    old_d = {"field": "facts.unverified", "status": "not_checked", "reason": "claims_not_checked", "n": 2}
+    assert delivery.line(old_d, "en") == "We could not check part of the narration." and delivery.line(old_d, "es") == "No pudimos comprobar una parte de la narración."
+
+
+def test_more_than_three_real_claims_still_say_and_n_more_of_real_claims_only():
+    rows = [{"kind": "entity", "text": t, "beat": i, "action": "kept"} for i, t in enumerate(["Rosa's Bakery", "Mill Street", "since 1987", "48 hours"])]
+    rows.append({"kind": "claim", "text": quality.CLAIM_PLACEHOLDER, "beat": 5, "action": "kept"})
+    rec = delivery._slice9_facts({"coverage": "all"}, {"unverified_claims": rows})
+    assert rec[0]["n"] == 4 and len(rec[0]["claims"]) == 3
+    assert delivery.line(rec[0], "en") == "We could not check 4 facts: “Rosa's Bakery”, “Mill Street”, “since 1987” and 1 more."   # the 1 more is "48 hours", not the placeholder
+    assert delivery.line(rec[0], "es") == "No pudimos comprobar 4 datos: “Rosa's Bakery”, “Mill Street”, “since 1987” y 1 más."
 
 
 def test_a_placeholder_that_was_not_kept_says_nothing_and_none_at_all_says_nothing():
