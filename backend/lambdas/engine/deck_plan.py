@@ -13,7 +13,7 @@ import logging
 import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from common import deck_limits
+from common import deck_limits, delivery
 
 from . import engagement, language as lang_mod, narration_language, plan as plan_mod, quality, skills as skills_mod, voices
 
@@ -347,7 +347,7 @@ def direct_deck(deck: Dict[str, Any], images: Sequence[bytes], *, prompt: str, m
     corpus = deck_corpus({"slides": [s for s in slides if s["n"] not in dropped]}, {n: v["visual"] for n, v in info.items()})
     g = quality.ground_check(plan, [corpus], lambda s, u, n=4500: ask_small(s, u, n), request=prompt, brief=brief_txt, review_claims=True)   # every beat without a number is also reviewed for causes, results and claims the deck does not make
     if g.get("flagged"):
-        warnings.append(f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten")
+        warnings.append(delivery.note("facts_rewritten", f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten"))   # R498: typed at the source (no text matching)
     if g.get("unverified"):   # R461: what no rewrite removed is kept with the plan
         plan["unverified_claims"] = g["unverified"]
     if theme in ("midnight", "paper", "sunrise"):

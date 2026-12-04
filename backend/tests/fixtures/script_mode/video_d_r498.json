@@ -1,0 +1,159 @@
+{
+ "about": "QA video D cf3bc217-ee7e-5713-875e-380464f9ff54 (deploy round 3, 4 Dec 2026, docs/DEPLOY_LOG_2026-12-04b.md): the script-mode plan as saved (slimmed: no asset keys, no media), the plan step's warnings and GROUNDING counts as logged in /aws/lambda/v2_plan (03:54:57Z), and the delivery record the deployed code stored. R498 replays it.",
+ "event": {
+  "script_mode": {
+   "mode": "creator_text",
+   "source": "words"
+  },
+  "language": "en"
+ },
+ "plan": {
+  "title": "Rosa's Bakery: bread by hand",
+  "language": "en",
+  "script_mode": {
+   "mode": "creator_text",
+   "from": "prompt",
+   "source": "words",
+   "words": 90,
+   "seconds": 33.3,
+   "beats": 3,
+   "restored_beats": 0,
+   "verified": true
+  },
+  "unverified_claims": [
+   {
+    "beat": 2,
+    "kind": "claim",
+    "text": "any product feature, policy, price, guarantee or result stated as fact in this b",
+    "action": "kept"
+   },
+   {
+    "beat": 3,
+    "kind": "claim",
+    "text": "any product feature, policy, price, guarantee or result stated as fact in this b",
+    "action": "kept"
+   }
+  ],
+  "target_seconds": 33,
+  "captions": true,
+  "planner": "v3",
+  "creative_brief": {
+   "v": 1,
+   "fields": {
+    "script_mode": {
+     "value": "creator_text",
+     "stance": "want",
+     "source": "words",
+     "evidence": "Use my text as written",
+     "confidence": "high",
+     "status": "applied",
+     "reason": null
+    },
+    "language": {
+     "value": "en",
+     "stance": "want",
+     "source": "form",
+     "evidence": null,
+     "confidence": "high",
+     "status": "applied",
+     "reason": null
+    }
+   },
+   "unmapped": [],
+   "reader": "model"
+  },
+  "beats": [
+   {
+    "id": "ca683e37",
+    "narration": "Every morning at five, the ovens at Rosa's Bakery are warm. Our bakers knead the dough by hand and let it rise slowly, the way it has been done for three generations.",
+    "chapter": "An early start",
+    "scene": {
+     "type": "clip",
+     "props": {
+      "alt": "bakery worker shaping dough near glowing ovens"
+     }
+    }
+   },
+   {
+    "id": "e118f86a",
+    "narration": "By seven, the shelves are full of crusty sourdough, soft cinnamon rolls and butter croissants that flake at the first bite. We use local flour, fresh eggs from a farm down the road, and no shortcuts.",
+    "chapter": "What fills the shelves",
+    "scene": {
+     "type": "gallery",
+     "props": {
+      "alt": "Sourdough, cinnamon rolls and croissants on bakery shelves"
+     }
+    }
+   },
+   {
+    "id": "d27478e2",
+    "narration": "Come in for a coffee and a warm slice of bread. Rosa's Bakery is on Mill Street, open every day until six.",
+    "chapter": "Come in",
+    "scene": {
+     "type": "image",
+     "props": {
+      "alt": "Coffee and bread on a bakery counter",
+      "ken_burns": "in",
+      "word": "Mill Street"
+     }
+    }
+   }
+  ]
+ },
+ "logged_warnings": [
+  "length: the narration totals 90 words in 3 beats but a 33-second video needs about 65 (between 58 and 65). Cut about 25 words: 3 to 4 beats of about 21 words each (you averaged 30; count the words of every beat), one idea, no preamble and no recap; keep the hook and the last line",
+  "grounding: 0 beat(s) had the unverified sentence dropped by code, 2 unverified specific(s) stay in the narration (recorded in the plan)"
+ ],
+ "logged_codes": [
+  "facts_rewritten",
+  "length_cut"
+ ],
+ "grounding": {
+  "flagged": 2,
+  "repaired": 0,
+  "candidates": 3,
+  "checked": 3,
+  "calls": 1,
+  "unchecked": 0,
+  "softened": 0,
+  "kept_unverified": 2
+ },
+ "stored_delivery": [
+  {
+   "field": "script_mode",
+   "status": "applied",
+   "asked": "creator text",
+   "source": "words",
+   "delivered": "as written",
+   "evidence": "Use my text as written",
+   "reason": "script_as_written"
+  },
+  {
+   "field": "language",
+   "status": "applied",
+   "asked": "en",
+   "source": "form",
+   "delivered": "en"
+  },
+  {
+   "field": "facts.unverified",
+   "status": "not_checked",
+   "reason": "claims_unverified",
+   "n": 2
+  },
+  {
+   "field": "length_s",
+   "status": "adapted",
+   "delivered": "shortened",
+   "reason": "script_shortened",
+   "code": "length_cut"
+  },
+  {
+   "field": "facts",
+   "status": "adapted",
+   "delivered": "stated generally",
+   "reason": "fact_not_supported",
+   "code": "facts_rewritten"
+  }
+ ]
+}

@@ -56,10 +56,7 @@ LEGACY = [
     ("polyglot: the language check failed; the plan was left as written", "polyglot_note"), ("language: beat 3 is in fr, not es; the rewrite failed, the line was kept", "language_line_kept"),
     ("beat 3: stat written on the board", "board_written"), ("whiteboard: 2 drawing(s) not in the library, written as labels", "board_labels"),
     ("whiteboard video: 1 beat(s) kept another scene type", "board_other_type"), ("board scenes: 2 beat(s) over the limits became normal scenes", "board_to_normal"),
-    ("presenter: beat 3 became a presenter scene", "presenter_adjusted"), ("grounding: 3 beats had unsupported specifics, 2 rewritten", "facts_rewritten"),
-    ("grounding: 1 beat(s) had the unverified sentence dropped by code, 2 unverified specific(s) stay in the narration (recorded in the plan)", "facts_rewritten"),
-    ("length: estimated 80 s for 60 s asked, cut 3 sentences and 1 beats (40 words) to 61 s", "length_cut"),
-    ("length: estimated 40 s for 60 s asked, 3 of 4 beats lengthened by 30 words to 58 s", "length_extended"),
+    ("presenter: beat 3 became a presenter scene", "presenter_adjusted"),
     ("own media missing from the plan: repaired before the render (OWN_MEDIA_MISSING_REPAIRED)", "own_media_repaired"),
 ]
 
@@ -68,6 +65,23 @@ LEGACY = [
 def test_every_older_sentence_has_a_code(sentence, code):
     assert delivery.classify(sentence)["code"] == code
     assert code in delivery.CODES
+
+
+# R498: the length and fact notes are typed where they are made; as untyped sentences they are no longer matched by text (they made false lines in script mode)
+TYPED_AT_SOURCE = [
+    "grounding: 3 beats had unsupported specifics, 2 rewritten",
+    "grounding: 1 beat(s) had the unverified sentence dropped by code, 2 unverified specific(s) stay in the narration (recorded in the plan)",
+    "grounding: 0 beat(s) had the unverified sentence dropped by code, 2 unverified specific(s) stay in the narration (recorded in the plan)",
+    "length: estimated 80 s for 60 s asked, cut 3 sentences and 1 beats (40 words) to 61 s",
+    "length: estimated 40 s for 60 s asked, 3 of 4 beats lengthened by 30 words to 58 s",
+    "length: the narration totals 90 words in 3 beats but a 33-second video needs about 65 (between 58 and 65). Cut about 25 words: 3 to 4 beats of about 21 words each",
+]
+
+
+@pytest.mark.parametrize("sentence", TYPED_AT_SOURCE)
+def test_a_length_or_fact_sentence_without_its_type_is_never_read_by_its_words(sentence):
+    assert delivery.classify(sentence) == {"code": "other"}
+    assert delivery.from_warnings([sentence]) == []
 
 
 def test_an_unknown_sentence_is_counted_never_lost():

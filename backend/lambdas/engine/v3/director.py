@@ -398,7 +398,12 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         if g.get("unverified"):   # R461: what no rewrite removed is kept with the plan (a sentence dropped by code, or a specific that stays unverified): never shipped unseen
             plan["unverified_claims"] = g["unverified"]
             dropped = f"grounding: {g.get('softened', 0)} beat(s) had the unverified sentence dropped by code, {g.get('kept_unverified', 0)} unverified specific(s) stay in the narration (recorded in the plan)"
-            warnings.append(_note("fact_sentence_dropped", dropped, n=int(g.get("softened") or 0)) if degrade.on() and int(g.get("softened") or 0) > 0 else dropped)   # slice 6: the fact ladder's third rung has its own typed code (the same sentence; the fourth, kept and listed, is the record's `facts.unverified`)
+            softened = int(g.get("softened") or 0)
+            # R498: typed at the source. A sentence really dropped by code is a change (slice 6: `fact_sentence_dropped`; with the ladder off the code it always had, `facts_rewritten`).
+            # Nothing dropped (the creator's text in script mode, or specifics a rewrite left) is information only: the record's `facts.unverified` already says the specifics stay.
+            # As an untyped sentence it read "stated more generally" on every video with a kept specific.
+            warnings.append(_note("fact_sentence_dropped", dropped, n=softened) if degrade.on() and softened > 0 else _note("facts_rewritten", dropped) if softened > 0
+                            else _note("facts_kept_unverified", dropped, n=int(g.get("kept_unverified") or 0)))
     if quality_fixes() and not own and direction.look == "real":
         opened = plan_mod.enforce_opening(plan["beats"], plan_mod.image_budget(minutes, rate))
         if opened:

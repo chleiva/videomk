@@ -100,11 +100,16 @@ CODES: Dict[str, Tuple[str, Optional[str], Optional[str], Optional[str]]] = {
     "script_words_restored":     ("", None, None, None),    # information (slice 7): the writer answered other words for some beats; the creator's own words were put back by code (the record's script_mode line says "as written")
     "script_extra_repair":       ("", None, None, None),    # information (and cost): one more repair round was made for the length; the creator got the length asked
     "fact_sentence_dropped":     ("facts", "adapted", "fact_sentence_dropped", "sentence removed"),
+    "facts_kept_unverified":     ("", None, None, None),    # information (R498): the fact check dropped and rewrote nothing; the specifics it could not confirm stay and are the record's `facts.unverified`
+    "length_check_long":         ("", None, None, None),    # information (R498): the writer's text measured longer than the length asked BEFORE the length steps; a real cut is `length_cut`
+    "length_check_short":        ("", None, None, None),    # information (R498): the same, shorter; a real lengthening is `length_extended`, a kept short script `script_length_off`
     "repeat_in_a_row":           ("", None, None, None),    # information for the writer's checks, not something the creator asked for
     "other":                     ("", None, None, None),    # R493: a sentence nobody typed yet is counted in the log (PLAN_NOTE_CODES), never shown: an entry the creator cannot read ("other", no line) made the video "adapted" without saying why
 }
 
-# Older free-text sentences -> code (first match wins). `scene` is read from "beat N:" (0-based in the sentence, 1-based in the record); `asked` from the named group.
+# Older free-text sentences -> code (first match wins). R498: the length and fact notes are typed where they are made (engine/v3/stages.assemble, director.py, deck_plan.py) and
+# are no longer matched by text here: "length: ... Cut about 25 words" (a measure of the writer's text, nothing cut) and "grounding: 0 beat(s) had ... dropped" (nothing
+# rewritten) had become "The script was shortened ..." and "... stated more generally" on every script-mode video. An untyped "length:" / "grounding:" sentence is `other`. `scene` is read from "beat N:" (0-based in the sentence, 1-based in the record); `asked` from the named group.
 _B = r"^beat (?P<scene>\d+): "
 PATTERNS: List[Tuple[str, "re.Pattern[str]"]] = [(code, re.compile(rx, re.I)) for code, rx in (
     ("scene_over_image_budget", _B + r"scene replaced \(image budget"),
@@ -123,9 +128,6 @@ PATTERNS: List[Tuple[str, "re.Pattern[str]"]] = [(code, re.compile(rx, re.I)) fo
     ("board_other_type", r"^whiteboard video: "),
     ("board_to_normal", r"^board scenes: "),
     ("voices_adjusted", r"^voices adjusted|^voice: "),
-    ("length_extended", r"^length: .*lengthened"),
-    ("length_cut", r"^length: .*cut "),
-    ("facts_rewritten", r"^grounding: "),
     ("look_repair_failed", r"^look: the repair failed"),
     ("look_converted", r"^look "),
     ("cartoon_dropped", r"cartoon.*(?:not asked|dropped)"),

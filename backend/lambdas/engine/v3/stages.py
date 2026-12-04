@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from botocore.exceptions import ClientError
 
 from common import ai_knobs, creative_brief, model_roles, prompt_tap
+from common.delivery import note   # typed codes on the plan step's notes (R498: the length check's notes)
 
 from .. import board_scenes, dup_beats, llm, place_nouns, plan as plan_mod, quality, sync as sync_mod, vector_policy
 from .. import brief_problems, degrade   # slice 6 of docs/AI_FLOW_REDESIGN.md: brief problems in the repair rounds and the degrade ladder (knob `degrade_ladder_on`; off: never called)
@@ -1851,14 +1852,16 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
     if plan.get("legit") and (run.photos or run.video_assets) and not (run.options or {}).get("timeline_off"):
         warns += enforce_timeline(plan, run)   # R296: a picture once, a scene from one moment, the scenes in time order: in code, after the writer (no prompt rule)
     warns += add_unused_photos(plan, run)
-    if plan.get("legit"):
+    if plan.get("legit") and not run.fixed:   # R498: the creator's own text (slice 7) has its own length: no word-count check runs on it, so no length note can exist for it
         slots = run.slots
         short = plan_mod.length_problem(plan, minutes, slots, run.language, *run.own_sound_for(minutes))
         long_ = plan_mod.long_problem(plan, minutes, slots, run.language, *run.own_sound_for(minutes))
+        # R498: what the writer's text measures BEFORE the length steps; information for the log, never a change (a real cut or lengthening has its own typed note:
+        # `length_cut` / `length_extended` in director.py, `script_length_off` in the ladder). As an untyped sentence "... Cut about N words" read as "The script was shortened".
         if short:
-            warns.append("length: " + short)
+            warns.append(note("length_check_short", "length: " + short))
         if long_:
-            warns.append("length: " + long_)
+            warns.append(note("length_check_long", "length: " + long_))
     return plan, warns, rejects
 
 

@@ -338,7 +338,7 @@ def test_a_scene_type_inside_a_spanish_sentence_is_a_spanish_word():
 def test_adapted_when_something_was_adapted_or_not_available_and_every_such_entry_has_a_title_and_a_reason_line():
     plan = {"music": {"id": "x"}, "captions": True, "beats": [{"scene": {"type": "title"}}] * 3, "look": {"applied": "real"}}
     brief = cb.resolve("The life of Marie Curie as a cartoon, top 5 moments, for TikTok", {}, flags=FLAGS)
-    notes = [delivery.note("scene_replaced", "beat 1: scene replaced (chart: bad data)", scene=1, asked="chart"), "length: script lengthened to reach the target"]
+    notes = [delivery.note("scene_replaced", "beat 1: scene replaced (chart: bad data)", scene=1, asked="chart"), delivery.note("length_extended", "length: script lengthened to reach the target")]   # (R498: typed where it is made)
     rec = delivery.build(event={}, plan=plan, warnings=notes, info={"grounding": {"checked": 3, "unchecked": 0}}, brief_entries=cb.delivery_entries(brief, plan))
     for loc, want in (("en", {"look": "Cartoon look", "platform": "For TikTok", "structure": "Made as a list of 5", "elements.chart": "Scenes", "length_s": "Length"}),
                       ("es", {"look": "Estilo dibujos animados", "platform": "Para TikTok", "structure": "En formato de lista de 5", "elements.chart": "Escenas", "length_s": "Duración"})):
