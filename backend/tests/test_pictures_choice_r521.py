@@ -545,6 +545,15 @@ def test_director_with_pictures_off_has_no_photograph_or_clip():
     assert '"clip"' not in sch and '"visual"' not in sch
 
 
+def test_the_scorecard_reproduces_the_baseline_and_the_liked_videos():
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import pictures_scorecard_r521 as card
+    base = card.score(json.load(open(os.path.join(golden.DOCS, "timeline_r1_292666c3.json"))))
+    assert base["picture_seconds_share"] == 0.0 and base["longest_without_s"] == 65.2 and base["first_picture_s"] is None and base["dark_light_flips"] == 3
+    silk = card.score(json.load(open(os.path.join(ROOT, "tests", "fixtures", "qa_r510", "silkroad_r510.json")))["timeline"])
+    assert silk["picture_seconds_share"] == 0.808 and silk["longest_without_s"] == 8.1 and silk["first_picture_s"] == 0.0
+
+
 def test_director_without_the_knob_is_as_before():
     from tests import test_v3_director as td
     fx = copy.deepcopy(td.fixture("en_3min"))
