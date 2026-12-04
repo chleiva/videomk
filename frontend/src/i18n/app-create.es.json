@@ -372,6 +372,8 @@
  "create.confirm_short_body": "No se empezó nada ni se usó nada. Tu solicitud sigue ahí.",
  "create.confirm_short_edit": "Editar solicitud",
  "create.confirm_ready": "Listo.",
+ "create.understood_title": "Entendimos",
+ "create.understood_a11y": "Entendimos: {lines}",
  "cx2.chip.label": "Ajustes del video",
  "cx2.chip.a11y": "Ajustes del video. {choices}. Abre una sola hoja.",
  "cx2.chip.changed": "{n} cambios",

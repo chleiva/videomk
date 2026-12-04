@@ -28,6 +28,9 @@ import { shareAvailable } from "../lib/share";
 import { parseMaking, sceneCounter, stableSceneThumbs, stripTiles } from "../lib/videos";
 import type { Making } from "../lib/videos";
 import { useLocale } from "../lib/useLocale";
+import DeliveryNote from "./DeliveryNote";   // AI flow slice 5: "What we did with your request"
+import { parseDelivery } from "../lib/understood";
+import type { DeliveryView } from "../lib/understood";
 
 const POLL_MS = 5000;   // while the video is being made this page follows it (same call, same pace as the list)
 
@@ -71,6 +74,7 @@ export default function WatchPage() {
   const [looks, setLooks] = useState<LooksCaps | null>(null);              // the names of looks and characters, read when Details opens
   const [stopping, setStopping] = useState<"ask" | "busy" | null>(null);
   const [leftOut, setLeftOut] = useState<string | null>(null);   // R250: what the server says about what was left out, once the video is done (nothing when everything was used)
+  const [did, setDid] = useState<DeliveryView | null>(null);     // AI flow slice 5: the delivery record of a finished video, as rows (null: no record, nothing is drawn)
   const toast = useToast();
   const menuRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -104,6 +108,7 @@ export default function WatchPage() {
         if (j?.experimental === true) setExperimental(true);
         setXref(parseVideoRefund(j?.experimental_refund));
         setLeftOut(leftOutLine(j));
+        setDid(parseDelivery(j));
         if (typeof j?.url === "string") setView({ state: "ready", url: j.url });
         else setView({ state: "error" });
       } catch {
@@ -257,6 +262,7 @@ export default function WatchPage() {
               <a className="watch-prompt-again" href={`/new?${new URLSearchParams({ prompt: prompt.slice(0, 500) }).toString()}`}>{t("watch.prompt_again")}</a>
             </div>
           )}
+          {did && view.state === "ready" && <DeliveryNote view={did} t={t} />}
           <p className="eyebrow">{t("watch.another")}</p>
           <div className="watch-chips">
             <a className="chip" href={againHref({ aspect: "9:16", minutes: 0.5 })}><AIcon name="sparkle" size={15} />{t("watch.another_short")}</a>

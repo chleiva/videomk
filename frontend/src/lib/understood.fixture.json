@@ -1,0 +1,523 @@
+{
+ "delivery": {
+  "adapted": {
+   "en": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "no music",
+      "field": "music",
+      "line": "Music: none.",
+      "source": "words",
+      "status": "applied",
+      "title": "No music"
+     },
+     {
+      "asked": "whiteboard",
+      "delivered": "real",
+      "evidence": "whiteboard video",
+      "field": "look",
+      "line": "The look you asked for is not available here yet.",
+      "reason": "look_not_available",
+      "source": "words",
+      "status": "adapted",
+      "title": "Whiteboard look"
+     },
+     {
+      "asked": "list of 5",
+      "evidence": "top 5",
+      "field": "structure",
+      "line": "The structure you asked for was passed to the writer.",
+      "reason": "structure_noted",
+      "source": "words",
+      "status": "not_checked",
+      "title": "Made as a list of 5"
+     },
+     {
+      "asked": "chart",
+      "code": "scene_replaced",
+      "delivered": "text card",
+      "field": "elements.chart",
+      "line": "A chart scene could not be drawn correctly and is shown as a text card.",
+      "reason": "scene_invalid",
+      "scene": 2,
+      "status": "adapted",
+      "title": "Scenes"
+     }
+    ],
+    "delivery_state": "adapted"
+   },
+   "es": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "no music",
+      "field": "music",
+      "line": "Música: none.",
+      "source": "words",
+      "status": "applied",
+      "title": "Sin música"
+     },
+     {
+      "asked": "whiteboard",
+      "delivered": "real",
+      "evidence": "whiteboard video",
+      "field": "look",
+      "line": "El estilo que pediste aún no está disponible aquí.",
+      "reason": "look_not_available",
+      "source": "words",
+      "status": "adapted",
+      "title": "Estilo pizarra"
+     },
+     {
+      "asked": "list of 5",
+      "evidence": "top 5",
+      "field": "structure",
+      "line": "La estructura que pediste se pasó al guionista.",
+      "reason": "structure_noted",
+      "source": "words",
+      "status": "not_checked",
+      "title": "En formato de lista de 5"
+     },
+     {
+      "asked": "chart",
+      "code": "scene_replaced",
+      "delivered": "text card",
+      "field": "elements.chart",
+      "line": "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto.",
+      "reason": "scene_invalid",
+      "scene": 2,
+      "status": "adapted",
+      "title": "Escenas"
+     }
+    ],
+    "delivery_state": "adapted"
+   }
+  },
+  "as_asked": {
+   "en": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "No music",
+      "field": "music",
+      "line": "Music: none.",
+      "source": "words",
+      "status": "applied",
+      "title": "No music"
+     },
+     {
+      "asked": "no captions",
+      "delivered": "off",
+      "evidence": "no captions",
+      "field": "captions",
+      "line": "Captions: off.",
+      "source": "words",
+      "status": "applied",
+      "title": "No captions"
+     },
+     {
+      "asked": "still",
+      "delivered": "still",
+      "evidence": "plain white background",
+      "field": "background_motion",
+      "line": "Background: still.",
+      "source": "words",
+      "status": "applied",
+      "title": "Plain background"
+     },
+     {
+      "asked": "light",
+      "delivered": "light",
+      "evidence": "plain white background",
+      "field": "background_colour",
+      "line": "Background colour: light.",
+      "source": "words",
+      "status": "applied",
+      "title": "Light background"
+     }
+    ],
+    "delivery_state": "as_asked"
+   },
+   "es": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "No music",
+      "field": "music",
+      "line": "Música: none.",
+      "source": "words",
+      "status": "applied",
+      "title": "Sin música"
+     },
+     {
+      "asked": "no captions",
+      "delivered": "off",
+      "evidence": "no captions",
+      "field": "captions",
+      "line": "Subtítulos: off.",
+      "source": "words",
+      "status": "applied",
+      "title": "Sin subtítulos"
+     },
+     {
+      "asked": "still",
+      "delivered": "still",
+      "evidence": "plain white background",
+      "field": "background_motion",
+      "line": "Fondo: still.",
+      "source": "words",
+      "status": "applied",
+      "title": "Fondo liso"
+     },
+     {
+      "asked": "light",
+      "delivered": "light",
+      "evidence": "plain white background",
+      "field": "background_colour",
+      "line": "Color de fondo: light.",
+      "source": "words",
+      "status": "applied",
+      "title": "Fondo claro"
+     }
+    ],
+    "delivery_state": "as_asked"
+   }
+  },
+  "info_only": {
+   "en": {
+    "delivery": [
+     {
+      "field": "facts",
+      "line": "Facts were not checked for this video.",
+      "reason": "fact_check_off",
+      "status": "not_checked",
+      "title": "Facts"
+     }
+    ],
+    "delivery_state": "as_asked"
+   },
+   "es": {
+    "delivery": [
+     {
+      "field": "facts",
+      "line": "No se comprobaron los datos de este video.",
+      "reason": "fact_check_off",
+      "status": "not_checked",
+      "title": "Datos"
+     }
+    ],
+    "delivery_state": "as_asked"
+   }
+  },
+  "none": {
+   "en": {},
+   "es": {}
+  }
+ },
+ "note": "Made by backend/scripts/understood_fixture.py from the server code. Never edit by hand.",
+ "understood": {
+  "four": {
+   "en": {
+    "options": {},
+    "prompt": "Explain photosynthesis for kids. No music, no captions, plain white background, top 5 tips.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "code": "captions.off",
+      "evidence": "no captions",
+      "field": "captions",
+      "kind": "applied",
+      "line": "No captions",
+      "source": "words"
+     },
+     {
+      "code": "background.still.light",
+      "evidence": "plain white background",
+      "field": "background",
+      "kind": "applied",
+      "line": "Plain light background",
+      "source": "words"
+     },
+     {
+      "code": "structure.list",
+      "evidence": "top 5",
+      "field": "structure",
+      "kind": "noted",
+      "line": "Made as a list of 5",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Explica la fotosíntesis para niños. Sin música, sin subtítulos, fondo blanco liso, 5 consejos.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "code": "captions.off",
+      "evidence": "sin subtítulos",
+      "field": "captions",
+      "kind": "applied",
+      "line": "Sin subtítulos",
+      "source": "words"
+     },
+     {
+      "code": "background.still.light",
+      "evidence": "fondo blanco liso",
+      "field": "background",
+      "kind": "applied",
+      "line": "Fondo liso claro",
+      "source": "words"
+     },
+     {
+      "code": "structure.list",
+      "evidence": "5 consejos",
+      "field": "structure",
+      "kind": "noted",
+      "line": "En formato de lista de 5",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "mixed": {
+   "en": {
+    "options": {},
+    "prompt": "The life of Marie Curie as a cartoon. No music, no narration, for TikTok.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "code": "narration.unavailable",
+      "evidence": "no narration",
+      "field": "narration",
+      "kind": "not_available",
+      "line": "A video without narration is not possible yet",
+      "source": "words"
+     },
+     {
+      "code": "look.cartoon_in_style",
+      "evidence": "cartoon",
+      "field": "look",
+      "kind": "not_available",
+      "line": "Cartoon is chosen from Style",
+      "source": "words"
+     },
+     {
+      "action": "Use",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "for TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "Make it for TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "La vida de Marie Curie en dibujos animados. Sin música, sin narración, para TikTok.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "code": "narration.unavailable",
+      "evidence": "sin narración",
+      "field": "narration",
+      "kind": "not_available",
+      "line": "Un video sin narración aún no es posible",
+      "source": "words"
+     },
+     {
+      "code": "look.cartoon_in_style",
+      "evidence": "dibujos animados",
+      "field": "look",
+      "kind": "not_available",
+      "line": "Dibujos animados se elige en Estilo",
+      "source": "words"
+     },
+     {
+      "action": "Usar",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "para TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "¿Hacerlo para TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "none": {
+   "en": {
+    "options": {},
+    "prompt": "How tides work",
+    "understood": []
+   },
+   "es": {
+    "options": {},
+    "prompt": "Cómo funcionan las mareas",
+    "understood": []
+   }
+  },
+  "offer": {
+   "en": {
+    "options": {},
+    "prompt": "How tides work, for TikTok. No music please.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "action": "Use",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "for TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "Make it for TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Cómo funcionan las mareas, para TikTok. Sin música por favor.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "action": "Usar",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "para TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "¿Hacerlo para TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "one": {
+   "en": {
+    "options": {},
+    "prompt": "How tides work. No music please.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Cómo funcionan las mareas, sin música por favor.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "setting": {
+   "en": {
+    "options": {
+     "captions": false
+    },
+    "prompt": "Explain taxes, with subtitles please",
+    "understood": [
+     {
+      "code": "captions.off.setting",
+      "evidence": "with subtitles",
+      "field": "captions",
+      "kind": "setting",
+      "line": "No captions (your setting)",
+      "source": "form"
+     }
+    ]
+   },
+   "es": {
+    "options": {
+     "captions": false
+    },
+    "prompt": "Explica los impuestos, con subtítulos por favor",
+    "understood": [
+     {
+      "code": "captions.off.setting",
+      "evidence": "con subtítulos",
+      "field": "captions",
+      "kind": "setting",
+      "line": "Sin subtítulos (tu ajuste)",
+      "source": "form"
+     }
+    ]
+   }
+  }
+ }
+}

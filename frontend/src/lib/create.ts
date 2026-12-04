@@ -272,13 +272,15 @@ import { isTemplateError, parseTemplateAnswer, parseTemplates } from "./template
 import type { TemplateAnswer, TemplatesCaps } from "./templates";
 import type { ReviewCredits } from "./creditConfirm";
 import { brandRequest, parseBrandCaps } from "./brandKit";
+import { parseUnderstood } from "./understood";
+import type { UnderstoodLine } from "./understood";
 import type { BrandCaps } from "./brandKit";
 
 // ---------------------------------------------------------------- request check (brief)
 export interface Question { id: string; text: string; options: { id: string; label: string }[]; allow_other?: boolean }
 export type Answer = { id: string; option?: string; text?: string; skip?: boolean };
 export type BriefOutcome =
-  | { status: "ok"; brief?: Record<string, string>; note?: string; /** R398: the template's notes (`template_hard_kept`), only for a template request */ template?: TemplateAnswer; /** R340: the credits of this review and the token Create takes (only when the request carried `credits_for`) */ credits?: ReviewCredits }   // note: a look that was adapted (optional; never a reason to stop)
+  | { status: "ok"; brief?: Record<string, string>; note?: string; /** R398: the template's notes (`template_hard_kept`), only for a template request */ template?: TemplateAnswer; /** R340: the credits of this review and the token Create takes (only when the request carried `credits_for`) */ credits?: ReviewCredits; /** AI flow slice 5: the quiet "we understood" lines of this review (lib/understood.ts); absent on an older server or when nothing was understood in a non-default way */ understood?: UnderstoodLine[] }   // note: a look that was adapted (optional; never a reason to stop)
   | { status: "needs_credits"; needed: number; balance: number; credits?: ReviewCredits }   // R340: decided by the review, before any work
   | { status: "questions"; questions: Question[] }
   | { status: "not_supported"; message?: string; suggestion?: string; /** R314: "needs_media" = the request is about the person's own recording and nothing is attached */ reason?: string }
@@ -306,8 +308,10 @@ export function parseBrief(httpStatus: number, body: any): BriefOutcome {
   const rc = parseReviewCredits(body?.credits);
   if (body?.status === "needs_credits" && typeof body.needed === "number") return { status: "needs_credits", needed: Math.ceil(body.needed), balance: typeof body.balance === "number" ? body.balance : 0, ...(rc ? { credits: rc } : {}) };
   const credits = rc ? { credits: rc } : {};
-  if (body?.status === "ok" && body.brief && typeof body.brief === "object") return { status: "ok", brief: body.brief, ...note, ...credits, ...tplPart };
-  return { status: "ok", ...(body?.status === "ok" ? { ...note, ...credits, ...tplPart } : {}) };
+  const und = body?.status === "ok" ? parseUnderstood(body.understood) : [];
+  const understood = und.length ? { understood: und } : {};
+  if (body?.status === "ok" && body.brief && typeof body.brief === "object") return { status: "ok", brief: body.brief, ...note, ...credits, ...tplPart, ...understood };
+  return { status: "ok", ...(body?.status === "ok" ? { ...note, ...credits, ...tplPart, ...understood } : {}) };
 }
 
 /** The capabilities body as the form uses it. The newer parts (looks, plan limits) are read leniently: missing or malformed means "not offered", never an error. */

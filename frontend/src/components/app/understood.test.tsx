@@ -1,0 +1,88 @@
+// AI flow slice 5 (docs/UNDERSTOOD_LINES.md), drawn: the quiet "We understood" lines inside the credit confirmation, and "What we did with your request" on a finished video.
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup as html } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import fx from "../../lib/understood.fixture.json";
+import { UnderstoodLines, spokenUnderstood } from "./UnderstoodLines";
+import { CreditConfirm } from "./CreditConfirm";
+import DeliveryNote from "../DeliveryNote";
+import { parseDelivery, parseUnderstood } from "../../lib/understood";
+import { translate } from "../../lib/i18n";
+
+const en = (k: string, p?: Record<string, string | number>) => translate(k, "en", p);
+const es = (k: string, p?: Record<string, string | number>) => translate(k, "es", p);
+const U = fx.understood, D = fx.delivery;
+const count = (m: string, re: RegExp) => (m.match(re) || []).length;
+
+describe("We understood", () => {
+  it("no lines draws nothing at all", () => {
+    expect(html(<UnderstoodLines lines={[]} t={en} />)).toBe("");
+  });
+  it("one line: a labelled group with one item and no button", () => {
+    const m = html(<UnderstoodLines lines={parseUnderstood(U.one.en.understood)} t={en} />);
+    expect(m).toContain('role="group" aria-label="We understood"');
+    expect(count(m, /<li /g)).toBe(1); expect(m).toContain(">No music</span>"); expect(m).not.toContain("<button");
+  });
+  it("four lines in Spanish, in the server's order", () => {
+    const m = html(<UnderstoodLines lines={parseUnderstood(U.four.es.understood)} t={es} />);
+    expect(m).toContain('aria-label="Entendimos"');
+    expect([...m.matchAll(/class="understood-text">([^<]+)</g)].map((x) => x[1])).toEqual(["Sin música", "Sin subtítulos", "Fondo liso claro", "En formato de lista de 5"]);
+  });
+  it("the offer is the only line with a button, a real one with the server's word", () => {
+    const m = html(<UnderstoodLines lines={parseUnderstood(U.mixed.en.understood)} t={en} onUse={() => {}} />);
+    expect(count(m, /<button /g)).toBe(1);
+    expect(m).toMatch(/<li class="understood-line is-offer"[^>]*>.*Make it for TikTok \(9:16\)\?<\/span><button type="button" class="understood-use"[^>]*>Use<\/button><\/li>/);
+    expect(m).toContain('class="understood-line is-not_available" data-code="look.cartoon_in_style"');
+  });
+  it("marks are decorative; the lines are said once by the page's polite region", () => {
+    const lines = parseUnderstood(U.offer.en.understood);
+    expect(html(<UnderstoodLines lines={lines} t={en} />)).not.toMatch(/aria-live|role="status"/);
+    expect(spokenUnderstood(lines, en)).toBe("We understood: No music. Make it for TikTok (9:16)?");
+    expect(spokenUnderstood(parseUnderstood(U.four.es.understood), es)).toBe("Entendimos: Sin música. Sin subtítulos. Fondo liso claro. En formato de lista de 5.");
+    expect(spokenUnderstood([], en)).toBe("");
+  });
+  it("sits inside the credit confirmation, after the bar and before the buttons; without lines the card is what it was", () => {
+    const card = (kids?: any) => html(<CreditConfirm credits={3} t={en} reducedMotion={false} onStart={() => {}} onCancel={() => {}}>{kids}</CreditConfirm>);
+    const m = card(<UnderstoodLines lines={parseUnderstood(U.one.en.understood)} t={en} />);
+    expect(m.indexOf('class="cc-bar"')).toBeLessThan(m.indexOf('class="understood"'));
+    expect(m.indexOf('class="understood"')).toBeLessThan(m.indexOf('class="cc-actions"'));
+    expect(card(<UnderstoodLines lines={[]} t={en} />)).toBe(card());
+  });
+});
+
+describe("What we did with your request", () => {
+  it("made as asked: one calm line, closed, the rows there for a tap", () => {
+    const m = html(<DeliveryNote view={parseDelivery(D.as_asked.en)!} t={en} />);
+    expect(m).toContain('data-state="as_asked"'); expect(m).toContain(">What we did with your request</h2>");
+    expect(m).toMatch(/<button type="button" class="did-summary" aria-expanded="false" aria-controls="[^"]+"/);
+    expect(m).toContain(">Made as you asked</span>");
+    expect(m).toMatch(/<ul id="[^"]+" class="did-list" role="list" hidden="">/);
+    expect(count(m, /<li /g)).toBe(4);
+  });
+  it("adapted: open by itself, what changed first with its reason, the status said to a screen reader", () => {
+    const m = html(<DeliveryNote view={parseDelivery(D.adapted.en)!} t={en} />);
+    expect(m).toContain('data-state="adapted"'); expect(m).toContain('aria-expanded="true"'); expect(m).toContain(">Made with a few changes</span>");
+    expect(m).not.toContain('hidden=""');
+    expect(m).toMatch(/<li class="did-row is-adapted"[^>]*>.*<span class="sr-only-vmk">Adapted: <\/span>Whiteboard look<\/span><span class="did-row-line">The look you asked for is not available here yet\.<\/span>/);
+    expect(m.indexOf("Whiteboard look")).toBeLessThan(m.indexOf("No music"));
+  });
+  it("in Spanish", () => {
+    const m = html(<DeliveryNote view={parseDelivery(D.adapted.es)!} t={es} />);
+    expect(m).toContain(">Qué hicimos con tu solicitud</h2>"); expect(m).toContain(">Hecho con algunos cambios</span>"); expect(m).toContain("Adaptado: </span>Estilo pizarra");
+    expect(html(<DeliveryNote view={parseDelivery(D.as_asked.es)!} t={es} />)).toContain(">Hecho como lo pediste</span>");
+  });
+  it("every status has its spoken word in both languages", () => {
+    for (const s of ["applied", "adapted", "not_available", "not_checked", "ignored"]) for (const t of [en, es]) expect(t(`watch.did_st.${s}`)).not.toContain("watch.");
+  });
+});
+
+describe("the stylesheet", () => {
+  const css = readFileSync(new URL("../../styles/understood.css", import.meta.url), "utf8");
+  it("uses tokens only, a 44 px target for the two controls, a focus ring, and rests under reduced motion", () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).toMatch(/\.understood-use \{[^}]*min-height: var\(--min-touch\)[^}]*min-width: var\(--min-touch\)/);
+    expect(css).toMatch(/\.did-summary \{[^}]*min-height: var\(--min-touch\)/);
+    expect(css).toMatch(/\.understood-use:focus-visible/); expect(css).toMatch(/\.did-summary:focus-visible/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce/);
+  });
+});

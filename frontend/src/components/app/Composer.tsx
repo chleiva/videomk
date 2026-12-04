@@ -54,6 +54,9 @@ import type { AttachItem } from "../../lib/attach";
 import { QuoteClient, browserQuoteDeps, quoteBody, tokenFor } from "../../lib/quote";
 import { CreditConfirm, CreditShort } from "./CreditConfirm";   // R340: the credits come from the first review, then a short confirmation
 import { confirmSeconds } from "../../lib/creditConfirm";
+import { UnderstoodLines, spokenUnderstood } from "./UnderstoodLines";   // AI flow slice 5: the quiet "We understood" lines, with the credit confirmation
+import { applyOffer, confirmSecondsWith, usableLines } from "../../lib/understood";
+import type { UnderstoodLine } from "../../lib/understood";
 import type { ReviewCredits } from "../../lib/creditConfirm";
 import { autoLengthLabel, autoMinutes, autoNoteKey, autoOffered, autoPill, autoSelected } from "../../lib/autoLength";
 import { filesFromDrop } from "../../lib/droppedFiles";
@@ -146,6 +149,7 @@ export default function Composer() {
   const [bg, setBg] = useState<BackdropChoice>(() => loadBackdrop() ?? AUTO_BACKDROP);   // R485: the Background choice (Automatic sends nothing)
   const [lookLine, setLookLine] = useState<string | null>(null);   // one line when a chosen look went back to Auto (photos or a deck were attached)
   const briefNote = useRef<string | undefined>(undefined);
+  const [understood, setUnderstood] = useState<UnderstoodLine[]>([]);   // AI flow slice 5: what the review understood of THIS request (at most four lines); empty for none, an older server, or a failed review
   const [stage, setStage] = useState<Stage>({ k: "form" });
   const [hint, setHint] = useState<{ text: string; credits?: boolean; soft?: boolean; calm?: boolean } | null>(null);   // soft: a tap on the inactive Create said what is missing; it fades by itself
   const [finished, setFinished] = useState<boolean | null>(null);   // has this account finished a video (null: not known yet)
@@ -927,7 +931,7 @@ export default function Composer() {
     if (!live || c.intake === false || !text) { await confirmFromQuote(); return; }
     setHint(null); setStage({ k: "checking" });
     const run = ++checkRun.current;
-    briefNote.current = undefined;
+    briefNote.current = undefined; setUnderstood([]);
     answersRef.current = [];
     const out = await checkRequest(text, optionsForCheck(), [], reviewExtra(), photoCount());
     if (run !== checkRun.current) return;   // cancelled meanwhile: the form is already back, untouched
@@ -940,6 +944,8 @@ export default function Composer() {
   function followBrief(out: Awaited<ReturnType<typeof checkRequest>>, answers: Answer[]) {
     if (out.status === "template_error") { templateFailed(out.code, out.message); return; }   // R398
     if (out.status === "ok") { briefNote.current = out.note; setTplNote(noteLine(out.template)); }
+    const lines = out.status === "ok" && out.credits && f ? usableLines(out.understood, f, c) : [];   // shown only with the confirmation: without it Create goes straight on and there is nothing to read them against
+    setUnderstood(lines); if (lines.length) setAnnounce(spokenUnderstood(lines, t));
     if (out.status === "questions") { setOther(""); setStage({ k: "questions", questions: out.questions, i: 0, answers }); }
     else if (out.status === "ok") goOn(out.brief, out.credits);
     else if (out.status === "needs_credits") setStage({ k: "short", needed: out.needed, balance: out.balance });
@@ -961,6 +967,16 @@ export default function Composer() {
     if (out.status === "ok") { briefNote.current = out.note; setTplNote(noteLine(out.template)); }
     if (out.status === "questions") void confirmFromQuote(); else followBrief(out, answers);   // asked enough: make it
   }
+
+  /** The one offer ("Make it for TikTok (9:16)?"): Use changes the form (platform and shape only) and reviews again, so the number the person confirms is the one for the new shape. */
+  const [offerRun, setOfferRun] = useState(0);
+  function takeOffer(line: UnderstoodLine) {
+    if (!f) return;
+    const next = applyOffer(f, c, line.apply);
+    if (!next) { setUnderstood((x) => x.filter((l) => l !== line)); return; }
+    checkRun.current++; setUnderstood([]); touch("aspect", "platform"); setForm(next); setStage({ k: "form" }); setOfferRun((n) => n + 1);
+  }
+  useLayoutEffect(() => { if (offerRun) void proceedRef.current(); }, [offerRun]);   // after the form holds the new shape, before the page is drawn: the bar never flashes back
 
   // ---- screens
   if (!f || !caps) return <section className="page compose"><p className="muted" role="status"><Spinner /> {t("gen.loading")}</p></section>;
@@ -1114,8 +1130,10 @@ export default function Composer() {
         </div>
 
         {stage.k === "confirm" ? (
-          <CreditConfirm credits={stage.credits.credits} extra={stage.credits.extra} seconds={confirmSeconds()} t={t}
-            onStart={() => void generate(stage.brief, 0, stage.credits.token)} onCancel={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }} />
+          <CreditConfirm credits={stage.credits.credits} extra={stage.credits.extra} seconds={confirmSeconds({ seconds: confirmSecondsWith(understood.length) })} t={t}
+            onStart={() => void generate(stage.brief, 0, stage.credits.token)} onCancel={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }}>
+            <UnderstoodLines lines={understood} t={t} onUse={takeOffer} />
+          </CreditConfirm>
         ) : stage.k === "short" ? (
           <CreditShort needed={stage.needed} balance={stage.balance} t={t} onEdit={() => { setStage({ k: "form" }); setTimeout(() => area.current?.focus(), 20); }} />
         ) : locked ? (

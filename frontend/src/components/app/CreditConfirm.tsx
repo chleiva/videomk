@@ -1,6 +1,7 @@
 // R340: "This video will use N credits", shown after the first review in the place of the composer bar, with a bar that drains and then goes on by itself (docs/CREDIT_CONFIRM_R340.md).
 // Not a dialog: nothing is blocked, focus is not moved, one polite announcement. A keyboard or screen reader person who reaches a button pauses it (focus within = more time, WCAG 2.2.1).
 import { useEffect, useReducer, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import "../../styles/credit-confirm.css";
 import { APP_PATHS } from "../../lib/links";
 import { CONFIRM_SECONDS, TICK_MS, TICK_REDUCED_MS, confirmReduce, confirmStart, drained, secondsLeft } from "../../lib/creditConfirm";
@@ -13,8 +14,10 @@ export function prefersReducedMotion(): boolean {
   try { return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
 }
 
-export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reducedMotion, t, onStart, onCancel }: {
+export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reducedMotion, t, onStart, onCancel, children }: {
   credits: number; extra?: ExtraScenes | null; seconds?: number; reducedMotion?: boolean; t: T; onStart: (why: StartWhy) => void; onCancel: () => void;
+  /** AI flow slice 5: the quiet "We understood" lines (UnderstoodLines), between the bar and the buttons. Inside the card, so reaching its Use button pauses the countdown like any other. */
+  children?: ReactNode;
 }) {
   const reduced = reducedMotion ?? prefersReducedMotion();
   const [s, dispatch] = useReducer(confirmReduce, seconds, confirmStart);
@@ -59,6 +62,7 @@ export function CreditConfirm({ credits, extra, seconds = CONFIRM_SECONDS, reduc
         <p className="cc-sub" aria-hidden="true" data-testid="cc-sub">{paused ? t("create.confirm_paused") : t("create.confirm_starts_in", { n })}</p>
       </div>
       {!reduced && <div className="cc-bar" aria-hidden="true" data-testid="cc-bar"><span style={{ transform: `scaleX(${drained(s).toFixed(3)})` }} /></div>}
+      {children}
       <div className="cc-actions">
         <button type="button" className="btn btn-line btn-sm" onClick={() => dispatch({ type: "cancel" })}>{t("create.confirm_cancel")}</button>
         <button type="button" className="btn btn-sm cc-pause" aria-pressed={held} onClick={() => { const next = !held; setHeld(next); dispatch({ type: next ? "pause" : "resume" }); }}>{held ? t("create.confirm_resume") : t("create.confirm_pause")}</button>

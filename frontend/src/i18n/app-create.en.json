@@ -372,6 +372,8 @@
  "create.confirm_short_body": "Nothing was started and nothing was used. Your request is kept.",
  "create.confirm_short_edit": "Edit request",
  "create.confirm_ready": "Ready.",
+ "create.understood_title": "We understood",
+ "create.understood_a11y": "We understood: {lines}",
  "cx2.chip.label": "Video settings",
  "cx2.chip.a11y": "Video settings. {choices}. Opens one sheet.",
  "cx2.chip.changed": "{n} changed",
