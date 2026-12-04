@@ -13,30 +13,30 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-LANGS = ("en", "es", "fr", "de", "pt", "it", "nl", "pl", "fi")
-_NAMES = {"engl": "en", "span": "es", "espa": "es", "fren": "fr", "fran": "fr", "germ": "de", "deut": "de", "port": "pt", "ital": "it", "dutc": "nl", "nede": "nl", "pols": "pl", "poli": "pl", "finn": "fi", "suom": "fi"}
+LANGS = ("en", "es", "fr", "de", "pt", "it", "nl", "pl", "fi", "ko", "ja")   # ko, ja: Korean and Japanese videos (knob `narration_cjk_on`)
+_NAMES = {"engl": "en", "span": "es", "espa": "es", "fren": "fr", "fran": "fr", "germ": "de", "deut": "de", "port": "pt", "ital": "it", "dutc": "nl", "nede": "nl", "pols": "pl", "poli": "pl", "finn": "fi", "suom": "fi", "kore": "ko", "japa": "ja", "한국어": "ko", "日本語": "ja"}
 
 # key -> {lang: text}. Sentence case; the scene upper-cases what it draws in capitals. "{a}" "{b}" are filled by the caller.
 WORDS: Dict[str, Dict[str, str]] = {
-    "origin": {"en": "Origin", "es": "Origen", "fr": "Origine", "de": "Herkunft", "pt": "Origem", "it": "Origine", "nl": "Herkomst", "pl": "Pochodzenie", "fi": "Alkuperä"},
-    "example": {"en": "Example", "es": "Ejemplo", "fr": "Exemple", "de": "Beispiel", "pt": "Exemplo", "it": "Esempio", "nl": "Voorbeeld", "pl": "Przykład", "fi": "Esimerkki"},
-    "note": {"en": "Note", "es": "Nota", "fr": "Note", "de": "Hinweis", "pt": "Nota", "it": "Nota", "nl": "Opmerking", "pl": "Uwaga", "fi": "Huomio"},
-    "total": {"en": "Total", "es": "Total", "fr": "Total", "de": "Gesamt", "pt": "Total", "it": "Totale", "nl": "Totaal", "pl": "Razem", "fi": "Yhteensä"},
-    "of": {"en": "{a} of {b}", "es": "{a} de {b}", "fr": "{a} sur {b}", "de": "{a} von {b}", "pt": "{a} de {b}", "it": "{a} su {b}", "nl": "{a} van {b}", "pl": "{a} z {b}", "fi": "{a} / {b}"},
-    "one_in": {"en": "1 in {b}", "es": "1 de cada {b}", "fr": "1 sur {b}", "de": "1 von {b}", "pt": "1 em cada {b}", "it": "1 su {b}", "nl": "1 op de {b}", "pl": "1 na {b}", "fi": "1 / {b}"},
-    "source": {"en": "Source: ", "es": "Fuente: ", "fr": "Source : ", "de": "Quelle: ", "pt": "Fonte: ", "it": "Fonte: ", "nl": "Bron: ", "pl": "Źródło: ", "fi": "Lähde: "},
+    "origin": {"en": "Origin", "es": "Origen", "fr": "Origine", "de": "Herkunft", "pt": "Origem", "it": "Origine", "nl": "Herkomst", "pl": "Pochodzenie", "fi": "Alkuperä", "ko": "기원", "ja": "由来"},
+    "example": {"en": "Example", "es": "Ejemplo", "fr": "Exemple", "de": "Beispiel", "pt": "Exemplo", "it": "Esempio", "nl": "Voorbeeld", "pl": "Przykład", "fi": "Esimerkki", "ko": "예시", "ja": "例"},
+    "note": {"en": "Note", "es": "Nota", "fr": "Note", "de": "Hinweis", "pt": "Nota", "it": "Nota", "nl": "Opmerking", "pl": "Uwaga", "fi": "Huomio", "ko": "참고", "ja": "注"},
+    "total": {"en": "Total", "es": "Total", "fr": "Total", "de": "Gesamt", "pt": "Total", "it": "Totale", "nl": "Totaal", "pl": "Razem", "fi": "Yhteensä", "ko": "합계", "ja": "合計"},
+    "of": {"en": "{a} of {b}", "es": "{a} de {b}", "fr": "{a} sur {b}", "de": "{a} von {b}", "pt": "{a} de {b}", "it": "{a} su {b}", "nl": "{a} van {b}", "pl": "{a} z {b}", "fi": "{a} / {b}", "ko": "{b} 중 {a}", "ja": "{b}中{a}"},
+    "one_in": {"en": "1 in {b}", "es": "1 de cada {b}", "fr": "1 sur {b}", "de": "1 von {b}", "pt": "1 em cada {b}", "it": "1 su {b}", "nl": "1 op de {b}", "pl": "1 na {b}", "fi": "1 / {b}", "ko": "{b}분의 1", "ja": "{b}分の1"},
+    "source": {"en": "Source: ", "es": "Fuente: ", "fr": "Source : ", "de": "Quelle: ", "pt": "Fonte: ", "it": "Fonte: ", "nl": "Bron: ", "pl": "Źródło: ", "fi": "Lähde: ", "ko": "출처: ", "ja": "出典："},
     "borders": {"en": "Borders as of today", "es": "Fronteras actuales", "fr": "Frontières actuelles", "de": "Heutige Grenzen", "pt": "Fronteiras atuais", "it": "Confini attuali", "nl": "Huidige grenzen",
-                "pl": "Granice obecne", "fi": "Nykyiset rajat"},
+                "pl": "Granice obecne", "fi": "Nykyiset rajat", "ko": "현재 국경", "ja": "現在の国境"},
     "image_unavailable": {"en": "Image unavailable", "es": "Imagen no disponible", "fr": "Image indisponible", "de": "Bild nicht verfügbar", "pt": "Imagem indisponível", "it": "Immagine non disponibile",
-                          "nl": "Afbeelding niet beschikbaar", "pl": "Obraz niedostępny", "fi": "Kuva ei saatavilla"},
+                          "nl": "Afbeelding niet beschikbaar", "pl": "Obraz niedostępny", "fi": "Kuva ei saatavilla", "ko": "이미지를 표시할 수 없음", "ja": "画像を表示できません"},
     "images_unavailable": {"en": "Images unavailable", "es": "Imágenes no disponibles", "fr": "Images indisponibles", "de": "Bilder nicht verfügbar", "pt": "Imagens indisponíveis", "it": "Immagini non disponibili",
-                           "nl": "Afbeeldingen niet beschikbaar", "pl": "Obrazy niedostępne", "fi": "Kuvat eivät ole saatavilla"},
+                           "nl": "Afbeeldingen niet beschikbaar", "pl": "Obrazy niedostępne", "fi": "Kuvat eivät ole saatavilla", "ko": "이미지를 표시할 수 없음", "ja": "画像を表示できません"},
     "video_unavailable": {"en": "Video unavailable", "es": "Vídeo no disponible", "fr": "Vidéo indisponible", "de": "Video nicht verfügbar", "pt": "Vídeo indisponível", "it": "Video non disponibile",
-                          "nl": "Video niet beschikbaar", "pl": "Wideo niedostępne", "fi": "Video ei saatavilla"},
+                          "nl": "Video niet beschikbaar", "pl": "Wideo niedostępne", "fi": "Video ei saatavilla", "ko": "영상을 표시할 수 없음", "ja": "動画を表示できません"},
     "illustrative": {"en": "Illustrative image", "es": "Imagen ilustrativa", "fr": "Image d'illustration", "de": "Symbolbild", "pt": "Imagem ilustrativa", "it": "Immagine illustrativa", "nl": "Illustratieve afbeelding",
-                     "pl": "Zdjęcie poglądowe", "fi": "Kuvituskuva"},   # R451: the notice of a picture that only illustrates (the first six are the words of R440, engine/qa_defects_r440.ILLUSTRATIVE)
+                     "pl": "Zdjęcie poglądowe", "fi": "Kuvituskuva", "ko": "참고 이미지", "ja": "イメージ画像"},   # R451: the notice of a picture that only illustrates (the first six are the words of R440, engine/qa_defects_r440.ILLUSTRATIVE)
     "slide_unavailable": {"en": "Slide unavailable", "es": "Diapositiva no disponible", "fr": "Diapositive indisponible", "de": "Folie nicht verfügbar", "pt": "Slide indisponível", "it": "Diapositiva non disponibile",
-                          "nl": "Dia niet beschikbaar", "pl": "Slajd niedostępny", "fi": "Dia ei saatavilla"},
+                          "nl": "Dia niet beschikbaar", "pl": "Slajd niedostępny", "fi": "Dia ei saatavilla", "ko": "슬라이드를 표시할 수 없음", "ja": "スライドを表示できません"},
     # R521 (common/pictures_choice.py): a generated picture of our catalog, and generic footage in a web-researched video
     "illustration": {"en": "Illustration", "es": "Ilustración", "fr": "Illustration", "de": "Illustration", "pt": "Ilustração", "it": "Illustrazione", "nl": "Illustratie", "pl": "Ilustracja", "fi": "Kuvitus"},
     "illustrative_footage": {"en": "Illustrative footage", "es": "Imágenes ilustrativas", "fr": "Images d'illustration", "de": "Symbolbilder", "pt": "Imagens ilustrativas", "it": "Immagini illustrative",
@@ -44,12 +44,12 @@ WORDS: Dict[str, Dict[str, str]] = {
 }
 # the R426 overlay kickers and the chapter word (en and es are the words style_plan always had)
 KICKERS: Dict[str, Dict[str, str]] = {
-    "stat": {"en": "Key number", "es": "Dato clave", "fr": "Chiffre clé", "de": "Kennzahl", "pt": "Número-chave", "it": "Dato chiave", "nl": "Kerncijfer", "pl": "Kluczowa liczba", "fi": "Avainluku"},
-    "counter": {"en": "By the numbers", "es": "En cifras", "fr": "En chiffres", "de": "In Zahlen", "pt": "Em números", "it": "In numeri", "nl": "In cijfers", "pl": "W liczbach", "fi": "Luvuin"},
-    "quote": {"en": "In their words", "es": "Sus palabras", "fr": "Leurs mots", "de": "In ihren Worten", "pt": "Nas palavras deles", "it": "Le loro parole", "nl": "In hun woorden", "pl": "Ich słowami", "fi": "Heidän sanoin"},
-    "definition": {"en": "Definition", "es": "Definición", "fr": "Définition", "de": "Definition", "pt": "Definição", "it": "Definizione", "nl": "Definitie", "pl": "Definicja", "fi": "Määritelmä"},
+    "stat": {"en": "Key number", "es": "Dato clave", "fr": "Chiffre clé", "de": "Kennzahl", "pt": "Número-chave", "it": "Dato chiave", "nl": "Kerncijfer", "pl": "Kluczowa liczba", "fi": "Avainluku", "ko": "핵심 수치", "ja": "注目の数字"},
+    "counter": {"en": "By the numbers", "es": "En cifras", "fr": "En chiffres", "de": "In Zahlen", "pt": "Em números", "it": "In numeri", "nl": "In cijfers", "pl": "W liczbach", "fi": "Luvuin", "ko": "숫자로 보기", "ja": "数字で見る"},
+    "quote": {"en": "In their words", "es": "Sus palabras", "fr": "Leurs mots", "de": "In ihren Worten", "pt": "Nas palavras deles", "it": "Le loro parole", "nl": "In hun woorden", "pl": "Ich słowami", "fi": "Heidän sanoin", "ko": "그들의 말", "ja": "本人の言葉"},
+    "definition": {"en": "Definition", "es": "Definición", "fr": "Définition", "de": "Definition", "pt": "Definição", "it": "Definizione", "nl": "Definitie", "pl": "Definicja", "fi": "Määritelmä", "ko": "정의", "ja": "定義"},
 }
-CHAPTER: Dict[str, str] = {"en": "Chapter", "es": "Capítulo", "fr": "Chapitre", "de": "Kapitel", "pt": "Capítulo", "it": "Capitolo", "nl": "Hoofdstuk", "pl": "Rozdział", "fi": "Luku"}
+CHAPTER: Dict[str, str] = {"en": "Chapter", "es": "Capítulo", "fr": "Chapitre", "de": "Kapitel", "pt": "Capítulo", "it": "Capitolo", "nl": "Hoofdstuk", "pl": "Rozdział", "fi": "Luku", "ko": "챕터", "ja": "チャプター"}
 
 
 def lang_code(raw: Any, default: str = "en") -> str:
@@ -87,6 +87,7 @@ def fold(s: Any) -> str:
     return re.sub(r"[^a-z0-9]+", " ", t).strip()
 
 
+_CJK = re.compile(r"[가-힣぀-ヿ一-鿿]")
 _STOP = frozenset("a an the of in on at to for with and or by from as is are was el la los las un una de del en y o con por para al the le les des du et ou der die das und von mit da di il lo gli i um uma os as e que que".split())
 
 
@@ -106,6 +107,9 @@ _E_CUE = re.compile(r"\b(?:e g|for example|for instance|such as|por ejemplo|p ej
 
 def uses_term(term: str, text_: str) -> bool:
     """True when `text_` contains the term, or a word that starts with the stem of one of the term's content words (never a 1-3 letter word as a part of another word)."""
+    if _CJK.search(str(term or "")):   # Korean or Japanese: no spaces and no accents to fold; the term (or its first two characters, a stem of a Korean word) in the text
+        t, x = "".join(str(term).split()), "".join(str(text_ or "").split())
+        return bool(t and x and (t in x or (len(t) >= 3 and t[:2] in x)))
     tf, xf = fold(term), fold(text_)
     if not tf or not xf:
         return False

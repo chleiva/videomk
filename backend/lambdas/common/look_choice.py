@@ -107,7 +107,9 @@ def stage_languages() -> List[str]:
     except Exception:   # noqa: BLE001 - the request-check function ships `common` only: read the same setting
         ready = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "fi")
         asked = [x.strip().lower() for x in os.environ.get("VIDEO_LANGUAGES", "en,es").split(",")]
-        return [x for x in ready if x in asked] or ["en", "es"]
+        out = [x for x in ready if x in asked] or ["en", "es"]
+        from common import lang_names
+        return out + list(lang_names.CJK) if lang_names.cjk_on() else out   # 4 Dec 2026: Korean and Japanese with the knob narration_cjk_on
 
 
 def _human_allowed(cid: Any, extra_ids: Optional[Any] = None) -> bool:

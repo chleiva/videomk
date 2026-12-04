@@ -456,7 +456,7 @@ def title(entry: Dict[str, Any], locale: Any = None) -> str:
         if field == "language":
             from common import lang_names
             code = asked[:2].lower()
-            if code in lang_names.READY:
+            if lang_names.has_voice(code):   # (ko, ja only with the knob `narration_cjk_on`)
                 return _t("language.asked", loc, language=_lang_name(code, loc))
         if field == "platform":
             plat = _platforms().get(value)

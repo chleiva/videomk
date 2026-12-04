@@ -124,6 +124,10 @@ def break_word(measure: Measure, word: str, size: float, max_w: float, lang: Opt
 def wrap_greedy(measure: Measure, text: str, size: float, max_w: float, *, break_words: bool = False, lang: Optional[str] = None) -> List[str]:
     """Lines at word boundaries (whitespace). With `break_words` a word wider than `max_w` is cut by `break_word`; without it such a word stays whole on its own line (the caller then sees it
     is too wide and tries a smaller size)."""
+    from . import cjk_wrap
+    mode = cjk_wrap.mode_of(text)
+    if mode:   # Korean or Japanese (engine/cjk_wrap.py: kinsoku, no spaces in Japanese); never a string of the nine Latin languages
+        return cjk_wrap.wrap(text, lambda t: measure(t, size), max_w, mode, break_words)
     lines: List[str] = []
     cur = ""
     for word in text.split():

@@ -398,6 +398,12 @@ def build_timeline(
         from . import canvas as canvas_mod
 
         canvas_mod.set_bold_face(None)
+    from . import canvas as _canvas_face   # Korean and Japanese: the words are measured in the Noto face they will be drawn in (Inter for every other language, as always)
+    _canvas_face.set_script_face(plan.get("language"))
+    cjk_font_note = None
+    if _canvas_face.script_language(plan.get("language")):   # docs/BRAND_KIT.md fallback note: characters of the video's words its Noto face lacks (a rare kanji): drawn as a box, said in the timeline
+        from . import brand as _brand_cjk
+        cjk_font_note = _brand_cjk.script_face_note(plan.get("language"), _brand_cjk.scene_strings(scenes, str(plan.get("title") or "")))
     if any(sc["type"] == "whiteboard" for sc in scenes):   # the whiteboard look (docs/WHITEBOARD.md): consecutive boards are panels of one big board
         from . import whiteboard_policy
 
@@ -463,6 +469,7 @@ def build_timeline(
         **(_stage_background(orig_plan) if orig_plan.get("stage_background") else {}),   # R485: where a creator's own background picture is stored (written only for one)
         **({"text_contrast": True} if ai_knobs.on("text_contrast_on") else {}),   # R432 (docs/TEXT_CONTRAST_R432.md): written ONLY with the knob on (a knob-off timeline and its chunk hashes are byte-identical)
         **({"flow_v2": flow_rec} if flow_rec and flow_rec.get("scenes") else {}),   # R431: the style and how many diagram scenes carry the flow v2 mark (written only when at least one does)
+        **({"font_note": cjk_font_note} if cjk_font_note else {}),   # Korean and Japanese only: characters the video's Noto face has no glyph for (never written for another language)
         **({"visual_style": style_rec} if style_rec and style_rec.get("style") else {}),   # R426: the style and how many overlays of each kind were placed (written only for a styled video)   # R424 S3: how many scenes got a backdrop and of which kind (written only with a knob on)
     }
 

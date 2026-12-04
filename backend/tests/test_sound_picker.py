@@ -21,12 +21,12 @@ NINE = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "fi")
 
 # ---------------------------------------------------------------------------------------------- picker data per language
 def test_the_nine_narration_languages_are_all_decided_and_the_gaps_are_the_known_ones():
-    assert tuple(voices.READY) == NINE and set(sound_choice.VOICES) == set(NINE)
+    assert tuple(voices.READY) == NINE and set(sound_choice.VOICES) == set(NINE) | {"ko", "ja"}   # Korean and Japanese (4 Dec 2026) are offered only with the knob narration_cjk_on
     with_picker = [lang for lang in NINE if sound_choice.offered(lang)]
     assert with_picker == ["en", "es", "fr", "de", "it", "pt", "nl", "pl"]
     assert sound_choice.offered("fi") == () and len(voices.names("fi")) == 1                     # Finnish: one generative voice, so the row stays "Chosen for you"
     for lang in with_picker:
-        assert 2 <= len(sound_choice.offered(lang)) <= 3
+        assert 2 <= len(sound_choice.offered(lang)) <= (4 if lang == "es" else 3)   # Spanish: + Lucia since 4 Dec 2026 (owner: more Spain voices)
 
 
 @pytest.mark.parametrize("lang", NINE)
@@ -85,15 +85,15 @@ def test_the_picker_tracks_are_the_library_and_every_track_has_one_mood():
 def test_every_offered_voice_and_every_track_has_a_bundled_preview_and_the_manifest_says_the_same():
     man = json.load(open(os.path.join(PREVIEWS, "manifest.json"), encoding="utf8"))
     files = {f["path"]: f for f in man["files"]}
-    need = [sound_choice.VOICE_PREVIEW.format(language=lang, id=v[0]) for lang in NINE for v in sound_choice.offered(lang)] + [sound_choice.MUSIC_PREVIEW.format(id=t["id"]) for t in sound_choice.TRACKS]
-    assert len(need) == 21 + 40 and sorted(need) == sorted(files)                                # nothing missing, nothing left over
+    need = [sound_choice.VOICE_PREVIEW.format(language=lang, id=v[0]) for lang in sound_choice.VOICES for v in sound_choice.every_offered(lang)] + [sound_choice.MUSIC_PREVIEW.format(id=t["id"]) for t in sound_choice.TRACKS]
+    assert len(need) == 30 + 40 and sorted(need) == sorted(files)                                # nothing missing, nothing left over (4 Dec 2026: + Lucia, Gregory, Alba, Raul, 2 Korean, 3 Japanese)
     for path in need:
         raw = open(os.path.join(PREVIEWS, path), "rb").read()
         assert raw[:3] == b"ID3" or raw[0] == 0xFF, path                                         # an MP3
         assert 8_000 < len(raw) < 120_000, (path, len(raw))                                      # short: a few seconds of speech, ten of music
         assert hashlib.sha256(raw).hexdigest()[:16] == files[path]["sha256"] and files[path]["bytes"] == len(raw)
     assert man["total_bytes"] < 5_000_000                                                        # small enough to ship inside the apps
-    assert {lang: [v["id"] for v in vs] for lang, vs in man["voices"].items()} == {lang: [v[0] for v in sound_choice.offered(lang)] for lang in NINE if sound_choice.offered(lang)}
+    assert {lang: [v["id"] for v in vs] for lang, vs in man["voices"].items()} == {lang: [v[0] for v in sound_choice.every_offered(lang)] for lang in sound_choice.VOICES if sound_choice.every_offered(lang)}
     assert [t["id"] for t in man["tracks"]] == [t["id"] for t in sound_choice.TRACKS] and man["moods"] == list(sound_choice.MOODS)
 
 

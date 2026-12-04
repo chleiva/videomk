@@ -39,14 +39,14 @@ def sentence_cuts(samples: np.ndarray, sr: int, text: str, words: Optional[Seque
     times of this audio ([[word, start, end]]); measured here when missing."""
     sents = length.sentences(text)
     out: List[Optional[Tuple[float, float]]] = [None] * len(sents)
-    tokens = str(text or "").split()
+    tokens = align._tokens(str(text or ""))   # (words between spaces; Japanese: its timing pieces)
     if len(sents) < 2 or samples.size < sr * 0.5:
         return out
     if not words or len(words) != len(tokens):
         words, conf = align.align_words(samples, sr, " ".join(tokens))
         if not words or len(words) != len(tokens) or conf < 0.6:
             return out
-    counts = [len(s.split()) for s in sents]
+    counts = [len(align._tokens(s)) for s in sents]
     if sum(counts) != len(tokens):
         return out
     sil = _silences(samples, sr)
@@ -115,7 +115,7 @@ def candidates(plan: Dict[str, Any], audio_of: Dict[int, np.ndarray], sr: int, w
         for j, span in enumerate(cuts):
             if span is None or (i == 0 and j == 0) or (i == len(beats) - 1 and j == len(sents) - 1):
                 continue
-            if len(" ".join(sents[:j] + sents[j + 1:]).split()) < min_beat_words:
+            if length.count_words(length.join_sentences(sents[:j] + sents[j + 1:], b["narration"])) < min_beat_words:
                 continue
             out.append({"beat": i, "sentence": j, "seconds": round(span[1] - span[0], 3), "added": sents[j] in added, "span": span, "text": sents[j]})
     return out
@@ -141,10 +141,10 @@ def fit(plan: Dict[str, Any], audio_of: Dict[int, np.ndarray], sr: int, total_at
         i = pick["beat"]
         b = plan["beats"][i]
         sents = length.sentences(b["narration"])
-        text = " ".join(sents[:pick["sentence"]] + sents[pick["sentence"] + 1:])
+        text = length.join_sentences(sents[:pick["sentence"]] + sents[pick["sentence"] + 1:], b["narration"])
         shorter = remove(audio_of[i], sr, pick["span"])
         words, conf = align.align_words(shorter, sr, text)
-        if not words or len(words) != len(text.split()) or conf < MIN_CONFIDENCE:   # the audio that would remain does not match the text that would remain: not this sentence
+        if not words or len(words) != len(align._tokens(text)) or conf < MIN_CONFIDENCE:   # the audio that would remain does not match the text that would remain: not this sentence
             refused.add((i, pick["text"]))
             continue
         b["narration"], audio_of[i] = text, shorter

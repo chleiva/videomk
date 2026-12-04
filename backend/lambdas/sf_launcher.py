@@ -241,8 +241,8 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         out["max_images_per_minute"] = float(m)
     if "language" in body and body["language"] is not None:   # 'auto' (the default) keeps the detection from the description; an explicit language overrides it
         lang = body["language"]
-        if not isinstance(lang, str) or (lang != "auto" and lang not in format_options.LANGUAGE_LABELS):
-            raise BadRequest("'language' must be 'auto' or one of: " + ", ".join(format_options.LANGUAGE_LABELS))
+        if not isinstance(lang, str) or (lang != "auto" and lang not in format_options.language_labels()):   # (ko, ja only with the knob `narration_cjk_on`)
+            raise BadRequest("'language' must be 'auto' or one of: " + ", ".join(format_options.language_labels()))
         if lang != "auto" and (lang not in format_options.ready_languages() or lang not in _narrated_languages()):   # R454: a forced language must be offered by this stage AND be one it narrates (the engine would otherwise ignore the choice silently)
             raise BadRequest(i18n.Localized("create.language_unavailable"))
         out["language"] = lang
@@ -1088,6 +1088,8 @@ def handler(event: Dict[str, Any], context: Any):
         elif _has_own_media(body) and len(" ".join(str(body.get("prompt") or "").split())) < MIN_PROMPT_CHARS:   # photos or videos need no description (owner, 30 Nov 2026): Create works with media alone, the media is the brief
             body = {**body, "prompt": i18n.t("intake.default_media_prompt", loc)}
         prompt = validate_prompt(body)
+        from common import lang_names as _ln
+        _ln.use_config()   # 4 Dec 2026: the knobs narration_cjk_on and voice_longform_on of this request, before the language and voice are validated
         options = validate_options(body)
         if tpl:   # R393: the media slots before anything is priced (plain code, never a silent drop)
             templates.check_slots(tpl["id"], templates.counts_of(body))
@@ -1338,11 +1340,13 @@ def handler(event: Dict[str, Any], context: Any):
         auto_row = {"auto_length": True, "auto_minutes_recommended": Decimal(str(auto["recommended_minutes"])), "auto_minutes_resolved": Decimal(str(minutes)), "auto_reason": auto["reason"],
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
+    lf_voice = None if recording_led else quote_api.longform_voice(options, prompt, options.get("region"), pcfg, loc)   # 4 Dec 2026: the SAME rule as the quote (None while the knob voice_longform_on is off)
+    lf_ref = quote_api.longform_ref(minutes, lf_voice, pcfg)
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
         from common import pictures_choice   # R521: the illustrations line, by the SAME function the quote calls (0 while the knob is off)
         pictures_ref = pictures_choice.illustration_ref(prompt, options, pcfg, gate.plan if gate is not None else None, unlimited=bool(gate is not None and gate.ent.get("unlimited")),
                                                         media=bool((price_facts and (price_facts.photos or price_facts.videos)) or any(options.get(k) for k in ("media", "library_media", "video_assets"))))
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref, lf_ref=lf_ref, lf_voice=lf_voice)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -1352,7 +1356,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref, lf_ref=lf_ref, lf_voice=lf_voice)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)

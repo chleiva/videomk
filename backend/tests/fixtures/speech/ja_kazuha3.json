@@ -1,0 +1,593 @@
+{
+ "text": "今日は朝から晴れていて、公園にはたくさんの家族が集まっています。このパンは、小麦粉と水と塩だけで、三時間かけて焼き上げます。駅の近くに新しい図書館ができ、毎日およそ500人が訪れています。",
+ "voice": "Kazuha",
+ "engine": "neural",
+ "language": "ja",
+ "rate": 8000,
+ "marks": [
+  {
+   "word": "今日",
+   "start": 0.137
+  },
+  {
+   "word": "は",
+   "start": 0.375
+  },
+  {
+   "word": "朝",
+   "start": 0.75
+  },
+  {
+   "word": "から",
+   "start": 1.0
+  },
+  {
+   "word": "晴れ",
+   "start": 1.25
+  },
+  {
+   "word": "て",
+   "start": 1.5
+  },
+  {
+   "word": "い",
+   "start": 1.625
+  },
+  {
+   "word": "て",
+   "start": 1.75
+  },
+  {
+   "word": "公園",
+   "start": 2.037
+  },
+  {
+   "word": "に",
+   "start": 2.462
+  },
+  {
+   "word": "は",
+   "start": 2.637
+  },
+  {
+   "word": "たくさん",
+   "start": 2.95
+  },
+  {
+   "word": "の",
+   "start": 3.375
+  },
+  {
+   "word": "家族",
+   "start": 3.5
+  },
+  {
+   "word": "が",
+   "start": 3.875
+  },
+  {
+   "word": "集まっ",
+   "start": 4.0
+  },
+  {
+   "word": "て",
+   "start": 4.412
+  },
+  {
+   "word": "い",
+   "start": 4.562
+  },
+  {
+   "word": "ます",
+   "start": 4.625
+  },
+  {
+   "word": "この",
+   "start": 5.467
+  },
+  {
+   "word": "パン",
+   "start": 5.717
+  },
+  {
+   "word": "は",
+   "start": 6.03
+  },
+  {
+   "word": "小麦粉",
+   "start": 6.342
+  },
+  {
+   "word": "と",
+   "start": 6.855
+  },
+  {
+   "word": "水",
+   "start": 6.967
+  },
+  {
+   "word": "と",
+   "start": 7.217
+  },
+  {
+   "word": "塩",
+   "start": 7.43
+  },
+  {
+   "word": "だけ",
+   "start": 7.655
+  },
+  {
+   "word": "で",
+   "start": 7.905
+  },
+  {
+   "word": "三時間",
+   "start": 8.23
+  },
+  {
+   "word": "かけ",
+   "start": 8.83
+  },
+  {
+   "word": "て",
+   "start": 9.067
+  },
+  {
+   "word": "焼き上げ",
+   "start": 9.155
+  },
+  {
+   "word": "ます",
+   "start": 9.655
+  },
+  {
+   "word": "駅",
+   "start": 10.572
+  },
+  {
+   "word": "の",
+   "start": 10.76
+  },
+  {
+   "word": "近く",
+   "start": 10.885
+  },
+  {
+   "word": "に",
+   "start": 11.322
+  },
+  {
+   "word": "新しい",
+   "start": 11.635
+  },
+  {
+   "word": "図書",
+   "start": 12.222
+  },
+  {
+   "word": "館",
+   "start": 12.51
+  },
+  {
+   "word": "が",
+   "start": 12.697
+  },
+  {
+   "word": "でき",
+   "start": 12.822
+  },
+  {
+   "word": "毎日",
+   "start": 13.335
+  },
+  {
+   "word": "およそ",
+   "start": 13.885
+  },
+  {
+   "word": "500人",
+   "start": 14.26
+  },
+  {
+   "word": "が",
+   "start": 14.822
+  },
+  {
+   "word": "訪れ",
+   "start": 14.972
+  },
+  {
+   "word": "て",
+   "start": 15.447
+  },
+  {
+   "word": "い",
+   "start": 15.572
+  },
+  {
+   "word": "ます",
+   "start": 15.647
+  }
+ ],
+ "raw": [
+  {
+   "time": 0,
+   "type": "sentence",
+   "start": 0,
+   "end": 96,
+   "value": "今日は朝から晴れていて、公園にはたくさんの家族が集まっています。"
+  },
+  {
+   "time": 137,
+   "type": "word",
+   "start": 0,
+   "end": 6,
+   "value": "今日"
+  },
+  {
+   "time": 375,
+   "type": "word",
+   "start": 6,
+   "end": 9,
+   "value": "は"
+  },
+  {
+   "time": 750,
+   "type": "word",
+   "start": 9,
+   "end": 12,
+   "value": "朝"
+  },
+  {
+   "time": 1000,
+   "type": "word",
+   "start": 12,
+   "end": 18,
+   "value": "から"
+  },
+  {
+   "time": 1250,
+   "type": "word",
+   "start": 18,
+   "end": 24,
+   "value": "晴れ"
+  },
+  {
+   "time": 1500,
+   "type": "word",
+   "start": 24,
+   "end": 27,
+   "value": "て"
+  },
+  {
+   "time": 1625,
+   "type": "word",
+   "start": 27,
+   "end": 30,
+   "value": "い"
+  },
+  {
+   "time": 1750,
+   "type": "word",
+   "start": 30,
+   "end": 33,
+   "value": "て"
+  },
+  {
+   "time": 2037,
+   "type": "word",
+   "start": 36,
+   "end": 42,
+   "value": "公園"
+  },
+  {
+   "time": 2462,
+   "type": "word",
+   "start": 42,
+   "end": 45,
+   "value": "に"
+  },
+  {
+   "time": 2637,
+   "type": "word",
+   "start": 45,
+   "end": 48,
+   "value": "は"
+  },
+  {
+   "time": 2950,
+   "type": "word",
+   "start": 48,
+   "end": 60,
+   "value": "たくさん"
+  },
+  {
+   "time": 3375,
+   "type": "word",
+   "start": 60,
+   "end": 63,
+   "value": "の"
+  },
+  {
+   "time": 3500,
+   "type": "word",
+   "start": 63,
+   "end": 69,
+   "value": "家族"
+  },
+  {
+   "time": 3875,
+   "type": "word",
+   "start": 69,
+   "end": 72,
+   "value": "が"
+  },
+  {
+   "time": 4000,
+   "type": "word",
+   "start": 72,
+   "end": 81,
+   "value": "集まっ"
+  },
+  {
+   "time": 4412,
+   "type": "word",
+   "start": 81,
+   "end": 84,
+   "value": "て"
+  },
+  {
+   "time": 4562,
+   "type": "word",
+   "start": 84,
+   "end": 87,
+   "value": "い"
+  },
+  {
+   "time": 4625,
+   "type": "word",
+   "start": 87,
+   "end": 93,
+   "value": "ます"
+  },
+  {
+   "time": 5342,
+   "type": "sentence",
+   "start": 96,
+   "end": 186,
+   "value": "このパンは、小麦粉と水と塩だけで、三時間かけて焼き上げます。"
+  },
+  {
+   "time": 5467,
+   "type": "word",
+   "start": 96,
+   "end": 102,
+   "value": "この"
+  },
+  {
+   "time": 5717,
+   "type": "word",
+   "start": 102,
+   "end": 108,
+   "value": "パン"
+  },
+  {
+   "time": 6030,
+   "type": "word",
+   "start": 108,
+   "end": 111,
+   "value": "は"
+  },
+  {
+   "time": 6342,
+   "type": "word",
+   "start": 114,
+   "end": 123,
+   "value": "小麦粉"
+  },
+  {
+   "time": 6855,
+   "type": "word",
+   "start": 123,
+   "end": 126,
+   "value": "と"
+  },
+  {
+   "time": 6967,
+   "type": "word",
+   "start": 126,
+   "end": 129,
+   "value": "水"
+  },
+  {
+   "time": 7217,
+   "type": "word",
+   "start": 129,
+   "end": 132,
+   "value": "と"
+  },
+  {
+   "time": 7430,
+   "type": "word",
+   "start": 132,
+   "end": 135,
+   "value": "塩"
+  },
+  {
+   "time": 7655,
+   "type": "word",
+   "start": 135,
+   "end": 141,
+   "value": "だけ"
+  },
+  {
+   "time": 7905,
+   "type": "word",
+   "start": 141,
+   "end": 144,
+   "value": "で"
+  },
+  {
+   "time": 8230,
+   "type": "word",
+   "start": 147,
+   "end": 156,
+   "value": "三時間"
+  },
+  {
+   "time": 8830,
+   "type": "word",
+   "start": 156,
+   "end": 162,
+   "value": "かけ"
+  },
+  {
+   "time": 9067,
+   "type": "word",
+   "start": 162,
+   "end": 165,
+   "value": "て"
+  },
+  {
+   "time": 9155,
+   "type": "word",
+   "start": 165,
+   "end": 177,
+   "value": "焼き上げ"
+  },
+  {
+   "time": 9655,
+   "type": "word",
+   "start": 177,
+   "end": 183,
+   "value": "ます"
+  },
+  {
+   "time": 10385,
+   "type": "sentence",
+   "start": 186,
+   "end": 276,
+   "value": "駅の近くに新しい図書館ができ、毎日およそ500人が訪れています。"
+  },
+  {
+   "time": 10572,
+   "type": "word",
+   "start": 186,
+   "end": 189,
+   "value": "駅"
+  },
+  {
+   "time": 10760,
+   "type": "word",
+   "start": 189,
+   "end": 192,
+   "value": "の"
+  },
+  {
+   "time": 10885,
+   "type": "word",
+   "start": 192,
+   "end": 198,
+   "value": "近く"
+  },
+  {
+   "time": 11322,
+   "type": "word",
+   "start": 198,
+   "end": 201,
+   "value": "に"
+  },
+  {
+   "time": 11635,
+   "type": "word",
+   "start": 201,
+   "end": 210,
+   "value": "新しい"
+  },
+  {
+   "time": 12222,
+   "type": "word",
+   "start": 210,
+   "end": 216,
+   "value": "図書"
+  },
+  {
+   "time": 12510,
+   "type": "word",
+   "start": 216,
+   "end": 219,
+   "value": "館"
+  },
+  {
+   "time": 12697,
+   "type": "word",
+   "start": 219,
+   "end": 222,
+   "value": "が"
+  },
+  {
+   "time": 12822,
+   "type": "word",
+   "start": 222,
+   "end": 228,
+   "value": "でき"
+  },
+  {
+   "time": 13335,
+   "type": "word",
+   "start": 231,
+   "end": 237,
+   "value": "毎日"
+  },
+  {
+   "time": 13885,
+   "type": "word",
+   "start": 237,
+   "end": 246,
+   "value": "およそ"
+  },
+  {
+   "time": 14260,
+   "type": "word",
+   "start": 246,
+   "end": 252,
+   "value": "500人"
+  },
+  {
+   "time": 14822,
+   "type": "word",
+   "start": 252,
+   "end": 255,
+   "value": "が"
+  },
+  {
+   "time": 14972,
+   "type": "word",
+   "start": 255,
+   "end": 261,
+   "value": "訪れ"
+  },
+  {
+   "time": 15447,
+   "type": "word",
+   "start": 261,
+   "end": 264,
+   "value": "て"
+  },
+  {
+   "time": 15572,
+   "type": "word",
+   "start": 264,
+   "end": 267,
+   "value": "い"
+  },
+  {
+   "time": 15647,
+   "type": "word",
+   "start": 267,
+   "end": 273,
+   "value": "ます"
+  }
+ ]
+}

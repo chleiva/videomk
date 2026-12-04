@@ -331,7 +331,7 @@ def _by_ingredients(a: Dict[str, Any], prompt: str, ids: List[str], own: bool, m
     return Direction("footage", by=a["by"], chosen=chosen, why=_why(a["by"], language), ingredients=ings)
 
 
-def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: Optional[List[str]] = None, photos: Optional[List[Any]] = None, research_mode: str = "encyclopedia",
+def _decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: Optional[List[str]] = None, photos: Optional[List[Any]] = None, research_mode: str = "encyclopedia",
            minutes: float = 1.0, language: str = "en", ask: Optional[Callable[[str, str], str]] = None) -> Direction:
     """The one direction of this video. What still overrides a chosen look: the person's own deck (its pages ARE the look) and a look this stage does not have.
     R246 (docs/MEDIA_ANY_LOOK_M0_2026-11-30.md): own photos or videos no longer do. A look the person chose (field or words) is kept with media attached and the media goes into that look
@@ -377,6 +377,26 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
         recipe, why = "footage", _why("footage", language)
     cast = fill_cast([], 2 if recipe.startswith("conversation") else 1, prompt, ids, language) if LOOK_OF[recipe] == "cartoon" else []
     return Direction(recipe, by="auto", chosen=chosen, cast=cast, why=why, reason=reason, candidates=cands)
+
+
+CJK_NO_BOARD = ("ko", "ja")   # the board looks write with the hand fonts (Patrick Hand, Caveat) and their pen-stroke tables: neither has Hangul, kana or kanji
+
+
+def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: Optional[List[str]] = None, photos: Optional[List[Any]] = None, research_mode: str = "encyclopedia",
+           minutes: float = 1.0, language: str = "en", ask: Optional[Callable[[str, str], str]] = None) -> Direction:
+    """The one direction of this video (`_decide`). Korean and Japanese (knob `narration_cjk_on`, docs/LANGUAGES.md): no board look is offered, whatever asked for it, because the
+    hand fonts cannot write those scripts: a whiteboard or mix becomes the real look and a cartoon on a board a cartoon without the board, with the reason `not_available_language`.
+    Every other language: exactly `_decide`."""
+    d = _decide(prompt, options=options, skill_ids=skill_ids, photos=photos, research_mode=research_mode, minutes=minutes, language=language, ask=ask)
+    if str(language or "").lower()[:2] not in CJK_NO_BOARD:
+        return d
+    if d.recipe in ("whiteboard", "mix"):
+        return Direction("footage", by=d.by, chosen=d.chosen, why=_why("footage", language), reason="not_available_language",
+                         ingredients=[i for i in (d.ingredients or []) if i != "sketch"] or None)
+    if d.recipe.endswith("_board"):
+        return Direction(d.recipe[: -len("_board")], by=d.by, chosen=d.chosen, cast=d.cast, why=d.why, reason="not_available_language", candidates=d.candidates,
+                         ingredients=d.ingredients, sketch_style=d.sketch_style, policy=d.policy)
+    return d
 
 
 # ----------------------------------------------------------------------------- the older policies, built from the direction

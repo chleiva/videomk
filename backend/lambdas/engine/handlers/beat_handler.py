@@ -145,8 +145,9 @@ def make_audio(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
     provider = _provider(cfg)
     text = beat["narration"]
     said = pronounce.spoken(plan, beat)   # R297: what the voice is given (a foreign name written as the video's language says it); the narration, the words and the captions stay as written
-    costs.add_cost(video_id, len(said) * (getattr(provider, "cost_per_char", None) or costs.TTS_PER_CHAR.get(provider.name, 0.00002)), field=cost_field, part="speech")
     voice = voices.beat_voice(plan, beat)
+    per_char = (provider.cost_for(voice) if hasattr(provider, "cost_for") else None) or getattr(provider, "cost_per_char", None) or costs.TTS_PER_CHAR.get(provider.name, 0.00002)   # 4 Dec 2026: the engine that really speaks this voice
+    costs.add_cost(video_id, len(said) * per_char, field=cost_field, part="speech")
     if voices.language_of(voices.stored_voice(plan, beat)) != voices.language_of(voice) and voices.beat_language(plan, beat) in voices.LANGUAGES:   # R297: the cast held a voice of another language: the guard's voice speaks, and it is counted
         logging.warning("VOICE_LANGUAGE_REPAIRED_AT_SPEECH beat=%s from=%s to=%s lang=%s", beat.get("id"), voices.stored_voice(plan, beat), voice, voices.beat_language(plan, beat))
         voices._emit("VoiceLanguageRepairedAtSpeech", lines=1)
@@ -157,7 +158,7 @@ def make_audio(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
     reg = None
     if register.applies(plan, beat):   # a lively voice: one register from scene to scene (a beat far from it is said again; the retakes are paid like any speech)
         def again() -> Optional[np.ndarray]:
-            costs.add_cost(video_id, len(said) * (getattr(provider, "cost_per_char", None) or costs.TTS_PER_CHAR.get(provider.name, 0.00002)), field=cost_field, part="speech")
+            costs.add_cost(video_id, len(said) * per_char, field=cost_field, part="speech")
             return tts.synth_beat(provider, said, voice=voice, style=cfg.get("style", ""), rate=rate)
         try:
             samples, reg = settle_register(plan, beat, video_id, samples, again)

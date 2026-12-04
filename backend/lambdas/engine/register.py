@@ -109,7 +109,9 @@ def applies(plan: Dict[str, Any], beat: Dict[str, Any]) -> bool:
     cfg = plan.get("tts") or {}
     if beat.get("silent") or not beat.get("narration") or retakes() <= 0:
         return False
-    return (cfg.get("provider") or "polly") == "polly" and (cfg.get("engine") or "") == "generative" and voices.lively(voices.beat_voice(plan, beat))
+    voice = voices.beat_voice(plan, beat)
+    engine = (cfg.get("engines") or {}).get(voice) if isinstance(cfg.get("engines"), dict) else None   # 4 Dec 2026: a long-form or neural voice gives the same take each time: no retakes
+    return (cfg.get("provider") or "polly") == "polly" and (engine or cfg.get("engine") or "") == "generative" and voices.lively(voice)
 
 
 def peers(plan: Dict[str, Any], beat: Dict[str, Any]) -> List[Dict[str, Any]]:

@@ -251,6 +251,13 @@ def length_snippet(minutes: float, slots: int = 0, language: str = "en", silent_
     beats_txt = plan_mod.beats_phrase(beats, short) if not slots else f"at least {beats} beats"
     narrated = max(1, beats - max(0, int(silent_beats)))   # the beats nobody narrates (own sound alone) are not shared out words
     per_beat = max(plan_mod.MIN_BEAT_WORDS, words // narrated) if slots else max(8 if short else 20, words // narrated)   # R256: with a story of moments the number follows the words (the floor of 20 said "roughly 20 words each" to 17 moments sharing 90)
+    lang = str(language or "en").lower()[:2]
+    if lang in ("ko", "ja"):   # knob `narration_cjk_on`: Korean and Japanese are counted in CHARACTERS (engine/cjk_text), the same speaking time as the words of the line below
+        from ... import cjk_text
+        c = lambda n: cjk_text.to_chars(n, lang)   # noqa: E731
+        return (f"Target length: {plan_mod.length_phrase(minutes)}. The narration totals between {c(lo)} and {c(hi)} characters (about {c(words)}) across {beats_txt} of roughly "
+                f"{c(per_beat)} characters each; a narrated beat has {c(plan_mod.MIN_BEAT_WORDS)} to {c(plan_mod.MAX_BEAT_WORDS)} characters ({plan_mod.CJK_UNIT_NOTE}). "
+                "The viewer pays per minute, and a shorter script makes a shorter video.")
     return (f"Target length: {plan_mod.length_phrase(minutes)}. The narration totals between {lo} and {hi} words (about {words}) across {beats_txt} of roughly {per_beat} words each; "
             f"a narrated beat has {plan_mod.MIN_BEAT_WORDS} to {plan_mod.MAX_BEAT_WORDS} words. The viewer pays per minute, and a shorter script makes a shorter video.")
 

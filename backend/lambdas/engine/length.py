@@ -61,7 +61,7 @@ TIGHTEN_AIM = 1.03       # with the measured audio: a video past this share of t
 LEAD_FLOOR, TAIL_FLOOR = 0.22, 0.25   # the shortest silence before the first word and after the last word of a beat (normally 0.40 and 0.55)
 MIN_SENTENCE_WORDS = 3   # a piece shorter than this is not a sentence on its own ("Dr.", "No.") and stays with its neighbour
 
-_PUNCT = re.compile(r"[.!?;:,—–…]")
+_PUNCT = re.compile(r"[.!?;:,—–…、。！？]")   # (、。！？: Korean and Japanese, knob `narration_cjk_on`; absent from the nine languages' text)
 _DIGIT = re.compile(r"\d")
 _NEXT = r"(?=[\"'“‘„«(¿¡]*[A-ZÀ-ÜĄ-Ž0-9])"   # the next sentence opens with a capital (Latin Extended-A too: Polish Ł, Ś, Ż) or a digit
 _SPLIT = re.compile(r"(?:(?<=[.!?\u2026])|(?<=[.!?\u2026][\"'\u201d\u2019)]))\s+" + _NEXT)
@@ -71,9 +71,9 @@ def _measured(voice: str, lang: str) -> Optional[Tuple[float, float, float]]:
     """A voice with no fit of its own: the language rate scaled by how long the voice took to say the catalogue's fixed sentence (engine/voice_data.py, one
     measurement per voice) against what the language rate predicts for that sentence. For the languages without a fit (French, German, ...) the English shape
     (seconds per character, pause and digit) is scaled the same way, so the estimate is right for that one sentence and approximately right elsewhere."""
-    from . import voice_data
-    v = next((x for x in voice_data.VOICES if x["id"] == voice), None)
-    text = voice_data.SAMPLE.get(v["language"]) if v else None
+    from . import voice_data, voice_data_extra
+    v = next((x for x in voice_data.VOICES if x["id"] == voice), None) or next((x for x in voice_data_extra.VOICES if x["id"] == voice), None)   # 4 Dec 2026: the long-form and Japanese voices
+    text = (voice_data.SAMPLE.get(v["language"]) or (voice_data_extra.SAMPLE_JA if v["language"] == "ja" else None)) if v else None
     if not v or not text or not v.get("sample_s"):
         return None
     if v["language"] not in LANG_RATES:   # a newer language: a fitted voice of it stands for this one, as much faster or slower as this one said the catalogue's sentence
@@ -169,7 +169,12 @@ def estimate_speech(text: str, language: str = "en", voice: Optional[str] = None
 
 
 def sentences(text: str) -> List[str]:
-    """The text as whole sentences; a piece too short to stand alone is joined to the one after it (or before it, at the end)."""
+    """The text as whole sentences; a piece too short to stand alone is joined to the one after it (or before it, at the end). Korean and Japanese (engine/cjk_text) end
+    their sentences their own way, are counted in word-equivalents and (Japanese) joined without a space; every other text exactly as before."""
+    from . import cjk_text
+    lang = cjk_text.text_cjk(text)
+    if lang:
+        return _cjk_sentences(text, lang)
     parts = [s for s in _SPLIT.split(" ".join(str(text or "").split())) if s]
     out: List[str] = []
     carry = ""
@@ -186,6 +191,38 @@ def sentences(text: str) -> List[str]:
         else:
             out.append(carry)
     return out
+
+
+def _cjk_sentences(text: str, lang: str) -> List[str]:
+    from . import cjk_text
+    j = cjk_text.joiner(lang)
+    out: List[str] = []
+    carry = ""
+    for s in cjk_text.sentences(text, lang):
+        s = (carry + j + s).strip() if carry else s
+        if cjk_text.count_words(s, lang) < MIN_SENTENCE_WORDS:
+            carry = s
+            continue
+        carry = ""
+        out.append(s)
+    if carry:
+        if out:
+            out[-1] = out[-1] + j + carry
+        else:
+            out.append(carry)
+    return out
+
+
+def join_sentences(parts: List[str], like: str = "") -> str:
+    """Sentences put back together: with a space, except in Japanese (`like` is the text they came from)."""
+    from . import cjk_text
+    return cjk_text.joiner(cjk_text.text_cjk(like) if like else None).join(parts)
+
+
+def count_words(text: str) -> int:
+    """`len(text.split())`, except for Korean and Japanese: word-equivalents (engine/cjk_text.count_words)."""
+    from . import cjk_text
+    return cjk_text.count_words(text)
 
 
 _CLAUSE = re.compile(r"[,;:\u2014\u2013]\s+")
@@ -278,14 +315,14 @@ def fit_script(plan: Dict[str, Any], target_seconds: float, *, min_beat_words: i
             for j, s in enumerate(ss):
                 if (i == 0 and j == 0) or (i == len(beats) - 1 and j == len(ss) - 1):
                     continue
-                rest = " ".join(ss[:j] + ss[j + 1:])
-                if len(rest.split()) < min_beat_words:
+                rest = join_sentences(ss[:j] + ss[j + 1:], b["narration"])
+                if count_words(rest) < min_beat_words:
                     continue
                 after = est - (now - beat_seconds(plan, b, rest))
                 # the cut that lands nearest the aim; among equals a sentence from the middle of the video and the middle of its beat goes first
                 key = (round(abs(after - aim), 2), 0 if 0 < i < len(beats) - 1 else 1, 0 if 0 < j < len(ss) - 1 else 1, i, j)
                 if best is None or key < best[0]:
-                    best = (key, i, rest, after, len(s.split()))
+                    best = (key, i, rest, after, count_words(s))
         if best is None or abs(best[3] - aim) >= abs(est - aim):
             break
         _, i, rest, est, n = best

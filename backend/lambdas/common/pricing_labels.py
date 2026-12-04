@@ -79,3 +79,5 @@ ES.update({"credits.line.reuse_render": "El mismo video, hecho de nuevo en el nu
 # W3.3 (docs/CLIP_SHORTS.md): the lines of "Make shorts" (common/clip_shorts.price)
 EN.update({"credits.line.shorts_clip": "Shorts cut from your recording", "credits.line.shorts_select": "Finding the best moments"})
 ES.update({"credits.line.shorts_clip": "Shorts recortados de tu grabación", "credits.line.shorts_select": "Buscar los mejores momentos"})
+EN.update({"credits.line.voice_longform": "Long-form narrator voice (premium speech)"})   # 4 Dec 2026, knob voice_longform_on (quote_api.with_longform)
+ES.update({"credits.line.voice_longform": "Voz de narración de formato largo (voz premium)"})

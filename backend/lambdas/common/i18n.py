@@ -498,7 +498,7 @@ EN: Dict[str, str] = {
     "cap.voice.pace": "Pace", "cap.voice.pace.slower": "Slower", "cap.voice.pace.normal": "Normal", "cap.voice.pace.faster": "Faster",
     "cap.voice.region.us": "United States", "cap.voice.region.gb": "United Kingdom", "cap.voice.region.latam": "Latin America", "cap.voice.region.es": "Spain", "cap.voice.region.fr": "France",
     "cap.voice.region.ca": "Canada", "cap.voice.region.de": "Germany", "cap.voice.region.at": "Austria", "cap.voice.region.it": "Italy", "cap.voice.region.br": "Brazil", "cap.voice.region.be": "Belgium",
-    "cap.voice.region.nl": "Netherlands", "cap.voice.region.pl": "Poland",
+    "cap.voice.region.nl": "Netherlands", "cap.voice.region.pl": "Poland", "cap.voice.region.kr": "South Korea", "cap.voice.region.jp": "Japan",   # 4 Dec 2026 (knob narration_cjk_on)
     "cap.music.mood.title": "Mood", "cap.music.mood.auto": "Any", "cap.music.mood.calm": "Calm", "cap.music.mood.warm": "Warm", "cap.music.mood.upbeat": "Upbeat", "cap.music.mood.inspiring": "Inspiring",
     "cap.music.mood.dramatic": "Dramatic", "cap.music.mood.modern": "Modern", "cap.music.track.title": "Track", "cap.music.track.auto": "Chosen for you",
     "cap.sketch.title": "Sketch style", "cap.sketch.paper": "Paper", "cap.sketch.paper_note": "Marker on white paper",
@@ -1052,7 +1052,7 @@ ES: Dict[str, str] = {
     "cap.voice.pace": "Ritmo", "cap.voice.pace.slower": "Más lento", "cap.voice.pace.normal": "Normal", "cap.voice.pace.faster": "Más rápido",
     "cap.voice.region.us": "Estados Unidos", "cap.voice.region.gb": "Reino Unido", "cap.voice.region.latam": "Latinoamérica", "cap.voice.region.es": "España", "cap.voice.region.fr": "Francia",
     "cap.voice.region.ca": "Canadá", "cap.voice.region.de": "Alemania", "cap.voice.region.at": "Austria", "cap.voice.region.it": "Italia", "cap.voice.region.br": "Brasil", "cap.voice.region.be": "Bélgica",
-    "cap.voice.region.nl": "Países Bajos", "cap.voice.region.pl": "Polonia",
+    "cap.voice.region.nl": "Países Bajos", "cap.voice.region.pl": "Polonia", "cap.voice.region.kr": "Corea del Sur", "cap.voice.region.jp": "Japón",
     "cap.music.mood.title": "Ambiente", "cap.music.mood.auto": "Cualquiera", "cap.music.mood.calm": "Tranquila", "cap.music.mood.warm": "Cálida", "cap.music.mood.upbeat": "Alegre", "cap.music.mood.inspiring": "Inspiradora",
     "cap.music.mood.dramatic": "Dramática", "cap.music.mood.modern": "Moderna", "cap.music.track.title": "Pista", "cap.music.track.auto": "Elegida por nosotros",
     "cap.sketch.title": "Estilo del boceto", "cap.sketch.paper": "Papel", "cap.sketch.paper_note": "Marcador sobre papel blanco",

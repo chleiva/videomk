@@ -80,6 +80,9 @@ def _cover_fit(im: Image.Image, w: int, h: int, focus_y: float = 0.5) -> Image.I
 
 
 def _wrap(text: str, font, max_w: float) -> List[str]:
+    from . import cjk_wrap
+    if cjk_wrap.mode_of(text):   # Korean or Japanese title (engine/cjk_wrap.py)
+        return cjk_wrap.wrap(text, font.getlength, max_w)
     words, lines, cur = text.split(), [], ""
     for w in words:
         trial = (cur + " " + w).strip()

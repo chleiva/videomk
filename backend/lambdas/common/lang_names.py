@@ -8,7 +8,7 @@ note, never a refusal).
 """
 import re
 import unicodedata
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 # code -> the words that name the language (lower case, no accents; the name of the language and its adjective, in en es fr de it pt nl pl fi). Short or ambiguous
 # words are left out on purpose ("fins", "polish" as a verb is accepted: the caller only trusts a hit together with other evidence).
@@ -35,6 +35,8 @@ ENGLISH_NAME = {"en": "English", "es": "Spanish", "fr": "French", "de": "German"
 SPANISH_NAME = {"en": "inglés", "es": "español", "fr": "francés", "de": "alemán", "it": "italiano", "pt": "portugués", "nl": "neerlandés", "pl": "polaco", "fi": "finlandés",
                 "ko": "coreano", "ja": "japonés", "zh": "chino", "ru": "ruso", "ar": "árabe", "hi": "hindi", "tr": "turco"}
 READY = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "fi")
+CJK = ("ko", "ja")              # narrated only while the knob `narration_cjk_on` is on (docs/LANGUAGES.md); READY stays the nine so that nothing changes while it is off
+CJK_KNOB = "narration_cjk_on"
 
 # words that are a language name only in some languages and a common word in another: they count when the text around them agrees (see `find`)
 _WORD_TO_CODE: Dict[str, str] = {}
@@ -112,5 +114,61 @@ def name_of(code: str, native: bool = False, loc: Optional[str] = None) -> str:
     return ENGLISH_NAME.get(code, code)
 
 
+_forced_cjk: Optional[bool] = None
+
+
+def use(cfg: Any) -> None:
+    """The request-side functions (capabilities, review, quote, Create) say which of the two knobs of 4 Dec 2026 are on for THIS request (the plans config: `narration_cjk_on`,
+    `voice_longform_on`); None hands the answer back to the run's `ai` knobs (the plan step). Sets the engine's own switches too where the engine is beside this module. A warm
+    function never keeps the last request's answer: every handler calls this first."""
+    global _forced_cjk
+    _forced_cjk = None if cfg is None else (cfg or {}).get(CJK_KNOB) is True
+    try:
+        from engine import voices
+        voices.set_cjk(_forced_cjk)
+        voices.set_longform(None if cfg is None else (cfg or {}).get("voice_longform_on") is True)
+    except Exception:   # noqa: BLE001 - the request-check function ships `common` only
+        pass
+
+
+def use_config() -> None:
+    """`use(plans.config())`, never raising: a config that cannot be read leaves both knobs OFF for this request."""
+    try:
+        from common import plans
+        use(plans.config())
+    except Exception:   # noqa: BLE001
+        use({})
+
+
+def cjk_on() -> bool:
+    """The knob `narration_cjk_on` for this run: the engine's answer (engine/voices.cjk_on) where the engine is beside this module, else this request's config (`use`), the
+    server switch NARRATION_CJK=1 or the run's `ai` knob. OFF wherever nothing says otherwise."""
+    if _forced_cjk is not None and not _engine_beside():
+        return _forced_cjk
+    try:
+        from engine import voices
+        f = getattr(voices, "cjk_on", None)
+        if f is not None:
+            return bool(f())
+    except Exception:   # noqa: BLE001 - the request-check function ships `common` only
+        pass
+    import os
+    if os.environ.get("NARRATION_CJK", "") == "1":
+        return True
+    try:
+        from common import ai_knobs
+        return ai_knobs.on(CJK_KNOB)
+    except Exception:   # noqa: BLE001
+        return False
+
+
+def _engine_beside() -> bool:
+    try:
+        from engine import voices   # noqa: F401
+        return True
+    except Exception:   # noqa: BLE001
+        return False
+
+
 def has_voice(code: Optional[str]) -> bool:
-    return code in READY
+    return code in READY or (code in CJK and cjk_on())

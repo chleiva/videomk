@@ -13,18 +13,35 @@ Word = Tuple[str, float, float]
 _PAUSE = {",": 2.5, ";": 3.5, ":": 3.0, "—": 3.0, ".": 5.0, "!": 5.0, "?": 5.0}
 
 
+def _tokens(text: str) -> List[str]:
+    """The pieces a line is timed in: words between spaces, as always; Japanese (no spaces) in the pieces of engine/cjk_text.ja_tokens (knob `narration_cjk_on`)."""
+    from . import cjk_text
+    if cjk_text.text_cjk(text) == "ja":
+        return cjk_text.ja_tokens(text)
+    return re.findall(r"\S+", text)
+
+
+def _end(tok: str) -> str:
+    """The punctuation a piece ends with, as the keys of _PAUSE and _BOUNDARY: Japanese 。、！？ read as . , ! ? (a Latin token ends with its own last character, as always)."""
+    last = tok[-1:]
+    return _CJK_END.get(last, last)
+
+
+_CJK_END = {"。": ".", "、": ",", "！": "!", "？": "?", "，": ",", "．": ".", "」": ",", "』": ","}
+
+
 def estimate_words(text: str, duration: float, lead: float = 0.0) -> List[Word]:
-    tokens = re.findall(r"\S+", text)
+    tokens = _tokens(text)
     if not tokens or duration <= 0:
         return []
-    weights = [len(re.sub(r"\W", "", t)) + 1.5 + _PAUSE.get(t[-1], 0.0) for t in tokens]
+    weights = [len(re.sub(r"\W", "", t)) + 1.5 + _PAUSE.get(_end(t), 0.0) for t in tokens]
     total = sum(weights)
     out: List[Word] = []
     t = lead
     span = max(0.1, duration)
     for tok, w in zip(tokens, weights):
         d = span * w / total
-        pause = span * _PAUSE.get(tok[-1], 0.0) / total  # silence after the word, not part of it
+        pause = span * _PAUSE.get(_end(tok), 0.0) / total  # silence after the word, not part of it
         out.append((tok, round(t, 3), round(t + max(0.05, d - pause), 3)))
         t += d
     return out
@@ -43,11 +60,16 @@ RATE_GAP = 1.8           # two neighbouring phrases may differ in pace by this f
 MIN_RATE_TOKENS = 3      # the pace of a phrase shorter than this ("First,") says nothing
 _VOWELS = re.compile(r"[aeiouyáéíóúüàèìòùâêîôûäëïöåãõąęœæøÿý]+", re.I)   # the vowels of every Latin-script language Polly's generative voices speak
 _HANGUL = re.compile(r"[\uac00-\ud7a3]")          # one Hangul block is one spoken syllable (Korean)
+_JA = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff\u3005]")   # kana or kanji: a Japanese piece (engine/cjk_text.ja_tokens)
 _BOUNDARY = {",": 0.5, ";": 0.7, ":": 0.6, "—": 0.6, "–": 0.5, ".": 1.0, "!": 1.0, "?": 1.0, "…": 0.8}
 
 
 def syllable_weight(token: str) -> float:
-    """How long a token takes to say, in rough syllables: vowel groups for words, spoken length for digits and symbols."""
+    """How long a token takes to say, in rough syllables: vowel groups for words, spoken length for digits and symbols (a Japanese piece: its morae, engine/cjk_text.morae)."""
+    if _JA.search(token):
+        from . import cjk_text
+        digits = len(re.sub(r"\D", "", token))
+        return max(0.6, cjk_text.morae(re.sub(r"\d", "", token)) + (max(2.0, 2.2 * digits) if digits else 0.0))   # "2026" is ni-sen-ni-juu-roku
     core = re.sub(r"[^\w%$€£&+]", "", token)
     if not core:
         return 0.3
@@ -109,7 +131,7 @@ def _runs(mask: np.ndarray, value: bool) -> List[Tuple[int, int]]:
 def align_words(samples: np.ndarray, sr: int, text: str) -> Tuple[List[Word], float]:
     """-> ([(word, start_s, end_s)], confidence 0-1) with times from the first sample of `samples`. Confidence is low when the audio's pauses and the text's
     punctuation do not agree; callers then keep the plain estimate."""
-    tokens = re.findall(r"\S+", text)
+    tokens = _tokens(text)
     if not tokens or samples.size < sr * 0.2:
         return [], 0.0
     mask = voiced_mask(samples, sr)
@@ -125,7 +147,7 @@ def align_words(samples: np.ndarray, sr: int, text: str) -> Tuple[List[Word], fl
     weights = [syllable_weight(t) for t in tokens]
     wsum = float(sum(weights))
     before = np.concatenate([[0.0], np.cumsum(weights)])                              # syllable weight before token i
-    bounds = [(i, _BOUNDARY[t[-1]]) for i, t in enumerate(tokens[:-1]) if t[-1] in _BOUNDARY]   # a pause is expected after token i
+    bounds = [(i, _BOUNDARY[_end(t)]) for i, t in enumerate(tokens[:-1]) if _end(t) in _BOUNDARY]   # a pause is expected after token i
     f = [float(before[i + 1] / wsum) for i, _ in bounds]                              # where on the speech axis each boundary should fall
     g = [float(cum[a - first] / total_voiced) for a, _ in pauses]                     # where each detected pause actually falls
     plen = [(b - a) * HOP_S for a, b in pauses]

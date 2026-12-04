@@ -38,9 +38,44 @@ def _load_face(path: str, px: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(path, px)
 
 
+# Korean and Japanese videos (knob `narration_cjk_on`, docs/LANGUAGES.md): Inter has no Hangul, kana or kanji. A video in one of these languages is drawn ENTIRELY in the Noto Sans face
+# of its language (one face per video: the Noto faces carry Latin, digits and punctuation too), set per render from the timeline's language like the brand's bold face. OFL 1.1,
+# static instances of the variable fonts, subset (Korean: every Hangul syllable; Japanese: kana and the 6,355 kanji of JIS X 0208): engine/assets/fonts/NotoSans{KR,JP}-*.ttf.
+CJK_WEIGHTS = {"ko": {"regular": "NotoSansKR-Regular.ttf", "semibold": "NotoSansKR-SemiBold.ttf", "bold": "NotoSansKR-Bold.ttf"},
+               "ja": {"regular": "NotoSansJP-Regular.ttf", "semibold": "NotoSansJP-SemiBold.ttf", "bold": "NotoSansJP-Bold.ttf"}}
+_SCRIPT: "str | None" = None   # "ko" / "ja" while a video in that language renders; None = Inter, as always
+
+
+def script_language(language) -> "str | None":
+    """'ko' / 'ja' for a video language that needs a CJK face, else None (every other language keeps Inter)."""
+    code = str(language or "").strip().lower()[:2]
+    return code if code in CJK_WEIGHTS else None
+
+
+def set_script_face(language) -> bool:
+    """The face of the render that starts now: the Noto face of a Korean or Japanese video, Inter for everything else. Returns whether it changed (the caller then empties the
+    engine's sprite caches). A warm function never keeps the last video's face: every Renderer sets it."""
+    global _SCRIPT
+    new = script_language(language)
+    if new == _SCRIPT:
+        return False
+    _SCRIPT = new
+    return True
+
+
+def script_face_path(weight: str = "regular", language=None) -> "str | None":
+    lang = script_language(language) if language is not None else _SCRIPT
+    if not lang:
+        return None
+    table = CJK_WEIGHTS[lang]
+    return os.path.join(FONT_DIR, table.get(weight, table["regular"]))
+
+
 def load_font(weight: str, px: int) -> ImageFont.FreeTypeFont:
     if weight == "bold" and _BOLD_FACE:
         return _load_face(_BOLD_FACE, px)
+    if _SCRIPT:
+        return _load_face(script_face_path(weight), px)
     return _load_face(os.path.join(FONT_DIR, _WEIGHTS.get(weight, _WEIGHTS["regular"])), px)
 
 
@@ -263,6 +298,10 @@ class Canvas:
         font = self.font(weight, size)
         s = script_text.to_plain(s)
         limit = max_w * self.ss
+        from . import cjk_wrap
+        mode = cjk_wrap.mode_of(s)
+        if mode:   # Korean or Japanese text (no spaces in Japanese): engine/cjk_wrap.py, kinsoku; a string of the nine Latin languages never comes here
+            return cjk_wrap.wrap(s, font.getlength, limit, mode, break_words)
         lines: List[str] = []
         cur = ""
         for word in s.split():

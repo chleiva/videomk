@@ -32,6 +32,9 @@ _NAMES: Dict[str, str] = {
     "nl": "dutch neerlandes holandes neerlandais hollandais niederlandisch hollandisch olandese nederlands niderlandzki holenderski holendersku hollanti hollanniksi",
     "pl": "polish polaco polonais polnisch polacco polones pools polski polsku puola puolaksi",
     "fi": "finnish finlandes fines finnois finnisch finlandese fins finski finsku suomi suomeksi",
+    # knob `narration_cjk_on`: an ask counts only where the language is enabled (`asked_language` checks `voices.enabled()`), so these two change nothing while it is off
+    "ko": "korean coreano coreen koreanisch koreaans koreanski koreaksi",
+    "ja": "japanese japones japonais japanisch giapponese japans japonski japaniksi",
 }
 _NAME_TO_CODE: Dict[str, str] = {n: code for code, names in _NAMES.items() for n in names.split()}
 _PREPS = {"in", "en", "em", "auf", "po", "into", "to", "al", "ao", "au", "naar", "na", "op"}
@@ -51,10 +54,17 @@ def _plain(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", str(text or "").lower()) if not unicodedata.combining(c))
 
 
+# the ask written in the language's own script: "한국어로" (in Korean), "日本語で" (in Japanese), and each one's name for the other
+_NATIVE_ASK = re.compile(r"(한국어|일본어)\s*로|(韓国語|日本語)\s*で")
+_NATIVE_CODE = {"한국어": "ko", "일본어": "ja", "韓国語": "ko", "日本語": "ja"}
+
+
 def asked_language(prompt: str) -> Optional[str]:
     """The language code the person's words explicitly ask the video to be told in, or None. Several asks: the last one wins. A language named only as the language the
     material is written in ("although it's written in Spanish") is not an ask."""
     found: Optional[str] = None
+    for m in _NATIVE_ASK.finditer(str(prompt or "")):   # Korean / Japanese in their own script (knob `narration_cjk_on`): kept below only when enabled
+        found = _NATIVE_CODE[m.group(1) or m.group(2)]
     text = _plain(prompt)
     short = len(_TOKEN.findall(text)) <= 5   # "in English please": nothing else to be confused with
     for clause in _CLAUSE.split(text):

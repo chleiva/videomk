@@ -240,6 +240,8 @@ def _creative_brief(event: Dict[str, Any], own_prompt: str, full_prompt: str) ->
     step's longer text (the request plus an attached document) is bound to the creator's own words, so every reader of this run answers from the one reading. Never fails a plan."""
     creative_brief.use(None)   # this run's `ai` knobs decide (a warm function never keeps another request's answer)
     sound_choice.use(None)     # slice 8: the same for `narration_off_on` and `pace_on`
+    from common import lang_names as _ln
+    _ln.use(None)              # 4 Dec 2026: narration_cjk_on and voice_longform_on come from this run's `ai` knobs
     if not creative_brief.enabled():
         return None
     try:
@@ -985,6 +987,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         # `rate` 24000: the engine's own sample rate (as MP3); raw PCM stops at 16 kHz and loses everything above 8 kHz (engine/tts.PollyTTS)
         plan["tts"].update({"engine": os.environ.get("POLLY_ENGINE", "generative"), "region": os.environ.get("POLLY_REGION", "us-east-1"),
                             "rate": int(os.environ.get("POLLY_SAMPLE_RATE", "24000"))})
+        engines = voices.engines_for(plan, plan["tts"]["engine"])   # 4 Dec 2026: a voice that speaks with another engine (long-form while `voice_longform_on` is on; Japanese neural); {} = nothing written, as before
+        if engines:
+            plan["tts"]["engines"] = engines
+            plan["speech_engine"] = "long-form" if "long-form" in engines.values() else next(iter(engines.values()))
     media_plan.annotate_moments(plan, clip_assets)   # R251: the plan remembers where each moment comes from (the CUT step needs nothing else)
     cut_ids = media_plan.moments_to_cut(plan)   # the moments the plan SHOWS: the only ones ever cut from an original
     if story:
@@ -1015,7 +1021,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         c_ground = _quality.ground_cost(((r.get("v3") or {}).get("stages")) or {})
         if c_ground > 0:
             v3_attrs = {**v3_attrs, "c_ground": Decimal(str(c_ground))}
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **({"script_mode": "creator_text"} if fixed_beats else {}), **({"narration": "none"} if sound["voiceless"] else {}), **({"pace": sound["pace"]} if sound["pace"] else {}), **v3_attrs,
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **({"script_mode": "creator_text"} if fixed_beats else {}), **({"narration": "none"} if sound["voiceless"] else {}), **({"pace": sound["pace"]} if sound["pace"] else {}), **({"speech_engine": plan["speech_engine"]} if plan.get("speech_engine") else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {}), **({"delivery": delivery.dumps(record)} if record else {})},

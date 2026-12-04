@@ -254,7 +254,34 @@ def moment_capacity(target_minutes: float, language: str = "en", silent_s: float
 
 
 def spoken_words(beats: List[Dict[str, Any]]) -> int:
-    return sum(len(b.get("narration", "").split()) for b in beats if not b.get("silent"))
+    """The words of the spoken beats; a Korean or Japanese script in word-equivalents (engine/cjk_text: characters spoken in the time of one English word), every other exactly `split()`."""
+    from . import cjk_text
+    return sum(cjk_text.count_words(b.get("narration", "")) for b in beats if not b.get("silent"))
+
+
+def _cjk_count(words: float, language: str) -> str:
+    """A word-equivalent count of a Korean or Japanese script as the characters the writer counts."""
+    from . import cjk_text
+    return f"{cjk_text.to_chars(words, language)} characters"
+
+
+def cjk_wording(text: str, language: str) -> str:
+    """A repair message of the writer with every count of words said in characters, for a Korean or Japanese script ("narration has 20 words; a narrated beat has 6 to 70
+    words" -> "... 59 characters; ... 18 to 208 characters"). Any other language: the text unchanged."""
+    if language not in ("ko", "ja"):
+        return text
+    c = lambda m: str(int(round(int(m) * _cjk_ratio(language))))   # noqa: E731
+    text = re.sub(r"\b(\d+) to (\d+) words\b", lambda m: f"{c(m.group(1))} to {c(m.group(2))} characters", text)
+    text = re.sub(r"\b(\d+) words\b", lambda m: f"{c(m.group(1))} characters", text)
+    return re.sub(r"\babout (\d+) (with|asked)\b", lambda m: f"about {c(m.group(1))} characters {m.group(2)}", text)
+
+
+def _cjk_ratio(language: str) -> float:
+    from . import cjk_text
+    return cjk_text.chars_per_word(language)
+
+
+CJK_UNIT_NOTE = "count characters: every Hangul syllable, kana and kanji is one, spaces and punctuation are not counted"
 
 
 def length_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> Optional[str]:
@@ -266,6 +293,11 @@ def length_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 
     have = spoken_words(plan.get("beats") or [])
     if have >= (SHORT_LOW_SHARE if short else MIN_LENGTH_SHARE) * target:
         return None
+    lang = str(language or "en").lower()[:2]
+    if lang in ("ko", "ja"):   # knob `narration_cjk_on`: the same rule, told in characters (CJK_UNIT_NOTE)
+        c = lambda n: _cjk_count(n, lang)   # noqa: E731
+        return (f"the narration totals {c(have)} but a {length_label(target_minutes)} video needs about {c(target)} ({CJK_UNIT_NOTE}). "
+                f"Lengthen the beats (about {c(target // expected_beats(target_minutes, n_photos))} each) with new, concrete material until the total is about {c(target)}; keep what already works")
     if short:
         return (f"the narration totals {have} words but a {length_label(target_minutes)} video needs about {target} words (between {int(target * SHORT_ASK_LOW)} and {int(target * SHORT_ASK_HIGH)}) in {beats_phrase(expected_beats(target_minutes, n_photos), True)}. "
                 f"Add the missing {target - have} words by making the beats a little fuller with concrete material, not by adding filler or a recap; keep the hook and what already works")
@@ -305,6 +337,11 @@ def long_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 0,
         return None
     n = max(1, len(plan.get("beats") or []))
     beats = expected_beats(target_minutes, n_photos)
+    lang = str(language or "en").lower()[:2]
+    if lang in ("ko", "ja"):   # knob `narration_cjk_on`: the same rule, told in characters
+        c = lambda x: _cjk_count(x, lang)   # noqa: E731
+        return (f"the narration totals {c(have)} in {n} beats but a {length_label(target_minutes)} video needs about {c(target)} ({CJK_UNIT_NOTE}). Cut about {c(have - target)}: "
+                f"{beats} to {beats + 1 if is_short(target_minutes) else beats + 2} beats of about {c(max(6, target // max(beats, 1)))} each, one idea, shorter sentences; keep the hook and the last line")
     if is_short(target_minutes):
         return (f"the narration totals {have} words in {n} beats but a {length_label(target_minutes)} video needs about {target} (between {int(target * SHORT_ASK_LOW)} and {int(target * SHORT_ASK_HIGH)}). Cut about {have - target} words: "
                 f"{beats_phrase(beats, True)} of about {max(6, target // max(beats, 1))} words each (you averaged {have // n}; count the words of every beat), one idea, no preamble and no recap; keep the hook and the last line")
@@ -368,6 +405,9 @@ def tts_hash(plan: Dict[str, Any], beat: Dict[str, Any]) -> str:
         parts += [cfg["engine"], cfg.get("region", "")]
     if cfg.get("rate"):    # full-band audio is another sound: plans made before the sample rate was recorded keep their hashes (and their 16 kHz audio)
         parts.append(int(cfg["rate"]))
+    eng_of = (cfg.get("engines") or {}).get(parts[1]) if isinstance(cfg.get("engines"), dict) else None
+    if eng_of:   # 4 Dec 2026: a voice that speaks with another engine than the plan's (long-form, Japanese neural): another sound; a plan without `engines` hashes exactly as before
+        parts.append(eng_of)
     if voice_mod.beat_rate(plan, beat):   # a voice two characters share is said at its own speaking rate (R297): another sound; every other plan keeps its hash
         parts.append(voice_mod.beat_rate(plan, beat))
     tempo = (plan.get("pace_choice") or {}).get("tempo") if isinstance(plan.get("pace_choice"), dict) else None

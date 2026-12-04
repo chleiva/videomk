@@ -105,6 +105,7 @@ BOOL += ("short_budget_up_on",)   # R500 (a statement of its own): the short-for
 BOOL += ("enumeration_check_on",)   # A14 of docs/AI_FLOW_REDESIGN.md (a statement of its own): what the creator enumerated, read and checked (common/enumeration.py, engine/brief_problems.py)
 BOOL += ("creative_brief_model_on",)   # slices 3 and 4 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the request reading call fills the brief (common/brief_reading.py), the plan step's small decisions come from it, no small step cuts the request
 BOOL += ("pictures_choice_on",)   # R521 (a statement of its own): the creator's picture choice, On / Off / Auto (common/pictures_choice.py); read by the launcher, the plan step and the beat step
+BOOL += ("narration_cjk_on", "voice_longform_on")   # 4 Dec 2026 (owner order, a statement of its own): Korean and Japanese narration; every voice at Polly's best engine (engine/voices.cjk_on, longform_on)
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),

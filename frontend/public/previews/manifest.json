@@ -23,6 +23,14 @@
     "locale": "en-GB",
     "preview": "voice/en/Amy.mp3",
     "text": "Hi, I'm Amy. This is how your video will sound when I tell your story."
+   },
+   {
+    "id": "Gregory",
+    "gender": "male",
+    "locale": "en-US",
+    "preview": "voice/en/Gregory.mp3",
+    "text": "Hi, I'm Gregory. This is how your video will sound when I tell your story.",
+    "engine": "long-form"
    }
   ],
   "es": [
@@ -46,6 +54,29 @@
     "locale": "es-ES",
     "preview": "voice/es/Sergio.mp3",
     "text": "Hola, soy Sergio. Así sonará tu video cuando yo cuente tu historia."
+   },
+   {
+    "id": "Lucia",
+    "gender": "female",
+    "locale": "es-ES",
+    "preview": "voice/es/Lucia.mp3",
+    "text": "Hola, soy Lucía. Así sonará tu video cuando yo cuente tu historia."
+   },
+   {
+    "id": "Alba",
+    "gender": "female",
+    "locale": "es-ES",
+    "preview": "voice/es/Alba.mp3",
+    "text": "Hola, soy Alba. Así sonará tu video cuando yo cuente tu historia.",
+    "engine": "long-form"
+   },
+   {
+    "id": "Raul",
+    "gender": "male",
+    "locale": "es-ES",
+    "preview": "voice/es/Raul.mp3",
+    "text": "Hola, soy Raúl. Así sonará tu video cuando yo cuente tu historia.",
+    "engine": "long-form"
    }
   ],
   "fr": [
@@ -163,6 +194,45 @@
     "locale": "pl-PL",
     "preview": "voice/pl/Ewa.mp3",
     "text": "Cześć, jestem Ewa. Tak będzie brzmieć twój film, gdy opowiem twoją historię."
+   }
+  ],
+  "ko": [
+   {
+    "id": "Seoyeon",
+    "gender": "female",
+    "locale": "ko-KR",
+    "preview": "voice/ko/Seoyeon.mp3",
+    "text": "안녕하세요, 저는 서연입니다. 제가 당신의 이야기를 들려드리면 영상이 이렇게 들립니다."
+   },
+   {
+    "id": "Hyunduk",
+    "gender": "male",
+    "locale": "ko-KR",
+    "preview": "voice/ko/Hyunduk.mp3",
+    "text": "안녕하세요, 저는 현덕입니다. 제가 당신의 이야기를 들려드리면 영상이 이렇게 들립니다."
+   }
+  ],
+  "ja": [
+   {
+    "id": "Kazuha",
+    "gender": "female",
+    "locale": "ja-JP",
+    "preview": "voice/ja/Kazuha.mp3",
+    "text": "こんにちは、カズハです。私があなたの物語を語ると、動画はこんなふうに聞こえます。"
+   },
+   {
+    "id": "Takumi",
+    "gender": "male",
+    "locale": "ja-JP",
+    "preview": "voice/ja/Takumi.mp3",
+    "text": "こんにちは、タクミです。私があなたの物語を語ると、動画はこんなふうに聞こえます。"
+   },
+   {
+    "id": "Tomoko",
+    "gender": "female",
+    "locale": "ja-JP",
+    "preview": "voice/ja/Tomoko.mp3",
+    "text": "こんにちは、トモコです。私があなたの物語を語ると、動画はこんなふうに聞こえます。"
    }
   ]
  },
@@ -638,6 +708,11 @@
    "sha256": "67240461c969e505"
   },
   {
+   "path": "voice/en/Gregory.mp3",
+   "bytes": 28844,
+   "sha256": "5d6ee4bbf3966e0f"
+  },
+  {
    "path": "voice/en/Matthew.mp3",
    "bytes": 23228,
    "sha256": "3282b7fb558d51e4"
@@ -648,14 +723,29 @@
    "sha256": "9c12919d4fa860dc"
   },
   {
+   "path": "voice/es/Alba.mp3",
+   "bytes": 34172,
+   "sha256": "70c5db6a4a1474ba"
+  },
+  {
    "path": "voice/es/Carlos.mp3",
    "bytes": 22796,
    "sha256": "ad190eb7a23c0d2e"
   },
   {
+   "path": "voice/es/Lucia.mp3",
+   "bytes": 29852,
+   "sha256": "5906ed219a6fbcfe"
+  },
+  {
    "path": "voice/es/Lupe.mp3",
    "bytes": 24524,
    "sha256": "1b670ebfa617e26d"
+  },
+  {
+   "path": "voice/es/Raul.mp3",
+   "bytes": 33020,
+   "sha256": "3d23df10ec8ce8b0"
   },
   {
    "path": "voice/es/Sergio.mp3",
@@ -686,6 +776,31 @@
    "path": "voice/it/Lorenzo.mp3",
    "bytes": 27548,
    "sha256": "3a97e47658bf818e"
+  },
+  {
+   "path": "voice/ja/Kazuha.mp3",
+   "bytes": 42092,
+   "sha256": "e48fe1cc267de1f6"
+  },
+  {
+   "path": "voice/ja/Takumi.mp3",
+   "bytes": 43244,
+   "sha256": "190afaa3790de37f"
+  },
+  {
+   "path": "voice/ja/Tomoko.mp3",
+   "bytes": 42236,
+   "sha256": "f72e9977e80fab3b"
+  },
+  {
+   "path": "voice/ko/Hyunduk.mp3",
+   "bytes": 37196,
+   "sha256": "85def3a541232b4b"
+  },
+  {
+   "path": "voice/ko/Seoyeon.mp3",
+   "bytes": 36764,
+   "sha256": "12f9f9c29bb4f90e"
   },
   {
    "path": "voice/nl/Laura.mp3",
@@ -723,5 +838,5 @@
    "sha256": "709e6f01d2adabed"
   }
  ],
- "total_bytes": 3805132
+ "total_bytes": 4132552
 }

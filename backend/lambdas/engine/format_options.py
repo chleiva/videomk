@@ -34,6 +34,20 @@ RESOLUTION_4K = "2160p"
 PLATFORMS_4K = ("youtube", "other")   # where a 4K file is worth making (owner decision); every other platform publishes at 1080p or lower
 # every language the engine can make a video in (engine/voices.READY), each named in itself; READY_LANGUAGES picks which the create form offers
 LANGUAGE_LABELS = {"en": "English", "es": "Español", "fr": "Français", "de": "Deutsch", "it": "Italiano", "pt": "Português (Brasil)", "nl": "Nederlands", "pl": "Polski", "fi": "Suomi"}
+CJK_LABELS = {"ko": "한국어", "ja": "日本語"}   # knob `narration_cjk_on` (docs/LANGUAGES.md): listed and accepted only while it is on
+
+
+def _cjk_on() -> bool:
+    try:
+        from common import lang_names
+        return lang_names.cjk_on()
+    except Exception:   # noqa: BLE001 - a function without `common`: off
+        return False
+
+
+def language_labels() -> Dict[str, str]:
+    """Every language a video can be made in on this run, each named in itself: the nine, and Korean and Japanese while the knob `narration_cjk_on` is on."""
+    return {**LANGUAGE_LABELS, **CJK_LABELS} if _cjk_on() else dict(LANGUAGE_LABELS)
 
 # aspect -> (width units, height units); the SHORT side is 720, 1080 or 2160 pixels
 _RATIOS: Dict[str, Tuple[int, int]] = {"16:9": (16, 9), "9:16": (9, 16), "1:1": (1, 1), "4:5": (4, 5)}
@@ -151,7 +165,9 @@ def credits_multiplier(resolution: Optional[str]) -> int:
 
 def ready_languages() -> List[str]:
     """Server setting READY_LANGUAGES (comma list, default en,es). Unknown languages are ignored."""
-    return [x for x in _csv("READY_LANGUAGES", "en,es") if x in LANGUAGE_LABELS]
+    labels = language_labels()
+    out = [x for x in _csv("READY_LANGUAGES", "en,es") if x in labels]
+    return out + [x for x in CJK_LABELS if x in labels and x not in out]   # knob on: offered without a second setting (one flip)
 
 
 def frame_size(aspect: Optional[str] = None, resolution: Optional[str] = None) -> Tuple[int, int]:
@@ -189,7 +205,7 @@ def capabilities(locale: Optional[str] = None) -> Dict[str, Any]:
         # only the resolutions on offer are listed (an older app shows every listed one); each says what it costs and the formats it can be made in
         "resolutions": [{**r, "aspects": [a["id"] for a in ASPECTS if a["id"] in ready]} for r in RESOLUTIONS if r["id"] in ready_resolutions()],
         "platforms": [{**p, "other_aspects": list(p["other_aspects"]), "supports_4k": p["id"] in PLATFORMS_4K, "note_4k": note_4k(p)} for p in PLATFORMS],
-        "languages": [{"id": x, "label": LANGUAGE_LABELS[x]} for x in langs],
+        "languages": [{"id": x, "label": language_labels()[x]} for x in langs],
         "lengths": {"min_minutes": MIN_MINUTES, "max_minutes": MAX_MINUTES, "presets": list(LENGTH_PRESETS)},
         "max_photos": MAX_PHOTOS,
         "intake": os.environ.get("INTAKE_ENABLED") == "1",

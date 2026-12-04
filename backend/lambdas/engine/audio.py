@@ -3,6 +3,7 @@
 Music and SFX are generated with numpy, so they carry no licence, no Content ID risk and cost nothing
 to store. (A curated CC0 pack can replace them per theme later; the interface is the same.)
 """
+import re
 import wave
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -45,6 +46,52 @@ def trim_silence(a: np.ndarray, sr: int, thresh: float = 0.012, keep: float = 0.
         return a
     k = int(keep * sr)
     return a[max(0, idx[0] - k): min(a.size, idx[-1] + k)]
+
+
+# ----------------------------------------------------------------------------- one speech request (4 Dec 2026)
+# Polly's SynthesizeSpeech takes up to 3,000 billed characters (6,000 in all) in every engine, long-form included (Polly quotas, read 2026-12-04); the provider has always cut a
+# line at 2,900. A line longer than that (none in a normal plan: a beat is at most about 70 words) is now said WHOLE, in pieces cut at sentence ends (then at commas, then at
+# spaces), each one request, joined with PIECE_GAP_S of silence. A line that fits is one request, exactly as before.
+REQUEST_CHARS = 2900
+PIECE_GAP_S = 0.12
+_SENTENCE_END = re.compile(r"(?<=[.!?。！？…])\s*|\n+")
+_CLAUSE_END = re.compile(r"(?<=[,;:、，；：])\s*")
+
+
+def split_for_request(text: str, limit: int = REQUEST_CHARS) -> List[str]:
+    """`text` in pieces of at most `limit` characters, cut at sentence ends first (Japanese 。！？ too), then at commas, then at spaces, then anywhere. [text] when it fits."""
+    text = str(text or "")
+    if len(text) <= limit:
+        return [text]
+    out: List[str] = []
+
+    def pack(units: List[str], level: int) -> None:
+        cur = ""
+        for u in units:
+            if not u:
+                continue
+            if len(u) > limit:
+                if cur.strip():
+                    out.append(cur.strip())
+                cur = ""
+                if level == 0:
+                    pack(_CLAUSE_END.split(u), 1)
+                elif level == 1:
+                    pack(re.split(r"(?<=\s)", u), 2)
+                else:
+                    out.extend(u[i:i + limit] for i in range(0, len(u), limit))
+                continue
+            joiner = "" if not cur or cur.endswith((" ", "\n")) or re.match(r"[　-ヿ一-鿿]", u[:1] or " ") else " "
+            if len(cur) + len(joiner) + len(u) > limit:
+                out.append(cur.strip())
+                cur = u
+            else:
+                cur = cur + joiner + u
+        if cur.strip():
+            out.append(cur.strip())
+
+    pack(_SENTENCE_END.split(text), 0)
+    return [p for p in out if p]
 
 
 # ----------------------------------------------------------------------------- pace (AI flow slice 8, docs/NARRATION_PACE.md)

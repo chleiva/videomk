@@ -728,7 +728,9 @@ def normalise(sheet: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _words(b: Dict[str, Any]) -> int:
-    return len(str(b.get("narration") or "").split())
+    """Words of a beat: `split()`, and for a Korean or Japanese line its word-equivalents (engine/cjk_text.count_words: characters spoken in the time of one English word)."""
+    from .. import cjk_text
+    return cjk_text.count_words(str(b.get("narration") or ""))
 
 
 def _problem(beat: Optional[int], field_: str, error: str, hard: bool = False) -> Dict[str, Any]:
@@ -969,6 +971,8 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
         except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
             logging.exception("PICTURE_FLOOR_FAILED")
     out += length_problems(run, unit, beats)
+    if str(run.language or "")[:2] in ("ko", "ja"):   # knob `narration_cjk_on`: the writer counts characters, so every count it reads is said in characters
+        out = [{**p, "error": plan_mod.cjk_wording(p["error"], str(run.language)[:2])} for p in out]
     if run.fixed:   # slice 7: the narration is the creator's: its length, its words per beat and what it states are not ours to repair (a fact concern becomes a note, never a rewrite)
         out = [p for p in out if p["field"] not in ("length", "narration")]
     return out

@@ -49,10 +49,10 @@ def test_footer_labels_per_language(lang, origin, example, note):
 def test_language_codes_and_the_english_fallback():
     assert [S.lang_code(x) for x in ("es", "es-MX", "Spanish", "español", "fr-CA", "German", "pt-BR", "Italian", "english", "en-AU", "Polish", "Dutch", "fi")] == \
         ["es", "es", "es", "es", "fr", "de", "pt", "it", "en", "en", "pl", "nl", "fi"]
-    assert S.lang_code("ja") == "en" and S.lang_code("") == "en" and S.lang_code(None) == "en" and S.lang_code("xx-YY") == "en"
-    assert S.text("origin", "ja") == "Origin" and S.text("source", "tr") == "Source: "
+    assert S.lang_code("tr") == "en" and S.lang_code("") == "en"   # (Korean and Japanese have tables since the CJK work of 4 Dec 2026: Turkish is the example of a language without one) and S.lang_code(None) == "en" and S.lang_code("xx-YY") == "en"
+    assert S.text("origin", "tr") == "Origin" and S.text("source", "tr") == "Source: "
     assert S.text("nothing", "es") == ""
-    assert S.kicker("definition", "es") == "Definición" and S.kicker("definition", "ja") == "" and S.chapter("ja") == ""   # never an English kicker in another language
+    assert S.kicker("definition", "es") == "Definición" and S.kicker("definition", "tr") == "" and S.chapter("tr") == ""   # never an English kicker in another language
 
 
 def test_english_and_spanish_kickers_are_what_the_style_always_had():

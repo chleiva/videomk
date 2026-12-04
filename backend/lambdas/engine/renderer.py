@@ -101,6 +101,8 @@ def _set_brand(r: "Renderer", raw: Any) -> None:
             sig, changed = None, canvas_mod.set_bold_face(None)
     else:
         changed = canvas_mod.set_bold_face(None)
+    if canvas_mod.set_script_face(r.tl.get("language")):   # a Korean or Japanese video is drawn in its Noto face; every other video in Inter (a warm function never keeps the last face)
+        changed = True
     if changed or sig != _BRAND_SIG:
         release_caches()
     _BRAND_SIG = sig

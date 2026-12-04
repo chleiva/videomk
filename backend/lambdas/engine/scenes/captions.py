@@ -47,6 +47,46 @@ def paginate(words: Sequence[Word], max_words: int = MAX_WORDS) -> List[List[Wor
     return pages
 
 
+# Japanese captions (knob `narration_cjk_on`, docs/LANGUAGES.md): the words are timing PIECES of a few characters (engine/cjk_text.ja_tokens) joined with NO space, and a page is counted
+# in characters, not pieces: at most JA_PAGE_CHARS per page (two lines at most at the caption size of the shape: 16:9 fits 32 full-width characters a line at 46 px in 1,480, 9:16
+# 14 at 58 px in 836, 1:1 and 4:5 17 at 50-52 px in 856; a page is kept shorter than two full lines so it reads in the time it is said). Lines break with kinsoku (engine/cjk_wrap.py).
+# Korean keeps the word pages of every other language (an eojeol is a word with its spaces), wrapped by engine/cjk_wrap at spaces.
+JA_PAGE_CHARS = {"16:9": 28, "9:16": 22, "1:1": 24, "4:5": 24}
+_JA_END = ("。", "！", "？", "!", "?")
+_JA_CLAUSE = ("、", "，", ",")
+
+
+def is_ja_page(words: Sequence[Word]) -> bool:
+    from .. import cjk_text
+    return cjk_text.text_cjk("".join(str(w[0]) for w in words)) == "ja"
+
+
+def paginate_ja(words: Sequence[Word], max_chars: int) -> List[List[Word]]:
+    """Japanese pages: a new page after a sentence end, before a piece that would pass `max_chars`, or after a comma near the limit. A last page of one or two short pieces joins the page before."""
+    from .. import cjk_wrap
+    pages: List[List[Word]] = []
+    cur: List[Word] = []
+    n = 0
+    for w in words:
+        k = len(str(w[0]).strip())
+        tail = str(w[0]).rstrip().endswith(_JA_END + _JA_CLAUSE) and n + k <= max_chars + 4   # the piece that ends a sentence or clause may pass the limit a little: never a page "う。"
+        if cur and n + k > max_chars and str(w[0])[:1] not in cjk_wrap.NO_START and not tail:   # (a page never starts with a closing mark or a small kana: kinsoku)
+            pages.append(cur)
+            cur, n = [], 0
+        cur.append(w)
+        n += k
+        t = str(w[0]).rstrip()
+        if (t.endswith(_JA_END) and n >= 6) or (t.endswith(_JA_CLAUSE) and n >= max_chars - 8):
+            pages.append(cur)
+            cur, n = [], 0
+    if cur:
+        if pages and n <= 4 and sum(len(str(x[0])) for x in pages[-1]) + n <= max_chars + 4:
+            pages[-1].extend(cur)
+        else:
+            pages.append(cur)
+    return pages
+
+
 def _active_page(pages: List[List[Word]], lt: float):
     chosen = None
     for pg in pages:
@@ -79,10 +119,11 @@ def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame
     if lift:
         size, max_words = size * WITH_TRANSLATION_SCALE, min(max_words, WITH_TRANSLATION_WORDS[frame.aspect])
     pad_x, pad_y = (PAD_X, PAD_Y) if frame.landscape else (32, 20)
-    key = (id(words), max_words)
+    ja = is_ja_page(words)
+    key = (id(words), max_words, ja)
     pages = _pages_cache.get(key)
     if pages is None:
-        pages = paginate(words, max_words)
+        pages = paginate_ja(words, JA_PAGE_CHARS.get(frame.aspect, 24)) if ja else paginate(words, max_words)
         if len(_pages_cache) > 256:
             _pages_cache.clear()
         _pages_cache[key] = pages
@@ -90,9 +131,12 @@ def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame
     if not page:
         return
 
-    text = " ".join(w[0] for w in page)
     size = cap["size"] * WITH_TRANSLATION_SCALE if lift else cap["size"]
     avail = max_w - 2 * pad_x if not frame.landscape else max_w
+    if ja:
+        _draw_ja(cv, th, page, lt, frame, size, avail, pad_x, pad_y, bottom, contrast, fade, cap)
+        return
+    text = " ".join(w[0] for w in page)
     lines = cv.wrap(text, "semibold", size, avail, break_words=False)
     while not frame.landscape and len(lines) > cap["max_lines"] and size > 34:   # two lines at most: shrink a little before ever running to a third
         size -= 2
@@ -135,6 +179,59 @@ def draw_captions(cv: Canvas, th: Theme, words: Sequence[Word], lt: float, frame
             cv.text(x, y, token, "semibold", size, col)
             x += cv.measure(token + " ", "semibold", size)
             wi += 1
+
+
+def _draw_ja(cv: Canvas, th: Theme, page: Sequence[Word], lt: float, frame: Frame, size: float, avail: float, pad_x: float, pad_y: float, bottom: float, contrast: bool,
+             fade: float, cap: Dict[str, float]) -> None:
+    """A Japanese page: the pieces joined with no space, broken into lines with kinsoku (engine/cjk_wrap.wrap_spans, measured in the video's face), each piece coloured by its own
+    timing (spoken, being spoken, still to come) even when a line break falls inside it. Same chip, colours and motion as every other caption."""
+    from .. import cjk_wrap
+    text = "".join(str(w[0]) for w in page)
+    starts, pos = [], 0
+    for w in page:
+        starts.append(pos)
+        pos += len(str(w[0]))
+
+    def spans_at(z: float):
+        font = cv.font("semibold", z)
+        return cjk_wrap.wrap_spans(text, lambda t: font.getlength(t) / cv.ss, avail, "ja")
+
+    spans = spans_at(size)
+    while len(spans) > cap["max_lines"] and size > 30:   # two lines at most: shrink a little before a third
+        size -= 2
+        spans = spans_at(size)
+    lines = [text[a:b].strip() for a, b in spans]
+    line_h = size * 1.32
+    box_w = min(max(cv.measure(l, "semibold", size) for l in lines) + 2 * pad_x, frame.W - 16.0)
+    box_h = len(lines) * line_h + 2 * pad_y - (line_h - size) * 0.4
+    appear = ease_out_cubic(progress(lt, page[0][1] - 0.08, 0.18))
+    x0 = (cap["x0"] + cap["x1"] - box_w) / 2
+    y0 = bottom - box_h + (1 - appear) * 14
+    if fade < 1.0:
+        appear *= fade
+    chip, cur_rgb, up_alpha = th.caption_bg, th.accent2, 0.5
+    if contrast and appear > 0.01:
+        from .. import text_contrast as tcn
+        ss = float(cv.ss)
+        plan = tcn.chip_plan_for(cv.im, (x0 * ss, y0 * ss, (x0 + box_w) * ss, (y0 + box_h) * ss), ss, th.caption_bg, th.caption_text, th.accent2, up_alpha)
+        chip, cur_rgb, up_alpha = (th.caption_bg[0], th.caption_bg[1], th.caption_bg[2], int(round(plan.chip_a * 255))), plan.current, plan.up_alpha
+    cv.rrect(x0, y0, box_w, box_h, 22, fill=with_alpha(chip, appear))
+    for li, (a, b) in enumerate(spans):
+        raw = text[a:b]
+        lead = len(raw) - len(raw.lstrip())
+        a, b = a + lead, a + len(raw.rstrip())
+        lw = cv.measure(text[a:b], "semibold", size)
+        x = x0 + (box_w - lw) / 2
+        y = y0 + pad_y + li * line_h
+        for k, w in enumerate(page):
+            s0, s1 = max(a, starts[k]), min(b, starts[k] + len(str(w[0])))
+            if s1 <= s0:
+                continue
+            seg = text[s0:s1]
+            _, t0, t1 = w
+            col = with_alpha(th.caption_text, appear) if lt >= t1 else with_alpha(cur_rgb, appear) if lt >= t0 else with_alpha(th.caption_text, up_alpha * appear)
+            cv.text(x, y, seg, "semibold", size, col)
+            x += cv.measure(seg, "semibold", size)
 
 
 def translation_layout(cv: Canvas, frame: Frame, text: str) -> Tuple[List[str], float, float, float]:

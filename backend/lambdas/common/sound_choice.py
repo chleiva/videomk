@@ -38,7 +38,7 @@ TEMPO = {"slower": round(1 / 1.15, 4), "faster": 1.15}
 # language -> the offered voices, in the order shown: (id, gender, locale). The first is the stage default for most viewers.
 VOICES: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
     "en": (("Ruth", "female", "en-US"), ("Matthew", "male", "en-US"), ("Amy", "female", "en-GB")),
-    "es": (("Lupe", "female", "es-US"), ("Carlos", "male", "es-US"), ("Sergio", "male", "es-ES")),
+    "es": (("Lupe", "female", "es-US"), ("Carlos", "male", "es-US"), ("Sergio", "male", "es-ES"), ("Lucia", "female", "es-ES")),   # Lucia since 4 Dec 2026 (owner: more Spain voices)
     "fr": (("Ambre", "female", "fr-FR"), ("Florian", "male", "fr-FR"), ("Gabrielle", "female", "fr-CA")),
     "de": (("Vicki", "female", "de-DE"), ("Lennart", "male", "de-DE"), ("Hannah", "female", "de-AT")),
     "it": (("Beatrice", "female", "it-IT"), ("Lorenzo", "male", "it-IT")),
@@ -46,9 +46,22 @@ VOICES: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
     "nl": (("Lisa", "female", "nl-BE"), ("Laura", "female", "nl-NL")),     # Polly has no Dutch man in the generative engine
     "pl": (("Ola", "female", "pl-PL"), ("Ewa", "female", "pl-PL")),        # nor a Polish man
     "fi": (),                                                              # one voice (Suvi): nothing to choose, the picker hides itself
+    # 4 Dec 2026 (owner order), offered only while the knob `narration_cjk_on` is on (`offered`): Korean at its best engine (generative), Japanese at its best (neural: Polly has no
+    # generative or long-form Japanese)
+    "ko": (("Seoyeon", "female", "ko-KR"), ("Hyunduk", "male", "ko-KR")),
+    "ja": (("Kazuha", "female", "ja-JP"), ("Takumi", "male", "ja-JP"), ("Tomoko", "female", "ja-JP")),
 }
+CJK_LANGS = ("ko", "ja")
+# 4 Dec 2026 (owner order: every voice at Polly's best engine), the offered set while the knob `voice_longform_on` is on: the long-form voices first where a language has them.
+# English: Ruth (long-form), Gregory (long-form, the man; Matthew is generative only), Amy (British, generative: Polly has no British long-form voice). Spain: Alba and Raul
+# (long-form) and Lucia and Sergio (generative), after the Latin American pair. Every other language has no long-form voice: its set is unchanged.
+LONGFORM_VOICES: Dict[str, Tuple[Tuple[str, str, str], ...]] = {
+    "en": (("Ruth", "female", "en-US"), ("Gregory", "male", "en-US"), ("Amy", "female", "en-GB")),
+    "es": (("Lupe", "female", "es-US"), ("Carlos", "male", "es-US"), ("Alba", "female", "es-ES"), ("Raul", "male", "es-ES"), ("Lucia", "female", "es-ES"), ("Sergio", "male", "es-ES")),
+}
+LONGFORM_IDS = frozenset({"Ruth", "Danielle", "Gregory", "Patrick", "Alba", "Raul"})   # the voices Polly has in its long-form engine (describe-voices, us-east-1, 4 Dec 2026)
 MIN_VOICES = 2   # fewer offered voices than this: no picker for the language
-VOICE_IDS: Dict[str, Tuple[str, str, str]] = {v[0]: (lang, v[1], v[2]) for lang, vs in VOICES.items() for v in vs}   # id -> (language, gender, locale)
+VOICE_IDS: Dict[str, Tuple[str, str, str]] = {v[0]: (lang, v[1], v[2]) for lang, vs in list(VOICES.items()) + list(LONGFORM_VOICES.items()) for v in vs}   # id -> (language, gender, locale)
 
 # What one preview says (about 80 characters, the voice says its own name). backend/scripts/sound_previews.py makes ONE file per offered voice from these.
 SAMPLE_TEXT: Dict[str, str] = {
@@ -60,7 +73,16 @@ SAMPLE_TEXT: Dict[str, str] = {
     "pt": "Olá, eu sou {name}. É assim que o seu vídeo vai soar quando eu contar a sua história.",
     "nl": "Hallo, ik ben {name}. Zo klinkt je video wanneer ik jouw verhaal vertel.",
     "pl": "Cześć, jestem {name}. Tak będzie brzmieć twój film, gdy opowiem twoją historię.",
+    "ko": "안녕하세요, 저는 {name}입니다. 제가 당신의 이야기를 들려드리면 영상이 이렇게 들립니다.",
+    "ja": "こんにちは、{name}です。私があなたの物語を語ると、動画はこんなふうに聞こえます。",
 }
+# how a voice says its own name in a language that does not write it in Latin letters (the preview text only)
+SAMPLE_NAME: Dict[str, str] = {"Seoyeon": "서연", "Hyunduk": "현덕", "Kazuha": "カズハ", "Takumi": "タクミ", "Tomoko": "トモコ", "Raul": "Raúl", "Lucia": "Lucía"}
+
+
+def sample_text(language: str, voice: str) -> str:
+    """What the preview of `voice` says (the voice says its own name)."""
+    return SAMPLE_TEXT[language].format(name=SAMPLE_NAME.get(voice, voice))
 
 # mood -> the library tags it gathers. Every tag of the catalogue is in exactly one mood.
 MOOD_TAGS: Dict[str, Tuple[str, ...]] = {
@@ -94,10 +116,49 @@ def mood_of(track: Any) -> Optional[str]:
     return None
 
 
-def offered(language: Any) -> Tuple[Tuple[str, str, str], ...]:
-    """The voices the picker offers for a narration language: () when the language has fewer than MIN_VOICES (the picker hides itself)."""
-    vs = VOICES.get(str(language or "")[:2].lower(), ())
+def _flags(cfg: Any = None) -> Tuple[bool, bool]:
+    """(voice_longform_on, narration_cjk_on) for this request: from `cfg` when given (the capabilities), else the engine's switches set for the request (common/lang_names.use)
+    or the run's `ai` knobs. Both OFF when nothing can be read."""
+    if isinstance(cfg, dict):
+        return cfg.get("voice_longform_on") is True, cfg.get("narration_cjk_on") is True
+    try:
+        from engine import voices
+        return bool(voices.longform_on()), bool(voices.cjk_on())
+    except Exception:   # noqa: BLE001 - the request-check function ships `common` only
+        pass
+    try:
+        from common import ai_knobs, lang_names
+        return ai_knobs.on("voice_longform_on"), bool(lang_names.cjk_on())
+    except Exception:   # noqa: BLE001
+        return False, False
+
+
+def offered(language: Any, cfg: Any = None) -> Tuple[Tuple[str, str, str], ...]:
+    """The voices the picker offers for a narration language: () when the language has fewer than MIN_VOICES (the picker hides itself). Korean and Japanese only while the knob
+    `narration_cjk_on` is on; the long-form set (`LONGFORM_VOICES`) while `voice_longform_on` is on. With both off: exactly the set of before (plus Lucia for Spanish)."""
+    lang = str(language or "")[:2].lower()
+    longform, cjk = _flags(cfg)
+    if lang in CJK_LANGS and not cjk:
+        return ()
+    vs = LONGFORM_VOICES[lang] if longform and lang in LONGFORM_VOICES else VOICES.get(lang, ())
     return vs if len(vs) >= MIN_VOICES else ()
+
+
+def _pickable(voice: str) -> bool:
+    """A voice a request may name: one offered now, or one of the set offered with both knobs off (an app that read the capabilities before a knob changed keeps working);
+    Korean and Japanese voices only while `narration_cjk_on` is on, the long-form-only voices only while `voice_longform_on` is on."""
+    lang = VOICE_IDS[voice][0]
+    if any(x[0] == voice for x in offered(lang)):
+        return True
+    return lang not in CJK_LANGS and len(VOICES.get(lang, ())) >= MIN_VOICES and any(x[0] == voice for x in VOICES.get(lang, ()))
+
+
+def every_offered(language: Any) -> Tuple[Tuple[str, str, str], ...]:
+    """Every voice the picker can offer for a language with any knob (the previews the apps bundle: backend/scripts/sound_previews.py)."""
+    lang = str(language or "")[:2].lower()
+    out = list(VOICES.get(lang, ()))
+    out += [v for v in LONGFORM_VOICES.get(lang, ()) if v not in out]
+    return tuple(out) if len(out) >= MIN_VOICES else ()
 
 
 def enabled(cfg: Any = None) -> bool:
@@ -142,7 +203,7 @@ def parse(body: Any) -> Dict[str, Any]:
             raise Invalid("'pace' must be one of: " + ", ".join(PACES))
         out["pace"] = p
     if v is not None and v != AUTO:
-        if not isinstance(v, str) or v not in VOICE_IDS or not offered(VOICE_IDS[v][0]):
+        if not isinstance(v, str) or v not in VOICE_IDS or not _pickable(v):
             raise Invalid("'voice' must be 'auto' or one of: " + ", ".join(i for lang in VOICES for i, _, _ in offered(lang)))
         out["voice"] = v
     mood, track = body.get("music_mood"), body.get("music_track")
@@ -176,7 +237,7 @@ def chosen(options: Any) -> Dict[str, str]:
 
 # ================================================================================================ capabilities
 _REGION_OF = {"en-US": "us", "en-GB": "gb", "es-US": "latam", "es-ES": "es", "fr-FR": "fr", "fr-CA": "ca", "de-DE": "de", "de-AT": "at", "it-IT": "it", "pt-BR": "br",
-              "nl-BE": "be", "nl-NL": "nl", "pl-PL": "pl"}
+              "nl-BE": "be", "nl-NL": "nl", "pl-PL": "pl", "ko-KR": "kr", "ja-JP": "jp"}
 
 
 def voice_label(gender: str, locale: str, loc: str) -> str:
@@ -196,11 +257,13 @@ def capabilities(loc: str, cfg: Any = None) -> Dict[str, Dict[str, Any]]:
         cfg = plans.config()
     if not enabled(cfg):
         return {"voice": {}, "music": {}}
+    longform, _cjk = _flags(cfg)
     by_language = {lang: [{"id": vid, "name": vid, "gender": gender, "locale": locale, "label": voice_label(gender, locale, loc),
-                           "preview": VOICE_PREVIEW.format(language=lang, id=vid)} for vid, gender, locale in offered(lang)]
-                   for lang in VOICES if offered(lang)}
+                           "preview": VOICE_PREVIEW.format(language=lang, id=vid), **({"engine": "long-form"} if longform and vid in LONGFORM_IDS else {})}
+                           for vid, gender, locale in offered(lang, cfg)]
+                   for lang in VOICES if offered(lang, cfg)}
     from common import lang_names
-    no_picker = {lang: {"reason": "single_voice"} for lang in lang_names.READY if not offered(lang)}   # R493: said, not only left out: a narration language with one voice has nothing to choose
+    no_picker = {lang: {"reason": "single_voice"} for lang in lang_names.READY if not offered(lang, cfg)}   # R493: said, not only left out: a narration language with one voice has nothing to choose
     moods = [{"id": AUTO, "label": i18n.t("cap.music.mood.auto", loc)}] + [{"id": m, "label": i18n.t(f"cap.music.mood.{m}", loc)} for m in MOODS if any(t["mood"] == m for t in TRACKS)]
     tracks = [{"id": t["id"], "title": t["title"], "mood": t["mood"], "preview": MUSIC_PREVIEW.format(id=t["id"])} for t in TRACKS]
     return {

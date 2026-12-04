@@ -33,9 +33,35 @@ _WORD = re.compile(r"[a-zà-öø-ÿāăąćęłńśźżœß]+")
 Detector = Callable[[str, str], str]  # (system, user) -> text
 
 
+# ----------------------------------------------------------------------------- Korean and Japanese: by SCRIPT, not by words (knob `narration_cjk_on`, docs/LANGUAGES.md)
+_HANGUL = re.compile(r"[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f]")          # syllables and jamo
+_KANA = re.compile(r"[\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uff66-\uff9f]")  # hiragana, katakana (and half-width)
+_HAN = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]")             # kanji / hanja / hanzi: shared by three languages, never decides alone
+CJK_SHARE = 0.3   # at least this share of the letters in the script (a Korean request may carry English brand names)
+
+
+def script_language(text: str) -> Optional[str]:
+    """'ko' for text written mostly in Hangul, 'ja' for text with kana (Japanese always mixes kana into kanji), None otherwise: kanji alone may be Chinese and goes to the small
+    model. Counted only where the language is enabled (`voices.enabled()`), so with the knob off this answers None and nothing changes."""
+    t = str(text or "")
+    letters = sum(1 for c in t if c.isalpha())
+    if not letters:
+        return None
+    hangul, kana, han = len(_HANGUL.findall(t)), len(_KANA.findall(t)), len(_HAN.findall(t))
+    enabled = voices.enabled()
+    if hangul >= 2 and not kana and hangul >= CJK_SHARE * letters and "ko" in enabled:
+        return "ko"
+    if kana >= 1 and not hangul and (kana + han) >= CJK_SHARE * letters and kana + han >= 2 and "ja" in enabled:
+        return "ja"
+    return None
+
+
 def heuristic(text: str) -> Optional[str]:
     """A language code only when the evidence is strong and nothing points to another language; else None (ask the small model).
     English and Spanish are judged exactly as before the other languages existed; the others need more evidence, and only count where they are enabled."""
+    cjk = script_language(text)
+    if cjk:
+        return cjk
     words = _WORD.findall(text.lower())
     score = {lang: sum(w in ws for w in words) + 3 * len(_CHARS[lang].findall(text)) if lang in _CHARS else sum(w in ws for w in words) for lang, ws in _WORDS.items()}
     en, es = score["en"], score["es"]
@@ -68,7 +94,7 @@ def detect_variant(text: str, ask: Optional[Detector] = None, region: Optional[s
         return h or "en", None
     m = re.match(r"([a-z]{2})(?:[-_]([a-z]{2})\b)?", out)
     code = m.group(1) if m else "xx"
-    code = code if code in LANGUAGES else ("en" if code == "xx" else "other")
+    code = code if code in LANGUAGES and (code != "ja" or voices.cjk_on()) else ("en" if code == "xx" else "other")   # (Japanese has voices since 4 Dec 2026: a language of ours only with its knob)
     code = h or code
     return code, (f"{code}-{m.group(2).upper()}" if m and m.group(2) and m.group(1) == code else None)
 
@@ -117,6 +143,8 @@ def confidently_unsupported(text: str) -> bool:
     """True only when a request is clearly written in a language no video can be made in here: mostly a script that no enabled language uses, or at least
     MIN_WORDS_TO_REFUSE Latin-script words with no sign of an enabled language and not mostly names. Short, ambiguous, name-heavy or loanword-heavy text is never confidently unsupported."""
     text = str(text or "")
+    if script_language(text):   # Korean or Japanese where they are enabled (knob `narration_cjk_on`): a language we have
+        return False
     other, letters = _non_latin_letters(text)
     if other >= 2 and other >= _NON_LATIN_SHARE * letters:
         return True
@@ -165,7 +193,8 @@ def unsupported_message(language: Optional[str] = None) -> str:
 
 
 _MADE_WITH = {"en": "Made with VideoMK", "es": "Hecho con VideoMK", "fr": "Fait avec VideoMK", "de": "Erstellt mit VideoMK", "it": "Creato con VideoMK",
-              "pt": "Feito com VideoMK", "nl": "Gemaakt met VideoMK", "pl": "Stworzono w VideoMK", "fi": "Tehty VideoMK:lla", "ko": "VideoMK로 제작"}
+              "pt": "Feito com VideoMK", "nl": "Gemaakt met VideoMK", "pl": "Stworzono w VideoMK", "fi": "Tehty VideoMK:lla", "ko": "VideoMK로 제작",
+              "ja": "VideoMKで制作"}
 
 
 def made_with(language: Optional[str]) -> str:

@@ -255,6 +255,76 @@ def route_dub(route: Dict[str, Any]) -> int:
     return int(route.get("dub_ref") or 0)
 
 
+# ---- 4 Dec 2026 (owner order: every voice at the best Polly engine; R358): the long-form voice surcharge. Knob `voice_longform_on` OFF = nothing below runs (0, None): every quote and charge byte for byte as before.
+LONGFORM_FALLBACK = frozenset({"Ruth", "Danielle", "Gregory", "Patrick", "Alba", "Raul"})   # Polly describe-voices --engine long-form, us-east-1, 4 Dec 2026 (used only when the catalogue cannot be read)
+
+
+def longform_voices() -> frozenset:
+    """The voices Polly offers in its long-form engine: the catalogue's `engines` (engine/voice_data.py), else the list of 4 Dec 2026."""
+    try:
+        from engine import voice_data
+        found = frozenset(v["id"] for v in voice_data.VOICES if "long-form" in (v.get("engines") or ()))
+        return found | (LONGFORM_FALLBACK if not found else frozenset())
+    except Exception:   # noqa: BLE001
+        return LONGFORM_FALLBACK
+
+
+def longform_voice(options: Dict[str, Any], prompt: str, region: Optional[str], cfg: Dict[str, Any], locale: Optional[str] = None) -> Optional[str]:
+    """The long-form voice this request is expected to narrate with, or None (no surcharge). THE rule the quote and Create share, free and deterministic (no model call):
+      * knob `voice_longform_on` off, or "No narration" (`voice: none`): None;
+      * a voice chosen in the picker: that voice when Polly has it in long-form, else None;
+      * nothing chosen: the default voice of the narration language (the typed setting, else the words' own language by the free heuristic, else the app locale, else English:
+        engine/narration_language.decide) for the viewer's region (engine/voices.default_voice, as it casts while the knob is on), when that voice is long-form.
+    A plan that ends up long-form when this said None (a voice named in the words, the small model reading another language) is ABSORBED: not charged, counted in the margin report
+    (`speech_engine` long-form without `price_longform`)."""
+    if (cfg or {}).get("voice_longform_on") is not True:
+        return None
+    o = options if isinstance(options, dict) else {}
+    picked = o.get("voice")
+    if picked == "none":
+        return None
+    lf = longform_voices()
+    if isinstance(picked, str) and picked not in ("", "auto"):
+        return picked if picked in lf else None
+    try:
+        from engine import language as lang_mod, voices
+        lang = narration_language.decide(o.get("language"), str(prompt or ""), lambda: lang_mod.heuristic(str(prompt or "")), locale)["language"]
+        setter = getattr(voices, "set_longform", None)
+        before = getattr(voices, "_longform", None)
+        if setter:
+            setter(True)   # the default AS CAST while the knob is on (a Spain viewer's default may be a long-form voice then)
+        try:
+            voice = voices.default_voice(lang, region)
+        finally:
+            if setter:
+                setter(before)
+    except Exception:   # noqa: BLE001 - the quote never fails for this: no surcharge
+        logger.exception("QUOTE_LONGFORM_VOICE_FAILED")
+        return None
+    return voice if voice in lf else None
+
+
+def longform_ref(minutes: Any, voice: Optional[str], cfg: Dict[str, Any]) -> int:
+    """Reference credits (the x10 ledger) of the long-form surcharge: STARTED minutes of the video x the knob `longform_credits_per_minute`, rounded up once; 0 without a long-form voice."""
+    if not voice:
+        return 0
+    per_min = float((cfg or {}).get("longform_credits_per_minute", plans.KNOBS["longform_credits_per_minute"][0]))
+    return max(0, int(math.ceil(pricing.started_minutes(minutes) * per_min - 1e-9)))
+
+
+def with_longform(result: Dict[str, Any], lf_ref: int, voice: Optional[str] = None) -> Dict[str, Any]:
+    """The long-form voice as ITS OWN line on top of the price (like the second voice): ledger credits = `lf_ref` x scale / 10, rounded up. 0: the result as it is."""
+    n = dub_ledger(lf_ref, int(result.get("scale") or 1))
+    if n <= 0:
+        return result
+    scale = int(result.get("scale") or 1)
+    mins = int((result.get("inputs") or {}).get("minutes") or 1)
+    line = {"key": "voice_longform", "label_key": "credits.line.voice_longform", "quantity": mins, "unit": "minute", "per": 1, "rate": round(n / float(mins), 4), "credits": float(n),
+            **({"detail": {"voice": voice}} if voice else {})}
+    return {**result, "credits": int(result["credits"]) + n, "total": (result.get("total") or 0) + n, "parts": list(result["parts"]) + [{"kind": "voice_longform", "credits": float(n)}],
+            "lines": list(result.get("lines") or []) + [line], "inputs": {**result["inputs"], "voice_longform": int(lf_ref), **({"longform_voice": voice} if voice else {})}}
+
+
 def with_illustrations(result: Dict[str, Any], pictures_ref: int) -> Dict[str, Any]:
     """R521 (owner rule R358, docs/PICTURES_CHOICE_BUILD_R521.md): the generated illustrations a video with the creator's picture rule may get (at most 3, USD 0.05 each) as ITS OWN line on top of the price.
     `pictures_ref` = reference credits (common/pictures_choice.illustration_ref; 0 while the knob is off or the account cannot generate); ledger credits = that x scale / 10. 0: the result as it is."""
@@ -268,11 +338,12 @@ def with_illustrations(result: Dict[str, Any], pictures_ref: int) -> Dict[str, A
 
 
 def price_of(minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], model: Optional[str] = None, look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0,
-             pictures_ref: int = 0) -> Dict[str, Any]:
+             pictures_ref: int = 0, lf_ref: int = 0, lf_voice: Optional[str] = None) -> Dict[str, Any]:
     """THE function both the quote and Create call: the price of this video with these attachments (common/pricing.price). R321 `look`: the request's price class (common/price_floor.class_for_request), None = today's price.
     R521 `pictures_ref`: the illustrations line (0 = today's price, today's fingerprint)."""
     v1m, v2m = _multipliers(resolution, cfg)
     r = with_illustrations(with_documents(with_dub(with_cutout(with_extra_scenes(pricing.price(minutes, multiplier=v2m, v1_multiplier=v1m, n_photos=facts.photos if facts else 0, source_seconds=facts.source_seconds if facts else (), cfg=cfg, model=model, look=look), extra_credits), cutout_ref), dub_ref), doc_ref), pictures_ref)
+    r = with_longform(r, lf_ref, lf_voice) if lf_ref else r   # 4 Dec 2026: the long-form voice line (0 while the knob is off: the result of before)
     return {**r, "inputs": {**r["inputs"], "edit_fields": fields}} if fields else r   # R364: the person's explicit cut-out / layout choice binds the price token (a changed choice is re-reviewed); "" = today's fingerprint
 
 
@@ -408,6 +479,8 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     try:
         body = sl.parse_body(event)
         body, tpl = templates.expand(body)   # R393: the template (soft) under the person's touched values (hard); the SAME call Create and the brief make
+        from common import lang_names as _ln
+        _ln.use_config()   # 4 Dec 2026: the knobs narration_cjk_on and voice_longform_on of this request, before the language and voice are validated
         options = sl.validate_options(body)
         choice = {k: options.pop(k) for k in edit_fields.KEYS if k in options}   # R364: the person's typed choice; applied to the route below
         declared = parse_declared(body)
@@ -509,7 +582,9 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     resolution = options.get("resolution") or probe.get("resolution")
     from common import pictures_choice   # R521: the illustrations line, by the SAME function Create calls (0 while the knob is off)
     pictures_ref = pictures_choice.illustration_ref(str(body.get("prompt") or ""), options, cfg, plan_id, unlimited=unlimited_plan, media=bool((facts and (facts.photos or facts.videos)) or any(options.get(k) for k in ("media", "library_media", "video_assets"))))
-    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_scenes, cutout_ref=cutout_ref, fields=fields_key, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
+    lf_voice = longform_voice(options, str(body.get("prompt") or ""), sl.request_region(event), cfg, loc) if route is None or route.get("route") != "recording" else None   # a recording-led video keeps the person's own voice
+    lf_ref = longform_ref(minutes, lf_voice, cfg)
+    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_scenes, cutout_ref=cutout_ref, fields=fields_key, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref, lf_ref=lf_ref, lf_voice=lf_voice)
     if result["too_big"]:
         return json_response(400, {"code": "quote_too_big", "message": i18n.t("plan.quote_too_big", loc), "max_credits": result["breakdown"].get("max_credits")})
     enough = True if unlimited else (None if balance is None else balance >= result["credits"])
@@ -562,6 +637,8 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
     if dub_ref:   # R365: the second voice, its own line (returned when it cannot be made)
         out["edit_dub"] = {"credits": dub_ledger(dub_ref, int(result["scale"])), "language": (route.get("dub") or {}).get("language"), "per_minute_reference": float(cfg.get("dub_credits_per_minute", plans.KNOBS["dub_credits_per_minute"][0])),
                            "refund_if_unavailable": True, "experimental": cfg.get("dub_experimental", True) is True}
+    if lf_ref:   # 4 Dec 2026: the long-form voice, its own line (absent while the knob is off)
+        out["voice_longform"] = {"credits": dub_ledger(lf_ref, int(result["scale"])), "voice": lf_voice, "per_minute_reference": float(cfg.get("longform_credits_per_minute", plans.KNOBS["longform_credits_per_minute"][0]))}
     if choice.get("voice_polish") == "on" or choice.get("voice_polish_tighten") == "on":   # R378: free (no credits, no price change); says whether the route really makes them (only a video that keeps the person's recording has a voice to polish)
         out["voice_polish"] = {"requested": choice.get("voice_polish") == "on", "applied": bool(route and route.get("polish") is True), "credits": 0,
                                **({"tighten_applied": bool(route and (route.get("trim") or {}).get("mode") == "clean" and (route.get("trim") or {}).get("fillers") is True)} if choice.get("voice_polish_tighten") == "on" else {})}
@@ -625,7 +702,7 @@ def _was_shown(user: str, result: Dict[str, Any], now: Optional[float] = None) -
 
 
 def price_for_create(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], token: Any, cfg: Dict[str, Any], *, now: Optional[float] = None,
-                     look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0, pictures_ref: int = 0) -> Tuple[int, Dict[str, Any]]:
+                     look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0, pictures_ref: int = 0, lf_ref: int = 0, lf_voice: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
     """(the credits Create charges, the fields the video row keeps). Raises PriceChanged.
     The rules (docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md section 3):
       * no token: the price now (released apps; they computed it on the phone and v1 gives them the same number);
@@ -637,7 +714,7 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
       * the quote was for another look, or there is no token (the app priced it on the phone, or sent no look to the quote): 409 `price_changed` with the price (reason `changed`, or
         `quote_required` without a token), and the price is remembered as shown (`_note_shown`); the SAME request sent again within the life of a quote is charged that price (rule `shown`).
         Every app already answers the 409 with "The price is now N credits. Tap Create to go on." and keeps the request, so no app release is needed for the price to be honest."""
-    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
+    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref, lf_ref=lf_ref, lf_voice=lf_voice)
     row: Dict[str, Any] = {}
     floored = bool(result.get("floor"))
     if token not in (None, ""):
@@ -655,7 +732,7 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
                 _note_shown(user, result, cfg, now)
             raise PriceChanged(result["credits"], quoted, "expired" if why == "expired" else "changed")
         row["quoted_credits"], row["price_rule"] = quoted, rule
-    elif floored and result["credits"] > price_of(minutes, resolution, facts, cfg, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)["credits"]:   # no token and the floor raised the price: the phone showed today's price, so nothing is charged until the person saw this one
+    elif floored and result["credits"] > price_of(minutes, resolution, facts, cfg, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref, lf_ref=lf_ref, lf_voice=lf_voice)["credits"]:   # no token and the floor raised the price: the phone showed today's price, so nothing is charged until the person saw this one
         if not _was_shown(user, result, now):
             _note_shown(user, result, cfg, now)
             raise PriceChanged(result["credits"], None, "quote_required")
@@ -665,6 +742,8 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
         credits = int(result["credits"])
     if floored:
         row.update({"price_look": result["floor"]["class"], "price_floor_by": result["floor"]["by"]})   # R321: the row says which price class it paid (compare with `look.applied`)
+    if lf_ref:   # 4 Dec 2026: the row says it paid the long-form voice (the margin report compares it with the engine the speech really used, `speech_engine`)
+        row.update({"price_longform": dub_ledger(lf_ref, int(result["scale"])), **({"price_longform_voice": lf_voice} if lf_voice else {})})
     if result["model"] == "v2" or token not in (None, "") or result["scale"] != 1 or floored:   # v1 without a token keeps its row exactly as it always was
         row.update({"pricing_model": result["model"], "credit_scale": result["scale"], "net_credit_usd": float(cfg.get("net_credit_value_usd", 0.354))})
         if result["model"] == "v2":
@@ -673,13 +752,13 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
 
 
 def ledger_movement(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], *, video_id: str, credits: int, client_request_id: Optional[str] = None,
-                    look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0, pictures_ref: int = 0) -> Any:
+                    look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0, pictures_ref: int = 0, lf_ref: int = 0, lf_voice: Optional[str] = None) -> Any:
     """R262: the ledger movement of a Create charge: the price lines of the SAME `price_of` the charge came from (so the receipt can say how the number was made), the video, the request id, `quoted` = the credits that
     were charged (a quoted price that fell is charged lower: the lines then add up to the price now, `committed` is what was taken). None while the ledger is off: Create is then exactly what it was."""
     from common import ledger
     if not ledger.enabled(cfg):
         return None
-    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
+    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref, lf_ref=lf_ref, lf_voice=lf_voice)
     mv = ledger.Movement.from_price(result, "video", video_id=video_id, client_request_id=client_request_id)
     mv.resolution = str(resolution or format_options.DEFAULT_RESOLUTION)
     return mv

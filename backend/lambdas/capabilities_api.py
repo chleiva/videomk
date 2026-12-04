@@ -150,6 +150,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if not path_user or path_user != user:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     # the labels and notes follow the locale, so a cache must key on it (Vary) and the answer says which language it is in
+    from common import lang_names as _ln
+    _ln.use_config()   # 4 Dec 2026: `languages` lists Korean and Japanese, and the voice picker the long-form voices, only while their knob is on
     body = format_options.capabilities(loc)
     try:   # R283: the length choice "Auto" (knob `auto_length_on`, default on). An app shows it only when this is true; an older server has no field, so the app hides it. The quote answers it (`target_minutes: "auto"`)
         body["lengths"]["auto"] = bool(auto_length.enabled())

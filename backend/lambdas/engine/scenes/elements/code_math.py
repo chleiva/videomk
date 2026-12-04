@@ -40,7 +40,11 @@ def _draw_text(cv: Canvas, x: float, y: float, s: str, font_file: str, size: flo
     a = int(fill[3]) if len(fill) == 4 else 255
     if a <= 0:
         return
-    font = _ttf(font_file, max(1, cv._s(size)))
+    from ... import canvas as _cvm, cjk_wrap as _cw
+    if _cvm.script_face_path() and _cw.mode_of(s):   # a Korean or Japanese word in a code or maths scene: the video's Noto face (DejaVu and STIX have no CJK)
+        font = _cvm.load_font("regular", max(1, cv._s(size)))
+    else:
+        font = _ttf(font_file, max(1, cv._s(size)))
     X, Y = cv._s(x), cv._s(y)
     if a >= 255:
         cv.d.text((X, Y), s, font=font, fill=tuple(fill[:3]) + (255,), anchor=anchor)

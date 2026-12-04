@@ -48,8 +48,9 @@ def all_languages(monkeypatch):
 
 # ================================================================= the catalogue is what Polly lists
 def test_the_catalogue_is_every_generative_voice_polly_lists():
-    assert len(voice_data.VOICES) == len(voices.CATALOG) == 55 and voice_data.REGION == "us-east-1"
-    assert {l: len(voices.names(l)) for l in voices.LANGUAGES} == {"en": 21, "es": 7, "fr": 8, "de": 6, "it": 3, "pt": 3, "nl": 2, "pl": 2, "fi": 1, "ko": 2}
+    assert len(voice_data.VOICES) == 55 and voice_data.REGION == "us-east-1"
+    assert len(voices.CATALOG) == 55 + 7   # 4 Dec 2026: + the long-form Gregory, Patrick, Alba, Raul and the Japanese Kazuha, Takumi, Tomoko (engine/voice_data_extra.py), each castable only behind its knob
+    assert {l: len(voices.names(l)) for l in voices.LANGUAGES} == {"en": 21, "es": 7, "fr": 8, "de": 6, "it": 3, "pt": 3, "nl": 2, "pl": 2, "fi": 1, "ko": 2, "ja": 0}
     for v in voice_data.VOICES:
         assert "generative" in v["engines"] and v["language"] in voices.LANGUAGES and v["gender"] in ("female", "male") and v["locale"][:2] == v["language"]
         assert 90 <= v["wpm"] <= 230 and 6.0 <= v["sample_s"] <= 18.0, v["id"]          # every voice was really heard saying the sentence of its language

@@ -69,6 +69,8 @@ def settle(plan: Dict[str, Any], ask: Optional[Ask], emit: Any = None) -> Dict[s
     res = {"asked": 0, "respelled": 0, "lines": 0}
     if ask is None or not enabled() or (plan.get("tts") or {}).get("provider", "polly") != "polly":
         return res
+    if voices.plan_language(plan) in ("ko", "ja"):   # knob `narration_cjk_on`: not for Korean and Japanese (no call): the respelling must keep the word count and be bounded by non-letters, which a
+        return res                                   # phrase written in Hangul or kana next to its particle never is; the voices read Latin names in their own way, as before this module existed
     try:
         counts: Dict[str, int] = {}
         for b in plan.get("beats") or []:

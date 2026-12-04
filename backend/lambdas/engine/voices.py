@@ -14,31 +14,136 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import voice_data
+from . import voice_data_extra
 
 # What the catalogue knows about a voice, and nothing more: language, accent, gender, measured pace. Polly publishes no description of a voice's character
 # ("warm", "calm"), nobody has listened to all of them, so there are no such labels here and the resolver does not pretend to match on them.
-INFO: Dict[str, Dict[str, Any]] = {v["id"]: v for v in voice_data.VOICES}
+# 4 Dec 2026 (owner order: Korean and Japanese, more Spain voices, every voice at Polly's best engine): the generative catalogue plus the EXTRA voices of other engines
+# (engine/voice_data_extra.py): the long-form voices (en-US Gregory, Patrick; es-ES Alba, Raul; Ruth and Danielle are long-form too) and the Japanese neural voices (Polly has
+# no generative or long-form Japanese). An extra voice is castable only behind its knob (`available`), so with both knobs off the castable catalogue is exactly what it was.
+INFO: Dict[str, Dict[str, Any]] = {v["id"]: v for v in list(voice_data.VOICES) + [x for x in voice_data_extra.VOICES if x["id"] not in {y["id"] for y in voice_data.VOICES}]}
+_GENERATIVE = frozenset(v["id"] for v in voice_data.VOICES)
 # The order voices are offered in when nothing else decides (after gender, accent and family: see `resolve`): the order the English and Spanish catalogue always
 # had (Ruth first for US English), then Polly's own order for the languages added on 2026-11-27.
 _FIRST = ("Ruth Danielle Joanna Salli Tiffany Matthew Stephen Kenneth Nate Amy Brian Olivia Russell Curtis Kajal Kiara Arjun Niamh Aria Ayanda Jasmine "
           "Lucia Sergio Mia Andres Lupe Pedro Carlos Lea Remi Celine Ambre Florian Gabrielle Liam Isabelle Vicki Daniel Tina Lennart Hannah Sabrina "
           "Bianca Lorenzo Beatrice Camila Leo Carolina Laura Lisa Ola Ewa Suvi Seoyeon Hyunduk").split()
+# the extra voices come after every generative voice, in this order (a tie between equals is never decided in their favour over a voice that was there before)
+_FIRST += "Gregory Patrick Alba Raul Kazuha Takumi Tomoko".split()
 _ORDER = [n for n in _FIRST if n in INFO] + [n for n in INFO if n not in _FIRST]
 # name -> (language, accent, gender)
 CATALOG: Dict[str, tuple] = {n: (INFO[n]["language"], INFO[n]["accent"], INFO[n]["gender"]) for n in _ORDER}
-# every language Polly has a generative voice for; which of them a video may be made in is `enabled()`
-LANGUAGES = {"en": "English", "es": "Spanish", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese", "nl": "Dutch", "pl": "Polish", "fi": "Finnish", "ko": "Korean"}
-NATIVE = {"en": "English", "es": "Español", "fr": "Français", "de": "Deutsch", "it": "Italiano", "pt": "Português (Brasil)", "nl": "Nederlands", "pl": "Polski", "fi": "Suomi", "ko": "한국어"}
-# The languages the whole engine is ready for (voice, fonts, word timing, numbers: docs/LANGUAGES.md). Korean has voices but no font with Hangul in the render package yet.
+# every language Polly has a generative voice for, and Japanese (neural only); which of them a video may be made in is `enabled()`
+LANGUAGES = {"en": "English", "es": "Spanish", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese", "nl": "Dutch", "pl": "Polish", "fi": "Finnish", "ko": "Korean",
+             "ja": "Japanese"}
+NATIVE = {"en": "English", "es": "Español", "fr": "Français", "de": "Deutsch", "it": "Italiano", "pt": "Português (Brasil)", "nl": "Nederlands", "pl": "Polski", "fi": "Suomi", "ko": "한국어",
+          "ja": "日本語"}
+# The languages the whole engine is ready for (voice, fonts, word timing, numbers: docs/LANGUAGES.md). Korean and Japanese (`CJK`) are added by their knob only (`enabled`).
 READY = ("en", "es", "fr", "de", "it", "pt", "nl", "pl", "fi")
 DEFAULT_ENABLED = "en,es"
 
+# ----------------------------------------------------------------------------- the two knobs of 4 Dec 2026 (common/plans.py, OFF by default; off = exactly as before)
+# `narration_cjk_on`: Korean and Japanese narration (fonts, character budgets, timing pieces: docs/LANGUAGES.md). `voice_longform_on`: every voice that Polly has in the long-form
+# engine speaks with it (Ruth, Danielle, Gregory, Patrick, Alba, Raul), and the long-form-only voices can be cast and picked; priced per started minute (quote_api.longform_voice).
+# Each is read, in order: the value set for this request (`set_cjk` / `set_longform`: the launcher, the quote and the capabilities set it from the plans config), the server
+# switch (NARRATION_CJK=1 / VOICE_LONGFORM=1, for scripts), the run's `ai` knobs (the plan and beat steps).
+CJK = ("ko", "ja")
+CJK_KNOB = "narration_cjk_on"
+LONGFORM_KNOB = "voice_longform_on"
+_cjk: Optional[bool] = None
+_longform: Optional[bool] = None
+
+
+def set_cjk(on: Optional[bool]) -> None:
+    global _cjk
+    _cjk = on
+
+
+def set_longform(on: Optional[bool]) -> None:
+    global _longform
+    _longform = on
+
+
+def _knob(forced: Optional[bool], env: str, name: str) -> bool:
+    if forced is not None:
+        return bool(forced)
+    if os.environ.get(env, "") == "1":
+        return True
+    try:
+        from common import ai_knobs
+        return ai_knobs.on(name)
+    except Exception:   # noqa: BLE001 - a script without `common` on the path: off
+        return False
+
+
+def cjk_on() -> bool:
+    return _knob(_cjk, "NARRATION_CJK", CJK_KNOB)
+
+
+def longform_on() -> bool:
+    return _knob(_longform, "VOICE_LONGFORM", LONGFORM_KNOB)
+
 
 def enabled() -> List[str]:
-    """The languages a video may be made in on this stage: server setting VIDEO_LANGUAGES (comma list, default en,es), limited to READY."""
+    """The languages a video may be made in on this stage: server setting VIDEO_LANGUAGES (comma list, default en,es), limited to READY; Korean and Japanese while the knob
+    `narration_cjk_on` is on (one switch: they need no line in VIDEO_LANGUAGES)."""
     asked = [x.strip().lower() for x in os.environ.get("VIDEO_LANGUAGES", DEFAULT_ENABLED).split(",")]
     out = [x for x in READY if x in asked]
-    return out or ["en", "es"]
+    out = out or ["en", "es"]
+    return out + list(CJK) if cjk_on() else out
+
+
+# ----------------------------------------------------------------------------- engines: every voice at the best engine Polly has for it
+ENGINE_RANK = ("long-form", "generative", "neural", "standard")   # best first (Polly: long-form > generative > neural > standard)
+
+
+def available(voice: str) -> bool:
+    """Whether a voice may be CAST or PICKED now: every generative voice always (as before); a long-form-only voice (Gregory, Patrick, Alba, Raul) while `voice_longform_on` is on;
+    a Japanese voice while `narration_cjk_on` is on. A voice already stored in a plan is never refused by this (`safe_voice`, `beat_voice` keep it)."""
+    if voice in _GENERATIVE:
+        return True
+    v = INFO.get(voice)
+    if not v:
+        return False
+    if v["language"] in CJK:
+        return cjk_on()
+    return "long-form" in v["engines"] and longform_on()
+
+
+def engine_of(voice: str) -> str:
+    """The Polly engine a NEW synthesis of `voice` uses: long-form when the knob is on and the voice has it; else generative where the voice has it (every voice of the nine
+    languages and Korean: exactly as before); else the best engine it has (Patrick, Alba, Raul: long-form only; Japanese: neural only). An unknown voice: generative."""
+    eng = (INFO.get(voice) or {}).get("engines") or ["generative"]
+    if "long-form" in eng and longform_on():
+        return "long-form"
+    if "generative" in eng:
+        return "generative"
+    return next((e for e in ENGINE_RANK if e in eng), "generative")
+
+
+def engines_for(plan: Dict, base: str = "generative") -> Dict[str, str]:
+    """{voice: engine} for every voice of the plan's cast whose engine is not `base` (the plan-wide engine, `plan.tts.engine`); {} when every voice speaks with `base`, which is
+    the case for every video while both knobs are off (the plan then records nothing new)."""
+    out: Dict[str, str] = {}
+    cast = list((plan.get("voices") or {}).values()) + [(plan.get("tts") or {}).get("voice") or ""]
+    for v in cast:
+        if v and v in INFO and v not in out:
+            e = engine_of(v)
+            if e != base:
+                out[v] = e
+    return out
+
+
+def uses_longform(plan: Dict) -> bool:
+    """True when a voice of the plan is synthesised with the long-form engine (recorded by the plan step in `plan.tts.engines`, or the plan-wide engine)."""
+    tts_cfg = plan.get("tts") or {}
+    return tts_cfg.get("engine") == "long-form" or any(e == "long-form" for e in (tts_cfg.get("engines") or {}).values())
+
+
+def codes() -> List[str]:
+    """Every language code that has voices, for an enumeration sent to a model (a schema's enum): Japanese only while `narration_cjk_on` is on, so with the knob off every
+    request is byte for byte what it was (Korean was always listed)."""
+    return [c for c in LANGUAGES if c != "ja" or cjk_on()]
 
 
 def language_names(codes: Optional[List[str]] = None, native: bool = False) -> List[str]:
@@ -56,7 +161,7 @@ _LATAM = set("MX AR CO CL PE VE EC GT CU BO DO HN PY SV NI CR PA UY PR".split())
 # lively Flemish Lisa (nl-BE; Laura, nl-NL, steady, is the second voice: Polly has no Dutch man) and Belgian French uses Ambre (fr-FR, lively) instead of
 # Isabelle (steady, still in the catalogue for a brief that names her).
 _BY_REGION = {"fr": {"CA": "Gabrielle"}, "de": {"AT": "Hannah", "CH": "Sabrina"}}
-_DEFAULT = {"fr": "Ambre", "de": "Vicki", "it": "Beatrice", "pt": "Camila", "nl": "Lisa", "pl": "Ola", "fi": "Suvi", "ko": "Seoyeon"}
+_DEFAULT = {"fr": "Ambre", "de": "Vicki", "it": "Beatrice", "pt": "Camila", "nl": "Lisa", "pl": "Ola", "fi": "Suvi", "ko": "Seoyeon", "ja": "Kazuha"}
 # Polly's "generative" engine is two families of voices, and they do not speak alike (measured 2026-11-27, docs/VOICE_QUALITY_IT_ES_2026-11-27.md).
 # These 18 give the same audio every time for the same text, read each sentence alone, ignore what the text is about, and move their pitch about as little as
 # the neural engine does (Bianca: 2.8 semitones of spread on a children's passage, Lucia 3.3, Mia 3.2). The other 37 (Vicki, Ruth, Amy, Beatrice, Lorenzo,
@@ -71,7 +176,9 @@ def default_voice(language: str, region: Optional[str] = None) -> str:
     """The voice for a viewer in `region` (ISO 3166 alpha-2, any case) when the brief doesn't ask for one."""
     r = (region or "").strip().upper()
     if language == "es":   # owner: Spain Spanish (Sergio; the woman is Lucia) for a viewer in Europe, Latin American (Lupe; the man is Carlos) anywhere else or unknown. Never a hard rule: the subject decides first
-        return "Sergio" if r in _EUROPE else "Lupe"
+        if r in _EUROPE:   # 4 Dec 2026: with `voice_longform_on` Spain speaks with the long-form Raul (the woman is Alba), the best engine Polly has for Spanish
+            return "Raul" if available("Raul") else "Sergio"
+        return "Lupe"
     if language in _DEFAULT:
         return _BY_REGION.get(language, {}).get(r, _DEFAULT[language])
     return _EN_BY_REGION.get(r, "Ruth")
@@ -116,13 +223,14 @@ def language_of(voice: str) -> Optional[str]:
 
 
 def canonical(name: object, language: Optional[str] = None) -> Optional[str]:
-    """The catalogue spelling of a voice name; None if unknown, or (when `language` is given) a voice of another language."""
+    """The catalogue spelling of a voice name; None if unknown, not `available` now (an extra voice behind its knob), or (when `language` is given) a voice of another language."""
     v = _BY_LOWER.get(str(name or "").strip().lower())
-    return v if v and (language is None or CATALOG[v][0] == language) else None
+    return v if v and available(v) and (language is None or CATALOG[v][0] == language) else None
 
 
 def names(language: str) -> List[str]:
-    return [n for n, (lang, _, _) in CATALOG.items() if lang == language]
+    """The voices of `language` that may be cast now (`available`): with both knobs off, the generative voices exactly as before."""
+    return [n for n, (lang, _, _) in CATALOG.items() if lang == language and available(n)]
 
 
 def prompt_list(language: str = "en") -> str:
@@ -176,6 +284,9 @@ W_GENDER, W_ACCENT, W_NEAR, W_REGION, W_DEFAULT, W_PACE = 6.0, 5.0, 3.0, 2.0, 1.
 # A lively voice before a steady one (see STEADY) of the same gender and accent: more than pace, and less than the viewer's own accent (W_REGION) or the step
 # from the accent asked to its neighbour (W_ACCENT - W_NEAR) even with pace against it, so a Castilian or Mexican wish is never answered with another accent.
 W_LIVELY = 0.9
+# 4 Dec 2026, only while `voice_longform_on` is on: a long-form voice before a voice of a lesser engine of the same gender and accent (Gregory before Matthew); smaller than
+# everything that is asked or follows the viewer, so it only orders voices that are otherwise equal.
+W_ENGINE = 0.3
 # With no accent asked, after the viewer's own accent: a Latin American viewer's next voice is Mexican before Castilian (a tie-breaker, smaller than everything else).
 _HOME_NEAR = {"es-US": ["es-MX"]}
 W_HOME_NEAR = 0.6
@@ -266,6 +377,8 @@ def resolve(raw: object, language: str = "en", region: Optional[str] = None, tak
             sc += W_DEFAULT
         if n not in STEADY:
             sc += W_LIVELY
+        if n not in _GENERATIVE and engine_of(n) == "long-form":
+            sc += W_ENGINE
         if want["pace"] and v.get("wpm") and median:
             sc += W_PACE * max(-1.0, min(1.0, (v["wpm"] - median) / 15.0)) * (1 if want["pace"] == "fast" else -1)
         return sc

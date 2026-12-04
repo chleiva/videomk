@@ -4,12 +4,14 @@ apps' bundles), so a preview costs nothing per view and plays without a network 
 
     sound_previews.py tracks  [--catalog backend/music-draft/catalog.json]     rewrite lambdas/common/music_picker_data.py from the library's catalogue (free)
     sound_previews.py music   [--library backend/music-draft]                  cut one short clip per library track with ffmpeg (free, no network)
-    sound_previews.py voices  [--profile qa] [--only Ruth,Amy] [--force] [--yes]  ONE Polly sample per offered voice (PAID: generative engine, see the cost it prints)
+    sound_previews.py voices  [--profile qa] [--only Ruth,Amy] [--force] [--yes]  ONE Polly sample per offered voice (PAID: the voice's best engine, see the cost it prints)
     sound_previews.py manifest                                                 rewrite frontend/public/previews/manifest.json (every file, its size and hash)
     sound_previews.py check                                                    exit 1 unless every offered voice and every library track has its preview
 
 Cost rule (AGENTS.md): `voices` prints the characters and the expected US dollars and stops unless `--yes` is given; an existing file is never made again without `--force`.
-Polly only (owner rule), the generative engine the product speaks with, the product's sample rate. Polly generative: USD 30 per million characters (2026-12).
+Polly only (owner rule), the product's sample rate. Since 4 Dec 2026 every voice any knob can offer (`sound_choice.every_offered`: the long-form set, Korean and Japanese) and
+each NEW sample with the voice's best engine (long-form where Polly has it, else generative, else neural: Japanese): USD 100 / 30 / 16 per million characters (list, 2026-12).
+A preview made before (Ruth, generative) is not made again without --force.
 """
 import argparse
 import hashlib
@@ -22,7 +24,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lambdas"))
 OUT = os.path.join(os.path.dirname(ROOT), "frontend", "public", "previews")
 DATA = os.path.join(ROOT, "lambdas", "common", "music_picker_data.py")
-POLLY_USD_PER_CHAR = 30.0 / 1_000_000
+POLLY_USD_PER_CHAR = 30.0 / 1_000_000   # generative
+USD_PER_CHAR = {"long-form": 100.0 / 1_000_000, "generative": POLLY_USD_PER_CHAR, "neural": 16.0 / 1_000_000, "standard": 4.0 / 1_000_000}
+
+
+def best_engine(voice: str) -> str:
+    """The best engine Polly has for `voice` (engine/voices.ENGINE_RANK over the catalogue's `engines`)."""
+    from engine import voices
+    have = (voices.INFO.get(voice) or {}).get("engines") or ["generative"]
+    return next(e for e in voices.ENGINE_RANK if e in have)
 CLIP_START_S, CLIP_S = 20.0, 10.0   # past the intro of every track (the shortest is 109 s)
 
 
@@ -79,13 +89,13 @@ def _voice_jobs(only, force):
     from common import sound_choice
     jobs = []
     for lang in sound_choice.VOICES:
-        for vid, _gender, locale in sound_choice.offered(lang):
+        for vid, _gender, locale in sound_choice.every_offered(lang):
             dst = os.path.join(OUT, "voice", lang, vid + ".mp3")
             if only and vid not in only:
                 continue
             if os.path.exists(dst) and not force:
                 continue
-            jobs.append({"voice": vid, "language": lang, "locale": locale, "text": sound_choice.SAMPLE_TEXT[lang].format(name=vid), "dst": dst})
+            jobs.append({"voice": vid, "language": lang, "locale": locale, "text": sound_choice.sample_text(lang, vid), "dst": dst, "engine": best_engine(vid)})
     return jobs
 
 
@@ -93,23 +103,27 @@ def cmd_voices(a) -> None:
     only = {x.strip() for x in a.only.split(",")} if a.only else None
     jobs = _voice_jobs(only, a.force)
     chars = sum(len(j["text"]) for j in jobs)
-    print(f"{len(jobs)} voice samples to make, {chars} characters, expected USD {chars * POLLY_USD_PER_CHAR:.4f} (Polly generative, USD 30 per million characters)")
+    usd = sum(len(j["text"]) * USD_PER_CHAR[j["engine"]] for j in jobs)
+    print(f"{len(jobs)} voice samples to make, {chars} characters, expected USD {usd:.4f} (" + ", ".join(f"{j['voice']} {j['engine']}" for j in jobs) + ")")
     if not jobs:
         return
     if not a.yes:
         sys.exit("nothing was made: pass --yes to spend it")
     import boto3
     polly = boto3.Session(profile_name=a.profile).client("polly", region_name=a.region)
-    spent = 0
+    import time
+    spent, usd = 0, 0.0
     for j in jobs:   # one after the other, one attempt each (no retry loop on a paid call)
-        r = polly.synthesize_speech(Engine="generative", VoiceId=j["voice"], LanguageCode=j["locale"], OutputFormat="mp3", SampleRate="24000", Text=j["text"], TextType="text")
+        t0 = time.monotonic()
+        r = polly.synthesize_speech(Engine=j["engine"], VoiceId=j["voice"], LanguageCode=j["locale"], OutputFormat="mp3", SampleRate="24000", Text=j["text"], TextType="text")
         os.makedirs(os.path.dirname(j["dst"]), exist_ok=True)
         with open(j["dst"], "wb") as f:
             f.write(r["AudioStream"].read())
         billed = int(r.get("RequestCharacters") or len(j["text"]))
         spent += billed
-        print(f"  {j['language']} {j['voice']}: {billed} characters, {os.path.getsize(j['dst'])} bytes")
-    print(f"SPENT: {spent} characters = USD {spent * POLLY_USD_PER_CHAR:.4f}")
+        usd += billed * USD_PER_CHAR[j["engine"]]
+        print(f"  {j['language']} {j['voice']} ({j['engine']}): {billed} characters, {os.path.getsize(j['dst'])} bytes, {time.monotonic() - t0:.2f} s")
+    print(f"SPENT: {spent} characters = USD {usd:.4f}")
 
 
 def _files():
@@ -127,8 +141,9 @@ def cmd_manifest(_a) -> None:
     from common import sound_choice
     files = _files()
     have = {f["path"] for f in files}
-    voices = {lang: [{"id": vid, "gender": g, "locale": loc, "preview": sound_choice.VOICE_PREVIEW.format(language=lang, id=vid), "text": sound_choice.SAMPLE_TEXT[lang].format(name=vid)}
-                     for vid, g, loc in sound_choice.offered(lang)] for lang in sound_choice.VOICES if sound_choice.offered(lang)}
+    voices = {lang: [{"id": vid, "gender": g, "locale": loc, "preview": sound_choice.VOICE_PREVIEW.format(language=lang, id=vid), "text": sound_choice.sample_text(lang, vid),
+                      **({"engine": "long-form"} if vid in sound_choice.LONGFORM_IDS and vid not in {v[0] for v in sound_choice.VOICES.get(lang, ())} else {})}
+                     for vid, g, loc in sound_choice.every_offered(lang)] for lang in sound_choice.VOICES if sound_choice.every_offered(lang)}
     tracks = [{"id": t["id"], "title": t["title"], "mood": t["mood"], "preview": sound_choice.MUSIC_PREVIEW.format(id=t["id"])} for t in sound_choice.TRACKS]
     doc = {"v": 1, "note": "GENERATED by backend/scripts/sound_previews.py manifest. Static previews of the Voice and Music pickers; bundle the whole folder with the app.",
            "voices": voices, "moods": list(sound_choice.MOODS), "tracks": tracks, "files": files, "total_bytes": sum(f["bytes"] for f in files)}
@@ -141,7 +156,7 @@ def cmd_manifest(_a) -> None:
 
 def cmd_check(_a) -> None:
     from common import sound_choice
-    need = [sound_choice.VOICE_PREVIEW.format(language=lang, id=v[0]) for lang in sound_choice.VOICES for v in sound_choice.offered(lang)] + [sound_choice.MUSIC_PREVIEW.format(id=t["id"]) for t in sound_choice.TRACKS]
+    need = [sound_choice.VOICE_PREVIEW.format(language=lang, id=v[0]) for lang in sound_choice.VOICES for v in sound_choice.every_offered(lang)] + [sound_choice.MUSIC_PREVIEW.format(id=t["id"]) for t in sound_choice.TRACKS]
     missing = [p for p in need if not os.path.exists(os.path.join(OUT, p))]
     print(f"{len(need) - len(missing)} of {len(need)} previews present" + (f"; missing: {missing}" if missing else ""))
     sys.exit(1 if missing else 0)

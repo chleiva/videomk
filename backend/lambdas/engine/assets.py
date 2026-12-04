@@ -117,7 +117,8 @@ LABELS = {"en": {"credits": "Image credits:", "sources": "Sources:", "intro": "I
           "nl": {"credits": "Beeldverantwoording:", "sources": "Bronnen:", "intro": "Inleiding"},
           "pl": {"credits": "Autorzy zdjęć:", "sources": "Źródła:", "intro": "Wstęp"},
           "fi": {"credits": "Kuvien lähteet:", "sources": "Lähteet:", "intro": "Johdanto"},
-          "ko": {"credits": "이미지 출처:", "sources": "출처:", "intro": "소개"}}
+          "ko": {"credits": "이미지 출처:", "sources": "출처:", "intro": "소개"},
+          "ja": {"credits": "画像クレジット：", "sources": "出典：", "intro": "イントロ"}}   # Korean and Japanese videos: knob `narration_cjk_on`
 
 
 def labels(language: Optional[str]) -> Dict[str, str]:

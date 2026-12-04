@@ -116,7 +116,9 @@ UNITS_BY_LANG = {
     "nl": r"procent|jaar|jaren|maanden?|dagen?|uur|kilometer|meter|mensen|inwoners|keer|euro|dollar",
     "pl": r"procent|lat|lata|rok|miesi[ęe]cy|dni|godzin|kilometr[óo]w|metr[óo]w|os[óo]b|ludzi|mieszka[ńn]c[óo]w|razy|z[łl]otych|euro|dolar[óo]w",
     "fi": r"prosenttia|vuotta|vuoden|kuukautta|p[äa]iv[äa][äa]|tuntia|kilometri[äa]|metri[äa]|ihmist[äa]|asukasta|kertaa|euroa|dollaria",
-    "ko": r"년|개월|일|시간|킬로미터|미터|명|번|원|달러|퍼센트",
+    "ko": r"년|개월|일|시간|킬로미터|미터|명|번|원|달러|퍼센트|만|억",
+    # knob `narration_cjk_on` (a Japanese video exists only with it): units written onto the number, as in Korean
+    "ja": r"年|か月|ヶ月|カ月|月|日|時間|キロメートル|メートル|人|回|円|ドル|パーセント|万|億",
 }
 MONTHS_DAYS_BY_LANG = {
     "fr": "janvier février fevrier mars avril mai juin juillet août aout septembre octobre novembre décembre decembre lundi mardi mercredi jeudi vendredi samedi dimanche",
@@ -144,8 +146,9 @@ def _num_re(language: Optional[str]) -> "re.Pattern[str]":
     if code not in UNITS_BY_LANG:
         return _NUM
     if code not in _NUM_BY_LANG:
-        tail = r")" if code == "ko" else r")\b"   # Korean units are written onto the next syllable ("1950년에"): no word boundary after them
-        _NUM_BY_LANG[code] = re.compile(r"(?<![\w.])(\d[\d.,   ]*\d|\d)(\s?(?:" + UNITS + "|" + UNITS_BY_LANG[code] + tail + r"|\s?%)?(st|nd|rd|th|º|ª|\.º|\.)?", re.I)
+        tail = r")" if code in ("ko", "ja") else r")\b"   # Korean and Japanese units are written onto the next syllable ("1950년에", "300人が"): no word boundary after them
+        head = r"(?<![\d.])" if code == "ja" else r"(?<![\w.])"   # Japanese writes a number straight after a word ("約300人"): only another digit before it stops a match
+        _NUM_BY_LANG[code] = re.compile(head + r"(\d[\d.,   ]*\d|\d)(\s?(?:" + UNITS + "|" + UNITS_BY_LANG[code] + tail + r"|\s?%)?(st|nd|rd|th|º|ª|\.º|\.)?", re.I)
     return _NUM_BY_LANG[code]
 
 
@@ -169,9 +172,9 @@ def number_candidates_lang(text: str, language: Optional[str]) -> List[str]:
 
 def entity_candidates_lang(text: str, language: Optional[str]) -> List[str]:
     """`entity_candidates` for the narration language: the language's months, days and small words are never names; in German, where every noun is capitalised, only a RUN of
-    two or more capitalised words ("Berliner Mauer", "Albert Einstein") or an acronym counts (a single "Einstein" is missed: precision first); Korean has no capitals: none."""
+    two or more capitalised words ("Berliner Mauer", "Albert Einstein") or an acronym counts (a single "Einstein" is missed: precision first); Korean and Japanese have no capitals: none."""
     code = str(language or "")[:2].lower()
-    if code == "ko":
+    if code in ("ko", "ja"):
         return []
     extra = set((MONTHS_DAYS_BY_LANG.get(code, "") + " " + STOP_BY_LANG.get(code, "")).split())
     got = [e for e in entity_candidates(text) if not any(w.lower() in extra for w in e.split())] if extra else entity_candidates(text)

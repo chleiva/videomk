@@ -91,13 +91,13 @@ def small_decisions(prompt: str, region: Optional[str], minutes: float, ask: Ask
             data = {"language": folded["language"], "variant": folded.get("variant") or "", "skills": folded.get("skills") or [], "visual": folded.get("visual") is True}
         else:
             user = (f"Device region: {region}\n" if region else "") + f"Target length: {minutes:g} minutes\nRequest: {creative_brief.small_text(text, 600)}"
-            data = _json(ask(s0_system(), user, s0_schema(list(voices.LANGUAGES), choices), 200))
+            data = _json(ask(s0_system(), user, s0_schema(voices.codes(), choices), 200))
         ok = bool(data)
     except Exception:   # noqa: BLE001 - the decisions are an improvement, never a requirement
         logging.warning("V3_S0_FAILED", exc_info=True)
         ok = False
     said = str(data.get("language") or "").strip().lower()
-    code = said if said in voices.LANGUAGES else ("other" if said == "other" else "")
+    code = said if said in voices.codes() else ("other" if said == "other" else "")
     code = heuristic or code or "en"
     settled_from = None
     if code not in voices.enabled():

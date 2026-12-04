@@ -119,7 +119,7 @@ def _skill_ids() -> List[str]:
 
 def _language_codes() -> List[str]:
     from engine import voices
-    return list(voices.LANGUAGES)
+    return voices.codes()   # (4 Dec 2026: Japanese only with the knob narration_cjk_on)
 
 
 def schema(enumeration: bool = False) -> Dict[str, Any]:

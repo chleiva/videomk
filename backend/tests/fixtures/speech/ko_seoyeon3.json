@@ -1,0 +1,318 @@
+{
+ "text": "오늘은 아침부터 날씨가 맑아서 공원에 많은 가족들이 모였습니다. 이 빵은 밀가루와 물과 소금만으로 세 시간 동안 구워 냅니다. 역 근처에 새 도서관이 생겨서 매일 약 500명이 방문합니다.",
+ "voice": "Seoyeon",
+ "engine": "neural",
+ "language": "ko",
+ "rate": 8000,
+ "marks": [
+  {
+   "word": "오늘은",
+   "start": 0.137
+  },
+  {
+   "word": "아침부터",
+   "start": 0.5
+  },
+  {
+   "word": "날씨가",
+   "start": 1.062
+  },
+  {
+   "word": "맑아서",
+   "start": 1.562
+  },
+  {
+   "word": "공원에",
+   "start": 2.137
+  },
+  {
+   "word": "많은",
+   "start": 2.687
+  },
+  {
+   "word": "가족들이",
+   "start": 3.062
+  },
+  {
+   "word": "모였습니다",
+   "start": 3.637
+  },
+  {
+   "word": "이",
+   "start": 5.08
+  },
+  {
+   "word": "빵은",
+   "start": 5.192
+  },
+  {
+   "word": "밀가루와",
+   "start": 5.567
+  },
+  {
+   "word": "물과",
+   "start": 6.405
+  },
+  {
+   "word": "소금만으로",
+   "start": 6.967
+  },
+  {
+   "word": "세",
+   "start": 7.83
+  },
+  {
+   "word": "시간",
+   "start": 8.067
+  },
+  {
+   "word": "동안",
+   "start": 8.442
+  },
+  {
+   "word": "구워 냅니다",
+   "start": 8.83
+  },
+  {
+   "word": "역",
+   "start": 10.26
+  },
+  {
+   "word": "근처에",
+   "start": 10.447
+  },
+  {
+   "word": "새",
+   "start": 11.135
+  },
+  {
+   "word": "도서관이",
+   "start": 11.285
+  },
+  {
+   "word": "생겨서",
+   "start": 11.885
+  },
+  {
+   "word": "매일",
+   "start": 12.46
+  },
+  {
+   "word": "약",
+   "start": 12.847
+  },
+  {
+   "word": "500명이",
+   "start": 13.085
+  },
+  {
+   "word": "방문합니다",
+   "start": 13.635
+  }
+ ],
+ "raw": [
+  {
+   "time": 0,
+   "type": "sentence",
+   "start": 0,
+   "end": 89,
+   "value": "오늘은 아침부터 날씨가 맑아서 공원에 많은 가족들이 모였습니다."
+  },
+  {
+   "time": 137,
+   "type": "word",
+   "start": 0,
+   "end": 9,
+   "value": "오늘은"
+  },
+  {
+   "time": 500,
+   "type": "word",
+   "start": 10,
+   "end": 22,
+   "value": "아침부터"
+  },
+  {
+   "time": 1062,
+   "type": "word",
+   "start": 23,
+   "end": 32,
+   "value": "날씨가"
+  },
+  {
+   "time": 1562,
+   "type": "word",
+   "start": 33,
+   "end": 42,
+   "value": "맑아서"
+  },
+  {
+   "time": 2137,
+   "type": "word",
+   "start": 43,
+   "end": 52,
+   "value": "공원에"
+  },
+  {
+   "time": 2687,
+   "type": "word",
+   "start": 53,
+   "end": 59,
+   "value": "많은"
+  },
+  {
+   "time": 3062,
+   "type": "word",
+   "start": 60,
+   "end": 72,
+   "value": "가족들이"
+  },
+  {
+   "time": 3637,
+   "type": "word",
+   "start": 73,
+   "end": 88,
+   "value": "모였습니다"
+  },
+  {
+   "time": 4942,
+   "type": "sentence",
+   "start": 90,
+   "end": 172,
+   "value": "이 빵은 밀가루와 물과 소금만으로 세 시간 동안 구워 냅니다."
+  },
+  {
+   "time": 5080,
+   "type": "word",
+   "start": 90,
+   "end": 93,
+   "value": "이"
+  },
+  {
+   "time": 5192,
+   "type": "word",
+   "start": 94,
+   "end": 100,
+   "value": "빵은"
+  },
+  {
+   "time": 5567,
+   "type": "word",
+   "start": 101,
+   "end": 113,
+   "value": "밀가루와"
+  },
+  {
+   "time": 6405,
+   "type": "word",
+   "start": 114,
+   "end": 120,
+   "value": "물과"
+  },
+  {
+   "time": 6967,
+   "type": "word",
+   "start": 121,
+   "end": 136,
+   "value": "소금만으로"
+  },
+  {
+   "time": 7830,
+   "type": "word",
+   "start": 137,
+   "end": 140,
+   "value": "세"
+  },
+  {
+   "time": 8067,
+   "type": "word",
+   "start": 141,
+   "end": 147,
+   "value": "시간"
+  },
+  {
+   "time": 8442,
+   "type": "word",
+   "start": 148,
+   "end": 154,
+   "value": "동안"
+  },
+  {
+   "time": 8830,
+   "type": "word",
+   "start": 155,
+   "end": 171,
+   "value": "구워 냅니다"
+  },
+  {
+   "time": 10135,
+   "type": "sentence",
+   "start": 173,
+   "end": 251,
+   "value": "역 근처에 새 도서관이 생겨서 매일 약 500명이 방문합니다."
+  },
+  {
+   "time": 10260,
+   "type": "word",
+   "start": 173,
+   "end": 176,
+   "value": "역"
+  },
+  {
+   "time": 10447,
+   "type": "word",
+   "start": 177,
+   "end": 186,
+   "value": "근처에"
+  },
+  {
+   "time": 11135,
+   "type": "word",
+   "start": 187,
+   "end": 190,
+   "value": "새"
+  },
+  {
+   "time": 11285,
+   "type": "word",
+   "start": 191,
+   "end": 203,
+   "value": "도서관이"
+  },
+  {
+   "time": 11885,
+   "type": "word",
+   "start": 204,
+   "end": 213,
+   "value": "생겨서"
+  },
+  {
+   "time": 12460,
+   "type": "word",
+   "start": 214,
+   "end": 220,
+   "value": "매일"
+  },
+  {
+   "time": 12847,
+   "type": "word",
+   "start": 221,
+   "end": 224,
+   "value": "약"
+  },
+  {
+   "time": 13085,
+   "type": "word",
+   "start": 225,
+   "end": 234,
+   "value": "500명이"
+  },
+  {
+   "time": 13635,
+   "type": "word",
+   "start": 235,
+   "end": 250,
+   "value": "방문합니다"
+  }
+ ]
+}

@@ -29,8 +29,14 @@ def clean(x, n: int) -> str:
 
 
 @lru_cache(maxsize=32)
+def _serif_face(path: str, px: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(path, px)
+
+
 def _serif(px: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(SERIF_PATH, px)
+    """Playfair Display; a Korean or Japanese video (engine/canvas.set_script_face) draws these titles in the bold weight of its Noto face (Playfair has no Hangul, kana or kanji)."""
+    from ... import canvas as _cv
+    return _serif_face(_cv.script_face_path("bold") or SERIF_PATH, px)
 
 
 def serif_measure(cv, s: str, size: float) -> float:

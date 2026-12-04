@@ -38,7 +38,7 @@ def of_plan(plan: Dict[str, Any], strings: Optional[Iterable[str]] = None) -> Op
         return None
     out: Dict[str, Any] = {"colour": prof["colour"], "font": prof["font"], "closing_card": bool(prof["closing_card"]), "line": prof["line"]}
     notes: List[Dict[str, Any]] = []
-    font, note = settle_font(prof["font"], list(strings or []) + [prof["line"]])
+    font, note = settle_font(prof["font"], list(strings or []) + [prof["line"]], language=plan.get("language"))
     out["font"] = font
     if note:
         notes.append(note)
@@ -142,17 +142,35 @@ def covers(font_id: str, text: str) -> bool:
     return all(_has(path, ch) for ch in set(script_text.to_plain(str(text or ""))))
 
 
-def settle_font(font_id: str, strings: Iterable[str]) -> Tuple[str, Optional[Dict[str, Any]]]:
+def settle_font(font_id: str, strings: Iterable[str], language: Any = None) -> Tuple[str, Optional[Dict[str, Any]]]:
     """(the font this video uses, a note or None). A face that lacks a glyph one of the video's own strings needs is not used at all: the whole video stays in Inter
-    (one face per video, never a title with one letter from another face) and the note says which characters were missing."""
+    (one face per video, never a title with one letter from another face) and the note says which characters were missing. A Korean or Japanese video (`language`) falls back
+    to its Noto face instead of Inter (engine/canvas.CJK_WEIGHTS: the renderer draws the default font of such a video in it), and the note says so (`to`: noto_ko / noto_ja)."""
     if font_path(font_id) is None:
         return bs.DEFAULT_FONT, None
     path = font_path(font_id)
     from . import script_text
+    strings = list(strings)
     missing = sorted({ch for s in strings for ch in set(script_text.to_plain(str(s or ""))) if not _has(path, ch)})
     if not missing:
         return font_id, None
-    return bs.DEFAULT_FONT, {"what": "font", "from": font_id, "to": bs.DEFAULT_FONT, "reason": "glyphs_missing", "missing": "".join(missing[:12])}
+    to = f"noto_{canvas_mod.script_language(language)}" if canvas_mod.script_language(language) else bs.DEFAULT_FONT
+    return bs.DEFAULT_FONT, {"what": "font", "from": font_id, "to": to, "reason": "glyphs_missing", "missing": "".join(missing[:12])}
+
+
+def script_face_note(language: Any, strings: Iterable[str]) -> Optional[Dict[str, Any]]:
+    """Korean and Japanese videos: the characters of the video's own words that its Noto face (a subset: every Hangul syllable; kana and the JIS X 0208 kanji) has no glyph for,
+    as a note ({"what": "font", "reason": "glyphs_missing", "face": "noto_ja", "missing": ...}); they are drawn as the face's empty box, the render never fails. None for every
+    other language and when nothing is missing."""
+    lang = canvas_mod.script_language(language)
+    if not lang:
+        return None
+    path = canvas_mod.script_face_path("semibold", lang)
+    from . import script_text
+    missing = sorted({ch for s in strings for ch in set(script_text.to_plain(str(s or ""))) if not ch.isspace() and not _has(path, ch)})
+    if not missing:
+        return None
+    return {"what": "font", "face": f"noto_{lang}", "reason": "glyphs_missing", "missing": "".join(missing[:24]), "count": len(missing)}
 
 
 def use_font(brand: Optional[Dict[str, Any]]) -> bool:

@@ -61,9 +61,15 @@ REUSE_KINDS = ("shape", "language")
 # the same for denied topics (a text unit is up to 1,000 characters). A plain request: 2 units = USD 0.0003; a 12-minute script read on the way out: about USD 0.005.
 # Base cost while the P90 of the videos that carry c_guard stays at or under C_GUARD_P90_MAX (5 % of a credit); above it the line says OVER: needs a price.
 C_GUARD_P90_MAX = 0.0075
+# Speech by Polly engine (4 Dec 2026, knob `voice_longform_on`, docs/VOICE_MUSIC_PICKER.md "Long-form voices and their price"; R358): c_speech per started minute grouped by the engine the
+# narration used (row `speech_engine`, written by the plan step; a row without it is generative, the engine of every video before the knob). Long-form (USD 100 per 1M characters, list) costs
+# about 3.33x generative (30): a long-form video pays `longform_credits_per_minute` on top (row `price_longform`, ledger credits). The line checks the surcharge against the MEASURED extra
+# (long-form P90 minus generative P90, per started minute) at USD_PER_CREDIT a credit, and counts the long-form videos the quote did not foresee (absorbed: no `price_longform`).
+LONGFORM_EXPECTED_EXTRA_PER_MIN = 0.1155   # USD: P90 1,100 characters a spoken minute x 1.5 (register retakes, repair rounds) x (100 - 30) per 1M characters
 C_GUARD_EXPECTED = {"request": 0.0003, "document_10_pages": 0.0012, "script_per_minute": 0.0004, "script_12_min": 0.0048, "rewrite_haiku": 0.002}
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
               "c_stt", "c_vidup", "c_script", "c_intake", "c_guard", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route", "reuse_kind", "reuse_units", "c_reuse", "shorts_of", "shorts_units", "c_shorts_select", "shorts_offer_usd", "shorts_made",
+              "speech_engine", "price_longform",
               "refunded", "planner", "user_id", "media_stats"]   # (R521: media_stats carries the picture choice's delivered record and the illustrations made)
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
@@ -214,7 +220,33 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "illustrations": illustrations_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "c_guard": guard_line(rows), "reuse": reuse_line(rows, allowance), "shorts": shorts_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "illustrations": illustrations_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "c_guard": guard_line(rows), "reuse": reuse_line(rows, allowance), "shorts": shorts_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance), "speech_engine": speech_engine_line(rows, allowance)}
+
+
+
+def engine_of_row(r: Dict[str, Any]) -> str:
+    e = str(r.get("speech_engine") or "").strip().lower()
+    return e if e in ("long-form", "generative", "neural", "standard") else "generative"
+
+
+def speech_engine_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
+    """c_speech per started minute by Polly engine (completed narrated videos that carry c_speech), and the long-form surcharge against the measured extra.
+    -> {engines: {engine: {n, median_per_min, p90_per_min}}, longform: {n, charged, absorbed, extra_p90_per_min, surcharge_per_min_usd, verdict}}."""
+    rows = [r for r in rows if r.get("status") == "COMPLETE" and not r.get("refunded") and r.get("narration") != "none" and num(r.get("c_speech")) > 0]
+    by: Dict[str, List[float]] = collections.defaultdict(list)
+    for r in rows:
+        by[engine_of_row(r)].append(num(r.get("c_speech")) / max(1, started_minutes(r)))
+    engines = {e: {"n": len(xs), "median_per_min": median(xs), "p90_per_min": pct(xs, 90)} for e, xs in sorted(by.items())}
+    lf = [r for r in rows if engine_of_row(r) == "long-form"]
+    if not lf:
+        return {"engines": engines, "longform": {"n": 0, "verdict": "no data"}}
+    charged = [r for r in lf if num(r.get("price_longform")) > 0]
+    gen = engines.get("generative", {}).get("p90_per_min")
+    extra = engines["long-form"]["p90_per_min"] - (gen if gen is not None else engines["long-form"]["p90_per_min"] * 0.3)   # no generative rows: list ratio 30/100
+    per_min = [num(r.get("price_longform")) / max(1, int(num(r.get("credit_scale")) or 1)) / max(1, started_minutes(r)) for r in charged]   # in scale-1 credits a started minute
+    covered = (min(per_min) * USD_PER_CREDIT) if per_min else None
+    verdict_ = "no charged long-form video yet" if covered is None else ("ok" if covered + 1e-12 >= extra else "OVER: raise longform_credits_per_minute")
+    return {"engines": engines, "longform": {"n": len(lf), "charged": len(charged), "absorbed": len(lf) - len(charged), "extra_p90_per_min": extra, "surcharge_per_min_usd": covered, "verdict": verdict_}}
 
 
 def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
@@ -509,6 +541,13 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
         f"n {gd['n']} of {gd['of']}, mean USD {fmt(gd['mean'], 5)}, P90 {fmt(gd['p90'], 5)}, max {fmt(gd['max'], 5)} = {fmt(gd['credits_p90'], 4)} credit at P90; guard P90 <= {C_GUARD_P90_MAX:g}: {gd['verdict']}"
         if gd["n"] else f"no video carries it yet (knobs guardrails_on / guardrails_output_on off); expected USD {C_GUARD_EXPECTED['request']:g} a request, {C_GUARD_EXPECTED['script_per_minute']:g} a script minute, "
         f"{C_GUARD_EXPECTED['script_12_min']:g} for a 12-minute script; guard P90 <= {C_GUARD_P90_MAX:g}")]
+    se = res.get("speech_engine") or {"engines": {}, "longform": {"n": 0}}
+    eng = "; ".join(f"{e} n {v['n']}, median USD {fmt(v['median_per_min'], 4)}, P90 {fmt(v['p90_per_min'], 4)} a started minute" for e, v in se["engines"].items()) or "no narrated video with c_speech"
+    lf = se["longform"]
+    out += ["", f"SPEECH BY ENGINE (c_speech, inside cost_usd): {eng}. LONG-FORM: " + (
+        f"n {lf['n']} ({lf['charged']} charged, {lf['absorbed']} absorbed: the quote did not foresee them), measured extra P90 USD {fmt(lf['extra_p90_per_min'], 4)} a minute, surcharge covers "
+        f"{fmt(lf['surcharge_per_min_usd'], 4)}: {lf['verdict']}" if lf["n"] else
+        f"no video yet (knob voice_longform_on off); expected extra USD {LONGFORM_EXPECTED_EXTRA_PER_MIN:g} a started minute at P90, covered by longform_credits_per_minute 10 (1 credit a minute at scale 1)")]
     ru = res.get("reuse") or {}
     for kind in REUSE_KINDS:
         k = ru.get(kind) or {"n": 0, "verdict": "no data"}
