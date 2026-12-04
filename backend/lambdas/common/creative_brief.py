@@ -559,6 +559,12 @@ def _form_fields(options: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     out: Dict[str, Dict[str, Any]] = {}
     if options.get("music") == "off":
         out["music"] = _field("music", "refuse", None, source="form")
+    from common import sound_choice
+    picked = sound_choice.chosen(options)   # R476 / R477 (docs/VOICE_MUSIC_PICKER.md): a voice, a mood or a track chosen in the pickers is a form choice (never set while Music is Off)
+    if picked.get("music_track") or picked.get("music_mood"):
+        out["music"] = {**_field("music", "want", None, source="form"), **{k[6:]: picked[k] for k in ("music_mood", "music_track") if k in picked}}
+    if picked.get("voice"):
+        out["voice"] = _field(picked["voice"], "want", None, source="form")
     if options.get("captions") is False:
         out["captions"] = _field("captions", "refuse", None, source="form")
     chosen = (look_choice.from_legacy(options) or {}).get("look") or (options.get("style") if options.get("style") in ("cartoon", "real", "whiteboard") else None)
@@ -699,6 +705,17 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
     out: List[Dict[str, Any]] = []
     for name, f in ((brief or {}).get("fields") or {}).items():
         status, reason, delivered = f["status"], f.get("reason"), None
+        if f["source"] == "form" and (name == "voice" or (name == "music" and (f.get("mood") or f.get("track")))):   # R476 / R477: a picker choice: what the plan step did with it (common/sound_choice.py)
+            from common import sound_choice
+            got = sound_choice.delivery({"voice": f["value"]} if name == "voice" else {"music_mood": f.get("mood"), "music_track": f.get("track")}, plan)
+            if got:
+                e = dict(got[0])
+                if f.get("conflict") and e["status"] == "applied":   # the words asked for something else: the form's choice was used, and the line says so
+                    e["reason"] = "form_choice_wins"
+                    if (f["conflict"].get("evidence")):
+                        e["evidence"] = f["conflict"]["evidence"]
+                out.append(e)
+                continue
         if status == "applied":
             if name == "music":
                 delivered = "none" if not plan.get("music") else "music"

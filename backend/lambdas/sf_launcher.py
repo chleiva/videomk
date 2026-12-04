@@ -261,6 +261,11 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         out.update(music_choice.parse(body))
     except music_choice.Invalid as e:
         raise BadRequest(str(e)) from e
+    try:   # R476 / R477: the Voice and Music pickers, `voice`, `music_mood`, `music_track` (docs/VOICE_MUSIC_PICKER.md); `auto` and absent store nothing, and Music = Off drops a mood or a track
+        from common import sound_choice
+        out.update(sound_choice.parse({**body, **({"music": out["music"]} if "music" in out else {})}))
+    except sound_choice.Invalid as e:
+        raise BadRequest(str(e)) from e
     try:   # R341: the motion style, `calm` (nothing stored: today's video) or `dynamic` (only where the knob is on; reduced_motion forces calm)
         out.update(motion_style.parse(body))
     except motion_style.Unavailable as e:

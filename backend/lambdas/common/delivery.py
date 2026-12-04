@@ -189,6 +189,11 @@ def from_request(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]
     out: List[Dict[str, Any]] = []
     if ev.get("music") == "off":
         out.append(_entry("music", "applied" if not plan.get("music") else "adapted", asked="none", delivered="none" if not plan.get("music") else "music", source="form"))
+    try:   # R476 / R477 (docs/VOICE_MUSIC_PICKER.md): the voice, the mood or the track chosen in the pickers, and what the video got
+        from common import sound_choice
+        out.extend(_entry(e["field"], e["status"], asked=e.get("asked"), delivered=e.get("delivered"), source="form", reason=e.get("reason")) for e in sound_choice.delivery(ev, plan))
+    except Exception:   # noqa: BLE001 - the record is information
+        pass
     if ev.get("captions") is False:
         out.append(_entry("captions", "applied" if plan.get("captions") is False else "adapted", asked="off", delivered="off" if plan.get("captions") is False else "on", source="form"))
     lang = ev.get("language")
@@ -320,6 +325,11 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "backdrop_not_suitable": {"en": "Your background picture could not be used, so the background was chosen for you.", "es": "Tu imagen de fondo no se pudo usar, así que elegimos el fondo por ti."},
     "backdrop_unreadable": {"en": "Your background picture could not be read, so the background was chosen for you.", "es": "No se pudo leer tu imagen de fondo, así que elegimos el fondo por ti."},
     "backdrop_not_shown": {"en": "This video has no scene that shows the background you chose.", "es": "Este video no tiene escenas que muestren el fondo que elegiste."},
+    # ---- R476 / R477: the Voice and Music pickers (common/sound_choice.py)
+    "voice_other_language": {"en": "The voice you chose does not speak this video's language, so the closest voice speaks.", "es": "La voz que elegiste no habla el idioma de este video, así que habla la voz más parecida."},
+    "voice_conversation": {"en": "This video is a conversation, so each character keeps its own voice.", "es": "Este video es una conversación, así que cada personaje conserva su voz."},
+    "music_track_unavailable": {"en": "The track you chose is not available, so the music was chosen for you.", "es": "La pista que elegiste no está disponible, así que elegimos la música por ti."},
+    "music_mood_unavailable": {"en": "No track of the mood you chose is available, so the music was chosen for you.", "es": "No hay pistas del ambiente que elegiste, así que elegimos la música por ti."},
     "not_possible_yet": {"en": "This wish is not possible yet.", "es": "Este deseo aún no es posible."},
     "brand_contrast": {"en": "Your brand colour was adjusted a little so titles stay easy to read on this background.", "es": "Ajustamos un poco el color de tu marca para que los títulos se lean bien sobre este fondo."},   # docs/BRAND_KIT.md
     "other": {"en": "", "es": ""},

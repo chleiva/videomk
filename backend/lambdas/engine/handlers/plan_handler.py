@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import ai_knobs, drawing_misses, exec_input, prompt_limits, prompt_tap, treatment_switch
+from common import sound_choice   # R476 / R477 (docs/VOICE_MUSIC_PICKER.md): the Voice and Music pickers of Create (a form choice, honoured here)
 from common import creative_brief   # slice 2 of docs/AI_FLOW_REDESIGN.md: the Creative Brief, knob `creative_brief_on`
 from common import delivery   # slice 1 of docs/AI_FLOW_REDESIGN.md: the delivery record (asked, delivered, why), knob `delivery_record_on`
 from common.secrets import get_secret_param
@@ -286,6 +287,8 @@ def _director_decide(recs, route, event, ask_director):
         from ..edit_director import wire
         try:
             catalog = library.load_catalog(awsio.get_json)
+            picked = sound_choice.narrow(catalog, event)   # R477: the mood or the track the creator chose narrows the bed the edit director may add
+            catalog = [t for t in catalog if t["id"] == picked["track"]] if picked["track"] else picked["catalog"]
         except Exception:   # noqa: BLE001
             catalog = []
         return block, wire.decide(recs[0], route, block, ask=ask_director, catalog=catalog), catalog
@@ -629,7 +632,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             _settle_prefetch(video_id, prep)
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
     music_off = event.get("music") == "off"   # R363: typed Music = Off: no catalogue is shown to the planner (no music call is made) and the plan carries no music
-    catalog = [] if music_off else library.load_catalog(awsio.get_json)
+    library_tracks = [] if music_off else library.load_catalog(awsio.get_json)
+    music_pick_ = sound_choice.narrow(library_tracks, event)   # R477 (docs/VOICE_MUSIC_PICKER.md): a chosen mood narrows the library the music choice sees; a chosen track plays and no music call is made; nothing chosen: the library as it is
+    catalog = music_pick_["catalog"]
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # whiteboard drawings made on demand so far are part of the library the director may draw from (docs/LIBRARY_ON_DEMAND.md part B)
         from .. import clip_ondemand, object_ondemand, whiteboard_policy
         object_ondemand.load_dynamic()
@@ -752,12 +757,13 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     plan.pop("music", None)
     if chosen:
         plan["music"] = chosen
+    sound_choice.settle_music(plan, event, music_pick_, library_tracks)   # R477: the track the creator chose is the plan's music (a form choice: the planner and the request's words do not change it), and the plan remembers what was asked
     if music_off:   # stored with the plan: the timeline, every render and every later edit of THIS video keep it off (engine/timeline.py)
         plan.pop("music", None)
         plan["music_mode"] = "off"
     if event.get("motion_style") == "dynamic" and not event.get("reduced_motion"):   # R341: the dynamic motion style is stored with the plan (timeline, every render and later edit keep it); its music is a fast track with a beat grid when the catalogue has one (engine/music_pick.py)
         plan["motion_style"] = "dynamic"
-        if not music_off and catalog:
+        if not music_off and catalog and not music_pick_["track"]:   # (R477: a track the creator chose stays, fast or not)
             try:
                 from engine import music_pick
                 music_pick.apply_to_plan(plan, "dynamic", video_id, catalog, mood=plan.get("mood"), duration_s=float(minutes) * 60.0)
@@ -790,6 +796,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         plan["voices"] = {"narrator": voices.canonical(forced, language) or voices.default_voice(language, region)}
         for b in plan["beats"]:
             b.pop("speaker", None)
+    if not forced:   # R476 (docs/VOICE_MUSIC_PICKER.md): the voice the creator chose in the form is the narrator's (a voice of another language: the closest of the video's language, by `voices.safe_voice`); the guard below still runs
+        try:
+            sound_choice.settle_voice(plan, event, language, safe_voice=lambda v, lang, taken: voices.safe_voice(v, lang, region, taken), language_of=voices.language_of,
+                                      speaker_language=(lambda sp: voices.beat_language(plan, {"speaker": sp})) if plan.get("polyglot") else None)
+        except Exception:   # noqa: BLE001 - a voice choice never fails a plan: the director's casting stays
+            logging.exception("VOICE_CHOICE_FAILED")
     if plan["tts"]["provider"] == "polly":  # recorded in the plan so edits months later still use the same voice
         before_script = spent.get("script", 0.0)
         if plan.pop("_finished", None) is not True:   # (R308: with `ai_parallel_finish` the planner already ran it, beside the music choice, and its cost is in the planner's part above)
