@@ -112,6 +112,12 @@ data class Capabilities(
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
      */
     val fromServer: Boolean = true,
+    /** R476 / R477 / slice 8: the Voice, Mood, Track, No narration and Pace pickers (`voice.by_language`, `music.moods`, ...). Null from an older server: the Sound section is as it was. */
+    val sound: SoundCaps? = null,
+    /** R474: `capabilities.brand` ("Use my brand" only when `exists`). Null from an older server. */
+    val brand: BrandCaps? = null,
+    /** R475: `capabilities.web_address` is present: a pasted link becomes the "Use this page" card. */
+    val webAddress: Boolean = false,
 ) {
     /** The experimental looks to draw a tag for: the server's list, or the bundled one while the server says nothing. */
     val experimentalLooks: ExperimentalCaps get() = experimental ?: ExperimentalCaps.BUNDLED
@@ -168,6 +174,7 @@ data class Capabilities(
             v2 = V2Caps.fromJson(o),
             uploadOptimise = UploadOptimiseCaps.fromJson(o.obj("upload_optimise")),
             templates = TemplateParse.fromJson(o.obj("templates")),
+            sound = SoundCaps.parse(o.obj("voice"), o.obj("music")), brand = BrandCaps.parse(o.obj("brand")), webAddress = o.obj("web_address") != null,
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }
@@ -207,6 +214,7 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
             options.backdrop.putInto(this)   // R485: the Background picture; nothing for Automatic
             V2Rules.putInto(this, options.v2)   // R363: ingredients, sketch_style, music off, typed edit: only what the person chose (the caller made the choice send-ready)
             if (options.coldOpen) put("cold_open", true)   // R340: the review prices with the same route Create will take; never sent as false
+            CreateExtras.putInto(this, options)   // voice, pace, music_mood/track, brand false, script_mode, web_address: so "your setting" lines are right (send-ready already)
         }
         put("options", TemplateRules.shape(opts, options.template, withTemplate = false))   // templates: only what the person changed; the template itself rides at the top level of the body
         put("media_count", mediaCount)
@@ -223,7 +231,8 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
 /** What the request check said. Anything unexpected is [Ok] with no brief: a failed check never blocks a video. */
 sealed interface IntakeResult {
     /** [credits] (R340): the review's credits and the token Create takes; null from a server that predates it or when the price could not be worked out (the app then goes on without a number). */
-    data class Ok(val brief: JsonObject?, val credits: ReviewCredits? = null, val template: TemplateRules.Answer? = null) : IntakeResult
+    /** [understood] (slices 5 and 7): the review's "We understood" lines, already parsed (empty from an older server or a plain request). */
+    data class Ok(val brief: JsonObject?, val credits: ReviewCredits? = null, val template: TemplateRules.Answer? = null, val understood: List<UnderstoodLine> = emptyList()) : IntakeResult
     /** Templates: the request check refused the template (400 `template_*`, before any model call and before any charge). */
     data class TemplateError(val code: String, val message: String) : IntakeResult
     /** R340: not enough credits, decided by the review before any work: nothing was started. */
@@ -236,7 +245,7 @@ sealed interface IntakeResult {
 
     companion object {
         fun fromJson(o: JsonObject): IntakeResult = when (o.str("status")) {
-            "ok" -> Ok(o.obj("brief"), ReviewCredits.parse(o.obj("credits")), TemplateRules.answer(o.obj("template")))
+            "ok" -> Ok(o.obj("brief"), ReviewCredits.parse(o.obj("credits")), TemplateRules.answer(o.obj("template")), UnderstoodLines.parse(o["understood"]))
             "needs_credits" -> { val c = ReviewCredits.parse(o.obj("credits")); val needed = o.int("needed") ?: c?.credits; if (needed != null) NeedsCredits(needed, o.int("balance") ?: c?.balance ?: 0, c) else Ok(o.obj("brief")) }
             "questions" -> o.arr("questions")?.mapNotNull { e ->
                 e.asObject()?.let { q ->

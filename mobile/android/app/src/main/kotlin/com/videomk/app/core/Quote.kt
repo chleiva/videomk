@@ -98,6 +98,8 @@ data class QuoteInputs(
     val template: TemplateChoice? = null, val templateFields: JsonObject = JsonObject(emptyMap()),
     /** R408: the attached text as the typed `documents` field (the server prices its pages and resolves its mode; the words steer the mode, so the prompt goes with it). */
     val documents: List<DocRef> = emptyList(),
+    /** Slice 7 / R475: `script_mode` (the price follows the text) and `web_address` (with its `documents` entry). Null: not sent. */
+    val scriptMode: String? = null, val webAddress: String? = null,
 ) {
     fun toJson(): JsonObject = TemplateRules.shape(plainJson(), template, templateFields)
 
@@ -106,6 +108,8 @@ data class QuoteInputs(
         put("resolution", resolution)
         if (auto || documents.isNotEmpty()) prompt?.trim()?.takeIf { it.isNotEmpty() }?.let { put("prompt", it.take(Brief.maxLength)) }
         if (documents.isNotEmpty()) put("documents", DocRef.list(documents))
+        scriptMode?.let { put("script_mode", it) }
+        if (documents.isNotEmpty()) webAddress?.let { put("web_address", it) }
         style?.let { put("style", it) }
         if (coldOpen) put("cold_open", true)
         V2Rules.putEditFields(this, cutout, split)
@@ -132,7 +136,7 @@ object QuoteRules {
         pendingWholeSeconds: List<Double?> = emptyList(),
     ): QuoteInputs = QuoteInputs(
         minutes = options.minutes, resolution = options.resolution, coldOpen = options.coldOpen, cutout = options.v2.cutout, split = options.v2.split,
-        polish = options.v2.polish, tighten = options.v2.tighten, soften = options.v2.soften, motionDynamic = options.v2.motionDynamic, motionReduced = options.v2.motionReduced, documents = options.documents, template = options.template, templateFields = if (options.template != null) TemplateRules.fieldsOf(options) else JsonObject(emptyMap()),
+        polish = options.v2.polish, tighten = options.v2.tighten, soften = options.v2.soften, motionDynamic = options.v2.motionDynamic, motionReduced = options.v2.motionReduced, documents = options.documents, scriptMode = options.scriptMode, webAddress = options.webAddress, template = options.template, templateFields = if (options.template != null) TemplateRules.fieldsOf(options) else JsonObject(emptyMap()),
         style = options.style.takeIf { it != "auto" && options.lookChoice.isAuto },
         libraryIds = libraryIds, libraryChoices = libraryChoices.filterKeys { it in libraryIds }, clipIds = readyClipIds,
         declaredPhotos = phonePhotos, declaredVideos = pendingVideoSeconds.map { s -> minOf(s ?: usedSeconds.toDouble(), usedSeconds.toDouble()).coerceAtLeast(0.0) } + pendingWholeSeconds.map { s -> (s ?: usedSeconds.toDouble()).coerceAtLeast(0.0) },

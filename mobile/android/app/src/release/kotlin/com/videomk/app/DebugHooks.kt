@@ -8,6 +8,11 @@ object DebugHooks {
     @Suppress("UNUSED_PARAMETER") fun count(name: String) {}
     @Suppress("UNUSED_PARAMETER") fun note(what: String, text: String) {}
     val enabled = false
+    /** Debug builds freeze the credit card for screenshots; never in a release build. */
+    const val holdCountdown = false
+    @Suppress("UNUSED_PARAMETER") fun hold(context: android.content.Context, intent: Intent?) {}
+    @Suppress("UNUSED_PARAMETER") fun open(intent: Intent?): String? = null
+    @Suppress("UNUSED_PARAMETER") fun link(intent: Intent?): String? = null
     @Suppress("UNUSED_PARAMETER") fun seed(intent: Intent?, auth: AuthService) {}
     @Suppress("UNUSED_PARAMETER") fun defaultMinutes(intent: Intent?): Double? = null
     @Suppress("UNUSED_PARAMETER") fun photoFiles(intent: Intent?): List<String> = emptyList()

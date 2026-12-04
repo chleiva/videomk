@@ -317,6 +317,10 @@ class ApiClient(
         return runCatching { parseObject(text).str("authorize_url") }.getOrNull()?.takeIf { AppleRevokeLink.isAcceptable(it) }
     }
 
+    /** A call whose status the caller reads itself (the 4 Dec 2026 features, core/FeatureApi.kt). Throws [ApiError.Network] for a network problem. */
+    suspend fun call(method: String, path: List<String>, body: JsonObject = JsonObject(emptyMap()), query: List<Pair<String, String>> = emptyList(), timeoutSeconds: Long = 30): Pair<Int, String> =
+        authed(method, path, body, timeoutSeconds, query = query)
+
     /** A call whose status the caller reads itself, with the session's token. A 401 gets one forced token refresh and one more try (see [send]). */
     private suspend fun authed(method: String, path: List<String>, body: JsonObject = JsonObject(emptyMap()), callTimeoutSeconds: Long = 30, base: HttpUrl = config.apiBase, query: List<Pair<String, String>> = emptyList()): Pair<Int, String> {
         val a = auth.authorization()

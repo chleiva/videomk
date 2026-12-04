@@ -1,0 +1,882 @@
+{
+ "aspects": [
+  {
+   "id": "16:9",
+   "label": "Horizontal",
+   "ready": true,
+   "beta": false
+  },
+  {
+   "id": "9:16",
+   "label": "Vertical",
+   "ready": true,
+   "beta": true
+  },
+  {
+   "id": "1:1",
+   "label": "Cuadrado",
+   "ready": true,
+   "beta": true
+  },
+  {
+   "id": "4:5",
+   "label": "Retrato",
+   "ready": true,
+   "beta": true
+  }
+ ],
+ "platforms": [
+  {
+   "id": "youtube",
+   "label": "YouTube",
+   "aspect": "16:9",
+   "resolution": "1080p",
+   "recommended_minutes": 3,
+   "max_minutes": null,
+   "other_aspects": [
+    "1:1",
+    "4:5"
+   ],
+   "note": "Horizontal 16:9 · 1080p · unos 3 min",
+   "supports_4k": true,
+   "note_4k": null
+  },
+  {
+   "id": "shorts",
+   "label": "YouTube Shorts",
+   "aspect": "9:16",
+   "resolution": "1080p",
+   "recommended_minutes": 0.75,
+   "max_minutes": 3,
+   "other_aspects": [
+    "1:1"
+   ],
+   "note": "Vertical 9:16 · 1080p · unos 45 s",
+   "supports_4k": false,
+   "note_4k": "YouTube Shorts publica en 1080p o menos; el 4K costaría 3 veces los créditos sin una mejora visible."
+  },
+  {
+   "id": "tiktok",
+   "label": "TikTok",
+   "aspect": "9:16",
+   "resolution": "1080p",
+   "recommended_minutes": 0.5,
+   "max_minutes": 30,
+   "other_aspects": [
+    "1:1"
+   ],
+   "note": "Vertical 9:16 · 1080p · unos 30 s",
+   "supports_4k": false,
+   "note_4k": "TikTok publica en 1080p o menos; el 4K costaría 3 veces los créditos sin una mejora visible."
+  },
+  {
+   "id": "reels",
+   "label": "Instagram Reels",
+   "aspect": "9:16",
+   "resolution": "1080p",
+   "recommended_minutes": 0.5,
+   "max_minutes": 3,
+   "other_aspects": [
+    "4:5",
+    "1:1"
+   ],
+   "note": "Vertical 9:16 · 1080p · unos 30 s",
+   "supports_4k": false,
+   "note_4k": "Instagram Reels publica en 1080p o menos; el 4K costaría 3 veces los créditos sin una mejora visible."
+  },
+  {
+   "id": "instagram_feed",
+   "label": "Instagram feed",
+   "aspect": "4:5",
+   "resolution": "1080p",
+   "recommended_minutes": 0.5,
+   "max_minutes": null,
+   "other_aspects": [
+    "1:1",
+    "9:16",
+    "16:9"
+   ],
+   "note": "Retrato 4:5 · 1080p · unos 30 s",
+   "supports_4k": false,
+   "note_4k": "Instagram feed publica en 1080p o menos; el 4K costaría 3 veces los créditos sin una mejora visible."
+  },
+  {
+   "id": "linkedin",
+   "label": "LinkedIn",
+   "aspect": "4:5",
+   "resolution": "1080p",
+   "recommended_minutes": 1,
+   "max_minutes": 10,
+   "other_aspects": [
+    "1:1",
+    "16:9"
+   ],
+   "note": "Retrato 4:5 · 1080p · unos 1 min",
+   "supports_4k": false,
+   "note_4k": "LinkedIn publica en 1080p o menos; el 4K costaría 3 veces los créditos sin una mejora visible."
+  },
+  {
+   "id": "x",
+   "label": "X",
+   "aspect": "16:9",
+   "resolution": "1080p",
+   "recommended_minutes": 0.75,
+   "max_minutes": 2.33,
+   "other_aspects": [
+    "1:1",
+    "9:16"
+   ],
+   "note": "Horizontal 16:9 · 1080p · unos 45 s",
+   "supports_4k": false,
+   "note_4k": "X publica en 1080p o menos; el 4K costaría 3 veces los créditos sin una mejora visible."
+  },
+  {
+   "id": "other",
+   "label": "Solo un video",
+   "aspect": "16:9",
+   "resolution": "1080p",
+   "recommended_minutes": 3,
+   "max_minutes": null,
+   "other_aspects": [
+    "9:16",
+    "1:1",
+    "4:5"
+   ],
+   "note": "Horizontal 16:9 · 1080p · unos 3 min",
+   "supports_4k": true,
+   "note_4k": null
+  }
+ ],
+ "resolutions": [
+  {
+   "id": "720p",
+   "label": "720p",
+   "credits_multiplier": 1,
+   "aspects": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+   ],
+   "available": true,
+   "requires_plan": null
+  },
+  {
+   "id": "1080p",
+   "label": "1080p",
+   "credits_multiplier": 1,
+   "aspects": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+   ],
+   "available": true,
+   "requires_plan": null
+  },
+  {
+   "id": "2160p",
+   "label": "4K",
+   "credits_multiplier": 3,
+   "note": "4K (2160p) cuesta 3 veces los créditos. Ideal para YouTube y pantallas grandes.",
+   "aspects": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+   ],
+   "available": true,
+   "requires_plan": null
+  }
+ ],
+ "languages": [
+  {
+   "id": "en",
+   "label": "English"
+  },
+  {
+   "id": "es",
+   "label": "Español"
+  },
+  {
+   "id": "fr",
+   "label": "Français"
+  },
+  {
+   "id": "de",
+   "label": "Deutsch"
+  },
+  {
+   "id": "it",
+   "label": "Italiano"
+  },
+  {
+   "id": "pt",
+   "label": "Português (Brasil)"
+  },
+  {
+   "id": "nl",
+   "label": "Nederlands"
+  },
+  {
+   "id": "pl",
+   "label": "Polski"
+  },
+  {
+   "id": "fi",
+   "label": "Suomi"
+  }
+ ],
+ "lengths": {
+  "min_minutes": 0.25,
+  "max_minutes": 12,
+  "presets": [
+   0.25,
+   0.5,
+   0.75,
+   1,
+   2,
+   3,
+   5,
+   8,
+   12
+  ],
+  "auto": true,
+  "plan_max_seconds": 720,
+  "plan_max_minutes": 12.0,
+  "locked": []
+ },
+ "intake": true,
+ "quote": true,
+ "voice": {
+  "chosen_for_you": true,
+  "options": [],
+  "title": "Voz",
+  "note": "Elegida para ti según el vídeo",
+  "param": "voice",
+  "default": "auto",
+  "auto_label": "Elegida por nosotros",
+  "by_language": {
+   "en": [
+    {
+     "id": "Ruth",
+     "name": "Ruth",
+     "gender": "female",
+     "locale": "en-US",
+     "label": "Mujer · Estados Unidos",
+     "preview": "voice/en/Ruth.mp3"
+    },
+    {
+     "id": "Matthew",
+     "name": "Matthew",
+     "gender": "male",
+     "locale": "en-US",
+     "label": "Hombre · Estados Unidos",
+     "preview": "voice/en/Matthew.mp3"
+    },
+    {
+     "id": "Amy",
+     "name": "Amy",
+     "gender": "female",
+     "locale": "en-GB",
+     "label": "Mujer · Reino Unido",
+     "preview": "voice/en/Amy.mp3"
+    }
+   ],
+   "es": [
+    {
+     "id": "Lupe",
+     "name": "Lupe",
+     "gender": "female",
+     "locale": "es-US",
+     "label": "Mujer · Latinoamérica",
+     "preview": "voice/es/Lupe.mp3"
+    },
+    {
+     "id": "Carlos",
+     "name": "Carlos",
+     "gender": "male",
+     "locale": "es-US",
+     "label": "Hombre · Latinoamérica",
+     "preview": "voice/es/Carlos.mp3"
+    },
+    {
+     "id": "Sergio",
+     "name": "Sergio",
+     "gender": "male",
+     "locale": "es-ES",
+     "label": "Hombre · España",
+     "preview": "voice/es/Sergio.mp3"
+    }
+   ],
+   "fr": [
+    {
+     "id": "Ambre",
+     "name": "Ambre",
+     "gender": "female",
+     "locale": "fr-FR",
+     "label": "Mujer · Francia",
+     "preview": "voice/fr/Ambre.mp3"
+    },
+    {
+     "id": "Florian",
+     "name": "Florian",
+     "gender": "male",
+     "locale": "fr-FR",
+     "label": "Hombre · Francia",
+     "preview": "voice/fr/Florian.mp3"
+    },
+    {
+     "id": "Gabrielle",
+     "name": "Gabrielle",
+     "gender": "female",
+     "locale": "fr-CA",
+     "label": "Mujer · Canadá",
+     "preview": "voice/fr/Gabrielle.mp3"
+    }
+   ],
+   "de": [
+    {
+     "id": "Vicki",
+     "name": "Vicki",
+     "gender": "female",
+     "locale": "de-DE",
+     "label": "Mujer · Alemania",
+     "preview": "voice/de/Vicki.mp3"
+    },
+    {
+     "id": "Lennart",
+     "name": "Lennart",
+     "gender": "male",
+     "locale": "de-DE",
+     "label": "Hombre · Alemania",
+     "preview": "voice/de/Lennart.mp3"
+    },
+    {
+     "id": "Hannah",
+     "name": "Hannah",
+     "gender": "female",
+     "locale": "de-AT",
+     "label": "Mujer · Austria",
+     "preview": "voice/de/Hannah.mp3"
+    }
+   ],
+   "it": [
+    {
+     "id": "Beatrice",
+     "name": "Beatrice",
+     "gender": "female",
+     "locale": "it-IT",
+     "label": "Mujer · Italia",
+     "preview": "voice/it/Beatrice.mp3"
+    },
+    {
+     "id": "Lorenzo",
+     "name": "Lorenzo",
+     "gender": "male",
+     "locale": "it-IT",
+     "label": "Hombre · Italia",
+     "preview": "voice/it/Lorenzo.mp3"
+    }
+   ],
+   "pt": [
+    {
+     "id": "Camila",
+     "name": "Camila",
+     "gender": "female",
+     "locale": "pt-BR",
+     "label": "Mujer · Brasil",
+     "preview": "voice/pt/Camila.mp3"
+    },
+    {
+     "id": "Leo",
+     "name": "Leo",
+     "gender": "male",
+     "locale": "pt-BR",
+     "label": "Hombre · Brasil",
+     "preview": "voice/pt/Leo.mp3"
+    },
+    {
+     "id": "Carolina",
+     "name": "Carolina",
+     "gender": "female",
+     "locale": "pt-BR",
+     "label": "Mujer · Brasil",
+     "preview": "voice/pt/Carolina.mp3"
+    }
+   ],
+   "nl": [
+    {
+     "id": "Lisa",
+     "name": "Lisa",
+     "gender": "female",
+     "locale": "nl-BE",
+     "label": "Mujer · Bélgica",
+     "preview": "voice/nl/Lisa.mp3"
+    },
+    {
+     "id": "Laura",
+     "name": "Laura",
+     "gender": "female",
+     "locale": "nl-NL",
+     "label": "Mujer · Países Bajos",
+     "preview": "voice/nl/Laura.mp3"
+    }
+   ],
+   "pl": [
+    {
+     "id": "Ola",
+     "name": "Ola",
+     "gender": "female",
+     "locale": "pl-PL",
+     "label": "Mujer · Polonia",
+     "preview": "voice/pl/Ola.mp3"
+    },
+    {
+     "id": "Ewa",
+     "name": "Ewa",
+     "gender": "female",
+     "locale": "pl-PL",
+     "label": "Mujer · Polonia",
+     "preview": "voice/pl/Ewa.mp3"
+    }
+   ]
+  },
+  "hint": "Si tu video está en otro idioma, hablará la voz más parecida.",
+  "min_voices": 2,
+  "no_picker": {
+   "fi": {
+    "reason": "single_voice"
+   }
+  },
+  "no_narration": {
+   "id": "none",
+   "label": "Sin narración",
+   "note": "Música, imágenes y subtítulos"
+  },
+  "pace": {
+   "param": "pace",
+   "default": "normal",
+   "title": "Ritmo",
+   "options": [
+    {
+     "id": "slower",
+     "label": "Más lento"
+    },
+    {
+     "id": "normal",
+     "label": "Normal"
+    },
+    {
+     "id": "faster",
+     "label": "Más rápido"
+    }
+   ]
+  }
+ },
+ "music": {
+  "param": "music",
+  "default": "auto",
+  "title": "Música",
+  "options": [
+   {
+    "id": "auto",
+    "label": "Automática",
+    "note": "Música que va con el vídeo, cuando hay una pista adecuada"
+   },
+   {
+    "id": "off",
+    "label": "Sin música",
+    "note": "Solo voz y efectos de sonido, sin música de fondo"
+   }
+  ],
+  "moods": {
+   "param": "music_mood",
+   "default": "auto",
+   "title": "Ambiente",
+   "options": [
+    {
+     "id": "auto",
+     "label": "Cualquiera"
+    },
+    {
+     "id": "calm",
+     "label": "Tranquila"
+    },
+    {
+     "id": "warm",
+     "label": "Cálida"
+    },
+    {
+     "id": "upbeat",
+     "label": "Alegre"
+    },
+    {
+     "id": "inspiring",
+     "label": "Inspiradora"
+    },
+    {
+     "id": "dramatic",
+     "label": "Dramática"
+    },
+    {
+     "id": "modern",
+     "label": "Moderna"
+    }
+   ]
+  },
+  "tracks": {
+   "param": "music_track",
+   "default": "auto",
+   "title": "Pista",
+   "auto_label": "Elegida por nosotros",
+   "options": [
+    {
+     "id": "calm-pad-dawn",
+     "title": "Calm pad, dawn",
+     "mood": "calm",
+     "preview": "music/calm-pad-dawn.mp3"
+    },
+    {
+     "id": "soft-piano-memory",
+     "title": "Soft piano, memory",
+     "mood": "warm",
+     "preview": "music/soft-piano-memory.mp3"
+    },
+    {
+     "id": "lofi-evening",
+     "title": "Lo-fi evening",
+     "mood": "warm",
+     "preview": "music/lofi-evening.mp3"
+    },
+    {
+     "id": "bright-pluck-morning",
+     "title": "Bright plucks, morning",
+     "mood": "upbeat",
+     "preview": "music/bright-pluck-morning.mp3"
+    },
+    {
+     "id": "cinematic-rise",
+     "title": "Cinematic rise",
+     "mood": "dramatic",
+     "preview": "music/cinematic-rise.mp3"
+    },
+    {
+     "id": "tense-pulse",
+     "title": "Tense pulse",
+     "mood": "dramatic",
+     "preview": "music/tense-pulse.mp3"
+    },
+    {
+     "id": "acoustic-warm",
+     "title": "Acoustic warm",
+     "mood": "warm",
+     "preview": "music/acoustic-warm.mp3"
+    },
+    {
+     "id": "minimal-tech",
+     "title": "Minimal tech",
+     "mood": "modern",
+     "preview": "music/minimal-tech.mp3"
+    },
+    {
+     "id": "uplifting-business",
+     "title": "Uplifting business",
+     "mood": "inspiring",
+     "preview": "music/uplifting-business.mp3"
+    },
+    {
+     "id": "dreamy-bells",
+     "title": "Dreamy bells",
+     "mood": "calm",
+     "preview": "music/dreamy-bells.mp3"
+    },
+    {
+     "id": "nature-strings",
+     "title": "Nature strings",
+     "mood": "calm",
+     "preview": "music/nature-strings.mp3"
+    },
+    {
+     "id": "travel-folk",
+     "title": "Travel folk",
+     "mood": "upbeat",
+     "preview": "music/travel-folk.mp3"
+    },
+    {
+     "id": "mediterranean-sun",
+     "title": "Mediterranean sun",
+     "mood": "warm",
+     "preview": "music/mediterranean-sun.mp3"
+    },
+    {
+     "id": "jazz-cafe",
+     "title": "Jazz cafe",
+     "mood": "warm",
+     "preview": "music/jazz-cafe.mp3"
+    },
+    {
+     "id": "documentary-wonder",
+     "title": "Documentary wonder",
+     "mood": "inspiring",
+     "preview": "music/documentary-wonder.mp3"
+    },
+    {
+     "id": "history-solemn",
+     "title": "History, solemn",
+     "mood": "dramatic",
+     "preview": "music/history-solemn.mp3"
+    },
+    {
+     "id": "inspire-build",
+     "title": "Inspire, building",
+     "mood": "inspiring",
+     "preview": "music/inspire-build.mp3"
+    },
+    {
+     "id": "playful-kids",
+     "title": "Playful",
+     "mood": "upbeat",
+     "preview": "music/playful-kids.mp3"
+    },
+    {
+     "id": "mystery-night",
+     "title": "Mystery, night",
+     "mood": "dramatic",
+     "preview": "music/mystery-night.mp3"
+    },
+    {
+     "id": "electro-chill",
+     "title": "Electro chill",
+     "mood": "warm",
+     "preview": "music/electro-chill.mp3"
+    },
+    {
+     "id": "hopeful-ambient-piano",
+     "title": "Hopeful ambient piano",
+     "mood": "inspiring",
+     "preview": "music/hopeful-ambient-piano.mp3"
+    },
+    {
+     "id": "meditative-drone",
+     "title": "Meditative drone",
+     "mood": "calm",
+     "preview": "music/meditative-drone.mp3"
+    },
+    {
+     "id": "driving-electro-pop",
+     "title": "Driving electro pop",
+     "mood": "modern",
+     "preview": "music/driving-electro-pop.mp3"
+    },
+    {
+     "id": "indie-pop-sunshine",
+     "title": "Indie pop sunshine",
+     "mood": "upbeat",
+     "preview": "music/indie-pop-sunshine.mp3"
+    },
+    {
+     "id": "funk-groove",
+     "title": "Funk groove",
+     "mood": "upbeat",
+     "preview": "music/funk-groove.mp3"
+    },
+    {
+     "id": "boom-bap-beat",
+     "title": "Boom-bap beat",
+     "mood": "modern",
+     "preview": "music/boom-bap-beat.mp3"
+    },
+    {
+     "id": "synthwave-drive",
+     "title": "Synthwave drive",
+     "mood": "modern",
+     "preview": "music/synthwave-drive.mp3"
+    },
+    {
+     "id": "cinematic-percussive-drive",
+     "title": "Cinematic percussive drive",
+     "mood": "dramatic",
+     "preview": "music/cinematic-percussive-drive.mp3"
+    },
+    {
+     "id": "rock-guitar-light",
+     "title": "Rock guitar, light",
+     "mood": "modern",
+     "preview": "music/rock-guitar-light.mp3"
+    },
+    {
+     "id": "bossa-nova-sunny",
+     "title": "Bossa nova, sunny",
+     "mood": "warm",
+     "preview": "music/bossa-nova-sunny.mp3"
+    },
+    {
+     "id": "afrobeat-sunny",
+     "title": "Afrobeat, sunny",
+     "mood": "upbeat",
+     "preview": "music/afrobeat-sunny.mp3"
+    },
+    {
+     "id": "swing-jazz-upbeat",
+     "title": "Swing jazz, upbeat",
+     "mood": "upbeat",
+     "preview": "music/swing-jazz-upbeat.mp3"
+    },
+    {
+     "id": "baroque-strings-light",
+     "title": "Baroque strings, light",
+     "mood": "calm",
+     "preview": "music/baroque-strings-light.mp3"
+    },
+    {
+     "id": "newsroom-pulse",
+     "title": "Newsroom pulse",
+     "mood": "dramatic",
+     "preview": "music/newsroom-pulse.mp3"
+    },
+    {
+     "id": "space-synth-wonder",
+     "title": "Space synth wonder",
+     "mood": "inspiring",
+     "preview": "music/space-synth-wonder.mp3"
+    },
+    {
+     "id": "east-asian-serene",
+     "title": "East Asian, serene",
+     "mood": "calm",
+     "preview": "music/east-asian-serene.mp3"
+    },
+    {
+     "id": "deep-focus-electronic",
+     "title": "Deep focus electronic",
+     "mood": "calm",
+     "preview": "music/deep-focus-electronic.mp3"
+    },
+    {
+     "id": "sitcom-quirky",
+     "title": "Sitcom quirky",
+     "mood": "upbeat",
+     "preview": "music/sitcom-quirky.mp3"
+    },
+    {
+     "id": "noir-slow-jazz",
+     "title": "Noir slow jazz",
+     "mood": "dramatic",
+     "preview": "music/noir-slow-jazz.mp3"
+    },
+    {
+     "id": "chiptune-adventure",
+     "title": "Chiptune adventure",
+     "mood": "upbeat",
+     "preview": "music/chiptune-adventure.mp3"
+    }
+   ]
+  }
+ },
+ "brand": {
+  "fonts": [
+   {
+    "id": "inter",
+    "label": "Inter",
+    "kind": "sans"
+   },
+   {
+    "id": "playfair",
+    "label": "Playfair Display",
+    "kind": "serif"
+   },
+   {
+    "id": "stix",
+    "label": "STIX",
+    "kind": "serif"
+   },
+   {
+    "id": "mono",
+    "label": "DejaVu Sans Mono",
+    "kind": "mono"
+   },
+   {
+    "id": "hand",
+    "label": "Patrick Hand",
+    "kind": "hand"
+   }
+  ],
+  "default_font": "inter",
+  "line_max": 60,
+  "closing_card_seconds": 2.4,
+  "credits": 0,
+  "logo": {
+   "max_bytes": 2097152,
+   "max_px": 2000,
+   "types": [
+    "image/png",
+    "image/jpeg",
+    "image/svg+xml"
+   ]
+  },
+  "corner_logo": {
+   "available": true,
+   "requires_plan": null
+  },
+  "note": "El color, la tipografía y el cierre de tu marca se usan en los videos nuevos. Ajustamos los colores cuando hace falta para que el texto se lea bien.",
+  "exists": false,
+  "default_on": false
+ },
+ "web_address": {
+  "max_mb": 2,
+  "min_words": 80,
+  "max_chars": 300000,
+  "per_day": 40,
+  "types": [
+   "html",
+   "text"
+  ]
+ },
+ "consents": {
+  "photo_meta": {
+   "version": 2,
+   "granted": false,
+   "at": null,
+   "platform": null,
+   "withdrawn_at": null
+  },
+  "terms": {
+   "version": 1,
+   "granted": false,
+   "at": null,
+   "platform": null,
+   "withdrawn_at": null,
+   "min_age": 18,
+   "accepted": false
+  },
+  "marketing": {
+   "version": 1,
+   "granted": false,
+   "at": null,
+   "platform": null,
+   "withdrawn_at": null
+  },
+  "privacy_url": "https://videomk.com/es/privacy"
+ },
+ "deck": {
+  "max_mb": 50,
+  "max_slides": 60,
+  "formats": [
+   "pptx",
+   "pdf"
+  ]
+ },
+ "documents": {
+  "formats": [
+   "docx",
+   "txt",
+   "md",
+   "rtf",
+   "pdf"
+  ],
+  "max_mb": 20,
+  "max_pages": 200,
+  "max_chars": 300000
+ }
+}

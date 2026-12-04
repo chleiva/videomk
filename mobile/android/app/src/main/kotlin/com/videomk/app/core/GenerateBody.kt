@@ -41,6 +41,7 @@ object GenerateBody {
             if (options.style != "auto" && options.lookChoice.isAuto) put("style", options.style)   // a chosen look replaces the older style wish
             options.lookChoice.putInto(this)   // look, cast, extras (docs/CREATE_API.md "Video look"): nothing at all for Auto, so an older server sees no new key
             options.backdrop.putInto(this)   // R485: the Background picture (`backdrop`); nothing for Automatic
+            CreateExtras.putInto(this, options)   // 4 Dec 2026: brand false, voice, pace, music_mood/track, script_mode, web_address (send-ready: only what the person chose)
             V2Rules.putInto(this, options.v2)   // R363: ingredients, sketch_style, music off, typed edit (cut-out, layout, dub): only what the person chose, already filtered by OptionsRules.forRequest
             options.watermarkMode?.let { mode -> put("watermark", buildJsonObject { put("mode", mode); if (mode == "videomk") options.watermarkPresence?.let { put("presence", it) } }) }
             // R194: the person's choice "Only use my media", sent explicitly (true or false) whenever the toggle was shown; nothing when nothing of their own is attached

@@ -23,6 +23,19 @@ object DebugHooks {
     /** R296: one line in the log (tag `R296`) saying WHICH source of a capture time answered: presence only, never a name or a date. The release twin does nothing. */
     fun note(what: String, text: String) { android.util.Log.d("R296", "$what $text") }
 
+    /**
+     * 4 Dec 2026 (docs/ANDROID_NEW_FEATURES.md): screenshots and test hooks must NEVER start a paid video. `--es vmk_debug_hold 1` (or the file `files/debug_hold`) freezes the credit card's countdown, and
+     * Start now, leaving the app, Create's send, a reuse and shorts start nothing (the request stays on the phone). Debug builds only; the release twin is a constant false.
+     */
+    @Volatile var holdCountdown = false
+    fun hold(context: android.content.Context, intent: Intent?) {
+        holdCountdown = intent?.getStringExtra("vmk_debug_hold") == "1" || java.io.File(context.filesDir, "debug_hold").exists()
+    }
+    /** Screenshots: open a screen of the new features at start (`brand`, `settings`, `sound`, `video:<id>`, `reuse:<id>:shape|language`, `shorts:<id>`). */
+    fun open(intent: Intent?): String? = intent?.getStringExtra("vmk_debug_open")?.takeIf { it.isNotBlank() }
+    /** Screenshots: a link as if pasted into the prompt (`vmk_debug_link`). */
+    fun link(intent: Intent?): String? = intent?.getStringExtra("vmk_debug_link")?.takeIf { it.isNotBlank() }
+
     fun seed(intent: Intent?, auth: AuthService) {
         intent ?: return
         if (intent.getStringExtra("vmk_debug_reset") == "1") auth.signOut()

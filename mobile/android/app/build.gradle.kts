@@ -106,6 +106,20 @@ android {
     }
 }
 
+// R476 / R477 (docs/VOICE_MUSIC_PICKER.md section 9): the voice and music samples of the Video settings sheet ship INSIDE the app (assets/previews/, played offline, never fetched).
+// They are the web's own files (frontend/public/previews/, about 3.7 MB), copied at build time so the repository keeps one copy.
+abstract class VmkPreviewAssets : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val source: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+    @TaskAction fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        source.get().asFile.copyRecursively(out.resolve("previews"), overwrite = true)
+    }
+}
+val vmkPreviewAssets = tasks.register<VmkPreviewAssets>("vmkPreviewAssets") { source.set(rootProject.layout.projectDirectory.dir("../../frontend/public/previews")) }
+androidComponents { onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(vmkPreviewAssets, VmkPreviewAssets::outputDir) } }
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.core.ktx)

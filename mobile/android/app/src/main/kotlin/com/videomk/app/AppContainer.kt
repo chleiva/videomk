@@ -39,6 +39,12 @@ class AppContainer(
         } else null
     }
 
+    /** The 4 Dec 2026 features (brand kit, web address, Make another, Make shorts): core/FeatureApi.kt. Null without a server address. */
+    val features: com.videomk.app.core.FeatureApi? by lazy {
+        val a = auth
+        if (config != null && a != null) com.videomk.app.core.ApiFeatures(ApiClient(config, a, http, appVersion = BuildConfig.VERSION_NAME)) else null
+    }
+
     /**
      * R205: the durable Create queue. Every Create is saved here first (words, options, photos as files), then sent by WorkManager (connection required, waits of 15 s up to 30 min,
      * survives a killed app and a reboot) and by the app itself while it is open: the same runner, one run per request at a time.

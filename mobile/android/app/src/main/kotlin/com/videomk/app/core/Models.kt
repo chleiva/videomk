@@ -247,6 +247,14 @@ data class CreateOptions(
     val documents: List<DocRef> = emptyList(),
     /** R485: the Background picture (`backdrop`): Automatic sends nothing (core/Backdrop.kt). */
     val backdrop: BackdropChoice = BackdropChoice(),
+    /** R476 / R477 / slice 8: the Voice, Mood, Track and Pace pickers (core/SoundChoice.kt). The default sends nothing. */
+    val sound: SoundChoice = SoundChoice(),
+    /** R474 "Use my brand": off sends `brand: false` (only where the account saved a brand); on sends nothing. */
+    val brandOn: Boolean = true,
+    /** Slice 7: the answer to "Use your text as written?" (`as_written` or `about`); null sends nothing. */
+    val scriptMode: String? = null,
+    /** R475: the read web page's address (`web_address`), sent with its `documents` entry. Null: no page. */
+    val webAddress: String? = null,
 ) {
     /** 1 credit per started minute, at least 1, at most 12 (matches the server; the server's number is the one that is charged). A presentation at its suggested length shows the server's price. */
     val credits: Int get() = suggestedCredits ?: (Lengths.credits(minutes) * maxOf(1, creditsMultiplier))

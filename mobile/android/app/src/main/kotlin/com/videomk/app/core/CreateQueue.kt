@@ -287,6 +287,10 @@ object QueueCodec {
         })
         o.ownMediaOnly?.let { put("ownMediaOnly", it) }
         if (!o.backdrop.isAuto) put("backdrop", buildJsonObject { put("id", o.backdrop.id); o.backdrop.media?.let { put("media", it) }; o.backdrop.from?.let { put("from", it) } })   // R485
+        if (!o.sound.isDefault) put("sound", buildJsonObject { o.sound.voice?.let { put("voice", it) }; o.sound.mood?.let { put("mood", it) }; o.sound.track?.let { put("track", it) }; o.sound.pace?.let { put("pace", it) } })   // R476 / R477
+        if (!o.brandOn) put("brandOn", false)   // R474
+        o.scriptMode?.let { put("scriptMode", it) }   // slice 7
+        o.webAddress?.let { put("webAddress", it) }   // R475
         if (o.documents.isNotEmpty()) put("documents", DocRef.list(o.documents))   // R408: the attached text goes with the saved request
         if (o.coldOpen) put("coldOpen", true)   // R333
         if (o.autoLength) put("autoLength", true)   // R283
@@ -316,6 +320,8 @@ object QueueCodec {
             watermarkMode = o.str("watermarkMode"), watermarkPresence = o.str("watermarkPresence"), creditsMultiplier = o.int("creditsMultiplier") ?: 1,
             lookChoice = LookChoice(lc?.str("look") ?: LookChoice.AUTO, lc?.arr("cast")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(), lc?.arr("extras")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()),
             backdrop = o.obj("backdrop")?.let { b -> b.str("id")?.let { BackdropChoice(it, b.str("media"), b.str("from")) } } ?: BackdropChoice(),   // R485
+            sound = o.obj("sound")?.let { x -> SoundChoice(x.str("voice"), x.str("mood"), x.str("track"), x.str("pace")) } ?: SoundChoice(), brandOn = o.bool("brandOn") ?: true,
+            scriptMode = o.str("scriptMode"), webAddress = o.str("webAddress"),
             ownMediaOnly = o.bool("ownMediaOnly"), autoLength = o.bool("autoLength") ?: false, coldOpen = o.bool("coldOpen") ?: false,
             documents = o.arr("documents")?.mapNotNull { DocRef.fromJson(it) } ?: emptyList(),
             v2 = o.obj("v2")?.let { v -> V2Choice(v.arr("ingredients")?.mapNotNull { (it as? JsonPrimitive)?.content }, v.str("sketchStyle"), v.str("cutout") ?: "off", v.bool("split") ?: false, v.bool("musicOff") ?: false, v.str("dub"), v.bool("polish") ?: false, v.bool("tighten") ?: false, v.bool("soften") ?: false, v.bool("motionDynamic") ?: false, v.bool("motionReduced") ?: false) } ?: V2Choice(),
