@@ -113,6 +113,8 @@ the iPhone app, so no machine translation was added. iOS-only keys written here 
 `deck.link.words|pages` (plural parts of the web's ICU string), `deck.link.nothing_charged`, `deck.link.err.auth|network`, `cx2.sound.none`.
 
 ## Release build
-Not archived or uploaded here. The TestFlight command (QA backend, Beta configuration) from an up-to-date full checkout of main (the archive needs `frontend/public/previews`):
+**TestFlight build 66 is the next number** (App Store Connect API, 4 Dec 09:20Z: the latest is 65, VALID, uploaded 3 Dec). The lead allowed the upload, but this session's permission
+check refused to run the upload script, so nothing was archived or uploaded. It is waiting for a session that may run the upload. It is the QA-pointing internal-tester build (Beta) and also
+brings the consent wording version 2 to testers. R485 (BackdropPicker.swift, Backdrop.swift) is already in the target and compiles unchanged (BackdropTests pass). The TestFlight command (QA backend, Beta configuration) from an up-to-date full checkout of main (the archive needs `frontend/public/previews`):
 `mobile/ios/scripts/testflight.sh` (or `--local` for a signed .ipa only). The build number is managed by App Store Connect at upload (`manageAppVersionAndBuildNumber`), so the next
 number is assigned there; `CURRENT_PROJECT_VERSION` in `project.yml` is 1 and `MARKETING_VERSION` 0.1.0.
