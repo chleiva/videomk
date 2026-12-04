@@ -18,6 +18,8 @@ public struct ReviewCredits: Sendable, Equatable {
     public let enough: Bool?
     public let unlimited: Bool
     public let token: String?
+    /// AI flow slices 5 and 7: the review's `understood` lines (parsed leniently by `Understood.parse`); shown inside the card. Empty from an older server or with nothing to say.
+    public var understood: [UnderstoodLine] = []
     public init(credits: Int, baseCredits: Int? = nil, extra: ExtraScenes? = nil, balance: Int? = nil, enough: Bool? = nil, unlimited: Bool = false, token: String? = nil) {
         self.credits = credits; self.baseCredits = baseCredits ?? credits; self.extra = extra; self.balance = balance; self.enough = enough; self.unlimited = unlimited; self.token = token
     }

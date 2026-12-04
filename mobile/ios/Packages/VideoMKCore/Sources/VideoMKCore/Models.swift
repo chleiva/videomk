@@ -204,7 +204,11 @@ public struct PlaybackInfo: Sendable, Equatable {
     public let url: URL
     /// Title-less description with chapters, linked image credits and sources.
     public let description: String?
-    public init(url: URL, description: String?) { self.url = url; self.description = description }
+    /// Slice 5: "What we did with your request" (`delivery`, `delivery_state` of the same answer); nil without a record.
+    public var delivery: DeliveryView?
+    /// R481: the server says this is a recording-led video (`edit_route.route == "recording"`), so "Make shorts" may be asked; false from an older server.
+    public var recordingLed = false
+    public init(url: URL, description: String?, delivery: DeliveryView? = nil) { self.url = url; self.description = description; self.delivery = delivery }
 }
 struct MessageResponse: Decodable { let message: String? ; let status: String? }
 
@@ -247,6 +251,11 @@ public struct CreateOptions: Sendable, Equatable, Codable {
     public var template: TemplateChoice?
     /// R485: the Background picture (`backdrop`): nil = Automatic = nothing sent; optional so a request queued before this existed still decodes.
     public var backdrop: BackdropChoice?
+    /// The new features' send-ready fields (brand off, voice, mood, track, pace, script mode, web address). nil = nothing chosen; optional so a queued request still decodes.
+    public var extras: CreateExtras?
+    /// The raw picker choice and the brand switch, kept for "Edit and send again" and the draft (the send-ready values are in `extras`).
+    public var soundChoice: SoundChoice?
+    public var brandOff: Bool?
 
     public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil, coldOpen: Bool? = nil, v2: V2Choice? = nil, template: TemplateChoice? = nil) {
         self.template = template; self.v2 = v2; self.coldOpen = coldOpen; self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language

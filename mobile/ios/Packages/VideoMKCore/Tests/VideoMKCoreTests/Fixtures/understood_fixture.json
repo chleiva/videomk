@@ -1,0 +1,797 @@
+{
+ "delivery": {
+  "adapted": {
+   "en": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "no music",
+      "field": "music",
+      "line": "Music: none.",
+      "source": "words",
+      "status": "applied",
+      "title": "No music"
+     },
+     {
+      "asked": "whiteboard",
+      "delivered": "real",
+      "evidence": "whiteboard video",
+      "field": "look",
+      "line": "The look you asked for is not available here yet.",
+      "reason": "look_not_available",
+      "source": "words",
+      "status": "adapted",
+      "title": "Whiteboard look"
+     },
+     {
+      "asked": "list of 5",
+      "evidence": "top 5",
+      "field": "structure",
+      "line": "You asked for a list of 5; the writer was told.",
+      "reason": "structure_noted",
+      "source": "words",
+      "status": "not_checked",
+      "title": "Made as a list of 5"
+     },
+     {
+      "asked": "chart",
+      "code": "scene_replaced",
+      "delivered": "text card",
+      "field": "elements.chart",
+      "line": "A chart scene could not be drawn correctly and is shown as a text card.",
+      "reason": "scene_invalid",
+      "scene": 2,
+      "status": "adapted",
+      "title": "Scenes"
+     }
+    ],
+    "delivery_state": "adapted"
+   },
+   "es": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "no music",
+      "field": "music",
+      "line": "Música: ninguna.",
+      "source": "words",
+      "status": "applied",
+      "title": "Sin música"
+     },
+     {
+      "asked": "whiteboard",
+      "delivered": "real",
+      "evidence": "whiteboard video",
+      "field": "look",
+      "line": "El estilo que pediste aún no está disponible aquí.",
+      "reason": "look_not_available",
+      "source": "words",
+      "status": "adapted",
+      "title": "Estilo pizarra"
+     },
+     {
+      "asked": "list of 5",
+      "evidence": "top 5",
+      "field": "structure",
+      "line": "Pediste una lista de 5; se lo dijimos al guionista.",
+      "reason": "structure_noted",
+      "source": "words",
+      "status": "not_checked",
+      "title": "En formato de lista de 5"
+     },
+     {
+      "asked": "chart",
+      "code": "scene_replaced",
+      "delivered": "text card",
+      "field": "elements.chart",
+      "line": "Una escena de tipo gráfico no se pudo dibujar bien y se muestra como tarjeta de texto.",
+      "reason": "scene_invalid",
+      "scene": 2,
+      "status": "adapted",
+      "title": "Escenas"
+     }
+    ],
+    "delivery_state": "adapted"
+   }
+  },
+  "as_asked": {
+   "en": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "No music",
+      "field": "music",
+      "line": "Music: none.",
+      "source": "words",
+      "status": "applied",
+      "title": "No music"
+     },
+     {
+      "asked": "no captions",
+      "delivered": "off",
+      "evidence": "no captions",
+      "field": "captions",
+      "line": "Captions: off.",
+      "source": "words",
+      "status": "applied",
+      "title": "No captions"
+     },
+     {
+      "asked": "still, light",
+      "delivered": "still, light",
+      "evidence": "plain white background",
+      "field": "background",
+      "line": "Made as you asked: plain light background.",
+      "source": "words",
+      "status": "applied",
+      "title": "Plain light background"
+     }
+    ],
+    "delivery_state": "as_asked"
+   },
+   "es": {
+    "delivery": [
+     {
+      "asked": "no music",
+      "delivered": "none",
+      "evidence": "No music",
+      "field": "music",
+      "line": "Música: ninguna.",
+      "source": "words",
+      "status": "applied",
+      "title": "Sin música"
+     },
+     {
+      "asked": "no captions",
+      "delivered": "off",
+      "evidence": "no captions",
+      "field": "captions",
+      "line": "Subtítulos: desactivados.",
+      "source": "words",
+      "status": "applied",
+      "title": "Sin subtítulos"
+     },
+     {
+      "asked": "still, light",
+      "delivered": "still, light",
+      "evidence": "plain white background",
+      "field": "background",
+      "line": "Hecho como pediste: fondo liso claro.",
+      "source": "words",
+      "status": "applied",
+      "title": "Fondo liso claro"
+     }
+    ],
+    "delivery_state": "as_asked"
+   }
+  },
+  "info_only": {
+   "en": {
+    "delivery": [
+     {
+      "field": "facts",
+      "line": "Facts were not checked for this video.",
+      "reason": "fact_check_off",
+      "status": "not_checked",
+      "title": "Facts"
+     }
+    ],
+    "delivery_state": "as_asked"
+   },
+   "es": {
+    "delivery": [
+     {
+      "field": "facts",
+      "line": "No se comprobaron los datos de este video.",
+      "reason": "fact_check_off",
+      "status": "not_checked",
+      "title": "Datos"
+     }
+    ],
+    "delivery_state": "as_asked"
+   }
+  },
+  "none": {
+   "en": {},
+   "es": {}
+  },
+  "script_as_written": {
+   "en": {
+    "delivery": [
+     {
+      "asked": "creator text",
+      "delivered": "as written",
+      "field": "script_mode",
+      "line": "Your text was used as written: every word, in your order.",
+      "reason": "script_as_written",
+      "source": "form",
+      "status": "applied",
+      "title": "Your text, as written"
+     }
+    ],
+    "delivery_state": "as_asked"
+   },
+   "es": {
+    "delivery": [
+     {
+      "asked": "creator text",
+      "delivered": "as written",
+      "field": "script_mode",
+      "line": "Usamos tu texto tal como está: cada palabra, en tu orden.",
+      "reason": "script_as_written",
+      "source": "form",
+      "status": "applied",
+      "title": "Tu texto, tal como está"
+     }
+    ],
+    "delivery_state": "as_asked"
+   }
+  }
+ },
+ "note": "Made by backend/scripts/understood_fixture.py from the server code. Never edit by hand.",
+ "understood": {
+  "four": {
+   "en": {
+    "options": {},
+    "prompt": "Explain photosynthesis for kids. No music, no captions, plain white background, top 5 tips.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "code": "captions.off",
+      "evidence": "no captions",
+      "field": "captions",
+      "kind": "applied",
+      "line": "No captions",
+      "source": "words"
+     },
+     {
+      "code": "background.still.light",
+      "evidence": "plain white background",
+      "field": "background",
+      "kind": "applied",
+      "line": "Plain light background",
+      "source": "words"
+     },
+     {
+      "code": "structure.list",
+      "evidence": "top 5",
+      "field": "structure",
+      "kind": "noted",
+      "line": "Made as a list of 5",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Explica la fotosíntesis para niños. Sin música, sin subtítulos, fondo blanco liso, 5 consejos.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "code": "captions.off",
+      "evidence": "sin subtítulos",
+      "field": "captions",
+      "kind": "applied",
+      "line": "Sin subtítulos",
+      "source": "words"
+     },
+     {
+      "code": "background.still.light",
+      "evidence": "fondo blanco liso",
+      "field": "background",
+      "kind": "applied",
+      "line": "Fondo liso claro",
+      "source": "words"
+     },
+     {
+      "code": "structure.list",
+      "evidence": "5 consejos",
+      "field": "structure",
+      "kind": "noted",
+      "line": "En formato de lista de 5",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "mixed": {
+   "en": {
+    "options": {},
+    "prompt": "The life of Marie Curie as a cartoon. No music, no narration, for TikTok.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "code": "narration.unavailable",
+      "evidence": "no narration",
+      "field": "narration",
+      "kind": "not_available",
+      "line": "A video without narration is not possible yet",
+      "source": "words"
+     },
+     {
+      "code": "look.cartoon_in_style",
+      "evidence": "cartoon",
+      "field": "look",
+      "kind": "not_available",
+      "line": "Cartoon is chosen from Style",
+      "source": "words"
+     },
+     {
+      "action": "Use",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "for TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "Make it for TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "La vida de Marie Curie en dibujos animados. Sin música, sin narración, para TikTok.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "code": "narration.unavailable",
+      "evidence": "sin narración",
+      "field": "narration",
+      "kind": "not_available",
+      "line": "Un video sin narración aún no es posible",
+      "source": "words"
+     },
+     {
+      "code": "look.cartoon_in_style",
+      "evidence": "dibujos animados",
+      "field": "look",
+      "kind": "not_available",
+      "line": "Dibujos animados se elige en Estilo",
+      "source": "words"
+     },
+     {
+      "action": "Usar",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "para TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "¿Hacerlo para TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "none": {
+   "en": {
+    "options": {},
+    "prompt": "How tides work, explained for a school newsletter",
+    "understood": []
+   },
+   "es": {
+    "options": {},
+    "prompt": "Cómo funcionan las mareas, para el boletín del colegio",
+    "understood": []
+   }
+  },
+  "offer": {
+   "en": {
+    "options": {},
+    "prompt": "How tides work, for TikTok. No music please.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "action": "Use",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "for TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "Make it for TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Cómo funcionan las mareas, para TikTok. Sin música por favor.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "action": "Usar",
+      "apply": {
+       "aspect": "9:16",
+       "platform": "tiktok"
+      },
+      "code": "offer.platform.tiktok",
+      "evidence": "para TikTok",
+      "field": "platform",
+      "kind": "offer",
+      "line": "¿Hacerlo para TikTok (9:16)?",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "one": {
+   "en": {
+    "options": {},
+    "prompt": "How tides work. No music please.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Cómo funcionan las mareas, sin música por favor.",
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "script_as_written": {
+   "en": {
+    "options": {
+     "script_mode": "as_written"
+    },
+    "prompt": "Our bakery opened in 1998 with one oven and a borrowed table. Every morning at four, Maria lit the fire and kneaded the dough by hand. The first customers were the night nurses from the hospital across the street. They told their friends, and their friends told theirs. Today we bake two thousand loaves a day, but the recipe has not changed. Flour, water, salt and time. Come and taste the difference this weekend. We will be waiting for you with a warm loaf.",
+    "script_mode": {
+     "max_minutes": 12.0,
+     "minutes": 0.5567,
+     "mode": "creator_text",
+     "seconds": 33,
+     "source": "form",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 84
+    },
+    "understood": [
+     {
+      "code": "script.as_written",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Your text, as written (33 s)",
+      "source": "form"
+     }
+    ]
+   },
+   "es": {
+    "options": {
+     "script_mode": "as_written"
+    },
+    "prompt": "Hola a todos y bienvenidos de nuevo. Hoy les quiero contar cómo empezó nuestra panadería. Mi abuelo llegó a Madrid en 1962 con una maleta y una receta. Durante diez años trabajó de noche en un horno ajeno. Cuando por fin abrió su propio local, solo vendía tres tipos de pan. Los vecinos hacían cola antes de que saliera el sol. Hoy seguimos usando la misma masa madre. Pasen a probarla este fin de semana, los estaremos esperando.",
+    "script_mode": {
+     "max_minutes": 12.0,
+     "minutes": 0.4917,
+     "mode": "creator_text",
+     "seconds": 30,
+     "source": "form",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 78
+    },
+    "understood": [
+     {
+      "code": "script.as_written",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Tu texto, tal como está (30 s)",
+      "source": "form"
+     }
+    ]
+   }
+  },
+  "script_ask": {
+   "en": {
+    "options": {},
+    "prompt": "Our bakery opened in 1998 with one oven and a borrowed table. Every morning at four, Maria lit the fire and kneaded the dough by hand. The first customers were the night nurses from the hospital across the street. They told their friends, and their friends told theirs. Today we bake two thousand loaves a day, but the recipe has not changed. Flour, water, salt and time. Come and taste the difference this weekend. We will be waiting for you with a warm loaf.",
+    "script_mode": {
+     "mode": "ask",
+     "source": "inferred",
+     "text_from": "prompt"
+    },
+    "understood": [
+     {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "as_written"
+        },
+        "id": "as_written",
+        "label": "As written"
+       },
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Make a video about it"
+       }
+      ],
+      "code": "script.ask",
+      "field": "script_mode",
+      "kind": "ask",
+      "line": "Use your text as written?",
+      "source": "inferred"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Hola a todos y bienvenidos de nuevo. Hoy les quiero contar cómo empezó nuestra panadería. Mi abuelo llegó a Madrid en 1962 con una maleta y una receta. Durante diez años trabajó de noche en un horno ajeno. Cuando por fin abrió su propio local, solo vendía tres tipos de pan. Los vecinos hacían cola antes de que saliera el sol. Hoy seguimos usando la misma masa madre. Pasen a probarla este fin de semana, los estaremos esperando.",
+    "script_mode": {
+     "mode": "ask",
+     "source": "inferred",
+     "text_from": "prompt"
+    },
+    "understood": [
+     {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "as_written"
+        },
+        "id": "as_written",
+        "label": "Tal como está"
+       },
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Hacer un video sobre él"
+       }
+      ],
+      "code": "script.ask",
+      "field": "script_mode",
+      "kind": "ask",
+      "line": "¿Usar tu texto tal como está?",
+      "source": "inferred"
+     }
+    ]
+   }
+  },
+  "script_too_long": {
+   "en": {
+    "options": {},
+    "prompt": "(a 30-paragraph text)",
+    "script_mode": {
+     "evidence": "Read this exactly",
+     "max_minutes": 12.0,
+     "minutes": 16.3817,
+     "mode": "creator_text",
+     "reason": "too_long",
+     "seconds": 983,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": true,
+     "words": 2520
+    },
+    "understood": [
+     {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Make a video about it"
+       }
+      ],
+      "code": "script.too_long",
+      "evidence": "Read this exactly",
+      "field": "script_mode",
+      "kind": "not_available",
+      "line": "Your text is about 17 min; the longest video is 12 min",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "(a 30-paragraph text)",
+    "script_mode": {
+     "evidence": "Read this exactly",
+     "max_minutes": 12.0,
+     "minutes": 16.3817,
+     "mode": "creator_text",
+     "reason": "too_long",
+     "seconds": 983,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": true,
+     "words": 2520
+    },
+    "understood": [
+     {
+      "answers": [
+       {
+        "apply": {
+         "script_mode": "about"
+        },
+        "id": "about",
+        "label": "Hacer un video sobre él"
+       }
+      ],
+      "code": "script.too_long",
+      "evidence": "Read this exactly",
+      "field": "script_mode",
+      "kind": "not_available",
+      "line": "Tu texto dura unos 17 min; el máximo es 12 min",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "script_words": {
+   "en": {
+    "options": {},
+    "prompt": "No music. Read this exactly: Our bakery opened in 1998 with one oven and a borrowed table. Every morning at four, Maria lit the fire and kneaded the dough by hand. The first customers were the night nurses from the hospital across the street. They told their friends, and their friends told theirs. Today we bake two thousand loaves a day, but the recipe has not changed. Flour, water, salt and time. Come and taste the difference this weekend. We will be waiting for you with a warm loaf.",
+    "script_mode": {
+     "evidence": "Read this exactly",
+     "max_minutes": 12.0,
+     "minutes": 0.57,
+     "mode": "creator_text",
+     "seconds": 34,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 86
+    },
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "No music",
+      "field": "music",
+      "kind": "applied",
+      "line": "No music",
+      "source": "words"
+     },
+     {
+      "code": "script.as_written",
+      "evidence": "Read this exactly",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Your text, as written (34 s)",
+      "source": "words"
+     }
+    ]
+   },
+   "es": {
+    "options": {},
+    "prompt": "Sin música. Léelo tal cual: Hola a todos y bienvenidos de nuevo. Hoy les quiero contar cómo empezó nuestra panadería. Mi abuelo llegó a Madrid en 1962 con una maleta y una receta. Durante diez años trabajó de noche en un horno ajeno. Cuando por fin abrió su propio local, solo vendía tres tipos de pan. Los vecinos hacían cola antes de que saliera el sol. Hoy seguimos usando la misma masa madre. Pasen a probarla este fin de semana, los estaremos esperando.",
+    "script_mode": {
+     "evidence": "Léelo tal cual",
+     "max_minutes": 12.0,
+     "minutes": 0.5083,
+     "mode": "creator_text",
+     "seconds": 30,
+     "source": "words",
+     "text_from": "prompt",
+     "too_long": false,
+     "words": 80
+    },
+    "understood": [
+     {
+      "code": "music.off",
+      "evidence": "Sin música",
+      "field": "music",
+      "kind": "applied",
+      "line": "Sin música",
+      "source": "words"
+     },
+     {
+      "code": "script.as_written",
+      "evidence": "Léelo tal cual",
+      "field": "script_mode",
+      "kind": "applied",
+      "line": "Tu texto, tal como está (30 s)",
+      "source": "words"
+     }
+    ]
+   }
+  },
+  "setting": {
+   "en": {
+    "options": {
+     "captions": false
+    },
+    "prompt": "Explain taxes, with subtitles please",
+    "understood": [
+     {
+      "code": "captions.off.setting",
+      "evidence": "with subtitles",
+      "field": "captions",
+      "kind": "setting",
+      "line": "No captions (your setting)",
+      "source": "form"
+     }
+    ]
+   },
+   "es": {
+    "options": {
+     "captions": false
+    },
+    "prompt": "Explica los impuestos, con subtítulos por favor",
+    "understood": [
+     {
+      "code": "captions.off.setting",
+      "evidence": "con subtítulos",
+      "field": "captions",
+      "kind": "setting",
+      "line": "Sin subtítulos (tu ajuste)",
+      "source": "form"
+     }
+    ]
+   }
+  }
+ }
+}

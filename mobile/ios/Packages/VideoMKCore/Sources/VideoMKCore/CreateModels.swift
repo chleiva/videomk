@@ -117,8 +117,14 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var pasteToFileChars: Int?
     /// R408: the text types that can be attached as script or notes. nil: no document attach, and a PDF stays a presentation.
     public var documents: DocumentCaps?
+    /// R476 / R477 / slice 8: the Voice, Mood and Track pickers, No narration and Pace (`voice.by_language`, `music.moods`, ...). nil from an older server: the Sound section is unchanged.
+    public var sound: SoundCaps?
+    /// R474: `capabilities.brand` (the "Use my brand" switch shows only when `exists`). nil from an older server.
+    public var brand: BrandCaps?
+    /// R475: `capabilities.web_address`: a pasted link may become the source text. nil: links are not offered.
+    public var webAddress: Bool = false
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout, voicePolish = "voice_polish", soften, templates, motionStyle = "motion_style", promptMaxChars = "prompt_max_chars", pasteToFileChars = "paste_to_file_chars", documents }
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", consents, experimental, purchases, music, voice, cutout, layout, voicePolish = "voice_polish", soften, templates, motionStyle = "motion_style", promptMaxChars = "prompt_max_chars", pasteToFileChars = "paste_to_file_chars", documents, brand, webAddress = "web_address" }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -156,6 +162,9 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         pasteToFileChars = Quote.int((try? lenient?.decode(AnyJSON.self, forKey: .pasteToFileChars))?.foundationObject)
         documents = DocumentCaps(json: (try? lenient?.decode(AnyJSON.self, forKey: .documents))?.foundationObject)      // lenient; present only where the server enables them
         templates = TemplateParse.fromJSON(try? lenient?.decode(AnyJSON.self, forKey: .templates))      // lenient: a malformed block is the same as none (no templates)
+        sound = SoundCaps.parse(voice: (try? lenient?.decode(AnyJSON.self, forKey: .voice))?.foundationObject, music: (try? lenient?.decode(AnyJSON.self, forKey: .music))?.foundationObject)
+        brand = BrandCaps.parse((try? lenient?.decode(AnyJSON.self, forKey: .brand))?.foundationObject)
+        webAddress = (try? lenient?.decode(AnyJSON.self, forKey: .webAddress))?.foundationObject is [String: Any]
     }
 
     /// The length chips: the server's presets from 15 seconds up, or 1, 2, 3, 5, 8, 12 when it does not say.
@@ -229,7 +238,14 @@ public enum PlatformChips {
 
 /// The current choices and what they are called in plain words.
 public struct CreateForm: Equatable, Sendable {
-    public var text = ""
+    /// A changed text forgets the answer to "Use your text as written?" (slice 7).
+    public var text = "" { didSet { if text != oldValue { scriptAnswer = .auto } } }
+    /// Slice 7: the creator's answer to the script question; `auto` sends nothing.
+    public var scriptAnswer: ScriptAnswer = .auto
+    /// R476 / R477 / slice 8: the Voice, Mood, Track and Pace pickers (nil fields = the defaults).
+    public var sound = SoundChoice()
+    /// R474: "Use my brand" for this video (shown only for an account with a saved brand; on by default).
+    public var brandOn = true
     public var platform = "youtube"
     public var aspect = "16:9"
     public var resolution = "1080p"
@@ -297,6 +313,7 @@ public struct CreateForm: Equatable, Sendable {
     public mutating func restore(options o: CreateOptions, caps: CreateCapabilities) {
         platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; coldOpen = o.coldOpen == true; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish; v2 = o.v2 ?? V2Choice(); backdrop = o.backdrop ?? BackdropChoice()
         setResolution(o.resolution)
+        sound = o.soundChoice ?? SoundChoice(); brandOn = o.brandOff != true
         if o.autoLength == true { minutes = o.minutes; setAuto() } else { setMinutes(o.minutes) }
         normalize(caps)
     }
@@ -307,6 +324,7 @@ public struct CreateForm: Equatable, Sendable {
     public var options: CreateOptions {
         var o = CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish, coldOpen: coldOpen ? true : nil, v2: v2.isDefault ? nil : v2, template: template)
         o.backdrop = backdrop.isAuto ? nil : backdrop      // R485: nothing for Automatic
+        o.soundChoice = sound.isDefault ? nil : sound; o.brandOff = brandOn ? nil : true
         return o
     }
 
@@ -418,7 +436,7 @@ public struct CreateForm: Equatable, Sendable {
     public var usesSuggestedLength: Bool { deckPrice != nil && !sendsDeckMinutes }
     /// "Reset to suggested": the look, ingredients, style, cut-out, sound and extras go back to what the app suggests (Auto look, subtitles on, the platform's resolution, same language). Format and length stay.
     public mutating func resetSettings(_ caps: CreateCapabilities) {
-        lookChoice = LookChoice(); backdrop = BackdropChoice(); look = nil; backgroundWish = nil; captions = true; coldOpen = false; language = "auto"; v2 = V2Choice(); userTouched = true
+        lookChoice = LookChoice(); backdrop = BackdropChoice(); look = nil; backgroundWish = nil; captions = true; coldOpen = false; language = "auto"; v2 = V2Choice(); sound = SoundChoice(); brandOn = true; userTouched = true
         let r = chip(caps)?.resolution ?? "1080p"
         resolution = caps.resolution(r) != nil ? r : "1080p"; resolutionTouched = false
     }
@@ -522,7 +540,9 @@ public struct BriefRequest: Encodable, Sendable {
         /// R340: "Start with the best moment": `true` only when on (never false), so the review reads the same request Create sends and the credits shown are the credits charged.
         public var cold_open: Bool? = nil
         /// R363 / R364: what the Video settings sheet chose, as the typed top-level fields of `generate` (absent unless chosen).
-        public var ingredients: [String]? = nil; public var sketch_style: String? = nil; public var music: String? = nil; public var cutout: String? = nil; public var layout: String? = nil }
+        public var ingredients: [String]? = nil; public var sketch_style: String? = nil; public var music: String? = nil; public var cutout: String? = nil; public var layout: String? = nil
+        /// R476 / R477 / slices 7 and 8: the same typed fields Create sends, so the "your setting" lines and the price are right. Absent unless chosen.
+        public var voice: String? = nil; public var music_mood: String? = nil; public var music_track: String? = nil; public var pace: String? = nil; public var script_mode: String? = nil }
     public let prompt: String
     public let options: Options
     public let media_count: Int
@@ -552,6 +572,7 @@ public struct BriefRequest: Encodable, Sendable {
             o.ingredients = f["ingredients"] as? [String]; o.sketch_style = f["sketch_style"] as? String; o.music = f["music"] as? String
             o.cutout = f["cutout"] as? String; o.layout = f["layout"] as? String
         }
+        if let e = options.extras { o.voice = e.voice; o.music_mood = e.musicMood; o.music_track = e.musicTrack; o.pace = e.pace; o.script_mode = e.scriptMode }
         self.options = o
         self.template = options.template
         self.templateFields = options.template == nil ? nil : TemplateFields(options, hasMedia: mediaCount > 0 || !videoAssets.isEmpty || !libraryMedia.isEmpty || videosPending > 0)
@@ -598,7 +619,8 @@ public enum BriefResponse: Sendable, Equatable {
         struct Raw: Decodable { let status: String; let brief: [String: String]?; let questions: [IntakeQuestion]?; let message: String?; let suggestion: String?; let retry_after: Int?; let reason: String? }
         guard let r = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
         let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        let credits = ReviewCredits.parse(obj?["credits"])
+        var credits = ReviewCredits.parse(obj?["credits"])
+        if r.status == "ok" { credits?.understood = Understood.parse(obj?["understood"]) }      // slices 5 and 7: only on the answer that lets the video go on
         switch r.status {
         case "ok": return .ok(brief: r.brief ?? [:], credits: credits)
         case "needs_credits":

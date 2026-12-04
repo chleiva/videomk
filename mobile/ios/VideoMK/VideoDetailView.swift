@@ -31,6 +31,8 @@ struct VideoDetailView: View {
     @State private var wasMaking = false          // this screen watched the video being made: when it is ready it starts by itself (the reveal)
     @State private var firstReveal = false        // R196: the first video of the person is being revealed (full screen, sound, a gentle haptic); once
     @State private var revealCover = false
+    @State private var delivery: DeliveryView?     // slice 5: "What we did with your request" (nil: no record, no section)
+    @State private var recordingLed = false        // R481: the server says this is a recording-led video (Make shorts may be offered)
 
     enum SaveState { case idle, saving, saved, failed }
 
@@ -160,6 +162,7 @@ struct VideoDetailView: View {
             if let line = video.leftOutText { Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.xs).accessibilityIdentifier("leftOutLine") }      // R252: the server's line, once, quiet
             if video.skippedMedia > 0 { Text(tr("videos.made_without", video.skippedMedia)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.top, 2).accessibilityIdentifier("madeWithoutDetail") }
             actions(video).padding(.top, 22)
+            if let delivery { DeliverySection(view: delivery).padding(.top, Theme.Space.xxl) }
             if save == .failed { Label(tr("detail.save_failed"), systemImage: "exclamationmark.circle").labelStyle(DangerMarkLabel()).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.m) }
             if let second = FirstRun.secondChip(video, caps: model.createModel.caps, firstIDs: model.firstVideoIDs, secondStarted: model.secondStartedIDs) {
                 // R196: the one suggested next video of a first video: the same idea in the other look, one tap (`generate {"from_video"}`); it stands in place of the Make another chips
@@ -283,6 +286,7 @@ struct VideoDetailView: View {
             let url = info.url
             playbackURL = url
             videoDescription = info.description
+            delivery = info.delivery; recordingLed = info.recordingLed
             let p = AVPlayer(url: url)
             player = p
             watcher?.stop()
@@ -487,5 +491,65 @@ struct RemixOption: Identifiable, Equatable {
             out.append(RemixOption(id: "cut30", title: tr("detail.remix_30s"), sentence: sentence, minutes: 0.5))
         }
         return out
+    }
+}
+
+/// Slice 5 (docs/UNDERSTOOD_LINES.md section 2): "What we did with your request" on the finished video. Made as asked: one calm line with a green check, closed (a tap opens the rows).
+/// Made with a few changes: open by itself, what changed first, each with its reason. No record: the section is not drawn at all. The rows are the server's words.
+struct DeliverySection: View {
+    let view: DeliveryView
+    @State private var open: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    init(view: DeliveryView) { self.view = view; _open = State(initialValue: view.state == .adapted) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionLabel(tr("watch.did_title"))
+            Button { if reduceMotion { open.toggle() } else { withAnimation(Theme.Motion.select) { open.toggle() } }; Haptics.play(.selection) } label: {
+                HStack(spacing: Theme.Space.m) {
+                    Image(systemName: view.state == .asAsked ? "checkmark.circle.fill" : "arrow.left.arrow.right.circle.fill").font(.role(.title)).symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(view.state == .asAsked ? Theme.success : Theme.primary).accessibilityHidden(true)
+                    Text(tr(view.state == .asAsked ? "watch.did_as_asked" : "watch.did_adapted")).font(.role(.body, weight: .medium)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Theme.Space.s)
+                    Image(systemName: "chevron.down").font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.textSecondary).rotationEffect(.degrees(open ? 180 : 0)).accessibilityHidden(true)
+                }
+                .frame(minHeight: Theme.minTouch).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(tr(open ? "common.expanded" : "common.collapsed")).accessibilityIdentifier("deliveryToggle")
+            if open {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    ForEach(view.rows) { row in rowView(row) }
+                }
+                .padding(Theme.Space.l).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radii.card, style: .continuous))
+                .transition(.opacity)
+                .accessibilityIdentifier("deliveryRows")
+            }
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("deliverySection")
+    }
+
+    private func rowView(_ row: DeliveryRow) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
+            Image(systemName: Self.symbol(row.status)).font(.role(.subhead, weight: .semibold)).foregroundStyle(Self.tint(row.status)).frame(width: 20).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title).font(.role(.subhead, weight: row.changed ? .medium : .regular)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                if let line = row.line { Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.statusName(row.status) + ": " + row.title + (row.line.map { ". " + $0 } ?? ""))
+    }
+
+    static func statusName(_ s: DeliveryRow.Status) -> String {
+        switch s { case .applied: tr("watch.did_st.applied"); case .adapted: tr("watch.did_st.adapted"); case .notAvailable: tr("watch.did_st.not_available"); case .notChecked: tr("watch.did_st.not_checked"); case .ignored: tr("watch.did_st.ignored") }
+    }
+    static func symbol(_ s: DeliveryRow.Status) -> String {
+        switch s { case .applied: "checkmark"; case .adapted: "arrow.left.arrow.right"; case .notAvailable: "minus.circle"; case .notChecked, .ignored: "info.circle" }
+    }
+    static func tint(_ s: DeliveryRow.Status) -> Color {
+        switch s { case .applied: Theme.success; case .adapted: Theme.primary; default: Theme.textSecondary }
     }
 }

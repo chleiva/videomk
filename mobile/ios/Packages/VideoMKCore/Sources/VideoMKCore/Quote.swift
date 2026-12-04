@@ -164,6 +164,9 @@ public struct QuoteInputs: Sendable, Equatable {
     /// Templates (R387): the template and the governed values as the options hold them; the body keeps the touched ones and adds `template`, so the quote expands exactly as Create will (same price token).
     public var template: TemplateChoice?
     public var templateFields: TemplateFields?
+    /// Slice 7: `script_mode` (the price follows the text's own length); R475: `web_address` with its `documents` entry. nil: absent.
+    public var scriptMode: String?
+    public var webAddress: String?
     public init(minutes: Double, resolution: String, style: String? = nil, libraryIDs: [String] = [], libraryChoices: [String: LibraryChoice] = [:], clipIDs: [String] = [], declaredPhotos: Int = 0, declaredVideos: [Double] = [], auto: Bool = false, prompt: String? = nil, coldOpen: Bool = false) {
         self.auto = auto; self.prompt = prompt; self.coldOpen = coldOpen
         self.minutes = minutes; self.resolution = resolution; self.style = style; self.libraryIDs = libraryIDs; self.libraryChoices = libraryChoices; self.clipIDs = clipIDs; self.declaredPhotos = declaredPhotos; self.declaredVideos = declaredVideos
@@ -174,6 +177,8 @@ public struct QuoteInputs: Sendable, Equatable {
         if auto || !documents.isEmpty, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(documents.isEmpty ? 1500 : 10_000)) }
         if !documents.isEmpty { o["documents"] = documents.map(\.json) }
         if let style { o["style"] = style }
+        if let scriptMode { o["script_mode"] = scriptMode }
+        if let webAddress { o["web_address"] = webAddress }
         if coldOpen { o["cold_open"] = true }
         if let cutout { o["cutout"] = cutout }
         if let layout { o["layout"] = layout }
@@ -209,6 +214,7 @@ public enum QuoteRules {
         q.cutout = edit["cutout"] as? String; q.layout = edit["layout"] as? String
         q.polish = edit["voice_polish"] != nil; q.tighten = edit["voice_polish_tighten"] != nil; q.soften = edit["soften"] != nil
         q.motionDynamic = edit["motion_style"] != nil; q.motionReduced = edit["reduced_motion"] != nil
+        q.scriptMode = options.extras?.scriptMode; q.webAddress = options.extras?.webAddress
         if let t = options.template {
             q.template = t
             q.templateFields = TemplateFields(options, hasMedia: !libraryIDs.isEmpty || !readyClipIDs.isEmpty || phonePhotos > 0 || !pendingVideoSeconds.isEmpty || !pendingWholeSeconds.isEmpty)

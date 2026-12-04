@@ -46,7 +46,8 @@ final class CreateModel {
     /// R340: the credits of the review that fed the summary sheet (questions answered): the confirmation comes after its Create.
     @ObservationIgnored private var lastSubmit: (([String: String]?) -> Void)?
     @ObservationIgnored private var lastReview: (mediaCount: Int, libraryMedia: [String])?
-    struct ConfirmSession: Equatable { var credits: ReviewCredits; var brief: [String: String]?; var countdown: ConfirmCountdown; var assistive: Bool; var generation: Int }
+    /// `lines`: the review's "We understood" lines usable for this form (slice 5); `waiting`: a question is shown and the countdown waits for the answer (slice 7).
+    struct ConfirmSession: Equatable { var credits: ReviewCredits; var brief: [String: String]?; var countdown: ConfirmCountdown; var assistive: Bool; var generation: Int; var lines: [UnderstoodLine] = []; var waiting = false }
     struct ShortSession: Equatable { var needed: Int; var balance: Int }
     @ObservationIgnored private var generation = 0
 
@@ -424,7 +425,17 @@ final class CreateModel {
     var effectiveMinutes: Double { AutoLength.minutes(on: autoOn, result: quoteView.result, fallback: form.minutes) }
     /// The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen.
     /// R363: with the redesign on, `v2` is the send-ready choice of the Video settings sheet (a hidden or default choice is nil, so the request is byte for byte today's).
-    var effectiveOptions: CreateOptions { var o = AutoLength.forRequest(form.options, on: autoOn, minutes: effectiveMinutes); o.v2 = sentV2; o.template = activeTemplate; return o }
+    var effectiveOptions: CreateOptions { var o = AutoLength.forRequest(form.options, on: autoOn, minutes: effectiveMinutes); o.v2 = sentV2; o.template = activeTemplate; o.extras = sentExtras; return o }
+
+    /// The language the voice list is for (the form's narration language, else the app's).
+    var voiceLanguage: String { SoundRules.voiceLanguage(formLanguage: form.language, appLanguage: Localization.shared.language.rawValue) }
+    /// The new features' send-ready fields: the pickers only with the Video settings sheet (where they are drawn), the brand switch, the script answer, the read page.
+    var sentExtras: CreateExtras? {
+        CreateExtras.make(sound: v2On ? form.sound : SoundChoice(), soundCaps: caps.sound, language: voiceLanguage, musicOff: sentV2?.musicOff == true, brandOn: form.brandOn, brandCaps: caps.brand,
+                          script: form.scriptAnswer, webAddress: linkAddress)
+    }
+    /// R475: the address of the read page (set by the link journey); nil without one.
+    var linkAddress: String? { nil }
 
     // MARK: the Video settings sheet (R362 / R363, docs/CREATE_UX_R362.md)
 
@@ -458,6 +469,8 @@ final class CreateModel {
     var v2ChangedCount: Int {
         V2Rules.changedCount(captions: form.captions, coldOpen: form.coldOpen, resolution: form.resolution, language: form.language, ready: V2Rules.sendReady(form.v2, form.lookChoice, caps: caps.v2, ownAttached: v2Env.ownAttached, video: v2Env.video, soundKept: soundOfVideos, reducedMotion: reducedMotion),
                              defaultResolution: form.chip(caps)?.resolution ?? "1080p")
+            + SoundRules.changed(form.sound, caps: caps.sound, language: voiceLanguage, musicOff: sentV2?.musicOff == true)
+            + (caps.brand?.exists == true && !form.brandOn ? 1 : 0)
     }
 
     /// A tap on one of the five tiles. The length moves when the look needs a longer video (the returned nudge says what was done). Mix is the real look with the sketchboard among its ingredients.
@@ -512,7 +525,7 @@ final class CreateModel {
         let pending: [Double?] = clips.entries.filter { e in switch e.phase { case .ready, .failed: false; default: true } }.map { $0.duration }
         let lib = libraryWithWhole(libraryIDs)
         let wholePending: [Double?] = deck.ready == nil ? (whole?.items ?? []).filter { CreateHold.pending(WaitMapping.ofRaw($0)) }.map(\.duration) : []
-        var quoteOptions = form.options; quoteOptions.v2 = sentV2; quoteOptions.template = activeTemplate      // R364: the cut-out and the split layout are in the quote body, so the price token binds to the choice
+        var quoteOptions = form.options; quoteOptions.v2 = sentV2; quoteOptions.template = activeTemplate; quoteOptions.extras = sentExtras      // R364: the cut-out and the split layout are in the quote body, so the price token binds to the choice
         var inputs = QuoteRules.inputs(options: quoteOptions, libraryIDs: lib.ids, libraryChoices: lib.choices, readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds, pendingWholeSeconds: wholePending)
         if autoOn { inputs.auto = true; inputs.prompt = Brief.normalized(form.text) }   // R283: the quote answers the length Auto picks (the request text can name one)
         let refs = docRefs
@@ -605,7 +618,9 @@ final class CreateModel {
         if credits.isShort { showShort(needed: credits.credits, balance: credits.balance ?? 0); return }
         generation += 1
         reviewToken = credits.token
-        confirm = ConfirmSession(credits: credits, brief: brief, countdown: ConfirmCountdown(seconds: ConfirmCountdown.seconds(assistive: assistive)), assistive: assistive, generation: generation)
+        let lines = Understood.usable(credits.understood, form: form, caps: caps)      // slice 5: an offer whose tap would change nothing is dropped
+        confirm = ConfirmSession(credits: credits, brief: brief, countdown: ConfirmCountdown(seconds: ConfirmCountdown.seconds(assistive: assistive, base: Understood.confirmSeconds(lines: lines.count))), assistive: assistive, generation: generation,
+                                 lines: lines, waiting: Understood.waitsForAnswer(lines))
         lastSubmit = submit
     }
 
@@ -616,11 +631,39 @@ final class CreateModel {
     }
 
     /// Feeds the countdown elapsed time (the screen's clock); starts the video when it ends.
-    func tickConfirm(_ dtMs: Int) { guard var c = confirm else { return }; c.countdown.tick(dtMs); confirm = c; finishConfirmIfStarted() }
+    func tickConfirm(_ dtMs: Int) { guard var c = confirm, !c.waiting else { return }; c.countdown.tick(dtMs); confirm = c; finishConfirmIfStarted() }
     func pauseConfirm(_ on: Bool) { guard var c = confirm else { return }; if on { c.countdown.pause() } else { c.countdown.resume() }; confirm = c }
     func startConfirmNow() { guard var c = confirm else { return }; c.countdown.startNow(); confirm = c; finishConfirmIfStarted() }
     /// The app went to the background (or the screen was left) while counting: the video starts right away, never lost.
-    func leftAppDuringConfirm() { guard var c = confirm else { return }; c.countdown.leftApp(); confirm = c; finishConfirmIfStarted() }
+    func leftAppDuringConfirm() { guard var c = confirm, !c.waiting else { return }; c.countdown.leftApp(); confirm = c; finishConfirmIfStarted() }      // a question waits: leaving never answers it
+
+    /// Slice 5: "Use" on an offer ("Make it for TikTok (9:16)?"): the platform and shape change in the form (length and quality stay), the request is reviewed again and the card comes
+    /// back with the number for the new shape. Nothing starts by the tap.
+    func useOffer(_ line: UnderstoodLine) {
+        guard confirm != nil, let next = Understood.applyOffer(form, caps: caps, change: line.apply) else { return }
+        form = next
+        reviewAgain()
+    }
+
+    /// Slice 7: the answer to "Use your text as written?". As written: reviewed again with the answer (the price follows the text's length). Make a video about it: the question goes,
+    /// the price stays and the countdown starts with the card's full time (no new review). Never starts the video by itself.
+    func answerScript(_ a: ScriptAnswer) {
+        guard var c = confirm else { return }
+        form.scriptAnswer = a
+        if a == .asWritten { reviewAgain(); return }
+        c.lines.removeAll { !$0.answers.isEmpty }
+        c.waiting = false
+        generation += 1; c.generation = generation
+        c.countdown = ConfirmCountdown(seconds: ConfirmCountdown.seconds(assistive: c.assistive, base: Understood.confirmSeconds(lines: c.lines.count)))
+        confirm = c
+    }
+
+    /// The same request, reviewed again after a change made from the card (an offer, an answer): the card goes, "Checking your request" shows, the new card comes.
+    private func reviewAgain() {
+        guard let checker, let submit = lastSubmit, let r = lastReview else { cancelConfirm(); return }
+        confirm = nil; reviewToken = nil
+        review(checker, answers: lastAnswers, mediaCount: r.mediaCount, libraryMedia: r.libraryMedia, submit: submit)
+    }
     /// Cancel (button, swipe-back): the form is back with the words, pictures and videos as they were. Nothing was charged.
     func cancelConfirm() { guard var c = confirm else { return }; c.countdown.cancel(); confirm = nil; reviewToken = nil; capsule.handle(.cancel) }
     func dismissShort() { short = nil }

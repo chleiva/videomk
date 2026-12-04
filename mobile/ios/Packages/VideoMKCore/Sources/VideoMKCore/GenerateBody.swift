@@ -25,6 +25,7 @@ public enum GenerateBody {
         fields.merge(options.lookChoice.fields) { _, new in new }     // look, cast, extras: nothing at all for Auto
         if let backdrop = options.backdrop?.requestValue { fields["backdrop"] = backdrop }      // R485: the Background picture; nothing for Automatic
         if let v2 = options.v2 { fields.merge(v2.fields()) { _, new in new } }      // R363: ingredients, sketch_style, music off, cutout, layout: only what the person chose (the request is already send-ready)
+        if let extras = options.extras { fields.merge(extras.fields()) { _, new in new } }      // brand off, voice, music mood/track, pace, script mode, web address: only what applies
         if options.coldOpen == true { fields["cold_open"] = true }   // R333: sent only when on, never false
         if !options.captions { fields["captions"] = false }   // on is the server default: only the choice to turn them off is sent
         fields["platform"] = options.platform; fields["aspect"] = options.aspect; fields["resolution"] = options.resolution

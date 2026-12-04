@@ -143,7 +143,9 @@ public struct APIClient: Sendable {
         let (data, _) = try await send("GET", ["videos", videoID])
         let r = try decode(PlaybackResponse.self, data)
         guard let url = URL(string: r.url) else { throw APIError.server }
-        return PlaybackInfo(url: url, description: r.description)
+        var info = PlaybackInfo(url: url, description: r.description, delivery: DeliveryView.parse(data: data))
+        info.recordingLed = (((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["edit_route"] as? [String: Any])?["route"] as? String == "recording"
+        return info
     }
 
     /// `clientRequestID` makes a retry of the same attempt idempotent (no double charge, no second video).
