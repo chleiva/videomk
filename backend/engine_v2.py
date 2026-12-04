@@ -105,7 +105,7 @@ class EngineV2(Construct):
         beat_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[f"arn:aws:ssm:{region}:{account}:parameter/videomk/*_api_key", f"arn:aws:ssm:{region}:{account}:parameter/videomk/unsplash_access_key"]))
         for fn in (plan_fn, beat_fn, timeline_fn):
             fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject"], resources=[v2_objects]))
-        for fn in (*self.chunk_fns, audio_fn, beat_fn):  # they write segments, mixes and stock clips, which carry the "working" tag
+        for fn in (*self.chunk_fns, audio_fn, beat_fn, plan_fn):  # they write segments, mixes and stock clips, which carry the "working" tag (plan_fn: W3.2, the copy of a stock clip for a video made again in another shape or language, docs/MAKE_ANOTHER.md)
             fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject", "s3:PutObjectTagging"], resources=[v2_objects]))
         finalize_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources=[v2_objects]))
         finalize_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[videos_objects]))

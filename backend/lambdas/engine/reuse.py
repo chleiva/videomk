@@ -383,7 +383,7 @@ def apply_translation(plan: Dict[str, Any], req: Dict[str, Any], ans: Dict[str, 
 
 
 # ------------------------------------------------------------------------------------------------ storage: the new video's own copies
-CLIP_RE = re.compile(r"assets/clip_[0-9a-f]{8}_[0-9a-f]{8}\.mp4$")   # a stock clip: a working file (7 days), re-fetchable: referenced, never copied
+CLIP_RE = re.compile(r"assets/clip_[0-9a-f]{8}_[0-9a-f]{8}\.mp4$")   # a stock clip: a working file (the bucket expires it after 7 days): its copy is a working file too
 
 
 def stored_keys(node: Any, prefix: str) -> List[str]:
@@ -411,32 +411,35 @@ def rekey(node: Any, src: str, dst: str, keep: Callable[[str], bool]) -> Any:
 
 
 class Io:
-    """The storage calls `move` needs (awsio in the Lambda; a dict in the tests)."""
+    """The storage calls `move` needs (awsio in the Lambda; a dict in the tests). `copy(src, dst, working=False)`: `working=True` marks the copy as a working file
+    (the bucket's 7-day rule), as the original stock clip was."""
 
-    def __init__(self, head: Callable[[str], Any], copy_object: Callable[[str, str], None]):
+    def __init__(self, head: Callable[[str], Any], copy_object: Callable[..., None]):
         self.head, self.copy = head, copy_object
 
 
 def move(plan: Dict[str, Any], src_prefix: str, dst_prefix: str, io: Io) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """The plan with its stored files as the NEW video's own: every file the plan names is copied into the new video's folder (deleted with that video, with the
-    account; the person's My media library is never touched or duplicated), except stock clips, which are working files that expire after 7 days and are only
-    referenced. A file that is gone (an expired stock clip) clears that beat's picture, so the beat step finds one again. -> (plan, stats)."""
+    """The plan with its stored files as the NEW video's own: EVERY file the plan names is copied into the new video's folder, so the new video never depends on the
+    first one (its edits, its deletion, GDPR erasure, the 7-day expiry of its working files) and the render, which only loads files of the video's own folder
+    (render_chunk_handler.make_image_loader / make_clip_loader), finds every one. Stock clips are copied as working files (they expire 7 days after the copy, like the
+    clips of any new video; deploy round 4: a REFERENCED clip rendered as an empty scene). The person's My media library is never touched or duplicated.
+    A file that is gone (an expired stock clip or picture, a source deleted meanwhile) clears that beat's picture, so the beat step finds it again from the scene's
+    stored search (the record says so); its speech stays when it is there. -> (plan, stats)."""
     keys = list(dict.fromkeys(stored_keys(plan, src_prefix)))
     for k in list(keys):   # the word times of each narration file sit beside it
         if k.endswith(".wav"):
             keys.append(k[:-4] + ".words.json")
     keys = list(dict.fromkeys(keys))
-    stats = {"copied": 0, "referenced": 0, "missing": 0, "refresh": []}
+    stats: Dict[str, Any] = {"copied": 0, "clips_copied": 0, "missing": 0, "refresh": []}
     missing = set()
     for k in keys:
-        if CLIP_RE.search(k):
-            if io.head(k):
-                stats["referenced"] += 1
-            else:
-                missing.add(k)
-            continue
+        clip = bool(CLIP_RE.search(k))
         try:
-            io.copy(k, dst_prefix + k[len(src_prefix):])
+            if clip:
+                io.copy(k, dst_prefix + k[len(src_prefix):], working=True)
+                stats["clips_copied"] += 1
+            else:
+                io.copy(k, dst_prefix + k[len(src_prefix):])
             stats["copied"] += 1
         except Exception:   # noqa: BLE001 - a file that is gone: that beat makes it again
             if not k.endswith(".words.json"):
@@ -448,7 +451,10 @@ def move(plan: Dict[str, Any], src_prefix: str, dst_prefix: str, io: Io) -> Tupl
         if missing.intersection(stored_keys(m, src_prefix)):
             b["media"] = {k: v for k, v in m.items() if k in AUDIO_FIELDS and not (isinstance(v, str) and v in missing)}   # its picture is found again; its speech stays when it is there
             stats["refresh"].append(b.get("id"))
-    p = rekey(p, src_prefix, dst_prefix, keep=lambda s: bool(CLIP_RE.search(s)))
+    p = rekey(p, src_prefix, dst_prefix, keep=lambda s: False)
+    left = stored_keys(p, src_prefix)
+    if left:   # never: every key was moved. A plan that still named the first video's folder would render empty scenes (the loaders refuse it)
+        raise ValueError(f"reuse left {len(left)} key(s) in the source folder")
     return p, stats
 
 

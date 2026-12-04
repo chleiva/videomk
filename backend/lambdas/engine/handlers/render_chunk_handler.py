@@ -21,6 +21,7 @@ def make_image_loader(video_id: str):
 
     def load(key: str) -> Optional[Image.Image]:
         if not key.startswith(allowed) or ".." in key:  # timeline is data we wrote, but never trust a path
+            logging.warning("IMAGE_REFUSED video=%s key=%s", video_id, key)
             return None
         return Image.open(io.BytesIO(awsio.get_bytes(key)))
 
@@ -35,6 +36,7 @@ def make_clip_loader(video_id: str, tmp: str):
         from .. import clips
 
         if not key.startswith(allowed) or ".." in key or not key.endswith(".mp4"):
+            logging.warning("CLIP_REFUSED video=%s key=%s (only the video's own assets/ are loaded: the scene would be empty)", video_id, key)
             return None
         path = os.path.join(tmp, "clip_" + re.sub(r"[^A-Za-z0-9]", "_", key[len(allowed):]))
         with open(path, "wb") as fh:

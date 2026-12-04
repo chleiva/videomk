@@ -201,15 +201,18 @@ class Store:
     def __init__(self, keys):
         self.keys = set(keys)
         self.copied = []
+        self.working = set()
 
     def head(self, k):
         return {"Metadata": {}} if k in self.keys else None
 
-    def copy(self, src, dst):
+    def copy(self, src, dst, working=False):
         if src not in self.keys:
             raise KeyError(src)
         self.copied.append((src, dst))
         self.keys.add(dst)
+        if working:
+            self.working.add(dst)
 
 
 def _deps(plans_by_key, store, *, complete=None, safety=None, costs=None):
@@ -311,7 +314,7 @@ def test_a_language_reuse_end_to_end_in_the_plan_step():
     assert "El Eagle ha aterrizado." in seen[0]   # the safety check read the translated words
     assert not any(SRC in json.dumps(b["media"]) for b in p["beats"])   # the pictures are the new video's own copies
     assert all(dst.startswith("generation/v2/new1/assets/") for _, dst in store.copied) and not any("/audio/" in s for s, _ in store.copied)   # no old speech is copied
-    assert p["target_seconds"] == 0 and p["reuse"]["kind"] == "language" and p["reuse"]["to"] == "es" and p["reuse"]["target_seconds"] == 60
+    assert p["target_seconds"] == 60 and p["reuse"]["kind"] == "language" and p["reuse"]["to"] == "es" and p["reuse"]["target_seconds"] == 60   # the first video's asked length
     assert out["record"][0] == {"field": "made_from", "status": "applied", "reason": "reuse_language", "delivered": "es", "from_date": "2026-12-02", "source": "product"}
 
 
@@ -343,7 +346,7 @@ def test_an_expired_stock_picture_is_found_again_and_said():
     assert delivery.line(out["record"][1], "en") == "One picture of the first video had expired and was found again."
 
 
-def test_stock_clips_are_referenced_never_copied():
+def test_stock_clips_are_copied_into_the_new_videos_folder_as_working_files():
     src = apollo()
     clip = f"generation/v2/{SRC}/assets/clip_065a8eff_0a1b2c3d.mp4"
     src["beats"][1]["scene"] = {"type": "clip", "props": {"clip_query": "rocket launch", "alt": "launch"}}
@@ -351,8 +354,10 @@ def test_stock_clips_are_referenced_never_copied():
     store = _src_store(src)
     deps, _ = _deps({f"generation/v2/{SRC}/plan_r1.json": src}, store)
     out = reuse_run.run({"reuse": {"from": SRC, "kind": "shape", "aspect": "9:16", "plan_key": f"generation/v2/{SRC}/plan_r1.json"}}, "new4", deps)
-    assert out["plan"]["beats"][1]["media"]["clip_asset"] == clip and out["stats"]["referenced"] == 1
-    assert clip not in [s for s, _ in store.copied]
+    mine = "generation/v2/new4/assets/clip_065a8eff_0a1b2c3d.mp4"
+    assert out["plan"]["beats"][1]["media"]["clip_asset"] == mine and out["stats"]["clips_copied"] == 1
+    assert (clip, mine) in store.copied and store.working == {mine}   # the copy expires like the original (7 days); nothing else is a working file
+    assert not reuse.stored_keys(out["plan"], f"generation/v2/{SRC}/")   # nothing of the plan names the first video's folder any more
 
 
 def test_a_bad_answer_gets_one_repair_call_and_never_a_third():
@@ -481,7 +486,8 @@ def test_create_from_a_finished_video_charges_its_own_price_and_starts_without_p
     row = launch.ddb.Table("Videos").get_item(Key={"video_id": b["video_id"]})["Item"]
     assert row["reuse_kind"] == "shape" and row["reuse_of"] == vid and int(row["credits_charged"]) == 4 and row["aspect"] == "9:16"
     req = json.loads(row["request_json"])
-    assert req["options"]["reuse"] == {"from": vid, "kind": "shape", "aspect": "9:16", "plan_key": f"generation/v2/{vid}/plan_r3.json", "src_date": "2026-12-02"}
+    assert req["options"]["reuse"] == {"from": vid, "kind": "shape", "aspect": "9:16", "plan_key": f"generation/v2/{vid}/plan_r3.json", "src_date": "2026-12-02",
+                                         "seconds": 46.0}   # the first video's measured length travels to the plan step (deploy round 4: the length)
     assert req["options"]["aspect"] == "9:16" and req["options"]["music"] == "off" and req["options"]["voice"] == "en-amy"
     sent = json.loads(launch.sfn.calls[-1]["input"])
     assert sent["reuse"]["kind"] == "shape" and "prompt" not in sent   # ids only in the workflow input (R353)

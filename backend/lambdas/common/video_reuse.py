@@ -150,5 +150,6 @@ def new_request(src_req: Optional[Dict[str, Any]], kind: str, to: str, *, src_id
     opts["target_minutes"] = round(max(0.25, float(seconds) / 60.0), 2)
     if resolution:
         opts["resolution"] = resolution
-    opts["reuse"] = {"from": src_id, "kind": kind, ("aspect" if kind == "shape" else "language"): to, "plan_key": plan_key, "src_date": src_date[:10]}
+    opts["reuse"] = {"from": src_id, "kind": kind, ("aspect" if kind == "shape" else "language"): to, "plan_key": plan_key, "src_date": src_date[:10],
+                     "seconds": round(max(0.0, float(seconds or 0)), 1)}   # the first video's measured length (the plan step keeps it with the asked one: docs/MAKE_ANOTHER.md)
     return {"options": opts, "library_media": []}

@@ -63,6 +63,20 @@ def translate(plan: Dict[str, Any], language: str, deps: Deps) -> Tuple[Dict[str
     return best, req, spend
 
 
+def _f(v: Any) -> float:
+    try:
+        x = float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return round(x, 1) if x > 0 else 0.0
+
+
+def _asked_seconds(src: Dict[str, Any]) -> float:
+    """The length the first video was made to (its plan's `target_seconds`); 0 when it had none (then neither does the reuse)."""
+    x = _f(src.get("target_seconds"))
+    return int(x) if x == int(x) else x
+
+
 def run(event: Dict[str, Any], video_id: str, deps: Deps) -> Dict[str, Any]:
     """-> {"plan", "plan_key", "beat_ids", "attributes", "record", "stats", "spend"} or {"blocked": reason} (nothing stored) or {"rejected": reason} (the safety check)."""
     r = event.get("reuse") or {}
@@ -106,11 +120,15 @@ def run(event: Dict[str, Any], video_id: str, deps: Deps) -> Dict[str, Any]:
         return {"blocked": e.reason}
     stats.update(st)
     plan, moved = reuse.move(plan, src_prefix, dst_prefix, deps.io)
-    stats.update({k: moved[k] for k in ("copied", "referenced", "missing")}, refresh=moved["refresh"])
+    stats.update({k: moved[k] for k in ("copied", "clips_copied", "missing")}, refresh=moved["refresh"])
     src_seconds = round(sum(float((b.get("media") or {}).get("duration") or 0) for b in src.get("beats") or []), 1)
+    asked = _asked_seconds(src)
     plan["reuse"] = {"from": src_id, "kind": kind, "to": to, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(deps.now())), "src_seconds": src_seconds,
-                     **({"target_seconds": src.get("target_seconds")} if src.get("target_seconds") else {})}
-    plan["target_seconds"] = 0   # the length is the measured narration's (the same for a new shape; a translation is never cut to the first video's length)
+                     **({"target_seconds": asked} if asked else {}), **({"src_duration": _f(r.get("seconds"))} if _f(r.get("seconds")) else {})}
+    # The length: the first video's ASKED length, so the timeline holds and paces the scenes exactly as it did for the first video (deploy round 4: the reuse plan carried
+    # none and a 30.4 s video came back 26.3 s). The speech itself is never cut in a reuse (timeline_handler: no `fit_speech` for a plan with `reuse`): a new shape has
+    # the first video's speech, already fitted; a translation keeps every sentence. The measured length of the first video (`src_duration`) is kept for the record.
+    plan["target_seconds"] = asked
     plan.pop("delivery", None)
     rec = reuse.record(kind, src_date=str(r.get("src_date") or ""), to=to, stats={**stats, **({"numbers_changed": stats.get("numbers_changed", 0)})}, src_record=src.get("delivery"))
     plan["delivery"] = rec
@@ -122,6 +140,7 @@ def run(event: Dict[str, Any], video_id: str, deps: Deps) -> Dict[str, Any]:
 def real_deps(video_id: str) -> Deps:
     """The Lambda's own calls."""
     import boto3
+    from botocore.exceptions import ClientError
 
     from common import intake, lang_names, model_roles, safety  # noqa: F401
     from common import vidup
@@ -130,8 +149,20 @@ def real_deps(video_id: str) -> Deps:
 
     s3 = boto3.client("s3")
 
-    def copy_object(src: str, dst: str) -> None:   # inside the video bucket only; the tags are not copied (only non-working files are copied: no expiry is lost)
-        s3.copy_object(Bucket=awsio.bucket(), Key=dst, CopySource={"Bucket": awsio.bucket(), "Key": src}, MetadataDirective="COPY", TaggingDirective="REPLACE")
+    def copy_object(src: str, dst: str, working: bool = False) -> None:
+        """Inside the video bucket only. A stock clip's copy is a working file like the original (`retention=working`: the bucket deletes it after 7 days); every other
+        file is copied without tags (no expiry: it lives as long as the new video). Writing a tag needs `s3:PutObjectTagging`, which the plan function is granted from the
+        stack of 4 Dec 2026 (engine_v2.py); on a stack without it the clip is copied untagged (kept until the video is deleted) rather than lost."""
+        kw = dict(Bucket=awsio.bucket(), Key=dst, CopySource={"Bucket": awsio.bucket(), "Key": src}, MetadataDirective="COPY", TaggingDirective="REPLACE")
+        if working:
+            try:
+                s3.copy_object(**kw, Tagging=awsio.WORKING_TAG)
+                return
+            except ClientError as e:
+                if (e.response.get("Error") or {}).get("Code") not in ("AccessDenied", "AccessDeniedException"):
+                    raise
+                logging.warning("REUSE_CLIP_COPY_UNTAGGED key=%s (no s3:PutObjectTagging: the copy is kept until the video is deleted)", dst)
+        s3.copy_object(**kw)
 
     def complete(system: str, user: str, **kw: Any) -> Tuple[str, Dict[str, Any]]:
         return llm.complete(system, user, **kw)

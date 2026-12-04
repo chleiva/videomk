@@ -581,9 +581,9 @@ def _reuse_result(event: Dict[str, Any], video_id: str, base: Dict[str, Any]) ->
         logging.warning("REUSE_BLOCKED video=%s reason=%s", video_id, out["blocked"])
         raise RuntimeError(f"reuse not possible: {out['blocked']}")
     plan, rec, st = out["plan"], out["record"], out["stats"]
-    logging.info("REUSE_PLAN video=%s kind=%s from=%s to=%s beats=%s remake=%s copied=%s referenced=%s missing=%s usd=%.5f calls=%s",
+    logging.info("REUSE_PLAN video=%s kind=%s from=%s to=%s beats=%s remake=%s copied=%s clips_copied=%s missing=%s usd=%.5f calls=%s",
                  video_id, st.get("kind"), (plan.get("reuse") or {}).get("from"), (plan.get("reuse") or {}).get("to"), len(plan.get("beats") or []), len(out["beat_ids"]),
-                 st.get("copied"), st.get("referenced"), st.get("missing"), float(out["spend"].get("usd") or 0.0), out["spend"].get("calls"))
+                 st.get("copied"), st.get("clips_copied"), st.get("missing"), float(out["spend"].get("usd") or 0.0), out["spend"].get("calls"))
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan.get("title") or "", "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan)})
     set_attributes(video_id, {"plan_key": out["plan_key"], "rev": 1, "delivery": delivery.dumps(rec)})
     return {**base, "plot": {"legit": True}, "plan_key": out["plan_key"], "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": out["beat_ids"]}

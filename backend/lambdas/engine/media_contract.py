@@ -102,8 +102,10 @@ def asset_keys(info: Dict[str, Any]) -> List[str]:
     return out
 
 
-def missing_assets(infos: Sequence[Dict[str, Any]], head: Any) -> List[str]:
-    """The asset keys of the beats that storage no longer has (`head(key)` is None: awsio.head). A key that cannot be asked (any other error) counts as present: the check never blocks on its own failure."""
+def missing_assets(infos: Sequence[Dict[str, Any]], head: Any, own: Optional[str] = None) -> List[str]:
+    """The asset keys of the beats that storage no longer has (`head(key)` is None: awsio.head). A key that cannot be asked (any other error) counts as present: the check never blocks on its own failure.
+    `own`: the video's own `assets/` folder; a key outside it counts as missing too, because the render only loads files of that folder (render_chunk_handler.make_image_loader,
+    make_clip_loader) and would draw an empty scene (W3.2 deploy round 4: a reuse whose stock clips stayed in the first video's folder)."""
     gone: List[str] = []
     seen = set()
     for info in infos:
@@ -111,6 +113,9 @@ def missing_assets(infos: Sequence[Dict[str, Any]], head: Any) -> List[str]:
             if k in seen:
                 continue
             seen.add(k)
+            if own and (not k.startswith(own) or ".." in k):
+                gone.append(k)
+                continue
             try:
                 if head(k) is None:
                     gone.append(k)

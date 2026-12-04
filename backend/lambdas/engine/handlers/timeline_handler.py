@@ -218,7 +218,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             b["media"] = new_media[b["id"]]
         if not (b.get("media") or {}).get("duration"):
             raise ValueError(f"beat {b['id']} has no audio")
-    if rev == 1 and float(plan.get("target_seconds") or 0) and os.environ.get("FIT_TO_TARGET", "1") != "0" and not fixed_text(plan):   # (slice 7: the creator's text is never cut out of the audio)
+    if rev == 1 and float(plan.get("target_seconds") or 0) and os.environ.get("FIT_TO_TARGET", "1") != "0" and not fixed_text(plan) and not plan.get("reuse"):   # (slice 7: the creator's text is never cut out of the audio; W3.2: nor a reused video's: its speech is the first video's, already fitted, or a translation, never shortened)
         try:   # a first render is never longer than asked plus the window: if the voice took longer than every estimate, sentences come out of the audio
             fit_speech(plan, video_id, float(plan["target_seconds"]))
         except Exception:   # never a reason to lose the video: it is then longer than asked, as before this guard
@@ -243,7 +243,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         logging.exception("MEDIA_CONTRACT telemetry failed")
     missing: list = []
     if invariant:   # R424 S1: an asset the beats name that is no longer in storage counts as lost (the render would draw a placeholder for it)
-        missing = media_contract.missing_assets(infos, awsio.head)
+        missing = media_contract.missing_assets(infos, awsio.head, own=pfx + "assets/")   # (a file outside the video's own folder cannot be loaded by the render either)
     frame = format_options.frame_of(plan)   # a plan made before formats existed has no frame: 16:9 1080p
     first = rev == 1   # only a first render is fitted to the length asked: an edit that removes scenes must be allowed to be shorter, and keeps the pace of its video
     asked = 0.0 if fixed_text(plan) else float(plan.get("target_seconds") or 0)   # slice 7 (docs/SCRIPT_MODE.md): the length of the creator's text is the length of its measured narration: neither stretched to nor fitted at an estimate
