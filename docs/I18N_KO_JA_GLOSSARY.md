@@ -99,7 +99,7 @@ Owner order of 4 Dec 2026: the apps, server messages, emails and the Terms, Priv
 
 ## Numbers, dates, money
 
-* Numbers and dates come from the platform formatter (`Intl`, `DateFormatter`, `DateUtils`) with the locale `ko` or `ja`: 2026년 12월 4일, 2026年12月4日. Hand-written month tables (server lines) use `12월 4일 2026` order only through the date helpers, never concatenated by hand.
+* Numbers and dates come from the platform formatter (`Intl`, `DateFormatter`, `DateUtils`) with the locale `ko` or `ja`: 2026년 12월 4일, 2026年12月4日. Hand-written dates (server lines) are year first: `2026년 12월 4일`, `2026年12月4日` (`common/lines_koja.DATE`).
 * Money is shown as the store or Stripe formats it. In running text: `USD 20` (Korean `미화 20달러` is acceptable in legal text; keep `USD 20` in the app). No yen or won amounts are invented.
 * Durations: `{n}초`, `{n}분`, `{n}시간` / `{n}秒`, `{n}分`, `{n}時間`.
 
@@ -128,3 +128,12 @@ CJK text has fewer characters but each glyph is about twice as wide as a Latin l
 * Do not translate word by word; say what a native app would say: "Just inspire me…" 아무거나 추천해 주세요… / おまかせで…; "pick up where you left off" 이어서 하기 / 続きから.
 * Do not add 당신의 / あなたの to every noun; do not keep English word order ("Video of Bees" → 꿀벌 동영상 / ミツバチの動画).
 * Use the loanword only where it is the established product word (クレジット, 크레딧, ショート, 쇼츠); otherwise use the native word (字幕, not サブタイトル; 자막, not 서브타이틀).
+
+## Further decisions (made during translation; the full list is `docs/I18N_KO_JA_REVIEW.md` section 5)
+
+clip 클립 / クリップ, template 템플릿 / テンプレート, upload 업로드 / アップロード, storage 저장 공간 / ストレージ, script 대본 / 台本, presentation 프레젠테이션 / プレゼンテーション,
+dictation 받아쓰기 / 音声入力, collection 컬렉션 / コレクション, watermark 워터마크 / ウォーターマーク, withdrawal (legal right) 청약철회 / 撤回, report a video 신고 / 報告.
+Counters: 개 / 件 for items, 장 / 枚 for photos and slides, 本 for videos in Japanese, 点 for photos and videos together.
+
+**No credit-minute relation (owner, 4 Dec 2026):** never write that credits make, cost or buy a length of video ("1분에 1크레딧", "1分につき1クレジット",
+"분당", "分ごと"). Plan allowances ("월 30크레딧", "月30クレジット") are fine. `scripts/i18n_koja_check.py` fails on such a phrase.
