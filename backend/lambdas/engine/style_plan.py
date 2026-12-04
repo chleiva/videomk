@@ -211,6 +211,10 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
                     rec = ". ".join(x for x in (clip_record(plan, sc.get("id")), meta, cap) if x)
                     if not q87.clip_name_supported(lab, rec):
                         lab = ""
+                if lab and typ != "clip" and lab != note and (meta or cap):   # R512 (2): a photograph's strap that is its record's own description sentence ("Intricate gold embroidery with waves and floral motifs") is no name: none (an illustration keeps the notice alone), as R492 ruled for clips
+                    from . import qa_defects_r512 as q512
+                    if q512.is_description(lab, f"{meta}. {cap}"):
+                        lab = ""
                 if lab and lab != note and qd.raw_title(lab):   # R503: whatever chose it, a file's or a camera's name is never drawn ("2014-10-18 Suckling His Blankey" over a cat, QA V3)
                     lab = ""
                 if illus and not lab:

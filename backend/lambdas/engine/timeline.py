@@ -124,7 +124,7 @@ def plan_brand(plan: Dict[str, Any], scenes: List[Dict[str, Any]]) -> Any:
     return rec
 
 
-def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: float) -> Any:
+def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: float, split_geo: Any = None) -> Any:
     """The timeline's `watermark` entry: the plan's option copied through (docs/WATERMARK.md): none/absent = nothing added anywhere (None). A mark that comes and goes gets its
     appearances fixed here, once, for the whole video (the content only: the closing card is appended after it by the final stage). Also the entry of a recording-led timeline
     (engine/recording_render.py), which has no beats but is watermarked like every other video."""
@@ -133,6 +133,10 @@ def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: fl
         wm = None
     if wm and wm.get("mode") == "videomk" and wm.get("presence") == "moments":
         wm = {**wm, "windows": watermark_spec.moments(scenes, total, 0.0)}
+    if wm and split_geo:   # R512 (5, docs/QA_DEFECTS7_R512.md): a split recording's mark keeps clear of the person's panel, its caption chip and the headline (QA R510: bottom right sat over the person with the panel on the right)
+        zones = watermark_spec.split_zones(split_geo)
+        if zones:
+            wm = {**wm, "zones": zones}
     return wm
 
 
@@ -165,8 +169,11 @@ def build_timeline(
             from . import qa_defects_r492 as q92
 
             beat_info, things_rec = q92.dedupe_things(plan, beat_info)
+            from . import qa_defects_r512 as q512   # R512 (1, 3, 4; docs/QA_DEFECTS7_R512.md): a gallery shot whose record does not name what it stands for, or shows a later era, goes (then the short-gallery rule); a vessel of an ancient beat with no era in its record is an illustration
+
+            beat_info, shots_rec = q512.check_shots(plan, beat_info)
             beat_info, short_rec = q92.short_galleries(plan, beat_info, qa_defects_r451.notice(str(plan.get("language") or "en")[:2].lower(), ai_knobs.on("scene_i18n_on")))
-            meaning_rec = {**({"repeats": things_rec["at"]} if things_rec.get("dropped") else {}), **short_rec}
+            meaning_rec = {**({"repeats": things_rec["at"]} if things_rec.get("dropped") else {}), **shots_rec, **short_rec}
         except Exception:   # noqa: BLE001 - a check never loses the timeline
             import logging
 

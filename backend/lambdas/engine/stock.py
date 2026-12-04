@@ -708,6 +708,9 @@ def scout_waterfall(query: str, narration: str, alt: str = "", *, unsplash_key: 
             try:
                 from . import qa_defects_r492 as q92
                 bad = [(c, q92.off_topic(query, c, alt)) for c in fresh]
+                from . import qa_defects_r512 as q512   # R512 (3, 4): a record of a LATER era than the ancient one the beat names (the Great Wall as photographed, the Ming wall, for "Han dynasty Great Wall"; a motor dhow for an ancient sea trade) is refused here too
+                era_text = q512.shot_era_text(f"{query} {alt}", narration)
+                bad = [(c, why or q512.era_clash(era_text, qd.candidate_text(c) + ". " + str(c.get("entity") or ""), query)) for c, why in bad]
                 bad = [(c, why) for c, why in bad if why]
             except Exception:   # noqa: BLE001 - a check never loses the search
                 bad = []

@@ -7,6 +7,7 @@
 
 A key is present only when it was said, so an edit object that never spoke of them is exactly what it was.
 """
+import re
 from typing import Any, Dict, Optional
 
 SPLITS = ("split_left", "split_right")
@@ -30,6 +31,26 @@ def clean_layout(v: Any) -> Optional[str]:
     if s in ("split", "split_any", "split_screen", "side_by_side"):
         return DEFAULT_SIDE
     return None
+
+
+# R512 (7, docs/QA_DEFECTS7_R512.md): the words that name a side of the frame, in the video languages. "Show what I say next to me" names none: the same words were read once as split_left and once as
+# split_right (QA R510). The side the request check reads is kept only when the words name one; with no side word the layout's default side is used, so the same words always give the same side.
+_SIDE_WORDS = re.compile(r"\b(left|right|izquierd[ao]s?|derech[ao]s?|gauche|droite|links|rechts|sinistra|destra|esquerd[ao]|direit[ao])\b", re.I)
+_NOT_A_SIDE = re.compile(r"\b(?:all right|alright|right now|right away|right after|right before|right here|right there|(?:looks?|feels?|sounds?|just|exactly) right|the right (?:way|words?|tone|time|length|music)|get (?:it|this) right|"
+                         r"left over|leftovers?|left out|left behind|left alone|nothing left|(?:is|are|was|were|have|has|I|we) left|derecho a|tiene derecho|derechos humanos)\b", re.I)
+
+
+def names_side(text: Any) -> bool:
+    """Do the words name a side of the frame (left or right, in en, es, fr, de, it, pt)? "All right", "right now", "the right words", "left over" are no side."""
+    return bool(_SIDE_WORDS.search(_NOT_A_SIDE.sub(" ", str(text or ""))))
+
+
+def settle_side(edit: Optional[Dict[str, Any]], text: Any) -> Optional[Dict[str, Any]]:
+    """The request check's typed edit with the split side made stable: a split layout read from words that name no side is the default side (`DEFAULT_SIDE`, as the reading's own rule says: "split when no
+    side is said"); with a side word the reading's side stands (it knows which of the two things goes where: "the sketch on the right" puts the recording on the left). Pure: no model."""
+    if not isinstance(edit, dict) or edit.get("layout") not in SPLITS or edit["layout"] == DEFAULT_SIDE or names_side(text):
+        return edit
+    return {**edit, "layout": DEFAULT_SIDE}
 
 
 def clean_orientation(v: Any) -> Optional[str]:

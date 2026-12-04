@@ -565,6 +565,8 @@ def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count:
         logger.warning("REQUEST_CHECK unsupported verdict not held; the video goes on (kind=%s)", parsed["unsupported"].get("kind"))
         look = look or {"wish": "other", "serious": False}
     edit = _quoted_overlays(parsed.get("edit"), prompt)
+    from common import edit_split
+    edit = edit_split.settle_side(edit, text)   # R512 (7): the same words always give the same side ("next to me" names no side: the default one)
     return Check(unsupported=unsupported, questions=settle_questions(prompt, parsed["questions"], edit, answers=answers, unsupported=unsupported, media_count=media_count, clips=clips, lang=locale or looks.guess_lang(prompt)),
                  ms=ms, look=look, edit=edit, cost_usd=cost)
 

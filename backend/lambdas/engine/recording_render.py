@@ -508,7 +508,7 @@ def build_timeline(plan: Dict[str, Any], *, video_id: str, fps: int = FPS, width
     split = recording_split.attach_timeline(plan, sources, int(width), int(height), duration, planned, spine, caps)
     if split:
         pages = split["pages"]
-    wm = plan_watermark(plan, scenes, duration)   # the mark is a final layer (engine/final_stage.py): the timeline only carries the option through
+    wm = plan_watermark(plan, scenes, duration, split_geo=(split.get("view") or {}).get("geo") if split else None)   # the mark is a final layer (engine/final_stage.py): the timeline only carries the option through (R512: with the zones of a split layout)
     return {
         "music": None,   # slice 1: no music under a person's own voice (plan["layers"]["music"] is for a later slice)
         "version": 2, "kind": KIND, "video_id": video_id, "fps": fps, "width": int(width), "height": int(height),

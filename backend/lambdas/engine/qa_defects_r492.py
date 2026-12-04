@@ -151,7 +151,12 @@ def backdrop_fits(scenes: Sequence[Dict[str, Any]], plan: Dict[str, Any]) -> Any
             return True
         sc = scenes[i]
         try:
-            return not spare_unfit(e, beats.get(str(sc.get("id"))) or {}, sc.get("props") or {}, plan)
+            beat = beats.get(str(sc.get("id"))) or {}
+            if spare_unfit(e, beat, sc.get("props") or {}, plan):
+                return False
+            from . import qa_defects_r512 as q512   # R512 (3): nor a picture of a later era than the ancient one the scene names (the Ming wall, blurred, under "114 BCE ... Han China")
+            r = _record_of(e)
+            return not q512.era_clash(scene_text(beat, sc.get("props") or {}), f"{r['title']}. {r['entity']}. {r['caption']}")
         except Exception:   # noqa: BLE001
             return True
 
@@ -390,7 +395,7 @@ def short_galleries(plan: Dict[str, Any], infos: Sequence[Dict[str, Any]], notic
             continue
         planned = [str(q) for q in (p.get("image_queries") or [])]
         shots = [g for g in info["gallery"] if isinstance(g, dict) and g.get("asset")]
-        if len(shots) < 2 or len(shots) >= len(planned) or any(g.get("photo") for g in shots):   # (one picture left is the single picture scene the timeline always made of it)
+        if (len(shots) < 2 and not info.get("cut")) or len(shots) >= len(planned) or any(g.get("photo") for g in shots):   # (one picture left is the single picture scene the timeline always made of it; R512: unless the meaning check cut the gallery to it, then it is labelled too)
             continue
         heard = {_stem(w) for w in qr.content_words(str(b.get("narration") or "")) if len(w) >= 3}
         said = sum(1 for q in planned if any(_stem(w) in heard for w in qr.content_words(q) if len(w) >= 3))   # how many of the planned shots the narration names ("Han", "Parthian", "Roman")

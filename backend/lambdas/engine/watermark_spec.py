@@ -131,6 +131,9 @@ def parse(raw: Any, *, strict: bool = True) -> Optional[Dict[str, Any]]:
     elif strict and raw.get("presence") is not None:
         raise WatermarkError("'presence' is only for the VideoMK watermark")
     if not strict:   # server-written fields of a stored spec (the custom logo's file in the video's own folder, its content hash)
+        zones = clean_zones(raw.get("zones"))
+        if zones:   # R512 (5): the protected zones of a video whose layout is not the plain frame (a split recording: the person's panel with its caption chip, the headline), written by the timeline
+            out["zones"] = zones
         if mode == "custom" and isinstance(raw.get("asset"), str):
             out["asset"] = raw["asset"]
             if isinstance(raw.get("hash"), str):
@@ -221,6 +224,37 @@ def caption_rect(frame: Frame) -> Rect:
     return (cx - w / 2, cap["bottom"] - h, cx + w / 2, float(cap["bottom"]) - pad_y)   # the text's own extent: the box's empty bottom padding is not protected (16:9: the mark sits under the text, in the strip below the box)
 
 
+MAX_ZONES = 6
+SPLIT_CAPTION_H = 170.0   # R512: the height (design units) kept clear above a split recording's caption line when the captions sit under the panel rather than on it
+
+
+def clean_zones(raw: Any) -> List[List[float]]:
+    """Server-written protected zones: at most MAX_ZONES rectangles [x0, y0, x1, y1] in design units (numbers, x1 > x0, y1 > y0); anything else is dropped."""
+    out: List[List[float]] = []
+    for z in raw if isinstance(raw, list) else []:
+        if isinstance(z, (list, tuple)) and len(z) == 4 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v == v for v in z) and z[2] > z[0] and z[3] > z[1]:
+            out.append([round(float(v), 1) for v in z])
+        if len(out) == MAX_ZONES:
+            break
+    return out
+
+
+def split_zones(geo: Any) -> List[List[float]]:
+    """R512 (5, docs/QA_DEFECTS7_R512.md): the zones the mark keeps clear of on a split recording (engine/recording_split.py geometry, design units): the person's panel (the cut-out person and, when the
+    captions sit on it, their chip), the caption line under it otherwise, and the headline. The board is not protected (the mark sat over its corner before, as on every other video). QA R510: with the
+    panel on the right the auto corner (bottom right) put the mark over the person and the end of the caption chip."""
+    g = geo if isinstance(geo, dict) else {}
+    zones: List[List[float]] = []
+    for key in ("panel", "headline"):
+        r = g.get(key)
+        if isinstance(r, dict) and all(isinstance(r.get(k), (int, float)) for k in ("x", "y", "w", "h")):
+            zones.append([float(r["x"]), float(r["y"]), float(r["x"]) + float(r["w"]), float(r["y"]) + float(r["h"])])
+    c = g.get("captions")
+    if isinstance(c, dict) and all(isinstance(c.get(k), (int, float)) for k in ("x", "w", "bottom")) and not c.get("overlay"):
+        zones.append([float(c["x"]), float(c["bottom"]) - SPLIT_CAPTION_H, float(c["x"]) + float(c["w"]), float(c["bottom"])])
+    return clean_zones(zones)
+
+
 def credit_rect(frame: Frame) -> Rect:
     """The clip / photo credit line (top right, up to 90 characters)."""
     y = frame.credit_y
@@ -273,8 +307,9 @@ def layout(spec: Dict[str, Any], frame: Frame, logo_ratio: Optional[float] = Non
     else:   # the default corner shrinks a little (to 70 %), then the other corners are tried at full size, then smaller
         tries = [(pos, s) for s in SHRINK_STEPS[:3]] + [(c, 1.0) for c in order[1:]] + [(pos, SHRINK_STEPS[3])] + [(c, s) for c in order[1:] for s in SHRINK_STEPS[1:]]
     cap_zone: List[Tuple[Rect, float]] = [(caption_rect(frame), 0.0)] if captions else []
+    own = [(tuple(z), GAP) for z in spec.get("zones") or []]   # R512 (5): a split recording's own zones (its panel, caption chip, headline) come on top of the captions' box and take the place of the credit line (it has none)
     for candidate, s in tries:
-        zones: List[Tuple[Rect, float]] = cap_zone + ([(credit_rect(frame), GAP)] if candidate == "tr" else [])
+        zones: List[Tuple[Rect, float]] = cap_zone + (own if own else ([(credit_rect(frame), GAP)] if candidate == "tr" else []))
         for m in margins:
             rect = _corner(candidate, area, w0 * s, h0 * s, m)
             if not any(intersects(rect, z, g) for z, g in zones):
