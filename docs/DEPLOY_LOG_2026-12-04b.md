@@ -143,7 +143,7 @@ c_stt and c_vidup were 0 on all three videos. No Polly or Bedrock call was made 
 
 ## 8. Left open
 
-* Script mode delivery record defect (section 3); then `script_mode_on` on QA and production.
+* Script mode delivery record defect (section 3, tracker R498); then `script_mode_on` on QA and production.
 * `test_first_video_e2e.py` Replan test red since R353 (old; being fixed by another agent).
 * Seen, not defects of this deploy: the clip description shown as a tag in D's first scene; end padding that holds the last line about 8 s (E) and a title 7 s (D).
 * The QA test account and its three videos are kept for the lead.
