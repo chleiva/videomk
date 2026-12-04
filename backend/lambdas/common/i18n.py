@@ -425,6 +425,7 @@ EN: Dict[str, str] = {
     "fixword.no_video": "This video can't have a word fixed yet.",
     # ---- safety stops (short, neutral, kind: never name the rule)
     "safety.blocked": "We can't make this video. If you had something else in mind, try describing a different idea.",
+    "safety.soft_refusal": "We can't make this video as described. If you meant something harmless, try saying a little more about what the video is for.",   # R509: the polite refusal of the safety judge (nothing recorded, no hold)
     "safety.paused": "Video creation is paused on your account for now. Please try again later.",
     "safety.hold": "Video creation is on hold while we take a look at your account. If you think this is a mistake, please contact support.",
     # ---- capabilities: labels and notes
@@ -981,6 +982,7 @@ ES: Dict[str, str] = {
     "fixword.nothing_to_undo": "No hay ningún arreglo de palabra que deshacer.",
     "fixword.no_video": "En este video todavía no se puede arreglar una palabra.",
     "safety.blocked": "No podemos crear este video. Si tenías otra idea en mente, prueba a describir una distinta.",
+    "safety.soft_refusal": "No podemos crear este video tal como está descrito. Si buscabas algo inofensivo, cuéntanos un poco más sobre para qué es el video.",   # R509
     "safety.paused": "La creación de videos está en pausa en tu cuenta por ahora. Inténtalo de nuevo más tarde.",
     "safety.hold": "La creación de videos está detenida mientras revisamos tu cuenta. Si crees que es un error, escribe a soporte.",
     "cap.look.auto": "Automático",

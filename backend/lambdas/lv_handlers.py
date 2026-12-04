@@ -564,19 +564,20 @@ def _check_text(ctx: Dict[str, Any], text: str, source: str) -> Dict[str, Any]:
         if ask:
             chk = ask(text)
             block, src, cost = chk.get("block"), chk.get("source", "model"), float(chk.get("cost_usd") or 0.0)
+            soft = bool(chk.get("soft"))
         else:
             from common import intake
             c = intake.check(text, options={}, attempts=2, scope="safety")
-            block, src, cost = c.block, c.source, c.cost_usd
+            block, src, cost, soft = c.block, c.source, c.cost_usd, c.soft
     except Exception:
         led.release("safety")
         raise
     led.add("safety", "bedrock", cost, kind_of="safety")
-    if block:   # a real verdict is recorded against the account like a stopped request (3 stops in 24 h pause the account): common/safety.py. Best effort: the refusal stands without the record.
+    if block and not soft:   # (R509: a soft refusal of the safety judge is refused but never recorded) a real verdict is recorded against the account like a stopped request (3 stops in 24 h pause the account): common/safety.py. Best effort: the refusal stands without the record.
         try:
             from common import safety
             if safety.enabled():
-                safety.record_block(ctx["user_id"], str(block), "model" if src == "model" else "fallback", f"lv:{source}:{text[:200]}")
+                safety.record_block(ctx["user_id"], str(block), src if src in ("model", "judge") else "fallback", f"lv:{source}:{text[:200]}")
         except Exception:   # noqa: BLE001
             logger.exception("LV_SAFETY_RECORD_FAILED")
     return {"block": block, "source": src, "cost_usd": round(cost, 6)}

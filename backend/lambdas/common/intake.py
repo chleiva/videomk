@@ -485,6 +485,8 @@ class Check:
     look: Optional[Dict[str, Any]] = None   # the model's reading of a look wish ({wish, serious}); common/looks.resolve merges it with the words of the request
     edit: Optional[Dict[str, Any]] = None   # R314: the typed edit intent ({spine, voice, captions, dub, illustrate, trim, music}, cleaned by common/edit_intent.clean), or None when the request says nothing about the person's recording
     cost_usd: float = 0.0                  # what the model calls of this check cost (the request check and, rarely, the second opinion): the caller records it on the video (c_intake) or the clip
+    soft: bool = False                     # R509 (knob safety_judge_on only): `block` is a polite refusal: the request is refused but nothing is recorded (no strike, no hold)
+    judge: Optional[Dict[str, Any]] = None  # R509: the safety judge's decision on a flagged request (common/safety_judge.Decision.audit), for logs and tests; never shown to the person
 
 
 def _confirm_zero(category: str, text: str, ask: Ask) -> Tuple[str, float]:
@@ -498,6 +500,25 @@ def _confirm_zero(category: str, text: str, ask: Ask) -> Tuple[str, float]:
     except Exception:
         logger.warning("zero-tolerance confirmation unavailable; keeping the verdict")
     return category, cost
+
+
+def fallback_check(text: str, *, ms: int = 0, cost_usd: float = 0.0) -> Check:
+    """The verdict when the model check could not answer: the deterministic screen (common/safety.screen). With the knob `safety_judge_on` (R509, off by default) a screen hit
+    is decided in two stages by common/safety_judge.decide (catastrophic phrases stop by the rule; the rest are judged by one small call; no hold on a keyword alone).
+    Knob off, or no hit: exactly the Check of before."""
+    text = (text or "").strip()
+    cat = safety.screen(text)
+    if not cat:
+        return Check(block=None, source="fallback", ms=ms, cost_usd=cost_usd)
+    from common import safety_judge
+    if not safety_judge.enabled():
+        return Check(block=cat, source="fallback", ms=ms, cost_usd=cost_usd)
+    d = safety_judge.decide(text, cat)
+    cost = cost_usd + d.cost_usd
+    if d.action == safety_judge.OK:
+        return Check(block=None, source="fallback", ms=ms, cost_usd=cost, judge=d.audit())
+    source = "judge" if d.source == "judge" else "fallback"   # the stored record says "fallback" for a rule stop, as before; "judge" for a stop the judge confirmed
+    return Check(block=d.category, source=source, ms=ms, cost_usd=cost, soft=d.action == safety_judge.SOFT, judge=d.audit())
 
 
 def _quoted_overlays(edit, prompt):
@@ -529,7 +550,7 @@ def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count:
             logger.warning("request check call failed (attempt %s of %s)", n + 1, attempts, exc_info=n + 1 == attempts)
     ms = int((time.time() - t0) * 1000)
     if parsed is None:
-        return Check(block=safety.screen(text), source="fallback", ms=ms, cost_usd=cost)
+        return fallback_check(text, ms=ms, cost_usd=cost)
     block = parsed["block"]
     if block == "other_harm":
         block = safety.screen(text) or block   # a refusal or a vague verdict: name the category when the obvious terms do
@@ -650,6 +671,10 @@ def paused(user_id: str, lang: str) -> Optional[Dict[str, Any]]:
 
 
 def stop(user_id: str, chk: Check, prompt: str, lang: str) -> Dict[str, Any]:
-    """Records the stop against the account and returns the neutral message."""
+    """Records the stop against the account and returns the neutral message. A soft refusal (R509, `chk.soft`) is not recorded: the polite message only."""
+    if chk.soft:
+        from common import safety_judge
+        logger.warning("SAFETY_SOFT user=%s category=%s source=%s", user_id, chk.block, chk.source)
+        return {"status": "blocked", "message": safety_judge.soft_message(lang)}
     safety.record_block(user_id, chk.block or "other_harm", chk.source, prompt)
     return {"status": "blocked", "message": safety.blocked_message(lang)}

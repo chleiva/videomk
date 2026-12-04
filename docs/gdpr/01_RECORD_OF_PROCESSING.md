@@ -89,6 +89,7 @@ Processor regions: see `05_PROCESSOR_AND_TRANSFER_REGISTER.md`.
 | Retention | Stop records 90 days (table TTL). On deletion re-keyed to a scrambled reference for the rest of the 90 days (`ACCOUNT_DELETION.md` section 6). Production backups up to 35 days more |
 | Legal basis | Legitimate interest (preventing harm and abuse); legal obligation where the law requires action (for example reporting child sexual abuse material) |
 | Automated decision | The stop and 24-hour pause are automatic; a hold, suspension and closure are reviewed by a person. See `02` section 7 |
+| Safety judge (R509, knob `safety_judge_on`, off by default) | Only when the model check failed and the word screen flagged the request: one more Claude call on Bedrock reads the request text (same processor as the request check, nothing new stored). A soft refusal and an "ok" store nothing; a stop is stored as above. Logs carry the category, the decision and a confidence, never the words |
 
 ### A7. Free-credit abuse prevention and device checks
 | Field | Content |

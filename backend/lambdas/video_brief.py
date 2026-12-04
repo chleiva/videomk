@@ -306,9 +306,9 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
         usage.consume(f"brief:{user_id}", limit=DAILY_CALLS)
     except usage.QuotaExceeded:
         # over the generous cap: no model call, only the free deterministic screen; generate checks the request again anyway
-        cat = safety.screen(prompt + " " + intake.free_text(answers))
-        if cat:
-            return json_response(200, intake.stop(user_id, intake.Check(block=cat, source="fallback"), prompt, lang))
+        fb = intake.fallback_check(prompt + " " + intake.free_text(answers))   # the screen (R509: and, with safety_judge_on, the judge on a hit)
+        if fb.block:
+            return json_response(200, intake.stop(user_id, fb, prompt, lang))
         return _done(event, body, prompt, loc, brief, _look(prompt, options, media_count, note_lang), _template_extra(tpl, None, note_lang), line_lang=note_lang)
     except Exception:
         logger.exception("brief rate limiter unavailable")

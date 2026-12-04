@@ -230,7 +230,7 @@ def record_block(user_id: str, category: str, source: str, prompt: str, *, now: 
     """Writes the stop and returns the account's state afterwards. Logs account id and category only."""
     now = time.time() if now is None else now
     sev = severity(category)
-    item = {"user_id": user_id, "ts": int(now * 1000), "category": category, "severity": sev, "source": source if source in ("model", "fallback") else "model",
+    item = {"user_id": user_id, "ts": int(now * 1000), "category": category, "severity": sev, "source": source if source in ("model", "fallback", "judge") else "model",
             "prompt_hash": prompt_hash(prompt), "excerpt": " ".join((prompt or "").split())[:EXCERPT_CHARS], "ttl": int(now) + RECORD_TTL_S}
     try:
         _table().put_item(Item=item)
