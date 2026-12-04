@@ -255,10 +255,24 @@ def route_dub(route: Dict[str, Any]) -> int:
     return int(route.get("dub_ref") or 0)
 
 
-def price_of(minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], model: Optional[str] = None, look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0) -> Dict[str, Any]:
-    """THE function both the quote and Create call: the price of this video with these attachments (common/pricing.price). R321 `look`: the request's price class (common/price_floor.class_for_request), None = today's price."""
+def with_illustrations(result: Dict[str, Any], pictures_ref: int) -> Dict[str, Any]:
+    """R521 (owner rule R358, docs/PICTURES_CHOICE_BUILD_R521.md): the generated illustrations a video with the creator's picture rule may get (at most 3, USD 0.05 each) as ITS OWN line on top of the price.
+    `pictures_ref` = reference credits (common/pictures_choice.illustration_ref; 0 while the knob is off or the account cannot generate); ledger credits = that x scale / 10. 0: the result as it is."""
+    n = dub_ledger(pictures_ref, int(result.get("scale") or 1))
+    if n <= 0:
+        return result
+    scale = int(result.get("scale") or 1)
+    line = {"key": "illustrations", "label_key": "credits.line.illustrations", "quantity": int(math.ceil(n / float(scale))) if scale else n, "unit": "credit", "per": 1, "rate": float(scale), "credits": float(n)}
+    return {**result, "credits": int(result["credits"]) + n, "total": (result.get("total") or 0) + n, "parts": list(result["parts"]) + [{"kind": "illustrations", "credits": float(n)}],
+            "lines": list(result.get("lines") or []) + [line], "inputs": {**result["inputs"], "illustrations": int(pictures_ref)}}
+
+
+def price_of(minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], model: Optional[str] = None, look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0,
+             pictures_ref: int = 0) -> Dict[str, Any]:
+    """THE function both the quote and Create call: the price of this video with these attachments (common/pricing.price). R321 `look`: the request's price class (common/price_floor.class_for_request), None = today's price.
+    R521 `pictures_ref`: the illustrations line (0 = today's price, today's fingerprint)."""
     v1m, v2m = _multipliers(resolution, cfg)
-    r = with_documents(with_dub(with_cutout(with_extra_scenes(pricing.price(minutes, multiplier=v2m, v1_multiplier=v1m, n_photos=facts.photos if facts else 0, source_seconds=facts.source_seconds if facts else (), cfg=cfg, model=model, look=look), extra_credits), cutout_ref), dub_ref), doc_ref)
+    r = with_illustrations(with_documents(with_dub(with_cutout(with_extra_scenes(pricing.price(minutes, multiplier=v2m, v1_multiplier=v1m, n_photos=facts.photos if facts else 0, source_seconds=facts.source_seconds if facts else (), cfg=cfg, model=model, look=look), extra_credits), cutout_ref), dub_ref), doc_ref), pictures_ref)
     return {**r, "inputs": {**r["inputs"], "edit_fields": fields}} if fields else r   # R364: the person's explicit cut-out / layout choice binds the price token (a changed choice is re-reviewed); "" = today's fingerprint
 
 
@@ -493,7 +507,9 @@ def handler(event: Dict[str, Any], context: Any = None, *, digest_estimate: bool
         issues.extend(e.body(loc) for e in plans.violations(probe, gate.plan, gate.cfg, default_minutes=default_minutes, unlimited=unlimited_plan, user=user))
     minutes = float(options.get("target_minutes") or probe.get("target_minutes") or default_minutes)
     resolution = options.get("resolution") or probe.get("resolution")
-    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_scenes, cutout_ref=cutout_ref, fields=fields_key, dub_ref=dub_ref, doc_ref=doc_ref)
+    from common import pictures_choice   # R521: the illustrations line, by the SAME function Create calls (0 while the knob is off)
+    pictures_ref = pictures_choice.illustration_ref(str(body.get("prompt") or ""), options, cfg, plan_id, unlimited=unlimited_plan, media=bool((facts and (facts.photos or facts.videos)) or any(options.get(k) for k in ("media", "library_media", "video_assets"))))
+    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_scenes, cutout_ref=cutout_ref, fields=fields_key, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
     if result["too_big"]:
         return json_response(400, {"code": "quote_too_big", "message": i18n.t("plan.quote_too_big", loc), "max_credits": result["breakdown"].get("max_credits")})
     enough = True if unlimited else (None if balance is None else balance >= result["credits"])
@@ -609,7 +625,7 @@ def _was_shown(user: str, result: Dict[str, Any], now: Optional[float] = None) -
 
 
 def price_for_create(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], token: Any, cfg: Dict[str, Any], *, now: Optional[float] = None,
-                     look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0) -> Tuple[int, Dict[str, Any]]:
+                     look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0, pictures_ref: int = 0) -> Tuple[int, Dict[str, Any]]:
     """(the credits Create charges, the fields the video row keeps). Raises PriceChanged.
     The rules (docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md section 3):
       * no token: the price now (released apps; they computed it on the phone and v1 gives them the same number);
@@ -621,7 +637,7 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
       * the quote was for another look, or there is no token (the app priced it on the phone, or sent no look to the quote): 409 `price_changed` with the price (reason `changed`, or
         `quote_required` without a token), and the price is remembered as shown (`_note_shown`); the SAME request sent again within the life of a quote is charged that price (rule `shown`).
         Every app already answers the 409 with "The price is now N credits. Tap Create to go on." and keeps the request, so no app release is needed for the price to be honest."""
-    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref)
+    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
     row: Dict[str, Any] = {}
     floored = bool(result.get("floor"))
     if token not in (None, ""):
@@ -639,7 +655,7 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
                 _note_shown(user, result, cfg, now)
             raise PriceChanged(result["credits"], quoted, "expired" if why == "expired" else "changed")
         row["quoted_credits"], row["price_rule"] = quoted, rule
-    elif floored and result["credits"] > price_of(minutes, resolution, facts, cfg, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref)["credits"]:   # no token and the floor raised the price: the phone showed today's price, so nothing is charged until the person saw this one
+    elif floored and result["credits"] > price_of(minutes, resolution, facts, cfg, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)["credits"]:   # no token and the floor raised the price: the phone showed today's price, so nothing is charged until the person saw this one
         if not _was_shown(user, result, now):
             _note_shown(user, result, cfg, now)
             raise PriceChanged(result["credits"], None, "quote_required")
@@ -657,13 +673,13 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
 
 
 def ledger_movement(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], *, video_id: str, credits: int, client_request_id: Optional[str] = None,
-                    look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0) -> Any:
+                    look: Optional[str] = None, extra_credits: int = 0, cutout_ref: int = 0, fields: str = "", dub_ref: int = 0, doc_ref: int = 0, pictures_ref: int = 0) -> Any:
     """R262: the ledger movement of a Create charge: the price lines of the SAME `price_of` the charge came from (so the receipt can say how the number was made), the video, the request id, `quoted` = the credits that
     were charged (a quoted price that fell is charged lower: the lines then add up to the price now, `committed` is what was taken). None while the ledger is off: Create is then exactly what it was."""
     from common import ledger
     if not ledger.enabled(cfg):
         return None
-    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref)
+    result = price_of(minutes, resolution, facts, cfg, look=look, extra_credits=extra_credits, cutout_ref=cutout_ref, fields=fields, dub_ref=dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
     mv = ledger.Movement.from_price(result, "video", video_id=video_id, client_request_id=client_request_id)
     mv.resolution = str(resolution or format_options.DEFAULT_RESOLUTION)
     return mv

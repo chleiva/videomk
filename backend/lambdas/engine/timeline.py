@@ -250,7 +250,8 @@ def build_timeline(
                 stype, props = "title", {"title": props.get("alt") or (props.get("image_queries") or [""])[0], "subtitle": ""}
         if stype == "clip":
             if info.get("clip_asset"):
-                props = {"asset": info["clip_asset"], "alt": props.get("alt", ""), **({"word": props["word"]} if props.get("word") else {}), **({"credit": info["credit"]} if info.get("credit") else {})}
+                props = {"asset": info["clip_asset"], "alt": props.get("alt", ""), **({"word": props["word"]} if props.get("word") else {}), **({"credit": info["credit"]} if info.get("credit") else {}),
+                         **({"pic_kind": "illustrative"} if props.get("pic_kind") == "illustrative" else {})}   # R521: generic footage of a web video with pictures On keeps its illustrative notice (absent: as before)
                 if info.get("user_clip"):   # the person's own clip: how it is placed (fill / fit / card) and its own sound, when they chose it (docs/VIDEO_UPLOAD_2026-11-28.md)
                     uc = info["user_clip"]
                     fx = own_media.clip_fx(beat["scene"]["props"])   # a still frame, a start second, backwards or repeated: the clip's own sound would not match the picture, so it is left out
@@ -266,6 +267,8 @@ def build_timeline(
                     props["credit"] = info["credit"]
                 if info.get("pic_kind"):   # R430: an illustration, a diagram, a map or a drawing: never a backdrop under another scene (engine/backdrop_plan.py)
                     props["pic_kind"] = info["pic_kind"]
+                if info.get("illustration"):   # R521: a generated picture of our catalog: the "Illustration" notice (engine/style_plan.py)
+                    props["illustration"] = True
                 if info.get("pic_meta"):   # R440 (D7): what the picture says about itself, for the label of its lower third (engine/style_plan.py)
                     props["pic_meta"] = info["pic_meta"]
                 if info.get("pic_caption"):   # R451 (N5): the file's own caption (a "liftoff" label on a rollout photograph is corrected from it)
@@ -496,7 +499,7 @@ def beat_info_from_plan(plan: Dict[str, Any]) -> List[Dict[str, Any]]:
     out = []
     for b in plan["beats"]:
         m = b.get("media") or {}
-        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), **({"voiceless": True} if m.get("voiceless") else {}), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {}),
+        out.append({"duration": m["duration"], "asset": m.get("asset"), "clip_asset": m.get("clip_asset"), "user_clip": m.get("user_clip"), "gallery": m.get("gallery"), "words_key": m.get("words_key"), "credit": m.get("credit"), "audio_key": m.get("audio_key"), "silent": bool(m.get("silent")), **({"voiceless": True} if m.get("voiceless") else {}), "element": m.get("element"), "element_failed": bool(m.get("element_failed")), **({"pic_kind": m["pic_kind"]} if m.get("pic_kind") else {}), **({"illustration": True} if m.get("illustration") else {}),
                     **({"pic_meta": str((m.get("ledger") or {}).get("title") or "")[:120]} if m.get("asset") and (m.get("ledger") or {}).get("title") and ai_knobs.on("sourcing_v2_on") else {}),
                     **({"pic_caption": str(m["caption"])[:240]} if m.get("asset") and m.get("caption") and ai_knobs.on("sourcing_v2_on") else {})})   # R440: the photograph's own title, read by the lower third (a label never names more than it)
     return out

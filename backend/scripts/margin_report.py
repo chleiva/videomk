@@ -64,7 +64,7 @@ C_GUARD_P90_MAX = 0.0075
 C_GUARD_EXPECTED = {"request": 0.0003, "document_10_pages": 0.0012, "script_per_minute": 0.0004, "script_12_min": 0.0048, "rewrite_haiku": 0.002}
 PROJECTION = ["status", "created_at", "look", "resolution", "duration_s", "auto_minutes_resolved", "credits_charged", "free_credits", "quoted_credits", "credit_scale", "cost_usd", "c_render",
               "c_stt", "c_vidup", "c_script", "c_intake", "c_guard", "c_brief", "c_ladder", "c_ground", "c_polly", "c_speech", "c_research", "c_photos", "c_stock", "c_deck", "c_digest", "n_attach", "own_media_only", "script_mode", "narration", "plan", "edit_route", "reuse_kind", "reuse_units", "c_reuse", "shorts_of", "shorts_units", "c_shorts_select", "shorts_offer_usd", "shorts_made",
-              "refunded", "planner", "user_id"]
+              "refunded", "planner", "user_id", "media_stats"]   # (R521: media_stats carries the picture choice's delivered record and the illustrations made)
 LV_PROJECTION = ["state", "credits", "credits_refunded", "usd_bedrock_micros", "usd_compute_micros", "usd_transcribe_micros", "render_output_min", "target_s", "settled", "user_id"]
 
 
@@ -214,7 +214,7 @@ def analyse(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE, render
         p["margin"] = margin(paid_credits, p["cost"], NET_PER_CREDIT[key]) if paid_credits > 0 else None
     tests = [f for f in fs if f["test"]]
     return {"n": len(fs), "classes": classes, "plans": plans, "test": {"n": len(tests), "cost": round(sum(f["cost"] for f in tests), 4)},
-            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "c_guard": guard_line(rows), "reuse": reuse_line(rows, allowance), "shorts": shorts_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
+            "real": {"n": len(real), "cost": round(sum(f["cost"] for f in real), 4)}, "c_brief": brief_line(rows), "illustrations": illustrations_line(rows), "c_ladder": ladder_line(rows), "c_ground": ground_line(rows), "c_guard": guard_line(rows), "reuse": reuse_line(rows, allowance), "shorts": shorts_line(rows, allowance), "script_mode": script_line(rows, allowance), "narration_off": narration_line(rows, allowance)}
 
 
 def script_line(rows: Iterable[Dict[str, Any]], allowance: float = ALLOWANCE) -> Dict[str, Any]:
@@ -330,6 +330,36 @@ def guard_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
     p90 = pct(xs, 90)
     return {"n": len(xs), "of": len(done), "mean": sum(xs) / len(xs), "p90": p90, "max": max(xs), "credits_p90": p90 / USD_PER_CREDIT,
             "verdict": "ok" if p90 <= C_GUARD_P90_MAX + 1e-12 else "OVER: needs a price"}
+
+
+def illustrations_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+    """R521 (common/pictures_choice.py, knob `pictures_choice_on`): the generated illustrations of the videos made with the picture rule (row `media_stats.pictures.illustrations`), at USD 0.05
+    each, against what their own price line covers (common/pictures_choice.illustration_ledger_credits: ceil(cap x 0.05 / 0.15) credits = USD 0.15 at the rule's 0.15 per credit).
+    -> {n, with_any, mean, p90, max, covered_usd, verdict}: "ok" while the P90 per video is at most what the line covers; "OVER: raise the line" above it; "no data" without such videos."""
+    import json as _json
+    import os as _os
+    import sys as _sys
+
+    _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "lambdas"))
+    from common import pictures_choice
+
+    xs: List[float] = []
+    for r in rows:
+        if r.get("status") != "COMPLETE" or r.get("refunded"):
+            continue
+        try:
+            ms = _json.loads(r["media_stats"]) if isinstance(r.get("media_stats"), str) else (r.get("media_stats") or {})
+        except ValueError:
+            continue
+        pic = ms.get("pictures") if isinstance(ms, dict) else None
+        if isinstance(pic, dict) and pic.get("resolved") == "on":
+            xs.append(num(pic.get("illustrations")) * pictures_choice.ILLUSTRATION_USD)
+    covered = pictures_choice.illustration_ledger_credits(1) * USD_PER_CREDIT
+    if not xs:
+        return {"n": 0, "with_any": 0, "mean": None, "p90": None, "max": None, "covered_usd": covered, "verdict": "no data"}
+    p90 = pct(xs, 90)
+    return {"n": len(xs), "with_any": sum(1 for x in xs if x > 0), "mean": sum(xs) / len(xs), "p90": p90, "max": max(xs), "covered_usd": covered,
+            "verdict": "ok" if p90 <= covered + 1e-12 else "OVER: raise the line"}
 
 
 def brief_line(rows: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -449,6 +479,10 @@ def render(res: Dict[str, Any], lv: Optional[Dict[str, Any]], note: str = "") ->
                    f"{fmt(c['required_per_min'], 1):>9s} {mg:>11s}  {c['verdict']} | {c['verdict_v2']} ({c['basis']})")
     if lv:
         out.append(f"{lv['class']}: n {lv['n']}, cost median {fmt(lv['median'])} / P90 {fmt(lv['p90'])} / max {fmt(lv['max'])}; charged median {fmt(lv['charged_median'], 1)} credits; need {fmt(lv['required'], 1)} ({lv['basis']})")
+    il = res.get("illustrations") or {"n": 0, "verdict": "no data", "covered_usd": 0.15}
+    out += ["", "ILLUSTRATIONS (R521, the picture choice: generated pictures at USD 0.05, their own price line covers USD " + f"{fmt(il['covered_usd'], 2)} a video): " + (
+        f"n {il['n']} videos with pictures On, {il['with_any']} with at least one; per video mean USD {fmt(il['mean'], 3)}, P90 {fmt(il['p90'], 3)}, max {fmt(il['max'], 3)}: {il['verdict']}"
+        if il["n"] else "no video carries it yet (knob pictures_choice_on off); worst case 3 x 0.05 = USD 0.15 = the line (1 credit at x1, 10 in the app)")]
     b = res.get("c_brief") or {"n": 0, "verdict": "no data"}
     out += ["", "REQUEST READING (c_brief, inside cost_usd; all completed rows that carry it): " + (
         f"n {b['n']}, mean USD {fmt(b['mean'], 5)}, P90 {fmt(b['p90'], 5)}, max {fmt(b['max'], 5)} = {fmt(b['credits_p90'], 4)} credit at P90; guard P90 <= {C_BRIEF_P90_MAX:g}: {b['verdict']}"

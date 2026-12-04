@@ -12,7 +12,7 @@ from common.secrets import get_secret_param
 
 from ..scenes import ELEMENTS
 from ..scenes.registry import PrepareCtx
-from common import ai_knobs, clip_config, prompt_tap
+from common import ai_knobs, clip_config, pictures_choice, prompt_tap
 
 from .. import align, assets, audio, awsio, catalog_pick, clip_ondemand, clips, costs, image_ondemand, format_options, making_progress, media_trace, plan as plan_mod, pronounce, register, stock, timeline as timeline_mod, tts, voices
 
@@ -172,6 +172,11 @@ def make_audio(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
     return out
 
 
+def _pictures_on(plan: Dict[str, Any]) -> bool:
+    """R521: the plan carries the creator's picture rule, On (written by the plan step while the knob `pictures_choice_on` was on). False for every other plan: as before."""
+    return ai_knobs.on(pictures_choice.KNOB) and (pictures_choice.stored(plan) or {}).get("resolved") == "on"
+
+
 def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_field: str, started: Optional[float] = None) -> Dict[str, Any]:
     pfx = awsio.prefix(video_id)
     props = beat["scene"]["props"]
@@ -203,13 +208,16 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
     if result is None and catalog_pick.catalog.enabled():   # videomk's own library first (flag `imageCatalog`, off by default); nothing passes -> stock exactly as before
         fr = plan.get("frame") or {}
         result = catalog_pick.try_catalog(query, _context(beat), props.get("alt", ""), video_id, aspect=str(fr.get("aspect") or "16:9"), big=big)
+        if result and _pictures_on(plan):   # R521: a picture of our own library is a generated illustration: labelled so, never shown as a photograph of the real thing
+            result = {**result, "pic_kind": "illustrative", "illustration": True}
         if result:
             costs.add_cost(video_id, float(result["review"].get("cost_usd", 0.0)), field=cost_field, part="stock")
     if result is None:
         job = None
         if clip_config.flag() and not pick:   # images on demand (docs/LIBRARY_ON_DEMAND.md): our catalog has nothing for this search; a general picture may be made for it while the stock search runs
             job = image_ondemand.begin(video_id=video_id, beat_id=str(beat["id"]), query=query, alt=props.get("alt", ""), narration=_context(beat), plan=plan,
-                                       ctx=clip_ondemand.context(video_id), is_edit=cost_field != "cost_usd", beat_started=started)
+                                       ctx=clip_ondemand.context(video_id), is_edit=cost_field != "cost_usd", beat_started=started,
+                                       **({"video_cap": pictures_choice.ILLUSTRATION_CAP} if _pictures_on(plan) else {}))   # R521: at most 3 generated illustrations in a video with the picture rule (priced: common/pictures_choice.illustration_ref)
         openverse_key = stock.optional_secret(stock.OPENVERSE_KEY_PARAM, get_secret_param)   # a registered Openverse application when the owner has stored one; without it the search is anonymous, as always
         smithsonian_key = stock.optional_secret(stock.SMITHSONIAN_KEY_PARAM, get_secret_param) if ai_knobs.on("sourcing_v2_on") else ""   # R427 S6: the owner's free api.data.gov key for Smithsonian Open Access; without it that route is skipped (knob off: not even asked)
         result = stock.scout_reviewed(query, _context(beat), props.get("alt", ""), unsplash_key=unsplash_key, **({"big": True} if big else {}), **({"openverse_key": openverse_key} if openverse_key else {}),
@@ -227,6 +235,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
             if mine:
                 costs.add_cost(video_id, float(mine["review"].get("cost_usd", 0.0)), field=cost_field, part="stock")
                 result = mine
+                if _pictures_on(plan):   # R521: labelled "Illustration" on screen (engine/style_plan.py), never a photograph of the real thing
+                    result = {**result, "pic_kind": "illustrative", "illustration": True}
                 if ai_knobs.on("sourcing_v2_on"):   # R440 (D8): the picture of the library replaced the one the search picked: the trace says where the chosen picture really came from
                     media_trace.note("review", search=False, out="library", via=str((mine.get("entry") or {}).get("source") or "videomk-library")[:40])
     if result and result.get("jpeg"):
@@ -235,6 +245,8 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
         out.update({"asset": key, "credit": result["credit"], "ledger": result["entry"], "chosen": result["chosen"]})
         if result.get("pic_kind"):   # R430: the reviewer's second choice (an illustration, a diagram, a map, a drawing): marked, so it is shown once and never reused as a backdrop
             out["pic_kind"] = result["pic_kind"]
+        if result.get("illustration"):   # R521: a generated picture of our catalog (the "Illustration" notice)
+            out["illustration"] = True
         if result.get("guard") and ai_knobs.on("sourcing_v2_on"):   # R449: why the guard demoted it (another programme than the beat's): a gallery drops such a shot when it has others
             out["guard"] = result["guard"]
         if ai_knobs.on("sourcing_v2_on"):   # R464 (D2, D5): the picture's small grey signature (another scan of one photograph is the same picture), and the spare the reviewer also accepted, stored beside it

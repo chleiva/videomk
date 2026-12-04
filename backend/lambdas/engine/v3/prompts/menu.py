@@ -80,6 +80,15 @@ MAP_LINE_V2 = ("named places, a route, a spread or connections; use it when the 
 DEFINITION_LINE_I18N = "a term and its plain definition, optionally where the word comes from or one short sentence that uses the term"
 
 
+# R521 (common/pictures_choice.py): with pictures On the intro no longer sends numbers and ideas to text, and a web video's clip line says what generic footage may show
+MENU_INTRO_PICTURES = ("SCENE TYPES. Choose the type of each beat's picture from this list only. The plain types come first and are the default. For structured content prefer a diagram, chart or timeline to bullets. Use a specialised type only where it makes the idea clearer "
+                       "than a plain one and only when the narration at that moment names what it shows: at most about one beat in four. "
+                       "This video carries pictures: photographs for people, places and things, and for an idea an everyday object or a person-type that stands for it; clips for motion and atmosphere; "
+                       "charts and diagrams where the structure or the number is the point.")
+CLIP_LINE_WEB = ("generic stock footage (an office, a data centre, people at work, a city street) for general or atmospheric narration of under about 35 words; shown as illustrative, "
+                 "never as the news event itself, never a named person, brand or event")
+
+
 def maps_v2() -> bool:
     """R425 (slice S3): the knob `maps_v2_on` of this run (common/ai_knobs.py). Off: the menu is exactly what it was."""
     return ai_knobs.on("maps_v2_on")
@@ -113,6 +122,8 @@ def _lines(case: Case) -> Dict[str, str]:
         out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE or k in case.keep or (keep_map and k == "map")}
     if maps_v2() and "map" in out:
         out["map"] = MAP_LINE_V2
+    if case.pictures == "on" and case.web and "clip" in out and not case.video_clips:   # R521: generic, labelled footage in a web-researched video
+        out["clip"] = CLIP_LINE_WEB
     if "definition" in out and ai_knobs.on("scene_i18n_on"):   # R447: the example is a sentence that uses the term, never "an example" of anything loosely related
         out["definition"] = DEFINITION_LINE_I18N
     return out
@@ -129,5 +140,5 @@ def scene_menu(case: Case) -> str:
     if case.look in ("whiteboard", "cartoon"):   # one look for the whole video: the intro about plain and specialised types does not apply
         head = "SCENE TYPES. This whole video is in one look; choose only from this list.\n"
     else:
-        head = MENU_INTRO + "\n"
+        head = (MENU_INTRO_PICTURES if case.pictures == "on" else MENU_INTRO) + "\n"   # (R521: "" = the knob off, the intro as it was)
     return head + "\n".join(f"- {k}: {v}" for k, v in lines.items())

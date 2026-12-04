@@ -26,6 +26,9 @@ class Case:
     board_mix: bool = False             # R359: a MIX video (sketch + real ingredients): the board scenes have the mix limits and code promotes beats to boards (engine/board_scenes.py)
     mix_open: bool = False              # R359: a mix video whose first scene may be a sketch (the topic is an explanation: art_direction.mix_opens_with_sketch)
     board_scenes: bool = False          # real look: a hand-drawn board is one of the scene types of the menu (R317, engine/board_scenes.py)
+    pictures: str = ""                  # R521 (common/pictures_choice.py): the resolved picture rule, on | off | n/a; "" = the knob `pictures_choice_on` is off (everything as before)
+    picture_tier: str = ""              # R521: visual (2 beats in 3) | news (1 in 2), with pictures on
+    web: bool = False                   # R521: a web-researched video (generic clips only, labelled illustrative), set only with the picture rule
 
     @property
     def tall(self) -> bool:

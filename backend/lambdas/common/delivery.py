@@ -472,6 +472,16 @@ REASON_TEXT: Dict[str, Dict[str, str]] = {
     "element_not_shown": {"en": "You asked for this: {what}. The script had nothing that could be shown that way truthfully, so the video has none.", "es": "Pediste esto: {what}. El guion no tenía nada que se pudiera mostrar así con verdad, así que el video no lo tiene."},
     "element_adapted": {"en": "You asked for this: {what}. It could not be drawn as written and is shown another way.", "es": "Pediste esto: {what}. No se pudo dibujar como estaba escrito y se muestra de otra forma."},
     "element_refused_kept": {"en": "You asked for none of this, and the video has none: {what}.", "es": "Pediste que no hubiera esto, y el video no lo tiene: {what}."},
+    # R521 (common/pictures_choice.delivery_entry): the creator's picture choice, what was asked and what the video shows
+    "pictures_on_delivered": {"en": "Pictures {asked}: {delivered}.", "es": "Imágenes {asked}: {delivered}."},
+    "partial_no_safe_picture": {"en": "Pictures {asked}: {delivered}. For some scenes we found no picture that was safe and right, so they show text instead.",
+                                "es": "Imágenes {asked}: {delivered}. Para algunas escenas no encontramos una imagen segura y adecuada, así que muestran texto."},
+    "own_media_wins": {"en": "You asked for no pictures, but your own photos and videos are in the video: {delivered}.", "es": "Pediste sin imágenes, pero tus propias fotos y videos están en el video: {delivered}."},
+    "pictures_off_delivered": {"en": "Pictures Off: no photographs or footage; our own charts, maps and graphics stay.", "es": "Imágenes desactivadas: sin fotografías ni vídeo; quedan nuestros gráficos, mapas y diagramas."},
+    "code_tutorial": {"en": "Pictures Auto: none in this video, so the code stays in view.", "es": "Imágenes automáticas: ninguna en este video, para que el código se vea siempre."},
+    "maths_derivation": {"en": "Pictures Auto: none in this video, so the steps of the maths stay in view.", "es": "Imágenes automáticas: ninguna en este video, para que los pasos de las matemáticas se vean siempre."},
+    "own_slides": {"en": "Pictures Auto: your slides are the pictures of this video.", "es": "Imágenes automáticas: tus diapositivas son las imágenes de este video."},
+    "fixed_quote": {"en": "Pictures Auto: none in this video, so your quote stands on its own.", "es": "Imágenes automáticas: ninguna en este video, para que tu cita se lea sola."},
     "other": {"en": "", "es": ""},
 }
 # slice 6: the elements a creator can ask for or refuse in words (engine/brief_problems.py), named in the line's language ({what}); a scene type that is not here is named as it is

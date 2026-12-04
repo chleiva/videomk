@@ -27,7 +27,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from botocore.exceptions import ClientError
 
-from common import ai_knobs, creative_brief, model_roles, prompt_tap
+from common import ai_knobs, creative_brief, model_roles, pictures_choice, prompt_tap
 from common.delivery import note   # typed codes on the plan step's notes (R498: the length check's notes)
 
 from .. import board_scenes, dup_beats, llm, place_nouns, plan as plan_mod, quality, sync as sync_mod, vector_policy
@@ -323,8 +323,11 @@ FORMAT_NOTE = ("Answer format: the title is at most 60 characters; `voices` is a
                "`pause` is only on a pause beat (its narration is \"\"); `media` (only where the person's own photos or clips are the picture) lists their ids.")
 
 
+VISUAL_ENTRY = S._obj({"evidence": S._enum(pictures_choice.EVIDENCE), "subject": _STR, "backdrop": _STR}, ["evidence", "subject"])   # R521: what the beat's picture is evidence of and what to search for; `backdrop` (optional) leaves room for a backdrop subject, not used yet
+
+
 def beat_sheet_schema(types: Sequence[str], *, speakers: Optional[Sequence[str]] = None, free_speakers: bool = False, translation: bool = False, media: bool = False,
-                      section: bool = False, pauses: bool = True) -> Dict[str, Any]:
+                      section: bool = False, pauses: bool = True, visual: bool = False) -> Dict[str, Any]:
     """The beat sheet of the core prompt: WP2's shape plus `theme`, `voices`, `sources_used`, the beat's `media` ids, and `translation` for a multilingual conversation. `section`: the beats of ONE section
     of a long video (no title, description, mood, theme or voices: the outline decided them)."""
     beat: Dict[str, Any] = {"narration": _STR, "scene_type": S._enum(S._types(types)), "intent": _STR, "chapter": _STR}
@@ -338,18 +341,22 @@ def beat_sheet_schema(types: Sequence[str], *, speakers: Optional[Sequence[str]]
         beat["media"] = S._arr(_STR)
     if translation:
         beat["translation"] = _STR
-    beats = S._arr(S._obj(beat, ["narration", "scene_type", "intent"]))
+    if visual:   # R521 (pictures On): every beat names its visual evidence and a concrete subject in the SAME call (no new call)
+        beat["visual"] = VISUAL_ENTRY
+    beats = S._arr(S._obj(beat, ["narration", "scene_type", "intent"] + (["visual"] if visual else [])))
     if section:
         return S._obj({"legit": _BOOL, "sources_used": S._arr(_STR), "beats": beats})
     return S._obj({"legit": _BOOL, "reason": _STR, "title": _STR, "description": _STR, "mood": S._enum(S.MOODS), "theme": S._enum(THEMES), "voices": S._arr(VOICE_ENTRY),
                    "sources_used": S._arr(_STR), "beats": beats}, ["legit", "title", "description", "mood", "theme", "voices", "sources_used", "beats"])
 
 
-def beat_patch_schema(failing: Sequence[int], types: Sequence[str], translation: bool = False) -> Dict[str, Any]:
-    """S1r: `{beats: [{n, narration?, scene_type?, intent?}]}`, `n` one of the failing beats."""
+def beat_patch_schema(failing: Sequence[int], types: Sequence[str], translation: bool = False, visual: bool = False) -> Dict[str, Any]:
+    """S1r: `{beats: [{n, narration?, scene_type?, intent?}]}`, `n` one of the failing beats. R521: `visual?` with pictures On."""
     props: Dict[str, Any] = {"n": {"type": "integer", "enum": sorted(set(failing))}, "narration": _STR, "scene_type": S._enum(S._types(types)), "intent": _STR}
     if translation:
         props["translation"] = _STR
+    if visual:
+        props["visual"] = VISUAL_ENTRY
     return S._obj({"beats": S._arr(S._obj(props, ["n"]))})
 
 
@@ -683,7 +690,13 @@ def s1_prompt(run: Run, unit: Unit) -> P.BeatSheetPrompt:
 
 
 def schema_for(run: Run, unit: Unit) -> Dict[str, Any]:
-    return beat_sheet_schema(run.types, speakers=run.speakers, free_speakers=run.free_speakers, translation=run.translation, media=run.media_ok, section=unit.section is not None, pauses=run.pauses_ok)
+    return beat_sheet_schema(run.types, speakers=run.speakers, free_speakers=run.free_speakers, translation=run.translation, media=run.media_ok, section=unit.section is not None, pauses=run.pauses_ok,
+                             **({"visual": True} if pictures_on(run) else {}))
+
+
+def pictures_on(run: "Run") -> bool:
+    """R521: the creator's picture rule is On for this real-look video (the knob wrote it into the case); False with the knob off."""
+    return run.case.pictures == "on" and run.case.look == "real"
 
 
 def _trim(text: str, n: int) -> str:
@@ -948,6 +961,12 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
             out += [p for p in brief_problems.sheet_problems(run.topic, beats, run.types, whole=unit.section is None) if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out)]
         except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
             logging.exception("BRIEF_PROBLEMS_FAILED")
+    if pictures_on(run) and not run.own:   # R521: the picture floor, as ordinary problems (never hard; at most one round of its own, below)
+        try:
+            out += [p for p in pictures_choice.floor_problems(beats, run.case.picture_tier or "news", first=unit.first, boards=run.case.board_mix, types=run.types)
+                    if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out)]
+        except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
+            logging.exception("PICTURE_FLOOR_FAILED")
     out += length_problems(run, unit, beats)
     if run.fixed:   # slice 7: the narration is the creator's: its length, its words per beat and what it states are not ours to repair (a fact concern becomes a note, never a rewrite)
         out = [p for p in out if p["field"] not in ("length", "narration")]
@@ -969,7 +988,7 @@ def validate_beat_patch(patch: Any, failing: Sequence[int], run: Run) -> List[Di
             out.append(_problem(n, "n", "beat given twice"))
         else:
             seen.add(n)
-            if not any(k in e for k in ("narration", "scene_type", "intent")):
+            if not any(k in e for k in ("narration", "scene_type", "intent", "visual")):
                 out.append(_problem(n, "patch", "an entry changes the narration, the scene type or the intent"))
             if "narration" in e and (not isinstance(e["narration"], str) or not e["narration"].strip()):
                 out.append(_problem(n, "narration", "empty narration"))
@@ -992,6 +1011,8 @@ def apply_beat_patch(sheet: Dict[str, Any], patch: Dict[str, Any], only: Sequenc
                 continue
             if k in e and isinstance(e[k], str) and (e[k].strip() or k == "translation") and (k != "scene_type" or types is None or e[k] in types):
                 b[k] = e[k]
+        if isinstance(e.get("visual"), dict) and str(e["visual"].get("subject") or "").strip():   # R521: the picture's evidence and subject (only in a patch schema with pictures On)
+            b["visual"] = {k: e["visual"][k] for k in ("evidence", "subject", "backdrop") if isinstance(e["visual"].get(k), str)}
         if str(b.get("narration") or "").strip():
             b.pop("pause", None)
     return normalise(out)
@@ -1028,7 +1049,7 @@ def beat_repair_user(run: "Run", unit: "Unit", sheet: Dict[str, Any], problems: 
     beats = sheet["beats"]
     fail = set(failing)
     show = sorted({i for n in fail for i in range(n - 1 - REPAIR_NEIGHBOURS, n + REPAIR_NEIGHBOURS) if 0 <= i < len(beats)})
-    keys = ("chapter", "speaker", "narration", "scene_type", "intent", "pause", "media", "translation")
+    keys = ("chapter", "speaker", "narration", "scene_type", "intent", "pause", "media", "translation", "visual")   # (R521: `visual` exists only with pictures On)
     rows = [json.dumps({"n": i + 1, **{k: beats[i][k] for k in keys if k in beats[i]}}, ensure_ascii=False) for i in show]
     own = [f"beat {i + 1}: {_own_pictures(run, beats[i])}" for i in show if i + 1 in fail and _own_pictures(run, beats[i])]
     notes = quality.relevant_notes([unit.notes], [str(beats[n - 1].get("narration") or "") for n in sorted(fail)], limit=4000) if unit.notes else ""
@@ -1111,6 +1132,8 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
         failing = S.failing_beats(problems)
         if not failing:
             break
+        if rounds >= 1 and all(p["field"] == pictures_choice.FIELD for p in problems if isinstance(p.get("beat"), int)):   # R521: the picture floor alone buys at most ONE repair round
+            break
         rounds += 1
         run.calls.ledger.note("s1_patch_round")
         brief_only = degrade.on() and all(p["field"] == brief_problems.FIELD for p in problems if isinstance(p.get("beat"), int))   # slice 6: a round that exists ONLY because of what the brief asked has its own stage name (`s1b`), so its cost can be told apart (the row's `c_ladder`, R358)
@@ -1121,7 +1144,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             messages = [{"role": "user", "content": beat_repair_user(run, unit, sheet, problems, failing)}]
         else:
             messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": repair_message(problems, failing)}]
-        reply = run.calls.call(f"s1{'b' if brief_only else 'r'}{unit.tag}", bs.system, messages, schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort=llm.script_effort(),
+        reply = run.calls.call(f"s1{'b' if brief_only else 'r'}{unit.tag}", bs.system, messages, schema=beat_patch_schema(failing, run.types, run.translation, **({"visual": True} if pictures_on(run) else {})), model=llm.PRIMARY_MODEL, effort=llm.script_effort(),
                                max_tokens=min(32000, 1500 + 450 * len(failing)), cache=not own_request)
         try:
             patch = parse_json(reply.text)
@@ -1194,7 +1217,7 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
     if degrade.on() and hard and all(p["field"] == "length" and p["beat"] is None for p in hard):   # slice 6 (knob `degrade_ladder_on`): a VALID script whose only fault is its length walks the script ladder (the 10 % rule) in place of failing here
         sheet, problems = length_ladder(run, unit, sheet, problems, bs.system, stage)
         hard = [p for p in problems if p["hard"]]
-    failing_now = {p["beat"] for p in problems if p["beat"] is not None and not (degrade.on() and p["field"] == brief_problems.FIELD)}   # (a wish of the brief the rounds did not meet never fails a video: it is said in the delivery record)
+    failing_now = {p["beat"] for p in problems if p["beat"] is not None and not (degrade.on() and p["field"] == brief_problems.FIELD) and p["field"] != pictures_choice.FIELD}   # (R521: a floor the rounds did not meet never fails a video: the record says it)   # (a wish of the brief the rounds did not meet never fails a video: it is said in the delivery record)
     if hard or len(failing_now) > HARD_SHARE * max(1, len(sheet["beats"])):
         raise V3Failure(f"{stage}: {len(problems)} problem(s) remain after {rounds} round(s): {S.repair_request(hard or problems)[:3]}")
     return SheetResult(sheet, problems, rounds, messages, bs.system)
@@ -1228,7 +1251,7 @@ def length_ladder(run: Run, unit: Unit, sheet: Dict[str, Any], problems: List[Di
         logging.warning("V3_LADDER stage=%s element=script rung=extra_repair words=%s target=%s beats=%s", stage, have, target, failing)
         if failing:
             reply = run.calls.call(f"s1x{unit.tag}", system, [{"role": "user", "content": beat_repair_user(run, unit, sheet, [p for p in problems if p["field"] == "length"], failing)}],
-                                   schema=beat_patch_schema(failing, run.types, run.translation), model=llm.PRIMARY_MODEL, effort=llm.script_effort(), max_tokens=min(32000, 1500 + 450 * len(failing)), cache=False)
+                                   schema=beat_patch_schema(failing, run.types, run.translation, **({"visual": True} if pictures_on(run) else {})), model=llm.PRIMARY_MODEL, effort=llm.script_effort(), max_tokens=min(32000, 1500 + 450 * len(failing)), cache=False)
             try:
                 patch = parse_json(reply.text)
             except ValueError:
@@ -1267,6 +1290,9 @@ def beat_info(run: Run, sheet: Dict[str, Any], i: int) -> str:
             elif x in by_asset:
                 shown.append(f"{x}: {(by_asset[x].get('summary') or 'a clip')[:100]}")
         lines.append("The person's own pictures for this beat: " + "; ".join(shown) + " (the engine places them; write the other props)")
+    vis = b.get("visual") if isinstance(b.get("visual"), dict) else None
+    if vis and str(vis.get("subject") or "").strip():   # R521 (pictures On): what the writer said this beat's picture shows: the search words come from it
+        lines.append(f"Picture subject ({vis.get('evidence') or 'photo'}): {json.dumps(str(vis['subject'])[:120], ensure_ascii=False)} (search for this, in plain words; never a logo, never a made-up picture of a real person)")
     return "\n".join(lines)
 
 

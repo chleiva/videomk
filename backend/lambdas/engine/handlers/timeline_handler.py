@@ -20,6 +20,22 @@ CHUNK_MAX_FRAMES_4K = int(os.environ.get("CHUNK_MAX_FRAMES_4K", "180"))
 CHUNK_MAX_FRAMES_VECTOR = int(os.environ.get("CHUNK_MAX_FRAMES_VECTOR", "150"))
 
 
+def _save_delivery(video_id: str, plan: Dict[str, Any]) -> bool:
+    """R521: the video row's delivery record after the picture line was rewritten from the timeline (the app reads the row). Best effort, never raises; no table (a script, a test): nothing."""
+    table = os.environ.get("VIDEOS_TABLE")
+    if not table or not isinstance(plan.get("delivery"), list):
+        return False
+    try:
+        import boto3
+
+        from common import delivery
+        boto3.resource("dynamodb").Table(table).update_item(Key={"video_id": video_id}, UpdateExpression="SET delivery = :d", ExpressionAttributeValues={":d": delivery.dumps(plan["delivery"])})
+        return True
+    except Exception:   # noqa: BLE001
+        logging.warning("PICTURES_DELIVERY_NOT_SAVED video=%s", video_id)
+        return False
+
+
 def _fanout(tl: Dict[str, Any], mode: str) -> bool:
     from ..segment_mark import fanout_wanted   # lazy: the watermark modules (Pillow) are not needed by the rest of this step
     return fanout_wanted(tl, mode)
@@ -269,6 +285,13 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         mp = tl.get("media_pacing")   # R440 (D6): the longest stretch without a picture, only when it is over the pacing bar
         if isinstance(mp, dict) and mp.get("over"):
             media_rec["max_gap_s"] = mp.get("longest_s")
+        if first and ai_knobs.on("pictures_choice_on"):   # R521 (common/pictures_choice.py): what the video REALLY shows against what the creator asked; the plan's delivery line follows it (absent knob or rule: nothing)
+            from common import pictures_choice
+            got = pictures_choice.timeline_settle(plan, tl)
+            if got is not None:
+                media_rec["pictures"] = {"resolved": (plan.get("pictures") or {}).get("resolved"), **{k: got[k] for k in ("scenes", "of", "seconds_share", "short", "illustrations") if k in got}}
+                awsio.put_json(event["plan_key"], plan)
+                _save_delivery(video_id, plan)
         media_contract.report(video_id, media_rec, rev=rev)
     except Exception:   # noqa: BLE001
         logging.exception("MEDIA_CONTRACT telemetry failed")

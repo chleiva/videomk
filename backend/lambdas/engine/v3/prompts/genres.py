@@ -67,15 +67,34 @@ def _visual_note(case: Case) -> str:
     return "VISUAL TOPIC: most beats carry a real picture: " + " and ".join(parts) + "; charts, counters and cards only for the few beats about a number or an idea."
 
 
+def _pictures_note(case: Case) -> str:
+    """R521: pictures On. The visual tier keeps R430's own note (Silk Road and Apollo are made exactly as before) plus the `visual` field; every other topic gets the 1-in-2 note."""
+    from common import pictures_choice
+
+    field = (" For EVERY beat fill `visual`: its evidence (photo, clip, illustration, map, chart or text) and a concrete subject to search for. Never a company logo (name companies in words), "
+             "never a made-up picture of a real person or of the event as if real.")
+    if case.picture_tier == "visual":
+        base = _visual_note(case)
+        if base:
+            return base + field
+    return pictures_choice.beat_sheet_note(case.picture_tier or "news", case.images, case.clips, case.web)
+
+
 def genre_guide(ids: Sequence[str], case: Optional[Case] = None, *, visual_topic: Optional[bool] = None) -> str:
     """The guide text for the producer's pick(s), `ids` as returned by the skill selection (unknown ids and the always-on ones are ignored). `visual_topic` overrides the guide's own flag
     (the small decision step can mark any topic as a visual one). Empty when there is nothing to say."""
     case = case or Case()
     known = load()
     picked = [known[i] for i in dict.fromkeys(ids) if i in known][:MAX_GUIDES]
+    one_look = case.look in ("whiteboard", "cartoon")
+    if case.pictures in ("on", "off") and not one_look:   # R521 (common/pictures_choice.py): the creator's choice decides, never the topic flag; the flag only chose the tier
+        note = _pictures_note(case) if case.pictures == "on" and not case.photos else ""
+        if not picked:
+            return note
+        parts = [f"### {g.name}\n{g.body}" + (f"\n- Visuals (menu types only): {g.visuals}." if g.visuals else "") for g in picked]
+        return INTRO + "\n\n" + "\n\n".join(parts) + (("\n" + note) if note else "")
     if not picked:
         return ""
-    one_look = case.look in ("whiteboard", "cartoon")
     parts = []
     for g in picked:
         text = f"### {g.name}\n{g.body}"

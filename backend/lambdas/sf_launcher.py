@@ -272,6 +272,8 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
             out["presenter"] = body["presenter"]
     try:   # the chosen video look: `look`, `cast`, `extras` (docs/CREATE_API.md "Video look (chosen and enforced)"); enforced by the engine (engine/art_direction.py)
         out.update(look_choice.parse(body))   # (R436: the hidden human presenters are accepted in `cast` only while the knob `presenter_humans_on` is on: look_choice._human_allowed)
+        if body.get("pictures") is not None and plans.config().get("pictures_choice_on") is True:   # R521: Pictures On / Off (auto is never stored); knob off: ignored as before
+            out.update(look_choice.parse_pictures(body))
     except look_choice.Invalid as e:
         raise BadRequest(str(e)) from e
     try:   # R485 (docs/BACKGROUND_PICKER_R485.md): the stage background, `backdrop`: Automatic (nothing stored), one of the five backdrops, or the creator's own picture (one of this request's pictures)
@@ -1337,7 +1339,10 @@ def handler(event: Dict[str, Any], context: Any):
                     **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
-        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)
+        from common import pictures_choice   # R521: the illustrations line, by the SAME function the quote calls (0 while the knob is off)
+        pictures_ref = pictures_choice.illustration_ref(prompt, options, pcfg, gate.plan if gate is not None else None, unlimited=bool(gate is not None and gate.ent.get("unlimited")),
+                                                        media=bool((price_facts and (price_facts.photos or price_facts.videos)) or any(options.get(k) for k in ("media", "library_media", "video_assets"))))
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)
     except quote_api.PriceChanged as e:
         usage.release_recent(user_id, fingerprint)
         return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
@@ -1347,7 +1352,7 @@ def handler(event: Dict[str, Any], context: Any):
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
-    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref)   # R262: None while the ledger is off
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None, look=price_look, extra_credits=edit_extra, cutout_ref=edit_cutout_ref, fields=templates.join_key(templates.join_key(edit_fields_key, script.price_key()), doc_key, motion_style.price_key(options), style_choice.price_key(options)), dub_ref=edit_dub_ref, doc_ref=doc_ref, pictures_ref=pictures_ref)   # R262: None while the ledger is off
     try:
         if gate is not None:
             charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)

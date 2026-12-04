@@ -220,11 +220,13 @@ WHY = {
     "en": {"you": "You chose this look.", "first_video": "Your first video is a quick sketch: easy to follow and fast to make.", "words": "You asked for this look in your request.", "own_photos": "Made from your own photos.", "deck": "Made from your slides.",
            "footage": "Real pictures tell this topic best.", "whiteboard": "A process like this is clearest drawn step by step.", "presenter": "A friendly character suits this audience.",
            "conversation": "Two characters make the questions and answers lively.", "presenter_board": "A character at a board makes the steps easy to follow.",
-           "current": "A topic about real events is shown with real pictures.", "mix": "Real pictures for what you can see, sketches for how it works."},
+           "current": "A topic about real events is shown with real pictures.", "mix": "Real pictures for what you can see, sketches for how it works.",
+           "pictures_on": "Shown with real pictures where a safe one exists.", "pictures_off": "Told with text and our own graphics, without photographs."},
     "es": {"you": "Elegiste este estilo.", "first_video": "Tu primer video es un boceto rápido: fácil de seguir y rápido de hacer.", "words": "Pediste este estilo en tu solicitud.", "own_photos": "Hecho con tus propias fotos.", "deck": "Hecho con tus diapositivas.",
            "footage": "Las imágenes reales cuentan mejor este tema.", "whiteboard": "Un proceso así se entiende mejor dibujado paso a paso.", "presenter": "Un personaje cercano encaja con este público.",
            "conversation": "Dos personajes hacen más vivas las preguntas y respuestas.", "presenter_board": "Un personaje junto a una pizarra hace fáciles los pasos.",
-           "current": "Un tema sobre hechos reales se muestra con imágenes reales.", "mix": "Imágenes reales para lo que se ve, bocetos para cómo funciona."},
+           "current": "Un tema sobre hechos reales se muestra con imágenes reales.", "mix": "Imágenes reales para lo que se ve, bocetos para cómo funciona.",
+           "pictures_on": "Con imágenes reales donde hay una segura.", "pictures_off": "Contado con texto y nuestros propios gráficos, sin fotografías."},
 }
 
 
@@ -710,7 +712,12 @@ def measure(plan: Dict[str, Any], look: Optional[str] = None, boards: bool = Fal
         out["share"] = shares.get("characters", 0.0)
         out["in_world"] = round(shares.get("characters", 0.0) + shares.get("cartoon", 0.0), 3)
     elif look == "real":
-        out["share"] = round(shares.get("media", 0.0) + shares.get("graphics", 0.0) + (shares.get("whiteboard", 0.0) if boards else 0.0), 3)
+        from common import pictures_choice
+        if pictures_choice.enabled():   # R521 (O9 of docs/PICTURES_CHOICE_REVIEW_R519.md): the real look's share is the time with a PICTURE (photographs, galleries, clips, maps), never our text graphics
+            out["share"] = pictures_choice.measure_share(shares, plan)
+            out["graphics"] = shares.get("graphics", 0.0)
+        else:
+            out["share"] = round(shares.get("media", 0.0) + shares.get("graphics", 0.0) + (shares.get("whiteboard", 0.0) if boards else 0.0), 3)
     return out
 
 

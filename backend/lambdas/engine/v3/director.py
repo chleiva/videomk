@@ -28,7 +28,7 @@ from .. import (art_direction, background, board_scenes, media_plan, own_media, 
 from .. import language as lang_mod
 from .. import quality as quality_mod   # slice 9: the knob of the every-scene check
 from .. import brief_problems, degrade   # slice 6 of docs/AI_FLOW_REDESIGN.md: the degrade ladder and the brief checks (knob `degrade_ladder_on`; off: never called)
-from common import ai_knobs, creative_brief
+from common import ai_knobs, creative_brief, pictures_choice
 from common.delivery import note as _note   # slice 1 of docs/AI_FLOW_REDESIGN.md: typed codes on the plan step's notes
 from ..netsafe import quality_fixes
 from . import checkpoint as checkpoint_mod, hooks, prompts, stages
@@ -293,12 +293,22 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         from ..whiteboard import retrieval as wb_retrieval
         wb_retrieval.set_context(prompt, notes)
     visual = hooks.visual_topic(skill_ids, s0.visual)
+    # R521 (common/pictures_choice.py, knob `pictures_choice_on`): the creator's picture choice decides; the planner's `visual` flag only chooses the density tier. None: everything as before
+    pic = None
+    if isinstance((options or {}).get("pictures_asked"), dict) and pictures_choice.enabled():
+        pic = pictures_choice.settle(options["pictures_asked"], look=direction.look, visual=bool(visual), skill_ids=skill_ids, prompt=prompt, options=options, fixed=fixed, recipe=direction.recipe)
+        info["pictures"] = {k: pic[k] for k in ("asked", "resolved", "tier", "why") if k in pic}
+    clips_ok = info["mode"] != "web" or bool(pic and pic["resolved"] == "on")   # R521: a web-researched video with pictures On gets GENERIC footage again (labelled illustrative, never the event itself)
 
     written_from = [notes]
     aspect = (options or {}).get("aspect") or "16:9"
     rate = plan_mod.image_rate(max_images_per_minute)   # R359: the same number as before unless the stock_images_per_minute knob is on
-    case = prompts.case_from_v2(direction=direction, vpolicy=vpolicy, options=options, minutes=minutes, allow_clips=info["mode"] != "web", max_images_per_minute=max_images_per_minute,
+    case = prompts.case_from_v2(direction=direction, vpolicy=vpolicy, options=options, minutes=minutes, allow_clips=clips_ok, max_images_per_minute=max_images_per_minute,
                                 photos=photos, video_assets=video_assets, language=language)
+    if pic is not None:   # R521: On = the floor and the pictures note; Off = no photograph, gallery or clip on the menu (the creator's own media stays)
+        case = dataclasses.replace(case, pictures=pic["resolved"], picture_tier=pic.get("tier", ""), web=info["mode"] == "web")
+        if pic["resolved"] == "off":
+            case = dataclasses.replace(case, images=False, clips=False)
     if case.short and code_topic(prompt, skill_ids):
         case = dataclasses.replace(case, keep=("code",))
     if boards_ok:
@@ -306,7 +316,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     run = stages.Run(calls=calls, case=case, language=language, region=region, today=today if info["mode"] == "web" else None, topic=prompt, photos=photos, story=story, video_assets=video_assets,
                      options=options, skill_ids=skill_ids, rate=rate, frame={"aspect": aspect, "resolution": resolution},
                      poly_speakers=dict(poly.speakers) if poly is not None and poly.speakers else None, poly_translation=poly is None or poly.translation != "off", visual_topic=visual,
-                     allow_clips=info["mode"] != "web", vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own, fixed=fixed)
+                     allow_clips=clips_ok, vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own, fixed=fixed)
     treat = None
     if treatment:   # S1a: the producer's plan (docs/ENGINE_V3_TREATMENT.md); the stage is skipped for a very short video or with nothing to work from, and a failed call leaves the writer on the raw notes
         skip = stages.treatment_skip(minutes, notes, photos, video_assets)
@@ -404,11 +414,16 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
             # As an untyped sentence it read "stated more generally" on every video with a kept specific.
             warnings.append(_note("fact_sentence_dropped", dropped, n=softened) if degrade.on() and softened > 0 else _note("facts_rewritten", dropped) if softened > 0
                             else _note("facts_kept_unverified", dropped, n=int(g.get("kept_unverified") or 0)))
-    if quality_fixes() and not own and direction.look == "real":
+    if quality_fixes() and not own and direction.look == "real" and not (pic is not None and pic["resolved"] == "off"):   # (R521: Off never gets an opening photograph)
         opened = plan_mod.enforce_opening(plan["beats"], plan_mod.image_budget(minutes, rate))
         if opened:
             warnings += opened
             info["opening"] = opened[0].split(": ", 1)[-1]
+    if pic is not None:   # R521: Off by code (a stock picture left in the plan becomes our own card), the illustrative notice on generic clips of a web video, and the record
+        try:
+            warnings += pictures_choice.settle_plan(plan, pic, look=direction.look, web=info["mode"] == "web", boards=bool(direction.mix), language=language, auto=direction.by == "auto")
+        except Exception:   # noqa: BLE001 - the record is information; a failed pass leaves the plan as written
+            logging.exception("PICTURES_CHOICE_SETTLE_FAILED")
     if theme in ("midnight", "paper", "sunrise"):
         plan["theme"] = theme
     if wpolicy.allowed:

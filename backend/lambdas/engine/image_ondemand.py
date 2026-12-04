@@ -308,8 +308,8 @@ def _run(job: Job, *, store: cs.Store, cat: Cat, cfg: Dict[str, Any], lines: Lis
 
 
 def begin(*, video_id: str, beat_id: str, query: str, alt: str, narration: str, plan: Optional[Dict[str, Any]] = None, ctx: Optional[Dict[str, Any]] = None, is_edit: bool = False,
-          beat_started: Optional[float] = None, now: Optional[float] = None) -> Optional[Job]:
-    """Decide and, when everything allows it, start. Never raises."""
+          beat_started: Optional[float] = None, now: Optional[float] = None, video_cap: Optional[int] = None) -> Optional[Job]:
+    """Decide and, when everything allows it, start. Never raises. `video_cap` (R521, a video with the creator's picture rule): at most this many generations for the video, below the knob's own cap."""
     store = None
     try:
         if not clip_config.flag():
@@ -318,6 +318,8 @@ def begin(*, video_id: str, beat_id: str, query: str, alt: str, narration: str, 
         if store is None or cat is None:
             return None
         cfg = clip_config.config()
+        if video_cap is not None:
+            cfg = {**cfg, "image_video_cap": min(int(cfg["image_video_cap"]), int(video_cap))}
         kind = ondemand.entitlement(ctx)
         if kind is None:
             return None

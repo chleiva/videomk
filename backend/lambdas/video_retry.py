@@ -501,7 +501,7 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
 
 
 DRAFT_OPTIONS = ("target_minutes", "aspect", "platform", "resolution", "language", "captions", "max_images_per_minute", "style", "theme", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "voice", "music_mood", "music_track", "own_media_only", "transitions", "thumbnail",
-                 "pace", "motion_style", "visual_style", "backdrop")   # the choices Create shows; nothing else of the stored request leaves the server (no region, no keys, no engine fields)
+                 "pace", "motion_style", "visual_style", "backdrop", "pictures")   # the choices Create shows; nothing else of the stored request leaves the server (no region, no keys, no engine fields)
 DRAFT_DONE = ("FAILED", "CANCELLED", "REJECTED", "COMPLETE")
 
 

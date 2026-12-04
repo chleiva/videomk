@@ -684,6 +684,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     from common import edit_intent
     if edit_intent.is_recording(event):   # R314: the request keeps the person's recording as the video (the route Create stored in `edit_route`): an edit decision list, not a script
         return _recording_result(event, video_id, user_id, prompt, base)
+    from common import pictures_choice
+    pictures_choice.use(None)   # R521: this run's `ai` knobs decide (a warm function never keeps another request's answer)
+    pic_asked = pictures_choice.asked(event, own_prompt) if pictures_choice.enabled() else None   # R521: what the creator asked about pictures (form, words, media); None while the knob is off: everything as before
     cbrief = _creative_brief(event, own_prompt, prompt)   # slice 2 of docs/AI_FLOW_REDESIGN.md: the request's wishes read ONCE and resolved with the form by code (None: the knob `creative_brief_on` is off, everything as before)
     if cbrief:
         event = creative_brief.apply(event, cbrief)   # a sure "no music" / "no captions" in words takes the path of the typed switches below (`music: off`, `captions: false`)
@@ -801,7 +804,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
             plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=narration_language.requested(event.get("language"), prompt),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold", "fv_look") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {}), **({"fixed_beats": fixed_beats} if fixed_beats else {})},   # (slice 7: `fixed_beats`, the creator's text cut into beats: the narration is fixed)   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold", "fv_look") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {}), **({"fixed_beats": fixed_beats} if fixed_beats else {}), **({"pictures_asked": pic_asked} if pic_asked else {})},   # (slice 7: `fixed_beats`, the creator's text cut into beats: the narration is fixed)   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, checkpoint=ckpt, **extra_kw,

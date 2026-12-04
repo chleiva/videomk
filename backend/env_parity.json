@@ -144,6 +144,13 @@
    "why": "Free credits need a device proof by default in production, not on QA. Production stores false today (live values equal on 3 Dec). Does not change a video."
   },
   {
+   "key": "knob:pictures_choice_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R521): THE PICTURE-CHOICE FLAG. On QA the creator's Pictures On / Off / Auto is honoured (Real and Auto real-look topics get a picture floor, Off drops photographs and clips, an illustrations price line for accounts that can generate); in production the planner decides pictures as before. Turn on in production once the lead has run the R521 live experiment on QA: plans_admin.py config set pictures_choice_on true."
+  },
+  {
    "key": "knob:cutout_v2_on",
    "qa": "true",
    "prod": "false",

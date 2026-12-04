@@ -215,6 +215,17 @@ def parse(body: Dict[str, Any], extra_ids: Optional[Any] = None) -> Dict[str, An
     return out
 
 
+def parse_pictures(body: Dict[str, Any]) -> Dict[str, Any]:
+    """R521 (common/pictures_choice.py): the `pictures` field of a create request, validated: {} for absent, null or `auto`; {"pictures": "on" | "off"}; Invalid otherwise.
+    The launcher calls it only while the knob `pictures_choice_on` is on (off: the field is ignored, as every unknown field always was)."""
+    from common import pictures_choice
+
+    try:
+        return pictures_choice.parse_form(body)
+    except pictures_choice.Invalid as e:
+        raise Invalid(str(e)) from e
+
+
 def from_legacy(options: Dict[str, Any]) -> Dict[str, Any]:
     """The chosen look of a request: its own `look`, else the old `style` field where it always meant the whole video (`real`, `whiteboard`).
     `style: "cartoon"` and `presenter: "<id>"` keep their old, softer meaning (docs/CREATE_API.md "Looks")."""

@@ -62,6 +62,7 @@ FIELDS: Dict[str, Optional[Tuple[str, ...]]] = {
     "script_mode": ("ours", "creator_text", "creator_text_trimmed"), "structure": None, "length_s": None, "language": None,
     "source": ("web_page",),   # R475 (docs/WEB_ADDRESS_INPUT.md; section 4.9): the video is made from a web page the creator linked: set by the launcher from the typed field, never read from words
     "brand": ("brand",),   # the creator's saved brand kit applies to this video (docs/BRAND_KIT.md; section 4.9 of the design): set by the launcher, never read from words
+    "pictures": ("on", "off"),   # R521 (knob `pictures_choice_on`, common/pictures_choice.py): Pictures On / Off (absent = Auto); the form field, the Real tile, Mix, stock ingredients, attached media, the words
 }
 
 _forced: Optional[bool] = None
@@ -792,6 +793,11 @@ def resolve(prompt: Any, options: Optional[Dict[str, Any]] = None, *, flags: Opt
                 f["reason"] = "form_choice_wins"
         fields[name] = f
     _sound_pass(fields)
+    from common import pictures_choice
+    if pictures_choice.enabled():   # R521: the picture choice is read by its own deterministic reader FIRST (the model reading has no picture field), with the form's tiles, ingredients and media
+        pf = pictures_choice.brief_field(o, prompt)
+        if pf:
+            fields["pictures"] = {**pf, "status": "applied", "reason": "form_choice_wins" if pf.get("conflict") and pf["source"] == "form" else None}
     out = {"v": 1, "fields": fields, "unmapped": words["unmapped"]}
     if model_enabled():   # slice 3: which reader answered (the model's reading, or the keyword rules when the call failed or was never made)
         out["reader"] = "model" if reading is not None else reader_of(prompt)
@@ -887,7 +893,14 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
     can say (music, captions, theme, background, look). Exactly one line per field; then one per unmapped wish (`not_available`, "not possible yet")."""
     plan = plan or {}
     out: List[Dict[str, Any]] = []
+    from common import pictures_choice
+    pic_line = pictures_choice.delivery_entry(plan.get("pictures")) if isinstance(plan.get("pictures"), dict) else None   # R521: present only when the knob wrote the plan's picture rule
     for name, f in ((brief or {}).get("fields") or {}).items():
+        if name == "pictures":   # R521: ONE line, from the plan's own record (what was asked, what the plan shows)
+            if pic_line:
+                out.append(pic_line)
+                pic_line = None
+            continue
         status, reason, delivered = f["status"], f.get("reason"), None
         if f["source"] == "form" and (name == "voice" or (name == "music" and (f.get("mood") or f.get("track")))):   # R476 / R477: a picker choice: what the plan step did with it (common/sound_choice.py)
             from common import sound_choice
@@ -972,6 +985,8 @@ def delivery_entries(brief: Optional[Dict[str, Any]], plan: Optional[Dict[str, A
             if v:
                 e[k] = v
         out.append(e)
+    if pic_line:   # R521: Auto (no brief field) still says what the video got
+        out.append(pic_line)
     for u in (brief or {}).get("unmapped") or []:
         out.append({"field": "unmapped", "status": "not_available", "asked": u.get("wish") or "", "source": "words", "evidence": u.get("evidence"), "reason": "not_possible_yet"})
     return out

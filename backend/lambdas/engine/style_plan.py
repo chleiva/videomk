@@ -192,6 +192,8 @@ def assign(scenes: List[Dict[str, Any]], plan: Dict[str, Any], style: Optional[s
             if v2:
                 from . import qa_defects_r440 as qd, qa_defects_r451 as q51
                 note = q51.notice(lang, i18n) if illus else ""
+                if illus and (props.get("illustration") or (typ == "clip" and ai_knobs.on("pictures_choice_on"))):   # R521: only set by a plan with the creator's picture rule: a generated picture says "Illustration", generic footage "Illustrative footage"
+                    note = scene_i18n.text("illustration" if props.get("illustration") else "illustrative_footage", lang) or note
                 meta = str(props.get("pic_meta") or "")
                 if meta and lab and qd.label_conflict(lab, meta, illus):   # R440 (D7): the label names a period or people the photograph's own title does not ("Han Great Wall" on a Ming wall): the photograph's own caption, else the neutral notice
                     lab = qd.real_caption(meta, int(pre["label_words"])) or note

@@ -77,6 +77,9 @@ R500 (docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md) rides on the same road, re
 
 R461 (docs/FACT_CHECK_COVERAGE_R461.md) rides on the same road, read by the plan step (engine/v3/small.py `grounding_check_and_rewrite`, engine/quality.py `ground_check`):
     grounding_all_beats_on         the grounding check covers EVERY beat, in batches of 14 (off = the 14 beats with the most candidates, as before). OFF everywhere: it adds paid calls on long videos and has no credit price yet (R358)
+
+R521 (docs/PICTURES_CHOICE_BUILD_R521.md) rides on the same road, read by the launcher (the form field), the plan step (engine/v3/director.py, stages.sheet_problems) and the beat step:
+    pictures_choice_on             Pictures On / Off / Auto: chosen pictures are delivered (a floor in the repair rounds), Off drops photographs, clips and generated pictures, Auto is On except a code list. ON on QA, OFF in production
 """
 import threading
 from typing import Any, Dict, Optional
@@ -99,6 +102,7 @@ BOOL += ("degrade_ladder_on",)   # slice 6 of docs/AI_FLOW_REDESIGN.md (a statem
 BOOL += ("narration_off_on", "pace_on")   # slice 8 of docs/AI_FLOW_REDESIGN.md (a statement of its own): No narration and Pace (docs/NARRATION_PACE.md)
 BOOL += ("short_budget_up_on",)   # R500 (a statement of its own): the short-form English/Spanish word budget at the measured speaking rate (engine/plan.expected_words)
 BOOL += ("creative_brief_model_on",)   # slices 3 and 4 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the request reading call fills the brief (common/brief_reading.py), the plan step's small decisions come from it, no small step cuts the request
+BOOL += ("pictures_choice_on",)   # R521 (a statement of its own): the creator's picture choice, On / Off / Auto (common/pictures_choice.py); read by the launcher, the plan step and the beat step
 NUMBER = {"ai_word_target_bias": (0.0, 0.4),
           # R359 (docs/MIX_LOOK_R359.md, "Generosity"): more and better stock candidates. 0 / absent = today's number. Every one is a runtime knob (common/plans.py), no deploy.
           "stock_clip_pool": (0.0, 24.0), "stock_clip_tries": (0.0, 6.0), "stock_verify_min_score": (0.0, 7.0), "stock_photo_pool": (0.0, 10.0), "stock_images_per_minute": (0.0, 16.0),
