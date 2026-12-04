@@ -198,7 +198,7 @@ def add_card(tl: Dict[str, Any], segments: List[str], audio: Optional[str], out_
     """A video with NO watermark but a branded closing card: the finished segments as they are (stream copy, no frame of the content is encoded again) + the card + the
     audio padded with the card's silence."""
     tail = os.path.join(tmp, "final_card.ts")
-    render_end_card(tl, tail, draft, image_loader)
+    render_end_card(tl, tail, draft, image_loader, spec=None)   # (this path has no mark, so no 'Made with VideoMK' line either)
     padded = None
     if audio:
         padded = os.path.join(tmp, "final_audio.m4a")
@@ -207,7 +207,7 @@ def add_card(tl: Dict[str, Any], segments: List[str], audio: Optional[str], out_
     return {"watermark": None, "end_card": True, "brand_card": True, "duration": float(tl["duration"])}
 
 
-def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: Any = None) -> int:
+def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: Any = None, spec: Any = _UNSET) -> int:
     """The closing card as a TS segment, same size, fps and encoder settings as the content; comes up from black over CARD_FADE_IN_S and ends on the closing fade to black."""
     ct = end_card_timeline(tl)
     r = Renderer(ct, image_loader, draft=draft)
@@ -216,7 +216,7 @@ def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: 
         from . import brand as brand_mod
         from . import language as lang_mod
         logo = brand_mod.load_logo(branded, image_loader)
-        footer = lang_mod.made_with(tl.get("language")) if made_with_card(spec_of(tl)) else ""
+        footer = lang_mod.made_with(tl.get("language")) if made_with_card(spec_of(tl) if spec is _UNSET else spec) else ""   # (`spec`: the mark this export really draws, when it is not the timeline's own)
     enc = media.encode_settings(r.out_w, r.out_h, draft)
     black = Image.new("RGB", (r.out_w, r.out_h), (0, 0, 0))
     n = int(round(float(ct["duration"]) * r.fps))
@@ -224,8 +224,9 @@ def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: 
     def frames():
         for f in range(n):
             t = f / r.fps
-            img = r.frame_at(t)
-            if branded is not None:
+            if branded is None:
+                img = r.frame_at(t)
+            else:
                 img = brand_mod.card_frame(r, branded, logo, t, footer)
                 if t > r.total - OUTRO_FADE_S:   # the card ends on the same eased fade to black as every video
                     k = max(0.0, min(1.0, (t - (r.total - OUTRO_FADE_S)) / OUTRO_FADE_S))
@@ -234,7 +235,12 @@ def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: 
                 u = t / CARD_FADE_IN_S
                 img = Image.blend(black, img, u * u * (3 - 2 * u))
             yield img.tobytes()
-    return media.encode_segment(frames(), out_ts, width=r.out_w, height=r.out_h, fps=r.fps, start_time=0.0, gop=r.fps * GOP_SECONDS, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"])
+    try:
+        return media.encode_segment(frames(), out_ts, width=r.out_w, height=r.out_h, fps=r.fps, start_time=0.0, gop=r.fps * GOP_SECONDS, crf=enc["crf"], preset=enc["preset"], extra=enc["extra"])
+    finally:
+        if branded is not None:   # this function draws other things after the card (the poster) and serves other accounts next: the brand's face never outlives its card
+            from . import canvas as canvas_mod
+            canvas_mod.set_bold_face(None)
 
 
 def pad_audio(audio: str, out_path: str, seconds: float) -> None:
@@ -294,7 +300,7 @@ def export(tl: Dict[str, Any], master: str, audio: Optional[str], out_mp4: str, 
             media.mux_final([body], audio, out_mp4, fps=int(tl.get("fps") or 30))
             return info
         tail = os.path.join(work, "final_card.ts")
-        render_end_card(tl, tail, draft, image_loader)
+        render_end_card(tl, tail, draft, image_loader, spec=spec)
         padded = None
         if audio:
             padded = os.path.join(work, "final_audio.m4a")

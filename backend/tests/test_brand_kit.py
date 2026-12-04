@@ -352,6 +352,23 @@ def test_the_final_stage_appends_the_card_after_untouched_content(tmp_path):
     info = final_stage.add_card(tl, [seg], None, out, draft=True, image_loader=lambda k: _logo(), tmp=str(tmp_path))
     assert info["end_card"] is True and info["brand_card"] is True and info["duration"] == 2.0   # the content's own length is reported unchanged
     assert media.ffprobe_duration(out) == pytest.approx(2.0 + 2.4, abs=0.15)
+    assert canvas_mod._BOLD_FACE is None   # the brand's face never outlives its card (the same function draws the poster next, and serves other accounts)
+
+
+def test_the_branded_card_says_made_with_videomk_only_when_the_mark_has_that_card(monkeypatch):
+    seen = []
+    monkeypatch.setattr(brand, "card_frame", lambda r, card, logo, t, footer="": seen.append(footer) or Image.new("RGB", (r.out_w, r.out_h)))
+    from engine import media
+    monkeypatch.setattr(media, "encode_segment", lambda frames, *a, **k: sum(1 for _ in frames))
+    free = {"mode": "videomk", "style": "lockup", "end_card": True, "position": "auto", "size": "small", "opacity": 0.9, "presence": "always"}
+    n = final_stage.render_end_card({**_card_tl("16:9", "720p"), "watermark": free}, "x.ts", True)
+    assert n == 72 and set(seen) == {"Made with VideoMK"}   # 2.4 s at 30 fps; a Free video: the creator's card carries the line
+    seen.clear()
+    final_stage.render_end_card(_card_tl("16:9", "720p"), "x.ts", True)
+    assert set(seen) == {""}   # no mark: no line
+    seen.clear()
+    final_stage.render_end_card({**_card_tl("16:9", "720p"), "watermark": free, "language": "es"}, "x.ts", True, spec=None)
+    assert set(seen) == {""}   # the same video exported without the mark (a later upgrade): the line goes with it
 
 
 # ======================================================================== the store and the API (moto)

@@ -277,7 +277,7 @@ def assemble(tl: Dict[str, Any], plan: Dict[str, Any], body: List[str], audio: O
         media.mux_final(body, audio, out_mp4, fps=fps)
         return info
     tail = os.path.join(tmp, "final_card.ts")
-    fs.render_end_card(tl, tail, False, image_loader)
+    fs.render_end_card(tl, tail, False, image_loader, spec=plan.get("spec"))
     padded = None
     if audio:
         padded = os.path.join(tmp, "final_audio.m4a")

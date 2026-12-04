@@ -319,6 +319,10 @@ def build_timeline(
         dynamic_kit.snap_boundaries(scenes, dyn_grid)
     wm = plan_watermark(plan, scenes, t)
     brand_rec = plan_brand(orig_plan, scenes)   # docs/BRAND_KIT.md: None for a video without a brand
+    if brand_rec is None:   # a warm function may have drawn the last video's cover in a brand face: this video's text is measured and drawn in Inter again
+        from . import canvas as canvas_mod
+
+        canvas_mod.set_bold_face(None)
     if any(sc["type"] == "whiteboard" for sc in scenes):   # the whiteboard look (docs/WHITEBOARD.md): consecutive boards are panels of one big board
         from . import whiteboard_policy
 
