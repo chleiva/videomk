@@ -194,6 +194,6 @@ def test_get_video_returns_the_record(monkeypatch):
     ev = {"pathParameters": {"user_id": user, "video_id": "v1"}, "headers": {}, "requestContext": {"authorizer": {"claims": {"sub": user}}}}
     r = get_video.handler(ev, None)
     body = json.loads(r["body"])
-    assert r["statusCode"] == 200 and body["delivery"] == [{**rec[0], "line": "Captions: off."}]
+    assert r["statusCode"] == 200 and body["delivery"] == [{**rec[0], "line": "Captions: off.", "title": "No captions"}] and body["delivery_state"] == "as_asked"   # slice 5 adds `title` and the state (tests/test_understood_lines.py)
     item.pop("delivery")
     assert "delivery" not in json.loads(get_video.handler(ev, None)["body"])

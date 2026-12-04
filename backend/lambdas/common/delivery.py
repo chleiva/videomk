@@ -410,7 +410,8 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
 
 
 def view(item: Optional[Dict[str, Any]], locale: Optional[str] = None) -> Dict[str, Any]:
-    """What the API adds to a FINISHED video: {"delivery": [entry + "line"]}; {} for a video without a record (made before this, the knob off, not finished)."""
+    """What the API adds to a FINISHED video: {"delivery": [entry + "line" + "title"], "delivery_state": "as_asked" | "adapted"}; {} for a video without a record (made
+    before this, the knob off, not finished)."""
     it = item or {}
     if str(it.get("status") or "").upper() not in ("COMPLETE", "COMPLETED"):
         return {}
@@ -420,5 +421,25 @@ def view(item: Optional[Dict[str, Any]], locale: Optional[str] = None) -> Dict[s
     out = []
     for e in rec:
         text = line(e, locale)
-        out.append({**e, **({"line": text} if text else {})})
-    return {"delivery": out}
+        out.append({**e, **({"line": text} if text else {}), **_title(e, locale)})
+    return {"delivery": out, **_state(rec)}
+
+
+def _title(entry: Dict[str, Any], locale: Optional[str]) -> Dict[str, str]:
+    """Slice 5 (common/understood.py): `title`, a short label of what the entry is about ("No music", "Pictures"), for the app's "What we did with your request"."""
+    try:
+        from common import understood
+        text = understood.title(entry, locale)
+        return {"title": text} if text else {}
+    except Exception:   # noqa: BLE001 - the record is information
+        return {}
+
+
+def _state(record: List[Dict[str, Any]]) -> Dict[str, str]:
+    """Slice 5: `delivery_state`, "as_asked" (every entry applied, or only information) or "adapted" (something was adapted or not available: the app opens the section)."""
+    try:
+        from common import understood
+        got = understood.state(record)
+        return {"delivery_state": got} if got else {}
+    except Exception:   # noqa: BLE001
+        return {}
