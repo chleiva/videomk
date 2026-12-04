@@ -10,6 +10,9 @@ import { hasFinishedVideo } from "./firstVideo";
 import { Menu, Popover, Segmented } from "./Menu";
 import DeckPicker, { useDeck } from "../DeckPicker";
 import DocChip from "../DocChip";
+import LinkChip from "../LinkChip";
+import { hostOf, readLink, soleUrl, webAddressField } from "../../lib/webLink";
+import type { LinkSource } from "../../lib/webLink";
 import { afterPaste, docCheck, documentsField, pastedFile, shouldConvertPaste } from "../../lib/docs";
 import type { DocMode } from "../../lib/docs";
 import MediaPicker from "./MediaPicker";
@@ -325,12 +328,15 @@ export default function Composer() {
   const [docPreview, setDocPreview] = useState<string | null>(null);
   const [docScript, setDocScript] = useState(false);   // the person chose "use the text as the script" for a PDF the server read as slides
   const [mixedDoc, setMixedDoc] = useState(false);     // a PDF read as slides while photos are attached: the one question
+  // R475 (docs/WEB_ADDRESS_INPUT.md): a pasted link uses the SAME slot as an attached text (one source text per video): the server reads the page and answers a ready reference document
+  const webCaps = live && docCaps ? c.web_address : undefined;
+  const [link, setLink] = useState<{ url: string; source: LinkSource | null } | null>(null);
   const docState = docs.state;
   const docReady = docState.k === "ready" ? docState : null;
   const activeDoc = docReady && (docReady.kind === "document" || docScript) ? docReady : null;   // the text that goes with this request (a deck-looking PDF only after the person said so)
   const busyDoc = docState.k === "uploading" || docState.k === "processing";
   const busyDeck = deck.state.k === "uploading" || deck.state.k === "processing" || busyDoc;
-  const docDocs = documentsField(activeDoc, docMode);   // the typed `documents` field of quote and generate
+  const docDocs = { ...documentsField(activeDoc, link ? "auto" : docMode), ...(activeDoc && link ? webAddressField(link) : {}) };   // the typed `documents` field of quote and generate (R475: plus `web_address` when the text is a page)
   const docId = docReady?.id ?? "";
   useEffect(() => { setDocMode("auto"); setDocScript(false); setMixedDoc(false); }, [docId]);
   useEffect(() => {   // a PDF the server read as slides: with nothing attached it simply becomes the presentation (today's card); with photos attached the person is asked (below)
@@ -499,7 +505,7 @@ export default function Composer() {
     if (plan.k === "doc") {   // R408: a text: never a question; the photos of the same selection go in as usual
       setMixed(null); setPasted(null); setDocPreview(null);
       setHint(plan.replaced ? { text: t("deck.doc.replaced", { name: plan.file.name }), soft: true, calm: true } : null); setAnnounce(t("deck.doc.a11y_attached", { name: plan.file.name }));
-      void docs.begin(plan.file); readPreview(plan.file);
+      setLink(null); void docs.begin(plan.file); readPreview(plan.file);
       if (plan.media.length) addMedia(plan.media);
       return;
     }
@@ -520,6 +526,8 @@ export default function Composer() {
   function onPasteText(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const text = e.clipboardData?.getData("text/plain") ?? "";
     if (!text || e.clipboardData.files?.length) return;
+    const pastedUrl = webCaps && !deckActive ? soleUrl(text) : null;   // R475: a link pasted on its own becomes the page chip; the box keeps the person's own words
+    if (pastedUrl) { e.preventDefault(); attachLink(pastedUrl); return; }
     if (!shouldConvertPaste(text, c.paste_to_file ?? DEFAULT_PASTE_TO_FILE, !!docCaps)) return;
     e.preventDefault();
     const el = e.currentTarget;
@@ -528,12 +536,28 @@ export default function Composer() {
     attachPasted(text);
     setAnnounce(t("deck.doc.pasted", { n: text.length.toLocaleString() }));
   }
+  /** R475: read the page of a pasted link (the server fetches it; nothing is charged) and show it as the chip. A second link, or a text, replaces it: one source text per video. */
+  function attachLink(url: string) {
+    const replaced = docState.k !== "idle";
+    setMixed(null); setMixedDoc(false); setDocScript(false); setDocPreview(null); setPasted(null); setLink({ url, source: null });
+    setAnnounce(t("deck.link.a11y_reading", { site: hostOf(url) }));
+    setHint(replaced ? { text: t("deck.link.replaced"), soft: true, calm: true } : null);
+    void docs.beginLink(hostOf(url), async () => {
+      const r = await readLink(url);
+      if (r.ok) {   // the quiet line about how the page is used appears only once the page is really there (never under a refusal)
+        setLink((cur) => (cur && cur.url === url ? { url, source: r.value.source } : cur)); setAnnounce(t("deck.link.a11y_ready", { title: r.value.source.title || r.value.source.site }));
+        setHint({ text: t("deck.link.hint"), soft: true, calm: true });
+      } else setHint(null);
+      return r;
+    });
+  }
   function attachPasted(text: string) {
+    setLink(null);
     setMixed(null); setDocPreview(null); setPasted({ text });
     setHint(docState.k !== "idle" ? { text: t("deck.doc.replaced", { name: t("deck.doc.pasted", { n: text.length.toLocaleString() }) }), soft: true, calm: true } : { text: t("deck.doc.pasted_hint"), soft: true, calm: true });
     void docs.begin(pastedFile(text));
   }
-  function removeDoc() { docs.cancel(); setPasted(null); setDocPreview(null); setDocScript(false); setMixedDoc(false); }
+  function removeDoc() { const wasLink = !!link; docs.cancel(); setPasted(null); setDocPreview(null); setDocScript(false); setMixedDoc(false); setLink(null); if (wasLink) area.current?.focus(); }   // (the chip's own remove button is gone with it: focus returns to the box)
   function docToSlides() { if (docReady && docReady.slides > 0) { deck.adopt(docReady.id, docReady.name, docReady); removeDoc(); } }
   /** The one question when a PDF reads as slides and photos are attached (R404 2.3): the presentation, the photos, or the text as the script with the photos as pictures. */
   function resolveMixedDoc(choice: "deck" | "media" | "script") {
@@ -1048,7 +1072,8 @@ export default function Composer() {
             <button type="button" className="btn btn-quiet btn-sm" onClick={() => resolveMixedDoc("media")}>{t("deck.one_use_media")}</button>
           </div>
         )}
-        {docCaps && docState.k !== "idle" && !(mixedDoc && docReady) && !(docReady && docReady.kind === "deck" && !docScript) && (
+        {docCaps && link && docState.k !== "idle" && <LinkChip state={docState} url={link.url} source={link.source} onRemove={removeDoc} onRetry={() => attachLink(link.url)} />}
+        {docCaps && !link && docState.k !== "idle" && !(mixedDoc && docReady) && !(docReady && docReady.kind === "deck" && !docScript) && (
           <DocChip state={docState} pasted={pasted} preview={docPreview} mode={docMode} resolved={quote?.documents?.[0]?.mode ?? null} onMode={setDocMode}
             canSlides={!!docReady && docReady.slides > 0 && !!docReady.doc?.can_deck && attachedN === 0 && !deckActive} onSlides={docToSlides} onRemove={removeDoc}
             onRetry={docs.retry} onChooseOther={() => files.current?.click()} onKeepWaiting={docs.keepWaiting} onSaveText={(x) => attachPasted(x)} />

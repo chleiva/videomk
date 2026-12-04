@@ -249,6 +249,21 @@ textarea.field { resize: vertical; line-height: var(--lh-body); }
 .doc-mode { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .doc-preview { margin: 0; padding: var(--space-3); border-radius: var(--radius-card); background: var(--surface-1, transparent); border: 1px solid var(--line, currentColor); font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .doc-edit textarea { width: 100%; }
+/* R475: a pasted link (LinkChip): one quiet row, the page's title on one or two lines, a 44 pt remove button; errors sit in the same row, in plain words */
+.link-chip { margin-top: var(--space-3); border-radius: var(--radius-card); background: var(--surface-2); }
+.link-chip-row { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border-radius: inherit; }
+.link-chip-row:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.link-chip-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; color: var(--text-secondary); }
+.link-chip-icon.is-ok { color: var(--primary); background: var(--primary-container); }
+.link-chip-icon.is-warn { color: var(--warning); background: var(--warning-container); }
+.link-chip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; font-size: var(--fs-subhead); line-height: 1.35; }
+.link-chip-text strong { font-size: var(--fs-body); font-weight: 600; }
+.link-chip-kicker { font-size: var(--fs-caption); font-weight: 600; color: var(--text-secondary); }
+.link-chip-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.link-chip-text .muted { font-size: var(--fs-caption); overflow-wrap: anywhere; }
+.link-chip-msg { margin: 0; color: var(--text); }
+.link-chip-x { flex: none; align-self: flex-start; }
+.link-chip-actions { display: flex; gap: var(--space-2); padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 2.25rem + var(--space-3)); }
 .deck-file { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .deck-file strong { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-body); }
 .deck-bar { height: 0.5rem; border-radius: var(--radius-pill); background: var(--surface-3); overflow: hidden; }

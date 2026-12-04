@@ -57,8 +57,19 @@ export function useDeck(caps: DeckCaps | undefined, check: (f: File, caps: DeckC
   const retry = useCallback(() => { const f = file.current; if (f) begin(f); else dispatch({ t: "reset" }); }, [begin]);
   /** R408: take a prepared file (already uploaded and read) into this slot without a second upload. */
   const adopt = useCallback((id: string, name: string, info: DeckReady) => { stop(); file.current = null; dispatch({ t: "adopt", id, name, info }); }, [stop]);
+  /** R475: a pasted link. `read` asks the server to read the page (lib/webLink.readLink); the slot shows "reading", then the ready text or the plain reason. No upload, no polling. */
+  const beginLink = useCallback(async (name: string, read: () => Promise<{ ok: true; value: { id: string; info: DeckReady; source: { title: string } } } | { ok: false; code: string; message?: string }>) => {
+    stop();
+    const my = run.current;
+    file.current = null;
+    dispatch({ t: "reading", name, now: Date.now() });
+    const r = await read();
+    if (run.current !== my) return;
+    if (!r.ok) { dispatch({ t: "failed", code: r.code, message: r.message }); return; }
+    dispatch({ t: "adopt", id: r.value.id, name: r.value.source.title || name, info: r.value.info });
+  }, [stop]);
   const reportError = useCallback((code: string, name?: string) => { stop(); file.current = null; dispatch({ t: "rejected", code, name }); }, [stop]);
-  return { state, begin, cancel, keepWaiting, retry, reportError, adopt };
+  return { state, begin, cancel, keepWaiting, retry, reportError, adopt, beginLink };
 }
 
 export default function DeckPicker({ caps, deck }: { caps: DeckCaps; deck: ReturnType<typeof useDeck> }) {

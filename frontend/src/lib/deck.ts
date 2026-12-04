@@ -110,6 +110,7 @@ export type DeckEvent =
   | { t: "resume"; now: number }
   | { t: "adopt"; id: string; name: string; info: DeckReady }   // R408: a PDF read as slides moves from the document slot to the presentation slot without a second upload
   | { t: "rejected"; code: string; name?: string }
+  | { t: "reading"; name: string; now: number }   // R475: a pasted link: nothing is uploaded, the server reads the page; then `adopt` (ready) or `failed`
   | { t: "cancel" }
   | { t: "reset" };
 
@@ -117,6 +118,7 @@ export type DeckEvent =
 export function deckReducer(s: DeckState, e: DeckEvent): DeckState {
   switch (e.t) {
     case "pick": return { k: "uploading", name: e.name, format: e.format, pct: 0 };
+    case "reading": return { k: "processing", name: e.name, id: "", since: e.now };
     case "progress": return s.k === "uploading" ? { ...s, pct: Math.max(0, Math.min(100, Math.round(e.pct))) } : s;
     case "uploaded": return s.k === "uploading" ? { k: "processing", name: s.name, id: e.id, since: e.now } : s;
     case "ready": return s.k === "processing" ? { k: "ready", name: s.name, id: s.id, ...e.info } : s;

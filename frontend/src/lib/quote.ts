@@ -62,6 +62,8 @@ export interface QuoteInput {
   auto?: boolean; prompt?: string;
   /** R408: the attached document as the typed `documents` field (the server resolves its role and mode and prices its pages; the words steer the mode, so the prompt is sent with it). */
   documents?: { id: string; role: "reference"; mode: string }[];
+  /** R475: the address of the page the attached text was read from (the same field Create takes). */
+  web_address?: string;
   /** Ready photo ids (direct uploads), the My media entries, the ready clip ids. */
   media: string[]; library: unknown[]; clips: string[];
   /** Attachments the server cannot read yet (still uploading): their count and the seconds of each video. */
@@ -80,7 +82,7 @@ export interface QuoteInput {
 /** The body of POST .../videos/quote. Same fields Create takes; `declared` only when something is still on its way. */
 export function quoteBody(i: QuoteInput): Record<string, unknown> {
   return {
-    target_minutes: i.auto ? "auto" : i.minutes, resolution: i.resolution, ...((i.auto || i.documents?.length) && i.prompt?.trim() ? { prompt: i.prompt.trim().slice(0, 10000) } : {}), ...(i.documents?.length ? { documents: i.documents } : {}),
+    target_minutes: i.auto ? "auto" : i.minutes, resolution: i.resolution, ...((i.auto || i.documents?.length) && i.prompt?.trim() ? { prompt: i.prompt.trim().slice(0, 10000) } : {}), ...(i.documents?.length ? { documents: i.documents } : {}), ...(i.documents?.length && i.web_address ? { web_address: i.web_address } : {}),
     ...(i.media.length ? { media: i.media } : {}), ...(i.library.length ? { library_media: i.library } : {}), ...(i.clips.length ? { video_assets: i.clips } : {}),
     ...(i.cutout ? { cutout: i.cutout } : {}), ...(i.layout ? { layout: i.layout } : {}), ...(i.voice_polish ? { voice_polish: i.voice_polish } : {}), ...(i.voice_polish_tighten ? { voice_polish_tighten: i.voice_polish_tighten } : {}), ...(i.soften ? { soften: i.soften } : {}), ...(i.visual_style ? { visual_style: i.visual_style } : {}),
     ...(i.declaredPhotos > 0 || i.declaredVideos.length ? { declared: { photos: i.declaredPhotos, videos: i.declaredVideos.map((s) => Math.max(0, Math.round(s))) } } : {}),

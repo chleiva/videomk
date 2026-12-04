@@ -859,6 +859,7 @@ class BackendStack(Stack):
                     "platform": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["youtube", "shorts", "tiktok", "reels", "instagram_feed", "linkedin", "x", "other"]),
                     "aspect": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["16:9", "9:16", "1:1", "4:5"]),   # readiness: the launcher
                     "resolution": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["720p", "1080p", "2160p"]),   # readiness (readyResolutions): the launcher
+                    "web_address": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=10, max_length=2000, pattern="^[Hh][Tt][Tt][Pp][Ss]?://"),   # R475: a link already read by POST .../decks {format: "web"}; the launcher validates it in full (common/web_source.normalize) and never fetches
                     "brief": apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT),   # bounded and checked in full by the launcher (2 KB)
                     "media_meta": apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT),   # {media id: {taken, lat, lon}}, checked in full by the launcher
                     "media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=500,   # = common.photo_ids.MAX_PHOTOS (R230: 100 before; tests/test_curate.py checks both lists)
