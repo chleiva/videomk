@@ -196,6 +196,8 @@ the answer flows (As written reviews again with `script_mode`, about does not).
 6. **The writer still sees the request as its topic** (research, language and look decisions need the content); the fixed beats come in addition. About USD 0.005 at 12 minutes.
 7. **No credit price of its own**; a guard line in the margin report instead (section 5).
 8. **The language of the estimate** is the form's language, else the text's own (`engine/language.heuristic`), else English.
+9. **No picture name lines** (R499, lead decision 4 Dec 2026): a script-mode video shows no planner-written strap on the system's images and clips (the creator wrote every word; QA video D
+   showed "bakery worker shaping dough"). The "Illustrative image" notice stays. `engine/style_plan.no_name_lines`; docs/END_HOLD_AND_PICTURE_LABELS_2026-12-04.md.
 
 ## 10. Open points
 
