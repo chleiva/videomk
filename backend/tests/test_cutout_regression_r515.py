@@ -162,7 +162,9 @@ def test_the_net_fires_on_the_deployed_v2_of_both_rotated_phone_clips(regset):
 def test_the_net_stays_quiet_on_the_fixed_v2_of_every_clip(regset):
     for c in CLIPS:
         fl = _flags(regset[c], "v2_raw")
-        assert not any(f["bad"] for f in fl), (c, fl)
+        # R517: the net's new core check (v2 drops part of v1's person) reads the frame's colours, which this fixture does not carry (person and wall are both grey 90 here, so every drop counts);
+        # it is tested on the R517 fixture with its colour map (test_cutout_v2_gate_r517.py). The R515 checks stay quiet on every clip.
+        assert not any(f["bad"] and f["why"] != "core_loss" for f in fl), (c, fl)
 
 
 def test_the_fixed_v2_keeps_no_more_pale_background_than_v1_on_every_clip_and_the_deployed_one_did(regset):
