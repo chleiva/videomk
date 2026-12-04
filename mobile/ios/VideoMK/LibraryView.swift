@@ -380,6 +380,11 @@ extension LibraryView {
             if env["VMK_DEBUG_CLIPS"] == nil { c.debugSeedClips((Array(repeating: "ready", count: 14) + ["up", "up", "check", "queued", "ready_p", "ready", "ready", "ready"]).joined(separator: ",")) }
         }
         if state == "options" { c.showMore = true }
+        if let t = env["VMK_DEBUG_TEXT"] { c.form.text = t }      // screenshots of the new features: a request worded for them (an offer, a script)
+        if let s = env["VMK_DEBUG_SOUND"] { let p = s.split(separator: ":", omittingEmptySubsequences: false).map(String.init); c.form.sound = SoundChoice(voice: p.first.flatMap { $0.isEmpty ? nil : $0 }, mood: p.count > 1 && !p[1].isEmpty ? p[1] : nil, track: p.count > 2 && !p[2].isEmpty ? p[2] : nil, pace: p.count > 3 && !p[3].isEmpty ? p[3] : nil) }
+        if env["VMK_DEBUG_BRAND_OFF"] == "1" { c.form.brandOn = false }
+        if let url = env["VMK_DEBUG_LINK_URL"] { c.startLink(url) }      // R475: as if the link had been pasted (VMK_DEBUG_LINK answers without the network)
+        if state == "settings" || state.hasPrefix("settings:") { c.settingsJump = state.hasPrefix("settings:") ? String(state.dropFirst(9)) : nil; c.showSettings = true }
         if let spec = env["VMK_DEBUG_DECK_FILE"] { c.debugPickDeck(spec) }       // before the platform pick: a vertical pick after a deck shows the warning
         if let spec = env["VMK_DEBUG_CLIPS"] { c.debugSeedClips(spec) }
         if let dir = env["VMK_DEBUG_PICK_DIR"] { Task { await c.debugPickFolder(dir) } }      // R289

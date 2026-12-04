@@ -23,7 +23,14 @@ targets:
   VideoMK:
     type: application
     platform: iOS
-    sources: [VideoMK]
+    sources:
+      - VideoMK
+      # R476 / R477: the voice and music samples of the Video settings sheet, bundled as they are (docs/VOICE_MUSIC_PICKER.md section 9): the same files the web ships, played offline,
+      # never fetched from the API. A folder reference keeps the sub-folders: Bundle.main.url(forResource: "Previews/voice/en/Ruth", withExtension: "mp3").
+      - path: ../../frontend/public/previews
+        name: Previews
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: VideoMKCore
     info:

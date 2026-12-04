@@ -86,6 +86,9 @@ struct VideoSettingsSheet: View {
     @State private var blocked: V2Rules.Blocked?
     @State private var showCast = false
     @State private var lengthLine: String?
+    /// R476 / R477: ONE sample player for the whole sheet (stopped when the sheet closes or the app leaves the front).
+    @State private var samples = SamplePlayer()
+    @Environment(\.scenePhase) private var scenePhase
 
     private var form: CreateForm { create.form }
     private var caps: CreateCapabilities { create.caps }
@@ -123,6 +126,8 @@ struct VideoSettingsSheet: View {
         }
         .onAppear { create.dismissLookNotice(); Task { try? await Task.sleep(for: .milliseconds(350)); titleFocused = true } }
         .accessibilityIdentifier("videoSettingsSheet")
+        .onDisappear { samples.stop() }
+        .onChange(of: scenePhase) { _, p in if p != .active { samples.stop() } }
     }
 
     /// "Change this" on a template opens the sheet at that setting's section (read once).
@@ -518,7 +523,8 @@ struct VideoSettingsSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             SectionLabel(tr("v2.sec_sound"))
             languageRow
-            if let v = caps.v2.voice {      // Voice: chosen for you (read only; nothing to send until voices can be picked)
+            if caps.sound != nil { VoicePicker(create: create, player: samples) }      // R476 / slice 8: the Voice list (No narration last) and Pace, when the server offers them
+            else if let v = caps.v2.voice {      // Voice: chosen for you (read only: an older server)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Theme.Space.m) {
                         Image(systemName: "waveform").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true)
@@ -546,6 +552,7 @@ struct VideoSettingsSheet: View {
                     }
                 }
             }
+            MoodPicker(create: create, player: samples)      // R477: Mood and Track, only while Music is Auto and the server lists them
             if let motion = caps.v2.motion { motionRow(motion) }      // R341: only where the server says `capabilities.motion_style.available`
         }
     }
